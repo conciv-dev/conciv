@@ -1,10 +1,13 @@
 import {spawn, type ChildProcess} from 'node:child_process'
-import {once} from 'node:events'
+import {Effect, Stream} from 'effect'
+import {Log} from '@internal/log'
+import type {EvlogError} from 'evlog'
+import * as NodeStream from '@effect/platform-node/NodeStream'
 import type {Readable} from 'node:stream'
 import {z} from 'zod'
 import {killLeftovers} from '../local-sandbox.js'
 import type {HarnessModel} from '@conciv/types/harness-types'
-import {harnessErrors} from '@conciv/errors'
+import {causeFrom, harnessErrors} from '@conciv/errors'
 
 const LISTING_TIMEOUT_MS = 30_000
 
@@ -66,55 +69,85 @@ function signalGroup(group: number, groupSignal: NodeJS.Signals): void {
   }
 }
 
-function exited(child: ChildProcess): Promise<void> {
-  if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return Promise.resolve()
-  return new Promise((resolve) => child.once('exit', () => resolve()))
+function listingFailed(cause: unknown) {
+  return harnessErrors.MODELS_NOT_LISTED({harness: 'opencode', ...causeFrom(cause)})
 }
 
-async function endGroup(child: ChildProcess): Promise<void> {
+const endGroup = Effect.fn('core.harness.stopModelListing')(function* (child: ChildProcess) {
   const group = child.pid
   if (group === undefined) return
-  signalGroup(group, 'SIGTERM')
-  await killLeftovers({pid: group, kill: (groupSignal) => signalGroup(group, groupSignal)})
-  await exited(child)
-}
+  const send = (signal: NodeJS.Signals) =>
+    Effect.try({
+      try: () => signalGroup(group, signal),
+      catch: (cause) => harnessErrors.CLI_STOP_FAILED(causeFrom(cause)),
+    })
+  yield* send('SIGTERM')
+  yield* killLeftovers(group, send('SIGKILL'))
+  if (child.exitCode !== null || child.signalCode !== null) return
+  yield* Effect.callback<void>((resume) => {
+    const exited = () => resume(Effect.void)
+    child.once('exit', exited)
+    return Effect.sync(() => child.off('exit', exited))
+  })
+})
 
-async function readCapped(stream: Readable): Promise<string> {
+const readCapped = Effect.fn('core.harness.readModelListing')(function* (stream: Readable) {
   const chunks: Uint8Array[] = []
   let size = 0
-  for await (const chunk of stream) {
-    if (!(chunk instanceof Uint8Array)) continue
-    size += chunk.byteLength
-    if (size > LISTING_BUFFER_BYTES) {
-      throw new RangeError(`opencode models printed more than ${LISTING_BUFFER_BYTES} bytes`)
-    }
-    chunks.push(chunk)
-  }
+  yield* NodeStream.fromReadable({evaluate: () => stream, onError: listingFailed}).pipe(
+    Stream.runForEach((chunk) => {
+      size += chunk.byteLength
+      if (size > LISTING_BUFFER_BYTES)
+        return Effect.fail(harnessErrors.MODEL_LIST_TOO_LARGE({limit: LISTING_BUFFER_BYTES}))
+      chunks.push(chunk)
+      return Effect.void
+    }),
+  )
   return Buffer.concat(chunks).toString('utf8')
+})
+
+function closed(child: ChildProcess) {
+  return Effect.callback<void, EvlogError>((resume) => {
+    const done = () => resume(Effect.void)
+    const fail = (cause: unknown) => resume(Effect.fail(listingFailed(cause)))
+    child.once('error', fail)
+    child.once('close', done)
+    return Effect.sync(() => {
+      child.off('error', fail)
+      child.off('close', done)
+    })
+  })
 }
 
-async function listingOutput(signal: AbortSignal): Promise<string> {
-  const child = spawn('opencode', ['models', '--verbose'], {detached: true})
-  try {
-    const [stdout, stderr] = await Promise.all([
-      readCapped(child.stdout),
-      readCapped(child.stderr),
-      once(child, 'close', {signal: AbortSignal.any([signal, AbortSignal.timeout(LISTING_TIMEOUT_MS)])}),
-    ])
-    if (child.exitCode !== 0) {
-      throw harnessErrors.OPENCODE_MODELS_FAILED({
-        exit: String(child.exitCode ?? child.signalCode),
-        stderr: stderr.trim(),
-      })
-    }
-    return stdout
-  } finally {
-    await endGroup(child)
-  }
-}
+const listingOutput = Effect.fn('core.harness.listOpenCode')(function* () {
+  const child = yield* Effect.acquireRelease(
+    Effect.try({
+      try: () => spawn('opencode', ['models', '--verbose'], {detached: true}),
+      catch: listingFailed,
+    }),
+    (processHandle) =>
+      endGroup(processHandle).pipe(
+        Effect.catch((cause) => Log.error('Stopping the OpenCode model listing failed', {cause})),
+      ),
+  )
+  const [, stdout, stderr] = yield* Effect.all([closed(child), readCapped(child.stdout), readCapped(child.stderr)], {
+    concurrency: 3,
+  }).pipe(
+    Effect.timeout(LISTING_TIMEOUT_MS),
+    Effect.catchTag('TimeoutError', (cause) => Effect.fail(listingFailed(cause))),
+  )
+  if (child.exitCode !== 0)
+    return yield* Effect.fail(
+      harnessErrors.OPENCODE_MODELS_FAILED({exit: String(child.exitCode ?? child.signalCode), stderr: stderr.trim()}),
+    )
+  return stdout
+}, Effect.scoped)
 
-export async function opencodeModels({signal}: {signal: AbortSignal}): Promise<HarnessModel[]> {
-  const stdout = await listingOutput(signal)
+export const opencodeModels = Effect.fn('core.harness.opencodeModels')(function* (): Effect.fn.Return<
+  HarnessModel[],
+  EvlogError
+> {
+  const stdout = yield* listingOutput()
   const listed = distinctModels(
     (stdout.match(MODEL_BLOCK) ?? [])
       .flatMap(parsedBlock)
@@ -128,4 +161,4 @@ export async function opencodeModels({signal}: {signal: AbortSignal}): Promise<H
     description: model.providerID,
     group: 'OpenCode',
   }))
-}
+})

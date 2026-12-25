@@ -1,5 +1,6 @@
 import type {Log} from 'evlog'
-import {readFile} from 'node:fs/promises'
+import {Effect, FileSystem} from 'effect'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
 import {codexModels as adapterCodexModels} from '../adapters.js'
@@ -26,8 +27,6 @@ const CodexConfigSchema = z
       .catch(undefined),
   })
   .loose()
-
-type CodexConfig = z.infer<typeof CodexConfigSchema>
 
 const ModelsCacheSchema = z
   .object({
@@ -57,7 +56,8 @@ function listedEfforts(levels: readonly {effort: string}[]): ReasoningEffort[] {
 
 const fallbackModels = (): HarnessModel[] => adapterCodexModels.map((id) => ({id, name: id, group: 'Codex'}))
 
-const readText = (path: string): Promise<string | null> => readFile(path, 'utf8').catch(() => null)
+const readText = (path: string) =>
+  Effect.flatMap(FileSystem.FileSystem, (fs) => fs.readFileString(path).pipe(Effect.catch(() => Effect.succeed(null))))
 
 const parseJson = (text: string): unknown => {
   try {
@@ -71,8 +71,8 @@ export function codexHome(env: Record<string, string | undefined>): string {
   return env.CODEX_HOME ?? join(homedir(), '.codex')
 }
 
-export async function codexModels(codexDir: string): Promise<HarnessModel[]> {
-  const text = await readText(join(codexDir, 'models_cache.json'))
+export const codexModels = Effect.fn('core.harness.codexModels')(function* (codexDir: string) {
+  const text = yield* readText(join(codexDir, 'models_cache.json'))
   const parsed = ModelsCacheSchema.safeParse(text === null ? null : parseJson(text))
   if (!parsed.success) return fallbackModels()
   return parsed.data.models
@@ -82,7 +82,7 @@ export async function codexModels(codexDir: string): Promise<HarnessModel[]> {
       const efforts = listedEfforts(model.supported_reasoning_levels)
       return {id: model.slug, name: model.display_name, group: 'Codex', ...(efforts.length > 0 ? {efforts} : {})}
     })
-}
+}, Effect.provide(NodeFileSystem.layer))
 
 export type CodexLog = Log
 
@@ -95,22 +95,28 @@ const parseToml = (path: string, text: string, logger: CodexLog): unknown => {
   }
 }
 
-async function readConfig(codexDir: string, logger: CodexLog): Promise<CodexConfig> {
+const readConfig = Effect.fn('core.harness.readConfig')(function* (codexDir: string, logger: CodexLog) {
   const path = join(codexDir, 'config.toml')
-  const text = await readText(path)
+  const text = yield* readText(path)
   const parsed = CodexConfigSchema.safeParse(text === null ? {} : parseToml(path, text, logger))
   return parsed.success ? parsed.data : {}
-}
+})
 
-export async function codexUsesOpenaiLogin(codexDir: string, logger: CodexLog): Promise<boolean> {
-  const config = await readConfig(codexDir, logger)
+export const codexUsesOpenaiLogin = Effect.fn('core.harness.codexUsesOpenaiLogin')(function* (
+  codexDir: string,
+  logger: CodexLog,
+) {
+  const config = yield* readConfig(codexDir, logger)
   const provider = config.model_provider ?? OPENAI_PROVIDER
   if (provider === OPENAI_PROVIDER) return true
   return config.model_providers?.[provider]?.requires_openai_auth === true
-}
+}, Effect.provide(NodeFileSystem.layer))
 
-export async function codexDefaultModel(codexDir: string, logger: CodexLog): Promise<string> {
-  const configured = (await readConfig(codexDir, logger)).model
+export const codexDefaultModel = Effect.fn('core.harness.codexDefaultModel')(function* (
+  codexDir: string,
+  logger: CodexLog,
+) {
+  const configured = (yield* readConfig(codexDir, logger)).model
   if (configured) return configured
-  return (await codexModels(codexDir))[0]?.id ?? adapterCodexModels[0]
-}
+  return (yield* codexModels(codexDir))[0]?.id ?? adapterCodexModels[0]
+}, Effect.provide(NodeFileSystem.layer))

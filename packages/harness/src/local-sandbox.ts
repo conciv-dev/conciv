@@ -1,4 +1,5 @@
-import {setTimeout as delay} from 'node:timers/promises'
+import {Effect, Schedule, Option} from 'effect'
+import {causeFrom, harnessErrors} from '@conciv/errors'
 import {RUN_CANCEL_REASON} from '@tanstack/ai'
 import type {SandboxHandle, SandboxProvider, SpawnHandle} from '@tanstack/ai-sandbox'
 import {localProcessSandbox} from '@tanstack/ai-sandbox-local-process'
@@ -66,8 +67,27 @@ export function localSandbox({
       const entry = pickForDestroy(minted, input.id)
       if (entry === undefined) return provider.destroy(input)
       minted = minted.filter((other) => other !== entry)
-      await entry.handle.destroy()
-      await Promise.all(entry.spawned.map((spawned) => killLeftovers(spawned, groupExitTimeoutMs)))
+      await Effect.runPromise(
+        Effect.gen(function* () {
+          const destroyed = yield* Effect.result(
+            Effect.tryPromise({try: () => entry.handle.destroy(), catch: groupFailed}),
+          )
+          const stopped = yield* Effect.forEach(
+            entry.spawned,
+            (spawned) =>
+              Effect.result(
+                killLeftovers(
+                  spawned.pid,
+                  Effect.tryPromise({try: () => spawned.kill('SIGKILL'), catch: groupFailed}),
+                  groupExitTimeoutMs,
+                ),
+              ),
+            {concurrency: 'unbounded'},
+          )
+          yield* Effect.fromResult(destroyed)
+          for (const result of stopped) yield* Effect.fromResult(result)
+        }),
+      )
     },
   }
 }
@@ -82,22 +102,20 @@ function finished(entry: Minted): boolean {
   return entry.spawned.every((spawned) => !groupAlive(spawned.pid))
 }
 
-export async function killLeftovers(
-  spawned: {pid: number; kill: (signal: NodeJS.Signals) => unknown},
-  groupExitTimeoutMs = GROUP_EXIT_TIMEOUT_MS,
-): Promise<void> {
-  if (await groupExited(spawned.pid, groupExitTimeoutMs)) return
-  await spawned.kill('SIGKILL')
-  await groupExited(spawned.pid, groupExitTimeoutMs)
+function groupFailed(cause: unknown) {
+  return harnessErrors.CLI_STOP_FAILED(causeFrom(cause))
 }
 
-async function groupExited(group: number, groupExitTimeoutMs: number): Promise<boolean> {
-  const deadline = Date.now() + groupExitTimeoutMs
-  while (groupAlive(group)) {
-    if (Date.now() >= deadline) return false
-    await delay(GROUP_POLL_MS)
-  }
-  return true
+export function killLeftovers<E>(pid: number, kill: Effect.Effect<unknown, E>, timeout = GROUP_EXIT_TIMEOUT_MS) {
+  const exited = Effect.sync(() => !groupAlive(pid)).pipe(
+    Effect.repeat({until: (done) => done, schedule: Schedule.spaced(GROUP_POLL_MS)}),
+    Effect.timeoutOption(timeout),
+  )
+  return Effect.gen(function* () {
+    if (Option.isSome(yield* exited)) return
+    yield* kill
+    yield* exited
+  })
 }
 
 function groupAlive(group: number): boolean {

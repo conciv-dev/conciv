@@ -1,8 +1,9 @@
 export {defineHarness} from './_shared/contract.js'
 export type {HarnessAdapter, HarnessChatConfig} from './_shared/contract.js'
 import {Effect, type ConfigProvider} from 'effect'
-import {causeFrom, harnessErrors} from '@conciv/errors'
-import type {Log} from 'evlog'
+import {causeFrom, harnessErrors, engineErrors} from '@conciv/errors'
+import {EvlogError, type Log} from 'evlog'
+import type {HarnessCommandsContext} from '@conciv/types/harness-types'
 import type {HarnessLoginStatus} from '@conciv/types/chat-types'
 import type {HarnessAdapter} from './_shared/contract.js'
 import {claude} from './claude.js'
@@ -39,6 +40,7 @@ export const resolveHarnessModels = Effect.fn('core.sessions.harnessModels')(fun
   adapter: HarnessAdapter,
   {signal}: {signal?: AbortSignal} = {},
 ) {
+  if (adapter.queries?.models) return yield* interruptedBy(adapter.queries.models, signal)
   const models = adapter.models
   if (typeof models !== 'function') return models ?? []
   return yield* Effect.tryPromise({
@@ -51,6 +53,7 @@ export const resolveHarnessLogin = Effect.fn('core.sessions.harnessLogin')(funct
   adapter: HarnessAdapter,
   options: {signal?: AbortSignal; refresh: boolean},
 ) {
+  if (adapter.queries?.login) return yield* interruptedBy(adapter.queries.login(options.refresh), options.signal)
   const login = adapter.login
   const loggedIn: HarnessLoginStatus = {loggedIn: true}
   if (!login) return loggedIn
@@ -64,3 +67,37 @@ export const resolveHarnessLogin = Effect.fn('core.sessions.harnessLogin')(funct
   })
 })
 export {historyOperations} from './_shared/history.js'
+
+function interruptedBy<A, E>(query: Effect.Effect<A, E>, signal?: AbortSignal) {
+  if (!signal) return query
+  const aborted = Effect.callback<never>((resume) => {
+    const interrupt = () => resume(Effect.interrupt)
+    if (signal.aborted) return interrupt()
+    signal.addEventListener('abort', interrupt, {once: true})
+    return Effect.sync(() => signal.removeEventListener('abort', interrupt))
+  })
+  return Effect.raceFirst(query, aborted)
+}
+
+export const resolveDefaultModel = Effect.fn('core.sessions.defaultModel')(function* (adapter: HarnessAdapter) {
+  if (adapter.queries?.defaultModel) return yield* adapter.queries.defaultModel
+  if (!adapter.defaultModel) return null
+  return yield* Effect.tryPromise({
+    try: adapter.defaultModel.bind(adapter),
+    catch: (cause) => harnessErrors.DEFAULT_MODEL_NOT_READ({harness: adapter.id, ...causeFrom(cause)}),
+  })
+})
+
+export const resolveHarnessCommands = Effect.fn('core.sessions.commands')(function* (
+  adapter: HarnessAdapter,
+  context: HarnessCommandsContext,
+) {
+  if (adapter.queries?.commands) return yield* adapter.queries.commands(context)
+  const commands = adapter.commands
+  if (!commands) return []
+  return yield* Effect.tryPromise({
+    try: () => commands(context),
+    catch: (cause) =>
+      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.COMMAND_LIST_FAILED(causeFrom(cause)),
+  })
+})

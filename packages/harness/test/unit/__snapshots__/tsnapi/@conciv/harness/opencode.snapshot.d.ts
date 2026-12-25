@@ -3,6 +3,21 @@
  */
 // #region Functions
 export declare function opencode(_: ConfigProvider.ConfigProvider): {
+  queries: Pick<{
+    models: Effect.Effect<import("@conciv/types/harness-types").HarnessModel[], import("evlog").EvlogError>;
+    defaultModel: Effect.Effect<string, import("evlog").EvlogError>;
+    login: (refresh: boolean, scope?: import("effect/Scope").Scope) => Effect.Effect<import("@conciv/types/chat-types").HarnessLoginStatus, import("evlog").EvlogError>;
+    commands: (context: import("@conciv/types/harness-types").HarnessCommandsContext) => Effect.Effect<import("@conciv/types/harness-types").HarnessCommand[], import("evlog").EvlogError>;
+  }, "defaultModel" | "models"> & Partial<{
+    models: Effect.Effect<import("@conciv/types/harness-types").HarnessModel[], import("evlog").EvlogError>;
+    defaultModel: Effect.Effect<string, import("evlog").EvlogError>;
+    login: (refresh: boolean, scope?: import("effect/Scope").Scope) => Effect.Effect<import("@conciv/types/chat-types").HarnessLoginStatus, import("evlog").EvlogError>;
+    commands: (context: import("@conciv/types/harness-types").HarnessCommandsContext) => Effect.Effect<import("@conciv/types/harness-types").HarnessCommand[], import("evlog").EvlogError>;
+  }>;
+  models: ({ signal }?: {
+    signal?: AbortSignal;
+  }) => Promise<import("@conciv/types/harness-types").HarnessModel[]>;
+  defaultModel: () => Promise<string>;
   id: string;
   binName: string;
   displayName: string;
@@ -19,8 +34,6 @@ export declare function opencode(_: ConfigProvider.ConfigProvider): {
     login: "none";
   };
   chatConfig: typeof opencodeChatConfig;
-  models: typeof opencodeModels;
-  defaultModel: () => Promise<string>;
   history: import("@conciv/types/harness-types").HarnessHistory;
   resume: {
     command: ({ nativeId }: import("@conciv/types/harness-types").HarnessResumeInput) => {

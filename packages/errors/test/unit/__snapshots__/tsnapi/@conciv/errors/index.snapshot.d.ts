@@ -2681,6 +2681,18 @@ export declare const harnessErrors: import("evlog").ErrorCatalog<"harness", {
     readonly why: "The CLI database could not be opened read-only or its history query failed";
     readonly fix: "Check database permissions and the installed CLI schema";
   };
+  readonly CLAUDE_PROBE_FAILED: {
+    readonly status: 500;
+    readonly message: "the Claude Agent SDK could not initialize a session probe";
+    readonly why: "The SDK failed to load, initialize, or close the CLI session";
+    readonly fix: "Check the Claude installation and sign in again";
+  };
+  readonly CLAUDE_FILES_FAILED: {
+    readonly status: 500;
+    readonly message: "the engine could not prepare the Claude input files";
+    readonly why: "The settings file or attached images could not be written";
+    readonly fix: "Check temporary storage and project directory permissions";
+  };
   readonly CLAUDE_PATH_HAS_WHITESPACE: {
     readonly message: ({ flag, path }: {
       flag: string;
@@ -2694,6 +2706,28 @@ export declare const harnessErrors: import("evlog").ErrorCatalog<"harness", {
   };
   readonly CLAUDE_NO_MODELS: {
     readonly message: "the Agent SDK listed no Claude models";
+  };
+  readonly CLI_ACCESS_FAILED: {
+    readonly status: 500;
+    readonly message: ({ bin }: {
+      bin: string;
+    }) => string;
+    readonly why: "The executable is absent or the current user lacks execute permission";
+    readonly fix: "Check the configured PATH and executable permissions";
+  };
+  readonly CLI_STOP_FAILED: {
+    readonly status: 500;
+    readonly message: "the harness could not stop its CLI process group";
+    readonly why: "The operating system rejected the shutdown request";
+    readonly fix: "Check permissions and stop any orphaned CLI processes";
+  };
+  readonly MODEL_LIST_TOO_LARGE: {
+    readonly status: 500;
+    readonly message: ({ limit }: {
+      limit: number;
+    }) => string;
+    readonly why: "The CLI exceeded the model listing output limit";
+    readonly fix: "Check the configured providers and the output of opencode models --verbose";
   };
   readonly OPENCODE_MODELS_FAILED: {
     readonly message: ({ exit, stderr }: {

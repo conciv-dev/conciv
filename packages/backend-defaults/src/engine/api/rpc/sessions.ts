@@ -23,7 +23,7 @@ import type {
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
 import {rpcHeader} from '@conciv/types/rpc-types'
-import {resolveHarnessModels, resolveHarnessLogin, type HarnessAdapter} from '@conciv/harness'
+import {resolveDefaultModel, resolveHarnessModels, resolveHarnessLogin, type HarnessAdapter} from '@conciv/harness'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {
   ensureRow,
@@ -43,7 +43,7 @@ import type {createSessionSearch} from '../../sessions/session-search.js'
 import {os, type ChatContext, type EngineRpcContext, type RpcDeps} from './mount.js'
 import {hubOrigin} from '../call-trace.js'
 
-import {causeFrom, engineErrors, harnessErrors} from '@conciv/errors'
+import {causeFrom, engineErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import {Log} from '@internal/log'
 
@@ -215,14 +215,6 @@ function listMenuModels(harness: HarnessAdapter) {
   )
 }
 
-const readDefaultModel = Effect.fn('core.sessions.defaultModel')(function* (harness: HarnessAdapter) {
-  if (!harness.defaultModel) return null
-  return yield* Effect.tryPromise({
-    try: harness.defaultModel.bind(harness),
-    catch: (error) => harnessErrors.DEFAULT_MODEL_NOT_READ({harness: harness.id, ...causeFrom(error)}),
-  })
-})
-
 function checkHarnessLogin(harness: HarnessAdapter) {
   const loggedIn: HarnessLoginStatus = {loggedIn: true}
   return resolveHarnessLogin(harness, {refresh: true}).pipe(Effect.catch(recoverWith(harness, loggedIn)))
@@ -233,7 +225,7 @@ export const buildHarnessMenuEntry = Effect.fn('core.rpc.harnessMenuEntry')(func
     concurrency: 'unbounded',
   })
   const defaultModel =
-    (yield* readDefaultModel(harness).pipe(Effect.catch(recoverWith(harness, null)))) ??
+    (yield* resolveDefaultModel(harness).pipe(Effect.catch(recoverWith(harness, null)))) ??
     (modelsFailed ? null : (models[0]?.id ?? null))
   const entry: HarnessMenuEntry = {...buildHarnessMeta(harness), models, defaultModel, modelsFailed, login}
   return entry
@@ -273,7 +265,7 @@ const checkSessionChoice = Effect.fn('core.sessions.checkChoice')(function* (
   const models = yield* resolveHarnessModels(harness, {signal: chat.signal})
   if (choice.model !== undefined && !models.some((listed) => listed.id === choice.model && !listed.disabled))
     return 'unknown'
-  const modelId = choice.model ?? before?.model ?? (yield* readDefaultModel(harness)) ?? models[0]?.id
+  const modelId = choice.model ?? before?.model ?? (yield* resolveDefaultModel(harness)) ?? models[0]?.id
   const efforts = models.find((listed) => listed.id === modelId)?.efforts ?? []
   const effort = choice.effort === undefined ? keptEffort(before?.effort, efforts) : choice.effort
   if (effort !== null && !efforts.includes(effort)) return 'unsupported'

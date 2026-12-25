@@ -1,4 +1,5 @@
-import {readFile} from 'node:fs/promises'
+import {Effect, FileSystem} from 'effect'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {join, relative} from 'node:path'
 import {z} from 'zod'
 import type {HarnessConnectFile} from '@conciv/types/harness-types'
@@ -43,27 +44,31 @@ export function claudePluginCacheDir(configDir: string): string {
   )
 }
 
-export async function claudeInstallRecords(configDir: string): Promise<ClaudeInstallRecord[]> {
+export const claudeInstallRecords = Effect.fn('core.harness.claudeInstallRecords')(function* (configDir: string) {
   const parsed = InstalledPluginsSchema.safeParse(
-    await readJsonFile(join(configDir, 'plugins', 'installed_plugins.json')),
+    yield* readJsonFile(join(configDir, 'plugins', 'installed_plugins.json')),
   )
   if (!parsed.success) return []
   return parsed.data.plugins[CLAUDE_CONNECT_INSTALL_TARGET] ?? []
-}
+})
 
-export async function claudeConnectServesProject(state: ClaudeConnectInstallState): Promise<boolean> {
-  const checks = await Promise.all([marketplaceRegistered(state), installRecorded(state), cachedCopyMatches(state)])
+const servesProject = Effect.fn('core.harness.servesProject')(function* (state: ClaudeConnectInstallState) {
+  const checks = yield* Effect.all([marketplaceRegistered(state), installRecorded(state), cachedCopyMatches(state)], {
+    concurrency: 3,
+  })
   return checks.every(Boolean)
+})
+
+function readTextOrNull(path: string) {
+  return Effect.flatMap(FileSystem.FileSystem, (fs) =>
+    fs.readFileString(path).pipe(Effect.catch(() => Effect.succeed(null))),
+  )
 }
 
-function readTextOrNull(path: string): Promise<string | null> {
-  return readFile(path, 'utf8').catch(() => null)
-}
-
-async function readJsonFile(path: string): Promise<unknown> {
-  const raw = await readTextOrNull(path)
+const readJsonFile = Effect.fn('core.harness.readJsonFile')(function* (path: string) {
+  const raw = yield* readTextOrNull(path)
   return raw === null ? null : parseJsonOrNull(raw)
-}
+})
 
 function recordCoversProject(record: ClaudeInstallRecord, state: ClaudeConnectInstallState): boolean {
   if (record.scope !== 'local') return false
@@ -71,28 +76,42 @@ function recordCoversProject(record: ClaudeInstallRecord, state: ClaudeConnectIn
   return sameCwd(record.projectPath, state.root) && sameCwd(record.installPath, claudePluginCacheDir(state.configDir))
 }
 
-async function installRecorded(state: ClaudeConnectInstallState): Promise<boolean> {
-  return (await claudeInstallRecords(state.configDir)).some((record) => recordCoversProject(record, state))
-}
+const installRecorded = Effect.fn('core.harness.installRecorded')(function* (state: ClaudeConnectInstallState) {
+  return (yield* claudeInstallRecords(state.configDir)).some((record) => recordCoversProject(record, state))
+})
 
-async function marketplaceRegistered(state: ClaudeConnectInstallState): Promise<boolean> {
+const marketplaceRegistered = Effect.fn('core.harness.marketplaceRegistered')(function* (
+  state: ClaudeConnectInstallState,
+) {
   const listed = KnownMarketplacesSchema.safeParse(
-    await readJsonFile(join(state.configDir, 'plugins', 'known_marketplaces.json')),
+    yield* readJsonFile(join(state.configDir, 'plugins', 'known_marketplaces.json')),
   )
   if (!listed.success) return false
   const entry = MarketplaceEntrySchema.safeParse(listed.data[CLAUDE_CONNECT_MARKETPLACE])
   if (!entry.success) return false
-  return copyMatches(state, claudeConnectDir(state.stateDir), entry.data.installLocation)
-}
+  return yield* copyMatches(state, claudeConnectDir(state.stateDir), entry.data.installLocation)
+})
 
-function cachedCopyMatches(state: ClaudeConnectInstallState): Promise<boolean> {
+function cachedCopyMatches(state: ClaudeConnectInstallState) {
   const pluginRoot = join(claudeConnectDir(state.stateDir), CLAUDE_CONNECT_PLUGIN)
   return copyMatches(state, pluginRoot, claudePluginCacheDir(state.configDir))
 }
 
-async function copyMatches(state: ClaudeConnectInstallState, sourceRoot: string, copyRoot: string): Promise<boolean> {
+const copyMatches = Effect.fn('core.harness.copyMatches')(function* (
+  state: ClaudeConnectInstallState,
+  sourceRoot: string,
+  copyRoot: string,
+) {
   const owned = state.files.filter((file) => inside(sourceRoot, file.path))
   if (owned.length === 0) return false
-  const copies = await Promise.all(owned.map((file) => readTextOrNull(join(copyRoot, relative(sourceRoot, file.path)))))
+  const copies = yield* Effect.forEach(
+    owned,
+    (file) => readTextOrNull(join(copyRoot, relative(sourceRoot, file.path))),
+    {concurrency: 'unbounded'},
+  )
   return copies.every((copy, index) => copy === owned[index]?.contents)
+})
+
+export function claudeConnectServesProject(state: ClaudeConnectInstallState) {
+  return Effect.runPromise(servesProject(state).pipe(Effect.provide(NodeFileSystem.layer)))
 }

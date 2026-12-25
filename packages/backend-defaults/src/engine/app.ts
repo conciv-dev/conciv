@@ -12,7 +12,7 @@ import {concivStateDir} from '@conciv/home/state-dir'
 import {idleFailedEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
 import {RPC_WS_PATH} from '@conciv/types/rpc-types'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
-import type {HarnessPermissionAsk, HarnessPermissionVerdict, HarnessModel} from '@conciv/types/harness-types'
+import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 import {assertToolName} from '@conciv/types/tool-call-types'
 import type {ResolvedConcivConfig} from './config.js'
 import type {EffectiveLogs} from '@conciv/types/config-types'
@@ -200,12 +200,24 @@ const savedModels = Effect.fn('core.sessions.withSavedModels')(function* (
         : Log.error('[core] the model list could not be refreshed', {harness: adapter.id, cause}),
     ),
   )
-  function models(): Promise<HarnessModel[]> {
-    if (saved === null) return runtime.runUnit('harness.models-refresh', refresh)
-    runtime.forkUnit('harness.models-refresh', refreshLogged)
-    return Promise.resolve(saved)
+  const lifetime = Scope.makeUnsafe()
+  const list = Effect.gen(function* () {
+    if (saved === null) return yield* refresh
+    const previous = saved
+    yield* Effect.forkIn(refreshLogged, lifetime)
+    return previous
+  })
+  const login = adapter.queries?.login
+  const queries = {
+    ...adapter.queries,
+    models: list,
+    login: login ? (refreshLogin: boolean) => login(refreshLogin, lifetime) : undefined,
   }
-  return {harness: {...adapter, models}, settled: () => Cache.getOption(cache, adapter.id).pipe(Effect.ignore)}
+  return {
+    harness: {...adapter, queries, models: () => runtime.runUnit('harness.models-refresh', list)},
+    settled: () =>
+      Scope.close(lifetime, Exit.void).pipe(Effect.andThen(Cache.getOption(cache, adapter.id)), Effect.ignore),
+  }
 })
 
 export type MakeAppOpts = {
@@ -276,13 +288,19 @@ const readAppEnv = Effect.fn('core.app.readEnv')(function* (homeDir: string | un
   }
 })
 
-async function detectedHarnesses(registry: HarnessRegistry, path: string, cwd: string): Promise<HarnessAdapter[]> {
+const detectedHarnesses = Effect.fn('core.harness.detected')(function* (
+  registry: HarnessRegistry,
+  path: string,
+  cwd: string,
+) {
   const adapters = registry.list()
-  const found = await Promise.all(adapters.map((adapter) => onPath(path, adapter.binName, cwd)))
+  const found = yield* Effect.forEach(adapters, (adapter) => onPath(path, adapter.binName, cwd), {
+    concurrency: 'unbounded',
+  })
   return adapters.filter((adapter, index) => found[index] === true)
-}
+})
 
-async function availableHarnesses(
+const availableHarnesses = Effect.fn('core.harness.available')(function* (
   boot: SavedModelsHarness,
   opts: MakeAppOpts,
   registry: HarnessRegistry,
@@ -290,17 +308,15 @@ async function availableHarnesses(
   signal: AbortSignal,
   path: string,
   runtime: EngineRuntime,
-): Promise<SavedModelsHarness[]> {
-  const adapters = (opts.harnesses ?? (opts.harness ? [] : await detectedHarnesses(registry, path, opts.cwd))).filter(
+) {
+  const adapters = (opts.harnesses ?? (opts.harness ? [] : yield* detectedHarnesses(registry, path, opts.cwd))).filter(
     (adapter) => adapter.id !== boot.harness.id,
   )
-  const others = await runtime.runInCurrentUnit(
-    Effect.forEach(adapters, (adapter) => savedModels(adapter, stateDir, signal, runtime), {
-      concurrency: 'unbounded',
-    }),
-  )
+  const others = yield* Effect.forEach(adapters, (adapter) => savedModels(adapter, stateDir, signal, runtime), {
+    concurrency: 'unbounded',
+  })
   return [boot, ...others]
-}
+})
 
 function sessionPort(rows: RowScope, hooks: Pick<SessionPort, 'onRunStart' | 'onRunEnd' | 'publish'>): SessionPort {
   return {
@@ -555,14 +571,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     throw error
   })
   const trust = makeConnectionTrust(agentToken, browsers)
-  const listings = await availableHarnesses(
-    boot,
-    opts,
-    registry,
-    stateDir,
-    engineLife.signal,
-    appEnv.path,
-    earlyRuntime,
+  const listings = await earlyRuntime.runInCurrentUnit(
+    availableHarnesses(boot, opts, registry, stateDir, engineLife.signal, appEnv.path, earlyRuntime),
   )
   const harnesses = listings.map((listing) => listing.harness)
   const endListing = (listing: SavedModelsHarness) =>

@@ -17,6 +17,13 @@ export declare function claudeConfigDir(_: {
   override: string | undefined;
 }): string;
 export declare function claudeConnectServesProject(_: ClaudeConnectInstallState): Promise<boolean>;
-export declare function claudeInstallRecords(_: string): Promise<ClaudeInstallRecord[]>;
 export declare function claudePluginCacheDir(_: string): string;
+// #endregion
+
+// #region Variables
+export declare const claudeInstallRecords: (configDir: string) => Effect.Effect<{
+  scope: string;
+  installPath: string;
+  projectPath?: string | undefined;
+}[], never, FileSystem.FileSystem>;
 // #endregion

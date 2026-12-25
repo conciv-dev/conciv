@@ -1,3 +1,4 @@
+import {Effect} from 'effect'
 import {defineHarness, type HarnessChatConfig} from '../_shared/contract.js'
 import {acp} from '../adapters.js'
 import type {HarnessChatDeps, HarnessPermissionVerdict} from '@conciv/types/harness-types'
@@ -83,4 +84,5 @@ export const geminiCli = defineHarness({
   chatConfig: acpChatConfig('gemini-cli', (model) => `gemini --acp -m ${model}`, 'gemini-3-pro-preview'),
   models: GEMINI_MODELS.map((id) => ({id, name: id, group: 'Gemini'})),
   defaultModel: async () => 'gemini-3-pro-preview',
+  queries: {defaultModel: Effect.succeed('gemini-3-pro-preview')},
 })

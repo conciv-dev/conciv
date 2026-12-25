@@ -3,11 +3,24 @@
  */
 // #region Functions
 export declare function claude(_: ConfigProvider.ConfigProvider): {
+  queries: Pick<{
+    models: import("effect/Effect").Effect<import("@conciv/types/harness-types").HarnessModel[], import("evlog").EvlogError>;
+    defaultModel: import("effect/Effect").Effect<string, import("evlog").EvlogError>;
+    login: (refresh: boolean, scope?: import("effect/Scope").Scope) => import("effect/Effect").Effect<import("@conciv/types/chat-types").HarnessLoginStatus, import("evlog").EvlogError>;
+    commands: (context: import("@conciv/types/harness-types").HarnessCommandsContext) => import("effect/Effect").Effect<import("@conciv/types/harness-types").HarnessCommand[], import("evlog").EvlogError>;
+  }, "defaultModel" | "models"> & Partial<{
+    models: import("effect/Effect").Effect<import("@conciv/types/harness-types").HarnessModel[], import("evlog").EvlogError>;
+    defaultModel: import("effect/Effect").Effect<string, import("evlog").EvlogError>;
+    login: (refresh: boolean, scope?: import("effect/Scope").Scope) => import("effect/Effect").Effect<import("@conciv/types/chat-types").HarnessLoginStatus, import("evlog").EvlogError>;
+    commands: (context: import("@conciv/types/harness-types").HarnessCommandsContext) => import("effect/Effect").Effect<import("@conciv/types/harness-types").HarnessCommand[], import("evlog").EvlogError>;
+  }>;
+  models: ({ signal }?: {
+    signal?: AbortSignal;
+  }) => Promise<import("@conciv/types/harness-types").HarnessModel[]>;
+  defaultModel: () => Promise<string>;
   id: string;
   binName: string;
   displayName: string;
-  models: () => Promise<import("@conciv/types/harness-types").HarnessModel[]>;
-  defaultModel: () => Promise<string>;
   capabilities: {
     resume: true;
     permissionGate: "callback";
@@ -22,16 +35,8 @@ export declare function claude(_: ConfigProvider.ConfigProvider): {
   };
   init: import("@conciv/types/harness-types").HarnessInit<"claude">;
   chatConfig: typeof claudeChatConfig;
-  commands: (_: import("@conciv/types/harness-types").HarnessCommandsContext) => Promise<HarnessCommand[]>;
-  login: ({ refresh }: {
-    signal: AbortSignal;
-    refresh?: boolean;
-  }) => Promise<{
-    loggedIn: true;
-  } | {
-    loggedIn: false;
-    message: string;
-  }>;
+  commands: import("@conciv/types/harness-types").HarnessCommands;
+  login: import("@conciv/types/harness-types").HarnessLogin;
   history: import("@conciv/types/harness-types").HarnessHistory;
   tty: {
     command: typeof claudeTtyCommand;

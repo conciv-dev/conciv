@@ -21,10 +21,7 @@ import {foldJsonlFile} from '../_shared/fold-jsonl-file.js'
 import {tailLines} from '../_shared/tail-lines.js'
 import {CONCIV_MCP_SERVER} from '../init/claude/names.js'
 import {causeFrom, engineErrors} from '@conciv/errors'
-const sdk = Effect.tryPromise({
-  try: () => import('@anthropic-ai/claude-agent-sdk'),
-  catch: (cause) => engineErrors.TRANSCRIPT_READ_FAILED({step: 'load the Claude Agent SDK', ...causeFrom(cause)}),
-})
+import {sdk} from './sdk.js'
 
 const TextBlock = z.object({type: z.literal('text'), text: z.string()})
 const ThinkingBlock = z.object({type: z.literal('thinking'), thinking: z.string()})

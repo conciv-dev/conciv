@@ -3,6 +3,21 @@
  */
 // #region Functions
 export declare function codex(_: ConfigProvider.ConfigProvider, _: CodexLog): {
+  queries: Pick<{
+    models: Effect.Effect<import("@conciv/types/harness-types").HarnessModel[], EvlogError>;
+    defaultModel: Effect.Effect<string, EvlogError>;
+    login: (refresh: boolean, scope?: import("effect/Scope").Scope) => Effect.Effect<HarnessLoginStatus, EvlogError>;
+    commands: (context: import("@conciv/types/harness-types").HarnessCommandsContext) => Effect.Effect<import("@conciv/types/harness-types").HarnessCommand[], EvlogError>;
+  }, "defaultModel" | "models"> & Partial<{
+    models: Effect.Effect<import("@conciv/types/harness-types").HarnessModel[], EvlogError>;
+    defaultModel: Effect.Effect<string, EvlogError>;
+    login: (refresh: boolean, scope?: import("effect/Scope").Scope) => Effect.Effect<HarnessLoginStatus, EvlogError>;
+    commands: (context: import("@conciv/types/harness-types").HarnessCommandsContext) => Effect.Effect<import("@conciv/types/harness-types").HarnessCommand[], EvlogError>;
+  }>;
+  models: ({ signal }?: {
+    signal?: AbortSignal;
+  }) => Promise<import("@conciv/types/harness-types").HarnessModel[]>;
+  defaultModel: () => Promise<string>;
   id: string;
   binName: string;
   displayName: string;
@@ -19,9 +34,7 @@ export declare function codex(_: ConfigProvider.ConfigProvider, _: CodexLog): {
     login: "probe";
   };
   chatConfig: (_: HarnessChatDeps) => Promise<HarnessChatConfig>;
-  login: HarnessLogin;
-  models: () => Promise<import("@conciv/types/harness-types").HarnessModel[]>;
-  defaultModel: () => Promise<string>;
+  login: import("@conciv/types/harness-types").HarnessLogin;
   history: import("@conciv/types/harness-types").HarnessHistory;
   resume: {
     command: ({ nativeId }: import("@conciv/types/harness-types").HarnessResumeInput) => {

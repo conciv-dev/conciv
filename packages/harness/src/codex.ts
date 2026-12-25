@@ -1,11 +1,13 @@
 import {execFile} from 'node:child_process'
-import type {ConfigProvider} from 'effect'
+import {causeFrom, harnessErrors} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
+import {Effect, type ConfigProvider} from 'effect'
 import {readOptionalConfig} from './_shared/optional-config.js'
 import {type TextAdapter, codex as codexAdapter} from './adapters.js'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
 import type {HarnessLoginStatus} from '@conciv/types/chat-types'
-import type {HarnessChatDeps, HarnessLogin} from '@conciv/types/harness-types'
-import {defineHarness, type HarnessChatConfig} from './_shared/contract.js'
+import type {HarnessChatDeps} from '@conciv/types/harness-types'
+import {defineHarness, loginProbe, modelQueries, type HarnessChatConfig} from './_shared/contract.js'
 import {codexHistory} from './codex/history.js'
 import {codexDefaultModel, codexModels, codexHome, codexUsesOpenaiLogin, type CodexLog} from './codex/models.js'
 import {definedEntries} from './_shared/env.js'
@@ -54,7 +56,10 @@ function codexTurnAdapter(deps: HarnessChatDeps, model: string): TextAdapter {
 }
 
 const codexChatConfig = async (deps: HarnessChatDeps, logger: CodexLog): Promise<HarnessChatConfig> => ({
-  adapter: codexTurnAdapter(deps, deps.model ?? (await codexDefaultModel(codexHome(deps.env), logger))),
+  adapter: codexTurnAdapter(
+    deps,
+    deps.model ?? (await Effect.runPromise(codexDefaultModel(codexHome(deps.env), logger))),
+  ),
   modelOptions: deps.resumeSessionId ? {sessionId: deps.resumeSessionId} : {},
 })
 
@@ -64,30 +69,41 @@ const LOGIN_STATUS_TIMEOUT_MS = 30_000
 
 type LoginStatusEnv = Record<string, string | undefined>
 
-function readLoginStatus(env: LoginStatusEnv, signal: AbortSignal): Promise<HarnessLoginStatus> {
-  const {promise, resolve, reject} = Promise.withResolvers<HarnessLoginStatus>()
-  execFile('codex', ['login', 'status'], {env, signal, timeout: LOGIN_STATUS_TIMEOUT_MS}, (error, stdout, stderr) => {
-    if (error === null) return resolve({loggedIn: true})
-    if (`${stdout}${stderr}`.includes('Not logged in')) return resolve({loggedIn: false, message: NOT_LOGGED_IN})
-    reject(error)
+function readLoginStatus(env: LoginStatusEnv) {
+  return Effect.callback<HarnessLoginStatus, EvlogError>((resume, signal) => {
+    const child = execFile(
+      'codex',
+      ['login', 'status'],
+      {env, signal, timeout: LOGIN_STATUS_TIMEOUT_MS},
+      (error, stdout, stderr) => {
+        if (error === null) return resume(Effect.succeed({loggedIn: true}))
+        if (`${stdout}${stderr}`.includes('Not logged in'))
+          return resume(Effect.succeed({loggedIn: false, message: NOT_LOGGED_IN}))
+        resume(Effect.fail(harnessErrors.LOGIN_NOT_CHECKED({harness: 'codex', ...causeFrom(error)})))
+      },
+    )
+    return Effect.sync(() => {
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+    })
   })
-  return promise
 }
 
-function codexLogin(home: string, path: string | undefined, logger: CodexLog): HarnessLogin {
+function codexLogin(home: string, path: string | undefined, logger: CodexLog) {
   const seen = {loggedIn: false}
   const env = {...process.env, ...definedEntries({PATH: path}), CODEX_HOME: home}
-  return async ({signal, refresh}) => {
-    if (!(await codexUsesOpenaiLogin(home, logger))) return {loggedIn: true}
-    if (seen.loggedIn && refresh !== true) return {loggedIn: true}
-    const status = await readLoginStatus(env, signal)
+  return Effect.fn('core.harness.codexLogin')(function* (
+    refresh: boolean,
+  ): Effect.fn.Return<HarnessLoginStatus, EvlogError> {
+    if (!(yield* codexUsesOpenaiLogin(home, logger)) || (seen.loggedIn && !refresh)) return {loggedIn: true}
+    const status = yield* readLoginStatus(env)
     seen.loggedIn = status.loggedIn
     return status
-  }
+  })
 }
 
 export function codex(provider: ConfigProvider.ConfigProvider, logger: CodexLog) {
   const home = codexHome({CODEX_HOME: readOptionalConfig(provider, 'CODEX_HOME')})
+  const login = codexLogin(home, readOptionalConfig(provider, 'PATH'), logger)
   return defineHarness({
     id: 'codex',
     binName: 'codex',
@@ -105,9 +121,8 @@ export function codex(provider: ConfigProvider.ConfigProvider, logger: CodexLog)
       login: 'probe',
     },
     chatConfig: (deps) => codexChatConfig(deps, logger),
-    login: codexLogin(home, readOptionalConfig(provider, 'PATH'), logger),
-    models: () => codexModels(home),
-    defaultModel: () => codexDefaultModel(home, logger),
+    login: loginProbe(login),
+    ...modelQueries({models: codexModels(home), defaultModel: codexDefaultModel(home, logger), login}),
     history: codexHistory(home),
     resume: {command: ({nativeId}) => ({bin: 'codex', args: ['resume', nativeId]})},
   })

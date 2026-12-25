@@ -13,6 +13,8 @@ export declare function harnessRegistry(_: ConfigProvider.ConfigProvider, _: Log
 // #endregion
 
 // #region Variables
+export declare const resolveDefaultModel: (adapter: HarnessAdapter) => Effect.Effect<string | null, EvlogError, never>;
+export declare const resolveHarnessCommands: (adapter: HarnessAdapter, context: HarnessCommandsContext) => Effect.Effect<import("@conciv/types/harness-types").HarnessCommand[], EvlogError, never>;
 export declare const resolveHarnessLogin: (adapter: HarnessAdapter, options: {
   signal?: AbortSignal;
   refresh: boolean;
@@ -21,19 +23,10 @@ export declare const resolveHarnessLogin: (adapter: HarnessAdapter, options: {
 } | {
   loggedIn: false;
   message: string;
-}, import("evlog").CatalogError<"harness.LOGIN_NOT_CHECKED", {
-  message: ({ harness }: {
-    harness: string;
-  }) => string;
-}>, never>;
+}, EvlogError, never>;
 export declare const resolveHarnessModels: (adapter: HarnessAdapter, args_1?: {
   signal?: AbortSignal;
-} | undefined) => Effect.Effect<import("@conciv/types/harness-types").HarnessModel[], import("evlog").CatalogError<"harness.MODELS_NOT_LISTED", {
-  readonly message: ({ harness }: {
-    harness: string;
-  }) => string;
-  readonly fix: "Run the CLI's model list in a terminal to see what goes wrong.";
-}>, never>;
+} | undefined) => Effect.Effect<import("@conciv/types/harness-types").HarnessModel[], EvlogError, never>;
 // #endregion
 
 // #region Other

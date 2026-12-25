@@ -3,7 +3,10 @@
  */
 // #region Functions
 export function claudeConfigDir(_) {}
-export async function claudeConnectServesProject(_) {}
-export async function claudeInstallRecords(_) {}
+export function claudeConnectServesProject(_) {}
 export function claudePluginCacheDir(_) {}
+// #endregion
+
+// #region Variables
+export var claudeInstallRecords /* const */
 // #endregion

@@ -1,8 +1,8 @@
-import type {ConfigProvider} from 'effect'
+import {Effect, type ConfigProvider} from 'effect'
 import {readOptionalConfig} from './_shared/optional-config.js'
 import {opencode as opencodeAdapter} from './adapters.js'
 import {type HarnessChatDeps} from '@conciv/types/harness-types'
-import {defineHarness, type HarnessChatConfig} from './_shared/contract.js'
+import {defineHarness, modelQueries, type HarnessChatConfig} from './_shared/contract.js'
 import {opencodeHistory, storagePath} from './opencode/history.js'
 import {opencodeModels} from './opencode/models.js'
 
@@ -30,8 +30,7 @@ export function opencode(provider: ConfigProvider.ConfigProvider) {
       login: 'none',
     },
     chatConfig: opencodeChatConfig,
-    models: opencodeModels,
-    defaultModel: async () => 'opencode/claude-sonnet-4-5',
+    ...modelQueries({models: opencodeModels(), defaultModel: Effect.succeed('opencode/claude-sonnet-4-5')}),
     history: opencodeHistory(dbPath),
     resume: {command: ({nativeId}) => ({bin: 'opencode', args: ['--session', nativeId]})},
   })

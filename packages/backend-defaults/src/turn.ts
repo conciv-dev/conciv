@@ -10,7 +10,13 @@ import {
   type ModelMessage,
 } from '@conciv/types/chat-message-types'
 import type {Turn, TurnHooks} from './ai.js'
-import {foldJsonlFile, historyOperations, resolveHarnessLogin, transcriptPathWithin} from '@conciv/harness'
+import {
+  resolveDefaultModel,
+  foldJsonlFile,
+  historyOperations,
+  resolveHarnessLogin,
+  transcriptPathWithin,
+} from '@conciv/harness'
 import {isEqual, once} from 'es-toolkit'
 import {
   ChatContentPartSchema,
@@ -421,14 +427,15 @@ export function turnHooks(
       const sessionId = SessionId.parse(turn.threadId)
       const usage = toTokenUsage(reported)
       if (usage === undefined) return
-      const modelId =
-        (await deps.runtime.runInCurrentUnit(deps.sessions.row(sessionId)))?.model ??
-        (await (await deps.runtime.runInCurrentUnit(deps.harnessFor(sessionId))).defaultModel?.()) ??
-        null
       await deps.runtime.runInCurrentUnit(
-        deps.sessions.recordUsage(sessionId, {
-          ...tokenUsageToSnapshot(usage, modelId ?? undefined),
-          ...(modelId === null ? {} : {modelId}),
+        Effect.gen(function* () {
+          const modelId =
+            (yield* deps.sessions.row(sessionId))?.model ??
+            (yield* resolveDefaultModel(yield* deps.harnessFor(sessionId)))
+          yield* deps.sessions.recordUsage(sessionId, {
+            ...tokenUsageToSnapshot(usage, modelId ?? undefined),
+            ...(modelId === null ? {} : {modelId}),
+          })
         }),
       )
     },

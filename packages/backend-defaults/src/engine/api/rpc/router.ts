@@ -1,3 +1,4 @@
+import {resolveHarnessCommands} from '@conciv/harness'
 import {handlerGen} from '@orpc/effect'
 import {z} from 'zod'
 import type {Maker} from '@conciv/protocol/schema/identifier'
@@ -149,11 +150,7 @@ const listCommands = Effect.fn('core.rpc.listCommands')(function* (
   const commands = harness.commands
   if (!commands) return {commands: []}
   const mcpUrl = harness.capabilities.mcp === 'http' ? engineMcpUrl(opts.origin, deps.agentToken) : undefined
-  const list = yield* Effect.tryPromise({
-    try: () => commands({cwd: deps.cwd, sessionId: opts.sessionId, mcpUrl}),
-    catch: (cause: unknown) =>
-      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.COMMAND_LIST_FAILED(causeFrom(cause)),
-  })
+  const list = yield* resolveHarnessCommands(harness, {cwd: deps.cwd, sessionId: opts.sessionId, mcpUrl})
   return {
     commands: list.map((command) => ({
       name: command.name,
