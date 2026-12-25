@@ -30,12 +30,6 @@ const OUTSIDE_AGENT = 'outside-agent'
 
 export type PermissionOutcome = 'replied' | 'foreign' | 'gone'
 
-export type PermissionAnswer = (
-  sessionId: SessionId,
-  requestId: string,
-  reply: Permission.Reply,
-) => Promise<PermissionOutcome>
-
 type CardDecision = {approvalId: string; reply: Permission.Reply}
 
 const decodeRequestId = Schema.decodeUnknownOption(Permission.Id)
@@ -228,7 +222,7 @@ export const answerPermission = Effect.fn('core.permissions.answer')(function* (
   sessionId: SessionId,
   requestId: string,
   reply: Permission.Reply,
-): Effect.fn.Return<PermissionOutcome, never, Permission.Interface> {
+): Effect.fn.Return<PermissionOutcome, EvlogError, Permission.Interface> {
   yield* Effect.annotateCurrentSpan({sessionId})
   const permission = yield* Permission.Service
   const id = decodeRequestId(requestId)
@@ -242,7 +236,7 @@ export const answerPermission = Effect.fn('core.permissions.answer')(function* (
     Effect.catch((error) =>
       error.code === permissionErrors.REQUEST_NOT_FOUND.code
         ? Effect.succeed<PermissionOutcome>('gone')
-        : Effect.die(error),
+        : Effect.fail(error),
     ),
   )
 })
@@ -269,12 +263,12 @@ export const assertOutsideAgent = Effect.fn('core.permissions.assertOutsideAgent
   })
 })
 
-export async function decidePermissionCard(
-  deps: {answer: PermissionAnswer; cancelDead: (sessionId: SessionId) => Promise<void>},
+export const decidePermissionCard = Effect.fn('core.permissions.decideCard')(function* (
+  cancelDead: (sessionId: SessionId) => Effect.Effect<void, EvlogError>,
   sessionId: SessionId,
   decision: CardDecision,
-): Promise<boolean> {
-  const outcome = await deps.answer(sessionId, decision.approvalId, decision.reply)
-  if (outcome === 'gone') await deps.cancelDead(sessionId)
+) {
+  const outcome = yield* answerPermission(sessionId, decision.approvalId, decision.reply)
+  if (outcome === 'gone') yield* cancelDead(sessionId)
   return outcome === 'replied'
-}
+})

@@ -50,10 +50,7 @@ function makeSessionScope(deps: CoreRuntimeDeps, id: SessionId): SessionScope {
         const cancelled = yield* deps.cancelCodeModeJobs(id)
         return {ok: true as const, stopped: stopped || interrupted || cancelled}
       }, Effect.uninterruptible),
-      compact: async () => {
-        await deps.runtime.runInCurrentUnit(deps.interruptIdle(id, true))
-        await deps.plane.compact(id)
-      },
+      compact: () => deps.interruptIdle(id, true).pipe(Effect.andThen(deps.plane.compact(id))),
       live: () => deps.plane.live(id),
       record: (chunks) => deps.plane.record(id, chunks),
     },

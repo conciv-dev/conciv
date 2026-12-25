@@ -5,13 +5,13 @@
 export type ChatPlane = {
   send: (_: ChatSend, _?: AbortSignal) => AsyncGenerator<ChatEvent>;
   join: (_: ChatJoin, _?: AbortSignal) => AsyncGenerator<ChatEvent>;
-  hydrate: (_: SessionId, _?: ChatHistoryWindow) => Promise<ChatHydration>;
-  history: (_: SessionId) => Promise<ChatMessage[]>;
+  hydrate: (_: SessionId, _?: ChatHistoryWindow) => Effect.Effect<ChatHydration, EvlogError>;
+  history: (_: SessionId) => Effect.Effect<ChatMessage[], EvlogError>;
   stop: (_: SessionId, _?: readonly string[]) => Effect.Effect<{
     ok: true;
     stopped: boolean;
   }, EvlogError>;
-  compact: (_: SessionId) => Promise<void>;
+  compact: (_: SessionId) => Effect.Effect<void, EvlogError>;
   clear: (_: SessionId) => Effect.Effect<void, EvlogError>;
   endRuns: (_: SessionId) => Effect.Effect<void, EvlogError>;
   endAllRuns: () => Promise<void>;
@@ -20,7 +20,7 @@ export type ChatPlane = {
   saveProgram: (_: SessionId, _: CodeModeProgram) => Promise<void>;
   storeProgram: (_: SessionId, _: CodeModeProgram) => Promise<void>;
   storeActivity: (_: SessionId, _: ChatEvent) => Promise<void>;
-  cancelDeadAsks: (_: SessionId) => Promise<void>;
+  cancelDeadAsks: (_: SessionId) => Effect.Effect<void, EvlogError>;
   driving: (_: SessionId) => boolean;
   settled: (_: SessionId) => Effect.Effect<void>;
   recordRunError: (_: SessionId, _: string, _: string) => Promise<void>;
@@ -70,7 +70,7 @@ type ChatPlaneDeps = TurnDeps & {
   uiAnswerWaitMs?: number;
   groupExitTimeoutMs?: number;
   driver: CodeDriver | null;
-  openPermissions: (_: SessionId) => Promise<ReadonlySet<string>>;
+  openPermissions: (_: SessionId) => Effect.Effect<ReadonlySet<string>>;
   tracer: Tracer$1 | undefined;
   inbox: {
     promote: (_: SessionId) => Promise<number | undefined>;
@@ -78,7 +78,7 @@ type ChatPlaneDeps = TurnDeps & {
   ids: Maker;
   codeModeJob: CodeModeJob;
   codeModeWait: CodeModeWait;
-  livePrograms: () => Promise<ReadonlySet<string>>;
+  livePrograms: () => Effect.Effect<ReadonlySet<string>>;
 };
 // #endregion
 

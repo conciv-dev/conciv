@@ -104,13 +104,7 @@ import {WIDGET_PAGE_PATH, makeWidgetPageApp} from './api/widget-page.js'
 import {makeSessionPrimitives} from './runtime/primitives.js'
 import {makeCoreRuntime} from './runtime/core-runtime.js'
 import {createPersistentPtys} from './pty/persistent-ptys.js'
-import {
-  answerPermission,
-  askForHarness,
-  assertOutsideAgent,
-  pluginInstructions,
-  currentToolDomain,
-} from './runtime/permission-cards.js'
+import {askForHarness, assertOutsideAgent, pluginInstructions, currentToolDomain} from './runtime/permission-cards.js'
 import {followPermissionRows} from './runtime/permission-rows.js'
 import {makePluginRuntime, type PluginRuntime} from './runtime/plugin-runtime.js'
 import {devServerAddress} from '../core/tab/dev-server.js'
@@ -317,8 +311,8 @@ async function availableHarnesses(
 
 function sessionPort(rows: RowScope, hooks: Pick<SessionPort, 'onRunStart' | 'onRunEnd' | 'publish'>): SessionPort {
   return {
-    row: async (sessionId) => {
-      const row = await rows.run(rowById(rows, sessionId))
+    row: Effect.fn('core.sessions.readTurnRow')(function* (sessionId: SessionId) {
+      const row = yield* rowById(rows, sessionId)
       return row === null
         ? null
         : {
@@ -329,7 +323,7 @@ function sessionPort(rows: RowScope, hooks: Pick<SessionPort, 'onRunStart' | 'on
             harnessKind: row.harnessKind,
             deletedAt: row.deletedAt,
           }
-    },
+    }),
     ensure: (sessionId) => rows.run(ensureRow(rows, sessionId)),
     recordNativeId: (sessionId, harnessId, nativeId) =>
       recordNativeId(rows, {sessionId, harnessKind: harnessId, nativeId}),
@@ -899,30 +893,41 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       ),
     {getCacheKey: (tool) => `${tool.name}\u0000${tool.error.code ?? ''}`},
   )
-  const withPluginTools = async (sessionId: SessionId, capabilities: CodeCapability[]): Promise<CodeCapability[]> =>
-    toolDomainCapabilities(
+  const withPluginTools = Effect.fn('core.sessions.withPluginTools')(function* (
+    sessionId: SessionId,
+    capabilities: CodeCapability[],
+  ) {
+    return toolDomainCapabilities(
       capabilities,
-      await pluginHost.runUnit('tools.list', currentToolDomain(sessionId)),
+      yield* currentToolDomain(sessionId).pipe(Effect.provide(pluginContext)),
       () => currentToolDomain(sessionId),
       (effect, signal) => pluginHost.runUnitExit('tool.call', effect, {signal}),
       reportToolCollision,
     )
+  })
 
   const offeredCapabilities = (sessionId: SessionId): CodeCapability[] =>
     assistCapabilities(concivSandboxTools(makeToolCtx(sessionId)))
   const codeModeCapabilities = (sessionId: SessionId): Promise<CodeCapability[]> =>
-    withPluginTools(sessionId, offeredCapabilities(sessionId))
-  const sessionTools = async (sessionId: SessionId): Promise<ChatTool[]> => {
+    pluginHost.runInCurrentUnit(withPluginTools(sessionId, offeredCapabilities(sessionId)))
+  const sessionTools = Effect.fn('core.sessions.tools')(function* (
+    sessionId: SessionId,
+  ): Effect.fn.Return<ChatTool[], EvlogError> {
     const offered = offeredCapabilities(sessionId)
-    const given = await withPluginTools(sessionId, offered)
-    return differenceBy(given, offered, (capability) => capability.name).map(({name, description}) => ({
-      name,
-      description,
-    }))
-  }
-  const sessionToolNames = async (sessionId: SessionId): Promise<ReadonlySet<string>> =>
-    new Set([...(await sessionTools(sessionId)).map((tool) => tool.name), ...concivSandboxToolNames()])
-
+    const given = yield* withPluginTools(sessionId, offered)
+    return yield* Effect.try({
+      try: () =>
+        differenceBy(given, offered, (capability) => capability.name).map(({name, description}) => ({
+          name,
+          description,
+        })),
+      catch: (cause) => engineErrors.TOOL_LIST_FAILED(causeFrom(cause)),
+    })
+  })
+  const sessionToolNames = (sessionId: SessionId) =>
+    sessionTools(sessionId).pipe(
+      Effect.map((tools) => new Set([...tools.map((tool) => tool.name), ...concivSandboxToolNames()])),
+    )
   const hub = appEnv.hub
   const driver = await inSpan(tracer, 'Engine.loadIsolateDriver', {}, async () => loadIsolateDriver(pluginHost))
   const askPermission = async (
@@ -957,7 +962,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
       cwd: opts.cwd,
-      harnessFor: (sessionId) => rows.run(harnessFor(sessionId)),
+      harnessFor,
       harnessEnv: opts.harnessEnv ?? (() => appEnv.env),
       systemPrompt: {
         systemPromptFile: opts.systemPromptFile,
@@ -985,17 +990,15 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       driver,
       askPermission,
       openPermissions: (sessionId) =>
-        pluginHost.runUnit(
-          'permission.list',
-          Permission.Service.use((permission) => permission.forSession(SessionSchema.Id.make(sessionId))).pipe(
-            Effect.map((requests) => new Set<string>(requests.map((request) => request.id))),
-          ),
+        Permission.Service.use((permission) => permission.forSession(SessionSchema.Id.make(sessionId))).pipe(
+          Effect.map((requests) => new Set<string>(requests.map((request) => request.id))),
+          Effect.provide(pluginContext),
         ),
       tracer,
       ids: opts.ids,
       codeModeJob,
       codeModeWait,
-      livePrograms: () => pluginHost.runUnit('codemode.programs', liveProgramJobs(programs)),
+      livePrograms: () => liveProgramJobs(programs),
       inbox: {
         promote: (sessionId) =>
           pluginHost.runUnit(
@@ -1142,8 +1145,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     admitOutside,
     hub,
     assist: (sessionId) => concivSandboxTools(makeToolCtx(sessionId)),
-    answerPermission: (sessionId, requestId, reply) =>
-      pluginHost.runUnit('permission.answer', answerPermission(sessionId, requestId, reply)),
     auth: makeAuthRouter({
       codes: makeCodeStore({now: Date.now, runtime: pluginHost, announce: opts.announce ?? printBanner}),
       trust,

@@ -40,12 +40,12 @@ export type SessionRow = {
 }
 
 export type SessionPort = {
-  row: (sessionId: SessionId) => Promise<SessionRow | null>
+  row: (sessionId: SessionId) => Effect.Effect<SessionRow | null, EvlogError>
   ensure: (sessionId: SessionId) => Promise<void>
   recordNativeId: (sessionId: SessionId, harnessId: string, nativeId: HarnessSessionId) => Promise<void>
   recordUsage: (sessionId: SessionId, usage: UsageSnapshot) => Promise<void>
   recordContextTokens: (sessionId: SessionId, contextTokens: number) => Promise<void>
-  recordActivity: (sessionId: SessionId, title: string, at: number) => Promise<void>
+  recordActivity: (sessionId: SessionId, title: string, at: number) => Effect.Effect<void, EvlogError>
   onRunStart: (sessionId: SessionId) => Promise<void>
   onRunEnd: (sessionId: SessionId, run: RunLifecycle) => Promise<void>
   publish: (sessionId: SessionId, chunk: ChatEvent) => void
@@ -70,11 +70,11 @@ type PromptFile = NonNullable<SessionPrompt['prompt']['files']>[number]
 
 export type TurnDeps = {
   cwd: string
-  harnessFor: (sessionId: SessionId) => Promise<HarnessAdapter>
+  harnessFor: (sessionId: SessionId) => Effect.Effect<HarnessAdapter, EvlogError>
   harnessEnv: (sessionId?: SessionId) => NodeJS.ProcessEnv
   systemPrompt: SystemPromptSources
   sessions: SessionPort
-  toolNames: (sessionId: SessionId) => Promise<ReadonlySet<string>>
+  toolNames: (sessionId: SessionId) => Effect.Effect<ReadonlySet<string>, EvlogError>
   capabilities: (sessionId: SessionId) => Promise<CodeCapability[]>
   prompt: (event: SessionPrompt, signal: AbortSignal) => Promise<SessionPrompt>
   promptHooked: () => Promise<boolean>
@@ -259,9 +259,9 @@ export function firstUserTitle(messages: readonly ModelMessage[]): string {
 }
 
 async function countContextTokens(deps: TurnDeps, sessionId: SessionId): Promise<number | undefined> {
-  const harness = await deps.harnessFor(sessionId)
+  const harness = await deps.runtime.runInCurrentUnit(deps.harnessFor(sessionId))
   const history = harness.history
-  const row = await deps.sessions.row(sessionId)
+  const row = await deps.runtime.runInCurrentUnit(deps.sessions.row(sessionId))
   const nativeId = row?.harnessKind === harness.id ? row.nativeId : null
   if (!history?.contextTokens || !history.transcriptPath || nativeId === null) return undefined
   const lineTokens = history.contextTokens
@@ -275,10 +275,13 @@ async function recordContext(deps: TurnDeps, sessionId: SessionId): Promise<void
   if (contextTokens !== undefined) await deps.sessions.recordContextTokens(sessionId, contextTokens)
 }
 
-export async function sessionDeleted(sessions: SessionPort, sessionId: SessionId): Promise<boolean> {
-  const row = await sessions.row(sessionId)
+export const sessionDeleted = Effect.fn('core.sessions.deleted')(function* (
+  sessions: SessionPort,
+  sessionId: SessionId,
+) {
+  const row = yield* sessions.row(sessionId)
   return row !== null && row.deletedAt !== null
-}
+})
 
 export function deletedSessionError(sessionId: SessionId): EvlogError {
   return sessionErrors.DELETED({sessionId, internal: {sessionId}})
@@ -305,21 +308,24 @@ export function turnHooks(
   return {
     admit: async (turn) => {
       const sessionId = SessionId.parse(turn.threadId)
-      if (await sessionDeleted(deps.sessions, sessionId)) throw deletedSessionError(sessionId)
+      if (await deps.runtime.runInCurrentUnit(sessionDeleted(deps.sessions, sessionId)))
+        throw deletedSessionError(sessionId)
       await deps.sessions.ensure(sessionId)
     },
     plan: async (turn, runSignal) => {
       const sessionId = SessionId.parse(turn.threadId)
-      const harness = await deps.harnessFor(sessionId)
+      const harness = await deps.runtime.runInCurrentUnit(deps.harnessFor(sessionId))
       await refuseLoggedOut(harness, runSignal, deps.runtime)
       const systemText = await buildSystemText(deps.systemPrompt, harness.capabilities.systemPrompt, deps.runtime)
-      const row = await deps.sessions.row(sessionId)
+      const row = await deps.runtime.runInCurrentUnit(deps.sessions.row(sessionId))
       const own = ownRow(harness, row)
       const model = own?.model ?? null
       const resumeSessionId = await resumableToken(deps, harness, row)
       const reset: InstructionReset = turn.kind === 'compact' || resumeSessionId === null ? 'reset' : 'keep'
       const instructions = Promise.withResolvers<PluginInstructions>()
-      const normalizer = once(async () => toolNameNormalizer(await deps.toolNames(sessionId)))
+      const normalizer = once(async () =>
+        toolNameNormalizer(await deps.runtime.runInCurrentUnit(deps.toolNames(sessionId))),
+      )
       const toolSet = async () =>
         chatToolSet(
           await deps.capabilities(sessionId),
@@ -371,7 +377,7 @@ export function turnHooks(
         tools: toolSet,
         setup: async () => {
           await deps.sessions.onRunStart(sessionId)
-          await context.transcripts.sync(sessionId)
+          await deps.runtime.runInCurrentUnit(context.transcripts.sync(sessionId))
           const {inventory} = await toolSet()
           await normalizer()
           instructions.resolve(deps.pluginInstructions(sessionId, reset, inventory))
@@ -418,8 +424,8 @@ export function turnHooks(
       const usage = toTokenUsage(reported)
       if (usage === undefined) return
       const modelId =
-        (await deps.sessions.row(sessionId))?.model ??
-        (await (await deps.harnessFor(sessionId)).defaultModel?.()) ??
+        (await deps.runtime.runInCurrentUnit(deps.sessions.row(sessionId)))?.model ??
+        (await (await deps.runtime.runInCurrentUnit(deps.harnessFor(sessionId))).defaultModel?.()) ??
         null
       await deps.sessions.recordUsage(sessionId, {
         ...tokenUsageToSnapshot(usage, modelId ?? undefined),
@@ -430,7 +436,7 @@ export function turnHooks(
       deps.sessions.publish(SessionId.parse(turn.threadId), sessionRunEvent.create({runId: turn.runId})),
     end: async (turn, run) => {
       const sessionId = SessionId.parse(turn.threadId)
-      await context.transcripts.settle(sessionId)
+      await deps.runtime.runInCurrentUnit(context.transcripts.settle(sessionId))
       await recordContext(deps, sessionId)
       await deps.sessions.onRunEnd(sessionId, run)
     },

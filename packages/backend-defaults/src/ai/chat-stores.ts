@@ -69,7 +69,7 @@ const metadataAt = (namespace: string, key: string) =>
 
 type StoreOptions = {
   readHarness: (threadId: string) => Promise<string>
-  saved?: (threadId: string, messages: readonly ModelMessage[], at: number) => Promise<void>
+  saved?: (threadId: string, messages: readonly ModelMessage[], at: number) => Effect.Effect<void>
 }
 
 function newestAt(createdAts: readonly {createdAt: unknown}[]): number {
@@ -97,16 +97,17 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
     const row = rows[0]
     return row === undefined ? null : mapRun(row)
   }
-  async function wholeThread(threadId: string): Promise<ModelMessage[]> {
-    const rows = await run(
-      db
-        .select({messageJson: chatMessages.messageJson})
-        .from(chatMessages)
-        .where(eq(chatMessages.threadId, threadId))
-        .orderBy(asc(chatMessages.position)),
-    )
+  const historyFailed = (cause: unknown) =>
+    engineErrors.CHAT_HISTORY_FAILED({step: 'load chat history', ...causeFrom(cause)})
+  const wholeThread = Effect.fn('ChatServer.wholeThread')(function* (threadId: string) {
+    const rows = yield* db
+      .select({messageJson: chatMessages.messageJson})
+      .from(chatMessages)
+      .where(eq(chatMessages.threadId, threadId))
+      .orderBy(asc(chatMessages.position))
+      .pipe(Effect.mapError(historyFailed))
     return rows.map((row) => row.messageJson)
-  }
+  })
   async function windowEnd(threadId: string, before: string | undefined): Promise<number | null> {
     if (before === undefined) {
       const newest = await run(
@@ -168,7 +169,7 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
   function loadThread(threadId: string): Promise<ModelMessage[]>
   function loadThread(threadId: string, window: ThreadWindow): Promise<ModelMessage[] | MessagePage>
   function loadThread(threadId: string, window?: ThreadWindow): Promise<ModelMessage[] | MessagePage> {
-    if (window?.limit === undefined) return wholeThread(threadId)
+    if (window?.limit === undefined) return run(wholeThread(threadId))
     return threadWindow(threadId, window.limit, window.before)
   }
   async function loadMessage(threadId: string, messageId: string): Promise<ModelMessage | null> {
@@ -181,31 +182,61 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
     )
     return rows[0]?.messageJson ?? null
   }
+  const persistThread = Effect.fn('ChatServer.persistThread')(function* (threadId: string, messages: ModelMessage[]) {
+    const changed = yield* db
+      .transaction((tx) =>
+        Effect.gen(function* () {
+          const tombstone = yield* tx
+            .select({id: sessions.id})
+            .from(sessions)
+            .where(and(eq(sessions.id, threadId), isNotNull(sessions.deletedAt)))
+          if (tombstone.length > 0) return null
+          const dropped = yield* tx
+            .delete(chatMessages)
+            .where(and(eq(chatMessages.threadId, threadId), gte(chatMessages.position, messages.length)))
+          const written = yield* tx.all<{createdAt: unknown}>(
+            sql`INSERT INTO ${chatMessages} (thread_id, position, message_id, role, message_json) SELECT ${threadId}, CAST(key AS INTEGER), json_extract(value, '$.id'), json_extract(value, '$.role'), value FROM json_each(${JSON.stringify(messages)}) WHERE true ON CONFLICT (thread_id, position) DO UPDATE SET message_id = excluded.message_id, role = excluded.role, message_json = excluded.message_json WHERE message_json IS NOT excluded.message_json RETURNING json_extract(message_json, '$.createdAt') AS createdAt`,
+          )
+          return Number(dropped.changes) > 0 || written.length > 0 ? written : null
+        }),
+      )
+      .pipe(Effect.mapError((cause) => engineErrors.TRANSCRIPT_WRITE_FAILED(causeFrom(cause))))
+    if (changed !== null && opts.saved) yield* opts.saved(threadId, messages, newestAt(changed))
+  }, Effect.uninterruptible)
+
+  const read = Effect.fn('Transcript.readMetadata')(function* (namespace: string, key: string) {
+    const rows = yield* db
+      .select({valueJson: chatMetadata.valueJson})
+      .from(chatMetadata)
+      .where(metadataAt(namespace, key))
+      .pipe(Effect.mapError(historyFailed))
+    return rows[0]?.valueJson ?? null
+  })
+  const write = Effect.fn('Transcript.writeMetadata')(function* (namespace: string, key: string, value: unknown) {
+    const failed = (cause: unknown) => engineErrors.TRANSCRIPT_WRITE_FAILED(causeFrom(cause))
+    if (value === null || value === undefined) return yield* Effect.fail(failed(value))
+    yield* db
+      .insert(chatMetadata)
+      .values({namespace, key, valueJson: value})
+      .onConflictDoUpdate({target: [chatMetadata.namespace, chatMetadata.key], set: {valueJson: value}})
+      .pipe(Effect.mapError(failed))
+  })
+  const runsForThread = Effect.fn('ChatServer.runsForThread')(function* (threadId: string) {
+    const rows = yield* db
+      .select()
+      .from(chatRuns)
+      .where(eq(chatRuns.threadId, threadId))
+      .orderBy(asc(chatRuns.startedAt))
+      .pipe(Effect.mapError(historyFailed))
+    return yield* Effect.try({try: () => rows.map(mapRun), catch: historyFailed})
+  })
   return {
     messages: {
       loadThread,
       loadMessage,
-      saveThread: async (threadId, messages) => {
-        const changed = await run(
-          db.transaction((tx) =>
-            Effect.gen(function* () {
-              const tombstone = yield* tx
-                .select({id: sessions.id})
-                .from(sessions)
-                .where(and(eq(sessions.id, threadId), isNotNull(sessions.deletedAt)))
-              if (tombstone.length > 0) return null
-              const dropped = yield* tx
-                .delete(chatMessages)
-                .where(and(eq(chatMessages.threadId, threadId), gte(chatMessages.position, messages.length)))
-              const written = yield* tx.all<{createdAt: unknown}>(
-                sql`INSERT INTO ${chatMessages} (thread_id, position, message_id, role, message_json) SELECT ${threadId}, CAST(key AS INTEGER), json_extract(value, '$.id'), json_extract(value, '$.role'), value FROM json_each(${JSON.stringify(messages)}) WHERE true ON CONFLICT (thread_id, position) DO UPDATE SET message_id = excluded.message_id, role = excluded.role, message_json = excluded.message_json WHERE message_json IS NOT excluded.message_json RETURNING json_extract(message_json, '$.createdAt') AS createdAt`,
-              )
-              return Number(dropped.changes) > 0 || written.length > 0 ? written : null
-            }),
-          ),
-        )
-        if (changed !== null) await opts.saved?.(threadId, messages, newestAt(changed))
-      },
+      persistThread,
+      wholeThread,
+      saveThread: (threadId, messages) => run(persistThread(threadId, messages)),
     },
     runs: {
       get,
@@ -235,12 +266,8 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
       },
       findActiveRun: (threadId) => run(activeRun(threadId)),
       activeRun,
-      listByThread: async (threadId) => {
-        const rows = await run(
-          db.select().from(chatRuns).where(eq(chatRuns.threadId, threadId)).orderBy(asc(chatRuns.startedAt)),
-        )
-        return rows.map(mapRun)
-      },
+      runsForThread,
+      listByThread: (threadId) => run(runsForThread(threadId)),
       known: async (runId) =>
         (await run(db.select().from(chatRuns).where(eq(chatRuns.runId, runId)).get())) !== undefined,
       listRunning: async () => {
@@ -275,7 +302,7 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
         return rows.map((row) => row.recordJson)
       },
       saveActivities: async (threadId, records) => {
-        const thread = await wholeThread(threadId)
+        const thread = await run(wholeThread(threadId))
         await run(
           db.transaction((tx) =>
             Effect.gen(function* () {
@@ -302,21 +329,10 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
       },
     },
     metadata: {
-      get: async (namespace, key) => {
-        const rows = await run(
-          db.select({valueJson: chatMetadata.valueJson}).from(chatMetadata).where(metadataAt(namespace, key)),
-        )
-        return rows[0]?.valueJson ?? null
-      },
-      set: async (namespace, key, value) => {
-        if (value === null || value === undefined) throw new TypeError(`cannot store ${String(value)} at ${key}`)
-        await run(
-          db
-            .insert(chatMetadata)
-            .values({namespace, key, valueJson: value})
-            .onConflictDoUpdate({target: [chatMetadata.namespace, chatMetadata.key], set: {valueJson: value}}),
-        )
-      },
+      read,
+      write,
+      get: (namespace, key) => run(read(namespace, key)),
+      set: (namespace, key, value) => run(write(namespace, key, value)),
       delete: async (namespace, key) => {
         await run(db.delete(chatMetadata).where(metadataAt(namespace, key)))
       },

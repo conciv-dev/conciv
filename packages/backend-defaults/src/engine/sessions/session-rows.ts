@@ -503,17 +503,21 @@ export async function anonymousExternalRow(scope: RowScope): Promise<SessionId> 
   return mintExternalRow(scope)
 }
 
-export async function recordActivity(store: RowStore, sessionId: SessionId, title: string, at: number): Promise<void> {
-  await store.run(
-    store.db
-      .update(sessions)
-      .set({
-        updatedAt: sql`max(${sessions.updatedAt}, ${at})`,
-        title: sql`coalesce(${sessions.title}, iif(${sessions.origin} = 'chat', ${title === '' ? null : title}, null))`,
-      })
-      .where(and(eq(sessions.id, sessionId), isNull(sessions.deletedAt))),
-  )
-}
+export const recordActivity = Effect.fn('core.sessions.recordActivity')(function* (
+  store: RowStore,
+  sessionId: SessionId,
+  title: string,
+  at: number,
+) {
+  yield* store.db
+    .update(sessions)
+    .set({
+      updatedAt: sql`max(${sessions.updatedAt}, ${at})`,
+      title: sql`coalesce(${sessions.title}, iif(${sessions.origin} = 'chat', ${title === '' ? null : title}, null))`,
+    })
+    .where(and(eq(sessions.id, sessionId), isNull(sessions.deletedAt)))
+    .pipe(Effect.mapError((cause) => engineErrors.SESSION_METADATA_FAILED(causeFrom(cause))))
+})
 
 type HarnessSwitch = {sessionId: SessionId; harnessKind: string; model: string | null}
 

@@ -17,13 +17,13 @@ export type SessionAsks = {
 }
 
 export type SessionHistory = {
-  messages: () => Promise<ChatMessage[]>
-  hydrate: (window?: ChatHistoryWindow) => Promise<ChatHydration>
+  messages: () => Effect.Effect<ChatMessage[], EvlogError>
+  hydrate: (window?: ChatHistoryWindow) => Effect.Effect<ChatHydration, EvlogError>
 }
 
 export type SessionRun = {
   stop: (runIds?: readonly string[]) => Effect.Effect<{ok: true; stopped: boolean}, EvlogError>
-  compact: () => Promise<void>
+  compact: () => Effect.Effect<void, EvlogError>
   live: () => Effect.Effect<boolean, EvlogError>
   record: (chunks: readonly ChatEvent[]) => Promise<void>
 }

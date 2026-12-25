@@ -140,16 +140,9 @@ const loadSavedPage = Effect.fn('core.sessions.loadSavedPage')(function* (
   {row, options}: {row: SessionRecord | null; options: TranscriptTailOptions},
 ) {
   if (row === null) return null
-  const {messages, page} = yield* Effect.tryPromise({
-    try: () =>
-      chat.plane.hydrate(row.id, {
-        limit: options.limit,
-        ...(options.before === null ? {} : {before: options.before}),
-      }),
-    catch: (cause: unknown) =>
-      EvlogError.isEvlogError(cause) && cause.code
-        ? cause
-        : engineErrors.CHAT_HISTORY_FAILED({step: 'load the saved transcript', ...causeFrom(cause)}),
+  const {messages, page} = yield* chat.plane.hydrate(row.id, {
+    limit: options.limit,
+    ...(options.before === null ? {} : {before: options.before}),
   })
   return {messages, earlier: page?.truncated ? page.cursor : null}
 })
@@ -488,11 +481,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
         const row = yield* rowById(scope, input.sessionId)
         if (row === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
         if (row.deletedAt !== null) return yield* Effect.fail(deletedSessionError(input.sessionId))
-        yield* Effect.tryPromise({
-          try: () => deps.runtime.forSession(input.sessionId).run.compact(),
-          catch: (cause: unknown) =>
-            EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.COMPACTION_FAILED(causeFrom(cause)),
-        })
+        yield* deps.runtime.forSession(input.sessionId).run.compact()
         return {ok: true as const}
       }),
     ),

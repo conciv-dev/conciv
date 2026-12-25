@@ -101,14 +101,9 @@ function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, Engin
     ),
     hydrate: os.chat.hydrate.handler(
       handlerGen(function* ({input}) {
-        return yield* Effect.tryPromise({
-          try: () =>
-            deps.runtime.forSession(input.sessionId).history.hydrate({limit: input.limit, before: input.before}),
-          catch: (cause: unknown) =>
-            EvlogError.isEvlogError(cause) && cause.code
-              ? cause
-              : engineErrors.CHAT_HISTORY_FAILED({step: 'load chat history', ...causeFrom(cause)}),
-        })
+        return yield* deps.runtime
+          .forSession(input.sessionId)
+          .history.hydrate({limit: input.limit, before: input.before})
       }),
     ),
     stop: os.chat.stop.handler(
@@ -119,21 +114,7 @@ function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, Engin
     ),
     permissionDecision: os.chat.permissionDecision.handler(
       handlerGen(function* ({input}) {
-        const decided = yield* Effect.tryPromise({
-          try: () =>
-            decidePermissionCard(
-              {
-                answer: deps.answerPermission,
-                cancelDead: (sessionId) => deps.chat.plane.cancelDeadAsks(sessionId),
-              },
-              input.sessionId,
-              input,
-            ),
-          catch: (cause: unknown) =>
-            EvlogError.isEvlogError(cause) && cause.code
-              ? cause
-              : engineErrors.PERMISSION_DECISION_FAILED(causeFrom(cause)),
-        })
+        const decided = yield* decidePermissionCard(deps.chat.plane.cancelDeadAsks, input.sessionId, input)
         if (!decided) return yield* Effect.fail(engineErrors.UNKNOWN_REQUEST())
         return {ok: true as const}
       }),
@@ -690,11 +671,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       tools: os.meta.tools.handler(
         handlerGen(function* ({input}) {
           return {
-            tools: yield* Effect.tryPromise({
-              try: () => deps.tools(input.sessionId),
-              catch: (cause: unknown) =>
-                EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.TOOL_LIST_FAILED(causeFrom(cause)),
-            }),
+            tools: yield* deps.tools(input.sessionId),
           }
         }),
       ),

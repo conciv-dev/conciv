@@ -1253,6 +1253,12 @@ export declare const engineErrorEntries: {
     readonly why: 'The harness history provider could not read the native thread';
     readonly fix: 'Check harness credentials and transcript access';
   };
+  readonly TRANSCRIPT_WRITE_FAILED: {
+    readonly status: 500;
+    readonly message: 'The transcript could not be saved';
+    readonly why: 'The store rejected the imported messages or their position marker';
+    readonly fix: 'Check the message store schema and free disk space';
+  };
   readonly CHAT_HISTORY_FAILED: {
     readonly status: 500;
     readonly message: ({ step }: {
@@ -1856,6 +1862,12 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     }) => string;
     readonly why: 'The harness history provider could not read the native thread';
     readonly fix: 'Check harness credentials and transcript access';
+  };
+  readonly TRANSCRIPT_WRITE_FAILED: {
+    readonly status: 500;
+    readonly message: 'The transcript could not be saved';
+    readonly why: 'The store rejected the imported messages or their position marker';
+    readonly fix: 'Check the message store schema and free disk space';
   };
   readonly CHAT_HISTORY_FAILED: {
     readonly status: 500;

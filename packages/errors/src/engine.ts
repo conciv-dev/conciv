@@ -91,6 +91,12 @@ export const engineErrorEntries = {
     why: 'The harness history provider could not read the native thread',
     fix: 'Check harness credentials and transcript access',
   },
+  TRANSCRIPT_WRITE_FAILED: {
+    status: 500,
+    message: 'The transcript could not be saved',
+    why: 'The store rejected the imported messages or their position marker',
+    fix: 'Check the message store schema and free disk space',
+  },
   CHAT_HISTORY_FAILED: {
     status: 500,
     message: ({step}: {step: string}) => `the engine could not ${step}`,

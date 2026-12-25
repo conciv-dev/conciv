@@ -56,7 +56,6 @@ import type {
   Tool,
 } from '@conciv/backend-app-api'
 import type {FileSystem, SessionInbox, SkillInstructions} from '../../../index.js'
-import type {PermissionAnswer} from '../../runtime/permission-cards.js'
 import type * as EventFeed from '../../event-feed.js'
 import type {PersistentPtys} from '../../pty/persistent-ptys.js'
 import type {EngineRuntime} from '../../lib/logging.js'
@@ -119,7 +118,7 @@ export type ChatContext = {
 
 export type RpcDeps = {
   chat: ChatContext
-  tools: (sessionId: SessionId) => Promise<ChatTool[]>
+  tools: (sessionId: SessionId) => Effect.Effect<ChatTool[], EvlogError>
   runtime: CoreRuntime
   allowedOrigins: ReadonlySet<string>
   auth: AuthRouter
@@ -136,7 +135,6 @@ export type RpcDeps = {
   project: ProjectDeps
   pluginHost: PluginHost
   eventHeartbeatIntervalMs?: number
-  answerPermission: PermissionAnswer
   ptys: PersistentPtys
 }
 

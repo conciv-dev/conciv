@@ -298,13 +298,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
                 payload: {},
                 delivery: undefined,
               }
-              return Effect.tryPromise({
-                try: () => started().runtime.forSession(input.sessionId).run.compact(),
-                catch: (cause: unknown) =>
-                  EvlogError.isEvlogError(cause) && cause.code
-                    ? cause
-                    : engineErrors.COMPACTION_FAILED(causeFrom(cause)),
-              }).pipe(Effect.as(compaction))
+              return started().runtime.forSession(input.sessionId).run.compact().pipe(Effect.as(compaction))
             }),
           ),
         synthetic,

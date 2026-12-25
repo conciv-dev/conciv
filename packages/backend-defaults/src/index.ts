@@ -37,7 +37,7 @@ import type * as CodeModeCatalog from './core/codemode/catalog.js'
 import {clearThread, runningThreadIds} from './stores.js'
 import {createTranscriptImporter, messageHarnesses, normalizedMessages, toolNameNormalizer} from './transcript.js'
 import {deletedSessionError, firstUserTitle, sessionDeleted, turnHooks, type TurnDeps} from './turn.js'
-import {aiErrors} from '@conciv/errors'
+import {aiErrors, engineErrors, causeFrom} from '@conciv/errors'
 import type {CodeModeJob, CodeModeWait, ProgramSink} from './code-mode-job.js'
 import {withLostPrograms} from './codemode/program.js'
 import {deadRows, withRows} from './engine/runtime/permission-rows.js'
@@ -66,13 +66,13 @@ type ChatPlaneDeps = TurnDeps & {
   uiAnswerWaitMs?: number
   groupExitTimeoutMs?: number
   driver: CodeDriver | null
-  openPermissions: (sessionId: SessionId) => Promise<ReadonlySet<string>>
+  openPermissions: (sessionId: SessionId) => Effect.Effect<ReadonlySet<string>>
   tracer: Tracer | undefined
   inbox: {promote: (sessionId: SessionId) => Promise<number | undefined>}
   ids: Maker
   codeModeJob: CodeModeJob
   codeModeWait: CodeModeWait
-  livePrograms: () => Promise<ReadonlySet<string>>
+  livePrograms: () => Effect.Effect<ReadonlySet<string>>
 }
 
 export type CodeTool = {
@@ -99,10 +99,10 @@ export type CodeRunner = {
 export type ChatPlane = {
   send: (request: ChatSend, signal?: AbortSignal) => AsyncGenerator<ChatEvent>
   join: (request: ChatJoin, signal?: AbortSignal) => AsyncGenerator<ChatEvent>
-  hydrate: (sessionId: SessionId, window?: ChatHistoryWindow) => Promise<ChatHydration>
-  history: (sessionId: SessionId) => Promise<ChatMessage[]>
+  hydrate: (sessionId: SessionId, window?: ChatHistoryWindow) => Effect.Effect<ChatHydration, EvlogError>
+  history: (sessionId: SessionId) => Effect.Effect<ChatMessage[], EvlogError>
   stop: (sessionId: SessionId, runIds?: readonly string[]) => Effect.Effect<{ok: true; stopped: boolean}, EvlogError>
-  compact: (sessionId: SessionId) => Promise<void>
+  compact: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
   clear: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
   endRuns: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
   endAllRuns: () => Promise<void>
@@ -111,7 +111,7 @@ export type ChatPlane = {
   saveProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
   storeProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
   storeActivity: (sessionId: SessionId, chunk: ChatEvent) => Promise<void>
-  cancelDeadAsks: (sessionId: SessionId) => Promise<void>
+  cancelDeadAsks: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
   driving: (sessionId: SessionId) => boolean
   settled: (sessionId: SessionId) => Effect.Effect<void>
   recordRunError: (sessionId: SessionId, runId: string, message: string) => Promise<void>
@@ -125,32 +125,30 @@ export type ChatPlane = {
 
 export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
   const stores = drizzleChatStores(deps.store, {
-    readHarness: async (threadId) => (await deps.harnessFor(SessionId.parse(threadId))).id,
-    saved: async (threadId, messages, at) => {
-      if (!isSessionId(threadId)) return
-      try {
-        await deps.sessions.recordActivity(threadId, firstUserTitle(messages), at)
-      } catch (error) {
-        await deps.runtime.runUnit(
-          'session.activity',
-          Log.error('[conciv] recording the activity of a session failed', {sessionId: threadId, cause: error}),
-        )
-      }
-    },
+    readHarness: async (threadId) =>
+      (await deps.runtime.runInCurrentUnit(deps.harnessFor(SessionId.parse(threadId)))).id,
+    saved: (threadId, messages, at) =>
+      !isSessionId(threadId)
+        ? Effect.void
+        : deps.sessions
+            .recordActivity(threadId, firstUserTitle(messages), at)
+            .pipe(
+              Effect.catch((cause) =>
+                Log.error('[conciv] recording the activity of a session failed', {sessionId: threadId, cause}),
+              ),
+            ),
   })
   const ui = createUiChannel({callWaitMs: deps.uiCallWaitMs, answerWaitMs: deps.uiAnswerWaitMs, runtime: deps.runtime})
   const transcripts = createTranscriptImporter({
     harnessFor: deps.harnessFor,
     stores,
     toolNames: deps.toolNames,
-    runtime: deps.runtime,
-    tracer: deps.tracer,
-    native: async (sessionId) => {
-      const row = await deps.sessions.row(sessionId)
+    native: Effect.fn('Transcript.native')(function* (sessionId: SessionId) {
+      const row = yield* deps.sessions.row(sessionId)
       return row === null || row.nativeId === null
         ? null
         : {nativeId: row.nativeId, cwd: row.cwd, harnessKind: row.harnessKind}
-    },
+    }),
   })
   const server = await createChatServer({
     stores,
@@ -168,42 +166,46 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     codeModeWait: deps.codeModeWait,
   })
 
-  const cancelDead = async (
+  const cancelDead = Effect.fn('ChatPlane.cancelDead')(function* (
     sessionId: SessionId,
     open: ReadonlySet<string>,
     messages: readonly ChatMessage[],
-  ): Promise<ChatEvent[]> => {
+  ) {
     const dead = deadRows(open, messages)
     for (const chunk of dead) {
       deps.sessions.publish(sessionId, chunk)
-      await server.storeActivity(sessionId, chunk)
+      yield* Effect.tryPromise({
+        try: () => server.storeActivity(sessionId, chunk),
+        catch: (cause) => engineErrors.PERMISSION_DECISION_FAILED(causeFrom(cause)),
+      })
     }
     return dead
-  }
-
-  const hydrate = (sessionId: SessionId, window?: ChatHistoryWindow): Promise<ChatHydration> =>
-    inSpan(deps.tracer, 'ChatPlane.hydrate', {'conciv.session.id': sessionId}, () => hydrateSession(sessionId, window))
-
-  const hydrateSession = async (sessionId: SessionId, window?: ChatHistoryWindow): Promise<ChatHydration> => {
-    if ((await stores.runs.findActiveRun(sessionId)) === null) {
-      await deps.runtime.runInCurrentUnit(server.settled(sessionId))
-      if (window?.before === undefined && !(await sessionDeleted(deps.sessions, sessionId)))
-        await transcripts.sync(sessionId)
+  })
+  const hydrate = Effect.fn('ChatPlane.hydrate')(function* (
+    sessionId: SessionId,
+    window?: ChatHistoryWindow,
+  ): Effect.fn.Return<ChatHydration, EvlogError> {
+    yield* Effect.annotateCurrentSpan({'conciv.session.id': sessionId})
+    if ((yield* stores.runs.activeRun(sessionId)) === null) {
+      yield* server.settled(sessionId)
+      if (window?.before === undefined && !(yield* sessionDeleted(deps.sessions, sessionId)))
+        yield* transcripts.sync(sessionId)
     }
-    const open = await deps.openPermissions(sessionId)
-    const thread = await server.hydrate(sessionId, window)
+    const open = yield* deps.openPermissions(sessionId)
+    const thread = yield* server.hydrate(sessionId, window)
     const shown = withLostPrograms(
-      normalizedMessages(thread.messages, toolNameNormalizer(await deps.toolNames(sessionId))),
-      await deps.livePrograms(),
+      normalizedMessages(thread.messages, toolNameNormalizer(yield* deps.toolNames(sessionId))),
+      yield* deps.livePrograms(),
       Date.now(),
     )
-    const messages = withRows(shown, await cancelDead(sessionId, open, shown))
-    const runs = await deps.store.run(
-      deps.store.db
-        .select({runId: chatRuns.runId, harnessId: chatRuns.harnessId})
-        .from(chatRuns)
-        .where(eq(chatRuns.threadId, sessionId)),
-    )
+    const messages = withRows(shown, yield* cancelDead(sessionId, open, shown))
+    const runs = yield* deps.store.db
+      .select({runId: chatRuns.runId, harnessId: chatRuns.harnessId})
+      .from(chatRuns)
+      .where(eq(chatRuns.threadId, sessionId))
+      .pipe(
+        Effect.mapError((cause) => engineErrors.CHAT_HISTORY_FAILED({step: 'load chat history', ...causeFrom(cause)})),
+      )
     return {
       messages,
       messageHarness: messageHarnesses(messages, Object.fromEntries(runs.map((run) => [run.runId, run.harnessId]))),
@@ -212,8 +214,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       interrupts: null,
       page: thread.page,
     }
-  }
-
+  })
   const deliveredMessages = async (sessionId: SessionId, promoted: number | undefined): Promise<ModelMessage[]> =>
     promoted === undefined || promoted === 0 ? [] : (await stores.messages.loadThread(sessionId)).slice(-promoted)
 
@@ -281,13 +282,14 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
 
   const endRuns = (sessionId: SessionId) => server.endRuns(sessionId)
 
-  const compactSession = async (sessionId: SessionId): Promise<void> => {
-    if (await sessionDeleted(deps.sessions, sessionId)) throw deletedSessionError(sessionId)
-    await deps.runtime.runInCurrentUnit(server.stop(sessionId))
-    const {messages} = await hydrate(sessionId)
+  const compactSession = Effect.fn('ChatPlane.compact')(function* (sessionId: SessionId) {
+    yield* Effect.annotateCurrentSpan({'conciv.session.id': sessionId})
+    if (yield* sessionDeleted(deps.sessions, sessionId)) return yield* Effect.fail(deletedSessionError(sessionId))
+    yield* server.stop(sessionId)
+    const {messages} = yield* hydrate(sessionId)
     const afterMessageId = messages.at(-1)?.id ?? null
-    const marked = await deps.store.run(
-      deps.store.db.transaction((tx) =>
+    const marked = yield* deps.store.db
+      .transaction((tx) =>
         Effect.gen(function* () {
           const tombstone = yield* tx
             .select({id: sessions.id})
@@ -297,18 +299,22 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
           yield* tx.insert(markers).values({id: MarkerId.create(deps.ids), sessionId, afterMessageId, kind: 'compact'})
           return true
         }),
-      ),
-    )
-    if (!marked) throw deletedSessionError(sessionId)
-    await server.drive({threadId: sessionId, runId: RunId.create(deps.ids), kind: 'compact', browserTabId: null}, [])
-  }
+      )
+      .pipe(Effect.mapError((cause) => engineErrors.COMPACTION_FAILED(causeFrom(cause))))
+    if (!marked) return yield* Effect.fail(deletedSessionError(sessionId))
+    yield* Effect.tryPromise({
+      try: () =>
+        server.drive({threadId: sessionId, runId: RunId.create(deps.ids), kind: 'compact', browserTabId: null}, []),
+      catch: (cause) => engineErrors.COMPACTION_FAILED(causeFrom(cause)),
+    })
+  }, Effect.uninterruptible)
 
   const buildCodeRunner = async (
     sessionId: SessionId,
     publish: (chunk: ChatEvent) => void,
     caller: Caller,
   ): Promise<CodeRunner | null> => {
-    const model = (await deps.sessions.row(sessionId))?.model ?? null
+    const model = (await deps.runtime.runInCurrentUnit(deps.sessions.row(sessionId)))?.model ?? null
     const capabilities = await deps.capabilities(sessionId)
     const toolSet = chatToolSet(
       capabilities,
@@ -347,11 +353,10 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     send,
     join: (request, signal) => server.join(request, signal),
     hydrate,
-    history: async (sessionId) => (await hydrate(sessionId)).messages,
+    history: (sessionId) => hydrate(sessionId).pipe(Effect.map((thread) => thread.messages)),
     stop: (sessionId, runIds) =>
       server.stop(sessionId, runIds).pipe(Effect.map((stopped) => ({ok: true as const, stopped}))),
-    compact: (sessionId) =>
-      inSpan(deps.tracer, 'ChatPlane.compact', {'conciv.session.id': sessionId}, () => compactSession(sessionId)),
+    compact: compactSession,
     clear: (sessionId) => endRuns(sessionId).pipe(Effect.andThen(clearThread(deps.store, sessionId))),
     endRuns,
     endAllRuns: () => {
@@ -365,10 +370,10 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     storeProgram: (sessionId, program) =>
       server.storeActivity(sessionId, codeModeActivity.snapshot(codeModeRowId(program.job), program)),
     storeActivity: (sessionId, chunk) => server.storeActivity(sessionId, chunk),
-    cancelDeadAsks: async (sessionId) => {
-      const open = await deps.openPermissions(sessionId)
-      await cancelDead(sessionId, open, (await server.hydrate(sessionId)).messages)
-    },
+    cancelDeadAsks: Effect.fn('ChatPlane.cancelDeadAsks')(function* (sessionId: SessionId) {
+      const open = yield* deps.openPermissions(sessionId)
+      yield* cancelDead(sessionId, open, (yield* server.hydrate(sessionId)).messages)
+    }),
     driving: (sessionId) => server.driving(sessionId),
     settled: (sessionId) => server.settled(sessionId),
     recordRunError: async (sessionId, runId, message) => {
