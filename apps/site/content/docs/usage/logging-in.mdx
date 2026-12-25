@@ -49,6 +49,16 @@ It prints the link as JSON:
 
 `expiresAt` is when the code stops working, in milliseconds since 1970.
 
+Add `--open` to open the link as well as print it:
+
+```bash title="Terminal"
+npx @conciv/cli auth link http://localhost:5173/ --open
+```
+
+The link goes to your default browser. Set `BROWSER` to a command to send it somewhere else, for example a script
+that hands the link to the browser your agent drives. When no browser opens, the command still prints the link and
+says why on stderr, so the link is yours to open by hand.
+
 ## See who is logged in
 
 Run `revoke` with no browser id. It lists the browsers and logs nobody out:

@@ -1,5 +1,8 @@
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
 import {z} from 'zod'
 import {argument, command, description, name, route, schema, toggle} from '@bomb.sh/router'
+import {log} from '@clack/prompts'
 import {makeRpcClient} from '@conciv/client'
 import {readTrustedBrowsers, revokeBrowsers} from '@conciv/home/engine-trust'
 import {envelopeFlag, type CliOutcome} from './envelope.js'
@@ -17,7 +20,9 @@ const PageUrlSchema = z
 
 type RevokeOptions = {id?: string; all: boolean; cwd: string}
 
-type LinkOptions = {url: string; cwd: string}
+type LinkOptions = {url: string; open: boolean; cwd: string}
+
+type OpenCommand = {bin: string; args: string[]; verbatim: boolean}
 
 async function localEngine(cwd: string): Promise<NonNullable<Awaited<ReturnType<typeof discoveredEngine>>>> {
   const engine = await discoveredEngine(cwd)
@@ -27,6 +32,40 @@ async function localEngine(cwd: string): Promise<NonNullable<Awaited<ReturnType<
   return engine
 }
 
+function openCommand(url: string): OpenCommand {
+  const browser = process.env.BROWSER
+  if (browser !== undefined && browser !== '') return {bin: browser, args: [url], verbatim: false}
+  if (process.platform === 'darwin') return {bin: 'open', args: [url], verbatim: false}
+  if (process.platform === 'win32')
+    return {bin: 'cmd', args: ['/c', 'start', '""', '/b', url.replaceAll('&', '^&')], verbatim: true}
+  return {bin: 'xdg-open', args: [url], verbatim: false}
+}
+
+async function launchBrowser(url: string): Promise<void> {
+  const {bin, args, verbatim} = openCommand(url)
+  const child = spawn(bin, args, {detached: true, stdio: 'ignore', windowsVerbatimArguments: verbatim})
+  child.unref()
+  await once(child, 'spawn')
+}
+
+async function openLink(url: string): Promise<void> {
+  const failure = await launchBrowser(url).then(
+    () => null,
+    (error: unknown) => (error instanceof Error ? error.message : 'the browser command gave no reason'),
+  )
+  if (failure === null) return
+  log.warn(`conciv could not open the link in a browser: ${failure}`, {output: process.stderr})
+  log.message(
+    [
+      'The link is printed on stdout and still valid; open it yourself, or set BROWSER to a command that opens a browser.',
+    ],
+    {
+      output: process.stderr,
+      spacing: 0,
+    },
+  )
+}
+
 export async function runLink(options: LinkOptions): Promise<CliOutcome> {
   const engine = await localEngine(options.cwd)
   if (engine.token === undefined) {
@@ -34,7 +73,9 @@ export async function runLink(options: LinkOptions): Promise<CliOutcome> {
   }
   const {origin, token} = scopedOrigin(engine.port, engine.token)
   const issued = await engineAnswer(origin, makeRpcClient(origin, {token}).auth.issueCode())
-  return {report: 'json', data: {link: magicLinkUrl(options.url, issued.code), expiresAt: issued.expiresAt}}
+  const link = magicLinkUrl(options.url, issued.code)
+  if (options.open) await openLink(link)
+  return {report: 'json', data: {link, expiresAt: issued.expiresAt}}
 }
 
 export async function runRevoke(options: RevokeOptions): Promise<CliOutcome> {
@@ -69,6 +110,7 @@ const linkCommand = handler(
       description('the page URL to log in, for example http://localhost:3001/'),
       schema(PageUrlSchema),
     ),
+    toggle(name('open'), description('also open the link in your default browser, or in the command $BROWSER names')),
     envelopeFlag,
   ),
   (model) => runLink({...model, cwd: process.cwd()}),

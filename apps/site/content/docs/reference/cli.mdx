@@ -95,7 +95,17 @@ Prints a one-time login link for a page served by the conciv dev server.
 npx @conciv/cli auth link http://localhost:5173/
 ```
 
-Open the link in the browser you want to log in. Learn more in [Logging in](/docs/usage/logging-in).
+Open the link in the browser you want to log in. `--open` opens it for you:
+
+```bash title="Terminal"
+npx @conciv/cli auth link http://localhost:5173/ --open
+```
+
+It prints the same JSON either way, so a script that logs its output still has the link. The link goes to your
+default browser, or to the command `BROWSER` names when you set it. If no browser opens, the command still succeeds
+and says why on stderr: the printed link is unused, and you can open it yourself.
+
+Learn more in [Logging in](/docs/usage/logging-in).
 
 ## auth revoke
 

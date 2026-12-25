@@ -1,3 +1,7 @@
+import {once} from 'node:events'
+import {createServer} from 'node:http'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {describe, expect} from 'vitest'
 import {test as it} from '@conciv/backend-test-utils'
 import {z} from 'zod'
@@ -19,6 +23,36 @@ describe('auth', () => {
         expiresAt: expect.any(Number),
       },
     })
+
+    const recordOpen = fileURLToPath(new URL('../fixtures/record-open.mjs', import.meta.url))
+    const opened = Promise.withResolvers<string | null>()
+    const recorder = createServer((request, response) => {
+      response.end()
+      opened.resolve(new URL(request.url ?? '/', 'http://recorder').searchParams.get('link'))
+    })
+    recorder.listen(0, '127.0.0.1')
+    await once(recorder, 'listening')
+    const {port} = z.object({port: z.number()}).parse(recorder.address())
+
+    const handedOver = await cli(['auth', 'link', 'http://localhost:3001/shop', '--open'], {
+      cwd: engine.root,
+      env: {BROWSER: recordOpen, OPEN_RECORDER_URL: `http://127.0.0.1:${port}/`},
+    })
+    expect(handedOver.exitCode).toBe(0)
+    const handedLink = z.object({data: z.object({link: z.string()})}).parse(JSON.parse(handedOver.stdout)).data.link
+    expect(await opened.promise).toBe(handedLink)
+    recorder.close()
+
+    const unopened = await cli(['auth', 'link', 'http://localhost:3001/shop', '--open'], {
+      cwd: engine.root,
+      env: {BROWSER: join(engine.root, 'no-such-browser')},
+    })
+    expect(unopened.exitCode).toBe(0)
+    expect(JSON.parse(unopened.stdout)).toMatchObject({
+      ok: true,
+      data: {link: expect.stringContaining('conciv_otp=')},
+    })
+    expect(unopened.stderr).toContain('could not open the link')
 
     const client = makeRpcClient(engine.address.apiBase)
     const exchanged = z.object({token: z.string()}).parse(await client.auth.exchange({code: await engine.loginCode()}))
