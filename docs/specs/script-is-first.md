@@ -133,25 +133,26 @@ _below_ `@react-refresh` and `@vite/client` and still ran before both — being 
 Position only decides against another classic script. React 19 rendered the external tag into its own `<head>`
 without hoisting it or adding `async`.
 
-**Measured afterwards, and it narrows the claim.** The same probe served as `type="module"`, first in
-`e2e/tanstack-start`'s head, also beat `react-dom`:
+**The module form was measured too, on both React hosts, and they disagree.** The same probe served as
+`type="module"`, first in head:
 
-```
-probe: readyState=interactive  scripts=3  hadHook=false   renderers: 1
-```
+| Host                 | `readyState`  | scripts | hook already there | react-dom into our hook |
+| -------------------- | ------------- | ------- | ------------------ | ----------------------- |
+| `e2e/tanstack-start` | `interactive` | 3       | no                 | **renderers: 1**        |
+| `e2e/vite-react`     | `interactive` | 5       | **yes**            | **renderers: 0**        |
 
-So on that host, in dev, a deferred module reached the hook before `react-dom` registered too. What separates the
-forms is _when_, not _whether_: classic ran at `readyState: loading` with 1 script parsed, the module at
-`interactive` with 3. The module form is after parsing; the classic form is during it.
+On TanStack the deferred module reached the hook before `react-dom` registered. On `vite-react` it did not:
+`@vitejs/plugin-react`'s refresh preamble is a `head-prepend` module, so it runs ahead of any module authored in the
+document, and its `injectIntoGlobalHook` had already created the hook — `hadHook: true`, with nothing registering
+into ours afterwards. The classic probe on that same host reported `hadHook: false` and `renderers: 1`.
 
-That difference is decisive only against host code that itself runs during parsing — SvelteKit's bootstrap is an
-inline classic script in `<body>`, which a deferred module cannot precede and a head classic script can. Against an
-`async` module entry the platform guarantees nothing either way, and in a dev server's unbundled graph the deferred
-module happened to win; against a production-shaped bundle, where `react-dom` arrives in one eagerly-fetched chunk,
-it may not.
+So a module is not reliably first even when it is first _in the document_, because another module can be prepended
+above it. What separates the forms is when they run: classic at `readyState: loading` with one script parsed, during
+parsing; module at `interactive`, after it. Against host code that runs during parsing — SvelteKit's inline
+bootstrap in `<body>` — a deferred module cannot win at all.
 
-Classic is therefore the form that carries a guarantee rather than a result that held once. This readout is why the
-guarantee is worth having, not proof that a module always fails.
+Classic is therefore the only form carrying a guarantee, and `vite-react` is a host where the module form
+measurably loses rather than merely lacking one.
 
 Next has no document position, so it was measured through `instrumentation-client.ts`, with a timestamp at the top of
 a client component for comparison:
