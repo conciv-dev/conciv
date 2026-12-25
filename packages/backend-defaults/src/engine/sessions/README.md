@@ -22,6 +22,19 @@ Session persistence and plumbing: Drizzle CRUD on the `sessions` table and on `s
 - `listSessionMetas` (`session-rows.ts`): skips invalid rows, filters by cwd and deletedAt unless `includeHidden`, materializes unclaimed native sessions; a row whose harness lists native sessions is listed through its native session once that transcript exists, and from the row until then (the Terminal records a fresh native id before the CLI writes anything), so the session is listed exactly once; when more rows remain than a page reads, the last row read joins the frontier, since rows left out for their native session no longer fill the page; a native session is claimed by the session whose open `session_harnesses` row holds (harnessKind, native id), or, read in one query over the same index, by the session whose ended row holds it; a hidden owner is left out of the listing (shown as hidden under `includeHidden`) and never undeleted, nor is its native listed separately; in a search, a hit in an earlier native transcript answers its owning session instead (a page lists each session once); a harness page may come back short while its `next` is set (Codex leaves out threads whose rollout is gone), so the merged page stops at the newest `next` among the harness pages (the frontier): entries older than it wait for the following page, whose cursor is the frontier when the page holds fewer than `limit`, so no harness's unread sessions are skipped and an empty harness page never ends the listing
 - `switchRowHarness` (`session-rows.ts`): one transaction stamps `ended_at` on the session's open `session_harnesses` row, sets `harnessKind` and `model` on the row, clears `effort`, and deletes the session's transcript anchor; the session then has no open harness row until the new harness mints a thread, and an ended row only claims list entries and never feeds resume
 
+### Why preview indexing compares paths exactly
+
+In `titlePass`, keep `meta.cwd === folder` for previewed folders. A harness asked to list a symlink can
+return sessions recorded under both the link and its target. The index stores each accepted row under
+the requested folder. Using `sameCwd` here would therefore relabel the target’s sessions as link sessions.
+An `everywhere` search reads the shared index without a folder filter, so those sessions would appear
+even though the global walk correctly skipped the covered folder.
+
+The engine project accepts aliases because the engine canonicalizes its root and a harness can record the
+original link. Global exclusion and deletion also need resolved identity. The global walk must leave every
+spelling of a covered folder to its owner, and the owner must be able to remove an old entry under any
+spelling.
+
 ## Side Effects
 
 - `session-rows.ts`: SQLite reads and writes on `sessions` and `session_harnesses`
