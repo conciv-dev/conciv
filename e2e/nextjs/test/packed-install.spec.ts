@@ -3,13 +3,13 @@ import {mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:
 import {join} from 'node:path'
 import {expect, test} from '@internal/e2e-utils/fixtures'
 import {firewalledPnpm, run} from '@internal/e2e-utils/pack'
-import {collectFailures, expectWidgetBoots, loginWidget} from '@internal/e2e-utils/widget'
+import {collectFailures, expectConcivRanBeforeHost, expectWidgetBoots, loginWidget} from '@internal/e2e-utils/widget'
 import {PACKED_ROOT} from '../packed/packed-app-dir.ts'
 
 test.describe('installing conciv in a next app from its packed tarballs', () => {
   test.use({signedIn: false})
 
-  test('the user signs in and the widget from instrumentation-client opens on the engine register() booted', async ({
+  test('the user signs in, the widget from instrumentation-client opens on the engine register() booted, and conciv was already present when the app ran its own first module', async ({
     page,
   }) => {
     const failures = collectFailures(page)
@@ -17,6 +17,7 @@ test.describe('installing conciv in a next app from its packed tarballs', () => 
     await loginWidget(page)
 
     await expectWidgetBoots(page, failures)
+    await expectConcivRanBeforeHost(page)
   })
 })
 
