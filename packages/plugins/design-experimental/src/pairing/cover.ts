@@ -8,10 +8,18 @@ import {readChildren, readPlacement} from './placement.js'
 import {sitsUnder, type Lineage} from './settled.js'
 import {readConfidence, readEdgeKind, readMargin, readVoted} from './solver.js'
 import {normaliseText} from './text.js'
+import type {Nesting} from './wrappers.js'
 
 export type Carry = {readonly node: Ref; readonly partner: Ref}
 
-export type Carriable = (carry: Carry) => string | null
+export type Carries =
+  | {readonly carried: 'unseated'}
+  | {readonly carried: 'joined'; readonly relation: EdgeRelation}
+  | {readonly carried: 'refused'; readonly reason: string}
+
+const carries = (answer: Carries): boolean => answer.carried !== 'refused'
+
+export type Carriable = (carry: Carry) => Carries
 
 export type CarriableWith = (also: readonly Edge[]) => Carriable
 
@@ -134,11 +142,13 @@ const coverJoin = (input: {
 }): Carried | null => {
   const {leftover, lefts, costs, refuse, seated, carriable} = input
   const seats = (partner: Ref) =>
-    seated.held.has(seenAt(partner)) && (carriable === null || carriable({node: leftover, partner}) === null)
+    seated.held.has(seenAt(partner)) && (carriable === null || carries(carriable({node: leftover, partner})))
   const scored = scoredAgainst({node: leftover, lefts, among: seats, costs})
   const join = readJoin({scored, price: refuse(leftover), held: seated.held, covers: seated.covers})
   if (join === null) return null
   const relation: EdgeRelation = lefts ? 'contains' : 'part-of'
+  const answer = carriable === null ? null : carriable({node: leftover, partner: join.chosen.partner})
+  const joins = answer !== null && answer.carried === 'joined' ? answer.relation : relation
   return {
     at: sits(join.anchor),
     cover: anchored(join.anchor, relation, join.id),
@@ -146,7 +156,7 @@ const coverJoin = (input: {
       join,
       left: lefts ? join.chosen.partner : leftover,
       right: lefts ? leftover : join.chosen.partner,
-      relation,
+      relation: joins,
       carried: lefts ? join.anchor.right : join.anchor.left,
       scored,
     }),
@@ -239,9 +249,17 @@ export const unbuiltLeftovers = (input: {
   })
 }
 
+const ONLY_CHILD = 1
+
+const wrapsOnlyIt = (input: {readonly nesting: Nesting; readonly wrapper: string; readonly held: string}): boolean =>
+  input.nesting.wraps.has(input.wrapper) &&
+  input.nesting.children.get(input.wrapper) === ONLY_CHILD &&
+  input.nesting.parents.get(input.held) === input.wrapper
+
 export const readCarriable = (input: {
   readonly edges: readonly Edge[]
   readonly lineage: {readonly left: Lineage; readonly right: Lineage}
+  readonly wrapping: Nesting
 }): Carriable => {
   const leftAt = new Map<string, Ref>()
   const rightAt = new Map<string, Ref>()
@@ -252,10 +270,20 @@ export const readCarriable = (input: {
   return (carry) => {
     const seatedLeft = leftAt.get(seenAt(carry.partner))
     const over = seatedLeft ?? rightAt.get(seenAt(carry.partner))
-    if (over === undefined) return null
-    const lineage = seatedLeft === undefined ? input.lineage.right : input.lineage.left
-    if (sitsUnder({lineage, key: carry.node.key, over: over.key})) return null
-    return `${carry.node.key} is no part of ${over.key}, which ${carry.partner.key} is already paired to`
+    if (over === undefined) return {carried: 'unseated'}
+    const refused = {
+      carried: 'refused',
+      reason: `${carry.node.key} is no part of ${over.key}, which ${carry.partner.key} is already paired to`,
+    } as const
+    if (seatedLeft === undefined)
+      return sitsUnder({lineage: input.lineage.right, key: carry.node.key, over: over.key})
+        ? {carried: 'joined', relation: 'contains'}
+        : refused
+    if (sitsUnder({lineage: input.lineage.left, key: carry.node.key, over: over.key}))
+      return {carried: 'joined', relation: 'part-of'}
+    if (wrapsOnlyIt({nesting: input.wrapping, wrapper: carry.node.key, held: over.key}))
+      return {carried: 'joined', relation: 'contains'}
+    return refused
   }
 }
 
@@ -272,17 +300,17 @@ export const countUncarried = (input: {
   let count = NOTHING
   for (const node of input.leftovers)
     for (const partner of input.costs.of(node)) {
-      const why = input.carriable({node, partner})
-      if (why === null) continue
+      const answer = input.carriable({node, partner})
+      if (answer.carried !== 'refused') continue
       count += 1
-      if (examples.length < UNCARRIED_SHOWN) examples.push(why)
+      if (examples.length < UNCARRIED_SHOWN) examples.push(answer.reason)
     }
   return {count, examples}
 }
 
 export const carriableCosts = (input: {readonly costs: CostMatrix; readonly carriable: Carriable}): CostMatrix => ({
   ...input.costs,
-  of: (node) => input.costs.of(node).filter((partner) => input.carriable({node, partner}) === null),
+  of: (node) => input.costs.of(node).filter((partner) => carries(input.carriable({node, partner}))),
 })
 
 export const edgeCoverStage = {
