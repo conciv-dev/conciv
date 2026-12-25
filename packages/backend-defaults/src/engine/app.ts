@@ -271,14 +271,14 @@ export type MakeAppOpts = {
 
 const PathConfig = Config.String('PATH').pipe(Config.withDefault(''))
 
-const readAppEnv = Effect.fn('core.app.readEnv')(function* (homeDir: string | undefined, runtime: EngineRuntime) {
+const readAppEnv = Effect.fn('core.app.readEnv')(function* (homeDir: string | undefined) {
   const home = yield* readConcivHome(homeDir)
   const env = yield* readProcessEnv
   return {
     home,
     path: yield* PathConfig,
     env,
-    hub: yield* makeHubInstaller(home, env, runtime),
+    hub: yield* makeHubInstaller(home, env),
   }
 })
 
@@ -547,12 +547,10 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     givenObservability === undefined ? observability.dispose() : undefined
   const earlyRuntime = contextUnitRuntime(observability.context)
   const tracer = observability.tracer
-  const appEnv = await runWithProvider(configProvider, readAppEnv(opts.home, earlyRuntime)).catch(
-    async (error: unknown) => {
-      await releaseObservability()
-      throw error
-    },
-  )
+  const appEnv = await runWithProvider(configProvider, readAppEnv(opts.home)).catch(async (error: unknown) => {
+    await releaseObservability()
+    throw error
+  })
   const engineLife = new AbortController()
   const registry = opts.harnessRegistry ?? harnessRegistry(configProvider, unitLog(earlyRuntime))
   const boot = await withSavedModels(

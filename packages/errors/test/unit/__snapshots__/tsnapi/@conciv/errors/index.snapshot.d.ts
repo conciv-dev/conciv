@@ -1297,11 +1297,13 @@ export declare const engineErrorEntries: {
     readonly why: 'The harness could not shorten the conversation';
     readonly fix: 'Check the selected model and available context';
   };
-  readonly HUB_REFRESH_FAILED: {
+  readonly HUB_COMMAND_FAILED: {
     readonly status: 500;
-    readonly message: 'the engine could not refresh hub connections';
-    readonly why: 'The hub installer could not refresh its configuration';
-    readonly fix: 'Check installed CLI paths and home directory permissions';
+    readonly message: ({ bin }: {
+      bin: string;
+    }) => string;
+    readonly why: 'The child process could not start or report its exit status';
+    readonly fix: 'Check that the executable is installed and the engine can start it';
   };
   readonly SETTINGS_DIRECTORY_FAILED: {
     readonly status: 500;
@@ -1351,12 +1353,6 @@ export declare const engineErrorEntries: {
     readonly why: 'The caller could not be associated with a session';
     readonly fix: 'Check the caller session and native thread identifiers';
   };
-  readonly HUB_CHECK_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not check the hub connection';
-    readonly why: 'The engine could not verify the connected client';
-    readonly fix: 'Check the hub registry and reconnect the client';
-  };
   readonly OUTSIDE_ADMISSION_FAILED: {
     readonly status: 500;
     readonly message: 'the engine could not admit the outside call';
@@ -1368,54 +1364,6 @@ export declare const engineErrorEntries: {
     readonly message: 'the engine could not connect to the home registry';
     readonly why: 'The local registry connection failed';
     readonly fix: 'Check the home directory and registry database';
-  };
-  readonly WORKER_START_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not start the QuickJS worker pool';
-    readonly why: 'Piscina could not initialize its worker threads';
-    readonly fix: 'Check the worker entry point and available memory';
-  };
-  readonly WORKER_TASK_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not run the QuickJS task';
-    readonly why: 'The worker channel or Piscina task failed';
-    readonly fix: 'Check the worker logs and available resources';
-  };
-  readonly WORKER_HOST_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not contact the QuickJS host';
-    readonly why: 'The worker could not report its lifecycle to its host';
-    readonly fix: 'Check whether the engine stopped while the worker was running';
-  };
-  readonly ISOLATE_OPEN_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not create a QuickJS context';
-    readonly why: 'The isolate rejected the requested bindings or resource limits';
-    readonly fix: 'Check the isolate configuration and available memory';
-  };
-  readonly ISOLATE_EXECUTION_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not execute the QuickJS program';
-    readonly why: 'The isolate rejected execution of the supplied program';
-    readonly fix: 'Review the program and its execution limits';
-  };
-  readonly ISOLATE_CLOSE_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not release a QuickJS context';
-    readonly why: 'The isolate failed to dispose its runtime';
-    readonly fix: 'Restart the worker and inspect its memory usage';
-  };
-  readonly WORKER_POOL_CLOSE_FAILED: {
-    readonly status: 500;
-    readonly message: 'the QuickJS worker pool could not shut down';
-    readonly why: 'Piscina rejected the request to destroy the pool';
-    readonly fix: 'Inspect the worker errors and restart the engine to release remaining threads';
-  };
-  readonly WORKER_TERMINATION_FAILED: {
-    readonly status: 500;
-    readonly message: 'a remaining QuickJS worker could not be terminated';
-    readonly why: 'Node rejected forced termination after pool shutdown';
-    readonly fix: 'Check the worker exit logs and restart the engine';
   };
   readonly RUN_STOP_FAILED: {
     readonly status: 500;
@@ -1462,12 +1410,6 @@ export declare const engineErrorEntries: {
     readonly message: 'the engine could not connect the harness';
     readonly why: 'The installer could not register the harness';
     readonly fix: 'Check the harness CLI and its configuration file';
-  };
-  readonly HUB_DISCONNECT_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not disconnect the harness';
-    readonly why: 'The installer could not remove the harness binding';
-    readonly fix: 'Check write access to the harness configuration';
   };
   readonly CHAT_REQUEST_FAILED: {
     readonly status: 500;
@@ -1973,11 +1915,13 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly why: 'The harness could not shorten the conversation';
     readonly fix: 'Check the selected model and available context';
   };
-  readonly HUB_REFRESH_FAILED: {
+  readonly HUB_COMMAND_FAILED: {
     readonly status: 500;
-    readonly message: 'the engine could not refresh hub connections';
-    readonly why: 'The hub installer could not refresh its configuration';
-    readonly fix: 'Check installed CLI paths and home directory permissions';
+    readonly message: ({ bin }: {
+      bin: string;
+    }) => string;
+    readonly why: 'The child process could not start or report its exit status';
+    readonly fix: 'Check that the executable is installed and the engine can start it';
   };
   readonly SETTINGS_DIRECTORY_FAILED: {
     readonly status: 500;
@@ -2027,12 +1971,6 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly why: 'The caller could not be associated with a session';
     readonly fix: 'Check the caller session and native thread identifiers';
   };
-  readonly HUB_CHECK_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not check the hub connection';
-    readonly why: 'The engine could not verify the connected client';
-    readonly fix: 'Check the hub registry and reconnect the client';
-  };
   readonly OUTSIDE_ADMISSION_FAILED: {
     readonly status: 500;
     readonly message: 'the engine could not admit the outside call';
@@ -2044,54 +1982,6 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'the engine could not connect to the home registry';
     readonly why: 'The local registry connection failed';
     readonly fix: 'Check the home directory and registry database';
-  };
-  readonly WORKER_START_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not start the QuickJS worker pool';
-    readonly why: 'Piscina could not initialize its worker threads';
-    readonly fix: 'Check the worker entry point and available memory';
-  };
-  readonly WORKER_TASK_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not run the QuickJS task';
-    readonly why: 'The worker channel or Piscina task failed';
-    readonly fix: 'Check the worker logs and available resources';
-  };
-  readonly WORKER_HOST_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not contact the QuickJS host';
-    readonly why: 'The worker could not report its lifecycle to its host';
-    readonly fix: 'Check whether the engine stopped while the worker was running';
-  };
-  readonly ISOLATE_OPEN_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not create a QuickJS context';
-    readonly why: 'The isolate rejected the requested bindings or resource limits';
-    readonly fix: 'Check the isolate configuration and available memory';
-  };
-  readonly ISOLATE_EXECUTION_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not execute the QuickJS program';
-    readonly why: 'The isolate rejected execution of the supplied program';
-    readonly fix: 'Review the program and its execution limits';
-  };
-  readonly ISOLATE_CLOSE_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not release a QuickJS context';
-    readonly why: 'The isolate failed to dispose its runtime';
-    readonly fix: 'Restart the worker and inspect its memory usage';
-  };
-  readonly WORKER_POOL_CLOSE_FAILED: {
-    readonly status: 500;
-    readonly message: 'the QuickJS worker pool could not shut down';
-    readonly why: 'Piscina rejected the request to destroy the pool';
-    readonly fix: 'Inspect the worker errors and restart the engine to release remaining threads';
-  };
-  readonly WORKER_TERMINATION_FAILED: {
-    readonly status: 500;
-    readonly message: 'a remaining QuickJS worker could not be terminated';
-    readonly why: 'Node rejected forced termination after pool shutdown';
-    readonly fix: 'Check the worker exit logs and restart the engine';
   };
   readonly RUN_STOP_FAILED: {
     readonly status: 500;
@@ -2138,12 +2028,6 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'the engine could not connect the harness';
     readonly why: 'The installer could not register the harness';
     readonly fix: 'Check the harness CLI and its configuration file';
-  };
-  readonly HUB_DISCONNECT_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not disconnect the harness';
-    readonly why: 'The installer could not remove the harness binding';
-    readonly fix: 'Check write access to the harness configuration';
   };
   readonly CHAT_REQUEST_FAILED: {
     readonly status: 500;
@@ -2509,6 +2393,54 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
   };
 }>;
 export declare const engineRuntimeErrors: import("evlog").ErrorCatalog<"engine-runtime", {
+  readonly WORKER_START_FAILED: {
+    readonly status: 500;
+    readonly message: "the engine could not start the QuickJS worker pool";
+    readonly why: "Piscina could not initialize its worker threads";
+    readonly fix: "Check the worker entry point and available memory";
+  };
+  readonly WORKER_TASK_FAILED: {
+    readonly status: 500;
+    readonly message: "the engine could not run the QuickJS task";
+    readonly why: "The worker channel or Piscina task failed";
+    readonly fix: "Check the worker logs and available resources";
+  };
+  readonly WORKER_HOST_FAILED: {
+    readonly status: 500;
+    readonly message: "the engine could not contact the QuickJS host";
+    readonly why: "The worker could not report its lifecycle to its host";
+    readonly fix: "Check whether the engine stopped while the worker was running";
+  };
+  readonly ISOLATE_OPEN_FAILED: {
+    readonly status: 500;
+    readonly message: "the engine could not create a QuickJS context";
+    readonly why: "The isolate rejected the requested bindings or resource limits";
+    readonly fix: "Check the isolate configuration and available memory";
+  };
+  readonly ISOLATE_EXECUTION_FAILED: {
+    readonly status: 500;
+    readonly message: "the engine could not execute the QuickJS program";
+    readonly why: "The isolate rejected execution of the supplied program";
+    readonly fix: "Review the program and its execution limits";
+  };
+  readonly ISOLATE_CLOSE_FAILED: {
+    readonly status: 500;
+    readonly message: "the engine could not release a QuickJS context";
+    readonly why: "The isolate failed to dispose its runtime";
+    readonly fix: "Restart the worker and inspect its memory usage";
+  };
+  readonly WORKER_POOL_CLOSE_FAILED: {
+    readonly status: 500;
+    readonly message: "the QuickJS worker pool could not shut down";
+    readonly why: "Piscina rejected the request to destroy the pool";
+    readonly fix: "Inspect the worker errors and restart the engine to release remaining threads";
+  };
+  readonly WORKER_TERMINATION_FAILED: {
+    readonly status: 500;
+    readonly message: "a remaining QuickJS worker could not be terminated";
+    readonly why: "Node rejected forced termination after pool shutdown";
+    readonly fix: "Check the worker exit logs and restart the engine";
+  };
   readonly PROGRAM_FAILED: {
     readonly status: 500;
     readonly message: ({ detail }: {

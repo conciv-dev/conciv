@@ -671,27 +671,17 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       ),
       hubAgents: os.meta.hubAgents.handler(
         handlerGen(function* ({signal}) {
-          return yield* Effect.sync(() => deps.hub.agents(signal))
+          return yield* relayEvents(deps.hub.agents(), signal)
         }),
       ),
       connectHub: os.meta.connectHub.handler(
         handlerGen(function* ({input}) {
-          return yield* Effect.tryPromise({
-            try: () => deps.hub.connect(input.harness),
-            catch: (cause: unknown) =>
-              EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.HUB_CONNECT_FAILED(causeFrom(cause)),
-          })
+          return yield* deps.hub.connect(input.harness)
         }),
       ),
       disconnectHub: os.meta.disconnectHub.handler(
         handlerGen(function* ({input}) {
-          return yield* Effect.tryPromise({
-            try: () => deps.hub.disconnect(input.harness),
-            catch: (cause: unknown) =>
-              EvlogError.isEvlogError(cause) && cause.code
-                ? cause
-                : engineErrors.HUB_DISCONNECT_FAILED(causeFrom(cause)),
-          })
+          return yield* deps.hub.disconnect(input.harness)
         }),
       ),
     },

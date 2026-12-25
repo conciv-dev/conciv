@@ -41,6 +41,7 @@
   "dependencies": {
     "@conciv/errors": "workspace:*",
     "@conciv/types": "workspace:^",
+    "@effect/platform-node": "catalog:",
     "@internal/log": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",

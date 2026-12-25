@@ -1,9 +1,8 @@
 import {randomUUID} from 'node:crypto'
 import {Log} from '@internal/log'
 import {Effect, FileSystem} from 'effect'
-import {mkdir, writeFile} from 'node:fs/promises'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {dirname, join} from 'node:path'
-import {z} from 'zod'
 import {causeFrom, engineErrors, toolErrors} from '@conciv/errors'
 import {CONCIV_STATE_DIR} from '@conciv/types/state-types'
 
@@ -13,18 +12,8 @@ export function concivStateDir(root: string): string {
 
 const CONCIV_STATE_GITIGNORE = ['*', '!.gitignore', '!settings/', '!settings/**', ''].join('\n')
 
-const ExistingFileErrorSchema = z.object({code: z.literal('EEXIST')})
-
-export async function createConcivStateDir(stateDir: string): Promise<string> {
-  await mkdir(stateDir, {recursive: true})
-  const ignoreFile = join(stateDir, '.gitignore')
-  try {
-    await writeFile(ignoreFile, CONCIV_STATE_GITIGNORE, {flag: 'wx'})
-  } catch (error) {
-    if (!ExistingFileErrorSchema.safeParse(error).success)
-      throw toolErrors.STATE_IGNORE_UNWRITABLE({file: ignoreFile, ...causeFrom(error)})
-  }
-  return stateDir
+export function createConcivStateDir(stateDir: string): Promise<string> {
+  return Effect.runPromise(ensureStateDirectory(stateDir).pipe(Effect.provide(NodeFileSystem.layer)))
 }
 
 export const ensureStateDirectory = Effect.fn('core.ensureStateDirectory')(function* (stateDir: string) {

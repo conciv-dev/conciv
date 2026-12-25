@@ -338,11 +338,7 @@ function outsideRefusal(procedure: string): string | null {
 
 function refuseOutside(deps: RpcDeps, client: string | null, procedure: string): Effect.Effect<void, EvlogError> {
   return Effect.gen(function* () {
-    const disconnected = yield* Effect.tryPromise({
-      try: () => deps.hub.refusal(client),
-      catch: (cause: unknown) =>
-        EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.HUB_CHECK_FAILED(causeFrom(cause)),
-    })
+    const disconnected = yield* deps.hub.refusal(client)
     if (disconnected !== null) return yield* approvalDenied(disconnected)
     const refused = outsideRefusal(procedure)
     if (refused !== null) return yield* approvalDenied(refused)
@@ -358,11 +354,7 @@ function admitHubCaller(
   return Effect.gen(function* () {
     const refusal =
       (yield* deps.admitOutside(call.session, {client: hub.client, browserTabId: call.browserTabId})) ??
-      (yield* Effect.tryPromise({
-        try: () => deps.hub.refusal(hub.client),
-        catch: (cause: unknown) =>
-          EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.HUB_CHECK_FAILED(causeFrom(cause)),
-      }))
+      (yield* deps.hub.refusal(hub.client))
     if (refusal !== null) return yield* approvalDenied(refusal)
   })
 }

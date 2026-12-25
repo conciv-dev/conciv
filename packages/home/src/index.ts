@@ -1,6 +1,9 @@
-import {access} from 'node:fs/promises'
+import {Effect, FileSystem} from 'effect'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {FetchHttpClient, HttpClient} from 'effect/http'
+import {engineErrors, causeFrom} from '@conciv/errors'
 import {z} from 'zod'
-import {listEngines, prepareHome, retireEngine, withHomeDb, type EngineRow} from './registry/home-db.js'
+import {listEngines, prepareRegistry, retireEngine, acquireHomeDb, type EngineRow} from './registry/home-db.js'
 
 export * from './registry/home-db.js'
 
@@ -10,27 +13,44 @@ const SignalErrorSchema = z.object({code: z.enum(['ESRCH', 'EPERM'])})
 
 type Verdict = {row: EngineRow; kind: 'live' | 'retire'} | {row: EngineRow; kind: 'unreachable'; error: string}
 
-export async function checkEngines(
-  home: string,
-  options: {timeoutMs: number; roots?: string[]},
-): Promise<{live: EngineRow[]; unreachable: Array<{root: string; error: string}>}> {
-  const prepared = await prepareHome(home)
-  const listed = withHomeDb(prepared, listEngines)
-  const roots = options.roots
-  const rows = roots === undefined ? listed : listed.filter((row) => roots.includes(row.root))
-  const verdicts = await Promise.all(rows.map((row) => probe(row, options.timeoutMs)))
-  const retired = verdicts.filter((verdict) => verdict.kind === 'retire')
-  if (retired.length > 0) {
-    const now = Date.now()
-    withHomeDb(prepared, (db) => retired.forEach((verdict) => retireEngine(db, verdict.row.id, now)))
-  }
-  return {
-    live: verdicts.filter((verdict) => verdict.kind === 'live').map((verdict) => verdict.row),
-    unreachable: verdicts.flatMap((verdict) =>
-      verdict.kind === 'unreachable' ? [{root: verdict.row.root, error: verdict.error}] : [],
-    ),
-  }
+type CheckOptions = {timeoutMs: number; roots?: string[]}
+
+export function checkEngines(home: string, options: CheckOptions) {
+  return Effect.runPromise(probeEngines(home, options))
 }
+
+const failed = (cause: unknown) => engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))
+
+export const probeEngines = Effect.fn('core.home.checkEngines')(
+  function* (home: string, options: CheckOptions) {
+    const prepared = yield* prepareRegistry(home)
+    const listed = yield* Effect.scoped(
+      acquireHomeDb(prepared).pipe(Effect.flatMap((db) => Effect.try({try: () => listEngines(db), catch: failed}))),
+    )
+    const roots = options.roots
+    const rows = roots === undefined ? listed : listed.filter((row) => roots.includes(row.root))
+    const verdicts = yield* Effect.forEach(rows, (row) => probe(row, options.timeoutMs), {concurrency: 'unbounded'})
+    const retired = verdicts.filter((verdict) => verdict.kind === 'retire')
+    if (retired.length > 0) {
+      const now = Date.now()
+      yield* Effect.scoped(
+        acquireHomeDb(prepared).pipe(
+          Effect.flatMap((db) =>
+            Effect.try({try: () => retired.forEach((verdict) => retireEngine(db, verdict.row.id, now)), catch: failed}),
+          ),
+        ),
+      )
+    }
+    return {
+      live: verdicts.filter((verdict) => verdict.kind === 'live').map((verdict) => verdict.row),
+      unreachable: verdicts.flatMap((verdict) =>
+        verdict.kind === 'unreachable' ? [{root: verdict.row.root, error: verdict.error}] : [],
+      ),
+    }
+  },
+  Effect.provide(NodeFileSystem.layer),
+  Effect.provide(FetchHttpClient.layer),
+)
 
 function processAlive(pid: number): boolean {
   try {
@@ -58,21 +78,21 @@ function healthVerdict(row: EngineRow, status: number, text: string): Verdict {
   return {row, kind: health.data.id === row.id ? 'live' : 'retire'}
 }
 
-function rootExists(root: string): Promise<boolean> {
-  return access(root).then(
-    () => true,
-    () => false,
-  )
-}
-
-async function probe(row: EngineRow, timeoutMs: number): Promise<Verdict> {
+const probe = Effect.fn('core.home.probe')(function* (row: EngineRow, timeoutMs: number) {
   const origin = URL.canParse(row.apiBase) ? new URL(row.apiBase).origin : undefined
-  if (origin === undefined || !processAlive(row.pid) || !(await rootExists(row.root))) return {row, kind: 'retire'}
-  try {
-    const response = await fetch(`${origin}/health`, {signal: AbortSignal.timeout(timeoutMs)})
-    return healthVerdict(row, response.status, await response.text())
-  } catch (error) {
-    if (RefusedSchema.safeParse(error).success) return {row, kind: 'retire'}
-    return {row, kind: 'unreachable', error: error instanceof Error ? error.message : String(error)}
-  }
-}
+  const retired: Verdict = {row, kind: 'retire'}
+  if (origin === undefined || !(yield* Effect.try({try: () => processAlive(row.pid), catch: failed}))) return retired
+  const fs = yield* FileSystem.FileSystem
+  if (!(yield* Effect.isSuccess(fs.access(row.root)))) return retired
+  return yield* HttpClient.get(`${origin}/health`).pipe(
+    Effect.flatMap((response) => Effect.map(response.text, (text) => healthVerdict(row, response.status, text))),
+    Effect.timeout(timeoutMs),
+    Effect.catch((error) => {
+      const cause = error.cause ?? error
+      const verdict: Verdict = RefusedSchema.safeParse(cause).success
+        ? retired
+        : {row, kind: 'unreachable', error: cause instanceof Error ? cause.message : String(cause)}
+      return Effect.succeed(verdict)
+    }),
+  )
+})

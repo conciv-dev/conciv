@@ -22,15 +22,12 @@ export type PreparedHome = z.infer<typeof PreparedHomeSchema>;
 // #endregion
 
 // #region Functions
-export declare function checkEngines(_: string, _: {
-  timeoutMs: number;
-  roots?: string[];
-}): Promise<{
+export declare function checkEngines(_: string, _: CheckOptions): Promise<{
   live: EngineRow[];
-  unreachable: Array<{
+  unreachable: {
     root: string;
     error: string;
-  }>;
+  }[];
 }>;
 export declare function closeHomeDb(_: HomeDb): void;
 export declare function concivHome(_: {
@@ -48,7 +45,6 @@ export declare function listEngines(_: HomeDb): EngineRow[];
 export declare function markHubOperationChild(_: HomeDb, _: HubOperation, _: number): boolean;
 export declare function openHomeDb(_: PreparedHome): HomeDb;
 export declare function prepareHome(_: string): Promise<PreparedHome>;
-export declare function readHomeDb<T>(_: string, _: (_: HomeDb) => T): Promise<T | null>;
 export declare function recordHubConnection(_: HomeDb, _: string, _: number, _?: number): boolean;
 export declare function registerEngine(_: HomeDb, _: EngineRow): void;
 export declare function removeHubConnection(_: HomeDb, _: string): void;
@@ -58,5 +54,32 @@ export declare function withHomeDb<T>(_: PreparedHome, _: (_: HomeDb) => T): T;
 // #endregion
 
 // #region Variables
+export declare const acquireHomeDb: (home: string & z.$brand<"PreparedHome">) => Effect.Effect<import("drizzle-orm/node-sqlite").NodeSQLiteDatabase<import("drizzle-orm").TablesRelationalConfig> & {
+  $client: import("node:sqlite").DatabaseSync;
+}, import("evlog").CatalogError<"engine.HOME_REGISTRY_FAILED", {
+  readonly status: 500;
+  readonly message: 'the engine could not connect to the home registry';
+  readonly why: 'The local registry connection failed';
+  readonly fix: 'Check the home directory and registry database';
+}>, import("effect/Scope").Scope>;
 export declare const HUB_PROTOCOL: number;
+export declare const openExistingHome: (home: string) => Effect.Effect<(import("drizzle-orm/node-sqlite").NodeSQLiteDatabase<import("drizzle-orm").TablesRelationalConfig> & {
+  $client: import("node:sqlite").DatabaseSync;
+}) | null, EvlogError, import("effect/Scope").Scope>;
+export declare const prepareRegistry: (home: string) => Effect.Effect<string & z.$brand<"PreparedHome">, EvlogError, never>;
+export declare const probeEngines: (home: string, options: CheckOptions) => Effect.Effect<{
+  live: EngineRow[];
+  unreachable: {
+    root: string;
+    error: string;
+  }[];
+}, import("evlog").EvlogError, never>;
+export declare const readHomeDb: <T>(home: string, read: (db: HomeDb) => T) => Effect.Effect<T | null, EvlogError, never>;
+// #endregion
+
+// #region Referenced (internal)
+type CheckOptions = {
+  timeoutMs: number;
+  roots?: string[];
+};
 // #endregion

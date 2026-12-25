@@ -1,5 +1,5 @@
 import {Context, Effect, Layer} from 'effect'
-import {causeFrom, engineErrors} from '@conciv/errors'
+import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import type {MessagePort} from 'node:worker_threads'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -44,7 +44,7 @@ function workerHost(port: MessagePort) {
       yield* Effect.acquireRelease(Effect.succeed(port), (channel) => Effect.sync(() => channel.close()))
       return yield* Effect.try({
         try: (): Host => createORPCClient(new RPCLink({port})),
-        catch: (cause) => engineErrors.WORKER_HOST_FAILED(causeFrom(cause)),
+        catch: (cause) => engineRuntimeErrors.WORKER_HOST_FAILED(causeFrom(cause)),
       })
     }),
   )
@@ -52,7 +52,7 @@ function workerHost(port: MessagePort) {
 
 const runTask = Effect.fn('CodeMode.runTask')(function* (task: QuickJSTask) {
   const host = yield* WorkerHost
-  const unavailable = (cause: unknown) => engineErrors.WORKER_HOST_FAILED(causeFrom(cause))
+  const unavailable = (cause: unknown) => engineRuntimeErrors.WORKER_HOST_FAILED(causeFrom(cause))
   yield* Effect.tryPromise({try: () => host.started(), catch: unavailable})
   const result = yield* execution(task, host).pipe(
     Effect.catch((error) => Effect.succeed(failedRun(error.cause ?? error))),
@@ -117,20 +117,20 @@ const execution = Effect.fn('CodeMode.executeIsolate')(function* (task: QuickJST
           timeout: task.timeout,
           memoryLimit: task.memoryLimit,
         }),
-      catch: (cause) => engineErrors.ISOLATE_OPEN_FAILED(causeFrom(cause)),
+      catch: (cause) => engineRuntimeErrors.ISOLATE_OPEN_FAILED(causeFrom(cause)),
     }),
     (isolate) =>
       Effect.gen(function* () {
         running.abort()
         yield* Effect.tryPromise({
           try: () => isolate.dispose(),
-          catch: (cause) => engineErrors.ISOLATE_CLOSE_FAILED(causeFrom(cause)),
+          catch: (cause) => engineRuntimeErrors.ISOLATE_CLOSE_FAILED(causeFrom(cause)),
         }).pipe(Effect.catch((cause) => Log.error('The QuickJS context could not be released.', {cause})))
       }),
   )
   return yield* Effect.tryPromise({
     try: () => context.execute(`${TIMERS}\n${emptyArgumentDefaults(task.names)}\n${task.code}`),
-    catch: (cause) => engineErrors.ISOLATE_EXECUTION_FAILED(causeFrom(cause)),
+    catch: (cause) => engineRuntimeErrors.ISOLATE_EXECUTION_FAILED(causeFrom(cause)),
   })
 }, Effect.scoped)
 

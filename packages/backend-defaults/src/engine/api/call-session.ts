@@ -57,7 +57,7 @@ export type CallDeps = {
     scope: SessionScope,
     caller: {client: string | null; browserTabId: BrowserTabId | null},
   ) => Effect.Effect<string | null, EvlogError>
-  hubRefusal: (client: string | null) => Promise<string | null>
+  hubRefusal: (client: string | null) => Effect.Effect<string | null>
   runtime: EngineRuntime
   requestUnit: RequestUnit
   ids: Maker
@@ -152,14 +152,14 @@ function allowed(): Promise<string | null> {
   return Promise.resolve(null)
 }
 
-export function admitCaller(deps: CallDeps, request: CallRequest): Promise<string | null> {
+export function admitCaller(deps: CallDeps, request: CallRequest): Effect.Effect<string | null> {
   const origin = request.trace.hub
-  return origin === null ? Promise.resolve(null) : deps.hubRefusal(origin.client)
+  return origin === null ? Effect.succeed(null) : deps.hubRefusal(origin.client)
 }
 
 export async function admit(deps: CallDeps, call: AdmissionAsk): Promise<Admitted | string> {
   const {request, target, kind} = call
-  const refused = await admitCaller(deps, request)
+  const refused = await deps.runtime.runInCurrentUnit(admitCaller(deps, request))
   if (refused !== null) return refused
   const {tab, session} = target
   if (kind === 'act' && tab !== undefined && !(await deps.runtime.runInCurrentUnit(deps.tabOpen(tab))))
@@ -191,9 +191,14 @@ async function admitHub(
   if (session !== undefined && !(await deps.runtime.runInCurrentUnit(deps.sessionExists(session))))
     return `session "${session}" does not exist`
   const scope = session === undefined ? await deps.runtime.runInCurrentUnit(ask.caller.open) : deps.forSession(session)
-  const allow = async (signal: AbortSignal) =>
-    (await deps.runtime.runUnit('mcp.request', deps.admitOutside(scope, {client, browserTabId}), {signal})) ??
-    (await deps.hubRefusal(client))
+  const allow = (signal: AbortSignal) =>
+    deps.runtime.runUnit(
+      'mcp.request',
+      deps
+        .admitOutside(scope, {client, browserTabId})
+        .pipe(Effect.flatMap((refused) => (refused === null ? deps.hubRefusal(client) : Effect.succeed(refused)))),
+      {signal},
+    )
   return {
     scope,
     session: session ?? null,

@@ -3,12 +3,12 @@
  */
 // #region Functions
 export function isMissingFile(_) {}
-export async function isTrustedBrowser(_, _) {}
+export function isTrustedBrowser(_, _) {}
 export function parseTrustedBrowsers(_) {}
-export async function readTrustedBrowsers(_) {}
-export async function revokeBrowsers(_, _) {}
+export function readTrustedBrowsers(_) {}
+export function revokeBrowsers(_, _) {}
 export function tokenHash(_) {}
-export async function writeTrustedBrowsers(_, _) {}
+export function writeTrustedBrowsers(_, _) {}
 // #endregion
 
 // #region Variables

@@ -71,6 +71,14 @@
           "packages/plugins/whiteboard/src/svg-convert.ts"
         ],
         "outsideUnits": {
+          "packages/harness/src/init/detect.ts#detectHarnesses": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/harness/src/init/hub.ts#createHubConnections": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/home/src/index.ts#checkEngines": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/home/src/registry/home-db.ts#prepareHome": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/home/src/state-dir.ts#createConcivStateDir": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/home/src/engine-trust.ts#revokeBrowsers": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/home/src/engine-trust.ts#writeTrustedBrowsers": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/home/src/engine-trust.ts#readTrustedBrowsers": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
           "packages/backend-defaults/src/ai/quickjs-worker.ts#runQuickJS": "Piscina invokes this task in an isolated worker thread without the engine runtime",
           "packages/backend-plugin-api/src/host.ts#resolve": "standalone plugin discovery runs before an engine runtime exists; engine callers yield resolveEntries",
           "packages/backend-defaults/src/engine/config.ts#resolveConfig": "reads the config before any engine runtime exists",

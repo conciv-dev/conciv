@@ -3,5 +3,6 @@
  */
 // #region Functions
 export function createHubConnections(_, _) {}
+export function hubOperations(_, _) {}
 export function makeChildRun(_) {}
 // #endregion

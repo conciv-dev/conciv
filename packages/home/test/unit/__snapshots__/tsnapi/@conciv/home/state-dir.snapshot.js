@@ -3,7 +3,7 @@
  */
 // #region Functions
 export function concivStateDir(_) {}
-export async function createConcivStateDir(_) {}
+export function createConcivStateDir(_) {}
 // #endregion
 
 // #region Variables

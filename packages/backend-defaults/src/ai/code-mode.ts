@@ -38,7 +38,7 @@ import {CODE_MODE_EXTERNAL_PREFIX, CODE_MODE_TIMEOUT_MS} from '@conciv/types/cha
 import {quickJSThreadDriver, type CodeDriver} from './quickjs-thread.js'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {isApprovalDenied} from './approval-denied.js'
-import {engineErrors, causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
+import {engineRuntimeErrors, causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
 import {inSpan, type Tracer} from './spans.js'
 import {safeStringify} from '@conciv/protocol'
 import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
@@ -75,7 +75,7 @@ export function loadIsolateDriver(runtime: EngineRuntime): CodeDriver | null {
       'codemode.run',
       Log.error('[ai] the code mode driver failed to start', {
         driver: '@tanstack/ai-isolate-quickjs',
-        cause: engineErrors.WORKER_START_FAILED(causeFrom(error)),
+        cause: engineRuntimeErrors.WORKER_START_FAILED(causeFrom(error)),
       }),
     )
     return null

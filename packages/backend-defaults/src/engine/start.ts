@@ -3,7 +3,7 @@ import type {DrainContext, EvlogError} from 'evlog'
 import type {HomeDatabase} from '../core/database/home.js'
 import {randomUUID} from 'node:crypto'
 import {serveHono, type ServeFetch} from '@conciv/serve'
-import {checkEngines, HUB_PROTOCOL, registerEngine, retireEngine, type EngineRow} from '@conciv/home'
+import {probeEngines, HUB_PROTOCOL, registerEngine, retireEngine, type EngineRow} from '@conciv/home'
 import {type ConfigProvider, Effect, Exit, FileSystem, type Layer, Schedule, Scope, Stream} from 'effect'
 import {z} from 'zod'
 import {context, ROOT_CONTEXT} from '@opentelemetry/api'
@@ -271,7 +271,11 @@ function onceNotifier(callback?: () => void): () => void {
   }
 }
 
-function registerForOutsideAgents(home: HomeDatabase, row: EngineRow, runtime: EngineRuntime): () => void {
+function registerForOutsideAgents(
+  home: HomeDatabase,
+  row: EngineRow,
+  runtime: EngineRuntime & {scope: Scope.Scope},
+): () => void {
   if (!home.ok) {
     runtime.logInUnit(
       'engine.register',
@@ -288,8 +292,12 @@ function registerForOutsideAgents(home: HomeDatabase, row: EngineRow, runtime: E
     )
     return () => {}
   }
-  checkEngines(home.prepared, {timeoutMs: 300}).catch((error: unknown) =>
-    runtime.forkUnit('engine.register', Log.error('conciv: checking registered engines failed', {cause: error})),
+  runtime.forkUnit(
+    'engine.register',
+    probeEngines(home.prepared, {timeoutMs: 300}).pipe(
+      Effect.catch((cause) => Log.error('conciv: checking registered engines failed', {cause})),
+      Effect.forkIn(runtime.scope),
+    ),
   )
   return () => {
     try {

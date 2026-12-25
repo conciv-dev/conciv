@@ -1,54 +1,32 @@
-import {access} from 'node:fs/promises'
-import {join} from 'node:path'
-import {setTimeout} from 'node:timers/promises'
+import {Effect, Stream, Scope} from 'effect'
 import {isEqual} from 'es-toolkit'
 import {z} from 'zod'
-import {closeHomeDb, openHomeDb, prepareHome, type HomeDb} from '@conciv/home'
+import {openExistingHome, type HomeDb} from '@conciv/home'
+import {engineErrors, causeFrom} from '@conciv/errors'
 
 const HOME_DB_POLL_MS = 1000
-
 const DataVersionSchema = z.object({data_version: z.number()})
 
-export async function* homeDbReads<T>(
-  folder: string,
-  signal: AbortSignal | undefined,
-  read: () => Promise<T>,
-): AsyncGenerator<T, void, void> {
-  let db: HomeDb | undefined
-  try {
-    db = await openWhenPresent(folder)
-    let seen = db === undefined ? undefined : dataVersion(db)
-    let current = await read()
-    yield current
-    for (;;) {
-      await setTimeout(HOME_DB_POLL_MS, undefined, {signal, ref: false})
-      db ??= await openWhenPresent(folder)
-      if (db === undefined) continue
-      const version = dataVersion(db)
-      if (version === seen) continue
-      seen = version
-      const next = await read()
-      if (isEqual(next, current)) continue
-      current = next
-      yield current
-    }
-  } catch (error) {
-    if (signal?.aborted === true) return
-    throw error
-  } finally {
-    if (db !== undefined) closeHomeDb(db)
-  }
-}
-
-async function openWhenPresent(folder: string): Promise<HomeDb | undefined> {
-  const present = await access(join(folder, 'home.db')).then(
-    () => true,
-    () => false,
+export function homeDbReads<A, E>(folder: string, read: Effect.Effect<A, E>) {
+  return Stream.unwrap(
+    Effect.gen(function* () {
+      const scope = yield* Effect.scope
+      let db: HomeDb | null = null
+      const poll = Effect.fn('core.home.version')(function* () {
+        db ??= yield* openExistingHome(folder).pipe(Effect.provideService(Scope.Scope, scope))
+        const current = db
+        if (!current) return null
+        return yield* Effect.try({
+          try: () => DataVersionSchema.parse(current.$client.prepare('PRAGMA data_version').get()).data_version,
+          catch: (cause) => engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause)),
+        })
+      })
+      return Stream.tick(HOME_DB_POLL_MS).pipe(
+        Stream.mapEffect(poll),
+        Stream.changes,
+        Stream.mapEffect(() => read),
+        Stream.changesWith((a, b) => isEqual(a, b)),
+      )
+    }),
   )
-  if (!present) return undefined
-  return openHomeDb(await prepareHome(folder))
-}
-
-function dataVersion(db: HomeDb): number {
-  return DataVersionSchema.parse(db.$client.prepare('PRAGMA data_version').get()).data_version
 }

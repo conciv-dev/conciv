@@ -1,10 +1,10 @@
-import {createHash, randomBytes, randomUUID} from 'node:crypto'
-import {chmod, readFile, rename, rm, writeFile} from 'node:fs/promises'
+import {createHash, randomBytes} from 'node:crypto'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {join} from 'node:path'
 import {z} from 'zod'
 import {Effect, FileSystem} from 'effect'
 import {engineErrors, causeFrom} from '@conciv/errors'
-import {ensureStateDirectory, savePrivateFile, createConcivStateDir} from './state-dir.js'
+import {ensureStateDirectory, savePrivateFile} from './state-dir.js'
 
 export const TRUSTED_BROWSERS_FILE = 'trusted-browsers.json'
 
@@ -34,37 +34,24 @@ export function isMissingFile(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }
 
-async function readText(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, 'utf8')
-  } catch (error) {
-    if (isMissingFile(error)) return null
-    throw error
-  }
-}
-
 export function parseTrustedBrowsers(raw: string): TrustedBrowser[] {
   return TrustFileSchema.parse(JSON.parse(raw)).browsers
 }
 
-export async function readTrustedBrowsers(stateDir: string): Promise<TrustedBrowser[]> {
-  const raw = await readText(trustFile(stateDir))
-  if (raw === null) return []
-  return parseTrustedBrowsers(raw)
+export function readTrustedBrowsers(stateDir: string): Promise<TrustedBrowser[]> {
+  return Effect.runPromise(trustedBrowserEntries(stateDir).pipe(Effect.provide(NodeFileSystem.layer)))
 }
 
-export async function writeTrustedBrowsers(stateDir: string, browsers: readonly TrustedBrowser[]): Promise<void> {
-  const path = trustFile(stateDir)
-  await createConcivStateDir(stateDir)
-  const tempPath = `${path}.${process.pid}.${randomUUID()}.tmp`
-  try {
-    await writeFile(tempPath, `${JSON.stringify({browsers}, null, 2)}\n`, {mode: 0o600})
-    await chmod(tempPath, 0o600)
-    await rename(tempPath, path)
-  } catch (error) {
-    await rm(tempPath, {force: true})
-    throw error
-  }
+const persistBrowsers = Effect.fn('core.persistBrowsers')(function* (
+  stateDir: string,
+  browsers: readonly TrustedBrowser[],
+) {
+  yield* ensureStateDirectory(stateDir)
+  yield* savePrivateFile(trustFile(stateDir), JSON.stringify({browsers}, null, 2) + '\n')
+})
+
+export function writeTrustedBrowsers(stateDir: string, browsers: readonly TrustedBrowser[]): Promise<void> {
+  return Effect.runPromise(persistBrowsers(stateDir, browsers).pipe(Effect.provide(NodeFileSystem.layer)))
 }
 
 export const trustedBrowserEntries = Effect.fn('core.trustedBrowserEntries')(function* (stateDir: string) {
@@ -94,23 +81,26 @@ export const grantBrowser = Effect.fn('core.grantBrowser')(function* (
   const hash = tokenHash(token)
   const browsers = yield* trustedBrowserEntries(stateDir)
   browsers.push({id: hash.slice(0, 8), hash, browser: requester.browser, origin: requester.origin, grantedAt})
-  yield* ensureStateDirectory(stateDir)
-  yield* savePrivateFile(trustFile(stateDir), JSON.stringify({browsers}, null, 2) + '\n')
+  yield* persistBrowsers(stateDir, browsers)
   return token
 })
 
-export async function isTrustedBrowser(stateDir: string, token: string): Promise<boolean> {
+export function isTrustedBrowser(stateDir: string, token: string): Promise<boolean> {
   const hash = tokenHash(token)
-  return (await readTrustedBrowsers(stateDir)).some((entry) => entry.hash === hash)
+  return readTrustedBrowsers(stateDir).then((entries) => entries.some((entry) => entry.hash === hash))
 }
 
-export async function revokeBrowsers(stateDir: string, which: {id: string} | 'all'): Promise<TrustedBrowser[]> {
-  const browsers = await readTrustedBrowsers(stateDir)
+const revoke = Effect.fn('core.revokeBrowsers')(function* (stateDir: string, which: {id: string} | 'all') {
+  const browsers = yield* trustedBrowserEntries(stateDir)
   const revoked = which === 'all' ? browsers : browsers.filter((entry) => entry.id === which.id)
-  if (revoked.length === 0) return []
-  await writeTrustedBrowsers(
-    stateDir,
-    browsers.filter((entry) => !revoked.includes(entry)),
-  )
+  if (revoked.length !== 0)
+    yield* persistBrowsers(
+      stateDir,
+      browsers.filter((entry) => !revoked.includes(entry)),
+    )
   return revoked
+})
+
+export function revokeBrowsers(stateDir: string, which: {id: string} | 'all'): Promise<TrustedBrowser[]> {
+  return Effect.runPromise(revoke(stateDir, which).pipe(Effect.provide(NodeFileSystem.layer)))
 }
