@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises'
-import {Effect, Result} from 'effect'
+import {Effect, Redacted, Result} from 'effect'
 import {parseSync} from 'oxc-parser'
 import {describe, expect, it} from 'vitest'
 import {z} from 'zod'
@@ -10,7 +10,16 @@ import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
 import {readMcpStyles} from '../../src/figma/mcp-context.js'
 import {variableKey} from '../../src/figma/mcp-facts.js'
 import {pickShape, readMcpDesign} from '../../src/figma/mcp-fom.js'
+import {figmaReadScript, namesAFigmaNode, readScriptAnswer} from '../../src/figma/figma-mcp-script.js'
 import {readMcpShapes} from '../../src/figma/mcp-metadata.js'
+import {
+  DEV_MODE_SERVER,
+  devModeDoorway,
+  FIGMA_MCP_SERVER,
+  figmaMcpDoorway,
+  readCallBound,
+} from '../../src/figma/mcp-server.js'
+import {readWindowDocument, type WindowFigma, type WindowNode} from '../../src/figma/window-document.js'
 
 describe('the payloads Figma itself answers with', () => {
   const AnswerSchema = z.array(z.string())
@@ -422,6 +431,163 @@ describe('the payloads Figma itself answers with', () => {
         'the growth word it writes on some nodes and not on others is said of those nodes, so a node that states no growth is not read as one that grows at a fixed size',
       ).toEqual(['sizing'])
       expect(unsized?.how === 'unspoken' && unsized.nodes.length).toBe(design.absence.withoutSizing)
+    })
+  })
+  describe('the node the Figma MCP door will carry into a script', () => {
+    const WRITES = [
+      'figma.create',
+      'appendChild',
+      'insertChild',
+      'detachInstance',
+      'setBoundVariable',
+      'setValueForMode',
+      'setCurrentPageAsync',
+      '.remove(',
+    ]
+
+    it.each([
+      {node: '2547:18348', carried: true, why: 'a frame id is numbers around a colon'},
+      {node: '0:0', carried: true, why: 'the document root is a node id like any other'},
+      {node: 'I2540:7864;2523:7363', carried: true, why: 'a node inside an instance spells the path to it'},
+      {
+        node: '2547:18348"); figma.createFrame(); //',
+        carried: false,
+        why: 'a quote would close the string the script holds the id in',
+      },
+      {node: '2547 18348', carried: false, why: 'a space is in no Figma node id'},
+      {node: '', carried: false, why: 'a design naming no node names nothing to read'},
+    ])('$why', ({node, carried}) => {
+      expect(namesAFigmaNode(node)).toBe(carried)
+      if (!carried) return
+
+      const code = figmaReadScript(node)
+
+      expect(code, 'the script names the node it was asked for and no other').toContain(JSON.stringify(node))
+      expect(
+        code,
+        'it asks the file for the node before it reads, because a page Figma has not loaded holds nothing to read yet',
+      ).toContain('getNodeByIdAsync')
+      for (const write of WRITES)
+        expect(
+          code,
+          'every call this door makes is a read, so the script it sends names no write at all',
+        ).not.toContain(write)
+    })
+  })
+
+  describe('the design an answer from use_figma grows', () => {
+    const mixed = Symbol('mixed')
+    const tint: WindowNode = {
+      id: '2277:14561',
+      name: 'Frame 60',
+      type: 'FRAME',
+      visible: true,
+      clipsContent: false,
+      absoluteBoundingBox: {x: 5749, y: -180, width: 564, height: 320},
+      layoutMode: 'VERTICAL',
+      layoutSizingHorizontal: 'FILL',
+      layoutSizingVertical: 'HUG',
+      paddingTop: 40,
+      itemSpacing: 24,
+      cornerRadius: 12,
+      opacity: 1,
+      constraints: {horizontal: 'MIN', vertical: 'MIN'},
+      fills: [
+        {
+          type: 'SOLID',
+          visible: true,
+          opacity: 0.1,
+          color: {r: 0.23137255012989044, g: 0.5098039507865906, b: 0.9647058844566345},
+        },
+      ],
+      boundVariables: {fills: {id: 'VariableID:112:2254'}},
+      children: [],
+    }
+    const file: WindowFigma = {
+      mixed,
+      getNodeById: (id) => (id === tint.id ? tint : null),
+      variables: {getVariableById: () => ({name: 'Other colors/blue/blue-500-10'})},
+    }
+
+    it('reads the document the file answered however that answer is encoded, says what it could not read rather than serving a design with nothing in it, and carries a translucent fill through as the alpha the design states', () => {
+      const answered = JSON.stringify(readWindowDocument(file, '2277:14561'))
+      const read = readScriptAnswer([answered])
+
+      if (!('document' in read)) throw new Error(`the answer the reader itself wrote was refused: ${read.detail}`)
+
+      const wrapped = readScriptAnswer([JSON.stringify(answered)])
+
+      expect(
+        'document' in wrapped,
+        'a server that hands the answer back as a JSON string rather than JSON is read the same way',
+      ).toBe(true)
+
+      const refused = readScriptAnswer(['Rate limit exceeded, please try again tomorrow'])
+
+      expect(
+        'detail' in refused && refused.detail,
+        'an answer that is not a document names what came back, so a reader of the failure knows the door was refused and not that the design is empty',
+      ).toContain('Rate limit exceeded')
+      expect('detail' in readScriptAnswer([])).toBe(true)
+
+      const frame = pickFrame(read.document, '2277:14561')
+      if (frame === null) throw new Error('the answered document holds no frame')
+      const tree = readFomTree(frame)
+
+      expect(
+        tree.root.fills,
+        'the card tint is a fill at a tenth of its own opacity, which this door carries as an alpha and names with the variable the design bound it to',
+      ).toEqual([{layer: 'solid', color: {r: 59, g: 130, b: 246, a: 0.1, token: 'Other colors/blue/blue-500-10'}}])
+      expect(
+        {opacity: tree.root.opacity, constraints: tree.root.constraints, sizing: tree.root.sizing},
+        'the three facts the desktop door states it cannot carry are all read here, straight off the node',
+      ).toEqual({opacity: 1, constraints: {horizontal: 'min', vertical: 'min'}, sizing: {h: 'fill', v: 'hug'}})
+      expect(
+        tree.root.reflow,
+        'and a reflow rule is still null, because no Figma door reads one: it is conciv own statement and only a design document the project names carries it',
+      ).toBeNull()
+    })
+  })
+
+  describe('the two doors one client opens', () => {
+    it('gives each door its own endpoint, its own tool list, its own name check and its own bound, and holds a token where no log line prints it', () => {
+      const desktop = devModeDoorway(DEV_MODE_SERVER)
+
+      expect(desktop.server).toBe('http://127.0.0.1:3845/mcp')
+      expect(desktop.serves).toEqual(['get_metadata', 'get_design_context', 'get_variable_defs', 'get_screenshot'])
+      expect(
+        desktop.answersTo,
+        'anything can hold a port on this machine, so the handshake must name Figma own Dev Mode server before a design is read from it',
+      ).toBe('figma dev mode')
+      expect(desktop.token).toBeNull()
+
+      const secret = 'an-access-token-no-line-may-print'
+      const cloud = figmaMcpDoorway({server: FIGMA_MCP_SERVER, token: Redacted.make(secret)})
+
+      expect(cloud.server).toBe('https://mcp.figma.com/mcp')
+      expect(
+        cloud.serves,
+        'the cloud door is given one call and that call is a read, so a write tool is not reachable through it',
+      ).toEqual(['use_figma'])
+      expect(
+        cloud.answersTo,
+        'a public host reached over TLS is the server it names, so there is no port here for something else to be holding',
+      ).toBeNull()
+
+      if (cloud.token === null) throw new Error('the doorway dropped the token it was handed')
+
+      expect(Redacted.value(cloud.token)).toBe(secret)
+      expect(
+        String(cloud.token),
+        'the token prints as nothing, so a door written into a log line cannot leak it',
+      ).not.toContain(secret)
+      expect(JSON.stringify(cloud), 'and neither can a whole doorway recorded as data on an event').not.toContain(
+        secret,
+      )
+      expect(
+        readCallBound('use_figma'),
+        'a script that runs inside the file is given longer than a call that reads one node, because it reads a whole region in one go',
+      ).toBeGreaterThan(readCallBound('get_metadata'))
     })
   })
 })

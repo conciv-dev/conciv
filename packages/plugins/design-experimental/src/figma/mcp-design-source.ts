@@ -71,7 +71,7 @@ const DefsSchema = z.record(z.string(), z.string())
 
 const XML_ANSWER = '<'
 
-const readNodeId = (ref: DesignRef): string => ref.node.replaceAll('-', ':')
+export const readNodeId = (ref: DesignRef): string => ref.node.replaceAll('-', ':')
 
 const unreachable = (ref: DesignRef, detail: string) =>
   designErrors.SOURCE_UNREACHABLE({ref: `${ref.file}/${ref.node}: ${detail}`})

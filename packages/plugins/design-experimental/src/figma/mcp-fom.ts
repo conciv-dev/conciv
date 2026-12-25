@@ -23,12 +23,12 @@ const DEFS_CALL: McpTool = 'get_variable_defs'
 const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['opacity', 'reflow', 'constraints']
 
 const UNEXPRESSED =
-  'get_design_context states the open document as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this door reads none of the three; the REST API reads all three'
+  'get_design_context states the open document as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this door reads none of the three; the REST API and the Figma MCP read the opacity and the constraint anchor, and no Figma door states a reflow rule at all — that statement is conciv’s own and only a design document the project names carries it'
 
 const UNNAMED_FACTS: readonly UnreadFact[] = ['tokens']
 
 const UNNAMED =
-  'this door names what the design binds, because get_design_context writes the variable into the class as var(--name,fallback) and get_variable_defs spells that name, but it names nothing else about it: the defs table is a flat name-to-value list for the whole region with no collection, no scope and no owning node, and a style is in that same table under its own name with no node to attach it to, so a node of this design states which variable names a property and never which collection it comes from, which scope it is for, or which style it was given; the Figma editor in a browser reads a variable collection, its scopes and its alias chain, and the REST API reads the style a node was given'
+  'this door names what the design binds, because get_design_context writes the variable into the class as var(--name,fallback) and get_variable_defs spells that name, but it names nothing else about it: the defs table is a flat name-to-value list for the whole region with no collection, no scope and no owning node, and a style is in that same table under its own name with no node to attach it to, so a node of this design states which variable names a property and never which collection it comes from, which scope it is for, or which style it was given; the Figma editor in a browser reads a variable collection, its scopes and its alias chain, and the REST API reads the style a node was given, as does the Figma MCP, which runs that same reader inside the file and follows the alias chain with it'
 
 const uncarriedByTheDesktopDoor = (): readonly Unread[] => [
   {
