@@ -1,4 +1,3 @@
-import {Result} from 'effect'
 import {z} from 'zod'
 import {HubAccessSchema} from './chat-types.js'
 
@@ -128,21 +127,26 @@ function isRetentionUnit(value: string | undefined): value is Retention['unit'] 
   return value === 'd' || value === 'h' || value === 'm'
 }
 
-export function parseRetention(retention: string): Result.Result<Retention, string> {
+export type RetentionResult =
+  | {readonly ok: true; readonly value: Retention}
+  | {readonly ok: false; readonly error: string}
+
+export function parseRetention(retention: string): RetentionResult {
   const [, digits, unit] = RETENTION_FORMAT.exec(retention) ?? []
   if (digits === undefined || !isRetentionUnit(unit)) {
-    return Result.fail(
-      `Invalid retention format: "${retention}". The retention value must be a number followed by a unit: d (days), h (hours), or m (minutes), e.g., "30d", "24h", or "60m"`,
-    )
+    return {
+      ok: false,
+      error: `Invalid retention format: "${retention}". The retention value must be a number followed by a unit: d (days), h (hours), or m (minutes), e.g., "30d", "24h", or "60m"`,
+    }
   }
   const value = Number(digits)
   const totalMinutes = value * RETENTION_MINUTES[unit]
-  return Result.succeed({value, unit, totalMinutes, totalMs: totalMinutes * 60 * 1000})
+  return {ok: true, value: {value, unit, totalMinutes, totalMs: totalMinutes * 60 * 1000}}
 }
 
 const RetentionSchema = z.string().superRefine((value, context) => {
   const parsed = parseRetention(value)
-  if (Result.isFailure(parsed)) context.addIssue({code: 'custom', message: parsed.failure})
+  if (!parsed.ok) context.addIssue({code: 'custom', message: parsed.error})
 })
 
 const ModalConfigSchema = z.object({position: TriggerPositionSchema.optional()})
