@@ -1,7 +1,16 @@
-# The design fixture is a synthesis, and that makes the journeys stricter
+# The design fixture is a synthesis, and it is tuned
 
 Measured 2026-12-25. **Nothing was changed.** This exists so the next person who notices does not
 re-derive it, and so nobody "fixes" the fixture without knowing what it would cost.
+
+> **Corrected the same day.** The headline below — that the fixture is stricter than a real
+> payload, never laxer — is wrong. The real payload was read and compared field by field in
+> `design-the-design-is-a-real-figma-file-2026-12-25.md`, and the fixture is laxer in three places:
+> the badge radius is 8 in the fixture and 6 in the file, `1:14` horizontal padding is 48 against 24,
+> and 27 radii the file states are absent. Two of those three are the value the page renders, so the
+> fixture agrees with the page where the design does not. The claim held for `boundVariables`, which
+> is what this note actually measured; it does not hold for the differences it never looked for.
+> Read that note, not this paragraph, for what the fixture costs.
 
 ## What was noticed
 
@@ -24,9 +33,13 @@ With no `boundVariables`, `resolveLength` falls through `namesWhatTheDesignBinds
 `refusesTheLength`, producing an escape where a real payload would resolve to `{tier: 'bound'}`. And
 `colourTolerance` stays at 1 or 2.3 deltaE instead of widening to 3.5 for a bound value.
 
-**The fixture makes the tool stricter than a real payload would, never laxer.** So
-`departures === []` passing today is a stronger result than it looks: it holds under the harsher
-reading. No journey passes *because* of an omission.
+**On `boundVariables` alone, the fixture makes the tool stricter than a real payload would.** So
+`departures === []` passing today is, on that one axis, a stronger result than it looks.
+
+**It does not generalise, and the generalisation this note originally made is withdrawn.** Three
+values in the fixture differ from the file in the laxer direction, two of them matching what the
+page renders, so `pricing-complete` reporting no departure is in part a tuned result. The field by
+field comparison is in `design-the-design-is-a-real-figma-file-2026-12-25.md`.
 
 ## The measurement that keeps `clipsContent` latent
 
@@ -39,7 +52,7 @@ children overflowing their parent box: 0
 ```
 
 Nothing overflows anything, so a clip narrowed to any ancestor box removes no pixel. The absence is
-latent. A future scenario that *does* overflow would make it active, and that is the moment this
+latent. A future scenario that _does_ overflow would make it active, and that is the moment this
 changes.
 
 ## Using a real payload is blocked twice, and the second one is the hard one
@@ -63,4 +76,4 @@ the "Pricing / 390" root frame.
 Six journeys implement it. A lane changed it under them earlier the same day and had to account for
 what that did to the other four. Replacing it would relax the tool — escapes resolve, colour
 tolerance widens — so journeys asserting an empty departure list would still pass, but journeys
-asserting a *specific* count or cause may not. Re-derive each of the six, do not assume.
+asserting a _specific_ count or cause may not. Re-derive each of the six, do not assume.
