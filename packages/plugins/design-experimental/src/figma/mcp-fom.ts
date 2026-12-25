@@ -1,6 +1,5 @@
-import {mintFingerprint} from '../model/fingerprint.js'
 import type {Axis, Box} from '../model/geometry.js'
-import type {FomNode} from '../model/nodes.js'
+import {mintFomIdentity, type FomNode, type StatedFacts} from '../model/nodes.js'
 import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
 import type {McpStyles} from './mcp-context.js'
 import {readMcpFacts} from './mcp-facts.js'
@@ -119,7 +118,7 @@ const grown = (shape: McpShape, within: Within): FomNode => {
   if (shape.kind === 'text' && (facts.text === null || facts.text.content === null))
     growth.tally.textWithoutContent.push(shape.id)
   if (facts.sizing === null) growth.tally.withoutSizing.push(shape.id)
-  const content = {
+  const stated: StatedFacts = {
     name: shape.name,
     kind: shape.kind,
     clips: held === undefined ? null : facts.clips,
@@ -138,8 +137,8 @@ const grown = (shape: McpShape, within: Within): FomNode => {
   }
   const built: FomNode = {
     key: shape.id,
-    fingerprint: mintFingerprint(content),
-    ...content,
+    fingerprint: mintFomIdentity(stated),
+    ...stated,
     box: {x: absolute.x - growth.origin.x, y: absolute.y - growth.origin.y, w: absolute.w, h: absolute.h},
     children: shape.children.map((child) =>
       grown(child, {box: absolute, axis: facts.autoLayout?.axis ?? null, growth}),

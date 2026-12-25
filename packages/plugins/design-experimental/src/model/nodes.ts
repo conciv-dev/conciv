@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {PercentSchema, RatioSchema} from '../hints/amount.js'
+import {mintFingerprint} from './fingerprint.js'
 import type {Flow} from '../hints/flow.js'
 import type {Drawn} from '../hints/typeface.js'
 import type {ContainerContext, Declaration} from './declaration.js'
@@ -105,6 +106,30 @@ export type FomNode = Identified & {
   readonly variants: Readonly<Record<string, string>>
   readonly children: readonly FomNode[]
 }
+
+type CarriedButNotStatedAboutTheNode = 'key' | 'fingerprint' | 'box' | 'styles' | 'children'
+
+export type StatedFacts = Required<Omit<FomNode, CarriedButNotStatedAboutTheNode>>
+
+const inStatedOrder = (stated: StatedFacts): StatedFacts => ({
+  name: stated.name,
+  kind: stated.kind,
+  clips: stated.clips,
+  radius: stated.radius,
+  text: stated.text,
+  fills: stated.fills,
+  stroke: stated.stroke,
+  effects: stated.effects,
+  opacity: stated.opacity,
+  autoLayout: stated.autoLayout,
+  reflow: stated.reflow,
+  sizing: stated.sizing,
+  constraints: stated.constraints,
+  variables: stated.variables,
+  variants: stated.variants,
+})
+
+export const mintFomIdentity = (stated: StatedFacts): Fingerprint => mintFingerprint(inStatedOrder(stated))
 
 export type Mark = {
   readonly kind: 'image' | 'svg' | 'video'
