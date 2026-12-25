@@ -43,7 +43,7 @@ import {CORNERS, INSET_SIDES, type Box, type InsetSide} from '../model/geometry.
 import type {Machine} from '../model/machine.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Hashed, Tree} from '../model/tree.js'
+import type {Tree} from '../model/tree.js'
 import {pageUnits} from '../pairing/canonical.js'
 import {lengthFloor, MEASURED_BAND, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Region} from '../tools/schemas.js'
@@ -67,7 +67,7 @@ import {TEXT_PROPERTY} from './text-scorer.js'
 import {readWidthTerms, sayWidthTerms} from './width-terms.js'
 import type {Agreement, StatedTree} from '../model/stated.js'
 
-export type DeltaInput = Hashed & {
+export type DeltaInput = {
   readonly agreements: Agreements
   readonly design: Tree<FomNode>
   readonly hints: readonly Hint[]
@@ -78,7 +78,7 @@ export type DeltaInput = Hashed & {
   readonly stated: StatedTree
 }
 
-export type DeltaOutput = Hashed & {readonly deltas: readonly Delta[]}
+export type DeltaOutput = {readonly deltas: readonly Delta[]}
 
 export type DeltaMachine = Machine<DeltaInput, DeltaOutput>
 
@@ -865,8 +865,7 @@ const score = (input: {
   return scoreStated({hint, asked, style, dom, extent})
 }
 
-export const deltaMachine: DeltaMachine = (input, previous) => {
-  if (previous !== null && previous.hash === input.hash) return previous
+export const deltaMachine: DeltaMachine = (input) => {
   const units = readUnits(input.observed)
   const settled = settledPairs(input.standings)
   const pairs = new Map<string, readonly Edge[]>()
@@ -913,5 +912,5 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
       }
     })
   })
-  return {hash: input.hash, deltas}
+  return {deltas}
 }

@@ -111,20 +111,16 @@ describe('the control hint', () => {
       region: REGION,
     })
     const stated = readStated({design, page: measured, mapping})
-    const deltas = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    ).deltas
+    const deltas = deltaMachine({
+      agreements: scoreAgreements(stated),
+      design,
+      stated,
+      hints,
+      observed: [measured],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    }).deltas
     const mine = (kind: string): boolean => kind === 'control'
     return {hints: hints.filter((hint) => mine(hint.kind)), deltas: deltas.filter((delta) => mine(delta.hint.kind))}
   }

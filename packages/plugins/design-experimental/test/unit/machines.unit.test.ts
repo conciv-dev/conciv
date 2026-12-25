@@ -25,8 +25,7 @@ describe('the machines', () => {
 describe('whether a stored pairing may be served as the answer to a call made now', () => {
   const REVISION = '23'
 
-  const asked = (stored: SettledBy, running: SettledBy) =>
-    reuseMachine({hash: REVISION, revision: REVISION, stored, running}, null)
+  const asked = (stored: SettledBy, running: SettledBy) => reuseMachine({revision: REVISION, stored, running})
 
   const SETTLED_BY: SettledBy = {version: '1.4.0', commit: 'cafe1', dirty: false, unread: null}
 
@@ -38,11 +37,11 @@ describe('whether a stored pairing may be served as the answer to a call made no
   }
 
   it('serves what this code settled, re-pairs what another version or another commit settled, and serves a working copy that cannot vouch for itself while saying so', () => {
-    expect(asked(SETTLED_BY, SETTLED_BY)).toEqual({hash: REVISION, state: 'current', version: '1.4.0'})
+    expect(asked(SETTLED_BY, SETTLED_BY)).toEqual({state: 'current', version: '1.4.0'})
     expect(
       asked(INSTALLED, INSTALLED),
       'an installed copy has no checkout and nothing to be dirty, so its version is the whole of what names its code',
-    ).toEqual({hash: REVISION, state: 'current', version: '1.4.0'})
+    ).toEqual({state: 'current', version: '1.4.0'})
 
     const released = asked({...SETTLED_BY, version: '1.3.0'}, SETTLED_BY)
     expect(released.state, 'the plugin that settled it is not the plugin running, which is what an install sees').toBe(

@@ -122,15 +122,11 @@ const sweepRevisions = (input: {
     const newest = newestPerTarget(held, input.retention.keepRevisions)
     const reachable = new Set([...newest, ...pinned])
     const now = yield* Clock.currentTimeMillis
-    const decided = sweepMachine(
-      {
-        hash: `${input.of}:${String(now)}:${String(held.length)}`,
-        assets: readSwept(held, reachable),
-        now,
-        retention: input.retention,
-      },
-      null,
-    )
+    const decided = sweepMachine({
+      assets: readSwept(held, reachable),
+      now,
+      retention: input.retention,
+    })
     if (!input.plan && decided.take.length > NOTHING)
       yield* takeRevisions({db: input.db, of: input.of, take: decided.take.map(Number), at: now})
     return {
@@ -171,20 +167,16 @@ const sweepDesigns = (input: {
       .where(isNotNull(designs.document))
       .pipe(Effect.mapError((cause) => designErrors.STORE({detail: cause.message})))
     const now = yield* Clock.currentTimeMillis
-    const decided = sweepMachine(
-      {
-        hash: `designs:${String(now)}:${String(held.length)}`,
-        assets: held.map((row) => ({
-          digest: designKey(row),
-          bytes: row.bytes,
-          at: row.at,
-          reachable: row.reachable !== NOTHING,
-        })),
-        now,
-        retention: input.retention,
-      },
-      null,
-    )
+    const decided = sweepMachine({
+      assets: held.map((row) => ({
+        digest: designKey(row),
+        bytes: row.bytes,
+        at: row.at,
+        reachable: row.reachable !== NOTHING,
+      })),
+      now,
+      retention: input.retention,
+    })
     const taken = new Set(decided.take)
     const rows = held.filter((row) => taken.has(designKey(row)))
     if (!input.plan && rows.length > NOTHING)

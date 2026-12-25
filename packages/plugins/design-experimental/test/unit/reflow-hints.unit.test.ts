@@ -146,20 +146,16 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
       unit: null,
       region: REGION,
     })
-    const {deltas} = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    )
+    const {deltas} = deltaMachine({
+      agreements: scoreAgreements(stated),
+      design,
+      stated,
+      hints,
+      observed: [measured],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    })
     return {
       hints: hints.filter((hint) => hint.kind === 'reflow'),
       deltas: deltas.filter((delta) => delta.hint.kind === 'reflow'),

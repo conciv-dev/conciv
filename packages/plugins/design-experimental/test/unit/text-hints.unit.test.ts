@@ -331,20 +331,16 @@ describe('the words a design states are read against the words the page renders'
       region: REGION,
     })
     const stated = readStated({design, page: measured, mapping})
-    const deltas = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    ).deltas
+    const deltas = deltaMachine({
+      agreements: scoreAgreements(stated),
+      design,
+      stated,
+      hints,
+      observed: [measured],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    }).deltas
     return {
       hints: hints.filter((hint) => hint.kind === 'text'),
       deltas: deltas.filter((delta) => delta.hint.kind === 'text'),

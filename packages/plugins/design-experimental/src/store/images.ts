@@ -222,10 +222,7 @@ const sweepImages = Effect.fn('design.sweep')(function* (input: {
 }) {
   const held = yield* heldAssets(input.db)
   const now = yield* Clock.currentTimeMillis
-  const decided = sweepMachine(
-    {hash: `${String(now)}:${String(held.length)}`, assets: held, now, retention: input.retention},
-    null,
-  )
+  const decided = sweepMachine({assets: held, now, retention: input.retention})
   if (!input.plan) yield* reclaim({db: input.db, directory: input.directory, take: decided.take, at: now})
   const swept: Swept = {
     took: decided.take,

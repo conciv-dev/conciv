@@ -214,20 +214,16 @@ describe('a length the design fixes is answered with the padding step that comes
       region: REGION,
     })
     const stated = readStated({design, page: measured, mapping})
-    const {deltas} = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    )
+    const {deltas} = deltaMachine({
+      agreements: scoreAgreements(stated),
+      design,
+      stated,
+      hints,
+      observed: [measured],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    })
     return {hints, deltas}
   }
 

@@ -133,20 +133,16 @@ describe('a corner radius the design states is read against the corners the page
       region: REGION,
     })
     const stated = readStated({design, page: measured, mapping})
-    const {deltas} = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    )
+    const {deltas} = deltaMachine({
+      agreements: scoreAgreements(stated),
+      design,
+      stated,
+      hints,
+      observed: [measured],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    })
     return {
       hints: hints.filter((hint) => hint.kind === 'radius' || hint.kind === 'escape'),
       deltas: deltas.filter((delta) => delta.hint.kind === 'radius'),

@@ -1,17 +1,14 @@
 import type {MeasuredAgainst} from '../model/checkout.js'
 import type {Machine} from '../model/machine.js'
-import type {Hashed} from '../model/tree.js'
 
-export type ComparabilityInput = Hashed & {
+export type ComparabilityInput = {
   readonly one: MeasuredAgainst
   readonly other: MeasuredAgainst
 }
 
-export type ComparabilityOutput = Hashed &
-  (
-    | {readonly state: 'comparable'; readonly checkout: string; readonly head: string}
-    | {readonly state: 'incomparable'; readonly why: readonly string[]}
-  )
+export type ComparabilityOutput =
+  | {readonly state: 'comparable'; readonly checkout: string; readonly head: string}
+  | {readonly state: 'incomparable'; readonly why: readonly string[]}
 
 export type ComparabilityMachine = Machine<ComparabilityInput, ComparabilityOutput>
 
@@ -40,9 +37,9 @@ export const comparabilityMachine: ComparabilityMachine = (input) => {
       ? `run ${one.revision} and run ${other.revision} were settled under different settings`
       : null,
   ].filter((why) => why !== null)
-  if (apart.length > NOTHING) return {hash: input.hash, state: 'incomparable', why: apart}
+  if (apart.length > NOTHING) return {state: 'incomparable', why: apart}
   const {checkout, head} = one
   if (checkout === null || head === null)
-    return {hash: input.hash, state: 'incomparable', why: ['neither run records the tree it was measured against']}
-  return {hash: input.hash, state: 'comparable', checkout, head}
+    return {state: 'incomparable', why: ['neither run records the tree it was measured against']}
+  return {state: 'comparable', checkout, head}
 }
