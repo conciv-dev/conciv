@@ -117,15 +117,33 @@ const readingKey = (row: FindingWrite): string =>
 const regionKey = (row: UnexplainedWrite): string =>
   [row.region, row.designKey ?? '', row.pageKey ?? '', row.boxX, row.boxY, row.boxW, row.boxH].join('|')
 
-const deduped = <Row>(input: {readonly rows: readonly Row[]; readonly named: (row: Row) => string}): Written<Row> => {
+const overOneRun = (held: FindingWrite, row: FindingWrite): boolean =>
+  held.widthTo === row.widthTo && held.widthFromEdge === row.widthFromEdge && held.widthToEdge === row.widthToEdge
+
+const everyWidthRead = (held: FindingWrite, row: FindingWrite): FindingWrite | null =>
+  overOneRun(held, row)
+    ? {...held, widths: [...new Set([...held.widths, ...row.widths])].toSorted((left, right) => left - right)}
+    : null
+
+const deduped = <Row>(input: {
+  readonly rows: readonly Row[]
+  readonly named: (row: Row) => string
+  readonly joined?: (held: Row, row: Row) => Row | null
+}): Written<Row> => {
   const held = new Map<string, Row>()
-  const repeated: string[] = []
+  const dropped: string[] = []
   for (const row of input.rows) {
     const named = input.named(row)
-    if (held.has(named)) repeated.push(named)
-    else held.set(named, row)
+    const standing = held.get(named)
+    if (standing === undefined) {
+      held.set(named, row)
+      continue
+    }
+    const joined = input.joined?.(standing, row) ?? null
+    if (joined === null) dropped.push(named)
+    else held.set(named, joined)
   }
-  return {rows: [...held.values()], repeated: repeated.length, examples: repeated.slice(NOTHING, EXAMPLES)}
+  return {rows: [...held.values()], repeated: dropped.length, examples: dropped.slice(NOTHING, EXAMPLES)}
 }
 
 export const findingWrites = (input: {
@@ -138,6 +156,7 @@ export const findingWrites = (input: {
       return group.seen.map((seen) => findingWrite({filed: input.filed, cause: group.cause, causeKey, seen}))
     }),
     named: readingKey,
+    joined: everyWidthRead,
   })
 
 export const unexplainedWrites = (input: {

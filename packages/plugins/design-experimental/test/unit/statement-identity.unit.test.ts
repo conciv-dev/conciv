@@ -11,7 +11,7 @@ import type {Looked, SourcedTarget} from '../../src/tools/schemas.js'
 describe('a statement is named by what the design states and says where it could not be placed', () => {
   const ROUTE = '/pricing'
 
-  const REVISION = '9' as Revision
+  const REVISION: Revision = '9'
 
   const REGION = '2547:18348'
 
