@@ -76,6 +76,7 @@ async function perform(input: ClaimBrowserTabInput, key: string, effect: TabClai
 }
 
 async function settle(input: ClaimBrowserTabInput, key: string, step: TabClaimTransition): Promise<ClaimedTab> {
+  if (input.signal.aborted) return {tab: createBrowserTabId(), persist: false}
   if (step.state.type === 'claimed') return {tab: step.state.tab, persist: step.state.persist}
   const [effect] = step.effects
   if (effect === undefined) return {tab: createBrowserTabId(), persist: false}
