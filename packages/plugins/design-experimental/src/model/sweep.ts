@@ -33,3 +33,11 @@ export type Swept = {
   readonly stopped: SweepStopped | 'a sweep was already running'
   readonly plan: boolean
 }
+
+export type RevisionTable = 'ballots' | 'observations'
+
+export type StoreSwept = {
+  readonly ballots: Swept
+  readonly observations: Swept
+  readonly designs: Swept
+}

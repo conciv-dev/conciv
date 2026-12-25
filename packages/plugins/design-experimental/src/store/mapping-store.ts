@@ -8,6 +8,7 @@ import {edgeModels, SOLVED_KIND} from '../model/edge.js'
 import {mintFingerprint} from '../model/fingerprint.js'
 import {reviveMapping, seenAt, type Mapping, type Revision} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
+import type {SeenNode} from '../model/nodes.js'
 import type {Model} from '../model/ref.js'
 import {
   boxlessBecause,
@@ -26,7 +27,7 @@ import {
 } from '../model/row.js'
 import {StoreDb, storeFailed, type StoreDatabase} from './database.js'
 import {findingFacts, findingWrites, unexplainedFacts, unexplainedWrites} from './findings.js'
-import type {CheckoutTree, MeasuredAgainst} from '../model/checkout.js'
+import type {CheckoutTree, ComparabilityOutput, MeasuredAgainst} from '../model/checkout.js'
 import type {SettledBy} from '../model/code.js'
 import type {ChosenStrategies as Chosen, RunFacts, RunPairs, RunScored} from '../model/run.js'
 import {IntervalEdgeSchema, type WidthInterval} from '../page/intervals.js'
@@ -34,7 +35,7 @@ import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETEN
 import {ChosenStrategies} from '../services/chosen.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
 import {Cel, greps, sift, type CelProgram} from './cel.js'
-import {comparabilityMachine, type ComparabilityOutput} from './checkout-machine.js'
+import {comparabilityMachine} from './checkout-machine.js'
 import {reuseMachine} from './code-machine.js'
 import {
   keepCheckout,
@@ -48,7 +49,7 @@ import {readReclaimedRows, sweepKeptRows} from './keeping.js'
 import {objectId, type ObjectTarget} from './objects.js'
 import {carriedFingerprints, mappingOfRows, rowsOfMapping, type EdgeWrite, type SeenPrint} from './rows.js'
 import {readRecordedReading, readingValues, sweepReadings} from './readings.js'
-import {intervalOfObservation, observationOfWidth, type SeenNode} from './seen.js'
+import {intervalOfObservation, observationOfWidth} from './seen.js'
 import {
   assets,
   ballots,

@@ -1,23 +1,22 @@
 import {Context, type Effect} from 'effect'
 import type {ObservedRoute} from '../model/route.js'
 import type {DesignError} from '../errors/errors.js'
-import type {ComparabilityOutput} from '../store/checkout-machine.js'
-import type {ReuseOutput} from '../store/code-machine.js'
-import type {Concluded} from '../store/findings.js'
-import type {RevisionTable, StoreSwept} from '../store/keeping.js'
+import type {ComparabilityOutput} from '../model/checkout.js'
+import type {ReuseOutput} from '../model/code.js'
 import type {Mapping, Revision, Seen} from '../model/mapping.js'
+import type {SeenNode} from '../model/nodes.js'
 import type {KeyedFile} from '../model/opening.js'
 import type {RunFacts, RunScored} from '../model/run.js'
 import type {Measurement} from '../page/measurement.js'
 import type {WidthInterval} from '../page/intervals.js'
-import type {Swept} from '../model/sweep.js'
-import type {Recorded} from '../store/readings.js'
-import type {SeenNode} from '../store/seen.js'
+import type {Recorded} from '../model/reading.js'
+import type {RevisionTable, StoreSwept, Swept} from '../model/sweep.js'
 import type {
   AssetFacts,
   BallotFacts,
   Banded,
   Change,
+  Concluded,
   EdgeFacts,
   FindingFacts,
   ObservationFacts,

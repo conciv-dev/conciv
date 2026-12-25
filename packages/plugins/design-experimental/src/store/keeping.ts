@@ -3,15 +3,13 @@ import {and, eq, inArray, isNotNull, isNull, sql} from 'drizzle-orm'
 import {Clock, Effect} from 'effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {Revision} from '../model/mapping.js'
-import type {Swept, SweptAsset} from '../model/sweep.js'
+import type {RevisionTable, StoreSwept, Swept, SweptAsset} from '../model/sweep.js'
 import type {Retention, RevisionRetention} from '../pairing/retention.js'
 import type {StoreDatabase} from './database.js'
 import {ballots, designs, observations, runs, targets} from './store-schema.js'
 import {sweepMachine} from './sweep-machine.js'
 
 const NOTHING = 0
-
-export type RevisionTable = 'ballots' | 'observations'
 
 type HeldRevision = {
   readonly revision: number
@@ -205,12 +203,6 @@ const sweepDesigns = (input: {
       plan: input.plan,
     } satisfies Swept
   })
-
-export type StoreSwept = {
-  readonly ballots: Swept
-  readonly observations: Swept
-  readonly designs: Swept
-}
 
 export const sweepKeptRows = Effect.fn('design.sweep.rows')(function* keep(input: {
   readonly db: StoreDatabase

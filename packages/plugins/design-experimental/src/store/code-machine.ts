@@ -1,4 +1,4 @@
-import type {SettledBy} from '../model/code.js'
+import type {ReuseOutput, SettledBy} from '../model/code.js'
 import type {Machine} from '../model/machine.js'
 import {strategiesApart, type ChosenStrategies} from '../model/run.js'
 
@@ -8,12 +8,6 @@ type ReuseInput = {
   readonly running: SettledBy
   readonly strategies: {readonly stored: ChosenStrategies; readonly running: ChosenStrategies}
 }
-
-export type ReuseOutput =
-  | {readonly state: 'current'; readonly version: string}
-  | {readonly state: 'moved'; readonly why: readonly string[]}
-  | {readonly state: 'settled-otherwise'; readonly why: readonly string[]}
-  | {readonly state: 'unvouched'; readonly why: readonly string[]}
 
 type ReuseMachine = Machine<ReuseInput, ReuseOutput>
 
