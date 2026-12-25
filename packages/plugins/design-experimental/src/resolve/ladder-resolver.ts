@@ -21,19 +21,20 @@ import {
   type EscapeDeparture,
   type TokenRead,
 } from '../hints/escape.js'
-import type {
-  AuthoredForm,
-  Dialect,
-  DesignValue,
-  Resolved,
-  TokenEntry,
-  TokenRole,
-  UtilityEntry,
+import {
+  readRoles,
+  type AuthoredForm,
+  type Dialect,
+  type DesignValue,
+  type Resolved,
+  type TokenEntry,
+  type TokenRole,
+  type UtilityEntry,
 } from '../model/dialect.js'
 import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {Resolver} from '../services/resolver.js'
 import {readDeclaredToken} from '../tools/tokens.js'
-import {readLengthPx, readRoles} from '../vocabulary/css-harvest.js'
+import {readLengthPx} from '../model/length.js'
 import {countsWhole, type Unit} from './unit-fit.js'
 
 const NO_ROLES = 0

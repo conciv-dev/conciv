@@ -1,4 +1,4 @@
-import {readLengthPx} from '../vocabulary/css-harvest.js'
+import {readLengthPx} from './length.js'
 
 export type Typography = {
   readonly family: string | null
