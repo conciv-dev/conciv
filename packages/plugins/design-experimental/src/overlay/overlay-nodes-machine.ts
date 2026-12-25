@@ -1,5 +1,14 @@
 import type {EdgeFacts, FindingFacts, ObservationFacts} from '../model/row.js'
-import type {Anchor, Box, OverlayNode, Stated} from './overlay-rpc.js'
+import type {
+  Anchor,
+  Box,
+  ComNodeView,
+  CssomNodeView,
+  DomNodeView,
+  FomNodeView,
+  OverlayNode,
+  Stated,
+} from './overlay-rpc.js'
 
 export type NodesInput = {
   readonly observations: readonly ObservationFacts[]
@@ -60,7 +69,7 @@ const designNode = (input: {
   readonly stated: ReadonlyMap<string, Stated> | null
   readonly findings: ReadonlyMap<string, number>
   readonly violated: ReadonlyMap<string, number>
-}): OverlayNode => {
+}): FomNodeView => {
   const {paired, row} = input
   return {
     layer: 'fom',
@@ -88,23 +97,15 @@ const pageNode = (input: {
   readonly row: ObservationFacts
   readonly findings: ReadonlyMap<string, number>
   readonly violated: ReadonlyMap<string, number>
-}): OverlayNode => ({
+}): DomNodeView => ({
   layer: 'dom',
   key: input.row.key,
   name: input.row.name,
   parentKey: input.row.parentKey,
-  stated: readBox(input.row),
-  states: null,
-  boxless: input.row.boxless,
   drawnAt: input.row.key,
-  pairedTo: null,
-  state: null,
-  confidence: null,
-  margin: null,
   reason: null,
   text: input.row.text,
   unitKey: input.row.unitKey,
-  sourceKey: null,
   findings: input.findings.get(input.row.key) ?? NONE,
   violated: input.violated.get(input.row.key) ?? NONE,
 })
@@ -112,23 +113,17 @@ const pageNode = (input: {
 const paintedNode = (input: {
   readonly row: ObservationFacts
   readonly painted: EdgeFacts | undefined
-}): OverlayNode => ({
+}): CssomNodeView => ({
   layer: 'cssom',
   key: input.row.key,
   name: input.row.name,
   parentKey: input.row.parentKey,
-  stated: null,
-  states: null,
-  boxless: input.row.boxless ?? 'dom-of-the-same-key',
   drawnAt: null,
   pairedTo: input.painted?.leftKey ?? null,
   state: input.painted?.state ?? null,
   confidence: input.painted?.confidence ?? null,
   margin: input.painted?.margin ?? null,
   reason: input.painted === undefined ? NO_DOM_CSSOM : (input.painted.reason ?? null),
-  text: null,
-  unitKey: input.row.unitKey,
-  sourceKey: null,
   findings: NONE,
   violated: NONE,
 })
@@ -137,22 +132,17 @@ const instanceNode = (input: {
   readonly row: ObservationFacts
   readonly rendered: EdgeFacts | undefined
   readonly authored: EdgeFacts | undefined
-}): OverlayNode => ({
+}): ComNodeView => ({
   layer: 'com',
   key: input.row.key,
   name: input.row.name,
   parentKey: input.row.parentKey,
-  stated: null,
-  states: null,
-  boxless: input.row.boxless ?? 'dom-of-the-same-key',
   drawnAt: input.rendered?.rightKey ?? null,
   pairedTo: input.rendered?.rightKey ?? null,
   state: input.rendered?.state ?? null,
   confidence: input.rendered?.confidence ?? null,
   margin: input.rendered?.margin ?? null,
   reason: input.rendered === undefined ? NO_COM_DOM : (input.rendered.reason ?? null),
-  text: null,
-  unitKey: input.row.unitKey,
   sourceKey: input.authored?.rightKey ?? null,
   findings: NONE,
   violated: NONE,
