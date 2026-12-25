@@ -191,7 +191,9 @@ export const measuredPairing: Matcher = (input) =>
       edges: grounded.value.edges,
       refused: grounded.value.refused.filter((refusal) => !standsOut(refusal)),
     }
-    const carriableWith = (also: readonly Edge[]) => readCarriable({edges: [...grounded.value.edges, ...also], lineage})
+    const wrapping = readNesting({side: left, lineage: lineage.left})
+    const carriableWith = (also: readonly Edge[]) =>
+      readCarriable({edges: [...grounded.value.edges, ...also], lineage, wrapping})
     const carriable = carriableWith([])
     const seatedAt = new Set(grounded.value.edges.map((edge) => address(edge.right)))
     const leftovers = [
