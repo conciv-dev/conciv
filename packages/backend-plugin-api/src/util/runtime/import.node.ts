@@ -1,16 +1,26 @@
 import {statSync} from 'node:fs'
-import {stat} from 'node:fs/promises'
+import {Effect, FileSystem} from 'effect'
+import {Log} from '@internal/log'
 import {registerHooks} from 'node:module'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {constants, Script} from 'node:vm'
 import {z} from 'zod'
-import {pluginHostErrors} from '@conciv/errors'
+import {causeFrom, pluginHostErrors} from '@conciv/errors'
 
-export async function importModule(specifier: string) {
-  const imported: unknown = await new Script(`import(${JSON.stringify(specifier)})`, {
-    importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
-  }).runInThisContext()
+export const importModule = Effect.fn('PluginModule.importModule')(function* (specifier: string) {
+  const failed = (cause: unknown) => pluginHostErrors.ENTRYPOINT_UNLOADABLE({entry: specifier, ...causeFrom(cause)})
+  const imported: unknown = yield* Effect.tryPromise({
+    try: async () =>
+      new Script(`import(${JSON.stringify(specifier)})`, {
+        importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+      }).runInThisContext(),
+    catch: failed,
+  })
+  return yield* Effect.try({try: () => moduleExports(imported), catch: failed})
+})
+
+function moduleExports(imported: unknown) {
   if (typeof imported !== 'object' || imported === null) return imported
   const exports: unknown = Reflect.get(imported, 'module.exports')
   if (
@@ -22,34 +32,48 @@ export async function importModule(specifier: string) {
   return Object.assign({}, imported, exports)
 }
 
-export async function resolveModule(specifier: string, directory: string) {
-  if (path.isAbsolute(specifier)) return resolveFile(specifier)
-  const hook = registerHooks({
-    resolve(next, context, nextResolve) {
-      return nextResolve(next, {...context, parentURL: pathToFileURL(path.join(directory, 'package.json')).href})
-    },
-  })
-  try {
-    return resolvePackage(specifier)
-  } finally {
-    hook.deregister()
-  }
-}
+export const resolveModule = Effect.fn('PluginModule.resolveModule')(function* (specifier: string, directory: string) {
+  if (path.isAbsolute(specifier)) return yield* resolveFile(specifier)
+  const failed = (cause: unknown) => pluginHostErrors.TARGET_READ_FAILED({target: specifier, ...causeFrom(cause)})
+  return yield* Effect.acquireUseRelease(
+    Effect.try({
+      try: () =>
+        registerHooks({
+          resolve(next, context, nextResolve) {
+            return nextResolve(next, {...context, parentURL: pathToFileURL(path.join(directory, 'package.json')).href})
+          },
+        }),
+      catch: failed,
+    }),
+    () => Effect.try({try: () => resolvePackage(specifier), catch: failed}),
+    (hook) =>
+      Effect.try({try: () => hook.deregister(), catch: failed}).pipe(
+        Effect.catch((cause) =>
+          Log.error('The plugin module resolver could not unregister its hook', {specifier, cause}),
+        ),
+      ),
+  ).pipe(Effect.uninterruptible)
+})
 
-async function resolveFile(target: string) {
+const resolveFile = Effect.fn('PluginModule.resolveFile')(function* (target: string) {
+  const fs = yield* FileSystem.FileSystem
   const candidates = path.extname(target) ? [target] : [target, ...extensions.map((extension) => target + extension)]
-  const files = await Promise.all(candidates.map(existingFile))
+  const files = yield* Effect.forEach(
+    candidates,
+    (candidate) =>
+      fs.stat(candidate).pipe(
+        Effect.map((stats) => (stats.type === 'File' ? candidate : undefined)),
+        Effect.catch((error) =>
+          missing(error.reason.cause)
+            ? Effect.succeed(undefined)
+            : Effect.fail(pluginHostErrors.TARGET_READ_FAILED({target, ...causeFrom(error.reason.cause ?? error)})),
+        ),
+      ),
+    {concurrency: 'unbounded'},
+  )
   const file = files.find((candidate) => candidate !== undefined)
   return file && pathToFileURL(file).href
-}
-
-async function existingFile(candidate: string) {
-  const stats = await stat(candidate).catch((error: unknown) => {
-    if (missing(error)) return undefined
-    throw error
-  })
-  return stats?.isFile() ? candidate : undefined
-}
+})
 
 function resolvePackage(specifier: string) {
   try {

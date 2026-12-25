@@ -2,12 +2,25 @@ import type {PluginOptions} from '@conciv/backend-plugin-api'
 import * as ConfigPlugin from '../../../schema/config/plugin.js'
 import {FSUtil} from '../../../util/fs-util.js'
 import * as Host from '@conciv/backend-plugin-api/host'
-import {Context, Effect, FiberMap, Layer, Option, Path, PubSub, Schedule, Scope, Semaphore, Stream} from 'effect'
+import {
+  Context,
+  Effect,
+  FileSystem,
+  FiberMap,
+  Layer,
+  Option,
+  Path,
+  PubSub,
+  Schedule,
+  Scope,
+  Semaphore,
+  Stream,
+} from 'effect'
 import {fileURLToPath, pathToFileURL} from 'url'
 import * as Watcher from '../../filesystem/watcher.js'
 import * as Location from '../../location.js'
 import * as PluginSourceDirectory from '../../plugin/source-directory.js'
-import {causeFrom, pluginHostErrors} from '@conciv/errors'
+import {pluginHostErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import {LogSettings, unit} from '@internal/log/server'
 
@@ -210,10 +223,7 @@ function configuredOperations(path: Path.Path, location: Location.Interface, plu
 }
 
 const resolveEntrypoints = (target: string) =>
-  Effect.tryPromise({
-    try: () => Host.resolve({directory: target}),
-    catch: (cause) => pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)}),
-  }).pipe(
+  Host.resolve({directory: target}).pipe(
     Effect.catch((error) =>
       Log.warn('a plugin target could not be resolved while scanning', {target, cause: error}).pipe(
         Effect.as<Host.Entrypoints>({}),
@@ -249,7 +259,7 @@ const scan = Effect.fn('ConfigPluginSource.scan')(function* (
       if (!(yield* fs.existsSafe(operation.target))) return [operation]
       const directory = yield* fs.isDir(operation.target)
       const entrypoints: Host.Entrypoints = directory
-        ? yield* resolveEntrypoints(operation.target)
+        ? yield* resolveEntrypoints(operation.target).pipe(Effect.provideService(FileSystem.FileSystem, fs))
         : {server: pathToFileURL(operation.target).href}
       const entrypoint = entrypoints.server ?? entrypoints.experimental
       if (!entrypoint) return running.has(operation.target) ? [operation] : []

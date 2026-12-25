@@ -124,9 +124,6 @@ const diskFailure = (target: string, cause: unknown) =>
     ? pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)})
     : pluginHostErrors.TARGET_READ_FAILED({target, ...causeFrom(cause)})
 
-const onDisk = <A>(target: string, read: () => Promise<A>) =>
-  Effect.tryPromise({try: read, catch: (cause) => diskFailure(target, cause)})
-
 const whileRebuilding = <A, E, R>(operation: Effect.Effect<A, E, R>) =>
   operation.pipe(
     Effect.retry({
@@ -158,7 +155,9 @@ const load = Effect.fn('PluginModule.load')(function* (
         .stat(operation.target)
         .pipe(Effect.mapError((error) => diskFailure(operation.target, error.reason.cause ?? error)))).type === 'File'
         ? {server: pathToFileURL(operation.target).href}
-        : yield* onDisk(operation.target, () => Host.resolve(target))
+        : yield* Host.resolve(target).pipe(
+            Effect.mapError((error) => diskFailure(operation.target, error.cause ?? error)),
+          )
     const entrypoint = entrypoints.server
     const found = entrypoint || entrypoints.experimental
     if (!found && !local && options?.install === false) return {pending: true as const}
@@ -170,7 +169,9 @@ const load = Effect.fn('PluginModule.load')(function* (
       ? yield* loadServer(operation.target, entrypoint, local ? sources : undefined, installed?.revision)
       : undefined
     const plugin = server?.plugin ?? {
-      id: yield* onDisk(operation.target, () => Host.packageId(target)),
+      id: yield* Host.packageId(target).pipe(
+        Effect.mapError((error) => diskFailure(operation.target, error.cause ?? error)),
+      ),
       effect: () => Effect.void,
     }
     return {entrypoints, server, plugin}

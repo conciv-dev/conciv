@@ -13,7 +13,7 @@ type Source = {
 }
 
 export function loadModule(specifier: string, failed: (cause: unknown) => EvlogError) {
-  return Effect.tryPromise({try: () => Host.load(specifier), catch: failed})
+  return Host.load(specifier).pipe(Effect.mapError((error) => failed(error.cause ?? error)))
 }
 
 export function createPluginSources(
