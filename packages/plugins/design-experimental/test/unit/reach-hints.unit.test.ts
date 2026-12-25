@@ -1,19 +1,17 @@
 import {describe, expect, it} from 'vitest'
-import {deltaMachine} from '../../src/check/delta-machine.js'
-import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import type {Hint} from '../../src/hints/hint.js'
 import {ReachSchema, SquareSchema} from '../../src/hints/reach.js'
 import type {Dialect} from '../../src/model/dialect.js'
-import type {Edge} from '../../src/model/edge.js'
 import type {Box} from '../../src/model/geometry.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomKind, FomNode, FomSizing, Measured} from '../../src/model/nodes.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import type {Tree} from '../../src/model/tree.js'
 import type {Typography} from '../../src/model/typography.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
+import {mappedTo, pairedTo} from '../utils/paired.js'
 
 describe('a length the design fixes is answered with the padding step that comes to it, and a box as big as its contents states nothing', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -148,23 +146,6 @@ describe('a length the design fixes is answered with the padding step that comes
     return {root: column, byKey: {'0': column}}
   }
 
-  const pairedTo = (fom: string, dom: string): Edge => ({
-    kind: 'fom-dom',
-    left: {model: 'fom', key: fom},
-    right: {model: 'dom', key: dom},
-    relation: 'equivalent',
-    reason: {by: 'vote', ballots: []},
-    confidence: 0.9,
-    margin: 0.5,
-    pinned: false,
-    moved: null,
-  })
-
-  const standing = (edge: Edge): StandingEntry => ({
-    at: edgeStanding(edge),
-    standing: {state: 'matched', edge, runs: 2},
-  })
-
   const holding = (box: Box, child: FomNode): FomNode => ({
     ...drawn(box, null, 'frame'),
     key: 'holder',
@@ -183,7 +164,7 @@ describe('a length the design fixes is answered with the padding step that comes
     readonly dialect?: Dialect
   }) => {
     const edges = [pairedTo('0:1', '0')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const mapping = mappedTo(edges)
     const type = input.type === undefined ? TYPE : input.type
     const column: FomNode = {
       ...drawn(input.states, input.sizing, input.kind ?? 'frame'),
@@ -213,17 +194,7 @@ describe('a length the design fixes is answered with the padding step that comes
       unit: null,
       region: REGION,
     })
-    const stated = readStated({design, page: measured, mapping})
-    const {deltas} = deltaMachine({
-      agreements: scoreAgreements(stated),
-      design,
-      stated,
-      hints,
-      observed: [measured],
-      pairs: edges,
-      standings: edges.map(standing),
-      region: REGION,
-    })
+    const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
     return {hints, deltas}
   }
 

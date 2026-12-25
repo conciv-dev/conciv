@@ -1,19 +1,17 @@
 import {describe, expect, it} from 'vitest'
-import {deltaMachine} from '../../src/check/delta-machine.js'
-import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Delta} from '../../src/model/check.js'
 import type {Dialect} from '../../src/model/dialect.js'
-import type {Edge} from '../../src/model/edge.js'
 import type {Box} from '../../src/model/geometry.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import type {Tree} from '../../src/model/tree.js'
 import type {Typography} from '../../src/model/typography.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
+import {mappedTo, pairedTo} from '../utils/paired.js'
 
 describe('a length the design states is taken apart into the terms it is a sum of, and the difference is placed in the term that differs', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -105,23 +103,6 @@ describe('a length the design states is taken apart into the terms it is a sum o
     children,
   })
 
-  const pairedTo = (fom: string, dom: string): Edge => ({
-    kind: 'fom-dom',
-    left: {model: 'fom', key: fom},
-    right: {model: 'dom', key: dom},
-    relation: 'equivalent',
-    reason: {by: 'vote', ballots: []},
-    confidence: 0.9,
-    margin: 0.5,
-    pinned: false,
-    moved: null,
-  })
-
-  const standing = (edge: Edge): StandingEntry => ({
-    at: edgeStanding(edge),
-    standing: {state: 'matched', edge, runs: 2},
-  })
-
   const FIRST: Box = {x: 8, y: 8, w: 40, h: 20}
 
   const SECOND: Box = {x: 56, y: 8, w: 40, h: 20}
@@ -130,7 +111,7 @@ describe('a length the design states is taken apart into the terms it is a sum o
 
   const read = (input: {readonly lays: Box; readonly holds: readonly Box[]}) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('first', '1'), pairedTo('second', '2')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const mapping = mappedTo(edges)
     const first = says('first', 'Label', FIRST)
     const second = says('second', 'Blurb', SECOND)
     const root = row(STATES_104_BY_36, [first, second])
@@ -158,17 +139,7 @@ describe('a length the design states is taken apart into the terms it is a sum o
       unit: null,
       region: REGION,
     })
-    const stated = readStated({design, page: measured, mapping})
-    const {deltas} = deltaMachine({
-      agreements: scoreAgreements(stated),
-      design,
-      stated,
-      hints,
-      observed: [measured],
-      pairs: edges,
-      standings: edges.map(standing),
-      region: REGION,
-    })
+    const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
     return {hints, deltas}
   }
 

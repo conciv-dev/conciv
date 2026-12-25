@@ -1,18 +1,16 @@
 import {describe, expect, it} from 'vitest'
-import {deltaMachine} from '../../src/check/delta-machine.js'
-import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
 import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
 import {pickFrame, readFilledTree, readFomTree} from '../../src/figma/fom-reader.js'
 import {EffectSchema} from '../../src/hints/effect.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import {StrokeSchema} from '../../src/hints/stroke.js'
 import type {Dialect} from '../../src/model/dialect.js'
-import type {Edge} from '../../src/model/edge.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomEffect, FomNode, FomShadow, FomStroke, Measured} from '../../src/model/nodes.js'
 import type {Color} from '../../src/model/paint.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
+import {mappedTo, pairedTo} from '../utils/paired.js'
 
 describe('the stroke hint', () => {
   it('takes its weight as a token, with a weight per drawing side', () => {
@@ -218,23 +216,6 @@ describe('a border and a shadow the design states are read against the page', ()
     'border-left-color': colour,
   })
 
-  const pairedTo = (fom: string, dom: string): Edge => ({
-    kind: 'fom-dom',
-    left: {model: 'fom', key: fom},
-    right: {model: 'dom', key: dom},
-    relation: 'equivalent',
-    reason: {by: 'vote', ballots: []},
-    confidence: 0.9,
-    margin: 0.5,
-    pinned: false,
-    moved: null,
-  })
-
-  const standing = (edge: Edge): StandingEntry => ({
-    at: edgeStanding(edge),
-    standing: {state: 'matched', edge, runs: 2},
-  })
-
   const read = (input: {
     readonly stroke?: FomStroke | null
     readonly effects?: readonly FomEffect[]
@@ -244,7 +225,7 @@ describe('a border and a shadow the design states are read against the page', ()
   }) => {
     const drawn = input.tag === undefined ? page : drawnAs(input.tag)
     const edges = [pairedTo('0:1', '0')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const mapping = mappedTo(edges)
     const design = designed({stroke: input.stroke ?? null, effects: input.effects ?? []})
     const style: CssomNode = {
       key: '0',
@@ -272,17 +253,7 @@ describe('a border and a shadow the design states are read against the page', ()
       unit: null,
       region: REGION,
     })
-    const stated = readStated({design, page: measured, mapping})
-    const deltas = deltaMachine({
-      agreements: scoreAgreements(stated),
-      design,
-      stated,
-      hints,
-      observed: [measured],
-      pairs: edges,
-      standings: edges.map(standing),
-      region: REGION,
-    }).deltas
+    const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
     return {hints, deltas}
   }
 
