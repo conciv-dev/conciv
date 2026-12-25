@@ -417,7 +417,7 @@ function composeRoutes(
         upgrade: upgradeWebSocket,
         onError: (message) =>
           deps.runtime.logInUnit('rpc.socket', Log.error('the rpc socket failed', {detail: message})),
-        gate: (c) => rpcSocketGate(deps.trust, {connectUrl: c.req.url, show: deps.showPage}),
+        gate: (c) => rpcSocketGate(deps.trust, {connectUrl: c.req.url, show: deps.showPage, runtime: deps.runtime}),
         callContext: deps.callContext,
         events: deps.events,
       }),

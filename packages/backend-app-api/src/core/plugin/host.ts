@@ -70,7 +70,7 @@ export const readBundler = <A>(
   bundler: Bundler.BundlerBridge | undefined,
   action: string,
   read: (current: Bundler.BundlerBridge) => A | Promise<A>,
-) =>
+): Effect.Effect<A, ReturnType<typeof toolErrors.BUNDLER_UNAVAILABLE> | ReturnType<typeof toolErrors.BUNDLER_FAILED>> =>
   bundler === undefined
     ? Effect.fail(toolErrors.BUNDLER_UNAVAILABLE())
     : Effect.tryPromise({

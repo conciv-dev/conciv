@@ -258,6 +258,12 @@ function keptEffort(effort: ReasoningEffort | null | undefined, efforts: readonl
   return effort !== null && effort !== undefined && efforts.includes(effort) ? effort : null
 }
 
+function chosenEffort(choice: SessionChoice, before: SessionRecord | null, efforts: readonly ReasoningEffort[]) {
+  const effort = choice.effort === undefined ? keptEffort(before?.effort, efforts) : choice.effort
+  if (effort !== null && !efforts.includes(effort)) return 'unsupported' as const
+  return {effort}
+}
+
 const checkSessionChoice = Effect.fn('core.sessions.checkChoice')(function* (
   chat: ChatContext,
   {choice, before, harness}: {choice: SessionChoice; before: SessionRecord | null; harness: HarnessAdapter},
@@ -267,9 +273,7 @@ const checkSessionChoice = Effect.fn('core.sessions.checkChoice')(function* (
     return 'unknown'
   const modelId = choice.model ?? before?.model ?? (yield* resolveDefaultModel(harness)) ?? models[0]?.id
   const efforts = models.find((listed) => listed.id === modelId)?.efforts ?? []
-  const effort = choice.effort === undefined ? keptEffort(before?.effort, efforts) : choice.effort
-  if (effort !== null && !efforts.includes(effort)) return 'unsupported'
-  return {effort}
+  return chosenEffort(choice, before, efforts)
 })
 
 export function switchSessionChoice(

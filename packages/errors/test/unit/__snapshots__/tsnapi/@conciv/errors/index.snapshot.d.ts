@@ -3051,6 +3051,18 @@ export declare const persistenceErrors: import("evlog").ErrorCatalog<"persistenc
   };
 }>;
 export declare const pluginHostErrors: import("evlog").ErrorCatalog<"plugin-host", {
+  readonly CALL_STOPPED: {
+    readonly status: 500;
+    readonly message: "The call was stopped";
+    readonly why: "The caller cancelled the plugin operation or the host stopped";
+    readonly fix: "Retry the operation while the plugin is active";
+  };
+  readonly TOOL_AFTER_FAILED: {
+    readonly status: 500;
+    readonly message: "A plugin failed after executing a tool";
+    readonly why: "The after-execution hook rejected its result";
+    readonly fix: "Check the plugin tool hook and its input";
+  };
   readonly SETUP_FAILED: {
     readonly status: 500;
     readonly message: ({ plugin }: {

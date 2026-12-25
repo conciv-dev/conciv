@@ -13,7 +13,7 @@ import {
   SessionId,
   type HarnessSessionId,
 } from '@conciv/types/chat-types'
-import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
+import {rpcHeader, type RpcContext, type RpcShownPage, type RpcSocketTrust} from '@conciv/types/rpc-types'
 import type {ChatTool} from '@conciv/types/chat-types'
 import type {ChatPlane} from '../../../index.js'
 import type {ConcivDb} from '../../../db/connection.js'
@@ -192,8 +192,15 @@ function headerSessionId(context: RpcContext): Effect.Effect<SessionId | null, E
   )
 }
 
+function hasPageEffect(
+  settled: RpcSocketTrust['settled'],
+): settled is RpcSocketTrust['settled'] & {ready: Effect.Effect<RpcShownPage | null>} {
+  return 'ready' in settled && Effect.isEffect(settled.ready)
+}
+
 const callerShown = Effect.fn('core.rpc.callerShown')(function* ({socket}: RpcContext) {
   if (!socket) return null
+  if (hasPageEffect(socket.settled)) return yield* socket.settled.ready
   return yield* Effect.tryPromise({
     try: () => socket.settled(),
     catch: (cause: unknown) =>

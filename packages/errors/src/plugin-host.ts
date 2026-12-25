@@ -1,6 +1,18 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const pluginHostErrors = /* @__PURE__ */ defineErrorCatalog('plugin-host', {
+  CALL_STOPPED: {
+    status: 500,
+    message: 'The call was stopped',
+    why: 'The caller cancelled the plugin operation or the host stopped',
+    fix: 'Retry the operation while the plugin is active',
+  },
+  TOOL_AFTER_FAILED: {
+    status: 500,
+    message: 'A plugin failed after executing a tool',
+    why: 'The after-execution hook rejected its result',
+    fix: 'Check the plugin tool hook and its input',
+  },
   SETUP_FAILED: {
     status: 500,
     message: ({plugin}: {plugin: string}) => 'Plugin setup failed in ' + plugin,

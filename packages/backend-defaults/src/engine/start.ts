@@ -348,14 +348,38 @@ function endpointNotRemoved(endpointDir: string, error: unknown) {
   return Log.error('conciv: failed to remove the dev endpoint file', {endpointDir, cause: error})
 }
 
-const startEngine = Effect.fn('core.server.startEngine')(function* (engine: EngineStart) {
-  const rollback = (step: Effect.Effect<unknown, EvlogError>) =>
-    Effect.addFinalizer((exit) =>
-      Exit.isFailure(exit)
-        ? step.pipe(Effect.catch((cause) => Log.error('Engine startup rollback failed.', {cause})))
-        : Effect.void,
-    )
+const rollback = (step: Effect.Effect<unknown, EvlogError>) =>
+  Effect.addFinalizer((exit) =>
+    Exit.isFailure(exit)
+      ? step.pipe(Effect.catch((cause) => Log.error('Engine startup rollback failed.', {cause})))
+      : Effect.void,
+  )
 
+const listenForApp = Effect.fn('core.server.listenForApp')(function* (
+  engine: EngineStart,
+  earlyRuntime: EngineRuntime,
+) {
+  const {opts, paths, agentToken} = engine
+  const ready = yield* Deferred.make<MadeApp>()
+  const scope = Scope.makeUnsafe()
+  const close = Scope.close(scope, Exit.void)
+  yield* rollback(close)
+  yield* rollback(Deferred.interrupt(ready))
+  const {port} = yield* serveRequestedPort(
+    (request, fetchEnv) =>
+      earlyRuntime
+        .runInCurrentUnit(Deferred.await(ready), {signal: request.signal})
+        .then((made) => made.fetch(request, fetchEnv)),
+    {request: opts.port, file: paths.server},
+  ).pipe(Effect.provide(NodeFileSystem.layer), Scope.provide(scope), Effect.withSpan('Engine.listen'))
+  const restore = yield* writePersistedPort(paths.server, {port, token: agentToken}).pipe(
+    Effect.provide(NodeFileSystem.layer),
+  )
+  yield* rollback(restore)
+  return {port, ready, close}
+})
+
+const startEngine = Effect.fn('core.server.startEngine')(function* (engine: EngineStart) {
   const {
     opts,
     root,
@@ -436,22 +460,7 @@ const startEngine = Effect.fn('core.server.startEngine')(function* (engine: Engi
     observability,
     announce: opts.announce,
   }
-  const ready = yield* Deferred.make<MadeApp>()
-  const scope = Scope.makeUnsafe()
-  const close = Scope.close(scope, Exit.void)
-  yield* rollback(close)
-  yield* rollback(Deferred.interrupt(ready))
-  const {port} = yield* serveRequestedPort(
-    (request, fetchEnv) =>
-      earlyRuntime
-        .runInCurrentUnit(Deferred.await(ready), {signal: request.signal})
-        .then((made) => made.fetch(request, fetchEnv)),
-    {request: opts.port, file: paths.server},
-  ).pipe(Effect.provide(NodeFileSystem.layer), Scope.provide(scope), Effect.withSpan('Engine.listen'))
-  const restore = yield* writePersistedPort(paths.server, {port, token: agentToken}).pipe(
-    Effect.provide(NodeFileSystem.layer),
-  )
-  yield* rollback(restore)
+  const {port, ready, close} = yield* listenForApp(engine, earlyRuntime)
   portRef.port = port
   const made = yield* buildApp(appOpts)
   yield* rollback(made.disposing)

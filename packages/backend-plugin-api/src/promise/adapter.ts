@@ -359,8 +359,14 @@ export function fromPromise(plugin: Plugin.Plugin) {
                                 return Effect.interrupt
                               }),
                             ),
-                          permission: {assert: (ask) => promised(() => context.permission.assert(ask))},
-                          tab: {get: (tabId) => promised(() => context.tab.get(tabId))},
+                          permission: {
+                            assert: (ask) =>
+                              promiseInUnit(() => context.permission.assert(ask)).pipe(Effect.catch(rejectedTool)),
+                          },
+                          tab: {
+                            get: (tabId) =>
+                              promiseInUnit(() => context.tab.get(tabId)).pipe(Effect.catch(rejectedTool)),
+                          },
                         }),
                       )
                       if (rejected) return yield* Effect.fail(rejected)
@@ -633,8 +639,6 @@ export function fromPromise(plugin: Plugin.Plugin) {
   })
 }
 
-const hookCall = <Answer>(run: () => Answer | Promise<Answer>) => promiseInUnit(async () => run())
-
 const promiseHook = <Hook>() =>
   Schema.optional(Schema.declare<Hook>((input): input is Hook => typeof input === 'function'))
 
@@ -651,11 +655,13 @@ function decodePromiseBundlerPart(hooks: unknown, plugin: string): typeof Promis
 }
 
 const adaptBundler = ({transform, resolveId, load}: BundlerHooks) => ({
-  ...(transform === undefined ? {} : {transform: (code: string, id: string) => hookCall(() => transform(code, id))}),
+  ...(transform === undefined
+    ? {}
+    : {transform: (code: string, id: string) => promiseInUnit(async () => transform(code, id))}),
   ...(resolveId === undefined
     ? {}
-    : {resolveId: (id: string, importer: string | undefined) => hookCall(() => resolveId(id, importer))}),
-  ...(load === undefined ? {} : {load: (id: string) => hookCall(() => load(id))}),
+    : {resolveId: (id: string, importer: string | undefined) => promiseInUnit(async () => resolveId(id, importer))}),
+  ...(load === undefined ? {} : {load: (id: string) => promiseInUnit(async () => load(id))}),
 })
 
 type RuntimeSchema = Schema.Codec<unknown, unknown>
@@ -670,12 +676,13 @@ const promiseSchemas = (tool: Tool.Info) => ({
 
 function settledExit<A, E>(exit: Exit.Exit<A, E>): A {
   if (Exit.isSuccess(exit)) return exit.value
-  if (Cause.hasInterruptsOnly(exit.cause)) throw new globalThis.Error('The call was stopped', {cause: exit.cause})
+  if (Cause.hasInterruptsOnly(exit.cause)) throw pluginHostErrors.CALL_STOPPED(causeFrom(exit.cause))
   throw Cause.squash(exit.cause)
 }
 
 const isInterruption = (error: unknown) =>
-  error instanceof globalThis.Error && Cause.isCause(error.cause) && Cause.hasInterruptsOnly(error.cause)
+  (EvlogError.isEvlogError(error) && error.code === pluginHostErrors.CALL_STOPPED.code) ||
+  (error instanceof globalThis.Error && Cause.isCause(error.cause) && Cause.hasInterruptsOnly(error.cause))
 
 const toolError = (error: unknown) =>
   error instanceof globalThis.Error && Schema.is(Tool.Error)(error)
@@ -686,19 +693,23 @@ const toolHook: {
   readonly [Name in keyof ToolHooks]: (run: () => Promise<void>) => Effect.Effect<void, ToolFailures[Name]>
 } = {
   'execute.before': (run) => promiseInUnit(run).pipe(Effect.mapError(toolError)),
-  'execute.after': (run) => promiseInUnit(run).pipe(Effect.orDie),
+  'execute.after': (run) =>
+    promiseInUnit(run).pipe(
+      Effect.catch((cause) =>
+        Log.error('A plugin failed after executing a tool.', {
+          cause: pluginHostErrors.TOOL_AFTER_FAILED(causeFrom(cause)),
+        }),
+      ),
+    ),
 }
 
-const promised = <A>(evaluate: (signal: AbortSignal) => PromiseLike<A>) =>
-  promiseInUnit(evaluate).pipe(
-    Effect.catch((error) => (isInterruption(error) ? Effect.interrupt : Effect.fail(toolError(error)))),
-  )
+const rejectedTool = (error: unknown) => (isInterruption(error) ? Effect.interrupt : Effect.fail(toolError(error)))
 
 const executePromiseTool = (units: PluginUnits, tool: Info, input: unknown, context: Tool.Context) =>
   Effect.gen(function* () {
     const {cancel, ...rest} = context
     const runCancel = yield* FiberHandle.makeRuntime<never>()
-    return yield* promised((interrupted) => {
+    return yield* promiseInUnit((interrupted) => {
       const stopped = new AbortController()
       const signal = AbortSignal.any([interrupted, stopped.signal])
       return Promise.resolve(
@@ -734,5 +745,5 @@ const executePromiseTool = (units: PluginUnits, tool: Info, input: unknown, cont
           },
         }),
       )
-    })
+    }).pipe(Effect.catch(rejectedTool))
   }).pipe(Effect.scoped)
