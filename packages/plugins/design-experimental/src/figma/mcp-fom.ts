@@ -1,5 +1,5 @@
 import type {Axis, Box} from '../model/geometry.js'
-import {mintFomIdentity, type FomNode, type StatedFacts} from '../model/nodes.js'
+import {mintFomIdentity, readClipping, type FomNode, type StatedFacts} from '../model/nodes.js'
 import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
 import type {McpStyles} from './mcp-context.js'
 import {readMcpFacts} from './mcp-facts.js'
@@ -78,6 +78,8 @@ const VARIANT = /^(?<name>[^=]+)=(?<value>.*)$/u
 
 const EMPTY: McpStyles = {classes: [], text: null}
 
+const A_NODE_THIS_DOOR_WROTE_NO_CODE_FOR = undefined
+
 const readVariants = (name: string): Readonly<Record<string, string>> => {
   const parts = name.split(',').map((part) => part.trim())
   const pairs = parts.flatMap((part) => {
@@ -121,7 +123,7 @@ const grown = (shape: McpShape, within: Within): FomNode => {
   const stated: StatedFacts = {
     name: shape.name,
     kind: shape.kind,
-    clips: held === undefined ? null : facts.clips,
+    clips: readClipping(shape.kind, held === undefined ? A_NODE_THIS_DOOR_WROTE_NO_CODE_FOR : facts.clips),
     radius: facts.radius,
     text: facts.text,
     fills: facts.fills,

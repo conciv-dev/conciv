@@ -1,14 +1,7 @@
-import {
-  readCornersBy,
-  statesACorner,
-  type Box,
-  type Corner,
-  type Corners,
-  type Insets,
-  type Padding,
-} from '../model/geometry.js'
+import {readCornersBy, statesACorner, type Box, type Corner, type Corners, type Insets} from '../model/geometry.js'
 import {
   mintFomIdentity,
+  readClipping,
   readReflowStatement,
   type AutoLayout,
   type FomAnchor,
@@ -42,7 +35,8 @@ import {
 } from './figma-schema.js'
 
 const UNREAD = null
-const OMITTED_IS_NOTHING = 0
+const AN_OMITTED_PADDING_IS_THE_ZERO_FIGMA_DEFAULTS_IT_TO = 0
+const AN_UNSPECIFIED_SPREAD_IS_THE_ZERO_FIGMA_DEFAULTS_IT_TO = 0
 const PERCENT = 100
 const DEGREES = 180
 
@@ -238,7 +232,7 @@ const readEffect = (effect: FigmaEffect): readonly FomEffect[] => {
         x: effect.offset?.x ?? NOTHING,
         y: effect.offset?.y ?? NOTHING,
         blur: effect.radius ?? NOTHING,
-        spread: effect.spread ?? NOTHING,
+        spread: effect.spread ?? AN_UNSPECIFIED_SPREAD_IS_THE_ZERO_FIGMA_DEFAULTS_IT_TO,
         color: readColor(effect.color, undefined, UNBOUND),
       },
     ]
@@ -281,11 +275,11 @@ const readCorners = (node: FigmaNode): Corners | null => {
   return every === undefined ? null : readCornersBy(() => every)
 }
 
-const readPadding = (node: FigmaNode): Padding => ({
-  top: node.paddingTop ?? OMITTED_IS_NOTHING,
-  right: node.paddingRight ?? OMITTED_IS_NOTHING,
-  bottom: node.paddingBottom ?? OMITTED_IS_NOTHING,
-  left: node.paddingLeft ?? OMITTED_IS_NOTHING,
+const readPadding = (node: FigmaNode): Insets => ({
+  top: node.paddingTop ?? AN_OMITTED_PADDING_IS_THE_ZERO_FIGMA_DEFAULTS_IT_TO,
+  right: node.paddingRight ?? AN_OMITTED_PADDING_IS_THE_ZERO_FIGMA_DEFAULTS_IT_TO,
+  bottom: node.paddingBottom ?? AN_OMITTED_PADDING_IS_THE_ZERO_FIGMA_DEFAULTS_IT_TO,
+  left: node.paddingLeft ?? AN_OMITTED_PADDING_IS_THE_ZERO_FIGMA_DEFAULTS_IT_TO,
 })
 
 const readAutoLayout = (node: FigmaNode): AutoLayout | null => {
@@ -372,10 +366,11 @@ const fomNodes = (node: FigmaNode, growing: Growing): readonly FomNode[] => {
     growing.unnamed.nodes.push(node.id)
     growing.unnamed.variables.push(...bindings.unnamed)
   }
+  const kind = readKind(node)
   const stated: StatedFacts = {
     name: node.name,
-    kind: readKind(node),
-    clips: node.clipsContent ?? false,
+    kind,
+    clips: readClipping(kind, node.clipsContent),
     radius: readCorners(node),
     text: readTextRun(node),
     fills: readFills(node, bindings),

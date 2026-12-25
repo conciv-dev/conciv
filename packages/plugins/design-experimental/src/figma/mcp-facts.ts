@@ -1,5 +1,5 @@
 import type {Flow} from '../hints/flow.js'
-import {readCornersBy, statesASide, type Axis, type Corners, type Padding} from '../model/geometry.js'
+import {readCornersBy, readInsetsBy, type Axis, type Corners, type Insets, type InsetSide} from '../model/geometry.js'
 import type {AutoLayout, FomEffect, FomGrowth, FomShadow, FomSizing, FomStroke} from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
 import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
@@ -131,15 +131,17 @@ const readLength = (styled: readonly Styled[], property: string): number | null 
   return Number.isFinite(measure) ? measure : null
 }
 
-const readPadding = (styled: readonly Styled[]): Padding | null => {
-  const padding: Padding = {
-    top: readLength(styled, 'paddingTop'),
-    right: readLength(styled, 'paddingRight'),
-    bottom: readLength(styled, 'paddingBottom'),
-    left: readLength(styled, 'paddingLeft'),
-  }
-  return statesASide(padding) ? padding : null
+const PADDING_OF: Readonly<Record<InsetSide, string>> = {
+  top: 'paddingTop',
+  right: 'paddingRight',
+  bottom: 'paddingBottom',
+  left: 'paddingLeft',
 }
+
+const AN_UTILITY_THE_CODE_LEAVES_OUT_PADS_NOTHING = 0
+
+const readPadding = (styled: readonly Styled[]): Insets =>
+  readInsetsBy((side) => readLength(styled, PADDING_OF[side]) ?? AN_UTILITY_THE_CODE_LEAVES_OUT_PADS_NOTHING)
 
 const readCorners = (styled: readonly Styled[]): Corners | null => {
   const every = readLength(styled, 'cornerRadius')

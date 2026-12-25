@@ -66,6 +66,7 @@ describe('a node prints what it is, not where it sits or which door read it', ()
             name: 'Card',
             type: 'FRAME',
             absoluteBoundingBox: {x: 0, y: 0, width: 600, height: 72},
+            clipsContent: false,
             ...frame,
             children: [
               {
