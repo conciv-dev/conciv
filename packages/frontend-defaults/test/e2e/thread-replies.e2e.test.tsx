@@ -91,6 +91,7 @@ describe('a long saved session', () => {
       FakeLLM.text('Every pass is done.'),
     )
     engine.reply(FakeLLM.text('Nothing left.'))
+    engine.reply(FakeLLM.text('And nothing after that.'))
     await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
 
     const last = await screen.findByRole('article', {name: 'Reply to: Question 26'})
@@ -131,6 +132,17 @@ describe('a long saved session', () => {
     await expect.element(settled).toBeVisible()
     await expect.element(settled).toBeInViewport()
     await expect.element(latest).toBeDisabled()
+
+    await composer.fill('anything else')
+    await browserInput.keyboard('{Enter}')
+    await expect.element(page.getByText('And nothing after that.', {exact: true})).toBeInViewport()
+
+    await browserInput.click(page.getByRole('button', {name: 'Session options'}))
+    await browserInput.keyboard('{Escape}')
+    await browserInput.keyboard('{Tab}')
+    const trace = page.getByRole('button', {name: /Show trace/})
+    await expect.element(trace).toHaveFocus()
+    await expect.element(trace).toBeInViewport()
   })
 })
 

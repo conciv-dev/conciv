@@ -201,12 +201,14 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     if (!readerInput.holding()) ownership = next
   }
 
+  const readerTookTheThread = (): void => {
+    unlessHeld('touched')
+    instance.cancelScroll()
+    landedOffset = undefined
+  }
+
   const readerInput = createReaderInput(config.scrollElement, {
-    onInput: () => {
-      unlessHeld('touched')
-      instance.cancelScroll()
-      landedOffset = undefined
-    },
+    onInput: readerTookTheThread,
     onWheel: (event, element) => {
       if (wheelReachesEnd(event, element)) unlessHeld('aiming-at-end')
     },
@@ -388,6 +390,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
       lastReaderTop = element.scrollTop
       makeEventListener(element, 'scroll', onScrolled, {passive: true})
       makeEventListener(element, 'scrollend', endReaderScroll, {passive: true})
+      makeEventListener(element, 'focusin', readerTookTheThread, {passive: true})
     }
     update()
   })
