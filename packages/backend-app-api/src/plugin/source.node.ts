@@ -3,9 +3,8 @@ import {registerHooks, type ResolveFnOutput, type ResolveHookContext} from 'node
 import path from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {missingPackageTarget} from './source.package.js'
-import * as Host from '@conciv/backend-plugin-api/host'
 
-export async function prepareSource(entrypoint: string, track: (file: string, directory?: boolean) => void) {
+export function prepareSource(entrypoint: string, track: (file: string, directory?: boolean) => void) {
   const version = crypto.randomUUID()
   const fresh = (specifier: string) => {
     const url = new URL(specifier)
@@ -39,7 +38,7 @@ export async function prepareSource(entrypoint: string, track: (file: string, di
     },
   })
   const specifier = fresh(entrypoint)
-  return {version: specifier, load: () => Host.load(specifier), dispose: () => hook.deregister()}
+  return {version: specifier, dispose: () => hook.deregister()}
 }
 
 function resolveLocal(

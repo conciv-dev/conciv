@@ -1,3 +1,4 @@
+import {attempt} from './attempt.js'
 import {Hex} from 'effect/encoding'
 import {Context, Effect, Function, Layer, Option, Path, Schedule, Schema} from 'effect'
 import type {EvlogError} from 'evlog'
@@ -57,7 +58,8 @@ export namespace EffectFlock {
 
   const isNotAcquired = (error: EvlogError) => error.code === filesystemErrors.LOCK_NOT_ACQUIRED.code
 
-  const sha1 = (key: string) => Effect.promise(() => crypto.subtle.digest('SHA-1', new TextEncoder().encode(key)))
+  const sha1 = (key: string) =>
+    attempt('derive a lock filename', () => crypto.subtle.digest('SHA-1', new TextEncoder().encode(key)))
 
   const isPathGone = (e: PlatformError) => e.reason._tag === 'NotFound' || e.reason._tag === 'Unknown'
 

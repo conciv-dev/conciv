@@ -1,3 +1,4 @@
+import {attempt} from '../util/attempt.js'
 import {Cause, Clock, Context, Effect, Equal, Layer, Option, PubSub, Schema, Stream} from 'effect'
 import * as Event from '@conciv/protocol/schema/event'
 import * as Identifier from '@conciv/protocol/schema/identifier'
@@ -133,7 +134,7 @@ export function configured(options?: Options) {
   return Layer.effect(
     Service,
     Effect.gen(function* () {
-      const EngineLocation = yield* Effect.promise(() => import('./location.js'))
+      const EngineLocation = yield* attempt('load the engine location service', () => import('./location.js'))
       const engine = Option.getOrUndefined(yield* Effect.serviceOption(EngineLocation.Service))
       const ids = yield* Identifier.Service
       const pubsub = {

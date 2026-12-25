@@ -1,75 +1,88 @@
-import {readFile, readdir} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
-import {Effect} from 'effect'
-import {Hash} from '../util/hash.js'
+import {Effect, Fiber, FileSystem, Scope} from 'effect'
+import type {EvlogError} from 'evlog'
+import * as Host from '@conciv/backend-plugin-api/host'
 import {Log} from '@internal/log'
+import {Hash} from '../util/hash.js'
+import {operationFailed} from '../util/attempt.js'
 
-type Run = <A>(effect: Effect.Effect<A>) => Promise<A>
+type Run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem>) => Fiber.Fiber<A, E>
+type Source = {
+  loaded: Fiber.Fiber<{version: string; module: unknown}, EvlogError>
+  files: Map<string, {digest: Fiber.Fiber<string, EvlogError>; directory: boolean}>
+}
 
-export function createPluginSources(run: Run, watch: (file: string) => Effect.Effect<void>) {
+export function loadModule(specifier: string, failed: (cause: unknown) => EvlogError) {
+  return Effect.tryPromise({try: () => Host.load(specifier), catch: failed})
+}
+
+export function createPluginSources(
+  owner: {run: Run; scope: Scope.Scope},
+  watch: (file: string) => Effect.Effect<void, EvlogError>,
+) {
   const sources = new Map<string, Source>()
-  const cleanups: Array<() => void> = []
-  const watching = new Set<Promise<void>>()
+  const {run, scope} = owner
+  const watching = new Set<Fiber.Fiber<void, EvlogError>>()
+  const waitForWatches = () => Effect.forEach([...watching], Fiber.join, {concurrency: 'unbounded', discard: true})
   return {
-    read: async (entrypoint: string) => {
-      await Promise.all(watching)
+    read: Effect.fn('PluginModule.readSource')(function* (entrypoint: string, failed: (cause: unknown) => EvlogError) {
+      yield* waitForWatches()
       const previous = sources.get(entrypoint)
-      if (previous && (await unchanged(run, previous.files))) return previous.loaded
-
+      if (previous && (yield* unchanged(previous.files))) return yield* Fiber.join(previous.loaded)
       const files: Source['files'] = new Map()
       const track = (file: string, directory = false) => {
         if (files.has(file)) return
         files.set(file, {digest: run(digest(file, directory)), directory})
-        const pending = run(watch(file)).finally(() => watching.delete(pending))
-        void pending.catch((error: unknown) =>
-          run(
-            Log.debug('[plugin] watching a plugin source file failed; the plugin load reports it', {
-              file,
-              cause: error,
-            }),
-          ),
-        )
+        const pending = run(watch(file))
         watching.add(pending)
+        pending.addObserver(() => watching.delete(pending))
       }
       track(fileURLToPath(entrypoint))
-      const {prepareSource} = await import('./source.node.js')
-      const prepared: {version: string; load: () => Promise<unknown>; dispose?: () => void} = await prepareSource(
-        entrypoint,
-        track,
+      const {prepareSource} = yield* Effect.tryPromise({try: () => import('./source.node.js'), catch: failed})
+      const prepared = yield* Effect.acquireRelease(
+        Effect.try({try: () => prepareSource(entrypoint, track), catch: failed}),
+        (hook) => Effect.sync(() => hook.dispose()),
+      ).pipe(Scope.provide(scope))
+      const loaded = run(
+        loadModule(prepared.version, failed).pipe(Effect.map((module) => ({version: prepared.version, module}))),
       )
-      if (prepared.dispose) cleanups.push(prepared.dispose)
-      const loaded = prepared.load().then((module) => ({version: prepared.version, module}))
       sources.set(entrypoint, {loaded, files})
-      return loaded.finally(() => Promise.all(watching))
-    },
-    dispose: () => {
-      for (const cleanup of cleanups.splice(0)) cleanup()
-      sources.clear()
-    },
+      const result = yield* Fiber.await(loaded)
+      yield* waitForWatches()
+      return yield* result
+    }),
   }
 }
 
-type Source = {
-  loaded: Promise<{version: string; module: unknown}>
-  files: Map<string, {digest: Promise<string>; directory: boolean}>
-}
-
-async function unchanged(run: Run, files: Source['files']) {
-  const same = await Promise.all(
-    [...files].map(async ([file, item]) => (await item.digest) === (await run(digest(file, item.directory)))),
+const unchanged = Effect.fn('PluginModule.unchanged')(function* (files: Source['files']) {
+  let missing = 0
+  let cause: EvlogError | undefined
+  const absent = (error: EvlogError) => {
+    missing++
+    cause ??= error
+    return Effect.succeed('missing')
+  }
+  const same = yield* Effect.forEach(
+    [...files],
+    ([file, item]) =>
+      Effect.gen(function* () {
+        const old = yield* Fiber.join(item.digest).pipe(Effect.catch(absent))
+        const current = yield* digest(file, item.directory).pipe(Effect.catch(absent))
+        return old === current
+      }),
+    {concurrency: 'unbounded'},
   )
+  if (missing) yield* Log.debug('Unreadable plugin source digests counted as missing', {count: missing, cause})
   return same.every(Boolean)
-}
+})
 
-function digest(file: string, directory: boolean): Effect.Effect<string> {
-  const read = (): Promise<string | Buffer> =>
-    directory ? readdir(file).then((entries) => JSON.stringify(entries.toSorted())) : readFile(file)
-  return Effect.tryPromise(read).pipe(
-    Effect.map((content) => Hash.sha256(content)),
-    Effect.catch((error) =>
-      Log.debug('[plugin] a plugin source file could not be read, so it counts as missing', {file, cause: error}).pipe(
-        Effect.as('missing'),
-      ),
-    ),
+const digest = Effect.fn('PluginModule.digest')(function* (file: string, directory: boolean) {
+  const fs = yield* FileSystem.FileSystem
+  const read = directory
+    ? fs.readDirectory(file).pipe(Effect.map((entries) => JSON.stringify(entries.toSorted())))
+    : fs.readFile(file).pipe(Effect.map((bytes) => Buffer.from(bytes)))
+  return yield* read.pipe(
+    Effect.map(Hash.sha256),
+    Effect.mapError((error) => operationFailed('read the plugin source')(error.reason.cause ?? error)),
   )
-}
+})
