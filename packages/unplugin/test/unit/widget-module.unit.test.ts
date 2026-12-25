@@ -20,6 +20,10 @@ describe('the prelude the page runs before its framework', () => {
     ])
     expect(served.split(widgetEntry)).toHaveLength(2)
 
+    const declaredGlobal = /\bvar (\w+) = \(function\(/.exec(served)?.[1]
+    expect(declaredGlobal).toMatch(/^\w+$/)
+    expect(served).toContain(`${declaredGlobal}.startConcivPrelude({`)
+
     expect(served).toContain('consumeMagicLinkCode')
     expect(served).toContain('__NA')
     expect(served).toContain('window.__CONCIV_API_BASE__ ??= start.apiBase')
