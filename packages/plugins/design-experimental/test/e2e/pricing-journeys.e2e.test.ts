@@ -6,6 +6,7 @@ import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import {buildColourPricing} from './scenarios/pricing-colour.js'
 import {buildCompletePricing} from './scenarios/pricing-complete.js'
+import {buildCornerPricing} from './scenarios/pricing-corner.js'
 import {buildIncompletePricing} from './scenarios/pricing-incomplete.js'
 import {buildRadiusPricing} from './scenarios/pricing-radius.js'
 import {buildTypePricing} from './scenarios/pricing-type.js'
@@ -31,6 +32,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   const SOURCE_PAIRING = 'the source pairing'
   const DESIGN_FACE = 'Inter'
   const PAGE_FACE = 'Georgia'
+  const BADGE_RADIUS = '--radius-badge'
+  const ONE_CAUSE = 1
 
   const PicturedSchema = z.discriminatedUnion('pictured', [
     z.looseObject({pictured: z.literal('crops'), difference: z.string().min(1), alike: z.boolean()}),
@@ -367,6 +370,40 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
       const edges = await readEdges(journey)
       expect(edges.unpairedLeft).toEqual([])
+
+      const catalog = await readComponents(journey)
+      expect(catalog.total).toBe(NOTHING)
+    })
+  })
+
+  describe('a pricing page whose badge is rounded off the radius the design states for it', () => {
+    test('one radius cause is reported, at the badge and nowhere else in the region, naming the token the project has for the radius the design states, and the pixel channel reports no difference at that node although the crops it kept there are not alike', async ({
+      createEngine,
+    }) => {
+      const journey = await openPricing({createEngine, build: buildCornerPricing})
+
+      const got = await readGet(journey)
+      expect(got.served).toMatchObject({door: FIXTURE_DOOR})
+      expect(got.unpaired).toEqual([])
+      expect(got.radiusHints).toBe(ONE_CAUSE)
+
+      const checked = await readCheck(journey)
+      const rounded = readCauses({checked, kind: 'radius'})
+      expect(rounded).toHaveLength(ONE_CAUSE)
+      expect(rounded[0]?.keys).toEqual([BADGE])
+      expect(rounded[0]?.hint).toMatchObject({
+        kind: 'radius',
+        corners: {token: BADGE_RADIUS, as: `var(${BADGE_RADIUS})`},
+      })
+      expect(checked.departures).toEqual(rounded)
+      expect(rounded[0]?.saw).toBe('nothing')
+      expect(rounded[0]?.pictures).toMatchObject({pictured: 'crops', alike: false})
+      expect(await differingPixels({held: checked.pictures, digest: readDifference(rounded[0])})).toBeGreaterThan(
+        NOTHING,
+      )
+
+      const edges = await readEdges(journey)
+      expect(edges.pagePerDesign[BADGE]).toEqual(expect.any(String))
 
       const catalog = await readComponents(journey)
       expect(catalog.total).toBe(NOTHING)
