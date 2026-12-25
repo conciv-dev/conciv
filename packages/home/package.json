@@ -42,7 +42,6 @@
     "@conciv/errors": "workspace:*",
     "@conciv/types": "workspace:^",
     "@effect/platform-node": "catalog:",
-    "@internal/log": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
     "env-paths": "catalog:",
@@ -51,6 +50,7 @@
   },
   "devDependencies": {
     "@conciv/backend-app-api": "workspace:*",
+    "@internal/log": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",
