@@ -3,7 +3,7 @@ import type {FomNode} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
 import {hasArea} from '../pairing/placement.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
-import {authoredAs, statesNoRawLength, TokenSchema, type Token} from './amount.js'
+import {authoredAs, TokenSchema, type Token} from './amount.js'
 
 const AXES = ['width', 'height'] as const
 
@@ -11,10 +11,8 @@ export type SizeAxis = (typeof AXES)[number]
 
 const AxisSchema = z.enum(AXES)
 
-const NAMES_NO_LENGTH = 'the padding is the name the project states for it, and a name that spells a length is a length'
-
 const PadsSchema = z.discriminatedUnion('names', [
-  z.strictObject({names: z.literal('stated'), amount: TokenSchema.refine(statesNoRawLength, NAMES_NO_LENGTH)}),
+  z.strictObject({names: z.literal('stated'), amount: TokenSchema}),
   z.strictObject({names: z.literal('holds-more-than-it-fixes')}),
   z.strictObject({names: z.literal('unread')}),
 ])
@@ -36,7 +34,7 @@ export const SquareSchema = z.strictObject({
   kind: z.literal('square'),
   target: RefSchema,
   design: RefSchema,
-  step: TokenSchema.refine(statesNoRawLength, NAMES_NO_LENGTH),
+  step: TokenSchema,
   why: z.string().trim().min(1),
 })
 

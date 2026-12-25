@@ -1,7 +1,6 @@
 import {
   authoredAs,
   countsAFittedBase,
-  countsOffABase,
   namesAToken,
   statesNoRawLength,
   RelationSchema,
@@ -268,6 +267,25 @@ const saidInstead = (amount: Spaced): string => {
   return `${amount.fitted}, a count off the base the design's own spacings fit`
 }
 
+const refusingALength = (input: {
+  readonly named: Token | null
+  readonly value: DesignValue
+  readonly target: Ref
+  readonly design: Ref
+}): Amounted | null => {
+  const {named} = input
+  if (named === null) return null
+  if (statesNoRawLength(named)) return {amount: named}
+  return {
+    escape: escapes({
+      target: input.target,
+      design: input.design,
+      property: input.value.property,
+      why: `this project names ${authoredAs(named)} for ${input.value.property}, which spells a length rather than naming one, so it hands over the number the design states instead of a name the project has for it`,
+    }),
+  }
+}
+
 const readAmounted = (input: {
   readonly resolved: Resolved
   readonly value: DesignValue
@@ -275,15 +293,18 @@ const readAmounted = (input: {
   readonly design: Ref
 }): Amounted | null => {
   const {resolved, value} = input
+  const names = (named: Token | null): Amounted | null =>
+    refusingALength({named, value, target: input.target, design: input.design})
   if (resolved.tier === 'token')
-    return written(resolved.authored) ? {amount: {token: resolved.token, as: resolved.authored}} : null
-  if (resolved.tier === 'utility') return written(resolved.className) ? {amount: {utility: resolved.className}} : null
+    return names(written(resolved.authored) ? {token: resolved.token, as: resolved.authored} : null)
+  if (resolved.tier === 'utility') return names(written(resolved.className) ? {utility: resolved.className} : null)
   if (resolved.tier === 'unit') {
     const {name} = resolved.declaration
     if (resolved.multiple === NOTHING) return null
-    return {amount: {token: name, as: authoredCount({name, multiple: resolved.multiple})}}
+    return names({token: name, as: authoredCount({name, multiple: resolved.multiple})})
   }
-  if (resolved.tier === 'fitted') return {amount: countsOffABase({counts: resolved.counts, base: resolved.fittedBase})}
+  if (resolved.tier === 'fitted')
+    return {amount: {fitted: authoredCount({name: PROPOSED_UNIT, multiple: resolved.counts})}}
   if (resolved.tier === 'escape') {
     if (!('px' in value) || value.px === NO_LENGTH) return null
     return {
@@ -339,7 +360,7 @@ const declareUnit = (input: {readonly unit: Unit; readonly target: Ref; readonly
     target: input.target,
     design: input.design,
     property: PROPOSED_UNIT,
-    why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of ${unit.base}px${left}; that base is fitted from the design's own numbers and is no token either side names, so every pad and gap below states its count of that base, which a reader multiplies by ${unit.base}px to reach the length the design states, and declaring ${PROPOSED_UNIT}: ${unit.base}px once at the root is what would turn those counts into a name the project has`,
+    why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of one base its own spacings fit${left}; that base is fitted from the design's own numbers and is no token either side names, so every pad and gap below states its count of it as a multiple of ${PROPOSED_UNIT}, which nothing declares yet, and declaring ${PROPOSED_UNIT} once at the root, at the base the design's own spacings fit, is what turns those multiples into a name the project has`,
   })
 }
 
@@ -658,8 +679,18 @@ const readPad = (input: {
     if (observed === null) return {says: SIDE_UNREAD, escape: null}
     if (Math.abs(observed.px - want) <= lengthFloor(observed.read)) return {says: SIDE_AGREED, escape: null}
     if (want === NO_LENGTH) return {says: ABSENT, escape: null}
-    const amounted = resolve(`padding-${side}`, want)
-    if (amounted === null) return {says: SIDE_UNNAMED, escape: null}
+    const property = `padding-${side}`
+    const amounted = resolve(property, want)
+    if (amounted === null)
+      return {
+        says: SIDE_UNNAMED,
+        escape: escapes({
+          target: input.target,
+          design: input.design,
+          property,
+          why: `the design states ${property} at this node and the project answered it with no name at all, so the side is reported unnamed and nothing here names what the design states on it`,
+        }),
+      }
     return 'escape' in amounted ? {says: SIDE_UNNAMED, escape: amounted.escape} : {says: amounted.amount, escape: null}
   }
   const sides = {top: readSide('top'), right: readSide('right'), bottom: readSide('bottom'), left: readSide('left')}
@@ -1036,12 +1067,7 @@ const readProjectName = (input: {
   const {amount} = amounted
   if (!namesAToken(amount))
     return {names: 'nothing', said: `this project answers ${input.property} with ${saidInstead(amount)}`}
-  return statesNoRawLength(amount)
-    ? {names: 'amount', amount}
-    : {
-        names: 'nothing',
-        said: `this project names ${authoredAs(amount)} for it, which spells a length rather than naming one`,
-      }
+  return {names: 'amount', amount}
 }
 
 const readSquare = (input: {
