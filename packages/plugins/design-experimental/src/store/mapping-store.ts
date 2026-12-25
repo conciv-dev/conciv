@@ -15,6 +15,7 @@ import type {KeyedFile} from '../model/opening.js'
 import type {Model} from '../model/ref.js'
 import {
   boxlessBecause,
+  NOTHING_UNEVALUABLE,
   ordered,
   paged,
   type AssetFacts,
@@ -34,7 +35,7 @@ import type {RunFacts, RunPairs, RunScored} from '../model/run.js'
 import {IntervalEdgeSchema, type WidthInterval} from '../page/intervals.js'
 import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETENTION} from '../pairing/retention.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
-import {Cel, greps, matchesRow, type CelProgram} from './cel.js'
+import {Cel, greps, sift, type CelProgram} from './cel.js'
 import {comparabilityMachine, type ComparabilityOutput} from './checkout-machine.js'
 import {reuseMachine} from './code-machine.js'
 import {
@@ -1101,11 +1102,18 @@ export const mappingStoreLayer = (project: string) =>
         readonly query: Query
       }) =>
         Effect.map(
-          Effect.filter(
-            input.rows.filter((row) => greps({row, text: input.query.grep})),
-            (row) => matchesRow(cel, input.program, row),
-          ),
-          (kept) => paged(ordered(kept, input.query.sort), input.query.limit, input.query.cursor),
+          sift({
+            cel,
+            program: input.program,
+            rows: input.rows.filter((row) => greps({row, text: input.query.grep})),
+          }),
+          (sifted) =>
+            paged({
+              results: ordered(sifted.kept, input.query.sort),
+              limit: input.query.limit,
+              cursor: input.query.cursor,
+              unevaluable: sifted.unevaluable,
+            }),
         )
 
       const rowsWhere = <Row extends Readonly<Record<string, unknown>>>(input: {
@@ -1114,7 +1122,7 @@ export const mappingStoreLayer = (project: string) =>
       }) =>
         Effect.gen(function* () {
           const found = yield* scope(input.query)
-          if (found === null) return {results: [], total: 0, next: null}
+          if (found === null) return {results: [], total: 0, next: null, unevaluable: NOTHING_UNEVALUABLE}
           const rows = yield* input.read(found.target)
           return yield* paging({rows, program: found.program, query: input.query})
         })
