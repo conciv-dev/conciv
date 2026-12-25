@@ -1,4 +1,6 @@
 ---
+'@conciv/home': patch
+'@conciv/harness': patch
 '@conciv/backend-app-api': patch
 '@conciv/backend-defaults': patch
 '@conciv/errors': patch

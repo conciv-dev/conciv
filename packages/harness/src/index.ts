@@ -1,9 +1,9 @@
 export {defineHarness} from './_shared/contract.js'
 export type {HarnessAdapter, HarnessChatConfig} from './_shared/contract.js'
-import type {ConfigProvider} from 'effect'
+import {Effect, type ConfigProvider} from 'effect'
+import {causeFrom, harnessErrors} from '@conciv/errors'
 import type {Log} from 'evlog'
 import type {HarnessLoginStatus} from '@conciv/types/chat-types'
-import type {HarnessModel} from '@conciv/types/harness-types'
 import type {HarnessAdapter} from './_shared/contract.js'
 import {claude} from './claude.js'
 import {codex} from './codex.js'
@@ -35,24 +35,31 @@ export function harnessRegistry(provider: ConfigProvider.ConfigProvider, logger:
   }
 }
 
-export async function resolveHarnessModels(
+export const resolveHarnessModels = Effect.fn('core.sessions.harnessModels')(function* (
   adapter: HarnessAdapter,
-  options: {signal: AbortSignal},
-): Promise<HarnessModel[]> {
+  {signal}: {signal?: AbortSignal} = {},
+) {
   const models = adapter.models
-  if (!models) return []
-  return typeof models === 'function' ? models(options) : models
-}
+  if (typeof models !== 'function') return models ?? []
+  return yield* Effect.tryPromise({
+    try: async (interrupted) => models({signal: signal ? AbortSignal.any([signal, interrupted]) : interrupted}),
+    catch: (cause) => harnessErrors.MODELS_NOT_LISTED({harness: adapter.id, ...causeFrom(cause)}),
+  })
+})
 
-export async function resolveHarnessLogin(
+export const resolveHarnessLogin = Effect.fn('core.sessions.harnessLogin')(function* (
   adapter: HarnessAdapter,
-  options: {signal: AbortSignal; refresh: boolean; onError: (error: unknown) => void},
-): Promise<HarnessLoginStatus> {
-  if (!adapter.login) return {loggedIn: true}
-  try {
-    return await adapter.login({signal: options.signal, refresh: options.refresh})
-  } catch (error) {
-    options.onError(error)
-    return {loggedIn: true}
-  }
-}
+  options: {signal?: AbortSignal; refresh: boolean},
+) {
+  const login = adapter.login
+  const loggedIn: HarnessLoginStatus = {loggedIn: true}
+  if (!login) return loggedIn
+  return yield* Effect.tryPromise({
+    try: (signal) =>
+      login.call(adapter, {
+        signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal,
+        refresh: options.refresh,
+      }),
+    catch: (cause) => harnessErrors.LOGIN_NOT_CHECKED({harness: adapter.id, ...causeFrom(cause)}),
+  })
+})

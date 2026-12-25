@@ -10,14 +10,30 @@ export type HarnessRegistry = {
 
 // #region Functions
 export declare function harnessRegistry(_: ConfigProvider.ConfigProvider, _: Log): HarnessRegistry;
-export declare function resolveHarnessLogin(_: HarnessAdapter, _: {
-  signal: AbortSignal;
+// #endregion
+
+// #region Variables
+export declare const resolveHarnessLogin: (adapter: HarnessAdapter, options: {
+  signal?: AbortSignal;
   refresh: boolean;
-  onError: (_: unknown) => void;
-}): Promise<HarnessLoginStatus>;
-export declare function resolveHarnessModels(_: HarnessAdapter, _: {
-  signal: AbortSignal;
-}): Promise<HarnessModel[]>;
+}) => Effect.Effect<{
+  loggedIn: true;
+} | {
+  loggedIn: false;
+  message: string;
+}, import("evlog").CatalogError<"harness.LOGIN_NOT_CHECKED", {
+  message: ({ harness }: {
+    harness: string;
+  }) => string;
+}>, never>;
+export declare const resolveHarnessModels: (adapter: HarnessAdapter, args_1?: {
+  signal?: AbortSignal;
+} | undefined) => Effect.Effect<import("@conciv/types/harness-types").HarnessModel[], import("evlog").CatalogError<"harness.MODELS_NOT_LISTED", {
+  readonly message: ({ harness }: {
+    harness: string;
+  }) => string;
+  readonly fix: "Run the CLI's model list in a terminal to see what goes wrong.";
+}>, never>;
 // #endregion
 
 // #region Other

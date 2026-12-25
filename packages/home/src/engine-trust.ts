@@ -2,7 +2,9 @@ import {createHash, randomBytes, randomUUID} from 'node:crypto'
 import {chmod, readFile, rename, rm, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {z} from 'zod'
-import {createConcivStateDir} from './state-dir.js'
+import {Effect, FileSystem} from 'effect'
+import {engineErrors, causeFrom} from '@conciv/errors'
+import {ensureStateDirectory, savePrivateFile, createConcivStateDir} from './state-dir.js'
 
 export const TRUSTED_BROWSERS_FILE = 'trusted-browsers.json'
 
@@ -65,15 +67,37 @@ export async function writeTrustedBrowsers(stateDir: string, browsers: readonly 
   }
 }
 
-export async function grantBrowser(stateDir: string, requester: BrowserRequester, grantedAt: number): Promise<string> {
-  const token = randomBytes(32).toString('base64url')
+export const trustedBrowserEntries = Effect.fn('core.trustedBrowserEntries')(function* (stateDir: string) {
+  const fs = yield* FileSystem.FileSystem
+  const raw = yield* fs.readFileString(trustFile(stateDir)).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === 'NotFound',
+      () => Effect.succeed(null),
+    ),
+    Effect.mapError((cause) => engineErrors.TRUST_READ_FAILED(causeFrom(cause))),
+  )
+  if (raw === null) return []
+  return yield* Effect.try({
+    try: () => parseTrustedBrowsers(raw),
+    catch: (cause) => engineErrors.TRUST_READ_FAILED(causeFrom(cause)),
+  })
+})
+
+export const grantBrowser = Effect.fn('core.grantBrowser')(function* (
+  stateDir: string,
+  {requester, grantedAt}: {requester: BrowserRequester; grantedAt: number},
+) {
+  const token = yield* Effect.try({
+    try: () => randomBytes(32).toString('base64url'),
+    catch: (cause) => engineErrors.BROWSER_GRANT_FAILED(causeFrom(cause)),
+  })
   const hash = tokenHash(token)
-  await writeTrustedBrowsers(stateDir, [
-    ...(await readTrustedBrowsers(stateDir)),
-    {id: hash.slice(0, 8), hash, browser: requester.browser, origin: requester.origin, grantedAt},
-  ])
+  const browsers = yield* trustedBrowserEntries(stateDir)
+  browsers.push({id: hash.slice(0, 8), hash, browser: requester.browser, origin: requester.origin, grantedAt})
+  yield* ensureStateDirectory(stateDir)
+  yield* savePrivateFile(trustFile(stateDir), JSON.stringify({browsers}, null, 2) + '\n')
   return token
-}
+})
 
 export async function isTrustedBrowser(stateDir: string, token: string): Promise<boolean> {
   const hash = tokenHash(token)

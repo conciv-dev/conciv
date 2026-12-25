@@ -1,3 +1,4 @@
+import {resolveHarnessModels} from '@conciv/harness'
 import type {UnitRuntime} from '@internal/log/server'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import {Effect, Layer} from 'effect'
@@ -22,7 +23,7 @@ import * as Model from '@conciv/protocol/schema/model'
 import {AbsolutePath} from '@conciv/protocol/schema'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import type {ChatContext} from '../api/rpc/mount.js'
-import {harnessModels, listedSessionPage, searchedSessionPage, switchSessionChoice} from '../api/rpc/sessions.js'
+import {listedSessionPage, searchedSessionPage, switchSessionChoice} from '../api/rpc/sessions.js'
 import {createChatSession, deleteSession, renameSession} from '../sessions/session-actions.js'
 import type {createSessionSearch} from '../sessions/session-search.js'
 import {rowById, setMetadata, setPermissions} from '../sessions/session-rows.js'
@@ -100,7 +101,7 @@ function sessionInfo(chat: ChatContext, row: SessionRecord): SessionInfo {
 }
 
 function modelChoice(harness: HarnessAdapter, ref: ModelRef, signal: AbortSignal) {
-  return harnessModels(harness, signal).pipe(
+  return resolveHarnessModels(harness, {signal}).pipe(
     Effect.map((models): ModelChoice | null => {
       if (ref.providerId !== harness.id) return null
       const listed = models.find((candidate) => candidate.id === ref.id && candidate.disabled !== true)

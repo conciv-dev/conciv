@@ -22,7 +22,7 @@ import type {
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
 import {rpcHeader} from '@conciv/types/rpc-types'
-import type {HarnessAdapter} from '@conciv/harness'
+import {resolveHarnessModels, resolveHarnessLogin, type HarnessAdapter} from '@conciv/harness'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {
   ensureRow,
@@ -235,20 +235,8 @@ function recoverWith<A>(harness: HarnessAdapter, fallback: A) {
     )
 }
 
-export const harnessModels = Effect.fn('core.sessions.harnessModels')(function* (
-  harness: HarnessAdapter,
-  signal?: AbortSignal,
-) {
-  const models = harness.models
-  if (typeof models !== 'function') return models ?? []
-  return yield* Effect.tryPromise({
-    try: async (interrupted) => models({signal: signal ? AbortSignal.any([signal, interrupted]) : interrupted}),
-    catch: (error) => harnessErrors.MODELS_NOT_LISTED({harness: harness.id, ...causeFrom(error)}),
-  })
-})
-
 function listMenuModels(harness: HarnessAdapter) {
-  return harnessModels(harness).pipe(
+  return resolveHarnessModels(harness).pipe(
     Effect.map((models) => ({models, modelsFailed: false})),
     Effect.catch(recoverWith(harness, {models: [], modelsFailed: true})),
   )
@@ -264,12 +252,7 @@ const readDefaultModel = Effect.fn('core.sessions.defaultModel')(function* (harn
 
 function checkHarnessLogin(harness: HarnessAdapter) {
   const loggedIn: HarnessLoginStatus = {loggedIn: true}
-  const login = harness.login
-  if (login === undefined) return Effect.succeed(loggedIn)
-  return Effect.tryPromise({
-    try: (signal) => login({signal, refresh: true}),
-    catch: (error) => harnessErrors.LOGIN_NOT_CHECKED({harness: harness.id, ...causeFrom(error)}),
-  }).pipe(Effect.catch(recoverWith(harness, loggedIn)))
+  return resolveHarnessLogin(harness, {refresh: true}).pipe(Effect.catch(recoverWith(harness, loggedIn)))
 }
 
 export const buildHarnessMenuEntry = Effect.fn('core.rpc.harnessMenuEntry')(function* (harness: HarnessAdapter) {
@@ -314,7 +297,7 @@ const checkSessionChoice = Effect.fn('core.sessions.checkChoice')(function* (
   chat: ChatContext,
   {choice, before, harness}: {choice: SessionChoice; before: SessionRecord | null; harness: HarnessAdapter},
 ): Effect.fn.Return<{effort: ReasoningEffort | null} | 'unknown' | 'unsupported', EvlogError> {
-  const models = yield* harnessModels(harness, chat.signal)
+  const models = yield* resolveHarnessModels(harness, {signal: chat.signal})
   if (choice.model !== undefined && !models.some((listed) => listed.id === choice.model && !listed.disabled))
     return 'unknown'
   const modelId = choice.model ?? before?.model ?? (yield* readDefaultModel(harness)) ?? models[0]?.id
@@ -508,7 +491,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
           return yield* Effect.fail(engineErrors.SESSION_RUNNING())
         const model = input.model ?? null
         if (model !== null) {
-          const models = yield* harnessModels(target, chat.signal)
+          const models = yield* resolveHarnessModels(target, {signal: chat.signal})
           if (!models.some((listed) => listed.id === model && !listed.disabled))
             return yield* Effect.fail(
               engineErrors.UNKNOWN_MODEL({message: 'the target harness does not offer that model'}),

@@ -77,14 +77,17 @@ async function readOptionalText(file: string): Promise<string | undefined> {
   }
 }
 
-async function writePersistedPort(file: string, state: {port: number; token: string}): Promise<ShutdownStep> {
+async function writePersistedPort(
+  file: string,
+  state: {port: number; token: string; runtime: EngineRuntime},
+): Promise<ShutdownStep> {
   const previous = await readOptionalText(file)
   const written = `${JSON.stringify(state, null, 2)}\n`
-  await writePrivateFile(file, written)
+  await state.runtime.runInCurrentUnit(writePrivateFile(file, written))
   return async () => {
     if ((await readOptionalText(file)) !== written) return
     if (previous === undefined) await rm(file, {force: true})
-    else await writePrivateFile(file, previous)
+    else await state.runtime.runInCurrentUnit(writePrivateFile(file, previous))
   }
 }
 
@@ -245,7 +248,7 @@ async function servePort(
     return {
       port: serving.port,
       close,
-      restoreRecord: await writePersistedPort(state.file, {port: serving.port, token: state.token}),
+      restoreRecord: await writePersistedPort(state.file, {port: serving.port, token: state.token, runtime}),
     }
   } catch (error) {
     await cleanupAfterFailedStart([close], runtime)
@@ -482,7 +485,9 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
   const origin = boundOrigin()
   try {
     if (opts.widgetPageDir && origin) {
-      await writeDevEndpoint(endpointDir, {apiBase: origin, token: agentToken, pid: process.pid})
+      await earlyRuntime.runInCurrentUnit(
+        writeDevEndpoint(endpointDir, {apiBase: origin, token: agentToken, pid: process.pid}),
+      )
     }
   } catch (error) {
     await abandonStart([dispose])
@@ -524,7 +529,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
       port,
       agentToken,
       cfg,
-      trustBrowser,
+      trustBrowser: (requester: BrowserRequester, grantedAt:number) => earlyRuntime.runUnit('login.grant', trustBrowser(requester, grantedAt)),
       logs: made.logs,
       bundler: {
         transform: (code: string, id: string) => runBundlerHook(made, (plugins) => plugins.transform(code, id)),

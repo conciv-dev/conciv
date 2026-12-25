@@ -1,9 +1,10 @@
-import {EvlogError} from 'evlog'
+import type {EvlogError} from 'evlog'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {randomInt, timingSafeEqual} from 'node:crypto'
 import {handlerGen} from '@orpc/effect'
 import {unwatchFile, watchFile} from 'node:fs'
 import {join} from 'node:path'
-import {Effect} from 'effect'
+import {Effect, Semaphore} from 'effect'
 import {Hono} from 'hono'
 import type {WSContext} from 'hono/ws'
 import {REVOKED_SOCKET_CLOSE_CODE} from '@conciv/client'
@@ -11,11 +12,11 @@ import type {ExchangeRefusal} from '@conciv/protocol'
 import {magicLinkUrl} from '@conciv/protocol/magic-link'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
-import {createConcivStateDir} from '@conciv/home/state-dir'
+import {ensureStateDirectory} from '@conciv/home/state-dir'
 import {
   TRUSTED_BROWSERS_FILE,
   grantBrowser,
-  readTrustedBrowsers,
+  trustedBrowserEntries,
   tokenHash,
   type BrowserRequester,
 } from '@conciv/home/engine-trust'
@@ -23,9 +24,8 @@ import {WIDGET_PAGE_PATH} from './api/widget-page.js'
 import {os} from './api/rpc/mount.js'
 import {corsMiddleware, type CorsVars} from './lib/cors.js'
 import type {EngineRuntime} from './lib/logging.js'
-import {causeFrom, engineErrors} from '@conciv/errors'
+import {engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
-import {promiseInUnit} from '@internal/log/server'
 
 export const AUTH_PROCEDURE_PATHS: readonly string[] = [
   '/rpc/auth/trust',
@@ -179,47 +179,39 @@ export type EngineSocket = Pick<WSContext, 'close'>
 
 export type TrustedBrowsers = {
   has: (token: string) => boolean
-  grant: (requester: BrowserRequester, grantedAt: number) => Promise<string>
+  grant: (requester: BrowserRequester, grantedAt: number) => Effect.Effect<string, EvlogError>
   hold: (socket: EngineSocket, held: {readonly token: string; readonly revoked: () => void}) => () => void
   close: () => void
 }
 
 const TRUST_FILE_POLL_MS = 250
 
-async function trustedHashes(stateDir: string, runtime: EngineRuntime): Promise<Set<string>> {
-  try {
-    return new Set((await readTrustedBrowsers(stateDir)).map((entry) => entry.hash))
-  } catch (error) {
-    runtime.logInUnit(
-      'login.trust-changed',
-      Log.error('[core] the trusted browsers file could not be read', {stateDir, cause: error}),
-    )
-    return new Set()
-  }
-}
+const trustedHashes = Effect.fn('core.trustedHashes')(function* (stateDir: string) {
+  const entries = yield* trustedBrowserEntries(stateDir).pipe(
+    Effect.catch((cause) =>
+      Log.error('[core] the trusted browsers file could not be read', {stateDir, cause}).pipe(Effect.as([])),
+    ),
+  )
+  return new Set(entries.map((entry) => entry.hash))
+}, Effect.provide(NodeFileSystem.layer))
 
 export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRuntime): Promise<TrustedBrowsers> {
-  await createConcivStateDir(stateDir)
+  await runtime.runInCurrentUnit(ensureStateDirectory(stateDir).pipe(Effect.provide(NodeFileSystem.layer)))
   const sockets = new Map<EngineSocket, {hash: string; revoked: () => void}>()
-  const trusted = {hashes: await trustedHashes(stateDir, runtime), turns: Promise.resolve()}
-  const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
-    const turn = trusted.turns.then(run)
-    trusted.turns = turn.then(
-      () => undefined,
-      () => undefined,
-    )
-    return turn
-  }
-  const reread = async (): Promise<void> => {
-    trusted.hashes = await trustedHashes(stateDir, runtime)
-  }
-  const closeRevoked = (): void => {
+  const turns = Semaphore.makeUnsafe(1)
+  let hashes = await runtime.runInCurrentUnit(trustedHashes(stateDir))
+  const reread = trustedHashes(stateDir).pipe(
+    Effect.map((next) => {
+      hashes = next
+    }),
+  )
+  const closeRevoked = () => {
     runtime.forkUnit(
       'login.trust-changed',
-      promiseInUnit(() =>
-        inTurn(reread).then(() => {
+      turns.withPermit(reread).pipe(
+        Effect.map(() => {
           for (const [socket, held] of sockets) {
-            if (trusted.hashes.has(held.hash)) continue
+            if (hashes.has(held.hash)) continue
             held.revoked()
             socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
           }
@@ -230,16 +222,17 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
   const file = join(stateDir, TRUSTED_BROWSERS_FILE)
   watchFile(file, {interval: TRUST_FILE_POLL_MS, persistent: false}, closeRevoked)
   return {
-    has: (token) => trusted.hashes.has(tokenHash(token)),
+    has: (token) => hashes.has(tokenHash(token)),
     grant: (requester, grantedAt) =>
-      inTurn(async () => {
-        const token = await grantBrowser(stateDir, requester, grantedAt)
-        await reread()
-        return token
-      }),
+      grantBrowser(stateDir, {requester, grantedAt}).pipe(
+        Effect.provide(NodeFileSystem.layer),
+        Effect.tap(() => reread),
+        Effect.uninterruptible,
+        turns.withPermit,
+      ),
     hold: (socket, holding) => {
       const held = {hash: tokenHash(holding.token), revoked: holding.revoked}
-      if (!trusted.hashes.has(held.hash)) return () => {}
+      if (!hashes.has(held.hash)) return () => {}
       sockets.set(socket, held)
       return () => {
         if (sockets.get(socket) === held) sockets.delete(socket)
@@ -335,11 +328,7 @@ export function makeAuthRouter(deps: {
             ),
           )
         if (outcome !== 'trusted') return {type: 'refused', reason: outcome}
-        const token = yield* Effect.tryPromise({
-          try: () => deps.browsers.grant(describeRequester(context), deps.now()),
-          catch: (cause: unknown) =>
-            EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.BROWSER_GRANT_FAILED(causeFrom(cause)),
-        })
+        const token = yield* deps.browsers.grant(describeRequester(context), deps.now())
         context.socket?.admit(token)
         return {type: 'trusted', token}
       }),

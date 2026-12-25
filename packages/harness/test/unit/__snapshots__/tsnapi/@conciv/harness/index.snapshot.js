@@ -9,7 +9,10 @@ export function harnessRegistry(_, _) {}
 export function lastUserImages(_) {}
 export function lastUserModelText(_) {}
 export async function onPath(_, _, _) {}
-export async function resolveHarnessLogin(_, _) {}
-export async function resolveHarnessModels(_, _) {}
 export async function transcriptPathWithin(_, _, _) {}
+// #endregion
+
+// #region Variables
+export var resolveHarnessLogin /* const */
+export var resolveHarnessModels /* const */
 // #endregion

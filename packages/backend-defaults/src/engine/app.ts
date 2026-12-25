@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto'
 import {closeHomeDatabase, openHomeDatabase, type HomeDatabase} from '../core/database/home.js'
-import {access, readFile} from 'node:fs/promises'
+import {access} from 'node:fs/promises'
 import {join} from 'node:path'
 import {Hono, type MiddlewareHandler} from 'hono'
 import {z} from 'zod'
@@ -62,6 +62,9 @@ import {
 } from '../index.js'
 import {differenceBy, memoize} from 'es-toolkit'
 import {
+  Cache,
+  Duration,
+  FileSystem,
   Cause,
   Config,
   ConfigProvider,
@@ -138,7 +141,7 @@ import {writePrivateFile} from './lib/dev-endpoint.js'
 import type {EngineRuntime} from './lib/logging.js'
 import {ORPCInstrumentation} from '@orpc/opentelemetry'
 import {EvlogError, type RequestLogger} from 'evlog'
-import {contextUnitRuntime, LogSettings, promiseInUnit, requestUnits, unit, unitLog} from '@internal/log/server'
+import {contextUnitRuntime, LogSettings, requestUnits, unit, unitLog} from '@internal/log/server'
 import * as LogStore from '../util/observability/log-store.js'
 import type {SimulationParts} from './lib/simulation.js'
 import {
@@ -157,73 +160,66 @@ type ServeBindings = Parameters<ServeFetch>[1]
 
 const SavedModelsSchema = z.array(HarnessModelSchema)
 
-type SavedModelsHarness = {harness: HarnessAdapter; settled: () => Promise<void>}
+type SavedModelsHarness = {harness: HarnessAdapter; settled: () => Effect.Effect<void>}
 
-async function readSaved(path: string): Promise<HarnessModel[] | null> {
-  try {
-    const parsed = SavedModelsSchema.safeParse(JSON.parse(await readFile(path, 'utf8')))
-    return parsed.success ? parsed.data : null
-  } catch {
-    return null
-  }
-}
+const readSaved = Effect.fn('core.sessions.readSavedModels')(
+  function* (path: string) {
+    const fs = yield* FileSystem.FileSystem
+    const raw = yield* fs.readFileString(path)
+    return yield* Effect.try({try: () => SavedModelsSchema.parse(JSON.parse(raw)), catch: (cause) => cause})
+  },
+  Effect.provide(NodeFileSystem.layer),
+  Effect.catch((cause) => Log.debug('The engine has no usable saved model list', {cause}).pipe(Effect.as(null))),
+)
 
-async function writeSaved(path: string, models: HarnessModel[], runtime: EngineRuntime): Promise<void> {
-  try {
-    await writePrivateFile(path, JSON.stringify(models))
-  } catch (error) {
-    runtime.logInUnit(
-      'harness.models-refresh',
-      Log.error('[core] the model list could not be saved', {path, cause: error}),
-    )
-  }
-}
-
-export async function withSavedModels(
+export function withSavedModels(
   adapter: HarnessAdapter,
   stateDir: string,
   signal: AbortSignal,
   runtime: EngineRuntime,
-): Promise<SavedModelsHarness> {
-  if (typeof adapter.models !== 'function') return {harness: adapter, settled: () => Promise.resolve()}
+) {
+  return runtime.runInCurrentUnit(savedModels(adapter, stateDir, signal, runtime))
+}
+
+const savedModels = Effect.fn('core.sessions.withSavedModels')(function* (
+  adapter: HarnessAdapter,
+  stateDir: string,
+  signal: AbortSignal,
+  runtime: EngineRuntime,
+): Effect.fn.Return<SavedModelsHarness> {
+  if (typeof adapter.models !== 'function') return {harness: adapter, settled: () => Effect.void}
   const path = join(stateDir, `${adapter.id}-models.json`)
-  const state: {saved: HarnessModel[] | null; refreshing?: Promise<HarnessModel[]>} = {saved: await readSaved(path)}
-  async function listLive(): Promise<HarnessModel[]> {
-    signal.throwIfAborted()
-    return resolveHarnessModels(adapter, {signal})
-  }
-  function refresh(): Promise<HarnessModel[]> {
-    state.refreshing ??= listLive()
-      .then(async (listed) => {
-        signal.throwIfAborted()
-        state.saved = listed
-        await writeSaved(path, listed, runtime)
+  let saved = yield* readSaved(path)
+  const cache = yield* Cache.makeWith(
+    (_key: string) =>
+      Effect.gen(function* () {
+        if (signal.aborted) return yield* Effect.fail(engineRuntimeErrors.ENGINE_STOPPED())
+        const listed = yield* resolveHarnessModels(adapter, {signal})
+        if (signal.aborted) return yield* Effect.fail(engineRuntimeErrors.ENGINE_STOPPED())
+        saved = listed
+        yield* writePrivateFile(path, JSON.stringify(listed)).pipe(
+          Effect.catch((cause) => Log.error('[core] the model list could not be saved', {path, cause})),
+        )
         return listed
-      })
-      .catch((error: unknown) => {
-        delete state.refreshing
-        throw error
-      })
-    return state.refreshing
-  }
-  const refreshLogged = promiseInUnit(refresh).pipe(
+      }),
+    {capacity: 1, timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.infinity : 0)},
+  )
+  const refresh = Cache.get(cache, adapter.id)
+  const refreshLogged = refresh.pipe(
     Effect.asVoid,
-    Effect.catch((error) =>
+    Effect.catch((cause) =>
       signal.aborted
         ? Effect.void
-        : Log.error('[core] the model list could not be refreshed', {harness: adapter.id, cause: error}),
+        : Log.error('[core] the model list could not be refreshed', {harness: adapter.id, cause}),
     ),
   )
   function models(): Promise<HarnessModel[]> {
-    if (state.saved === null) return refresh()
+    if (saved === null) return runtime.runUnit('harness.models-refresh', refresh)
     runtime.forkUnit('harness.models-refresh', refreshLogged)
-    return Promise.resolve(state.saved)
+    return Promise.resolve(saved)
   }
-  async function settled(): Promise<void> {
-    await Promise.allSettled([state.refreshing])
-  }
-  return {harness: {...adapter, models}, settled}
-}
+  return {harness: {...adapter, models}, settled: () => Cache.getOption(cache, adapter.id).pipe(Effect.ignore)}
+})
 
 export type MakeAppOpts = {
   cfg: ResolvedConcivConfig
@@ -311,7 +307,11 @@ async function availableHarnesses(
   const adapters = (opts.harnesses ?? (opts.harness ? [] : await detectedHarnesses(registry, path, opts.cwd))).filter(
     (adapter) => adapter.id !== boot.harness.id,
   )
-  const others = await Promise.all(adapters.map((adapter) => withSavedModels(adapter, stateDir, signal, runtime)))
+  const others = await runtime.runInCurrentUnit(
+    Effect.forEach(adapters, (adapter) => savedModels(adapter, stateDir, signal, runtime), {
+      concurrency: 'unbounded',
+    }),
+  )
   return [boot, ...others]
 }
 
@@ -583,11 +583,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   )
   const harnesses = listings.map((listing) => listing.harness)
   const endListing = (listing: SavedModelsHarness) =>
-    Effect.tryPromise({
-      try: listing.settled,
-      catch: (cause: unknown) =>
-        EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.MODEL_LIST_DRAIN_FAILED(causeFrom(cause)),
-    }).pipe(
+    listing.settled().pipe(
       Effect.timeoutOrElse({
         duration: opts.stopGraceMs ?? GROUP_EXIT_TIMEOUT_MS,
         orElse: () =>

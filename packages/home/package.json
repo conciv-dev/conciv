@@ -41,7 +41,9 @@
   "dependencies": {
     "@conciv/errors": "workspace:*",
     "@conciv/types": "workspace:^",
+    "@internal/log": "workspace:*",
     "drizzle-orm": "catalog:",
+    "effect": "catalog:",
     "env-paths": "catalog:",
     "evlog": "catalog:",
     "zod": "catalog:"

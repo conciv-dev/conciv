@@ -1,3 +1,4 @@
+import {Effect} from 'effect'
 import {access, readFile} from 'node:fs/promises'
 import {ChatEventType, sessionRunEvent, type ChatEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
 import {tokenUsageToSnapshot, toTokenUsage, type UsageSnapshot} from '@conciv/types/usage-types'
@@ -284,15 +285,16 @@ export function deletedSessionError(sessionId: SessionId): EvlogError {
 }
 
 async function refuseLoggedOut(harness: HarnessAdapter, signal: AbortSignal, runtime: EngineRuntime): Promise<void> {
-  const login = await resolveHarnessLogin(harness, {
-    signal,
-    refresh: false,
-    onError: (error) =>
-      runtime.logInUnit(
-        'harness.login',
-        Log.error('[chat] checking the harness login failed, the turn runs', {harness: harness.id, cause: error}),
+  const login = await runtime.runUnit(
+    'harness.login',
+    resolveHarnessLogin(harness, {signal, refresh: false}).pipe(
+      Effect.catch((cause) =>
+        Log.error('[chat] checking the harness login failed, the turn runs', {harness: harness.id, cause}).pipe(
+          Effect.as({loggedIn: true as const}),
+        ),
       ),
-  })
+    ),
+  )
   if (!login.loggedIn) throw aiErrors.HARNESS_LOGGED_OUT({message: login.message})
 }
 

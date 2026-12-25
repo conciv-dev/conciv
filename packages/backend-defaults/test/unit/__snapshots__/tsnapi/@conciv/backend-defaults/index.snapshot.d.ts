@@ -24,7 +24,7 @@ export type ChatPlane = {
   driving: (_: SessionId) => boolean;
   settled: (_: SessionId) => Promise<void>;
   recordRunError: (_: SessionId, _: string, _: string) => Promise<void>;
-  running: () => Promise<ReadonlySet<string>>;
+  running: () => Effect.Effect<ReadonlySet<string>, EvlogError>;
   answerUi: (_: SessionId, _: string, _: unknown) => boolean;
   askUi: (_: SessionId) => Promise<UiAnswer>;
   codeRunner: (_: SessionId, _: (_: ChatEvent) => void, _: Caller) => Promise<CodeRunner | null>;
@@ -71,7 +71,7 @@ type ChatPlaneDeps = TurnDeps & {
   groupExitTimeoutMs?: number;
   driver: CodeDriver | null;
   openPermissions: (_: SessionId) => Promise<ReadonlySet<string>>;
-  tracer: Tracer | undefined;
+  tracer: Tracer$1 | undefined;
   inbox: {
     promote: (_: SessionId) => Promise<number | undefined>;
   };

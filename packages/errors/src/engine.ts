@@ -133,11 +133,11 @@ export const engineErrorEntries = {
     why: 'The endpoint file could not be read or decoded',
     fix: 'Check the endpoint file or specify a port',
   },
-  MODEL_LIST_DRAIN_FAILED: {
+  PRIVATE_FILE_FAILED: {
     status: 500,
-    message: 'the engine could not finish listing models',
-    why: 'A model provider failed while shutting down',
-    fix: 'Check the provider connection and model discovery logs',
+    message: 'The engine could not replace a private file',
+    why: 'The endpoint, trust file or model snapshot could not be written with owner-only permissions',
+    fix: 'Check the state directory permissions and available disk space',
   },
   SESSION_SETTLE_FAILED: {
     status: 500,
@@ -318,6 +318,12 @@ export const engineErrorEntries = {
     message: 'the engine could not unsubscribe from filesystem updates',
     why: 'The watcher failed to release its subscription',
     fix: 'Check native watcher diagnostics before restarting',
+  },
+  TRUST_READ_FAILED: {
+    status: 500,
+    message: 'The trusted browser list could not be read',
+    why: 'The trust file is unreadable or contains invalid browser records',
+    fix: 'Check its permissions and restore a valid trusted-browsers.json file',
   },
   BROWSER_GRANT_FAILED: {
     status: 500,

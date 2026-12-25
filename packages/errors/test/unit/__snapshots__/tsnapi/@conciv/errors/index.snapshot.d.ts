@@ -1297,11 +1297,11 @@ export declare const engineErrorEntries: {
     readonly why: 'The endpoint file could not be read or decoded';
     readonly fix: 'Check the endpoint file or specify a port';
   };
-  readonly MODEL_LIST_DRAIN_FAILED: {
+  readonly PRIVATE_FILE_FAILED: {
     readonly status: 500;
-    readonly message: 'the engine could not finish listing models';
-    readonly why: 'A model provider failed while shutting down';
-    readonly fix: 'Check the provider connection and model discovery logs';
+    readonly message: 'The engine could not replace a private file';
+    readonly why: 'The endpoint, trust file or model snapshot could not be written with owner-only permissions';
+    readonly fix: 'Check the state directory permissions and available disk space';
   };
   readonly SESSION_SETTLE_FAILED: {
     readonly status: 500;
@@ -1492,6 +1492,12 @@ export declare const engineErrorEntries: {
     readonly message: 'the engine could not unsubscribe from filesystem updates';
     readonly why: 'The watcher failed to release its subscription';
     readonly fix: 'Check native watcher diagnostics before restarting';
+  };
+  readonly TRUST_READ_FAILED: {
+    readonly status: 500;
+    readonly message: 'The trusted browser list could not be read';
+    readonly why: 'The trust file is unreadable or contains invalid browser records';
+    readonly fix: 'Check its permissions and restore a valid trusted-browsers.json file';
   };
   readonly BROWSER_GRANT_FAILED: {
     readonly status: 500;
@@ -1903,11 +1909,11 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly why: 'The endpoint file could not be read or decoded';
     readonly fix: 'Check the endpoint file or specify a port';
   };
-  readonly MODEL_LIST_DRAIN_FAILED: {
+  readonly PRIVATE_FILE_FAILED: {
     readonly status: 500;
-    readonly message: 'the engine could not finish listing models';
-    readonly why: 'A model provider failed while shutting down';
-    readonly fix: 'Check the provider connection and model discovery logs';
+    readonly message: 'The engine could not replace a private file';
+    readonly why: 'The endpoint, trust file or model snapshot could not be written with owner-only permissions';
+    readonly fix: 'Check the state directory permissions and available disk space';
   };
   readonly SESSION_SETTLE_FAILED: {
     readonly status: 500;
@@ -2098,6 +2104,12 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'the engine could not unsubscribe from filesystem updates';
     readonly why: 'The watcher failed to release its subscription';
     readonly fix: 'Check native watcher diagnostics before restarting';
+  };
+  readonly TRUST_READ_FAILED: {
+    readonly status: 500;
+    readonly message: 'The trusted browser list could not be read';
+    readonly why: 'The trust file is unreadable or contains invalid browser records';
+    readonly fix: 'Check its permissions and restore a valid trusted-browsers.json file';
   };
   readonly BROWSER_GRANT_FAILED: {
     readonly status: 500;
