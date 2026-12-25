@@ -102,6 +102,6 @@ export async function cliInTerminal(args: string[], engine: CliEngine): Promise<
   })
   const output: string[] = []
   terminal.onData((chunk) => output.push(chunk))
-  const {exitCode} = await new Promise<{exitCode: number}>((resolve) => terminal.onExit(resolve))
-  return {lines: stripVTControlCharacters(output.join('')).trimEnd().split(/\r?\n/), exitCode}
+  const {exitCode: code} = await new Promise<{exitCode: number}>((resolve) => terminal.onExit(resolve))
+  return {lines: stripVTControlCharacters(output.join('')).trimEnd().split(/\r?\n/), exitCode: code}
 }

@@ -139,8 +139,8 @@ const make = Effect.gen(function* () {
       const next = new Map(jobs)
       next.delete(id)
       next.set(id, {...job, consumed: true})
-      const completed = [...next].filter(([, job]) => job.consumed && !job.info.notificationID)
-      for (const [id] of completed.slice(0, -COMPLETED_LIMIT)) next.delete(id)
+      const completed = [...next].filter(([, other]) => other.consumed && !other.info.notificationID)
+      for (const [completedId] of completed.slice(0, -COMPLETED_LIMIT)) next.delete(completedId)
       return next
     })
 
@@ -437,10 +437,10 @@ const make = Effect.gen(function* () {
   const cancel: Interface['cancel'] = Effect.fn('Job.cancel')((id) => cancelInternal(id, true))
 
   const cancelSession: Interface['cancelSession'] = Effect.fn('Job.cancelSession')(function* (sessionID) {
-    const ids = [...(yield* SynchronizedRef.get(state.jobs)).values()]
+    const running = [...(yield* SynchronizedRef.get(state.jobs)).values()]
       .filter((job) => job.info.status === 'running' && matchesSession(job, sessionID))
       .map((job) => job.info.id)
-    const cancelled = yield* Effect.forEach(ids, (id) => cancelInternal(id, false))
+    const cancelled = yield* Effect.forEach(running, (id) => cancelInternal(id, false))
     yield* db
       .delete(JobTable)
       .where(or(eq(JobTable.session_id, sessionID), eq(JobTable.child_session_id, sessionID)))

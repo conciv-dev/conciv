@@ -19,9 +19,11 @@ import type {CliOutcome} from './envelope.js'
 import {
   ENGINE_READ_MS,
   errorText,
+  gatherTabs,
   homeRead,
   loopbackMcpUrl,
   readTabsAnswer,
+  serverRow,
   withEngineMcp,
   type TabRow,
   type TabsListing,
@@ -50,7 +52,7 @@ const HUB_TOOLS: readonly Tool[] = [
   {
     name: 'list_tabs',
     description:
-      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, and the servers this hub cannot reach with why. A page whose widget is not authorized on its dev server yet is listed with state unauthorized and authorize, what to ask the user to do; nothing can act in it until the user does.",
+      "List the conciv browser tabs of the running app: the live pages running the conciv widget, on every conciv dev server on this machine, each with its project's instructions, the dev servers this hub reached as servers, each with its root, the address to open it at where it is known, and how many pages it holds, and the servers this hub cannot reach with why. No page is open where tabs is empty and servers is not, and the answer then says what to do about it. A page whose widget is not authorized on its dev server yet is listed with state unauthorized and authorize, what to ask the user to do; nothing can act in it until the user does.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -95,7 +97,7 @@ const HUB_TOOLS: readonly Tool[] = [
 ]
 
 const HUB_INSTRUCTIONS =
-  "Use these conciv tools to see and drive the running app: its live pages with the conciv widget (conciv browser tabs), and the conciv dev server's logs, runs and background jobs. Use them instead of the conciv CLI or a scripted browser. Order: call list_tabs first to find the page; it also returns each project's instructions. Then call discover_tools with that page's tab id for the typed signatures of the sandbox capabilities you need, and execute_typescript with that tab to run a script that calls them; you run in your own session unless you pass session. A script that is still running comes back as a job; read it with wait_jobs and the session its reply names. Pass tab or session on every call when more than one conciv dev server runs."
+  "Use these conciv tools to see and drive the running app: its live pages with the conciv widget (conciv browser tabs), and the conciv dev server's logs, runs and background jobs. Use them instead of the conciv CLI or a scripted browser. Order: call list_tabs first to find the page; it also returns each project's instructions. Then call discover_tools with that page's tab id for the typed signatures of the sandbox capabilities you need, and execute_typescript with that tab to run a script that calls them; you run in your own session unless you pass session. A script that is still running comes back as a job; read it with wait_jobs and the session its reply names. An empty tabs with a server named in servers means that dev server answered and no page of it is open; only an empty servers means none answered. A server whose address is null does not say where to open it: ask the user for the dev server's address. With more than one server listed, every call names a tab or a session, because the hub picks a server on its own only when exactly one is running; the answer's guidance says so. Pass tab or session on every call when more than one conciv dev server runs."
 
 const ArgumentsSchema = z.object({tab: BrowserTabId.optional(), session: SessionId.optional()}).loose()
 
@@ -189,22 +191,24 @@ export async function runHub(env: NodeJS.ProcessEnv, agent: InitHarnessId): Prom
 
   function engineTabs(engine: Usable, context: ServerContext): Promise<TabsListing> {
     const root = engine.row.root
+    const unread = (error: string): TabsListing => ({tabs: [], servers: [], unreachable: [{root, error}]})
     return readTabs(engine, {}, context).then(
       (answer) => {
         const read = readTabsAnswer(answer)
-        if (read.tabs === null) return {tabs: [], unreachable: [{root, error: read.failure}]}
-        return {tabs: read.tabs, unreachable: []}
+        if (read.tabs === null) return unread(read.failure)
+        return {
+          tabs: read.tabs,
+          servers: [serverRow({root, rows: read.tabs, server: read.server})],
+          unreachable: [],
+        }
       },
-      (error: unknown) => ({tabs: [], unreachable: [{root, error: errorText(error)}]}),
+      (error: unknown) => unread(errorText(error)),
     )
   }
 
   async function readAllTabs(engines: Engines, context: ServerContext): Promise<TabsListing> {
     const reads = await Promise.all(engines.usable.map((engine) => engineTabs(engine, context)))
-    return {
-      tabs: reads.flatMap((read) => read.tabs),
-      unreachable: [...engines.unreachable, ...reads.flatMap((read) => read.unreachable)],
-    }
+    return gatherTabs(reads, engines.unreachable)
   }
 
   async function listAllTabs(context: ServerContext) {

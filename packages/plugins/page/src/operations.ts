@@ -230,9 +230,9 @@ function actionableTarget(call: Call, input: Locator): Element {
   return element
 }
 
-function buildOutcome<Result extends Record<string, unknown>>(outcome: Result | string): PageResult {
-  if (typeof outcome === 'string') badArgs(outcome)
-  return ok(outcome)
+function buildOutcome<Result extends Record<string, unknown>>(built: Result | string): PageResult {
+  if (typeof built === 'string') badArgs(built)
+  return ok(built)
 }
 
 async function setCheckedOn(input: Locator, call: Call, checked: boolean): Promise<PageResult> {
@@ -870,11 +870,11 @@ export function makePageOperations(
     if (mode !== 'none') captures.take('after', slot.el, true)
     const capture = yield* Effect.promise(() => tryBuildCaptureBundle(captures.entries(), action.type, log))
     const value = yield* Effect.try({try: () => z.json().parse(record), catch: toPageFailure})
-    const outcome: Outcome = {
+    const success: Outcome = {
       type: 'success',
       result: capture === undefined ? {value, files: answer.files} : {value, files: answer.files, capture},
     }
-    return outcome
+    return success
   })
 
   function execute(command: PageCommand, signal?: AbortSignal): Promise<Outcome> {
@@ -939,9 +939,9 @@ function isStructurallySerializable(value: unknown, seen: Set<object>): boolean 
   const children = transmittedValues(value)
   if (!children) return false
   seen.add(value)
-  const ok = children.every((child) => isStructurallySerializable(child, seen))
+  const serializable = children.every((child) => isStructurallySerializable(child, seen))
   seen.delete(value)
-  return ok
+  return serializable
 }
 
 function transmittedValues(value: object): unknown[] | null {

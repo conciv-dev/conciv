@@ -117,12 +117,12 @@ export function readValue(el: Element): string | undefined {
   return isSensitiveField(el) ? MASKED_VALUE : el.value
 }
 
-function snapNode(el: Element, addRef: RefAdder): SnapNode {
+function snapNode(el: Element, adder: RefAdder): SnapNode {
   const state = nodeState(el)
   const name = readAccessibleName(el)
   const value = readValue(el)
   return {
-    ref: addRef(el),
+    ref: adder(el),
     role: readRole(el),
     ...(name === '' ? {} : {name}),
     ...(value === undefined ? {} : {value}),
@@ -141,10 +141,10 @@ function standsForListedControl(el: Element, listed: ReadonlySet<Element>): bool
   return control !== null && listed.has(control)
 }
 
-export function buildSnapshot(root: Element, addRef: RefAdder, hidden: Hidden): SnapNode[] {
+export function buildSnapshot(root: Element, adder: RefAdder, hidden: Hidden): SnapNode[] {
   const elements = collectInteresting(root, hidden)
   const listed = new Set(elements)
-  return elements.filter((el) => !standsForListedControl(el, listed)).map((el) => snapNode(el, addRef))
+  return elements.filter((el) => !standsForListedControl(el, listed)).map((el) => snapNode(el, adder))
 }
 
 export function addRef(el: Element, refs: Refs): string {

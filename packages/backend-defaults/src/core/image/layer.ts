@@ -32,8 +32,8 @@ export const layer = Layer.effect(
       resource: string,
       content: Image.Content & {readonly encoding: 'base64'},
     ) {
-      const normalize = yield* loadAdapter
-      return yield* normalize(resource, content, state.get())
+      const adapter = yield* loadAdapter
+      return yield* adapter(resource, content, state.get())
     })
     return Image.Service.of({transform: state.transform, reload: state.reload, normalize})
   }),

@@ -193,8 +193,8 @@ export const layer = Layer.effect(
         ),
         Effect.provideService(LogSettings.Service, logSettings),
         Effect.withSpan('Plugin.load', {attributes: {'plugin.id': plugin.id}}),
-        Effect.onExit((exit) =>
-          Exit.isFailure(exit) && !activation.failure ? Scope.close(activation.scope, exit) : Effect.void,
+        Effect.onExit((loaded) =>
+          Exit.isFailure(loaded) && !activation.failure ? Scope.close(activation.scope, loaded) : Effect.void,
         ),
         Effect.exit,
       )

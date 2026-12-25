@@ -1,5 +1,9 @@
 import {z} from 'zod'
 import {Plugin} from '@conciv/backend-plugin-api'
+import {BrowserTabId} from '@conciv/types/chat-types'
+import {TAB_ID_DESCRIPTION} from '@conciv/backend-app-api/core/tab'
+
+const tabId = BrowserTabId.optional().describe(TAB_ID_DESCRIPTION)
 
 export default Plugin.define({
   id: 'toolbox',
@@ -17,7 +21,7 @@ export default Plugin.define({
         description: 'Measure a length in centimetres, called by its own name',
         input: z.object({length: z.number()}),
         output: z.object({text: z.string()}),
-        options: {codemode: false},
+        options: {codemode: false, permission: 'ruler'},
         execute: async ({length}) => ({output: {text: `measured ${length} cm`}}),
       })
       tools.add({
@@ -42,28 +46,38 @@ export default Plugin.define({
         }),
       })
       tools.add({
+        name: 'dev_addresses',
+        description: 'Report the addresses the dev server serves the app at',
+        input: z.object({}),
+        output: z.object({local: z.array(z.string()), network: z.array(z.string())}),
+        execute: async () => ({output: await ctx.bundler.urls()}),
+      })
+      tools.add({
         name: 'measure_in_tab',
         description: 'Measure a length in centimetres on the page open in a browser tab',
-        input: z.object({length: z.number()}),
+        input: z.object({length: z.number(), tabId}),
         output: z.object({tab: z.string(), input: z.record(z.string(), z.unknown())}),
-        options: {inTab: true},
-        execute: async (input, context) => ({output: {tab: context.tab.id, input}}),
+        execute: async ({length, tabId: named}, context) => ({
+          output: {tab: (await context.tab.get(named)).id, input: {length}},
+        }),
       })
       tools.add({
         name: 'measure_in_tab_direct',
         description: 'Measure a length in centimetres on the page open in a browser tab, called by its own name',
-        input: z.object({length: z.number()}).meta({maxProperties: 1}),
+        input: z.object({length: z.number(), tabId}).meta({maxProperties: 2}),
         output: z.object({tab: z.string(), input: z.record(z.string(), z.unknown())}),
-        options: {codemode: false, inTab: true},
-        execute: async (input, context) => ({output: {tab: context.tab.id, input}}),
+        options: {codemode: false, permission: 'ruler'},
+        execute: async ({length, tabId: named}, context) => ({
+          output: {tab: (await context.tab.get(named)).id, input: {length}},
+        }),
       })
       tools.add({
         name: 'wait_in_tab',
         description: 'Waits on the page open in a browser tab until the call is stopped',
-        input: z.object({}),
+        input: z.object({tabId}),
         output: z.object({text: z.string()}),
-        options: {inTab: true},
-        execute: async (_input, context) => {
+        execute: async ({tabId: named}, context) => {
+          await context.tab.get(named)
           const aborted = Promise.withResolvers<void>()
           context.signal.addEventListener('abort', () => aborted.resolve(), {once: true})
           await aborted.promise

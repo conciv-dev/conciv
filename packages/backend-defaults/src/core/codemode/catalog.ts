@@ -52,7 +52,7 @@ export function summarize(inventory: Inventory, options: Options = {}): Summary 
   const budget = options.budget ?? INLINE_BUDGET
   const flattened = flatten(inventory.tools)
   const namespaces = [...Map.groupBy(flattened.tools, (tool) => tool.path.split('.', 1)[0] ?? tool.path)]
-    .sort(([left], [right]) => {
+    .toSorted(([left], [right]) => {
       if (left < right) return -1
       if (left > right) return 1
       return 0
@@ -92,7 +92,7 @@ export function summarize(inventory: Inventory, options: Options = {}): Summary 
     ) -
     namespaces
       .flatMap((namespace) => namespace.selectedListings)
-      .reduce((total, listing) => total + cost(listing.line), 0)
+      .reduce((total, selected) => total + cost(selected.line), 0)
   while (active.size > 0) {
     for (const namespace of active) {
       const entry = namespace.selectionOrder[namespace.selectionIndex]

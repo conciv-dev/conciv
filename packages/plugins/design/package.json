@@ -45,6 +45,7 @@
   "dependencies": {
     "@blazediff/core": "catalog:",
     "@conciv/protocol": "workspace:^",
+    "@conciv/types": "workspace:^",
     "@effect/sql-sqlite-node": "catalog:",
     "@marcbachmann/cel-js": "catalog:",
     "@silvia-odwyer/photon-node": "catalog:",
@@ -65,7 +66,8 @@
     "pixelmatch": "catalog:",
     "pngjs": "catalog:",
     "postcss": "catalog:",
-    "postcss-selector-parser": "catalog:"
+    "postcss-selector-parser": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@conciv/backend-plugin-api": "workspace:^",

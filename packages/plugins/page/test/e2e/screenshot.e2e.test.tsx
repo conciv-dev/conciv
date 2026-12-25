@@ -4,6 +4,7 @@ import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {z} from 'zod'
 import {test, TestLLM} from '@conciv/backend-test-utils'
+import {openTab} from '../utils/page-attachment.js'
 import {openPage} from '../utils/widget-page.js'
 
 describe('the page plugin captures the page', () => {
@@ -36,18 +37,19 @@ describe('the page plugin captures the page', () => {
     }) => {
       const user = userEvent.setup()
       const engine = await openPage(createEngine)
+      const tabId = await openTab(engine)
       await engine.reply(
-        pageCall('c1', 'click', {selector: '#buy'}),
-        pageCall('c2', 'setstyle', {selector: '#buy', prop: 'color', value: 'red'}),
-        pageCall('c3', 'hover', {selector: '#shipping'}),
-        pageCall('c4', 'fill', {selector: '#search', value: 'ferns'}),
-        pageCall('c5', 'press', {selector: '#search', key: 'Enter'}),
-        pageCall('c6', 'scroll', {selector: '#reviews'}),
-        pageCall('c7', 'addclass', {selector: '#fern', class: 'sold-out'}),
-        pageCall('c8', 'settext', {selector: '#title', text: 'Fern shop'}),
-        pageCall('c9', 'css', {text: '#promo { display: none }'}),
-        pageCall('c10', 'screenshot', {}),
-        pageCall('c11', 'screenshot', {dpr: 2}),
+        pageCall('c1', 'click', {tabId, selector: '#buy'}),
+        pageCall('c2', 'setstyle', {tabId, selector: '#buy', prop: 'color', value: 'red'}),
+        pageCall('c3', 'hover', {tabId, selector: '#shipping'}),
+        pageCall('c4', 'fill', {tabId, selector: '#search', value: 'ferns'}),
+        pageCall('c5', 'press', {tabId, selector: '#search', key: 'Enter'}),
+        pageCall('c6', 'scroll', {tabId, selector: '#reviews'}),
+        pageCall('c7', 'addclass', {tabId, selector: '#fern', class: 'sold-out'}),
+        pageCall('c8', 'settext', {tabId, selector: '#title', text: 'Fern shop'}),
+        pageCall('c9', 'css', {tabId, text: '#promo { display: none }'}),
+        pageCall('c10', 'screenshot', {tabId}),
+        pageCall('c11', 'screenshot', {tabId, dpr: 2}),
         TestLLM.text('The shop is updated'),
       )
       const host = render(() => (

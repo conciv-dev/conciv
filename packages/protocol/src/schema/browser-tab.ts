@@ -45,6 +45,12 @@ export type WidgetHistoryLog = z.infer<typeof WidgetHistoryLog>
 export const WidgetHistoryAppendOutcome = z.enum(['written', 'taken', 'gone', 'full'])
 export type WidgetHistoryAppendOutcome = z.infer<typeof WidgetHistoryAppendOutcome>
 
+const TAB_ID_INPUT_DESCRIPTION =
+  'the browser tab to act in, as browser_tabs.list reports it; leave it out only when this call comes from a page, which is then the tab it acts in'
+
+export const TabIdInput = BrowserTabId.describe(TAB_ID_INPUT_DESCRIPTION).optional()
+export type TabIdInput = z.infer<typeof TabIdInput>
+
 export const BrowserTab = z.object({
   id: BrowserTabId,
   url: z.string().max(16_384),
@@ -56,6 +62,26 @@ export type BrowserTab = z.infer<typeof BrowserTab>
 
 export const BrowserTabList = z.object({tabs: z.array(BrowserTab), focusedTabId: BrowserTabId.nullable()})
 export type BrowserTabList = z.infer<typeof BrowserTabList>
+
+export const TabServer = z.object({root: z.string().max(4_096), address: z.string().max(16_384).nullable()})
+export type TabServer = z.infer<typeof TabServer>
+
+export const ListedServer = TabServer.extend({
+  project: z.string().max(1_024).optional(),
+  branch: z.string().max(1_024).optional(),
+  pages: z.number().int().nonnegative(),
+  unauthorized: z.number().int().nonnegative(),
+})
+export type ListedServer = z.infer<typeof ListedServer>
+
+export const ListedBrowserTab = BrowserTab.extend({server: TabServer})
+export type ListedBrowserTab = z.infer<typeof ListedBrowserTab>
+
+export const BrowserTabsAnswer = BrowserTabList.extend({
+  tabs: z.array(ListedBrowserTab),
+  callerTabId: BrowserTabId.nullable(),
+})
+export type BrowserTabsAnswer = z.infer<typeof BrowserTabsAnswer>
 
 export const BrowserTabsChange = z.object({version: z.number().int().nonnegative()})
 export type BrowserTabsChange = z.infer<typeof BrowserTabsChange>
