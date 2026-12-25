@@ -126,6 +126,11 @@ const RADIUS_PROPERTY = /^border-(?:(?:top|bottom)-(?:left|right)-)?radius$/
 
 const SIZE_PROPERTY = /^(?:(?:min|max)-)?(?:width|height|inline-size|block-size)$/
 
+const BORDER_WIDTH_PROPERTY =
+  /^(?:border-(?:(?:top|right|bottom|left|block|inline)(?:-start|-end)?-)?width|stroke-width)$/
+
+const SHADOW_PROPERTY = /^box-shadow$/
+
 const SPACING_ROLE: readonly TokenRole[] = ['spacing']
 
 const COLOUR_ROLE: readonly TokenRole[] = ['color']
@@ -135,6 +140,10 @@ const TYPE_ROLE: readonly TokenRole[] = ['type']
 const RADIUS_ROLE: readonly TokenRole[] = ['radius']
 
 const SIZE_ROLE: readonly TokenRole[] = ['size']
+
+const BORDER_ROLE: readonly TokenRole[] = ['border']
+
+const SHADOW_ROLE: readonly TokenRole[] = ['shadow']
 
 export const readLengthPx = (value: string): number | null => {
   const read = LENGTH.exec(value.trim())
@@ -151,6 +160,8 @@ export const readRoles = (property: string): readonly TokenRole[] => [
   ...(TYPE_PROPERTY.test(property) ? TYPE_ROLE : []),
   ...(RADIUS_PROPERTY.test(property) ? RADIUS_ROLE : []),
   ...(SIZE_PROPERTY.test(property) ? SIZE_ROLE : []),
+  ...(BORDER_WIDTH_PROPERTY.test(property) ? BORDER_ROLE : []),
+  ...(SHADOW_PROPERTY.test(property) ? SHADOW_ROLE : []),
 ]
 
 const schemeOfCondition = (condition: string): TokenScheme => {
@@ -420,16 +431,62 @@ const readScale = (input: {
   return null
 }
 
+const DASH = '-'
+
+const readFamily = (name: string): string | null => {
+  const at = name.lastIndexOf(DASH)
+  return at <= CUSTOM_PROPERTY.length ? null : name.slice(NOTHING, at)
+}
+
+const sameRoles = (left: readonly TokenRole[], right: readonly TokenRole[]): boolean =>
+  left.length === right.length && left.every((role) => right.includes(role))
+
+const MIXED_FAMILY: readonly TokenRole[] | null = null
+
+const rolesByFamily = (input: {
+  readonly declared: readonly Declared[]
+  readonly used: ReadonlyMap<string, readonly TokenRole[]>
+}): ReadonlyMap<string, readonly TokenRole[]> => {
+  const held = new Map<string, readonly TokenRole[] | null>()
+  for (const entry of input.declared) {
+    const roles = input.used.get(entry.name) ?? []
+    const family = readFamily(entry.name)
+    if (readLengthPx(entry.value) === null || roles.length === NOTHING || family === null) continue
+    const before = held.get(family)
+    if (before === undefined) held.set(family, roles)
+    else if (before !== MIXED_FAMILY && !sameRoles(before, roles)) held.set(family, MIXED_FAMILY)
+  }
+  const agreed = new Map<string, readonly TokenRole[]>()
+  for (const [family, roles] of held) if (roles !== MIXED_FAMILY) agreed.set(family, roles)
+  return agreed
+}
+
 const PAINTS: TokenRole = 'color'
 
 const rolesOfToken = (input: {readonly value: string; readonly used: readonly TokenRole[]}): readonly TokenRole[] =>
   readLab(input.value) === null || input.used.includes(PAINTS) ? input.used : [...input.used, PAINTS]
 
+const rolesOfDeclared = (input: {
+  readonly entry: Declared
+  readonly used: ReadonlyMap<string, readonly TokenRole[]>
+  readonly byFamily: ReadonlyMap<string, readonly TokenRole[]>
+}): readonly TokenRole[] => {
+  const own = input.used.get(input.entry.name) ?? []
+  if (own.length > NOTHING || readLengthPx(input.entry.value) === null) return own
+  const family = readFamily(input.entry.name)
+  return family === null ? own : (input.byFamily.get(family) ?? own)
+}
+
 export const readDialect = (harvest: CssHarvest): Dialect => {
-  const roles = rolesByName(harvest.uses)
-  const tokens = firstByKey(harvest.declared, (entry) => `${entry.name}|${entry.condition}|${entry.scheme}`).map(
+  const used = rolesByName(harvest.uses)
+  const declared = firstByKey(harvest.declared, (entry) => `${entry.name}|${entry.condition}|${entry.scheme}`)
+  const byFamily = rolesByFamily({declared, used})
+  const tokens = declared.map(
     (entry) =>
-      ({...entry, roles: rolesOfToken({value: entry.value, used: roles.get(entry.name) ?? []})}) satisfies TokenEntry,
+      ({
+        ...entry,
+        roles: rolesOfToken({value: entry.value, used: rolesOfDeclared({entry, used, byFamily})}),
+      }) satisfies TokenEntry,
   )
   const pixelsOfToken = new Map<string, number>()
   for (const token of tokens) {
