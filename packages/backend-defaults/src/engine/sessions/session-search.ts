@@ -4,7 +4,7 @@ import {catalogError, causeFrom, engineErrors, engineRuntimeErrors} from '@conci
 import type {EvlogError} from 'evlog'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {MessageChannel, Worker} from 'node:worker_threads'
-import {Context, Effect, Fiber, FileSystem, Layer, PubSub, Queue, type Scope, Stream} from 'effect'
+import {Context, Effect, Fiber, FileSystem, Layer, PubSub, Queue, type Scope, Semaphore, Stream} from 'effect'
 import {extname, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {and, eq, inArray, isNotNull} from 'drizzle-orm'
@@ -62,9 +62,15 @@ type Listing = Parameters<SearchIndex['read']>[0]['listing']
 
 type Listed = {source: Indexed; meta: HarnessSessionMeta; cwd: string; title: string; current: IndexState | undefined}
 
-type TitlePass = {changed: boolean; unread: Listed[]}
+type TitlePass = {complete: boolean; changed: boolean; unread: Listed[]}
 
-type Running = {index: SearchIndex; worker: Worker; stopped: AbortController}
+type Running = {
+  index: SearchIndex
+  worker: Worker
+  stopped: AbortController
+  titled: Set<HarnessListScope>
+  writes: Semaphore.Semaphore
+}
 
 const REFRESH_PAGE = Number.MAX_SAFE_INTEGER
 
@@ -86,16 +92,16 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
       ? [{harness, history: harness.history}]
       : [],
   )
+  const project: HarnessListScope = {cwd: deps.cwd}
+  const allFolders: HarnessListScope = {everywhere: true}
   const state: {
     running: Running | null
     version: number
     scopes: HarnessListScope[]
-    everywhere: Effect.Effect<void> | null
   } = {
     running: null,
     version: Date.now(),
-    scopes: [{cwd: deps.cwd}],
-    everywhere: null,
+    scopes: [project],
   }
   const indexedChanges = yield* Effect.acquireRelease(PubSub.unbounded<SessionsChange>(), PubSub.shutdown)
 
@@ -109,23 +115,24 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
   const refresh = (): void => {
     Queue.offerUnsafe(refreshes, undefined)
   }
-  const titlePasses = (running: Running, scope: HarnessListScope) =>
-    Effect.forEach(indexed, (source) => Effect.andThen(Effect.yieldNow, titlePass(running, source, scope)))
+  const titlePasses = Effect.fnUntraced(function* (running: Running, scope: HarnessListScope) {
+    const passes = yield* Effect.forEach(indexed, (source) =>
+      Effect.andThen(Effect.yieldNow, titlePass(running, source, scope)),
+    )
+    if (passes.every((pass) => pass.complete)) running.titled.add(scope)
+    if (passes.some((pass) => pass.changed)) indexedChanged()
+    return passes.flatMap((pass) => pass.unread)
+  })
 
   const rebuild = Effect.fn('core.sessions.rebuildIndex')(function* () {
     const running = state.running
     if (!running) return
-    for (const scope of state.scopes.slice()) {
-      const passes = yield* titlePasses(running, scope)
-      if (passes.some((pass) => pass.changed)) indexedChanged()
-      if (
-        yield* textPass(
-          running,
-          passes.flatMap((pass) => pass.unread),
-        )
-      )
-        indexedChanged()
-    }
+    yield* Effect.gen(function* () {
+      for (const scope of state.scopes.slice()) {
+        const unread = yield* running.writes.withPermit(titlePasses(running, scope))
+        if (yield* textPass(running, unread)) indexedChanged()
+      }
+    }).pipe(Effect.raceFirst(aborted(running.stopped.signal)))
   })
 
   const folderScoped = (cwd: string): boolean => state.scopes.some((scope) => 'cwd' in scope && sameCwd(scope.cwd, cwd))
@@ -181,7 +188,11 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
           mismatched,
         })
       }
-      return {changed: gone.length > 0 || retitled.length > 0, unread: listed.filter(unreadNow)}
+      return {
+        complete: mismatched.length === 0,
+        changed: gone.length > 0 || retitled.length > 0,
+        unread: listed.filter(unreadNow),
+      }
     }).pipe(
       Effect.provide(NodeFileSystem.layer),
       Effect.catch((error) =>
@@ -192,16 +203,22 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
                 harness: source.harness.id,
                 cause: error,
               }),
-          {changed: false, unread: []},
+          {complete: false, changed: false, unread: []},
         ),
       ),
     )
 
   const widenEverywhere = Effect.fn('core.sessions.widenIndex')(function* (running: Running) {
-    const scope: HarnessListScope = {everywhere: true}
-    const passes = yield* titlePasses(running, scope)
-    if (!state.scopes.some((listed) => 'everywhere' in listed)) state.scopes.push(scope)
-    if (passes.some((pass) => pass.changed)) indexedChanged()
+    if (!state.scopes.includes(allFolders)) state.scopes.push(allFolders)
+    const pending = state.scopes.filter((scope) => scope !== project && !running.titled.has(scope))
+    if (pending.length === 0) return
+    yield* running.writes
+      .withPermit(
+        Effect.forEach(pending, (scope) => (running.titled.has(scope) ? Effect.void : titlePasses(running, scope)), {
+          discard: true,
+        }),
+      )
+      .pipe(Effect.raceFirst(aborted(running.stopped.signal).pipe(Effect.andThen(Effect.interrupt))))
   })
 
   const textPass = Effect.fn('core.sessions.indexText')(function* (running: Running, unread: Listed[]) {
@@ -226,15 +243,12 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
             ),
           ),
         )
-      yield* Effect.tryPromise({
+      const stored = yield* Effect.tryPromise({
         try: (signal) =>
-          running.index.read(
-            {listing: buildListing(entry), text, readAt: now, readUpdatedAt: entry.meta.updatedAt},
-            indexOptions(running, signal),
-          ),
+          running.index.read({listing: buildListing(entry), text, readAt: now}, indexOptions(running, signal)),
         catch: indexFailed('index session text'),
-      })
-      if (text !== null) changed = true
+      }).pipe(running.writes.withPermit)
+      if (stored && text !== null) changed = true
     }
     return changed
   })
@@ -308,7 +322,6 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
           startIndex(() => {
             running.stopped.abort()
             state.running = null
-            state.everywhere = null
           }, deps.runtime),
         catch: indexFailed('start the search worker'),
       })
@@ -328,10 +341,7 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
       const running = state.running
       if (running === null)
         return indexed.map(({harness}) => ({harnessKind: harness.id, page: {sessions: [], next: null}}))
-      if (everywhere) {
-        state.everywhere ??= yield* Effect.cached(widenEverywhere(running))
-        yield* state.everywhere
-      }
+      if (everywhere) yield* widenEverywhere(running)
       refresh()
       const found = yield* searchHits(running, term, page.after, page.limit, everywhere)
       const paged = pageAfter(found, page, (hit) => ({
@@ -356,12 +366,9 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
       if (!running) return
       yield* Effect.tryPromise({
         try: (signal) =>
-          running.index.rename(
-            {id: formatDocumentId(harnessKind, nativeId), title},
-            {signal: AbortSignal.any([running.stopped.signal, signal])},
-          ),
+          running.index.rename({id: formatDocumentId(harnessKind, nativeId), title}, indexOptions(running, signal)),
         catch: (cause) => catalogError(cause) ?? engineErrors.SESSION_RENAME_FAILED(causeFrom(cause)),
-      })
+      }).pipe(running.writes.withPermit)
     }),
     cover(cwd) {
       if (folderScoped(cwd)) return
@@ -393,7 +400,7 @@ function startIndex(exited: () => void, runtime: EngineRuntime): Running {
   channel.port1.unref()
   const index: SearchIndex = createORPCClient(new RPCLink({port: channel.port1}))
   channel.port1.start()
-  return {index, worker, stopped: new AbortController()}
+  return {index, worker, stopped: new AbortController(), titled: new Set(), writes: Semaphore.makeUnsafe(1)}
 }
 
 function workerUrl(): URL {
