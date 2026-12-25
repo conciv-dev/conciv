@@ -150,6 +150,16 @@ describe('a border and a shadow the design states are read against the page', ()
 
   const SHADOW: FomShadow = {layer: 'drop-shadow', x: 0, y: 2, blur: 8, spread: 0, color: BLUE}
 
+  const BLUE_A_NOTATION_OFF = 'rgb(66, 110, 194)'
+
+  const BOUND_BLUE: Color = {...BLUE, token: '--border-subtle'}
+
+  const BOUND_EDGE: FomStroke = {...EDGE, paints: [{layer: 'solid', color: BOUND_BLUE}]}
+
+  const BOUND_SHADOW: FomShadow = {...SHADOW, color: BOUND_BLUE}
+
+  const CAST_A_NOTATION_OFF = `${BLUE_A_NOTATION_OFF} 0px 2px 8px 0px`
+
   const designed = (input: {readonly stroke: FomStroke | null; readonly effects: readonly FomEffect[]}) => {
     const card: FomNode = {
       key: 'card',
@@ -291,6 +301,26 @@ describe('a border and a shadow the design states are read against the page', ()
         why: 'the design states a stroke and the page was not read for border-width or border-color, so neither a departure nor an agreement is established here',
       },
     ])
+  })
+
+  it('lets a border and a shadow one notation of one token off pass where the design binds a variable, and reports both where it binds nothing', () => {
+    const edge = read({stroke: EDGE, properties: bordered('1px', BLUE_A_NOTATION_OFF)})
+
+    expect(edge.hints).toMatchObject([{kind: 'stroke', design: {key: '0:1'}}])
+
+    const boundEdge = read({stroke: BOUND_EDGE, properties: bordered('1px', BLUE_A_NOTATION_OFF)})
+
+    expect(boundEdge.hints).toEqual([])
+    expect(boundEdge.deltas).toEqual([])
+
+    const cast = read({effects: [SHADOW], properties: {'box-shadow': CAST_A_NOTATION_OFF}})
+
+    expect(cast.hints).toMatchObject([{kind: 'escape', property: 'box-shadow', design: {key: '0:1'}}])
+
+    const boundCast = read({effects: [BOUND_SHADOW], properties: {'box-shadow': CAST_A_NOTATION_OFF}})
+
+    expect(boundCast.hints).toEqual([])
+    expect(boundCast.deltas).toEqual([])
   })
 
   it('says nothing where the page draws the border the design states, in the width and the colour it states', () => {

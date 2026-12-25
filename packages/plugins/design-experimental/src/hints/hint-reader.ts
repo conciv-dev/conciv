@@ -11,7 +11,6 @@ import {
   type Spaced,
   type Token,
 } from './amount.js'
-import {scoreColor, scorePaint} from '../check/color-scorer.js'
 import {
   along,
   bleedingSides,
@@ -102,6 +101,7 @@ import {
 import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
 import {readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from '../model/fill.js'
 import {paintProperty, readComponents, readLab, type FomPaint, type Surface} from '../model/paint.js'
+import {scorePaint} from '../model/paint-agreement.js'
 import {readWords} from '../model/rendered-text.js'
 import {
   CORNERS,
@@ -1281,11 +1281,12 @@ const paintedEdge = (page: PageStroke): string | null =>
 const colourDeparts = (input: {readonly stroke: FomStroke; readonly page: PageStroke}): boolean => {
   const colour = readSolidComponents(input.stroke.paints)
   if (colour === null) return false
+  const variable = readSolidBinding(input.stroke.paints)
   const edges = INSET_SIDES.flatMap((side) => {
     const painted = input.page.colours[side]
     return input.page.widths[side] > NO_LENGTH && painted !== null ? [painted] : []
   })
-  return edges.some((painted) => scoreColor({design: colour, page: painted, surface: EDGE}) === 'differs')
+  return edges.some((painted) => scorePaint({design: colour, page: painted, surface: EDGE, variable}) === 'differs')
 }
 
 type Ask = {
@@ -1413,7 +1414,14 @@ const shadowDeparts = (input: {readonly shadow: FomShadow; readonly page: PageSh
   if (stated.some((px, at) => px !== UNSTATED && Math.abs(px - (lengths[at] ?? NO_LENGTH)) > AUTHORED_PX)) return true
   const {colour} = input.page
   if (colour === null || readLab(colour) === null) return false
-  return scoreColor({design: readComponents(input.shadow.color), page: colour, surface: EDGE}) === 'differs'
+  return (
+    scorePaint({
+      design: readComponents(input.shadow.color),
+      page: colour,
+      surface: EDGE,
+      variable: input.shadow.color.token,
+    }) === 'differs'
+  )
 }
 
 type ShadowAmounts = {

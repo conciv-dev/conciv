@@ -1,5 +1,4 @@
 import {Layer} from 'effect'
-import {readPaintAgreement} from '../check/color-scorer.js'
 import {sayRung} from '../model/naming.js'
 import type {CssomNode} from '../model/nodes.js'
 import type {DesignNaming} from '../model/rung.js'
@@ -12,6 +11,7 @@ import {
   type Components,
   type Lab,
 } from '../model/paint.js'
+import {readPaintAgreement} from '../model/paint-agreement.js'
 import type {Relation} from '../hints/amount.js'
 import type {Binding} from '../hints/amount.js'
 import {
