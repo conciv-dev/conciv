@@ -69,6 +69,10 @@ const BOTTOM_LEFT = 3
 
 const EXAMPLES_PER_KIND = 3
 
+const STROKE_SITS_OUTSIDE_THE_SHAPE = 'OUTSIDE'
+
+const STROKE_STRADDLES_THE_SHAPE = 'CENTER'
+
 const SHAPES_THIS_PAINTER_CANNOT_DRAW: readonly string[] = [
   'VECTOR',
   'LINE',
@@ -107,6 +111,26 @@ type Corners = {
 }
 
 type Drawn = {readonly outer: Outline; readonly inset: (by: number) => Outline}
+
+const SQUARE: Corners = {topLeft: NOTHING, topRight: NOTHING, bottomRight: NOTHING, bottomLeft: NOTHING}
+
+const narrowedSpan = (span: Span | null, by: Span | null): Span | null => {
+  if (span === null || by === null) return null
+  const from = Math.max(span.from, by.from)
+  const to = Math.min(span.to, by.to)
+  return to <= from ? null : {from, to}
+}
+
+const spanWithin = (input: {
+  readonly span: Span | null
+  readonly clip: Outline | null
+  readonly at: number
+}): Span | null => (input.clip === null ? input.span : narrowedSpan(input.span, input.clip(input.at)))
+
+const narrowedOutline =
+  (clip: Outline | null, by: Outline): Outline =>
+  (y) =>
+    clip === null ? by(y) : narrowedSpan(by(y), clip(y))
 
 const seen = (drawn: {readonly visible?: boolean | undefined}): boolean => drawn.visible !== false
 
@@ -189,16 +213,17 @@ const coveredRow = (input: {
   readonly y: number
   readonly outer: Outline
   readonly inner: Outline | null
+  readonly clip: Outline | null
 }): void => {
-  const {coverage, left, outer, inner} = input
+  const {coverage, left, outer, inner, clip} = input
   const share = WHOLE / SAMPLES_PER_ROW
   coverage.fill(NOTHING)
   for (let sample = 0; sample < SAMPLES_PER_ROW; sample += 1) {
     const at = input.y + (sample + CENTRE_OF_A_SAMPLE) * share
-    const over = outer(at)
+    const over = spanWithin({span: outer(at), clip, at})
     if (over === null) continue
     coveredBySpan({coverage, left, span: over, weight: share})
-    const under = inner === null ? null : inner(at)
+    const under = inner === null ? null : spanWithin({span: inner(at), clip, at})
     if (under !== null) coveredBySpan({coverage, left, span: under, weight: -share})
   }
 }
@@ -225,8 +250,9 @@ const outlined = (input: {
   readonly ink: Ink
   readonly outer: Outline
   readonly inner: Outline | null
+  readonly clip: Outline | null
 }): void => {
-  const {canvas, box, ink, outer, inner} = input
+  const {canvas, box, ink, outer, inner, clip} = input
   const left = Math.max(Math.floor(box.x), 0)
   const right = Math.min(Math.ceil(box.x + box.w), canvas.width)
   const top = Math.max(Math.floor(box.y), 0)
@@ -234,7 +260,7 @@ const outlined = (input: {
   if (right <= left || bottom <= top) return
   const coverage = new Float32Array(right - left)
   for (let y = top; y < bottom; y += 1) {
-    coveredRow({coverage, left, y, outer, inner})
+    coveredRow({coverage, left, y, outer, inner, clip})
     paintedRow({canvas, coverage, left, y, ink})
   }
 }
@@ -335,6 +361,14 @@ const drawnShape = (input: {readonly node: FigmaNode; readonly box: Box; readonl
   }
 }
 
+const squareShape = (box: Box): Drawn => ({
+  outer: roundedOutline(box, SQUARE),
+  inset: (by) => roundedOutline(insetBox(box, by), SQUARE),
+})
+
+const clippingOutline = (input: {readonly node: FigmaNode; readonly box: Box; readonly scale: number}): Outline =>
+  drawnShape(input)?.outer ?? roundedOutline(input.box, SQUARE)
+
 const readFace = (photon: Photon): Face => ({
   name: THE_ONE_FACE_THIS_PAINTER_HAS,
   covered: ({text, size, room}) => {
@@ -393,14 +427,53 @@ const wrapped = (input: {
   return lines
 }
 
+const rowWithin = (input: {
+  readonly clip: Outline | null
+  readonly y: number
+  readonly left: number
+  readonly right: number
+}): Span | null => {
+  const {left, right} = input
+  if (input.clip === null) return {from: left, to: right}
+  const kept = input.clip(input.y + CENTRE_OF_A_SAMPLE)
+  if (kept === null) return null
+  const from = Math.max(left, Math.round(kept.from))
+  const to = Math.min(right, Math.round(kept.to))
+  return to <= from ? null : {from, to}
+}
+
+const inkedRow = (input: {
+  readonly canvas: Canvas
+  readonly drawn: Pixels
+  readonly y: number
+  readonly onY: number
+  readonly fromX: number
+  readonly row: Span
+  readonly ink: Ink
+}): void => {
+  const {canvas, drawn, row, ink} = input
+  for (let x = 0; x < drawn.width; x += 1) {
+    const onX = input.fromX + x
+    if (onX < row.from || onX >= row.to) continue
+    const covered = drawn.data[(input.y * drawn.width + x) * CHANNELS + ALPHA] ?? NOTHING
+    if (covered === NOTHING) continue
+    overlaid({
+      canvas,
+      at: (input.onY * canvas.width + onX) * CHANNELS,
+      ink: {...ink, a: ink.a * (covered / CHANNEL_MAX)},
+    })
+  }
+}
+
 const inked = (input: {
   readonly canvas: Canvas
   readonly drawn: Pixels
   readonly at: {readonly x: number; readonly y: number}
   readonly within: Box
   readonly ink: Ink
+  readonly clip: Outline | null
 }): void => {
-  const {canvas, drawn, within} = input
+  const {canvas, drawn, within, clip} = input
   const left = Math.max(Math.round(within.x), 0)
   const top = Math.max(Math.round(within.y), 0)
   const right = Math.min(Math.round(within.x + within.w), canvas.width)
@@ -410,17 +483,9 @@ const inked = (input: {
   for (let y = 0; y < drawn.height; y += 1) {
     const onY = fromY + y
     if (onY < top || onY >= bottom) continue
-    for (let x = 0; x < drawn.width; x += 1) {
-      const onX = fromX + x
-      if (onX < left || onX >= right) continue
-      const covered = drawn.data[(y * drawn.width + x) * CHANNELS + ALPHA] ?? NOTHING
-      if (covered === NOTHING) continue
-      overlaid({
-        canvas,
-        at: (onY * canvas.width + onX) * CHANNELS,
-        ink: {...input.ink, a: input.ink.a * (covered / CHANNEL_MAX)},
-      })
-    }
+    const row = rowWithin({clip, y: onY, left, right})
+    if (row === null) continue
+    inkedRow({canvas, drawn, y, onY, fromX, row, ink: input.ink})
   }
 }
 
@@ -475,6 +540,7 @@ const paintedWords = (input: {
   readonly scale: number
   readonly face: Face
   readonly substituted: Substituted
+  readonly clip: Outline | null
 }): void => {
   const {node, box, face} = input
   const setting = readSetting(node, input.scale)
@@ -492,6 +558,7 @@ const paintedWords = (input: {
       at: {x: box.x, y: box.y + at * lineHeight + (lineHeight - band) / HALF},
       within: box,
       ink,
+      clip: input.clip,
     })
   })
   noteTheFace({node, face, substituted: input.substituted})
@@ -512,25 +579,41 @@ const scaledBox = (input: {
   }
 }
 
+const reachesOutside = (node: FigmaNode, weight: number): number => {
+  if (node.strokeAlign === STROKE_SITS_OUTSIDE_THE_SHAPE) return weight
+  return node.strokeAlign === STROKE_STRADDLES_THE_SHAPE ? weight / BOTH_SIDES : NOTHING
+}
+
 const paintedShape = (input: {
   readonly canvas: Canvas
   readonly node: FigmaNode
   readonly box: Box
   readonly scale: number
+  readonly clip: Outline | null
 }): void => {
-  const {canvas, node, box} = input
+  const {canvas, node, box, clip} = input
   const fill = solidInk(node.fills, node.opacity)
   const stated = (node.strokeWeight ?? NOTHING) * input.scale
   const stroke = stated > NOTHING ? solidInk(node.strokes, node.opacity) : null
   const weight = Math.max(stated, THINNEST_LINE)
-  const drawn = drawnShape({node, box, scale: input.scale})
+  const outside = reachesOutside(node, weight)
+  const around = insetBox(box, -outside)
+  const drawn = drawnShape({node, box, scale: input.scale}) ?? (clip === null ? null : squareShape(box))
   if (drawn === null) {
     if (fill !== null) painted({canvas, box, ink: fill})
-    if (stroke !== null) framed({canvas, box, ink: stroke, weight})
+    if (stroke !== null) framed({canvas, box: around, ink: stroke, weight})
     return
   }
-  if (fill !== null) outlined({canvas, box, ink: fill, outer: drawn.outer, inner: null})
-  if (stroke !== null) outlined({canvas, box, ink: stroke, outer: drawn.outer, inner: drawn.inset(weight)})
+  if (fill !== null) outlined({canvas, box, ink: fill, outer: drawn.outer, inner: null, clip})
+  if (stroke !== null)
+    outlined({
+      canvas,
+      box: around,
+      ink: stroke,
+      outer: drawn.inset(-outside),
+      inner: drawn.inset(weight - outside),
+      clip,
+    })
 }
 
 const paintedNode = (input: {
@@ -541,15 +624,21 @@ const paintedNode = (input: {
   readonly face: Face | null
   readonly substituted: Substituted
   readonly undrawn: Undrawn
+  readonly clip: Outline | null
 }): void => {
-  const {canvas, node, origin, scale, face, substituted, undrawn} = input
+  const {canvas, node, origin, scale, face, substituted, undrawn, clip} = input
   if (!seen(node)) return
   const box = scaledBox({node, origin, scale})
-  if (box !== null && !TYPES_WITHOUT_A_PAINTABLE_BOX.includes(node.type)) paintedShape({canvas, node, box, scale})
-  if (box !== null && SHAPES_THIS_PAINTER_CANNOT_DRAW.includes(node.type)) noteTheShape({node, undrawn})
+  const unoutlinable = SHAPES_THIS_PAINTER_CANNOT_DRAW.includes(node.type)
+  if (box !== null && !TYPES_WITHOUT_A_PAINTABLE_BOX.includes(node.type)) paintedShape({canvas, node, box, scale, clip})
+  if (box !== null && unoutlinable) noteTheShape({node, undrawn})
   if (box !== null && face !== null && node.type === DRAWS_ITS_OWN_WORDS)
-    paintedWords({canvas, node, box, scale, face, substituted})
-  for (const child of node.children ?? []) paintedNode({canvas, node: child, origin, scale, face, substituted, undrawn})
+    paintedWords({canvas, node, box, scale, face, substituted, clip})
+  if (unoutlinable) return
+  const inside =
+    box !== null && node.clipsContent === true ? narrowedOutline(clip, clippingOutline({node, box, scale})) : clip
+  for (const child of node.children ?? [])
+    paintedNode({canvas, node: child, origin, scale, face, substituted, undrawn, clip: inside})
 }
 
 const found = (node: FigmaNode, id: string): FigmaNode | null => {
@@ -589,6 +678,7 @@ const paintedPixels = (input: {
     face: input.face,
     substituted: input.substituted,
     undrawn: input.undrawn,
+    clip: null,
   })
   return {width, height, data: canvas.data}
 }
