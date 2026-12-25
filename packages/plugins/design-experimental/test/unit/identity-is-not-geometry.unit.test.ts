@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import {describe, expect, it} from 'vitest'
 import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
-import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
+import {pickFrame, pickStyleNames, readFomTree} from '../../src/figma/fom-reader.js'
 import {readMcpDesign} from '../../src/figma/mcp-fom.js'
 import type {McpShape} from '../../src/figma/mcp-metadata.js'
 import type {Box} from '../../src/model/geometry.js'
+import {countRungs, namedByTheDesign, sayRung} from '../../src/model/naming.js'
 import type {DomNode, FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {readDom} from '../../src/page/dom-reader.js'
@@ -28,6 +29,14 @@ describe('a node prints what it is, not where it sits or which door read it', ()
 
   const REDRAWN: Box = {x: 12, y: 8, w: 640, h: 96}
 
+  const HELD_STYLE = 'S:1f4bd0c7'
+
+  const BODY = 'Type/Body'
+
+  const STYLED: Record<string, unknown> = {styles: {text: HELD_STYLE}}
+
+  const SPELLED = {[HELD_STYLE]: {name: BODY, styleType: 'TEXT'}}
+
   const readPageNode = (said: Said, scroll: Scroll): DomNode => {
     const root = document.createElement('section')
     const element = document.createElement(said.tag)
@@ -43,15 +52,21 @@ describe('a node prints what it is, not where it sits or which door read it', ()
     return read
   }
 
-  const readDesignTree = (node: Record<string, unknown>, bounds: Box): Tree<FomNode> => {
+  const readDesignTree = (
+    node: Record<string, unknown>,
+    bounds: Box,
+    frame: Record<string, unknown> = {},
+  ): Tree<FomNode> => {
     const answer = FigmaNodesDocumentSchema.parse({
       nodes: {
         '1:2': {
+          styles: SPELLED,
           document: {
             id: '1:2',
             name: 'Card',
             type: 'FRAME',
             absoluteBoundingBox: {x: 0, y: 0, width: 600, height: 72},
+            ...frame,
             children: [
               {
                 id: '1:3',
@@ -67,9 +82,9 @@ describe('a node prints what it is, not where it sits or which door read it', ()
         },
       },
     })
-    const frame = pickFrame(answer, '1:2')
-    if (frame === null) throw new Error('the fixture holds no frame')
-    return readFomTree(frame)
+    const picked = pickFrame(answer, '1:2')
+    if (picked === null) throw new Error('the fixture holds no frame')
+    return readFomTree(picked, pickStyleNames(answer, '1:2'))
   }
 
   const readDesignNode = (node: Record<string, unknown>, bounds: Box): FomNode => {
@@ -118,8 +133,25 @@ describe('a node prints what it is, not where it sits or which door read it', ()
     expect(redrawn.fingerprint).toBe(atTheDoor.fingerprint)
     expect(atTheDoor.fingerprint).toBe(readDesignTree({}, PLACED).root.fingerprint)
 
+    const styled = readDesignTree({}, PLACED, STYLED).root
+
+    expect(styled.styles).toEqual({text: BODY})
+    expect(atTheDoor.styles).toBeUndefined()
+    expect(styled.fingerprint).toBe(atTheDoor.fingerprint)
+
     expect(readDoorNode({name: 'Cost'}, CARD, []).fingerprint).not.toBe(atTheDoor.fingerprint)
     expect(readDoorNode({kind: 'group'}, CARD, []).fingerprint).not.toBe(atTheDoor.fingerprint)
     expect(readDoorNode({}, CARD, ['overflow-hidden']).fingerprint).not.toBe(atTheDoor.fingerprint)
+  })
+
+  it('still names the token the design states on the style rung, and says which rung that name came from', () => {
+    const styled = readDesignTree({}, PLACED, STYLED).root
+    const named = namedByTheDesign(styled, 'font-size')
+    if (named === null) throw new Error('the styled fixture names nothing on the style rung')
+
+    expect(named).toEqual({rung: 'style', name: BODY})
+    expect(sayRung(named)).toBe(`the design styles this with ${BODY}`)
+    expect(countRungs(styled).styled).toBe(1)
+    expect(namedByTheDesign(readDesignTree({}, PLACED).root, 'font-size')).toBeNull()
   })
 })

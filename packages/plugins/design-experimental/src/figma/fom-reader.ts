@@ -364,13 +364,13 @@ const fomNodes = (node: FigmaNode, growing: Growing): readonly FomNode[] => {
     sizing: readSizing(node),
     constraints: readConstraints(node),
     variables: readBoundVariables(node),
-    ...statedStyles(readStyleNames(node, growing.spelled)),
     variants: readVariants(node),
   }
   const built: FomNode = {
     key: node.id,
     fingerprint: mintFingerprint(content),
     ...content,
+    ...statedStyles(readStyleNames(node, growing.spelled)),
     box: boxIn(bounds, growing.origin),
     children: fomChildren(node, growing),
   }
@@ -450,10 +450,16 @@ const filledNode = (
     sizing: live.sizing,
     constraints: live.constraints,
     variables: live.variables,
-    ...statedStyles(live.styles),
     variants: live.variants,
   }
-  const built: FomNode = {key: live.key, fingerprint: mintFingerprint(content), ...content, box: live.box, children}
+  const built: FomNode = {
+    key: live.key,
+    fingerprint: mintFingerprint(content),
+    ...content,
+    ...statedStyles(live.styles),
+    box: live.box,
+    children,
+  }
   byKey[built.key] = built
   return built
 }
