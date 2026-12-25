@@ -51,8 +51,6 @@ export const measureNearness: Nearness = (input) => {
 
 export const iouNearness: Nearness = (input) => measureOverlap(input.left, shiftBox(input.right, input.shift))
 
-export const KEPT_NEARNESS: Nearness = measureNearness
-
 export type Unvoted = 'no-framing' | 'no-deltas' | 'too-few-votes' | 'outvoted-by-the-rest' | 'runner-up-too-close'
 
 export type Vote = {
@@ -221,8 +219,6 @@ const NO_VOTE: Vote = {
   took: false,
   unvoted: 'no-framing',
 }
-
-export const KEPT_FRAMING: Framing = modalOffset
 
 export const blendNearness = (parts: readonly {readonly use: Nearness; readonly weight: number}[]): Nearness => {
   const [first] = parts
