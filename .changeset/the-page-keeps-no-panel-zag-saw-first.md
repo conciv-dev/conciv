@@ -1,0 +1,14 @@
+---
+'@conciv/app': patch
+---
+
+A page no longer keeps the first panel it opened. zag's focus-visible utility sets its global focus tracking up once
+per window, and the `beforeunload` listener it registers to tear that tracking down closes over whichever root it was
+first handed; in the widget that root was the panel's shadow root, so one dead panel stayed reachable from `window`
+for the life of the page. The widget now asks for that tracking itself, against the host page's own document, as the
+first thing a mount does, so zag never sees a shadow root: `trackFocusVisible({root: document})` in
+`mount-impl.tsx`, released immediately, since only the setup it performs once per window is wanted. That replaces
+`patches/@zag-js__focus-visible@1.47.0.patch`, which is dropped along with its `pnpm-workspace.yaml` entry. Measured
+over four launcher mounts and four panel mounts, by a weak reference to each cycle's shadow root: the first panel
+held before, no panel held after, matching the patch to the node. A host page that already uses zag keeps the
+tracker it set up and never held our panel either, and a second widget on the same page changes nothing.

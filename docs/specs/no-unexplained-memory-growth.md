@@ -541,9 +541,44 @@ window to tear its own tracking down, and that listener's closure captures the r
 Named by intervention: firing that one `beforeunload` took the held roots from `[0]` to `[]` and the counters
 from 776 nodes / 221 listeners to 369 / 64. A 169 MB snapshot agrees exactly — `ShadowRoot <- context root
 <- Context <- closure <- V8EventListener <- RegisteredEventListener <- blink::EventTargetData <- Window`, a
-window listener whose only captured variable is `root`. Carried as
-`patches/@zag-js__focus-visible@1.47.0.patch`, handing the teardown the window it already derives; still
-present upstream in 1.49.5, so a version bump is not the fix.
+window listener whose only captured variable is `root`. Still present upstream in 1.49.5, so a version bump is
+not the fix.
+
+**Fixed without a patch, because the first caller decides the root.** `setupGlobalFocusEvents(root)` returns at
+once when `listenerMap.get(getWindow(root))` is already set (`dist/index.mjs:131-133`), every listener it adds
+goes on `getDocument(root)` or `getWindow(root)` and never on the root itself (`:135-158`), and the exported
+`trackFocusVisible(props)` calls it with `props.root` (`:217-229`). So `mount-impl.tsx` calls
+`trackFocusVisible({root: document})` as the first thing a mount does and releases the handler it registered
+straight away: zag's one tracker per window is then set up against the host page's document, and every zag
+component the widget mounts afterwards early-returns. Measured with the patch reverted, four launcher cycles
+then four open cycles, a `WeakRef` per cycle:
+
+| cycle census                | held, no claim | held, with the claim |
+| --------------------------- | -------------- | -------------------- |
+| after four launcher mounts  | `[0]`          | `[]`                 |
+| after four open mounts      | `[0, 4]`       | `[4]`                |
+| after firing `beforeunload` | `[4]`          | `[4]`                |
+
+Cycle 4 is the first mount in the page that opens the panel, the one-time cost this spec already accounts for;
+firing `beforeunload` by hand takes the unclaimed run to exactly what the claim reads (776 nodes / 212–213
+listeners against 800 / 232), so the claim and the patch close the same hold and nothing else. The claim costs
+the keyboard nothing: inside the shadow root typing reads modality `keyboard` and `isFocusVisible()` true, a
+pointer click reads `pointer` and false, and on the settings screen `data-focus-visible` still lands on the
+switch, segment-group and radio-group parts, because the listeners sit on the page document with capture and
+events out of a shadow tree are composed. A host page that already uses zag is the first caller, so the claim
+is a no-op and that page never held our panel to begin with (measured: trackers 1, widget roots held `[3]`, the
+last mount only). A second widget on the page is a no-op by the same early return (trackers 1, roots held
+`[]`). Dropping the returned unsubscribe instead of calling it leaves one dead handler per mount in zag's
+`changeHandlers`: 200 dropped cost 23 KB and 0 nodes or listeners, 200 released cost 6 KB, so it is a count
+that grows without bound rather than bytes — released immediately.
+
+The one thing the patch did that the claim needs help with: `packages/app`'s client build externalizes
+`@ark-ui/*` and `@conciv/*`, so the components resolve their `@zag-js/focus-visible` at the host while an
+import of ours would be inlined into `dist/mount-impl-*.js` with its own `listenerMap` — measured by reading
+the built chunk, which carried the module's own copy of the map. `@zag-js/focus-visible` is therefore a
+dependency of `@conciv/app` and external in the same list, verified as one `from "@zag-js/focus-visible"` and
+no inlined copy in the npm build, and one inlined copy in the widget global bundle, which externalizes nothing.
+Neither the gate nor any vitest run can see that distinction: both resolve everything from source.
 
 **The instrument that settled it, and every contradictory number before it:** a `WeakRef<ShadowRoot>` per
 cycle, taken before `unmount()`, reported after three collections. Counters cannot tell a one-panel offset

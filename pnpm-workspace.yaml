@@ -171,6 +171,7 @@ catalog:
   '@zag-js/anatomy': 1.47.0
   '@zag-js/core': 1.47.0
   '@zag-js/dom-query': 1.47.0
+  '@zag-js/focus-visible': 1.47.0
   '@zag-js/highlight-word': '^1.47.0'
   '@zag-js/solid': 1.47.0
   '@zumer/snapdom': 3.3.3
@@ -358,12 +359,6 @@ patchedDependencies:
   # holding the FormApi for the life of the page; the React adapter returns the same cleanup from its effect.
   # Measured at three listeners a settings visit. Drop it once a solid-form release disposes the mount.
   '@tanstack/solid-form@1.33.5': patches/@tanstack__solid-form@1.33.5.patch
-  # zag's setupGlobalFocusEvents registers one beforeunload listener per window whose closure captures the root
-  # it was first called with. In the widget that root is the panel's shadow root, so the first panel a page opens
-  # stays reachable from window for the life of the page: 404 nodes and 157 listeners, whatever the host mounts
-  # afterwards. The patch hands the teardown the window it already derives, which it uses for nothing else. Still
-  # present in 1.49.5. Drop it once zag stops capturing the root there.
-  '@zag-js/focus-visible@1.47.0': patches/@zag-js__focus-visible@1.47.0.patch
   # react-grab 0.2.0 hit-tests a text-only element on its text line rects alone, so a pick inside a heading's
   # box but beside its text falls through to the parent (body for a top-level heading, so nothing is grabbed).
   # The patch counts a point on an element under the pointer as a hit. It only reaches users because

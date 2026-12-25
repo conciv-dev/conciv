@@ -444,6 +444,9 @@ catalogs:
     '@zag-js/dom-query':
       specifier: 1.47.0
       version: 1.47.0
+    '@zag-js/focus-visible':
+      specifier: 1.47.0
+      version: 1.47.0
     '@zag-js/highlight-word':
       specifier: ^1.47.0
       version: 1.47.0
@@ -776,7 +779,6 @@ packageExtensionsChecksum: sha256-yr0bFk6ayNTVvBr8VN0Oyxj6te/08Jo6BI6ku8OsfpU=
 patchedDependencies:
   '@tanstack/solid-form@1.33.5': c059f854ca70a602781b131f18524ac3b712b3f70fa2e2977625096d7d44fddd
   '@tanstack/solid-query@5.107.1': 6ca287b8a3085f4433ba1dbacd30d21e25e9c73cb2f279264f59a24b9df6218f
-  '@zag-js/focus-visible@1.47.0': 277557f75e6026e27d05e3f4e206d21ac0268550f802d1fb070299fab116e66a
   react-grab@0.2.0: e0153f2086f0d5b49d6b4f9c136b305de38b4544ec7db4e3748a2d0db72f8d57
 
 importers:
@@ -1584,7 +1586,7 @@ importers:
         version: 5.1.0(playwright@1.64.1)(vite@8.3.5)(vitest@5.1.0)
       '@zag-js/focus-visible':
         specifier: 1.47.0
-        version: 1.47.0(patch_hash=277557f75e6026e27d05e3f4e206d21ac0268550f802d1fb070299fab116e66a)
+        version: 1.47.0
       lucide-solid:
         specifier: 'catalog:'
         version: 1.66.0(solid-js@1.9.20)
@@ -2413,6 +2415,9 @@ importers:
       '@tanstack/solid-router':
         specifier: 'catalog:'
         version: 1.170.43(solid-js@1.9.20)
+      '@zag-js/focus-visible':
+        specifier: 'catalog:'
+        version: 1.47.0
       effect:
         specifier: 'catalog:'
         version: 4.1.5
@@ -22983,7 +22988,7 @@ snapshots:
       '@zag-js/file-utils': 1.47.0
       '@zag-js/floating-panel': 1.47.0
       '@zag-js/focus-trap': 1.47.0
-      '@zag-js/focus-visible': 1.47.0(patch_hash=277557f75e6026e27d05e3f4e206d21ac0268550f802d1fb070299fab116e66a)
+      '@zag-js/focus-visible': 1.47.0
       '@zag-js/highlight-word': 1.47.0
       '@zag-js/hotkeys': 1.47.0
       '@zag-js/hover-card': 1.47.0
@@ -30956,7 +30961,7 @@ snapshots:
       '@zag-js/core': 1.47.0
       '@zag-js/dismissable': 1.47.0
       '@zag-js/dom-query': 1.47.0
-      '@zag-js/focus-visible': 1.47.0(patch_hash=277557f75e6026e27d05e3f4e206d21ac0268550f802d1fb070299fab116e66a)
+      '@zag-js/focus-visible': 1.47.0
       '@zag-js/popper': 1.47.0
       '@zag-js/rect-utils': 1.47.0
       '@zag-js/types': 1.47.0
@@ -30967,7 +30972,7 @@ snapshots:
       '@zag-js/anatomy': 1.47.0
       '@zag-js/core': 1.47.0
       '@zag-js/dom-query': 1.47.0
-      '@zag-js/focus-visible': 1.47.0(patch_hash=277557f75e6026e27d05e3f4e206d21ac0268550f802d1fb070299fab116e66a)
+      '@zag-js/focus-visible': 1.47.0
       '@zag-js/types': 1.47.0
       '@zag-js/utils': 1.47.0
 
@@ -31013,7 +31018,7 @@ snapshots:
       '@zag-js/core': 1.47.0
       '@zag-js/dismissable': 1.47.0
       '@zag-js/dom-query': 1.47.0
-      '@zag-js/focus-visible': 1.47.0(patch_hash=277557f75e6026e27d05e3f4e206d21ac0268550f802d1fb070299fab116e66a)
+      '@zag-js/focus-visible': 1.47.0
       '@zag-js/live-region': 1.47.0
       '@zag-js/popper': 1.47.0
       '@zag-js/types': 1.47.0
@@ -31122,7 +31127,7 @@ snapshots:
     dependencies:
       '@zag-js/dom-query': 1.47.0
 
-  '@zag-js/focus-visible@1.47.0(patch_hash=277557f75e6026e27d05e3f4e206d21ac0268550f802d1fb070299fab116e66a)':
+  '@zag-js/focus-visible@1.47.0':
     dependencies:
       '@zag-js/dom-query': 1.47.0
 
@@ -31167,7 +31172,7 @@ snapshots:
       '@zag-js/collection': 1.47.0
       '@zag-js/core': 1.47.0
       '@zag-js/dom-query': 1.47.0
-      '@zag-js/focus-visible': 1.47.0(patch_hash=277557f75e6026e27d05e3f4e206d21ac0268550f802d1fb070299fab116e66a)
+      '@zag-js/focus-visible': 1.47.0
       '@zag-js/types': 1.47.0
       '@zag-js/utils': 1.47.0
 
@@ -31187,7 +31192,7 @@ snapshots:
       '@zag-js/core': 1.47.0
       '@zag-js/dismissable': 1.47.0
       '@zag-js/dom-query': 1.47.0
-      '@zag-js/focus-visible': 1.47.0(patch_hash=277557f75e6026e27d05e3f4e206d21ac0268550f802d1fb070299fab116e66a)
+      '@zag-js/focus-visible': 1.47.0
       '@zag-js/popper': 1.47.0
       '@zag-js/rect-utils': 1.47.0
       '@zag-js/types': 1.47.0
@@ -31283,7 +31288,7 @@ snapshots:
       '@zag-js/anatomy': 1.47.0
       '@zag-js/core': 1.47.0
       '@zag-js/dom-query': 1.47.0
-      '@zag-js/focus-visible': 1.47.0(patch_hash=277557f75e6026e27d05e3f4e206d21ac0268550f802d1fb070299fab116e66a)
+      '@zag-js/focus-visible': 1.47.0
       '@zag-js/types': 1.47.0
       '@zag-js/utils': 1.47.0
 
@@ -31320,7 +31325,7 @@ snapshots:
       '@zag-js/core': 1.47.0
       '@zag-js/dismissable': 1.47.0
       '@zag-js/dom-query': 1.47.0
-      '@zag-js/focus-visible': 1.47.0(patch_hash=277557f75e6026e27d05e3f4e206d21ac0268550f802d1fb070299fab116e66a)
+      '@zag-js/focus-visible': 1.47.0
       '@zag-js/popper': 1.47.0
       '@zag-js/types': 1.47.0
       '@zag-js/utils': 1.47.0
@@ -31376,7 +31381,7 @@ snapshots:
       '@zag-js/anatomy': 1.47.0
       '@zag-js/core': 1.47.0
       '@zag-js/dom-query': 1.47.0
-      '@zag-js/focus-visible': 1.47.0(patch_hash=277557f75e6026e27d05e3f4e206d21ac0268550f802d1fb070299fab116e66a)
+      '@zag-js/focus-visible': 1.47.0
       '@zag-js/types': 1.47.0
       '@zag-js/utils': 1.47.0
 
@@ -31445,7 +31450,7 @@ snapshots:
       '@zag-js/anatomy': 1.47.0
       '@zag-js/core': 1.47.0
       '@zag-js/dom-query': 1.47.0
-      '@zag-js/focus-visible': 1.47.0(patch_hash=277557f75e6026e27d05e3f4e206d21ac0268550f802d1fb070299fab116e66a)
+      '@zag-js/focus-visible': 1.47.0
       '@zag-js/popper': 1.47.0
       '@zag-js/types': 1.47.0
       '@zag-js/utils': 1.47.0

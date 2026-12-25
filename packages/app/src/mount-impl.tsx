@@ -1,5 +1,6 @@
 import {createComponent, createRoot} from 'solid-js'
 import {createMemoryHistory} from '@tanstack/solid-router'
+import {trackFocusVisible} from '@zag-js/focus-visible'
 import type {PanelProxy} from '@conciv/protocol/widget'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import {ConcivApp, type EngineSource, type Platform} from '@internal/frontend-defaults'
@@ -63,6 +64,11 @@ function engineSource(init: ConcivInit): EngineSource {
   return {kind: 'given', connect: (page) => ({apiBase, connection: connect(page)})}
 }
 
+function letZagTrackFocusOnTheHostPageRatherThanOurShadowRoot(): void {
+  const release = trackFocusVisible({root: document})
+  release()
+}
+
 export function mountImpl({
   init,
   id,
@@ -74,6 +80,7 @@ export function mountImpl({
   el: HTMLElement
   panel: PanelProxy
 }): () => void {
+  letZagTrackFocusOnTheHostPageRatherThanOurShadowRoot()
   const settings = init.settings ?? metaSettings()
   const engine = engineSource(init)
   const servers = engine.kind === 'address' && engine.apiBase === undefined
