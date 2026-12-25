@@ -127,10 +127,31 @@ deferred or `async`, wherever the tag sits. Tested in a real browser: the probe 
 | `e2e/vite-react`                     | external `src` | `readyState: loading`, 10.0–22.4 ms | 3              | renderers: 1                       |
 | `e2e/tanstack-start` (`async` entry) | external `src` | `readyState: loading`, 12.3–14.2 ms | 1              | renderers: 1                       |
 
-The TanStack rows are the decisive ones: an `async` module entry is the case that beats a deferred head script every
-time, and a classic script still ran first. On `vite-react` the probe sat _below_ `@react-refresh` and `@vite/client`
-and still ran before both — being classic is what wins, not position. Position only decides against another classic
-script. React 19 rendered the external tag into its own `<head>` without hoisting it or adding `async`.
+The TanStack rows are the decisive ones for the classic form: an `async` module entry is the case a deferred head
+script has no ordering guarantee against, and a classic script still ran first. On `vite-react` the probe sat
+_below_ `@react-refresh` and `@vite/client` and still ran before both — being classic is what wins, not position.
+Position only decides against another classic script. React 19 rendered the external tag into its own `<head>`
+without hoisting it or adding `async`.
+
+**Measured afterwards, and it narrows the claim.** The same probe served as `type="module"`, first in
+`e2e/tanstack-start`'s head, also beat `react-dom`:
+
+```
+probe: readyState=interactive  scripts=3  hadHook=false   renderers: 1
+```
+
+So on that host, in dev, a deferred module reached the hook before `react-dom` registered too. What separates the
+forms is _when_, not _whether_: classic ran at `readyState: loading` with 1 script parsed, the module at
+`interactive` with 3. The module form is after parsing; the classic form is during it.
+
+That difference is decisive only against host code that itself runs during parsing — SvelteKit's bootstrap is an
+inline classic script in `<body>`, which a deferred module cannot precede and a head classic script can. Against an
+`async` module entry the platform guarantees nothing either way, and in a dev server's unbundled graph the deferred
+module happened to win; against a production-shaped bundle, where `react-dom` arrives in one eagerly-fetched chunk,
+it may not.
+
+Classic is therefore the form that carries a guarantee rather than a result that held once. This readout is why the
+guarantee is worth having, not proof that a module always fails.
 
 Next has no document position, so it was measured through `instrumentation-client.ts`, with a timestamp at the top of
 a client component for comparison:
