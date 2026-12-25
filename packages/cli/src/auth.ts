@@ -5,7 +5,7 @@ import {makeRpcClient} from '@conciv/client'
 import {openBrowser} from '@internal/open-browser'
 import {readTrustedBrowsers, revokeBrowsers} from '@conciv/home/engine-trust'
 import {envelopeFlag, type CliOutcome} from './envelope.js'
-import {discoveredEngine, scopedOrigin} from './engine-origin.js'
+import {discoveredEngine, localAddress} from './engine-origin.js'
 import {engineAnswer} from './request.js'
 import {handler} from './router/handler.js'
 import {cliErrors} from '@conciv/errors'
@@ -21,12 +21,23 @@ type RevokeOptions = {id?: string; all: boolean; cwd: string}
 
 type LinkOptions = {url: string; open: boolean; cwd: string}
 
-async function localEngine(cwd: string): Promise<NonNullable<Awaited<ReturnType<typeof discoveredEngine>>>> {
+async function recordedEngine(cwd: string): Promise<NonNullable<Awaited<ReturnType<typeof discoveredEngine>>>> {
   const engine = await discoveredEngine(cwd)
   if (engine === undefined) {
     throw cliErrors.NO_ENGINE_STATE()
   }
   return engine
+}
+
+async function ownerAddress(cwd: string): Promise<{origin: string; token: string}> {
+  const address = await localAddress(cwd, process.env)
+  if (address === undefined) {
+    throw cliErrors.NO_ENGINE_STATE()
+  }
+  if (address.token === undefined) {
+    throw cliErrors.NO_ENGINE_TOKEN()
+  }
+  return {origin: address.origin, token: address.token}
 }
 
 async function openLink(url: string): Promise<boolean> {
@@ -49,11 +60,7 @@ async function openLink(url: string): Promise<boolean> {
 }
 
 export async function runLink(options: LinkOptions): Promise<CliOutcome> {
-  const engine = await localEngine(options.cwd)
-  if (engine.token === undefined) {
-    throw cliErrors.NO_ENGINE_TOKEN()
-  }
-  const {origin, token} = scopedOrigin(engine.port, engine.token)
+  const {origin, token} = await ownerAddress(options.cwd)
   const issued = await engineAnswer(origin, makeRpcClient(origin, {token}).auth.issueCode())
   const link = magicLinkUrl(options.url, issued.code)
   const opened = options.open ? await openLink(link) : true
@@ -61,7 +68,7 @@ export async function runLink(options: LinkOptions): Promise<CliOutcome> {
 }
 
 export async function runRevoke(options: RevokeOptions): Promise<CliOutcome> {
-  const engine = await localEngine(options.cwd)
+  const engine = await recordedEngine(options.cwd)
   if (options.all) return {report: 'json', data: {revoked: await revokeBrowsers(engine.stateDir, 'all'), trusted: []}}
   if (options.id === undefined)
     return {report: 'json', data: {revoked: [], trusted: await readTrustedBrowsers(engine.stateDir)}}

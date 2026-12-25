@@ -884,6 +884,13 @@ export declare const cliErrors: import("evlog").ErrorCatalog<"cli", {
     }) => string;
     readonly fix: "Unset it, or set it to the ses_… id the engine handed your terminal.";
   };
+  readonly CONCIV_PORT_INVALID: {
+    readonly status: 400;
+    readonly message: ({ raw }: {
+      raw: string;
+    }) => string;
+    readonly fix: "Unset it, or set it to the port the conciv engine listens on, a whole number from 1 to 65535.";
+  };
   readonly TAB_REPEATED: {
     readonly status: 400;
     readonly message: "--tab or --session was given more than once with different ids.";

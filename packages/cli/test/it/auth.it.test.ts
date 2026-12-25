@@ -1,5 +1,6 @@
 import {once} from 'node:events'
 import {createServer} from 'node:http'
+import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {describe, expect} from 'vitest'
@@ -9,7 +10,7 @@ import {makeRpcClient} from '@conciv/client'
 import {cli} from '../utils/cli.js'
 
 describe('auth', () => {
-  it('link prints a one-time login link, revoke lists and revokes, and an unknown id is a user error', async ({
+  it('link prints a one-time login link, CONCIV_PORT overrides the recorded port, revoke lists and revokes, and an unknown id is a user error', async ({
     createEngine,
   }) => {
     const engine = await createEngine()
@@ -53,6 +54,63 @@ describe('auth', () => {
       data: {link: expect.stringContaining('conciv_otp=')},
     })
     expect(unopened.stderr).toContain('could not open the link')
+
+    await engine.write('stale/.conciv/server.json', JSON.stringify({port: 1, token: 'a-stale-engine-token'}))
+    const overriding = await cli(['auth', 'link', 'http://localhost:3001/shop'], {
+      cwd: join(engine.root, 'stale'),
+      engine,
+    })
+    expect(overriding.exitCode).toBe(0)
+    expect(JSON.parse(overriding.stdout)).toEqual({
+      ok: true,
+      data: {link: expect.stringContaining('conciv_otp='), expiresAt: expect.any(Number)},
+    })
+
+    const withoutState = await cli(['auth', 'link', 'http://localhost:3001/shop'], {cwd: tmpdir(), engine})
+    expect(withoutState.exitCode).toBe(0)
+    expect(JSON.parse(withoutState.stdout)).toEqual({
+      ok: true,
+      data: {link: expect.stringContaining('conciv_otp='), expiresAt: expect.any(Number)},
+    })
+
+    const revokeWithoutState = await cli(['auth', 'revoke'], {cwd: tmpdir(), engine})
+    expect(revokeWithoutState.exitCode).toBe(1)
+    expect(JSON.parse(revokeWithoutState.stdout)).toEqual({
+      ok: false,
+      error: {
+        kind: 'user',
+        message: 'no conciv engine state found here or in any parent directory',
+        hint: 'run this inside a project that has run the conciv dev server (it writes .conciv/server.json)',
+      },
+    })
+
+    const withoutToken = await cli(['auth', 'link', 'http://localhost:3001/shop'], {
+      cwd: tmpdir(),
+      env: {CONCIV_PORT: new URL(engine.address.apiBase).port},
+    })
+    expect(withoutToken.exitCode).toBe(1)
+    expect(JSON.parse(withoutToken.stdout)).toEqual({
+      ok: false,
+      error: {
+        kind: 'user',
+        message: 'the conciv engine state holds no engine token',
+        hint: 'restart the conciv dev server so it rewrites .conciv/server.json',
+      },
+    })
+
+    const badPort = await cli(['auth', 'link', 'http://localhost:3001/shop'], {
+      cwd: engine.root,
+      env: {CONCIV_PORT: '65536'},
+    })
+    expect(badPort.exitCode).toBe(1)
+    expect(JSON.parse(badPort.stdout)).toEqual({
+      ok: false,
+      error: {
+        kind: 'user',
+        message: 'CONCIV_PORT is not a port number: "65536"',
+        hint: 'Unset it, or set it to the port the conciv engine listens on, a whole number from 1 to 65535.',
+      },
+    })
 
     const client = makeRpcClient(engine.address.apiBase)
     const exchanged = z.object({token: z.string()}).parse(await client.auth.exchange({code: await engine.loginCode()}))
@@ -98,7 +156,7 @@ describe('auth', () => {
   })
 
   it('outside a project that ran the engine, link says no engine state was found', async () => {
-    const linked = await cli(['auth', 'link', 'http://localhost:3001/'])
+    const linked = await cli(['auth', 'link', 'http://localhost:3001/'], {cwd: tmpdir()})
 
     expect(linked.exitCode).toBe(1)
     expect(JSON.parse(linked.stdout)).toEqual({

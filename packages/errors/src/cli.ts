@@ -69,6 +69,11 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
     message: ({raw}: {raw: string}) => `CONCIV_SESSION_ID is not a conciv session id: "${raw}"`,
     fix: 'Unset it, or set it to the ses_… id the engine handed your terminal.',
   },
+  CONCIV_PORT_INVALID: {
+    status: 400,
+    message: ({raw}: {raw: string}) => `CONCIV_PORT is not a port number: "${raw}"`,
+    fix: 'Unset it, or set it to the port the conciv engine listens on, a whole number from 1 to 65535.',
+  },
   TAB_REPEATED: {
     status: 400,
     message: '--tab or --session was given more than once with different ids.',
