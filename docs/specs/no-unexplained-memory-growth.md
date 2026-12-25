@@ -478,11 +478,18 @@ its weaker fallback onto it. That is `@conciv/types` **and** `@conciv/app`, both
 change rather than a teardown fix, so it is not in this branch. It is also **unmeasured against a real
 insecure-context page**; nobody has loaded the widget over `http://<lan-ip>` to watch either failure happen.
 
-Not established, and this paragraph must not imply it: whether anything else browser-side breaks the same way.
-A sweep also found `crypto.randomUUID` in `packages/logs-query/src/client-event.ts:42`,
-`packages/plugins/recorder/src/*` and `packages/plugins/ios/src/client.tsx:119`, and which of those run in a
-browser rather than the engine was not checked. The list above is the widget's startup path, not the whole
-surface.
+The whole browser-side surface, now swept: `mount.ts:54`, `chat-types.ts:94`,
+`attachment-adapter.ts:45` (already guarded, weakly), and four plugin lines —
+`plugins/recorder/src/panel-view.tsx:31,59`, `plugins/recorder/src/plugin-experimental.tsx:158` and
+`plugins/ios/src/client.tsx:119`, all of which import Solid and the frontend plugin API. Ruled out:
+`packages/logs-query/src/client-event.ts:42`, imported only by the engine's rpc, its own tests and a fake, so
+it runs where `randomUUID` always exists; the recorder's `recordings.ts`, `video.ts` and `capture-control.ts`,
+which are its engine part; and `frontend-test-utils/src/render-test-app.tsx:38`, test-only. The four plugin ids
+are not branded or regex-checked, so a plain fallback would satisfy them — they want the shared helper only so
+the codebase has one answer, not because they need a uuid shape.
+
+So the real cost is `@conciv/types`, `@conciv/app` and two plugin packages, which is a bigger task than "one
+function", and it is still unmeasured against a real insecure-context page.
 
 **Linear refused the issue for this (the workspace is at its free issue limit), so this is its only record.**
 
