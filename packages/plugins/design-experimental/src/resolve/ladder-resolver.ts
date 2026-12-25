@@ -345,6 +345,16 @@ const roleWord = (input: Length): string => {
   return roles.length === NO_ROLES ? UNNAMED_ROLE : roles.join(' or ')
 }
 
+const NO_NAMED_TOKENS = 0
+
+const NAMED_EXAMPLES = 3
+
+const sayTokens = (named: readonly TokenEntry[]): string => {
+  const shown = named.slice(NO_NAMED_TOKENS, NAMED_EXAMPLES).map((entry) => entry.name)
+  const rest = named.length - shown.length
+  return rest > NO_NAMED_TOKENS ? `${shown.join(', ')} and ${rest} more` : shown.join(', ')
+}
+
 const whyNoAmount = (input: Length): string => {
   const counted = countsSpacing(input.property)
   const {unit} = input
@@ -353,6 +363,9 @@ const whyNoAmount = (input: Length): string => {
   const nearest = nearestToken(input)
   if (nearest !== null)
     return `the design states ${input.property} off ${nearest.entry.name}, the nearest token the project has, so no token of the project names it`
+  const named = namedTokens(input)
+  if (named.length > NO_NAMED_TOKENS)
+    return `the project names ${roleWord(input)} with ${sayTokens(named)}, none of which states a length, so no token of the project states a number ${input.property} could take`
   const unproposed = counted ? ' and the design has no unit worth proposing' : ''
   return `the project names no ${roleWord(input)} token${unproposed}, so ${input.property} has none to use`
 }
