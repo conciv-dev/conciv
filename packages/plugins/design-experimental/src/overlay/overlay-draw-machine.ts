@@ -50,7 +50,7 @@ export type DrawOutput = {
   readonly placedOnPartners: number
   readonly projected: number
   readonly departing: number
-  readonly statedScale: number
+  readonly projectedScale: number
   readonly components: ReadonlyMap<string, number>
   readonly unseen: number
 }
@@ -117,8 +117,8 @@ const readDeparture = (input: {readonly box: Box; readonly partner: Box | null})
 
 type Boxed = {readonly box: Box; readonly placedBy: PlacedBy; readonly partner: Box | null} | {readonly why: Unplaced}
 
-const readStatedScale = (placed: Placed | null): number =>
-  placed !== null && placed.sizing.took ? placed.placing.scale : AT_ITS_STATED_SIZE
+const readProjectedScale = (placed: Placed | null): number =>
+  placed === null ? AT_ITS_STATED_SIZE : placed.placing.scale
 
 const readDesignBox = (input: {
   readonly node: OverlayNode
@@ -215,7 +215,7 @@ export const overlayDrawn = (input: DrawInput): DrawOutput => {
   const collapsed: Drawn[] = []
   const missing = new Map<string, Missing>()
   const components = new Map<string, number>()
-  const projectedScale = readStatedScale(input.placed)
+  const projectedScale = readProjectedScale(input.placed)
   const shown = input.nodes.filter((node) => input.layers[node.layer])
   for (const node of shown) {
     countAuthored(components, node)
@@ -233,7 +233,7 @@ export const overlayDrawn = (input: DrawInput): DrawOutput => {
     placedOnPartners: countPlaced(design, 'partner'),
     projected: countPlaced(design, 'projected'),
     departing: design.filter((one) => one.departure === 'departs').length,
-    statedScale: projectedScale,
+    projectedScale,
     components,
     unseen: [...input.rects.keys()].filter((key) => !named.has(key)).length,
   }

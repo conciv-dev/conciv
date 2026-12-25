@@ -123,7 +123,7 @@ describe('a paired design box takes its own partner scale', () => {
       drawn.missing,
       'a pair that states no width on one side is accounted for as a pair no scale could be read from, not as a node that states no box',
     ).toEqual([{layer: 'fom', why: UNSCALED, nodes: widthless.length}])
-    expect([drawn.placedOnPartners, drawn.projected, drawn.statedScale]).toEqual([
+    expect([drawn.placedOnPartners, drawn.projected, drawn.projectedScale]).toEqual([
       voting.length + outvoted.length,
       1,
       VOTED_SCALE,
