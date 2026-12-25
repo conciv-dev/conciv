@@ -12,6 +12,7 @@ import {MappingStore} from '../services/mapping-store.js'
 import {Stamper, type SourceMap} from '../services/stamper.js'
 import {carryKeys} from './key-machine.js'
 import {
+  declinedKeys,
   declinedLists,
   digest,
   insertAt,
@@ -222,6 +223,16 @@ const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
             })
           const stamps = planStamps({nodes, openings, keys: carried.keys, file: named, code: input.code})
           if (stamps.length === NOTHING) return null
+          const kept = declinedKeys(stamps)
+          if (kept.length > NOTHING)
+            yield* Log.warn(
+              'design left an opening key attribute alone because its value is an expression it cannot read',
+              {
+                file: named,
+                declined: kept.length,
+                examples: kept.slice(0, EXAMPLES),
+              },
+            )
           const declined = declinedLists(stamps)
           if (declined.length > NOTHING)
             yield* Log.warn(
