@@ -1,5 +1,6 @@
 import {useEnvironmentContext} from '@ark-ui/solid/environment'
 import {Tooltip as Ark} from '@ark-ui/solid/tooltip'
+import {ReactiveMap} from '@solid-primitives/map'
 import {getPlacement} from '@zag-js/popper'
 import {
   createContext,
@@ -63,7 +64,6 @@ type TooltipMotion = {lean: number; fuse: boolean}
 type Parts = {
   box: HTMLDivElement | null
   positioner: HTMLDivElement | null
-  layers: Partial<Record<string, HTMLElement>>
 }
 type BoxSize = {width: number; height: number}
 type SizeBeforeSwap = {key: string | null; size: BoxSize | undefined}
@@ -72,6 +72,7 @@ type Stage = {
   motion: TooltipMotion
   parts: Parts
   setParts: SetStoreFunction<Parts>
+  layers: ReactiveMap<string, HTMLElement>
   lean: {spring: Spring; position: number | undefined}
   sizeBeforeSwap: Accessor<SizeBeforeSwap>
 }
@@ -114,13 +115,22 @@ export function TooltipProvider(props: TooltipProviderProps): JSX.Element {
   const motion = mergeProps(DEFAULT_MOTION, motionOptions)
   const environment = useEnvironmentContext()
   const machine = createTooltipMachine({timings, environment})
-  const [parts, setParts] = createStore<Parts>({box: null, positioner: null, layers: {}})
+  const [parts, setParts] = createStore<Parts>({box: null, positioner: null})
+  const layers = new ReactiveMap<string, HTMLElement>()
   const sizeBeforeSwap = createMemo(() => ({key: machine.active.key(), size: readBoxSize(parts.box)}))
-  const stage: Stage = {machine, motion, parts, setParts, lean: {spring: RESTING, position: undefined}, sizeBeforeSwap}
+  const stage: Stage = {
+    machine,
+    motion,
+    parts,
+    setParts,
+    layers,
+    lean: {spring: RESTING, position: undefined},
+    sizeBeforeSwap,
+  }
   const value: TooltipProviderValue = {
     machine,
     gestures: createTriggerGestures(machine, environment),
-    layer: (key) => parts.layers[key],
+    layer: (key) => layers.get(key),
   }
   return (
     <ProviderContext.Provider value={value}>
@@ -293,8 +303,8 @@ function Layer(props: {stage: Stage; memberKey: string}): JSX.Element {
 }
 
 function enterLayer(stage: Stage, layer: {key: string; element: HTMLElement}): void {
-  stage.setParts('layers', layer.key, layer.element)
-  onCleanup(() => stage.setParts('layers', layer.key, undefined))
+  stage.layers.set(layer.key, layer.element)
+  onCleanup(() => stage.layers.delete(layer.key))
   onMount(() => swapLayers(stage, layer.element))
   createRenderEffect(on(stage.machine.glide.current, (glide, previous) => placeLayer(stage, {layer, glide, previous})))
 }
@@ -326,7 +336,7 @@ function swapLayers(stage: Stage, entering: HTMLElement): void {
   const from = stage.sizeBeforeSwap().size
   if (from !== undefined && stage.parts.box !== null) glideBoxSize(stage.parts.box, {from, entering})
   const endSwap = () => stage.machine.glide.endSwap(leavingKey)
-  const leaving = stage.parts.layers[leavingKey]
+  const leaving = stage.layers.get(leavingKey)
   if (leaving === undefined) endSwap()
   else swapOut({element: leaving, travel}).finished.then(endSwap, yieldToNewerSwap)
   swapIn({element: entering, travel}).finished.then(() => settleStillGlide(stage), yieldToNewerSwap)
