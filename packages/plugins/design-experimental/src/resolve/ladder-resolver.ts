@@ -11,7 +11,7 @@ import {
   type Components,
   type Lab,
 } from '../model/paint.js'
-import {readPaintAgreement} from '../model/paint-agreement.js'
+import {readPaintAgreement} from '../pairing/paint-agreement.js'
 import type {Relation} from '../hints/amount.js'
 import type {Binding} from '../hints/amount.js'
 import {
