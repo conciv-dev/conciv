@@ -1,6 +1,6 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Clock, Context, Effect} from 'effect'
-import {comparedAt, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
+import {comparedAt, comparedWidths, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {deltaMachine} from '../check/delta-machine.js'
 import {nothingLooked, readPixels} from '../check/pixels.js'
 import {picturedAtTheWidthTheDesignStates, type Picture, type Picturing} from '../check/picture-width.js'
@@ -219,7 +219,7 @@ const scoreRun = (input: {
   readonly regionKeys: ReadonlySet<string>
   readonly mapping: Mapping | null
   readonly complete: boolean
-  readonly readings: number
+  readonly compared: number
   readonly deltas: readonly Delta[]
   readonly concluded: Concluded
 }): Effect.Effect<Scored | null, DesignError> => {
@@ -227,7 +227,7 @@ const scoreRun = (input: {
   const scored = readScored({
     mapping: input.mapping,
     complete: input.complete,
-    readings: input.readings,
+    readings: input.compared,
     deltas: input.deltas,
   })
   return Effect.as(
@@ -237,7 +237,7 @@ const scoreRun = (input: {
       regionKeys: [...input.regionKeys],
       revision: input.mapping.revision,
       pairs: input.mapping.standings.length,
-      readings: input.readings,
+      readings: input.compared,
       scored: readRunScored(scored),
       concluded: input.concluded,
     }),
@@ -443,6 +443,7 @@ export const designCheckTool = (input: {
             })),
       ).pipe(Effect.withSpan('design.hints'))
       yield* sayUnevaluable(withHints.map((one) => one.at))
+      const compared = comparedWidths(withHints.map((one) => one.at))
       const perInterval = yield* Effect.sync(() =>
         withHints.map(({at, hints}) => ({
           interval: at.interval,
@@ -528,7 +529,7 @@ export const designCheckTool = (input: {
         regionKeys,
         mapping,
         complete,
-        readings: measured.value.length,
+        compared,
         deltas,
         concluded: {readings: grouped, unexplained: regions},
       })

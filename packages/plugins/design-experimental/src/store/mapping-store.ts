@@ -1,6 +1,6 @@
 import {join} from 'node:path'
 import {SqliteClient} from '@effect/sql-sqlite-node'
-import {and, countDistinct, desc, eq, gte, isNotNull, isNull, lte, sql} from 'drizzle-orm'
+import {and, countDistinct, desc, eq, gte, isNotNull, isNull, lte, ne, sql} from 'drizzle-orm'
 import {alias} from 'drizzle-orm/sqlite-core'
 import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
@@ -29,7 +29,7 @@ import {
 import {findingFacts, findingWrites, unexplainedFacts, unexplainedWrites} from './findings.js'
 import type {CheckoutTree, MeasuredAgainst} from '../model/checkout.js'
 import type {SettledBy} from '../model/code.js'
-import type {RunFacts, RunPairs} from '../model/run.js'
+import type {RunFacts, RunPairs, RunScored} from '../model/run.js'
 import {IntervalEdgeSchema} from '../page/intervals.js'
 import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETENTION} from '../pairing/retention.js'
 import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
@@ -86,7 +86,38 @@ const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message :
 
 const NO_RUN = 0
 
-const NOTHING_READ = 0
+const NOTHING_COMPARED = 0
+
+const NO_OTHER_REGION = 0
+
+const SAID_REGIONS = 3
+
+type RunTally = {
+  readonly deltasReported: number | null
+  readonly deltasHonoured: number | null
+  readonly deltasViolated: number | null
+  readonly deltasAdvisory: number | null
+  readonly scoredPins: number | null
+  readonly scoredUnpaired: number | null
+}
+
+const NO_TALLY: RunTally = {
+  deltasReported: null,
+  deltasHonoured: null,
+  deltasViolated: null,
+  deltasAdvisory: null,
+  scoredPins: null,
+  scoredUnpaired: null,
+}
+
+const talliedBy = (scored: RunScored): RunTally => ({
+  deltasReported: scored.deltasReported,
+  deltasHonoured: scored.deltasHonoured,
+  deltasViolated: scored.deltasViolated,
+  deltasAdvisory: scored.deltasAdvisory,
+  scoredPins: scored.pins,
+  scoredUnpaired: scored.unpaired,
+})
 
 const namedRun = (revision: Revision): number => {
   const named = Number.parseInt(revision, 10)
@@ -1136,9 +1167,9 @@ export const mappingStoreLayer = (project: string) =>
 
       const scored: MappingStore['scored'] = (input) =>
         Effect.gen(function* () {
-          if (input.readings === NOTHING_READ) {
+          if (input.readings === NOTHING_COMPARED) {
             yield* Log.warn(
-              'design store was asked to score a check that read the page at no width, and wrote neither the tally nor the findings, because a run that measured nothing cannot replace what an earlier run of the same revision concluded',
+              'design store was asked to score a check that compared the page against the design at no width, and wrote neither the tally nor the findings, because a run that compared nothing cannot replace what an earlier run of the same revision concluded',
               {
                 route: input.route,
                 revision: input.revision,
@@ -1200,35 +1231,54 @@ export const mappingStoreLayer = (project: string) =>
           const regions = unexplainedWrites({filed, regions: input.concluded.unexplained})
           const of = (table: typeof findings | typeof unexplained) =>
             and(eq(table.target, target), eq(table.revision, revision), eq(table.region, input.region))
-          yield* db
+          const besides = (table: typeof findings | typeof unexplained) =>
+            and(eq(table.target, target), eq(table.revision, revision), ne(table.region, input.region))
+          const heldElsewhere = yield* db
             .transaction((tx) =>
               Effect.gen(function* () {
-                yield* tx
-                  .update(runs)
-                  .set({
-                    deltasReported: input.scored.deltasReported,
-                    deltasHonoured: input.scored.deltasHonoured,
-                    deltasViolated: input.scored.deltasViolated,
-                    deltasAdvisory: input.scored.deltasAdvisory,
-                    scoredPins: input.scored.pins,
-                    scoredUnpaired: input.scored.unpaired,
-                  })
-                  .where(and(eq(runs.target, target), eq(runs.id, revision)))
                 yield* tx.delete(findings).where(of(findings))
                 yield* tx.delete(unexplained).where(of(unexplained))
                 for (const batch of chunked(concluded.rows)) yield* tx.insert(findings).values(batch)
                 for (const batch of chunked(regions.rows)) yield* tx.insert(unexplained).values(batch)
+                const departures = yield* tx
+                  .selectDistinct({region: findings.region})
+                  .from(findings)
+                  .where(besides(findings))
+                const unaccounted = yield* tx
+                  .selectDistinct({region: unexplained.region})
+                  .from(unexplained)
+                  .where(besides(unexplained))
+                const elsewhere = [...new Set([...departures, ...unaccounted].map((row) => row.region))]
+                yield* tx
+                  .update(runs)
+                  .set(elsewhere.length === NO_OTHER_REGION ? talliedBy(input.scored) : NO_TALLY)
+                  .where(and(eq(runs.target, target), eq(runs.id, revision)))
+                return elsewhere
               }),
             )
-            .pipe(Effect.asVoid, Effect.mapError(storeFailed), Effect.uninterruptible)
-          yield* Log.debug('design store wrote what a check concluded beside the tally of that check', {
+            .pipe(Effect.mapError(storeFailed), Effect.uninterruptible)
+          yield* Log.debug('design store wrote what a check concluded, and says in tally what it did with the tally', {
             route: input.route,
             revision: input.revision,
             region: input.region,
             deltasReported: input.scored.deltasReported,
             findingRows: concluded.rows.length,
             unexplainedRows: regions.rows.length,
+            tally: heldElsewhere.length === NO_OTHER_REGION ? 'written' : 'cleared',
           })
+          if (heldElsewhere.length > NO_OTHER_REGION)
+            yield* Log.warn(
+              'design store scored one region of a revision whose findings cover other regions too, and cleared the run tally instead of letting this region stand for the run, because the run row holds one tally and the findings it would describe are the findings of every region: count the findings rows of the region you mean',
+              {
+                route: input.route,
+                revision: input.revision,
+                region: input.region,
+                regionsHeldElsewhere: heldElsewhere.length,
+                examples: heldElsewhere.slice(NO_OTHER_REGION, SAID_REGIONS),
+                deltasReported: input.scored.deltasReported,
+                deltasViolated: input.scored.deltasViolated,
+              },
+            )
           if (concluded.repeated > 0 || regions.repeated > 0)
             yield* Log.warn(
               'design store read findings of one check that name one reading twice, and kept the first of each',

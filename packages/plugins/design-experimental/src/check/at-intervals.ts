@@ -56,6 +56,9 @@ export const designAtIntervals = (input: {
   })
 }
 
+export const comparedWidths = (at: readonly {readonly design: Tree<FomNode> | null}[]): number =>
+  at.filter((one) => one.design !== null).length
+
 export const sayUnevaluable = (
   at: readonly {readonly width: number; readonly unevaluable: readonly Unevaluable[]}[],
 ): Effect.Effect<void> => {
