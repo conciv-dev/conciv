@@ -119,6 +119,37 @@ config step.
   there; `instrumentation-client` carries the texts ahead of the widget import — the anchor measured at 212 ms
   against the app's own client code at 295 ms, and before `react-dom` registered a renderer.
 
+### Why Next has no tag, and why that is forced
+
+Next is the one path where conciv's first code is not a classic script in the document, and that asymmetry is not a
+compromise. `instrumentation-client` is the earliest hook Next offers, read out of `next@16.4.3`'s own dev client
+entry (`dist/client/app-next-dev.js`):
+
+```js
+require('./app-webpack')
+const _appbootstrap = require('./app-bootstrap')
+const instrumentationModules = require('../lib/require-instrumentation-client')
+appBootstrap((assetPrefix) => {
+  const {hydrate} = require('./app-index')
+  hydrate(instrumentationModules, assetPrefix)
+})
+```
+
+The instrumentation require is top-level in that entry, evaluated before `appBootstrap` runs at all.
+
+The alternatives are each later or unavailable to a config wrapper:
+
+- **`next/script` with `strategy="beforeInteractive"`** is the obvious candidate and is _later_. In the App Router
+  those become `self.__next_s` entries that `loadScriptsInSequence` loads inside `appBootstrap`, after the entry has
+  already required instrumentation. It also needs a `<Script>` in the user's own layout, which `withConciv` cannot
+  write.
+- **`config.entry`** works, and only for `next dev --webpack`; Turbopack exposes no entry API.
+- **Turbopack loader rules** run in a worker with no engine, and later than the entry require.
+- **A `<script>` in `app/layout.tsx`** is the user's file.
+
+So Next offers a config wrapper exactly one place to stand, and a plugin's text goes where conciv's own already
+does.
+
 ## The migration that tests it
 
 The page plugin's React bridge is the one case in the repo that genuinely must precede `react-dom` and currently
