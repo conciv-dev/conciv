@@ -98,6 +98,35 @@ chosen:
 A build-time refusal enforces the first rule, naming the plugin whose text carries the import. A prelude that threw
 at parse time is the failure this whole line of work exists to prevent, so it must not be silent.
 
+## Who bundles the text, and why the author does for now
+
+The rule is that the returned text carries no `import` statements. That constrains the text, not the authoring:
+conciv's own prelude imports `@conciv/client/magic-link` freely and tsdown's second config emits a 1,929-byte iife
+with it inlined. A plugin can do the same. The question is who runs that step, and the two answers force different
+field types.
+
+**The author produces text — `prelude: () => string`.** The author adds a second build config emitting an iife, and
+the producer reads it. Costs about twelve lines of build config per plugin, a boilerplate `readFileSync`, and three
+places that must agree: the entry, the output path and the producer. An author who forgets the config ships a
+plugin whose file does not exist, which is the failure conciv itself hit and needed `PRELUDE_BUNDLE_NOT_BUILT` for;
+every plugin would need its own version of it. In exchange conciv runs no bundler, owns no one else's build errors,
+and the producer can interpolate — options, a port, a flag — because it is a function.
+
+**Conciv bundles — `prelude: './src/prelude.ts'`.** The author writes one file with normal imports and nothing else.
+But the field stops being a function, so nothing can be interpolated; conciv runs rolldown at dev-server config time
+on every start and needs caching and invalidation it does not have; `rolldown` becomes a hard dependency of a
+published package; and bundling someone else's source makes their tsconfig, JSX settings and target conciv's
+problem, with their compile errors surfacing as conciv's.
+
+**Taken: the author produces text.** Measured, the only plugin that needs this has a trivial bundle — `bippy` is
+3,513 bytes with zero dependencies — so the cost that would justify conciv taking the step over is not there yet.
+A function is also strictly more capable than a path, and the move is additive in one direction only: the field can
+later accept a path as well, while anything built on "it is just a file" breaks the first time a value has to go
+into it.
+
+The signal to revisit is duplication: two or three plugins landing with near-identical build configs is when the
+step belongs in conciv.
+
 ## Ordering
 
 `pre`, then unset, then `post`, ties broken by the order the app's config lists the plugins in — the meaning
