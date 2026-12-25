@@ -40,20 +40,20 @@ describe('engine spans', () => {
 
   const ENGINE_SPANS = {
     'Engine.start': 'engine.start',
-    'Engine.listen': 'Engine.start',
-    'Engine.makeApp': 'Engine.start',
-    'Engine.awaitActivation': 'Engine.start',
+    'Engine.listen': 'core.server.listenForApp',
+    'Engine.makeApp': 'core.server.startEngine',
+    'Engine.awaitActivation': 'core.server.startEngine',
     'Engine.openDatabase': 'Engine.makeApp',
     'Engine.buildPluginHost': 'Engine.makeApp',
     'Engine.loadIsolateDriver': 'Engine.makeApp',
     'Engine.createChatPlane': 'Engine.makeApp',
     'core.permissions.followRows': 'Engine.makeApp',
-    'Engine.ensureConfiguredRows': 'Engine.makeApp',
-    'Engine.supervisePlugins': 'Engine.makeApp',
+    'Engine.ensureConfiguredRows': 'engine.start',
+    'Engine.supervisePlugins': 'engine.start',
     'core.eventFeed.make': 'Engine.buildPluginHost',
     'core.bundler.followDiagnostics': 'Engine.buildPluginHost',
     'ConfigPluginSource.reconcileWatches': 'Engine.buildPluginHost',
-    'ChatServer.sweepAbandonedRuns': 'Engine.createChatPlane',
+    'ChatServer.sweepAbandonedRuns': 'ChatServer.create',
     'PluginModule.make': 'Engine.supervisePlugins',
     'PluginInternal.list': 'Engine.supervisePlugins',
     'PluginSupervisor.activate': 'plugins.activate',
@@ -80,8 +80,8 @@ describe('engine spans', () => {
     'Engine.dispose.closeBrowsers': 'Engine.dispose',
     'Engine.dispose.disposePluginHost': 'Engine.dispose',
     'Engine.dispose.closeDatabase': 'Engine.dispose',
-    'ChatServer.endAllRuns': 'Engine.endWork.endAllRuns',
-    'CodeMode.closePool': 'ChatServer.endAllRuns',
+    'ChatServer.endAllRuns': 'ChatPlane.endAllRuns',
+    'CodeMode.closePool': 'CodeMode.disposePool',
   }
 
   const TURN_SPANS = {
