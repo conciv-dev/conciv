@@ -377,7 +377,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   })
 
   describe('a pricing page whose badge is rounded off the radius the design states for it', () => {
-    test('one radius cause is reported, at the badge and nowhere else in the region, naming the token the project has for the radius the design states, and the pixel channel reports no difference at that node although the crops it kept there are not alike', async ({
+    test('one radius cause is reported, at the badge and nowhere else in the region, naming the token the project has for the radius the design states, and the pixel channel says the difference it weighed there was not told from chance rather than that it looked and found nothing', async ({
       createEngine,
     }) => {
       const journey = await openPricing({createEngine, build: buildCornerPricing})
@@ -396,7 +396,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         corners: {token: BADGE_RADIUS, as: `var(${BADGE_RADIUS})`},
       })
       expect(checked.departures).toEqual(rounded)
-      expect(rounded[0]?.saw).toBe('nothing')
+      expect(rounded[0]?.evidence).toMatchObject({saw: 'undistinguished', pixels: 488, differing: 28})
       expect(rounded[0]?.pictures).toMatchObject({pictured: 'crops', alike: false})
       expect(await differingPixels({held: checked.pictures, digest: readDifference(rounded[0])})).toBeGreaterThan(
         NOTHING,
