@@ -465,7 +465,7 @@ describe('opening and closing the panel', () => {
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(opened).not.toBeVisible()
 
-    await expect.element(screen.getByRole('button', {name: 'Open conciv chat'})).toHaveFocus()
+    await expect.element(await screen.findByRole('button', {name: 'Open conciv chat'})).toHaveFocus()
     await browserUserEvent.keyboard('{ControlOrMeta>}.{/ControlOrMeta}')
     const toggled = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     expect(toggled).toBeVisible()
@@ -474,7 +474,7 @@ describe('opening and closing the panel', () => {
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(toggled).not.toBeVisible()
 
-    await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
+    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'New session'}))
     expect(await screen.findByRole('dialog', {name: 'Session options'})).toBeVisible()
     await expect.element(await screen.findByRole('button', {name: 'Session: New session'})).toHaveFocus()
@@ -489,7 +489,7 @@ describe('opening and closing the panel', () => {
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(layered).not.toBeVisible()
 
-    await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
+    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     const closable = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await expect.element(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
     await user.click(closable)
@@ -628,7 +628,7 @@ describe('a named widget across a remount', () => {
     await mounted
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Plan the release'})).toBeVisible()
     expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-    await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
+    await user.click(await screen.findByRole('button', {name: 'Minimize conciv chat'}))
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     expect(screen.queryByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
     cleanup()
