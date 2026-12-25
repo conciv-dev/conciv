@@ -186,8 +186,26 @@ does not. Its producer returns text that installs the hook, with bippy's `instru
 its built output rather than imported into anything. Measured split, that code is 529 B + 5,285 B, and 5,660 B
 inlined, which sits well inside the prelude's budget.
 
-If that migration is comfortable, the shape is right. If it is awkward, the awkwardness will be in how a producer
-gets a dependency's text, and that is worth seeing before more plugins follow.
+**Measured, and the spec was wrong about where that read happens.** A builtin's producer cannot resolve its
+dependency at config time: the page plugin's engine half is bundled into `@conciv/backend`
+(`deps.alwaysBundle: [/^@internal\/plugin-page/]`) and `@internal/plugin-page` does not exist as a package in a
+user's install, so `import.meta.resolve('bippy/...')` from the producer resolves against `@conciv/backend/dist/`
+where `bippy` is not a dependency. Adding it there would make every conciv user install bippy, and React with it,
+to read one file.
+
+So for a builtin the read moves one step earlier, into the plugin's own build, which writes the text into a
+generated module the producer returns — the pattern that package already uses for its CSS. That is strictly better
+for a builtin: no runtime resolution, no filesystem, correct under every bundling arrangement.
+
+**A third-party plugin shipped as a real package has no such problem**, because its producer runs from its own
+installed folder and `import.meta.resolve` works. The awkwardness is specific to being built in, and it is worth
+knowing before more plugins follow.
+
+Two corrections to the numbers above while they are in view: bippy 0.6.1 ships
+`dist/install-hook-only.iife.js`, a 2,612-byte self-contained IIFE that is exactly the `instrument()` call, exported
+as a documented `./dist/*` specifier — so no bundling, extraction or slicing is needed at all. The "529 B + 5,285 B
+split, 5,660 B inlined" figures come from an older measurement of a different artifact and do not describe this
+one.
 
 ## Decisions taken
 
