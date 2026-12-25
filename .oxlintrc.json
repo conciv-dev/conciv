@@ -71,6 +71,7 @@
           "packages/plugins/whiteboard/src/svg-convert.ts"
         ],
         "outsideUnits": {
+          "packages/backend-defaults/src/core/image/photon-worker.ts#startWorker": "image worker thread entry point with its own module context and no engine runtime",
           "packages/backend-defaults/src/engine/pty/pty-sessions.ts#createTtySessions": "standalone terminal sessions can be opened without an engine runtime. Persistent engine terminals yield launch directly",
           "packages/harness/src/init/claude/state.ts#claudeConnectServesProject": "CLI installation status entry point before engine startup",
           "packages/harness/src/_shared/contract.ts#modelQueries": "standalone HarnessAdapter callbacks for callers outside the engine. Engine units directly yield the query",

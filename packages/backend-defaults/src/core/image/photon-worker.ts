@@ -1,3 +1,4 @@
+import {Effect} from 'effect'
 import {parentPort} from 'node:worker_threads'
 import type {Limits} from '@conciv/backend-app-api/core/image'
 import * as PhotonNormalize from './photon-normalize.js'
@@ -8,9 +9,8 @@ export type Request = {
 }
 export type Reply = {readonly _tag: 'Ready'} | {readonly _tag: 'Done'; readonly result: PhotonNormalize.Result}
 
-const port = parentPort
-if (port) {
-  void PhotonNormalize.load().then((photon) => {
+function startWorker(port: NonNullable<typeof parentPort>) {
+  void Effect.runPromise(PhotonNormalize.load).then((photon) => {
     port.on('message', (request: Request) => {
       port.postMessage({
         _tag: 'Done',
@@ -20,3 +20,5 @@ if (port) {
     port.postMessage({_tag: 'Ready'} satisfies Reply)
   })
 }
+
+if (parentPort) startWorker(parentPort)

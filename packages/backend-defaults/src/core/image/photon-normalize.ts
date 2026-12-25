@@ -1,6 +1,7 @@
+import {Effect} from 'effect'
 import photonWasm from './photon-wasm.node.js'
 import type {Content as ImageContent, Limits} from '@conciv/backend-app-api/core/image'
-import {imageErrors} from '@conciv/errors'
+import {causeFrom, imageErrors} from '@conciv/errors'
 
 export type Photon = typeof import('@silvia-odwyer/photon-node')
 export type Content = ImageContent & {readonly encoding: 'base64'}
@@ -24,11 +25,13 @@ const JPEG_QUALITIES: readonly [number, ...number[]] = [80, 70, 55, 40]
 
 export const available = photonWasm !== ''
 
-export async function load(): Promise<Photon> {
-  if (!available) throw imageErrors.WASM_UNAVAILABLE()
-  return await import('@silvia-odwyer/photon-node')
-}
-
+export const load = Effect.gen(function* () {
+  if (!available) return yield* Effect.fail(imageErrors.WASM_UNAVAILABLE())
+  return yield* Effect.tryPromise({
+    try: () => import('@silvia-odwyer/photon-node'),
+    catch: (cause) => imageErrors.RESIZER_UNAVAILABLE(causeFrom(cause)),
+  })
+})
 type Encoder = readonly [mime: string, encode: () => Uint8Array]
 
 const base64Length = (bytes: Uint8Array) => Math.ceil(bytes.length / 3) * 4
