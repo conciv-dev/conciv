@@ -6,7 +6,7 @@ import {
   type DebugConfig,
   type RunFinishedEvent,
 } from '@tanstack/ai'
-import {InMemoryLockStore} from '@tanstack/ai/locks'
+
 import {withEventMeta} from '@orpc/server'
 import {isRunPhaseTerminal, runLifecycleEvent, type ChatEvent, type RunPhase} from '@conciv/types/chat-event-types'
 import type {ChatMessage, ModelMessage} from '@conciv/types/chat-message-types'
@@ -15,8 +15,8 @@ import {z} from 'zod'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {Log} from '@internal/log'
 import {LogSettings, unit} from '@internal/log/server'
-import {Effect, Scope} from 'effect'
-import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {Effect, Scope, RcMap, Semaphore} from 'effect'
+import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 
 export type Turn =
@@ -47,7 +47,7 @@ type DeliveryDeps = {
   ) => {events: AsyncIterable<ChatEvent>; release: () => void}
   scope: Scope.Scope
   logSettings: LogSettings.Interface
-  seenRun: (runId: string) => Promise<boolean>
+  seenRun: (runId: string) => Effect.Effect<boolean, EvlogError>
   debug: DebugConfig
   runtime: EngineRuntime
 }
@@ -86,7 +86,14 @@ async function* finishLast(stream: AsyncIterable<ChatEvent>): AsyncGenerator<Cha
   }
 }
 
-export function createDelivery({run, seenRun, debug, runtime, scope, logSettings}: DeliveryDeps): ChatDelivery {
+export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
+  run,
+  seenRun,
+  debug,
+  runtime,
+  scope,
+  logSettings,
+}: DeliveryDeps): Effect.fn.Return<ChatDelivery> {
   const driveTurn = Effect.fn('ChatServer.drive')(function* (turn: Turn, messages: Array<ChatMessage | ModelMessage>) {
     const failed = (cause: unknown) => engineRuntimeErrors.TURN_DRAIN_FAILED(causeFrom(cause))
     const controller = new AbortController()
@@ -121,7 +128,7 @@ export function createDelivery({run, seenRun, debug, runtime, scope, logSettings
       Effect.provideService(LogSettings.Service, logSettings),
     )
 
-  const starts = new InMemoryLockStore()
+  const starts = yield* RcMap.make({lookup: (_runId: string) => Semaphore.make(1)}).pipe(Scope.provide(scope))
 
   async function* join({runId, lastEventId}: ChatJoin, signal?: AbortSignal): AsyncGenerator<ChatEvent> {
     for await (const {offset, chunk} of memoryStream({runId}).read(lastEventId ?? FROM_START, signal)) {
@@ -130,34 +137,49 @@ export function createDelivery({run, seenRun, debug, runtime, scope, logSettings
   }
 
   async function* send(request: ChatSend, signal?: AbortSignal): AsyncGenerator<ChatEvent> {
-    const params = await chatParamsFromRequestBody({
-      threadId: request.threadId,
-      runId: request.runId,
-      messages: request.messages,
-      tools: [],
-      context: [],
-    })
-    await starts.withLock(params.runId, async () => {
-      if (await seenRun(params.runId)) return
-      IdentifiedMessagesSchema.parse(params.messages)
-      await runtime.runInCurrentUnit(
-        drive(
-          {
-            threadId: params.threadId,
-            runId: params.runId,
-            kind: 'chat',
-            delivered: request.delivered ?? [],
-            browserTabId: request.browserTabId,
-          },
-          params.messages,
-        ).pipe(
-          Effect.catch((cause) => Log.error('[ai] a run failed outside its stream', {runId: params.runId, cause})),
-          Effect.forkIn(scope, {startImmediately: true}),
-        ),
-      )
-    })
+    await runtime.runInCurrentUnit(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const failed = (cause: unknown) => engineErrors.CHAT_REQUEST_FAILED(causeFrom(cause))
+          const parsed = yield* Effect.tryPromise({
+            try: async () =>
+              chatParamsFromRequestBody({
+                threadId: request.threadId,
+                runId: request.runId,
+                messages: request.messages,
+                tools: [],
+                context: [],
+              }),
+            catch: failed,
+          })
+          const lock = yield* RcMap.get(starts, parsed.runId)
+          yield* lock.withPermit(
+            Effect.gen(function* () {
+              if (yield* seenRun(parsed.runId)) return
+              yield* Effect.try({try: () => IdentifiedMessagesSchema.parse(parsed.messages), catch: failed})
+              yield* drive(
+                {
+                  threadId: parsed.threadId,
+                  runId: parsed.runId,
+                  kind: 'chat',
+                  delivered: request.delivered ?? [],
+                  browserTabId: request.browserTabId,
+                },
+                parsed.messages,
+              ).pipe(
+                Effect.catch((cause) =>
+                  Log.error('[ai] a run failed outside its stream', {runId: parsed.runId, cause}),
+                ),
+                Effect.forkIn(scope, {startImmediately: true}),
+              )
+            }),
+          )
+        }),
+      ),
+      {signal},
+    )
     yield* join(request, signal)
   }
 
   return {send, join, drive}
-}
+})

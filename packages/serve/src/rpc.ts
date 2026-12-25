@@ -9,7 +9,10 @@ import type {RequestLogger} from 'evlog'
 import {requestLogger, rpcEventsPlugin, type EvlogLoggerContext, type LogSettings} from '@internal/log/server'
 import {valid} from 'semver'
 import {z} from 'zod'
-import {serveErrors} from '@conciv/errors'
+import {causeFrom, serveErrors} from '@conciv/errors'
+import {Deferred, Effect, Exit, Scope} from 'effect'
+import {Log} from '@internal/log'
+import type {UnitRuntime} from '@internal/log/server'
 import {
   ENGINE_ERROR_STATUS,
   failureText,
@@ -40,7 +43,7 @@ const ClientVersionSchema = z
   .optional()
   .catch(undefined)
 
-type ServeContext = RpcContext & EvlogLoggerContext
+type ServeContext = RpcContext & EvlogLoggerContext & {reply?: Deferred.Deferred<boolean>}
 
 type RpcHandlerOptions = StandardHandlerOptions<ServeContext> & RPCHandlerCodecOptions<ServeContext>
 
@@ -65,7 +68,15 @@ function rpcConnectionContext(
   return {origin: new URL(requestUrl).origin, callerOrigin, engineCaller, headers}
 }
 
-type SocketStreams = {revoked: AbortSignal; replies: Set<Promise<boolean>>; unsent: () => number}
+type SocketRuntime = UnitRuntime<never> & {scope: Scope.Scope}
+type SocketStreams = {
+  runtime: SocketRuntime
+  scope: Scope.Scope
+  revoked: AbortSignal
+  refused: Deferred.Deferred<never, ORPCError<'UNAUTHORIZED', unknown>>
+  replies: Set<Deferred.Deferred<boolean>>
+  unsent: () => number
+}
 
 function isEventIterator(value: unknown): value is AsyncIteratorObject<unknown, unknown, void> {
   return typeof value === 'object' && value !== null && Symbol.asyncIterator in value
@@ -79,28 +90,22 @@ function guardedStream(
   stream: AsyncIteratorObject<unknown, unknown, void>,
   streams: SocketStreams,
 ): AsyncIteratorClass<unknown, unknown> {
-  const {revoked} = streams
-  const refused = Promise.withResolvers<never>()
-  refused.promise.catch(() => undefined)
-  const refuse = (): void => refused.reject(revoked.reason)
-  revoked.addEventListener('abort', refuse, {once: true})
-  if (revoked.aborted) refuse()
+  const {runtime} = streams
+  const scope = Scope.forkUnsafe(streams.scope, 'sequential')
+  const close = Scope.close(scope, Exit.void)
+  const release = Effect.tryPromise({
+    try: async () => stream.return?.(),
+    catch: (cause) => serveErrors.STREAM_CLOSE_FAILED(causeFrom(cause)),
+  }).pipe(Effect.catch((cause) => Log.error('An RPC event stream failed to close.', {cause})))
+  runtime.runSyncInCurrentUnit(Scope.addFinalizer(scope, release))
+  const read = Effect.tryPromise({
+    try: async () => stream.next(),
+    catch: (cause) => (cause instanceof ORPCError ? cause : serveErrors.STREAM_READ_FAILED(causeFrom(cause))),
+  }).pipe(Effect.raceFirst(Deferred.await(streams.refused)))
   return new AsyncIteratorClass(
-    () =>
-      streams.unsent() > MAX_UNSENT_BYTES
-        ? Promise.reject(slowConsumer())
-        : Promise.race([stream.next(), refused.promise]),
-    async () => {
-      revoked.removeEventListener('abort', refuse)
-      void stream.return?.()?.catch(() => undefined)
-    },
+    () => (streams.unsent() > MAX_UNSENT_BYTES ? Promise.reject(slowConsumer()) : runtime.runInCurrentUnit(read)),
+    () => runtime.runInCurrentUnit(close),
   )
-}
-
-function heldUntilReplied(streams: SocketStreams, replied: Promise<boolean> | undefined): void {
-  if (replied === undefined) return
-  streams.replies.add(replied)
-  void replied.finally(() => streams.replies.delete(replied))
 }
 
 function endedOnRevoke(signal: AbortSignal | undefined, streams: SocketStreams | undefined): AbortSignal | undefined {
@@ -155,7 +160,8 @@ function rpcHandlerOptions(setup: RpcHandlerSetup, streams?: SocketStreams): Rpc
       async (options) => {
         const output = await options.next()
         if (streams === undefined || !isEventIterator(output)) return output
-        heldUntilReplied(streams, options.context.replied)
+        const reply = options.context.reply
+        if (reply && !Deferred.isDoneUnsafe(reply)) streams.replies.add(reply)
         return guardedStream(output, streams)
       },
     ],
@@ -227,6 +233,7 @@ function peerSocket(held: {socket: WSContext<unknown> | null}): WebSocketLike {
 export function rpcWebsocketRoute(
   router: AnyRouter,
   options: RpcHandlerSetup & {
+    runtime: SocketRuntime
     upgrade: UpgradeWebSocket
     onError?: (message: string) => void
     gate?: (c: Context) => RpcSocketGate
@@ -235,7 +242,12 @@ export function rpcWebsocketRoute(
   const route = options.upgrade((c) => {
     const revocation = new AbortController()
     const held: {socket: WSContext<unknown> | null} = {socket: null}
+    const {runtime} = options
+    const scope = Scope.forkUnsafe(runtime.scope, 'parallel')
     const streams: SocketStreams = {
+      runtime,
+      scope,
+      refused: Deferred.makeUnsafe(),
       revoked: revocation.signal,
       replies: new Set(),
       unsent: () => unsentBytes(held.socket),
@@ -260,8 +272,16 @@ export function rpcWebsocketRoute(
         held.socket = ws
         gate?.open({
           close: (code, reason) => {
-            revocation.abort(new ORPCError('UNAUTHORIZED', {message: REVOKED_MESSAGE}))
-            void Promise.allSettled(streams.replies).then(() => ws.close(code, reason))
+            const refused = new ORPCError('UNAUTHORIZED', {message: REVOKED_MESSAGE})
+            revocation.abort(refused)
+            Deferred.doneUnsafe(streams.refused, Effect.fail(refused))
+            runtime.forkUnit(
+              'rpc.revoke',
+              Effect.forEach([...streams.replies], (reply) => Deferred.await(reply), {
+                concurrency: 'unbounded',
+                discard: true,
+              }).pipe(Effect.ensuring(Effect.sync(() => ws.close(code, reason))), Effect.forkIn(scope)),
+            )
           },
         })
       },
@@ -274,17 +294,22 @@ export function rpcWebsocketRoute(
           gate?.present(trust)
           return
         }
-        const replying = Promise.withResolvers<boolean>()
+        const reply = Deferred.makeUnsafe<boolean>()
+        const replied = runtime.runInCurrentUnit(Deferred.await(reply))
+        const answer = (ok: boolean) => {
+          streams.replies.delete(reply)
+          Deferred.doneUnsafe(reply, Effect.succeed(ok))
+        }
         const refuse = (reason: string): void => {
-          replying.resolve(false)
+          answer(false)
           options.onError?.(`rpc ws frame rejected: ${reason}`)
           closePeer()
           ws.close(1011, 'rpc frame rejected')
         }
-        handler.message(peer, frame, {context: {...context, replied: replying.promise}}).then(
+        handler.message(peer, frame, {context: {...context, replied, reply}}).then(
           ({matched}) => {
             if (!matched) return refuse('not an rpc message')
-            replying.resolve(ws.readyState === SOCKET_OPEN)
+            answer(ws.readyState === SOCKET_OPEN)
           },
           (error: unknown) => refuse(failureText(error)),
         )
@@ -292,6 +317,7 @@ export function rpcWebsocketRoute(
       onClose: () => {
         gate?.close()
         closePeer()
+        runtime.forkUnit('rpc.close', Scope.close(scope, Exit.void))
       },
     }
   })

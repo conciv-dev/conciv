@@ -1,6 +1,18 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const serveErrors = /* @__PURE__ */ defineErrorCatalog('serve', {
+  STREAM_READ_FAILED: {
+    status: 500,
+    message: 'The RPC stream could not read its next event',
+    why: 'The event source rejected a read',
+    fix: 'Check the event source and reopen the subscription',
+  },
+  STREAM_CLOSE_FAILED: {
+    status: 500,
+    message: 'The RPC stream did not close cleanly',
+    why: 'The event iterator rejected its return request',
+    fix: 'Check the subscription cleanup and the client connection',
+  },
   LISTEN_FAILED: {
     status: 500,
     message: ({port}: {port: number}) => `the engine could not listen on local port ${port}`,

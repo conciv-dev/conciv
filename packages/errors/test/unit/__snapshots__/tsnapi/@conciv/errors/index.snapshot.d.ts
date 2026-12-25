@@ -3275,6 +3275,18 @@ export declare const ripgrepErrors: import("evlog").ErrorCatalog<"ripgrep", {
 }>;
 export declare const SECRET_REFUSAL: string;
 export declare const serveErrors: import("evlog").ErrorCatalog<"serve", {
+  readonly STREAM_READ_FAILED: {
+    readonly status: 500;
+    readonly message: "The RPC stream could not read its next event";
+    readonly why: "The event source rejected a read";
+    readonly fix: "Check the event source and reopen the subscription";
+  };
+  readonly STREAM_CLOSE_FAILED: {
+    readonly status: 500;
+    readonly message: "The RPC stream did not close cleanly";
+    readonly why: "The event iterator rejected its return request";
+    readonly fix: "Check the subscription cleanup and the client connection";
+  };
   readonly LISTEN_FAILED: {
     readonly status: 500;
     readonly message: ({ port }: {

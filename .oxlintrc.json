@@ -83,6 +83,8 @@
           "packages/harness/src/init/detect.ts#detectHarnesses": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
           "packages/harness/src/init/hub.ts#createHubConnections": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
           "packages/home/src/index.ts#checkEngines": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/home/src/registry/home-db.ts#openHomeDb": "Standalone synchronous registry handle for CLI callers before startup. Engine owners yield acquireHomeDb",
+          "packages/home/src/registry/home-db.ts#withHomeDb": "Synchronous callback API outside the engine. Database handles remain inside a scope",
           "packages/home/src/registry/home-db.ts#prepareHome": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
           "packages/home/src/state-dir.ts#createConcivStateDir": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
           "packages/home/src/engine-trust.ts#revokeBrowsers": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",

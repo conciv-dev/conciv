@@ -14,7 +14,7 @@ function startWorker(port: NonNullable<typeof parentPort>) {
     port.on('message', (request: Request) => {
       port.postMessage({
         _tag: 'Done',
-        result: PhotonNormalize.normalize(photon, request.content, request.limits),
+        result: Effect.runSync(PhotonNormalize.normalize(photon, request.content, request.limits)),
       } satisfies Reply)
     })
     port.postMessage({_tag: 'Ready'} satisfies Reply)

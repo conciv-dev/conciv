@@ -17,6 +17,7 @@ export declare function rpcFetchMiddleware(_: AnyRouter, _?: RpcHandlerSetup & {
   engineCaller?: (_: Context) => boolean;
 }): MiddlewareHandler;
 export declare function rpcWebsocketRoute(_: AnyRouter, _: RpcHandlerSetup & {
+  runtime: SocketRuntime;
   upgrade: UpgradeWebSocket;
   onError?: (_: string) => void;
   gate?: (_: Context) => RpcSocketGate;
@@ -31,5 +32,8 @@ export declare const RPC_PREFIX: string;
 type RpcHandlerSetup = {
   callContext?: RpcCallContext;
   events?: log_settings_d_exports.RpcEvents;
+};
+type SocketRuntime = UnitRuntime<never> & {
+  scope: Scope.Scope;
 };
 // #endregion

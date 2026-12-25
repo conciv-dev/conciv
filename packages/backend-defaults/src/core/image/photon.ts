@@ -119,7 +119,7 @@ export function makeWith(spawn: Effect.Effect<Worker, EvlogError>, idleMillis = 
       }),
     ).pipe(permit.withPermits(1))
   const inProcess = (content: PhotonNormalize.Content, limits: Readonly<Limits>) =>
-    Effect.map(PhotonNormalize.load, (loaded) => PhotonNormalize.normalize(loaded, content, limits))
+    Effect.flatMap(PhotonNormalize.load, (loaded) => PhotonNormalize.normalize(loaded, content, limits))
 
   const normalize = Effect.fn('Image.Photon.normalize')(function* (
     resource: string,

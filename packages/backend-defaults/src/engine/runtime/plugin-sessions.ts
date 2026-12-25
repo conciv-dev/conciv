@@ -45,8 +45,6 @@ type Compaction = Effect.Success<ReturnType<Session.Interface['compact']>>
 const DEFAULT_PAGE_SIZE = 30
 const MAX_PAGE_SIZE = 100
 
-
-
 const given = <Value>(value: Value | null | undefined): Value | undefined => value ?? undefined
 
 const NO_USAGE = {

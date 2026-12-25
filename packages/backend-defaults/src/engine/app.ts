@@ -382,7 +382,7 @@ function composeRoutes(
     onShutdown?: () => void
     trust: ConnectionTrust
     showPage: ShowPage
-    runtime: EngineRuntime
+    runtime: EngineRuntime & {scope: Scope.Scope}
     tracer: Tracer | undefined
     callContext: (logger: RequestLogger | undefined) => Promise<object>
     events: LogSettings.RpcEvents
@@ -414,6 +414,7 @@ function composeRoutes(
     .get(
       RPC_WS_PATH,
       rpcWebsocketRoute(rpc, {
+        runtime: deps.runtime,
         upgrade: upgradeWebSocket,
         onError: (message) =>
           deps.runtime.logInUnit('rpc.socket', Log.error('the rpc socket failed', {detail: message})),

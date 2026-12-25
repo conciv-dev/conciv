@@ -83,7 +83,7 @@ export function prepareHome(home: string): Promise<PreparedHome> {
   return Effect.runPromise(prepareRegistry(home))
 }
 
-export function openHomeDb(home: PreparedHome): HomeDb {
+function migrateHome(home: PreparedHome) {
   return openMigratedDb({
     file: join(home, 'home.db'),
     lock: join(home, 'home.lock'),
@@ -95,17 +95,16 @@ export function closeHomeDb(db: HomeDb): void {
   db.$client.close()
 }
 
+export function openHomeDb(home: PreparedHome): HomeDb {
+  return Effect.runSync(migrateHome(home))
+}
+
 export function withHomeDb<T>(home: PreparedHome, run: (db: HomeDb) => T): T {
-  const db = openHomeDb(home)
-  try {
-    return run(db)
-  } finally {
-    closeHomeDb(db)
-  }
+  return Effect.runSync(Effect.scoped(acquireHomeDb(home).pipe(Effect.map(run))))
 }
 
 export const acquireHomeDb = Effect.fn('core.home.acquire')(function* (home: PreparedHome) {
-  return yield* Effect.acquireRelease(Effect.try({try: () => openHomeDb(home), catch: registryFailed}), (db) =>
+  return yield* Effect.acquireRelease(migrateHome(home), (db) =>
     Effect.try({try: () => closeHomeDb(db), catch: registryFailed}).pipe(
       Effect.catch((cause) => Log.error('The home registry could not close.', {home, cause})),
     ),

@@ -54,7 +54,7 @@ export declare function withHomeDb<T>(_: PreparedHome, _: (_: HomeDb) => T): T;
 // #endregion
 
 // #region Variables
-export declare const acquireHomeDb: (home: string & z.$brand<"PreparedHome">) => Effect.Effect<import("drizzle-orm/node-sqlite").NodeSQLiteDatabase<import("drizzle-orm").TablesRelationalConfig> & {
+export declare const acquireHomeDb: (home: string & z.$brand<"PreparedHome">) => Effect.Effect<import("drizzle-orm/node-sqlite").NodeSQLiteDatabase<import("drizzle-orm").EmptyRelations> & {
   $client: import("node:sqlite").DatabaseSync;
 }, import("evlog").CatalogError<"engine.HOME_REGISTRY_FAILED", {
   readonly status: 500;
@@ -63,7 +63,7 @@ export declare const acquireHomeDb: (home: string & z.$brand<"PreparedHome">) =>
   readonly fix: 'Check the home directory and registry database';
 }>, import("effect/Scope").Scope>;
 export declare const HUB_PROTOCOL: number;
-export declare const openExistingHome: (home: string) => Effect.Effect<(import("drizzle-orm/node-sqlite").NodeSQLiteDatabase<import("drizzle-orm").TablesRelationalConfig> & {
+export declare const openExistingHome: (home: string) => Effect.Effect<(import("drizzle-orm/node-sqlite").NodeSQLiteDatabase<import("drizzle-orm").EmptyRelations> & {
   $client: import("node:sqlite").DatabaseSync;
 }) | null, EvlogError, import("effect/Scope").Scope>;
 export declare const prepareRegistry: (home: string) => Effect.Effect<string & z.$brand<"PreparedHome">, EvlogError, never>;

@@ -379,6 +379,24 @@ const listenForApp = Effect.fn('core.server.listenForApp')(function* (
   return {port, ready, close}
 })
 
+const simulationFor = Effect.fn('core.server.simulation')(function* ({opts, root, configProvider}: EngineStart) {
+  const simulation = opts.simulation
+    ? yield* Effect.acquireRelease(
+        openSimulation(
+          opts.simulation,
+          {version: ownPackage.version, directory: root, harness: opts.harness, harnesses: opts.harnesses},
+          configProvider,
+        ),
+        (value, exit) =>
+          Exit.isFailure(exit)
+            ? closeSimulation(value).pipe(Effect.catch((cause) => Log.error('The simulation failed to stop.', {cause})))
+            : Effect.void,
+      )
+    : undefined
+  const stopSimulation = simulation ? closeSimulation(simulation) : Effect.void
+  return {simulation, stopSimulation}
+})
+
 const startEngine = Effect.fn('core.server.startEngine')(function* (engine: EngineStart) {
   const {
     opts,
@@ -412,20 +430,7 @@ const startEngine = Effect.fn('core.server.startEngine')(function* (engine: Engi
     return `http://127.0.0.1:${portRef.port}`
   }
 
-  const simulation = opts.simulation
-    ? yield* Effect.acquireRelease(
-        openSimulation(
-          opts.simulation,
-          {version: ownPackage.version, directory: root, harness: opts.harness, harnesses: opts.harnesses},
-          configProvider,
-        ),
-        (value, exit) =>
-          Exit.isFailure(exit)
-            ? closeSimulation(value).pipe(Effect.catch((cause) => Log.error('The simulation failed to stop.', {cause})))
-            : Effect.void,
-      )
-    : undefined
-  const stopSimulation = simulation ? closeSimulation(simulation) : Effect.void
+  const {simulation, stopSimulation} = yield* simulationFor(engine)
   const appOpts: MakeAppOpts = {
     home,
     configProvider,

@@ -1142,14 +1142,14 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     return true
   }, Effect.uninterruptible)
   return {
-    ...createDelivery({
+    ...(yield* createDelivery({
       scope: config.scope,
       logSettings: config.logSettings,
       run,
-      seenRun: async (runId) => live.has(runId) || (await config.runtime.runInCurrentUnit(stores.runs.known(runId))),
+      seenRun: (runId) => (live.has(runId) ? Effect.succeed(true) : stores.runs.known(runId)),
       debug,
       runtime: config.runtime,
-    }),
+    })),
     stop: stopRuns,
     endRuns: endThreadRuns,
     endAllRuns: Effect.fn('ChatServer.endAllRuns')(function* () {
