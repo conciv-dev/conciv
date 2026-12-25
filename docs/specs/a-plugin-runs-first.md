@@ -115,14 +115,16 @@ inlined, which sits well inside the prelude's budget.
 If that migration is comfortable, the shape is right. If it is awkward, the awkwardness will be in how a producer
 gets a dependency's text, and that is worth seeing before more plugins follow.
 
-## Open decisions
+## Decisions taken
 
-1. **What the field is called.** `prelude` names the place; something like `pageCode` or `firstInPage` names the
-   job. The name is what an author reads first.
-2. **Does the producer receive anything?** The plugin's resolved options are the obvious candidate, and the
-   bundler's `root`, `base` and `mode` are available at the call site. Passing nothing is the smaller start.
-3. **Is a producer-only plugin a plugin?** A `fetch` decorator needs no tools, no rpc and no `setup`. If the field
-   alone is enough, that is a much smaller thing to ask of an author than a full definition.
+1. **The field is `prelude`.** `script-is-first.md` already put that word in the served route, the READMEs and the
+   error catalog, and a second vocabulary for one concept costs more than an imperfect word.
+2. **The producer receives nothing.** The plugin's options and the bundler's `root`, `base` and `mode` are all
+   available at the call site, and a parameter can be added when something needs it. Adding one later is additive;
+   removing one is not.
+3. **`setup` becomes optional.** A `fetch` decorator needs no tools, no rpc and no engine side, and the point of
+   this hook is that it does not require one. A plugin that is only a producer should not have to write an empty
+   `setup`.
 
 ## Out of scope
 
