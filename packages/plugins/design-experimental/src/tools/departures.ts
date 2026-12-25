@@ -254,16 +254,21 @@ const ADJACENT = 1
 
 const LAST = -1
 
+const sameInterval = (one: WidthRun, other: WidthRun): boolean => one.from === other.from && one.to === other.to
+
+const lowestFirst = (one: number, other: number): number => one - other
+
 const runsHeldOver = (read: readonly Read[]): readonly Over[] => {
   const held: {interval: WidthRun; widths: number[]}[] = []
   for (const one of [...read].toSorted((left, right) => left.interval.from - right.interval.from)) {
     const standing = held.at(LAST)
-    if (standing !== undefined && one.interval.from === standing.interval.to + ADJACENT) {
+    if (standing !== undefined && sameInterval(one.interval, standing.interval)) standing.widths.push(one.width)
+    else if (standing !== undefined && one.interval.from === standing.interval.to + ADJACENT) {
       standing.interval = {...standing.interval, to: one.interval.to, toEdge: one.interval.toEdge}
       standing.widths.push(one.width)
     } else held.push({interval: one.interval, widths: [one.width]})
   }
-  return held.map((one) => ({interval: one.interval, widths: one.widths}))
+  return held.map((one) => ({interval: one.interval, widths: one.widths.toSorted(lowestFirst)}))
 }
 
 const statedAt = (input: {
