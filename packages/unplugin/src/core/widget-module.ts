@@ -112,10 +112,6 @@ export function widgetStarterPath(): string {
   return distFile('core', 'widget-start.js')
 }
 
-export function emptyPluginPreludePath(): string {
-  return distFile('nextjs', 'prelude.js')
-}
-
 function preludeBundlePath(): string {
   return distFile('core', 'prelude.iife.js')
 }
