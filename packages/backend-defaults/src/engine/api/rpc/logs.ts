@@ -13,7 +13,7 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
   return {
     level: os.logs.level.handler(
       handlerGen(function* ({signal}) {
-        const changes = yield* Stream.toAsyncIterableEffect(
+        return yield* relayEvents(
           Stream.unwrap(
             Effect.gen(function* () {
               const settings = yield* LogSettings.Service
@@ -23,8 +23,8 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
               )
             }),
           ),
+          signal,
         )
-        return relayEvents(changes[Symbol.asyncIterator](), signal)
       }),
     ),
     write: os.logs.write.handler(
@@ -51,8 +51,7 @@ export function logsRouter(): ContractedRouter<typeof contract.logs, EngineRpcCo
       handlerGen(function* ({input, signal}) {
         const matches = yield* Logs.tail(input)
         const store = yield* LogStore.Service
-        const rows = yield* Stream.toAsyncIterableEffect(store.tail.pipe(Stream.filter(matches)))
-        return relayEvents(rows[Symbol.asyncIterator](), signal)
+        return yield* relayEvents(store.tail.pipe(Stream.filter(matches)), signal)
       }),
     ),
     cleanup: os.logs.cleanup.handler(

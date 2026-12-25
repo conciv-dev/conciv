@@ -323,14 +323,17 @@ function sessionPort(rows: RowScope, hooks: Pick<SessionPort, 'onRunStart' | 'on
             deletedAt: row.deletedAt,
           }
     }),
-    ensure: (sessionId) => rows.run(ensureRow(rows, sessionId)),
+    ensure: (sessionId) => ensureRow(rows, sessionId),
     recordNativeId: (sessionId, harnessId, nativeId) =>
-      rows.run(recordNativeId(rows, {sessionId, harnessKind: harnessId, nativeId})),
+      recordNativeId(rows, {sessionId, harnessKind: harnessId, nativeId}),
     recordUsage: (sessionId, usage) => recordSessionUsage(rows, sessionId, usage),
-    recordContextTokens: async (sessionId, contextTokens) => {
-      const usage = (await rows.run(rowById(rows, sessionId)))?.usage
-      if (usage) await recordSessionUsage(rows, sessionId, {...usage, contextTokens})
-    },
+    recordContextTokens: Effect.fn('core.sessions.recordContextTokens')(function* (
+      sessionId: SessionId,
+      contextTokens: number,
+    ) {
+      const usage = (yield* rowById(rows, sessionId))?.usage
+      if (usage) yield* recordSessionUsage(rows, sessionId, {...usage, contextTokens})
+    }),
     recordActivity: (sessionId, title, at) => recordActivity(rows, sessionId, title, at),
     onRunStart: hooks.onRunStart,
     onRunEnd: hooks.onRunEnd,
@@ -653,7 +656,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const {stream} = primitives
   const rows: RowScope = {
     db,
-    run: (query) => earlyRuntime.runInCurrentUnit(query),
     harnessKind: harness.id,
     cwd: opts.cwd,
     publishCreated: (born) => publishCreated(born).pipe(unit('session.create'), Effect.provideContext(pluginContext)),
@@ -760,7 +762,6 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         ),
       )
   }
-  const sessionModel = (sessionId: SessionId): Promise<string | null> => rows.run(readModel(rows, sessionId))
   const refusedPage = (error: unknown): unknown =>
     EvlogError.isEvlogError(error) && error.fix !== undefined
       ? new EvlogError({code: error.code, message: `${error.message} ${error.fix}`})
@@ -1042,11 +1043,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const runtime = makeCoreRuntime({
     primitives,
     plane,
-    model: sessionModel,
     interruptIdle,
     cancelCodeModeJobs: (sessionId) => cancelCodeModeJobs(sessionId).pipe(Effect.provide(pluginContext)),
     outsideCalls,
-    runtime: pluginHost,
   })
 
   const admitOutside = Effect.fn('core.permissions.admitOutside')(function* (

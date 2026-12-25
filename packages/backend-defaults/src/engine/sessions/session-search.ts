@@ -1,3 +1,4 @@
+import {aborted} from '../lib/aborted.js'
 import {causeFrom, engineErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import {once} from 'node:events'
@@ -453,14 +454,4 @@ function typoTolerance(term: string): number {
 
 function formatDocumentId(harnessKind: string, nativeId: string): string {
   return `${harnessKind}:${nativeId}`
-}
-
-function aborted(signal: AbortSignal | undefined): Effect.Effect<void> {
-  if (signal === undefined) return Effect.never
-  return Effect.callback<void>((resume) => {
-    if (signal.aborted) return resume(Effect.void)
-    const onAbort = () => resume(Effect.void)
-    signal.addEventListener('abort', onAbort, {once: true})
-    return Effect.sync(() => signal.removeEventListener('abort', onAbort))
-  })
 }

@@ -29,7 +29,7 @@ export type ChatPlane = {
   askUi: (_: SessionId) => Promise<UiAnswer>;
   codeRunner: (_: SessionId, _: (_: ChatEvent) => void, _: Caller) => Promise<CodeRunner | null>;
   wake: (_: SessionId) => Promise<void>;
-  catchUp: (_: SessionId) => Promise<ChatEvent[]>;
+  catchUp: (_: SessionId) => Effect.Effect<ChatEvent[]>;
 };
 export type CodeRunner = {
   code: CodeSandbox | null;

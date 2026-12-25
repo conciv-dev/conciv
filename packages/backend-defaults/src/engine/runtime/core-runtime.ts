@@ -1,22 +1,18 @@
 import type {EvlogError} from 'evlog'
-import {Effect} from 'effect'
+import {Effect, Queue, Stream} from 'effect'
 import type {SessionId} from '@conciv/types/chat-types'
 import type {ChatPlane} from '../../index.js'
 import {sessionRunEvent, type ChatEvent} from '@conciv/types/chat-event-types'
-import type {EngineRuntime} from '../lib/logging.js'
 import type {SessionPrimitives} from './primitives.js'
 import {readMirroredCall, type OutsideCalls} from './outside-calls.js'
 import type {CoreRuntime, SessionScope} from './scope-types.js'
-import {Log} from '@internal/log'
 
 export type CoreRuntimeDeps = {
   primitives: SessionPrimitives
   plane: ChatPlane
-  model: (sessionId: SessionId) => Promise<string | null>
   interruptIdle: (sessionId: SessionId, stopped: boolean) => Effect.Effect<boolean>
   cancelCodeModeJobs: (sessionId: SessionId) => Effect.Effect<boolean>
   outsideCalls: OutsideCalls
-  runtime: EngineRuntime
 }
 
 function makeSessionScope(deps: CoreRuntimeDeps, id: SessionId): SessionScope {
@@ -26,15 +22,7 @@ function makeSessionScope(deps: CoreRuntimeDeps, id: SessionId): SessionScope {
     stream: {
       publish: (chunk) => stream.publish(id, chunk),
       listen: (onChunk) => stream.listen(id, onChunk),
-      events: (signal) =>
-        caughtUpThenLive(
-          stream.events(id, signal),
-          async () => [
-            ...(await deps.plane.catchUp(id)),
-            ...(await deps.runtime.runUnit('session.subscribe', deps.outsideCalls.running(id))),
-          ],
-          deps.runtime,
-        ),
+      events: () => Stream.unwrap(caughtUpThenLive(deps, id)),
     },
     asks: {ui: () => deps.plane.askUi(id)},
     history: {
@@ -60,25 +48,23 @@ function makeSessionScope(deps: CoreRuntimeDeps, id: SessionId): SessionScope {
   }
 }
 
-async function* caughtUpThenLive(
-  live: AsyncGenerator<ChatEvent>,
-  missed: () => Promise<ChatEvent[]>,
-  runtime: EngineRuntime,
-): AsyncGenerator<ChatEvent> {
-  const first = live.next()
-  const caught = await missed().catch((error: unknown): ChatEvent[] => {
-    runtime.logInUnit(
-      'session.subscribe',
-      Log.error('[core] reading what a new subscriber missed failed', {cause: error}),
-    )
-    return []
-  })
-  yield* caught
-  const opened = await first
-  if (opened.done === true) return
-  if (!announcedAgain(opened.value, caught)) yield opened.value
-  yield* live
-}
+const caughtUpThenLive = Effect.fn('core.sessions.subscribe')(function* (deps: CoreRuntimeDeps, id: SessionId) {
+  const queue = yield* Queue.unbounded<ChatEvent>()
+  yield* Effect.acquireRelease(
+    Effect.sync(() => deps.primitives.stream.listen(id, (event) => Queue.offerUnsafe(queue, event))),
+    (unlisten) => Effect.sync(unlisten).pipe(Effect.andThen(Queue.shutdown(queue))),
+  )
+  const caught = [...(yield* deps.plane.catchUp(id)), ...(yield* deps.outsideCalls.running(id))]
+  return Stream.fromIterable(caught).pipe(
+    Stream.concat(
+      Stream.fromQueue(queue).pipe(
+        Stream.zipWithIndex,
+        Stream.filter(([event, index]) => index !== 0 || !announcedAgain(event, caught)),
+        Stream.map(([event]) => event),
+      ),
+    ),
+  )
+})
 
 function announcedAgain(event: ChatEvent, caught: ChatEvent[]): boolean {
   const runId = sessionRunEvent.parse(event)?.runId

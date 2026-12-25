@@ -69,9 +69,7 @@ function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, Engin
   return {
     events: os.chat.events.handler(
       handlerGen(function* ({input, signal}) {
-        return yield* Effect.sync(() =>
-          deps.runtime.forSession(input.sessionId).stream.events(signal ?? new AbortController().signal),
-        )
+        return yield* relayEvents(deps.runtime.forSession(input.sessionId).stream.events(), signal)
       }),
     ),
     send: os.chat.send.handler(
@@ -340,8 +338,7 @@ function eventStream(
       Stream.drop(1),
       Stream.map(() => ({id: Event.Id.create(ids), type: 'server.heartbeat', data: {}})),
     )
-    const events = yield* Stream.toAsyncIterableEffect(output.pipe(Stream.merge(heartbeat, {haltStrategy: 'left'})))
-    return relayEvents(events[Symbol.asyncIterator](), signal)
+    return yield* relayEvents(output.pipe(Stream.merge(heartbeat, {haltStrategy: 'left'})), signal)
   })
 }
 
@@ -458,8 +455,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       changes: os.settings.changes.handler(
         handlerGen(function* ({input, signal}) {
           const file = yield* deps.settings.file(input.scope, input.namespace)
-          const snapshots = yield* Stream.toAsyncIterableEffect(file.changes)
-          return relayEvents(snapshots[Symbol.asyncIterator](), signal)
+          return yield* relayEvents(file.changes, signal)
         }),
       ),
     },
@@ -605,8 +601,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
               cursor: resumed.success ? resumed.data : input.cursor,
               overflow: () => contractError(engineErrors.SLOW_CONSUMER(), procedure['~orpc'].errorMap),
             })
-            const events = yield* Stream.toAsyncIterableEffect(stream)
-            return ptyEvents(relayEvents(events[Symbol.asyncIterator](), signal))
+            return ptyEvents(yield* relayEvents(stream, signal))
           }),
         ),
         write: os.experimental.persistentPty.write.handler(
@@ -649,12 +644,12 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       ),
       harnesses: os.meta.harnesses.handler(
         handlerGen(function* ({signal}) {
-          const snapshots = yield* Stream.toAsyncIterableEffect(
+          return yield* relayEvents(
             streamHarnessMenu(chat.harnesses).pipe(
               Stream.map((harnesses) => ({harnesses, defaultHarness: chat.defaultHarness.id})),
             ),
+            signal ?? chat.signal,
           )
-          return relayEvents(snapshots[Symbol.asyncIterator](), signal ?? chat.signal)
         }),
       ),
       commands: os.meta.commands.handler(

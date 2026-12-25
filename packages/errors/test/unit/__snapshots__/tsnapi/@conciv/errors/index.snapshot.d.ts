@@ -1267,6 +1267,24 @@ export declare const engineErrorEntries: {
     readonly why: 'Stored chat messages could not be hydrated';
     readonly fix: 'Check the message store and requested cursor';
   };
+  readonly SESSION_USAGE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not save session token usage';
+    readonly why: 'The session update failed while recording usage';
+    readonly fix: 'Check the session database permissions and available disk space';
+  };
+  readonly RUN_WRITE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not save the chat run';
+    readonly why: 'The database rejected a run insert or status update';
+    readonly fix: 'Check the session and run identifiers and the database write permissions';
+  };
+  readonly ACTIVITY_SAVE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not save the chat activities';
+    readonly why: 'The transaction replacing the activity rows failed';
+    readonly fix: 'Check the activity records and database write permissions';
+  };
   readonly RUN_LOOKUP_FAILED: {
     readonly status: 500;
     readonly message: 'the engine could not check for live runs';
@@ -1924,6 +1942,24 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     }) => string;
     readonly why: 'Stored chat messages could not be hydrated';
     readonly fix: 'Check the message store and requested cursor';
+  };
+  readonly SESSION_USAGE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not save session token usage';
+    readonly why: 'The session update failed while recording usage';
+    readonly fix: 'Check the session database permissions and available disk space';
+  };
+  readonly RUN_WRITE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not save the chat run';
+    readonly why: 'The database rejected a run insert or status update';
+    readonly fix: 'Check the session and run identifiers and the database write permissions';
+  };
+  readonly ACTIVITY_SAVE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not save the chat activities';
+    readonly why: 'The transaction replacing the activity rows failed';
+    readonly fix: 'Check the activity records and database write permissions';
   };
   readonly RUN_LOOKUP_FAILED: {
     readonly status: 500;

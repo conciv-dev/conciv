@@ -41,10 +41,14 @@ export type SessionRow = {
 
 export type SessionPort = {
   row: (sessionId: SessionId) => Effect.Effect<SessionRow | null, EvlogError>
-  ensure: (sessionId: SessionId) => Promise<void>
-  recordNativeId: (sessionId: SessionId, harnessId: string, nativeId: HarnessSessionId) => Promise<void>
-  recordUsage: (sessionId: SessionId, usage: UsageSnapshot) => Promise<void>
-  recordContextTokens: (sessionId: SessionId, contextTokens: number) => Promise<void>
+  ensure: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
+  recordNativeId: (
+    sessionId: SessionId,
+    harnessId: string,
+    nativeId: HarnessSessionId,
+  ) => Effect.Effect<void, EvlogError>
+  recordUsage: (sessionId: SessionId, usage: UsageSnapshot) => Effect.Effect<void, EvlogError>
+  recordContextTokens: (sessionId: SessionId, contextTokens: number) => Effect.Effect<void, EvlogError>
   recordActivity: (sessionId: SessionId, title: string, at: number) => Effect.Effect<void, EvlogError>
   onRunStart: (sessionId: SessionId) => Promise<void>
   onRunEnd: (sessionId: SessionId, run: RunLifecycle) => Promise<void>
@@ -272,7 +276,8 @@ async function countContextTokens(deps: TurnDeps, sessionId: SessionId): Promise
 
 async function recordContext(deps: TurnDeps, sessionId: SessionId): Promise<void> {
   const contextTokens = await countContextTokens(deps, sessionId)
-  if (contextTokens !== undefined) await deps.sessions.recordContextTokens(sessionId, contextTokens)
+  if (contextTokens !== undefined)
+    await deps.runtime.runInCurrentUnit(deps.sessions.recordContextTokens(sessionId, contextTokens))
 }
 
 export const sessionDeleted = Effect.fn('core.sessions.deleted')(function* (
@@ -310,7 +315,7 @@ export function turnHooks(
       const sessionId = SessionId.parse(turn.threadId)
       if (await deps.runtime.runInCurrentUnit(sessionDeleted(deps.sessions, sessionId)))
         throw deletedSessionError(sessionId)
-      await deps.sessions.ensure(sessionId)
+      await deps.runtime.runInCurrentUnit(deps.sessions.ensure(sessionId))
     },
     plan: async (turn, runSignal) => {
       const sessionId = SessionId.parse(turn.threadId)
@@ -414,7 +419,8 @@ export function turnHooks(
             context.ui.noteToolCall(sessionId, shaped.toolCallId, shaped.toolCallName)
           }
           const minted = mintedSessionId(shaped)
-          if (minted !== null) await deps.sessions.recordNativeId(sessionId, harness.id, minted)
+          if (minted !== null)
+            await deps.runtime.runInCurrentUnit(deps.sessions.recordNativeId(sessionId, harness.id, minted))
           return [shaped]
         },
       }
@@ -427,10 +433,12 @@ export function turnHooks(
         (await deps.runtime.runInCurrentUnit(deps.sessions.row(sessionId)))?.model ??
         (await (await deps.runtime.runInCurrentUnit(deps.harnessFor(sessionId))).defaultModel?.()) ??
         null
-      await deps.sessions.recordUsage(sessionId, {
-        ...tokenUsageToSnapshot(usage, modelId ?? undefined),
-        ...(modelId === null ? {} : {modelId}),
-      })
+      await deps.runtime.runInCurrentUnit(
+        deps.sessions.recordUsage(sessionId, {
+          ...tokenUsageToSnapshot(usage, modelId ?? undefined),
+          ...(modelId === null ? {} : {modelId}),
+        }),
+      )
     },
     started: (turn) =>
       deps.sessions.publish(SessionId.parse(turn.threadId), sessionRunEvent.create({runId: turn.runId})),

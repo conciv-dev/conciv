@@ -1,4 +1,4 @@
-import type {Effect} from 'effect'
+import type {Effect, Stream} from 'effect'
 import type {EvlogError} from 'evlog'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
@@ -9,7 +9,7 @@ import type {UiAnswer} from '@conciv/types/ui-types'
 export type SessionStream = {
   publish: (chunk: ChatEvent) => void
   listen: (onChunk: (chunk: ChatEvent) => void) => () => void
-  events: (signal: AbortSignal) => AsyncGenerator<ChatEvent>
+  events: () => Stream.Stream<ChatEvent>
 }
 
 export type SessionAsks = {

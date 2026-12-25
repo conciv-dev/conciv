@@ -103,6 +103,24 @@ export const engineErrorEntries = {
     why: 'Stored chat messages could not be hydrated',
     fix: 'Check the message store and requested cursor',
   },
+  SESSION_USAGE_FAILED: {
+    status: 500,
+    message: 'the engine could not save session token usage',
+    why: 'The session update failed while recording usage',
+    fix: 'Check the session database permissions and available disk space',
+  },
+  RUN_WRITE_FAILED: {
+    status: 500,
+    message: 'the engine could not save the chat run',
+    why: 'The database rejected a run insert or status update',
+    fix: 'Check the session and run identifiers and the database write permissions',
+  },
+  ACTIVITY_SAVE_FAILED: {
+    status: 500,
+    message: 'the engine could not save the chat activities',
+    why: 'The transaction replacing the activity rows failed',
+    fix: 'Check the activity records and database write permissions',
+  },
   RUN_LOOKUP_FAILED: {
     status: 500,
     message: 'the engine could not check for live runs',

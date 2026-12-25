@@ -1,3 +1,4 @@
+import {Result} from 'effect'
 import type {EvlogError} from 'evlog'
 import type {Caller} from '@conciv/protocol/schema/tool'
 import {and, eq, isNotNull} from 'drizzle-orm'
@@ -120,13 +121,13 @@ export type ChatPlane = {
   askUi: (sessionId: SessionId) => Promise<UiAnswer>
   codeRunner: (sessionId: SessionId, publish: (chunk: ChatEvent) => void, caller: Caller) => Promise<CodeRunner | null>
   wake: (sessionId: SessionId) => Promise<void>
-  catchUp: (sessionId: SessionId) => Promise<ChatEvent[]>
+  catchUp: (sessionId: SessionId) => Effect.Effect<ChatEvent[]>
 }
 
 export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
   const stores = drizzleChatStores(deps.store, {
-    readHarness: async (threadId) =>
-      (await deps.runtime.runInCurrentUnit(deps.harnessFor(SessionId.parse(threadId)))).id,
+    runtime: deps.runtime,
+    readHarness: (threadId) => Effect.map(deps.harnessFor(SessionId.parse(threadId)), (harness) => harness.id),
     saved: (threadId, messages, at) =>
       !isSessionId(threadId)
         ? Effect.void
@@ -384,16 +385,14 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     running: () => runningThreadIds(deps.store),
     answerUi: (sessionId, toolCallId, value) => ui.answer(sessionId, toolCallId, value),
     askUi: (sessionId) => ui.ask(sessionId),
-    catchUp: async (sessionId) => {
-      const active = await stores.runs.findActiveRun(sessionId).catch((error: unknown) => {
-        deps.runtime.logInUnit(
-          'session.subscribe',
-          Log.error('[chat] reading the active run for a new subscriber failed', {cause: error}),
-        )
-        return null
-      })
-      return active === null ? [] : [sessionRunEvent.create({runId: active.runId})]
-    },
+    catchUp: Effect.fn('ChatPlane.catchUp')(function* (sessionId: SessionId) {
+      const active = yield* Effect.result(stores.runs.activeRun(sessionId))
+      if (Result.isFailure(active)) {
+        yield* Log.error('[chat] reading the active run for a new subscriber failed', {cause: active.failure})
+        return []
+      }
+      return active.success === null ? [] : [sessionRunEvent.create({runId: active.success.runId})]
+    }),
     wake: (sessionId) => wake(sessionId).catch(wakeFailed(sessionId)),
     codeRunner: (sessionId, publish, caller) =>
       inSpan(deps.tracer, 'ChatPlane.codeRunner', {'conciv.session.id': sessionId}, () =>

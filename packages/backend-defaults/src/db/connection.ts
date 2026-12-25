@@ -17,7 +17,6 @@ export type ConcivDb = Effect.Success<typeof makeConcivDb>
 
 export type RowStore = {
   readonly db: ConcivDb
-  readonly run: <A, E>(query: Effect.Effect<A, E>) => Promise<A>
 }
 
 function whileMigrationLockHeld<A, E, R>(

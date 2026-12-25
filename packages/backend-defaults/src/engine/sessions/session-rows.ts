@@ -921,6 +921,14 @@ export const markNew = Effect.fn('core.sessions.markNew')(function* (scope: RowS
     .pipe(Effect.mapError((cause: unknown) => engineErrors.SESSION_MARK_FAILED(causeFrom(cause))))
 })
 
-export async function recordSessionUsage(store: RowStore, sessionId: SessionId, usage: UsageSnapshot): Promise<void> {
-  await store.run(store.db.update(sessions).set({usage, updatedAt: Date.now()}).where(eq(sessions.id, sessionId)))
-}
+export const recordSessionUsage = Effect.fn('core.sessions.recordUsage')(function* (
+  store: RowStore,
+  sessionId: SessionId,
+  usage: UsageSnapshot,
+) {
+  yield* store.db
+    .update(sessions)
+    .set({usage, updatedAt: Date.now()})
+    .where(eq(sessions.id, sessionId))
+    .pipe(Effect.mapError((cause) => engineErrors.SESSION_USAGE_FAILED(causeFrom(cause))))
+})

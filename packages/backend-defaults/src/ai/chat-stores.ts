@@ -1,3 +1,5 @@
+import type {EngineRuntime} from '../engine/lib/logging.js'
+import type {EvlogError} from 'evlog'
 import {and, asc, desc, eq, gte, isNotNull, lt, lte, max, sql} from 'drizzle-orm'
 import {Effect} from 'effect'
 import type {MessagePage} from '@tanstack/ai-persistence'
@@ -68,7 +70,8 @@ const metadataAt = (namespace: string, key: string) =>
   and(eq(chatMetadata.namespace, namespace), eq(chatMetadata.key, key))
 
 type StoreOptions = {
-  readHarness: (threadId: string) => Promise<string>
+  runtime: EngineRuntime
+  readHarness: (threadId: string) => Effect.Effect<string, EvlogError>
   saved?: (threadId: string, messages: readonly ModelMessage[], at: number) => Effect.Effect<void>
 }
 
@@ -79,7 +82,10 @@ function newestAt(createdAts: readonly {createdAt: unknown}[]): number {
 }
 
 export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStores {
-  const {db, run} = store
+  const {db} = store
+  const {runtime} = opts
+  const runFailed = (cause: unknown) => engineErrors.RUN_LOOKUP_FAILED(causeFrom(cause))
+  const writeFailed = (cause: unknown) => engineErrors.RUN_WRITE_FAILED(causeFrom(cause))
   const activeRun = Effect.fn('ChatServer.activeRun')(function* (threadId: string) {
     const failed = (cause: unknown) => engineErrors.RUN_LOOKUP_FAILED(causeFrom(cause))
     const rows = yield* db
@@ -92,11 +98,16 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
     const row = rows[0]
     return row === undefined ? null : yield* Effect.try({try: () => mapRun(row), catch: failed})
   })
-  const get = async (runId: string): Promise<RunRecord | null> => {
-    const rows = await run(db.select().from(chatRuns).where(eq(chatRuns.runId, runId)).limit(1))
+  const get = Effect.fn('ChatServer.getRun')(function* (runId: string) {
+    const rows = yield* db
+      .select()
+      .from(chatRuns)
+      .where(eq(chatRuns.runId, runId))
+      .limit(1)
+      .pipe(Effect.mapError(runFailed))
     const row = rows[0]
     return row === undefined ? null : mapRun(row)
-  }
+  })
   const historyFailed = (cause: unknown) =>
     engineErrors.CHAT_HISTORY_FAILED({step: 'load chat history', ...causeFrom(cause)})
   const wholeThread = Effect.fn('ChatServer.wholeThread')(function* (threadId: string) {
@@ -108,80 +119,79 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
       .pipe(Effect.mapError(historyFailed))
     return rows.map((row) => row.messageJson)
   })
-  async function windowEnd(threadId: string, before: string | undefined): Promise<number | null> {
+  const windowEnd = Effect.fn('ChatServer.windowEnd')(function* (threadId: string, before: string | undefined) {
     if (before === undefined) {
-      const newest = await run(
-        db
-          .select({position: max(chatMessages.position)})
-          .from(chatMessages)
-          .where(eq(chatMessages.threadId, threadId)),
-      )
+      const newest = yield* db
+        .select({position: max(chatMessages.position)})
+        .from(chatMessages)
+        .where(eq(chatMessages.threadId, threadId))
+        .pipe(Effect.mapError(historyFailed))
       return (newest[0]?.position ?? -1) + 1
     }
-    const rows = await run(
-      db
-        .select({position: chatMessages.position})
-        .from(chatMessages)
-        .where(and(eq(chatMessages.threadId, threadId), eq(chatMessages.messageId, before)))
-        .limit(1),
-    )
+    const rows = yield* db
+      .select({position: chatMessages.position})
+      .from(chatMessages)
+      .where(and(eq(chatMessages.threadId, threadId), eq(chatMessages.messageId, before)))
+      .limit(1)
+      .pipe(Effect.mapError(historyFailed))
     return rows[0]?.position ?? null
-  }
-  async function turnStartAtOrBefore(threadId: string, from: number) {
-    const rows = await run(
-      db
-        .select({position: chatMessages.position, messageId: chatMessages.messageId})
-        .from(chatMessages)
-        .where(
-          and(
-            eq(chatMessages.threadId, threadId),
-            eq(chatMessages.role, 'user'),
-            isNotNull(chatMessages.messageId),
-            lte(chatMessages.position, from),
-          ),
-        )
-        .orderBy(desc(chatMessages.position))
-        .limit(1),
-    )
+  })
+  const turnStartAtOrBefore = Effect.fn('ChatServer.turnStartAtOrBefore')(function* (threadId: string, from: number) {
+    const rows = yield* db
+      .select({position: chatMessages.position, messageId: chatMessages.messageId})
+      .from(chatMessages)
+      .where(
+        and(
+          eq(chatMessages.threadId, threadId),
+          eq(chatMessages.role, 'user'),
+          isNotNull(chatMessages.messageId),
+          lte(chatMessages.position, from),
+        ),
+      )
+      .orderBy(desc(chatMessages.position))
+      .limit(1)
+      .pipe(Effect.mapError(historyFailed))
     return rows[0] ?? {position: 0, messageId: null}
-  }
-  async function threadWindow(threadId: string, limit: number, before?: string): Promise<MessagePage> {
-    const end = await windowEnd(threadId, before)
+  })
+  const threadWindow = Effect.fn('ChatServer.threadWindow')(function* (
+    threadId: string,
+    limit: number,
+    before?: string,
+  ): Effect.fn.Return<MessagePage, EvlogError> {
+    const end = yield* windowEnd(threadId, before)
     if (end === null) return {messages: [], truncated: false}
-    const start = await turnStartAtOrBefore(threadId, Math.max(end - limit, 0))
-    const rows = await run(
-      db
-        .select({messageJson: chatMessages.messageJson})
-        .from(chatMessages)
-        .where(
-          and(
-            eq(chatMessages.threadId, threadId),
-            gte(chatMessages.position, start.position),
-            lt(chatMessages.position, end),
-          ),
-        )
-        .orderBy(asc(chatMessages.position)),
-    )
+    const start = yield* turnStartAtOrBefore(threadId, Math.max(end - limit, 0))
+    const rows = yield* db
+      .select({messageJson: chatMessages.messageJson})
+      .from(chatMessages)
+      .where(
+        and(
+          eq(chatMessages.threadId, threadId),
+          gte(chatMessages.position, start.position),
+          lt(chatMessages.position, end),
+        ),
+      )
+      .orderBy(asc(chatMessages.position))
+      .pipe(Effect.mapError(historyFailed))
     const messages = rows.map((row) => row.messageJson)
     if (start.position === 0 || start.messageId === null) return {messages, truncated: false}
     return {messages, truncated: true, cursor: start.messageId}
-  }
+  })
   function loadThread(threadId: string): Promise<ModelMessage[]>
   function loadThread(threadId: string, window: ThreadWindow): Promise<ModelMessage[] | MessagePage>
   function loadThread(threadId: string, window?: ThreadWindow): Promise<ModelMessage[] | MessagePage> {
-    if (window?.limit === undefined) return run(wholeThread(threadId))
-    return threadWindow(threadId, window.limit, window.before)
+    if (window?.limit === undefined) return runtime.runInCurrentUnit(wholeThread(threadId))
+    return runtime.runInCurrentUnit(threadWindow(threadId, window.limit, window.before))
   }
-  async function loadMessage(threadId: string, messageId: string): Promise<ModelMessage | null> {
-    const rows = await run(
-      db
-        .select({messageJson: chatMessages.messageJson})
-        .from(chatMessages)
-        .where(and(eq(chatMessages.threadId, threadId), eq(chatMessages.messageId, messageId)))
-        .limit(1),
-    )
+  const loadMessage = Effect.fn('ChatServer.loadMessage')(function* (threadId: string, messageId: string) {
+    const rows = yield* db
+      .select({messageJson: chatMessages.messageJson})
+      .from(chatMessages)
+      .where(and(eq(chatMessages.threadId, threadId), eq(chatMessages.messageId, messageId)))
+      .limit(1)
+      .pipe(Effect.mapError(historyFailed))
     return rows[0]?.messageJson ?? null
-  }
+  })
   const persistThread = Effect.fn('ChatServer.persistThread')(function* (threadId: string, messages: ModelMessage[]) {
     const changed = yield* db
       .transaction((tx) =>
@@ -230,112 +240,132 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
       .pipe(Effect.mapError(historyFailed))
     return yield* Effect.try({try: () => rows.map(mapRun), catch: historyFailed})
   })
-  return {
-    messages: {
-      loadThread,
-      loadMessage,
-      persistThread,
-      wholeThread,
-      saveThread: (threadId, messages) => run(persistThread(threadId, messages)),
-    },
-    runs: {
-      get,
-      createOrResume: async ({runId, threadId, startedAt, status, model}) => {
-        const harnessId = await opts.readHarness(threadId)
-        await run(
-          db
-            .insert(chatRuns)
-            .values({
-              runId,
-              threadId,
-              harnessId,
-              model: model === undefined || model === '' ? null : model,
-              status: status ?? 'running',
-              startedAt,
-            })
-            .onConflictDoNothing({target: chatRuns.runId}),
-        )
-        const stored = await get(runId)
-        if (stored === null) throw aiErrors.RUN_NOT_STORED({runId})
-        return stored
-      },
-      update: async (runId, patch) => {
-        const set = {...outcomeColumns(patch), ...durableColumns(patch)}
-        if (Object.keys(set).length === 0) return
-        await run(db.update(chatRuns).set(set).where(eq(chatRuns.runId, runId)))
-      },
-      findActiveRun: (threadId) => run(activeRun(threadId)),
-      activeRun,
-      runsForThread,
-      listByThread: (threadId) => run(runsForThread(threadId)),
-      known: async (runId) =>
-        (await run(db.select().from(chatRuns).where(eq(chatRuns.runId, runId)).get())) !== undefined,
-      listRunning: async () => {
-        const rows = await run(db.select().from(chatRuns).where(eq(chatRuns.status, 'running')))
-        return rows.map(mapRun)
-      },
-      listReclaimable: async ({now, ttlMs}) => {
-        const rows = await run(
-          db
-            .select()
-            .from(chatRuns)
-            .where(
-              and(
-                eq(chatRuns.status, 'running'),
-                isNotNull(chatRuns.detachedSince),
-                lte(chatRuns.detachedSince, now - ttlMs),
-              ),
-            ),
-        )
-        return rows.map(mapRun)
-      },
-    },
-    activities: {
-      loadActivities: async (threadId) => {
-        const rows = await run(
-          db
+  const createOrResume = Effect.fn('ChatServer.createOrResume')(function* ({
+    runId,
+    threadId,
+    startedAt,
+    status,
+    model,
+  }: Parameters<ChatStores['runs']['createOrResume']>[0]) {
+    const harnessId = yield* opts.readHarness(threadId)
+    yield* db
+      .insert(chatRuns)
+      .values({
+        runId,
+        threadId,
+        harnessId,
+        model: model === undefined || model === '' ? null : model,
+        status: status ?? 'running',
+        startedAt,
+      })
+      .onConflictDoNothing({target: chatRuns.runId})
+      .pipe(Effect.mapError(writeFailed))
+    const stored = yield* get(runId)
+    if (stored === null) return yield* Effect.fail(aiErrors.RUN_NOT_STORED({runId}))
+    return stored
+  })
+  const update = Effect.fn('ChatServer.update')(function* (runId: string, patch: RunPatch) {
+    const set = {...outcomeColumns(patch), ...durableColumns(patch)}
+    if (Object.keys(set).length === 0) return
+    yield* db.update(chatRuns).set(set).where(eq(chatRuns.runId, runId)).pipe(Effect.mapError(writeFailed))
+  })
+  const listRunning = Effect.fn('ChatServer.listRunning')(function* () {
+    const rows = yield* db
+      .select()
+      .from(chatRuns)
+      .where(eq(chatRuns.status, 'running'))
+      .pipe(Effect.mapError(runFailed))
+    return rows.map(mapRun)
+  })
+  const listReclaimable = Effect.fn('ChatServer.listReclaimable')(function* ({
+    now,
+    ttlMs,
+  }: Parameters<ChatStores['runs']['listReclaimable']>[0]) {
+    const rows = yield* db
+      .select()
+      .from(chatRuns)
+      .where(
+        and(
+          eq(chatRuns.status, 'running'),
+          isNotNull(chatRuns.detachedSince),
+          lte(chatRuns.detachedSince, now - ttlMs),
+        ),
+      )
+      .pipe(Effect.mapError(runFailed))
+    return rows.map(mapRun)
+  })
+  const loadActivities = Effect.fn('ChatServer.loadActivities')(function* (threadId: string) {
+    const rows = yield* db
+      .select({recordJson: chatActivities.recordJson})
+      .from(chatActivities)
+      .where(eq(chatActivities.threadId, threadId))
+      .orderBy(asc(chatActivities.position))
+      .pipe(Effect.mapError(historyFailed))
+    return rows.map((row) => row.recordJson)
+  })
+  const saveActivities = Effect.fn('ChatServer.saveActivities')(function* (threadId: string, records: ActivityRecords) {
+    const thread = yield* wholeThread(threadId)
+    yield* db
+      .transaction((tx) =>
+        Effect.gen(function* () {
+          const stored = yield* tx
             .select({recordJson: chatActivities.recordJson})
             .from(chatActivities)
             .where(eq(chatActivities.threadId, threadId))
-            .orderBy(asc(chatActivities.position)),
-        )
-        return rows.map((row) => row.recordJson)
-      },
-      saveActivities: async (threadId, records) => {
-        const thread = await run(wholeThread(threadId))
-        await run(
-          db.transaction((tx) =>
-            Effect.gen(function* () {
-              const stored = yield* tx
-                .select({recordJson: chatActivities.recordJson})
-                .from(chatActivities)
-                .where(eq(chatActivities.threadId, threadId))
-                .orderBy(asc(chatActivities.position))
-              const placed = callRowsAtReplyStart(
-                thread,
-                withKeptApprovals(
-                  stored.map((row) => row.recordJson),
-                  records,
-                ),
-              )
-              yield* tx.delete(chatActivities).where(eq(chatActivities.threadId, threadId))
-              if (placed.length === 0) return
-              yield* tx
-                .insert(chatActivities)
-                .values(placed.map((recordJson, position) => ({threadId, position, recordJson})))
-            }),
-          ),
-        )
-      },
+            .orderBy(asc(chatActivities.position))
+          const placed = callRowsAtReplyStart(
+            thread,
+            withKeptApprovals(
+              stored.map((row) => row.recordJson),
+              records,
+            ),
+          )
+          yield* tx.delete(chatActivities).where(eq(chatActivities.threadId, threadId))
+          if (placed.length === 0) return
+          yield* tx
+            .insert(chatActivities)
+            .values(placed.map((recordJson, position) => ({threadId, position, recordJson})))
+        }),
+      )
+      .pipe(Effect.mapError((cause) => engineErrors.ACTIVITY_SAVE_FAILED(causeFrom(cause))))
+  })
+
+  const remove = Effect.fn('Transcript.deleteMetadata')(function* (namespace: string, key: string) {
+    yield* db
+      .delete(chatMetadata)
+      .where(metadataAt(namespace, key))
+      .pipe(Effect.mapError((cause) => engineErrors.TRANSCRIPT_WRITE_FAILED(causeFrom(cause))))
+  })
+  return {
+    messages: {
+      loadThread,
+      loadMessage: (threadId, messageId) => runtime.runInCurrentUnit(loadMessage(threadId, messageId)),
+      persistThread,
+      wholeThread,
+      saveThread: (threadId, messages) => runtime.runInCurrentUnit(persistThread(threadId, messages)),
+    },
+    runs: {
+      get: (runId) => runtime.runInCurrentUnit(get(runId)),
+      createOrResume: (input) => runtime.runInCurrentUnit(createOrResume(input)),
+      update: (runId, patch) => runtime.runInCurrentUnit(update(runId, patch)),
+      findActiveRun: (threadId) => runtime.runInCurrentUnit(activeRun(threadId)),
+      activeRun,
+      runsForThread,
+      listByThread: (threadId) => runtime.runInCurrentUnit(runsForThread(threadId)),
+      known: (runId) => runtime.runInCurrentUnit(Effect.map(get(runId), (record) => record !== null)),
+      listRunning: () => runtime.runInCurrentUnit(listRunning()),
+      listReclaimable: (input) => runtime.runInCurrentUnit(listReclaimable(input)),
+    },
+    activities: {
+      loadActivities: (id) => runtime.runInCurrentUnit(loadActivities(id)),
+      saveActivities: (id, records) => runtime.runInCurrentUnit(saveActivities(id, records)),
     },
     metadata: {
       read,
       write,
-      get: (namespace, key) => run(read(namespace, key)),
-      set: (namespace, key, value) => run(write(namespace, key, value)),
-      delete: async (namespace, key) => {
-        await run(db.delete(chatMetadata).where(metadataAt(namespace, key)))
-      },
+      get: (namespace, key) => runtime.runInCurrentUnit(read(namespace, key)),
+      set: (namespace, key, value) => runtime.runInCurrentUnit(write(namespace, key, value)),
+      delete: (namespace, key) => runtime.runInCurrentUnit(remove(namespace, key)),
     },
   }
 }
