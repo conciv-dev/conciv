@@ -42,8 +42,7 @@
   },
   "scripts": {
     "build:css": "node scripts/build-css.ts",
-    "build:prelude": "node scripts/build-prelude.ts",
-    "build": "pnpm run build:css && pnpm run build:prelude && tsdown",
+    "build": "pnpm run build:css && tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },

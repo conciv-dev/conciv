@@ -144,10 +144,24 @@ the descriptor), so a click that renames its button still reads `Clicked  button
 - Selectors match in the document first, then in the page's open shadow roots, never in the widget's own
   (`snapshot.ts:selectDeep`).
 - The React devtools hook is installed by the plugin's prelude, before the host framework runs: the engine definition's
-  `prelude` (`prelude.ts:pagePrelude`) returns bippy's `install-hook-only` bundle, read from its built output at build
-  time into `src/.generated/react-hook.ts` (`scripts/build-prelude.ts`), and `@conciv/unplugin` concatenates it into the
-  page's first script. The browser part reads the hook that text installed (`react.ts:getRDTHook`); the react-grab
-  adapter is created once and reused (`grab.ts:getReactGrabAdapter`).
+  `prelude` (`prelude.ts:pagePrelude`) returns bippy's `install-hook-only` bundle as text, and `@conciv/unplugin`
+  concatenates it into the page's first script. The text is the real built file, baked in at build time: `dist/prelude.js`
+  holds it as a string literal and imports nothing, so no file is read when the producer runs and nothing from
+  `node_modules` reaches `dist`.
+- That takes two configs in `tsdown.config.ts`, because the main one sets `unbundle: true`, which keeps every
+  dependency external and so defeats any `deps.alwaysBundle` on it. The second config has no `unbundle`: it builds
+  `src/prelude.ts` alone, brings `bippy/dist/install-hook-only.iife.js` in with `loader: {'.js': 'text'}` and
+  `deps.alwaysBundle` pinned to that one specifier, and inlines the string (`bippy-text.d.ts` declares the specifier
+  for typescript, as `css-inline.d.ts` does for `?inline`). The main config lists `./prelude.js` in `external` and
+  leaves `src/prelude.ts` out of its entries, so exactly one config writes `dist/prelude.js` — tsdown runs the two in
+  parallel, and the main build is the slower one, so two configs writing that name would have raced and the external
+  is what makes the ownership explicit rather than incidental.
+- The `.js` loader is scoped to that second config, whose whole graph is `prelude.ts` and bippy's file, so it cannot
+  reach anything else; the main config carries no loader at all. The plugin's own `./x.js` specifiers resolve to `.ts`
+  sources and stay code, and `dist/.generated/css.js` is the only other module in `dist` whose body is a string, which
+  it was before any of this.
+- The browser part reads the hook that text installed (`react.ts:getRDTHook`); the react-grab adapter is created once
+  and reused (`grab.ts:getReactGrabAdapter`).
 - The package never imports `@conciv/backend-defaults`: the engine reaches the plugin only through the plugin API.
 - A grab snapshot is drawn in an iframe with an empty `sandbox` and the CSP `default-src 'none'; img-src data:;
   style-src 'unsafe-inline' data:; font-src data:`, and only CSS values matching `/^[\w\s%.,()/#-]+$/` are
