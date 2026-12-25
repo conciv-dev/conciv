@@ -8,5 +8,7 @@ export default defineConfig({
   dts: true,
   unbundle: true,
   fixedExtension: false,
+  loader: {'.js': 'text'},
+  deps: {alwaysBundle: [/^bippy\/dist\/install-hook-only\.iife\.js$/]},
   plugins: [solid()],
 })

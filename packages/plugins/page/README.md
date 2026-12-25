@@ -144,10 +144,14 @@ the descriptor), so a click that renames its button still reads `Clicked  button
 - Selectors match in the document first, then in the page's open shadow roots, never in the widget's own
   (`snapshot.ts:selectDeep`).
 - The React devtools hook is installed by the plugin's prelude, before the host framework runs: the engine definition's
-  `prelude` (`prelude.ts:pagePrelude`) returns bippy's `install-hook-only` bundle, read from its built output at build
-  time into `src/.generated/react-hook.ts` (`scripts/build-prelude.ts`), and `@conciv/unplugin` concatenates it into the
-  page's first script. The browser part reads the hook that text installed (`react.ts:getRDTHook`); the react-grab
-  adapter is created once and reused (`grab.ts:getReactGrabAdapter`).
+  `prelude` (`prelude.ts:pagePrelude`) returns bippy's `install-hook-only` bundle as text, and `@conciv/unplugin`
+  concatenates it into the page's first script. The text is the real built file, not a copy: `tsdown.config.ts` brings
+  `bippy/dist/install-hook-only.iife.js` in with `loader: {'.js': 'text'}` and `deps.alwaysBundle` pinned to that one
+  specifier, so rolldown reads the file and the import yields a string (`bippy-text.d.ts` declares it). That loader
+  turns **any** `.js` this config actually loads into text, which today is only that file, because `unbundle: true`
+  leaves every other dependency external — widening `deps.alwaysBundle` here would text-ify whatever it admits. The
+  browser part reads the hook that text installed (`react.ts:getRDTHook`); the react-grab adapter is created once and
+  reused (`grab.ts:getReactGrabAdapter`).
 - The package never imports `@conciv/backend-defaults`: the engine reaches the plugin only through the plugin API.
 - A grab snapshot is drawn in an iframe with an empty `sandbox` and the CSP `default-src 'none'; img-src data:;
   style-src 'unsafe-inline' data:; font-src data:`, and only CSS values matching `/^[\w\s%.,()/#-]+$/` are

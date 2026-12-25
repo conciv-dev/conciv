@@ -1,5 +1,5 @@
 import type {Plugin} from '@conciv/backend-plugin-api/effect/plugin'
-import reactHookSource from './.generated/react-hook.js'
+import reactHookSource from 'bippy/dist/install-hook-only.iife.js'
 
 export const pagePrelude: Pick<Plugin, 'id' | 'enforce' | 'prelude'> = {
   id: 'conciv.page',
