@@ -447,6 +447,21 @@ that leaves a blank widget and an unhandled rejection, the draft sweep and the d
 after unmount, the queued draft save that never settles, the in-flight route load that outlives the router
 view, and a throwing cleanup stranding the earlier cleanups of its own keyed run.
 
+**A defect found while refuting one of those items, and bigger than the item was:** `crypto.randomUUID()`
+exists only in a secure context, so on a page served over plain http on a LAN address — a developer opening
+their dev server from a phone — every call throws. `createBrowserTabId` is
+`BrowserTabId.parse(\`tab_${crypto.randomUUID()}\`)` (`packages/types/src/chat-types.ts:93-95`), which is also
+the non-persisting fallback tab, so the fallback fails for the same reason as the thing it replaces; the claim's
+`make-uuid` effect (`tab-claim.ts:73`), the no-claim path (`browser-tab-provider.tsx:44`) and the generated
+widget id (`packages/app/src/mount.ts:54`) all call it before anything renders. Measured with the call replaced
+by a throwing function: the widget never shows a launcher, leaves its `[data-conciv-root]`child on the host
+element, and the failure escapes as an unhandled rejection that reaches nobody — no`widget.MOUNT_FAILED`, no
+setup error, no log line. The audit's suggested remedy (an error branch on the provider's resource) cannot help,
+because its fallback makes the same call. The fix is one function: build the uuid from `crypto.getRandomValues`,
+which exists in every context. That is `@conciv/types`, published, and a behaviour change rather than a teardown
+fix, so it is not in this branch. **Linear refused the issue for it (the workspace is at its free issue limit),
+so this paragraph is the only record of it.**
+
 Confirmed but outside this spec's subject, to be filed rather than fixed here: `id: null` is accepted and
 treated as a named widget with a per-mount random id (`mount.ts:54` uses `??`, `mount-impl.tsx:83` keys off
 `=== undefined`), an explicit `apiBase: ''` with a plugin enters servers mode (`mount-impl.tsx:56` uses a
