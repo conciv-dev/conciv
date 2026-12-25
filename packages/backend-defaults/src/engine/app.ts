@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {Hono, type MiddlewareHandler} from 'hono'
 import {z} from 'zod'
 import {LogsQueryInput} from '@conciv/protocol'
-import {parseInput} from './runtime/plugin-sessions.js'
+import {parseInput} from '../util/parse-input.js'
 import {upgradeWebSocket, type ServeFetch} from '@conciv/serve'
 import {HTTPException} from 'hono/http-exception'
 import {type HarnessAdapter, resolveHarnessModels} from '@conciv/harness'
@@ -758,51 +758,40 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       current.settled(sessionId).pipe(Effect.andThen(current.wake(sessionId)), Effect.forkIn(pluginHost.scope)),
     )
   }
-  const refusedPage = (error: unknown): unknown =>
-    EvlogError.isEvlogError(error) && error.fix !== undefined
-      ? new EvlogError({code: error.code, message: `${error.message} ${error.fix}`})
-      : error
+  const refusedPage = (error: EvlogError) =>
+    error.fix === undefined ? error : new EvlogError({code: error.code, message: `${error.message} ${error.fix}`})
   const assertPanelPage = Effect.gen(function* () {
     const tabs = yield* Tab.Service
     const facts = yield* Tab.Facts
     return yield* Tab.assertPageOpen({tabs, facts})
   })
   const makeToolCtx = (sessionId: SessionId): ConcivToolContext => ({
-    askUi: async () => {
-      const page = await pluginHost.runUnitExit('tabs.list', assertPanelPage)
-      if (Exit.isFailure(page)) throw refusedPage(Cause.squash(page.cause))
-      return runtime.forSession(sessionId).asks.ui()
-    },
-    setLogLevel: async (input) => {
-      if (exposesPageData(input)) {
-        const answer = await askPermission(
-          sessionId,
-          {
+    askUi: () =>
+      assertPanelPage.pipe(
+        Effect.provide(pluginContext),
+        Effect.mapError(refusedPage),
+        Effect.flatMap(() => runtime.forSession(sessionId).asks.ui()),
+      ),
+    setLogLevel: (input) =>
+      Effect.gen(function* () {
+        if (exposesPageData(input)) {
+          const answer = yield* askForHarness(sessionId, {
             action: 'settings.set',
             resources: ['global'],
             metadata: {namespace: 'conciv', key: 'logLevel', value: input.level},
-          },
-          engineLife.signal,
-        )
-        if (!answer.allowed) return {refused: answer.message}
-      }
-      return await earlyRuntime.runUnit(
-        'settings.write',
-        settings.file('global', 'conciv').pipe(
-          Effect.flatMap((file) => file.set('logLevel', input.level)),
-          Effect.andThen(settings.effectiveLogs(opts.cfg.logs)),
-        ),
-      )
-    },
+          }).pipe(Effect.provide(pluginContext))
+          if (!answer.allowed) return {refused: answer.message}
+        }
+        const file = yield* settings.file('global', 'conciv')
+        yield* file.set('logLevel', input.level)
+        return yield* settings.effectiveLogs(opts.cfg.logs)
+      }),
     queryLogs: (input) =>
-      pluginHost.runUnit(
-        'logs.query',
-        Effect.gen(function* () {
-          const parsed = yield* parseInput(LogsQueryInput, input)
-          const found = yield* LogStore.queryStored(yield* LogStore.Service, yield* LogSettings.Service, parsed)
-          return {level: found.level, events: found.events}
-        }),
-      ),
+      Effect.gen(function* () {
+        const parsed = yield* parseInput(LogsQueryInput, input)
+        const found = yield* LogStore.queryStored(yield* LogStore.Service, yield* LogSettings.Service, parsed)
+        return {level: found.level, events: found.events}
+      }).pipe(Effect.provide(pluginContext)),
   })
 
   const inspectable = await earlyRuntime.startOutsideUnits(settings.inspectable).catch(failedStart([closeSettings]))
@@ -896,15 +885,14 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       capabilities,
       yield* currentToolDomain(sessionId).pipe(Effect.provide(pluginContext)),
       () => currentToolDomain(sessionId),
-      (effect, signal) => pluginHost.runUnitExit('tool.call', effect, {signal}),
+      (effect) => Effect.provide(effect, pluginContext),
       reportToolCollision,
     )
   })
 
   const offeredCapabilities = (sessionId: SessionId): CodeCapability[] =>
     assistCapabilities(concivSandboxTools(makeToolCtx(sessionId)))
-  const codeModeCapabilities = (sessionId: SessionId): Promise<CodeCapability[]> =>
-    pluginHost.runInCurrentUnit(withPluginTools(sessionId, offeredCapabilities(sessionId)))
+  const codeModeCapabilities = (sessionId: SessionId) => withPluginTools(sessionId, offeredCapabilities(sessionId))
   const sessionTools = Effect.fn('core.sessions.tools')(function* (
     sessionId: SessionId,
   ): Effect.fn.Return<ChatTool[], EvlogError> {
@@ -1071,20 +1059,21 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const tabRowDeps: TabRowDeps = {
     chat: chatDeps,
     project,
-    pluginHost,
     unauthorized: trust.unauthorized.list,
-    address: () => pluginHost.runUnit('tabs.list', devServerAddress(opts.devServer)),
+    address: devServerAddress(opts.devServer),
   }
   const mcp: McpVars['mcp'] = {
     codeRunner: (sessionId, publish, caller) => plane.codeRunner(sessionId, publish, caller),
     driving: (sessionId) => plane.driving(sessionId),
-    catalog: () => engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}),
+    catalog: engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}).pipe(
+      Effect.provide(pluginContext),
+    ),
     unavailable: reportUnavailable,
     forSession: (sessionId) => runtime.forSession(sessionId),
     agentSession: (ref) => ensureAgentRow(rows, ref).pipe(Effect.map((row) => row.id)),
     anonymousSession: () => anonymousExternalRow(rows),
     engine: {harnessKind: rows.harnessKind, cwd: rows.cwd},
-    tabRows: (only) => readTabRows(tabRowDeps, only),
+    tabRows: (only) => readTabRows(tabRowDeps, only).pipe(Effect.provide(pluginContext)),
     tabOpen: (tabId) =>
       Tab.Service.use((tabs) => tabs.byId(tabId)).pipe(
         Effect.as(true),

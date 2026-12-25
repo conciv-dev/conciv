@@ -13,7 +13,7 @@ export type SessionStream = {
 }
 
 export type SessionAsks = {
-  ui: () => Promise<UiAnswer>
+  ui: () => Effect.Effect<UiAnswer>
 }
 
 export type SessionHistory = {

@@ -26,8 +26,8 @@ export type ChatPlane = {
   recordRunError: (_: SessionId, _: string, _: string) => Promise<void>;
   running: () => Effect.Effect<ReadonlySet<string>, EvlogError>;
   answerUi: (_: SessionId, _: string, _: unknown) => boolean;
-  askUi: (_: SessionId) => Promise<UiAnswer>;
-  codeRunner: (_: SessionId, _: (_: ChatEvent) => void, _: Caller) => Promise<CodeRunner | null>;
+  askUi: (_: SessionId) => Effect.Effect<UiAnswer>;
+  codeRunner: (_: SessionId, _: (_: ChatEvent) => void, _: Caller) => Effect.Effect<CodeRunner | null, EvlogError>;
   wake: (_: SessionId) => Effect.Effect<void>;
   catchUp: (_: SessionId) => Effect.Effect<ChatEvent[]>;
 };
@@ -42,7 +42,7 @@ export type CodeSandbox = {
     description: string;
   }[];
   inventory: Inventory;
-  run: (_: string, _: ProgramSink, _?: AbortSignal) => Promise<unknown>;
+  run: (_: string, _: ProgramSink, _?: AbortSignal) => Effect.Effect<unknown, EvlogError>;
   discover: {
     description: string;
     run: (_: string[]) => Promise<unknown>;
@@ -53,7 +53,7 @@ export type CodeTool = {
   name: string;
   description: string;
   inputSchema: CodeCapability['inputSchema'];
-  run: (_: unknown, _: string, _?: AbortSignal) => Promise<unknown>;
+  run: (_: unknown, _: string, _?: AbortSignal) => Effect.Effect<unknown, EvlogError>;
 };
 // #endregion
 

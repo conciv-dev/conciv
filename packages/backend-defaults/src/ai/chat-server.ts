@@ -305,7 +305,7 @@ export type ChatThread = {
 export type CodeDiscovery = {description: string; run: (toolNames: string[]) => Promise<unknown>}
 
 export type CodeRunner = {
-  run: (code: string, emit: CustomEventSink, signal?: AbortSignal) => Promise<unknown>
+  run: (code: string, emit: CustomEventSink, signal?: AbortSignal) => Effect.Effect<unknown, EvlogError>
   discover: CodeDiscovery | null
 }
 
@@ -1191,15 +1191,16 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
         ids: config.ids,
       })
       if (coded === null) return null
-      const execute = coded.execute.execute
-      if (!execute) return null
       return {
-        run: async (code, emit, signal) => {
-          const result: unknown = await execute({typescriptCode: code}, {emitCustomEvent: emit, abortSignal: signal})
-          const refusal = readSecretRefusal(result)
-          if (refusal !== null) throw aiErrors.SECRET_REFUSED({message: refusal})
-          return result
-        },
+        run: (code, emit, signal) =>
+          coded.runProgram({typescriptCode: code}, {emitCustomEvent: emit, abortSignal: signal}).pipe(
+            Effect.flatMap((result) => {
+              const refusal = readSecretRefusal(result)
+              return refusal === null
+                ? Effect.succeed(result)
+                : Effect.fail(aiErrors.SECRET_REFUSED({message: refusal}))
+            }),
+          ),
         discover: buildDiscovery(coded.discover),
       }
     },

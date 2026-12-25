@@ -5,16 +5,15 @@ import type {BrowserTabList, ListedServer} from '@conciv/protocol/schema/browser
 import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {aiErrors} from '@conciv/errors'
 import {readProject, type ProjectDeps} from '../lib/project.js'
-import type {ChatContext, PluginHost} from './rpc/mount.js'
+import type {ChatContext} from './rpc/mount.js'
 import {rpcSessionMeta} from './rpc/sessions.js'
 import type {UnauthorizedPage} from '../engine-login.js'
 
 export type TabRowDeps = {
   chat: ChatContext
   project: ProjectDeps
-  pluginHost: PluginHost
   unauthorized: () => UnauthorizedPage[]
-  address: () => Promise<string | null>
+  address: Effect.Effect<string | null>
 }
 
 type Place = {project: Project; address: string | null}
@@ -56,35 +55,26 @@ export type TabRow = UnauthorizedRow | PageRow | SessionRow
 
 export type TabRowsAnswer = {tabs: TabRow[]; server: ListedServer}
 
-function openTabs(deps: TabRowDeps): Promise<BrowserTabList> {
-  return deps.pluginHost.runUnit(
-    'tabs.list',
-    Tab.Service.use((tabs) => tabs.list()),
-  )
-}
-
-export async function readTabRows(
+export const readTabRows = Effect.fn('Tab.readRows')(function* (
   deps: TabRowDeps,
   only: {tab?: BrowserTabId; session?: SessionId},
-): Promise<TabRowsAnswer> {
+) {
   const {tab, session} = only
   const everything = tab === undefined && session === undefined
   const unauthorized = everything ? deps.unauthorized() : []
+  const tabs = yield* Tab.Service
   const pages = everything
-    ? (await openTabs(deps)).tabs
+    ? (yield* tabs.list()).tabs
     : tab === undefined
       ? []
-      : await deps.pluginHost.runUnit(
-          'tabs.list',
-          Tab.Service.use((tabs) => tabs.byId(tab)).pipe(
-            Effect.map((open) => [open]),
-            Effect.catch(() => Effect.succeed([])),
-          ),
+      : yield* tabs.byId(tab).pipe(
+          Effect.map((open) => [open]),
+          Effect.catch(() => Effect.succeed([])),
         )
-  const project = await deps.pluginHost.runInCurrentUnit(readProject(deps.project))
-  const place: Place = {project, address: await deps.address()}
+  const project = yield* readProject(deps.project)
+  const place: Place = {project, address: yield* deps.address}
   const server = listedServer(place, {pages: pages.length, unauthorized: unauthorized.length})
-  const sessions = session === undefined ? [] : await sessionRow({deps, place, sessionId: session})
+  const sessions = session === undefined ? [] : yield* sessionRow({deps, place, sessionId: session})
   if (sessions.length === 0 && unauthorized.length === 0 && pages.length === 0) return {tabs: [], server}
   return {
     tabs: [
@@ -98,7 +88,7 @@ export async function readTabRows(
     ],
     server,
   }
-}
+})
 
 function listedServer(place: Place, held: {pages: number; unauthorized: number}): ListedServer {
   const {project, address} = place
@@ -136,9 +126,13 @@ function openPageRow(place: Place, tab: BrowserTabList['tabs'][number]): PageRow
   }
 }
 
-async function sessionRow(asked: {deps: TabRowDeps; place: Place; sessionId: SessionId}): Promise<SessionRow[]> {
+const sessionRow = Effect.fn('Tab.sessionRow')(function* (asked: {
+  deps: TabRowDeps
+  place: Place
+  sessionId: SessionId
+}) {
   const {deps, place, sessionId} = asked
-  const meta = await deps.pluginHost.runInCurrentUnit(rpcSessionMeta(deps.chat, sessionId))
+  const meta = yield* rpcSessionMeta(deps.chat, sessionId)
   if (meta === null || meta.hidden) return []
   return [
     {
@@ -151,4 +145,4 @@ async function sessionRow(asked: {deps: TabRowDeps; place: Place; sessionId: Ses
       ...(place.project.instructions === null ? {} : {instructions: place.project.instructions}),
     },
   ]
-}
+})

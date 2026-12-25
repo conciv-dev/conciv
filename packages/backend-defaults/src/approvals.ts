@@ -20,6 +20,7 @@ type UiThread = {calls: string[]; waiters: UiWaiter[]; answers: Map<string, UiAn
 export type UiChannel = {
   noteToolCall: (threadId: string, toolCallId: string, toolName: string) => void
   answer: (threadId: string, toolCallId: string, value: unknown) => boolean
+  wait: (threadId: string) => Effect.Effect<UiAnswer>
   ask: (threadId: string) => Promise<UiAnswer>
 }
 
@@ -91,6 +92,7 @@ export function createUiChannel({
       Deferred.doneUnsafe(slot, Effect.succeed(value))
       return true
     },
+    wait: ask,
     ask: (threadId) => runtime.runUnit('approvals.wait', ask(threadId)),
   }
 }

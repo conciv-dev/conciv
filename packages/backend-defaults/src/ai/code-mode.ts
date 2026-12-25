@@ -135,7 +135,14 @@ function isServerTool(tool: ChatTool): tool is CodeModeTool {
   return '__toolSide' in tool && tool.__toolSide === 'server'
 }
 
-export type CodeModeTools = {tools: ChatTool[]; preface: string; execute: ChatTool; discover: ChatTool | null}
+type RunProgram = (args: unknown, context?: ToolContext) => Effect.Effect<unknown, EvlogError>
+export type CodeModeTools = {
+  runProgram: RunProgram
+  tools: ChatTool[]
+  preface: string
+  execute: ChatTool
+  discover: ChatTool | null
+}
 
 const SANDBOX_PREFACE = `## Code Execution Tool
 
@@ -218,7 +225,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function asJob(tool: ChatTool, job: CodeModeJobBinding | null): ChatTool {
+function asJob(tool: ChatTool, job: CodeModeJobBinding | null, runProgram: RunProgram): ChatTool {
   const execute = tool.execute
   if (!execute || job === null) return tool
   return {
@@ -229,7 +236,7 @@ function asJob(tool: ChatTool, job: CodeModeJobBinding | null): ChatTool {
         caller: {origin: 'chat', client: null, clientSession: null, browserTabId: job.browserTabId},
         callId: readCallId(context),
         signal: context?.abortSignal,
-        run: (signal, report) => execute(args, reporting(context, signal, report)),
+        run: (signal, report) => runProgram(args, reporting(context, signal, report)),
         outcome: executeOutcome,
         handedOff: (id) => ({success: true, result: handedOffReply(id), logs: []}),
         stopped: () => ({success: false, error: {message: aiErrors.TOOL_STOPPED({name: tool.name}).message}, logs: []}),
@@ -503,13 +510,14 @@ export function codeModeTools({
     outputSchema: ExecuteResultSchema,
     execute: (args: unknown, context?: ToolContext) => driver.runtime.runInCurrentUnit(runProgram(args, context)),
   }
-  const execute = withResult(asJob(program, job), shapeResult)
+  const execute = withResult(asJob(program, job, runProgram), shapeResult)
   const discover =
     codeMode.discoveryTool === null ? null : {...codeMode.discoveryTool, description: DISCOVER_DESCRIPTION}
   const wait = job === null ? [] : [withResult(waitJobsTool(job), shapeResult)]
   return {
     tools: [...(discover === null ? [execute] : [execute, discover]), ...wait],
     preface: SANDBOX_PREFACE,
+    runProgram,
     execute,
     discover,
   }

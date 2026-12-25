@@ -1,6 +1,6 @@
 import {Script} from 'node:vm'
 import {z} from 'zod'
-import {Cause, Effect, Exit, Option, Result, Schema} from 'effect'
+import {Cause, Effect, Option, Result, Schema} from 'effect'
 import type {UnitRuntime} from '@internal/log/server'
 import {partition} from 'es-toolkit'
 import type {Maker} from '@conciv/protocol/schema/identifier'
@@ -31,7 +31,7 @@ export type CodeCapability = {
   errors: {code: string; message: string}[]
   inputSchema: SchemaInput
   outputSchema?: SchemaInput
-  execute: (input: unknown, request: ToolRequest) => Promise<CapabilityResult>
+  execute: (input: unknown, request: ToolRequest) => Effect.Effect<CapabilityResult, EvlogError>
   unavailable?: EvlogError
 }
 
@@ -55,11 +55,11 @@ export function assistCapabilities(tools: ConcivServerTool[]): CodeCapability[] 
     description: tool.description,
     errors: [],
     inputSchema: tool.inputSchema,
-    execute: async (input) => ({value: await tool.execute(input), files: [], text: []}),
+    execute: (input) => tool.execute(input).pipe(Effect.map((value) => ({value, files: [], text: []}))),
   }))
 }
 
-type EffectRun<R> = <A, E>(effect: Effect.Effect<A, E, R>, signal: AbortSignal | undefined) => Promise<Exit.Exit<A, E>>
+type EffectRun<R> = <A, E>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E>
 
 type CurrentDomain<R> = (browserTabId: BrowserTabId | null) => Effect.Effect<ToolDomain, never, R>
 
@@ -122,19 +122,23 @@ function refusal(name: string, cause: Cause.Cause<Tool.Error>): unknown {
   return Cause.squash(cause)
 }
 
-async function runTool<R>(
-  name: string,
-  run: EffectRun<R>,
-  effect: Effect.Effect<Tool.NormalizedResult, Tool.Error, R>,
-  signal: AbortSignal | undefined,
-): Promise<CapabilityResult> {
-  const exit = await run(effect, signal)
-  if (Exit.isFailure(exit)) throw refusal(name, exit.cause)
-  return {
-    value: resultValue(exit.value),
-    files: outputFiles(exit.value.content),
-    text: outputNotes(exit.value),
-  }
+function runTool<R>(name: string, run: EffectRun<R>, effect: Effect.Effect<Tool.NormalizedResult, Tool.Error, R>) {
+  return run(effect).pipe(
+    Effect.map((result) => ({
+      value: resultValue(result),
+      files: outputFiles(result.content),
+      text: outputNotes(result),
+    })),
+    Effect.catchCause((cause) => {
+      if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt
+      const error = refusal(name, cause)
+      return Effect.fail(
+        EvlogError.isEvlogError(error)
+          ? error
+          : aiErrors.TOOL_FAILED({message: failureText(error), ...causeFrom(error)}),
+      )
+    }),
+  )
 }
 
 function outputFiles(content: Tool.NormalizedResult['content']): ChatContentPart[] {
@@ -213,7 +217,6 @@ function codeModeCapabilities<R>(
           name,
           run,
           Effect.flatMap(current(request.browserTabId), (domain) => currentExecute(domain, name, input, request)),
-          request.signal,
         ),
     }
   })
@@ -242,7 +245,6 @@ function directCapabilities<R>(
         Effect.flatMap(current(request.browserTabId), (domain) =>
           domain.snapshot.execute(directCall(definition.name, input, toolContext(request, domain))),
         ),
-        request.signal,
       ),
   }))
 }
@@ -414,7 +416,7 @@ export type ChatToolSet = {
   directed: CodeCapability[]
 }
 
-function chatTool(capability: CodeCapability, request: ToolRequest, lazy: boolean): ChatTool {
+function chatTool(capability: CodeCapability, request: ToolRequest, lazy: boolean, runner: SearchRunner): ChatTool {
   return defineTool({
     name: capability.name,
     description: capability.description,
@@ -425,11 +427,15 @@ function chatTool(capability: CodeCapability, request: ToolRequest, lazy: boolea
     try {
       const toolCallId = context?.toolCallId
       const signal = context?.abortSignal
-      const {value, files, text} = await capability.execute(args, {
-        ...request,
-        ...(toolCallId === undefined ? {} : {toolCallId}),
-        ...(signal === undefined ? {} : {signal}),
-      })
+      const {value, files, text} = await runner.runUnit(
+        'tool.call',
+        capability.execute(args, {
+          ...request,
+          ...(toolCallId === undefined ? {} : {toolCallId}),
+          ...(signal === undefined ? {} : {signal}),
+        }),
+        {signal},
+      )
       if (!lazy) return cappedValue(directValue(value, files, text))
       context?.getOptional?.(CodeFilesCapability)?.(files, text)
       return value
@@ -439,7 +445,7 @@ function chatTool(capability: CodeCapability, request: ToolRequest, lazy: boolea
   })
 }
 
-function directValue(value: unknown, files: ChatContentPart[], text: string[]): unknown {
+export function directValue(value: unknown, files: ChatContentPart[], text: string[]): unknown {
   if (files.length === 0 && text.length === 0) return value
   return [...valueParts(value), ...text.map((content): ChatContentPart => ({type: 'text', content})), ...files]
 }
@@ -503,7 +509,7 @@ function rejectedCapability({name, error}: UnavailableTool): CodeCapability {
     description: error.message,
     errors: [],
     inputSchema: {type: 'object', properties: {}},
-    execute: () => Promise.reject(error),
+    execute: () => Effect.fail(error),
     unavailable: error,
   }
 }
@@ -541,11 +547,11 @@ export function chatToolSet(
   return {
     unavailable,
     refusing: codeMode
-      ? bindableTools(unavailable).map((tool) => chatTool(rejectedCapability(tool), request, true))
+      ? bindableTools(unavailable).map((tool) => chatTool(rejectedCapability(tool), request, true, runner))
       : [],
     ...(codeMode ? sandboxDiscovery(sandboxed, runner) : {inventory: undefined, search: null}),
-    codeMode: sandboxed.map((capability) => chatTool(capability, request, true)),
-    direct: directed.map((capability) => chatTool(capability, request, false)),
+    codeMode: sandboxed.map((capability) => chatTool(capability, request, true, runner)),
+    direct: directed.map((capability) => chatTool(capability, request, false, runner)),
     directed,
   }
 }

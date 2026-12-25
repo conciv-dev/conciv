@@ -12,15 +12,7 @@ import {
   type CodeModeProgram,
 } from '@conciv/types/chat-event-types'
 import {type ChatMessage, type ModelMessage} from '@conciv/types/chat-message-types'
-import {
-  createChatServer,
-  drizzleChatStores,
-  inSpan,
-  type Tracer,
-  type ChatJoin,
-  type ChatSend,
-  type CodeDriver,
-} from './ai.js'
+import {createChatServer, drizzleChatStores, type Tracer, type ChatJoin, type ChatSend, type CodeDriver} from './ai.js'
 import {cappedValue, type ChatHistoryWindow, type ChatHydration} from '@conciv/protocol'
 import {chatRuns} from './db/run-schema.js'
 import {markers} from './db/schema.js'
@@ -32,8 +24,8 @@ import {createUiChannel} from './approvals.js'
 import {MarkerId} from './marker-id.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {RunId} from './run-id.js'
-import {chatToolSet, type CodeCapability, type UnavailableTool} from './code-mode.js'
-import type {ChatTool} from '@conciv/types/chat-tool-types'
+import {chatToolSet, directValue, type CodeCapability, type UnavailableTool} from './code-mode.js'
+import type {ToolRequest} from '@conciv/types/tool-call-types'
 import type * as CodeModeCatalog from './core/codemode/catalog.js'
 import {clearThread, runningThreadIds} from './stores.js'
 import {createTranscriptImporter, messageHarnesses, normalizedMessages, toolNameNormalizer} from './transcript.js'
@@ -82,13 +74,13 @@ export type CodeTool = {
   name: string
   description: string
   inputSchema: CodeCapability['inputSchema']
-  run: (input: unknown, parentToolCallId: string, signal?: AbortSignal) => Promise<unknown>
+  run: (input: unknown, parentToolCallId: string, signal?: AbortSignal) => Effect.Effect<unknown, EvlogError>
 }
 
 export type CodeSandbox = {
   capabilities: {name: string; description: string}[]
   inventory: CodeModeCatalog.Inventory
-  run: (code: string, report: ProgramSink, signal?: AbortSignal) => Promise<unknown>
+  run: (code: string, report: ProgramSink, signal?: AbortSignal) => Effect.Effect<unknown, EvlogError>
   discover: {description: string; run: (toolNames: string[]) => Promise<unknown>} | null
   declaredCodes: ReadonlySet<string>
 }
@@ -120,8 +112,12 @@ export type ChatPlane = {
   recordRunError: (sessionId: SessionId, runId: string, message: string) => Promise<void>
   running: () => Effect.Effect<ReadonlySet<string>, EvlogError>
   answerUi: (sessionId: SessionId, toolCallId: string, value: unknown) => boolean
-  askUi: (sessionId: SessionId) => Promise<UiAnswer>
-  codeRunner: (sessionId: SessionId, publish: (chunk: ChatEvent) => void, caller: Caller) => Promise<CodeRunner | null>
+  askUi: (sessionId: SessionId) => Effect.Effect<UiAnswer>
+  codeRunner: (
+    sessionId: SessionId,
+    publish: (chunk: ChatEvent) => void,
+    caller: Caller,
+  ) => Effect.Effect<CodeRunner | null, EvlogError>
   wake: (sessionId: SessionId) => Effect.Effect<void>
   catchUp: (sessionId: SessionId) => Effect.Effect<ChatEvent[]>
 }
@@ -303,13 +299,14 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       .pipe(Effect.mapError((cause) => engineErrors.COMPACTION_FAILED(causeFrom(cause))))
   }, Effect.uninterruptible)
 
-  const buildCodeRunner = async (
+  const buildCodeRunner = Effect.fn('ChatPlane.codeRunner')(function* (
     sessionId: SessionId,
     publish: (chunk: ChatEvent) => void,
     caller: Caller,
-  ): Promise<CodeRunner | null> => {
-    const model = (await deps.runtime.runInCurrentUnit(deps.sessions.row(sessionId)))?.model ?? null
-    const capabilities = await deps.capabilities(sessionId)
+  ): Effect.fn.Return<CodeRunner | null, EvlogError> {
+    yield* Effect.annotateCurrentSpan({'conciv.session.id': sessionId})
+    const model = (yield* deps.sessions.row(sessionId))?.model ?? null
+    const capabilities = yield* deps.capabilities(sessionId)
     const toolSet = chatToolSet(
       capabilities,
       {sessionId, agentId: sessionId, model, ...caller},
@@ -320,7 +317,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     if (runner === null && toolSet.direct.length === 0 && toolSet.unavailable.length === 0) return null
     const emit = (name: string, value: Record<string, unknown>) =>
       publish({type: ChatEventType.CUSTOM, name, value, timestamp: Date.now()})
-    const direct = codeTools(toolSet.direct, toolSet.directed, emit)
+    const direct = codeTools(toolSet.directed, {sessionId, agentId: sessionId, model, ...caller})
     const inventory = toolSet.inventory
     if (runner === null || inventory === undefined) return {code: null, direct, unavailable: toolSet.unavailable}
     return {
@@ -341,7 +338,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       direct,
       unavailable: toolSet.unavailable,
     }
-  }
+  })
 
   return {
     send,
@@ -377,7 +374,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     },
     running: () => runningThreadIds(deps.store),
     answerUi: (sessionId, toolCallId, value) => ui.answer(sessionId, toolCallId, value),
-    askUi: (sessionId) => ui.ask(sessionId),
+    askUi: (sessionId) => ui.wait(sessionId),
     catchUp: Effect.fn('ChatPlane.catchUp')(function* (sessionId: SessionId) {
       const active = yield* Effect.result(stores.runs.activeRun(sessionId))
       if (Result.isFailure(active)) {
@@ -387,10 +384,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       return active.success === null ? [] : [sessionRunEvent.create({runId: active.success.runId})]
     }),
     wake,
-    codeRunner: (sessionId, publish, caller) =>
-      inSpan(deps.tracer, 'ChatPlane.codeRunner', {'conciv.session.id': sessionId}, () =>
-        buildCodeRunner(sessionId, publish, caller),
-      ),
+    codeRunner: buildCodeRunner,
   }
 }
 
@@ -398,27 +392,16 @@ function deliveredIds(messages: readonly ModelMessage[]): string[] {
   return messages.flatMap((message) => (message.id === undefined ? [] : [message.id]))
 }
 
-type Emitter = (name: string, value: Record<string, unknown>) => void
-
-function codeTools(tools: readonly ChatTool[], capabilities: readonly CodeCapability[], emitter: Emitter): CodeTool[] {
-  return tools.flatMap((tool): CodeTool[] => {
-    const execute = tool.execute
-    const capability = capabilities.find((entry) => entry.name === tool.name)
-    if (!execute || capability === undefined) return []
-    return [
-      {
-        name: tool.name,
-        description: tool.description,
-        inputSchema: capability.inputSchema,
-        run: async (input, parentToolCallId, signal) =>
-          execute(input, {
-            toolCallId: parentToolCallId,
-            emitCustomEvent: emitter,
-            abortSignal: signal,
-          }),
-      },
-    ]
-  })
+function codeTools(capabilities: readonly CodeCapability[], request: ToolRequest): CodeTool[] {
+  return capabilities.map((capability) => ({
+    name: capability.name,
+    description: capability.description,
+    inputSchema: capability.inputSchema,
+    run: (input, toolCallId, signal) =>
+      capability
+        .execute(input, {...request, toolCallId, signal})
+        .pipe(Effect.map(({value, files, text}) => cappedValue(directValue(value, files, text)))),
+  }))
 }
 export * as ConfigAgentPlugin from './core/config/plugin/agent.js'
 export * as SkillInstructions from './core/skill/instructions.js'

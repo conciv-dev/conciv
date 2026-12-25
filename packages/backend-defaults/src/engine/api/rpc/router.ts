@@ -499,7 +499,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
                   widget,
                   caller,
                 })
-              : Effect.tryPromise({try: () => assist.execute(input.input), catch: (error) => error})
+              : assist.execute(input.input)
           return yield* admitOutsideCall(deps, {
             context,
             session: context.session,

@@ -110,18 +110,26 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
   }).server(async (args) => {
     const refusal = await deps.runtime.runInCurrentUnit(admitCaller(deps, request))
     if (refusal !== null) return refusedReply(refusal)
-    const {tabs, server} = await deps.tabRows(args)
+    const {tabs, server} = await deps.runtime.runInCurrentUnit(deps.tabRows(args))
     return {content: [{type: 'text', text: safeStringify({tabs, server})}], structuredContent: {tabs, server}}
   })
 }
 
-async function engineTools(deps: CallDeps, call: {catalog: ToolCatalog; request: CallRequest}) {
+const engineTools = Effect.fn('core.mcp.tools')(function* (
+  deps: CallDeps,
+  call: {catalog: ToolCatalog; request: CallRequest},
+) {
   const {catalog, request} = call
   const inSession: InSession = (named, kind, run) =>
-    admit(deps, {request, target: named, kind})
-      .then(async (admitted) =>
-        typeof admitted === 'string' ? refusedReply(admitted) : run(await openCodeSession(deps, {admitted, request})),
+    deps.runtime
+      .runInCurrentUnit(
+        Effect.gen(function* () {
+          const admitted = yield* admit(deps, {request, target: named, kind})
+          return typeof admitted === 'string' ? admitted : yield* openCodeSession(deps, {admitted, request})
+        }),
+        {signal: request.signal},
       )
+      .then((session) => (typeof session === 'string' ? refusedReply(session) : run(session)))
       .catch((error: unknown) => {
         deps.runtime.logInUnit('mcp.request', Log.warn('[mcp] a tool call failed outside its tool', {cause: error}))
         return failedReply(error)
@@ -146,14 +154,14 @@ async function engineTools(deps: CallDeps, call: {catalog: ToolCatalog; request:
         error: aiErrors.TOOL_SCHEMA_UNREADABLE({tool: capability.name, reason: failureText(cause)}),
       }),
     })
-  const [directTools, leftOut] = await deps.runtime.runUnit('mcp.request', Effect.partition(catalog.direct, directTool))
+  const [directTools, leftOut] = yield* Effect.partition(catalog.direct, directTool)
   const unavailable = [...catalog.unavailable, ...leftOut]
   unavailable.forEach(deps.unavailable)
   return {
     tools: [...sandboxTools(catalog, inSession), ...directTools, listTabsTool(deps, request)],
     unavailable,
   }
-}
+})
 
 const UnavailableCallSchema = z.object({
   jsonrpc: z.literal('2.0'),
@@ -201,8 +209,8 @@ async function handleMcp(deps: McpVars['mcp'], raw: Request): Promise<Response> 
     trace,
     signal: raw.signal,
   }
-  const catalog = await deps.catalog()
-  const {tools, unavailable} = await engineTools(deps, {catalog, request})
+  const catalog = await deps.runtime.runInCurrentUnit(deps.catalog)
+  const {tools, unavailable} = await deps.runtime.runInCurrentUnit(engineTools(deps, {catalog, request}))
   const refused = await unavailableCall(raw, unavailable)
   if (refused !== null) return Response.json(refused)
   const server = createMCPServer({

@@ -39,19 +39,23 @@ import {
   type ProgramSink,
 } from '../../code-mode-job.js'
 import type {callTrace, CallEnd, HubOrigin} from './call-trace.js'
-import {runOutsideCall, type OutsideCalls} from '../runtime/outside-calls.js'
+import {readHeldExit, type OutsideCalls} from '../runtime/outside-calls.js'
 import type {TabRowsAnswer} from './tab-rows.js'
 
 export type CallDeps = {
-  codeRunner: (sessionId: SessionId, publish: (chunk: ChatEvent) => void, caller: Caller) => Promise<CodeRunner | null>
-  catalog: () => Promise<ToolCatalog>
+  codeRunner: (
+    sessionId: SessionId,
+    publish: (chunk: ChatEvent) => void,
+    caller: Caller,
+  ) => Effect.Effect<CodeRunner | null, EvlogError>
+  catalog: Effect.Effect<ToolCatalog, EvlogError>
   unavailable: (tool: UnavailableTool) => void
   driving: ChatPlane['driving']
   forSession: (sessionId: SessionId) => SessionScope
   agentSession: (ref: NativeSessionRef) => Effect.Effect<SessionId, EvlogError>
   anonymousSession: () => Effect.Effect<SessionId, EvlogError>
   engine: {harnessKind: string; cwd: string}
-  tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Promise<TabRowsAnswer>
+  tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Effect.Effect<TabRowsAnswer, EvlogError>
   tabOpen: (tabId: BrowserTabId) => Effect.Effect<boolean>
   sessionExists: (sessionId: SessionId) => Effect.Effect<boolean, EvlogError>
   admitOutside: (
@@ -126,7 +130,7 @@ export type Admitted = {
   scope: SessionScope
   session: SessionId | null
   browserTabId: BrowserTabId | null
-  allow: (signal: AbortSignal) => Promise<string | null>
+  allow: Effect.Effect<string | null, EvlogError>
 }
 
 export type CodeSession = {
@@ -137,49 +141,49 @@ export type CodeSession = {
 }
 
 type CallPublisher = {
-  publish: (chunks: readonly ChatEvent[]) => Promise<void>
-  settle: () => Promise<void>
+  publish: (chunks: readonly ChatEvent[]) => Effect.Effect<void>
+  settle: () => Effect.Effect<void>
   trace: CallTrace
   run: {threadId: string; live: boolean}
   signal: AbortSignal
   stopping: () => boolean
-  runOutside: <A, E>(call: Effect.Effect<A, E>, signal: AbortSignal) => Promise<Exit.Exit<A, E>>
+  runOutside: <A, E>(call: Effect.Effect<A, E>) => Effect.Effect<Exit.Exit<A, E>>
 }
 
 type CodeExecuteError = Extract<CodeExecuteResult, {ok: false}>['error']
 
 const DECLARED_ERROR_PREFIX = /^((?:[a-z][a-z0-9-]*\.)*[A-Z][A-Z0-9_]+): /
 
-function allowed(): Promise<string | null> {
-  return Promise.resolve(null)
-}
-
 export function admitCaller(deps: CallDeps, request: CallRequest): Effect.Effect<string | null> {
   const origin = request.trace.hub
   return origin === null ? Effect.succeed(null) : deps.hubRefusal(origin.client)
 }
 
-export async function admit(deps: CallDeps, call: AdmissionAsk): Promise<Admitted | string> {
+export const admit = Effect.fn('core.mcp.admit')(function* (
+  deps: CallDeps,
+  call: AdmissionAsk,
+): Effect.fn.Return<Admitted | string, EvlogError> {
   const {request, target, kind} = call
-  const refused = await deps.runtime.runInCurrentUnit(admitCaller(deps, request))
+  const refused = yield* admitCaller(deps, request)
   if (refused !== null) return refused
   const {tab, session} = target
-  if (kind === 'act' && tab !== undefined && !(await deps.runtime.runInCurrentUnit(deps.tabOpen(tab))))
+  if (kind === 'act' && tab !== undefined && !(yield* deps.tabOpen(tab)))
     return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
   const browserTabId = tab ?? null
   const hub = request.trace.hub
-  if (hub !== null) return admitHub(deps, {caller: request.caller, client: hub.client, browserTabId, session, kind})
-  const scope = request.caller.bound ? await deps.runtime.runInCurrentUnit(request.caller.open) : null
+  if (hub !== null)
+    return yield* admitHub(deps, {caller: request.caller, client: hub.client, browserTabId, session, kind})
+  const scope = request.caller.bound ? yield* request.caller.open : null
   if (session !== undefined && session !== scope?.id) return declaredText(aiErrors.SESSION_NOT_YOURS({session}))
   return {
-    scope: scope ?? (await deps.runtime.runInCurrentUnit(request.caller.open)),
+    scope: scope ?? (yield* request.caller.open),
     session: session ?? null,
     browserTabId,
-    allow: allowed,
+    allow: Effect.succeed(null),
   }
-}
+})
 
-async function admitHub(
+const admitHub = Effect.fn('core.mcp.admitHub')(function* (
   deps: CallDeps,
   ask: {
     caller: CallerSession
@@ -188,26 +192,20 @@ async function admitHub(
     session: SessionId | undefined
     kind: CallKind
   },
-): Promise<Admitted | string> {
+): Effect.fn.Return<Admitted | string, EvlogError> {
   const {client, browserTabId, session, kind} = ask
-  if (session !== undefined && !(await deps.runtime.runInCurrentUnit(deps.sessionExists(session))))
-    return `session "${session}" does not exist`
-  const scope = session === undefined ? await deps.runtime.runInCurrentUnit(ask.caller.open) : deps.forSession(session)
-  const allow = (signal: AbortSignal) =>
-    deps.runtime.runUnit(
-      'mcp.request',
-      deps
-        .admitOutside(scope, {client, browserTabId})
-        .pipe(Effect.flatMap((refused) => (refused === null ? deps.hubRefusal(client) : Effect.succeed(refused)))),
-      {signal},
-    )
+  if (session !== undefined && !(yield* deps.sessionExists(session))) return `session "${session}" does not exist`
+  const scope = session === undefined ? yield* ask.caller.open : deps.forSession(session)
+  const allow = deps
+    .admitOutside(scope, {client, browserTabId})
+    .pipe(Effect.flatMap((refused) => (refused === null ? deps.hubRefusal(client) : Effect.succeed(refused))))
   return {
     scope,
     session: session ?? null,
     browserTabId,
-    allow: kind === 'act' ? allow : allowed,
+    allow: kind === 'act' ? allow : Effect.succeed(null),
   }
-}
+})
 
 export function failedReply(error: unknown): CodeReply {
   return {content: [{type: 'text', text: error instanceof Error ? error.message : String(error)}], isError: true}
@@ -230,14 +228,17 @@ export function refusedReply(refusal: string): CodeReply {
 }
 
 async function allowedRun(
-  call: {admitted: Admitted; signal: AbortSignal},
+  call: {admitted: Admitted; signal: AbortSignal; runtime: EngineRuntime},
   run: () => Promise<CodeReply>,
 ): Promise<CodeReply> {
-  const refused = await call.admitted.allow(call.signal)
+  const refused = await call.runtime.runUnit('mcp.request', call.admitted.allow, {signal: call.signal})
   return refused === null ? run() : refusedReply(refused)
 }
 
-export async function openCodeSession(deps: CallDeps, admission: AdmittedCall): Promise<CodeSession> {
+export const openCodeSession = Effect.fn('core.mcp.openSession')(function* (
+  deps: CallDeps,
+  admission: AdmittedCall,
+): Effect.fn.Return<CodeSession, EvlogError> {
   const {admitted, request} = admission
   const {scope, session, browserTabId} = admitted
   const hub = request.trace.hub
@@ -245,7 +246,7 @@ export async function openCodeSession(deps: CallDeps, admission: AdmittedCall): 
     hub === null
       ? {origin: 'mcp', client: null, clientSession: null, browserTabId}
       : {origin: 'hub', client: hub.client, clientSession: request.clientSession, browserTabId}
-  const run = {threadId: scope.id, live: await deps.runtime.runInCurrentUnit(scope.run.live())}
+  const run = {threadId: scope.id, live: yield* scope.run.live()}
   const mirror = request.trace.mirror(run, {
     publish: scope.stream.publish,
     record: scope.run.record,
@@ -260,22 +261,16 @@ export async function openCodeSession(deps: CallDeps, admission: AdmittedCall): 
   const emit: ProgramEmit = (program) => {
     enqueue(mirror.show([codeModeActivity.snapshot(codeModeRowId(program.job), program)]))
   }
-  const runner = await deps.codeRunner(scope.id, publish, caller)
+  const runner = yield* deps.codeRunner(scope.id, publish, caller)
   const calls: CallPublisher = {
-    publish: (chunks) => deps.runtime.runInCurrentUnit(mirror.publish(chunks)),
-    settle: () => deps.runtime.runInCurrentUnit(mirror.settle()),
+    publish: mirror.publish,
+    settle: mirror.settle,
     trace: request.trace,
     run,
     signal: request.signal,
     stopping: deps.stopping,
-    runOutside: (call, signal) =>
-      runOutsideCall(
-        deps.runtime,
-        deps.outsideCalls,
-        {sessionId: scope.id, callId: request.trace.callId, running: request.trace.running},
-        call,
-        signal,
-      ),
+    runOutside: (call) =>
+      deps.outsideCalls.run({sessionId: scope.id, callId: request.trace.callId, running: request.trace.running}, call),
   }
   const missing = (name: string): CodeReply => failedReply(aiErrors.TOOL_NOT_IN_SESSION({name, session: scope.id}))
   const sandbox = runner?.code ?? null
@@ -288,11 +283,12 @@ export async function openCodeSession(deps: CallDeps, admission: AdmittedCall): 
         caller,
         callId,
         signal: request.signal,
-        run: async (signal, report) => {
-          const refused = await admitted.allow(signal)
-          if (refused !== null) return {ok: false, error: {message: refused}, logs: [], calls: []}
-          return runExecute(sandbox, {...calls, signal, typescriptCode, report})
-        },
+        run: (signal, report) =>
+          Effect.gen(function* () {
+            const refused = yield* admitted.allow
+            if (refused !== null) return {ok: false as const, error: {message: refused}, logs: [], calls: []}
+            return yield* runExecute(sandbox, {...calls, signal, typescriptCode, report})
+          }),
         outcome: (done) => ({text: replyText(codeExecuteReply(done)), failed: !done.ok}),
         handedOff: (id) => ({ok: true, result: handedOffReply(id, session), logs: [], calls: [callId]}),
         stopped: () => ({
@@ -307,7 +303,7 @@ export async function openCodeSession(deps: CallDeps, admission: AdmittedCall): 
       return codeExecuteReply(result)
     },
     discover: (toolNames) =>
-      allowedRun({admitted, signal: request.signal}, async () => {
+      allowedRun({admitted, signal: request.signal, runtime: deps.runtime}, async () => {
         if (toolNames.length === 0 && sandbox !== null) return listedReply(sandbox)
         const discover = sandbox?.discover ?? null
         const {asked, told} = splitUnavailable(runner, toolNames)
@@ -319,19 +315,19 @@ export async function openCodeSession(deps: CallDeps, admission: AdmittedCall): 
         return {...reply, content: [...reply.content, {type: 'text', text: safeStringify({unavailable: told})}]}
       }),
     direct: (name, input) =>
-      allowedRun({admitted, signal: request.signal}, async () => {
+      allowedRun({admitted, signal: request.signal, runtime: deps.runtime}, async () => {
         const tool = runner?.direct.find((candidate) => candidate.name === name)
         const unavailable = runner?.unavailable.find((candidate) => candidate.name === name)
         if (unavailable !== undefined) return refusedReply(declaredText(unavailable.error))
         if (tool === undefined) return missing(name)
-        return runDirect(tool, {...calls, input})
+        return deps.runtime.runUnit('outside.call', runDirect(tool, {...calls, input}), {signal: request.signal})
       }),
     wait: async (jobs) => {
       const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, jobs, caller, emit), session))
       return {content: [{type: 'text', text: safeStringify(waited)}]}
     },
   }
-}
+})
 
 function replyText(reply: CodeReply): string {
   return reply.content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n')
@@ -342,13 +338,13 @@ function readCallEnd(outcome: {exit: Exit.Exit<unknown, unknown>; reply: CodeRep
   return outcome.reply.isError === true ? 'failed' : 'completed'
 }
 
-async function publishResult(
+const publishResult = Effect.fn('core.mcp.publishResult')(function* (
   calls: CallPublisher,
   outcome: {exit: Exit.Exit<unknown, unknown>; reply: CodeReply},
-): Promise<void> {
-  await calls.publish(calls.trace.result(calls.run, replyText(outcome.reply), readCallEnd(outcome)))
-  await calls.settle()
-}
+) {
+  yield* calls.publish(calls.trace.result(calls.run, replyText(outcome.reply), readCallEnd(outcome)))
+  yield* calls.settle()
+})
 
 function stoppedText(call: {name: string; stopping: () => boolean}): string {
   const name = call.name
@@ -369,37 +365,41 @@ function readExecuted(exit: Exit.Exit<unknown, unknown>, call: {stopping: () => 
   return parsed.success ? parsed.data : {success: false, error: {message: 'the sandbox returned an unreadable result'}}
 }
 
-async function runExecute(
+const runExecute = Effect.fn('core.mcp.runProgram')(function* (
   sandbox: CodeSandbox,
   call: CallPublisher & {typescriptCode: string; report: ProgramSink},
-): Promise<CodeExecuteResult> {
+): Effect.fn.Return<CodeExecuteResult, EvlogError> {
   const {typescriptCode} = call
-  await call.publish(call.trace.start(call.run, EXECUTE_TOOL_NAME, {typescriptCode}))
+  yield* call.publish(call.trace.start(call.run, EXECUTE_TOOL_NAME, {typescriptCode}))
   const children: string[] = []
   const reported: ProgramSink = (name, value) => {
     const child = codeModeCallEvent.read(name, value)
     if (child !== null) children.push(child.callId)
     return call.report(name, value)
   }
-  const exit = await call.runOutside(
-    Effect.tryPromise({
-      try: (signal) => sandbox.run(typescriptCode, reported, signal),
-      catch: (error) => error,
-    }),
-    call.signal,
+  const exit = readHeldExit(
+    yield* Effect.exit(Effect.interruptible(call.runOutside(sandbox.run(typescriptCode, reported, call.signal)))),
   )
   const typed = typedResult(readExecuted(exit, call), {declaredCodes: sandbox.declaredCodes, calls: children})
   const reply = codeExecuteReply(typed)
-  await publishResult(call, {exit, reply})
+  yield* publishResult(call, {exit, reply})
   return typed
-}
+}, Effect.uninterruptible)
 
-async function runDirect(tool: CodeTool, call: CallPublisher & {input: unknown}): Promise<CodeReply> {
+const runDirect = Effect.fn('core.mcp.runDirect')(function* (
+  tool: CodeTool,
+  call: CallPublisher & {input: unknown},
+): Effect.fn.Return<CodeReply> {
   const {input} = call
-  await call.publish(call.trace.start(call.run, tool.name, input))
-  const exit = await call.runOutside(
-    Effect.tryPromise({try: (signal) => tool.run(input, call.trace.callId, signal), catch: (error) => error}),
-    call.signal,
+  yield* call.publish(call.trace.start(call.run, tool.name, input))
+  const exit = readHeldExit(
+    yield* Effect.exit(
+      Effect.interruptible(
+        call.runOutside(
+          Effect.scoped(Effect.flatMap(Effect.abortSignal, (signal) => tool.run(input, call.trace.callId, signal))),
+        ),
+      ),
+    ),
   )
   const failure = {name: tool.name, stopping: call.stopping}
   const reply: CodeReply = Exit.isSuccess(exit)
@@ -408,9 +408,9 @@ async function runDirect(tool: CodeTool, call: CallPublisher & {input: unknown})
         content: [{type: 'text', text: cappedText(safeStringify({error: {message: readFailure(exit, failure)}}))}],
         isError: true,
       }
-  await publishResult(call, {exit, reply})
+  yield* publishResult(call, {exit, reply})
   return reply
-}
+}, Effect.uninterruptible)
 
 function decodeDeclaredCode(message: string, declaredCodes: ReadonlySet<string>): string | undefined {
   const candidate = DECLARED_ERROR_PREFIX.exec(message)?.[1]

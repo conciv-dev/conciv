@@ -86,7 +86,7 @@ export type TurnDeps = {
   systemPrompt: SystemPromptSources
   sessions: SessionPort
   toolNames: (sessionId: SessionId) => Effect.Effect<ReadonlySet<string>, EvlogError>
-  capabilities: (sessionId: SessionId) => Promise<CodeCapability[]>
+  capabilities: (sessionId: SessionId) => Effect.Effect<CodeCapability[], EvlogError>
   prompt: (event: SessionPrompt, signal: AbortSignal) => Promise<SessionPrompt>
   promptHooked: () => Promise<boolean>
   context: (name: RequestHookName, request: SessionRequest, signal: AbortSignal) => Promise<SessionRequest>
@@ -331,7 +331,7 @@ export function turnHooks(
       )
       const toolSet = async () =>
         chatToolSet(
-          await deps.capabilities(sessionId),
+          await deps.runtime.runInCurrentUnit(deps.capabilities(sessionId)),
           {
             sessionId,
             agentId: sessionId,

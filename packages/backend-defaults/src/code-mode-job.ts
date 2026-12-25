@@ -1,5 +1,5 @@
-import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
-import {EvlogError} from 'evlog'
+import {engineRuntimeErrors} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
 import {
   Cause,
   Clock,
@@ -35,8 +35,6 @@ import {Log} from '@internal/log'
 import {unit} from '@internal/log/server'
 
 export const CODE_MODE_HAND_OFF = Duration.seconds(10)
-
-const STOP_SETTLE = Duration.seconds(2)
 
 export const WAIT_JOBS_TOOL_NAME = 'wait_jobs'
 
@@ -74,7 +72,7 @@ export type CodeModeJobInput<Value> = {
   caller: Caller
   callId: string | null
   signal?: AbortSignal
-  run: (signal: AbortSignal, report: ProgramSink) => Promise<Value>
+  run: (signal: AbortSignal, report: ProgramSink) => Effect.Effect<Value, EvlogError>
   outcome: (value: Value) => CodeModeOutcome
   handedOff: (id: string) => Value
   stopped: () => Value
@@ -300,20 +298,8 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
         Effect.forkChild,
       )
       const clock = yield* Clock.Clock
-      const exited = yield* Deferred.make<void>()
-      const stopping = Deferred.await(exited).pipe(
-        Effect.timeoutOrElse({
-          duration: STOP_SETTLE,
-          orElse: () => Log.warn('The Code Mode program did not stop before the deadline', {programId: id}),
-        }),
-      )
-      return yield* Effect.tryPromise({
-        try: (signal) =>
-          input.run(signal, programSink(events, clock)).finally(() => Deferred.doneUnsafe(exited, Effect.void)),
-        catch: (cause: unknown) =>
-          EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.PROGRAM_RUN_FAILED(causeFrom(cause)),
-      }).pipe(
-        Effect.onInterrupt(() => stopping),
+      return yield* Effect.flatMap(Effect.abortSignal, (signal) => input.run(signal, programSink(events, clock))).pipe(
+        Effect.scoped,
         Effect.interruptible,
         Effect.onExit((exit) => folded(fold, exit)),
       )
