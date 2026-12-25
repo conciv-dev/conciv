@@ -38,6 +38,7 @@ describe('a node prints what it is, not where it sits or which door read it', ()
     document.body.replaceChildren(root)
     window.scroll(scroll.x, scroll.y)
     const read = readDom({root}).root.children[0]
+    root.remove()
     if (read === undefined) throw new Error('the fixture page holds no element under the root')
     return read
   }
