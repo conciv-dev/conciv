@@ -35,6 +35,8 @@ describe('the prelude the page runs before its framework', () => {
     expect(served).toContain('__NA')
     expect(served).toContain('window.__CONCIV_API_BASE__ ??= start.apiBase')
     expect(served).toContain('apiBase: "http://127.0.0.1:24170"')
-    expect(served.indexOf('window.__concivPluginRan = true')).toBeLessThan(served.indexOf('startConcivPrelude'))
+    expect(served.indexOf('window.__concivPluginRan = true')).toBeLessThan(
+      served.indexOf(`${declaredGlobal}.startConcivPrelude({`),
+    )
   })
 })

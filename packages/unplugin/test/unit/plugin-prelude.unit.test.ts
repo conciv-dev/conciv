@@ -27,8 +27,8 @@ describe('the text a plugin produces for the page', () => {
     )
     const withoutEarly = await pluginPreludes({plugins: [fixture('early'), `-${fixture('early')}`]}, process.cwd())
 
-    expect(collected.join('\n')).toContain("window.__concivPreludeOrder = ['early']")
-    expect(collected.findIndex((text) => text.includes("= ['early']"))).toBeLessThan(
+    expect(collected.join('\n')).toContain("(window.__concivPreludeOrder ??= []).push('early')")
+    expect(collected.findIndex((text) => text.includes("push('early')"))).toBeLessThan(
       collected.findIndex((text) => text.includes("push('late')")),
     )
     expect(withoutEarly.join('\n')).not.toContain('__concivPreludeOrder')

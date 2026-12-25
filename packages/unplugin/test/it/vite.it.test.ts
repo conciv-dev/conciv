@@ -201,13 +201,9 @@ describe.concurrent('the vite dev server', () => {
     expect((await fetch(new URL(PRELUDE_ROUTE, first.url))).status).toBe(200)
     const preludeText = await prelude()
     expect(preludeText).toContain('logRedact: false')
-    expect(preludeText).toContain("window.__concivPreludeOrder = ['early']")
-    expect(preludeText.indexOf("__concivPreludeOrder = ['early']")).toBeLessThan(
-      preludeText.indexOf("__concivPreludeOrder.push('late')"),
-    )
-    expect(preludeText.indexOf("__concivPreludeOrder.push('late')")).toBeLessThan(
-      preludeText.indexOf('startConcivPrelude'),
-    )
+    expect(preludeText).toContain("__concivPreludeOrder ??= []).push('early')")
+    expect(preludeText.indexOf(".push('early')")).toBeLessThan(preludeText.indexOf(".push('late')"))
+    expect(preludeText.indexOf(".push('late')")).toBeLessThan(preludeText.indexOf('concivPrelude.startConcivPrelude({'))
     await browser.rpc.settings.set({scope: 'project', namespace: 'conciv', key: 'logRedact', value: true})
     await expect.poll(prelude).toContain('logRedact: true')
   })

@@ -1,5 +1,5 @@
 export default {
   id: 'early',
   enforce: 'pre',
-  prelude: () => "window.__concivPreludeOrder = ['early']\n",
+  prelude: () => "(window.__concivPreludeOrder ??= []).push('early')\n",
 }

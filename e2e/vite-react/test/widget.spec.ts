@@ -14,7 +14,7 @@ import {
 test.describe('signing in to the widget on a vite react page', () => {
   test.use({signedIn: false})
 
-  test('the user opens a magic link, the widget opens with no error, and conciv was already present when the app ran its own first module', async ({
+  test("the user opens a magic link, the widget opens with no error, and conciv was already present when the app ran its own first module, with the page plugin's react bridge in the devtools hook rather than react-refresh's own", async ({
     page,
   }) => {
     const failures = collectFailures(page)
@@ -24,6 +24,7 @@ test.describe('signing in to the widget on a vite react page', () => {
     await expect(page).not.toHaveURL(/conciv_otp/)
     await expectWidgetBoots(page, failures)
     await expectConcivRanBeforeHost(page)
+    await expect(page.getByText('the react bridge was installed by bippy')).toBeVisible()
   })
 
   test('the code the dev server prints in its log signs the browser in, and a tab of it that is already open too', async ({
