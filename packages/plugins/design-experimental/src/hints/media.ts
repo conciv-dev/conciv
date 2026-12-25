@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
-import {EmSchema, IconStepSchema, PercentSchema, RatioSchema, TokenSchema} from './amount.js'
+import {EmSchema, IconStepSchema, PercentSchema, RatioSchema} from './amount.js'
 
 const mediaFields = z.strictObject({
   kind: z.literal('media'),
@@ -8,7 +8,7 @@ const mediaFields = z.strictObject({
   design: RefSchema,
   as: z.enum(['icon', 'art', 'photo', 'logo', 'background']),
   ratio: RatioSchema.nullable(),
-  size: z.union([EmSchema, IconStepSchema, PercentSchema, TokenSchema]).nullable(),
+  size: z.union([EmSchema, IconStepSchema, PercentSchema]).nullable(),
   fit: z.enum(['cover', 'contain', 'none']).nullable(),
   decorative: z.boolean().nullable(),
 })

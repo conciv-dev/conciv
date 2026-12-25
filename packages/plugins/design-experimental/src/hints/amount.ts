@@ -16,6 +16,8 @@ export type Token = z.infer<typeof TokenSchema>
 
 export const authoredAs = (token: Token): string => ('utility' in token ? token.utility : token.as)
 
+export const statesNoRawLength = (token: Token): boolean => !RAW_LENGTH.test(authoredAs(token))
+
 export const RelationSchema = z.enum(['remaining', 'content', 'min-content', 'fit-content', 'equal', 'parent'])
 
 export type Relation = z.infer<typeof RelationSchema>

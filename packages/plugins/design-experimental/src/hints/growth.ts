@@ -3,7 +3,7 @@ import type {Declaration} from '../model/declaration.js'
 import type {CssomNode} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
 import {AuthoredSchema, NOTHING_NAMEABLE, type Authored} from './escape.js'
-import type {SizeAxis} from './size.js'
+import type {SizeAxis} from './reach.js'
 
 const GROWTHS = ['fill', 'hug', 'fixed'] as const
 

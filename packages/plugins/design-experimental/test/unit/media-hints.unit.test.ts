@@ -263,17 +263,13 @@ describe('an image the design states is read against the box the page builds for
     }
   }
 
-  it('states the cropped image box the design draws, beside the height no token names, reports the page that declares another object-fit as the departure it is, and states no image box at all for a design box with no area to state one of', () => {
+  it('states the cropped image box the design draws as a ratio and asks after no height at all, reports the page that declares another object-fit as the departure it is, and states no image box at all for a design box with no area to state one of', () => {
     const reported = read({fills: [CROPPED], properties: {'object-fit': 'none'}, marks: MARKED})
 
-    expect(reported.hints).toMatchObject([
-      {
-        kind: 'escape',
-        property: 'height',
-        states: {authored: 'nothing-nameable'},
-        built: {authored: 'nothing-nameable'},
-        design: {model: 'fom', key: '0:2'},
-      },
+    expect(
+      reported.hints,
+      'a photo is a ratio and a fit, and the height of the box the design drew is neither asked of the project nor escaped when it names no token for it',
+    ).toMatchObject([
       {
         kind: 'media',
         target: {model: 'dom', key: '1'},
@@ -285,6 +281,10 @@ describe('an image the design states is read against the box the page builds for
         decorative: false,
       },
     ])
+    expect(
+      MediaSchema.safeParse({...reported.hints[0], size: {utility: 'h-12'}}).success,
+      'and no media hint can carry one, because a utility that sizes an axis is no size an icon, a logo or a piece of art states',
+    ).toBe(false)
     expect(reported.deltas).toMatchObject([{honoured: 'violated', observed: 'none', pair: {left: {key: '0:2'}}}])
 
     expect(read({fills: [CROPPED], properties: {'object-fit': 'none'}, marks: MARKED, box: FLAT}).hints).toEqual([])

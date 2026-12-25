@@ -3,6 +3,7 @@ import {
   countsAFittedBase,
   countsOffABase,
   namesAToken,
+  statesNoRawLength,
   RelationSchema,
   type Absent,
   type Amount,
@@ -49,7 +50,19 @@ import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
 import {UNSTATED_SPREAD, type Effect, type Unstated} from './effect.js'
 import type {Media} from './media.js'
 import type {CornerRadius, Radius} from './radius.js'
-import type {Fixed, FixedSize, SizeAxis} from './size.js'
+import {
+  readPaddingProperties,
+  readPaddingThatReaches,
+  sayASquare,
+  sayNoNameForIt,
+  sayOneAxisOnly,
+  sayReach,
+  statesASquare,
+  statesTheAmount,
+  type Reach,
+  type SizeAxis,
+  type Square,
+} from './reach.js'
 import type {Stroke, StrokeSide} from './stroke.js'
 import type {Text} from './text.js'
 import type {Paint, Type, Typeface} from './type.js'
@@ -290,6 +303,25 @@ const readAmounted = (input: {
   return relation.success ? {amount: relation.data} : null
 }
 
+const askTheProject = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly style: CssomNode | null
+  readonly value: DesignValue
+}): Amounted | null =>
+  readAmounted({
+    resolved: input.reading.resolver.resolve({
+      value: input.value,
+      dialect: input.reading.dialect,
+      unit: input.reading.unit,
+      element: input.style,
+    }),
+    value: input.value,
+    target: input.target,
+    design: input.design,
+  })
+
 const countsFromTheUnit = (hint: Hint): boolean => {
   if (hint.kind === 'gap') return countsAFittedBase(hint.amount)
   if (hint.kind === 'pad')
@@ -490,16 +522,12 @@ const readGap = (input: {
   }
   if (sides.design === NO_LENGTH) return statesAGap(ABSENT)
   const value = {property: GAP_OF_AXIS[sides.axis], px: sides.design}
-  const amounted = readAmounted({
-    resolved: input.reading.resolver.resolve({
-      value,
-      dialect: input.reading.dialect,
-      unit: input.reading.unit,
-      element: input.style,
-    }),
-    value,
+  const amounted = askTheProject({
+    reading: input.reading,
     target: input.target,
     design: input.design,
+    style: input.style,
+    value,
   })
   if (amounted === null) return []
   const sharesItsParentsGap = input.parentGap !== null && Math.abs(input.parentGap - sides.design) <= lengthPx
@@ -784,16 +812,12 @@ const readTypeAmount = (input: {
 }): TypeAmount => {
   const {property, stated} = input.length
   const value: DesignValue = {property, px: stated}
-  const amounted = readAmounted({
-    resolved: input.reading.resolver.resolve({
-      value,
-      dialect: input.reading.dialect,
-      unit: input.reading.unit,
-      element: input.style,
-    }),
-    value,
+  const amounted = askTheProject({
+    reading: input.reading,
     target: input.target,
     design: input.design,
+    style: input.style,
+    value,
   })
   const unnamed: TypeAmount = {property, token: null, escape: null}
   if (amounted === null) return unnamed
@@ -985,7 +1009,85 @@ export const fixesTheAxis = (input: {
   return parent === null || node.box[axis.dim] <= parent.box[axis.dim] + lengthPx
 }
 
-const readFixedSize = (input: {
+type Named =
+  | {readonly names: 'amount'; readonly amount: Token}
+  | {readonly names: 'escape'; readonly escape: Escape}
+  | {readonly names: 'nothing'; readonly said: string}
+
+const readProjectName = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly style: CssomNode | null
+  readonly property: string
+  readonly px: number
+}): Named => {
+  const value = {property: input.property, px: input.px}
+  const amounted = askTheProject({
+    reading: input.reading,
+    target: input.target,
+    design: input.design,
+    style: input.style,
+    value,
+  })
+  if (amounted === null)
+    return {names: 'nothing', said: `this project states no ${input.property} it could be named by at all`}
+  if ('escape' in amounted) return {names: 'escape', escape: amounted.escape}
+  const {amount} = amounted
+  if (!namesAToken(amount))
+    return {names: 'nothing', said: `this project answers ${input.property} with ${saidInstead(amount)}`}
+  return statesNoRawLength(amount)
+    ? {names: 'amount', amount}
+    : {
+        names: 'nothing',
+        said: `this project names ${authoredAs(amount)} for it, which spells a length rather than naming one`,
+      }
+}
+
+const readSquare = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly node: FomNode
+  readonly style: CssomNode | null
+}): readonly Hint[] => {
+  const ask = (property: string): Named =>
+    readProjectName({
+      reading: input.reading,
+      target: input.target,
+      design: input.design,
+      style: input.style,
+      property,
+      px: input.node.box.w,
+    })
+  const across = ask(WIDTH)
+  const alongIt = ask(HEIGHT)
+  const unnamed = (why: string): readonly Hint[] => [
+    escapes({target: input.target, design: input.design, property: WIDTH, why}),
+  ]
+  if (across.names === 'escape') return [across.escape]
+  if (alongIt.names === 'escape') return [alongIt.escape]
+  const named = [across, alongIt].flatMap((side) => (side.names === 'amount' ? [side.amount] : []))
+  const [sizesAcross, sizesAlong] = named
+  if (sizesAcross === undefined || sizesAlong === undefined) {
+    const [unnameable] = [across, alongIt].flatMap((side) => (side.names === 'nothing' ? [side.said] : []))
+    return unnamed(
+      `the design draws a square that holds no text, which is the one shape nothing inside it sizes, and ${unnameable ?? 'this project states no name for it'}`,
+    )
+  }
+  if (authoredAs(sizesAcross) !== authoredAs(sizesAlong))
+    return unnamed(sayOneAxisOnly({across: authoredAs(sizesAcross), along: authoredAs(sizesAlong)}))
+  const square: Square = {
+    kind: 'square',
+    target: input.target,
+    design: input.design,
+    step: sizesAcross,
+    why: sayASquare(sizesAcross),
+  }
+  return [square]
+}
+
+const readFixed = (input: {
   readonly reading: HintReading
   readonly target: Ref
   readonly design: Ref
@@ -994,48 +1096,69 @@ const readFixedSize = (input: {
   readonly dom: DomNode
   readonly style: CssomNode | null
 }): readonly Hint[] => {
-  const sizedBy = (px: number, axis: SizeAxis): Token | Escape | null => {
-    const amounted = readAmounted({
-      resolved: input.reading.resolver.resolve({
-        value: {property: axis, px},
-        dialect: input.reading.dialect,
-        unit: input.reading.unit,
-        element: input.style,
-      }),
-      value: {property: axis, px},
+  const fixed = FIXED_AXES.filter((one) => fixesTheAxis({node: input.node, parent: input.parent, axis: one}))
+  const departing = fixed.filter((one) => Math.abs(input.dom.box[one.dim] - input.node.box[one.dim]) > lengthPx)
+  if (departing.length === NOTHING) return []
+  if (fixed.length === FIXED_AXES.length && statesASquare(input.node))
+    return readSquare({
+      reading: input.reading,
       target: input.target,
       design: input.design,
+      node: input.node,
+      style: input.style,
     })
-    if (amounted === null) return null
-    if ('escape' in amounted) return amounted.escape
-    if (!namesAToken(amounted.amount))
-      return escapes({
+  return departing.flatMap((one): readonly Hint[] => {
+    const {axis} = one
+    const padding = readPaddingThatReaches({node: input.node, axis})
+    const properties = readPaddingProperties(axis)
+    if (!statesTheAmount(padding))
+      return [
+        {
+          kind: 'reach',
+          target: input.target,
+          design: input.design,
+          axis,
+          pads: padding,
+          why: sayReach({axis, pads: padding}),
+        } satisfies Reach,
+      ]
+    const asked = properties.map((property) => ({
+      property,
+      named: readProjectName({
+        reading: input.reading,
         target: input.target,
         design: input.design,
-        property: axis,
-        why: `the project answers ${axis} with ${saidInstead(amounted.amount)}, and a fixed ${axis} names a step`,
-      })
-    return amounted.amount
-  }
-  const asked = FIXED_AXES.flatMap((one) => {
-    if (!fixesTheAxis({node: input.node, parent: input.parent, axis: one})) return []
-    const px = input.node.box[one.dim]
-    if (Math.abs(input.dom.box[one.dim] - px) <= lengthPx) return []
-    return [{axis: one.axis, said: sizedBy(px, one.axis)}]
+        style: input.style,
+        property,
+        px: padding.px,
+      }),
+    }))
+    const [named] = asked.flatMap((ask) => (ask.named.names === 'amount' ? [ask.named.amount] : []))
+    const [first] = asked
+    if (named === undefined || first === undefined) {
+      if (first === undefined) return []
+      if (first.named.names === 'escape') return [first.named.escape]
+      return [
+        escapes({
+          target: input.target,
+          design: input.design,
+          property: first.property,
+          why: sayNoNameForIt({axis, said: first.named.names === 'nothing' ? first.named.said : ''}),
+        }),
+      ]
+    }
+    const pads = {names: 'stated', amount: named} as const
+    return [
+      {
+        kind: 'reach',
+        target: input.target,
+        design: input.design,
+        axis,
+        pads,
+        why: sayReach({axis, pads}),
+      } satisfies Reach,
+    ]
   })
-  const refused = asked.flatMap(({said}) => (said !== null && 'kind' in said ? [said] : []))
-  const fixed = asked.flatMap(({axis, said}): readonly Fixed[] =>
-    said !== null && !('kind' in said) ? [{axis, size: said}] : [],
-  )
-  const [stand] = fixed
-  if (stand === undefined) return refused
-  const size: FixedSize = {
-    kind: 'size',
-    target: input.target,
-    design: input.design,
-    fixed: [stand, ...fixed.slice(ONCE)],
-  }
-  return [...refused, size]
 }
 
 const readGrowth = (input: {
@@ -1482,50 +1605,28 @@ const readEffect = (input: {
 const readRatio = (box: Box): Ratio | null =>
   box.w > NO_LENGTH && box.h > NO_LENGTH ? `${String(box.w)} / ${String(box.h)}` : null
 
-const namedSize = (amounted: Amounted | null): Media['size'] => {
-  const {amount} = amounted === null || 'escape' in amounted ? {amount: null} : amounted
-  if (amount === null || typeof amount === 'string' || countsAFittedBase(amount)) return null
-  return amount
-}
-
-const refusedLength = (amounted: Amounted | null): readonly Escape[] =>
-  amounted !== null && 'escape' in amounted ? [amounted.escape] : []
-
 const readMedia = (input: {
-  readonly reading: HintReading
   readonly target: Ref
   readonly design: Ref
   readonly node: FomNode
   readonly dom: DomNode
-  readonly style: CssomNode | null
 }): readonly Hint[] => {
   const {node} = input
   if (!statesMedia(node)) return []
   const ratio = readRatio(node.box)
   if (ratio === null) return []
   const paint = readImagePaint(node)
-  const amounted = readAmounted({
-    resolved: input.reading.resolver.resolve({
-      value: {property: HEIGHT, px: node.box.h},
-      dialect: input.reading.dialect,
-      unit: input.reading.unit,
-      element: input.style,
-    }),
-    value: {property: HEIGHT, px: node.box.h},
-    target: input.target,
-    design: input.design,
-  })
   const media: Media = {
     kind: 'media',
     target: input.target,
     design: input.design,
     as: paint !== null && node.children.some(hasArea) ? 'background' : 'photo',
     ratio,
-    size: namedSize(amounted),
+    size: null,
     fit: paint === null ? null : paint.fit,
     decorative: input.dom.marks[0]?.decorative ?? null,
   }
-  return [...refusedLength(amounted), media]
+  return [media]
 }
 
 const INLINE_SIDES: readonly InsetSide[] = ['left', 'right']
@@ -1618,10 +1719,10 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     const typed = [
       ...readType({reading, target, design, node, style}),
       ...readPaint({reading, target, design, node, style}),
-      ...readMedia({reading, target, design, node, dom, style}),
+      ...readMedia({target, design, node, dom}),
       ...readStroke({reading, target, design, node, style}),
       ...readRounded({reading, target, design, node, style}),
-      ...readFixedSize({reading, target, design, node, parent: parents.get(key) ?? null, dom, style}),
+      ...readFixed({reading, target, design, node, parent: parents.get(key) ?? null, dom, style}),
       ...readGrowth({target, design, node, parent: parents.get(key) ?? null, style}),
       ...readEffect({reading, target, design, node, style}),
       ...readSays({target, design, node, dom, parents: pageParents}),
