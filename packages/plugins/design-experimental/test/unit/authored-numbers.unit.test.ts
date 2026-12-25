@@ -165,20 +165,16 @@ describe('the floor a length is read at follows what the two sides of it are', (
       region: REGION,
     })
     const stated = readStated({design, page: measured, mapping})
-    const {deltas} = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    )
+    const {deltas} = deltaMachine({
+      agreements: scoreAgreements(stated),
+      design,
+      stated,
+      hints,
+      observed: [measured],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    })
     return {hints, deltas}
   }
 

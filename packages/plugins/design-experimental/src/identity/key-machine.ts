@@ -1,10 +1,9 @@
 import {diffArrays} from 'diff'
 import type {Machine} from '../model/machine.js'
 import type {KeyedFile, Opening} from '../model/opening.js'
-import type {Hashed} from '../model/tree.js'
 import {digest} from './stamp-machine.js'
 
-export type KeyInput = Hashed & {
+export type KeyInput = {
   readonly file: string
   readonly before: KeyedFile | null
   readonly after: readonly Opening[]
@@ -12,7 +11,7 @@ export type KeyInput = Hashed & {
 
 export type Reminted = {readonly opening: number; readonly copied: string; readonly minted: string}
 
-export type KeyOutput = Hashed & {
+export type KeyOutput = {
   readonly keys: Readonly<Record<number, string>>
   readonly reminted: readonly Reminted[]
 }
@@ -94,8 +93,7 @@ const carriedKeys = (before: KeyedFile | null, after: readonly Opening[]): Reado
   )
 }
 
-export const carryKeys: KeyMachine = (input, previous) => {
-  if (previous !== null && previous.hash === input.hash) return previous
+export const carryKeys: KeyMachine = (input) => {
   const carried = carriedKeys(input.before, input.after)
   const taken = new Set<string>()
   const reminted: Reminted[] = []
@@ -112,5 +110,5 @@ export const carryKeys: KeyMachine = (input, previous) => {
     keys[index] = found
     taken.add(found)
   })
-  return {hash: input.hash, keys, reminted}
+  return {keys, reminted}
 }

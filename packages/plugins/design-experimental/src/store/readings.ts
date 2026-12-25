@@ -98,10 +98,7 @@ export const sweepReadings = Effect.fn('design.sweep.readings')(function* sweep(
 }) {
   const held = yield* heldReadings(input.db)
   const now = yield* Clock.currentTimeMillis
-  const decided = sweepMachine(
-    {hash: `${String(now)}:${String(held.length)}`, assets: held, now, retention: input.retention},
-    null,
-  )
+  const decided = sweepMachine({assets: held, now, retention: input.retention})
   if (!input.plan && decided.take.length > NOTHING)
     yield* input.db
       .update(readings)

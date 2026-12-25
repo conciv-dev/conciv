@@ -20,7 +20,7 @@ describe('the sweep a byte ceiling forces', () => {
   })
 
   const sweep = (assets: readonly SweptAsset[], retention: Retention = RETENTION) =>
-    sweepMachine({hash: 'sweep', assets, now: NOW, retention}, null)
+    sweepMachine({assets, now: NOW, retention})
 
   it('takes the oldest assets a kept run still names only while the directory is over its ceiling', () => {
     const decided = sweep([

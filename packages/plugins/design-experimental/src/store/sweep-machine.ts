@@ -1,5 +1,4 @@
 import type {Machine} from '../model/machine.js'
-import type {Hashed} from '../model/tree.js'
 import type {Retention} from '../pairing/retention.js'
 
 export type SweptAsset = {
@@ -9,7 +8,7 @@ export type SweptAsset = {
   readonly reachable: boolean
 }
 
-export type SweepInput = Hashed & {
+export type SweepInput = {
   readonly assets: readonly SweptAsset[]
   readonly now: number
   readonly retention: Retention
@@ -17,7 +16,7 @@ export type SweepInput = Hashed & {
 
 export type SweepStopped = 'under the ceiling' | 'nothing left to take' | 'budget spent'
 
-export type SweepOutput = Hashed & {
+export type SweepOutput = {
   readonly take: readonly string[]
   readonly bytes: number
   readonly held: number
@@ -60,7 +59,6 @@ export const sweepMachine: SweepMachine = (input) => {
       ? 'nothing left to take'
       : 'under the ceiling'
   return {
-    hash: input.hash,
     take: taken.map((asset) => asset.digest),
     bytes: whole - held,
     held,

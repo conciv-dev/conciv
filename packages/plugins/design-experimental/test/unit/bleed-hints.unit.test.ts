@@ -145,20 +145,16 @@ describe('a design edge that runs past its frame is read against the page that w
       region: REGION,
     })
     const stated = readStated({design, page: measured, mapping})
-    const deltas = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    ).deltas
+    const deltas = deltaMachine({
+      agreements: scoreAgreements(stated),
+      design,
+      stated,
+      hints,
+      observed: [measured],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    }).deltas
     return {
       hints: hints.filter((hint) => hint.kind === 'bleed'),
       deltas: deltas.filter((delta) => delta.hint.kind === 'bleed'),

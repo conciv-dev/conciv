@@ -134,20 +134,16 @@ describe('a share the design states for a child of an auto layout, read against 
       region: REGION,
     })
     const stated = readStated({design, page: measured, mapping})
-    const {deltas} = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    )
+    const {deltas} = deltaMachine({
+      agreements: scoreAgreements(stated),
+      design,
+      stated,
+      hints,
+      observed: [measured],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    })
     return {
       hints: hints.filter((hint) => hint.kind === 'fill'),
       deltas: deltas.filter((one) => one.hint.kind === 'fill'),

@@ -1,19 +1,16 @@
 import type {SettledBy} from '../model/code.js'
 import type {Machine} from '../model/machine.js'
-import type {Hashed} from '../model/tree.js'
 
-type ReuseInput = Hashed & {
+type ReuseInput = {
   readonly revision: string
   readonly stored: SettledBy
   readonly running: SettledBy
 }
 
-export type ReuseOutput = Hashed &
-  (
-    | {readonly state: 'current'; readonly version: string}
-    | {readonly state: 'moved'; readonly why: readonly string[]}
-    | {readonly state: 'unvouched'; readonly why: readonly string[]}
-  )
+export type ReuseOutput =
+  | {readonly state: 'current'; readonly version: string}
+  | {readonly state: 'moved'; readonly why: readonly string[]}
+  | {readonly state: 'unvouched'; readonly why: readonly string[]}
 
 type ReuseMachine = Machine<ReuseInput, ReuseOutput>
 
@@ -51,10 +48,10 @@ const runsDirty = (input: ReuseInput): string | null =>
 
 export const reuseMachine: ReuseMachine = (input) => {
   const apart = [versionMoved(input), commitMoved(input), namesNoCode(input)].filter((why) => why !== null)
-  if (apart.length > NOTHING) return {hash: input.hash, state: 'moved', why: apart}
+  if (apart.length > NOTHING) return {state: 'moved', why: apart}
   const doubted = [settledDirty(input), runsDirty(input)].filter((why) => why !== null)
   const {version} = input.running
-  if (version === null) return {hash: input.hash, state: 'unvouched', why: [runsUnnamed(input), ...doubted]}
-  if (doubted.length > NOTHING) return {hash: input.hash, state: 'unvouched', why: doubted}
-  return {hash: input.hash, state: 'current', version}
+  if (version === null) return {state: 'unvouched', why: [runsUnnamed(input), ...doubted]}
+  if (doubted.length > NOTHING) return {state: 'unvouched', why: doubted}
+  return {state: 'current', version}
 }

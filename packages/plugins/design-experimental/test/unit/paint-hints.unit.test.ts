@@ -140,20 +140,16 @@ describe('a colour the design states is read against the colour the page paints'
       region: REGION,
     })
     const stated = readStated({design, page: measured, mapping})
-    const deltas = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    ).deltas
+    const deltas = deltaMachine({
+      agreements: scoreAgreements(stated),
+      design,
+      stated,
+      hints,
+      observed: [measured],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    }).deltas
     const painted = (kind: string): boolean => kind === 'paint' || kind === 'escape'
     return {
       hints: hints.filter((hint) => painted(hint.kind)),

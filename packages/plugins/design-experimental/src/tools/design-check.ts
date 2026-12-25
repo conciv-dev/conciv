@@ -225,25 +225,19 @@ const readDeltas = (input: {
   readonly hints: readonly Hint[]
   readonly design: Tree<FomNode>
   readonly page: Measured
-  readonly width: number
   readonly region: Region
 }): readonly Delta[] => {
-  const hash = `${input.page.dom.root.key}:${input.region.key}:${input.mapping.revision}:${input.width}`
   const stated = readStated({design: input.design, page: input.page, mapping: input.mapping})
-  return deltaMachine(
-    {
-      hash,
-      agreements: scoreAgreements(stated),
-      design: input.design,
-      stated,
-      hints: input.hints,
-      observed: [input.page],
-      pairs: input.mapping.edges,
-      region: input.region,
-      standings: input.mapping.standings,
-    },
-    null,
-  ).deltas
+  return deltaMachine({
+    agreements: scoreAgreements(stated),
+    design: input.design,
+    stated,
+    hints: input.hints,
+    observed: [input.page],
+    pairs: input.mapping.edges,
+    region: input.region,
+    standings: input.mapping.standings,
+  }).deltas
 }
 
 const scoreRun = (input: {
@@ -493,7 +487,6 @@ export const designCheckTool = (input: {
                   hints,
                   design: at.design,
                   page: at.measured,
-                  width: at.width,
                   region: args.region,
                 }),
         })),

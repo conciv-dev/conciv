@@ -187,20 +187,16 @@ describe('a typography the design states is read against the type the page rende
       region: REGION,
     })
     const stated = readStated({design, page: measured, mapping})
-    const deltas = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    ).deltas
+    const deltas = deltaMachine({
+      agreements: scoreAgreements(stated),
+      design,
+      stated,
+      hints,
+      observed: [measured],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    }).deltas
     return {
       hints: hints.filter((hint) => hint.kind === 'type'),
       deltas: deltas.filter((delta) => delta.hint.kind === 'type'),

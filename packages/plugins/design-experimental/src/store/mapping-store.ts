@@ -621,15 +621,14 @@ const readComparability = (
   to: Revision,
 ): Effect.Effect<ComparabilityOutput, DesignError> =>
   Effect.gen(function* compared() {
-    const hash = `${from}:${to}`
     const one = yield* runMeasuredAgainst(db, from)
     const other = yield* runMeasuredAgainst(db, to)
     const missing = [
       one === null ? `run ${from} was never written` : null,
       other === null ? `run ${to} was never written` : null,
     ].filter((why) => why !== null)
-    if (one === null || other === null) return {hash, state: 'incomparable', why: missing}
-    return comparabilityMachine({hash, one, other}, null)
+    if (one === null || other === null) return {state: 'incomparable', why: missing}
+    return comparabilityMachine({one, other})
   })
 
 const readNode = (facts: EdgeFacts) => `${facts.kind}|${facts.leftKey}|${facts.rightKey ?? ''}`
@@ -1414,9 +1413,8 @@ export const mappingStoreLayer = (project: string) =>
       const vouches: MappingStore['vouches'] = (input) =>
         Effect.gen(function* vouchedFor() {
           const stored = yield* runSettledBy(db, input.revision)
-          if (stored === null)
-            return {hash: input.revision, state: 'moved', why: [sayNoRunNamesIt(input.revision)]} as const
-          return reuseMachine({hash: input.revision, revision: input.revision, stored, running: code}, null)
+          if (stored === null) return {state: 'moved', why: [sayNoRunNamesIt(input.revision)]} as const
+          return reuseMachine({revision: input.revision, stored, running: code})
         })
 
       const moved: MappingStore['moved'] = (input) =>

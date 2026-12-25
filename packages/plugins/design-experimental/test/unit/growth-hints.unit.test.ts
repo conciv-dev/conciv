@@ -145,20 +145,16 @@ describe('a column whose width the page fixes where the design fills, and the si
       region: REGION,
     })
     const stated = readStated({design, page: measured, mapping})
-    const {deltas} = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    )
+    const {deltas} = deltaMachine({
+      agreements: scoreAgreements(stated),
+      design,
+      stated,
+      hints,
+      observed: [measured],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    })
     return {hints: grownIn(hints), deltas: deltas.filter((delta) => delta.hint.kind === 'growth')}
   }
 
@@ -412,20 +408,16 @@ describe('a width the project states as a count of its own spacing token', () =>
       region: REGION,
     })
     const stated = readStated({design, page: measured, mapping})
-    const {deltas} = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    )
+    const {deltas} = deltaMachine({
+      agreements: scoreAgreements(stated),
+      design,
+      stated,
+      hints,
+      observed: [measured],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    })
     const onTheAxis = (hint: Hint): boolean =>
       (hint.kind === 'growth' && hint.axis === 'width') || (hint.kind === 'escape' && hint.property === 'width')
     return {hints: hints.filter(onTheAxis), deltas}
