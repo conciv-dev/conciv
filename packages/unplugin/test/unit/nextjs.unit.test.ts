@@ -1,4 +1,4 @@
-import {mkdirSync, writeFileSync} from 'node:fs'
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {describe, expect} from 'vitest'
 import {z} from 'zod'
@@ -6,15 +6,14 @@ import {tempDir} from '@internal/vitest-config/temp-dir'
 import type {ConcivConfig} from '@conciv/types/config-types'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {withConciv} from '../../src/core/nextjs.js'
-import {emptyPluginPreludePath} from '../../src/core/widget-module.js'
 import {test} from '../utils/unplugin-test.js'
 
 describe('withConciv', () => {
   const EngineOptionsSchema = z.object({port: z.number()})
   const enginePort = (config: {env: Record<string, string | undefined>}) =>
     EngineOptionsSchema.parse(JSON.parse(config.env['CONCIV_OPTIONS'] ?? '{}')).port
-  const preludeModule = (stateRoot: string, port: number) =>
-    join(concivStateDir(stateRoot), `widget-prelude.${String(port)}.gen.js`)
+  const preludeModule = join(concivStateDir(process.cwd()), 'widget-prelude.gen.js')
+  const preludeRequest = './.conciv/widget-prelude.gen.js'
 
   test('two projects whose asked port is held get two different free ports, and a later config load in the same project reuses the first port, so the widget port always equals the engine port', async ({
     holdPort,
@@ -75,11 +74,11 @@ describe('withConciv', () => {
       name: 'an empty Next config gets the widget port, the engine options, the engine packages kept on the server and the plugin prelude both bundlers resolve',
       nextConfig: {},
       options: {},
-      expected: (port: number, stateRoot: string) => ({
+      expected: (port: number) => ({
         env: {
           NEXT_PUBLIC_CONCIV_PORT: String(port),
           NEXT_PUBLIC_CONCIV_LOG_REDACT: 'false',
-          CONCIV_OPTIONS: JSON.stringify({stateRoot, port}),
+          CONCIV_OPTIONS: `{"port":${port}}`,
         },
         serverExternalPackages: [
           '@conciv/it',
@@ -88,7 +87,7 @@ describe('withConciv', () => {
           '@conciv/home',
           '@conciv/harness',
         ],
-        turbopack: {resolveAlias: {'@conciv/widget-prelude': preludeModule(stateRoot, port)}},
+        turbopack: {resolveAlias: {'@conciv/widget-prelude': preludeRequest}},
         webpack: expect.any(Function),
       }),
     },
@@ -100,12 +99,12 @@ describe('withConciv', () => {
         turbopack: {resolveAlias: {lodash: 'lodash-es'}},
       },
       options: {port: 3999},
-      expected: (port: number, stateRoot: string) => ({
+      expected: (port: number) => ({
         env: {
           API_URL: 'https://api.example.test',
           NEXT_PUBLIC_CONCIV_PORT: String(port),
           NEXT_PUBLIC_CONCIV_LOG_REDACT: 'false',
-          CONCIV_OPTIONS: JSON.stringify({port, stateRoot}),
+          CONCIV_OPTIONS: `{"port":${port}}`,
         },
         serverExternalPackages: [
           'sharp',
@@ -115,18 +114,16 @@ describe('withConciv', () => {
           '@conciv/home',
           '@conciv/harness',
         ],
-        turbopack: {
-          resolveAlias: {lodash: 'lodash-es', '@conciv/widget-prelude': preludeModule(stateRoot, port)},
-        },
+        turbopack: {resolveAlias: {lodash: 'lodash-es', '@conciv/widget-prelude': preludeRequest}},
         webpack: expect.any(Function),
       }),
     },
     {
-      name: 'widget false gives the page no widget port, even one the user set, and the prelude specifier falls to the no-op the package ships',
+      name: 'widget false gives the page no widget port, even one the user set, and the generated prelude module holds no plugin text',
       nextConfig: {env: {NEXT_PUBLIC_CONCIV_PORT: '1234'}},
       options: {widget: false} satisfies ConcivConfig,
-      expected: (port: number, stateRoot: string) => ({
-        env: {CONCIV_OPTIONS: JSON.stringify({widget: false, stateRoot, port})},
+      expected: (port: number) => ({
+        env: {CONCIV_OPTIONS: `{"widget":false,"port":${port}}`},
         serverExternalPackages: [
           '@conciv/it',
           '@conciv/unplugin',
@@ -134,31 +131,34 @@ describe('withConciv', () => {
           '@conciv/home',
           '@conciv/harness',
         ],
-        turbopack: {resolveAlias: {'@conciv/widget-prelude': emptyPluginPreludePath()}},
+        turbopack: {resolveAlias: {'@conciv/widget-prelude': preludeRequest}},
         webpack: expect.any(Function),
       }),
     },
   ])('$name', async ({nextConfig, options, expected}) => {
-    const stateRoot = tempDir('next-config-')
+    const config = await withConciv(nextConfig, options)
 
-    const config = await withConciv(nextConfig, {...options, stateRoot})
-
-    expect(config).toEqual(expected(enginePort(config), stateRoot))
+    expect(config).toEqual(expected(enginePort(config)))
+    expect(config.webpack?.({resolve: {alias: {}}}, {}).resolve?.alias).toEqual({
+      '@conciv/widget-prelude': preludeModule,
+    })
+    expect(readFileSync(preludeModule, 'utf8')).toContain('export function runConcivPluginPreludes() {')
   })
 
-  test('enabled false adds only the engine packages kept on the server, and still resolves the prelude specifier to the no-op, since the page keeps the import the user wrote', async () => {
+  test('enabled false adds only the engine packages kept on the server, and still resolves the prelude specifier to an empty generated module, since the page keeps the import the user wrote', async () => {
     const config = await withConciv({env: {API_URL: 'https://api.example.test'}}, {enabled: false})
 
     expect(config).toEqual({
       env: {API_URL: 'https://api.example.test'},
       serverExternalPackages: ['@conciv/it', '@conciv/unplugin', '@conciv/backend', '@conciv/home', '@conciv/harness'],
-      turbopack: {resolveAlias: {'@conciv/widget-prelude': emptyPluginPreludePath()}},
+      turbopack: {resolveAlias: {'@conciv/widget-prelude': preludeRequest}},
       webpack: expect.any(Function),
     })
     expect(config.webpack?.({resolve: {alias: {user: 'kept'}}}, {}).resolve?.alias).toEqual({
       user: 'kept',
-      '@conciv/widget-prelude': emptyPluginPreludePath(),
+      '@conciv/widget-prelude': preludeModule,
     })
+    expect(readFileSync(preludeModule, 'utf8')).toBe('export function runConcivPluginPreludes() {\n}\n')
   })
 
   test('the webpack hook points the prelude specifier at the generated module, keeps the engine out of edge bundles, compiles instrumentation first in node dev, and runs the user hook after', async () => {
@@ -174,13 +174,12 @@ describe('withConciv', () => {
       },
       {stateRoot: project},
     )
-    const prelude = preludeModule(project, enginePort(config))
 
     const edge = config.webpack?.({resolve: {alias: {}}}, {nextRuntime: 'edge'})
     expect(edge?.resolve?.alias).toEqual({
       '@conciv/it/plugin/nextjs': false,
       '@conciv/unplugin/nextjs': false,
-      '@conciv/widget-prelude': prelude,
+      '@conciv/widget-prelude': preludeModule,
       user: 'kept',
     })
 
@@ -188,7 +187,7 @@ describe('withConciv', () => {
       {entry: async () => ({main: './main.js'})},
       {nextRuntime: 'nodejs', dev: true, dir: project, config: {pageExtensions: ['tsx', 'ts']}},
     )
-    expect(node?.resolve?.alias).toEqual({'@conciv/widget-prelude': prelude, user: 'kept'})
+    expect(node?.resolve?.alias).toEqual({'@conciv/widget-prelude': preludeModule, user: 'kept'})
     await expect(node?.entry?.()).resolves.toEqual({
       main: './main.js',
       instrumentation: {

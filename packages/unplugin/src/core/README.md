@@ -60,14 +60,21 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
   `startConcivWidget` call.
 - Next is the only path needing that alias, because it is the only one where the file the page loads is published
   rather than generated: the user hand-writes `import '@conciv/it/plugin/nextjs/widget'` and conciv injects nothing.
-  `withConciv` maps `@conciv/widget-prelude` in both `config.resolve.alias` and `turbopack.resolveAlias` to
-  `.conciv/widget-prelude.<port>.gen.js`, a module exporting `runConcivPluginPreludes` with the texts as its body.
-  When no plugin produced any text no file is written and the alias points at the no-op the package ships
-  (`nextjs/prelude.ts`, `dist/nextjs/prelude.js`, `emptyPluginPreludePath`). The alias is set in **every** branch,
-  `enabled: false` included, because a static import is the only thing that lands in the same chunk ahead of
-  `react-dom` and a static import has to resolve: the user's line is in their own file and conciv never rewrites it.
-  The texts run inside that function rather than at the module's top level, which changes nothing a producer may rely
-  on — a top-level `var` was already module-scoped, not global, on the webpack and rspack clients.
+  `withConciv` writes `.conciv/widget-prelude.gen.js`, a module exporting `runConcivPluginPreludes` with the texts as
+  its body, and maps `@conciv/widget-prelude` to it in both bundlers. The alias is set, and the file written, in
+  **every** branch, `enabled: false` and `widget: false` included with an empty body: a static import is the only
+  thing that lands in the same chunk ahead of `react-dom`, a static import has to resolve, and the import is in the
+  user's own file, which conciv never rewrites. The texts run inside that function rather than at the module's top
+  level, which changes nothing a producer may rely on — a top-level `var` was already module-scoped, not global, on
+  the webpack and rspack clients.
+- **The two bundlers want different values for the same file.** webpack's `config.resolve.alias` takes the absolute
+  path. Turbopack's `turbopack.resolveAlias` takes a _request_, resolved against the project: given an absolute path
+  it reports `aliased to server relative '/abs/path' inside of [project]`, joins the two and finds nothing, which in
+  Next 16 fails the whole client graph — the static import is in `nextjs/widget.ts`, so a refused alias takes
+  conciv's own widget down with it and the page serves a 500. So Turbopack gets `./.conciv/widget-prelude.gen.js`
+  (`projectRequest`). That is also why the module is written under `process.cwd()`, the Next project, rather than
+  under `stateRoot`: it is build output in the app's own graph, not state, and Turbopack cannot reach outside the
+  project. The webpack and rspack client makes the same choice with `compiler.context`.
 - `import()` is the one specifier the prelude's text carries, and it has to stay the plain argument of `import(...)`:
   `embedEntry` is an absolute filesystem path (`fileURLToPath(import.meta.resolve('@conciv/app'))` in
   `@conciv/it:plugin-instance.ts`), which no browser can fetch, and Vite's import analysis is what rewrites it to a

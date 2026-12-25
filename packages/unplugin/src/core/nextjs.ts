@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto'
 import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
-import {join, resolve} from 'node:path'
+import {join, relative, resolve, sep} from 'node:path'
 import getPort from 'get-port'
 import {log} from 'evlog'
 import {z} from 'zod'
@@ -10,7 +10,7 @@ import {readHostLogs, startHostLog} from './host-log.js'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {writeGeneratedFile} from './generated.js'
 import {pluginPreludes} from './plugin-prelude.js'
-import {WIDGET_PRELUDE_SPECIFIER, emptyPluginPreludePath} from './widget-module.js'
+import {WIDGET_PRELUDE_SPECIFIER} from './widget-module.js'
 import type * as Boot from './boot.js'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
 
@@ -94,21 +94,26 @@ function loadedEnginePort(): number | undefined {
   return readConcivOptions(loaded).port
 }
 
-function preludeModuleTarget(root: string, port: number, preludes: readonly string[]): string {
-  if (preludes.length === 0) return emptyPluginPreludePath()
+const PRELUDE_MODULE_NAME = 'widget-prelude.gen.js'
+
+function writePreludeModule(root: string, preludes: readonly string[]): string {
   const written = writeGeneratedFile({
     root,
-    name: `widget-prelude.${String(port)}.gen.js`,
+    name: PRELUDE_MODULE_NAME,
     source: [`export function runConcivPluginPreludes() {`, ...preludes, `}`, ''].join('\n'),
   })
-  if (written.error === undefined) return written.path
-  log.error({
-    message: 'could not write the plugin prelude, so the page runs no plugin code before the host framework',
-    action: 'unplugin',
-    path: written.path,
-    error: written.error,
-  })
-  return emptyPluginPreludePath()
+  if (written.error !== undefined)
+    log.error({
+      message: 'could not write the plugin prelude, so the page runs no plugin code before the host framework',
+      action: 'unplugin',
+      path: written.path,
+      error: written.error,
+    })
+  return written.path
+}
+
+function projectRequest(root: string, file: string): string {
+  return `./${relative(root, file).split(sep).join('/')}`
 }
 
 function withPreludeAlias(userWebpack: WebpackHook | undefined, target: string): WebpackHook {
@@ -119,8 +124,8 @@ function withPreludeAlias(userWebpack: WebpackHook | undefined, target: string):
   }
 }
 
-function turbopackWithPrelude(base: TurbopackConfig | undefined, target: string): TurbopackConfig {
-  return {...base, resolveAlias: {...base?.resolveAlias, [WIDGET_PRELUDE_SPECIFIER]: target}}
+function turbopackWithPrelude(base: TurbopackConfig | undefined, request: string): TurbopackConfig {
+  return {...base, resolveAlias: {...base?.resolveAlias, [WIDGET_PRELUDE_SPECIFIER]: request}}
 }
 
 export async function withConciv<T extends object>(
@@ -131,14 +136,17 @@ export async function withConciv<T extends object>(
   const baseEnv = base.env ?? {}
   const baseExternals = base.serverExternalPackages ?? []
   const serverExternalPackages = [...new Set([...baseExternals, ...ENGINE_EXTERNALS])]
-  if (options.enabled === false)
+  const project = process.cwd()
+  if (options.enabled === false) {
+    const inert = writePreludeModule(project, [])
     return {
       ...nextConfig,
       env: baseEnv,
       serverExternalPackages,
-      turbopack: turbopackWithPrelude(base.turbopack, emptyPluginPreludePath()),
-      webpack: withPreludeAlias(base.webpack, emptyPluginPreludePath()),
+      turbopack: turbopackWithPrelude(base.turbopack, projectRequest(project, inert)),
+      webpack: withPreludeAlias(base.webpack, inert),
     }
+  }
   const port = loadedEnginePort() ?? (await chooseEnginePort(options.port, options.stateRoot ?? process.cwd()))
   const resolved: ConcivConfig = {...options, port}
   const widgetOff = options.widget === false
@@ -157,11 +165,7 @@ export async function withConciv<T extends object>(
   for (const [key, value] of Object.entries(concivEnv)) {
     if (process.env[key] === undefined) process.env[key] = value
   }
-  const preludeTarget = preludeModuleTarget(
-    options.stateRoot ?? process.cwd(),
-    port,
-    widgetOff ? [] : await pluginPreludes(options, process.cwd()),
-  )
+  const preludeTarget = writePreludeModule(project, widgetOff ? [] : await pluginPreludes(options, project))
   const userWebpack = base.webpack
   const webpack: WebpackHook = (config, context) => {
     const resolveConfig = config.resolve ?? {}
@@ -176,7 +180,7 @@ export async function withConciv<T extends object>(
     ...nextConfig,
     env: {...userEnv, ...concivEnv},
     serverExternalPackages,
-    turbopack: turbopackWithPrelude(base.turbopack, preludeTarget),
+    turbopack: turbopackWithPrelude(base.turbopack, projectRequest(project, preludeTarget)),
     webpack,
   }
 }
