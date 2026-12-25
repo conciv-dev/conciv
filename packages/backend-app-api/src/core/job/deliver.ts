@@ -34,7 +34,7 @@ const pendingRow = Effect.fn('Job.pendingRow')(function* (notificationID: string
 })
 
 export const deliver = Effect.fn('Job.deliver')(
-  function* (id: string, sessionID: SessionId, notice: (info: Job.Info) => Effect.Effect<Notice>) {
+  function* (id: string, sessionID: SessionId, notice: (info: Job.Info) => Effect.Effect<Notice, EvlogError>) {
     const jobs = yield* Job.Service
     const sessions = yield* Session.Service
     const {info} = yield* jobs.wait({id})

@@ -90,7 +90,7 @@ export type SessionDomain = {
     };
   };
 } & {
-  readonly hook: ModelHooks<SessionHooks>;
+  readonly hook: ModelHooks<SessionHooks, Record<keyof SessionHooks, EvlogError>>;
 };
 export type SessionIdleBackground = {
   readonly kind: 'shell';

@@ -1,3 +1,4 @@
+import type {EvlogError} from 'evlog'
 import type {Effect} from 'effect'
 import type * as Job from '@conciv/protocol/schema/job'
 import type {SessionId} from '@conciv/protocol/schema/session-id'
@@ -32,7 +33,7 @@ export type JobNotice = {
 export type JobDeliverInput = {
   readonly id: string
   readonly sessionID: SessionId
-  readonly notice: (info: JobInfo) => Effect.Effect<JobNotice>
+  readonly notice: (info: JobInfo) => Effect.Effect<JobNotice, EvlogError>
 }
 
 export type JobWaitInput = {readonly id: string; readonly timeout?: number}

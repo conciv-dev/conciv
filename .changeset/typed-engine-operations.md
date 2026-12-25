@@ -1,5 +1,6 @@
 ---
 '@conciv/home': patch
+'@conciv/backend-plugin-api': patch
 '@conciv/harness': patch
 '@conciv/backend-app-api': patch
 '@conciv/backend-defaults': patch
@@ -8,3 +9,5 @@
 ---
 
 Run serveHono in an Effect scope that closes the server on exit. Return Effects from the npm package helpers. Report rejected engine operations through the Effect error channel with their original cause and the failed step.
+
+Use typed failures for plugin setup, session hooks, jobs and event subscription cleanup. Serialize browser grants and revocations, and return Effects from harness model and login lookups.

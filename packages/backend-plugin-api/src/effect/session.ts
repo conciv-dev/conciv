@@ -1,3 +1,4 @@
+import type {EvlogError} from 'evlog'
 import type * as Session from '@conciv/protocol/schema/session'
 import type {Effect} from 'effect'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
@@ -125,5 +126,5 @@ export type SessionDomain = {
     }
   }
 } & {
-  readonly hook: ModelHooks<SessionHooks>
+  readonly hook: ModelHooks<SessionHooks, Record<keyof SessionHooks, EvlogError>>
 }

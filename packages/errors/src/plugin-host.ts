@@ -1,6 +1,42 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const pluginHostErrors = /* @__PURE__ */ defineErrorCatalog('plugin-host', {
+  SETUP_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'Plugin setup failed in ' + plugin,
+    why: 'The plugin rejected activation',
+    fix: 'Check the plugin options and startup dependencies',
+  },
+  CLEANUP_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'Plugin cleanup failed in ' + plugin,
+    why: 'The plugin rejected its shutdown callback',
+    fix: 'Check resources held by the plugin at shutdown',
+  },
+  SUBSCRIPTION_CLOSE_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'A plugin subscription could not close in ' + plugin,
+    why: 'An event iterator rejected its return request',
+    fix: 'Check the event source and its shutdown callback',
+  },
+  JOB_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'A plugin job failed in ' + plugin,
+    why: 'The registered job rejected its work request',
+    fix: 'Inspect the job input and plugin diagnostics',
+  },
+  JOB_NOTICE_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'A plugin job could not produce a notice in ' + plugin,
+    why: 'The notice callback rejected the completed job',
+    fix: 'Inspect the job output and notification formatter',
+  },
+  SESSION_HOOK_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'A plugin session hook failed in ' + plugin,
+    why: 'The session callback rejected its event',
+    fix: 'Check the session hook and its input',
+  },
   ENTRYPOINT_NOT_FOUND: {
     status: 404,
     message: ({target}: {target: string}) => `Plugin entrypoint not found: ${target}`,

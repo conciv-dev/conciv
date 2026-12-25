@@ -22,7 +22,7 @@ import type {Info} from './tool.js'
 import type {BundlerHooks} from './bundler.js'
 import {Cause, Effect, Exit, FiberHandle, Option, Schema, Stream} from 'effect'
 import {EvlogError} from 'evlog'
-import {pluginHostErrors} from '@conciv/errors'
+import {causeFrom, pluginHostErrors} from '@conciv/errors'
 import type {Scope} from 'effect'
 import {define} from '../effect/plugin.js'
 import type {ToolFailures, ToolHooks} from '../effect/tool.js'
@@ -163,10 +163,31 @@ const readReturned = (error: unknown) =>
       )
     : Option.none()
 
-const makeStreams = Effect.fn('Plugin.Event.makeStreams')(function* () {
+const makeStreams = Effect.fn('Plugin.Event.makeStreams')(function* (plugin: string) {
   const context = yield* Effect.context<Scope.Scope>()
   const subscriptions = new Set<() => Promise<IteratorResult<unknown>>>()
-  yield* Effect.addFinalizer(() => Effect.promise(() => Promise.all(Array.from(subscriptions, (close) => close()))))
+  yield* Effect.addFinalizer(() =>
+    Effect.forEach(
+      Array.from(subscriptions),
+      (close) =>
+        Effect.tryPromise({
+          try: close,
+          catch: (cause) => pluginHostErrors.SUBSCRIPTION_CLOSE_FAILED({plugin, ...causeFrom(cause)}),
+        }).pipe(Effect.result),
+      {concurrency: 'unbounded'},
+    ).pipe(
+      Effect.flatMap((results) => {
+        const failures = results.flatMap((result) => (result._tag === 'Failure' ? [result.failure] : []))
+        return failures.length === 0
+          ? Effect.void
+          : Log.error('Plugin event subscriptions could not close', {
+              plugin,
+              count: failures.length,
+              cause: failures[0],
+            })
+      }),
+    ),
+  )
 
   return (<A, E>(stream: Stream.Stream<A, E>, options?: {readonly signal?: AbortSignal}): AsyncIterable<A> => ({
     [Symbol.asyncIterator]() {
@@ -305,7 +326,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
       Effect.gen(function* () {
         const encodeEvent = Schema.encodeUnknownEffect(ServerEvent)
         const units = contextUnitRuntime(yield* Effect.context<Scope.Scope | LogSettings.Interface>())
-        const streams = yield* makeStreams()
+        const streams = yield* makeStreams(plugin.id)
 
         const register = (effect: Effect.Effect<HostRegistration, never, Scope.Scope>): Promise<Registration> =>
           units.runInCurrentUnit(effect).then((registration) => ({
@@ -508,7 +529,10 @@ export function fromPromise(plugin: Plugin.Plugin) {
               run(
                 host.job.start({
                   ...input,
-                  run: Effect.tryPromise(work),
+                  run: Effect.tryPromise({
+                    try: work,
+                    catch: (cause) => pluginHostErrors.JOB_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                  }),
                   ...(cancel === undefined ? {} : {cancel: Effect.promise(cancel)}),
                 }),
               ),
@@ -519,11 +543,27 @@ export function fromPromise(plugin: Plugin.Plugin) {
             cancel: (id) => run(host.job.cancel(id)),
             completeBackground: (notificationID) => run(host.job.completeBackground(notificationID)),
             deliver: ({notice, ...input}) =>
-              run(host.job.deliver({...input, notice: (info) => Effect.promise(() => notice(info))})),
+              run(
+                host.job.deliver({
+                  ...input,
+                  notice: (info) =>
+                    Effect.tryPromise({
+                      try: () => notice(info),
+                      catch: (cause) => pluginHostErrors.JOB_NOTICE_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                    }),
+                }),
+              ),
           },
           session: {
             hook: (name, callback) =>
-              register(host.session.hook(name, (event) => Effect.promise(() => Promise.resolve(callback(event))))),
+              register(
+                host.session.hook(name, (event) =>
+                  Effect.tryPromise({
+                    try: async () => callback(event),
+                    catch: (cause) => pluginHostErrors.SESSION_HOOK_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                  }),
+                ),
+              ),
             list: adaptMethod(SessionListSchemas, host.session.list),
             create: adaptMethod(SessionCreateSchemas, host.session.create),
             get: adaptMethod(SessionIdSchemas, host.session.get),
@@ -552,8 +592,17 @@ export function fromPromise(plugin: Plugin.Plugin) {
         }
 
         yield* Effect.acquireRelease(
-          Effect.promise(() => Promise.resolve(plugin.setup(context2))),
-          (cleanup) => (typeof cleanup === 'function' ? Effect.promise(() => Promise.resolve(cleanup())) : Effect.void),
+          Effect.tryPromise({
+            try: async () => plugin.setup(context2),
+            catch: (cause) => pluginHostErrors.SETUP_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+          }),
+          (cleanup) =>
+            typeof cleanup === 'function'
+              ? Effect.tryPromise({
+                  try: async () => cleanup(),
+                  catch: (cause) => pluginHostErrors.CLEANUP_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                }).pipe(Effect.catch((cause) => Log.error('A plugin failed to clean up', {plugin: plugin.id, cause})))
+              : Effect.void,
         )
       }),
   })

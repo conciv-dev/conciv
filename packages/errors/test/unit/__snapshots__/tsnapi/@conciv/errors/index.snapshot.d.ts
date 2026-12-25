@@ -2867,6 +2867,54 @@ export declare const persistenceErrors: import("evlog").ErrorCatalog<"persistenc
   };
 }>;
 export declare const pluginHostErrors: import("evlog").ErrorCatalog<"plugin-host", {
+  readonly SETUP_FAILED: {
+    readonly status: 500;
+    readonly message: ({ plugin }: {
+      plugin: string;
+    }) => string;
+    readonly why: "The plugin rejected activation";
+    readonly fix: "Check the plugin options and startup dependencies";
+  };
+  readonly CLEANUP_FAILED: {
+    readonly status: 500;
+    readonly message: ({ plugin }: {
+      plugin: string;
+    }) => string;
+    readonly why: "The plugin rejected its shutdown callback";
+    readonly fix: "Check resources held by the plugin at shutdown";
+  };
+  readonly SUBSCRIPTION_CLOSE_FAILED: {
+    readonly status: 500;
+    readonly message: ({ plugin }: {
+      plugin: string;
+    }) => string;
+    readonly why: "An event iterator rejected its return request";
+    readonly fix: "Check the event source and its shutdown callback";
+  };
+  readonly JOB_FAILED: {
+    readonly status: 500;
+    readonly message: ({ plugin }: {
+      plugin: string;
+    }) => string;
+    readonly why: "The registered job rejected its work request";
+    readonly fix: "Inspect the job input and plugin diagnostics";
+  };
+  readonly JOB_NOTICE_FAILED: {
+    readonly status: 500;
+    readonly message: ({ plugin }: {
+      plugin: string;
+    }) => string;
+    readonly why: "The notice callback rejected the completed job";
+    readonly fix: "Inspect the job output and notification formatter";
+  };
+  readonly SESSION_HOOK_FAILED: {
+    readonly status: 500;
+    readonly message: ({ plugin }: {
+      plugin: string;
+    }) => string;
+    readonly why: "The session callback rejected its event";
+    readonly fix: "Check the session hook and its input";
+  };
   readonly ENTRYPOINT_NOT_FOUND: {
     readonly status: 404;
     readonly message: ({ target }: {
