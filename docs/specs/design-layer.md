@@ -89,12 +89,12 @@ from the variant.
 
 ## What moves, and what does not
 
-| Moves | Stays |
-| --- | --- |
-| The four fact components, into `Detail` per layer | `overlay-draw-machine.ts`, pure and shared |
-| The `Show` ladder, replaced by composition | `overlay-nodes-machine.ts` edge resolution |
-| `OverlayNodeSchema`, into a discriminated union | `LAYER_TONES`, `LAYER_LABEL` in `overlay-tones.ts` |
-| The card's layout, into `Card` + parts | The layer toggles and their stored state |
+| Moves                                             | Stays                                              |
+| ------------------------------------------------- | -------------------------------------------------- |
+| The four fact components, into `Detail` per layer | `overlay-draw-machine.ts`, pure and shared         |
+| The `Show` ladder, replaced by composition        | `overlay-nodes-machine.ts` edge resolution         |
+| `OverlayNodeSchema`, into a discriminated union   | `LAYER_TONES`, `LAYER_LABEL` in `overlay-tones.ts` |
+| The card's layout, into `Card` + parts            | The layer toggles and their stored state           |
 
 The draw machine stays one machine. It is pure, synchronous and `(input, previous) => output`, and
 splitting it per layer would buy nothing while costing the single place where placement is decided

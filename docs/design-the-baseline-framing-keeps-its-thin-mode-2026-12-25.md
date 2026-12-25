@@ -22,16 +22,16 @@ refuses a weak vote and the pairing scorer does not. That asymmetry is real. It 
 
 ## Why it is correct
 
-Refusing is only an improvement if what you refuse *to* is better. In the scorer path `fitTermsWith`
+Refusing is only an improvement if what you refuse _to_ is better. In the scorer path `fitTermsWith`
 passes `from: NO_SHIFT`, so refusing the vote asserts that the design and the page share an origin.
 On real pages they often do not.
 
 Frame error summed over the 30 runs a bar would have refused:
 
-| frame | total error over 30 runs |
-| --- | --- |
-| the thin mode, which ships | **3514 px** |
-| `NO_SHIFT`, which `votedOffset` falls back to | **4411 px** |
+| frame                                         | total error over 30 runs |
+| --------------------------------------------- | ------------------------ |
+| the thin mode, which ships                    | **3514 px**              |
+| `NO_SHIFT`, which `votedOffset` falls back to | **4411 px**              |
 
 The mode is closer on **29 of 30** runs. Runs 5 and 6 sit 70 px apart and a mode of 10 deltas out of
 58 finds that offset exactly; a bar would throw it away and frame at zero.
@@ -49,18 +49,18 @@ declines, so `modal>voted` frames identically to `modal` alone. The bar would ch
 
 An earlier lane reasoned that a bad frame is self-limiting because the fitted weights would notice.
 They do not. `readWeights` takes `max(0, log(agreement / chance))` and `chance` is drawn under the
-*same* shift, so a bad frame drops agreement and chance together and the ratio survives.
+_same_ shift, so a bad frame drops agreement and chance together and the ratio survives.
 
 Recovered per run by recomputing `raw.geometry` from the stored boxes and dividing the stored
 `ballots.terms.geometry` by it; constant across every ballot to within 1e-14 on 39 of 46 runs, which
 both gives the weight and proves the reconstructed shift is the one the run really used.
 
-| run | frame error vs the pairs it chose | geometry weight |
-| --- | --- | --- |
-| 29–34 | 0 px | 3.11–3.13 |
-| 9, 13, 14, 17, 19, 22 | 0 px | 2.75 |
-| 23, 25, 27, 28 | 353 px | 2.70–2.71 |
-| 24 | 378 px | 2.91 |
+| run                   | frame error vs the pairs it chose | geometry weight |
+| --------------------- | --------------------------------- | --------------- |
+| 29–34                 | 0 px                              | 3.11–3.13       |
+| 9, 13, 14, 17, 19, 22 | 0 px                              | 2.75            |
+| 23, 25, 27, 28        | 353 px                            | 2.70–2.71       |
+| 24                    | 378 px                            | 2.91            |
 
 So "degraded, not corrupted" holds for the values, but not for the reason it was given.
 
