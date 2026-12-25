@@ -14,13 +14,22 @@ import {
   readPageCorners,
   type GapSides,
 } from '../hints/hint-reader.js'
+import {drawsItsEdgeAsAVector, readVectorStroke, STROKE_PAINT, STROKE_WIDTH} from '../hints/stroke.js'
 import type {Declaration} from '../model/declaration.js'
 import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {CORNERS, INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
-import {castPlaces, type CssomNode, type DomNode, type FomNode, type FomShadow, type Measured} from '../model/nodes.js'
+import {
+  castPlaces,
+  type CssomNode,
+  type DomNode,
+  type FomNode,
+  type FomShadow,
+  type FomStroke,
+  type Measured,
+} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Surface} from '../model/paint.js'
+import type {Components, Surface} from '../model/paint.js'
 import type {Agreement, Read, Spacing, Stated, StatedTree} from '../model/stated.js'
 import type {Tree} from '../model/tree.js'
 import {hasArea} from '../pairing/placement.js'
@@ -379,51 +388,119 @@ const statedPaint = (input: {
   ]
 }
 
+type StatedEdge = {
+  readonly design: Ref
+  readonly page: Ref
+  readonly stroke: FomStroke
+  readonly colour: Components | null
+  readonly widthProperty: string
+  readonly colourProperty: string
+  readonly weight: number
+  readonly width: number
+  readonly painted: string | null
+}
+
+const statedEdge = (input: StatedEdge): readonly Stated[] => {
+  const widths: Stated = {
+    design: input.design,
+    page: input.page,
+    channel: 'length',
+    property: input.widthProperty,
+    spacing: null,
+    inset: null,
+    size: {design: input.weight, page: input.width, read: DECLARED},
+    separation: null,
+    paint: null,
+    words: null,
+    share: null,
+  }
+  if (input.colour === null || input.painted === null || input.width <= NONE) return [widths]
+  return [
+    widths,
+    {
+      design: input.design,
+      page: input.page,
+      channel: 'color',
+      property: input.colourProperty,
+      spacing: null,
+      inset: null,
+      size: null,
+      separation: null,
+      paint: {
+        design: input.colour,
+        page: input.painted,
+        surface: EDGE,
+        variable: readSolidBinding(input.stroke.paints),
+      },
+      words: null,
+      share: null,
+    },
+  ]
+}
+
+const statedVectorStroke = (input: {
+  readonly design: Ref
+  readonly page: Ref
+  readonly stroke: FomStroke
+  readonly colour: Components | null
+  readonly style: CssomNode | undefined
+}): readonly Stated[] => {
+  const drawn = input.style === undefined ? null : readVectorStroke(input.style.properties)
+  if (drawn === null) return []
+  return statedEdge({
+    design: input.design,
+    page: input.page,
+    stroke: input.stroke,
+    colour: input.colour,
+    widthProperty: STROKE_WIDTH,
+    colourProperty: STROKE_PAINT,
+    weight: input.stroke.weight,
+    width: drawn.width,
+    painted: drawn.colour,
+  })
+}
+
+const statedBorder = (input: {
+  readonly design: Ref
+  readonly page: Ref
+  readonly stroke: FomStroke
+  readonly colour: Components | null
+  readonly style: CssomNode | undefined
+}): readonly Stated[] =>
+  INSET_SIDES.flatMap((side): readonly Stated[] => {
+    const drawn = input.style?.properties[borderWidthProperty(side)]
+    const width = drawn === undefined ? null : readLengthPx(drawn)
+    if (width === null) return []
+    return statedEdge({
+      design: input.design,
+      page: input.page,
+      stroke: input.stroke,
+      colour: input.colour,
+      widthProperty: borderWidthProperty(side),
+      colourProperty: borderColourProperty(side),
+      weight: input.stroke.sides?.[side] ?? input.stroke.weight,
+      width,
+      painted: input.style?.properties[borderColourProperty(side)] ?? null,
+    })
+  })
+
 const statedStroke = (input: {
   readonly design: Ref
   readonly page: Ref
   readonly node: FomNode
+  readonly dom: DomNode
   readonly style: CssomNode | undefined
 }): readonly Stated[] => {
   const {stroke} = input.node
   if (stroke === null) return []
-  const colour = readSolidComponents(stroke.paints)
-  return INSET_SIDES.flatMap((side): readonly Stated[] => {
-    const drawn = input.style?.properties[borderWidthProperty(side)]
-    const width = drawn === undefined ? null : readLengthPx(drawn)
-    if (width === null) return []
-    const widths: Stated = {
-      design: input.design,
-      page: input.page,
-      channel: 'length',
-      property: borderWidthProperty(side),
-      spacing: null,
-      inset: null,
-      size: {design: stroke.sides?.[side] ?? stroke.weight, page: width, read: DECLARED},
-      separation: null,
-      paint: null,
-      words: null,
-      share: null,
-    }
-    const painted = input.style?.properties[borderColourProperty(side)]
-    if (colour === null || painted === undefined || width <= NONE) return [widths]
-    return [
-      widths,
-      {
-        design: input.design,
-        page: input.page,
-        channel: 'color',
-        property: borderColourProperty(side),
-        spacing: null,
-        inset: null,
-        size: null,
-        separation: null,
-        paint: {design: colour, page: painted, surface: EDGE, variable: readSolidBinding(stroke.paints)},
-        words: null,
-        share: null,
-      },
-    ]
-  })
+  const read = {
+    design: input.design,
+    page: input.page,
+    stroke,
+    colour: readSolidComponents(stroke.paints),
+    style: input.style,
+  }
+  return drawsItsEdgeAsAVector(input.dom.tag) ? statedVectorStroke(read) : statedBorder(read)
 }
 
 const castLengths = (style: CssomNode | undefined): readonly number[] | null => {
@@ -560,7 +637,7 @@ export const readStated = (reading: StatedReading): StatedTree => {
       ...statedType({design: edge.left, page: edge.right, node, style}),
       ...statedPaint({design: edge.left, page: edge.right, node, style}),
       ...statedWords({design: edge.left, page: edge.right, node, dom, parents: pageParents}),
-      ...statedStroke({design: edge.left, page: edge.right, node, style}),
+      ...statedStroke({design: edge.left, page: edge.right, node, dom, style}),
       ...statedRadius({design: edge.left, page: edge.right, node, style}),
       ...statedShare({
         design: edge.left,

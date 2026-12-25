@@ -41,7 +41,7 @@ function Plan({plan}: {plan: (typeof PLANS)[number]}) {
   return (
     <div className={`flex w-full flex-1 flex-col items-start rounded-xl p-8 lg:p-10 ${plan.tint}`}>
       <div className="flex w-full flex-col gap-6 lg:flex-row lg:items-start lg:gap-10">
-        <div className="flex w-full flex-col gap-6 lg:flex-1 lg:justify-between lg:self-stretch">
+        <div className="flex w-full flex-col gap-6 lg:flex-1 lg:justify-between lg:gap-12 lg:self-stretch">
           <div className="flex flex-col gap-3">
             <Badge className="px-3 py-1 text-sm font-normal">{plan.name}</Badge>
             <p className="text-sm leading-5 text-muted-foreground">{BLURB}</p>

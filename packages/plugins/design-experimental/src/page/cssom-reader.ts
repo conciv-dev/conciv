@@ -150,6 +150,8 @@ const TRACKED: readonly string[] = [
   'border-left-color',
   'border-block',
   'border-inline',
+  'stroke',
+  'stroke-width',
   'outline',
   'outline-width',
   'outline-style',
