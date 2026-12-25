@@ -57,6 +57,7 @@ export type WidgetModuleOptions = {
   readonly apiBase: string | undefined
   readonly embedEntry: string
   readonly logRedact: boolean
+  readonly preludeBundle: () => string
 }
 
 function dockModuleSource(options: WidgetModuleOptions): string {
@@ -75,7 +76,7 @@ function dockModuleSource(options: WidgetModuleOptions): string {
 
 function preludeSource(options: WidgetModuleOptions): string {
   return [
-    readFileSync(preludeBundlePath(), 'utf8'),
+    options.preludeBundle(),
     `{`,
     `  const mount = async (loginCode) => {`,
     `    if (document.querySelector(${JSON.stringify(DOCK_SCRIPT_SELECTOR)})) return`,
@@ -109,6 +110,17 @@ export function widgetStarterPath(): string {
 
 function preludeBundlePath(): string {
   return distFile('core', 'prelude.iife.js')
+}
+
+function readPreludeBundle(): string {
+  const file = preludeBundlePath()
+  if (!existsSync(file)) throw unpluginErrors.PRELUDE_BUNDLE_NOT_BUILT({file})
+  return readFileSync(file, 'utf8')
+}
+
+export function makePreludeBundleReader(): () => string {
+  const cached: {text?: string} = {}
+  return () => (cached.text ??= readPreludeBundle())
 }
 
 export function resolveWidgetModule(id: string): string | null {

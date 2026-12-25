@@ -13,12 +13,22 @@ export type HtmlPosition = 'head' | 'head-prepend'
 
 export type HtmlTag = {tag: string; attrs: Record<string, string | boolean>; injectTo: HtmlPosition}
 
-function entryScriptTag(entry: string): HtmlTag {
-  if (entry === PRELUDE_ROUTE) return {tag: 'script', attrs: {src: entry}, injectTo: 'head-prepend'}
-  return {tag: 'script', attrs: {type: 'module', src: entry}, injectTo: 'head'}
+function withBase(base: string, url: string): string {
+  if (!url.startsWith('/') || url.startsWith('//')) return url
+  const prefix = base.endsWith('/') ? base.slice(0, -1) : base
+  return prefix === '' || url.startsWith(`${prefix}/`) ? url : `${prefix}${url}`
 }
 
-export function htmlTags(corePort: number, opts: {widget?: ConcivSettingsInit | false; entry: string}): HtmlTag[] {
+function entryScriptTag(entry: string, base: string): HtmlTag {
+  const src = withBase(base, entry)
+  if (entry === PRELUDE_ROUTE) return {tag: 'script', attrs: {src}, injectTo: 'head-prepend'}
+  return {tag: 'script', attrs: {type: 'module', src}, injectTo: 'head'}
+}
+
+export function htmlTags(
+  corePort: number,
+  opts: {widget?: ConcivSettingsInit | false; entry: string; base: string},
+): HtmlTag[] {
   const base: HtmlTag[] = [
     {tag: 'meta', attrs: {name: 'conciv-api-base', content: `http://127.0.0.1:${corePort}`}, injectTo: 'head'},
   ]
@@ -26,7 +36,7 @@ export function htmlTags(corePort: number, opts: {widget?: ConcivSettingsInit | 
   return [
     ...base,
     {tag: 'meta', attrs: {name: 'conciv-widget', content: JSON.stringify(opts.widget ?? {})}, injectTo: 'head'},
-    entryScriptTag(opts.entry),
+    entryScriptTag(opts.entry, opts.base),
   ]
 }
 
@@ -37,23 +47,23 @@ function metaPresent(name: string): (html: string) => boolean {
   return (html) => marker.test(html)
 }
 
-function widgetTags(apiBase: string, widgetConfig?: ConcivSettingsInit | false): WidgetTag[] {
-  const base: WidgetTag = {
+function widgetTags(options: WidgetInjectOptions): WidgetTag[] {
+  const apiBaseTag: WidgetTag = {
     present: metaPresent('conciv-api-base'),
-    html: `<meta name="conciv-api-base" content="${escapeAttr(apiBase)}">`,
+    html: `<meta name="conciv-api-base" content="${escapeAttr(options.apiBase)}">`,
     injectTo: 'head',
   }
-  if (widgetConfig === false) return [base]
+  if (options.widget === false) return [apiBaseTag]
   return [
-    base,
+    apiBaseTag,
     {
       present: metaPresent('conciv-widget'),
-      html: `<meta name="conciv-widget" content="${escapeAttr(JSON.stringify(widgetConfig ?? {}))}">`,
+      html: `<meta name="conciv-widget" content="${escapeAttr(JSON.stringify(options.widget ?? {}))}">`,
       injectTo: 'head',
     },
     {
       present: (html) => [PRELUDE_ROUTE, WIDGET_DOCK_ROUTE].some((route) => html.includes(route)),
-      html: `<script src="${escapeAttr(PRELUDE_ROUTE)}"></script>`,
+      html: `<script src="${escapeAttr(withBase(options.base, PRELUDE_ROUTE))}"></script>`,
       injectTo: 'head-prepend',
     },
   ]
@@ -66,29 +76,46 @@ function missingTags(html: string, tags: readonly WidgetTag[], at: HtmlPosition)
     .join('')
 }
 
-const OPENING_HEAD = /<head[^>]*>/i
+type PrependAnchor = {landed: string; match: string | undefined}
 
-function injectInto(html: string, tags: string, at: HtmlPosition): string {
-  if (tags === '') return html
-  if (at === 'head-prepend') {
-    const opening = OPENING_HEAD.exec(html)
-    return opening === null ? `${tags}${html}` : html.replace(opening[0], () => `${opening[0]}${tags}`)
+const PREPEND_ANCHORS: ReadonlyArray<{landed: string; pattern: RegExp}> = [
+  {landed: 'head', pattern: /<head(?=[\s/>])[^>]*>/i},
+  {landed: 'html', pattern: /<html(?=[\s/>])[^>]*>/i},
+  {landed: 'doctype', pattern: /<!doctype html>/i},
+]
+
+function prependAnchor(html: string): PrependAnchor {
+  for (const {landed, pattern} of PREPEND_ANCHORS) {
+    const hit = pattern.exec(html)
+    if (hit !== null) return {landed, match: hit[0]}
   }
-  if (html.includes('</head>')) return html.replace('</head>', () => `${tags}</head>`)
-  if (html.includes('</body>')) return html.replace('</body>', () => `${tags}</body>`)
-  return `${tags}${html}`
+  return {landed: 'document', match: undefined}
 }
 
-type HeadlessTemplates = {count: number}
+function injectAfterAnchor(html: string, tags: string, anchor: PrependAnchor): string {
+  if (tags === '') return html
+  const match = anchor.match
+  return match === undefined ? `${tags}${html}` : html.replace(match, () => `${match}${tags}`)
+}
+
+function injectBeforeEnd(html: string, tags: string, anchor: PrependAnchor): string {
+  if (tags === '') return html
+  if (html.includes('</head>')) return html.replace('</head>', () => `${tags}</head>`)
+  if (html.includes('</body>')) return html.replace('</body>', () => `${tags}</body>`)
+  return injectAfterAnchor(html, tags, anchor)
+}
+
+export type HeadlessTemplates = {count: number}
 
 const HEADLESS_WARN_EVERY = 100
 
-function reportHeadlessTemplate(headless: HeadlessTemplates): void {
+function reportHeadlessTemplate(headless: HeadlessTemplates, landed: string): void {
   headless.count += 1
   if (headless.count !== 1 && headless.count % HEADLESS_WARN_EVERY !== 0) return
   log.warn({
-    message: 'the page has no head, so the prelude was prepended to the whole document instead',
+    message: 'the page has no head, so the prelude went after the first anchor the page has instead',
     action: 'unplugin',
+    landed,
     templates: headless.count,
   })
 }
@@ -136,9 +163,16 @@ function trailingCallback(args: ReadonlyArray<unknown>): (() => void) | undefine
 
 const NESTED_FETCH_DESTS = ['iframe', 'frame', 'embed', 'object']
 
-export function makeWidgetInject(apiBase: string, widgetConfig?: ConcivSettingsInit | false): Middleware {
-  const tags = widgetTags(apiBase, widgetConfig)
-  const headless: HeadlessTemplates = {count: 0}
+export type WidgetInjectOptions = {
+  readonly apiBase: string
+  readonly base: string
+  readonly widget?: ConcivSettingsInit | false
+  readonly headless: HeadlessTemplates
+}
+
+export function makeWidgetInject(options: WidgetInjectOptions): Middleware {
+  const tags = widgetTags(options)
+  const headless = options.headless
   return (req, res, next) => {
     const fetchDest = req.headers['sec-fetch-dest']
     if (typeof fetchDest === 'string' && NESTED_FETCH_DESTS.includes(fetchDest)) return next()
@@ -192,8 +226,9 @@ export function makeWidgetInject(apiBase: string, widgetConfig?: ConcivSettingsI
       const isHtml = String(res.getHeader('content-type') ?? '').includes('text/html')
       const inHead = isHtml ? missingTags(body, tags, 'head') : ''
       const firstInHead = isHtml ? missingTags(body, tags, 'head-prepend') : ''
-      if (firstInHead !== '' && !OPENING_HEAD.test(body)) reportHeadlessTemplate(headless)
-      const out = injectInto(injectInto(body, inHead, 'head'), firstInHead, 'head-prepend')
+      const anchor = prependAnchor(body)
+      if (firstInHead !== '' && anchor.landed !== 'head') reportHeadlessTemplate(headless, anchor.landed)
+      const out = injectAfterAnchor(injectBeforeEnd(body, inHead, anchor), firstInHead, anchor)
 
       res.write = realWrite
       res.end = realEnd

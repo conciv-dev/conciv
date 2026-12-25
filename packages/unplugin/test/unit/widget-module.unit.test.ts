@@ -1,6 +1,11 @@
 import {fileURLToPath} from 'node:url'
 import {describe, expect, it} from 'vitest'
-import {PRELUDE_ROUTE, loadWidgetModule, resolveWidgetModule} from '../../src/core/widget-module.js'
+import {
+  PRELUDE_ROUTE,
+  loadWidgetModule,
+  makePreludeBundleReader,
+  resolveWidgetModule,
+} from '../../src/core/widget-module.js'
 
 describe('the prelude the page runs before its framework', () => {
   it('is self-contained text that carries the real magic-link read and names the widget only as the argument of import()', () => {
@@ -11,6 +16,7 @@ describe('the prelude the page runs before its framework', () => {
       apiBase: 'http://127.0.0.1:24170',
       embedEntry: widgetEntry,
       logRedact: false,
+      preludeBundle: makePreludeBundleReader(),
     })
     if (served === null) throw new Error(`${PRELUDE_ROUTE} loaded nothing`)
 

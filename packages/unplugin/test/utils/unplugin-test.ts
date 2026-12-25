@@ -74,6 +74,16 @@ function closeWatching(watching: Watching): Promise<void> {
   })
 }
 
+export function installWidgetEntry(root: string): void {
+  const installed = join(root, 'node_modules', '@conciv', 'app')
+  mkdirSync(installed, {recursive: true})
+  writeFileSync(
+    join(installed, 'package.json'),
+    JSON.stringify({name: '@conciv/app', version: '0.0.0', type: 'module', main: 'index.js'}),
+  )
+  writeFileSync(join(installed, 'index.js'), 'export const mountConciv = () => ({unmount: () => {}})\n')
+}
+
 async function holdPort(port: number, held: Server[]): Promise<number> {
   const server = createNetServer()
   held.push(server)
