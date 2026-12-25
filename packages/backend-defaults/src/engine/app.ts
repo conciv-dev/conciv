@@ -17,7 +17,6 @@ import type {
   HarnessPermissionAsk,
   HarnessPermissionVerdict,
   ServerHarness,
-  ServerSessions,
   HarnessModel,
 } from '@conciv/types/harness-types'
 import {assertToolName} from '@conciv/types/tool-call-types'
@@ -326,7 +325,7 @@ function sessionPort(rows: RowScope, hooks: Pick<SessionPort, 'onRunStart' | 'on
     }),
     ensure: (sessionId) => rows.run(ensureRow(rows, sessionId)),
     recordNativeId: (sessionId, harnessId, nativeId) =>
-      recordNativeId(rows, {sessionId, harnessKind: harnessId, nativeId}),
+      rows.run(recordNativeId(rows, {sessionId, harnessKind: harnessId, nativeId})),
     recordUsage: (sessionId, usage) => recordSessionUsage(rows, sessionId, usage),
     recordContextTokens: async (sessionId, contextTokens) => {
       const usage = (await rows.run(rowById(rows, sessionId)))?.usage
@@ -664,17 +663,16 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     const kind = (yield* rowById(rows, sessionId))?.harnessKind
     return harnesses.find((adapter) => adapter.id === kind) ?? harness
   })
-  const serverSessions: ServerSessions = {
-    resumeToken: (sessionId) => nativeIdFor(rows, sessionId),
-    recordToken: async (sessionId, token) => {
-      await rows.run(ensureRow(rows, sessionId))
-      await recordNativeId(rows, {sessionId, harnessKind: (await rows.run(harnessFor(sessionId))).id, nativeId: token})
-    },
-    model: async (sessionId) => readModel(rows, sessionId),
+  const serverSessions = {
+    resumeToken: (sessionId: SessionId) => nativeIdFor(rows, sessionId),
+    recordToken: Effect.fn('core.sessions.recordToken')(function* (sessionId: SessionId, token: HarnessSessionId) {
+      yield* ensureRow(rows, sessionId)
+      yield* recordNativeId(rows, {sessionId, harnessKind: (yield* harnessFor(sessionId)).id, nativeId: token})
+    }),
+    model: (sessionId: SessionId) => readModel(rows, sessionId),
   }
-  const serverHarness = async (sessionId: SessionId): Promise<ServerHarness> =>
-    makeServerHarness(await rows.run(harnessFor(sessionId)), opts.cwd)
-
+  const serverHarness = (sessionId: SessionId) =>
+    harnessFor(sessionId).pipe(Effect.map((adapter) => makeServerHarness(adapter, opts.cwd)))
   const idleFailed = async (sessionId: SessionId, runId: string, error: unknown): Promise<void> => {
     await pluginHost.runUnit(
       'chat.idle',
@@ -762,7 +760,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         ),
       )
   }
-  const sessionModel = (sessionId: SessionId): Promise<string | null> => readModel(rows, sessionId)
+  const sessionModel = (sessionId: SessionId): Promise<string | null> => rows.run(readModel(rows, sessionId))
   const refusedPage = (error: unknown): unknown =>
     EvlogError.isEvlogError(error) && error.fix !== undefined
       ? new EvlogError({code: error.code, message: `${error.message} ${error.fix}`})
@@ -1049,25 +1047,24 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     runtime: pluginHost,
   })
 
-  const admitOutside = async (
+  const admitOutside = Effect.fn('core.permissions.admitOutside')(function* (
     scope: SessionScope,
     {client, browserTabId}: {client: string | null; browserTabId: BrowserTabId | null},
-    signal: AbortSignal,
-  ): Promise<string | null> => {
-    const row = await rows.run(rowById(rows, scope.id))
+  ) {
+    const row = yield* rowById(rows, scope.id)
     const deleted = (row?.deletedAt ?? null) !== null
     if (opts.cfg.hubAccess === 'open' && !deleted) return null
     if (row === null || deleted) return `session "${scope.id}" does not exist`
-    const exit = await pluginHost.runUnitExit(
-      'mcp.request',
-      assertOutsideAgent({sessionId: scope.id, client: client ?? UNNAMED_CLIENT, browserTabId}),
-      {
-        signal,
-      },
+    const exit = yield* Effect.exit(
+      assertOutsideAgent({sessionId: scope.id, client: client ?? UNNAMED_CLIENT, browserTabId}).pipe(
+        Effect.provide(pluginContext),
+      ),
     )
-    return readOutsideRefusal(exit, client)
-  }
-
+    return yield* Effect.try({
+      try: () => readOutsideRefusal(exit, client),
+      catch: (cause) => engineErrors.OUTSIDE_ADMISSION_FAILED(causeFrom(cause)),
+    })
+  })
   const search = createSessionSearch({
     db,
     cwd: chatDeps.cwd,
@@ -1092,22 +1089,18 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     catalog: () => engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}),
     unavailable: reportUnavailable,
     forSession: (sessionId) => runtime.forSession(sessionId),
-    agentSession: async (ref) => (await rows.run(ensureAgentRow(rows, ref))).id,
+    agentSession: (ref) => ensureAgentRow(rows, ref).pipe(Effect.map((row) => row.id)),
     anonymousSession: () => anonymousExternalRow(rows),
     engine: {harnessKind: rows.harnessKind, cwd: rows.cwd},
     tabRows: (only) => readTabRows(tabRowDeps, only),
     tabOpen: (tabId) =>
-      pluginHost.runUnit(
-        'tabs.list',
-        Tab.Service.use((tabs) => tabs.byId(tabId)).pipe(
-          Effect.as(true),
-          Effect.catch(() => Effect.succeed(false)),
-        ),
+      Tab.Service.use((tabs) => tabs.byId(tabId)).pipe(
+        Effect.as(true),
+        Effect.catch(() => Effect.succeed(false)),
+        Effect.provide(pluginContext),
       ),
-    sessionExists: async (sessionId) => {
-      const row = await rows.run(rowById(rows, sessionId))
-      return row !== null && row.deletedAt === null
-    },
+    sessionExists: (sessionId) =>
+      rowById(rows, sessionId).pipe(Effect.map((row) => row !== null && row.deletedAt === null)),
     admitOutside,
     hubRefusal: hub.refusal,
     runtime: pluginHost,

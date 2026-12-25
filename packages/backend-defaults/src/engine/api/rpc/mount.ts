@@ -125,8 +125,7 @@ export type RpcDeps = {
   admitOutside: (
     scope: SessionScope,
     caller: {client: string | null; browserTabId: BrowserTabId | null},
-    signal: AbortSignal,
-  ) => Promise<string | null>
+  ) => Effect.Effect<string | null, EvlogError>
   search: ReturnType<typeof createSessionSearch>
   settings: Settings.Interface
   hub: ReturnType<typeof createHubInstaller>
@@ -226,11 +225,9 @@ export function callerScope(deps: RpcDeps, context: RpcContext): Effect.Effect<S
             fix: `resolve a session with sessions.resolve and send its id in the ${CONCIV_SESSION_HEADER} header`,
           }),
         )
-      return Effect.tryPromise({
-        try: () => resolveCaller(deps.code, {session: sessionId, nativeId: headerNativeId(context), hub}).open(),
-        catch: (cause: unknown) =>
-          EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.CALLER_SESSION_FAILED(causeFrom(cause)),
-      })
+      return resolveCaller(deps.code, {session: sessionId, nativeId: headerNativeId(context), hub}).pipe(
+        Effect.flatMap((caller) => caller.open),
+      )
     }),
   )
 }
@@ -360,13 +357,7 @@ function admitHubCaller(
   if (hub === null) return Effect.void
   return Effect.gen(function* () {
     const refusal =
-      (yield* Effect.tryPromise({
-        try: (signal) => deps.admitOutside(call.session, {client: hub.client, browserTabId: call.browserTabId}, signal),
-        catch: (cause: unknown) =>
-          EvlogError.isEvlogError(cause) && cause.code
-            ? cause
-            : engineErrors.OUTSIDE_ADMISSION_FAILED(causeFrom(cause)),
-      })) ??
+      (yield* deps.admitOutside(call.session, {client: hub.client, browserTabId: call.browserTabId})) ??
       (yield* Effect.tryPromise({
         try: () => deps.hub.refusal(hub.client),
         catch: (cause: unknown) =>

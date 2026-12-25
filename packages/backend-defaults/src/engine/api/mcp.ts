@@ -190,11 +190,13 @@ async function handleMcp(deps: McpVars['mcp'], raw: Request): Promise<Response> 
   const trace = callTrace(header, deps.ids)
   const clientSession = nativeIdFromHeaders(raw.headers)
   const request: CallRequest = {
-    caller: resolveCaller(deps, {
-      session: sessionIdFromHeaders(raw.headers),
-      nativeId: clientSession,
-      hub: trace.hub,
-    }),
+    caller: deps.runtime.runSyncInCurrentUnit(
+      resolveCaller(deps, {
+        session: sessionIdFromHeaders(raw.headers),
+        nativeId: clientSession,
+        hub: trace.hub,
+      }),
+    ),
     clientSession,
     trace,
     signal: raw.signal,

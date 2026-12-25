@@ -583,13 +583,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       persistentPty: {
         create: os.experimental.persistentPty.create.handler(
           handlerGen(function* ({input, context}) {
-            const created = yield* Effect.tryPromise({
-              try: () => deps.ptys.create(input, context.callerOrigin),
-              catch: (cause: unknown) =>
-                EvlogError.isEvlogError(cause) && cause.code
-                  ? cause
-                  : engineErrors.TERMINAL_CREATE_FAILED(causeFrom(cause)),
-            })
+            const created = yield* deps.ptys.create(input, context.callerOrigin)
             if (created === null) return yield* Effect.fail(engineErrors.NO_TTY())
             return created
           }),

@@ -210,16 +210,19 @@ const claimNativeRow = Effect.fn('core.sessions.claimNativeRow')(function* (scop
   return settled
 }, Effect.uninterruptible)
 
-export const nativeIdFor = async (store: RowStore, id: SessionId): Promise<HarnessSessionId | null> =>
-  (await store.run(rowById(store, id)))?.harnessSessionId ?? null
+export const nativeIdFor = (store: RowStore, id: SessionId) =>
+  rowById(store, id).pipe(Effect.map((row) => row?.harnessSessionId ?? null))
 
 type NativeRecording = {sessionId: SessionId; harnessKind: string; nativeId: HarnessSessionId}
 
-export async function recordNativeId(store: RowStore, recording: NativeRecording): Promise<void> {
+export const recordNativeId = Effect.fn('core.sessions.recordNativeId')(function* (
+  store: RowStore,
+  recording: NativeRecording,
+) {
   const now = Date.now()
   const openRow = and(eq(sessionHarnesses.sessionId, recording.sessionId), isNull(sessionHarnesses.endedAt))
-  const landed = await store.run(
-    store.db.transaction((tx) =>
+  const landed = yield* store.db
+    .transaction((tx) =>
       Effect.gen(function* () {
         const row = yield* tx
           .select({harnessKind: sessions.harnessKind, cwd: sessions.cwd})
@@ -258,20 +261,18 @@ export async function recordNativeId(store: RowStore, recording: NativeRecording
         yield* tx.update(sessions).set({updatedAt: now}).where(eq(sessions.id, recording.sessionId))
         return 'recorded' as const
       }),
-    ),
-  )
+    )
+    .pipe(Effect.mapError((cause) => engineErrors.NATIVE_CLAIM_FAILED(causeFrom(cause))))
   if (landed === 'recorded') return
   const told = {
     sessionId: recording.sessionId,
     harnessKind: recording.harnessKind,
     nativeId: recording.nativeId,
   }
-  await store.run(
-    landed === 'notOnThisHarness'
-      ? Log.info('[core] a harness session arrived for a session that is not on that harness, dropping it', told)
-      : Log.warn('[core] a harness session another session already holds arrived, the session keeps none open', told),
-  )
-}
+  yield* landed === 'notOnThisHarness'
+    ? Log.info('[core] a harness session arrived for a session that is not on that harness, dropping it', told)
+    : Log.warn('[core] a harness session another session already holds arrived, the session keeps none open', told)
+}, Effect.uninterruptible)
 
 export const ensureRow = Effect.fn('core.sessions.ensureRow')(function* (scope: RowScope, id: SessionId) {
   const failed = (cause: unknown) =>
@@ -335,7 +336,10 @@ const claimsOnThread = Effect.fn('core.sessions.claimsOnThread')(function* (
     .where(and(eq(sessionHarnesses.cwd, thread.cwd), eq(sessionHarnesses.harnessSessionId, thread.nativeId)))
     .orderBy(sessionHarnesses.harnessKind)
     .pipe(Effect.mapError((cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause))))
-  return rows.map((row) => ({harnessKind: row.claimedUnder, session: sessionRecord(row)}))
+  return yield* Effect.try({
+    try: () => rows.map((row) => ({harnessKind: row.claimedUnder, session: sessionRecord(row)})),
+    catch: (cause) => engineErrors.SESSION_READ_FAILED({step: 'read the native session', ...causeFrom(cause)}),
+  })
 })
 
 export type ResolveAsk = {id?: string; harnessKind?: string}
@@ -464,44 +468,42 @@ export const ensureAgentRow = Effect.fn('core.sessions.ensureAgentRow')(function
   return yield* claimNativeRow(scope, {ref, origin: 'agent'})
 })
 
-export async function mintExternalRow(scope: RowScope): Promise<SessionId> {
-  const created = await scope.run(
-    createRow(scope, {
-      id: SessionIdMaker.create(scope.ids),
-      harnessSessionId: null,
-      harnessKind: scope.harnessKind,
-      origin: 'external',
-      title: null,
-      model: null,
-      usage: null,
-      cwd: scope.cwd,
-      deletedAt: null,
-    }),
-  )
+const mintExternalRow = Effect.fn('core.sessions.mintExternalRow')(function* (scope: RowScope) {
+  const created = yield* createRow(scope, {
+    id: SessionIdMaker.create(scope.ids),
+    harnessSessionId: null,
+    harnessKind: scope.harnessKind,
+    origin: 'external',
+    title: null,
+    model: null,
+    usage: null,
+    cwd: scope.cwd,
+    deletedAt: null,
+  })
   return created.id
-}
+})
 
-export async function anonymousExternalRow(scope: RowScope): Promise<SessionId> {
-  const rows = await scope.run(
-    scope.db
-      .select(sessionColumns)
-      .from(sessions)
-      .where(
-        and(
-          eq(sessions.origin, 'external'),
-          eq(sessions.harnessKind, scope.harnessKind),
-          isNull(openHarnessSessionId),
-          isNull(sessions.deletedAt),
-          inArray(sessions.cwd, cwdSpellings(scope.cwd)),
-        ),
-      )
-      .orderBy(desc(sessions.createdAt))
-      .limit(1),
-  )
+export const anonymousExternalRow = Effect.fn('core.sessions.anonymousExternalRow')(function* (scope: RowScope) {
+  const failed = (cause: unknown) => engineErrors.CALLER_SESSION_FAILED(causeFrom(cause))
+  const rows = yield* scope.db
+    .select(sessionColumns)
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.origin, 'external'),
+        eq(sessions.harnessKind, scope.harnessKind),
+        isNull(openHarnessSessionId),
+        isNull(sessions.deletedAt),
+        inArray(sessions.cwd, cwdSpellings(scope.cwd)),
+      ),
+    )
+    .orderBy(desc(sessions.createdAt))
+    .limit(1)
+    .pipe(Effect.mapError(failed))
   const existing = rows[0]
-  if (existing) return sessionRecord(existing).id
-  return mintExternalRow(scope)
-}
+  if (existing) return yield* Effect.try({try: () => sessionRecord(existing).id, catch: failed})
+  return yield* mintExternalRow(scope)
+})
 
 export const recordActivity = Effect.fn('core.sessions.recordActivity')(function* (
   store: RowStore,

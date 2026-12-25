@@ -47,17 +47,16 @@ export type CallDeps = {
   unavailable: (tool: UnavailableTool) => void
   driving: ChatPlane['driving']
   forSession: (sessionId: SessionId) => SessionScope
-  agentSession: (ref: NativeSessionRef) => Promise<SessionId>
-  anonymousSession: () => Promise<SessionId>
+  agentSession: (ref: NativeSessionRef) => Effect.Effect<SessionId, EvlogError>
+  anonymousSession: () => Effect.Effect<SessionId, EvlogError>
   engine: {harnessKind: string; cwd: string}
   tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Promise<TabRowsAnswer>
-  tabOpen: (tabId: BrowserTabId) => Promise<boolean>
-  sessionExists: (sessionId: SessionId) => Promise<boolean>
+  tabOpen: (tabId: BrowserTabId) => Effect.Effect<boolean>
+  sessionExists: (sessionId: SessionId) => Effect.Effect<boolean, EvlogError>
   admitOutside: (
     scope: SessionScope,
     caller: {client: string | null; browserTabId: BrowserTabId | null},
-    signal: AbortSignal,
-  ) => Promise<string | null>
+  ) => Effect.Effect<string | null, EvlogError>
   hubRefusal: (client: string | null) => Promise<string | null>
   runtime: EngineRuntime
   requestUnit: RequestUnit
@@ -81,7 +80,7 @@ export type CallKind = 'act' | 'read'
 
 export type CallerSession = {
   bound: boolean
-  open: () => Promise<SessionScope>
+  open: Effect.Effect<SessionScope, EvlogError>
 }
 
 export type CallerAsk = {
@@ -90,24 +89,28 @@ export type CallerAsk = {
   hub: HubOrigin | null
 }
 
-export function resolveCaller(deps: CallDeps, ask: CallerAsk): CallerSession {
-  const resolution: {opened: Promise<SessionScope> | null} = {opened: null}
-  const resolve = async (): Promise<SessionScope> => {
-    if (ask.session !== null) return deps.forSession(ask.session)
-    if (ask.nativeId === null) return deps.forSession(await deps.anonymousSession())
-    return deps.forSession(
-      await deps.agentSession({
-        harnessKind: ask.hub?.harnessKind ?? deps.engine.harnessKind,
-        cwd: deps.engine.cwd,
-        nativeId: ask.nativeId,
-      }),
-    )
-  }
+export const resolveCaller = Effect.fn('core.sessions.resolveCaller')(function* (
+  deps: CallDeps,
+  ask: CallerAsk,
+): Effect.fn.Return<CallerSession> {
+  const open = yield* Effect.cached(
+    Effect.gen(function* () {
+      if (ask.session !== null) return deps.forSession(ask.session)
+      if (ask.nativeId === null) return deps.forSession(yield* deps.anonymousSession())
+      return deps.forSession(
+        yield* deps.agentSession({
+          harnessKind: ask.hub?.harnessKind ?? deps.engine.harnessKind,
+          cwd: deps.engine.cwd,
+          nativeId: ask.nativeId,
+        }),
+      )
+    }),
+  )
   return {
     bound: ask.hub === null && (ask.session !== null || ask.nativeId !== null),
-    open: () => (resolution.opened ??= resolve()),
+    open,
   }
-}
+})
 
 export type AdmissionAsk = {
   request: CallRequest
@@ -159,15 +162,15 @@ export async function admit(deps: CallDeps, call: AdmissionAsk): Promise<Admitte
   const refused = await admitCaller(deps, request)
   if (refused !== null) return refused
   const {tab, session} = target
-  if (kind === 'act' && tab !== undefined && !(await deps.tabOpen(tab)))
+  if (kind === 'act' && tab !== undefined && !(await deps.runtime.runInCurrentUnit(deps.tabOpen(tab))))
     return declaredText(aiErrors.TAB_NOT_OPEN({tab}))
   const browserTabId = tab ?? null
   const hub = request.trace.hub
   if (hub !== null) return admitHub(deps, {caller: request.caller, client: hub.client, browserTabId, session, kind})
-  const scope = request.caller.bound ? await request.caller.open() : null
+  const scope = request.caller.bound ? await deps.runtime.runInCurrentUnit(request.caller.open) : null
   if (session !== undefined && session !== scope?.id) return declaredText(aiErrors.SESSION_NOT_YOURS({session}))
   return {
-    scope: scope ?? (await request.caller.open()),
+    scope: scope ?? (await deps.runtime.runInCurrentUnit(request.caller.open)),
     session: session ?? null,
     browserTabId,
     allow: allowed,
@@ -185,10 +188,12 @@ async function admitHub(
   },
 ): Promise<Admitted | string> {
   const {client, browserTabId, session, kind} = ask
-  if (session !== undefined && !(await deps.sessionExists(session))) return `session "${session}" does not exist`
-  const scope = session === undefined ? await ask.caller.open() : deps.forSession(session)
+  if (session !== undefined && !(await deps.runtime.runInCurrentUnit(deps.sessionExists(session))))
+    return `session "${session}" does not exist`
+  const scope = session === undefined ? await deps.runtime.runInCurrentUnit(ask.caller.open) : deps.forSession(session)
   const allow = async (signal: AbortSignal) =>
-    (await deps.admitOutside(scope, {client, browserTabId}, signal)) ?? (await deps.hubRefusal(client))
+    (await deps.runtime.runUnit('mcp.request', deps.admitOutside(scope, {client, browserTabId}), {signal})) ??
+    (await deps.hubRefusal(client))
   return {
     scope,
     session: session ?? null,
