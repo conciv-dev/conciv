@@ -244,6 +244,21 @@ schema. `LogRedactSchema` stays where it is for the config paths that validate u
 the one call the prelude makes. Which shape resolves it — a dependency-free read of its own, or splitting
 `readLogRedact` so the boolean path carries no schema — is left to the implementation.
 
+Two corrections this section earned once it was built:
+
+- **There are two call sites to fix, not one.** `nextjs/widget.ts` imports `readLogRedact` directly and pulls
+  `effect` and `zod` into the Next client bundle on its own, independently of `widget-start.ts`.
+- **"Self-contained text" has two readings and only one is right.** Written by hand, the prelude duplicates
+  `@conciv/client/magic-link`, and the copy diverges: the first attempt dropped the `__NA` strip that keeps a
+  resyncing host router from writing the code back, and filtered the fragment by whole part rather than by key, so a
+  URL carrying the parameter twice kept one. Produced by bundling that module with zero externals, it cannot
+  diverge, because the real bytes are in the served file. The hand-written reading is the one a reader reaches for
+  first, because it needs no build change — which is exactly why it is wrong.
+- **`import()` from the prelude depends on the serving pipeline, not only the browser.** The specifier is an absolute
+  filesystem path, and it only reaches the page because Vite's import analysis rewrites it to `/@fs/…`. When that
+  path does not exist Vite fails the whole module with `Failed to resolve import`, so the failure is loud. Anything
+  else that wants to `import()` from this position inherits the same dependency.
+
 ## 7. What changes, per path
 
 | Path                | Today                                                            | After                                                                                                                          |
@@ -260,8 +275,10 @@ injector to prepend ends up closest to `<head>`; `order: 'post'` is therefore wh
 Against module scripts this does not matter — being classic already decides it — so it is worth taking only because
 it also orders conciv against _classic_ scripts a host puts in head, which is SolidStart's case.
 
-`/@conciv/prelude.js` is one more served id beside `/@conciv/widget.js` and `/@conciv/widget-dock.js`, resolved and
-loaded by the plugin that serves those today.
+`/@conciv/prelude.js` is served by the plugin that serves `/@conciv/widget-dock.js` today. It **replaces**
+`/@conciv/widget.js` rather than joining it: once both Vite paths inject the prelude, nothing emits the page module,
+so its route, its resolved id and the `'page'` surface that built it are deleted. The dock keeps its own id and its
+module script, because Vite DevTools imports that renderer as a module.
 
 Unchanged everywhere: `mountConciv`, the `DOMContentLoaded` wait, the dynamic import of `@conciv/app`, the dock
 renderer, the `conciv-api-base` and `conciv-widget` metas, and engine boot.
