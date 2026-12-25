@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {deltaMachine} from '../../src/check/delta-machine.js'
-import {GAP_PROPERTY, readStated, scoreAgreements, type Agreements} from '../../src/check/stated-tree.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
+import {GAP_PROPERTY, type Agreements} from '../../src/check/stated-tree.js'
 import type {Spaced} from '../../src/hints/amount.js'
 import type {Hint} from '../../src/hints/hint.js'
 import {readHints} from '../../src/hints/hint-reader.js'
@@ -8,7 +9,7 @@ import type {Delta} from '../../src/model/check.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
 import {COVER_ANCHOR, COVER_JOINED, type Edge} from '../../src/model/edge.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
+import {edgeStanding, type StandingEntry} from '../../src/model/mapping.js'
 import type {Box} from '../../src/model/geometry.js'
 import type {AutoLayout, CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 import type {KeyedFile} from '../../src/model/opening.js'
@@ -18,6 +19,7 @@ import type {Spacing, Stated, StatedTree} from '../../src/model/stated.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
 import {readSourcePlaces} from '../../src/tools/source-place.js'
+import {mappedTo, pairedTo, standing} from '../utils/paired.js'
 
 describe('the check reads a built region against the design it came from', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -160,29 +162,10 @@ describe('the check reads a built region against the design it came from', () =>
     },
   ]
 
-  const pairedTo = (fom: string, dom: string): Edge => ({
-    kind: 'fom-dom',
-    left: {model: 'fom', key: fom},
-    right: {model: 'dom', key: dom},
-    relation: 'equivalent',
-    reason: {by: 'vote', ballots: []},
-    confidence: 0.9,
-    margin: 0.5,
-    pinned: false,
-    moved: null,
-  })
-
-  const standing = (edge: Edge): StandingEntry => ({
-    at: edgeStanding(edge),
-    standing: {state: 'matched', edge, runs: 2},
-  })
-
   const check = (style: CssomNode) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const mapping = mappedTo(edges)
     const built = measure(style)
-    const observed = [built]
-    const stated = readStated({design, page: built, mapping})
     const hints = readHints({
       design,
       page: {root, byKey: {'0': root, '1': left, '2': right}},
@@ -196,16 +179,7 @@ describe('the check reads a built region against the design it came from', () =>
     return {
       measured: built,
       hints,
-      deltas: deltaMachine({
-        design,
-        agreements: scoreAgreements(stated),
-        stated,
-        hints,
-        observed,
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      }).deltas,
+      deltas: readDeltas({design, hints, mapping, page: built, region: REGION}),
     }
   }
 
@@ -301,7 +275,7 @@ describe('the check reads a built region against the design it came from', () =>
     readonly style: CssomNode
   }) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r3', fingerprints: null})
+    const mapping = mappedTo(edges)
     const built: Measured = {
       width: 1280,
       interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
@@ -408,7 +382,7 @@ describe('the check reads a built region against the design it came from', () =>
     const fanned = {root: outer, byKey: {'0:4': outer, '0:5': inner}}
     const region: Region = {model: 'fom', key: '0:4'}
     const edges = [pairedTo('0:4', '0'), pairedTo('0:5', '0')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r2', fingerprints: null})
+    const mapping = mappedTo(edges)
     const style: CssomNode = {
       key: '0',
       fingerprint: null,
@@ -427,16 +401,7 @@ describe('the check reads a built region against the design it came from', () =>
       unit: null,
       region,
     })
-    const deltas = deltaMachine({
-      design: fanned,
-      agreements: scoreAgreements(readStated({design: fanned, page: built, mapping})),
-      stated: readStated({design: fanned, page: built, mapping}),
-      hints,
-      observed: [built],
-      pairs: edges,
-      standings: edges.map(standing),
-      region,
-    }).deltas
+    const deltas = readDeltas({design: fanned, hints, mapping, page: built, region})
 
     expect(hints).toMatchObject([
       {kind: 'flow', target: {model: 'dom', key: '0'}, design: {model: 'fom', key: '0:4'}},

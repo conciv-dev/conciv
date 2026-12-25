@@ -1,11 +1,10 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Clock, Context, Effect} from 'effect'
 import {comparedAt, comparedWidths, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
-import {deltaMachine} from '../check/delta-machine.js'
 import {nothingLooked, readPixels} from '../check/pixels.js'
 import {picturedAtTheWidthTheDesignStates, type Picture, type Picturing} from '../check/picture-width.js'
 import {readUnexplained} from '../check/unexplained.js'
-import {readStated, scoreAgreements} from '../check/stated-tree.js'
+import {readDeltas} from '../check/read-deltas.js'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {readHints, readRegionKeys} from '../hints/hint-reader.js'
 import type {Hint} from '../hints/hint.js'
@@ -218,26 +217,6 @@ const askPixels = (input: {
     fom: input.held?.tree ?? null,
     pairs: input.held?.mapping.edges ?? NO_EDGES,
   }
-}
-
-const readDeltas = (input: {
-  readonly mapping: Mapping
-  readonly hints: readonly Hint[]
-  readonly design: Tree<FomNode>
-  readonly page: Measured
-  readonly region: Region
-}): readonly Delta[] => {
-  const stated = readStated({design: input.design, page: input.page, mapping: input.mapping})
-  return deltaMachine({
-    agreements: scoreAgreements(stated),
-    design: input.design,
-    stated,
-    hints: input.hints,
-    observed: [input.page],
-    pairs: input.mapping.edges,
-    region: input.region,
-    standings: input.mapping.standings,
-  }).deltas
 }
 
 const scoreRun = (input: {
