@@ -1,5 +1,5 @@
 import {deltaMachine} from './delta-machine.js'
-import {readStated, scoreAgreements} from './stated-tree.js'
+import {readStated} from './stated-tree.js'
 import type {Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
 import type {Mapping} from '../model/mapping.js'
@@ -18,7 +18,6 @@ export type DeltaReading = {
 export const readDeltas = (reading: DeltaReading): readonly Delta[] => {
   const stated = readStated({design: reading.design, page: reading.page, mapping: reading.mapping})
   return deltaMachine({
-    agreements: scoreAgreements(stated),
     design: reading.design,
     stated,
     hints: reading.hints,

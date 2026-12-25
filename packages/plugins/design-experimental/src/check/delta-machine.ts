@@ -57,6 +57,7 @@ import {
   keepsItsSmallestChild,
   lengthAt,
   padProperty,
+  scoreAgreements,
   STATED_GAP,
   type Agreements,
   type Lengths,
@@ -66,7 +67,6 @@ import {readWidthTerms, sayWidthTerms} from './width-terms.js'
 import type {Agreement, StatedTree} from '../model/stated.js'
 
 export type DeltaInput = {
-  readonly agreements: Agreements
   readonly design: Tree<FomNode>
   readonly hints: readonly Hint[]
   readonly observed: readonly Measured[]
@@ -864,6 +864,7 @@ const score = (input: {
 }
 
 export const deltaMachine: DeltaMachine = (input) => {
+  const agreements = scoreAgreements(input.stated)
   const units = readUnits(input.observed)
   const settled = settledPairs(input.standings)
   const pairs = new Map<string, readonly Edge[]>()
@@ -880,7 +881,7 @@ export const deltaMachine: DeltaMachine = (input) => {
     const named = pairs.get(namedBy({target, design: hint.design.key})) ?? NO_PAIRS
     if (named.length === 0) return NO_DELTAS
     const asked: Asked = {
-      agreements: input.agreements,
+      agreements,
       stated: input.stated,
       target,
       design: hint.design.key,
