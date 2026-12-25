@@ -2,7 +2,13 @@ import type {Scope} from 'effect'
 import type {Caller} from '@conciv/protocol/schema/tool'
 import {Cause, Effect, Exit} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
-import {codeModeActivity, codeModeCallEvent, codeModeRowId, type ChatEvent} from '@conciv/types/chat-event-types'
+import {
+  codeModeActivity,
+  codeModeCallEvent,
+  codeModeErrorEvent,
+  codeModeRowId,
+  type ChatEvent,
+} from '@conciv/types/chat-event-types'
 import {
   cappedText,
   cappedValue,
@@ -380,15 +386,20 @@ const runExecute = Effect.fn('core.mcp.runProgram')(function* (
   const {typescriptCode} = call
   yield* call.publish(call.trace.start(call.run, EXECUTE_TOOL_NAME, {typescriptCode}))
   const children: string[] = []
+  const agentFailures = new Map<string, string>()
   const reported: ProgramSink = (name, value) => {
     const child = codeModeCallEvent.read(name, value)
     if (child !== null) children.push(child.callId)
+    const failure = codeModeErrorEvent.read(name, value)
+    if (failure && typeof failure.code === 'string' && children.includes(failure.callId))
+      agentFailures.set(failure.error, failure.code)
     return call.report(name, value)
   }
   const exit = readHeldExit(
     yield* Effect.exit(Effect.interruptible(call.runOutside(sandbox.run(typescriptCode, reported, call.signal)))),
   )
-  const typed = typedResult(readExecuted(exit, call), {declaredCodes: sandbox.declaredCodes, calls: children})
+  const result = readExecuted(exit, call)
+  const typed = typedResult(result, {declaredCodes: sandbox.declaredCodes, calls: children, agentFailures})
   const reply = codeExecuteReply(typed)
   yield* publishResult(call, {exit, reply})
   return typed
@@ -426,9 +437,17 @@ function decodeDeclaredCode(message: string, declaredCodes: ReadonlySet<string>)
   return candidate
 }
 
-function executeError(result: ExecuteResult, declaredCodes: ReadonlySet<string>): CodeExecuteError {
+type ExecutionFrame = {
+  declaredCodes: ReadonlySet<string>
+  calls: string[]
+  agentFailures: ReadonlyMap<string, string>
+}
+
+function executeError(result: ExecuteResult, frame: ExecutionFrame): CodeExecuteError {
   const message = result.error?.message ?? 'execution failed'
-  const code = decodeDeclaredCode(message, declaredCodes)
+  const agentCode = frame.agentFailures.get(message)
+  if (agentCode !== undefined && result.error?.name === 'Error') return {code: agentCode, message}
+  const code = decodeDeclaredCode(message, frame.declaredCodes)
   return {
     message,
     ...(result.error?.name === undefined ? {} : {name: result.error.name}),
@@ -436,15 +455,12 @@ function executeError(result: ExecuteResult, declaredCodes: ReadonlySet<string>)
   }
 }
 
-function typedResult(
-  result: ExecuteResult,
-  frame: {declaredCodes: ReadonlySet<string>; calls: string[]},
-): CodeExecuteResult {
+function typedResult(result: ExecuteResult, frame: ExecutionFrame): CodeExecuteResult {
   const {calls} = frame
   const logs = cappedLogs(result.logs ?? [])
   const files = result.files === undefined ? {} : {files: result.files}
   if (result.success) return {ok: true, result: cappedValue(result.result), logs, ...files, calls}
-  const error = executeError(result, frame.declaredCodes)
+  const error = executeError(result, frame)
   return {ok: false, error: {...error, message: cappedText(error.message)}, logs, ...files, calls}
 }
 

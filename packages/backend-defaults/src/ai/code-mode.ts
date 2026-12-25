@@ -31,6 +31,7 @@ import type {ChatTool} from '@conciv/types/chat-tool-types'
 import {CODE_MODE_EXTERNAL_PREFIX, CODE_MODE_TIMEOUT_MS} from '@conciv/types/chat-types'
 import {quickJSThreadDriver, type CodeDriver} from './quickjs-thread.js'
 import type {EngineRuntime} from '../engine/lib/logging.js'
+import {isAgentFailure} from './agent-failure.js'
 import {isApprovalDenied} from './approval-denied.js'
 import {engineErrors, engineRuntimeErrors, causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
 import {inSpan, type Tracer} from './spans.js'
@@ -390,6 +391,7 @@ function runChildCall(
       context?.emitCustomEvent(codeModeErrorEvent.name, {
         callId,
         error: error instanceof Error ? error.message : String(error),
+        ...(isAgentFailure(error) ? {code: error.code} : {}),
         ...childOutcome(error),
       })
       throw error

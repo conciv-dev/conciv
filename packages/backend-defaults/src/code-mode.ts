@@ -1,4 +1,5 @@
 import {Script} from 'node:vm'
+import {isAgentFailure} from './ai/agent-failure.js'
 import {z} from 'zod'
 import {Cause, Effect, Exit, Option, Result, Schema} from 'effect'
 import type {UnitRuntime} from '@internal/log/server'
@@ -296,6 +297,7 @@ function readDeclaredCode(error: unknown): string | null {
 }
 
 function withDeclaredCode(error: unknown): Error {
+  if (isAgentFailure(error)) return error
   const message = error instanceof Error ? error.message : String(error)
   const code = readDeclaredCode(error)
   if (code === null || message.startsWith(`${code}: `))
