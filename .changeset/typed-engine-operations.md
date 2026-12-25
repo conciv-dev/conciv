@@ -1,5 +1,6 @@
 ---
 '@conciv/home': patch
+'@conciv/protocol': patch
 '@conciv/backend-plugin-api': patch
 '@conciv/harness': patch
 '@conciv/backend-app-api': patch
@@ -16,3 +17,5 @@ Use typed failures for plugin setup, session hooks, jobs and event subscription 
 Compose Drizzle queries, chat turns, plugin resolution and native harness histories in Effect. Engine shutdown releases workers, sockets and watchers, including resources acquired during a failed start. WebSocket routes now take the engine runtime that owns their streams.
 
 Update the debugging guide to show when chat event subscriptions start and how they release their listeners.
+
+The `sessions.delete` RPC declares `SESSION_DELETE_FAILED` when the engine cannot mark the session as deleted and `SESSION_CLEANUP_FAILED` when deletion succeeded but cleanup was incomplete. The latter names the failed cleanup steps.

@@ -1,7 +1,8 @@
 import {eq} from 'drizzle-orm'
-import {Effect} from 'effect'
+import {Cause, Effect} from 'effect'
+import {Log} from '@internal/log'
 import {causeFrom, engineErrors} from '@conciv/errors'
-import {EvlogError} from 'evlog'
+import type {EvlogError} from 'evlog'
 import type {ChatPlane} from '../../index.js'
 import {drafts, SessionInboxTable} from '../../db/schema.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
@@ -86,27 +87,26 @@ export const deleteSession = Effect.fn('core.sessions.delete')(function* (
   yield* Job.Service.use((jobs) => jobs.cancelSession(id))
   yield* KV.Service.use((kv) => removeInstructionEntries(kv, sessionId))
   yield* tombstoneRow(deletion.store, sessionId)
-  const results = yield* Effect.all([
-    Effect.result(
+  const cleanup = yield* Effect.all({
+    'drafts and inbox': Effect.exit(
       Effect.all([
         deletion.store.db.delete(drafts).where(eq(drafts.sessionId, sessionId)),
         deletion.store.db.delete(SessionInboxTable).where(eq(SessionInboxTable.session_id, sessionId)),
       ]),
     ),
-    Effect.result(
+    'session events': Effect.exit(
       Bus.Service.use((bus) =>
         bus.publish(SessionEvent.Deleted, {sessionID: id}).pipe(Effect.andThen(bus.remove(sessionId))),
       ),
     ),
-    Effect.result(deletion.plane.clear(sessionId)),
-  ])
-  const failures: unknown[] = results.flatMap((result) => (result._tag === 'Failure' ? [result.failure] : []))
-  if (failures.length === 0) return
-  const cause =
-    failures.length === 1 && results[2]._tag === 'Success'
-      ? failures[0]
-      : new AggregateError(failures, 'conciv: deleting the session failed')
-  return yield* Effect.fail(
-    EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.SESSION_DELETE_FAILED(causeFrom(cause)),
+    'chat history': Effect.exit(deletion.plane.clear(sessionId)),
+  })
+  const failures = Object.entries(cleanup).flatMap(([step, exit]) =>
+    exit._tag === 'Failure' ? [{step, cause: exit.cause}] : [],
   )
+  if (failures.length === 0) return
+  const steps = failures.map(({step}) => step).join(', ')
+  const cause = Cause.fromReasons(failures.flatMap<Cause.Reason<unknown>>((failure) => failure.cause.reasons))
+  yield* Log.error('Session cleanup failed after deletion.', {sessionId, steps, cause})
+  return yield* Effect.fail(engineErrors.SESSION_CLEANUP_FAILED({steps, internal: {failures}}))
 }, Effect.uninterruptible)

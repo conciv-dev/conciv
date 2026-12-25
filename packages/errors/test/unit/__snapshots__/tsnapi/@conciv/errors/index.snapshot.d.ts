@@ -1237,8 +1237,16 @@ export declare const engineErrorEntries: {
   readonly SESSION_DELETE_FAILED: {
     readonly status: 500;
     readonly message: 'the engine could not delete the session';
-    readonly why: 'Stopping runs or cleaning up session data failed';
-    readonly fix: 'Check for active jobs and inspect the session cleanup log';
+    readonly why: 'The database rejected a session deletion write';
+    readonly fix: 'Check session database write access and retry the deletion';
+  };
+  readonly SESSION_CLEANUP_FAILED: {
+    readonly status: 500;
+    readonly message: ({ steps }: {
+      steps: string;
+    }) => string;
+    readonly why: 'The engine marked the session as deleted before removing its remaining data';
+    readonly fix: 'Refresh the session list and check the engine log for the failed cleanup steps';
   };
   readonly TRANSCRIPT_PROJECT_FAILED: {
     readonly status: 500;
@@ -1855,8 +1863,16 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
   readonly SESSION_DELETE_FAILED: {
     readonly status: 500;
     readonly message: 'the engine could not delete the session';
-    readonly why: 'Stopping runs or cleaning up session data failed';
-    readonly fix: 'Check for active jobs and inspect the session cleanup log';
+    readonly why: 'The database rejected a session deletion write';
+    readonly fix: 'Check session database write access and retry the deletion';
+  };
+  readonly SESSION_CLEANUP_FAILED: {
+    readonly status: 500;
+    readonly message: ({ steps }: {
+      steps: string;
+    }) => string;
+    readonly why: 'The engine marked the session as deleted before removing its remaining data';
+    readonly fix: 'Refresh the session list and check the engine log for the failed cleanup steps';
   };
   readonly TRANSCRIPT_PROJECT_FAILED: {
     readonly status: 500;

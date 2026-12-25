@@ -76,8 +76,14 @@ export const engineErrorEntries = {
   SESSION_DELETE_FAILED: {
     status: 500,
     message: 'the engine could not delete the session',
-    why: 'Stopping runs or cleaning up session data failed',
-    fix: 'Check for active jobs and inspect the session cleanup log',
+    why: 'The database rejected a session deletion write',
+    fix: 'Check session database write access and retry the deletion',
+  },
+  SESSION_CLEANUP_FAILED: {
+    status: 500,
+    message: ({steps}: {steps: string}) => `The session was deleted, but cleanup failed for ${steps}.`,
+    why: 'The engine marked the session as deleted before removing its remaining data',
+    fix: 'Refresh the session list and check the engine log for the failed cleanup steps',
   },
   TRANSCRIPT_PROJECT_FAILED: {
     status: 500,
