@@ -1,12 +1,4 @@
-import {
-  placeBox,
-  readDelta,
-  readPlacing,
-  votedPlacing,
-  type Paired,
-  type Placed,
-  type Placing,
-} from '../pairing/geometry.js'
+import {placeBox, readPlacing, votedPlacing, type Paired, type Placed} from '../pairing/geometry.js'
 import type {LiveRects} from './live-page.js'
 import type {Anchor, Box, OverlayLayer, OverlayNode, Stated} from './overlay-rpc.js'
 
@@ -33,6 +25,7 @@ export type Unplaced =
   | 'this node names no page element to carry its box'
   | 'the design states no box at this node'
   | 'no paired element anchors the design in the page, so the design boxes cannot be placed'
+  | 'the design box or the partner box it rests on states no width, so no scale can be read from the pair'
 
 export type Missing = {readonly layer: OverlayLayer; readonly why: Unplaced; readonly nodes: number}
 
@@ -57,7 +50,7 @@ export type DrawOutput = {
   readonly placedOnPartners: number
   readonly projected: number
   readonly departing: number
-  readonly statedScale: number
+  readonly projectedScale: number
   readonly components: ReadonlyMap<string, number>
   readonly unseen: number
 }
@@ -76,6 +69,9 @@ const UNNAMED: Unplaced = 'this node names no page element to carry its box'
 const UNSTATED: Unplaced = 'the design states no box at this node'
 
 const UNANCHORED: Unplaced = 'no paired element anchors the design in the page, so the design boxes cannot be placed'
+
+const UNSCALED: Unplaced =
+  'the design box or the partner box it rests on states no width, so no scale can be read from the pair'
 
 const PLACED_WITHIN_PX = 4
 
@@ -110,13 +106,6 @@ export const readRegistration = (input: {
   return votedPlacing({pairs: designPairs(input), bin: PLACED_WITHIN_PX, from})
 }
 
-const placeOnPartner = (input: {readonly stated: Box; readonly partner: Box; readonly scale: number}): Placing => {
-  const {partner, scale, stated} = input
-  const sized = {x: stated.x * scale, y: stated.y * scale, w: stated.w * scale, h: stated.h * scale}
-  const shift = readDelta({left: sized, right: partner})
-  return {scale, x: shift.x, y: shift.y}
-}
-
 const area = (box: Box): number => box.w * box.h
 
 const readDeparture = (input: {readonly box: Box; readonly partner: Box | null}): Departure => {
@@ -128,20 +117,20 @@ const readDeparture = (input: {readonly box: Box; readonly partner: Box | null})
 
 type Boxed = {readonly box: Box; readonly placedBy: PlacedBy; readonly partner: Box | null} | {readonly why: Unplaced}
 
-const readStatedScale = (placed: Placed | null): number =>
-  placed !== null && placed.sizing.took ? placed.placing.scale : AT_ITS_STATED_SIZE
+const readProjectedScale = (placed: Placed | null): number =>
+  placed === null ? AT_ITS_STATED_SIZE : placed.placing.scale
 
 const readDesignBox = (input: {
   readonly node: OverlayNode
   readonly rects: LiveRects
   readonly placed: Placed | null
-  readonly scale: number
 }): Boxed => {
   const {node, placed} = input
   if (node.stated === null) return {why: UNSTATED}
   const partner = node.drawnAt === null ? undefined : input.rects.get(node.drawnAt)
   if (partner !== undefined) {
-    const onPartner = placeOnPartner({stated: node.stated, partner, scale: input.scale})
+    const onPartner = readPlacing({left: node.stated, right: partner})
+    if (onPartner === null) return {why: UNSCALED}
     return {box: placeBox(node.stated, onPartner), placedBy: 'partner', partner}
   }
   if (placed === null) return {why: UNANCHORED}
@@ -152,7 +141,6 @@ const readDrawnBox = (input: {
   readonly node: OverlayNode
   readonly rects: LiveRects
   readonly placed: Placed | null
-  readonly scale: number
 }): Boxed => {
   const {node} = input
   if (node.layer === 'fom') return readDesignBox(input)
@@ -184,7 +172,6 @@ const readOne = (input: {
   readonly node: OverlayNode
   readonly rects: LiveRects
   readonly placed: Placed | null
-  readonly scale: number
 }): Drawn | {readonly why: Unplaced} => {
   const {node} = input
   const boxed = readDrawnBox(input)
@@ -228,11 +215,11 @@ export const overlayDrawn = (input: DrawInput): DrawOutput => {
   const collapsed: Drawn[] = []
   const missing = new Map<string, Missing>()
   const components = new Map<string, number>()
-  const scale = readStatedScale(input.placed)
+  const projectedScale = readProjectedScale(input.placed)
   const shown = input.nodes.filter((node) => input.layers[node.layer])
   for (const node of shown) {
     countAuthored(components, node)
-    const one = readOne({node, rects: input.rects, placed: input.placed, scale})
+    const one = readOne({node, rects: input.rects, placed: input.placed})
     if ('why' in one) countMissing(missing, node.layer, one.why)
     else if (collapses(node)) collapsed.push(one)
     else drawn.push(one)
@@ -246,7 +233,7 @@ export const overlayDrawn = (input: DrawInput): DrawOutput => {
     placedOnPartners: countPlaced(design, 'partner'),
     projected: countPlaced(design, 'projected'),
     departing: design.filter((one) => one.departure === 'departs').length,
-    statedScale: scale,
+    projectedScale,
     components,
     unseen: [...input.rects.keys()].filter((key) => !named.has(key)).length,
   }
