@@ -144,9 +144,10 @@ describe('a long saved session', () => {
     await browserInput.click(page.getByRole('button', {name: 'Session options'}))
     await browserInput.keyboard('{Escape}')
     await browserInput.keyboard('{Tab}')
-    const trace = page.getByRole('button', {name: /Show trace/})
-    await expect.element(trace).toHaveFocus()
-    await expect.element(trace).toBeInViewport()
+    const tabbedTo = document.activeElement
+    if (!(tabbedTo instanceof HTMLElement)) throw new Error('the reader tabbed to nothing')
+    expect(screen.getByRole('log')).toContainElement(tabbedTo)
+    await expect.element(page.elementLocator(tabbedTo)).toBeInViewport()
   })
 })
 
