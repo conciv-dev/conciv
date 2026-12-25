@@ -1,6 +1,6 @@
-import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
-import {BACKGROUND_COLOR, deltaE2000, readLab, type ColorValue, type Surface} from './paint.js'
-import type {Agreement} from './stated.js'
+import {BACKGROUND_COLOR, deltaE2000, readLab, type ColorValue, type Surface} from '../model/paint.js'
+import type {Agreement} from '../model/stated.js'
+import {MEASURED_TOLERANCES} from './tolerances.js'
 
 const {flatAreaDeltaE2000, provisionalTextAndEdgeDeltaE2000, boundNotationDeltaE2000} = MEASURED_TOLERANCES.color
 

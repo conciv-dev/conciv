@@ -101,7 +101,7 @@ import {
 import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
 import {readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from '../model/fill.js'
 import {paintProperty, readComponents, readLab, type FomPaint, type Surface} from '../model/paint.js'
-import {scorePaint} from '../model/paint-agreement.js'
+import {scorePaint} from '../pairing/paint-agreement.js'
 import {readWords} from '../model/rendered-text.js'
 import {
   CORNERS,
