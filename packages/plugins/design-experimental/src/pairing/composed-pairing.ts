@@ -1,6 +1,6 @@
 import {Effect} from 'effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
-import type {ChosenStrategies} from '../services/chosen.js'
+import type {ChosenStrategies} from '../model/run.js'
 import type {NamedMatcher} from '../services/matchers.js'
 import type {Pairing} from '../services/pair.js'
 import {nearestCandidates} from './candidates.js'
