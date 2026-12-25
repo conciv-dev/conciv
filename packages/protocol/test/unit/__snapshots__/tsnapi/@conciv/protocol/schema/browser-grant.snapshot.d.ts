@@ -5,9 +5,11 @@
 export declare function browserGrantRequester(_: {
   label: string;
   origin: string;
+  ttlMs?: number;
 }): {
   browser: string;
   origin: string;
+  ttlMs?: number;
 };
 // #endregion
 
@@ -15,7 +17,10 @@ export declare function browserGrantRequester(_: {
 export declare const BrowserGrantSchema: z.ZodObject<{
   label: z.ZodString;
   origin: z.ZodString;
+  ttlMs: z.ZodDefault<z.ZodNumber>;
 }, z.core.$strip>;
 export declare const GRANT_LABEL_MAX_LENGTH: number;
+export declare const GRANT_TTL_DEFAULT_MS: number;
+export declare const GRANT_TTL_MAX_MS: number;
 export declare const PageUrlSchema: z.ZodString;
 // #endregion

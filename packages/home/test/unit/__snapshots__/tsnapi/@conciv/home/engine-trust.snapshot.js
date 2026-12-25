@@ -3,6 +3,7 @@
  */
 // #region Functions
 export function browserId(_) {}
+export function browserTrustLives(_, _) {}
 export function isMissingFile(_) {}
 export function isTrustedBrowser(_, _) {}
 export function parseTrustedBrowsers(_) {}

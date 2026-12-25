@@ -22,7 +22,7 @@ pass `--force`. On a terminal it cannot ask in, it refuses unless you pass `--ye
 
 ```bash
 conciv auth link http://localhost:5173/
-conciv auth grant http://localhost:5173/ --label 'a CI run'
+conciv auth grant http://localhost:5173/ --label 'a CI run' --ttl 2h --out .conciv/ci-token
 conciv auth revoke
 conciv auth revoke <id>
 conciv auth revoke --all
@@ -30,8 +30,10 @@ conciv auth revoke --all
 
 `auth link` prints a link that logs a browser in to the engine without typing the code. `auth grant` prints a reusable
 browser token instead, with the `localStorage` key to place it under, for a scripted browser or a CI run that cannot
-read a code; the runbook is `docs/agents/dev-server.md`. `auth revoke`
-with no id lists the logged-in browsers; with an id, or `--all`, it logs them out.
+read a code; the runbook is `docs/agents/dev-server.md`. The grant dies on its own after `--ttl` (`90s`, `30m`, `2h`,
+`7d`; one hour by default, thirty days at most), and `--out` writes the token to a file only its owner can read and
+keeps it out of the answer, so no log and no command line ever holds it. `auth revoke`
+with no id lists the logged-in browsers and when each grant expires; with an id, or `--all`, it logs them out.
 See [Logging in](https://conciv.dev/docs/usage/logging-in).
 
 ## Connect your agents

@@ -27,6 +27,7 @@ type EngineCommands = {
   concivRpcCall: (_: string, _: string, _: string, _: unknown) => Promise<unknown>;
   concivRpcFailure: (_: string, _: string, _: string, _: unknown) => ReturnType<Engine["rpc"]["failure"]>;
   concivLoginCode: (_: string) => Promise<string>;
+  concivGrantBrowser: (_: string, _: Parameters<Engine["grantBrowser"]>[0]) => ReturnType<Engine["grantBrowser"]>;
   concivRevokeBrowsers: (_: string) => Promise<void>;
   concivRestart: (_: string) => Promise<void>;
   concivClockTick: (_: string) => Promise<void>;

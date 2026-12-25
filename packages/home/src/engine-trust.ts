@@ -18,6 +18,7 @@ const TrustedBrowserSchema = z.object({
   browser: z.string(),
   origin: z.string(),
   grantedAt: z.number(),
+  expiresAt: z.number().nullable().default(null),
 })
 
 const TrustFileSchema = z.object({browsers: z.array(TrustedBrowserSchema)})
@@ -25,6 +26,10 @@ const TrustFileSchema = z.object({browsers: z.array(TrustedBrowserSchema)})
 export type TrustedBrowser = z.infer<typeof TrustedBrowserSchema>
 
 export type BrowserRequester = {browser: string; origin: string}
+
+export type BrowserGrant = {browser: string; origin: string; grantedAt: number; ttlMs?: number}
+
+export type GrantedBrowser = {token: string; id: string; expiresAt: number | null}
 
 type TrustChange<T> = {browsers: readonly TrustedBrowser[]; answer: T}
 
@@ -48,9 +53,21 @@ export function parseTrustedBrowsers(raw: string): TrustedBrowser[] {
   return TrustFileSchema.parse(JSON.parse(raw)).browsers
 }
 
+export function browserTrustLives(entry: TrustedBrowser, at: number): boolean {
+  return entry.expiresAt === null || at < entry.expiresAt
+}
+
+function liveBrowsers(entries: readonly TrustedBrowser[]): TrustedBrowser[] {
+  const at = Date.now()
+  return entries.filter((entry) => browserTrustLives(entry, at))
+}
+
 export function readTrustedBrowsers(stateDir: string): Promise<TrustedBrowser[]> {
   return Effect.runPromise(
-    trustedBrowserEntries(stateDir).pipe(Effect.provide([NodeFileSystem.layer, evlogLoggerLayer()])),
+    trustedBrowserEntries(stateDir).pipe(
+      Effect.map(liveBrowsers),
+      Effect.provide([NodeFileSystem.layer, evlogLoggerLayer()]),
+    ),
   )
 }
 
@@ -100,29 +117,34 @@ const changeTrustedBrowsers = Effect.fnUntraced(function* <T>(
     }),
     () =>
       Effect.gen(function* () {
-        const browsers = yield* trustedBrowserEntries(stateDir)
+        const stored = yield* trustedBrowserEntries(stateDir)
+        const browsers = liveBrowsers(stored)
         const changed = change(browsers)
-        if (changed.browsers !== browsers) yield* persistBrowsers(stateDir, changed.browsers)
+        if (changed.browsers !== browsers || changed.browsers.length !== stored.length)
+          yield* persistBrowsers(stateDir, changed.browsers)
         return changed.answer
       }),
     (lock) => Effect.sync(() => lock.close()),
   )
 }, Effect.withSpan('core.home.changeTrustedBrowsers'))
 
-export const grantBrowser = Effect.fn('core.home.grantBrowser')(function* (
-  stateDir: string,
-  {requester, grantedAt}: {requester: BrowserRequester; grantedAt: number},
-) {
+export const grantBrowser = Effect.fn('core.home.grantBrowser')(function* (stateDir: string, grant: BrowserGrant) {
   const token = yield* Effect.try({
     try: () => randomBytes(32).toString('base64url'),
     catch: (cause) => engineErrors.BROWSER_GRANT_FAILED(causeFrom(cause)),
   })
+  const expiresAt = grant.ttlMs === undefined ? null : grant.grantedAt + grant.ttlMs
+  const row = {
+    id: browserId(token),
+    hash: tokenHash(token),
+    browser: grant.browser,
+    origin: grant.origin,
+    grantedAt: grant.grantedAt,
+    expiresAt,
+  }
   return yield* changeTrustedBrowsers(stateDir, (browsers) => ({
-    browsers: [
-      ...browsers,
-      {id: browserId(token), hash: tokenHash(token), browser: requester.browser, origin: requester.origin, grantedAt},
-    ],
-    answer: token,
+    browsers: [...browsers, row],
+    answer: {token, id: row.id, expiresAt},
   }))
 })
 

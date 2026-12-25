@@ -1,7 +1,7 @@
 import {describe, expect, onTestFinished} from 'vitest'
 import {page} from 'vitest/browser'
 import {test} from '@conciv/backend-test-utils'
-import {engineTokenStorageKey, makeRpcClient} from '@conciv/client'
+import {engineTokenStorageKey} from '@conciv/client'
 import {mountShell} from '../utils/mount-shell.js'
 
 describe('a scripted browser the engine granted a token', () => {
@@ -9,10 +9,7 @@ describe('a scripted browser the engine granted a token', () => {
     createEngine,
   }) => {
     const engine = await createEngine()
-    const granted = await makeRpcClient(engine.address.apiBase, {token: engine.address.token}).auth.grantBrowser({
-      label: 'a Playwright context',
-      origin: location.origin,
-    })
+    const granted = await engine.grantBrowser({label: 'a Playwright context', origin: location.origin})
     const key = engineTokenStorageKey(engine.address.apiBase)
     onTestFinished(() => localStorage.removeItem(key))
     localStorage.setItem(key, granted.token)
