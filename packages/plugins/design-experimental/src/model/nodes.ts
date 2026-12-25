@@ -177,6 +177,14 @@ const inStatedElementOrder = (stated: StatedElement): StatedElement => ({
 
 export const mintDomIdentity = (stated: StatedElement): Fingerprint => mintFingerprint(inStatedElementOrder(stated))
 
+export type Ancestry = ReadonlyMap<string, DomNode>
+
+export const readDomParents = (tree: Tree<DomNode>): Ancestry => {
+  const held = new Map<string, DomNode>()
+  for (const node of Object.values(tree.byKey)) for (const child of node.children) held.set(child.key, node)
+  return held
+}
+
 export type CssomNode = Identified & {
   readonly declarations: readonly Declaration[]
   readonly properties: Readonly<Record<string, string>>

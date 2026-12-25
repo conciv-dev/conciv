@@ -1,4 +1,4 @@
-import {readLab, statesTransparent} from '../check/color-scorer.js'
+import {readLab, statesTransparent} from '../model/paint.js'
 import {
   INSET_SIDES,
   readCornersBy,

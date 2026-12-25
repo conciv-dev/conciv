@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest'
-import {deltaE2000, readLab, scoreColor, statesTransparent} from '../../src/check/color-scorer.js'
+import {scoreColor} from '../../src/check/color-scorer.js'
+import {deltaE2000, readLab, statesTransparent} from '../../src/model/paint.js'
 
 describe('the scorer reproduces the published CIEDE2000 test vectors', () => {
   const SHARMA_PAIRS = [

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {deltaE2000, readComponents, readLab, type Lab} from '../../src/check/color-scorer.js'
+import {deltaE2000, readComponents, readLab, type Lab} from '../../src/model/paint.js'
 import {readDeltas} from '../../src/check/read-deltas.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import type {Dialect} from '../../src/model/dialect.js'
