@@ -85,6 +85,44 @@ Five lanes, read-only, each reporting to `~/.claude/inbox/leaks/`:
 - `mounted`: growth while the widget stays mounted — idle, streamed turns, session switches, panel toggles,
   navigation, long-thread scroll.
 
+## What opening the panel retains: a query that re-arms its own collection after it is destroyed
+
+Opening the panel adds 404 of the 407 detached nodes and all 164 listeners per cycle, and all of it is held
+by TanStack Query `Query` objects whose 300 s `gcTime` timer is armed again after the cache was cleared.
+
+- `packages/frontend-defaults/src/app/query-provider.tsx:16` clears the cache on cleanup.
+- `packages/client/dist/index.js:3968` removes a query by `query.destroy()` then deleting it from the cache;
+  `:2048` destroys by clearing the gc timeout and then cancelling the in-flight fetch.
+- `packages/client/dist/index.js:2380` is `Query#fetch`'s `finally { this.scheduleGc() }`. The cancelled
+  fetch settles a microtask later and arms a fresh 300 s timer on a query no cache holds. No later `clear()`
+  can reach it, because `getAll()` no longer lists it — which is why clearing twice changes nothing.
+- `:1992` shows the timer's handler only removes from the cache, so the memory is released when it fires:
+  the retention is bounded by `gcTime`, not permanent. For a page that loops demos for minutes, five minutes
+  of retention per cycle is the whole problem.
+
+Evidence, per cycle unless stated:
+
+- Exactly five surviving timers, delay 300000 ms, stack `Query.scheduleGc <- TimeoutManager.setTimeout`.
+  Nothing else survives: no interval, no animation frame.
+- A 251 MB heap snapshot after 9 open cycles retains exactly nine of each of `QueryCache`,
+  `meta.harnesses`, `registry.catalog`, `meta.project`, `sessions.search`, `sessions.list`, `logs.level`,
+  `conciv engine-version`, `meta.hubAgents` and `settings.changes` — and only ONE `QueryClient`. The client
+  is collected; its cache is not. 92,274 heap objects and 4.44 MB retained per cycle.
+- 2289 of the detached nodes are dominated by blink's DOMTimer table: every path to them runs through a
+  pending timer.
+- Six `scheduleGc` calls land after `client.clear()` per cycle, all for live queries.
+- Two interventions each collapse the leak to 3 nodes and 0 listeners per cycle: clamping the five-minute
+  timers to 10 ms, and clearing the cache only once in-flight fetches have settled. Clearing twice does not.
+
+Fix shape, product side: `query-provider.tsx` cancels every query on cleanup and clears the cache once those
+cancellations settle. Measured as a prototype: 407/164 to 3/0 per cycle.
+
+Library side: the `finally { this.scheduleGc() }` arms collection on a destroyed, unreferenced query, where
+no cache can ever clear it. Whether that is carried as a patch or left to upstream is being settled.
+
+Not explained by this: the launcher-only 24 nodes and 18 listeners per cycle, which clamping the query
+timers does not change. That is the remaining unmount-path leak.
+
 ## What grows while the widget stays mounted
 
 One mount, never unmounted, three collections before every reading, a control (panel open, nothing done) in
