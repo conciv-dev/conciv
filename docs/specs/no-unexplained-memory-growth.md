@@ -182,7 +182,28 @@ timers does not change. That is the remaining unmount-path leak.
    prepared; we would carry it the way we carry the solid-query patch and drop it on the release that
    includes #12561.
 
-## Two leaks, not one: the contradiction, settled
+## Two leaks, or one: CONTESTED, do not build on this section
+
+A third instrument disagrees with the clamp run below, and a fourth reading — mine, re-running the same probe
+unchanged — reproduced the clamp run's number but also showed the probe is unstable: the clamped open-panel
+row read 3 nodes / 0 listeners in the lane's run and 104 / 41 in mine. Against it stand three interventions
+with a no-widget control, reproduced twice, and one direct experiment: arming the timers over 11 cycles and
+then clearing exactly those 55 timers released 264 DOM nodes, 180 listeners and 7259 KB, which is 24.0 nodes
+and 16.4 listeners per cycle — the accumulated residue to the node. That lane also refuted, by intervention,
+the adopted global stylesheet (clearing `adoptedStyleSheets` on 22 surviving roots freed nothing), every
+listener closure (nulling element-level and then page-level registrations freed nothing; the 18 survivors are
+victims) and the unaborted-`AbortController` lead (every surviving controller reports ABORTED; the one OPEN
+is router-core's `preflight`, which the retained router holds).
+
+The open question is whether the bare-mount floor of 24 nodes and 18 listeners is the product at all. The
+probe that reports it awaits readiness with `expect.element(...)` inside every cycle, and vitest browser keeps
+a per-test step trace of resolved locators; one launcher button with its subtree and listeners, retained once
+per cycle, is exactly that shape and scale. The probe that reads approximately zero polls the shadow root by
+hand and uses no locator. The A/B that settles it — identical bare-mount cycles, clamp off, readiness awaited
+by locator versus by poll, control in the same run — is running. Until it reports, treat the floor as
+unattributed, and note that the CI gate's tolerance depends on the answer.
+
+## The clamp run, as measured
 
 One run with the timer census and the clamp in the same patched `setTimeout`, so a clamp that failed to
 apply would show up as surviving timers (3 warm cycles then 4):
