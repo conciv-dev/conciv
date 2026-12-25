@@ -56,6 +56,7 @@ import {designCheckTool} from './tools/design-check.js'
 import {designComponentsTool} from './tools/design-components.js'
 import {designGetTool} from './tools/design-get.js'
 import {designQueryTool} from './tools/design-query.js'
+import {registerOverlay} from './overlay/overlay-register.js'
 import {makeTargets} from './tools/targets.js'
 import {DESIGN_NAMESPACE, DESIGN_NAMESPACE_DESCRIPTION} from './tools/tool-options.js'
 
@@ -193,6 +194,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       cause: sweptKept.failure.message,
     })
   const targets = yield* makeTargets(Context.get(stored, MappingStore))
+  yield* registerOverlay({ctx, services, targets}).pipe(Effect.orDie)
   const tabs = {byId: ctx.browserTabs.byId}
   yield* ctx.tool.transform((editor) => {
     editor.namespace({name: DESIGN_NAMESPACE, description: DESIGN_NAMESPACE_DESCRIPTION})

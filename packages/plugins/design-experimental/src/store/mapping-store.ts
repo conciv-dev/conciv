@@ -329,8 +329,13 @@ type StoredObservation = typeof observations.$inferSelect
 const boxed = (row: StoredObservation): boolean =>
   row.boxX !== null && row.boxY !== null && row.boxW !== null && row.boxH !== null
 
-const observationFacts = (input: {readonly row: StoredObservation; readonly model: Model}): ObservationFacts => ({
+const observationFacts = (input: {
+  readonly row: StoredObservation
+  readonly key: string
+  readonly model: Model
+}): ObservationFacts => ({
   object: input.row.object,
+  key: input.key,
   model: input.model,
   revision: nameRun(input.row.revision),
   observation: observationOfWidth(input.row.width),
@@ -1115,7 +1120,9 @@ export const mappingStoreLayer = (project: string) =>
                 )
                 .orderBy(observations.object)
                 .pipe(Effect.mapError(storeFailed))
-              return rows.map((joined) => observationFacts({row: joined.observations, model: joined.objects.model}))
+              return rows.map((joined) =>
+                observationFacts({row: joined.observations, key: joined.objects.key, model: joined.objects.model}),
+              )
             }),
         })
 

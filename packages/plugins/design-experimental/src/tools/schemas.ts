@@ -8,7 +8,7 @@ import {PropShapeSchema} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
 import {ServedSchema, UnreachedSchema, UnreadSchema, UnservedSchema} from '../model/tree.js'
 import {WidthBandSchema, WidthRunSchema} from '../page/intervals.js'
-import {UnexpressibleSchema} from './expressible.js'
+import {UnexpressibleSchema} from './unexpressible.js'
 
 export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
 

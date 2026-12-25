@@ -1,0 +1,62 @@
+import {createStore, type SetStoreFunction} from 'solid-js/store'
+import type {LiveRects, PaintedBy} from './live-page.js'
+import type {OverlayLayer, Scene, Standing} from './overlay-rpc.js'
+
+export type LayerFlags = Readonly<Record<OverlayLayer, boolean>>
+
+export const EVERY_LAYER: readonly OverlayLayer[] = ['fom', 'dom', 'cssom', 'com']
+
+export type SceneHeld =
+  | {readonly status: 'idle'}
+  | {readonly status: 'loading'}
+  | {readonly status: 'ready'; readonly scene: Scene}
+  | {readonly status: 'failed'; readonly reason: string}
+
+export type StandingHeld =
+  | {readonly status: 'idle'}
+  | {readonly status: 'checking'}
+  | {readonly status: 'read'; readonly standing: Standing}
+  | {readonly status: 'failed'; readonly reason: string}
+
+export type Viewport = {readonly w: number; readonly h: number}
+
+export type OverlayState = {
+  readonly on: boolean
+  readonly nonce: number
+  readonly view: Viewport
+  readonly layers: LayerFlags
+  readonly revision: string | null
+  readonly scene: SceneHeld
+  readonly standing: StandingHeld
+  readonly rects: LiveRects
+  readonly painted: ReadonlyMap<string, PaintedBy> | null
+  readonly hovered: string | null
+  readonly pinned: string | null
+}
+
+export type OverlayWrites = SetStoreFunction<OverlayState>
+
+export type OverlayHeld = {readonly state: OverlayState; readonly write: OverlayWrites}
+
+const STARTS_ON: LayerFlags = {fom: true, dom: true, cssom: false, com: false}
+
+export const createOverlayState = (): OverlayHeld => {
+  const [state, write] = createStore<OverlayState>({
+    on: false,
+    nonce: 0,
+    view: {w: 0, h: 0},
+    layers: STARTS_ON,
+    revision: null,
+    scene: {status: 'idle'},
+    standing: {status: 'idle'},
+    rects: new Map(),
+    painted: null,
+    hovered: null,
+    pinned: null,
+  })
+  return {state, write}
+}
+
+export const setLayer = (held: OverlayHeld, layer: OverlayLayer, on: boolean): void => {
+  held.write({layers: {...held.state.layers, [layer]: on}})
+}

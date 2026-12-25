@@ -197,6 +197,7 @@ export const boxlessBecause = (input: {readonly model: Model; readonly boxed: bo
 
 export const ObservationFactsSchema = z.object({
   object: z.string().min(1),
+  key: z.string().min(1),
   model: RefSchema.shape.model,
   revision: RevisionSchema,
   observation: z.string().min(1),

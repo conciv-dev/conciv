@@ -1,0 +1,205 @@
+import type {EdgeFacts, FindingFacts, ObservationFacts} from '../model/row.js'
+import type {Anchor, Box, OverlayNode} from './overlay-rpc.js'
+
+export type NodesInput = {
+  readonly observations: readonly ObservationFacts[]
+  readonly edges: readonly EdgeFacts[]
+  readonly findings: readonly FindingFacts[]
+  readonly designNode: string
+}
+
+export type NodesOutput = {
+  readonly nodes: readonly OverlayNode[]
+  readonly anchor: Anchor | null
+}
+
+const NONE = 0
+
+const ONCE = 1
+
+const NO_DOM_CSSOM = 'no dom-cssom edge of this revision names this node, so no page element carries its box'
+
+const NO_COM_DOM = 'no com-dom edge of this revision names this instance, so no page element carries its box'
+
+const NO_FOM_DOM = 'no fom-dom row of this revision names this design node, not even as an orphan'
+
+const readBox = (row: ObservationFacts): Box | null => {
+  const {boxX, boxY, boxW, boxH} = row
+  if (boxX === null || boxY === null || boxW === null || boxH === null) return null
+  return {x: boxX, y: boxY, w: boxW, h: boxH}
+}
+
+const countBy = <Row>(rows: readonly Row[], key: (row: Row) => string | null): ReadonlyMap<string, number> => {
+  const counted = new Map<string, number>()
+  for (const row of rows) {
+    const at = key(row)
+    if (at !== null) counted.set(at, (counted.get(at) ?? NONE) + ONCE)
+  }
+  return counted
+}
+
+const firstBy = <Row>(rows: readonly Row[], key: (row: Row) => string | null): ReadonlyMap<string, Row> => {
+  const held = new Map<string, Row>()
+  for (const row of rows) {
+    const at = key(row)
+    if (at !== null && !held.has(at)) held.set(at, row)
+  }
+  return held
+}
+
+const ofKind = (edges: readonly EdgeFacts[], kind: EdgeFacts['kind']): readonly EdgeFacts[] =>
+  edges.filter((edge) => edge.kind === kind)
+
+const designNode = (input: {
+  readonly row: ObservationFacts
+  readonly paired: EdgeFacts | undefined
+  readonly source: EdgeFacts | undefined
+  readonly findings: ReadonlyMap<string, number>
+  readonly violated: ReadonlyMap<string, number>
+}): OverlayNode => {
+  const {paired, row} = input
+  return {
+    layer: 'fom',
+    key: row.key,
+    name: row.name,
+    parentKey: row.parentKey,
+    stated: readBox(row),
+    boxless: row.boxless,
+    drawnAt: paired?.rightKey ?? null,
+    pairedTo: paired?.rightKey ?? null,
+    state: paired?.state ?? null,
+    confidence: paired?.confidence ?? null,
+    margin: paired?.margin ?? null,
+    reason: paired === undefined ? NO_FOM_DOM : (paired.reason ?? null),
+    text: row.text,
+    unitKey: row.unitKey,
+    sourceKey: input.source?.rightKey ?? null,
+    findings: input.findings.get(row.key) ?? NONE,
+    violated: input.violated.get(row.key) ?? NONE,
+  }
+}
+
+const pageNode = (input: {
+  readonly row: ObservationFacts
+  readonly findings: ReadonlyMap<string, number>
+  readonly violated: ReadonlyMap<string, number>
+}): OverlayNode => ({
+  layer: 'dom',
+  key: input.row.key,
+  name: input.row.name,
+  parentKey: input.row.parentKey,
+  stated: readBox(input.row),
+  boxless: input.row.boxless,
+  drawnAt: input.row.key,
+  pairedTo: null,
+  state: null,
+  confidence: null,
+  margin: null,
+  reason: null,
+  text: input.row.text,
+  unitKey: input.row.unitKey,
+  sourceKey: null,
+  findings: input.findings.get(input.row.key) ?? NONE,
+  violated: input.violated.get(input.row.key) ?? NONE,
+})
+
+const paintedNode = (input: {
+  readonly row: ObservationFacts
+  readonly painted: EdgeFacts | undefined
+}): OverlayNode => ({
+  layer: 'cssom',
+  key: input.row.key,
+  name: input.row.name,
+  parentKey: input.row.parentKey,
+  stated: null,
+  boxless: input.row.boxless ?? 'dom-of-the-same-key',
+  drawnAt: input.painted?.leftKey ?? null,
+  pairedTo: input.painted?.leftKey ?? null,
+  state: input.painted?.state ?? null,
+  confidence: input.painted?.confidence ?? null,
+  margin: input.painted?.margin ?? null,
+  reason: input.painted === undefined ? NO_DOM_CSSOM : (input.painted.reason ?? null),
+  text: null,
+  unitKey: input.row.unitKey,
+  sourceKey: null,
+  findings: NONE,
+  violated: NONE,
+})
+
+const instanceNode = (input: {
+  readonly row: ObservationFacts
+  readonly rendered: EdgeFacts | undefined
+  readonly authored: EdgeFacts | undefined
+}): OverlayNode => ({
+  layer: 'com',
+  key: input.row.key,
+  name: input.row.name,
+  parentKey: input.row.parentKey,
+  stated: null,
+  boxless: input.row.boxless ?? 'dom-of-the-same-key',
+  drawnAt: input.rendered?.rightKey ?? null,
+  pairedTo: input.rendered?.rightKey ?? null,
+  state: input.rendered?.state ?? null,
+  confidence: input.rendered?.confidence ?? null,
+  margin: input.rendered?.margin ?? null,
+  reason: input.rendered === undefined ? NO_COM_DOM : (input.rendered.reason ?? null),
+  text: null,
+  unitKey: input.row.unitKey,
+  sourceKey: input.authored?.rightKey ?? null,
+  findings: NONE,
+  violated: NONE,
+})
+
+const readAnchor = (input: {
+  readonly design: readonly ObservationFacts[]
+  readonly paired: ReadonlyMap<string, EdgeFacts>
+  readonly designNode: string
+}): Anchor | null => {
+  const named = input.design.find((row) => row.key === input.designNode)
+  const rooted = input.design.find((row) => row.parentKey === null)
+  for (const row of [named, rooted]) {
+    if (row === undefined) continue
+    const box = readBox(row)
+    const domKey = input.paired.get(row.key)?.rightKey ?? null
+    if (box !== null && domKey !== null) return {fomKey: row.key, fomBox: box, domKey}
+  }
+  return null
+}
+
+export const overlayNodes = (input: NodesInput): NodesOutput => {
+  const byModel = (model: ObservationFacts['model']) => input.observations.filter((row) => row.model === model)
+  const paired = firstBy(ofKind(input.edges, 'fom-dom'), (edge) => edge.leftKey)
+  const named = firstBy(ofKind(input.edges, 'fom-src'), (edge) => edge.leftKey)
+  const painted = firstBy(ofKind(input.edges, 'dom-cssom'), (edge) => edge.rightKey)
+  const rendered = firstBy(ofKind(input.edges, 'com-dom'), (edge) => edge.leftKey)
+  const authored = firstBy(ofKind(input.edges, 'com-src'), (edge) => edge.leftKey)
+  const atDesign = countBy(input.findings, (row) => row.designKey)
+  const violatedAtDesign = countBy(
+    input.findings.filter((row) => row.verdict === 'violated'),
+    (row) => row.designKey,
+  )
+  const atPage = countBy(input.findings, (row) => row.pageKey)
+  const violatedAtPage = countBy(
+    input.findings.filter((row) => row.verdict === 'violated'),
+    (row) => row.pageKey,
+  )
+  return {
+    nodes: [
+      ...byModel('fom').map((row) =>
+        designNode({
+          row,
+          paired: paired.get(row.key),
+          source: named.get(row.key),
+          findings: atDesign,
+          violated: violatedAtDesign,
+        }),
+      ),
+      ...byModel('dom').map((row) => pageNode({row, findings: atPage, violated: violatedAtPage})),
+      ...byModel('cssom').map((row) => paintedNode({row, painted: painted.get(row.key)})),
+      ...byModel('com').map((row) =>
+        instanceNode({row, rendered: rendered.get(row.key), authored: authored.get(row.key)}),
+      ),
+    ],
+    anchor: readAnchor({design: byModel('fom'), paired, designNode: input.designNode}),
+  }
+}
