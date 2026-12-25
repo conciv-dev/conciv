@@ -1,5 +1,5 @@
 import {Effect} from 'effect'
-import {defineHarness, type HarnessChatConfig} from '../_shared/contract.js'
+import {defineHarness, defineChatConfig} from '../_shared/contract.js'
 import {acp} from '../adapters.js'
 import type {HarnessChatDeps, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 
@@ -53,14 +53,16 @@ function askPermission(deps: HarnessChatDeps) {
 }
 
 function acpChatConfig(name: string, resolveCommand: (model: string) => string, defaultModel: string) {
-  return async (deps: HarnessChatDeps): Promise<HarnessChatConfig> => ({
-    adapter: acp(deps.model ?? defaultModel, {
-      name,
-      command: ({model}) => resolveCommand(model),
-      onPermissionRequest: askPermission(deps),
-    }),
-    modelOptions: deps.resumeSessionId ? {sessionId: deps.resumeSessionId} : {},
-  })
+  return defineChatConfig((deps: HarnessChatDeps) =>
+    Effect.sync(() => ({
+      adapter: acp(deps.model ?? defaultModel, {
+        name,
+        command: ({model}) => resolveCommand(model),
+        onPermissionRequest: askPermission(deps),
+      }),
+      modelOptions: deps.resumeSessionId ? {sessionId: deps.resumeSessionId} : {},
+    })),
+  )
 }
 
 const GEMINI_MODELS = ['gemini-3-pro-preview', 'gemini-3-flash-preview', 'gemini-2.5-pro', 'gemini-2.5-flash']

@@ -1,18 +1,18 @@
-import type {ConfigProvider} from 'effect'
+import {Effect, type ConfigProvider} from 'effect'
 import {readOptionalConfig} from './_shared/optional-config.js'
-import {defineHarness, type HarnessChatConfig} from './_shared/contract.js'
+import {defineHarness, defineChatConfig} from './_shared/contract.js'
 import {piHistory, piSessionsRoot} from './pi/history.js'
 import {makeTextAdapter} from './adapters.js'
 import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
-import type {HarnessChatDeps} from '@conciv/types/harness-types'
-
-function unsupportedChatConfig(id: string, binName: string): (deps: HarnessChatDeps) => Promise<HarnessChatConfig> {
-  return async () => ({
-    adapter: makeTextAdapter(id, async function* (): AsyncGenerator<ChatEvent> {
-      yield {type: ChatEventType.RUN_STARTED, threadId: id, runId: id}
-      yield {type: ChatEventType.RUN_ERROR, message: `${binName} is not installed or not yet supported`}
-    }),
-  })
+function unsupportedChatConfig(id: string, binName: string) {
+  return defineChatConfig(() =>
+    Effect.sync(() => ({
+      adapter: makeTextAdapter(id, async function* (): AsyncGenerator<ChatEvent> {
+        yield {type: ChatEventType.RUN_STARTED, threadId: id, runId: id}
+        yield {type: ChatEventType.RUN_ERROR, message: `${binName} is not installed or not yet supported`}
+      }),
+    })),
+  )
 }
 
 export function pi(provider: ConfigProvider.ConfigProvider) {

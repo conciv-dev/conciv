@@ -33,7 +33,9 @@ export declare function opencode(_: ConfigProvider.ConfigProvider): {
     init: "none";
     login: "none";
   };
-  chatConfig: typeof opencodeChatConfig;
+  chatConfig: ((_: HarnessChatDeps) => Promise<HarnessChatConfig>) & {
+    configure: (_: HarnessChatDeps) => Effect.Effect<HarnessChatConfig, import("evlog").EvlogError>;
+  };
   history: import("@conciv/types/harness-types").HarnessHistory;
   resume: {
     command: ({ nativeId }: import("@conciv/types/harness-types").HarnessResumeInput) => {

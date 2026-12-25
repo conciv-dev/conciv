@@ -920,7 +920,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     promptHooked: plugins.promptHooked,
     context: plugins.context,
     pluginInstructions: (sessionId, reset, inventory) =>
-      pluginHost.runUnit('session.instructions', pluginInstructions(sessionId, reset, inventory)),
+      pluginInstructions(sessionId, reset, inventory).pipe(unit('session.instructions'), Effect.provide(pluginContext)),
     firstOutputTimeoutMs: opts.firstChunkTimeoutMs,
     firstStartTimeoutMs: opts.firstStartTimeoutMs,
     uiCallWaitMs: opts.uiCallWaitMs,

@@ -1,5 +1,6 @@
 import {Effect, type Scope} from 'effect'
-import type {EvlogError} from 'evlog'
+import {EvlogError} from 'evlog'
+import {causeFrom, harnessErrors} from '@conciv/errors'
 import type {HarnessLoginStatus} from '@conciv/types/chat-types'
 import type {HarnessCommand, HarnessCommandsContext, HarnessModel} from '@conciv/types/harness-types'
 import type {TextAdapter} from '../adapters.js'
@@ -20,7 +21,47 @@ import type {TtyCommand} from '@conciv/types/terminal-types'
 export type HarnessChatConfig = {
   adapter: TextAdapter
   modelOptions?: Record<string, unknown>
+  prepare?: (messages: ModelMessage[]) => Effect.Effect<ModelMessage[], EvlogError>
   prepareMessages?: (messages: ModelMessage[]) => Promise<ModelMessage[]>
+}
+
+type ChatSetup = (deps: HarnessChatDeps) => Effect.Effect<HarnessChatConfig, EvlogError>
+
+export function defineChatConfig(configure: ChatSetup) {
+  return Object.assign(
+    (deps: HarnessChatDeps) =>
+      Effect.runPromise(
+        configure(deps).pipe(
+          Effect.map((config) => {
+            const prepare = config.prepare
+            if (!prepare) return config
+            return {...config, prepareMessages: (messages: ModelMessage[]) => Effect.runPromise(prepare(messages))}
+          }),
+        ),
+      ),
+    {configure},
+  )
+}
+
+export function resolveChatConfig(adapter: HarnessAdapter, deps: HarnessChatDeps) {
+  if (adapter.chatConfig.configure) return adapter.chatConfig.configure(deps)
+  return Effect.tryPromise({
+    try: () => adapter.chatConfig(deps),
+    catch: (cause) =>
+      EvlogError.isEvlogError(cause) && cause.code
+        ? cause
+        : harnessErrors.CHAT_CONFIG_FAILED({harness: adapter.id, ...causeFrom(cause)}),
+  })
+}
+
+export function prepareChatMessages(config: HarnessChatConfig, messages: ModelMessage[]) {
+  if (config.prepare) return config.prepare(messages)
+  const prepare = config.prepareMessages
+  if (!prepare) return Effect.succeed(messages)
+  return Effect.tryPromise({
+    try: () => prepare.call(config, messages),
+    catch: (cause) => harnessErrors.MESSAGE_PREPARATION_FAILED(causeFrom(cause)),
+  })
 }
 
 type HarnessAdapterBase = {
@@ -29,7 +70,7 @@ type HarnessAdapterBase = {
 
   displayName?: string
 
-  chatConfig: (deps: HarnessChatDeps) => Promise<HarnessChatConfig>
+  chatConfig: ((deps: HarnessChatDeps) => Promise<HarnessChatConfig>) & {configure?: ChatSetup}
 
   queries?: Partial<HarnessQueries>
   models?: HarnessModels

@@ -1,4 +1,4 @@
-import {EvlogError} from 'evlog'
+import type {EvlogError} from 'evlog'
 import {z} from 'zod'
 import {
   chat,
@@ -67,7 +67,7 @@ import type {EngineRuntime} from '../engine/lib/logging.js'
 import {cloneDeepWith, isPlainObject, keyBy, takeWhile} from 'es-toolkit'
 import {inSpan, streamInSpan, type SpanAttributes, type Tracer} from './spans.js'
 import type {CodeModeJob, CodeModeWait} from '../code-mode-job.js'
-import {waitForAbort} from '../util/process.js'
+
 import {SessionId} from '@conciv/types/chat-types'
 import {Log} from '@internal/log'
 
@@ -77,7 +77,7 @@ const RunTagSchema = z.object({tanstack: z.object({run: z.object({id: z.string()
 
 const ConcivBagSchema = z.object({conciv: z.record(z.string(), z.unknown())})
 
-function compactionStamp(messages: MessageStore) {
+function compactionStamp(messages: ChatStores['messages'], runtime: EngineRuntime) {
   return defineChatMiddleware({
     name: 'conciv-compaction-stamp',
     onChunk: (_ctx, chunk) => {
@@ -90,16 +90,19 @@ function compactionStamp(messages: MessageStore) {
       }
       return {...chunk, metadata: stamped(chunk.metadata)}
     },
-    onFinish: async (ctx) => {
-      const stored = await messages.loadThread(ctx.threadId)
-      if (!stored.some((message) => ranIn(message, ctx.runId))) return
-      await messages.saveThread(
-        ctx.threadId,
-        stored.map((message) =>
-          ranIn(message, ctx.runId) ? {...message, metadata: stamped(message.metadata)} : message,
-        ),
-      )
-    },
+    onFinish: (ctx) =>
+      runtime.runInCurrentUnit(
+        Effect.gen(function* () {
+          const stored = yield* messages.wholeThread(ctx.threadId)
+          if (!stored.some((message) => ranIn(message, ctx.runId))) return
+          yield* messages.persistThread(
+            ctx.threadId,
+            stored.map((message) =>
+              ranIn(message, ctx.runId) ? {...message, metadata: stamped(message.metadata)} : message,
+            ),
+          )
+        }),
+      ),
   })
 }
 
@@ -231,6 +234,9 @@ export type ChatStores = {
   runs: Omit<RunStore, 'createOrResume'> &
     Required<Pick<RunStore, 'listByThread' | 'listReclaimable'>> & {
       createOrResume: (input: Parameters<RunStore['createOrResume']>[0] & {model?: string}) => Promise<RunRecord>
+      beginRun: (
+        input: Parameters<RunStore['createOrResume']>[0] & {model?: string},
+      ) => Effect.Effect<RunRecord, EvlogError>
       runsForThread: (threadId: string) => Effect.Effect<RunRecord[], EvlogError>
       activeRun: (threadId: string) => Effect.Effect<RunRecord | null, EvlogError>
       listRunning: () => Effect.Effect<RunRecord[], EvlogError>
@@ -254,20 +260,20 @@ export type TurnPlan = {
   adapter: TextAdapter
   launchFailed?: true
   modelOptions?: Record<string, unknown>
-  systemPrompts: () => Promise<readonly string[]>
+  systemPrompts: Effect.Effect<readonly string[], EvlogError>
   context: RequestHook
-  tools: () => Promise<TurnTools>
-  setup: () => Promise<void>
-  prompt: (message: ModelMessage, signal: AbortSignal) => Promise<ModelMessage>
-  expand: (messages: ModelMessage[]) => Promise<ModelMessage[]>
-  providerMessages: (messages: ModelMessage[]) => Promise<ModelMessage[]>
-  chunk: (chunk: ChatEvent) => Promise<ChatEvent[]>
+  tools: Effect.Effect<TurnTools, EvlogError>
+  setup: Effect.Effect<void, EvlogError>
+  prompt: (message: ModelMessage) => Effect.Effect<ModelMessage, EvlogError>
+  expand: (messages: ModelMessage[]) => Effect.Effect<ModelMessage[], EvlogError>
+  providerMessages: (messages: ModelMessage[]) => Effect.Effect<ModelMessage[], EvlogError>
+  chunk: (chunk: ChatEvent) => Effect.Effect<ChatEvent[], EvlogError>
 }
 
 export type TurnHooks = {
-  admit: (turn: Turn) => Promise<void>
-  plan: (turn: Turn, signal: AbortSignal) => Promise<TurnPlan>
-  usage: (turn: Turn, usage: TokenUsage) => Promise<void>
+  admit: (turn: Turn) => Effect.Effect<void, EvlogError>
+  plan: (turn: Turn, signal: AbortSignal) => Effect.Effect<TurnPlan, EvlogError>
+  usage: (turn: Turn, usage: TokenUsage) => Effect.Effect<void, EvlogError>
   end: (turn: Turn, run: RunLifecycle) => Effect.Effect<void, EvlogError>
   started: (turn: Turn) => void
 }
@@ -360,14 +366,14 @@ function failedPlan(error: unknown): TurnPlan {
     adapter: makeTextAdapter('failed-launch', async function* () {
       yield {type: EventType.RUN_ERROR, message, timestamp: Date.now()}
     }),
-    systemPrompts: async () => [],
-    context: async (request) => request,
-    tools: async () => ({codeMode: [], search: null, direct: []}),
-    setup: async () => undefined,
-    prompt: async (user) => user,
-    expand: async (messages) => messages,
-    providerMessages: async (messages) => messages,
-    chunk: async (chunk) => [chunk],
+    systemPrompts: Effect.succeed([]),
+    context: Effect.succeed,
+    tools: Effect.succeed({codeMode: [], search: null, direct: []}),
+    setup: Effect.void,
+    prompt: Effect.succeed,
+    expand: Effect.succeed,
+    providerMessages: Effect.succeed,
+    chunk: (chunk) => Effect.succeed([chunk]),
   }
 }
 
@@ -381,14 +387,6 @@ function chatAttributes(info: OtelSpanInfo): SpanAttributes {
     'conciv.session.id': info.ctx.threadId ?? '',
     'conciv.run.id': info.ctx.runId ?? '',
     'conciv.harness.id': info.ctx.provider,
-  }
-}
-
-async function planned(hooks: TurnHooks, turn: Turn, signal: AbortSignal): Promise<TurnPlan> {
-  try {
-    return await hooks.plan(turn, signal)
-  } catch (error) {
-    return failedPlan(error)
   }
 }
 
@@ -572,22 +570,6 @@ const saveShown = Effect.fn('ChatServer.saveShown')(function* (
   const kept = stored.filter((message) => message.id === undefined || !replaced.has(message.id))
   yield* messages.persistThread(threadId, seal([...kept, ...saving]))
 })
-
-function untilAborted<Value>(
-  action: string,
-  work: Promise<Value>,
-  signal: AbortSignal,
-  runtime: EngineRuntime,
-): Promise<Value> {
-  return runtime.runUnit(
-    action,
-    Effect.tryPromise({
-      try: () => work,
-      catch: (cause: unknown) =>
-        EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.CHAT_REQUEST_FAILED(causeFrom(cause)),
-    }).pipe(Effect.raceFirst(waitForAbort(signal))),
-  )
-}
 
 function silentCategories(logger: DebugConfig['logger']): DebugConfig {
   return {
@@ -801,9 +783,10 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       name: 'conciv-turn',
       onConfig: async (ctx, current) => {
         if (ctx.phase === 'beforeModel') {
-          const request = await inSpan(tracer, 'ChatServer.requestContext', turnAttributes(turn), () =>
+          const request = await config.runtime.runUnit(
+            'session.context',
             hookedRequest(
-              (draft, signal) => untilAborted('session.context', plan.context(draft, signal), signal, config.runtime),
+              plan.context,
               {
                 system: [...prepared.system, ...prefaces],
                 messages: [
@@ -824,29 +807,32 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
           }
         }
         if (ctx.phase !== 'init') return
-        return inSpan(tracer, 'ChatServer.prepareContext', turnAttributes(turn), async () => {
-          await plan.setup()
-          prepared.system = await plan.systemPrompts()
-          const systemPrompts = [...prepared.system, ...prefaces, ...current.systemPrompts]
-          const expanded = await plan.expand(withoutUnansweredOutsideCalls(current.messages))
-          prepared.sent = expanded.length
-          prepared.provider = await plan.providerMessages(expanded)
-          return {
-            messages: withLastUser(
-              view.full,
-              expanded.findLast((message) => message.role === 'user'),
-            ),
-            providerMessages: prepared.provider,
-            systemPrompts,
-          }
-        })
+        return config.runtime.runInCurrentUnit(
+          Effect.gen(function* () {
+            yield* plan.setup
+            prepared.system = yield* plan.systemPrompts
+            const systemPrompts = [...prepared.system, ...prefaces, ...current.systemPrompts]
+            const expanded = yield* plan.expand(withoutUnansweredOutsideCalls(current.messages))
+            prepared.sent = expanded.length
+            prepared.provider = yield* plan.providerMessages(expanded)
+            return {
+              messages: withLastUser(
+                view.full,
+                expanded.findLast((message) => message.role === 'user'),
+              ),
+              providerMessages: prepared.provider,
+              systemPrompts,
+            }
+          }).pipe(Effect.withSpan('ChatServer.prepareContext', {attributes: turnAttributes(turn)})),
+          {signal: entry.controller.signal},
+        )
       },
       onChunk: async (ctx, raw) => {
         const chunk = withParentMessage(raw, ctx.currentMessageId)
         const parts = countParts(shown)
         followRun(shown, chunk)
         if (PART_ENDS.includes(chunk.type) || countParts(shown) !== parts) await saveSoFar()
-        const shaped = await plan.chunk(chunk)
+        const shaped = await config.runtime.runInCurrentUnit(plan.chunk(chunk))
         if (chunk.type === EventType.RUN_STARTED) {
           const lifecycle = await config.runtime.runInCurrentUnit(recordLifecycle(turn.runId))
           if (lifecycle === null) return shaped
@@ -861,7 +847,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       onStart: () => {
         if (!entry.controller.signal.aborted) hooks.started(turn)
       },
-      onUsage: (_ctx, usage) => hooks.usage(turn, usage),
+      onUsage: (_ctx, usage) => config.runtime.runInCurrentUnit(hooks.usage(turn, usage)),
       onFinish: () => settle(),
       onError: async () => {
         await saveSoFar((message) => withTanstackMetadata(message, {stopReason: 'error'}))
@@ -893,27 +879,30 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     })
   }
 
-  const promptedMessages = async (
+  const promptedMessages = Effect.fn('ChatServer.prompt')(function* (
     threadId: string,
     messages: Array<ChatMessage | ModelMessage>,
     plan: TurnPlan,
-    signal: AbortSignal,
-  ): Promise<Array<ChatMessage | ModelMessage>> => {
+  ) {
     const index = messages.findLastIndex((message) => message.role === 'user')
     const lastUser = messages[index]
     if (lastUser?.id === undefined) return messages
     const messageId = lastUser.id
-    const stored = await config.runtime.runInCurrentUnit(stores.messages.loadMessage(threadId, messageId))
+    const stored = yield* stores.messages.loadMessage(threadId, messageId)
     if (stored !== null) return messages.with(index, stored)
     const [converted] = convertMessagesToModelMessages([lastUser])
     if (converted === undefined) return messages
-    const prompted = await untilAborted('session.prompt', plan.prompt(converted, signal), signal, config.runtime)
+    const prompted = yield* plan.prompt(converted)
     if (prompted === converted) return messages
     return messages.with(index, prompted)
-  }
+  })
 
-  const offeredTools = async (turn: Turn, plan: TurnPlan, signal: AbortSignal): Promise<OfferedTools> => {
-    const tools = await plan.tools()
+  const offeredTools = Effect.fn('ChatServer.offeredTools')(function* (
+    turn: Turn,
+    plan: TurnPlan,
+    signal: AbortSignal,
+  ) {
+    const tools = yield* plan.tools
     const coded =
       driver === null
         ? null
@@ -936,7 +925,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       tools: [...(coded?.tools ?? []), ...tools.direct],
       preface: coded?.preface ?? null,
     }
-  }
+  })
 
   function releaseRun(runId: string, entry: LiveRun) {
     if (live.get(runId) !== entry) return
@@ -972,19 +961,19 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     controller: AbortController,
     entry: LiveRun,
   ): AsyncGenerator<ChatEvent> {
-    const plan = await inSpan(tracer, 'ChatServer.plan', turnAttributes(turn), () =>
-      planned(hooks, turn, controller.signal),
+    const ready = await config.runtime.runInCurrentUnit(
+      Effect.gen(function* () {
+        const plan = yield* hooks
+          .plan(turn, controller.signal)
+          .pipe(Effect.catch((error) => Effect.succeed(failedPlan(error))))
+        yield* hooks.admit(turn)
+        const prompted = yield* promptedMessages(turn.threadId, messages, plan)
+        const offered = yield* offeredTools(turn, plan, controller.signal)
+        return {prompted, offered, plan}
+      }).pipe(Effect.withSpan('ChatServer.prepareTurn', {attributes: turnAttributes(turn)})),
+      {signal: controller.signal},
     )
-    const ready = await inSpan(tracer, 'ChatServer.admit', turnAttributes(turn), () => hooks.admit(turn)).then(
-      async () => {
-        const prompted = await inSpan(tracer, 'ChatServer.prompt', turnAttributes(turn), () =>
-          promptedMessages(turn.threadId, messages, plan, controller.signal),
-        )
-        return {prompted, offered: await offeredTools(turn, plan, controller.signal)}
-      },
-    )
-
-    yield* started(turn, ready.prompted, controller, entry, plan, ready.offered)
+    yield* started(turn, ready.prompted, controller, entry, ready.plan, ready.offered)
   }
 
   function started(
@@ -1043,17 +1032,19 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
           },
         }),
         executeOutcomes(),
-        ...(turn.kind === 'compact' ? [compactionStamp(stores.messages)] : []),
+        ...(turn.kind === 'compact' ? [compactionStamp(stores.messages, config.runtime)] : []),
         defineChatMiddleware({
           name: 'conciv-run-record',
           setup: (ctx) =>
             inSpan(tracer, 'ChatServer.recordRun', turnAttributes(turn), async () => {
-              await stores.runs.createOrResume({
-                runId: turn.runId,
-                threadId: turn.threadId,
-                startedAt: Date.now(),
-                ...(plan.launchFailed ? {} : {model: plan.adapter.model}),
-              })
+              await config.runtime.runInCurrentUnit(
+                stores.runs.beginRun({
+                  runId: turn.runId,
+                  threadId: turn.threadId,
+                  startedAt: Date.now(),
+                  ...(plan.launchFailed ? {} : {model: plan.adapter.model}),
+                }),
+              )
               await getPendingTurn(ctx, {optional: true})?.snapshot()
             }),
         }),

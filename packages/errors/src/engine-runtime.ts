@@ -1,6 +1,12 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const engineRuntimeErrors = /* @__PURE__ */ defineErrorCatalog('engine-runtime', {
+  INSTRUCTION_STATE_FAILED: {
+    status: 500,
+    message: 'The engine could not read or advance the instruction state',
+    why: 'The session instruction transaction failed',
+    fix: 'Check the project database and available disk space',
+  },
   ENDPOINT_UNAVAILABLE: {
     status: 500,
     message: 'The engine could not check or remove the local endpoint record',

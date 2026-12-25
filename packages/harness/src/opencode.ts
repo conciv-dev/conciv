@@ -2,14 +2,16 @@ import {Effect, type ConfigProvider} from 'effect'
 import {readOptionalConfig} from './_shared/optional-config.js'
 import {opencode as opencodeAdapter} from './adapters.js'
 import {type HarnessChatDeps} from '@conciv/types/harness-types'
-import {defineHarness, modelQueries, type HarnessChatConfig} from './_shared/contract.js'
+import {defineHarness, modelQueries, defineChatConfig} from './_shared/contract.js'
 import {opencodeHistory, storagePath} from './opencode/history.js'
 import {opencodeModels} from './opencode/models.js'
 
-const opencodeChatConfig = async (deps: HarnessChatDeps): Promise<HarnessChatConfig> => ({
-  adapter: opencodeAdapter(deps.model ?? 'opencode/claude-sonnet-4-5', {}),
-  modelOptions: deps.resumeSessionId ? {sessionId: deps.resumeSessionId} : {},
-})
+const opencodeChatConfig = defineChatConfig((deps: HarnessChatDeps) =>
+  Effect.sync(() => ({
+    adapter: opencodeAdapter(deps.model ?? 'opencode/claude-sonnet-4-5', {}),
+    modelOptions: deps.resumeSessionId ? {sessionId: deps.resumeSessionId} : {},
+  })),
+)
 
 export function opencode(provider: ConfigProvider.ConfigProvider) {
   const dbPath = storagePath(readOptionalConfig(provider, 'XDG_DATA_HOME'))

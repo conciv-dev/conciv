@@ -8,15 +8,18 @@ import {
   type ContentPart,
   type ModelMessage,
 } from '@conciv/types/chat-message-types'
+import type {TurnPlan} from './ai/chat-server.js'
 import type {Turn, TurnHooks} from './ai.js'
 import {
+  resolveChatConfig,
+  prepareChatMessages,
   resolveDefaultModel,
   foldJsonlFile,
   historyOperations,
   resolveHarnessLogin,
   transcriptPathWithin,
 } from '@conciv/harness'
-import {isEqual, once} from 'es-toolkit'
+import {isEqual} from 'es-toolkit'
 import {
   ChatContentPartSchema,
   isHarnessSessionId,
@@ -65,7 +68,7 @@ export type SystemPromptSources = {systemPromptFile?: string; systemPromptText?:
 
 export type InstructionReset = 'keep' | 'reset'
 
-export type PluginInstructions = {initial: string; update: string; told: () => Promise<void>}
+export type PluginInstructions = {initial: string; update: string; told: Effect.Effect<void, EvlogError>}
 
 export type SessionPrompt = PluginHooks.Domains['session']['prompt']
 
@@ -86,14 +89,14 @@ export type TurnDeps = {
   sessions: SessionPort
   toolNames: (sessionId: SessionId) => Effect.Effect<ReadonlySet<string>, EvlogError>
   capabilities: (sessionId: SessionId) => Effect.Effect<CodeCapability[], EvlogError>
-  prompt: (event: SessionPrompt, signal: AbortSignal) => Promise<SessionPrompt>
-  promptHooked: () => Promise<boolean>
-  context: (name: RequestHookName, request: SessionRequest, signal: AbortSignal) => Promise<SessionRequest>
+  prompt: (event: SessionPrompt) => Effect.Effect<SessionPrompt, EvlogError>
+  promptHooked: Effect.Effect<boolean, EvlogError>
+  context: (name: RequestHookName, request: SessionRequest) => Effect.Effect<SessionRequest, EvlogError>
   pluginInstructions: (
     sessionId: SessionId,
     reset: InstructionReset,
     inventory: CodeModeCatalog.Inventory | undefined,
-  ) => Promise<PluginInstructions>
+  ) => Effect.Effect<PluginInstructions, EvlogError>
   runtime: EngineRuntime
   askPermission: (
     sessionId: SessionId,
@@ -304,31 +307,29 @@ export function turnHooks(
   context: {ui: UiChannel; transcripts: TranscriptImporter; codeMode: boolean},
 ): TurnHooks {
   return {
-    admit: async (turn) => {
+    admit: Effect.fn('ChatServer.admit')(function* (turn: Turn) {
       const sessionId = SessionId.parse(turn.threadId)
-      if (await deps.runtime.runInCurrentUnit(sessionDeleted(deps.sessions, sessionId)))
-        throw deletedSessionError(sessionId)
-      await deps.runtime.runInCurrentUnit(deps.sessions.ensure(sessionId))
-    },
-    plan: async (turn, runSignal) => {
+      if (yield* sessionDeleted(deps.sessions, sessionId)) return yield* Effect.fail(deletedSessionError(sessionId))
+      yield* deps.sessions.ensure(sessionId)
+    }),
+    plan: Effect.fn('ChatServer.plan')(function* (
+      turn: Turn,
+      runSignal: AbortSignal,
+    ): Effect.fn.Return<TurnPlan, EvlogError> {
       const sessionId = SessionId.parse(turn.threadId)
-      const harness = await deps.runtime.runInCurrentUnit(deps.harnessFor(sessionId))
-      await deps.runtime.runUnit('harness.login', refuseLoggedOut(harness, runSignal))
-      const systemText = await deps.runtime.runInCurrentUnit(
-        buildSystemText(deps.systemPrompt, harness.capabilities.systemPrompt),
-      )
-      const row = await deps.runtime.runInCurrentUnit(deps.sessions.row(sessionId))
+      const harness = yield* deps.harnessFor(sessionId)
+      yield* refuseLoggedOut(harness, runSignal)
+      const systemText = yield* buildSystemText(deps.systemPrompt, harness.capabilities.systemPrompt)
+      const row = yield* deps.sessions.row(sessionId)
       const own = ownRow(harness, row)
       const model = own?.model ?? null
-      const resumeSessionId = await deps.runtime.runInCurrentUnit(resumableToken(deps, harness, row))
+      const resumeSessionId = yield* resumableToken(deps, harness, row)
       const reset: InstructionReset = turn.kind === 'compact' || resumeSessionId === null ? 'reset' : 'keep'
-      const instructions = Promise.withResolvers<PluginInstructions>()
-      const normalizer = once(async () =>
-        toolNameNormalizer(await deps.runtime.runInCurrentUnit(deps.toolNames(sessionId))),
-      )
-      const toolSet = async () =>
-        chatToolSet(
-          await deps.runtime.runInCurrentUnit(deps.capabilities(sessionId)),
+
+      const normalizer = yield* Effect.cached(deps.toolNames(sessionId).pipe(Effect.map(toolNameNormalizer)))
+      const toolSet = Effect.gen(function* () {
+        return chatToolSet(
+          yield* deps.capabilities(sessionId),
           {
             sessionId,
             agentId: sessionId,
@@ -341,7 +342,17 @@ export function turnHooks(
           context.codeMode,
           deps.runtime,
         )
-      const config = await harness.chatConfig({
+      })
+      const instructions = yield* Effect.cached(
+        Effect.gen(function* () {
+          yield* deps.sessions.onRunStart(sessionId)
+          yield* context.transcripts.sync(sessionId)
+          const {inventory} = yield* toolSet
+          yield* normalizer
+          return yield* deps.pluginInstructions(sessionId, reset, inventory)
+        }),
+      )
+      const config = yield* resolveChatConfig(harness, {
         cwd: deps.cwd,
         sessionId,
         askPermission: (ask) => deps.askPermission(sessionId, ask, runSignal),
@@ -354,88 +365,81 @@ export function turnHooks(
       return {
         adapter: config.adapter,
         modelOptions: config.modelOptions,
-        systemPrompts: async () => [systemText, (await instructions.promise).initial].filter((text) => text !== ''),
-        context: async (request, signal) => {
-          const event = await deps.context(
-            turn.kind === 'compact' ? 'compaction' : 'context',
-            {
+        systemPrompts: instructions.pipe(
+          Effect.map(({initial}) => [systemText, initial].filter((text) => text !== '')),
+        ),
+        context: (request) =>
+          Effect.gen(function* () {
+            const event = yield* deps.context(turn.kind === 'compact' ? 'compaction' : 'context', {
               sessionId,
               model: {id: config.adapter.model, providerId: harness.id, ...(own?.effort ? {variant: own.effort} : {})},
               system: request.system.map((text) => ({type: 'text', text})),
               messages: request.messages,
               options: request.options,
-            },
-            signal,
-          )
-          return {
-            system: event.system.map((part) => part.text),
-            messages: event.messages,
-            options: event.options,
-            ...(turn.kind !== 'compact' || event.result === undefined ? {} : {result: event.result}),
-          }
-        },
+            })
+            return {
+              system: event.system.map((part) => part.text),
+              messages: event.messages,
+              options: event.options,
+              ...(turn.kind !== 'compact' || event.result === undefined ? {} : {result: event.result}),
+            }
+          }),
         tools: toolSet,
-        setup: async () => {
-          await deps.runtime.runInCurrentUnit(deps.sessions.onRunStart(sessionId))
-          await deps.runtime.runInCurrentUnit(context.transcripts.sync(sessionId))
-          const {inventory} = await toolSet()
-          await normalizer()
-          instructions.resolve(deps.pluginInstructions(sessionId, reset, inventory))
-        },
-        prompt: async (message, signal) => {
-          if (turn.kind !== 'chat' || message.id === undefined) return message
-          if (!(await deps.promptHooked())) return message
-          const event = promptEvent(sessionId, message.id, message)
-          const prompted = await deps.prompt(structuredClone(event), signal)
-          if (isEqual(prompted, event)) return message
-          return promptedMessage(message, prompted)
-        },
-        expand: async (messages) => {
-          const lastUser = messages.findLast((message) => message.role === 'user')
-          if (turn.kind === 'chat' && lastUser !== undefined && isBlank(lastUser)) {
-            throw aiErrors.MESSAGE_EMPTY()
-          }
-          return messages
-        },
-        providerMessages: async (messages) => {
-          const asked = askedMessages(turn, messages, harness)
-          const prepared = resumeSessionId === null ? asked : newToRun(turn, asked)
-          const told = withUpdate(prepared, (await instructions.promise).update)
-          return (await config.prepareMessages?.(told)) ?? told
-        },
-        chunk: async (chunk) => {
-          const shaped =
-            chunk.type === ChatEventType.TOOL_CALL_START ? normalizedChunk(chunk, await normalizer()) : chunk
-          if (chunk.type === ChatEventType.RUN_FINISHED) await (await instructions.promise).told()
-          if (chunk.type === ChatEventType.RUN_FINISHED && chunk.finishReason !== 'tool_calls') {
-            await deps.runtime.runInCurrentUnit(recordContext(deps, sessionId))
-          }
-          if (shaped.type === ChatEventType.TOOL_CALL_START) {
-            context.ui.noteToolCall(sessionId, shaped.toolCallId, shaped.toolCallName)
-          }
-          const minted = mintedSessionId(shaped)
-          if (minted !== null)
-            await deps.runtime.runInCurrentUnit(deps.sessions.recordNativeId(sessionId, harness.id, minted))
-          return [shaped]
-        },
+        setup: Effect.asVoid(instructions),
+        prompt: (message) =>
+          Effect.gen(function* () {
+            if (turn.kind !== 'chat' || message.id === undefined) return message
+            if (!(yield* deps.promptHooked)) return message
+            const event = promptEvent(sessionId, message.id, message)
+            const prompted = yield* deps.prompt(structuredClone(event))
+            if (isEqual(prompted, event)) return message
+            return promptedMessage(message, prompted)
+          }),
+        expand: (messages) =>
+          Effect.gen(function* () {
+            const lastUser = messages.findLast((message) => message.role === 'user')
+            if (turn.kind === 'chat' && lastUser !== undefined && isBlank(lastUser)) {
+              return yield* Effect.fail(aiErrors.MESSAGE_EMPTY())
+            }
+            return messages
+          }),
+        providerMessages: (messages) =>
+          Effect.gen(function* () {
+            const asked = askedMessages(turn, messages, harness)
+            const prepared = resumeSessionId === null ? asked : newToRun(turn, asked)
+            const told = withUpdate(prepared, (yield* instructions).update)
+            return yield* prepareChatMessages(config, told)
+          }),
+        chunk: (chunk) =>
+          Effect.gen(function* () {
+            const shaped =
+              chunk.type === ChatEventType.TOOL_CALL_START ? normalizedChunk(chunk, yield* normalizer) : chunk
+            if (chunk.type === ChatEventType.RUN_FINISHED) yield* (yield* instructions).told
+            if (chunk.type === ChatEventType.RUN_FINISHED && chunk.finishReason !== 'tool_calls') {
+              yield* recordContext(deps, sessionId)
+            }
+            if (shaped.type === ChatEventType.TOOL_CALL_START) {
+              context.ui.noteToolCall(sessionId, shaped.toolCallId, shaped.toolCallName)
+            }
+            const minted = mintedSessionId(shaped)
+            if (minted !== null) yield* deps.sessions.recordNativeId(sessionId, harness.id, minted)
+            return [shaped]
+          }),
       }
-    },
-    usage: async (turn, reported) => {
-      const sessionId = SessionId.parse(turn.threadId)
-      const usage = toTokenUsage(reported)
-      if (usage === undefined) return
-      await deps.runtime.runInCurrentUnit(
-        Effect.gen(function* () {
-          const modelId =
-            (yield* deps.sessions.row(sessionId))?.model ??
-            (yield* resolveDefaultModel(yield* deps.harnessFor(sessionId)))
-          yield* deps.sessions.recordUsage(sessionId, {
-            ...tokenUsageToSnapshot(usage, modelId ?? undefined),
-            ...(modelId === null ? {} : {modelId}),
-          })
-        }),
-      )
-    },
+    }),
+    usage: (turn, reported) =>
+      Effect.gen(function* () {
+        const sessionId = SessionId.parse(turn.threadId)
+        const usage = toTokenUsage(reported)
+        if (usage === undefined) return
+        const modelId =
+          (yield* deps.sessions.row(sessionId))?.model ??
+          (yield* resolveDefaultModel(yield* deps.harnessFor(sessionId)))
+        yield* deps.sessions.recordUsage(sessionId, {
+          ...tokenUsageToSnapshot(usage, modelId ?? undefined),
+          ...(modelId === null ? {} : {modelId}),
+        })
+      }),
     started: (turn) =>
       deps.sessions.publish(SessionId.parse(turn.threadId), sessionRunEvent.create({runId: turn.runId})),
     end: (turn, run) =>

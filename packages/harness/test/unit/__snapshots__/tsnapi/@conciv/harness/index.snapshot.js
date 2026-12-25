@@ -9,6 +9,8 @@ export function harnessRegistry(_, _) {}
 export function historyOperations(_) {}
 export function lastUserImages(_) {}
 export function lastUserModelText(_) {}
+export function prepareChatMessages(_, _) {}
+export function resolveChatConfig(_, _) {}
 // #endregion
 
 // #region Variables

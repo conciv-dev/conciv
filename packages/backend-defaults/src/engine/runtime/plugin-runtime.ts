@@ -85,7 +85,7 @@ import {permissionSessions} from './permission-cards.js'
 import {parseInput} from '../../util/parse-input.js'
 import {provideSessions} from './plugin-sessions.js'
 import {LogsAttributesInput, LogsQueryInput} from '@conciv/protocol'
-import {LogSettings, makeUnitRuntime} from '@internal/log/server'
+import {LogSettings, makeUnitRuntime, unit} from '@internal/log/server'
 import * as LogStore from '../../util/observability/log-store.js'
 import {provideServersSource} from './servers-source.js'
 import * as DatabaseHome from '../../core/database/home.js'
@@ -394,8 +394,8 @@ export type PluginRuntime = {
   supervise: Effect.Effect<void, EvlogError>
   dispose: Effect.Effect<void>
   awaitActivation: () => Promise<void>
-  prompt: (event: SessionPrompt, signal: AbortSignal) => Promise<SessionPrompt>
-  promptHooked: () => Promise<boolean>
+  prompt: (event: SessionPrompt) => Effect.Effect<SessionPrompt, EvlogError>
+  promptHooked: Effect.Effect<boolean, EvlogError>
   context: RequestHook
   closeRpc: Effect.Effect<void, never, EngineServices>
   closePlugins: Effect.Effect<void, never, EngineServices>
@@ -426,36 +426,44 @@ export function makePluginRuntime(input: PluginRuntimeInput): PluginRuntime {
       Effect.withSpan('Engine.supervisePlugins'),
     ),
     awaitActivation: () => runtime.runUnit('plugins.await-activation', Plugin.awaitActivation),
-    prompt: (event, signal) =>
-      runtime.runUnit(
-        'session.prompt',
-        Plugin.awaitActivation.pipe(
-          Effect.andThen(PluginHooks.Service.use((hooks) => hooks.trigger('session', 'prompt', event))),
-        ),
-        {signal},
-      ),
-    promptHooked: () =>
-      runtime.runUnit(
-        'session.prompt',
-        Plugin.awaitActivation.pipe(Effect.andThen(PluginHooks.Service.use((hooks) => hooks.has('session', 'prompt')))),
-      ),
-    context: (name, request, signal) =>
-      runtime.runUnit(
-        'session.context',
-        Plugin.awaitActivation.pipe(
-          Effect.andThen(Session.Service.use((sessions) => sessions.get(request.sessionId))),
-          Effect.flatMap((session) =>
-            PluginHooks.Service.use((hooks) =>
-              hooks.trigger('session', name, {
-                ...request,
-                sessionId: session.id,
-                model: modelRef(request.model),
-                agent: Agent.Id.make(session.agent ?? Agent.defaultId),
-              }),
-            ),
+    prompt: (event) =>
+      managed.contextEffect.pipe(
+        Effect.flatMap((services) =>
+          Plugin.awaitActivation.pipe(
+            Effect.andThen(PluginHooks.Service.use((hooks) => hooks.trigger('session', 'prompt', event))),
+            unit('session.prompt'),
+            Effect.provide(services),
           ),
         ),
-        {signal},
+      ),
+    promptHooked: managed.contextEffect.pipe(
+      Effect.flatMap((services) =>
+        Plugin.awaitActivation.pipe(
+          Effect.andThen(PluginHooks.Service.use((hooks) => hooks.has('session', 'prompt'))),
+          unit('session.prompt'),
+          Effect.provide(services),
+        ),
+      ),
+    ),
+    context: (name, request) =>
+      managed.contextEffect.pipe(
+        Effect.flatMap((services) =>
+          Plugin.awaitActivation.pipe(
+            Effect.andThen(Session.Service.use((sessions) => sessions.get(request.sessionId))),
+            Effect.flatMap((session) =>
+              PluginHooks.Service.use((hooks) =>
+                hooks.trigger('session', name, {
+                  ...request,
+                  sessionId: session.id,
+                  model: modelRef(request.model),
+                  agent: Agent.Id.make(session.agent ?? Agent.defaultId),
+                }),
+              ),
+            ),
+            unit('session.context'),
+            Effect.provide(services),
+          ),
+        ),
       ),
     closeRpc: Rpc.Service.use((rpc) => rpc.close),
     closePlugins: Scope.close(supervised, Exit.void),

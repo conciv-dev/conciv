@@ -33,7 +33,9 @@ export declare function codex(_: ConfigProvider.ConfigProvider, _: CodexLog): {
     init: "none";
     login: "probe";
   };
-  chatConfig: (_: HarnessChatDeps) => Promise<HarnessChatConfig>;
+  chatConfig: ((_: HarnessChatDeps) => Promise<HarnessChatConfig>) & {
+    configure: (_: HarnessChatDeps) => Effect.Effect<HarnessChatConfig, EvlogError>;
+  };
   login: import("@conciv/types/harness-types").HarnessLogin;
   history: import("@conciv/types/harness-types").HarnessHistory;
   resume: {

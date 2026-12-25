@@ -34,7 +34,9 @@ export declare function claude(_: ConfigProvider.ConfigProvider): {
     login: "probe";
   };
   init: import("@conciv/types/harness-types").HarnessInit<"claude">;
-  chatConfig: typeof claudeChatConfig;
+  chatConfig: ((_: import("@conciv/types/harness-types").HarnessChatDeps) => Promise<HarnessChatConfig>) & {
+    configure: (_: import("@conciv/types/harness-types").HarnessChatDeps) => import("effect/Effect").Effect<HarnessChatConfig, import("evlog").EvlogError>;
+  };
   commands: import("@conciv/types/harness-types").HarnessCommands;
   login: import("@conciv/types/harness-types").HarnessLogin;
   history: import("@conciv/types/harness-types").HarnessHistory;

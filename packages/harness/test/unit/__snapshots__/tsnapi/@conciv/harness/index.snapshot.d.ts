@@ -39,5 +39,7 @@ export { historyOperations }
 export { lastUserImages }
 export { lastUserModelText }
 export { onPath }
+export { prepareChatMessages }
+export { resolveChatConfig }
 export { transcriptPathWithin }
 // #endregion

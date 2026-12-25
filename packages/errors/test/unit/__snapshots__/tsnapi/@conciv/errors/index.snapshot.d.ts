@@ -2393,6 +2393,12 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
   };
 }>;
 export declare const engineRuntimeErrors: import("evlog").ErrorCatalog<"engine-runtime", {
+  readonly INSTRUCTION_STATE_FAILED: {
+    readonly status: 500;
+    readonly message: "The engine could not read or advance the instruction state";
+    readonly why: "The session instruction transaction failed";
+    readonly fix: "Check the project database and available disk space";
+  };
   readonly ENDPOINT_UNAVAILABLE: {
     readonly status: 500;
     readonly message: "The engine could not check or remove the local endpoint record";
@@ -2685,6 +2691,20 @@ export declare const formErrors: import("evlog").ErrorCatalog<"form", {
   };
 }>;
 export declare const harnessErrors: import("evlog").ErrorCatalog<"harness", {
+  readonly CHAT_CONFIG_FAILED: {
+    readonly status: 500;
+    readonly message: ({ harness }: {
+      harness: string;
+    }) => string;
+    readonly why: "The harness rejected the configuration for this turn";
+    readonly fix: "Check the selected model and harness installation";
+  };
+  readonly MESSAGE_PREPARATION_FAILED: {
+    readonly status: 500;
+    readonly message: "The harness could not prepare the provider messages";
+    readonly why: "The harness failed to transform the conversation for the model";
+    readonly fix: "Check the attachments and input formats supported by the model";
+  };
   readonly HISTORY_DATABASE_FAILED: {
     readonly status: 500;
     readonly message: ({ path }: {

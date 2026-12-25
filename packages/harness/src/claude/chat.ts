@@ -6,7 +6,7 @@ import type {ModelMessage} from '@conciv/types/chat-message-types'
 import {claudeCode} from '../adapters.js'
 import {concivStateDir, ensureStateDirectory} from '@conciv/home/state-dir'
 import {FILE_REF_PREFIX, type HarnessChatDeps, type HarnessImage} from '@conciv/types/harness-types'
-import {type HarnessChatConfig} from '../_shared/contract.js'
+import {defineChatConfig} from '../_shared/contract.js'
 import {definedEntries} from '../_shared/env.js'
 import {lastUserImages} from '../_shared/text-adapter.js'
 import {CLAUDE_BIN} from './args.js'
@@ -120,27 +120,30 @@ const withImageRefs = Effect.fn('core.harness.withImageRefs')(function* (message
   })
 })
 
-export const claudeChatConfig = async (deps: HarnessChatDeps): Promise<HarnessChatConfig> => ({
-  adapter: claudeCode(deps.model ?? 'opus', {
-    addDirs: [deps.cwd],
-    claudeExecutable: claudeExecutable(
-      ...(await Effect.runPromise(Effect.all([claudePluginDir(), claudeAskSettingsFile()]))),
-    ),
-    systemPromptMode: 'append',
-    emitDiff: false,
-    allowedTools: BRIDGED_CONCIV_TOOLS,
-    disallowedTools: ['AskUserQuestion'],
-    env: definedEntries({
-      MCP_TOOL_TIMEOUT: String(MCP_TOOL_TIMEOUT_MS),
-      CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: '0',
-      ENABLE_TOOL_SEARCH: 'false',
-      ...deps.env,
-      ...(deps.effort ? {CLAUDE_CODE_EFFORT_LEVEL: deps.effort} : {}),
-    }),
+export const claudeChatConfig = defineChatConfig(
+  Effect.fn('core.claude.chatConfig')(function* (deps: HarnessChatDeps) {
+    const prepare = (messages: ModelMessage[]) =>
+      deps.kind === 'compact'
+        ? Effect.succeed(withLastUserText(messages, '/compact'))
+        : withImageRefs(messages, deps.cwd)
+    return {
+      adapter: claudeCode(deps.model ?? 'opus', {
+        addDirs: [deps.cwd],
+        claudeExecutable: claudeExecutable(...(yield* Effect.all([claudePluginDir(), claudeAskSettingsFile()]))),
+        systemPromptMode: 'append',
+        emitDiff: false,
+        allowedTools: BRIDGED_CONCIV_TOOLS,
+        disallowedTools: ['AskUserQuestion'],
+        env: definedEntries({
+          MCP_TOOL_TIMEOUT: String(MCP_TOOL_TIMEOUT_MS),
+          CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: '0',
+          ENABLE_TOOL_SEARCH: 'false',
+          ...deps.env,
+          ...(deps.effort ? {CLAUDE_CODE_EFFORT_LEVEL: deps.effort} : {}),
+        }),
+      }),
+      modelOptions: {permissionMode: 'auto', ...(deps.resumeSessionId ? {sessionId: deps.resumeSessionId} : {})},
+      prepare,
+    }
   }),
-  modelOptions: {permissionMode: 'auto', ...(deps.resumeSessionId ? {sessionId: deps.resumeSessionId} : {})},
-  prepareMessages: async (messages) =>
-    deps.kind === 'compact'
-      ? withLastUserText(messages, '/compact')
-      : Effect.runPromise(withImageRefs(messages, deps.cwd)),
-})
+)

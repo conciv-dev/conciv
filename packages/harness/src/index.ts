@@ -1,4 +1,4 @@
-export {defineHarness} from './_shared/contract.js'
+export {defineHarness, resolveChatConfig, prepareChatMessages} from './_shared/contract.js'
 export type {HarnessAdapter, HarnessChatConfig} from './_shared/contract.js'
 import {Effect, type ConfigProvider} from 'effect'
 import {causeFrom, harnessErrors, engineErrors} from '@conciv/errors'

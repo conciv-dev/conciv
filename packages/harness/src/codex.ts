@@ -7,7 +7,7 @@ import {type TextAdapter, codex as codexAdapter} from './adapters.js'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
 import type {HarnessLoginStatus} from '@conciv/types/chat-types'
 import type {HarnessChatDeps} from '@conciv/types/harness-types'
-import {defineHarness, loginProbe, modelQueries, type HarnessChatConfig} from './_shared/contract.js'
+import {defineHarness, loginProbe, modelQueries, defineChatConfig} from './_shared/contract.js'
 import {codexHistory} from './codex/history.js'
 import {codexDefaultModel, codexModels, codexHome, codexUsesOpenaiLogin, type CodexLog} from './codex/models.js'
 import {definedEntries} from './_shared/env.js'
@@ -55,12 +55,11 @@ function codexTurnAdapter(deps: HarnessChatDeps, model: string): TextAdapter {
   })
 }
 
-const codexChatConfig = async (deps: HarnessChatDeps, logger: CodexLog): Promise<HarnessChatConfig> => ({
-  adapter: codexTurnAdapter(
-    deps,
-    deps.model ?? (await Effect.runPromise(codexDefaultModel(codexHome(deps.env), logger))),
-  ),
-  modelOptions: deps.resumeSessionId ? {sessionId: deps.resumeSessionId} : {},
+const codexChatConfig = Effect.fn('core.codex.chatConfig')(function* (deps: HarnessChatDeps, logger: CodexLog) {
+  return {
+    adapter: codexTurnAdapter(deps, deps.model ?? (yield* codexDefaultModel(codexHome(deps.env), logger))),
+    modelOptions: deps.resumeSessionId ? {sessionId: deps.resumeSessionId} : {},
+  }
 })
 
 const NOT_LOGGED_IN = 'Codex is not logged in. Run `codex login` in a terminal.'
@@ -120,7 +119,7 @@ export function codex(provider: ConfigProvider.ConfigProvider, logger: CodexLog)
       init: 'none',
       login: 'probe',
     },
-    chatConfig: (deps) => codexChatConfig(deps, logger),
+    chatConfig: defineChatConfig((deps) => codexChatConfig(deps, logger)),
     login: loginProbe(login),
     ...modelQueries({models: codexModels(home), defaultModel: codexDefaultModel(home, logger), login}),
     history: codexHistory(home),

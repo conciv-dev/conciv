@@ -346,6 +346,7 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
     },
     runs: {
       get: (runId) => runtime.runInCurrentUnit(get(runId)),
+      beginRun: createOrResume,
       createOrResume: (input) => runtime.runInCurrentUnit(createOrResume(input)),
       update: (runId, patch) => runtime.runInCurrentUnit(update(runId, patch)),
       findActiveRun: (threadId) => runtime.runInCurrentUnit(activeRun(threadId)),

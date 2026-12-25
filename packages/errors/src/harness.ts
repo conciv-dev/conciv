@@ -1,6 +1,18 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const harnessErrors = /* @__PURE__ */ defineErrorCatalog('harness', {
+  CHAT_CONFIG_FAILED: {
+    status: 500,
+    message: ({harness}: {harness: string}) => `The ${harness} harness could not configure the chat adapter`,
+    why: 'The harness rejected the configuration for this turn',
+    fix: 'Check the selected model and harness installation',
+  },
+  MESSAGE_PREPARATION_FAILED: {
+    status: 500,
+    message: 'The harness could not prepare the provider messages',
+    why: 'The harness failed to transform the conversation for the model',
+    fix: 'Check the attachments and input formats supported by the model',
+  },
   HISTORY_DATABASE_FAILED: {
     status: 500,
     message: ({path}: {path: string}) => `the harness could not read the session database at ${path}`,
