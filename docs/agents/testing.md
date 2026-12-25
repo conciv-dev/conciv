@@ -121,6 +121,19 @@ maintainer's yes.
 - Assert with the jest-dom matchers (`toBeVisible`, `toHaveAccessibleName`, `toBeDisabled`, ...), never
   `toBeDefined()` or `toBeTruthy()` on a Testing Library query. One visible match is `getByRole(...)` then
   `toBeVisible()`.
+- **In a browser test, hold a locator, never an element.** `page.getByRole(...)` is lazy and re-queried on
+  every use; `screen.getByRole(...)` returns the node that exists at that instant. Capture one while the DOM
+  is still moving — a card swapping, a panel closing, a row remounting — and every later use is a detached
+  node: the click lands on nothing, focus never arrives, and the next assertion waits out its timeout for a
+  change that cannot happen. The same applies to a non-retrying assertion on a captured element
+  (`expect(el).toHaveFocus()`), which cannot see that its own handle went stale.
+  This is the repo's most common flake, and it only fails on a loaded machine, so it passes locally and
+  reds CI: it turned `main` red in #1664, and four sites in `shell.e2e.test.tsx` in #1659. Capture an
+  element only to assert it is the _same_ one later (`expect(screen.getByRole(...)).toBe(earlier)` proves a
+  part was not remounted), and never to act on.
+- **A query that retries for presence does not retry for state.** `expect(await screen.findByText('x'))
+  .toBeVisible()` waits until the element exists, then checks visibility once, so anything animating in
+  fails. Use `await expect.element(locator).toBeVisible()`, which retries both.
 - No mocks or stubs (`vi.fn`, `vi.mock`, `vi.spyOn`, `vi.stubGlobal`, `vi.stubEnv`, fake modules). A fake is a real
   implementation the product accepts (the scripted harness, the fake engine, an in-memory store). Config goes through
   Effect `ConfigProvider` or the product's config, never env writes.
