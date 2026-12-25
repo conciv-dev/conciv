@@ -14,7 +14,7 @@ import {pi} from './pi.js'
 
 export {lastUserModelText, lastUserImages} from './_shared/text-adapter.js'
 export {containedPath, transcriptPathWithin} from './_shared/contained-path.js'
-export {foldJsonlFile, foldJsonlFileEffect} from './_shared/fold-jsonl-file.js'
+export {foldJsonlFile} from './_shared/fold-jsonl-file.js'
 export {onPath} from './_shared/on-path.js'
 
 export type HarnessRegistry = {

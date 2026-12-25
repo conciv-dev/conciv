@@ -11,12 +11,12 @@ import {Bus, KV, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
 import * as Job from '@conciv/backend-app-api/core/job'
 import {removeInstructionEntries} from '../runtime/instruction-entries.js'
 import {createRow, markNew, rowById, tombstoneRow, type FreshRowInput, type RowScope} from './session-rows.js'
-import type {SessionSearch} from './session-search.js'
+import type {createSessionSearch} from './session-search.js'
 import type {CoreRuntime} from '../runtime/scope-types.js'
 
 type SessionRenaming = {
   store: RowStore
-  search: Pick<SessionSearch, 'retitle'>
+  search: Pick<ReturnType<typeof createSessionSearch>, 'retitle'>
 }
 
 type SessionDeletion = {

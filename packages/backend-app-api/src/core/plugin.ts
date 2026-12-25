@@ -73,7 +73,7 @@ export const layer = Layer.effect(
       })
     }
     const hold = () => Effect.sync(holdUnsafe)
-    const pendingFailures = yield* Effect.acquireRelease(Queue.unbounded<PendingFailure>(), Queue.shutdown)
+    const pendingFailures = yield* Queue.unbounded<PendingFailure>()
     let discovered: readonly Failure[] = []
     let inventory: Plugin.Info[] = []
     const snapshot = () => [...Array.from(active.values()).map(slotInfo), ...discovered]

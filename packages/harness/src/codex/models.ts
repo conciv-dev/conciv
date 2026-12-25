@@ -1,5 +1,4 @@
 import type {Log} from 'evlog'
-import {causeFrom, harnessErrors} from '@conciv/errors'
 import {Effect, FileSystem} from 'effect'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {homedir} from 'node:os'
@@ -87,29 +86,19 @@ export const codexModels = Effect.fn('core.harness.codexModels')(function* (code
 
 export type CodexLog = Log
 
+const parseToml = (path: string, text: string, logger: CodexLog): unknown => {
+  try {
+    return parse(text)
+  } catch (error) {
+    logger.warn({message: 'ignoring an unparsable config', action: 'codex models', path, cause: error})
+    return {}
+  }
+}
+
 const readConfig = Effect.fn('core.harness.readConfig')(function* (codexDir: string, logger: CodexLog) {
   const path = join(codexDir, 'config.toml')
   const text = yield* readText(path)
-  if (text === null) return {}
-  const config = yield* Effect.try({
-    try: () => parse(text),
-    catch: (cause) => harnessErrors.CODEX_CONFIG_INVALID(causeFrom(cause)),
-  }).pipe(
-    Effect.catch((error) =>
-      Effect.sync(() => {
-        logger.warn({
-          message: 'ignoring an unparsable config',
-          action: 'codex models',
-          path,
-          code: error.code,
-          why: error.why,
-          fix: error.fix,
-        })
-        return {}
-      }),
-    ),
-  )
-  const parsed = CodexConfigSchema.safeParse(config)
+  const parsed = CodexConfigSchema.safeParse(text === null ? {} : parseToml(path, text, logger))
   return parsed.success ? parsed.data : {}
 })
 

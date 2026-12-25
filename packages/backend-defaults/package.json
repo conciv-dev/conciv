@@ -128,5 +128,8 @@
   },
   "conciv": {
     "testBudget": 148
+  },
+  "inlinedDependencies": {
+    "@hono/node-server": "2.1.5"
   }
 }

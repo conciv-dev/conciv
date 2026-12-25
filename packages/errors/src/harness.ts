@@ -19,12 +19,6 @@ export const harnessErrors = /* @__PURE__ */ defineErrorCatalog('harness', {
     why: 'The CLI database could not be opened read-only or its history query failed',
     fix: 'Check database permissions and the installed CLI schema',
   },
-  CODEX_CONFIG_INVALID: {
-    status: 500,
-    message: 'The Codex configuration could not be parsed',
-    why: 'The Codex config.toml file contains invalid TOML',
-    fix: 'Correct the TOML syntax in config.toml or remove the invalid model settings',
-  },
   CLAUDE_PROBE_FAILED: {
     status: 500,
     message: 'the Claude Agent SDK could not initialize a session probe',

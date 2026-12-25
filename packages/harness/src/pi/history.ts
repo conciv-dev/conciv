@@ -16,7 +16,7 @@ import type {
 import {parseJsonOrNull} from '../init/json.js'
 import {containedPath} from '../_shared/contained-path.js'
 import {whenMissing} from '../_shared/when-missing.js'
-import {foldJsonlFileEffect} from '../_shared/fold-jsonl-file.js'
+import {foldJsonlFile} from '../_shared/fold-jsonl-file.js'
 import {tailLines} from '../_shared/tail-lines.js'
 import {pageAfter} from '../page.js'
 
@@ -255,7 +255,7 @@ const transcriptMessages = Effect.fn('core.history.transcriptMessages')(function
 ) {
   const path = yield* containedTranscript(root, cwd, sessionId)
   if (path === null) return []
-  const folded = yield* foldJsonlFileEffect(path, emptyFold(), foldLine, options).pipe(Effect.catch(whenMissing(null)))
+  const folded = yield* foldJsonlFile(path, emptyFold(), foldLine, options).pipe(Effect.catch(whenMissing(null)))
   return folded === null ? [] : collectMessages(folded.entries)
 })
 

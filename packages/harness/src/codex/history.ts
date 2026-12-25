@@ -19,7 +19,7 @@ import {pageAfter} from '../page.js'
 import {withDatabase} from '../_shared/read-database.js'
 import {whenMissing} from '../_shared/when-missing.js'
 import {parseJsonOrNull} from '../init/json.js'
-import {foldJsonlFileEffect} from '../_shared/fold-jsonl-file.js'
+import {foldJsonlFile} from '../_shared/fold-jsonl-file.js'
 import {tailLines} from '../_shared/tail-lines.js'
 import {readHead} from '../_shared/read-head.js'
 
@@ -328,7 +328,7 @@ const transcriptMessages = Effect.fn('core.history.transcriptMessages')(function
   const path = yield* rolloutPath(home, sessionId)
   if (!path) return []
   const empty: RolloutFold = {spine: emptySpine(sessionId), cwd: undefined}
-  const folded = yield* foldJsonlFileEffect(path, empty, foldRolloutLine, options).pipe(Effect.catch(whenMissing(null)))
+  const folded = yield* foldJsonlFile(path, empty, foldRolloutLine, options).pipe(Effect.catch(whenMissing(null)))
   if (folded === null || typeof folded.cwd !== 'string' || !sameCwd(folded.cwd, cwd)) return []
   return folded.spine.messages
 })

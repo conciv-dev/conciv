@@ -24,14 +24,14 @@ import {SessionId} from '@conciv/protocol/schema/session-id'
 import type {ChatContext} from '../api/rpc/mount.js'
 import {listedSessionPage, searchedSessionPage, switchSessionChoice} from '../api/rpc/sessions.js'
 import {createChatSession, deleteSession, renameSession} from '../sessions/session-actions.js'
-import type {SessionSearch} from '../sessions/session-search.js'
+import type {createSessionSearch} from '../sessions/session-search.js'
 import {rowById, setMetadata, setPermissions} from '../sessions/session-rows.js'
 import type {CoreRuntime} from './scope-types.js'
 
 type SessionKeyDeps = {
   chat: ChatContext
   runtime: Pick<CoreRuntime, 'forSession'>
-  search: Pick<SessionSearch, 'retitle' | 'pages' | 'listed'>
+  search: Pick<ReturnType<typeof createSessionSearch>, 'retitle' | 'pages' | 'listed'>
   pluginContext: Context.Context<Bus.Interface | KV.Interface | Job.Interface>
 }
 

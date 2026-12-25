@@ -39,7 +39,7 @@ import {
 } from '../../sessions/session-rows.js'
 import {createChatSession, deleteSession, renameSession} from '../../sessions/session-actions.js'
 import {deletedSessionError} from '../../../turn.js'
-import type {SessionSearch} from '../../sessions/session-search.js'
+import type {createSessionSearch} from '../../sessions/session-search.js'
 import {os, type ChatContext, type EngineRpcContext, type RpcDeps} from './mount.js'
 import {hubOrigin} from '../call-trace.js'
 
@@ -307,6 +307,8 @@ export function switchSessionChoice(
     return yield* switchSessionChoice(chat, choice)
   })
 }
+
+type SessionSearch = ReturnType<typeof createSessionSearch>
 
 type SessionPageInput = {includeHidden?: boolean; cursor?: HarnessListCursor | null; limit: number}
 

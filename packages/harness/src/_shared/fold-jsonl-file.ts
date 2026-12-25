@@ -1,22 +1,9 @@
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Effect, FileSystem, Stream} from 'effect'
 
 const CHUNK_BYTES = 262_144
 const NEWLINE = 0x0a
 
 export function foldJsonlFile<State>(
-  path: string,
-  initial: State,
-  foldLine: (state: State, line: string, offset: number) => State,
-  options: {signal?: AbortSignal} = {},
-): Promise<State> {
-  return Effect.runPromise(
-    foldJsonlFileEffect(path, initial, foldLine, options).pipe(Effect.provide(NodeFileSystem.layer)),
-    {signal: options.signal},
-  )
-}
-
-export function foldJsonlFileEffect<State>(
   path: string,
   initial: State,
   foldLine: (state: State, line: string, offset: number) => State,

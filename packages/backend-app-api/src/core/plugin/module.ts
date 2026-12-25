@@ -22,7 +22,7 @@ export const make = Effect.fn('PluginModule.make')(function* () {
   const policies = yield* ManagedPolicy.ConfiguredPolicies
   const watcher = yield* Watcher.Service
   const run = yield* FiberSet.makeRuntime<FileSystem.FileSystem>()
-  const changes = yield* Effect.acquireRelease(PubSub.unbounded<void>(), PubSub.shutdown)
+  const changes = yield* PubSub.unbounded<void>()
   const watches = yield* RcMap.make({
     lookup: Effect.fn('PluginModule.watch')(function* (file: string) {
       const ready = yield* Deferred.make<void>()
