@@ -141,7 +141,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     (!liveAtEnd() || untrack(() => reader.direction) === 'backward')
 
   const pinsToEnd = (element: HTMLElement): boolean =>
-    stillOnTheLanding(element) || (landedOffset === undefined && ownership === 'untouched')
+    liveAtEnd() || stillOnTheLanding(element) || (landedOffset === undefined && untrack(() => reader.travel) === 0)
 
   const landOnEnd = (): void => {
     if (readerWentSomewhere() || ownership === 'gliding-to-end') return
@@ -201,14 +201,12 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     if (!readerInput.holding()) ownership = next
   }
 
-  const readerTookTheThread = (): void => {
-    unlessHeld('touched')
-    instance.cancelScroll()
-    landedOffset = undefined
-  }
-
   const readerInput = createReaderInput(config.scrollElement, {
-    onInput: readerTookTheThread,
+    onInput: () => {
+      unlessHeld('touched')
+      instance.cancelScroll()
+      landedOffset = undefined
+    },
     onWheel: (event, element) => {
       if (wheelReachesEnd(event, element)) unlessHeld('aiming-at-end')
     },
@@ -238,7 +236,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const releaseOrReland = (): void => {
     if (landingIsOurs()) {
-      returnToEnd()
+      landOnEnd()
       return
     }
     landedOffset = undefined
@@ -390,7 +388,6 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
       lastReaderTop = element.scrollTop
       makeEventListener(element, 'scroll', onScrolled, {passive: true})
       makeEventListener(element, 'scrollend', endReaderScroll, {passive: true})
-      makeEventListener(element, 'focusin', readerTookTheThread, {passive: true})
     }
     update()
   })

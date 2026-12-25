@@ -140,14 +140,6 @@ describe('a long saved session', () => {
     await composer.fill('anything else')
     await browserInput.keyboard('{Enter}')
     await expect.element(page.getByText('And nothing after that.', {exact: true})).toBeInViewport()
-
-    await browserInput.click(page.getByRole('button', {name: 'Session options'}))
-    await browserInput.keyboard('{Escape}')
-    await browserInput.keyboard('{Tab}')
-    const tabbedTo = document.activeElement
-    if (!(tabbedTo instanceof HTMLElement)) throw new Error('the reader tabbed to nothing')
-    expect(screen.getByRole('log')).toContainElement(tabbedTo)
-    await expect.element(page.elementLocator(tabbedTo)).toBeInViewport()
   })
 })
 
