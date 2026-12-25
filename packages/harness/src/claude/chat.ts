@@ -67,7 +67,11 @@ const IMAGE_EXT: Record<string, string> = {
   'image/webp': 'webp',
 }
 
-export const imageRefs = Effect.fn('core.harness.imageRefs')(function* (images: HarnessImage[], cwd: string) {
+export function imageRefs(images: HarnessImage[], cwd: string): Promise<string> {
+  return Effect.runPromise(writeImageRefs(images, cwd))
+}
+
+const writeImageRefs = Effect.fn('core.harness.imageRefs')(function* (images: HarnessImage[], cwd: string) {
   const tmpDir = join(yield* ensureStateDirectory(concivStateDir(cwd)), 'tmp')
   const fs = yield* FileSystem.FileSystem
   const failed = (cause: unknown) => harnessErrors.CLAUDE_FILES_FAILED(causeFrom(cause))
@@ -109,7 +113,7 @@ function withLastUserText(messages: ModelMessage[], text: string): ModelMessage[
 const withImageRefs = Effect.fn('core.harness.withImageRefs')(function* (messages: ModelMessage[], cwd: string) {
   const images = lastUserImages(messages)
   if (!images.length) return messages
-  const refsText = `${FILE_REF_PREFIX} ${yield* imageRefs(images, cwd)}`
+  const refsText = `${FILE_REF_PREFIX} ${yield* writeImageRefs(images, cwd)}`
   const lastUserIndex = messages.findLastIndex((message) => message.role === 'user')
   return messages.map((message, index): ModelMessage => {
     if (index !== lastUserIndex) return message

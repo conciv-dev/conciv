@@ -14,7 +14,7 @@ import {
   resolveChatConfig,
   prepareChatMessages,
   resolveDefaultModel,
-  foldJsonlFile,
+  foldJsonlFileEffect,
   historyOperations,
   resolveHarnessLogin,
   transcriptPathWithin,
@@ -271,7 +271,7 @@ const recordContext = Effect.fn('core.history.recordContext')(function* (deps: T
   const lineTokens = history.contextTokens
   const path = yield* transcriptPathWithin(history, deps.cwd, nativeId).pipe(Effect.flatMap(existingTranscript))
   if (path === null) return
-  const contextTokens = yield* foldJsonlFile<number | undefined>(
+  const contextTokens = yield* foldJsonlFileEffect<number | undefined>(
     path,
     undefined,
     (found, line) => lineTokens(line) ?? found,

@@ -79,6 +79,8 @@
           "packages/harness/src/_shared/contract.ts#commandList": "standalone HarnessAdapter callbacks for callers outside the engine. Engine units directly yield the query",
           "packages/harness/src/local-sandbox.ts#localSandbox": "TanStack sandbox destroy callback when the CLI process group exits",
           "packages/harness/src/_shared/contract.ts#defineChatConfig": "Standalone HarnessAdapter callbacks run without engine services. Engine turns yield configuration and message preparation directly",
+          "packages/harness/src/_shared/fold-jsonl-file.ts#foldJsonlFile": "Standalone JSONL readers have no engine runtime. Engine turns and native histories yield foldJsonlFileEffect",
+          "packages/harness/src/claude/chat.ts#imageRefs": "Standalone Claude attachment preparation has no engine runtime. Turn preparation yields writeImageRefs",
           "packages/harness/src/_shared/history.ts#defineHistory": "public HarnessHistory methods called by standalone consumers without an engine runtime. The engine yields historyOperations directly",
           "packages/harness/src/init/detect.ts#detectHarnesses": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
           "packages/harness/src/init/hub.ts#createHubConnections": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",

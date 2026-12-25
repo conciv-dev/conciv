@@ -17,7 +17,7 @@ import {containedPath} from '../_shared/contained-path.js'
 import {realpathOrSelf} from '../cwd.js'
 import {pageAfter} from '../page.js'
 import {whenMissing} from '../_shared/when-missing.js'
-import {foldJsonlFile} from '../_shared/fold-jsonl-file.js'
+import {foldJsonlFileEffect} from '../_shared/fold-jsonl-file.js'
 import {tailLines} from '../_shared/tail-lines.js'
 import {CONCIV_MCP_SERVER} from '../init/claude/names.js'
 import {causeFrom, engineErrors} from '@conciv/errors'
@@ -439,9 +439,12 @@ const transcriptMessages = Effect.fn('core.history.transcriptMessages')(function
   options: {signal?: AbortSignal} = {},
 ) {
   if (!(yield* withinProject(configDir, cwd, sessionId))) return []
-  const folded = yield* foldJsonlFile(transcriptPath(configDir, cwd, sessionId), emptyFold(), foldLine, options).pipe(
-    Effect.catch(whenMissing(null)),
-  )
+  const folded = yield* foldJsonlFileEffect(
+    transcriptPath(configDir, cwd, sessionId),
+    emptyFold(),
+    foldLine,
+    options,
+  ).pipe(Effect.catch(whenMissing(null)))
   return folded === null ? [] : folded.messages
 })
 

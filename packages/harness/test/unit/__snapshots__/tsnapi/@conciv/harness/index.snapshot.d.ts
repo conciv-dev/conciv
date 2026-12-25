@@ -33,6 +33,7 @@ export declare const resolveHarnessModels: (adapter: HarnessAdapter, args_1?: {
 export { containedPath }
 export { defineHarness }
 export { foldJsonlFile }
+export { foldJsonlFileEffect }
 export { HarnessAdapter }
 export { HarnessChatConfig }
 export { historyOperations }

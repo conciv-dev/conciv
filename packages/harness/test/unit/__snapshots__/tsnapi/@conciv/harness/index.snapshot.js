@@ -5,6 +5,7 @@
 export function containedPath(_, _) {}
 export function defineHarness(_) {}
 export function foldJsonlFile(_, _, _, _) {}
+export function foldJsonlFileEffect(_, _, _, _) {}
 export function harnessRegistry(_, _) {}
 export function historyOperations(_) {}
 export function lastUserImages(_) {}

@@ -2731,6 +2731,12 @@ export declare const harnessErrors: import("evlog").ErrorCatalog<"harness", {
     readonly why: "The CLI database could not be opened read-only or its history query failed";
     readonly fix: "Check database permissions and the installed CLI schema";
   };
+  readonly CODEX_CONFIG_INVALID: {
+    readonly status: 500;
+    readonly message: "The Codex configuration could not be parsed";
+    readonly why: "The Codex config.toml file contains invalid TOML";
+    readonly fix: "Correct the TOML syntax in config.toml or remove the invalid model settings";
+  };
   readonly CLAUDE_PROBE_FAILED: {
     readonly status: 500;
     readonly message: "the Claude Agent SDK could not initialize a session probe";
