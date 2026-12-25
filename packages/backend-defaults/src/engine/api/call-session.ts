@@ -385,21 +385,23 @@ const runExecute = Effect.fn('core.mcp.runProgram')(function* (
 ): Effect.fn.Return<CodeExecuteResult, EvlogError> {
   const {typescriptCode} = call
   yield* call.publish(call.trace.start(call.run, EXECUTE_TOOL_NAME, {typescriptCode}))
-  const children: string[] = []
-  const agentFailures = new Map<string, string>()
+  const children = new Map<string, ChildFailure | undefined>()
   const reported: ProgramSink = (name, value) => {
     const child = codeModeCallEvent.read(name, value)
-    if (child !== null) children.push(child.callId)
+    if (child !== null) children.set(child.callId, undefined)
     const failure = codeModeErrorEvent.read(name, value)
-    if (failure && typeof failure.code === 'string' && children.includes(failure.callId))
-      agentFailures.set(failure.error, failure.code)
+    if (failure && children.has(failure.callId))
+      children.set(failure.callId, {
+        message: failure.error,
+        code: typeof failure.code === 'string' ? failure.code : undefined,
+      })
     return call.report(name, value)
   }
   const exit = readHeldExit(
     yield* Effect.exit(Effect.interruptible(call.runOutside(sandbox.run(typescriptCode, reported, call.signal)))),
   )
   const result = readExecuted(exit, call)
-  const typed = typedResult(result, {declaredCodes: sandbox.declaredCodes, calls: children, agentFailures})
+  const typed = typedResult(result, {declaredCodes: sandbox.declaredCodes, children})
   const reply = codeExecuteReply(typed)
   yield* publishResult(call, {exit, reply})
   return typed
@@ -437,16 +439,28 @@ function decodeDeclaredCode(message: string, declaredCodes: ReadonlySet<string>)
   return candidate
 }
 
+type ChildFailure = {message: string; code: string | undefined}
+
 type ExecutionFrame = {
   declaredCodes: ReadonlySet<string>
-  calls: string[]
-  agentFailures: ReadonlyMap<string, string>
+  children: ReadonlyMap<string, ChildFailure | undefined>
+}
+
+function childCode(frame: ExecutionFrame, message: string): string | undefined {
+  let matched: string | undefined
+  for (const failure of frame.children.values()) {
+    if (failure?.message !== message) continue
+    if (failure.code === undefined) return undefined
+    if (matched !== undefined && matched !== failure.code) return undefined
+    matched = failure.code
+  }
+  return matched
 }
 
 function executeError(result: ExecuteResult, frame: ExecutionFrame): CodeExecuteError {
   const message = result.error?.message ?? 'execution failed'
-  const agentCode = frame.agentFailures.get(message)
-  if (agentCode !== undefined && result.error?.name === 'Error') return {code: agentCode, message}
+  const reported = result.error?.name === 'Error' ? childCode(frame, message) : undefined
+  if (reported !== undefined) return {code: reported, message}
   const code = decodeDeclaredCode(message, frame.declaredCodes)
   return {
     message,
@@ -456,7 +470,7 @@ function executeError(result: ExecuteResult, frame: ExecutionFrame): CodeExecute
 }
 
 function typedResult(result: ExecuteResult, frame: ExecutionFrame): CodeExecuteResult {
-  const {calls} = frame
+  const calls = [...frame.children.keys()]
   const logs = cappedLogs(result.logs ?? [])
   const files = result.files === undefined ? {} : {files: result.files}
   if (result.success) return {ok: true, result: cappedValue(result.result), logs, ...files, calls}

@@ -31,7 +31,6 @@ import type {ChatTool} from '@conciv/types/chat-tool-types'
 import {CODE_MODE_EXTERNAL_PREFIX, CODE_MODE_TIMEOUT_MS} from '@conciv/types/chat-types'
 import {quickJSThreadDriver, type CodeDriver} from './quickjs-thread.js'
 import type {EngineRuntime} from '../engine/lib/logging.js'
-import {isAgentFailure} from './agent-failure.js'
 import {isApprovalDenied} from './approval-denied.js'
 import {engineErrors, engineRuntimeErrors, causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
 import {inSpan, type Tracer} from './spans.js'
@@ -319,9 +318,12 @@ export function describeSchemas(
 export const CodeFilesCapability =
   createCapability<(files: readonly ChatContentPart[], text: readonly string[]) => void>()('conciv.code-mode-files')
 
-type CallParts = {files: ChatContentPart[]; text: string[]}
+export const CodeFailureCapability = createCapability<(code: string) => void>()('conciv.code-mode-failure')
+
+type CallParts = {files: ChatContentPart[]; text: string[]; code?: string}
 
 const [, provideCodeFiles] = CodeFilesCapability
+const [, provideCodeFailure] = CodeFailureCapability
 
 type ChildTool = {tool: CodeModeTool; converted: CodeModeTool}
 
@@ -336,8 +338,11 @@ function convertedSchemas(tool: CodeModeTool): ChildTool {
   }
 }
 
-function filesContext(parts: CallParts): Pick<NonNullable<ToolContext>, 'getOptional'> {
+function childContext(parts: CallParts): Pick<NonNullable<ToolContext>, 'getOptional'> {
   const scope = {capabilities: new CapabilityRegistry()}
+  provideCodeFailure(scope, (code) => {
+    parts.code = code
+  })
   provideCodeFiles(scope, (files, text) => {
     parts.files.push(...files)
     parts.text.push(...text)
@@ -382,7 +387,7 @@ function runChildCall(
       const input = validated(tool.inputSchema, args, `Input validation failed for tool ${tool.name}`)
       const output: unknown = await execute(
         input,
-        context === undefined ? undefined : {...context, toolCallId: callId, ...filesContext(parts)},
+        context === undefined ? undefined : {...context, toolCallId: callId, ...childContext(parts)},
       )
       const result = validated(tool.outputSchema, output, `Output validation failed for tool ${tool.name}`)
       context?.emitCustomEvent(codeModeResultEvent.name, {callId, result: cardResult(result, parts.files)})
@@ -391,7 +396,7 @@ function runChildCall(
       context?.emitCustomEvent(codeModeErrorEvent.name, {
         callId,
         error: error instanceof Error ? error.message : String(error),
-        ...(isAgentFailure(error) ? {code: error.code} : {}),
+        ...(parts.code === undefined ? {} : {code: parts.code}),
         ...childOutcome(error),
       })
       throw error

@@ -1,5 +1,4 @@
 import {Script} from 'node:vm'
-import {isAgentFailure} from './ai/agent-failure.js'
 import {z} from 'zod'
 import {Cause, Effect, Exit, Option, Result, Schema} from 'effect'
 import type {UnitRuntime} from '@internal/log/server'
@@ -7,6 +6,7 @@ import {partition} from 'es-toolkit'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {EvlogError} from 'evlog'
 import {approvalDenied, CodeFilesCapability, describeSchemas} from './ai.js'
+import {CodeFailureCapability} from './ai/code-mode.js'
 import {aiErrors, catalogError, causeFrom} from '@conciv/errors'
 import {cappedValue, failureText, safeStringify} from '@conciv/protocol'
 import {Agent, Permission, SessionSchema, Tool, ToolRuntime} from '@conciv/backend-app-api'
@@ -288,20 +288,34 @@ function directCall(name: string, input: unknown, context: Tool.Call): Parameter
 
 const CARRIER_CODES: readonly string[] = [aiErrors.TOOL_FAILED.code, aiErrors.APPROVAL_DENIED.code]
 
-function readDeclaredCode(error: unknown): string | null {
-  if (!(error instanceof Error)) return null
+function readToolCode(error: Error): string | null {
   if (EvlogError.isEvlogError(error))
     return error.code === undefined || error.code === '' || CARRIER_CODES.includes(error.code) ? null : error.code
   if (!('code' in error) || typeof error.code !== 'string' || error.code === '') return null
   return error.code
 }
 
-function withDeclaredCode(error: unknown): Error {
-  if (isAgentFailure(error)) return error
-  const message = error instanceof Error ? error.message : String(error)
-  const code = readDeclaredCode(error)
-  if (code === null || message.startsWith(`${code}: `))
-    return error instanceof Error ? error : aiErrors.TOOL_FAILED({message, internal: {thrown: message}})
+function declaresCode(capability: CodeCapability, code: string) {
+  return capability.unavailable?.code === code || capability.errors.some((entry) => entry.code === code)
+}
+
+function withDeclaredCode(
+  error: unknown,
+  capability: CodeCapability,
+  report: ((code: string) => void) | undefined,
+): Error {
+  if (!(error instanceof Error)) {
+    const message = String(error)
+    return aiErrors.TOOL_FAILED({message, internal: {thrown: message}})
+  }
+  const code = readToolCode(error)
+  if (code === null) return error
+  if (report && EvlogError.isEvlogError(error) && !declaresCode(capability, code)) {
+    report(code)
+    return error
+  }
+  const {message} = error
+  if (message.startsWith(`${code}: `)) return error
   const bare = message.startsWith(`${code}:`) ? message.slice(code.length + 1).trimStart() : message
   return aiErrors.TOOL_FAILED({message: `${code}: ${bare}`, ...causeFrom(error)})
 }
@@ -420,10 +434,15 @@ export type ChatToolSet = {
   directed: CodeCapability[]
 }
 
-function toolResult(name: string, exit: Exit.Exit<CapabilityResult, EvlogError>) {
+function toolResult(
+  capability: CodeCapability,
+  exit: Exit.Exit<CapabilityResult, EvlogError>,
+  report: ((code: string) => void) | undefined,
+) {
   if (Exit.isSuccess(exit)) return exit.value
-  if (Cause.hasInterruptsOnly(exit.cause)) throw aiErrors.TOOL_STOPPED({name})
-  throw Cause.squash(exit.cause)
+  if (Cause.hasInterruptsOnly(exit.cause))
+    throw withDeclaredCode(aiErrors.TOOL_STOPPED({name: capability.name}), capability, undefined)
+  throw withDeclaredCode(Cause.squash(exit.cause), capability, report)
 }
 
 function chatTool(capability: CodeCapability, request: ToolRequest, lazy: boolean, runner: SearchRunner): ChatTool {
@@ -434,25 +453,21 @@ function chatTool(capability: CodeCapability, request: ToolRequest, lazy: boolea
     outputSchema: z.unknown(),
     lazy,
   }).server(async (args, context) => {
-    try {
-      const toolCallId = context?.toolCallId
-      const signal = context?.abortSignal
-      const exit = await runner.runUnitExit(
-        'tool.call',
-        capability.execute(args, {
-          ...request,
-          ...(toolCallId === undefined ? {} : {toolCallId}),
-          ...(signal === undefined ? {} : {signal}),
-        }),
-        {signal},
-      )
-      const {value, files, text} = toolResult(capability.name, exit)
-      if (!lazy) return cappedValue(directValue(value, files, text))
-      context?.getOptional?.(CodeFilesCapability)?.(files, text)
-      return value
-    } catch (error) {
-      throw withDeclaredCode(error)
-    }
+    const toolCallId = context?.toolCallId
+    const signal = context?.abortSignal
+    const exit = await runner.runUnitExit(
+      'tool.call',
+      capability.execute(args, {
+        ...request,
+        ...(toolCallId === undefined ? {} : {toolCallId}),
+        ...(signal === undefined ? {} : {signal}),
+      }),
+      {signal},
+    )
+    const {value, files, text} = toolResult(capability, exit, context?.getOptional?.(CodeFailureCapability))
+    if (!lazy) return cappedValue(directValue(value, files, text))
+    context?.getOptional?.(CodeFilesCapability)?.(files, text)
+    return value
   })
 }
 
