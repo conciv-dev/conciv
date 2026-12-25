@@ -22,6 +22,10 @@ Chromium, vitest browser mode, CDP through `cdp()` from `vitest/browser`:
 - Every run carries a control variant with the same iteration count and no widget, measured in the same run.
 - Nothing is located with `expect.element(...)` inside a measurement: the matcher retains every element it
   matched.
+- Nothing resolves a locator inside a measured cycle. A resolved `expect.element(...)` retains about 25 DOM
+  nodes, 18 listeners and ~730 KB per cycle on its own, measured against a locator-free control, and no
+  product fix clears it. Drive the widget through its public event handle and wait by hand-querying the
+  shadow root for a truthy element; `userEvent` and locators belong after the last measurement.
 - A mount is awaited before it is unmounted. `mountConciv` returns before the widget exists: the real work
   happens inside `import('./mount-impl.js').then(...)`, guarded by an abort signal
   (`packages/app/src/mount.ts:57-70`), so `unmount()` called in the same tick aborts the mount and the cycle
@@ -182,28 +186,51 @@ timers does not change. That is the remaining unmount-path leak.
    prepared; we would carry it the way we carry the solid-query patch and drop it on the release that
    includes #12561.
 
-## Two leaks, or one: CONTESTED, do not build on this section
+## One leak, and a measuring instrument that holds 25 nodes of its own
 
-A third instrument disagrees with the clamp run below, and a fourth reading — mine, re-running the same probe
-unchanged — reproduced the clamp run's number but also showed the probe is unstable: the clamped open-panel
-row read 3 nodes / 0 listeners in the lane's run and 104 / 41 in mine. Against it stand three interventions
-with a no-widget control, reproduced twice, and one direct experiment: arming the timers over 11 cycles and
-then clearing exactly those 55 timers released 264 DOM nodes, 180 listeners and 7259 KB, which is 24.0 nodes
-and 16.4 listeners per cycle — the accumulated residue to the node. That lane also refuted, by intervention,
-the adopted global stylesheet (clearing `adoptedStyleSheets` on 22 surviving roots freed nothing), every
-listener closure (nulling element-level and then page-level registrations freed nothing; the 18 survivors are
-victims) and the unaborted-`AbortController` lead (every surviving controller reports ABORTED; the one OPEN
-is router-core's `preflight`, which the retained router holds).
+This was contested for a while — one probe said clamping the timers left the bare mount's 24 nodes and 18
+listeners untouched, another said the clamp took it to zero — and the answer is that both were measuring
+something real. Six cells, one run, everything else identical, 3 warm cycles then 8, three collections 150 ms
+apart, reproduced twice:
 
-The open question is whether the bare-mount floor of 24 nodes and 18 listeners is the product at all. The
-probe that reports it awaits readiness with `expect.element(...)` inside every cycle, and vitest browser keeps
-a per-test step trace of resolved locators; one launcher button with its subtree and listeners, retained once
-per cycle, is exactly that shape and scale. The probe that reads approximately zero polls the shadow root by
-hand and uses no locator. The A/B that settles it — identical bare-mount cycles, clamp off, readiness awaited
-by locator versus by poll, control in the same run — is running. Until it reports, treat the floor as
-unattributed, and note that the CI gate's tolerance depends on the answer.
+| variant                    | nodes | listeners | heap    | 300 s timers alive per cycle |
+| -------------------------- | ----- | --------- | ------- | ---------------------------- |
+| no widget (control)        | 0     | 0         | 1 KB    | 0                            |
+| locator, clamp off         | 25    | 18        | 1043 KB | 5                            |
+| poll, clamp off            | 28    | 18        | 780 KB  | 5                            |
+| locator, clamp on          | 25    | 18        | 762 KB  | 0                            |
+| one locator step, clamp on | 25    | 18        | 727 KB  | 0                            |
+| poll, clamp on             | -2.4  | -2.25     | -70 KB  | 0                            |
 
-## The clamp run, as measured
+- **The product leaks at the bare-mount depth, and it is the same gc-timer defect.** With the clamp off the
+  two instruments agree (25 against 28 nodes, 18 listeners both); with the clamp on, the locator-free variant
+  goes to the control's noise. There is no second retainer. Confirmed independently by arming the timers over
+  11 cycles and then clearing exactly those 55 timers, which released 264 nodes, 180 listeners and 7259 KB —
+  24.0 nodes and 16.4 listeners per cycle, the accumulated residue to the node.
+- **A resolved locator retains about 25 nodes, 18 listeners and ~730 KB per cycle, and no product fix can
+  clear it.** The two holds overlap rather than add — locator with the clamp off is 25, not 50, because the
+  locator holds the same launcher subtree the timer holds — which is exactly why the clamped run read 24/18
+  and looked like a second leak. One `expect.element(...)` step is enough; the floor is per cycle, not per
+  step. The effect is measured; that it is the step trace specifically is not.
+- Refuted along the way, each by intervention rather than by a path: the adopted global stylesheet (clearing
+  `adoptedStyleSheets` on 22 surviving roots freed nothing — Blink does not retain a tree scope through a
+  constructed sheet), every listener closure (nulling element-level and then page-level registrations freed
+  nothing; the 18 surviving listeners are victims), the unaborted-`AbortController` lead (every surviving
+  controller reports ABORTED, so every provider cleanup ran; the one OPEN is router-core's `preflight`, which
+  the retained router holds rather than the other way round), and live observers.
+
+**Consequence for the gate, and it is not optional:** a cycle that resolves any locator has a floor of 25
+nodes / 18 listeners / ~730 KB that is independent of the product, so a per-cycle-delta assertion over such a
+cycle can never reach zero and any tolerance wide enough to pass would be wider than the leak it guards. The
+gate drives the panel through the public `PANEL_EVENT` handle, waits by hand-querying the shadow root for a
+truthy element, and keeps every locator and every `userEvent` call outside the measured window — the draft
+read-back goes in a final cycle after the last measurement.
+
+Still unexplained, and flagged rather than hidden: the clamped open-panel depth read 3 nodes / 0 listeners in
+one run of that probe and 104 / 41 in another of mine. It fits the same cause, since an open cycle resolves
+more locators against a much larger subtree, but a locator-free run at the open depth has not been done.
+
+## The clamp run, as originally measured
 
 One run with the timer census and the clamp in the same patched `setTimeout`, so a clamp that failed to
 apply would show up as surviving timers (3 warm cycles then 4):
