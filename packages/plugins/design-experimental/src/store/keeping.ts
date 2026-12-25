@@ -5,7 +5,7 @@ import {designErrors, type DesignError} from '../errors/errors.js'
 import type {Revision} from '../model/mapping.js'
 import type {Swept, SweptAsset} from '../model/sweep.js'
 import type {Retention, RevisionRetention} from '../pairing/retention.js'
-import type {StoreDatabase} from './mapping-store.js'
+import type {StoreDatabase} from './database.js'
 import {ballots, designs, observations, runs, targets} from './store-schema.js'
 import {sweepMachine} from './sweep-machine.js'
 

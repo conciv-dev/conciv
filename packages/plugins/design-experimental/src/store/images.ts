@@ -12,7 +12,7 @@ import {ASSET_RETENTION, type Retention} from '../pairing/retention.js'
 import {ImageStore} from '../services/images.js'
 import {readPng, type Pixels} from '../raster/raster.js'
 import type {PicturesHeld} from '../tools/schemas.js'
-import {StoreDb, storeFailed, type StoreDatabase} from './mapping-store.js'
+import {StoreDb, storeFailed, type StoreDatabase} from './database.js'
 import {sweepMachine} from './sweep-machine.js'
 import {assets, images} from './store-schema.js'
 

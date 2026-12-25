@@ -7,7 +7,7 @@ import type {Revision} from '../model/mapping.js'
 import type {Swept, SweptAsset} from '../model/sweep.js'
 import {MeasurementSchema, type Measurement} from '../page/measurement.js'
 import type {Retention} from '../pairing/retention.js'
-import type {StoreDatabase} from './mapping-store.js'
+import type {StoreDatabase} from './database.js'
 import {readings, runs, targets} from './store-schema.js'
 import {sweepMachine} from './sweep-machine.js'
 

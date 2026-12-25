@@ -1,11 +1,7 @@
-import {join} from 'node:path'
-import {SqliteClient} from '@effect/sql-sqlite-node'
 import {and, countDistinct, desc, eq, gte, isNotNull, isNull, lte, ne, sql} from 'drizzle-orm'
 import {alias} from 'drizzle-orm/sqlite-core'
-import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
-import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
 import {Log} from '@conciv/backend-plugin-api/effect'
-import {Clock, Context, Effect, FileSystem, Layer} from 'effect'
+import {Clock, Effect, Layer} from 'effect'
 import type {ObservedRoute} from '../model/route.js'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {edgeModels, SOLVED_KIND} from '../model/edge.js'
@@ -28,6 +24,7 @@ import {
   type StoredFrame,
   type StoredRun,
 } from '../model/row.js'
+import {StoreDb, storeFailed, type StoreDatabase} from './database.js'
 import {findingFacts, findingWrites, unexplainedFacts, unexplainedWrites} from './findings.js'
 import type {CheckoutTree, MeasuredAgainst} from '../model/checkout.js'
 import type {SettledBy} from '../model/code.js'
@@ -48,7 +45,6 @@ import {
   treeValues,
 } from './checkouts.js'
 import {readReclaimedRows, sweepKeptRows} from './keeping.js'
-import {migrations} from './migrations.gen.js'
 import {objectId, type ObjectTarget} from './objects.js'
 import {carriedFingerprints, mappingOfRows, rowsOfMapping, type EdgeWrite, type SeenPrint} from './rows.js'
 import {readRecordedReading, readingValues, sweepReadings} from './readings.js'
@@ -68,22 +64,6 @@ import {
   targets,
   unexplained,
 } from './store-schema.js'
-
-const makeStoreDb = makeWithDefaults()
-
-export type StoreDatabase = Effect.Success<typeof makeStoreDb>
-
-export const StoreDb = Context.Service<StoreDatabase>('@conciv/plugin-design-experimental/store/StoreDb')
-
-const SAID_CAUSES = 4
-
-const readChain = (cause: unknown, depth: number): readonly string[] => {
-  if (depth === SAID_CAUSES || !(cause instanceof Error)) return []
-  return [cause.message, ...readChain(cause.cause, depth + 1)]
-}
-
-export const storeFailed = (cause: {readonly message: string}) =>
-  designErrors.STORE({detail: [...new Set(readChain(cause, 0))].join(': ') || cause.message})
 
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 
@@ -138,20 +118,6 @@ const ROWS_PER_STATEMENT = 64
 const chunked = <Row>(rows: readonly Row[]): Row[][] =>
   Array.from({length: Math.ceil(rows.length / ROWS_PER_STATEMENT)}, (_unused, at) =>
     rows.slice(at * ROWS_PER_STATEMENT, (at + ONE_TARGET) * ROWS_PER_STATEMENT),
-  )
-
-export const storeDbLayer = (directory: string) =>
-  Layer.effect(StoreDb)(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      yield* fs.makeDirectory(directory, {recursive: true}).pipe(Effect.mapError(storeFailed))
-      const client = yield* Layer.build(SqliteClient.layer({filename: join(directory, 'mapping.db')})).pipe(
-        Effect.mapError(storeFailed),
-      )
-      const db = yield* makeStoreDb.pipe(Effect.provide(client))
-      yield* migrate(migrations, db._.session).pipe(Effect.mapError(storeFailed))
-      return db
-    }),
   )
 
 const findTarget = (

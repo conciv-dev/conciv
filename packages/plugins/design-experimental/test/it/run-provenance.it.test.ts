@@ -10,7 +10,8 @@ import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.j
 import {ChosenStrategies as RunningStrategies} from '../../src/services/chosen.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
 import {Cel, celLayer} from '../../src/store/cel.js'
-import {mappingStoreLayer, storeDbLayer} from '../../src/store/mapping-store.js'
+import {storeDbLayer} from '../../src/store/database.js'
+import {mappingStoreLayer} from '../../src/store/mapping-store.js'
 import {observationOfWidth} from '../../src/store/seen.js'
 import {composedPairing} from '../utils/pairing.js'
 
