@@ -26,7 +26,6 @@ export type Delta = {
 export type Coverage = {
   readonly paired: readonly Edge[]
   readonly missing: readonly Ref[]
-  readonly extra: readonly Ref[]
 }
 
 export type Counts = {
@@ -39,9 +38,8 @@ export type Counts = {
 export type Scored = {
   readonly deltas: readonly Delta[]
   readonly coverage: Coverage
-  readonly compiled: boolean
   readonly settled: boolean
   readonly readings: number
   readonly unrendered: readonly Ref[]
-  readonly counts: {readonly current: Counts; readonly previous: Counts | null}
+  readonly counts: Counts
 }
