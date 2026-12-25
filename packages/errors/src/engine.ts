@@ -1,6 +1,12 @@
 import {defineErrorCatalog, type ErrorCatalogMap} from 'evlog'
 
 export const engineErrorEntries = {
+  OPERATION_FAILED: {
+    status: 500,
+    message: ({operation}: {operation: string}) => `the engine could not ${operation}`,
+    why: 'an asynchronous engine operation failed before it could return a result',
+    fix: 'check the engine log for the underlying error and verify the operation’s state before retrying',
+  },
   BAD_REQUEST: {
     status: 400,
     message: 'the request is malformed',

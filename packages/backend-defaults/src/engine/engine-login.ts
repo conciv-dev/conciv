@@ -25,6 +25,7 @@ import type {EngineRuntime} from './lib/logging.js'
 import {engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import {promiseInUnit} from '@internal/log/server'
+import {attempt} from './lib/attempt.js'
 
 export const AUTH_PROCEDURE_PATHS: readonly string[] = [
   '/rpc/auth/trust',
@@ -334,7 +335,9 @@ export function makeAuthRouter(deps: {
             ),
           )
         if (outcome !== 'trusted') return {type: 'refused', reason: outcome}
-        const token = yield* Effect.promise(() => deps.browsers.grant(describeRequester(context), deps.now()))
+        const token = yield* attempt('grant browser access', () =>
+          deps.browsers.grant(describeRequester(context), deps.now()),
+        )
         context.socket?.admit(token)
         return {type: 'trusted', token}
       }),

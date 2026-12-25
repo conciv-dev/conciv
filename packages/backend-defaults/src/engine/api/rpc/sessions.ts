@@ -46,6 +46,7 @@ import {inSpan} from '../../../ai.js'
 import {causeFrom, engineErrors, harnessErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import {Log} from '@internal/log'
+import {attempt} from '../../lib/attempt.js'
 
 async function loadNativePage(
   chat: ChatContext,
@@ -294,16 +295,18 @@ async function checkSessionChoice(
 export function switchSessionChoice(
   chat: ChatContext,
   choice: SessionChoice,
-): Effect.Effect<'switched' | 'deleted' | 'unknownHarness' | 'unknown' | 'unsupported'> {
+): Effect.Effect<'switched' | 'deleted' | 'unknownHarness' | 'unknown' | 'unsupported', EvlogError> {
   return Effect.gen(function* () {
-    const before = yield* Effect.promise(() => rowById(chat.rows, choice.sessionId))
+    const before = yield* attempt('read the session', () => rowById(chat.rows, choice.sessionId))
     if (before !== null && before.deletedAt !== null) return 'deleted' as const
     const harness =
       before === null ? chat.defaultHarness : chat.harnesses.find((adapter) => adapter.id === before.harnessKind)
     if (harness === undefined) return 'unknownHarness' as const
-    const checked = yield* Effect.promise(() => checkSessionChoice(chat, {choice, before, harness}))
+    const checked = yield* attempt('validate the session choice', () =>
+      checkSessionChoice(chat, {choice, before, harness}),
+    )
     if (typeof checked === 'string') return checked
-    yield* Effect.promise(() => ensureRow(chat.rows, choice.sessionId))
+    yield* attempt('ensure the session exists', () => ensureRow(chat.rows, choice.sessionId))
     const written = yield* chat.db
       .update(sessions)
       .set({model: choice.model, effort: checked.effort, updatedAt: Date.now()})
@@ -352,7 +355,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
   return {
     list: os.sessions.list.handler(
       handlerGen(function* ({input}) {
-        return yield* Effect.promise(() => listedSessionPage(chat, search, input))
+        return yield* attempt('list sessions', () => listedSessionPage(chat, search, input))
       }),
     ),
     changes: os.sessions.changes.handler(
@@ -362,13 +365,13 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     search: os.sessions.search.handler(
       handlerGen(function* ({input}) {
-        const page = yield* Effect.promise(() => searchedSessionPage(chat, search, input))
+        const page = yield* attempt('search sessions', () => searchedSessionPage(chat, search, input))
         return {...page, sessions: page.sessions.map((hit) => ({...hit, resume: formatResume(chat, hit)}))}
       }),
     ),
     get: os.sessions.get.handler(
       handlerGen(function* ({input}) {
-        const meta = yield* Effect.promise(() => rpcSessionMeta(chat, input.sessionId))
+        const meta = yield* attempt('read session metadata', () => rpcSessionMeta(chat, input.sessionId))
         if (meta === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
         return meta
       }),
@@ -376,7 +379,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     preview: os.sessions.preview.handler(
       handlerGen(function* ({input, signal}) {
         const options = {limit: input.limit, before: input.before, signal}
-        const page = yield* Effect.promise(async () =>
+        const page = yield* attempt('load the transcript', async () =>
           'sessionId' in input
             ? loadSavedPage(chat, await rowById(scope, input.sessionId), options)
             : loadTranscriptTail(chat, input.harness, input.nativeId, input.cwd ?? chat.cwd, options),
@@ -388,7 +391,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     create: os.sessions.create.handler(
       handlerGen(function* () {
-        return yield* Effect.promise(async () => {
+        return yield* attempt('create the session', async () => {
           const {sessionId} = await createChatSession(scope)
           const session = await rpcSessionMeta(chat, sessionId)
           if (session === null) throw engineErrors.SESSION_VANISHED({sessionId})
@@ -405,20 +408,20 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     open: os.sessions.open.handler(
       handlerGen(function* ({input}) {
-        const opened = yield* Effect.promise(() => openNativeRow(scope, input))
+        const opened = yield* attempt('open the native session', () => openNativeRow(scope, input))
         if (opened === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
         return opened
       }),
     ),
     restore: os.sessions.restore.handler(
       handlerGen(function* ({input}) {
-        yield* Effect.promise(() => restoreRow(scope, input.sessionId))
+        yield* attempt('restore the session', () => restoreRow(scope, input.sessionId))
         return {sessionId: input.sessionId}
       }),
     ),
     rename: os.sessions.rename.handler(
       handlerGen(function* ({input}) {
-        const outcome = yield* Effect.promise(() =>
+        const outcome = yield* attempt('rename the session', () =>
           renameSession({store: scope, search, pluginHost: deps.pluginHost}, input.sessionId, input.title),
         )
         if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
@@ -427,7 +430,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     delete: os.sessions.delete.handler(
       handlerGen(function* ({input}) {
-        yield* Effect.promise(() =>
+        yield* attempt('delete the session', () =>
           deleteSession(
             {store: scope, plane: chat.plane, runtime: deps.runtime, pluginHost: deps.pluginHost},
             input.sessionId,
@@ -447,23 +450,25 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     switchHarness: os.sessions.switchHarness.handler(
       handlerGen(function* ({input}) {
-        const row = yield* Effect.promise(() => ensuredRow(chat, input.sessionId))
+        const row = yield* attempt('ensure the session exists', () => ensuredRow(chat, input.sessionId))
         if (!row) return yield* Effect.fail(engineErrors.NOT_FOUND())
         const target = chat.harnesses.find((harness) => harness.id === input.harnessId)
         if (!target) return yield* Effect.fail(engineErrors.UNKNOWN_HARNESS())
         if (row.harnessKind === target.id) return {harnessId: target.id}
-        if (yield* Effect.promise(() => chat.plane.live(input.sessionId)))
+        if (yield* attempt('check for live runs', () => chat.plane.live(input.sessionId)))
           return yield* Effect.fail(engineErrors.SESSION_RUNNING())
         const model = input.model ?? null
         if (model !== null) {
-          const models = yield* Effect.promise(() => resolveHarnessModels(target, {signal: chat.signal}))
+          const models = yield* attempt('list target harness models', () =>
+            resolveHarnessModels(target, {signal: chat.signal}),
+          )
           if (!models.some((listed) => listed.id === model && !listed.disabled))
             return yield* Effect.fail(
               engineErrors.UNKNOWN_MODEL({message: 'the target harness does not offer that model'}),
             )
         }
         if (chat.plane.driving(input.sessionId)) return yield* Effect.fail(engineErrors.SESSION_RUNNING())
-        yield* Effect.promise(() =>
+        yield* attempt('switch harnesses', () =>
           switchRowHarness(scope, {sessionId: input.sessionId, harnessKind: target.id, model}),
         )
         return {harnessId: target.id}
@@ -471,10 +476,10 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     compact: os.sessions.compact.handler(
       handlerGen(function* ({input}) {
-        const row = yield* Effect.promise(() => rowById(scope, input.sessionId))
+        const row = yield* attempt('read the session', () => rowById(scope, input.sessionId))
         if (row === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
         if (row.deletedAt !== null) return yield* Effect.fail(deletedSessionError(input.sessionId))
-        yield* Effect.promise(() => deps.runtime.forSession(input.sessionId).run.compact())
+        yield* attempt('compact the session', () => deps.runtime.forSession(input.sessionId).run.compact())
         return {ok: true as const}
       }),
     ),

@@ -1157,6 +1157,14 @@ export declare const driveErrors: import("evlog").ErrorCatalog<"drive", {
   };
 }>;
 export declare const engineErrorEntries: {
+  readonly OPERATION_FAILED: {
+    readonly status: 500;
+    readonly message: ({ operation }: {
+      operation: string;
+    }) => string;
+    readonly why: 'an asynchronous engine operation failed before it could return a result';
+    readonly fix: 'check the engine log for the underlying error and verify the operation’s state before retrying';
+  };
   readonly BAD_REQUEST: {
     readonly status: 400;
     readonly message: 'the request is malformed';
@@ -1421,6 +1429,14 @@ export declare const engineErrorEntries: {
   };
 };
 export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
+  readonly OPERATION_FAILED: {
+    readonly status: 500;
+    readonly message: ({ operation }: {
+      operation: string;
+    }) => string;
+    readonly why: 'an asynchronous engine operation failed before it could return a result';
+    readonly fix: 'check the engine log for the underlying error and verify the operation’s state before retrying';
+  };
   readonly BAD_REQUEST: {
     readonly status: 400;
     readonly message: 'the request is malformed';

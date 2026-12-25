@@ -64,6 +64,7 @@ import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-type
 import type {TtyServerControl} from '@conciv/types/terminal-types'
 import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
+import {attempt} from '../../lib/attempt.js'
 
 function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, EngineRpcContext> {
   return {
@@ -76,7 +77,7 @@ function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, Engin
     ),
     send: os.chat.send.handler(
       handlerGen(function* ({input, context, signal, lastEventId}) {
-        const browserTabId = yield* Effect.promise(() => callerPage(context))
+        const browserTabId = yield* attempt('identify the caller page', () => callerPage(context))
         if (input.model !== undefined || input.effort !== undefined) {
           const outcome = yield* switchSessionChoice(deps.chat, input)
           if (outcome === 'deleted') return yield* Effect.fail(deletedSessionError(input.sessionId))
@@ -101,20 +102,20 @@ function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, Engin
     ),
     hydrate: os.chat.hydrate.handler(
       handlerGen(function* ({input}) {
-        return yield* Effect.promise(() =>
+        return yield* attempt('load chat history', () =>
           deps.runtime.forSession(input.sessionId).history.hydrate({limit: input.limit, before: input.before}),
         )
       }),
     ),
     stop: os.chat.stop.handler(
       handlerGen(function* ({input}) {
-        yield* Effect.promise(() => deps.runtime.forSession(input.sessionId).run.stop(input.runIds))
+        yield* attempt('stop chat runs', () => deps.runtime.forSession(input.sessionId).run.stop(input.runIds))
         return {ok: true}
       }),
     ),
     permissionDecision: os.chat.permissionDecision.handler(
       handlerGen(function* ({input}) {
-        const decided = yield* Effect.promise(() =>
+        const decided = yield* attempt('record the permission decision', () =>
           decidePermissionCard(
             {
               answer: deps.answerPermission,
@@ -232,7 +233,7 @@ function admittedPty(deps: RpcDeps, ptyId: string, origin: string | null) {
 
 function requireLiveSession(deps: RpcDeps, sessionId: SessionId): Effect.Effect<void, EvlogError> {
   return Effect.gen(function* () {
-    const row = yield* Effect.promise(() => rowById(deps.chat.rows, sessionId))
+    const row = yield* attempt('read the session', () => rowById(deps.chat.rows, sessionId))
     if (row !== null && row.deletedAt === null) return
     return yield* Effect.fail(engineErrors.APPROVAL_DENIED({message: `session "${sessionId}" does not exist`}))
   })
@@ -278,12 +279,12 @@ function hubTraced<Value, Failure, Services>(
   context: SessionContext,
   call: {name: string; input: unknown; trace: ReturnType<typeof callTrace>},
   run: Effect.Effect<Value, Failure, Services>,
-): Effect.Effect<Value, Failure, Services> {
+): Effect.Effect<Value, Failure | EvlogError, Services> {
   const {name, input, trace} = call
   if (trace.hub === null) return run
   return Effect.gen(function* () {
     const scope = context.session
-    const mirrored = {threadId: scope.id, live: yield* Effect.promise(() => scope.run.live())}
+    const mirrored = {threadId: scope.id, live: yield* attempt('check for live runs', () => scope.run.live())}
     const mirror = trace.mirror(mirrored, {
       publish: scope.stream.publish,
       record: scope.run.record,
@@ -292,17 +293,17 @@ function hubTraced<Value, Failure, Services>(
     })
     const key = {sessionId: scope.id, callId: trace.callId, running: trace.running}
     const finish = (text: string, ended: CallEnd) =>
-      Effect.promise(() => {
+      attempt('finish mirroring the call', () => {
         void mirror.publish(trace.result(mirrored, text, ended))
         return mirror.settle()
       })
-    const ending = (exit: Exit.Exit<Value, Failure>) => {
+    const ending = (exit: Exit.Exit<Value, Failure | EvlogError>) => {
       if (Exit.isSuccess(exit)) return finish(cappedText(safeStringify(exit.value)), 'completed')
       if (Exit.hasInterrupts(exit)) return finish(aiErrors.TOOL_STOPPED({name}).message, 'aborted')
       return finish(failureText(Cause.squash(exit.cause)), 'failed')
     }
     return yield* Effect.uninterruptibleMask((restore) =>
-      Effect.promise(() => mirror.publish(trace.start(mirrored, name, input))).pipe(
+      attempt('publish the call start', () => mirror.publish(trace.start(mirrored, name, input))).pipe(
         Effect.andThen(restore(deps.code.outsideCalls.run(key, run))),
         Effect.onExit((held) => ending(readHeldExit(held))),
         Effect.flatMap((exit) => exit),
@@ -570,7 +571,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       persistentPty: {
         create: os.experimental.persistentPty.create.handler(
           handlerGen(function* ({input, context}) {
-            const created = yield* Effect.promise(() => deps.ptys.create(input, context.callerOrigin))
+            const created = yield* attempt('create the terminal', () => deps.ptys.create(input, context.callerOrigin))
             if (created === null) return yield* Effect.fail(engineErrors.NO_TTY())
             return created
           }),
@@ -629,7 +630,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
     meta: {
       models: os.meta.models.handler(
         handlerGen(function* ({input}) {
-          const harness = yield* Effect.promise(() => chat.harnessFor(input.sessionId))
+          const harness = yield* attempt('resolve the harness', () => chat.harnessFor(input.sessionId))
           const {models, defaultModel, modelsFailed, login} = yield* buildHarnessMenuEntry(harness)
           return {models, defaultModel, modelsFailed, harness: buildHarnessMeta(harness), login}
         }),
@@ -646,17 +647,19 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       ),
       commands: os.meta.commands.handler(
         handlerGen(function* ({input, context}) {
-          return yield* Effect.promise(() => listCommands(chat, {sessionId: input.sessionId, origin: context.origin}))
+          return yield* attempt('list commands', () =>
+            listCommands(chat, {sessionId: input.sessionId, origin: context.origin}),
+          )
         }),
       ),
       tools: os.meta.tools.handler(
         handlerGen(function* ({input}) {
-          return {tools: yield* Effect.promise(() => deps.tools(input.sessionId))}
+          return {tools: yield* attempt('list tools', () => deps.tools(input.sessionId))}
         }),
       ),
       project: os.meta.project.handler(
         handlerGen(function* () {
-          return yield* Effect.promise(() => readProject(deps.project))
+          return yield* attempt('read the project', () => readProject(deps.project))
         }),
       ),
       hubAgents: os.meta.hubAgents.handler(
@@ -666,12 +669,12 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       ),
       connectHub: os.meta.connectHub.handler(
         handlerGen(function* ({input}) {
-          return yield* Effect.promise(() => deps.hub.connect(input.harness))
+          return yield* attempt('connect the harness', () => deps.hub.connect(input.harness))
         }),
       ),
       disconnectHub: os.meta.disconnectHub.handler(
         handlerGen(function* ({input}) {
-          return yield* Effect.promise(() => deps.hub.disconnect(input.harness))
+          return yield* attempt('disconnect the harness', () => deps.hub.disconnect(input.harness))
         }),
       ),
     },

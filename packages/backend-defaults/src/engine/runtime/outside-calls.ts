@@ -25,7 +25,7 @@ export function readMirroredCall(runId: string): string | null {
   return runId.startsWith(MIRROR_RUN_PREFIX) ? runId.slice(MIRROR_RUN_PREFIX.length) : null
 }
 
-export function readHeldExit<A, E>(held: Exit.Exit<Exit.Exit<A, E>>): Exit.Exit<A, E> {
+export function readHeldExit<A, E, F>(held: Exit.Exit<Exit.Exit<A, E>, F>): Exit.Exit<A, E | F> {
   return Exit.isSuccess(held) ? held.value : Exit.failCause(held.cause)
 }
 

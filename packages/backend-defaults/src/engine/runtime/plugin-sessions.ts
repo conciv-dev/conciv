@@ -27,6 +27,7 @@ import {createChatSession, deleteSession, renameSession} from '../sessions/sessi
 import type {createSessionSearch} from '../sessions/session-search.js'
 import {rowById, setMetadata, setPermissions} from '../sessions/session-rows.js'
 import type {CoreRuntime} from './scope-types.js'
+import {attempt} from '../lib/attempt.js'
 
 type SessionKeyDeps = {
   chat: ChatContext
@@ -100,7 +101,7 @@ function sessionInfo(chat: ChatContext, row: SessionRecord): SessionInfo {
 }
 
 function modelChoice(harness: HarnessAdapter, ref: ModelRef, signal: AbortSignal) {
-  return Effect.promise(() => resolveHarnessModels(harness, {signal})).pipe(
+  return attempt('list harness models', () => resolveHarnessModels(harness, {signal})).pipe(
     Effect.map((models): ModelChoice | null => {
       if (ref.providerId !== harness.id) return null
       const listed = models.find((candidate) => candidate.id === ref.id && candidate.disabled !== true)
@@ -160,7 +161,7 @@ const permissionsSchema = SessionRecordSchema.shape.permissions.unwrap().unwrap(
 export function provideSessions(started: () => SessionKeyDeps) {
   const found = Effect.fn('core.sessions.find')(function* (sessionId: SessionId, options?: GetOptions) {
     yield* Effect.annotateCurrentSpan({sessionId})
-    const row = yield* Effect.promise(() => rowById(started().chat.rows, sessionId))
+    const row = yield* attempt('read the session', () => rowById(started().chat.rows, sessionId))
     if (row === null || (row.deletedAt !== null && options?.includeDeleted !== true))
       return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))
     return row
@@ -175,7 +176,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
       const inbox = yield* SessionInbox.Service
       const ids = yield* Identifier.Service
       const synthetic = SessionSynthetic.make({get: found}, inbox, ids, (sessionId) =>
-        Effect.promise(() => started().chat.plane.wake(sessionId)),
+        attempt('wake the session', () => started().chat.plane.wake(sessionId)),
       )
       return Session.Service.of({
         get,
@@ -184,12 +185,14 @@ export function provideSessions(started: () => SessionKeyDeps) {
           const cursor = input?.cursor === undefined ? null : yield* readCursor(input.cursor)
           const limit = clamp(Math.trunc(input?.limit ?? DEFAULT_PAGE_SIZE), 1, MAX_PAGE_SIZE)
           const term = input?.search?.trim() ?? ''
-          const page = yield* Effect.promise(() =>
+          const page = yield* attempt('list sessions', () =>
             term === ''
               ? listedSessionPage(chat, search, {cursor, limit})
               : searchedSessionPage(chat, search, {cursor, limit, term, everywhere: false}),
           )
-          const rows = yield* Effect.promise(() => Promise.all(page.sessions.map((hit) => rowById(chat.rows, hit.id))))
+          const rows = yield* attempt('read the listed sessions', () =>
+            Promise.all(page.sessions.map((hit) => rowById(chat.rows, hit.id))),
+          )
           return {
             data: rows.filter((row) => row !== null).map((row) => sessionInfo(chat, row)),
             cursor: page.next === null ? {} : {next: JSON.stringify(page.next)},
@@ -198,7 +201,10 @@ export function provideSessions(started: () => SessionKeyDeps) {
         create: Effect.fn('core.sessions.create')(function* (input) {
           const {chat, search, pluginHost} = started()
           const supplied = input.id
-          const recorded = supplied === undefined ? null : yield* Effect.promise(() => rowById(chat.rows, supplied))
+          const recorded =
+            supplied === undefined
+              ? null
+              : yield* attempt('read the requested session', () => rowById(chat.rows, supplied))
           if (recorded !== null && recorded.deletedAt === null) return sessionInfo(chat, recorded)
           if (recorded !== null)
             return yield* Effect.fail(
@@ -207,8 +213,10 @@ export function provideSessions(started: () => SessionKeyDeps) {
           const sessionId = supplied ?? SessionId.create(ids)
           yield* Effect.annotateCurrentSpan({sessionId})
           const choice = yield* createdModel(chat, input, sessionId)
-          yield* Effect.promise(() => createChatSession(chat.rows, sessionId))
-          yield* Effect.promise(() => describeCreated({store: chat.rows, search, pluginHost}, sessionId, input))
+          yield* attempt('create the session', () => createChatSession(chat.rows, sessionId))
+          yield* attempt('save the session details', () =>
+            describeCreated({store: chat.rows, search, pluginHost}, sessionId, input),
+          )
           if (choice !== null && !(yield* applyModelChoice(chat, sessionId, choice))) {
             return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))
           }
@@ -218,7 +226,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
           found(sessionId).pipe(
             Effect.andThen(() => {
               const {chat, runtime, pluginHost} = started()
-              return Effect.promise(() =>
+              return attempt('delete the session', () =>
                 deleteSession({store: chat.rows, plane: chat.plane, runtime, pluginHost}, sessionId),
               )
             }),
@@ -259,7 +267,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
           found(input.sessionId).pipe(
             Effect.andThen(() => {
               const {chat, search, pluginHost} = started()
-              return Effect.promise(() =>
+              return attempt('rename the session', () =>
                 renameSession({store: chat.rows, search, pluginHost}, input.sessionId, input.title),
               )
             }),
@@ -274,7 +282,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
         setMetadata: (input) =>
           found(input.sessionId).pipe(
             Effect.andThen(() =>
-              Effect.promise(() =>
+              attempt('save session metadata', () =>
                 setMetadata(started().chat.rows, input.sessionId, metadataSchema.parse(input.metadata)),
               ),
             ),
@@ -282,7 +290,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
         setPermissions: (input) =>
           found(input.sessionId).pipe(
             Effect.andThen(() =>
-              Effect.promise(() =>
+              attempt('save session permissions', () =>
                 setPermissions(started().chat.rows, input.sessionId, permissionsSchema.parse(input.permissions)),
               ),
             ),
@@ -298,16 +306,20 @@ export function provideSessions(started: () => SessionKeyDeps) {
                 payload: {},
                 delivery: undefined,
               }
-              return Effect.promise(() => started().runtime.forSession(input.sessionId).run.compact()).pipe(
-                Effect.as(compaction),
-              )
+              return attempt('compact the session', () =>
+                started().runtime.forSession(input.sessionId).run.compact(),
+              ).pipe(Effect.as(compaction))
             }),
           ),
         synthetic,
         wait: (sessionId) =>
-          found(sessionId).pipe(Effect.andThen(() => Effect.promise(() => started().chat.plane.settled(sessionId)))),
+          found(sessionId).pipe(
+            Effect.andThen(() =>
+              attempt('wait for the session to settle', () => started().chat.plane.settled(sessionId)),
+            ),
+          ),
         interrupt: (sessionId) =>
-          Effect.promise(() => started().runtime.forSession(sessionId).run.stop()).pipe(
+          attempt('interrupt the session', () => started().runtime.forSession(sessionId).run.stop()).pipe(
             Effect.map(({stopped}) => stopped),
           ),
         runs: {

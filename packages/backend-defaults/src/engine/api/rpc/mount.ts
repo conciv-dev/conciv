@@ -65,6 +65,7 @@ import {EvlogLogger, type EvlogLoggerContext, type LogSettings, type UnitRuntime
 import type * as LogStore from '../../../util/observability/log-store.js'
 import {engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
+import {attempt} from '../../lib/attempt.js'
 
 export type EngineServices =
   | Tool.Interface
@@ -224,7 +225,7 @@ export function callerScope(deps: RpcDeps, context: RpcContext): Effect.Effect<S
             fix: `resolve a session with sessions.resolve and send its id in the ${CONCIV_SESSION_HEADER} header`,
           }),
         )
-      return Effect.promise(() =>
+      return attempt('open the caller session', () =>
         resolveCaller(deps.code, {session: sessionId, nativeId: headerNativeId(context), hub}).open(),
       )
     }),
@@ -244,7 +245,7 @@ export function makeToolCallOs(deps: RpcDeps): SessionOs {
     middlewareGen(function* ({context, next}, input) {
       const scope = yield* callerScope(deps, context)
       const named = namedPage(input)
-      const browserTabId = named ?? (yield* Effect.promise(() => callerPage(context)))
+      const browserTabId = named ?? (yield* attempt('identify the caller page', () => callerPage(context)))
       return yield* next({context: {session: scope, browserTabId}})
     }),
   )
@@ -337,7 +338,7 @@ function outsideRefusal(procedure: string): string | null {
 
 function refuseOutside(deps: RpcDeps, client: string | null, procedure: string): Effect.Effect<void, EvlogError> {
   return Effect.gen(function* () {
-    const disconnected = yield* Effect.promise(() => deps.hub.refusal(client))
+    const disconnected = yield* attempt('check the hub connection', () => deps.hub.refusal(client))
     if (disconnected !== null) return yield* approvalDenied(disconnected)
     const refused = outsideRefusal(procedure)
     if (refused !== null) return yield* approvalDenied(refused)
@@ -352,9 +353,9 @@ function admitHubCaller(
   if (hub === null) return Effect.void
   return Effect.gen(function* () {
     const refusal =
-      (yield* Effect.promise((signal) =>
+      (yield* attempt('admit the outside call', (signal) =>
         deps.admitOutside(call.session, {client: hub.client, browserTabId: call.browserTabId}, signal),
-      )) ?? (yield* Effect.promise(() => deps.hub.refusal(hub.client)))
+      )) ?? (yield* attempt('check the hub connection', () => deps.hub.refusal(hub.client)))
     if (refusal !== null) return yield* approvalDenied(refusal)
   })
 }
