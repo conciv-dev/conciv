@@ -1,15 +1,16 @@
 import {DOCK_REVEAL_EVENT} from '@conciv/types/event-bus'
-import {existsSync} from 'node:fs'
+import {existsSync, readFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {WIDGET_START_SPECIFIER} from './nextjs.js'
 import {unpluginErrors} from '@conciv/errors'
 
-export const WIDGET_ROUTE = '/@conciv/widget.js'
 export const WIDGET_DOCK_ROUTE = '/@conciv/widget-dock.js'
+export const PRELUDE_ROUTE = '/@conciv/prelude.js'
 
-const WIDGET_RESOLVED_ID = '\0conciv-widget'
 const WIDGET_DOCK_RESOLVED_ID = '\0conciv-widget-dock'
+const PRELUDE_RESOLVED_ID = '\0conciv-prelude'
+const PRELUDE_GLOBAL = 'concivPrelude'
 
 const DOCK_SCRIPT_SELECTOR = `script[src*="${WIDGET_DOCK_ROUTE}"]`
 
@@ -23,13 +24,6 @@ const HOST_WIDGET_SETTINGS = [
   `  }`,
   `}`,
 ]
-
-function pageMount(logRedact: boolean): string[] {
-  return [
-    `if (typeof document !== 'undefined' && !document.querySelector(${JSON.stringify(DOCK_SCRIPT_SELECTOR)}))`,
-    `  mountConciv(document.body, {id: 'conciv', logRedact: ${JSON.stringify(logRedact)}})`,
-  ]
-}
 
 function dockRenderer(logRedact: boolean): string[] {
   return [
@@ -63,9 +57,10 @@ export type WidgetModuleOptions = {
   readonly apiBase: string | undefined
   readonly embedEntry: string
   readonly logRedact: boolean
+  readonly preludeBundle: () => string
 }
 
-function widgetModuleSource(surface: 'page' | 'dock', options: WidgetModuleOptions): string {
+function dockModuleSource(options: WidgetModuleOptions): string {
   const apiBaseLine =
     options.apiBase === undefined
       ? []
@@ -73,11 +68,29 @@ function widgetModuleSource(surface: 'page' | 'dock', options: WidgetModuleOptio
   return [
     `import {mountConciv} from ${JSON.stringify(options.embedEntry)}`,
     ...apiBaseLine,
-    ...(surface === 'dock'
-      ? [...HOST_WIDGET_SETTINGS, ...dockRenderer(options.logRedact)]
-      : pageMount(options.logRedact)),
+    ...HOST_WIDGET_SETTINGS,
+    ...dockRenderer(options.logRedact),
     '',
   ].join('\n')
+}
+
+function preludeSource(options: WidgetModuleOptions): string {
+  return [
+    options.preludeBundle(),
+    `{`,
+    `  const mount = async (loginCode) => {`,
+    `    if (document.querySelector(${JSON.stringify(DOCK_SCRIPT_SELECTOR)})) return`,
+    `    const {mountConciv} = await import(${JSON.stringify(options.embedEntry)})`,
+    `    mountConciv(document.body, {id: 'conciv', logRedact: ${JSON.stringify(options.logRedact)}, loginCode})`,
+    `  }`,
+    `  ${PRELUDE_GLOBAL}.startConcivPrelude({apiBase: ${preludeApiBase(options.apiBase)}, mount})`,
+    `}`,
+    '',
+  ].join('\n')
+}
+
+function preludeApiBase(apiBase: string | undefined): string {
+  return apiBase === undefined ? 'undefined' : JSON.stringify(apiBase)
 }
 
 function packageRoot(directory: string): string {
@@ -87,8 +100,27 @@ function packageRoot(directory: string): string {
   return packageRoot(parent)
 }
 
+function distFile(...parts: string[]): string {
+  return join(packageRoot(dirname(fileURLToPath(import.meta.url))), 'dist', ...parts)
+}
+
 export function widgetStarterPath(): string {
-  return join(packageRoot(dirname(fileURLToPath(import.meta.url))), 'dist', 'core', 'widget-start.js')
+  return distFile('core', 'widget-start.js')
+}
+
+function preludeBundlePath(): string {
+  return distFile('core', 'prelude.iife.js')
+}
+
+function readPreludeBundle(): string {
+  const file = preludeBundlePath()
+  if (!existsSync(file)) throw unpluginErrors.PRELUDE_BUNDLE_NOT_BUILT({file})
+  return readFileSync(file, 'utf8')
+}
+
+export function makePreludeBundleReader(): () => string {
+  const cached: {text?: string} = {}
+  return () => (cached.text ??= readPreludeBundle())
 }
 
 export function resolveWidgetModule(id: string): string | null {
@@ -96,16 +128,16 @@ export function resolveWidgetModule(id: string): string | null {
   const cut = id.search(/[?#]/)
   const bareId = cut === -1 ? id : id.slice(0, cut)
   if (bareId === WIDGET_DOCK_ROUTE) return WIDGET_DOCK_RESOLVED_ID
-  return bareId === WIDGET_ROUTE ? WIDGET_RESOLVED_ID : null
+  return bareId === PRELUDE_ROUTE ? PRELUDE_RESOLVED_ID : null
 }
 
-export const WIDGET_RESOLVED_IDS: readonly string[] = [WIDGET_RESOLVED_ID, WIDGET_DOCK_RESOLVED_ID]
+export const WIDGET_RESOLVED_IDS: readonly string[] = [WIDGET_DOCK_RESOLVED_ID, PRELUDE_RESOLVED_ID]
 
 export function isWidgetModule(id: string): boolean {
-  return id === WIDGET_RESOLVED_ID || id === WIDGET_DOCK_RESOLVED_ID
+  return WIDGET_RESOLVED_IDS.includes(id)
 }
 
 export function loadWidgetModule(id: string, options: WidgetModuleOptions): string | null {
-  if (id === WIDGET_DOCK_RESOLVED_ID) return widgetModuleSource('dock', options)
-  return id === WIDGET_RESOLVED_ID ? widgetModuleSource('page', options) : null
+  if (id === PRELUDE_RESOLVED_ID) return preludeSource(options)
+  return id === WIDGET_DOCK_RESOLVED_ID ? dockModuleSource(options) : null
 }

@@ -157,3 +157,9 @@ export async function openLoginFromLockedLauncher(page: Page, path = '/'): Promi
   await expect(page.getByRole('dialog', {name: 'Authorize conciv'})).toBeVisible()
   return printed
 }
+
+const CONCIV_RAN_BEFORE_HOST = 'conciv ran before this app'
+
+export async function expectConcivRanBeforeHost(page: Page): Promise<void> {
+  await expect(page.getByText(CONCIV_RAN_BEFORE_HOST)).toBeVisible()
+}

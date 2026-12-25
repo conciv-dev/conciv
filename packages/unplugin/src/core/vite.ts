@@ -11,13 +11,14 @@ import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
 import type {Engine} from '@conciv/backend'
 import type {ConcivConfig, ConcivSettingsInit} from '@conciv/types/config-types'
 import {installConcivBinShim} from './bin-shim.js'
-import {htmlTags, makeWidgetInject, type Middleware} from './widget-middleware.js'
+import {htmlTags, makeWidgetInject, type HeadlessTemplates, type Middleware} from './widget-middleware.js'
 import {
+  PRELUDE_ROUTE,
   WIDGET_DOCK_ROUTE,
-  WIDGET_ROUTE,
   isWidgetModule,
   WIDGET_RESOLVED_IDS,
   loadWidgetModule,
+  makePreludeBundleReader,
   resolveWidgetModule,
 } from './widget-module.js'
 import {makeOpenInEditor} from './open-editor.js'
@@ -203,8 +204,17 @@ function mountWidget(
   engine: () => Promise<Engine>,
   widgetConfig: ConcivSettingsInit | false | undefined,
 ): void {
+  const headless: HeadlessTemplates = {count: 0}
+  const mounted: {current?: {apiBase: string; inject: Middleware}} = {}
   const inject: Middleware = (req, res, next) => {
-    engine().then((running) => makeWidgetInject(engineApiBase(running), widgetConfig)(req, res, next), next)
+    engine().then((running) => {
+      const apiBase = engineApiBase(running)
+      if (mounted.current?.apiBase !== apiBase) {
+        const made = makeWidgetInject({apiBase, base: server.config.base, widget: widgetConfig, headless})
+        mounted.current = {apiBase, inject: made}
+      }
+      mounted.current.inject(req, res, next)
+    }, next)
   }
   server.middlewares.stack.unshift({route: '', handle: inject})
 }
@@ -442,6 +452,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
   let projectRoot = process.cwd()
   let docked = false
   let testing = false
+  const preludeBundle = makePreludeBundleReader()
   let solidOptimizeDeps: Promise<SolidOptimizeDeps> | undefined
   const serverGate: Plugin = {
     name: 'conciv:server-gate',
@@ -547,6 +558,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
         apiBase: engine === undefined ? undefined : engineApiBase(engine),
         embedEntry: builtins.embedEntry ?? '@conciv/app',
         logRedact: logs.redact,
+        preludeBundle,
       })
     },
     transform: {
@@ -557,7 +569,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       },
     },
     transformIndexHtml: {
-      order: 'pre',
+      order: 'post',
       async handler(_html, ctx) {
         const {resolveConfig} = await import('@conciv/backend-defaults/backend')
         const cfg = resolveConfig(options, ctx.server?.config.root ?? process.cwd())
@@ -565,7 +577,8 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
         if (!engine) return []
         return htmlTags(engine.port, {
           widget: widgetSettings(options.widget, docked),
-          entry: docked ? WIDGET_DOCK_ROUTE : WIDGET_ROUTE,
+          entry: docked ? WIDGET_DOCK_ROUTE : PRELUDE_ROUTE,
+          base: ctx.server?.config.base ?? '/',
         })
       },
     },

@@ -3172,6 +3172,13 @@ export declare const unpluginErrors: import("evlog").ErrorCatalog<"unplugin", {
   readonly OPTIONS_NOT_JSON: {
     readonly message: "conciv: CONCIV_OPTIONS is not JSON";
   };
+  readonly PRELUDE_BUNDLE_NOT_BUILT: {
+    readonly message: ({ file }: {
+      file: string;
+    }) => string;
+    readonly why: "A published @conciv/unplugin ships this file, so a dist without it is a partial build of the package in a conciv checkout: the prelude comes from the second config in packages/unplugin/tsdown.config.ts, which a build that stopped early never reached.";
+    readonly fix: "In a conciv checkout, run turbo run build --filter=@conciv/unplugin and restart the dev server. In an installed project, reinstall @conciv/it.";
+  };
 }>;
 export declare const vitestErrors: import("evlog").ErrorCatalog<"vitest", {
   readonly DATABASE_NOT_DELETED: {

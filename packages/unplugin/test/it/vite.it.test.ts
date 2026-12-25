@@ -7,19 +7,21 @@ import {dirname, join, relative} from 'node:path'
 import {createInterface} from 'node:readline'
 import {text} from 'node:stream/consumers'
 import {pathToFileURL} from 'node:url'
-import {optimizeDeps, resolveConfig, type InlineConfig} from 'vite'
+import {optimizeDeps, resolveConfig, type InlineConfig, type Plugin} from 'vite'
 import {describe} from 'vitest'
 import {z} from 'zod'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {ChatEventType} from '@conciv/types/chat-event-types'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {makeViteHook} from '../../src/core/vite.js'
+import {PRELUDE_ROUTE} from '../../src/core/widget-module.js'
 import conciv from '../../src/vite.js'
 import {
   adapterFiles,
   agentStarted,
   childEnv,
   fakeClaude,
+  installWidgetEntry,
   readyLine,
   runEnded,
   running,
@@ -119,7 +121,7 @@ describe.concurrent('the vite dev server', () => {
     expect(unlinked).not.toContain('ada@example.com')
   })
 
-  test("a dev server whose engine port is taken still boots, with its engine on another port, a dev server started with CONCIV_SIMULATE runs its engine in simulation, and that server's plugin bundler part transforms a served module after the source stamp, serves a virtual module, and swaps its transform when its file is rewritten, while the server with widget false stamps no source, and the widget module the first server serves carries the redaction saved for its project after a change", async ({
+  test("a dev server whose engine port is taken still boots, with its engine on another port, a dev server started with CONCIV_SIMULATE runs its engine in simulation, and that server's plugin bundler part transforms a served module after the source stamp, serves a virtual module, and swaps its transform when its file is rewritten, while the server with widget false stamps no source, and the prelude the first server serves carries the redaction saved for its project after a change", async ({
     project,
     viteDev,
     holdPort,
@@ -128,6 +130,7 @@ describe.concurrent('the vite dev server', () => {
   }) => {
     const plugin = (name: string) => join(import.meta.dirname, '..', 'fixtures', 'plugins', name)
     const root = realpathSync(project('app'))
+    installWidgetEntry(root)
     const stamper = join(root, 'stamper')
     cpSync(plugin('stamper'), stamper, {recursive: true})
     writeFileSync(join(root, 'src', 'virtual.js'), "export {virtualGreeting} from 'virtual:stamper'\n")
@@ -194,10 +197,11 @@ describe.concurrent('the vite dev server', () => {
       'export const stamperReloaded = true',
     ])
 
-    const widgetModule = () => served('/@conciv/widget.js')
-    expect(await widgetModule()).toContain('logRedact: false')
+    const prelude = () => served(PRELUDE_ROUTE)
+    expect((await fetch(new URL(PRELUDE_ROUTE, first.url))).status).toBe(200)
+    expect(await prelude()).toContain('logRedact: false')
     await browser.rpc.settings.set({scope: 'project', namespace: 'conciv', key: 'logRedact', value: true})
-    await expect.poll(widgetModule).toContain('logRedact: true')
+    await expect.poll(prelude).toContain('logRedact: true')
   })
   test("a dependency of the project that a plugin's bundler part claims is inlined in every server environment, served from the plugin in a server render, and pre-bundled by the client's optimizer", async ({
     project,
@@ -224,6 +228,52 @@ describe.concurrent('the vite dev server', () => {
     expect(server.environments.ssr.config.resolve.noExternal).toContain('stamped-package')
     expect(server.environments.client.config.optimizeDeps.include).toContain('stamped-package')
     expect(await server.ssrLoadModule(entry)).toMatchObject({virtualGreeting: 'from the stamper'})
+  })
+  test("the prelude is the page's first script and it is classic, in vite's own html pipeline and in html a host renders itself, and under a non-default base every tag carries the base and the served prelude answers there", async ({
+    project,
+    serve,
+    expect,
+  }) => {
+    const root = realpathSync(project('app'))
+    installWidgetEntry(root)
+    const hostRendered = [
+      '<!doctype html>',
+      '<html lang="en">',
+      '  <head>',
+      '    <title>Rendered</title>',
+      '  </head>',
+      '  <body>',
+      '    <script type="module" src="/src/app.jsx"></script>',
+      '  </body>',
+      '</html>',
+    ].join('\n')
+    const rendersItsOwnHtml: Plugin = {
+      name: 'renders-its-own-html',
+      configureServer(server) {
+        server.middlewares.use('/rendered', (_req, res) => {
+          res.setHeader('content-type', 'text/html')
+          res.end(hostRendered)
+        })
+      },
+    }
+    const base = '/under-a-base/'
+    const server = await serve({root, base, plugins: [conciv({homeDir: join(root, 'home')}), rendersItsOwnHtml]})
+    const origin = new URL(z.url().parse(server.resolvedUrls?.local[0])).origin
+    const served = async (path: string): Promise<string> => (await fetch(new URL(path, origin))).text()
+    const openingScriptTags = (html: string): string[] => [...html.matchAll(/<script\b[^>]*>/gi)].map(([tag]) => tag)
+    const basedPrelude = `${base.slice(0, -1)}${PRELUDE_ROUTE}`
+
+    const page = await served(base)
+    const rendered = await served('/rendered')
+
+    for (const html of [page, rendered]) {
+      expect(openingScriptTags(html)[0]).toContain(basedPrelude)
+      expect(openingScriptTags(html)[0]).not.toContain('type=')
+      expect(html.match(/prelude\.js/g)).toHaveLength(1)
+    }
+    expect(openingScriptTags(page).slice(1).join('')).toContain('/@vite/client')
+    expect((await fetch(new URL(basedPrelude, origin))).status).toBe(200)
+    expect((await fetch(new URL(PRELUDE_ROUTE, origin))).status).toBe(404)
   })
   test.for([
     {name: 'a plain folder', folder: 'widget'},
