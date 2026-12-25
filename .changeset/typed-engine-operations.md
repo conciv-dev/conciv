@@ -5,6 +5,8 @@
 '@conciv/harness': patch
 '@conciv/backend-app-api': patch
 '@conciv/backend-defaults': patch
+'@conciv/backend-test-utils': patch
+'@conciv/cli': patch
 '@conciv/errors': patch
 '@conciv/serve': patch
 '@conciv/skills': patch
@@ -19,3 +21,5 @@ Compose Drizzle queries, chat turns, plugin resolution and native harness histor
 Update the debugging guide to show when chat event subscriptions start and how they release their listeners.
 
 The `sessions.delete` RPC declares `SESSION_DELETE_FAILED` when the engine cannot mark the session as deleted and `SESSION_CLEANUP_FAILED` when deletion succeeded but cleanup was incomplete. The latter names the failed cleanup steps.
+
+Record the bundled Effect platform dependencies in the CLI and backend test utilities, and the bundled evlog version in the backend test utilities.
