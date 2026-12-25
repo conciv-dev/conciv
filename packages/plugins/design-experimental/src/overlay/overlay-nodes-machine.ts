@@ -1,10 +1,11 @@
 import type {EdgeFacts, FindingFacts, ObservationFacts} from '../model/row.js'
-import type {Anchor, Box, OverlayNode} from './overlay-rpc.js'
+import type {Anchor, Box, OverlayNode, Stated} from './overlay-rpc.js'
 
 export type NodesInput = {
   readonly observations: readonly ObservationFacts[]
   readonly edges: readonly EdgeFacts[]
   readonly findings: readonly FindingFacts[]
+  readonly stated: ReadonlyMap<string, Stated> | null
   readonly designNode: string
 }
 
@@ -50,10 +51,13 @@ const firstBy = <Row>(rows: readonly Row[], key: (row: Row) => string | null): R
 const ofKind = (edges: readonly EdgeFacts[], kind: EdgeFacts['kind']): readonly EdgeFacts[] =>
   edges.filter((edge) => edge.kind === kind)
 
+const DESIGN_UNREAD: Stated = 'unread'
+
 const designNode = (input: {
   readonly row: ObservationFacts
   readonly paired: EdgeFacts | undefined
   readonly source: EdgeFacts | undefined
+  readonly stated: ReadonlyMap<string, Stated> | null
   readonly findings: ReadonlyMap<string, number>
   readonly violated: ReadonlyMap<string, number>
 }): OverlayNode => {
@@ -64,6 +68,7 @@ const designNode = (input: {
     name: row.name,
     parentKey: row.parentKey,
     stated: readBox(row),
+    states: input.stated === null ? DESIGN_UNREAD : (input.stated.get(row.key) ?? DESIGN_UNREAD),
     boxless: row.boxless,
     drawnAt: paired?.rightKey ?? null,
     pairedTo: paired?.rightKey ?? null,
@@ -89,6 +94,7 @@ const pageNode = (input: {
   name: input.row.name,
   parentKey: input.row.parentKey,
   stated: readBox(input.row),
+  states: null,
   boxless: input.row.boxless,
   drawnAt: input.row.key,
   pairedTo: null,
@@ -112,6 +118,7 @@ const paintedNode = (input: {
   name: input.row.name,
   parentKey: input.row.parentKey,
   stated: null,
+  states: null,
   boxless: input.row.boxless ?? 'dom-of-the-same-key',
   drawnAt: input.painted?.leftKey ?? null,
   pairedTo: input.painted?.leftKey ?? null,
@@ -136,6 +143,7 @@ const instanceNode = (input: {
   name: input.row.name,
   parentKey: input.row.parentKey,
   stated: null,
+  states: null,
   boxless: input.row.boxless ?? 'dom-of-the-same-key',
   drawnAt: input.rendered?.rightKey ?? null,
   pairedTo: input.rendered?.rightKey ?? null,
@@ -190,6 +198,7 @@ export const overlayNodes = (input: NodesInput): NodesOutput => {
           row,
           paired: paired.get(row.key),
           source: named.get(row.key),
+          stated: input.stated,
           findings: atDesign,
           violated: violatedAtDesign,
         }),

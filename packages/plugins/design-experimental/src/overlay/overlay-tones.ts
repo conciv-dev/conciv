@@ -51,7 +51,11 @@ export const LAYER_TONES: Readonly<Record<OverlayLayer, LayerTone>> = {
 
 export const GHOST_DASH = 'border-dashed'
 
-export const MUTED_EDGE = 'border-base'
+export const REFUSED_EDGE = 'border-error'
+
+export const REFUSED_DASH = 'border-dashed'
+
+export const NO_FILL = 'bg-transparent'
 
 export const LAYER_LABEL: Readonly<Record<OverlayLayer, string>> = {
   fom: 'FOM',

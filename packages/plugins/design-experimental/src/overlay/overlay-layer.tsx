@@ -5,7 +5,7 @@ import type {Drawn, DrawOutput} from './overlay-draw-machine.js'
 import {cardAt} from './overlay-draw-machine.js'
 import type {Box} from './overlay-rpc.js'
 import type {OverlayHeld} from './overlay-state.js'
-import {GHOST_DASH, LAYER_LABEL, LAYER_TONES, MUTED_EDGE} from './overlay-tones.js'
+import {GHOST_DASH, LAYER_LABEL, LAYER_TONES, NO_FILL, REFUSED_DASH, REFUSED_EDGE} from './overlay-tones.js'
 
 export type DrawTone = 'live' | 'stale' | 'unchecked'
 
@@ -17,6 +17,7 @@ export type LayerDeps = {
   readonly painted: () => ReadonlyMap<string, PaintedBy> | null
   readonly findingsAt: (drawn: Drawn) => readonly FindingFacts[]
   readonly components: () => ReadonlyMap<string, number>
+  readonly collapsedOver: (drawn: Drawn) => readonly Drawn[]
   readonly viewport: () => {readonly w: number; readonly h: number}
 }
 
@@ -38,7 +39,7 @@ const ROW = 'flex items-baseline gap-1.5 text-xs'
 
 const KEY_STYLE = 'font-mono text-xs color-faint truncate'
 
-const DIM: Readonly<Record<DrawTone, string>> = {live: '', stale: 'opacity-50', unchecked: 'opacity-70'}
+const DIM: Readonly<Record<DrawTone, string>> = {live: '', stale: '', unchecked: 'opacity-70'}
 
 const px = (value: number): string => `${String(Math.round(value))}px`
 
@@ -46,15 +47,15 @@ const boxStyle = (box: Box) => ({left: px(box.x), top: px(box.y), width: px(box.
 
 const readEdge = (input: {readonly drawn: Drawn; readonly tone: DrawTone; readonly lit: boolean}): string => {
   const tones = LAYER_TONES[input.drawn.layer]
-  if (input.tone === 'stale') return `${MUTED_EDGE} ${GHOST_DASH}`
+  if (input.tone === 'stale') return `${REFUSED_EDGE} ${REFUSED_DASH}`
   const dash = input.drawn.ghost ? GHOST_DASH : tones.dash
-  return `${input.lit ? tones.line : tones.edge} ${dash}`
+  return `${input.lit || input.drawn.departure === 'departs' ? tones.line : tones.edge} ${dash}`
 }
 
 const readFill = (input: {readonly drawn: Drawn; readonly tone: DrawTone; readonly lit: boolean}): string => {
-  if (input.tone === 'stale') return input.lit ? 'bg-sunken' : ''
-  if (input.lit || input.drawn.ghost) return LAYER_TONES[input.drawn.layer].fill
-  return ''
+  if (input.tone === 'stale') return NO_FILL
+  if (input.lit) return LAYER_TONES[input.drawn.layer].fill
+  return NO_FILL
 }
 
 const labelled = (input: {readonly drawn: Drawn; readonly lit: boolean}): boolean =>
@@ -99,6 +100,18 @@ function PairFacts(props: {readonly drawn: Drawn}): JSX.Element {
   )
 }
 
+const PLACED_BY: Readonly<Record<'partner' | 'projected', string>> = {
+  partner:
+    'drawn on the page element this node is paired with, at the size the design states for it, so the two strokes read as one claim about one thing',
+  projected:
+    'the page built nothing this node is paired with, so this box is projected from the design canvas by the registration vote and names a place on the page rather than an element of it',
+}
+
+const DEPARTED =
+  'the design states another size here than the page element it is paired with builds, and the band between the two strokes is the departure'
+
+const AGREED = 'the page element this node is paired with is built at the size the design states, within a pixel'
+
 const ORPHANED =
   'the pairing found no page element for this node, so this box is where the design states it goes and nothing on the page answers it'
 
@@ -107,7 +120,7 @@ const UNNAMED_BY_ANY_ROW =
 
 const ghostSaid = (drawn: Drawn): string => (drawn.node.state === 'orphan' ? ORPHANED : UNNAMED_BY_ANY_ROW)
 
-function DesignFacts(props: {readonly drawn: Drawn}): JSX.Element {
+function DesignFacts(props: {readonly deps: LayerDeps; readonly drawn: Drawn}): JSX.Element {
   return (
     <>
       <Show when={props.drawn.node.stated !== null}>
@@ -117,6 +130,21 @@ function DesignFacts(props: {readonly drawn: Drawn}): JSX.Element {
       </Show>
       <Show when={props.drawn.ghost}>
         <Fact name="built">{ghostSaid(props.drawn)}</Fact>
+      </Show>
+      <Show when={props.drawn.placedBy}>{(placed) => <Fact name="placed">{PLACED_BY[placed()]}</Fact>}</Show>
+      <Show when={props.drawn.departure === 'departs'}>
+        <Fact name="departs">{DEPARTED}</Fact>
+      </Show>
+      <Show when={props.drawn.departure === 'agrees'}>
+        <Fact name="agrees">{AGREED}</Fact>
+      </Show>
+      <Show when={props.deps.collapsedOver(props.drawn).length > 0}>
+        <Fact name="spacing">
+          {`${props.deps
+            .collapsedOver(props.drawn)
+            .map((one) => one.name ?? one.key)
+            .join(' › ')} · frames around this one that paint nothing and position nothing, so they are not drawn`}
+        </Fact>
       </Show>
       <PairFacts drawn={props.drawn} />
       <Show when={props.drawn.node.text !== null}>
@@ -234,7 +262,7 @@ function HoverCard(props: {readonly deps: LayerDeps; readonly drawn: Drawn}): JS
       <div class={KEY_STYLE}>{props.drawn.key}</div>
       <div class="flex flex-col gap-1">
         <Show when={props.drawn.layer === 'fom'}>
-          <DesignFacts drawn={props.drawn} />
+          <DesignFacts deps={props.deps} drawn={props.drawn} />
         </Show>
         <Show when={props.drawn.layer === 'dom'}>
           <PageFacts drawn={props.drawn} />

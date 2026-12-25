@@ -3,7 +3,7 @@ import {render} from 'solid-js/web'
 import {createKeyed, Panel, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
 import type {FindingFacts} from '../model/row.js'
 import {readLiveRects, readPaintedBy} from './live-page.js'
-import {overlayDrawn, readRegistration, type Drawn} from './overlay-draw-machine.js'
+import {collapsedAbove, overlayDrawn, readRegistration, type Drawn} from './overlay-draw-machine.js'
 import {DesignOverlayLayer, type DrawTone, type LayerDeps} from './overlay-layer.js'
 import {DesignOverlayPanel, type PanelDeps} from './overlay-panel.js'
 import {createSceneReader} from './overlay-load.js'
@@ -47,14 +47,18 @@ export const installOverlay = (ctx: Context): void => {
       nodes: scene()?.nodes ?? NO_NODES,
       layers: held.state.layers,
       rects: held.state.rects,
-      placing: registration()?.placing ?? null,
+      placed: registration(),
     }),
   )
 
   const focused = createMemo(() => {
     const id = held.state.hovered ?? held.state.pinned
-    return id === null ? null : (drawn().drawn.find((one) => one.id === id) ?? null)
+    if (id === null) return null
+    const read = drawn()
+    return read.drawn.find((one) => one.id === id) ?? read.collapsed.nodes.find((one) => one.id === id) ?? null
   })
+
+  const collapsedOver = (one: Drawn): readonly Drawn[] => collapsedAbove({collapsed: drawn().collapsed.nodes, of: one})
 
   const findingsAt = (one: Drawn): readonly FindingFacts[] => {
     const read = scene()
@@ -76,6 +80,7 @@ export const installOverlay = (ctx: Context): void => {
     painted: () => held.state.painted,
     findingsAt,
     components: () => drawn().components,
+    collapsedOver,
     viewport: () => held.state.view,
   }
 
@@ -87,6 +92,7 @@ export const installOverlay = (ctx: Context): void => {
     registration,
     focused,
     findingsAt,
+    collapsedOver,
     reload,
     openSource: ctx.desktop === undefined ? null : (at) => void ctx.desktop?.launch(at.file, {line: at.line}),
   }

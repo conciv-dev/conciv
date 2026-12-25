@@ -18,12 +18,17 @@ const PairStateSchema = z.enum(['matched', 'tentative', 'lost', 'orphan'])
 
 const BoxlessSchema = z.enum(['dom-of-the-same-key', 'no-single-box', 'unread'])
 
+const StatedSchema = z.enum(['paints', 'positions', 'paints-and-positions', 'passes-through', 'unread'])
+
+export type Stated = z.infer<typeof StatedSchema>
+
 const OverlayNodeSchema = z.object({
   layer: OverlayLayerSchema,
   key: z.string().min(1),
   name: z.string().nullable(),
   parentKey: z.string().nullable(),
   stated: BoxSchema.nullable(),
+  states: StatedSchema.nullable(),
   boxless: BoxlessSchema.nullable(),
   drawnAt: z.string().min(1).nullable(),
   pairedTo: z.string().min(1).nullable(),
