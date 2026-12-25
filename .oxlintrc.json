@@ -123,6 +123,7 @@
           "__turnMessages",
           "__TSR_ROUTER__",
           "__TSR_index",
+          "_tx",
           "_rbsplitInstance",
           "_debugHookTypes",
           "_debugStack",
