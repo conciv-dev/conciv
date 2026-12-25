@@ -1,9 +1,11 @@
 import {z} from 'zod'
 import {argument, command, description, name, route, schema, toggle} from '@bomb.sh/router'
+import {log} from '@clack/prompts'
 import {makeRpcClient} from '@conciv/client'
+import {openBrowser} from '@internal/open-browser'
 import {readTrustedBrowsers, revokeBrowsers} from '@conciv/home/engine-trust'
 import {envelopeFlag, type CliOutcome} from './envelope.js'
-import {discoveredEngine, scopedOrigin} from './engine-origin.js'
+import {discoveredEngine, localAddress} from './engine-origin.js'
 import {engineAnswer} from './request.js'
 import {handler} from './router/handler.js'
 import {cliErrors} from '@conciv/errors'
@@ -17,9 +19,9 @@ const PageUrlSchema = z
 
 type RevokeOptions = {id?: string; all: boolean; cwd: string}
 
-type LinkOptions = {url: string; cwd: string}
+type LinkOptions = {url: string; open: boolean; cwd: string}
 
-async function localEngine(cwd: string): Promise<NonNullable<Awaited<ReturnType<typeof discoveredEngine>>>> {
+async function recordedEngine(cwd: string): Promise<NonNullable<Awaited<ReturnType<typeof discoveredEngine>>>> {
   const engine = await discoveredEngine(cwd)
   if (engine === undefined) {
     throw cliErrors.NO_ENGINE_STATE()
@@ -27,18 +29,46 @@ async function localEngine(cwd: string): Promise<NonNullable<Awaited<ReturnType<
   return engine
 }
 
-export async function runLink(options: LinkOptions): Promise<CliOutcome> {
-  const engine = await localEngine(options.cwd)
-  if (engine.token === undefined) {
+async function ownerAddress(cwd: string): Promise<{origin: string; token: string}> {
+  const address = await localAddress(cwd, process.env)
+  if (address === undefined) {
+    throw cliErrors.NO_ENGINE_STATE()
+  }
+  if (address.token === undefined) {
     throw cliErrors.NO_ENGINE_TOKEN()
   }
-  const {origin, token} = scopedOrigin(engine.port, engine.token)
+  return {origin: address.origin, token: address.token}
+}
+
+async function openLink(url: string): Promise<boolean> {
+  const failure = await openBrowser(url, process.env).then(
+    () => null,
+    (error: unknown) => (error instanceof Error ? error.message : 'the browser command gave no reason'),
+  )
+  if (failure === null) return true
+  log.warn(`conciv could not open the link in a browser: ${failure}`, {output: process.stderr})
+  log.message(
+    [
+      'The link is printed on stdout and still valid; open it yourself, or set BROWSER to a browser to open it in, or to a .mjs script that is run with the link.',
+    ],
+    {
+      output: process.stderr,
+      spacing: 0,
+    },
+  )
+  return false
+}
+
+export async function runLink(options: LinkOptions): Promise<CliOutcome> {
+  const {origin, token} = await ownerAddress(options.cwd)
   const issued = await engineAnswer(origin, makeRpcClient(origin, {token}).auth.issueCode())
-  return {report: 'json', data: {link: magicLinkUrl(options.url, issued.code), expiresAt: issued.expiresAt}}
+  const link = magicLinkUrl(options.url, issued.code)
+  const opened = options.open ? await openLink(link) : true
+  return {report: 'json', data: {link, expiresAt: issued.expiresAt}, code: opened ? 0 : 1}
 }
 
 export async function runRevoke(options: RevokeOptions): Promise<CliOutcome> {
-  const engine = await localEngine(options.cwd)
+  const engine = await recordedEngine(options.cwd)
   if (options.all) return {report: 'json', data: {revoked: await revokeBrowsers(engine.stateDir, 'all'), trusted: []}}
   if (options.id === undefined)
     return {report: 'json', data: {revoked: [], trusted: await readTrustedBrowsers(engine.stateDir)}}
@@ -69,6 +99,7 @@ const linkCommand = handler(
       description('the page URL to log in, for example http://localhost:3001/'),
       schema(PageUrlSchema),
     ),
+    toggle(name('open'), description('also open the link in your default browser, or in the command $BROWSER names')),
     envelopeFlag,
   ),
   (model) => runLink({...model, cwd: process.cwd()}),

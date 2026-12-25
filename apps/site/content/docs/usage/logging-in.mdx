@@ -49,6 +49,18 @@ It prints the link as JSON:
 
 `expiresAt` is when the code stops working, in milliseconds since 1970.
 
+Add `--open` to open the link as well as print it:
+
+```bash title="Terminal"
+npx @conciv/cli auth link http://localhost:5173/ --open
+```
+
+The link goes to your default browser. `BROWSER` sends it somewhere else: a browser's name opens that browser
+(with `BROWSER_ARGS` as its arguments), a path ending in `.mjs`, `.js` or `.cjs` is run with node and the link as
+its only argument — which is how you hand the link to the browser your agent drives — and `none` opens nothing.
+When no browser could be started, the command still prints the link, says why on stderr, and exits non-zero, so a
+script that chains on `--open` stops there rather than running on with nobody logged in.
+
 ## See who is logged in
 
 Run `revoke` with no browser id. It lists the browsers and logs nobody out:
