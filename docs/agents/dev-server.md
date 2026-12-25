@@ -9,10 +9,15 @@ in. Until it does, `list_tabs` shows the page with `state: "unauthorized"` and n
 nothing can act in it. **This does not need a human.** The engine issues one-time login codes over
 its own rpc, and the CLI wraps that.
 
-The login itself is one command — mint a link and open it. The rest below is just running the host.
+The login itself is one command — mint a link into the shell's own memory and let the opener read it from
+there. Never `open "$(… auth link …)"`: command substitution puts the one-time code in `open`'s argv, where
+any process on this machine can read it out of `ps` and redeem it first, and the code is bound to nothing and
+single use, so the legitimate browser then fails while the watcher holds the trust. The same holds for a
+granted token, which is why `conciv auth grant` has `--out`.
 
 ```bash
-open "$(pnpm exec conciv auth link http://localhost:<port>/ | jq -r .data.link)"
+export CONCIV_LINK=$(pnpm exec conciv auth link http://localhost:<port>/ | jq -r .data.link)
+node /tmp/<something>/open-link.mjs   # the script under "An agent driving its own page", below
 ```
 
 ## The whole thing
@@ -25,17 +30,18 @@ TURBO_CONCURRENCY=70% pnpm exec turbo run build --filter=@conciv/app
 cd apps/examples/<host>
 pnpm dev                       # note the port it prints
 
-# 3. log the widget in: mint a one-time link and open it
-open "$(pnpm exec conciv auth link http://localhost:<port>/ | jq -r .data.link)"
+# 3. log the widget in: mint a one-time link, keep it out of every command line, and open it
+export CONCIV_LINK=$(pnpm exec conciv auth link http://localhost:<port>/ | jq -r .data.link)
+node /tmp/<something>/open-link.mjs
 # the link is the page URL with #conciv_otp=<code>; opening it IS the login
 
 # 4. confirm
 #    list_tabs now shows the page with a tab id and state "visible"
 ```
 
-`open` logs in whichever browser the OS opens, which is what a person wants. An agent driving its
-own page opens the link in _that_ browser instead — with a persistent profile, so the trust
-survives and step 3 is not needed next time:
+The opener is a short script, so the link reaches the browser from the environment rather than from a
+command line. An agent driving its own page wants that anyway, in _its_ browser — with a persistent
+profile, so the trust survives and step 3 is not needed next time:
 
 ```js
 import pkg from '<repo>/node_modules/.pnpm/playwright@<version>/node_modules/playwright/index.js'
@@ -43,7 +49,7 @@ const {chromium} = pkg
 const browser = await chromium.launchPersistentContext('/tmp/<something>/profile', {headless: true})
 try {
   const page = await browser.newPage()
-  await page.goto(process.argv[2], {waitUntil: 'domcontentloaded', timeout: 60000})
+  await page.goto(process.env.CONCIV_LINK, {waitUntil: 'domcontentloaded', timeout: 60000})
   await page.waitForTimeout(6000)
 } finally {
   await browser.close()
@@ -74,9 +80,20 @@ origin of the URL you pass and nothing else of it, so a path, query, fragment or
 file nor the output of `conciv auth revoke`.
 
 ```sh
-conciv auth grant http://localhost:3000/ --label 'a Playwright context'
-{"ok": true, "data": {"token": "…", "id": "ee1071e1", "storageKey": "conciv:engine-token:http://127.0.0.1:52192"}}
+conciv auth grant http://localhost:3000/ --label 'a Playwright context' --ttl 2h --out .conciv/ci-token
+{"ok": true, "data": {"id": "ee1071e1", "expiresAt": 1764500000000, "storageKey": "conciv:engine-token:http://127.0.0.1:52192", "path": "/…/.conciv/ci-token"}}
 ```
+
+`--out` writes the token to that path, readable by its owner alone, and the answer then carries everything
+but the token, so nothing a CI job logs holds the credential and no caller is tempted to interpolate it into
+another command's arguments. Without `--out` the token is in the answer, which is fine for
+`TOKEN=$(conciv auth grant …)` and wrong for anything that prints or forwards it.
+
+A grant dies on its own: `--ttl` is how long it lives, written the way a person types a duration (`90s`,
+`30m`, `2h`, `7d`), one hour by default and thirty days at most, and `expiresAt` is when the engine will stop
+trusting it. Revoking is still immediate; the lifetime is what covers the token a job leaked into a log and
+nobody noticed. A browser the engine trusts because a person typed a login code has no lifetime, and
+`conciv auth revoke` prints `"expiresAt": null` for it.
 
 `storageKey` is the `localStorage` key the widget reads its token from, spelled by the engine's own
 speller (`engineTokenStorageKey` in `@conciv/client`), so a caller never guesses it. `id` is the row
@@ -87,7 +104,7 @@ await context.addInitScript(([key, token]) => localStorage.setItem(key, token), 
 ```
 
 A CI job running many pages can do it once with a saved `storageState` holding the same key instead
-of an init script per context. The widget then signs in through the stored-token path and no code is
+of an init script per context, and reads the token from the `--out` file rather than from its own logs. The widget then signs in through the stored-token path and no code is
 printed. Wait for a UI signal (the composer, the launcher), never Playwright's `networkidle`: the
 widget keeps a live socket, so the page is never idle. Revoke when done with `conciv auth revoke
 <id>`, or `--all`; the engine notices within 250ms and closes every socket holding that token.
@@ -132,10 +149,13 @@ after the socket opens.
   `packages/protocol/src/magic-link.ts`. The widget reads the fragment on load and exchanges it.
 - The code is six digits, single-use, and expires. `makeCodeStore` in
   `packages/backend-defaults/src/engine/engine-login.ts` holds one at a time and counts failures.
-- `conciv auth grant <url> [--label …]` — `packages/cli/src/auth.ts`, `runGrant`. Calls
-  `auth.grantBrowser` with the engine token and returns `{token, id, storageKey}`. The procedure is
+- `conciv auth grant <url> [--label …] [--ttl …] [--out …]` — `packages/cli/src/auth.ts`, `runGrant`. Calls
+  `auth.grantBrowser` with the engine token and returns `{token, id, expiresAt, storageKey}`, or, with
+  `--out`, the same without the token and with the `path` it wrote. The procedure is
   gated by `context.engineCaller`, mints through the same `browsers.grant` the Vite DevTools dock
-  uses, and a granted token can neither issue a login code nor grant another.
+  uses, and a granted token can neither issue a login code nor grant another. The lifetime lands on the
+  trust row as `expiresAt`, and the engine refuses the token from then on and closes the socket holding it
+  (`packages/backend-defaults/src/engine/engine-login.ts`, `lives` and `hold`).
 - `conciv auth revoke` lists trusted browsers, `--all` forgets them. Use it to prove the login path
   from scratch rather than assuming a stale trust is doing the work.
 
@@ -171,4 +191,5 @@ servers other sessions and the user are using. Kill a pid you captured, or nothi
   project that started the dev server; it walks up from the cwd for `.conciv/server.json`.
 - The widget still asks for a code: the key is wrong. Compare the `storageKey` the grant printed with the api base the
   page gives the widget — the port, and `localhost` against `127.0.0.1`, must match.
-- The socket closes with code 1008 mid-run: the grant was revoked.
+- The socket closes with code 1008 mid-run: the grant was revoked, or its `--ttl` ran out. `conciv auth
+  revoke` with no id lists what is still trusted and when each row expires.

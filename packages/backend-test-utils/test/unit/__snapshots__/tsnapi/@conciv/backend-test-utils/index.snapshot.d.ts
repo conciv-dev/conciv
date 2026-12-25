@@ -68,6 +68,11 @@ type HarnessEngine = {
   event: (_: string, _?: HarnessEngineEventMatch) => Promise<HarnessEngineEventWait>;
   rpc: HarnessEngineRpc;
   loginCode: () => Promise<string>;
+  grantBrowser: (_: {
+    label: string;
+    origin: string;
+    ttlMs?: number;
+  }) => Promise<GrantedBrowser>;
   revokeBrowsers: () => Promise<void>;
   restart: () => Promise<void>;
   clock: HarnessEngineClock;

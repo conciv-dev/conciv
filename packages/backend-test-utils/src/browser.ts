@@ -95,6 +95,7 @@ function engineOn(handle: EngineHandle, options: EngineStart): Engine {
     requests: () => commands.concivRequests(id),
     opened: () => commands.concivOpened(id),
     loginCode: () => commands.concivLoginCode(id),
+    grantBrowser: (grant) => commands.concivGrantBrowser(id, grant),
     revokeBrowsers: () => commands.concivRevokeBrowsers(id),
     restart: () => commands.concivRestart(id),
     clock: clockOn(id, options.clock),

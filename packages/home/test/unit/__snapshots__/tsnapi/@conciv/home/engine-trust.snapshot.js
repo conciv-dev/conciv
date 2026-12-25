@@ -3,7 +3,8 @@
  */
 // #region Functions
 export function browserId(_) {}
-export async function grantBrowser(_, _, _) {}
+export function browserTrustLives(_, _) {}
+export async function grantBrowser(_, _) {}
 export function isMissingFile(_) {}
 export async function isTrustedBrowser(_, _) {}
 export function parseTrustedBrowsers(_) {}

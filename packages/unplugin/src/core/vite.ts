@@ -475,13 +475,14 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
           handler: async () => {
             const engine = await runningEngine()
             if (!engine || !booting) throw unpluginErrors.ENGINE_NOT_STARTED()
-            return engine.trustBrowser(
-              browserGrantRequester({
+            const granted = await engine.trustBrowser({
+              ...browserGrantRequester({
                 label: 'via Vite DevTools',
                 origin: devOrigins(booting.server)[0] ?? 'Vite DevTools',
               }),
-              Date.now(),
-            )
+              grantedAt: Date.now(),
+            })
+            return granted.token
           },
         })
       },

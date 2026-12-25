@@ -38,6 +38,10 @@ export type EngineCommands = {
     input: unknown,
   ) => ReturnType<Engine['rpc']['failure']>
   concivLoginCode: (engineId: string) => Promise<string>
+  concivGrantBrowser: (
+    engineId: string,
+    grant: Parameters<Engine['grantBrowser']>[0],
+  ) => ReturnType<Engine['grantBrowser']>
   concivRevokeBrowsers: (engineId: string) => Promise<void>
   concivRestart: (engineId: string) => Promise<void>
   concivClockTick: (engineId: string) => Promise<void>
@@ -179,6 +183,7 @@ export function engineCommands(
       concivRpcFailure: (_context, engineId, rpcId, method, input) =>
         engine(engineId).rpc.failure(rpcId, method, input),
       concivLoginCode: (_context, engineId) => engine(engineId).loginCode(),
+      concivGrantBrowser: (_context, engineId, grant) => engine(engineId).grantBrowser(grant),
       concivRevokeBrowsers: (_context, engineId) => engine(engineId).revokeBrowsers(),
       concivRestart: (_context, engineId) => engine(engineId).restart(),
       concivClockTick: (_context, engineId) => engine(engineId).tick(),

@@ -24,6 +24,7 @@
     "./engine-trust": "./dist/engine-trust.js",
     "./log-settings": "./dist/log-settings.js",
     "./migration-lock": "./dist/migration-lock.js",
+    "./private-file": "./dist/private-file.js",
     "./state-dir": "./dist/state-dir.js",
     "./package.json": "./package.json"
   },

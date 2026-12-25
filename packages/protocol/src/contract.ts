@@ -402,7 +402,13 @@ export const contract = {
     grantBrowser: oc
       .errors(engineContractErrors('FORBIDDEN'))
       .input(BrowserGrantSchema)
-      .output(z.object({token: z.string().max(ENGINE_TOKEN_MAX_LENGTH), id: z.string().min(1)})),
+      .output(
+        z.object({
+          token: z.string().max(ENGINE_TOKEN_MAX_LENGTH),
+          id: z.string().min(1),
+          expiresAt: z.number().nullable(),
+        }),
+      ),
   },
   sessions: {
     list: oc

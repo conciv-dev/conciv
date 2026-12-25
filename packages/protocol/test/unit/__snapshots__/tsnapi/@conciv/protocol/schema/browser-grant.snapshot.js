@@ -8,5 +8,7 @@ export function browserGrantRequester(_) {}
 // #region Variables
 export var BrowserGrantSchema /* const */
 export var GRANT_LABEL_MAX_LENGTH /* const */
+export var GRANT_TTL_DEFAULT_MS /* const */
+export var GRANT_TTL_MAX_MS /* const */
 export var PageUrlSchema /* const */
 // #endregion
