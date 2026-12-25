@@ -1,0 +1,431 @@
+import {mintFingerprint} from '../model/fingerprint.js'
+import {
+  readCornersBy,
+  statesACorner,
+  type Box,
+  type Corner,
+  type Corners,
+  type Insets,
+  type Padding,
+} from '../model/geometry.js'
+import {
+  readReflowStatement,
+  type AutoLayout,
+  type FomAnchor,
+  type FomBlur,
+  type FomConstraints,
+  type FomEffect,
+  type FomGrowth,
+  type FomKind,
+  type FomNode,
+  type FomShadow,
+  type FomSizing,
+  type FomStroke,
+  type FomStrokeAlign,
+} from '../model/nodes.js'
+import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop} from '../model/paint.js'
+import type {Tree, UnreadFact} from '../model/tree.js'
+import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
+import {
+  boundAliases,
+  type FigmaBounds,
+  type FigmaColor,
+  type FigmaEffect,
+  type FigmaNode,
+  type FigmaNodesDocument,
+  type FigmaPaint,
+  type FigmaStyle,
+} from './figma-schema.js'
+
+const UNREAD = null
+const OMITTED_IS_NOTHING = 0
+const PERCENT = 100
+const DEGREES = 180
+
+const KINDS: Readonly<Record<string, FomKind>> = {
+  FRAME: 'frame',
+  SECTION: 'frame',
+  CANVAS: 'frame',
+  DOCUMENT: 'frame',
+  COMPONENT: 'component',
+  COMPONENT_SET: 'component',
+  INSTANCE: 'instance',
+  GROUP: 'group',
+  BOOLEAN_OPERATION: 'group',
+  TEXT: 'text',
+  VECTOR: 'vector',
+  LINE: 'vector',
+  STAR: 'vector',
+  POLYGON: 'vector',
+  REGULAR_POLYGON: 'vector',
+  RECTANGLE: 'vector',
+  ELLIPSE: 'vector',
+}
+
+const RASTERISABLE: readonly string[] = ['RECTANGLE', 'ELLIPSE', 'VECTOR']
+
+const AXES: Readonly<Record<string, AutoLayout['axis']>> = {HORIZONTAL: 'row', VERTICAL: 'column'}
+
+const ALIGNS: Readonly<Record<string, AutoLayout['align']>> = {
+  MIN: 'start',
+  CENTER: 'center',
+  MAX: 'end',
+  BASELINE: 'baseline',
+  STRETCH: 'stretch',
+}
+
+const JUSTIFIES: Readonly<Record<string, AutoLayout['justify']>> = {
+  MIN: 'start',
+  CENTER: 'center',
+  MAX: 'end',
+  SPACE_BETWEEN: 'between',
+}
+
+const GROWTHS: Readonly<Record<string, FomGrowth>> = {FIXED: 'fixed', HUG: 'hug', FILL: 'fill'}
+
+const ANCHORS: Readonly<Record<string, FomAnchor>> = {
+  MIN: 'min',
+  LEFT: 'min',
+  TOP: 'min',
+  MAX: 'max',
+  RIGHT: 'max',
+  BOTTOM: 'max',
+  CENTER: 'center',
+  SCALE: 'scale',
+  STRETCH: 'stretch',
+}
+
+type FomFit = Extract<FomPaint, {readonly layer: 'image'}>['fit']
+
+const FITS: Readonly<Record<string, FomFit>> = {
+  FILL: 'cover',
+  FIT: 'contain',
+  TILE: 'none',
+  STRETCH: 'none',
+}
+
+const NOTHING = 0
+
+const STROKE_ALIGNS: Readonly<Record<string, FomStrokeAlign>> = {
+  INSIDE: 'inside',
+  CENTER: 'center',
+  OUTSIDE: 'outside',
+}
+
+const SHADOW_LAYERS: Readonly<Record<string, FomShadow['layer']>> = {
+  DROP_SHADOW: 'drop-shadow',
+  INNER_SHADOW: 'inner-shadow',
+}
+
+const BLUR_LAYERS: Readonly<Record<string, FomBlur['layer']>> = {
+  LAYER_BLUR: 'layer-blur',
+  BACKGROUND_BLUR: 'background-blur',
+}
+
+const seen = (drawn: {readonly visible?: boolean | undefined}): boolean => drawn.visible !== false
+
+const visibleFills = (node: FigmaNode): readonly FigmaPaint[] => (node.fills ?? []).filter(seen)
+
+const imageFilled = (node: FigmaNode): boolean => {
+  const fills = visibleFills(node)
+  return fills.some((paint) => paint.type === 'IMAGE') && !fills.some((paint) => paint.type === 'SOLID')
+}
+
+const readFills = (node: FigmaNode): readonly FomPaint[] => {
+  const bound = boundTo(node, 'fills')
+  return visibleFills(node).flatMap((paint) => readPaint(paint, bound))
+}
+
+const readKind = (node: FigmaNode): FomKind =>
+  imageFilled(node) && RASTERISABLE.includes(node.type) ? 'image' : (KINDS[node.type] ?? 'group')
+
+const readColor = (color: FigmaColor, opacity: number | undefined, bound: string | null): Color => ({
+  r: Math.round(color.r * CHANNEL_MAX),
+  g: Math.round(color.g * CHANNEL_MAX),
+  b: Math.round(color.b * CHANNEL_MAX),
+  a: opacity ?? color.a ?? 1,
+  token: bound,
+})
+
+const UNBOUND = null
+
+const readBoundVariables = (node: FigmaNode): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    Object.entries(node.boundVariables ?? {}).flatMap(([property, bound]) => {
+      const [alias] = boundAliases(bound)
+      return alias === undefined ? [] : [[property, alias.name ?? alias.id] as const]
+    }),
+  )
+
+const boundTo = (node: FigmaNode, property: string): string | null => readBoundVariables(node)[property] ?? UNBOUND
+
+const readAngle = (paint: FigmaPaint): number => {
+  const [from, to] = paint.gradientHandlePositions ?? []
+  if (from === undefined || to === undefined) return 0
+  return (Math.atan2(to.y - from.y, to.x - from.x) * DEGREES) / Math.PI
+}
+
+const readStops = (paint: FigmaPaint): readonly FomPaintStop[] =>
+  (paint.gradientStops ?? []).map((stop) => ({
+    color: readColor(stop.color, undefined, UNBOUND),
+    at: Math.round(stop.position * PERCENT),
+  }))
+
+const readPaint = (paint: FigmaPaint, bound: string | null): readonly FomPaint[] => {
+  if (paint.type === 'SOLID')
+    return paint.color === undefined ? [] : [{layer: 'solid', color: readColor(paint.color, paint.opacity, bound)}]
+  if (paint.type === 'IMAGE')
+    return paint.imageRef === undefined
+      ? []
+      : [
+          {
+            layer: 'image',
+            source: paint.imageRef,
+            fit: FITS[paint.scaleMode ?? ''] ?? 'cover',
+            repeat: paint.scaleMode === 'TILE',
+          },
+        ]
+  if (paint.type.startsWith('GRADIENT_') && paint.gradientStops !== undefined)
+    return [{layer: 'gradient', angle: readAngle(paint), stops: readStops(paint)}]
+  return []
+}
+
+const readStrokeSides = (node: FigmaNode): Insets | null => {
+  const held = node.individualStrokeWeights
+  if (held === undefined) return null
+  return {
+    top: held.top ?? NOTHING,
+    right: held.right ?? NOTHING,
+    bottom: held.bottom ?? NOTHING,
+    left: held.left ?? NOTHING,
+  }
+}
+
+const drawsAnywhere = (weight: number, sides: Insets | null): boolean =>
+  weight > NOTHING || (sides !== null && Object.values(sides).some((side) => side > NOTHING))
+
+const readStroke = (node: FigmaNode): FomStroke | null => {
+  const bound = boundTo(node, 'strokes')
+  const paints = (node.strokes ?? []).filter(seen).flatMap((paint) => readPaint(paint, bound))
+  if (paints.length === NOTHING) return null
+  const sides = readStrokeSides(node)
+  const weight = node.strokeWeight ?? NOTHING
+  if (!drawsAnywhere(weight, sides)) return null
+  return {align: STROKE_ALIGNS[node.strokeAlign ?? ''] ?? 'inside', weight, sides, paints}
+}
+
+const readEffect = (effect: FigmaEffect): readonly FomEffect[] => {
+  const shadow = SHADOW_LAYERS[effect.type]
+  if (shadow !== undefined) {
+    if (effect.color === undefined) return []
+    return [
+      {
+        layer: shadow,
+        x: effect.offset?.x ?? NOTHING,
+        y: effect.offset?.y ?? NOTHING,
+        blur: effect.radius ?? NOTHING,
+        spread: effect.spread ?? NOTHING,
+        color: readColor(effect.color, undefined, UNBOUND),
+      },
+    ]
+  }
+  const blur = BLUR_LAYERS[effect.type]
+  return blur === undefined ? [] : [{layer: blur, radius: effect.radius ?? NOTHING}]
+}
+
+const readEffects = (node: FigmaNode): readonly FomEffect[] => (node.effects ?? []).filter(seen).flatMap(readEffect)
+
+const readTypography = (style: FigmaStyle, size: number | null): Typography => ({
+  family: style.fontFamily ?? UNREAD,
+  weight: style.fontWeight ?? UNREAD,
+  size,
+  lineHeight: style.lineHeightPx ?? UNREAD,
+  letterSpacing: style.letterSpacing ?? UNREAD,
+  capHeight: UNREAD,
+  baseline: UNREAD,
+})
+
+const readTextRun = (node: FigmaNode): TextRun | null => {
+  const style = node.style
+  if (node.type !== 'TEXT' || style === undefined) return null
+  return {
+    content: node.characters ?? '',
+    case: readTextCase(style.textCase),
+    typography: readTypography(style, style.fontSize ?? UNREAD),
+  }
+}
+
+const CORNER_AT: Readonly<Record<Corner, number>> = {'top-left': 0, 'top-right': 1, 'bottom-right': 2, 'bottom-left': 3}
+
+const readCorners = (node: FigmaNode): Corners | null => {
+  const each = node.rectangleCornerRadii
+  if (each !== undefined) {
+    const stated = readCornersBy((corner) => each[CORNER_AT[corner]] ?? null)
+    if (statesACorner(stated)) return stated
+  }
+  const every = node.cornerRadius
+  return every === undefined ? null : readCornersBy(() => every)
+}
+
+const readPadding = (node: FigmaNode): Padding => ({
+  top: node.paddingTop ?? OMITTED_IS_NOTHING,
+  right: node.paddingRight ?? OMITTED_IS_NOTHING,
+  bottom: node.paddingBottom ?? OMITTED_IS_NOTHING,
+  left: node.paddingLeft ?? OMITTED_IS_NOTHING,
+})
+
+const readAutoLayout = (node: FigmaNode): AutoLayout | null => {
+  const axis = AXES[node.layoutMode ?? '']
+  if (axis === undefined) return null
+  return {
+    axis,
+    gap: node.itemSpacing ?? null,
+    padding: readPadding(node),
+    align: ALIGNS[node.counterAxisAlignItems ?? ''] ?? 'start',
+    justify: JUSTIFIES[node.primaryAxisAlignItems ?? ''] ?? 'start',
+    wrap: node.layoutWrap === 'WRAP',
+    grow: (node.layoutGrow ?? 0) > 0,
+  }
+}
+
+const readSizing = (node: FigmaNode): FomSizing | null => {
+  const h = GROWTHS[node.layoutSizingHorizontal ?? ''] ?? null
+  const v = GROWTHS[node.layoutSizingVertical ?? ''] ?? null
+  return h === null && v === null ? null : {h, v}
+}
+
+const readConstraints = (node: FigmaNode): FomConstraints | null => {
+  const horizontal = ANCHORS[node.constraints?.horizontal ?? ''] ?? UNREAD
+  const vertical = ANCHORS[node.constraints?.vertical ?? ''] ?? UNREAD
+  return horizontal === null && vertical === null ? null : {horizontal, vertical}
+}
+
+const readVariants = (node: FigmaNode): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    Object.entries(node.componentProperties ?? {}).map(([name, property]) => [name, String(property.value)]),
+  )
+
+const boxIn = (bounds: FigmaBounds, origin: FigmaBounds): Box => ({
+  x: Math.round(bounds.x - origin.x),
+  y: Math.round(bounds.y - origin.y),
+  w: Math.round(bounds.width),
+  h: Math.round(bounds.height),
+})
+
+const fomNodes = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, FomNode>): readonly FomNode[] => {
+  if (!seen(node)) return []
+  const bounds = node.absoluteBoundingBox
+  if (bounds === undefined || bounds === null) return fomChildren(node, origin, byKey)
+  const content = {
+    name: node.name,
+    kind: readKind(node),
+    box: boxIn(bounds, origin),
+    clips: node.clipsContent ?? false,
+    radius: readCorners(node),
+    text: readTextRun(node),
+    fills: readFills(node),
+    stroke: readStroke(node),
+    effects: readEffects(node),
+    opacity: node.opacity ?? null,
+    autoLayout: readAutoLayout(node),
+    reflow: readReflowStatement(node.reflow),
+    sizing: readSizing(node),
+    constraints: readConstraints(node),
+    variables: readBoundVariables(node),
+    variants: readVariants(node),
+  }
+  const built: FomNode = {
+    key: node.id,
+    fingerprint: mintFingerprint(content),
+    ...content,
+    children: fomChildren(node, origin, byKey),
+  }
+  byKey[built.key] = built
+  return [built]
+}
+
+const fomChildren = (node: FigmaNode, origin: FigmaBounds, byKey: Record<string, FomNode>): readonly FomNode[] =>
+  (node.children ?? []).flatMap((child) => fomNodes(child, origin, byKey))
+
+const bounded = (node: FigmaNode): FigmaNode | null => {
+  if (!seen(node)) return null
+  if (node.absoluteBoundingBox !== undefined && node.absoluteBoundingBox !== null) return node
+  for (const child of node.children ?? []) {
+    const found = bounded(child)
+    if (found !== null) return found
+  }
+  return null
+}
+
+const NAMES_NO_NODE = ''
+
+export const pickFrame = (document: FigmaNodesDocument, node: string): FigmaNode | null => {
+  const entries = Object.entries(document.nodes).flatMap(([id, entry]) => (entry === null ? [] : [{id, entry}]))
+  const chosen = node === NAMES_NO_NODE ? entries[0] : entries.find((entry) => entry.id === node)
+  return chosen === undefined ? null : bounded(chosen.entry.document)
+}
+
+export const readFomTree = (frame: FigmaNode): Tree<FomNode> => {
+  const origin = frame.absoluteBoundingBox ?? {x: 0, y: 0, width: 0, height: 0}
+  const byKey: Record<string, FomNode> = {}
+  const [root] = fomNodes(frame, origin, byKey)
+  if (root === undefined) throw new Error('the Figma frame has no visible root node')
+  return {root, byKey}
+}
+
+type Missing = {readonly facts: ReadonlySet<UnreadFact>; readonly nodes: ReadonlySet<string> | null}
+
+const cameUpShortAt = (missing: Missing, key: string): boolean => missing.nodes === null || missing.nodes.has(key)
+
+const filledNode = (
+  live: FomNode,
+  stored: Readonly<Record<string, FomNode>>,
+  missing: Missing,
+  byKey: Record<string, FomNode>,
+): FomNode => {
+  const children = live.children.map((child) => filledNode(child, stored, missing, byKey))
+  const held = stored[live.key]
+  const short = cameUpShortAt(missing, live.key)
+  const read = (fact: UnreadFact): FomNode => (held !== undefined && short && missing.facts.has(fact) ? held : live)
+  const said = read('text')
+  const painted = read('fills')
+  const laid = read('autoLayout')
+  const content = {
+    name: live.name,
+    kind: live.kind,
+    box: live.box,
+    clips: live.clips,
+    radius: live.radius,
+    text: said.text,
+    fills: painted.fills,
+    stroke: painted.stroke,
+    effects: painted.effects,
+    opacity: painted.opacity,
+    autoLayout: laid.autoLayout,
+    reflow: live.reflow,
+    sizing: live.sizing,
+    constraints: live.constraints,
+    variables: live.variables,
+    variants: live.variants,
+  }
+  const built: FomNode = {key: live.key, fingerprint: mintFingerprint(content), ...content, children}
+  byKey[built.key] = built
+  return built
+}
+
+export const FACTS_THE_STORE_SUPPLIES: readonly UnreadFact[] = ['text', 'fills', 'autoLayout']
+
+export const readFilledTree = (input: {
+  readonly live: Tree<FomNode>
+  readonly stored: Tree<FomNode>
+  readonly facts: readonly UnreadFact[]
+  readonly nodes?: readonly string[]
+}): Tree<FomNode> => {
+  const byKey: Record<string, FomNode> = {}
+  const missing: Missing = {
+    facts: new Set(input.facts),
+    nodes: input.nodes === undefined ? null : new Set(input.nodes),
+  }
+  const root = filledNode(input.live.root, input.stored.byKey, missing, byKey)
+  return {root, byKey}
+}

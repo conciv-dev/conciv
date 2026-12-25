@@ -1,0 +1,245 @@
+import {join} from 'node:path'
+import * as Tool from '@conciv/protocol/schema/tool'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {Context, Effect} from 'effect'
+import {z} from 'zod'
+import {designErrors, type DesignError} from '../errors/errors.js'
+import {
+  ordered,
+  paged,
+  AssetFactsSchema,
+  BallotFactsSchema,
+  EdgeFactsSchema,
+  FindingFactsSchema,
+  ObservationFactsSchema,
+  OrderSchema,
+  StoredRunSchema,
+  UnexplainedFactsSchema,
+  type AssetFacts,
+  type Page,
+  type Query,
+} from '../model/row.js'
+import {UnreadSchema} from '../model/tree.js'
+import {Cel, greps, matchesRow} from '../store/cel.js'
+import {CheckScorer} from '../services/check-scorer.js'
+import {ImageStore, type Swept} from '../services/images.js'
+import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
+import type {SettleServices} from '../pairing/settle.js'
+import {toolFailure} from './tool-error.js'
+import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
+import {AssetOpensSchema, type AssetOpens, type DesignRef, type PicturesHeld} from './schemas.js'
+import {Measurer} from '../services/measurer.js'
+import {readPageRef, type OpenTabs} from './page.js'
+import {PageRefSchema} from './schemas.js'
+import {TokenRowSchema, readTokensOfReading, type ReadTokens, type TokenRow} from './tokens.js'
+import type {Targets} from './targets.js'
+
+const MAX_EXPRESSION = 2000
+
+const MAX_ORDERS = 8
+
+const MAX_ROWS = 1000
+
+const MAX_WIDTH = 100000
+
+const NO_WIDTHS: readonly number[] = []
+
+const NO_BOUNDARIES: readonly number[] = []
+
+const TOKENS_DEADLINE = {ms: 20_000}
+
+const QueryInputSchema = z.object({
+  from: z.enum(['edges', 'ballots', 'runs', 'observations', 'assets', 'findings', 'unexplained', 'tokens']),
+  route: z.string().min(1),
+  page: PageRefSchema.nullish(),
+  where: z.string().min(1).max(MAX_EXPRESSION).nullish(),
+  grep: z.string().min(1).nullish(),
+  sort: z.array(OrderSchema).max(MAX_ORDERS).nullish(),
+  limit: z.number().int().positive().max(MAX_ROWS).nullish(),
+  cursor: z.string().min(1).nullish(),
+  revision: z.string().min(1).nullish(),
+  width: z.number().int().positive().max(MAX_WIDTH).nullish(),
+  sweep: z.enum(['plan', 'take']).nullish(),
+})
+
+type QueryInput = z.infer<typeof QueryInputSchema>
+
+const OpenedAssetSchema = AssetFactsSchema.extend({opens: AssetOpensSchema})
+
+const RECLAIMED_BYTES =
+  'the sweep took these bytes, so the digest names no file under the folder this store keeps its pictures in'
+
+const openedBy = (input: {readonly held: PicturesHeld; readonly row: AssetFacts}): AssetOpens => {
+  if (input.row.reclaimed !== null) return {opens: 'reclaimed', at: input.row.reclaimed, reason: RECLAIMED_BYTES}
+  if (input.held.held !== 'folder') return {opens: 'unread', reason: input.held.reason}
+  return {opens: 'file', path: join(input.held.folder, `${input.row.digest}${input.held.suffix}`)}
+}
+
+const opensItsBytes = (input: {
+  readonly from: QueryInput['from']
+  readonly held: PicturesHeld
+  readonly rows: readonly unknown[]
+}): readonly unknown[] =>
+  input.from === 'assets'
+    ? input.rows.map((row) => ({...(row as AssetFacts), opens: openedBy({held: input.held, row: row as AssetFacts})}))
+    : input.rows
+
+const SweptSchema = z.object({
+  took: z.array(z.string().min(1)),
+  bytes: z.number().int().nonnegative(),
+  held: z.number().int().nonnegative(),
+  kept: z.number().int().nonnegative(),
+  stopped: z.string().min(1),
+  plan: z.boolean(),
+})
+
+export const QueryOutputSchema = z.object({
+  results: z.array(
+    z.union([
+      EdgeFactsSchema,
+      BallotFactsSchema,
+      StoredRunSchema,
+      ObservationFactsSchema,
+      OpenedAssetSchema,
+      FindingFactsSchema,
+      UnexplainedFactsSchema,
+      TokenRowSchema,
+    ]),
+  ),
+  total: z.number().int().nonnegative(),
+  next: z.string().nullable(),
+  swept: SweptSchema.nullish(),
+  reclaimed: z.number().int().nonnegative().nullish(),
+  unread: z.array(UnreadSchema).nullish(),
+})
+
+const DESCRIPTION =
+  'Query what the pairing concluded, as rows. from names edges (one row per design node: kind, leftKey, rightKey, state, runs, confidence, margin, pinned, reason, movedFrom, refusedTests naming which band test refused the pair the assignment chose with the refusedConfidence and refusedMargin it was refused on, coverId and coverLevel for the rows one decision settled together (coverLevel 0 is the pair the assignment decided and 1 a node the cover joined to it, and a design node absorbed into a canonical unit is filed under that unit at the level below it), revision, seq), ballots (one row per candidate the solve considered: kind, leftKey, candidateKey, score, terms, chosen for the candidate the assignment chose, which is not the same as a pair the band accepted), runs (one row per write: the strategy slot in each of strategyNearness, strategyAssignment, strategyText and strategyStructure, every tolerance by value, designHash, pageHash, the designMs, measureMs, pairMs and totalMs timings, widthProbes for how many widths the boundary search read to establish the intervals, traceId, how many pairs came back in pairsMatched, pairsTentative, pairsLost and pairsOrphaned, and, once a check has scored that revision, deltasReported, deltasHonoured, deltasViolated, deltasAdvisory, scoredPins and scoredUnpaired), assets (one row per picture a run kept: digest, role naming the page side, the design side or the difference between them, revision, region, width, height, the byte count in bytes, and reclaimed with the time the sweep took the bytes, which is how a reclaimed revision answers that it was reclaimed rather than answering nothing; every assets row also says in opens where its bytes are, because the folder a store keeps its pictures in is a property of the store and not of whichever call happens to be running, so a digest this query answers is a file without a second call: file with the path to open, reclaimed with the time the sweep took the bytes and no path, because a row nobody can open must not be shaped like one that can, and unread with the reason where this store names no folder at all. The pictures of one finding are the assets of the page node it was read at, which is what design_check hands a reader in assets on every departure: from assets with that route, revision and where), findings (one row per place a check read a departure at, which is one entry of departures[].seen in the answer that concluded it, written by that check under the revision of the pairing it read back and the region it ran on, so the rows of a run and the tally of that run are one write and cannot disagree: statement is the identity of the design’s own statement, minted over the design node the statement is stated at, the hint kind and what the design states in it, and over nothing of the verdict, the page node or the revision, so one statement answered at two revisions is one finding however its verdict changed and whatever page node the pairing moved it to, and a statement the newer revision holds no row for is a finding that stopped being reported rather than one that was fixed, which is the one question a single answer cannot settle; cause is the identity design_check groups its answer by, minted over the kind, what the design states and the answer it reached, so one family in the theme is one where over that column however many nodes it reaches; kind and states carry that statement by value and hint the whole hint; statedKey the design node the design states it at, which never moves, designKey the node the finding is reported at, which differs from it only where the pass read the stated node as displaced, and pageKey the page node the verdict was read through, null where none was; widthFrom, widthTo, widthFromEdge and widthToEdge for the run of widths the reading holds over, in the shape observations uses, and widths for the widths it was actually read at; answered, with verdict and stands on a finding the check scored and because on one it could not, never both, so a reading with no verdict is never shaped like one with a verdict; observed for what the page was seen to render; displaced for a node demoted because its two crops agree better at an offset; pairing for how the pair behind the reading was decided, with pageConfidence and pageMargin beside it as columns, so the findings resting on a weak pair sort without re-deriving them from edges; placed with sourceFile, sourceLine, sourceColumn and component, so every finding in one file is one where; saw for what the pixel pass saw at that node; and pictured with pageDigest, designDigest and differenceDigest, the crops of that one finding, which are the digest column of the assets rows of the same run, so a picture outlives the claim it was evidence for), unexplained (one row per region the comparison weighed and found differing beyond what chance explains, kept apart from findings because it is a different claim: it carries no verdict and names no hint, and what it says is that a region differs and nothing in the vocabulary accounts for it. says is which of the four it is and why says it in words, designKey and pageKey name the nodes it falls in, with null where it falls in none, boxX, boxY, boxW and boxH the region, pixels and differing how many were weighed and how many differ, expectedByChance the a-contrario test it was reported through, and the same placed and pictured columns findings carries) or observations (one row per node sighting: object, revision, observation, the width the reading was taken at in width, the run of widths it holds for in widthFrom and widthTo, where each end of that run came from in widthFromEdge and widthToEdge (declared when the stylesheet states the boundary and the structure keeps it, declared-unproved when it states one the structure does not keep, bisected when the search found an undeclared transition at that pixel, range when the end is only the end of the width range), parentKey, name, the box in boxX, boxY, boxW and boxH, text, fingerprint, and unitKey naming the canonical unit this node was absorbed into). where is a CEL predicate over those columns, e.g. kind == "fom-dom" && margin < 0.2 or strategyStructure == "flat-assignment" && totalMs > 2000, and a row missing a field the predicate reads does not match. sweep, with from assets, runs the asset sweep on demand and answers in swept: plan says what it would take and takes nothing, take deletes the bytes of every asset no kept run still names that is older than the grace period, and takes the oldest ones beyond that while the directory is over its byte ceiling. A run row also names the tree it was measured against: checkout for the working copy it ran in, branch, head for the commit, dirty for whether the tree carried uncommitted changes, treeUnread saying why none of those could be read when they could not, and ballotsReclaimed and observationsReclaimed with the time the sweep took that revision\'s rows. With from ballots or observations and a revision, reclaimed answers that time, so a revision whose rows the sweep took says it was reclaimed rather than answering no rows, and a revision that never cast a ballot answers null with no rows. width answers a viewport by lookup instead of by measurement: it gives the observations whose width run contains it, on the newest revision that has one, and nothing when no run covers it. tokens is a view over the same reading of the page the hints are read from, taken at the moment of the call and kept nowhere, so it is never a table that can disagree with the page under test: the call measures the page at the width it is open at and answers the custom properties that reading holds. Every row says which source it was read from in source, which is page for a row read from the open page, and it is stated on every row from the first one so a second source can be added later without any row becoming ambiguous about where it came from. kind is declared for a property a declaration the cascade carries to that element states, and use for a property a declaration reads through var(); the two are never merged, so counting what this page names and counting where it is used stay separate questions over one answer. A row names the property in token, the value it resolves to at that element in value, read at the element itself rather than at :root, because one project legitimately gives one token different values in different parts of one page and a single root reading would state the wrong one; the element it was read at in element; the CSS property the declaration wrote in property, which is the longhand the rule declared rather than the shorthand it belongs to; the text that declaration wrote in declared, e.g. calc(var(--radius) + 4px) rather than the 14px it comes to, so a reader sees what was written beside what it means; the sheet and the selector of the rule it was read from in sheet and selector, with null where the reading carried neither; the width the reading was taken at in width and whether it was taken from the live page or from a mirror of it in taken; and declarations for how many declarations state that same row, counted rather than repeated. A use whose property no declaration reaching that element gives a value answers value null and says so in unresolved: that is an element naming a token the page does not have, which is how a stylesheet never imported on this route shows up, and it is reported as a row rather than left out, because a table would report that same token as agreeing. A row from a reading that carried no resolved values at all says that instead, which is a different fact again. unread says what could not be read, in the shape design_get uses, so a page that uses no token and a page that could not be read are different answers. page names the tab to read, which a call from inside a page may leave out.'
+
+const readReclaimed = (input: {
+  readonly store: MappingStore
+  readonly from: QueryInput['from']
+  readonly revision: QueryInput['revision']
+}): Effect.Effect<number | null, DesignError> => {
+  const {from, revision} = input
+  if (revision === undefined || revision === null) return Effect.succeed(null)
+  if (from !== 'ballots' && from !== 'observations') return Effect.succeed(null)
+  return input.store.reclaimedRows({revision, of: from})
+}
+
+const sourced = (store: MappingStore, from: QueryInput['from'], target: MappingTarget & Query) => {
+  if (from === 'edges') return store.edgesWhere(target)
+  if (from === 'ballots') return store.ballotsWhere(target)
+  if (from === 'runs') return store.runsWhere(target)
+  if (from === 'assets') return store.assetsWhere(target)
+  if (from === 'findings') return store.findingsWhere(target)
+  return from === 'unexplained' ? store.unexplainedWhere(target) : store.observationsWhere(target)
+}
+
+const designAsked = (input: {
+  readonly store: MappingStore
+  readonly route: string
+  readonly revision: QueryInput['revision']
+  readonly recalled: readonly DesignRef[]
+}): Effect.Effect<DesignRef | null, DesignError> =>
+  Effect.gen(function* () {
+    const {recalled, revision} = input
+    const [first] = recalled
+    if (revision === undefined || revision === null) return first ?? null
+    const named = yield* input.store.designOfRevision({route: input.route, revision})
+    if (named !== null) return named
+    yield* Log.warn(
+      'design query was given a revision no design of this route names, and read the rows of the first design the route holds instead, so an empty answer says nothing about that revision',
+      {route: input.route, revision, designs: recalled.length},
+    )
+    return first ?? null
+  })
+
+const swept = (input: {
+  readonly store: ImageStore
+  readonly from: QueryInput['from']
+  readonly sweep: QueryInput['sweep']
+}): Effect.Effect<Swept | null, DesignError> => {
+  if (input.from !== 'assets' || input.sweep === undefined || input.sweep === null) return Effect.succeed(null)
+  return input.store.sweep({plan: input.sweep === 'plan'})
+}
+
+const asQuery = (args: QueryInput) => ({
+  where: args.where ?? undefined,
+  grep: args.grep ?? undefined,
+  sort: args.sort ?? undefined,
+  limit: args.limit ?? undefined,
+  cursor: args.cursor ?? undefined,
+  revision: args.revision ?? undefined,
+  width: args.width ?? undefined,
+})
+
+const selectedTokens = (input: {
+  readonly cel: Cel
+  readonly read: ReadTokens
+  readonly query: Query
+}): Effect.Effect<Page<TokenRow>, DesignError> =>
+  Effect.gen(function* () {
+    const {where} = input.query
+    const program = where === undefined || where.trim() === '' ? null : yield* input.cel.compile('where', where)
+    const kept = yield* Effect.filter(
+      input.read.rows.filter((row) => greps({row, text: input.query.grep})),
+      (row) => matchesRow(input.cel, program, row),
+    )
+    return paged(ordered(kept, input.query.sort), input.query.limit, input.query.cursor)
+  })
+
+export const designQueryTool = (input: {
+  readonly services: Context.Context<SettleServices | CheckScorer | ImageStore | Cel>
+  readonly tabs: OpenTabs
+  readonly targets: Targets
+}): Tool.Info<typeof QueryInputSchema, typeof QueryOutputSchema> => ({
+  name: 'query',
+  description: DESCRIPTION,
+  options: DESIGN_TOOL_OPTIONS,
+  input: QueryInputSchema,
+  output: QueryOutputSchema,
+  execute: (args, context) =>
+    Effect.gen(function* () {
+      if (args.from === 'tokens') {
+        const page = yield* readPageRef({page: args.page ?? null, tabId: context.browserTabId, tabs: input.tabs})
+        const reading = yield* (yield* Measurer).read({
+          session: context.sessionId,
+          page,
+          widths: NO_WIDTHS,
+          boundaries: NO_BOUNDARIES,
+          region: null,
+          deadline: TOKENS_DEADLINE,
+        })
+        const read: ReadTokens = readTokensOfReading({measured: reading.value, unserved: reading.unserved})
+        const rows = yield* selectedTokens({cel: yield* Cel, read, query: asQuery(args)})
+        return {
+          output: QueryOutputSchema.parse({
+            results: rows.results,
+            total: rows.total,
+            next: rows.next,
+            unread: read.unread,
+          }),
+        }
+      }
+      const store = yield* MappingStore
+      const recalled = yield* input.targets.recall(args.route)
+      const design = yield* designAsked({store, route: args.route, revision: args.revision, recalled})
+      if (design === null) return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: args.route}))
+      const target = {route: args.route, design, ...asQuery(args)}
+      const pictures = yield* ImageStore
+      const taken = yield* swept({store: pictures, from: args.from, sweep: args.sweep})
+      const reclaimed = yield* readReclaimed({store, from: args.from, revision: args.revision})
+      const page = yield* sourced(store, args.from, target)
+      const held = yield* pictures.where
+      return {
+        output: QueryOutputSchema.parse({
+          results: opensItsBytes({from: args.from, held, rows: page.results}),
+          total: page.total,
+          next: page.next,
+          swept: taken,
+          reclaimed,
+        }),
+      }
+    }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure), Effect.withSpan('design.query')),
+})

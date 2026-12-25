@@ -1,0 +1,19 @@
+import {readFile, readdir} from 'node:fs/promises'
+import {describe, expect, it} from 'vitest'
+import {HINT_KINDS, type Hint} from '../../src/hints/hint.js'
+
+describe('a hint kind nothing emits', () => {
+  it('is named on the list of kinds not emitted yet, with a reason, and the list names no kind that is emitted', async () => {
+    const notEmittedYet: Partial<Record<Hint['kind'], string>> = {}
+    const directory = new URL('../../src/', import.meta.url)
+    const entries = await readdir(directory, {recursive: true})
+    const files = entries.filter((entry) => entry.endsWith('.ts') || entry.endsWith('.tsx'))
+    const sources = await Promise.all(files.map((file) => readFile(new URL(file, directory), 'utf8')))
+    const source = sources.join('\n')
+    const emitted = (kind: Hint['kind']) => new RegExp(String.raw`kind:\s*['"]${kind}['"]`).test(source)
+    const silent = HINT_KINDS.filter((kind) => !emitted(kind))
+
+    expect(silent.toSorted()).toEqual(Object.keys(notEmittedYet).toSorted())
+    expect(Object.values(notEmittedYet).filter((why) => why.trim().length === 0)).toEqual([])
+  })
+})

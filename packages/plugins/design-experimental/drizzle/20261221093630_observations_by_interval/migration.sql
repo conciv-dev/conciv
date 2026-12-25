@@ -1,0 +1,21 @@
+CREATE TABLE `observations` (
+	`object_id` text NOT NULL,
+	`revision` text NOT NULL,
+	`observation` text NOT NULL,
+	`width` integer NOT NULL,
+	`width_from` integer NOT NULL,
+	`width_to` integer NOT NULL,
+	`parent_key` text,
+	`name` text,
+	`box_x` real,
+	`box_y` real,
+	`box_w` real,
+	`box_h` real,
+	`text` text,
+	`fingerprint` text,
+	`unit_key` text,
+	`facts` text,
+	`at` integer NOT NULL,
+	CONSTRAINT `observations_pk` PRIMARY KEY(`object_id`, `revision`, `observation`),
+	CONSTRAINT `fk_observations_object_id_objects_object_id_fk` FOREIGN KEY (`object_id`) REFERENCES `objects`(`object_id`)
+);

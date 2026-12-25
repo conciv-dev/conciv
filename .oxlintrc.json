@@ -620,6 +620,8 @@
         "packages/preact/**",
         "packages/brand-react/**",
         "apps/examples/tanstack-start/src/**",
+        "apps/examples/shadcn-start/src/**",
+        "apps/examples/design-playground/src/**",
         "apps/examples/nextjs-app/**"
       ],
       "rules": {

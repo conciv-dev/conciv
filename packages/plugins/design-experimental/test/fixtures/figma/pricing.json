@@ -1,0 +1,3633 @@
+{
+  "nodes": {
+    "1:8": {
+      "document": {
+        "id": "1:8",
+        "name": "Pricing / 390",
+        "type": "FRAME",
+        "absoluteBoundingBox": {"x": 200, "y": 0, "width": 390, "height": 1907},
+        "fills": [{"type": "SOLID", "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+        "strokes": [],
+        "strokeWeight": 1,
+        "strokeAlign": "INSIDE",
+        "effects": [],
+        "layoutMode": "VERTICAL",
+        "layoutWrap": "NO_WRAP",
+        "itemSpacing": 48,
+        "paddingTop": 80,
+        "paddingRight": 24,
+        "paddingBottom": 80,
+        "paddingLeft": 24,
+        "layoutSizingHorizontal": "FIXED",
+        "layoutSizingVertical": "HUG",
+        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+        "children": [
+          {
+            "id": "1:9",
+            "name": "Header",
+            "type": "FRAME",
+            "absoluteBoundingBox": {"x": 224, "y": 80, "width": 342, "height": 132},
+            "fills": [],
+            "strokes": [],
+            "strokeWeight": 1,
+            "strokeAlign": "INSIDE",
+            "effects": [],
+            "layoutMode": "VERTICAL",
+            "layoutWrap": "NO_WRAP",
+            "itemSpacing": 16,
+            "counterAxisAlignItems": "CENTER",
+            "layoutSizingHorizontal": "FILL",
+            "layoutSizingVertical": "HUG",
+            "layoutGrow": 0,
+            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+            "children": [
+              {
+                "id": "1:10",
+                "name": "Badge / Pricing",
+                "type": "INSTANCE",
+                "absoluteBoundingBox": {"x": 367, "y": 80, "width": 56, "height": 20},
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                  }
+                ],
+                "strokes": [],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE",
+                "effects": [],
+                "layoutMode": "HORIZONTAL",
+                "layoutWrap": "NO_WRAP",
+                "paddingTop": 2,
+                "paddingRight": 8,
+                "paddingBottom": 2,
+                "paddingLeft": 8,
+                "layoutSizingHorizontal": "HUG",
+                "layoutSizingVertical": "HUG",
+                "layoutGrow": 0,
+                "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                "children": [
+                  {
+                    "id": "I1:10;1:3",
+                    "name": "Badge",
+                    "type": "TEXT",
+                    "absoluteBoundingBox": {"x": 375, "y": 82, "width": 40, "height": 16},
+                    "characters": "Pricing",
+                    "style": {
+                      "fontFamily": "Inter",
+                      "fontSize": 12,
+                      "fontWeight": 500,
+                      "lineHeightPx": 16,
+                      "lineHeightUnit": "PIXELS",
+                      "letterSpacing": 0
+                    },
+                    "fills": [
+                      {
+                        "type": "SOLID",
+                        "color": {"r": 0.14499999582767487, "g": 0.14499999582767487, "b": 0.14499999582767487, "a": 1}
+                      }
+                    ],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "OUTSIDE",
+                    "effects": [],
+                    "layoutSizingHorizontal": "HUG",
+                    "layoutSizingVertical": "HUG",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                  }
+                ]
+              },
+              {
+                "id": "1:12",
+                "name": "Headline",
+                "type": "TEXT",
+                "absoluteBoundingBox": {"x": 224, "y": 116, "width": 342, "height": 96},
+                "characters": "Pick the plan that fits your start-up",
+                "style": {
+                  "fontFamily": "Inter",
+                  "fontSize": 40,
+                  "fontWeight": 600,
+                  "lineHeightPx": 48,
+                  "lineHeightUnit": "PIXELS",
+                  "letterSpacing": -1
+                },
+                "fills": [
+                  {
+                    "type": "SOLID",
+                    "color": {"r": 0.14499999582767487, "g": 0.14499999582767487, "b": 0.14499999582767487, "a": 1}
+                  }
+                ],
+                "strokes": [],
+                "strokeWeight": 1,
+                "strokeAlign": "OUTSIDE",
+                "effects": [],
+                "layoutSizingHorizontal": "FILL",
+                "layoutSizingVertical": "HUG",
+                "layoutGrow": 0,
+                "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+              }
+            ]
+          },
+          {
+            "id": "1:13",
+            "name": "Plans",
+            "type": "FRAME",
+            "absoluteBoundingBox": {"x": 224, "y": 260, "width": 342, "height": 1567},
+            "fills": [],
+            "strokes": [],
+            "strokeWeight": 1,
+            "strokeAlign": "INSIDE",
+            "effects": [],
+            "layoutMode": "VERTICAL",
+            "layoutWrap": "NO_WRAP",
+            "itemSpacing": 24,
+            "layoutSizingHorizontal": "FILL",
+            "layoutSizingVertical": "HUG",
+            "layoutGrow": 0,
+            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+            "children": [
+              {
+                "id": "1:14",
+                "name": "Plan card / Starter",
+                "type": "FRAME",
+                "absoluteBoundingBox": {"x": 224, "y": 260, "width": 342, "height": 497},
+                "fills": [{"type": "SOLID", "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {"r": 0.921999990940094, "g": 0.921999990940094, "b": 0.921999990940094, "a": 1}
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE",
+                "effects": [],
+                "layoutMode": "VERTICAL",
+                "layoutWrap": "NO_WRAP",
+                "itemSpacing": 24,
+                "paddingTop": 24,
+                "paddingRight": 48,
+                "paddingBottom": 24,
+                "paddingLeft": 48,
+                "layoutSizingHorizontal": "FILL",
+                "layoutSizingVertical": "HUG",
+                "layoutGrow": 0,
+                "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                "children": [
+                  {
+                    "id": "1:15",
+                    "name": "Card header",
+                    "type": "FRAME",
+                    "absoluteBoundingBox": {"x": 273, "y": 285, "width": 244, "height": 94},
+                    "fills": [],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutMode": "VERTICAL",
+                    "layoutWrap": "NO_WRAP",
+                    "itemSpacing": 6,
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "HUG",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                    "children": [
+                      {
+                        "id": "1:16",
+                        "name": "Title row",
+                        "type": "FRAME",
+                        "absoluteBoundingBox": {"x": 273, "y": 285, "width": 244, "height": 48},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 16,
+                        "counterAxisAlignItems": "BASELINE",
+                        "primaryAxisAlignItems": "SPACE_BETWEEN",
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "1:17",
+                            "name": "Starter",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 273, "y": 303, "width": 67, "height": 28},
+                            "characters": "Starter",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 20,
+                              "fontWeight": 500,
+                              "lineHeightPx": 28,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          },
+                          {
+                            "id": "1:18",
+                            "name": "Price",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 390, "y": 285, "width": 127, "height": 48},
+                            "fills": [],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutMode": "HORIZONTAL",
+                            "layoutWrap": "NO_WRAP",
+                            "itemSpacing": 4,
+                            "counterAxisAlignItems": "BASELINE",
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "1:19",
+                                "name": "$29",
+                                "type": "TEXT",
+                                "absoluteBoundingBox": {"x": 390, "y": 285, "width": 75, "height": 48},
+                                "characters": "$29",
+                                "style": {
+                                  "fontFamily": "Inter",
+                                  "fontSize": 40,
+                                  "fontWeight": 600,
+                                  "lineHeightPx": 48,
+                                  "lineHeightUnit": "PIXELS",
+                                  "letterSpacing": -1
+                                },
+                                "fills": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokes": [],
+                                "strokeWeight": 1,
+                                "strokeAlign": "OUTSIDE",
+                                "effects": [],
+                                "layoutSizingHorizontal": "HUG",
+                                "layoutSizingVertical": "HUG",
+                                "layoutGrow": 0,
+                                "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                              },
+                              {
+                                "id": "1:20",
+                                "name": "/month",
+                                "type": "TEXT",
+                                "absoluteBoundingBox": {"x": 469, "y": 307, "width": 48, "height": 24},
+                                "characters": "/month",
+                                "style": {
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14,
+                                  "fontWeight": 400,
+                                  "lineHeightPx": 24,
+                                  "lineHeightUnit": "PIXELS",
+                                  "letterSpacing": 0
+                                },
+                                "fills": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.5559999942779541,
+                                      "g": 0.5559999942779541,
+                                      "b": 0.5559999942779541,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokes": [],
+                                "strokeWeight": 1,
+                                "strokeAlign": "OUTSIDE",
+                                "effects": [],
+                                "layoutSizingHorizontal": "HUG",
+                                "layoutSizingVertical": "HUG",
+                                "layoutGrow": 0,
+                                "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:21",
+                        "name": "Blurb",
+                        "type": "TEXT",
+                        "absoluteBoundingBox": {"x": 273, "y": 339, "width": 244, "height": 40},
+                        "characters": "One designer, one request at a time, for a team finding its shape.",
+                        "style": {
+                          "fontFamily": "Inter",
+                          "fontSize": 14,
+                          "fontWeight": 400,
+                          "lineHeightPx": 20,
+                          "lineHeightUnit": "PIXELS",
+                          "letterSpacing": 0
+                        },
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.5559999942779541, "g": 0.5559999942779541, "b": 0.5559999942779541, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "OUTSIDE",
+                        "effects": [],
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                      }
+                    ]
+                  },
+                  {
+                    "id": "1:22",
+                    "name": "Highlights",
+                    "type": "FRAME",
+                    "absoluteBoundingBox": {"x": 273, "y": 403, "width": 244, "height": 76},
+                    "fills": [],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutMode": "HORIZONTAL",
+                    "layoutWrap": "WRAP",
+                    "itemSpacing": 16,
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "HUG",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                    "children": [
+                      {
+                        "id": "1:23",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 273, "y": 403, "width": 68, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:23;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 281, "y": 405, "width": 52, "height": 16},
+                            "characters": "Brand kit",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:25",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 357, "y": 403, "width": 101, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:25;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 365, "y": 405, "width": 85, "height": 16},
+                            "characters": "Landing pages",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:27",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 273, "y": 431, "width": 95, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:27;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 281, "y": 433, "width": 79, "height": 16},
+                            "characters": "Email support",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:29",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 384, "y": 431, "width": 99, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:29;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 392, "y": 433, "width": 83, "height": 16},
+                            "characters": "Figma handoff",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:31",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 273, "y": 459, "width": 95, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:31;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 281, "y": 461, "width": 79, "height": 16},
+                            "characters": "Two revisions",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "1:33",
+                    "name": "Separator",
+                    "type": "RECTANGLE",
+                    "absoluteBoundingBox": {"x": 273, "y": 503, "width": 244, "height": 1},
+                    "fills": [
+                      {
+                        "type": "SOLID",
+                        "color": {"r": 0.921999990940094, "g": 0.921999990940094, "b": 0.921999990940094, "a": 1}
+                      }
+                    ],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "FIXED",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                  },
+                  {
+                    "id": "1:34",
+                    "name": "Features",
+                    "type": "FRAME",
+                    "absoluteBoundingBox": {"x": 273, "y": 528, "width": 244, "height": 132},
+                    "fills": [],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutMode": "VERTICAL",
+                    "layoutWrap": "NO_WRAP",
+                    "itemSpacing": 12,
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "HUG",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                    "children": [
+                      {
+                        "id": "1:35",
+                        "name": "Feature row",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 273, "y": 528, "width": 244, "height": 24},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 8,
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:35;1:5",
+                            "name": "icon/check",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 273, "y": 528, "width": 16, "height": 16},
+                            "fills": [{"type": "SOLID", "visible": false, "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "FIXED",
+                            "layoutSizingVertical": "FIXED",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "I1:35;1:6",
+                                "name": "Vector",
+                                "type": "VECTOR",
+                                "absoluteBoundingBox": {
+                                  "x": 275.6666564941406,
+                                  "y": 532,
+                                  "width": 10.666666984558105,
+                                  "height": 7.333333492279053
+                                },
+                                "fills": [],
+                                "strokes": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokeWeight": 1.3333333730697632,
+                                "strokeAlign": "CENTER",
+                                "effects": [],
+                                "constraints": {"horizontal": "SCALE", "vertical": "SCALE"}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "I1:35;1:7",
+                            "name": "Feature",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 297, "y": 528, "width": 105, "height": 24},
+                            "characters": "1 active request",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": 400,
+                              "lineHeightPx": 24,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:39",
+                        "name": "Feature row",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 273, "y": 564, "width": 244, "height": 24},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 8,
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:39;1:5",
+                            "name": "icon/check",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 273, "y": 564, "width": 16, "height": 16},
+                            "fills": [{"type": "SOLID", "visible": false, "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "FIXED",
+                            "layoutSizingVertical": "FIXED",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "I1:39;1:6",
+                                "name": "Vector",
+                                "type": "VECTOR",
+                                "absoluteBoundingBox": {
+                                  "x": 275.6666564941406,
+                                  "y": 568,
+                                  "width": 10.666666984558105,
+                                  "height": 7.333333492279053
+                                },
+                                "fills": [],
+                                "strokes": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokeWeight": 1.3333333730697632,
+                                "strokeAlign": "CENTER",
+                                "effects": [],
+                                "constraints": {"horizontal": "SCALE", "vertical": "SCALE"}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "I1:39;1:7",
+                            "name": "Feature",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 297, "y": 564, "width": 123, "height": 24},
+                            "characters": "Mid-level designer",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": 400,
+                              "lineHeightPx": 24,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:43",
+                        "name": "Feature row",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 273, "y": 600, "width": 244, "height": 24},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 8,
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:43;1:5",
+                            "name": "icon/check",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 273, "y": 600, "width": 16, "height": 16},
+                            "fills": [{"type": "SOLID", "visible": false, "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "FIXED",
+                            "layoutSizingVertical": "FIXED",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "I1:43;1:6",
+                                "name": "Vector",
+                                "type": "VECTOR",
+                                "absoluteBoundingBox": {
+                                  "x": 275.6666564941406,
+                                  "y": 604,
+                                  "width": 10.666666984558105,
+                                  "height": 7.333333492279053
+                                },
+                                "fills": [],
+                                "strokes": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokeWeight": 1.3333333730697632,
+                                "strokeAlign": "CENTER",
+                                "effects": [],
+                                "constraints": {"horizontal": "SCALE", "vertical": "SCALE"}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "I1:43;1:7",
+                            "name": "Feature",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 297, "y": 600, "width": 131, "height": 24},
+                            "characters": "48-hour turnaround",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": 400,
+                              "lineHeightPx": 24,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:47",
+                        "name": "Feature row",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 273, "y": 636, "width": 244, "height": 24},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 8,
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:47;1:5",
+                            "name": "icon/check",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 273, "y": 636, "width": 16, "height": 16},
+                            "fills": [{"type": "SOLID", "visible": false, "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "FIXED",
+                            "layoutSizingVertical": "FIXED",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "I1:47;1:6",
+                                "name": "Vector",
+                                "type": "VECTOR",
+                                "absoluteBoundingBox": {
+                                  "x": 275.6666564941406,
+                                  "y": 640,
+                                  "width": 10.666666984558105,
+                                  "height": 7.333333492279053
+                                },
+                                "fills": [],
+                                "strokes": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokeWeight": 1.3333333730697632,
+                                "strokeAlign": "CENTER",
+                                "effects": [],
+                                "constraints": {"horizontal": "SCALE", "vertical": "SCALE"}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "I1:47;1:7",
+                            "name": "Feature",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 297, "y": 636, "width": 117, "height": 24},
+                            "characters": "Monthly analytics",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": 400,
+                              "lineHeightPx": 24,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "1:51",
+                    "name": "Button / primary",
+                    "type": "FRAME",
+                    "absoluteBoundingBox": {"x": 273, "y": 684, "width": 244, "height": 48},
+                    "fills": [
+                      {
+                        "type": "SOLID",
+                        "color": {"r": 0.14499999582767487, "g": 0.14499999582767487, "b": 0.14499999582767487, "a": 1}
+                      }
+                    ],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutMode": "HORIZONTAL",
+                    "layoutWrap": "NO_WRAP",
+                    "counterAxisAlignItems": "CENTER",
+                    "primaryAxisAlignItems": "CENTER",
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "FIXED",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                    "children": [
+                      {
+                        "id": "1:52",
+                        "name": "Start with Starter",
+                        "type": "TEXT",
+                        "absoluteBoundingBox": {"x": 336.5, "y": 698, "width": 117, "height": 20},
+                        "characters": "Start with Starter",
+                        "style": {
+                          "fontFamily": "Inter",
+                          "fontSize": 14,
+                          "fontWeight": 500,
+                          "lineHeightPx": 20,
+                          "lineHeightUnit": "PIXELS",
+                          "letterSpacing": 0
+                        },
+                        "fills": [{"type": "SOLID", "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "OUTSIDE",
+                        "effects": [],
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "1:53",
+                "name": "Plan card / Growth",
+                "type": "FRAME",
+                "absoluteBoundingBox": {"x": 224, "y": 781, "width": 342, "height": 497},
+                "fills": [{"type": "SOLID", "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {"r": 0.921999990940094, "g": 0.921999990940094, "b": 0.921999990940094, "a": 1}
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE",
+                "effects": [],
+                "layoutMode": "VERTICAL",
+                "layoutWrap": "NO_WRAP",
+                "itemSpacing": 24,
+                "paddingTop": 24,
+                "paddingRight": 24,
+                "paddingBottom": 24,
+                "paddingLeft": 24,
+                "layoutSizingHorizontal": "FILL",
+                "layoutSizingVertical": "HUG",
+                "layoutGrow": 0,
+                "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                "children": [
+                  {
+                    "id": "1:54",
+                    "name": "Card header",
+                    "type": "FRAME",
+                    "absoluteBoundingBox": {"x": 249, "y": 806, "width": 292, "height": 94},
+                    "fills": [],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutMode": "VERTICAL",
+                    "layoutWrap": "NO_WRAP",
+                    "itemSpacing": 6,
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "HUG",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                    "children": [
+                      {
+                        "id": "1:55",
+                        "name": "Title row",
+                        "type": "FRAME",
+                        "absoluteBoundingBox": {"x": 249, "y": 806, "width": 292, "height": 48},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 16,
+                        "counterAxisAlignItems": "BASELINE",
+                        "primaryAxisAlignItems": "SPACE_BETWEEN",
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "1:56",
+                            "name": "Growth",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 249, "y": 824, "width": 71, "height": 28},
+                            "characters": "Growth",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 20,
+                              "fontWeight": 500,
+                              "lineHeightPx": 28,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          },
+                          {
+                            "id": "1:57",
+                            "name": "Price",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 416, "y": 806, "width": 125, "height": 48},
+                            "fills": [],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutMode": "HORIZONTAL",
+                            "layoutWrap": "NO_WRAP",
+                            "itemSpacing": 4,
+                            "counterAxisAlignItems": "BASELINE",
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "1:58",
+                                "name": "$79",
+                                "type": "TEXT",
+                                "absoluteBoundingBox": {"x": 416, "y": 806, "width": 73, "height": 48},
+                                "characters": "$79",
+                                "style": {
+                                  "fontFamily": "Inter",
+                                  "fontSize": 40,
+                                  "fontWeight": 600,
+                                  "lineHeightPx": 48,
+                                  "lineHeightUnit": "PIXELS",
+                                  "letterSpacing": -1
+                                },
+                                "fills": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokes": [],
+                                "strokeWeight": 1,
+                                "strokeAlign": "OUTSIDE",
+                                "effects": [],
+                                "layoutSizingHorizontal": "HUG",
+                                "layoutSizingVertical": "HUG",
+                                "layoutGrow": 0,
+                                "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                              },
+                              {
+                                "id": "1:59",
+                                "name": "/month",
+                                "type": "TEXT",
+                                "absoluteBoundingBox": {"x": 493, "y": 828, "width": 48, "height": 24},
+                                "characters": "/month",
+                                "style": {
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14,
+                                  "fontWeight": 400,
+                                  "lineHeightPx": 24,
+                                  "lineHeightUnit": "PIXELS",
+                                  "letterSpacing": 0
+                                },
+                                "fills": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.5559999942779541,
+                                      "g": 0.5559999942779541,
+                                      "b": 0.5559999942779541,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokes": [],
+                                "strokeWeight": 1,
+                                "strokeAlign": "OUTSIDE",
+                                "effects": [],
+                                "layoutSizingHorizontal": "HUG",
+                                "layoutSizingVertical": "HUG",
+                                "layoutGrow": 0,
+                                "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:60",
+                        "name": "Blurb",
+                        "type": "TEXT",
+                        "absoluteBoundingBox": {"x": 249, "y": 860, "width": 292, "height": 40},
+                        "characters": "Two parallel requests and a senior eye on everything that ships.",
+                        "style": {
+                          "fontFamily": "Inter",
+                          "fontSize": 14,
+                          "fontWeight": 400,
+                          "lineHeightPx": 20,
+                          "lineHeightUnit": "PIXELS",
+                          "letterSpacing": 0
+                        },
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.5559999942779541, "g": 0.5559999942779541, "b": 0.5559999942779541, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "OUTSIDE",
+                        "effects": [],
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                      }
+                    ]
+                  },
+                  {
+                    "id": "1:61",
+                    "name": "Highlights",
+                    "type": "FRAME",
+                    "absoluteBoundingBox": {"x": 249, "y": 924, "width": 292, "height": 76},
+                    "fills": [],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutMode": "HORIZONTAL",
+                    "layoutWrap": "WRAP",
+                    "itemSpacing": 16,
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "HUG",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                    "children": [
+                      {
+                        "id": "1:62",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 924, "width": 68, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:62;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 257, "y": 926, "width": 52, "height": 16},
+                            "characters": "Brand kit",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:64",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 333, "y": 924, "width": 101, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:64;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 341, "y": 926, "width": 85, "height": 16},
+                            "characters": "Landing pages",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:66",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 952, "width": 101, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:66;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 257, "y": 954, "width": 85, "height": 16},
+                            "characters": "Design system",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:68",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 366, "y": 952, "width": 56, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:68;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 374, "y": 954, "width": 40, "height": 16},
+                            "characters": "Motion",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:70",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 438, "y": 952, "width": 73, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:70;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 446, "y": 954, "width": 57, "height": 16},
+                            "characters": "SEO audit",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:72",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 980, "width": 96, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:72;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 257, "y": 982, "width": 80, "height": 16},
+                            "characters": "Slack channel",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:74",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 361, "y": 980, "width": 125, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:74;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 369, "y": 982, "width": 109, "height": 16},
+                            "characters": "Unlimited revisions",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "1:76",
+                    "name": "Separator",
+                    "type": "RECTANGLE",
+                    "absoluteBoundingBox": {"x": 249, "y": 1024, "width": 292, "height": 1},
+                    "fills": [
+                      {
+                        "type": "SOLID",
+                        "color": {"r": 0.921999990940094, "g": 0.921999990940094, "b": 0.921999990940094, "a": 1}
+                      }
+                    ],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "FIXED",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                  },
+                  {
+                    "id": "1:77",
+                    "name": "Features",
+                    "type": "FRAME",
+                    "absoluteBoundingBox": {"x": 249, "y": 1049, "width": 292, "height": 132},
+                    "fills": [],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutMode": "VERTICAL",
+                    "layoutWrap": "NO_WRAP",
+                    "itemSpacing": 12,
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "HUG",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                    "children": [
+                      {
+                        "id": "1:78",
+                        "name": "Feature row",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 1049, "width": 292, "height": 24},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 8,
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:78;1:5",
+                            "name": "icon/check",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 249, "y": 1049, "width": 16, "height": 16},
+                            "fills": [{"type": "SOLID", "visible": false, "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "FIXED",
+                            "layoutSizingVertical": "FIXED",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "I1:78;1:6",
+                                "name": "Vector",
+                                "type": "VECTOR",
+                                "absoluteBoundingBox": {
+                                  "x": 251.6666717529297,
+                                  "y": 1053,
+                                  "width": 10.666666984558105,
+                                  "height": 7.333333492279053
+                                },
+                                "fills": [],
+                                "strokes": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokeWeight": 1.3333333730697632,
+                                "strokeAlign": "CENTER",
+                                "effects": [],
+                                "constraints": {"horizontal": "SCALE", "vertical": "SCALE"}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "I1:78;1:7",
+                            "name": "Feature",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 273, "y": 1049, "width": 114, "height": 24},
+                            "characters": "2 active requests",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": 400,
+                              "lineHeightPx": 24,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:82",
+                        "name": "Feature row",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 1085, "width": 292, "height": 24},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 8,
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:82;1:5",
+                            "name": "icon/check",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 249, "y": 1085, "width": 16, "height": 16},
+                            "fills": [{"type": "SOLID", "visible": false, "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "FIXED",
+                            "layoutSizingVertical": "FIXED",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "I1:82;1:6",
+                                "name": "Vector",
+                                "type": "VECTOR",
+                                "absoluteBoundingBox": {
+                                  "x": 251.6666717529297,
+                                  "y": 1089,
+                                  "width": 10.666666984558105,
+                                  "height": 7.333333492279053
+                                },
+                                "fills": [],
+                                "strokes": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokeWeight": 1.3333333730697632,
+                                "strokeAlign": "CENTER",
+                                "effects": [],
+                                "constraints": {"horizontal": "SCALE", "vertical": "SCALE"}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "I1:82;1:7",
+                            "name": "Feature",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 273, "y": 1085, "width": 104, "height": 24},
+                            "characters": "Senior designer",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": 400,
+                              "lineHeightPx": 24,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:86",
+                        "name": "Feature row",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 1121, "width": 292, "height": 24},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 8,
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:86;1:5",
+                            "name": "icon/check",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 249, "y": 1121, "width": 16, "height": 16},
+                            "fills": [{"type": "SOLID", "visible": false, "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "FIXED",
+                            "layoutSizingVertical": "FIXED",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "I1:86;1:6",
+                                "name": "Vector",
+                                "type": "VECTOR",
+                                "absoluteBoundingBox": {
+                                  "x": 251.6666717529297,
+                                  "y": 1125,
+                                  "width": 10.666666984558105,
+                                  "height": 7.333333492279053
+                                },
+                                "fills": [],
+                                "strokes": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokeWeight": 1.3333333730697632,
+                                "strokeAlign": "CENTER",
+                                "effects": [],
+                                "constraints": {"horizontal": "SCALE", "vertical": "SCALE"}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "I1:86;1:7",
+                            "name": "Feature",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 273, "y": 1121, "width": 131, "height": 24},
+                            "characters": "24-hour turnaround",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": 400,
+                              "lineHeightPx": 24,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:90",
+                        "name": "Feature row",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 1157, "width": 292, "height": 24},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 8,
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:90;1:5",
+                            "name": "icon/check",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 249, "y": 1157, "width": 16, "height": 16},
+                            "fills": [{"type": "SOLID", "visible": false, "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "FIXED",
+                            "layoutSizingVertical": "FIXED",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "I1:90;1:6",
+                                "name": "Vector",
+                                "type": "VECTOR",
+                                "absoluteBoundingBox": {
+                                  "x": 251.6666717529297,
+                                  "y": 1161,
+                                  "width": 10.666666984558105,
+                                  "height": 7.333333492279053
+                                },
+                                "fills": [],
+                                "strokes": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokeWeight": 1.3333333730697632,
+                                "strokeAlign": "CENTER",
+                                "effects": [],
+                                "constraints": {"horizontal": "SCALE", "vertical": "SCALE"}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "I1:90;1:7",
+                            "name": "Feature",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 273, "y": 1157, "width": 111, "height": 24},
+                            "characters": "Weekly analytics",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": 400,
+                              "lineHeightPx": 24,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "1:94",
+                    "name": "Button / primary",
+                    "type": "FRAME",
+                    "absoluteBoundingBox": {"x": 249, "y": 1205, "width": 292, "height": 48},
+                    "fills": [
+                      {
+                        "type": "SOLID",
+                        "color": {"r": 0.14499999582767487, "g": 0.14499999582767487, "b": 0.14499999582767487, "a": 1}
+                      }
+                    ],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutMode": "HORIZONTAL",
+                    "layoutWrap": "NO_WRAP",
+                    "counterAxisAlignItems": "CENTER",
+                    "primaryAxisAlignItems": "CENTER",
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "FIXED",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                    "children": [
+                      {
+                        "id": "1:95",
+                        "name": "Start with Growth",
+                        "type": "TEXT",
+                        "absoluteBoundingBox": {"x": 335.5, "y": 1219, "width": 119, "height": 20},
+                        "characters": "Start with Growth",
+                        "style": {
+                          "fontFamily": "Inter",
+                          "fontSize": 14,
+                          "fontWeight": 500,
+                          "lineHeightPx": 20,
+                          "lineHeightUnit": "PIXELS",
+                          "letterSpacing": 0
+                        },
+                        "fills": [{"type": "SOLID", "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "OUTSIDE",
+                        "effects": [],
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "1:96",
+                "name": "Plan card / Scale",
+                "type": "FRAME",
+                "absoluteBoundingBox": {"x": 224, "y": 1302, "width": 342, "height": 525},
+                "fills": [{"type": "SOLID", "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                "strokes": [
+                  {
+                    "type": "SOLID",
+                    "color": {"r": 0.921999990940094, "g": 0.921999990940094, "b": 0.921999990940094, "a": 1}
+                  }
+                ],
+                "strokeWeight": 1,
+                "strokeAlign": "INSIDE",
+                "effects": [],
+                "layoutMode": "VERTICAL",
+                "layoutWrap": "NO_WRAP",
+                "itemSpacing": 24,
+                "paddingTop": 24,
+                "paddingRight": 24,
+                "paddingBottom": 24,
+                "paddingLeft": 24,
+                "layoutSizingHorizontal": "FILL",
+                "layoutSizingVertical": "HUG",
+                "layoutGrow": 0,
+                "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                "children": [
+                  {
+                    "id": "1:97",
+                    "name": "Card header",
+                    "type": "FRAME",
+                    "absoluteBoundingBox": {"x": 249, "y": 1327, "width": 292, "height": 94},
+                    "fills": [],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutMode": "VERTICAL",
+                    "layoutWrap": "NO_WRAP",
+                    "itemSpacing": 6,
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "HUG",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                    "children": [
+                      {
+                        "id": "1:98",
+                        "name": "Title row",
+                        "type": "FRAME",
+                        "absoluteBoundingBox": {"x": 249, "y": 1327, "width": 292, "height": 48},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 16,
+                        "counterAxisAlignItems": "BASELINE",
+                        "primaryAxisAlignItems": "SPACE_BETWEEN",
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "1:99",
+                            "name": "Scale",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 249, "y": 1345, "width": 53, "height": 28},
+                            "characters": "Scale",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 20,
+                              "fontWeight": 500,
+                              "lineHeightPx": 28,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          },
+                          {
+                            "id": "1:100",
+                            "name": "Price",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 394, "y": 1327, "width": 147, "height": 48},
+                            "fills": [],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutMode": "HORIZONTAL",
+                            "layoutWrap": "NO_WRAP",
+                            "itemSpacing": 4,
+                            "counterAxisAlignItems": "BASELINE",
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "1:101",
+                                "name": "$149",
+                                "type": "TEXT",
+                                "absoluteBoundingBox": {"x": 394, "y": 1327, "width": 95, "height": 48},
+                                "characters": "$149",
+                                "style": {
+                                  "fontFamily": "Inter",
+                                  "fontSize": 40,
+                                  "fontWeight": 600,
+                                  "lineHeightPx": 48,
+                                  "lineHeightUnit": "PIXELS",
+                                  "letterSpacing": -1
+                                },
+                                "fills": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokes": [],
+                                "strokeWeight": 1,
+                                "strokeAlign": "OUTSIDE",
+                                "effects": [],
+                                "layoutSizingHorizontal": "HUG",
+                                "layoutSizingVertical": "HUG",
+                                "layoutGrow": 0,
+                                "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                              },
+                              {
+                                "id": "1:102",
+                                "name": "/month",
+                                "type": "TEXT",
+                                "absoluteBoundingBox": {"x": 493, "y": 1349, "width": 48, "height": 24},
+                                "characters": "/month",
+                                "style": {
+                                  "fontFamily": "Inter",
+                                  "fontSize": 14,
+                                  "fontWeight": 400,
+                                  "lineHeightPx": 24,
+                                  "lineHeightUnit": "PIXELS",
+                                  "letterSpacing": 0
+                                },
+                                "fills": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.5559999942779541,
+                                      "g": 0.5559999942779541,
+                                      "b": 0.5559999942779541,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokes": [],
+                                "strokeWeight": 1,
+                                "strokeAlign": "OUTSIDE",
+                                "effects": [],
+                                "layoutSizingHorizontal": "HUG",
+                                "layoutSizingVertical": "HUG",
+                                "layoutGrow": 0,
+                                "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:103",
+                        "name": "Blurb",
+                        "type": "TEXT",
+                        "absoluteBoundingBox": {"x": 249, "y": 1381, "width": 292, "height": 40},
+                        "characters": "A standing design team for companies shipping every week.",
+                        "style": {
+                          "fontFamily": "Inter",
+                          "fontSize": 14,
+                          "fontWeight": 400,
+                          "lineHeightPx": 20,
+                          "lineHeightUnit": "PIXELS",
+                          "letterSpacing": 0
+                        },
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.5559999942779541, "g": 0.5559999942779541, "b": 0.5559999942779541, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "OUTSIDE",
+                        "effects": [],
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                      }
+                    ]
+                  },
+                  {
+                    "id": "1:104",
+                    "name": "Highlights",
+                    "type": "FRAME",
+                    "absoluteBoundingBox": {"x": 249, "y": 1445, "width": 292, "height": 104},
+                    "fills": [],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutMode": "HORIZONTAL",
+                    "layoutWrap": "WRAP",
+                    "itemSpacing": 16,
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "HUG",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                    "children": [
+                      {
+                        "id": "1:105",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 1445, "width": 68, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:105;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 257, "y": 1447, "width": 52, "height": 16},
+                            "characters": "Brand kit",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:107",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 333, "y": 1445, "width": 101, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:107;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 341, "y": 1447, "width": 85, "height": 16},
+                            "characters": "Landing pages",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:109",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 1473, "width": 101, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:109;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 257, "y": 1475, "width": 85, "height": 16},
+                            "characters": "Design system",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:111",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 366, "y": 1473, "width": 56, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:111;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 374, "y": 1475, "width": 40, "height": 16},
+                            "characters": "Motion",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:113",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 438, "y": 1473, "width": 73, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:113;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 446, "y": 1475, "width": 57, "height": 16},
+                            "characters": "SEO audit",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:115",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 1501, "width": 96, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:115;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 257, "y": 1503, "width": 80, "height": 16},
+                            "characters": "Slack channel",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:117",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 361, "y": 1501, "width": 77, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:117;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 369, "y": 1503, "width": 61, "height": 16},
+                            "characters": "Illustration",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:119",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 1529, "width": 99, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:119;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 257, "y": 1531, "width": 83, "height": 16},
+                            "characters": "Research calls",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:121",
+                        "name": "Badge",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 364, "y": 1529, "width": 124, "height": 20},
+                        "fills": [
+                          {
+                            "type": "SOLID",
+                            "color": {"r": 0.9700000286102295, "g": 0.9700000286102295, "b": 0.9700000286102295, "a": 1}
+                          }
+                        ],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "paddingTop": 2,
+                        "paddingRight": 8,
+                        "paddingBottom": 2,
+                        "paddingLeft": 8,
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:121;1:3",
+                            "name": "Badge",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 372, "y": 1531, "width": 108, "height": 16},
+                            "characters": "Quarterly roadmap",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 12,
+                              "fontWeight": 500,
+                              "lineHeightPx": 16,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "1:123",
+                    "name": "Separator",
+                    "type": "RECTANGLE",
+                    "absoluteBoundingBox": {"x": 249, "y": 1573, "width": 292, "height": 1},
+                    "fills": [
+                      {
+                        "type": "SOLID",
+                        "color": {"r": 0.921999990940094, "g": 0.921999990940094, "b": 0.921999990940094, "a": 1}
+                      }
+                    ],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "FIXED",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                  },
+                  {
+                    "id": "1:124",
+                    "name": "Features",
+                    "type": "FRAME",
+                    "absoluteBoundingBox": {"x": 249, "y": 1598, "width": 292, "height": 132},
+                    "fills": [],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutMode": "VERTICAL",
+                    "layoutWrap": "NO_WRAP",
+                    "itemSpacing": 12,
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "HUG",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                    "children": [
+                      {
+                        "id": "1:125",
+                        "name": "Feature row",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 1598, "width": 292, "height": 24},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 8,
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:125;1:5",
+                            "name": "icon/check",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 249, "y": 1598, "width": 16, "height": 16},
+                            "fills": [{"type": "SOLID", "visible": false, "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "FIXED",
+                            "layoutSizingVertical": "FIXED",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "I1:125;1:6",
+                                "name": "Vector",
+                                "type": "VECTOR",
+                                "absoluteBoundingBox": {
+                                  "x": 251.6666717529297,
+                                  "y": 1602,
+                                  "width": 10.666666984558105,
+                                  "height": 7.333333492279053
+                                },
+                                "fills": [],
+                                "strokes": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokeWeight": 1.3333333730697632,
+                                "strokeAlign": "CENTER",
+                                "effects": [],
+                                "constraints": {"horizontal": "SCALE", "vertical": "SCALE"}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "I1:125;1:7",
+                            "name": "Feature",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 273, "y": 1598, "width": 115, "height": 24},
+                            "characters": "4 active requests",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": 400,
+                              "lineHeightPx": 24,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:129",
+                        "name": "Feature row",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 1634, "width": 292, "height": 24},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 8,
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:129;1:5",
+                            "name": "icon/check",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 249, "y": 1634, "width": 16, "height": 16},
+                            "fills": [{"type": "SOLID", "visible": false, "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "FIXED",
+                            "layoutSizingVertical": "FIXED",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "I1:129;1:6",
+                                "name": "Vector",
+                                "type": "VECTOR",
+                                "absoluteBoundingBox": {
+                                  "x": 251.6666717529297,
+                                  "y": 1638,
+                                  "width": 10.666666984558105,
+                                  "height": 7.333333492279053
+                                },
+                                "fills": [],
+                                "strokes": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokeWeight": 1.3333333730697632,
+                                "strokeAlign": "CENTER",
+                                "effects": [],
+                                "constraints": {"horizontal": "SCALE", "vertical": "SCALE"}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "I1:129;1:7",
+                            "name": "Feature",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 273, "y": 1634, "width": 78, "height": 24},
+                            "characters": "Design lead",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": 400,
+                              "lineHeightPx": 24,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:133",
+                        "name": "Feature row",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 1670, "width": 292, "height": 24},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 8,
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:133;1:5",
+                            "name": "icon/check",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 249, "y": 1670, "width": 16, "height": 16},
+                            "fills": [{"type": "SOLID", "visible": false, "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "FIXED",
+                            "layoutSizingVertical": "FIXED",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "I1:133;1:6",
+                                "name": "Vector",
+                                "type": "VECTOR",
+                                "absoluteBoundingBox": {
+                                  "x": 251.6666717529297,
+                                  "y": 1674,
+                                  "width": 10.666666984558105,
+                                  "height": 7.333333492279053
+                                },
+                                "fills": [],
+                                "strokes": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokeWeight": 1.3333333730697632,
+                                "strokeAlign": "CENTER",
+                                "effects": [],
+                                "constraints": {"horizontal": "SCALE", "vertical": "SCALE"}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "I1:133;1:7",
+                            "name": "Feature",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 273, "y": 1670, "width": 145, "height": 24},
+                            "characters": "Same-day turnaround",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": 400,
+                              "lineHeightPx": 24,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      },
+                      {
+                        "id": "1:137",
+                        "name": "Feature row",
+                        "type": "INSTANCE",
+                        "absoluteBoundingBox": {"x": 249, "y": 1706, "width": 292, "height": 24},
+                        "fills": [],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "INSIDE",
+                        "effects": [],
+                        "layoutMode": "HORIZONTAL",
+                        "layoutWrap": "NO_WRAP",
+                        "itemSpacing": 8,
+                        "layoutSizingHorizontal": "FILL",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                        "children": [
+                          {
+                            "id": "I1:137;1:5",
+                            "name": "icon/check",
+                            "type": "FRAME",
+                            "absoluteBoundingBox": {"x": 249, "y": 1706, "width": 16, "height": 16},
+                            "fills": [{"type": "SOLID", "visible": false, "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "INSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "FIXED",
+                            "layoutSizingVertical": "FIXED",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                            "children": [
+                              {
+                                "id": "I1:137;1:6",
+                                "name": "Vector",
+                                "type": "VECTOR",
+                                "absoluteBoundingBox": {
+                                  "x": 251.6666717529297,
+                                  "y": 1710,
+                                  "width": 10.666666984558105,
+                                  "height": 7.333333492279053
+                                },
+                                "fills": [],
+                                "strokes": [
+                                  {
+                                    "type": "SOLID",
+                                    "color": {
+                                      "r": 0.14499999582767487,
+                                      "g": 0.14499999582767487,
+                                      "b": 0.14499999582767487,
+                                      "a": 1
+                                    }
+                                  }
+                                ],
+                                "strokeWeight": 1.3333333730697632,
+                                "strokeAlign": "CENTER",
+                                "effects": [],
+                                "constraints": {"horizontal": "SCALE", "vertical": "SCALE"}
+                              }
+                            ]
+                          },
+                          {
+                            "id": "I1:137;1:7",
+                            "name": "Feature",
+                            "type": "TEXT",
+                            "absoluteBoundingBox": {"x": 273, "y": 1706, "width": 102, "height": 24},
+                            "characters": "Live dashboard",
+                            "style": {
+                              "fontFamily": "Inter",
+                              "fontSize": 14,
+                              "fontWeight": 400,
+                              "lineHeightPx": 24,
+                              "lineHeightUnit": "PIXELS",
+                              "letterSpacing": 0
+                            },
+                            "fills": [
+                              {
+                                "type": "SOLID",
+                                "color": {
+                                  "r": 0.14499999582767487,
+                                  "g": 0.14499999582767487,
+                                  "b": 0.14499999582767487,
+                                  "a": 1
+                                }
+                              }
+                            ],
+                            "strokes": [],
+                            "strokeWeight": 1,
+                            "strokeAlign": "OUTSIDE",
+                            "effects": [],
+                            "layoutSizingHorizontal": "HUG",
+                            "layoutSizingVertical": "HUG",
+                            "layoutGrow": 0,
+                            "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "id": "1:141",
+                    "name": "Button / primary",
+                    "type": "FRAME",
+                    "absoluteBoundingBox": {"x": 249, "y": 1754, "width": 292, "height": 48},
+                    "fills": [
+                      {
+                        "type": "SOLID",
+                        "color": {"r": 0.14499999582767487, "g": 0.14499999582767487, "b": 0.14499999582767487, "a": 1}
+                      }
+                    ],
+                    "strokes": [],
+                    "strokeWeight": 1,
+                    "strokeAlign": "INSIDE",
+                    "effects": [],
+                    "layoutMode": "HORIZONTAL",
+                    "layoutWrap": "NO_WRAP",
+                    "counterAxisAlignItems": "CENTER",
+                    "primaryAxisAlignItems": "CENTER",
+                    "layoutSizingHorizontal": "FILL",
+                    "layoutSizingVertical": "FIXED",
+                    "layoutGrow": 0,
+                    "constraints": {"horizontal": "LEFT", "vertical": "TOP"},
+                    "children": [
+                      {
+                        "id": "1:142",
+                        "name": "Start with Scale",
+                        "type": "TEXT",
+                        "absoluteBoundingBox": {"x": 341.5, "y": 1768, "width": 107, "height": 20},
+                        "characters": "Start with Scale",
+                        "style": {
+                          "fontFamily": "Inter",
+                          "fontSize": 14,
+                          "fontWeight": 500,
+                          "lineHeightPx": 20,
+                          "lineHeightUnit": "PIXELS",
+                          "letterSpacing": 0
+                        },
+                        "fills": [{"type": "SOLID", "color": {"r": 1, "g": 1, "b": 1, "a": 1}}],
+                        "strokes": [],
+                        "strokeWeight": 1,
+                        "strokeAlign": "OUTSIDE",
+                        "effects": [],
+                        "layoutSizingHorizontal": "HUG",
+                        "layoutSizingVertical": "HUG",
+                        "layoutGrow": 0,
+                        "constraints": {"horizontal": "LEFT", "vertical": "TOP"}
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
