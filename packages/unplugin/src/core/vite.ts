@@ -13,8 +13,8 @@ import type {ConcivConfig, ConcivSettingsInit} from '@conciv/types/config-types'
 import {installConcivBinShim} from './bin-shim.js'
 import {htmlTags, makeWidgetInject, type Middleware} from './widget-middleware.js'
 import {
+  PRELUDE_ROUTE,
   WIDGET_DOCK_ROUTE,
-  WIDGET_ROUTE,
   isWidgetModule,
   WIDGET_RESOLVED_IDS,
   loadWidgetModule,
@@ -557,7 +557,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       },
     },
     transformIndexHtml: {
-      order: 'pre',
+      order: 'post',
       async handler(_html, ctx) {
         const {resolveConfig} = await import('@conciv/backend-defaults/backend')
         const cfg = resolveConfig(options, ctx.server?.config.root ?? process.cwd())
@@ -565,7 +565,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
         if (!engine) return []
         return htmlTags(engine.port, {
           widget: widgetSettings(options.widget, docked),
-          entry: docked ? WIDGET_DOCK_ROUTE : WIDGET_ROUTE,
+          entry: docked ? WIDGET_DOCK_ROUTE : PRELUDE_ROUTE,
         })
       },
     },
