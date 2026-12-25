@@ -104,6 +104,7 @@ export type ThreadVirtualizer = {
 
 export function createThreadVirtualizer(config: ThreadVirtualizerConfig): ThreadVirtualizer {
   let ownership: ReaderOwnership = 'untouched'
+  let readerInputUnanswered = false
   let landedOffset: number | undefined
   let lastReaderTop = 0
   const [reader, setReader] = createStore<ReaderScroll>({travel: 0, direction: null, scrolling: false})
@@ -144,7 +145,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     liveAtEnd() || stillOnTheLanding(element) || (landedOffset === undefined && untrack(() => reader.travel) === 0)
 
   const landOnEnd = (): void => {
-    if (readerWentSomewhere() || ownership === 'gliding-to-end') return
+    if (readerInputUnanswered || readerWentSomewhere() || ownership === 'gliding-to-end') return
     const element = config.scrollElement()
     if (!element?.isConnected || config.count() === 0 || !pinsToEnd(element)) return
     pinToEnd(element)
@@ -205,6 +206,10 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     unlessHeld('touched')
     instance.cancelScroll()
     landedOffset = undefined
+    readerInputUnanswered = true
+    requestAnimationFrame(() => {
+      readerInputUnanswered = false
+    })
   }
 
   const readerInput = createReaderInput(config.scrollElement, {
