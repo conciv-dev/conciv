@@ -2,7 +2,7 @@ import {createMemo, onCleanup} from 'solid-js'
 import {render} from 'solid-js/web'
 import {createKeyed, Panel, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
 import type {FindingFacts} from '../model/row.js'
-import {readLiveRects, readPaintedBy} from './live-page.js'
+import {followLivePage, readPaintedBy} from './live-page.js'
 import {collapsedAbove, overlayDrawn, readRegistration, type Drawn} from './overlay-draw-machine.js'
 import {DesignOverlayLayer, type DrawTone, type LayerDeps} from './overlay-layer.js'
 import {DesignOverlayPanel, type PanelDeps} from './overlay-panel.js'
@@ -128,20 +128,8 @@ export const installOverlay = (ctx: Context): void => {
     () => {
       const layer = ctx.overlay()
       const dispose = render(() => <DesignOverlayLayer deps={layerDeps} />, layer.element)
-      let frame = 0
-      const settle = (): void => {
-        frame = 0
-        held.write({rects: readLiveRects(document.body), view: {w: window.innerWidth, h: window.innerHeight}})
-      }
-      const follow = (): void => {
-        if (frame === 0) frame = requestAnimationFrame(settle)
-      }
-      window.addEventListener('scroll', follow, {capture: true, passive: true})
-      window.addEventListener('resize', follow, {passive: true})
+      followLivePage({root: document.body, wrote: (reading) => held.write({rects: reading.rects, view: reading.view})})
       onCleanup(() => {
-        if (frame !== 0) cancelAnimationFrame(frame)
-        window.removeEventListener('scroll', follow, {capture: true})
-        window.removeEventListener('resize', follow)
         dispose()
         layer.dispose()
         held.write({hovered: null})
