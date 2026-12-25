@@ -348,6 +348,11 @@ patchedDependencies:
   # @conciv/client bundles the one solid-query + query-core copy the widget and every plugin import; a
   # host-resolved copy would be unpatched. Drop it once a solid-query release includes #11230.
   '@tanstack/solid-query@5.107.1': patches/@tanstack__solid-query@5.107.1.patch
+  # TanStack/form: the Solid adapter's createForm throws away what FormApi.mount() returns, so every form that
+  # mounts leaves three window listeners (form-devtools:request-form-state, -form-reset, -form-force-submit)
+  # holding the FormApi for the life of the page; the React adapter returns the same cleanup from its effect.
+  # Measured at three listeners a settings visit. Drop it once a solid-form release disposes the mount.
+  '@tanstack/solid-form@1.33.5': patches/@tanstack__solid-form@1.33.5.patch
   # react-grab 0.2.0 hit-tests a text-only element on its text line rects alone, so a pick inside a heading's
   # box but beside its text falls through to the parent (body for a top-level heading, so nothing is grabbed).
   # The patch counts a point on an element under the pointer as a hit. It only reaches users because

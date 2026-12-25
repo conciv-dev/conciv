@@ -1,0 +1,54 @@
+diff --git a/dist/cjs/createForm.cjs b/dist/cjs/createForm.cjs
+index c4f505d152f356f5d96a521322cb24f13dacff32..9d348790bd7c1240651c0a2aa9e513175cad7fca 100644
+--- a/dist/cjs/createForm.cjs
++++ b/dist/cjs/createForm.cjs
+@@ -23,7 +23,7 @@ function createForm(opts) {
+   extendedApi.useSelector = (selector) => solidStore.useSelector(api.store, selector);
+   extendedApi.useStore = extendedApi.useSelector;
+   extendedApi.Subscribe = (props) => formCore.functionalUpdate(props.children, solidStore.useSelector(api.store, props.selector));
+-  solidJs.onMount(api.mount);
++  solidJs.onMount(() => solidJs.onCleanup(api.mount()));
+   solidJs.createComputed(() => api.update(opts?.()));
+   return extendedApi;
+ }
+diff --git a/dist/esm/createForm.js b/dist/esm/createForm.js
+index 59e630cefc862b37ae3dba084587fb9810684a3f..d367b38148cc2eb8b8366131075a961ff1cffd8b 100644
+--- a/dist/esm/createForm.js
++++ b/dist/esm/createForm.js
+@@ -1,6 +1,6 @@
+ import { createComponent, mergeProps } from "solid-js/web";
+ import { FormApi, functionalUpdate } from "@tanstack/form-core";
+-import { createUniqueId, onMount, createComputed } from "solid-js";
++import { createUniqueId, onMount, onCleanup, createComputed } from "solid-js";
+ import { useSelector } from "@tanstack/solid-store";
+ import { Field } from "./createField.js";
+ import { FormGroup } from "./createFormGroup.js";
+@@ -21,7 +21,7 @@ function createForm(opts) {
+   extendedApi.useSelector = (selector) => useSelector(api.store, selector);
+   extendedApi.useStore = extendedApi.useSelector;
+   extendedApi.Subscribe = (props) => functionalUpdate(props.children, useSelector(api.store, props.selector));
+-  onMount(api.mount);
++  onMount(() => onCleanup(api.mount()));
+   createComputed(() => api.update(opts?.()));
+   return extendedApi;
+ }
+diff --git a/dist/source/createForm.jsx b/dist/source/createForm.jsx
+index 7fd8d962544af575c9ddb5d83684bdf54c40c946..ed0fe42ca0463417a77a0f4da73ddae6e15ef8f2 100644
+--- a/dist/source/createForm.jsx
++++ b/dist/source/createForm.jsx
+@@ -1,5 +1,5 @@
+ import { FormApi, functionalUpdate } from '@tanstack/form-core';
+-import { createComputed, createUniqueId, onMount } from 'solid-js';
++import { createComputed, createUniqueId, onCleanup, onMount } from 'solid-js';
+ import { useSelector } from '@tanstack/solid-store';
+ import { Field } from './createField';
+ import { FormGroup } from './createFormGroup';
+@@ -21,7 +21,7 @@ export function createForm(opts) {
+     /** @deprecated Use `form.useSelector` instead. */
+     extendedApi.useStore = extendedApi.useSelector;
+     extendedApi.Subscribe = (props) => functionalUpdate(props.children, useSelector(api.store, props.selector));
+-    onMount(api.mount);
++    onMount(() => onCleanup(api.mount()));
+     /**
+      * formApi.update should not have any side effects. Think of it like a `useRef`
+      * that we need to keep updated every render with the most up-to-date information.
