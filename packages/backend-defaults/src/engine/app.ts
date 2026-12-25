@@ -1,3 +1,4 @@
+import {attempt} from '@conciv/backend-app-api/util/attempt'
 import {randomUUID} from 'node:crypto'
 import {closeHomeDatabase, openHomeDatabase, type HomeDatabase} from '../core/database/home.js'
 import {access, readFile} from 'node:fs/promises'
@@ -42,7 +43,7 @@ import {
 } from '@conciv/types/chat-types'
 import {
   anonymousExternalRow,
-  currentRow,
+  rowById,
   ensureAgentRow,
   ensureRow,
   nativeIdFor,
@@ -318,7 +319,7 @@ async function availableHarnesses(
 function sessionPort(rows: RowScope, hooks: Pick<SessionPort, 'onRunStart' | 'onRunEnd' | 'publish'>): SessionPort {
   return {
     row: async (sessionId) => {
-      const row = await currentRow(rows, sessionId)
+      const row = await rows.run(rowById(rows, sessionId))
       return row === null
         ? null
         : {
@@ -335,7 +336,7 @@ function sessionPort(rows: RowScope, hooks: Pick<SessionPort, 'onRunStart' | 'on
       recordNativeId(rows, {sessionId, harnessKind: harnessId, nativeId}),
     recordUsage: (sessionId, usage) => recordSessionUsage(rows, sessionId, usage),
     recordContextTokens: async (sessionId, contextTokens) => {
-      const usage = (await currentRow(rows, sessionId))?.usage
+      const usage = (await rows.run(rowById(rows, sessionId)))?.usage
       if (usage) await recordSessionUsage(rows, sessionId, {...usage, contextTokens})
     },
     recordActivity: (sessionId, title, at) => recordActivity(rows, sessionId, title, at),
@@ -583,7 +584,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   )
   const harnesses = listings.map((listing) => listing.harness)
   const endListing = (listing: SavedModelsHarness) =>
-    Effect.promise(listing.settled).pipe(
+    attempt('finish listing models', listing.settled).pipe(
       Effect.timeoutOrElse({
         duration: opts.stopGraceMs ?? GROUP_EXIT_TIMEOUT_MS,
         orElse: () =>
@@ -667,7 +668,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     ids: opts.ids,
   }
   const harnessFor = async (sessionId: SessionId): Promise<HarnessAdapter> => {
-    const kind = (await currentRow(rows, sessionId))?.harnessKind
+    const kind = (await rows.run(rowById(rows, sessionId)))?.harnessKind
     return harnesses.find((adapter) => adapter.id === kind) ?? harness
   }
   const serverSessions: ServerSessions = {
@@ -883,7 +884,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
             ? FiberMap.run(
                 idleTriggers,
                 sessionId,
-                Effect.promise(() => plane.settled(sessionId)),
+                attempt('settle the session', () => plane.settled(sessionId)),
               )
             : Effect.void,
         ),
@@ -1059,7 +1060,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     {client, browserTabId}: {client: string | null; browserTabId: BrowserTabId | null},
     signal: AbortSignal,
   ): Promise<string | null> => {
-    const row = await currentRow(rows, scope.id)
+    const row = await rows.run(rowById(rows, scope.id))
     const deleted = (row?.deletedAt ?? null) !== null
     if (opts.cfg.hubAccess === 'open' && !deleted) return null
     if (row === null || deleted) return `session "${scope.id}" does not exist`
@@ -1110,7 +1111,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         ),
       ),
     sessionExists: async (sessionId) => {
-      const row = await currentRow(rows, sessionId)
+      const row = await rows.run(rowById(rows, sessionId))
       return row !== null && row.deletedAt === null
     },
     admitOutside,
@@ -1189,9 +1190,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const onStop = (scope: Scope.Closeable, step: {span: string; run: () => unknown}): Effect.Effect<void> =>
     Scope.addFinalizer(
       scope,
-      Effect.promise(async () => {
+      attempt(step.span, async () => {
         await inSpan(tracer, step.span, {}, async () => step.run())
-      }),
+      }).pipe(Effect.orDie),
     )
   const closeOnce = (
     scope: Scope.Closeable,

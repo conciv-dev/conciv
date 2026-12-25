@@ -1,3 +1,4 @@
+import {operationFailed} from '@conciv/backend-app-api/util/attempt'
 import {Effect, Result} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {and, desc, eq, getTableColumns, inArray, isNotNull, isNull, lt, max, or, sql} from 'drizzle-orm'
@@ -107,15 +108,17 @@ export function storedSessionRules(db: ConcivDb, id: SessionId) {
     .pipe(Effect.map((row) => (row === undefined ? null : decodeStoredRules(row.permissions))))
 }
 
-export async function rowById(store: RowStore, id: SessionId): Promise<SessionRecord | null> {
-  const rows = await store.run(store.db.select(sessionColumns).from(sessions).where(eq(sessions.id, id)))
-  return rows[0] ? sessionRecord(rows[0]) : null
-}
-
-export async function currentRow(store: RowStore, id: SessionId): Promise<SessionRecord | null> {
-  const row = await store.run(store.db.select(sessionColumns).from(sessions).where(eq(sessions.id, id)).get())
-  return row === undefined ? null : sessionRecord(row)
-}
+export const rowById = Effect.fn('core.sessions.rowById')(function* (store: RowStore, id: SessionId) {
+  const failed = operationFailed('read the session')
+  const row = yield* store.db
+    .select(sessionColumns)
+    .from(sessions)
+    .where(eq(sessions.id, id))
+    .get()
+    .pipe(Effect.mapError(failed))
+  if (row === undefined) return null
+  return yield* Effect.try({try: () => sessionRecord(row), catch: failed})
+})
 
 export async function rowByNativeRef(store: RowStore, ref: NativeSessionRef): Promise<SessionRecord | null> {
   const rows = await store.run(
@@ -197,7 +200,7 @@ async function claimNativeRow(scope: RowScope, claim: NativeClaim): Promise<Sess
 }
 
 export const nativeIdFor = async (store: RowStore, id: SessionId): Promise<HarnessSessionId | null> =>
-  (await rowById(store, id))?.harnessSessionId ?? null
+  (await store.run(rowById(store, id)))?.harnessSessionId ?? null
 
 type NativeRecording = {sessionId: SessionId; harnessKind: string; nativeId: HarnessSessionId}
 
@@ -402,17 +405,37 @@ export async function tombstoneRow(store: RowStore, id: SessionId): Promise<void
   )
 }
 
-export async function restoreRow(store: RowStore, id: SessionId): Promise<void> {
-  await store.run(store.db.update(sessions).set({deletedAt: null, updatedAt: Date.now()}).where(eq(sessions.id, id)))
-}
+export const restoreRow = Effect.fn('core.sessions.restoreRow')(function* (store: RowStore, id: SessionId) {
+  yield* store.db
+    .update(sessions)
+    .set({deletedAt: null, updatedAt: Date.now()})
+    .where(eq(sessions.id, id))
+    .pipe(Effect.mapError(operationFailed('restore the session')))
+})
 
-export async function setPermissions(store: RowStore, id: SessionId, rules: PermissionRule[]): Promise<void> {
-  await store.run(store.db.update(sessions).set({permissions: rules, updatedAt: Date.now()}).where(eq(sessions.id, id)))
-}
+export const setPermissions = Effect.fn('core.sessions.setPermissions')(function* (
+  store: RowStore,
+  id: SessionId,
+  rules: PermissionRule[],
+) {
+  yield* store.db
+    .update(sessions)
+    .set({permissions: rules, updatedAt: Date.now()})
+    .where(eq(sessions.id, id))
+    .pipe(Effect.mapError(operationFailed('save session permissions')))
+})
 
-export async function setMetadata(store: RowStore, id: SessionId, metadata: SessionMetadata): Promise<void> {
-  await store.run(store.db.update(sessions).set({metadata, updatedAt: Date.now()}).where(eq(sessions.id, id)))
-}
+export const setMetadata = Effect.fn('core.sessions.setMetadata')(function* (
+  store: RowStore,
+  id: SessionId,
+  metadata: SessionMetadata,
+) {
+  yield* store.db
+    .update(sessions)
+    .set({metadata, updatedAt: Date.now()})
+    .where(eq(sessions.id, id))
+    .pipe(Effect.mapError(operationFailed('save session metadata')))
+})
 
 export async function ensureAgentRow(scope: RowScope, ref: NativeSessionRef): Promise<SessionRecord> {
   const existing = await rowByNativeRef(scope, ref)
@@ -772,7 +795,7 @@ async function materializedRow(native: NativeSession, input: SessionListInput): 
     nativeId: native.meta.id,
   })
   if (opened === null) return null
-  const row = await rowById(input.store, opened.sessionId)
+  const row = await input.store.run(rowById(input.store, opened.sessionId))
   if (row === null) throw engineRuntimeErrors.LISTED_ROW_VANISHED({sessionId: opened.sessionId})
   return row
 }

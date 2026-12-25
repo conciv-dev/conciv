@@ -1,3 +1,4 @@
+import {attempt} from '@conciv/backend-app-api/util/attempt'
 import {join} from 'node:path'
 import {SqliteClient} from '@effect/sql-sqlite-node'
 import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
@@ -55,7 +56,7 @@ const migrateConcivDb = Effect.fn('db.migrations.migrate')(function* (db: Conciv
 export type OpenDbOptions = {busyTimeoutMs?: number}
 
 export const openDb = Effect.fn('db.conciv.open')(function* (stateRoot: string, options: OpenDbOptions = {}) {
-  const stateDir = yield* Effect.promise(() => createConcivStateDir(concivStateDir(stateRoot)))
+  const stateDir = yield* attempt('create the state directory', () => createConcivStateDir(concivStateDir(stateRoot)))
   const client = yield* Layer.build(SqliteClient.layer({filename: join(stateDir, 'conciv.db')}))
   const db = yield* makeConcivDb.pipe(Effect.provide(client))
   yield* whileMigrationLockHeld(join(stateDir, 'conciv.lock'), options.busyTimeoutMs, migrateConcivDb(db))

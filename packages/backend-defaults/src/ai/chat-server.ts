@@ -1,3 +1,4 @@
+import {attempt} from '@conciv/backend-app-api/util/attempt'
 import {z} from 'zod'
 import {
   chat,
@@ -556,7 +557,10 @@ function untilAborted<Value>(
   signal: AbortSignal,
   runtime: EngineRuntime,
 ): Promise<Value> {
-  return runtime.runUnit(action, Effect.promise(() => work).pipe(Effect.raceFirst(waitForAbort(signal))))
+  return runtime.runUnit(
+    action,
+    attempt('run the chat request', () => work).pipe(Effect.raceFirst(waitForAbort(signal))),
+  )
 }
 
 function silentCategories(logger: DebugConfig['logger']): DebugConfig {

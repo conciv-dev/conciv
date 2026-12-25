@@ -81,7 +81,7 @@ export async function readTabRows(
             Effect.catch(() => Effect.succeed([])),
           ),
         )
-  const project = await readProject(deps.project)
+  const project = await deps.pluginHost.runInCurrentUnit(readProject(deps.project))
   const place: Place = {project, address: await deps.address()}
   const server = listedServer(place, {pages: pages.length, unauthorized: unauthorized.length})
   const sessions = session === undefined ? [] : await sessionRow({deps, place, sessionId: session})

@@ -46,7 +46,7 @@ import {inSpan} from '../../../ai.js'
 import {causeFrom, engineErrors, harnessErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import {Log} from '@internal/log'
-import {attempt} from '../../lib/attempt.js'
+import {attempt} from '@conciv/backend-app-api/util/attempt'
 
 async function loadNativePage(
   chat: ChatContext,
@@ -141,7 +141,7 @@ async function listedPages(chat: ChatContext, page: HarnessListPage): Promise<Na
 type ListedHit = Omit<SessionHit, 'resume'>
 
 export async function rpcSessionMeta(chat: ChatContext, sessionId: SessionId): Promise<SessionMeta | null> {
-  const row = await rowById(chat.rows, sessionId)
+  const row = await chat.rows.run(rowById(chat.rows, sessionId))
   if (!row) return null
   const context = {store: chat.rows, running: await chat.plane.running()}
   return buildSessionMeta(context, {row, native: await loadNativeMeta(chat, row)})
@@ -265,7 +265,7 @@ const sameEffort = (effort: ReasoningEffort | null = null) =>
 
 async function ensuredRow(chat: ChatContext, sessionId: SessionId): Promise<SessionRecord | null> {
   await ensureRow(chat.rows, sessionId)
-  return rowById(chat.rows, sessionId)
+  return chat.rows.run(rowById(chat.rows, sessionId))
 }
 
 type SessionChoice = {sessionId: SessionId; model?: string; effort?: ReasoningEffort | null}
@@ -297,7 +297,7 @@ export function switchSessionChoice(
   choice: SessionChoice,
 ): Effect.Effect<'switched' | 'deleted' | 'unknownHarness' | 'unknown' | 'unsupported', EvlogError> {
   return Effect.gen(function* () {
-    const before = yield* attempt('read the session', () => rowById(chat.rows, choice.sessionId))
+    const before = yield* rowById(chat.rows, choice.sessionId)
     if (before !== null && before.deletedAt !== null) return 'deleted' as const
     const harness =
       before === null ? chat.defaultHarness : chat.harnesses.find((adapter) => adapter.id === before.harnessKind)
@@ -379,9 +379,10 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     preview: os.sessions.preview.handler(
       handlerGen(function* ({input, signal}) {
         const options = {limit: input.limit, before: input.before, signal}
-        const page = yield* attempt('load the transcript', async () =>
+        const row = 'sessionId' in input ? yield* rowById(scope, input.sessionId) : null
+        const page = yield* attempt('load the transcript', () =>
           'sessionId' in input
-            ? loadSavedPage(chat, await rowById(scope, input.sessionId), options)
+            ? loadSavedPage(chat, row, options)
             : loadTranscriptTail(chat, input.harness, input.nativeId, input.cwd ?? chat.cwd, options),
         )
         if (page === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
@@ -415,7 +416,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     restore: os.sessions.restore.handler(
       handlerGen(function* ({input}) {
-        yield* attempt('restore the session', () => restoreRow(scope, input.sessionId))
+        yield* restoreRow(scope, input.sessionId)
         return {sessionId: input.sessionId}
       }),
     ),
@@ -476,7 +477,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     compact: os.sessions.compact.handler(
       handlerGen(function* ({input}) {
-        const row = yield* attempt('read the session', () => rowById(scope, input.sessionId))
+        const row = yield* rowById(scope, input.sessionId)
         if (row === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
         if (row.deletedAt !== null) return yield* Effect.fail(deletedSessionError(input.sessionId))
         yield* attempt('compact the session', () => deps.runtime.forSession(input.sessionId).run.compact())

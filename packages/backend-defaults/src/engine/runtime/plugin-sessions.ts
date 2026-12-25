@@ -27,7 +27,7 @@ import {createChatSession, deleteSession, renameSession} from '../sessions/sessi
 import type {createSessionSearch} from '../sessions/session-search.js'
 import {rowById, setMetadata, setPermissions} from '../sessions/session-rows.js'
 import type {CoreRuntime} from './scope-types.js'
-import {attempt} from '../lib/attempt.js'
+import {attempt} from '@conciv/backend-app-api/util/attempt'
 
 type SessionKeyDeps = {
   chat: ChatContext
@@ -136,18 +136,18 @@ const createdModel = Effect.fn('core.sessions.chooseCreatedModel')(function* (
   return choice
 })
 
-async function describeCreated(
+const describeCreated = Effect.fn('core.sessions.describeCreated')(function* (
   renaming: Parameters<typeof renameSession>[0],
   sessionId: SessionId,
   input: CreateInput,
-): Promise<void> {
+) {
   const title = given(input.title)
   const metadata = given(input.metadata)
   const permissions = given(input.permissions)
-  if (title !== undefined) await renameSession(renaming, sessionId, title)
-  if (metadata !== undefined) await setMetadata(renaming.store, sessionId, metadataSchema.parse(metadata))
-  if (permissions !== undefined) await setPermissions(renaming.store, sessionId, permissionsSchema.parse(permissions))
-}
+  if (title !== undefined) yield* attempt('rename the session', () => renameSession(renaming, sessionId, title))
+  if (metadata !== undefined) yield* setMetadata(renaming.store, sessionId, metadataSchema.parse(metadata))
+  if (permissions !== undefined) yield* setPermissions(renaming.store, sessionId, permissionsSchema.parse(permissions))
+})
 
 const readCursor = (cursor: string) =>
   Effect.try({
@@ -161,7 +161,7 @@ const permissionsSchema = SessionRecordSchema.shape.permissions.unwrap().unwrap(
 export function provideSessions(started: () => SessionKeyDeps) {
   const found = Effect.fn('core.sessions.find')(function* (sessionId: SessionId, options?: GetOptions) {
     yield* Effect.annotateCurrentSpan({sessionId})
-    const row = yield* attempt('read the session', () => rowById(started().chat.rows, sessionId))
+    const row = yield* rowById(started().chat.rows, sessionId)
     if (row === null || (row.deletedAt !== null && options?.includeDeleted !== true))
       return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))
     return row
@@ -190,9 +190,9 @@ export function provideSessions(started: () => SessionKeyDeps) {
               ? listedSessionPage(chat, search, {cursor, limit})
               : searchedSessionPage(chat, search, {cursor, limit, term, everywhere: false}),
           )
-          const rows = yield* attempt('read the listed sessions', () =>
-            Promise.all(page.sessions.map((hit) => rowById(chat.rows, hit.id))),
-          )
+          const rows = yield* Effect.forEach(page.sessions, (hit) => rowById(chat.rows, hit.id), {
+            concurrency: 'unbounded',
+          })
           return {
             data: rows.filter((row) => row !== null).map((row) => sessionInfo(chat, row)),
             cursor: page.next === null ? {} : {next: JSON.stringify(page.next)},
@@ -201,10 +201,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
         create: Effect.fn('core.sessions.create')(function* (input) {
           const {chat, search, pluginHost} = started()
           const supplied = input.id
-          const recorded =
-            supplied === undefined
-              ? null
-              : yield* attempt('read the requested session', () => rowById(chat.rows, supplied))
+          const recorded = supplied === undefined ? null : yield* rowById(chat.rows, supplied)
           if (recorded !== null && recorded.deletedAt === null) return sessionInfo(chat, recorded)
           if (recorded !== null)
             return yield* Effect.fail(
@@ -214,9 +211,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
           yield* Effect.annotateCurrentSpan({sessionId})
           const choice = yield* createdModel(chat, input, sessionId)
           yield* attempt('create the session', () => createChatSession(chat.rows, sessionId))
-          yield* attempt('save the session details', () =>
-            describeCreated({store: chat.rows, search, pluginHost}, sessionId, input),
-          )
+          yield* describeCreated({store: chat.rows, search, pluginHost}, sessionId, input)
           if (choice !== null && !(yield* applyModelChoice(chat, sessionId, choice))) {
             return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))
           }
@@ -282,17 +277,13 @@ export function provideSessions(started: () => SessionKeyDeps) {
         setMetadata: (input) =>
           found(input.sessionId).pipe(
             Effect.andThen(() =>
-              attempt('save session metadata', () =>
-                setMetadata(started().chat.rows, input.sessionId, metadataSchema.parse(input.metadata)),
-              ),
+              setMetadata(started().chat.rows, input.sessionId, metadataSchema.parse(input.metadata)),
             ),
           ),
         setPermissions: (input) =>
           found(input.sessionId).pipe(
             Effect.andThen(() =>
-              attempt('save session permissions', () =>
-                setPermissions(started().chat.rows, input.sessionId, permissionsSchema.parse(input.permissions)),
-              ),
+              setPermissions(started().chat.rows, input.sessionId, permissionsSchema.parse(input.permissions)),
             ),
           ),
         compact: (input) =>

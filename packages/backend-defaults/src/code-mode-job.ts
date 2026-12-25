@@ -1,3 +1,5 @@
+import type {EvlogError} from 'evlog'
+import {attempt} from '@conciv/backend-app-api/util/attempt'
 import {
   Cause,
   Clock,
@@ -146,7 +148,7 @@ const storeStopped = (store: ProgramSave, at: number) => (live: LiveProgram) =>
         transitionCalls(row, {type: 'ended', status: 'cancelled', at}),
       ),
     ),
-    Effect.flatMap((row) => Effect.promise(() => store(live.sessionID, row))),
+    Effect.flatMap((row) => attempt('save the stopped program', () => store(live.sessionID, row))),
     Effect.catchCause((cause) => Log.warn('A Code Mode program could not store its row at engine stop', {cause})),
   )
 
@@ -241,7 +243,7 @@ export const waitSessionJobs = Effect.fn('CodeModeJob.waitSession')(function* (
   return waited.flat()
 })
 
-function exitEnd<Value>(exit: Exit.Exit<Value>, outcome: (value: Value) => CodeModeOutcome): ProgramEnd {
+function exitEnd<Value>(exit: Exit.Exit<Value, EvlogError>, outcome: (value: Value) => CodeModeOutcome): ProgramEnd {
   if (Exit.isSuccess(exit)) return outcome(exit.value).failed ? 'failed' : 'succeeded'
   return Cause.hasInterruptsOnly(exit.cause) ? 'cancelled' : 'failed'
 }
@@ -260,11 +262,11 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
     const jobs = yield* Job.Service
     const id = `cm_${ids.ascending()}`
     const sessionID = input.sessionID
-    const result = yield* Deferred.make<Value>()
+    const result = yield* Deferred.make<Value, EvlogError>()
     const program = yield* SubscriptionRef.make(startProgram(id, input.callId, input.caller.origin))
     const ended = yield* Deferred.make<void>()
     const saveRow = (row: CodeModeProgram) =>
-      Effect.promise(() => programs.save(sessionID, row)).pipe(
+      attempt('save the program', () => programs.save(sessionID, row)).pipe(
         Effect.uninterruptible,
         Effect.catchCause((cause) => Log.warn('a Code Mode script could not save its row', {programId: id, cause})),
       )
@@ -284,7 +286,7 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
         Cause.hasInterruptsOnly(cause) ? Effect.succeed(input.stopped()) : Effect.failCause(cause),
       ),
     )
-    const folded = (fold: Fiber.Fiber<void>, exit: Exit.Exit<Value>) =>
+    const folded = (fold: Fiber.Fiber<void>, exit: Exit.Exit<Value, EvlogError>) =>
       Clock.currentTimeMillis.pipe(
         Effect.flatMap((at) => Queue.offer(events, {type: 'ended', status: exitEnd(exit, input.outcome), at})),
         Effect.andThen(Queue.end(events)),
@@ -301,10 +303,10 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
       const controller = new AbortController()
       const running = input.run(controller.signal, programSink(events, clock))
       const stopping = Effect.sync(() => controller.abort()).pipe(
-        Effect.andThen(Effect.promise(() => running.then(noop, noop))),
+        Effect.andThen(attempt('wait for the program to stop', () => running.then(noop, noop))),
         Effect.timeoutOption(STOP_SETTLE),
       )
-      return yield* Effect.promise(() => running).pipe(
+      return yield* attempt('run the program', () => running).pipe(
         Effect.onInterrupt(() => stopping),
         Effect.interruptible,
         Effect.onExit((exit) => folded(fold, exit)),

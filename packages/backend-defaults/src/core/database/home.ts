@@ -26,7 +26,7 @@ const storedCredentials = (file: string) => Credential.layer.pipe(Layer.provide(
 
 export function credentialLayer(
   home: HomeDatabase,
-): Layer.Layer<Credential.Interface, never, Layer.Services<ReturnType<typeof storedCredentials>>> {
+): Layer.Layer<Credential.Interface, EvlogError, Layer.Services<ReturnType<typeof storedCredentials>>> {
   if (!home.ok) return Layer.succeed(Credential.Service, Credential.unavailable(home.error))
   return storedCredentials(join(home.prepared, 'home.db'))
 }

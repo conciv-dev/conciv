@@ -1,4 +1,7 @@
-import {readFile} from 'node:fs/promises'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {Effect, FileSystem} from 'effect'
+import {operationFailed} from '@conciv/backend-app-api/util/attempt'
+import {Log} from '@internal/log'
 import {dirname, join, resolve} from 'node:path'
 import {z} from 'zod'
 import type {Project} from '@conciv/protocol'
@@ -25,38 +28,48 @@ const GitdirSchema = z
   .startsWith(GITDIR)
   .transform((line) => line.slice(GITDIR.length))
 
-export async function readProject(deps: ProjectDeps): Promise<Project> {
-  const [name, branch] = await Promise.all([projectName(deps.root), gitBranch(deps.root)])
-  return {name, root: deps.root, branch, instructions: deps.instructions}
-}
+export const readProject = Effect.fn('core.project.read')(function* (deps: ProjectDeps) {
+  const [name, branch] = yield* Effect.all([projectName(deps.root), gitBranch(deps.root)], {concurrency: 'unbounded'})
+  return {name, root: deps.root, branch, instructions: deps.instructions} satisfies Project
+}, Effect.provide(NodeFileSystem.layer))
 
-async function readText(path: string): Promise<string | null> {
-  return readFile(path, 'utf8').catch((error: unknown) => {
-    if (AbsentFileSchema.safeParse(error).success) return null
-    throw error
-  })
-}
+const readText = Effect.fn('core.project.readText')(function* (path: string) {
+  const fs = yield* FileSystem.FileSystem
+  return yield* fs.readFileString(path).pipe(
+    Effect.catchIf(
+      (error) => AbsentFileSchema.safeParse(error.reason.cause).success,
+      () => Effect.succeed(null),
+    ),
+    Effect.mapError((error) => operationFailed('read project metadata')(error.reason.cause ?? error)),
+  )
+})
 
-async function projectName(root: string): Promise<string | null> {
-  const text = await readText(join(root, 'package.json'))
+const projectName = Effect.fn('core.project.name')(function* (root: string) {
+  const text = yield* readText(join(root, 'package.json'))
   if (text === null) return null
-  try {
-    return PackageNameSchema.safeParse(JSON.parse(text)).data?.name ?? null
-  } catch (error) {
-    if (error instanceof SyntaxError) return null
-    throw error
+  return yield* Effect.try({
+    try: () => PackageNameSchema.safeParse(JSON.parse(text)).data?.name ?? null,
+    catch: operationFailed('parse the project package metadata'),
+  }).pipe(
+    Effect.catch((cause) =>
+      Log.warn('The project package file could not be parsed, omitting its name', {cause}).pipe(Effect.as(null)),
+    ),
+  )
+})
+
+const gitBranch = Effect.fn('core.project.gitBranch')(function* (root: string) {
+  let directory = root
+  while (true) {
+    const head = (yield* readText(join(directory, '.git', 'HEAD'))) ?? (yield* worktreeHead(directory))
+    if (head !== null) return BranchSchema.safeParse(head).data ?? null
+    const parent = dirname(directory)
+    if (parent === directory) return null
+    directory = parent
   }
-}
+})
 
-async function gitBranch(directory: string): Promise<string | null> {
-  const head = (await readText(join(directory, '.git', 'HEAD'))) ?? (await worktreeHead(directory))
-  if (head !== null) return BranchSchema.safeParse(head).data ?? null
-  const parent = dirname(directory)
-  return parent === directory ? null : gitBranch(parent)
-}
-
-async function worktreeHead(root: string): Promise<string | null> {
-  const gitdir = GitdirSchema.safeParse(await readText(join(root, '.git')))
+const worktreeHead = Effect.fn('core.project.worktreeHead')(function* (root: string) {
+  const gitdir = GitdirSchema.safeParse(yield* readText(join(root, '.git')))
   if (!gitdir.success) return null
-  return readText(join(resolve(root, gitdir.data), 'HEAD'))
-}
+  return yield* readText(join(resolve(root, gitdir.data), 'HEAD'))
+})

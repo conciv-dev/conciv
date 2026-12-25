@@ -64,7 +64,7 @@ import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-type
 import type {TtyServerControl} from '@conciv/types/terminal-types'
 import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
-import {attempt} from '../../lib/attempt.js'
+import {attempt} from '@conciv/backend-app-api/util/attempt'
 
 function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, EngineRpcContext> {
   return {
@@ -77,7 +77,7 @@ function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, Engin
     ),
     send: os.chat.send.handler(
       handlerGen(function* ({input, context, signal, lastEventId}) {
-        const browserTabId = yield* attempt('identify the caller page', () => callerPage(context))
+        const browserTabId = yield* callerPage(context)
         if (input.model !== undefined || input.effort !== undefined) {
           const outcome = yield* switchSessionChoice(deps.chat, input)
           if (outcome === 'deleted') return yield* Effect.fail(deletedSessionError(input.sessionId))
@@ -233,7 +233,7 @@ function admittedPty(deps: RpcDeps, ptyId: string, origin: string | null) {
 
 function requireLiveSession(deps: RpcDeps, sessionId: SessionId): Effect.Effect<void, EvlogError> {
   return Effect.gen(function* () {
-    const row = yield* attempt('read the session', () => rowById(deps.chat.rows, sessionId))
+    const row = yield* rowById(deps.chat.rows, sessionId)
     if (row !== null && row.deletedAt === null) return
     return yield* Effect.fail(engineErrors.APPROVAL_DENIED({message: `session "${sessionId}" does not exist`}))
   })
@@ -659,7 +659,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       ),
       project: os.meta.project.handler(
         handlerGen(function* () {
-          return yield* attempt('read the project', () => readProject(deps.project))
+          return yield* readProject(deps.project)
         }),
       ),
       hubAgents: os.meta.hubAgents.handler(

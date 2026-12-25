@@ -1,3 +1,4 @@
+import {attempt} from '@conciv/backend-app-api/util/attempt'
 import {Clock, Context, Deferred, Effect, Layer, PubSub, Ref, Result, Schedule, Stream} from 'effect'
 import type {DrainContext, EvlogError} from 'evlog'
 import {omit} from 'es-toolkit'
@@ -22,7 +23,7 @@ import {Log} from '@internal/log'
 
 export interface Interface {
   readonly drain: (context: DrainContext) => void
-  readonly flush: Effect.Effect<void>
+  readonly flush: Effect.Effect<void, EvlogError>
   readonly bind: (db: ConcivDb) => Effect.Effect<void>
   readonly query: (input: LogsQuery) => Effect.Effect<Omit<LogsQueryOutput, 'level'>, EvlogError>
   readonly attributes: (input: LogsAttributes) => Effect.Effect<LogsAttributesOutput, EvlogError>
@@ -165,21 +166,18 @@ export function layer(retention: Retention) {
         onDropped: (events) => void run(Ref.update(dropped, (count) => count + events.length)),
       })((batch) => run(store(batch).pipe(Effect.withTracerEnabled(false))))
 
+      const flush = attempt('flush stored logs', () => batches.flush())
       yield* Effect.addFinalizer(() =>
         Deferred.isDone(ready).pipe(
-          Effect.flatMap((bound) =>
-            bound ? Effect.promise(() => batches.flush()).pipe(Effect.timeout(FLUSH_WAIT), Effect.ignore) : Effect.void,
-          ),
+          Effect.flatMap((bound) => (bound ? flush.pipe(Effect.timeoutOption(FLUSH_WAIT), Effect.orDie) : Effect.void)),
         ),
       )
-
-      const flush = Effect.promise(() => batches.flush()).pipe(Effect.withSpan('core.logs.flush'))
 
       const rows = Deferred.await(ready).pipe(
         Effect.map((db) => LogRows.Service.of({...logRows(db), insert: (written) => save(db, written)})),
       )
 
-      const flushed = rows.pipe(Effect.tap(flush))
+      const flushed = rows.pipe(Effect.tap(flush.pipe(Effect.withSpan('core.logs.flush'))))
 
       const cleanup = Effect.gen(function* () {
         const now = yield* Clock.currentTimeMillis

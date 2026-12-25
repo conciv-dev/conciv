@@ -65,7 +65,7 @@ export async function renameSession(
   sessionId: SessionId,
   given: string,
 ): Promise<{title: string} | 'missing'> {
-  const row = await rowById(renaming.store, sessionId)
+  const row = await renaming.store.run(rowById(renaming.store, sessionId))
   if (!row) return 'missing'
   const title = cleanTitle(given)
   await renaming.store.run(

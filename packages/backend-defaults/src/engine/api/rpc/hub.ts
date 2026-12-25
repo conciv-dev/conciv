@@ -1,3 +1,4 @@
+import {attempt} from '@conciv/backend-app-api/util/attempt'
 import {homedir} from 'node:os'
 import {Config, Effect} from 'effect'
 import {detectHarnesses} from '@conciv/harness/init/detect'
@@ -61,7 +62,7 @@ export function createHubInstaller(
         (updated) => resume(Effect.succeed(updated)),
         (error: unknown) => resume(Effect.fail(error)),
       )
-      return Effect.promise(() => Promise.allSettled([refreshing]))
+      return attempt('wait for the refresh to finish', () => Promise.allSettled([refreshing])).pipe(Effect.orDie)
     },
   )
   return {

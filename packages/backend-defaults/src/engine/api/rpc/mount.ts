@@ -11,10 +11,9 @@ import {
   isHarnessSessionId,
   isSessionId,
   SessionId,
-  type BrowserTabHolder,
   type HarnessSessionId,
 } from '@conciv/types/chat-types'
-import {rpcHeader, type RpcContext, type RpcShownPage} from '@conciv/types/rpc-types'
+import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import type {ChatTool} from '@conciv/types/chat-types'
 import type {ChatPlane} from '../../../index.js'
 import type {ConcivDb} from '../../../db/connection.js'
@@ -65,7 +64,7 @@ import {EvlogLogger, type EvlogLoggerContext, type LogSettings, type UnitRuntime
 import type * as LogStore from '../../../util/observability/log-store.js'
 import {engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
-import {attempt} from '../../lib/attempt.js'
+import {attempt} from '@conciv/backend-app-api/util/attempt'
 
 export type EngineServices =
   | Tool.Interface
@@ -197,16 +196,17 @@ function headerSessionId(context: RpcContext): Effect.Effect<SessionId | null, E
   )
 }
 
-function callerShown(context: RpcContext): Promise<RpcShownPage | null> {
-  return context.socket?.settled() ?? Promise.resolve(null)
+const callerShown = Effect.fn('core.rpc.callerShown')(function* ({socket}: RpcContext) {
+  if (!socket) return null
+  return yield* attempt('wait for tab registration', () => socket.settled())
+})
+
+export function callerPage(context: RpcContext) {
+  return callerShown(context).pipe(Effect.map((shown) => shown?.page ?? null))
 }
 
-export function callerPage(context: RpcContext): Promise<BrowserTabId | null> {
-  return callerShown(context).then((shown) => shown?.page ?? null)
-}
-
-export function callerHolder(context: RpcContext): Promise<BrowserTabHolder | null> {
-  return callerShown(context).then((shown) => shown?.holder ?? null)
+export function callerHolder(context: RpcContext) {
+  return callerShown(context).pipe(Effect.map((shown) => shown?.holder ?? null))
 }
 
 export function headerNativeId(context: RpcContext): HarnessSessionId | null {
@@ -245,7 +245,7 @@ export function makeToolCallOs(deps: RpcDeps): SessionOs {
     middlewareGen(function* ({context, next}, input) {
       const scope = yield* callerScope(deps, context)
       const named = namedPage(input)
-      const browserTabId = named ?? (yield* attempt('identify the caller page', () => callerPage(context)))
+      const browserTabId = named ?? (yield* callerPage(context))
       return yield* next({context: {session: scope, browserTabId}})
     }),
   )

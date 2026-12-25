@@ -1,3 +1,4 @@
+import {attempt} from '@conciv/backend-app-api/util/attempt'
 import whichPackage from 'which'
 import path from 'path'
 import {Effect, FileSystem, Option} from 'effect'
@@ -5,7 +6,7 @@ import {Effect, FileSystem, Option} from 'effect'
 export const which = Effect.fn('which')(function* (command: string, env?: NodeJS.ProcessEnv, bin?: string) {
   const base = env?.PATH ?? env?.Path ?? process.env.PATH ?? process.env.Path ?? ''
   const full = base && bin ? base + path.delimiter + bin : base || bin
-  const found = yield* Effect.promise(() =>
+  const found = yield* attempt('locate the executable', () =>
     whichPackage(command, {
       nothrow: true,
       path: full,

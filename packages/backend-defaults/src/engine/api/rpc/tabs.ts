@@ -6,13 +6,12 @@ import * as Tab from '@conciv/backend-app-api/core/tab'
 import {tabErrors} from '@conciv/errors'
 import {callerHolder, os, type EngineRpcContext} from './mount.js'
 import {relayEvents} from './relay-events.js'
-import {attempt} from '../../lib/attempt.js'
 
 export function tabsRouter(): ContractedRouter<typeof contract.tabs, EngineRpcContext> {
   return {
     state: os.tabs.state.handler(
       handlerGen(function* ({input, context}) {
-        const holder = yield* attempt('identify the tab holder', () => callerHolder(context))
+        const holder = yield* callerHolder(context)
         if (holder === null) return yield* Effect.fail(tabErrors.NOT_OPEN())
         yield* Tab.Service.use((tabs) => tabs.update(input.tab, holder))
         return {ok: true as const}

@@ -1,3 +1,4 @@
+import {attempt} from '@conciv/backend-app-api/util/attempt'
 import {basename} from 'node:path'
 import {engineTooOld, makeBrowserEngineConnection, makeEngineRpcClient, type EngineConnection} from '@conciv/client'
 import {checkEngines, listEngines, prepareHome, withHomeDb, type EngineRow, type PreparedHome} from '@conciv/home'
@@ -121,7 +122,7 @@ export function provideServersSource(input: ServersSourceInput) {
   return Layer.effect(
     PluginHost.ServersSource,
     Effect.gen(function* () {
-      const reach = yield* Effect.promise(() => reachHome(input.home))
+      const reach = yield* attempt('connect to the home registry', () => reachHome(input.home))
       const snapshot = yield* Ref.make<Snapshot>({rows: [], reached: []})
       const read = yield* Latch.make()
       const serial = yield* Semaphore.make(1)

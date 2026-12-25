@@ -25,7 +25,7 @@ import type {EngineRuntime} from './lib/logging.js'
 import {engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import {promiseInUnit} from '@internal/log/server'
-import {attempt} from './lib/attempt.js'
+import {attempt} from '@conciv/backend-app-api/util/attempt'
 
 export const AUTH_PROCEDURE_PATHS: readonly string[] = [
   '/rpc/auth/trust',
