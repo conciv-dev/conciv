@@ -84,6 +84,13 @@ describe('a long saved session', () => {
       )
       await sendFromElsewhere(engine, `Question ${index}`)
     }
+    engine.reply(
+      ...Array.from({length: 10}, (_, step) =>
+        FakeLLM.toolCall(`scan-${step}`, 'Bash', {command: `scan pass ${step}`}, {stdout: 'ok'}),
+      ),
+      FakeLLM.text('Every pass is done.'),
+    )
+    engine.reply(FakeLLM.text('Nothing left.'))
     await mountShell({engine, initialEntries: [SESSION_ADDRESS]})
 
     const last = await screen.findByRole('article', {name: 'Reply to: Question 26'})
@@ -110,6 +117,19 @@ describe('a long saved session', () => {
 
     await latest.click()
     expect(await screen.findByText('Answer 26')).toBeVisible()
+    await expect.element(latest).toBeDisabled()
+
+    const composer = page.getByRole('textbox', {name: 'Message the conciv agent'})
+    await composer.fill('scan everything')
+    await browserInput.keyboard('{Enter}')
+    await expect.element(page.getByText('Every pass is done.', {exact: true})).toBeVisible()
+    await browserInput.hover(page.getByRole('button', {name: /scan pass 9/}))
+    await browserInput.hover(composer)
+    await composer.fill('that is all')
+    await browserInput.keyboard('{Enter}')
+    const settled = page.getByText('Nothing left.', {exact: true})
+    await expect.element(settled).toBeVisible()
+    await expect.element(settled).toBeInViewport()
     await expect.element(latest).toBeDisabled()
   })
 })
