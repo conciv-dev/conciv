@@ -1,5 +1,5 @@
 import {causeFrom, engineErrors} from '@conciv/errors'
-import {Clock, Context, Deferred, Effect, Layer, PubSub, Ref, Result, Schedule, Stream} from 'effect'
+import {Clock, Context, Deferred, Effect, Layer, PubSub, Ref, Result, Schedule, type Scope, Stream} from 'effect'
 import {EvlogError, type DrainContext} from 'evlog'
 import {omit} from 'es-toolkit'
 import {z} from 'zod'
@@ -24,7 +24,7 @@ import {Log} from '@internal/log'
 export interface Interface {
   readonly drain: (context: DrainContext) => void
   readonly flush: Effect.Effect<void, EvlogError>
-  readonly bind: (db: ConcivDb) => Effect.Effect<void>
+  readonly bind: (db: ConcivDb) => Effect.Effect<void, never, Scope.Scope>
   readonly query: (input: LogsQuery) => Effect.Effect<Omit<LogsQueryOutput, 'level'>, EvlogError>
   readonly attributes: (input: LogsAttributes) => Effect.Effect<LogsAttributesOutput, EvlogError>
   readonly tail: Stream.Stream<LogEvent>
@@ -171,18 +171,17 @@ export function layer(retention: Retention) {
         catch: (cause: unknown) =>
           EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.LOG_FLUSH_FAILED(causeFrom(cause)),
       })
-      yield* Effect.addFinalizer(() =>
-        Deferred.isDone(ready).pipe(
-          Effect.flatMap((bound) =>
-            bound
-              ? flush.pipe(
-                  Effect.timeoutOption(FLUSH_WAIT),
-                  Effect.catch((cause) => Log.error('The final log batch could not be stored.', {cause})),
-                )
-              : Effect.void,
-          ),
-        ),
-      )
+      const bind = (db: ConcivDb) =>
+        Effect.gen(function* () {
+          if (!(yield* Deferred.succeed(ready, db))) return
+          yield* Effect.addFinalizer(() =>
+            flush.pipe(
+              Effect.interruptible,
+              Effect.timeoutOption(FLUSH_WAIT),
+              Effect.catch((cause) => Log.error('The final log batch could not be stored.', {cause})),
+            ),
+          )
+        }).pipe(Effect.uninterruptible)
 
       const rows = Deferred.await(ready).pipe(
         Effect.map((db) => LogRows.Service.of({...logRows(db), insert: (written) => save(db, written)})),
@@ -212,7 +211,7 @@ export function layer(retention: Retention) {
       return Service.of({
         drain: batches,
         flush: Effect.asVoid(flushed),
-        bind: (db) => Deferred.succeed(ready, db).pipe(Effect.asVoid),
+        bind,
         query: (input) => Logs.query(input).pipe(Effect.provideServiceEffect(LogRows.Service, flushed)),
         attributes: (input) => Logs.attributes(input).pipe(Effect.provideServiceEffect(LogRows.Service, flushed)),
         tail: Stream.fromPubSub(inserted).pipe(Stream.map(toLogEvent)),

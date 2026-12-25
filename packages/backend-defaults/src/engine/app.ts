@@ -629,6 +629,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     Effect.withSpan('Engine.openDatabase'),
   )
   yield* LogStore.Service.use((store) => store.bind(db)).pipe(
+    Scope.provide(dbScope),
     unit('engine.start'),
     Effect.provide(observability.context),
   )
