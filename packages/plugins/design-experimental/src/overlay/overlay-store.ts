@@ -1,13 +1,15 @@
 import {Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
 import type {StoredRun} from '../model/row.js'
+import {readDesignTree, type DesignSource} from '../services/design-source.js'
 import type {MappingStore} from '../services/mapping-store.js'
 import type {WidthInterval} from '../page/intervals.js'
 import type {DesignRef} from '../tools/schemas.js'
 import type {Targets} from '../tools/targets.js'
 import {overlayNodes} from './overlay-nodes-machine.js'
+import {readStatedByKey} from './overlay-stated.js'
 import {chooseBand, chooseFrame} from './overlay-width-machine.js'
-import {OVERLAY_ROW_CEILING, type OverlayRevision, type OverlayUnread, type Scene} from './overlay-rpc.js'
+import {OVERLAY_ROW_CEILING, type OverlayRevision, type OverlayUnread, type Scene, type Stated} from './overlay-rpc.js'
 
 const REVISIONS_SHOWN = 40
 
@@ -42,6 +44,11 @@ const sayAnotherBand = (input: {readonly width: number; readonly band: WidthInte
 const sayUngovernedWidth = (input: {readonly width: number; readonly frame: number}): OverlayUnread => ({
   about: 'the design frame that governs this viewport width',
   reason: `no frame this route is paired against is drawn at or below ${String(input.width)}px, so the narrowest one it states, at ${String(input.frame)}px, is the frame drawn here`,
+})
+
+const sayDesignUnread = (doors: readonly string[]): OverlayUnread => ({
+  about: 'what each design node states of its own',
+  reason: `${doors.join('; ')}, so no design node could be read as painting or positioning anything, and every one of them is drawn rather than collapsed`,
 })
 
 const sayCeiling = (input: {readonly about: string; readonly total: number}): OverlayUnread => ({
@@ -81,8 +88,20 @@ const emptyScene = (input: {
   unread: [...input.unread],
 })
 
+const readStated = (input: {
+  readonly source: DesignSource
+  readonly design: DesignRef
+}): Effect.Effect<{readonly stated: ReadonlyMap<string, Stated> | null; readonly doors: readonly string[]}> =>
+  Effect.map(readDesignTree(input.source.read({ref: input.design})), (read) => ({
+    stated: read.tree === null ? null : readStatedByKey(read.tree),
+    doors: read.unreached.map(
+      (one) => `${one.door} answered nothing this call could read a design from: ${one.reason}`,
+    ),
+  }))
+
 export const readScene = (input: {
   readonly store: MappingStore
+  readonly source: DesignSource
   readonly targets: Targets
   readonly route: string
   readonly design: DesignRef | null
@@ -117,14 +136,17 @@ export const readScene = (input: {
       }
     const paired = yield* store.edgesWhere({...asked, limit: OVERLAY_ROW_CEILING})
     const reported = yield* store.findingsWhere({...asked, limit: OVERLAY_ROW_CEILING})
+    const read = yield* readStated({source: input.source, design})
     const built = overlayNodes({
       observations: sighted.results,
       edges: paired.results,
       findings: reported.results,
+      stated: read.stated,
       designNode: design.node,
     })
     const [first] = sighted.results
     const unread: OverlayUnread[] = []
+    if (read.stated === null) unread.push(sayDesignUnread(read.doors))
     if (!banded.covers) unread.push(sayAnotherBand({width, band: banded.band}))
     if (!framed.governs && framed.width !== null && input.design === null)
       unread.push(sayUngovernedWidth({width, frame: framed.width}))

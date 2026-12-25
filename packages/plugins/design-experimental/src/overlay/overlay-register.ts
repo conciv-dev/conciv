@@ -34,6 +34,7 @@ export const registerOverlay = (input: {
     scene: (asked, call) =>
       readScene({
         store,
+        source,
         targets: input.targets,
         route: asked.route,
         design: asked.design ?? null,

@@ -15,6 +15,7 @@ export type PanelDeps = {
   readonly registration: () => Placed | null
   readonly focused: () => Drawn | null
   readonly findingsAt: (drawn: Drawn) => readonly FindingFacts[]
+  readonly collapsedOver: (drawn: Drawn) => readonly Drawn[]
   readonly reload: () => void
   readonly openSource: ((input: {readonly file: string; readonly line: number}) => void) | null
 }
@@ -62,18 +63,32 @@ const SCALE_DIGITS = 2
 
 const ANCHORED = 'rests on the page element that anchors the design'
 
+const UNSCALED =
+  'the scale vote did not clear, so each design box is drawn at the size the design states for it, on the page element it is paired with'
+
+const PROJECTED_ONLY = 'and the vote places only the design nodes the page built no partner for'
+
 const fellBackSaid = (placed: Placed): string | null => {
-  if (!placed.sizing.took && !placed.shift.took) return `neither vote cleared, so the whole placement ${ANCHORED}`
-  if (!placed.sizing.took) return `the scale vote did not clear, so the scale ${ANCHORED}`
-  if (!placed.shift.took) return `the offset vote did not clear, so the offset ${ANCHORED}`
+  if (!placed.sizing.took) return `${UNSCALED}, ${PROJECTED_ONLY}`
+  if (!placed.shift.took) return `the offset vote did not clear, so a projected box ${ANCHORED}, ${PROJECTED_ONLY}`
   return null
 }
 
-const placedSaid = (placed: Placed): string => {
-  const said = `design projected ×${placed.placing.scale.toFixed(SCALE_DIGITS)} onto the page as it stands · scale voted by ${String(placed.sizing.voted)} of ${String(placed.sizing.of)} pairs, offset by ${String(placed.shift.voted)} of ${String(placed.shift.of)}`
+const placedSaid = (input: {readonly placed: Placed; readonly drawn: DrawOutput}): string => {
+  const {drawn, placed} = input
+  const said = `design drawn at ×${drawn.statedScale.toFixed(SCALE_DIGITS)} of the size it states · scale voted by ${String(placed.sizing.voted)} of ${String(placed.sizing.of)} pairs at ×${placed.placing.scale.toFixed(SCALE_DIGITS)}, offset by ${String(placed.shift.voted)} of ${String(placed.shift.of)}`
   const fell = fellBackSaid(placed)
   return fell === null ? said : `${said}, and ${fell}`
 }
+
+const drawnSaid = (drawn: DrawOutput): string =>
+  `${String(drawn.placedOnPartners)} design boxes drawn on the page element each is paired with, ${String(drawn.projected)} projected from the design canvas because the page built no partner for them, and ${String(drawn.departing)} of the paired ones are built at another size than the design states`
+
+const collapsedSaid = (collapsed: DrawOutput['collapsed']): string =>
+  `${String(collapsed.nodes.length)} design frames paint nothing and position nothing, so no box is drawn for them and their children carry the picture; ${String(collapsed.paints)} are drawn because they paint something and ${String(collapsed.positions)} because they state the padding, gap, wrap or alignment their children lay out by`
+
+const UNREAD_STATES =
+  'design nodes whose own statements the design door could not answer, so each is drawn rather than collapsed'
 
 const checkedSaid = (standing: Standing): string | null =>
   'at' in standing
@@ -243,6 +258,28 @@ function Pinned(props: {readonly deps: PanelDeps}): JSX.Element {
             <span class="color-base flex-1 min-w-0 truncate">{drawn().name ?? '(unnamed)'}</span>
           </div>
           <span class="text-xs color-faint font-mono break-all">{drawn().key}</span>
+          <Show when={props.deps.collapsedOver(drawn()).length > NONE}>
+            <span class={HEADING}>Collapsed frames around it</span>
+            <div class="flex flex-wrap gap-1">
+              <For each={props.deps.collapsedOver(drawn())}>
+                {(over) => (
+                  <props.deps.ui.Button
+                    variant="ghost-muted"
+                    size="small"
+                    onClick={() => props.deps.held.write({pinned: over.id, hovered: null})}
+                  >
+                    {over.name ?? over.key}
+                  </props.deps.ui.Button>
+                )}
+              </For>
+            </div>
+          </Show>
+          <Show when={drawn().node.states !== null}>
+            <div class={ROW}>
+              <span class="color-faint shrink-0">states</span>
+              <span class="color-base">{drawn().node.states}</span>
+            </div>
+          </Show>
           <Show when={drawn().node.state !== null}>
             <div class={ROW}>
               <span class="color-faint shrink-0">pair</span>
@@ -271,37 +308,56 @@ function Notes(props: {readonly deps: PanelDeps}): JSX.Element {
   const missing = createMemo(() => props.deps.drawn().missing)
   const unread = createMemo(() => props.deps.scene()?.unread ?? [])
   const unseen = createMemo(() => props.deps.drawn().unseen)
+  const collapsed = createMemo(() => props.deps.drawn().collapsed)
 
   return (
-    <Show when={missing().length > NONE || unread().length > NONE || unseen() > NONE}>
-      <div class={SECTION}>
-        <span class={HEADING}>What is not drawn</span>
-        <For each={unread()}>
-          {(one) => (
-            <div class={ROW}>
-              <span class="color-warning shrink-0">{one.about}</span>
-              <span class="color-muted min-w-0">{one.reason}</span>
-            </div>
-          )}
-        </For>
-        <For each={missing()}>
-          {(one) => (
-            <div class={ROW}>
-              <span
-                class={`shrink-0 ${LAYER_TONES[one.layer].text}`}
-              >{`${String(one.nodes)} ${LAYER_LABEL[one.layer]}`}</span>
-              <span class="color-muted min-w-0">{one.why}</span>
-            </div>
-          )}
-        </For>
-        <Show when={unseen() > NONE}>
+    <div class={SECTION}>
+      <span class={HEADING}>What is not drawn</span>
+      <Show when={props.deps.held.state.layers.fom}>
+        <div class={ROW}>
+          <span class={`shrink-0 ${LAYER_TONES.fom.text}`}>placed</span>
+          <span class="color-muted min-w-0">{drawnSaid(props.deps.drawn())}</span>
+        </div>
+        <div class={ROW}>
+          <span class={`shrink-0 ${LAYER_TONES.fom.text}`}>{`${String(collapsed().nodes.length)} FOM`}</span>
+          <span class="color-muted min-w-0">{collapsedSaid(collapsed())}</span>
+        </div>
+        <Show when={collapsed().unread > NONE}>
           <div class={ROW}>
-            <span class="color-faint shrink-0">page</span>
-            <span class="color-muted min-w-0">{unseenSaid(unseen())}</span>
+            <span class="color-warning shrink-0">{`${String(collapsed().unread)} FOM`}</span>
+            <span class="color-muted min-w-0">{UNREAD_STATES}</span>
           </div>
         </Show>
-      </div>
-    </Show>
+      </Show>
+      <Show when={missing().length > NONE || unread().length > NONE || unseen() > NONE}>
+        <>
+          <For each={unread()}>
+            {(one) => (
+              <div class={ROW}>
+                <span class="color-warning shrink-0">{one.about}</span>
+                <span class="color-muted min-w-0">{one.reason}</span>
+              </div>
+            )}
+          </For>
+          <For each={missing()}>
+            {(one) => (
+              <div class={ROW}>
+                <span
+                  class={`shrink-0 ${LAYER_TONES[one.layer].text}`}
+                >{`${String(one.nodes)} ${LAYER_LABEL[one.layer]}`}</span>
+                <span class="color-muted min-w-0">{one.why}</span>
+              </div>
+            )}
+          </For>
+          <Show when={unseen() > NONE}>
+            <div class={ROW}>
+              <span class="color-faint shrink-0">page</span>
+              <span class="color-muted min-w-0">{unseenSaid(unseen())}</span>
+            </div>
+          </Show>
+        </>
+      </Show>
+    </div>
   )
 }
 
@@ -350,7 +406,9 @@ export function DesignOverlayPanel(props: {readonly deps: PanelDeps}): JSX.Eleme
             )}
           </Show>
           <Show when={props.deps.registration()}>
-            {(placed) => <span class="text-xs color-faint">{placedSaid(placed())}</span>}
+            {(placed) => (
+              <span class="text-xs color-faint">{placedSaid({placed: placed(), drawn: props.deps.drawn()})}</span>
+            )}
           </Show>
         </div>
       </Show>
