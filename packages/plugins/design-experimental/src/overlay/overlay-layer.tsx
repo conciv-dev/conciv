@@ -268,7 +268,8 @@ function HoverCard(props: {readonly deps: LayerDeps; readonly drawn: Drawn}): JS
           <PageFacts drawn={props.drawn} />
         </Show>
         <Show when={props.drawn.layer === 'cssom'}>
-          <PaintedFacts painted={props.deps.painted()?.get(props.drawn.node.drawnAt ?? props.drawn.key)} />
+          <PairFacts drawn={props.drawn} />
+          <PaintedFacts painted={props.deps.painted()?.get(props.drawn.key)} />
         </Show>
         <Show when={props.drawn.layer === 'com'}>
           <ComponentFacts
