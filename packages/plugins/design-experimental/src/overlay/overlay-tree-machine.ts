@@ -1,5 +1,5 @@
 import type {Machine} from '../model/machine.js'
-import type {OverlayLayer, OverlayNode} from './overlay-rpc.js'
+import type {ComNodeView, OverlayLayer, OverlayNode} from './overlay-rpc.js'
 
 export type TreeReach = 'root' | 'child' | 'design' | 'element' | 'painted' | 'source'
 
@@ -22,6 +22,7 @@ export type TreeIndex = {
   readonly kin: ReadonlyMap<string, readonly OverlayNode[]>
   readonly painted: ReadonlyMap<string, readonly OverlayNode[]>
   readonly designed: ReadonlyMap<string, readonly OverlayNode[]>
+  readonly named: ReadonlyMap<string, readonly OverlayNode[]>
   readonly roots: readonly OverlayNode[]
 }
 
@@ -70,6 +71,7 @@ export const overlayTreeIndex: Machine<
   const kin = new Map<string, OverlayNode[]>()
   const painted = new Map<string, OverlayNode[]>()
   const designed = new Map<string, OverlayNode[]>()
+  const named = new Map<string, OverlayNode[]>()
   for (const node of shown) byId.set(readDrawnId(node), node)
   for (const node of shown) {
     filed(kin, parentId(node), node)
@@ -77,8 +79,10 @@ export const overlayTreeIndex: Machine<
       filed(painted, readDrawnId({layer: 'dom', key: node.pairedTo}), node)
     if (node.layer === 'fom' && node.sourceKey !== null)
       filed(designed, readDrawnId({layer: 'src', key: node.sourceKey}), node)
+    if (node.layer === 'fom' && node.componentKey !== null)
+      filed(named, readDrawnId({layer: 'com', key: node.componentKey}), node)
   }
-  const held: TreeIndex = {byId, kin, painted, designed, roots: []}
+  const held: TreeIndex = {byId, kin, painted, designed, named, roots: []}
   const claimed = new Set(shown.flatMap((node) => treeKin(held, node).map(([, child]) => readDrawnId(child))))
   const unclaimed = shown.filter((node) => !claimed.has(readDrawnId(node)))
   return {...held, roots: ROOT_ORDER.flatMap((layer) => unclaimed.filter((node) => node.layer === layer))}
@@ -102,15 +106,21 @@ const allAt = (input: {
 }): readonly Reached[] =>
   input.id === null ? [] : (input.from.get(input.id) ?? []).map((node): Reached => [input.reach, node])
 
+const designing = (index: TreeIndex, node: ComNodeView): readonly Reached[] => {
+  const stated = allAt({from: index.named, reach: 'design', id: readDrawnId(node)})
+  if (stated.length > NONE) return stated
+  return allAt({
+    from: index.designed,
+    reach: 'design',
+    id: node.sourceKey === null ? null : readDrawnId({layer: 'src', key: node.sourceKey}),
+  })
+}
+
 const treeKin = (index: TreeIndex, node: OverlayNode): readonly Reached[] => {
   const kin = allAt({from: index.kin, reach: 'child', id: readDrawnId(node)})
   if (node.layer === 'com')
     return [
-      ...allAt({
-        from: index.designed,
-        reach: 'design',
-        id: node.sourceKey === null ? null : readDrawnId({layer: 'src', key: node.sourceKey}),
-      }),
+      ...designing(index, node),
       ...oneAt({index, reach: 'element', layer: 'dom', key: node.drawnAt}),
       ...oneAt({index, reach: 'source', layer: 'src', key: node.sourceKey}),
       ...kin,

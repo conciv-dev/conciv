@@ -49,6 +49,7 @@ const FomNodeViewSchema = z.strictObject({
   text: z.string().nullable(),
   unitKey: z.string().min(1).nullable(),
   sourceKey: z.string().min(1).nullable(),
+  componentKey: z.string().min(1).nullable(),
 })
 
 const DomNodeViewSchema = z.strictObject({

@@ -33,6 +33,7 @@ describe('a paired design box takes its own partner scale', () => {
     text: null,
     unitKey: null,
     sourceKey: null,
+    componentKey: null,
     findings: 0,
     violated: 0,
   })

@@ -69,10 +69,19 @@ const ofKind = (edges: readonly EdgeFacts[], kind: EdgeFacts['kind']): readonly 
 
 const DESIGN_UNREAD: Stated = 'unread'
 
+const pairedBy = (edge: EdgeFacts | undefined, absent: string) => ({
+  pairedTo: edge?.rightKey ?? null,
+  state: edge?.state ?? null,
+  confidence: edge?.confidence ?? null,
+  margin: edge?.margin ?? null,
+  reason: edge === undefined ? absent : (edge.reason ?? null),
+})
+
 const designNode = (input: {
   readonly row: ObservationFacts
   readonly paired: EdgeFacts | undefined
   readonly source: EdgeFacts | undefined
+  readonly component: EdgeFacts | undefined
   readonly stated: ReadonlyMap<string, Stated> | null
   readonly findings: ReadonlyMap<string, number>
   readonly violated: ReadonlyMap<string, number>
@@ -87,14 +96,11 @@ const designNode = (input: {
     states: input.stated === null ? DESIGN_UNREAD : (input.stated.get(row.key) ?? DESIGN_UNREAD),
     boxless: row.boxless,
     drawnAt: paired?.rightKey ?? null,
-    pairedTo: paired?.rightKey ?? null,
-    state: paired?.state ?? null,
-    confidence: paired?.confidence ?? null,
-    margin: paired?.margin ?? null,
-    reason: paired === undefined ? NO_FOM_DOM : (paired.reason ?? null),
+    ...pairedBy(paired, NO_FOM_DOM),
     text: row.text,
     unitKey: row.unitKey,
     sourceKey: input.source?.rightKey ?? null,
+    componentKey: input.component?.rightKey ?? null,
     findings: input.findings.get(row.key) ?? NONE,
     violated: input.violated.get(row.key) ?? NONE,
   }
@@ -145,11 +151,7 @@ const instanceNode = (input: {
   name: input.row.name,
   parentKey: input.row.parentKey,
   drawnAt: input.rendered?.rightKey ?? null,
-  pairedTo: input.rendered?.rightKey ?? null,
-  state: input.rendered?.state ?? null,
-  confidence: input.rendered?.confidence ?? null,
-  margin: input.rendered?.margin ?? null,
-  reason: input.rendered === undefined ? NO_COM_DOM : (input.rendered.reason ?? null),
+  ...pairedBy(input.rendered, NO_COM_DOM),
   sourceKey: input.authored?.rightKey ?? null,
   findings: NONE,
   violated: NONE,
@@ -210,6 +212,7 @@ export const overlayNodes = (input: NodesInput): NodesOutput => {
   const byModel = (model: ObservationFacts['model']) => input.observations.filter((row) => row.model === model)
   const paired = firstBy(ofKind(input.edges, 'fom-dom'), (edge) => edge.leftKey)
   const named = firstBy(ofKind(input.edges, 'fom-src'), (edge) => edge.leftKey)
+  const componented = firstBy(ofKind(input.edges, 'fom-com'), (edge) => edge.leftKey)
   const painted = firstBy(ofKind(input.edges, 'dom-cssom'), (edge) => edge.rightKey)
   const rendered = firstBy(ofKind(input.edges, 'com-dom'), (edge) => edge.leftKey)
   const authored = firstBy(ofKind(input.edges, 'com-src'), (edge) => edge.leftKey)
@@ -234,6 +237,7 @@ export const overlayNodes = (input: NodesInput): NodesOutput => {
           row,
           paired: paired.get(row.key),
           source: named.get(row.key),
+          component: componented.get(row.key),
           stated: input.stated,
           findings: atDesign,
           violated: violatedAtDesign,
