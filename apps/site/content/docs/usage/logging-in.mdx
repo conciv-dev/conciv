@@ -56,8 +56,9 @@ npx @conciv/cli auth link http://localhost:5173/ --open
 ```
 
 The link goes to your default browser. Set `BROWSER` to a command to send it somewhere else, for example a script
-that hands the link to the browser your agent drives. When no browser opens, the command still prints the link and
-says why on stderr, so the link is yours to open by hand.
+that hands the link to the browser your agent drives; conciv runs it with the link as its only argument. When no
+browser could be started, the command still prints the link, says why on stderr, and exits non-zero, so a script
+that chains on `--open` stops there rather than running on with nobody logged in.
 
 ## See who is logged in
 

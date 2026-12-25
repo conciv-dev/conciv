@@ -3,7 +3,7 @@ import {isTTY, log} from '@clack/prompts'
 import pc from 'picocolors'
 import {isRejected, readableFailure, readFailure} from './failure.js'
 
-export type JsonOutcome<Data> = {report: 'json'; data: Data}
+export type JsonOutcome<Data> = {report: 'json'; data: Data; code?: number}
 
 export type CliOutcome = JsonOutcome<unknown> | {report: 'none'; code: number}
 
@@ -51,5 +51,5 @@ export async function writeOutcome(pending: Promise<CliOutcome>): Promise<number
   const outcome = await pending
   if (outcome.report === 'none') return outcome.code
   process.stdout.write(`${JSON.stringify({ok: true, data: outcome.data})}\n`)
-  return 0
+  return outcome.code ?? 0
 }

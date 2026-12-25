@@ -12,7 +12,7 @@ its own rpc, and the CLI wraps that.
 The login itself is one command — mint a link and open it. The rest below is just running the host.
 
 ```bash
-open "$(pnpm exec conciv auth link http://localhost:<port>/ | jq -r .data.link)"
+pnpm exec conciv auth link http://localhost:<port>/ --open
 ```
 
 ## The whole thing
@@ -26,16 +26,18 @@ cd apps/examples/<host>
 pnpm dev                       # note the port it prints
 
 # 3. log the widget in: mint a one-time link and open it
-open "$(pnpm exec conciv auth link http://localhost:<port>/ | jq -r .data.link)"
+pnpm exec conciv auth link http://localhost:<port>/ --open
 # the link is the page URL with #conciv_otp=<code>; opening it IS the login
+# it prints the link too, and exits non-zero if no browser could be started
 
 # 4. confirm
 #    list_tabs now shows the page with a tab id and state "visible"
 ```
 
-`open` logs in whichever browser the OS opens, which is what a person wants. An agent driving its
-own page opens the link in _that_ browser instead — with a persistent profile, so the trust
-survives and step 3 is not needed next time:
+`--open` logs in whichever browser the OS opens, which is what a person wants. An agent driving its
+own page opens the link in _that_ browser instead: drop `--open`, read `.data.link` from the JSON,
+and hand it to a browser with a persistent profile, so the trust survives and step 3 is not needed
+next time:
 
 ```js
 import pkg from '<repo>/node_modules/.pnpm/playwright@<version>/node_modules/playwright/index.js'
@@ -66,7 +68,11 @@ Three things that file is easy to get wrong, each of which cost a run:
 ## What the pieces are
 
 - `conciv auth link <url>` — `packages/cli/src/auth.ts`, `runLink`. Finds the local engine, calls
-  `auth.issueCode()` over rpc with the engine token, and returns `{link, expiresAt}`.
+  `auth.issueCode()` over rpc with the engine token, and returns `{link, expiresAt}`. `--open` also
+  hands the link to a browser: the one `BROWSER` names, run with the link as its only argument, or
+  else the platform's own (the `open` package). It prints the link either way, and when no browser
+  could be started it says why on stderr and exits non-zero, so `--open && <next step>` stops
+  instead of running on with nobody logged in.
 - The link is the page URL with `#conciv_otp=<code>` appended — `magicLinkUrl` in
   `packages/protocol/src/magic-link.ts`. The widget reads the fragment on load and exchanges it.
 - The code is six digits, single-use, and expires. `makeCodeStore` in
@@ -84,9 +90,6 @@ Without it, anything that needs a live page — `design_check` against a real ro
 call through `execute_typescript`, a screenshot of the running widget — looks blocked, and gets
 written up as "blocked on widget authorization" when it is one command against a server that is
 already running.
-
-`conciv auth link` has no `--open`, so the one command above is a pipe each caller writes out. The
-flag is wanted; it is filed, not built here.
 
 ## Stopping a server
 

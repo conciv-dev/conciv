@@ -47,7 +47,7 @@ describe('auth', () => {
       cwd: engine.root,
       env: {BROWSER: join(engine.root, 'no-such-browser')},
     })
-    expect(unopened.exitCode).toBe(0)
+    expect(unopened.exitCode).toBe(1)
     expect(JSON.parse(unopened.stdout)).toMatchObject({
       ok: true,
       data: {link: expect.stringContaining('conciv_otp=')},
