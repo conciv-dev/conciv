@@ -3,18 +3,27 @@ import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {text} from 'node:stream/consumers'
 import {expect, test} from '@internal/e2e-utils/fixtures'
-import {collectFailures, expectWidgetBoots, loginWidget, openLoginFromLockedLauncher} from '@internal/e2e-utils/widget'
+import {
+  collectFailures,
+  expectConcivRanBeforeHost,
+  expectWidgetBoots,
+  loginWidget,
+  openLoginFromLockedLauncher,
+} from '@internal/e2e-utils/widget'
 
 test.describe('signing in to the widget on a vite react page', () => {
   test.use({signedIn: false})
 
-  test('the user opens a magic link and the widget opens with no error', async ({page}) => {
+  test('the user opens a magic link, the widget opens with no error, and conciv was already present when the app ran its own first module', async ({
+    page,
+  }) => {
     const failures = collectFailures(page)
 
     await loginWidget(page)
 
     await expect(page).not.toHaveURL(/conciv_otp/)
     await expectWidgetBoots(page, failures)
+    await expectConcivRanBeforeHost(page)
   })
 
   test('the code the dev server prints in its log signs the browser in, and a tab of it that is already open too', async ({
