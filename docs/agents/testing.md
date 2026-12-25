@@ -131,6 +131,13 @@ maintainer's yes.
   reds CI: it turned `main` red in #1664, and four sites in `shell.e2e.test.tsx` in #1659. Capture an
   element only to assert it is the _same_ one later (`expect(screen.getByRole(...)).toBe(earlier)` proves a
   part was not remounted), and never to act on.
+- **A test that failed intermittently is read before it is re-run.** Re-running is not diagnosis: it tells
+  you a rate, not a cause, and a rate cannot be acted on. Read the failure output first — it names the
+  matcher, the locator and the line, and the step trace above it gives every locator with its duration, so
+  the one that hung is the one before the error. Then read the test around that line, and check the rules
+  above: the flakes found so far were all visible in the source once someone looked. Only then run it
+  again, and only to confirm a cause you already have. Counting failures across fifteen runs of a package
+  established nothing that reading two assertions did not give in a minute.
 - **A query that retries for presence does not retry for state.** `expect(await screen.findByText('x'))
   .toBeVisible()` waits until the element exists, then checks visibility once, so anything animating in
   fails. Use `await expect.element(locator).toBeVisible()`, which retries both.
