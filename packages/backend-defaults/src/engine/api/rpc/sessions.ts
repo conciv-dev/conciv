@@ -23,6 +23,7 @@ import type {
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
 import {resolveHarnessModels, type HarnessAdapter} from '@conciv/harness'
+import {rpcHeader} from '@conciv/types/rpc-types'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {
   ensureRow,
@@ -40,6 +41,7 @@ import {createChatSession, deleteSession, renameSession} from '../../sessions/se
 import {deletedSessionError} from '../../../turn.js'
 import type {createSessionSearch} from '../../sessions/session-search.js'
 import {os, type ChatContext, type EngineRpcContext, type RpcDeps} from './mount.js'
+import {hubOrigin} from '../call-trace.js'
 import {inSpan} from '../../../ai.js'
 import {causeFrom, engineErrors, harnessErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
@@ -395,9 +397,15 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
       }),
     ),
     resolve: os.sessions.resolve.handler(
-      handlerGen(function* ({input}) {
-        const resolved = yield* Effect.promise(() => resolveRow(scope, input))
+      handlerGen(function* ({input, context}) {
+        const caller = hubOrigin((header) => rpcHeader(context, header))
+        const harnessKind = input.harnessKind ?? caller?.harnessKind ?? undefined
+        const resolved = yield* Effect.promise(() => resolveRow(scope, {id: input.id, harnessKind}))
         if (resolved === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
+        if ('heldBy' in resolved)
+          return yield* Effect.fail(
+            engineErrors.HARNESS_SESSION_AMBIGUOUS({nativeId: resolved.nativeId, kinds: resolved.heldBy}),
+          )
         return resolved
       }),
     ),

@@ -412,8 +412,8 @@ export const contract = {
     preview: oc.errors(engineContractErrors('NOT_FOUND')).input(SessionPreviewInput).output(SessionPreviewSchema),
     create: oc.output(SessionIdInput.extend({session: SessionMetaSchema})),
     resolve: oc
-      .errors(engineContractErrors('NOT_FOUND'))
-      .input(z.object({id: z.string().optional()}))
+      .errors(engineContractErrors('NOT_FOUND', 'HARNESS_SESSION_AMBIGUOUS'))
+      .input(z.object({id: z.string().optional(), harnessKind: NativeSessionRefSchema.shape.harnessKind.optional()}))
       .output(SessionIdInput),
     open: oc.errors(engineContractErrors('NOT_FOUND')).input(NativeSessionRefSchema).output(SessionIdInput),
     restore: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(SessionIdInput),

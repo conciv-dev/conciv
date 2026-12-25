@@ -1198,6 +1198,15 @@ export declare const engineErrorEntries: {
     readonly why: 'no session with that id exists on this engine';
     readonly fix: 'list the sessions and use an id from that list';
   };
+  readonly HARNESS_SESSION_AMBIGUOUS: {
+    readonly status: 409;
+    readonly message: ({ nativeId, kinds }: {
+      nativeId: string;
+      kinds: readonly string[];
+    }) => string;
+    readonly why: 'a harness session id is unique only inside its harness, and the call named no harness kind to pick one';
+    readonly fix: 'send harnessKind with the kind whose session you mean';
+  };
   readonly DELETED: {
     readonly status: 410;
     readonly message: 'the session was deleted';
@@ -1444,6 +1453,15 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'session not found';
     readonly why: 'no session with that id exists on this engine';
     readonly fix: 'list the sessions and use an id from that list';
+  };
+  readonly HARNESS_SESSION_AMBIGUOUS: {
+    readonly status: 409;
+    readonly message: ({ nativeId, kinds }: {
+      nativeId: string;
+      kinds: readonly string[];
+    }) => string;
+    readonly why: 'a harness session id is unique only inside its harness, and the call named no harness kind to pick one';
+    readonly fix: 'send harnessKind with the kind whose session you mean';
   };
   readonly DELETED: {
     readonly status: 410;

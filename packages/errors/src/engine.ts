@@ -38,6 +38,13 @@ export const engineErrorEntries = {
     why: 'no session with that id exists on this engine',
     fix: 'list the sessions and use an id from that list',
   },
+  HARNESS_SESSION_AMBIGUOUS: {
+    status: 409,
+    message: ({nativeId, kinds}: {nativeId: string; kinds: readonly string[]}) =>
+      `more than one harness holds the harness session "${nativeId}": ${kinds.join(', ')}`,
+    why: 'a harness session id is unique only inside its harness, and the call named no harness kind to pick one',
+    fix: 'send harnessKind with the kind whose session you mean',
+  },
   DELETED: {
     status: 410,
     message: 'the session was deleted',

@@ -301,19 +301,47 @@ async function latestRow(scope: RowScope): Promise<SessionRecord | null> {
   return mine ?? null
 }
 
-export async function resolveRow(scope: RowScope, body: {id?: string}): Promise<{sessionId: SessionId} | null> {
+type ThreadHolder = {harnessKind: string; row: SessionRecord}
+
+async function rowsHoldingThread(
+  store: RowStore,
+  thread: {cwd: string; nativeId: HarnessSessionId},
+): Promise<ThreadHolder[]> {
+  const rows = await store.run(
+    store.db
+      .select({...sessionColumns, heldBy: sessionHarnesses.harnessKind})
+      .from(sessions)
+      .innerJoin(sessionHarnesses, eq(sessionHarnesses.sessionId, sessions.id))
+      .where(and(eq(sessionHarnesses.cwd, thread.cwd), eq(sessionHarnesses.harnessSessionId, thread.nativeId))),
+  )
+  return rows.map((row) => ({harnessKind: row.heldBy, row: sessionRecord(row)}))
+}
+
+export type ResolveAsk = {id?: string; harnessKind?: string}
+
+export type ResolvedSession = {sessionId: SessionId} | {nativeId: HarnessSessionId; heldBy: readonly string[]}
+
+async function resolveThread(
+  scope: RowScope,
+  ask: {nativeId: HarnessSessionId; harnessKind: string | undefined},
+): Promise<ResolvedSession | null> {
+  const {nativeId, harnessKind} = ask
+  if (harnessKind !== undefined) return openNativeRow(scope, {harnessKind, cwd: scope.cwd, nativeId})
+  const holders = await rowsHoldingThread(scope, {cwd: scope.cwd, nativeId})
+  if (new Set(holders.map((holder) => holder.row.id)).size > 1)
+    return {nativeId, heldBy: [...new Set(holders.map((holder) => holder.harnessKind))].toSorted()}
+  const held = holders[0]
+  if (held) return held.row.deletedAt === null ? {sessionId: held.row.id} : null
+  return openNativeRow(scope, {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId})
+}
+
+export async function resolveRow(scope: RowScope, body: ResolveAsk): Promise<ResolvedSession | null> {
   if (body.id && isSessionId(body.id)) {
     const existing = await rowById(scope, body.id)
     return existing?.deletedAt === null ? {sessionId: existing.id} : null
   }
   const nativeId = HarnessSessionIdSchema.safeParse(body.id)
-  if (nativeId.success) {
-    const ref: NativeSessionRef = {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId: nativeId.data}
-    const wrapped = await rowByNativeRef(scope, ref)
-    if (wrapped) return wrapped.deletedAt === null ? {sessionId: wrapped.id} : null
-    const claimed = await claimNativeRow(scope, {ref, origin: 'external'})
-    return {sessionId: claimed.id}
-  }
+  if (nativeId.success) return resolveThread(scope, {nativeId: nativeId.data, harnessKind: body.harnessKind})
   const latest = await latestRow(scope)
   if (latest) return {sessionId: latest.id}
   const minted = SessionIdMaker.create(scope.ids)
