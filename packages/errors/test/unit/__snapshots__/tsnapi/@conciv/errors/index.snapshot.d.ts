@@ -2951,6 +2951,22 @@ export declare const pluginHostErrors: import("evlog").ErrorCatalog<"plugin-host
     readonly why: "An event iterator rejected its return request";
     readonly fix: "Check the event source and its shutdown callback";
   };
+  readonly JOB_CANCEL_FAILED: {
+    readonly status: 500;
+    readonly message: ({ plugin }: {
+      plugin: string;
+    }) => string;
+    readonly why: "The plugin rejected its cancellation callback";
+    readonly fix: "Check the plugin logs for work still running after cancellation";
+  };
+  readonly TOOL_PROGRESS_FAILED: {
+    readonly status: 500;
+    readonly message: ({ plugin }: {
+      plugin: string;
+    }) => string;
+    readonly why: "The tool caller rejected an update";
+    readonly fix: "Check whether the caller disconnected or rejected the progress payload";
+  };
   readonly JOB_FAILED: {
     readonly status: 500;
     readonly message: ({ plugin }: {

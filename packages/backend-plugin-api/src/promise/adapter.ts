@@ -342,12 +342,29 @@ export function fromPromise(plugin: Plugin.Plugin) {
               .runInCurrentUnit(
                 Schema.decodeUnknownEffect(ToolContextIds)(context).pipe(
                   Effect.flatMap((ids) =>
-                    execute(input, {
-                      ...context,
-                      ...ids,
-                      progress: (update) => Effect.promise(() => context.progress(update)),
-                      permission: {assert: (ask) => promised(() => context.permission.assert(ask))},
-                      tab: {get: (tabId) => promised(() => context.tab.get(tabId))},
+                    Effect.gen(function* () {
+                      let rejected: EvlogError | undefined
+                      const result = yield* Effect.exit(
+                        execute(input, {
+                          ...context,
+                          ...ids,
+                          progress: (update) =>
+                            Effect.tryPromise({
+                              try: () => context.progress(update),
+                              catch: (cause) =>
+                                pluginHostErrors.TOOL_PROGRESS_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                            }).pipe(
+                              Effect.catch((error) => {
+                                rejected ??= error
+                                return Effect.interrupt
+                              }),
+                            ),
+                          permission: {assert: (ask) => promised(() => context.permission.assert(ask))},
+                          tab: {get: (tabId) => promised(() => context.tab.get(tabId))},
+                        }),
+                      )
+                      if (rejected) return yield* Effect.fail(rejected)
+                      return yield* result
                     }),
                   ),
                   Effect.exit,
@@ -533,7 +550,15 @@ export function fromPromise(plugin: Plugin.Plugin) {
                     try: work,
                     catch: (cause) => pluginHostErrors.JOB_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
                   }),
-                  ...(cancel === undefined ? {} : {cancel: Effect.promise(cancel)}),
+                  ...(cancel === undefined
+                    ? {}
+                    : {
+                        cancel: Effect.tryPromise({
+                          try: cancel,
+                          catch: (cause) =>
+                            pluginHostErrors.JOB_CANCEL_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                        }),
+                      }),
                 }),
               ),
             get: (id) => run(host.job.get(id)),

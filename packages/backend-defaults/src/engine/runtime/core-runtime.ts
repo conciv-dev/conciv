@@ -11,7 +11,7 @@ export type CoreRuntimeDeps = {
   primitives: SessionPrimitives
   plane: ChatPlane
   interruptIdle: (sessionId: SessionId, stopped: boolean) => Effect.Effect<boolean>
-  cancelCodeModeJobs: (sessionId: SessionId) => Effect.Effect<boolean>
+  cancelCodeModeJobs: (sessionId: SessionId) => Effect.Effect<boolean, EvlogError>
   outsideCalls: OutsideCalls
 }
 

@@ -19,6 +19,18 @@ export const pluginHostErrors = /* @__PURE__ */ defineErrorCatalog('plugin-host'
     why: 'An event iterator rejected its return request',
     fix: 'Check the event source and its shutdown callback',
   },
+  JOB_CANCEL_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'Plugin job cancellation failed in ' + plugin,
+    why: 'The plugin rejected its cancellation callback',
+    fix: 'Check the plugin logs for work still running after cancellation',
+  },
+  TOOL_PROGRESS_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'Plugin tool progress could not be delivered in ' + plugin,
+    why: 'The tool caller rejected an update',
+    fix: 'Check whether the caller disconnected or rejected the progress payload',
+  },
   JOB_FAILED: {
     status: 500,
     message: ({plugin}: {plugin: string}) => 'A plugin job failed in ' + plugin,
