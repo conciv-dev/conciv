@@ -1,5 +1,5 @@
 import {DOCK_REVEAL_EVENT} from '@conciv/types/event-bus'
-import {existsSync} from 'node:fs'
+import {existsSync, readFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {WIDGET_START_SPECIFIER} from './nextjs.js'
@@ -7,9 +7,12 @@ import {unpluginErrors} from '@conciv/errors'
 
 export const WIDGET_ROUTE = '/@conciv/widget.js'
 export const WIDGET_DOCK_ROUTE = '/@conciv/widget-dock.js'
+export const PRELUDE_ROUTE = '/@conciv/prelude.js'
 
 const WIDGET_RESOLVED_ID = '\0conciv-widget'
 const WIDGET_DOCK_RESOLVED_ID = '\0conciv-widget-dock'
+const PRELUDE_RESOLVED_ID = '\0conciv-prelude'
+const PRELUDE_GLOBAL = 'concivPrelude'
 
 const DOCK_SCRIPT_SELECTOR = `script[src*="${WIDGET_DOCK_ROUTE}"]`
 
@@ -80,6 +83,25 @@ function widgetModuleSource(surface: 'page' | 'dock', options: WidgetModuleOptio
   ].join('\n')
 }
 
+function preludeSource(options: WidgetModuleOptions): string {
+  return [
+    readFileSync(preludeBundlePath(), 'utf8'),
+    `{`,
+    `  const mount = async (loginCode) => {`,
+    `    if (document.querySelector(${JSON.stringify(DOCK_SCRIPT_SELECTOR)})) return`,
+    `    const {mountConciv} = await import(${JSON.stringify(options.embedEntry)})`,
+    `    mountConciv(document.body, {id: 'conciv', logRedact: ${JSON.stringify(options.logRedact)}, loginCode})`,
+    `  }`,
+    `  ${PRELUDE_GLOBAL}.startConcivPrelude({apiBase: ${preludeApiBase(options.apiBase)}, mount})`,
+    `}`,
+    '',
+  ].join('\n')
+}
+
+function preludeApiBase(apiBase: string | undefined): string {
+  return apiBase === undefined ? 'undefined' : JSON.stringify(apiBase)
+}
+
 function packageRoot(directory: string): string {
   if (existsSync(join(directory, 'package.json'))) return directory
   const parent = dirname(directory)
@@ -87,8 +109,16 @@ function packageRoot(directory: string): string {
   return packageRoot(parent)
 }
 
+function distFile(...parts: string[]): string {
+  return join(packageRoot(dirname(fileURLToPath(import.meta.url))), 'dist', ...parts)
+}
+
 export function widgetStarterPath(): string {
-  return join(packageRoot(dirname(fileURLToPath(import.meta.url))), 'dist', 'core', 'widget-start.js')
+  return distFile('core', 'widget-start.js')
+}
+
+function preludeBundlePath(): string {
+  return distFile('core', 'prelude.iife.js')
 }
 
 export function resolveWidgetModule(id: string): string | null {
@@ -96,16 +126,18 @@ export function resolveWidgetModule(id: string): string | null {
   const cut = id.search(/[?#]/)
   const bareId = cut === -1 ? id : id.slice(0, cut)
   if (bareId === WIDGET_DOCK_ROUTE) return WIDGET_DOCK_RESOLVED_ID
+  if (bareId === PRELUDE_ROUTE) return PRELUDE_RESOLVED_ID
   return bareId === WIDGET_ROUTE ? WIDGET_RESOLVED_ID : null
 }
 
-export const WIDGET_RESOLVED_IDS: readonly string[] = [WIDGET_RESOLVED_ID, WIDGET_DOCK_RESOLVED_ID]
+export const WIDGET_RESOLVED_IDS: readonly string[] = [WIDGET_RESOLVED_ID, WIDGET_DOCK_RESOLVED_ID, PRELUDE_RESOLVED_ID]
 
 export function isWidgetModule(id: string): boolean {
-  return id === WIDGET_RESOLVED_ID || id === WIDGET_DOCK_RESOLVED_ID
+  return WIDGET_RESOLVED_IDS.includes(id)
 }
 
 export function loadWidgetModule(id: string, options: WidgetModuleOptions): string | null {
+  if (id === PRELUDE_RESOLVED_ID) return preludeSource(options)
   if (id === WIDGET_DOCK_RESOLVED_ID) return widgetModuleSource('dock', options)
   return id === WIDGET_RESOLVED_ID ? widgetModuleSource('page', options) : null
 }
