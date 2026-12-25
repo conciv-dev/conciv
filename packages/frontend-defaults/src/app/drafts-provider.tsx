@@ -94,6 +94,7 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
         forgetDraftSaves(row.sessionId, ['error'])
         const {queryKey} = draftQuery(row.sessionId)
         await queryClient.cancelQueries({queryKey})
+        if (lockedOut() || reading.signal.aborted) return
         queryClient.setQueryData(queryKey, row)
       },
       onError: (error, input) => {
