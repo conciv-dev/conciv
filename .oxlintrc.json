@@ -71,6 +71,7 @@
           "packages/plugins/whiteboard/src/svg-convert.ts"
         ],
         "outsideUnits": {
+          "packages/backend-defaults/src/ai/quickjs-worker.ts#runQuickJS": "Piscina invokes this task in an isolated worker thread without the engine runtime",
           "packages/backend-plugin-api/src/host.ts#resolve": "standalone plugin discovery runs before an engine runtime exists; engine callers yield resolveEntries",
           "packages/backend-defaults/src/engine/config.ts#resolveConfig": "reads the config before any engine runtime exists",
           "packages/backend-defaults/src/engine/lib/engine-env.ts#runWithProvider": "reads the process env and the conciv home before any engine runtime exists",

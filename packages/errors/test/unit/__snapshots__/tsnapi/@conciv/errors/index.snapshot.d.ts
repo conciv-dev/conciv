@@ -1351,6 +1351,42 @@ export declare const engineErrorEntries: {
     readonly why: 'The local registry connection failed';
     readonly fix: 'Check the home directory and registry database';
   };
+  readonly WORKER_START_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not start the QuickJS worker pool';
+    readonly why: 'Piscina could not initialize its worker threads';
+    readonly fix: 'Check the worker entry point and available memory';
+  };
+  readonly WORKER_TASK_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not run the QuickJS task';
+    readonly why: 'The worker channel or Piscina task failed';
+    readonly fix: 'Check the worker logs and available resources';
+  };
+  readonly WORKER_HOST_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not contact the QuickJS host';
+    readonly why: 'The worker could not report its lifecycle to its host';
+    readonly fix: 'Check whether the engine stopped while the worker was running';
+  };
+  readonly ISOLATE_OPEN_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not create a QuickJS context';
+    readonly why: 'The isolate rejected the requested bindings or resource limits';
+    readonly fix: 'Check the isolate configuration and available memory';
+  };
+  readonly ISOLATE_EXECUTION_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not execute the QuickJS program';
+    readonly why: 'The isolate rejected execution of the supplied program';
+    readonly fix: 'Review the program and its execution limits';
+  };
+  readonly ISOLATE_CLOSE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not release a QuickJS context';
+    readonly why: 'The isolate failed to dispose its runtime';
+    readonly fix: 'Restart the worker and inspect its memory usage';
+  };
   readonly WORKER_POOL_CLOSE_FAILED: {
     readonly status: 500;
     readonly message: 'the QuickJS worker pool could not shut down';
@@ -1972,6 +2008,42 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'the engine could not connect to the home registry';
     readonly why: 'The local registry connection failed';
     readonly fix: 'Check the home directory and registry database';
+  };
+  readonly WORKER_START_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not start the QuickJS worker pool';
+    readonly why: 'Piscina could not initialize its worker threads';
+    readonly fix: 'Check the worker entry point and available memory';
+  };
+  readonly WORKER_TASK_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not run the QuickJS task';
+    readonly why: 'The worker channel or Piscina task failed';
+    readonly fix: 'Check the worker logs and available resources';
+  };
+  readonly WORKER_HOST_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not contact the QuickJS host';
+    readonly why: 'The worker could not report its lifecycle to its host';
+    readonly fix: 'Check whether the engine stopped while the worker was running';
+  };
+  readonly ISOLATE_OPEN_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not create a QuickJS context';
+    readonly why: 'The isolate rejected the requested bindings or resource limits';
+    readonly fix: 'Check the isolate configuration and available memory';
+  };
+  readonly ISOLATE_EXECUTION_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not execute the QuickJS program';
+    readonly why: 'The isolate rejected execution of the supplied program';
+    readonly fix: 'Review the program and its execution limits';
+  };
+  readonly ISOLATE_CLOSE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the engine could not release a QuickJS context';
+    readonly why: 'The isolate failed to dispose its runtime';
+    readonly fix: 'Restart the worker and inspect its memory usage';
   };
   readonly WORKER_POOL_CLOSE_FAILED: {
     readonly status: 500;

@@ -1,3 +1,4 @@
+import {Context, Effect, Layer} from 'effect'
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
 import {uniq} from 'es-toolkit'
@@ -37,7 +38,7 @@ import {CODE_MODE_EXTERNAL_PREFIX, CODE_MODE_TIMEOUT_MS} from '@conciv/types/cha
 import {quickJSThreadDriver, type CodeDriver} from './quickjs-thread.js'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {isApprovalDenied} from './approval-denied.js'
-import {causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
+import {engineErrors, causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
 import {inSpan, type Tracer} from './spans.js'
 import {safeStringify} from '@conciv/protocol'
 import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
@@ -61,6 +62,8 @@ const QUICKJS_MEMORY_LIMIT_MB = 256
 
 const QUICKJS_MAX_STACK_BYTES = 2 * 1024 * 1024
 
+const Driver = Context.Service<CodeDriver | null>('@conciv/QuickJSDriver')
+
 export function loadIsolateDriver(runtime: EngineRuntime): CodeDriver | null {
   try {
     return quickJSThreadDriver(
@@ -70,11 +73,28 @@ export function loadIsolateDriver(runtime: EngineRuntime): CodeDriver | null {
   } catch (error) {
     runtime.logInUnit(
       'codemode.run',
-      Log.error('[ai] the code mode driver failed to start', {driver: '@tanstack/ai-isolate-quickjs', cause: error}),
+      Log.error('[ai] the code mode driver failed to start', {
+        driver: '@tanstack/ai-isolate-quickjs',
+        cause: engineErrors.WORKER_START_FAILED(causeFrom(error)),
+      }),
     )
     return null
   }
 }
+
+export const scopedIsolateDriver = Effect.fn('Engine.loadIsolateDriver')(function* (runtime: EngineRuntime) {
+  const pool = Layer.effect(
+    Driver,
+    Effect.acquireRelease(
+      Effect.sync(() => loadIsolateDriver(runtime)),
+      (driver) =>
+        driver === null
+          ? Effect.void
+          : driver.close().pipe(Effect.catch((cause) => Log.error('The QuickJS pool could not be released.', {cause}))),
+    ),
+  )
+  return Context.get(yield* Layer.build(pool), Driver)
+})
 
 export function stoppedWith(driver: IsolateDriver, signal: AbortSignal, runtime: EngineRuntime): IsolateDriver {
   return {

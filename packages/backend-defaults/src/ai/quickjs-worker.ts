@@ -1,3 +1,6 @@
+import {Context, Effect, Layer} from 'effect'
+import {causeFrom, engineErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 import type {MessagePort} from 'node:worker_threads'
 import {setTimeout as delay} from 'node:timers/promises'
 import {z} from 'zod'
@@ -32,18 +35,43 @@ const RETIRING_ERRORS: readonly string[] = [
 const loaded = await createQuickJSIsolateDriver().createContext({bindings: {}})
 await loaded.dispose()
 
-export default async function runQuickJS(task: QuickJSTask): Promise<ExecutionResult> {
-  const host: Host = createORPCClient(new RPCLink({port: task.port}))
-  try {
-    await host.started()
-    const result = await execution(task, host).catch(failedRun)
-    const retiring = retiringError(result)
-    if (retiring === null) return result
-    await host.retire({error: retiring, logs: result.logs ?? []})
-    return await new Promise<never>(() => {})
-  } finally {
-    task.port.close()
-  }
+const WorkerHost = Context.Service<Host>('@conciv/QuickJSWorkerHost')
+
+function workerHost(port: MessagePort) {
+  return Layer.effect(
+    WorkerHost,
+    Effect.gen(function* () {
+      yield* Effect.acquireRelease(Effect.succeed(port), (channel) => Effect.sync(() => channel.close()))
+      return yield* Effect.try({
+        try: (): Host => createORPCClient(new RPCLink({port})),
+        catch: (cause) => engineErrors.WORKER_HOST_FAILED(causeFrom(cause)),
+      })
+    }),
+  )
+}
+
+const runTask = Effect.fn('CodeMode.runTask')(function* (task: QuickJSTask) {
+  const host = yield* WorkerHost
+  const unavailable = (cause: unknown) => engineErrors.WORKER_HOST_FAILED(causeFrom(cause))
+  yield* Effect.tryPromise({try: () => host.started(), catch: unavailable})
+  const result = yield* execution(task, host).pipe(
+    Effect.catch((error) => Effect.succeed(failedRun(error.cause ?? error))),
+  )
+  const retiring = retiringError(result)
+  if (retiring === null) return result
+  yield* Effect.tryPromise({try: () => host.retire({error: retiring, logs: result.logs ?? []}), catch: unavailable})
+  return yield* Effect.never
+})
+
+export default function runQuickJS(task: QuickJSTask): Promise<ExecutionResult> {
+  const disconnected = Effect.callback<never>((resume) => {
+    const closed = () => resume(Effect.interrupt)
+    task.port.once('close', closed)
+    return Effect.sync(() => {
+      task.port.off('close', closed)
+    })
+  })
+  return Effect.runPromise(runTask(task).pipe(Effect.raceFirst(disconnected), Effect.provide(workerHost(task.port))))
 }
 
 const TIMER_BINDING = '__conciv_timer'
@@ -76,21 +104,35 @@ const TIMERS = `{
   globalThis.clearInterval = globalThis.clearTimeout
 }`
 
-async function execution(task: QuickJSTask, host: Host): Promise<ExecutionResult> {
+const execution = Effect.fn('CodeMode.executeIsolate')(function* (task: QuickJSTask, host: Host) {
   const running = new AbortController()
-  const context = await createQuickJSIsolateDriver(task).createContext({
-    bindings: {
-      ...Object.fromEntries(task.names.map((name) => [name, bindingOver(host, name)])),
-      [TIMER_BINDING]: timerBinding(task.timeout, running.signal),
-    },
-    timeout: task.timeout,
-    memoryLimit: task.memoryLimit,
+  const context = yield* Effect.acquireRelease(
+    Effect.tryPromise({
+      try: () =>
+        createQuickJSIsolateDriver(task).createContext({
+          bindings: {
+            ...Object.fromEntries(task.names.map((name) => [name, bindingOver(host, name)])),
+            [TIMER_BINDING]: timerBinding(task.timeout, running.signal),
+          },
+          timeout: task.timeout,
+          memoryLimit: task.memoryLimit,
+        }),
+      catch: (cause) => engineErrors.ISOLATE_OPEN_FAILED(causeFrom(cause)),
+    }),
+    (isolate) =>
+      Effect.gen(function* () {
+        running.abort()
+        yield* Effect.tryPromise({
+          try: () => isolate.dispose(),
+          catch: (cause) => engineErrors.ISOLATE_CLOSE_FAILED(causeFrom(cause)),
+        }).pipe(Effect.catch((cause) => Log.error('The QuickJS context could not be released.', {cause})))
+      }),
+  )
+  return yield* Effect.tryPromise({
+    try: () => context.execute(`${TIMERS}\n${emptyArgumentDefaults(task.names)}\n${task.code}`),
+    catch: (cause) => engineErrors.ISOLATE_EXECUTION_FAILED(causeFrom(cause)),
   })
-  const result = await context.execute(`${TIMERS}\n${emptyArgumentDefaults(task.names)}\n${task.code}`).catch(failedRun)
-  running.abort()
-  await context.dispose()
-  return result
-}
+}, Effect.scoped)
 
 function timerBinding(timeout: number, signal: AbortSignal): ToolBinding {
   return {

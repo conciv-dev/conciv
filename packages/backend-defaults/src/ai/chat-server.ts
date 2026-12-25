@@ -1089,7 +1089,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       })
       const failures: EvlogError[] = ended.flatMap((result) => (Result.isFailure(result) ? [result.failure] : []))
       if (driver !== null) {
-        const disposed = yield* Effect.result(driver.dispose())
+        const disposed = yield* Effect.result(driver.close())
         if (Result.isFailure(disposed)) failures.push(disposed.failure)
       }
       if (failures.length > 0)

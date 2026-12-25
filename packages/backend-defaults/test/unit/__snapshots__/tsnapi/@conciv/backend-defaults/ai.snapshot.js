@@ -24,4 +24,5 @@ export { nestedInput }
 export { opencode }
 export { quickJSThreadDriver }
 export { readFinishReason }
+export { scopedIsolateDriver }
 // #endregion

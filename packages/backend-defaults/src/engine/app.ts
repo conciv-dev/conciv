@@ -113,7 +113,7 @@ import {makeRpcRouter} from './api/rpc/router.js'
 import {carryEngineRouter, type EngineRouterBrand} from './api/rpc/engine-router.js'
 import {RPC_PREFIX, rpcFetchMiddleware, rpcWebsocketRoute} from '@conciv/serve/rpc'
 import {GROUP_EXIT_TIMEOUT_MS} from '@conciv/harness/local-sandbox'
-import {inSpan, loadIsolateDriver, type Tracer} from '../ai.js'
+import {inSpan, scopedIsolateDriver, type Tracer} from '../ai.js'
 import {runInOrder, type ShutdownStep} from './lib/shutdown.js'
 import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {
@@ -927,7 +927,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       Effect.map((tools) => new Set([...tools.map((tool) => tool.name), ...concivSandboxToolNames()])),
     )
   const hub = appEnv.hub
-  const driver = await inSpan(tracer, 'Engine.loadIsolateDriver', {}, async () => loadIsolateDriver(pluginHost))
+  const driver = await pluginHost
+    .runInCurrentUnit(scopedIsolateDriver(pluginHost).pipe(Scope.provide(pluginHost.scope)))
+    .catch(startFailed([]))
   const askPermission = async (
     sessionId: SessionId,
     ask: HarnessPermissionAsk,

@@ -5,7 +5,7 @@ import {MessageChannel, type Worker} from 'node:worker_threads'
 import {ORPCError, os} from '@orpc/server'
 import {RPCHandler} from '@orpc/server/message-port'
 import {move, Piscina, transferableSymbol, valueSymbol} from 'piscina'
-import {Effect} from 'effect'
+import {Effect, Result} from 'effect'
 import type {EvlogError} from 'evlog'
 import {z} from 'zod'
 import {context, type Context} from '@opentelemetry/api'
@@ -42,7 +42,7 @@ type ToolContext = {
   retire: (result: ExecutionResult) => void
 }
 
-export type CodeDriver = IsolateDriver & {dispose: () => Effect.Effect<void, EvlogError>}
+export type CodeDriver = IsolateDriver & {dispose: () => Promise<void>; close: () => Effect.Effect<void, EvlogError>}
 
 const toolRouter = {
   started: os.$context<ToolContext>().handler(({context: toolContext}) => toolContext.started()),
@@ -74,13 +74,15 @@ export function quickJSThreadDriver(limits: QuickJSThreadLimits, runtime: Engine
     held.open ??= openPool(runtime)
     return held.open
   }
+  const close = Effect.fn('CodeMode.disposePool')(function* () {
+    const closing = held.open
+    held.open = null
+    if (closing !== null) yield* closePool(closing, runtime)
+  })
   return {
     createContext: async (config) => threadContext(config, limits, current, runtime),
-    dispose: Effect.fn('CodeMode.disposePool')(function* () {
-      const closing = held.open
-      held.open = null
-      if (closing !== null) yield* closePool(closing, runtime)
-    }),
+    close,
+    dispose: () => runtime.runInCurrentUnit(close()),
   }
 }
 
@@ -143,23 +145,35 @@ function threadContext(
   const disposed = new AbortController()
   return {
     execute: async <T>(code: string): Promise<ExecutionResult<T>> => {
-      const result = await run(current(), config, limits, code, disposed.signal, runtime)
+      const result = await runtime.runInCurrentUnit(run(current(), config, limits, code, disposed.signal, runtime))
       return {...result, value: z.custom<T>().parse(result.value)}
     },
     dispose: async () => disposed.abort(),
   }
 }
 
-async function run(
+const run = Effect.fn('CodeMode.workerTask')(function* (
   {pool, closed}: OpenPool,
   config: IsolateConfig,
   limits: QuickJSThreadLimits,
   code: string,
   disposed: AbortSignal,
   runtime: EngineRuntime,
-): Promise<ExecutionResult> {
+) {
   const timeout = config.timeout ?? limits.timeout
-  const {port1, port2} = new MessageChannel()
+  const began = new AbortController()
+  const ended = new AbortController()
+  const failed = (cause: unknown) => engineErrors.WORKER_TASK_FAILED(causeFrom(cause))
+  const {port1, port2} = yield* Effect.acquireRelease(
+    Effect.try({try: () => new MessageChannel(), catch: failed}),
+    (ports) =>
+      Effect.sync(() => {
+        began.abort()
+        ended.abort()
+        ports.port1.close()
+        ports.port2.close()
+      }),
+  )
   const retiring = new AbortController()
   const retired: Retired = {signal: retiring.signal, result: STOPPED}
   const retire = (result: ExecutionResult) => {
@@ -167,13 +181,11 @@ async function run(
     retiring.abort()
   }
   const notStarted = new AbortController()
-  const began = new AbortController()
   AbortSignal.timeout(BOOT_DEADLINE_MS).addEventListener('abort', () => notStarted.abort(), {
     once: true,
     signal: began.signal,
   })
   const hardStop = new AbortController()
-  const ended = new AbortController()
   const started = () => {
     began.abort()
     AbortSignal.timeout(timeout + HARD_STOP_GRACE_MS).addEventListener('abort', () => hardStop.abort(), {
@@ -181,7 +193,11 @@ async function run(
       signal: ended.signal,
     })
   }
-  toolHandler.upgrade(port1, {context: {bindings: config.bindings, caller: context.active(), started, retire}})
+  yield* Effect.try({
+    try: () =>
+      toolHandler.upgrade(port1, {context: {bindings: config.bindings, caller: context.active(), started, retire}}),
+    catch: failed,
+  })
   const task: QuickJSTask = {
     code,
     names: Object.keys(config.bindings),
@@ -192,18 +208,22 @@ async function run(
   }
   const signal = AbortSignal.any([disposed, notStarted.signal, hardStop.signal, retiring.signal])
   const aborting: {threads: Worker[]} = {threads: []}
-  signal.addEventListener('abort', () => (aborting.threads = pool.threads), {once: true})
-  try {
-    return await pool.run(move({[transferableSymbol]: [port2], [valueSymbol]: task}), {signal})
-  } catch (error) {
-    if (!signal.aborted) return closed.signal.aborted ? STOPPED : workerFailure(error, runtime)
-    await runtime.runInCurrentUnit(exited(pool, aborting.threads))
-    return abortedWith(signal.reason, {notStarted: notStarted.signal, hardStop: hardStop.signal}, retired)
-  } finally {
-    ended.abort()
-    port1.close()
-  }
-}
+  signal.addEventListener('abort', () => (aborting.threads = pool.threads), {once: true, signal: ended.signal})
+  const result = yield* Effect.result(
+    Effect.tryPromise({
+      try: (interrupted) =>
+        pool.run(move({[transferableSymbol]: [port2], [valueSymbol]: task}), {
+          signal: AbortSignal.any([signal, interrupted]),
+        }),
+      catch: failed,
+    }),
+  )
+  if (Result.isSuccess(result)) return result.success
+  if (!signal.aborted)
+    return closed.signal.aborted ? STOPPED : workerFailure(result.failure.cause ?? result.failure, runtime)
+  yield* exited(pool, aborting.threads)
+  return abortedWith(signal.reason, {notStarted: notStarted.signal, hardStop: hardStop.signal}, retired)
+}, Effect.scoped)
 
 function abortedWith(reason: unknown, deadlines: Deadlines, retired: Retired): ExecutionResult {
   if (reason === retired.signal.reason) return retired.result

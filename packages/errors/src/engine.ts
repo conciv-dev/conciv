@@ -187,6 +187,42 @@ export const engineErrorEntries = {
     why: 'The local registry connection failed',
     fix: 'Check the home directory and registry database',
   },
+  WORKER_START_FAILED: {
+    status: 500,
+    message: 'the engine could not start the QuickJS worker pool',
+    why: 'Piscina could not initialize its worker threads',
+    fix: 'Check the worker entry point and available memory',
+  },
+  WORKER_TASK_FAILED: {
+    status: 500,
+    message: 'the engine could not run the QuickJS task',
+    why: 'The worker channel or Piscina task failed',
+    fix: 'Check the worker logs and available resources',
+  },
+  WORKER_HOST_FAILED: {
+    status: 500,
+    message: 'the engine could not contact the QuickJS host',
+    why: 'The worker could not report its lifecycle to its host',
+    fix: 'Check whether the engine stopped while the worker was running',
+  },
+  ISOLATE_OPEN_FAILED: {
+    status: 500,
+    message: 'the engine could not create a QuickJS context',
+    why: 'The isolate rejected the requested bindings or resource limits',
+    fix: 'Check the isolate configuration and available memory',
+  },
+  ISOLATE_EXECUTION_FAILED: {
+    status: 500,
+    message: 'the engine could not execute the QuickJS program',
+    why: 'The isolate rejected execution of the supplied program',
+    fix: 'Review the program and its execution limits',
+  },
+  ISOLATE_CLOSE_FAILED: {
+    status: 500,
+    message: 'the engine could not release a QuickJS context',
+    why: 'The isolate failed to dispose its runtime',
+    fix: 'Restart the worker and inspect its memory usage',
+  },
   WORKER_POOL_CLOSE_FAILED: {
     status: 500,
     message: 'the QuickJS worker pool could not shut down',
