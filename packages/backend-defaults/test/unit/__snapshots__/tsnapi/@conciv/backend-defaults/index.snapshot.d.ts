@@ -17,9 +17,9 @@ export type ChatPlane = {
   endAllRuns: () => Effect.Effect<void, EvlogError>;
   live: (_: SessionId) => Effect.Effect<boolean, EvlogError>;
   record: (_: SessionId, _: readonly ChatEvent[]) => Promise<void>;
-  saveProgram: (_: SessionId, _: CodeModeProgram) => Promise<void>;
-  storeProgram: (_: SessionId, _: CodeModeProgram) => Promise<void>;
-  storeActivity: (_: SessionId, _: ChatEvent) => Promise<void>;
+  saveProgram: (_: SessionId, _: CodeModeProgram) => Effect.Effect<void, EvlogError>;
+  storeProgram: (_: SessionId, _: CodeModeProgram) => Effect.Effect<void, EvlogError>;
+  storeActivity: (_: SessionId, _: ChatEvent) => Effect.Effect<void, EvlogError>;
   cancelDeadAsks: (_: SessionId) => Effect.Effect<void, EvlogError>;
   driving: (_: SessionId) => boolean;
   settled: (_: SessionId) => Effect.Effect<void>;
@@ -63,6 +63,7 @@ export declare function createChatPlane(_: ChatPlaneDeps): Promise<ChatPlane>;
 
 // #region Referenced (internal)
 type ChatPlaneDeps = TurnDeps & {
+  scope: Scope.Scope;
   store: RowStore;
   firstOutputTimeoutMs?: number;
   firstStartTimeoutMs?: number;

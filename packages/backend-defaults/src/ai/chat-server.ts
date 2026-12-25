@@ -62,7 +62,7 @@ import {createDelivery, endsTheRun, readTerminalPhase, type ChatDelivery, type T
 import {guardedAdapter} from './run-guard.js'
 import {GROUP_EXIT_TIMEOUT_MS, localSandbox} from '@conciv/harness/local-sandbox'
 import {answeredAdapter, answeredMetadata, hookedRequest, type RequestHook} from './model-request.js'
-import {Deferred, Effect, Result} from 'effect'
+import {Deferred, Effect, Result, Scope, RcMap, Semaphore} from 'effect'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {cloneDeepWith, isPlainObject, keyBy, takeWhile} from 'es-toolkit'
 import {inSpan, streamInSpan, type SpanAttributes, type Tracer} from './spans.js'
@@ -221,7 +221,13 @@ export type ChatStores = {
     persistThread: (threadId: string, messages: ModelMessage[]) => Effect.Effect<void, EvlogError>
     loadMessage: (threadId: string, messageId: string) => Promise<ModelMessage | null>
   }
-  activities: ActivityStore
+  activities: ActivityStore & {
+    readRows: (threadId: string) => Effect.Effect<Awaited<ReturnType<ActivityStore['loadActivities']>>, EvlogError>
+    writeRows: (
+      threadId: string,
+      records: Parameters<ActivityStore['saveActivities']>[1],
+    ) => Effect.Effect<void, EvlogError>
+  }
   runs: Omit<RunStore, 'createOrResume'> &
     Required<Pick<RunStore, 'listByThread' | 'listReclaimable'>> & {
       createOrResume: (input: Parameters<RunStore['createOrResume']>[0] & {model?: string}) => Promise<RunRecord>
@@ -265,6 +271,7 @@ export type TurnHooks = {
 }
 
 export type ChatServerConfig = {
+  scope: Scope.Scope
   stores: ChatStores
   sandbox: {dir: string; groupExitTimeoutMs?: number}
   hooks: TurnHooks
@@ -311,8 +318,8 @@ export type ChatServer = ChatDelivery & {
   driving: (threadId: string) => boolean
   hydrate: (threadId: string, window?: ChatThreadWindow) => Effect.Effect<ChatThread, EvlogError>
   record: (threadId: string, chunks: readonly ChatEvent[]) => Promise<void>
-  saveActivity: (threadId: string, chunk: ChatEvent) => Promise<void>
-  storeActivity: (threadId: string, chunk: ChatEvent) => Promise<void>
+  saveActivity: (threadId: string, chunk: ChatEvent) => Effect.Effect<void, EvlogError>
+  storeActivity: (threadId: string, chunk: ChatEvent) => Effect.Effect<void, EvlogError>
   codeRunner: (
     codeMode: readonly ChatTool[],
     search: ((input: unknown) => Promise<unknown>) | null,
@@ -479,15 +486,15 @@ function unsavedParts(message: ChatMessage, saved: ReadonlySet<string>): ChatMes
 
 const INTERRUPTED = 'Tool execution interrupted'
 
-async function saveStoppedTurn(
-  messages: MessageStore,
+const saveStoppedTurn = Effect.fn('ChatServer.saveStoppedTurn')(function* (
+  messages: ChatStores['messages'],
   threadId: string,
   processor: StreamProcessor,
   ids: Maker,
-): Promise<ModelMessage[]> {
+) {
   const stopped = (message: ModelMessage) => withTanstackMetadata(message, {stopReason: 'aborted'})
   const written: {results: ModelMessage[]} = {results: []}
-  await saveShown(
+  yield* saveShown(
     messages,
     threadId,
     processor,
@@ -500,7 +507,7 @@ async function saveStoppedTurn(
     },
   )
   return written.results
-}
+})
 
 function interruptedChunks(results: readonly ModelMessage[], ids: Maker): ChatEvent[] {
   return results.flatMap((result) =>
@@ -535,16 +542,16 @@ function lastToolResults(thread: ModelMessage[]): ModelMessage[] {
   )
 }
 
-async function saveShown(
-  messages: MessageStore,
+const saveShown = Effect.fn('ChatServer.saveShown')(function* (
+  messages: ChatStores['messages'],
   threadId: string,
   processor: StreamProcessor,
   finish: (message: ModelMessage) => ModelMessage,
   unshown: readonly ModelMessage[],
   seal: (thread: ModelMessage[]) => ModelMessage[],
   alreadySaved: (stored: readonly ModelMessage[]) => ReadonlySet<string> = savedBefore(processor),
-): Promise<void> {
-  const stored = await messages.loadThread(threadId)
+) {
+  const stored = yield* messages.wholeThread(threadId)
   const saved = alreadySaved(stored)
   const shown = processor
     .getMessages()
@@ -557,8 +564,8 @@ async function saveShown(
   if (saving.length === 0) return
   const replaced = new Set(saving.flatMap((message) => (message.id === undefined ? [] : [message.id])))
   const kept = stored.filter((message) => message.id === undefined || !replaced.has(message.id))
-  await messages.saveThread(threadId, seal([...kept, ...saving]))
-}
+  yield* messages.persistThread(threadId, seal([...kept, ...saving]))
+})
 
 function untilAborted<Value>(
   action: string,
@@ -623,8 +630,11 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
   const persistence = defineAIPersistence({stores})
   const processLocks = new InMemoryLockStore()
   const locks = defineLock({withLock: (key, work) => processLocks.withLock(key, work)})
-  const savingShown = <Value>(threadId: string, work: () => Promise<Value>): Promise<Value> =>
-    processLocks.withLock(`conciv-shown:${threadId}`, work)
+  const writers = await config.runtime.runInCurrentUnit(
+    RcMap.make({lookup: (_threadId: string) => Semaphore.make(1)}).pipe(Scope.provide(config.scope)),
+  )
+  const savingShown = <A, E>(threadId: string, write: Effect.Effect<A, E>) =>
+    Effect.scoped(RcMap.get(writers, threadId).pipe(Effect.flatMap((lock) => lock.withPermit(write))))
   const live = new Map<string, LiveRun>()
   const debug = silentCategories({
     debug: () => undefined,
@@ -757,14 +767,16 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     }
     const shown = new StreamProcessor()
     const saveSoFar = (finish: (message: ModelMessage) => ModelMessage = (message) => message): Promise<void> =>
-      savingShown(turn.threadId, () =>
-        saveShown(stores.messages, turn.threadId, shown, finish, [], lastToolResults),
-      ).catch((error: unknown) => {
-        config.runtime.logInUnit(
-          'chat.turn',
-          Log.error('[ai] saving the reply so far of a run failed', {runId: turn.runId, cause: error}),
+      config.runtime
+        .runInCurrentUnit(
+          savingShown(turn.threadId, saveShown(stores.messages, turn.threadId, shown, finish, [], lastToolResults)),
         )
-      })
+        .catch((error: unknown) => {
+          config.runtime.logInUnit(
+            'chat.turn',
+            Log.error('[ai] saving the reply so far of a run failed', {runId: turn.runId, cause: error}),
+          )
+        })
     const settle = async (): Promise<void> => {
       try {
         await inSpan(tracer, 'ChatServer.settle', turnAttributes(turn), async () => {
@@ -850,7 +862,9 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       },
       onAbort: async () => {
         entry.interrupted = await inSpan(tracer, 'ChatServer.saveStoppedTurn', turnAttributes(turn), () =>
-          savingShown(turn.threadId, () => saveStoppedTurn(stores.messages, turn.threadId, shown, config.ids)),
+          config.runtime.runInCurrentUnit(
+            savingShown(turn.threadId, saveStoppedTurn(stores.messages, turn.threadId, shown, config.ids)),
+          ),
         ).catch((error: unknown) => {
           config.runtime.logInUnit(
             'chat.turn',
@@ -1039,16 +1053,37 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     )
   }
 
+  const recordActivities = Effect.fn('ChatServer.recordActivities')(function* (
+    threadId: string,
+    chunks: readonly ChatEvent[],
+  ) {
+    const snapshots = chunks.filter((chunk) => chunk.type === ChatEventType.ACTIVITY_SNAPSHOT)
+    if (snapshots.length === 0) return
+    const stored = yield* stores.activities.readRows(threadId)
+    const end = (yield* stores.messages.wholeThread(threadId)).length + stored.length
+    const latest = keyBy(snapshots, (chunk) => chunk.messageId)
+    const kept = stored.map((record) => {
+      const chunk = latest[record.id]
+      return chunk === undefined ? record : {...record, activityType: chunk.activityType, content: chunk.content}
+    })
+    const added = Object.values(latest)
+      .filter((chunk) => !stored.some((record) => record.id === chunk.messageId))
+      .map((chunk, offset) => ({
+        id: chunk.messageId,
+        activityType: chunk.activityType,
+        content: chunk.content,
+        index: end + offset,
+      }))
+    yield* stores.activities.writeRows(threadId, [...kept, ...added])
+  })
+
   const hydrateThread = Effect.fn('ChatServer.hydrate')(function* (threadId: string, window: ChatThreadWindow = {}) {
     yield* Effect.annotateCurrentSpan({'conciv.session.id': threadId})
     const stopping = filterLiveRuns(threadId).filter(([, entry]) => entry.controller.signal.aborted)
     yield* waitForRuns(stopping)
     const failed = (cause: unknown) =>
       engineErrors.CHAT_HISTORY_FAILED({step: 'load chat history', ...causeFrom(cause)})
-    yield* Effect.tryPromise({
-      try: () => processLocks.withLock('conciv-shown:' + threadId, async () => undefined),
-      catch: failed,
-    })
+    yield* savingShown(threadId, Effect.void)
     const thread = yield* Effect.tryPromise({
       try: async (signal) => {
         const response = await reconstructChat(persistence, new Request(threadUrl(threadId, window), {signal}))
@@ -1107,12 +1142,15 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       inSpan(tracer, 'ChatServer.record', {'conciv.session.id': threadId, 'conciv.chunk.count': chunks.length}, () =>
         recordChunks(threadId, chunks),
       ),
-    saveActivity: (threadId, chunk) =>
-      inSpan(tracer, 'ChatServer.saveActivity', {'conciv.session.id': threadId}, () => saveActivity(threadId, chunk)),
-    storeActivity: (threadId, chunk) =>
-      inSpan(tracer, 'ChatServer.storeActivity', {'conciv.session.id': threadId}, () =>
-        savingShown(threadId, () => recordActivities(threadId, [chunk])),
-      ),
+    saveActivity: Effect.fn('ChatServer.saveActivity')(function* (threadId: string, chunk: ChatEvent) {
+      yield* Effect.annotateCurrentSpan({'conciv.session.id': threadId})
+      yield* settled(threadId)
+      yield* savingShown(threadId, recordActivities(threadId, [chunk]))
+    }),
+    storeActivity: Effect.fn('ChatServer.storeActivity')(function* (threadId: string, chunk: ChatEvent) {
+      yield* Effect.annotateCurrentSpan({'conciv.session.id': threadId})
+      yield* savingShown(threadId, recordActivities(threadId, [chunk]))
+    }),
     codeRunner: (codeMode, search) => {
       if (driver === null) return null
       const coded = codeModeTools({
@@ -1142,44 +1180,25 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
   async function recordChunks(threadId: string, chunks: readonly ChatEvent[]): Promise<void> {
     const processor = new StreamProcessor()
     for (const chunk of chunks) followRun(processor, chunk)
-    await config.runtime.runInCurrentUnit(settled(threadId))
-    await savingShown(threadId, async () => {
-      await saveShown(
-        stores.messages,
-        threadId,
-        processor,
-        (message) => message,
-        [],
-        lastToolResults,
-        () => new Set<string>(),
-      )
-      await recordActivities(threadId, chunks)
-    })
-  }
-
-  async function saveActivity(threadId: string, chunk: ChatEvent): Promise<void> {
-    await config.runtime.runInCurrentUnit(settled(threadId))
-    await savingShown(threadId, () => recordActivities(threadId, [chunk]))
-  }
-
-  async function recordActivities(threadId: string, chunks: readonly ChatEvent[]): Promise<void> {
-    const snapshots = chunks.filter((chunk) => chunk.type === ChatEventType.ACTIVITY_SNAPSHOT)
-    if (snapshots.length === 0) return
-    const stored = await stores.activities.loadActivities(threadId)
-    const end = (await stores.messages.loadThread(threadId)).length + stored.length
-    const latest = keyBy(snapshots, (chunk) => chunk.messageId)
-    const kept = stored.map((record) => {
-      const chunk = latest[record.id]
-      return chunk === undefined ? record : {...record, activityType: chunk.activityType, content: chunk.content}
-    })
-    const added = Object.values(latest)
-      .filter((chunk) => !stored.some((record) => record.id === chunk.messageId))
-      .map((chunk, offset) => ({
-        id: chunk.messageId,
-        activityType: chunk.activityType,
-        content: chunk.content,
-        index: end + offset,
-      }))
-    await stores.activities.saveActivities(threadId, [...kept, ...added])
+    await config.runtime.runInCurrentUnit(
+      Effect.gen(function* () {
+        yield* settled(threadId)
+        yield* savingShown(
+          threadId,
+          Effect.gen(function* () {
+            yield* saveShown(
+              stores.messages,
+              threadId,
+              processor,
+              (message) => message,
+              [],
+              lastToolResults,
+              () => new Set<string>(),
+            )
+            yield* recordActivities(threadId, chunks)
+          }),
+        )
+      }),
+    )
   }
 }

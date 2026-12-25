@@ -2,7 +2,7 @@ import {Result} from 'effect'
 import type {EvlogError} from 'evlog'
 import type {Caller} from '@conciv/protocol/schema/tool'
 import {and, eq, isNotNull} from 'drizzle-orm'
-import {Effect} from 'effect'
+import {Effect, type Scope} from 'effect'
 import {
   ChatEventType,
   codeModeActivity,
@@ -60,6 +60,7 @@ const FIRST_OUTPUT_TIMEOUT_MS = 30_000
 const FIRST_START_TIMEOUT_MS = 30_000
 
 type ChatPlaneDeps = TurnDeps & {
+  scope: Scope.Scope
   store: RowStore
   firstOutputTimeoutMs?: number
   firstStartTimeoutMs?: number
@@ -109,9 +110,9 @@ export type ChatPlane = {
   endAllRuns: () => Effect.Effect<void, EvlogError>
   live: (sessionId: SessionId) => Effect.Effect<boolean, EvlogError>
   record: (sessionId: SessionId, chunks: readonly ChatEvent[]) => Promise<void>
-  saveProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
-  storeProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
-  storeActivity: (sessionId: SessionId, chunk: ChatEvent) => Promise<void>
+  saveProgram: (sessionId: SessionId, program: CodeModeProgram) => Effect.Effect<void, EvlogError>
+  storeProgram: (sessionId: SessionId, program: CodeModeProgram) => Effect.Effect<void, EvlogError>
+  storeActivity: (sessionId: SessionId, chunk: ChatEvent) => Effect.Effect<void, EvlogError>
   cancelDeadAsks: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
   driving: (sessionId: SessionId) => boolean
   settled: (sessionId: SessionId) => Effect.Effect<void>
@@ -152,6 +153,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     }),
   })
   const server = await createChatServer({
+    scope: deps.scope,
     stores,
     sandbox: {dir: deps.cwd, groupExitTimeoutMs: deps.groupExitTimeoutMs},
     hooks: turnHooks(deps, {ui, transcripts, codeMode: deps.driver !== null}),
@@ -175,10 +177,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     const dead = deadRows(open, messages)
     for (const chunk of dead) {
       deps.sessions.publish(sessionId, chunk)
-      yield* Effect.tryPromise({
-        try: () => server.storeActivity(sessionId, chunk),
-        catch: (cause) => engineErrors.PERMISSION_DECISION_FAILED(causeFrom(cause)),
-      })
+      yield* server.storeActivity(sessionId, chunk)
     }
     return dead
   })

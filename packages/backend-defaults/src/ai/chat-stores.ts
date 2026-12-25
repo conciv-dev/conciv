@@ -357,6 +357,8 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
       listReclaimable: (input) => runtime.runInCurrentUnit(listReclaimable(input)),
     },
     activities: {
+      readRows: loadActivities,
+      writeRows: saveActivities,
       loadActivities: (id) => runtime.runInCurrentUnit(loadActivities(id)),
       saveActivities: (id, records) => runtime.runInCurrentUnit(saveActivities(id, records)),
     },

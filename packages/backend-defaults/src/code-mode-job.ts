@@ -132,7 +132,7 @@ type LiveProgram = {
   readonly saver: Fiber.Fiber<void>
 }
 
-type ProgramSave = (sessionID: SessionId, program: CodeModeProgram) => Promise<void>
+type ProgramSave = (sessionID: SessionId, program: CodeModeProgram) => Effect.Effect<void, EvlogError>
 
 export type CodeModePrograms = {
   readonly live: Ref.Ref<Readonly<Record<string, LiveProgram>>>
@@ -148,15 +148,7 @@ const storeStopped = (store: ProgramSave, at: number) => (live: LiveProgram) =>
         transitionCalls(row, {type: 'ended', status: 'cancelled', at}),
       ),
     ),
-    Effect.flatMap((row) =>
-      Effect.tryPromise({
-        try: () => store(live.sessionID, row),
-        catch: (cause: unknown) =>
-          EvlogError.isEvlogError(cause) && cause.code
-            ? cause
-            : engineErrors.PROGRAM_SAVE_FAILED({step: 'save the stopped program', ...causeFrom(cause)}),
-      }),
-    ),
+    Effect.flatMap((row) => store(live.sessionID, row)),
     Effect.catchCause((cause) => Log.warn('A Code Mode program could not store its row at engine stop', {cause})),
   )
 
@@ -274,13 +266,7 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
     const program = yield* SubscriptionRef.make(startProgram(id, input.callId, input.caller.origin))
     const ended = yield* Deferred.make<void>()
     const saveRow = (row: CodeModeProgram) =>
-      Effect.tryPromise({
-        try: () => programs.save(sessionID, row),
-        catch: (cause: unknown) =>
-          EvlogError.isEvlogError(cause) && cause.code
-            ? cause
-            : engineErrors.PROGRAM_SAVE_FAILED({step: 'save the program', ...causeFrom(cause)}),
-      }).pipe(
+      programs.save(sessionID, row).pipe(
         Effect.uninterruptible,
         Effect.catchCause((cause) => Log.warn('a Code Mode script could not save its row', {programId: id, cause})),
       )
@@ -291,7 +277,7 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
       Effect.andThen(SubscriptionRef.get(program)),
       Effect.flatMap(saveRow),
       Effect.ensuring(Ref.update(programs.live, (live) => omit(live, [id]))),
-      Effect.forkDetach,
+      Effect.forkIn(programs.scope),
     )
     yield* Ref.update(programs.live, (live) => ({...live, [id]: {sessionID, program, saver}}))
     const events = yield* Queue.unbounded<ProgramEvent, Cause.Done>()

@@ -946,12 +946,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const programsScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
   const programs = await pluginHost.startOutsideUnits(
     makeCodeModePrograms(
-      async (sessionID, program) => {
-        await planeRef.current?.saveProgram(sessionID, program)
-      },
-      async (sessionID, program) => {
-        await planeRef.current?.storeProgram(sessionID, program)
-      },
+      (sessionID, program) => planeRef.current?.saveProgram(sessionID, program) ?? Effect.void,
+      (sessionID, program) => planeRef.current?.storeProgram(sessionID, program) ?? Effect.void,
     ).pipe(Scope.provide(programsScope)),
   )
   const codeModeJob: CodeModeJob = (input) =>
@@ -960,6 +956,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     pluginHost.runUnit('codemode.wait', waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, caller, programs, emit))
   const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
     createChatPlane({
+      scope: pluginHost.scope,
       cwd: opts.cwd,
       harnessFor,
       harnessEnv: opts.harnessEnv ?? (() => appEnv.env),
