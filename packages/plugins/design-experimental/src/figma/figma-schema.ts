@@ -142,3 +142,24 @@ export const FigmaImagesSchema = z.object({
     .transform((said) => said ?? null),
   images: z.record(z.string(), z.string().nullable()),
 })
+
+const FigmaVariableSchema = z.object({id: z.string().min(1).optional(), name: z.string().min(1)})
+
+const FigmaVariablesSchema = z.object({
+  meta: z.object({variables: z.record(z.string(), FigmaVariableSchema)}),
+})
+
+export type VariableNames = Readonly<Record<string, string>>
+
+export const NO_VARIABLE_NAMES: VariableNames = {}
+
+export const readVariableNames = (body: unknown): VariableNames | null => {
+  const parsed = FigmaVariablesSchema.safeParse(body)
+  if (!parsed.success) return null
+  const names: Record<string, string> = {}
+  for (const [id, variable] of Object.entries(parsed.data.meta.variables)) {
+    names[id] = variable.name
+    if (variable.id !== undefined) names[variable.id] = variable.name
+  }
+  return names
+}

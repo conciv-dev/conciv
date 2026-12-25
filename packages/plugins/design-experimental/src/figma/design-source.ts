@@ -20,14 +20,22 @@ import {
   type UnreadFact,
 } from '../model/tree.js'
 import {DesignSource, type Exported} from '../services/design-source.js'
-import {figmaShoot, unreachedShot} from '../shots/design-shots.js'
+import {figmaShoot, FIGMA_REST_DOOR, unreachedShot} from '../shots/design-shots.js'
 import {paintedShoot} from '../shots/painted-shots.js'
 import type {DesignRef, Pasted} from '../tools/schemas.js'
-import {cachedFigmaApiLayer, FIGMA_API, FigmaApi, readNodesDocument, refName} from './figma-api.js'
+import {
+  cachedFigmaApiLayer,
+  FIGMA_API,
+  FIGMA_NODES_CALL,
+  FIGMA_VARIABLES_CALL,
+  FigmaApi,
+  readNodesDocument,
+  refName,
+} from './figma-api.js'
 import {declareFigmaKey, declareFigmaMcpKey, FigmaKey, findFigmaKey, findFigmaMcpKey} from './figma-key.js'
 import {figmaReadScript, FIGMA_SCRIPT_SAYS, namesAFigmaNode, readScriptAnswer} from './figma-mcp-script.js'
-import {FigmaNodesDocumentSchema, type FigmaNodesDocument} from './figma-schema.js'
-import {pickFrame, pickStyleNames, readFomTree} from './fom-reader.js'
+import {FigmaNodesDocumentSchema, NO_VARIABLE_NAMES, type FigmaNodesDocument} from './figma-schema.js'
+import {pickFrame, pickStyleNames, readFomTree, type BoundNames} from './fom-reader.js'
 import {mcpDesignSource, readNodeId} from './mcp-design-source.js'
 import {
   connectFigmaMcp,
@@ -47,22 +55,39 @@ const PASTED = 'the pasted design'
 
 const BROWSER_DOOR = 'the Figma editor in a browser'
 
+const BROWSER_VARIABLES_CALL = 'figma.variables.getVariableById'
+
 const UNPICTURED = 'it reads the open document and cannot export a node as an image'
 
 const DESKTOP_OPTION = 'figmaDesktopServer'
 
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 
+const namesInTheFile = (door: string, call: string): BoundNames => ({
+  names: NO_VARIABLE_NAMES,
+  door,
+  call,
+  refused: null,
+})
+
+const carriesNoVariablesTable = (door: string, call: string, why: string): BoundNames => ({
+  names: NO_VARIABLE_NAMES,
+  door,
+  call,
+  refused: why,
+})
+
 const grow = (
   document: FigmaNodesDocument,
   ref: DesignRef,
   file: string,
+  bound: BoundNames,
 ): Effect.Effect<Tree<FomNode>, DesignError> => {
   const frame = pickFrame(document, ref.node)
   if (frame === null) return Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: refName(ref)}))
   return Effect.tap(
     Effect.try({
-      try: () => readFomTree(frame, pickStyleNames(document, ref.node)),
+      try: () => readFomTree(frame, pickStyleNames(document, ref.node), bound),
       catch: (cause) => designErrors.UNPARSED({file, detail: readDetail(cause)}),
     }),
     (tree) => {
@@ -85,7 +110,10 @@ const browserDesignSource = (browser: FigmaBrowser): DesignSource => ({
     'pasted' in input
       ? Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: PASTED}))
       : Effect.flatMap(browser.read(input.ref), (document) =>
-          Effect.map(grow(document, input.ref, refName(input.ref)), (tree) => keepServed(tree, BROWSER_READ)),
+          Effect.map(
+            grow(document, input.ref, refName(input.ref), namesInTheFile(BROWSER_DOOR, BROWSER_VARIABLES_CALL)),
+            (tree) => keepServed(tree, BROWSER_READ),
+          ),
         ),
   shoot: (input) => unreachedShot({door: BROWSER_DOOR, ref: input.ref, scale: input.scale, reason: UNPICTURED}),
 })
@@ -126,7 +154,12 @@ const readThroughFigmaMcp = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<
           ? designErrors.ANSWERED_NOTHING({call: USE_FIGMA_CALL})
           : designErrors.UNPARSED({file: `the ${USE_FIGMA_CALL} answer`, detail: read.detail}),
       )
-    const tree = yield* grow(read.document, {file: ref.file, node}, refName(ref))
+    const tree = yield* grow(
+      read.document,
+      {file: ref.file, node},
+      refName(ref),
+      namesInTheFile(FIGMA_MCP_DOOR, USE_FIGMA_CALL),
+    )
     yield* Log.info('a design was read through the Figma MCP, which runs the read in the file itself', {
       door: FIGMA_MCP_DOOR,
       ref: refName(ref),
@@ -147,10 +180,36 @@ const pastedRef: DesignRef = {file: PASTED, node: ''}
 
 const PASTED_READ: Served = {door: PASTED, read: 'fresh', age: JUST_READ}
 
+const PASTED_CARRIES_NO_TABLE =
+  'the design was pasted in as a nodes payload on its own, and no variables table was pasted with it'
+
 const readPasted = (pasted: Pasted): Effect.Effect<Tree<FomNode>, DesignError> =>
   Effect.flatMap(readNodesDocument(pasted, pastedRef), (document) =>
-    Effect.map(grow(document, pastedRef, PASTED), (tree) => keepServed(tree, PASTED_READ)),
+    Effect.map(
+      grow(document, pastedRef, PASTED, carriesNoVariablesTable(PASTED, FIGMA_NODES_CALL, PASTED_CARRIES_NO_TABLE)),
+      (tree) => keepServed(tree, PASTED_READ),
+    ),
   )
+
+const restBoundNames = (api: FigmaApi, ref: DesignRef): Effect.Effect<BoundNames> =>
+  Effect.flatMap(Effect.result(api.variables(ref)), (read) => {
+    if (Result.isSuccess(read))
+      return Effect.as(
+        Log.debug('the Figma REST API spelled the variables this design file defines', {
+          ref: refName(ref),
+          call: FIGMA_VARIABLES_CALL,
+          spelled: Object.keys(read.success).length,
+        }),
+        {names: read.success, door: FIGMA_REST_DOOR, call: FIGMA_VARIABLES_CALL, refused: null} satisfies BoundNames,
+      )
+    return Effect.as(
+      Log.info(
+        'the Figma REST API would not spell the variables of this design file, so a bound variable it states by id is read as a binding this door cannot name',
+        {ref: refName(ref), call: FIGMA_VARIABLES_CALL, reason: read.failure.message},
+      ),
+      carriesNoVariablesTable(FIGMA_REST_DOOR, FIGMA_VARIABLES_CALL, `it answered ${read.failure.message}`),
+    )
+  })
 
 const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
   shoot: figmaShoot(api),
@@ -158,8 +217,10 @@ const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
     'pasted' in input
       ? readPasted(input.pasted)
       : Effect.flatMap(readDesignThroughStore({api, db, ref: input.ref, reread: input.reread === true}), (served) =>
-          Effect.map(grow(served.document, input.ref, refName(input.ref)), (tree) =>
-            keepServed(keepUnreached(tree, served.unreached), served.served),
+          Effect.flatMap(restBoundNames(api, input.ref), (bound) =>
+            Effect.map(grow(served.document, input.ref, refName(input.ref), bound), (tree) =>
+              keepServed(keepUnreached(tree, served.unreached), served.served),
+            ),
           ),
         ),
 })
@@ -167,6 +228,9 @@ const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
 const DESIGN_FILE_DOOR = 'the design document on disk'
 
 const FILE_READ: Served = {door: DESIGN_FILE_DOOR, read: 'fresh', age: JUST_READ}
+
+const FILE_CARRIES_NO_TABLE =
+  'the design is read from a saved nodes document, and a nodes document holds no variables table to spell a variable id with'
 
 const designDocumentPath = (path: string, project: string): string => (isAbsolute(path) ? path : resolve(project, path))
 
@@ -204,7 +268,10 @@ const fileDesignSource = (input: {readonly path: string; readonly project: strin
       'pasted' in asked
         ? readPasted(asked.pasted)
         : Effect.flatMap(document, (read) =>
-            Effect.map(grow(read, asked.ref, path), (tree) => keepServed(tree, FILE_READ)),
+            Effect.map(
+              grow(read, asked.ref, path, carriesNoVariablesTable(DESIGN_FILE_DOOR, path, FILE_CARRIES_NO_TABLE)),
+              (tree) => keepServed(tree, FILE_READ),
+            ),
           ),
     shoot: paintedShoot({door: DESIGN_FILE_DOOR, document}),
   }
