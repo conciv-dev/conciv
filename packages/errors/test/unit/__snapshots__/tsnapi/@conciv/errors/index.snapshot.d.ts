@@ -1262,6 +1262,15 @@ export declare const engineErrorEntries: {
     readonly why: 'The harness history provider could not read the native thread';
     readonly fix: 'Check harness credentials and transcript access';
   };
+  readonly TRANSCRIPT_METADATA_INVALID: {
+    readonly status: 500;
+    readonly message: ({ key, value }: {
+      key: string;
+      value: 'null' | 'undefined';
+    }) => string;
+    readonly why: 'The caller supplied a missing value for a transcript metadata entry';
+    readonly fix: 'Pass a metadata value or delete the entry to remove it';
+  };
   readonly TRANSCRIPT_WRITE_FAILED: {
     readonly status: 500;
     readonly message: 'The transcript could not be saved';
@@ -1887,6 +1896,15 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     }) => string;
     readonly why: 'The harness history provider could not read the native thread';
     readonly fix: 'Check harness credentials and transcript access';
+  };
+  readonly TRANSCRIPT_METADATA_INVALID: {
+    readonly status: 500;
+    readonly message: ({ key, value }: {
+      key: string;
+      value: 'null' | 'undefined';
+    }) => string;
+    readonly why: 'The caller supplied a missing value for a transcript metadata entry';
+    readonly fix: 'Pass a metadata value or delete the entry to remove it';
   };
   readonly TRANSCRIPT_WRITE_FAILED: {
     readonly status: 500;

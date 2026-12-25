@@ -223,13 +223,15 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
     return rows[0]?.valueJson ?? null
   })
   const write = Effect.fn('Transcript.writeMetadata')(function* (namespace: string, key: string, value: unknown) {
-    const failed = (cause: unknown) => engineErrors.TRANSCRIPT_WRITE_FAILED(causeFrom(cause))
-    if (value === null || value === undefined) return yield* Effect.fail(failed(value))
+    if (value === null || value === undefined)
+      return yield* Effect.fail(
+        engineErrors.TRANSCRIPT_METADATA_INVALID({key, value: value === null ? 'null' : 'undefined'}),
+      )
     yield* db
       .insert(chatMetadata)
       .values({namespace, key, valueJson: value})
       .onConflictDoUpdate({target: [chatMetadata.namespace, chatMetadata.key], set: {valueJson: value}})
-      .pipe(Effect.mapError(failed))
+      .pipe(Effect.mapError((cause) => engineErrors.TRANSCRIPT_WRITE_FAILED(causeFrom(cause))))
   })
   const runsForThread = Effect.fn('ChatServer.runsForThread')(function* (threadId: string) {
     const rows = yield* db

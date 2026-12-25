@@ -97,6 +97,12 @@ export const engineErrorEntries = {
     why: 'The harness history provider could not read the native thread',
     fix: 'Check harness credentials and transcript access',
   },
+  TRANSCRIPT_METADATA_INVALID: {
+    status: 500,
+    message: ({key, value}: {key: string; value: 'null' | 'undefined'}) => `cannot store ${value} at ${key}`,
+    why: 'The caller supplied a missing value for a transcript metadata entry',
+    fix: 'Pass a metadata value or delete the entry to remove it',
+  },
   TRANSCRIPT_WRITE_FAILED: {
     status: 500,
     message: 'The transcript could not be saved',
