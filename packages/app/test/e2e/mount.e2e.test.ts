@@ -410,17 +410,21 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     const launched = await growth(launcherCycle)
     const drafted = await growth(draftCycle)
 
-    console.info('GATE', JSON.stringify({floor, launched, drafted}))
-
-    const noWorse = (grown: Reading, floored: Reading, allowed: Reading) => {
-      expect(grown.nodes).toBeLessThanOrEqual(floored.nodes + allowed.nodes)
-      expect(grown.listeners).toBeLessThanOrEqual(floored.listeners + allowed.listeners)
-      expect(grown.heapKB).toBeLessThanOrEqual(floored.heapKB + allowed.heapKB)
+    const noWorse = (cycle: string, grown: Reading, floored: Reading, allowed: Reading) => {
+      const seen = `${cycle}, against a floor of ${JSON.stringify(floored)}`
+      expect(grown.nodes, `nodes per cycle: ${seen}`).toBeLessThanOrEqual(floored.nodes + allowed.nodes)
+      expect(grown.listeners, `listeners per cycle: ${seen}`).toBeLessThanOrEqual(floored.listeners + allowed.listeners)
+      expect(grown.heapKB, `heap KB per cycle: ${seen}`).toBeLessThanOrEqual(floored.heapKB + allowed.heapKB)
     }
-    noWorse(launched.few, floor.few, ALLOWED_LAUNCHED)
-    noWorse(launched.many, floor.many, ALLOWED_LAUNCHED)
-    noWorse(drafted.few, floor.few, ALLOWED_DRAFTED)
-    noWorse(drafted.many, floor.many, ALLOWED_DRAFTED)
+    noWorse('a mount that never opens the panel, over two cycles', launched.few, floor.few, ALLOWED_LAUNCHED)
+    noWorse('a mount that never opens the panel, over ten cycles', launched.many, floor.many, ALLOWED_LAUNCHED)
+    noWorse('a mount that opens the panel and takes a draft, over two cycles', drafted.few, floor.few, ALLOWED_DRAFTED)
+    noWorse(
+      'a mount that opens the panel and takes a draft, over ten cycles',
+      drafted.many,
+      floor.many,
+      ALLOWED_DRAFTED,
+    )
 
     const scope = page.elementLocator(element)
     const composer = scope.getByRole('textbox', {name: COMPOSER})
