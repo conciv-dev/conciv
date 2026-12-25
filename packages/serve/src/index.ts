@@ -96,9 +96,17 @@ const closeServer = Effect.fn('core.server.close')(function* (
   yield* finished
 }, Effect.uninterruptible)
 
+type AddressInUse = Error & {readonly code: 'EADDRINUSE'}
+
+export function isAddressInUse(error: unknown): error is AddressInUse {
+  return error instanceof Error && 'code' in error && error.code === 'EADDRINUSE'
+}
+
 const listen = Effect.fn('core.server.listen')(function* (options: ServeHonoOptions) {
   const port = options.port ?? 0
   const failed = (cause: unknown) => serveErrors.LISTEN_FAILED({port, ...causeFrom(cause)})
+  const bindError = (cause: unknown): AddressInUse | EvlogError =>
+    port !== 0 && isAddressInUse(cause) ? cause : failed(cause)
   const wss = yield* Effect.try({
     try: () => new WebSocketServer({noServer: true, maxPayload: options.maxPayload ?? WS_MAX_PAYLOAD_BYTES}),
     catch: failed,
@@ -114,20 +122,20 @@ const listen = Effect.fn('core.server.listen')(function* (options: ServeHonoOpti
           overrideGlobalObjects: false,
         }),
       ),
-    catch: failed,
-  })
-  yield* Effect.callback<void, EvlogError>((resume) => {
+    catch: bindError,
+  }).pipe(Effect.onError(() => Effect.sync(() => wss.close())))
+  yield* Effect.callback<void, AddressInUse | EvlogError>((resume) => {
     const onListening = () => {
       server.off('error', onError)
       resume(Effect.void)
     }
     const onError = (error: Error) => {
       server.off('listening', onListening)
-      resume(Effect.fail(failed(error)))
+      resume(Effect.fail(bindError(error)))
     }
     server.once('listening', onListening)
     server.once('error', onError)
-  })
+  }).pipe(Effect.onError(() => Effect.sync(() => server.close())))
   return {server, port: boundPort(server, port), wss}
 })
 

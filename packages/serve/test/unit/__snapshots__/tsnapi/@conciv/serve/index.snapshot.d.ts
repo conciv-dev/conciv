@@ -15,11 +15,21 @@ export type ServeHonoOptions = {
 };
 // #endregion
 
+// #region Functions
+export declare function isAddressInUse(_: unknown): error is AddressInUse;
+// #endregion
+
 // #region Variables
 export declare const serveHono: (options: ServeHonoOptions) => Effect.Effect<{
   server: ServerType;
   port: number;
-}, EvlogError, import("effect/Scope").Scope>;
+}, EvlogError | AddressInUse, import("effect/Scope").Scope>;
+// #endregion
+
+// #region Referenced (internal)
+type AddressInUse = Error & {
+  readonly code: 'EADDRINUSE';
+};
 // #endregion
 
 // #region Other

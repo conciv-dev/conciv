@@ -3,7 +3,7 @@ import type {DrainContext, EvlogError} from 'evlog'
 import type {HomeDatabase} from '../core/database/home.js'
 import {randomUUID} from 'node:crypto'
 import {context, ROOT_CONTEXT} from '@opentelemetry/api'
-import {serveHono, type ServeFetch} from '@conciv/serve'
+import {isAddressInUse, serveHono, type ServeFetch} from '@conciv/serve'
 import {probeEngines, HUB_PROTOCOL, registerEngine, retireEngine, type EngineRow} from '@conciv/home'
 import {type ConfigProvider, Deferred, Effect, Exit, FileSystem, type Layer, Schedule, Scope, Stream} from 'effect'
 import {z} from 'zod'
@@ -65,10 +65,6 @@ const readPersistedPort = Effect.fn('core.server.readPersistedPort')(function* (
   )
 })
 
-function hasErrorCode(error: unknown, code: string): boolean {
-  return z.object({code: z.literal(code)}).safeParse(error).success
-}
-
 const readOptionalText = Effect.fn('core.server.readOptionalText')(function* (file: string) {
   const fs = yield* FileSystem.FileSystem
   return yield* fs.readFileString(file).pipe(
@@ -96,9 +92,6 @@ const writePersistedPort = Effect.fn('core.server.writePersistedPort')(function*
       .pipe(Effect.mapError((cause) => engineRuntimeErrors.ENDPOINT_UNAVAILABLE(causeFrom(cause))))
   }).pipe(Effect.provide(NodeFileSystem.layer))
 })
-function isAddressInUse(error: unknown): boolean {
-  return error instanceof Error && hasErrorCode(error.cause, 'EADDRINUSE')
-}
 
 type StatePaths = {
   dir: string
