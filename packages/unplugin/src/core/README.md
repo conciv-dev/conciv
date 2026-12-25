@@ -2,7 +2,7 @@
 
 ## Overview
 
-The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vite.ts`: HTML tags, widget middleware, the widget module, dev-server telemetry), the Vite bundler bridge (`../vite-bridge.ts`, the `./vite-bridge` export), the Next.js config wrapper and register hook (`nextjs.ts`), the prelude every path runs before the host framework (`prelude.ts`, bundled on its own into `dist/core/prelude.iife.js`), and the browser starter the Next.js and webpack/rspack client entries share (`widget-start.ts`).
+The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vite.ts`: HTML tags, widget middleware, the widget module, dev-server telemetry), the Vite bundler bridge (`../vite-bridge.ts`, the `./vite-bridge` export), the Next.js config wrapper and register hook (`nextjs.ts`), the prelude every path runs before the host framework (`prelude.ts`, bundled on its own into `dist/core/prelude.iife.js`), the collection of the text each declared plugin produces for that first script (`plugin-prelude.ts`), the writer for the files conciv generates into a project's `.conciv/` (`generated.ts`), and the browser starter the Next.js and webpack/rspack client entries share (`widget-start.ts`).
 
 ## Invariants
 
@@ -28,6 +28,46 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
   bundle is read once per dev server, by the reader `vite.ts:makeViteHook` creates (`makePreludeBundleReader`) and
   hands to `loadWidgetModule`; a `dist/core/prelude.iife.js` a partial build left out is a
   `PRELUDE_BUNDLE_NOT_BUILT` naming the file, not an `ENOENT` through Vite.
+- A plugin may produce text for that first script. `plugin-prelude.ts:pluginPreludes(options, root)` reads
+  `options.plugins` — the same package names, paths and `[name, options]` pairs the engine reads, `-name` removals
+  honoured — resolves each entry's **engine** entry in Node (`Host.resolve`/`Host.load` of
+  `@conciv/backend-plugin-api/host`, a path to a file taken as the entry itself), reads `prelude` and `enforce` off
+  its default export through zod, and calls the producer. conciv's own built-in plugins come first, from
+  `@conciv/backend/preludes` (`builtinPreludes`, today the page plugin's React devtools hook); then the configured
+  entries, in `pre`, unset, `post` order with ties in the order the config lists them. The order is three filtered
+  passes, never a sort.
+- A failure and a miss are different. A plugin that declares no `prelude`, or whose module has no default export of
+  that shape, contributes nothing and says nothing. A plugin whose engine entry cannot be imported, or whose producer
+  throws, is `PRELUDE_NOT_PRODUCED` and fails the build — a prelude that threw is the silent failure this whole line
+  of work exists to prevent. An entry that does not resolve at all is a third case: at config time a configured
+  package the engine has not installed yet is normal, so it is one `unplugin` warning naming the plugin, not a
+  failure, and the page simply has no text from it.
+- The text each producer returns is refused on **every** path when it carries an `import` statement
+  (`PRELUDE_IMPORT_STATEMENT`), an `import()` of a quoted specifier that is neither relative, nor absolute, nor a url
+  (`PRELUDE_BARE_SPECIFIER`), or anything that does not parse (`PRELUDE_NOT_PARSEABLE`). That is one `oxc-parser`
+  parse per text, read off its module record, so a specifier inside a string or a comment is never mistaken for one.
+  The reason is portability, and the paths are not alike about it: only the served `/@conciv/prelude.js` is a classic
+  script, where an `import` statement really is a parse error; the webpack, rspack and Next clients are modules and
+  would resolve more. Holding all four to the strict rule is what keeps one producer's text working on every bundler,
+  and the error's `why` says so rather than claiming the classic script everywhere.
+- The three places the text lands. The served `/@conciv/prelude.js` takes it between the prelude bundle and the block
+  that calls `startConcivPrelude`, so it runs after the api base is set and the login code consumed and before the
+  widget is imported (`widget-module.ts:preludeSource`, `pluginPreludes` in `WidgetModuleOptions`). The webpack and
+  rspack client takes it between the `@conciv/widget-start` import and the `startConcivWidget` call, in the first
+  module of the entry chunk; it is collected on the compiler's `watchRun`, since collection is async and the first
+  write happens while the compiler is still being configured. Next takes it through `@conciv/widget-prelude`
+  (`WIDGET_PRELUDE_SPECIFIER`), which `nextjs/widget.ts` imports and calls as `runConcivPluginPreludes()` above its
+  `startConcivWidget` call.
+- Next is the only path needing that alias, because it is the only one where the file the page loads is published
+  rather than generated: the user hand-writes `import '@conciv/it/plugin/nextjs/widget'` and conciv injects nothing.
+  `withConciv` maps `@conciv/widget-prelude` in both `config.resolve.alias` and `turbopack.resolveAlias` to
+  `.conciv/widget-prelude.<port>.gen.js`, a module exporting `runConcivPluginPreludes` with the texts as its body.
+  When no plugin produced any text no file is written and the alias points at the no-op the package ships
+  (`nextjs/prelude.ts`, `dist/nextjs/prelude.js`, `emptyPluginPreludePath`). The alias is set in **every** branch,
+  `enabled: false` included, because a static import is the only thing that lands in the same chunk ahead of
+  `react-dom` and a static import has to resolve: the user's line is in their own file and conciv never rewrites it.
+  The texts run inside that function rather than at the module's top level, which changes nothing a producer may rely
+  on — a top-level `var` was already module-scoped, not global, on the webpack and rspack clients.
 - `import()` is the one specifier the prelude's text carries, and it has to stay the plain argument of `import(...)`:
   `embedEntry` is an absolute filesystem path (`fileURLToPath(import.meta.resolve('@conciv/app'))` in
   `@conciv/it:plugin-instance.ts`), which no browser can fetch, and Vite's import analysis is what rewrites it to a
@@ -60,7 +100,7 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
   imported because importing them is what pulls `effect` and `zod` into the page.
   `LogRedactSchema` stays where it is, for the config paths that validate untrusted input.
 - The browser starter is `startConcivWidget(port)`: it mounts only in a browser, outside `production`, for an integer `port` in 1..65535 (`isEnginePort`); it sets `window.__CONCIV_API_BASE__` to `http://127.0.0.1:<port>` only when the page has not set it, consumes a magic-link code from the URL at once (`consumeMagicLinkCode` of `@conciv/client/magic-link`), before a host router can read the URL (Next creates its router from the URL after `instrumentation-client` runs, and would write the code back), then imports `@conciv/app` and calls `mountConciv(document.body, {id: 'conciv', logRedact, loginCode})` with that code once the DOM is ready (`widget-start.ts`, through `startConcivPrelude`). It is a build entry of its own (`dist/core/widget-start.js`).
-- The webpack/rspack client `../unplugin.ts:writeWidgetClient(root, {askedPort, port})` writes `.conciv/widget-client.<askedPort>.gen.js` (named for the asked port, so compilers that share a context with different ports each keep their own), whose text is constant except the chosen engine port and the page's first log redaction: `import {startConcivWidget} from '@conciv/widget-start'` (`WIDGET_START_SPECIFIER`, aliased by the webpack and rspack hooks to `dist/core/widget-start.js`) and `startConcivWidget(<port>, <redact>)` with the port as an integer literal and the effective redaction read when it is written (`host-log.ts:readHostLogs`). A port outside 1..65535, or a `.conciv/` it cannot write, logs one `conciv:` line and writes nothing. It stays synchronous, because the entry it feeds is set while the compiler is configured.
+- The webpack/rspack client `../unplugin.ts:writeWidgetClient(root, {askedPort, port, preludes})` writes `.conciv/widget-client.<askedPort>.gen.js` through `generated.ts:writeGeneratedFile` (named for the asked port, so compilers that share a context with different ports each keep their own), whose text is constant except the chosen engine port, the page's first log redaction and the plugin texts: `import {startConcivWidget} from '@conciv/widget-start'` (`WIDGET_START_SPECIFIER`, aliased by the webpack and rspack hooks to `dist/core/widget-start.js`) and `startConcivWidget(<port>, <redact>)` with the port as an integer literal and the effective redaction read when it is written (`host-log.ts:readHostLogs`). A port outside 1..65535, or a `.conciv/` it cannot write, logs one `conciv:` line and writes nothing. It stays synchronous, because the entry it feeds is set while the compiler is configured.
 - `nextjs.ts:withConciv` picks the engine port: the port already in `CONCIV_OPTIONS` from an earlier config load, else `options.port`, else the port in the state folder's `server.json`, else `CONCIV_DEFAULT_PORT` (24170) plus a sha256 hash of the state root modulo 1000, each when free, else a free one (`chooseEnginePort`). It sets `NEXT_PUBLIC_CONCIV_PORT`, `NEXT_PUBLIC_CONCIV_DRIVE` (when driving) and `CONCIV_OPTIONS`, and adds the engine packages to `serverExternalPackages`.
 - `nextjs.ts:register` loads `boot` from its own dist file with `import(/* webpackIgnore: true */ url)`, so Turbopack and webpack keep the engine out of the instrumentation bundle even when `@conciv/it` is workspace-linked.
 - `vite-bridge.ts:makeViteBridge` throws a `NOT_FOUND` oRPC error naming the file when no module in the graph matches.
@@ -83,7 +123,8 @@ The plugin internals: booting the engine process (`boot.ts`), the Vite hook (`vi
 
 - `boot.ts:makeEngineBooter` - starts the engine with a child env of `process.env` plus the shimmed `PATH` and `CONCIV_PORT`.
 - `bin-shim.ts:installConcivBinShim` - creates `<stateDir>/bin` and symlinks `conciv` to the resolved file of `@conciv/cli/bin`, only when that file exists; a link it cannot make is logged once as `conciv: could not link the conciv command into <dir>` and the engine boots without it.
-- `../unplugin.ts:writeWidgetClient` - creates `.conciv/` and its `.gitignore` (only when absent), and writes `widget-client.<port>.gen.js`, all with blocking calls.
+- `generated.ts:writeGeneratedFile` - creates `.conciv/` and its `.gitignore` (only when absent) and writes the named file, all with blocking calls; a write it cannot make is one `conciv:` line and `undefined`, never a throw. `../unplugin.ts:writeWidgetClient` writes `widget-client.<port>.gen.js` through it, `nextjs.ts:withConciv` writes `widget-prelude.<port>.gen.js`.
+- `plugin-prelude.ts:pluginPreludes` - imports each configured plugin's engine entry in the bundler's Node process, at config time, and calls its producer; a producer may read files. Node's module cache means the import happens once per process and the producer once per collection.
 - `vite.ts` - the engine is one Effect resource (`Effect.acquireRelease`, cached so it boots once) in a `Scope` the plugin instance owns. `configureServer` prepares it and mounts the widget middleware; `buildStart` boots it, so on an in-process restart (a config change, `r`, `server.restart()`) the new engine starts after Vite's `_closeServer` has stopped the old one, and takes the same port. The widget middleware, the widget module `load`, `transformIndexHtml`, `api.engine` and the DevTools token action wait on the same boot and get its engine or its failure; a failed boot rejects `buildStart` with `unpluginErrors.ENGINE_START_FAILED` (the boot's error as its cause), so Vite reports it. The scope closes when Vite's http server emits `close` and in the `closeServer` hook, which awaits that one close (the engine's `stop` runs once) and gives the instance a fresh scope for a server that reuses it. A failed stop is logged as `unpluginErrors.ENGINE_STOP_FAILED`, never thrown into Vite. In middleware mode Vite runs `buildStart` before it closes the old server, so the engine port can still move there.
 - `nextjs.ts:withConciv` - writes missing keys into `process.env`.
 - `host-log.ts:startHostLog(options, root)` - starts the dev server's own logger (`conciv-unplugin`, with `startLogger` of `@internal/log/server`, printed by evlog's own output) at the level and redaction `readHostLogs` gives (`projectLogs` of `@conciv/home/log-settings`: `CONCIV_LOG_LEVEL`/`CONCIV_LOG_REDACT` in exact case, the project's then the home's saved `conciv` settings, then `logLevel`/`logRedact`), so a saved Redact logs masks from its first line. Its logger is evlog's global config, which the engine never touches. Once the engine has started, `drainHostLogToEngine` (called by `boot.ts:makeEngineBooter` and `vite.ts:bootEngine`) starts it again with the engine's drain, `engine.logs.drain`, and again with the engine's effective values on each `engine.logs.changes` call, so the host's level and redaction follow a live change. The host's logger drains through a function that forwards to that engine only until the engine it returns is stopped, so a restart never hands the host's lines to a stopped engine, and stopping one engine never resets evlog's global logger, so it never clears the drain another engine in the same process installed since. The host's own lines are plain evlog `log.warn`/`log.error` calls, which evlog stamps with the logger's `env.service`, `conciv-unplugin`, so after the engine starts they reach the engine's drains (the store and OTLP) under their own service. evlog prints the host's lines and the engine's in the format the host's config sets; the engine keeps its own level and redaction, and the login code reaches it through the engine's `announce`. The widget's first redaction comes from the same read (webpack/rspack client, Next.js `NEXT_PUBLIC_CONCIV_LOG_REDACT` env) or the running engine's `engine.logs.current()` (the Vite widget module).

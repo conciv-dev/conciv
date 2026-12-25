@@ -8,7 +8,7 @@ import {
 } from '../../src/core/widget-module.js'
 
 describe('the prelude the page runs before its framework', () => {
-  it('is self-contained text that carries the real magic-link read and names the widget only as the argument of import()', () => {
+  it("is self-contained text that carries the real magic-link read, a plugin's own text before the widget starts, and names the widget only as the argument of import()", () => {
     const widgetEntry = fileURLToPath(import.meta.resolve('@conciv/app'))
     const resolved = resolveWidgetModule(PRELUDE_ROUTE)
     if (resolved === null) throw new Error(`${PRELUDE_ROUTE} resolved to nothing`)
@@ -17,6 +17,7 @@ describe('the prelude the page runs before its framework', () => {
       embedEntry: widgetEntry,
       logRedact: false,
       preludeBundle: makePreludeBundleReader(),
+      pluginPreludes: ['window.__concivPluginRan = true'],
     })
     if (served === null) throw new Error(`${PRELUDE_ROUTE} loaded nothing`)
 
@@ -34,5 +35,6 @@ describe('the prelude the page runs before its framework', () => {
     expect(served).toContain('__NA')
     expect(served).toContain('window.__CONCIV_API_BASE__ ??= start.apiBase')
     expect(served).toContain('apiBase: "http://127.0.0.1:24170"')
+    expect(served.indexOf('window.__concivPluginRan = true')).toBeLessThan(served.indexOf('startConcivPrelude'))
   })
 })

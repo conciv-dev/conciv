@@ -54,7 +54,7 @@ export const list = Effect.fn('PluginInternal.list')(function* () {
       (plugin) =>
         ({
           id: plugin.id,
-          effect: (host) => plugin.effect(host).pipe(Effect.provide(context)),
+          effect: (host) => (plugin.effect?.(host) ?? Effect.void).pipe(Effect.provide(context)),
           revision: 'internal',
           source: {type: 'builtin'},
         }) satisfies Generation,

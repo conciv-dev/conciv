@@ -45,10 +45,14 @@
     },
     "build:css": {
       "dependsOn": ["^build"],
-      "outputs": ["src/.generated/**"]
+      "outputs": ["src/.generated/css.ts"]
+    },
+    "build:prelude": {
+      "dependsOn": ["^build"],
+      "outputs": ["src/.generated/react-hook.ts"]
     },
     "typecheck": {
-      "dependsOn": ["^build", "build:css"],
+      "dependsOn": ["^build", "build:css", "build:prelude"],
       "outputs": [".tsbuildinfo", "**/.tsbuildinfo"]
     },
     "test": {

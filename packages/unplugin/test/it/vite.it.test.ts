@@ -121,7 +121,7 @@ describe.concurrent('the vite dev server', () => {
     expect(unlinked).not.toContain('ada@example.com')
   })
 
-  test("a dev server whose engine port is taken still boots, with its engine on another port, a dev server started with CONCIV_SIMULATE runs its engine in simulation, and that server's plugin bundler part transforms a served module after the source stamp, serves a virtual module, and swaps its transform when its file is rewritten, while the server with widget false stamps no source, and the prelude the first server serves carries the redaction saved for its project after a change", async ({
+  test("a dev server whose engine port is taken still boots, with its engine on another port, a dev server started with CONCIV_SIMULATE runs its engine in simulation, and that server's plugin bundler part transforms a served module after the source stamp, serves a virtual module, and swaps its transform when its file is rewritten, while the server with widget false stamps no source, and the prelude the first server serves carries the redaction saved for its project after a change and the text of every plugin that declares one, pre before post", async ({
     project,
     viteDev,
     holdPort,
@@ -137,7 +137,7 @@ describe.concurrent('the vite dev server', () => {
     const taken = await holdPort()
     const [first, second] = await Promise.all([
       viteDev(
-        {plugins: [plugin('plain'), stamper]},
+        {plugins: [plugin('late'), plugin('plain'), stamper, plugin('early')]},
         {
           env: {CONCIV_SIMULATE: '1', CONCIV_DISABLE_FILEWATCHER: 'false'},
           root,
@@ -199,7 +199,15 @@ describe.concurrent('the vite dev server', () => {
 
     const prelude = () => served(PRELUDE_ROUTE)
     expect((await fetch(new URL(PRELUDE_ROUTE, first.url))).status).toBe(200)
-    expect(await prelude()).toContain('logRedact: false')
+    const preludeText = await prelude()
+    expect(preludeText).toContain('logRedact: false')
+    expect(preludeText).toContain("window.__concivPreludeOrder = ['early']")
+    expect(preludeText.indexOf("__concivPreludeOrder = ['early']")).toBeLessThan(
+      preludeText.indexOf("__concivPreludeOrder.push('late')"),
+    )
+    expect(preludeText.indexOf("__concivPreludeOrder.push('late')")).toBeLessThan(
+      preludeText.indexOf('startConcivPrelude'),
+    )
     await browser.rpc.settings.set({scope: 'project', namespace: 'conciv', key: 'logRedact', value: true})
     await expect.poll(prelude).toContain('logRedact: true')
   })
@@ -229,7 +237,7 @@ describe.concurrent('the vite dev server', () => {
     expect(server.environments.client.config.optimizeDeps.include).toContain('stamped-package')
     expect(await server.ssrLoadModule(entry)).toMatchObject({virtualGreeting: 'from the stamper'})
   })
-  test("the prelude is the page's first script and it is classic, in vite's own html pipeline and in html a host renders itself, and under a non-default base every tag carries the base and the served prelude answers there", async ({
+  test("the prelude is the page's first script and it is classic, in vite's own html pipeline and in html a host renders itself, under a non-default base every tag carries the base and the served prelude answers there, and a server whose plugin returns prelude text with an import statement serves no prelude at all and says which plugin", async ({
     project,
     serve,
     expect,
@@ -257,7 +265,20 @@ describe.concurrent('the vite dev server', () => {
       },
     }
     const base = '/under-a-base/'
-    const server = await serve({root, base, plugins: [conciv({homeDir: join(root, 'home')}), rendersItsOwnHtml]})
+    const refusing = realpathSync(project('app'))
+    installWidgetEntry(refusing)
+    const [server, refused] = await Promise.all([
+      serve({root, base, plugins: [conciv({homeDir: join(root, 'home')}), rendersItsOwnHtml]}),
+      serve({
+        root: refusing,
+        plugins: [
+          conciv({
+            homeDir: join(refusing, 'home'),
+            plugins: [join(import.meta.dirname, '..', 'fixtures', 'plugins', 'bad-prelude')],
+          }),
+        ],
+      }),
+    ])
     const origin = new URL(z.url().parse(server.resolvedUrls?.local[0])).origin
     const served = async (path: string): Promise<string> => (await fetch(new URL(path, origin))).text()
     const openingScriptTags = (html: string): string[] => [...html.matchAll(/<script\b[^>]*>/gi)].map(([tag]) => tag)
@@ -274,6 +295,12 @@ describe.concurrent('the vite dev server', () => {
     expect(openingScriptTags(page).slice(1).join('')).toContain('/@vite/client')
     expect((await fetch(new URL(basedPrelude, origin))).status).toBe(200)
     expect((await fetch(new URL(PRELUDE_ROUTE, origin))).status).toBe(404)
+
+    const refusedOrigin = new URL(z.url().parse(refused.resolvedUrls?.local[0])).origin
+    const refusal = await fetch(new URL(PRELUDE_ROUTE, refusedOrigin))
+
+    expect(refusal.status).toBe(500)
+    expect(await refusal.text()).toContain('bad-prelude')
   })
   test.for([
     {name: 'a plain folder', folder: 'widget'},

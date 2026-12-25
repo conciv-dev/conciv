@@ -1,20 +1,20 @@
-import {isEqual, sortBy} from 'es-toolkit'
+import {isEqual} from 'es-toolkit'
 import type {Cleanup} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {EvlogError} from 'evlog'
 import {widgetPluginErrors} from '@conciv/errors'
 
-export type PluginStatus = 'loading' | 'active' | 'failed' | 'disabled'
+type PluginStatus = 'loading' | 'active' | 'failed' | 'disabled'
 
 type FailureText = {readonly error: string; readonly fix: string | undefined}
 
-export type PluginFailure = FailureText & {readonly phase: 'setup' | 'render'}
+type PluginFailure = FailureText & {readonly phase: 'setup' | 'render'}
 
-export type PluginSetup = (ctx: never) => Cleanup | void
+type PluginSetup = (ctx: never) => Cleanup | void
 
 type Listing = {readonly listed: Entry; readonly override: Entry | undefined}
 
-export type PluginEntry<I> =
+type PluginEntry<I> =
   | (Listing & {readonly status: 'waiting'})
   | (Listing & {readonly status: 'disabled'})
   | (Listing & {readonly status: 'loading'; readonly attempt: number})
@@ -34,10 +34,9 @@ export type PluginEntry<I> =
 
 type Running<I> = Extract<PluginEntry<I>, {status: 'loading' | 'preparing' | 'active'}>
 
-export type PluginHostState<I> = {
+type PluginHostState<I> = {
   readonly status: 'configuring' | 'running' | 'disposed'
   readonly issued: number
-  readonly registered: readonly string[]
   readonly plugins: Readonly<Record<string, PluginEntry<I>>>
 }
 
@@ -70,7 +69,6 @@ export type PluginHostEvent<I> =
   | {readonly type: 'disposed'}
 
 export type PluginHostEffect<I> =
-  | {readonly type: 'register'; readonly id: string; readonly definition: Entry}
   | {
       readonly type: 'load'
       readonly id: string
@@ -99,13 +97,13 @@ export type PluginHostEffect<I> =
   | {readonly type: 'forget'; readonly id: string}
   | {readonly type: 'log'; readonly id: string; readonly cause: unknown}
 
-export type PluginHostTransition<I> = {
+type PluginHostTransition<I> = {
   readonly state: PluginHostState<I>
   readonly effects: readonly PluginHostEffect<I>[]
 }
 
 export function createPluginHostState<I>(): PluginHostState<I> {
-  return {status: 'configuring', issued: 0, registered: [], plugins: {}}
+  return {status: 'configuring', issued: 0, plugins: {}}
 }
 
 export function transitionPluginHost<I>(state: PluginHostState<I>, event: PluginHostEvent<I>): PluginHostTransition<I> {
@@ -117,7 +115,7 @@ export function transitionPluginHost<I>(state: PluginHostState<I>, event: Plugin
 
   if (event.type === 'disposed')
     return step(
-      {status: 'disposed', issued: state.issued, registered: state.registered, plugins: {}},
+      {status: 'disposed', issued: state.issued, plugins: {}},
       Object.entries(state.plugins).flatMap(([id, entry]) => teardown(id, entry)),
     )
 
@@ -287,7 +285,7 @@ function reconcile<I>(
   )
 
   const status: PluginHostState<I>['status'] = disabled ? 'running' : state.status
-  const initial = {state: {status, issued: state.issued, registered: state.registered, plugins: {}}, effects: removed}
+  const initial = {state: {status, issued: state.issued, plugins: {}}, effects: removed}
 
   const next = definitions.reduce<PluginHostTransition<I>>((current, definition) => {
     const id = definition.id
@@ -325,18 +323,7 @@ function reconcile<I>(
 
   if (same) return step(state)
 
-  const entered = sortBy(
-    definitions.filter((definition) => !state.registered.includes(definition.id)),
-    [(definition) => (definition.enforce === 'pre' ? 0 : definition.enforce === 'post' ? 2 : 1)],
-  )
-
-  return {
-    state: {...next.state, registered: [...state.registered, ...entered.map((definition) => definition.id)]},
-    effects: [
-      ...entered.map((definition) => ({type: 'register', id: definition.id, definition}) as const),
-      ...next.effects,
-    ],
-  }
+  return next
 }
 
 function start<I>(state: PluginHostState<I>, id: string, listed: Entry, override: Entry | undefined) {

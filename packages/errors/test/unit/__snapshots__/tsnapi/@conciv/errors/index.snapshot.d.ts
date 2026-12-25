@@ -3162,6 +3162,37 @@ export declare const unpluginErrors: import("evlog").ErrorCatalog<"unplugin", {
     readonly why: "A published @conciv/unplugin ships this file, so a dist without it is a partial build of the package in a conciv checkout: the prelude comes from the second config in packages/unplugin/tsdown.config.ts, which a build that stopped early never reached.";
     readonly fix: "In a conciv checkout, run turbo run build --filter=@conciv/unplugin and restart the dev server. In an installed project, reinstall @conciv/it.";
   };
+  readonly PRELUDE_NOT_PRODUCED: {
+    readonly message: ({ plugin }: {
+      plugin: string;
+    }) => string;
+    readonly why: "Its engine entry could not be imported, or its prelude function threw. Either way the page would have run the host framework without the code the plugin says has to come first, so the build stops instead.";
+    readonly fix: "Fix the plugin so that importing its engine entry and calling its prelude both succeed, or take the prelude off its definition.";
+  };
+  readonly PRELUDE_IMPORT_STATEMENT: {
+    readonly message: ({ plugin, specifier }: {
+      plugin: string;
+      specifier: string;
+    }) => string;
+    readonly why: "The served /@conciv/prelude.js is a classic script, where an import statement is a parse error before any resolver runs, and hoisted above the block its specifier would resolve against the app's folder rather than the plugin's. The webpack, rspack and Next clients are modules and could resolve it, so conciv refuses it everywhere rather than ship text that works on one bundler and breaks the page on another.";
+    readonly fix: "Return text that imports nothing, and reach anything larger with import() of a url or a path the page can resolve, after the prelude has installed what had to come first.";
+  };
+  readonly PRELUDE_BARE_SPECIFIER: {
+    readonly message: ({ plugin, specifier }: {
+      plugin: string;
+      specifier: string;
+    }) => string;
+    readonly why: "In the served /@conciv/prelude.js the page itself resolves the specifier, and a page resolves a relative path, an absolute path or a url, never a bare package name. On the bundler clients a bare name would resolve, so conciv refuses it everywhere rather than ship text that works on one bundler and breaks the page on another.";
+    readonly fix: "Give import() a relative path, an absolute path or a url that the page itself can fetch.";
+  };
+  readonly PRELUDE_NOT_PARSEABLE: {
+    readonly message: ({ plugin, reason }: {
+      plugin: string;
+      reason: string;
+    }) => string;
+    readonly why: "The text is pasted into the first code the page runs, so a parse error there takes conciv and every other plugin with it, silently.";
+    readonly fix: "Return text that parses on its own.";
+  };
 }>;
 export declare const vitestErrors: import("evlog").ErrorCatalog<"vitest", {
   readonly DATABASE_NOT_DELETED: {

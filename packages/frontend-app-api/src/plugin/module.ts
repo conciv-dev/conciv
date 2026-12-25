@@ -239,8 +239,6 @@ const BundleDefinition = z.object({
     .optional(),
   icons: z.record(z.string(), z.string()).optional(),
   setup: z.custom((value) => typeof value === 'function').optional(),
-  beforeRegister: z.custom((value) => typeof value === 'function').optional(),
-  enforce: z.enum(['pre', 'post']).optional(),
 })
 
 function matchesPlugin(plugin: unknown): plugin is BundlePlugin {

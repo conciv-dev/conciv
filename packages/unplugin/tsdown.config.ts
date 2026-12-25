@@ -12,6 +12,7 @@ export default defineConfig([
       'src/nextjs.ts',
       'src/nextjs-edge.ts',
       'src/nextjs/widget.ts',
+      'src/nextjs/prelude.ts',
       'src/core/boot.ts',
       'src/core/widget-start.ts',
       'src/vite-bridge.ts',
@@ -19,8 +20,9 @@ export default defineConfig([
     platform: 'node',
     tsconfig: 'tsconfig.build.json',
     dts: true,
+    external: [/^@conciv\/widget-prelude$/],
     exports: {
-      exclude: ['core/boot', 'core/widget-start', 'nextjs-edge'],
+      exclude: ['core/boot', 'core/widget-start', 'nextjs-edge', 'nextjs/prelude'],
       customExports: (exports) => ({
         ...exports,
         './nextjs': {'edge-light': './dist/nextjs-edge.js', default: exports['./nextjs']},

@@ -2,6 +2,7 @@ import * as Plugin from '@conciv/protocol/schema/plugin'
 import type {
   BundlerCode,
   BundlerHooks,
+  Context as PluginContext,
   Plugin as PluginDefinition,
   Services,
 } from '@conciv/backend-plugin-api/effect/plugin'
@@ -38,6 +39,7 @@ export type BundlerHook = 'transform' | 'resolveId' | 'load'
 export type Failure = Plugin.Info & {readonly state: Extract<Plugin.State, {readonly status: 'failed'}>}
 
 export type Generation = PluginDefinition<Services, Error> & {
+  readonly effect: (context: PluginContext) => Effect.Effect<void, Error, Services>
   readonly revision: string
   readonly source?: Plugin.Source
   readonly features?: Plugin.Features

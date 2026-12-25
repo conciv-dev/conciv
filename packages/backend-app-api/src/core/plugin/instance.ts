@@ -1,5 +1,5 @@
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
-import {Context, Layer} from 'effect'
+import {Context, Effect, Layer} from 'effect'
 import type {Generation} from '../plugin.js'
 import {pluginHostErrors} from '@conciv/errors'
 
@@ -22,6 +22,8 @@ export const Service = Context.Service<Interface>('@conciv/InstancePlugins')
 
 export const layer = bound([])
 
+const noEffect = () => Effect.void
+
 export function bound(plugins: List, builtin: Builtin = {}) {
   const pre = builtin.pre ?? []
   const post = builtin.post ?? []
@@ -30,9 +32,15 @@ export function bound(plugins: List, builtin: Builtin = {}) {
   if (duplicates.length > 0) {
     throw pluginHostErrors.DUPLICATE_INSTANCE_IDS({ids: duplicates.map((plugin) => plugin.id).join(', ')})
   }
-  const stamped = plugins.map((plugin): Generation => ({...plugin, revision: 'instance', source: {type: 'sdk'}}))
+  const stamped = plugins.map((plugin): Generation => ({
+    ...plugin,
+    effect: plugin.effect ?? noEffect,
+    revision: 'instance',
+    source: {type: 'sdk'},
+  }))
   const stampBuiltin = (plugin: Plugin<Services>): Generation => ({
     ...plugin,
+    effect: plugin.effect ?? noEffect,
     revision: 'internal',
     source: {type: 'builtin'},
   })

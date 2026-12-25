@@ -14,7 +14,7 @@ conciv widget, written against `@conciv/frontend-plugin-api`). This package hold
 ### `@conciv/backend-plugin-api` (`index.ts`)
 
 The engine part. `Plugin.define({id, setup})` returns its argument typed; `setup(ctx)` may be async and may return
-a cleanup. `ctx` is `Plugin.Context`: the `tool`, `skill`, `session`, `rpc`, `storage`, `logs`, `permission`, `model`,
+a cleanup, and is optional — a plugin that is only a `prelude` writes no empty `setup`. `ctx` is `Plugin.Context`: the `tool`, `skill`, `session`, `rpc`, `storage`, `logs`, `permission`, `model`,
 `agent`, `event`, `plugin`, `location`, `options` and `servers` domains. `logs` reads the engine's log store and changes
 nothing: `query` takes and answers the `logs.query` rpc's `@conciv/protocol` types and runs the same query (a CEL `where`,
 groups and pages; a `where` naming an unknown field or not giving true or false is refused with `engine.LOGS_WHERE`, and a
@@ -57,9 +57,42 @@ export default Plugin.define({
 })
 ```
 
+### The code that runs before the host framework (`prelude`)
+
+Both definitions take `prelude`, beside `id`, and `enforce`. `prelude` runs in **Node**, in the bundler, at config
+time, and **returns the text** that must run before the host framework; `@conciv/unplugin` concatenates what every
+declared plugin returns into the first script the page runs, before the widget is imported. It is not the page code
+and is never turned into it: nothing is serialised, no module-scope binding is lost, and nothing browser-side enters
+any graph. The producer receives nothing — the plugin's options and the bundler's root, base and mode are all known
+at the call site, and a parameter can be added when something needs one. `enforce` orders the texts as it orders
+plugins: every `pre`, then those without, then every `post`, ties broken by the order the app's config lists them in.
+
+What the producer may do is ordinary Node: read a file, resolve a dependency's built output, interpolate options,
+return a constant. What it returns is constrained, and conciv refuses the build naming the plugin when it breaks the
+rules:
+
+- **No `import` statement.** On Vite the text is pasted into a classic script, where an `import` is a parse error
+  before any resolver runs, and hoisted above the block its specifier resolves against the app's folder rather than
+  the plugin's. On webpack, rspack and Next the text lands in a module, which could resolve one — conciv refuses it
+  there too, so that one producer's text runs on every bundler rather than on some.
+- **No bare `import()` specifier.** `import()` itself works, and is how anything large arrives, after the first
+  moment; its specifier has to be something the page can resolve: a relative path, an absolute path or a url.
+- **Size is the plugin's budget.** The text is synchronous work before first paint. A kilobyte is free; a hundred
+  cost 17–28 ms, measured. Small text that must be first belongs there, anything large behind the `import()`.
+
+```ts
+export default Plugin.define({
+  id: 'hook',
+  enforce: 'pre',
+  prelude: () => readFileSync(hookFile, 'utf8'),
+  setup(ctx) {},
+})
+```
+
 ### `@conciv/backend-plugin-api/effect` (`effect.ts`)
 
-The engine part on Effect. `Plugin.define({id, effect})` returns its argument typed; `effect(ctx)` returns an `Effect` that runs in the plugin's scope, so what it registers is removed when the
+The engine part on Effect. `Plugin.define({id, effect})` returns its argument typed; `effect` is optional, as `setup`
+is on the Promise definition; `effect(ctx)` returns an `Effect` that runs in the plugin's scope, so what it registers is removed when the
 scope closes. `ctx` has the same domains as the Promise `Plugin.Context`, each returning `Effect` or `Stream`;
 `servers` keeps its Promise types for now. The entry also exports the storage types and the
 `Agent`, `Location`, `Model`, `Provider`, `Rpc` and `Skill` namespaces. The subpaths `./effect/plugin`,

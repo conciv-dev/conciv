@@ -2,8 +2,10 @@ import {DOCK_REVEAL_EVENT} from '@conciv/types/event-bus'
 import {existsSync, readFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {WIDGET_START_SPECIFIER} from './nextjs.js'
 import {unpluginErrors} from '@conciv/errors'
+
+export const WIDGET_START_SPECIFIER = '@conciv/widget-start'
+export const WIDGET_PRELUDE_SPECIFIER = '@conciv/widget-prelude'
 
 export const WIDGET_DOCK_ROUTE = '/@conciv/widget-dock.js'
 export const PRELUDE_ROUTE = '/@conciv/prelude.js'
@@ -58,6 +60,7 @@ export type WidgetModuleOptions = {
   readonly embedEntry: string
   readonly logRedact: boolean
   readonly preludeBundle: () => string
+  readonly pluginPreludes: readonly string[]
 }
 
 function dockModuleSource(options: WidgetModuleOptions): string {
@@ -77,6 +80,7 @@ function dockModuleSource(options: WidgetModuleOptions): string {
 function preludeSource(options: WidgetModuleOptions): string {
   return [
     options.preludeBundle(),
+    ...options.pluginPreludes,
     `{`,
     `  const mount = async (loginCode) => {`,
     `    if (document.querySelector(${JSON.stringify(DOCK_SCRIPT_SELECTOR)})) return`,
@@ -106,6 +110,10 @@ function distFile(...parts: string[]): string {
 
 export function widgetStarterPath(): string {
   return distFile('core', 'widget-start.js')
+}
+
+export function emptyPluginPreludePath(): string {
+  return distFile('nextjs', 'prelude.js')
 }
 
 function preludeBundlePath(): string {

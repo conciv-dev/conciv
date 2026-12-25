@@ -184,7 +184,7 @@ const load = Effect.fn('PluginModule.load')(function* (
     experimental,
     revision,
     source: source(operation.target, installed?.version),
-    effect: (host) => loaded.plugin.effect({...host, options: operation.options}),
+    effect: (host) => loaded.plugin.effect?.({...host, options: operation.options}) ?? Effect.void,
   } satisfies Generation
 })
 
