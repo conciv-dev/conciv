@@ -28,6 +28,7 @@
     "./page": "./dist/page.js",
     "./schema": "./dist/schema.js",
     "./schema/agent": "./dist/schema/agent.js",
+    "./schema/browser-grant": "./dist/schema/browser-grant.js",
     "./schema/browser-tab": "./dist/schema/browser-tab.js",
     "./schema/browser-tab-event": "./dist/schema/browser-tab-event.js",
     "./schema/bundler": "./dist/schema/bundler.js",

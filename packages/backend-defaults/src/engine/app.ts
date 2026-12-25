@@ -134,7 +134,7 @@ import {
   type TrustedBrowsers,
 } from './engine-login.js'
 import type {OpenInEditor} from './editor/open.js'
-import {writePrivateFile} from './lib/dev-endpoint.js'
+import {writePrivateFile} from '@conciv/home/private-file'
 import type {EngineRuntime} from './lib/logging.js'
 import {ORPCInstrumentation} from '@orpc/opentelemetry'
 import {EvlogError, type RequestLogger} from 'evlog'

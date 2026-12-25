@@ -158,21 +158,27 @@ function storageEffect<A>(io: () => A, fallback: A): Effect.Effect<A> {
   )
 }
 
-function tokenStorageKey(key: string): string {
-  return `${TOKEN_STORAGE_PREFIX}${key}`
+export function normalizeApiBase(apiBase: string): string {
+  const url = new URL(apiBase === '' ? '/' : apiBase, typeof location === 'undefined' ? undefined : location.href)
+  const path = url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : url.pathname
+  return `${url.origin}${path}`
+}
+
+export function engineTokenStorageKey(apiBase: string): string {
+  return `${TOKEN_STORAGE_PREFIX}${normalizeApiBase(apiBase)}`
 }
 
 function readStoredToken(key: string): Effect.Effect<string | undefined> {
-  return storageEffect(() => tokenStorage()?.getItem(tokenStorageKey(key)) ?? undefined, undefined)
+  return storageEffect(() => tokenStorage()?.getItem(engineTokenStorageKey(key)) ?? undefined, undefined)
 }
 
 function storeToken(key: string, token: string): Effect.Effect<void> {
-  return storageEffect(() => tokenStorage()?.setItem(tokenStorageKey(key), token), undefined)
+  return storageEffect(() => tokenStorage()?.setItem(engineTokenStorageKey(key), token), undefined)
 }
 
 function storedTokens(key: string): Stream.Stream<StorageEvent> {
   return Stream.fromEventListener<StorageEvent>(window, 'storage').pipe(
-    Stream.filter((event) => event.key === tokenStorageKey(key) && event.newValue !== null),
+    Stream.filter((event) => event.key === engineTokenStorageKey(key) && event.newValue !== null),
   )
 }
 
@@ -192,7 +198,9 @@ function focusChanges(): Stream.Stream<boolean> {
 function forgetToken(key: string, token: string): Effect.Effect<void> {
   return readStoredToken(key).pipe(
     Effect.flatMap((stored) =>
-      stored === token ? storageEffect(() => tokenStorage()?.removeItem(tokenStorageKey(key)), undefined) : Effect.void,
+      stored === token
+        ? storageEffect(() => tokenStorage()?.removeItem(engineTokenStorageKey(key)), undefined)
+        : Effect.void,
     ),
   )
 }

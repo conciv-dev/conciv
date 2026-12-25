@@ -16,8 +16,11 @@ import {
   grantBrowser,
   readTrustedBrowsers,
   tokenHash,
+  type BrowserGrant,
   type BrowserRequester,
+  type GrantedBrowser,
 } from '@conciv/home/engine-trust'
+import {browserGrantRequester} from '@conciv/protocol/schema/browser-grant'
 import {WIDGET_PAGE_PATH} from './api/widget-page.js'
 import {os} from './api/rpc/mount.js'
 import {corsMiddleware, type CorsVars} from './lib/cors.js'
@@ -178,29 +181,29 @@ export type EngineSocket = Pick<WSContext, 'close'>
 
 export type TrustedBrowsers = {
   has: (token: string) => boolean
-  grant: (requester: BrowserRequester, grantedAt: number) => Promise<string>
+  grant: (grant: BrowserGrant) => Promise<GrantedBrowser>
   hold: (socket: EngineSocket, held: {readonly token: string; readonly revoked: () => void}) => () => void
   close: () => void
 }
 
 const TRUST_FILE_POLL_MS = 250
 
-async function trustedHashes(stateDir: string, runtime: EngineRuntime): Promise<Set<string>> {
+async function trustedRows(stateDir: string, runtime: EngineRuntime): Promise<Map<string, number | null>> {
   try {
-    return new Set((await readTrustedBrowsers(stateDir)).map((entry) => entry.hash))
+    return new Map((await readTrustedBrowsers(stateDir)).map((entry) => [entry.hash, entry.expiresAt]))
   } catch (error) {
     runtime.logInUnit(
       'login.trust-changed',
       Log.error('[core] the trusted browsers file could not be read', {stateDir, cause: error}),
     )
-    return new Set()
+    return new Map()
   }
 }
 
 export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRuntime): Promise<TrustedBrowsers> {
   await createConcivStateDir(stateDir)
   const sockets = new Map<EngineSocket, {hash: string; revoked: () => void}>()
-  const trusted = {hashes: await trustedHashes(stateDir, runtime), turns: Promise.resolve()}
+  const trusted = {rows: await trustedRows(stateDir, runtime), turns: Promise.resolve()}
   const inTurn = <T>(run: () => Promise<T>): Promise<T> => {
     const turn = trusted.turns.then(run)
     trusted.turns = turn.then(
@@ -210,7 +213,17 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
     return turn
   }
   const reread = async (): Promise<void> => {
-    trusted.hashes = await trustedHashes(stateDir, runtime)
+    trusted.rows = await trustedRows(stateDir, runtime)
+  }
+  const lives = (hash: string): boolean => {
+    const expiresAt = trusted.rows.get(hash)
+    if (expiresAt === undefined) return false
+    return expiresAt === null || Date.now() < expiresAt
+  }
+  const letGo = (socket: EngineSocket, held: {hash: string; revoked: () => void}): void => {
+    if (sockets.get(socket) === held) sockets.delete(socket)
+    held.revoked()
+    socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
   }
   const closeRevoked = (): void => {
     runtime.forkUnit(
@@ -218,9 +231,8 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
       promiseInUnit(() =>
         inTurn(reread).then(() => {
           for (const [socket, held] of sockets) {
-            if (trusted.hashes.has(held.hash)) continue
-            held.revoked()
-            socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
+            if (lives(held.hash)) continue
+            letGo(socket, held)
           }
         }),
       ),
@@ -229,18 +241,23 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
   const file = join(stateDir, TRUSTED_BROWSERS_FILE)
   watchFile(file, {interval: TRUST_FILE_POLL_MS, persistent: false}, closeRevoked)
   return {
-    has: (token) => trusted.hashes.has(tokenHash(token)),
-    grant: (requester, grantedAt) =>
+    has: (token) => lives(tokenHash(token)),
+    grant: (grant) =>
       inTurn(async () => {
-        const token = await grantBrowser(stateDir, requester, grantedAt)
+        const granted = await grantBrowser(stateDir, grant)
         await reread()
-        return token
+        return granted
       }),
     hold: (socket, holding) => {
       const held = {hash: tokenHash(holding.token), revoked: holding.revoked}
-      if (!trusted.hashes.has(held.hash)) return () => {}
+      if (!lives(held.hash)) return () => {}
       sockets.set(socket, held)
+      const expiresAt = trusted.rows.get(held.hash) ?? null
+      const expiry =
+        expiresAt === null ? null : setTimeout(() => letGo(socket, held), Math.max(expiresAt - Date.now(), 0))
+      expiry?.unref()
       return () => {
+        if (expiry !== null) clearTimeout(expiry)
         if (sockets.get(socket) === held) sockets.delete(socket)
       }
     },
@@ -334,9 +351,11 @@ export function makeAuthRouter(deps: {
             ),
           )
         if (outcome !== 'trusted') return {type: 'refused', reason: outcome}
-        const token = yield* Effect.promise(() => deps.browsers.grant(describeRequester(context), deps.now()))
-        context.socket?.admit(token)
-        return {type: 'trusted', token}
+        const granted = yield* Effect.promise(() =>
+          deps.browsers.grant({...describeRequester(context), grantedAt: deps.now()}),
+        )
+        context.socket?.admit(granted.token)
+        return {type: 'trusted', token: granted.token}
       }),
     ),
     requestCode: os.auth.requestCode.handler(
@@ -351,6 +370,14 @@ export function makeAuthRouter(deps: {
       handlerGen(function* ({context}) {
         if (!context.engineCaller) return yield* Effect.fail(engineErrors.FORBIDDEN())
         return yield* Effect.sync(() => deps.codes.issue())
+      }),
+    ),
+    grantBrowser: os.auth.grantBrowser.handler(
+      handlerGen(function* ({input, context}) {
+        if (!context.engineCaller) return yield* Effect.fail(engineErrors.FORBIDDEN())
+        return yield* Effect.promise(() =>
+          deps.browsers.grant({...browserGrantRequester(input), grantedAt: deps.now()}),
+        )
       }),
     ),
   }

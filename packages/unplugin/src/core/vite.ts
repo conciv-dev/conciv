@@ -9,6 +9,7 @@ import {crawlFrameworkPkgs} from 'vitefu'
 import {readPackageJSON} from 'pkg-types'
 import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
 import type {Engine} from '@conciv/backend'
+import {browserGrantRequester} from '@conciv/protocol/schema/browser-grant'
 import type {ConcivConfig, ConcivSettingsInit} from '@conciv/types/config-types'
 import {installConcivBinShim} from './bin-shim.js'
 import {htmlTags, makeWidgetInject, type Middleware} from './widget-middleware.js'
@@ -474,10 +475,14 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
           handler: async () => {
             const engine = await runningEngine()
             if (!engine || !booting) throw unpluginErrors.ENGINE_NOT_STARTED()
-            return engine.trustBrowser(
-              {browser: 'via Vite DevTools', origin: devOrigins(booting.server)[0] ?? 'Vite DevTools'},
-              Date.now(),
-            )
+            const granted = await engine.trustBrowser({
+              ...browserGrantRequester({
+                label: 'via Vite DevTools',
+                origin: devOrigins(booting.server)[0] ?? 'Vite DevTools',
+              }),
+              grantedAt: Date.now(),
+            })
+            return granted.token
           },
         })
       },

@@ -16,7 +16,7 @@ import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {pendingAsks} from '@conciv/types/permission-rows'
 import {ConcivConfigSchema, type ConcivConfig} from '@conciv/types/config-types'
 import {CONNECT_FIRST_PORT, CONNECT_LAST_PORT} from '@conciv/types/connect-ports'
-import {revokeBrowsers} from '@conciv/home/engine-trust'
+import {revokeBrowsers, type GrantedBrowser} from '@conciv/home/engine-trust'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {z} from 'zod'
 import {toolClients, type ToolClients} from './call-tool.js'
@@ -146,6 +146,7 @@ export type HarnessEngine = {
   event: (type: string, match?: HarnessEngineEventMatch) => Promise<HarnessEngineEventWait>
   rpc: HarnessEngineRpc
   loginCode: () => Promise<string>
+  grantBrowser: (grant: {label: string; origin: string; ttlMs?: number}) => Promise<GrantedBrowser>
   revokeBrowsers: () => Promise<void>
   restart: () => Promise<void>
   clock: HarnessEngineClock
@@ -740,6 +741,7 @@ export async function createHarnessEngine(
     event: (type, match) => eventWait(engine, type, match, waits),
     rpc: pluginRpc(engine),
     loginCode: async () => (await makeRpcClient(apiBase, {token}).auth.issueCode()).code,
+    grantBrowser: (grant) => makeRpcClient(apiBase, {token}).auth.grantBrowser(grant),
     revokeBrowsers: async () => {
       await revokeBrowsers(concivStateDir(root), 'all')
     },

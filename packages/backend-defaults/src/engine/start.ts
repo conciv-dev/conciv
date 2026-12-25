@@ -29,9 +29,10 @@ import ownPackage from '../../package.json' with {type: 'json'}
 import {defaultConfigProvider} from './lib/default-config-provider.js'
 import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
 import {runInOrder, type ShutdownStep} from './lib/shutdown.js'
-import {defaultDevEndpointDir, removeDevEndpoint, writeDevEndpoint, writePrivateFile} from './lib/dev-endpoint.js'
+import {defaultDevEndpointDir, removeDevEndpoint, writeDevEndpoint} from './lib/dev-endpoint.js'
+import {writePrivateFile} from '@conciv/home/private-file'
 import type {SessionId} from '@conciv/types/chat-types'
-import type {BrowserRequester} from '@conciv/home/engine-trust'
+import type {BrowserGrant, GrantedBrowser} from '@conciv/home/engine-trust'
 import {mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {engineRuntimeErrors} from '@conciv/errors'
@@ -156,7 +157,7 @@ function watchBundlerChanges(made: MadeApp, listener: () => void) {
 export type Engine = {
   port: number
   agentToken: string
-  trustBrowser: (requester: BrowserRequester, grantedAt: number) => Promise<string>
+  trustBrowser: (grant: BrowserGrant) => Promise<GrantedBrowser>
   stop: () => Promise<void>
   bundler: {
     [Hook in keyof PluginBundlerHooks]: (
