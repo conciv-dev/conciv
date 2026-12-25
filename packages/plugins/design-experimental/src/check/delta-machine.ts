@@ -1,4 +1,4 @@
-import {BACKGROUND_COLOR, TEXT_COLOR} from './color-scorer.js'
+import {BACKGROUND_COLOR, TEXT_COLOR} from '../model/paint.js'
 import {FILLED_SHARE_BAND, scoreShare} from './spacing-scorer.js'
 import {shareAt} from './stated-tree.js'
 import {pageCouldTake, readPageRole, ROLES_THE_PAGE_CAN_TAKE, type Control} from '../hints/control.js'
@@ -61,7 +61,7 @@ import {
   type Agreements,
   type Lengths,
 } from './stated-tree.js'
-import {TEXT_PROPERTY} from './text-scorer.js'
+import {TEXT_PROPERTY} from '../model/rendered-text.js'
 import {readWidthTerms, sayWidthTerms} from './width-terms.js'
 import type {Agreement, StatedTree} from '../model/stated.js'
 

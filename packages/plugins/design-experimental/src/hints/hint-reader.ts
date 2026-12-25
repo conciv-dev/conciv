@@ -11,17 +11,7 @@ import {
   type Spaced,
   type Token,
 } from './amount.js'
-import {
-  paintProperty,
-  readComponents,
-  readDesignFill,
-  readLab,
-  readPageFill,
-  readSolidBinding,
-  readSolidComponents,
-  scoreColor,
-  scorePaint,
-} from '../check/color-scorer.js'
+import {scoreColor, scorePaint} from '../check/color-scorer.js'
 import {
   along,
   bleedingSides,
@@ -40,7 +30,6 @@ import {
   SHADOW_PARTS,
   type PageShadow,
 } from './declared-and-measured.js'
-import {readDifference, readDomParents, readWords, type Ancestry} from '../check/text-scorer.js'
 import {readBehaviours, readDesignRole, readPageRole, type Control} from './control.js'
 import {
   namedVariable,
@@ -90,7 +79,7 @@ import {
   type Stroke,
   type StrokeSide,
 } from './stroke.js'
-import type {Text} from './text.js'
+import {readDifference, type Text} from './text.js'
 import type {Paint, Type, Typeface} from './type.js'
 import {
   FONT_FAMILY,
@@ -111,7 +100,9 @@ import {
   readTypeLength,
 } from '../model/typography.js'
 import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
-import type {FomPaint, Surface} from '../model/paint.js'
+import {readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from '../model/fill.js'
+import {paintProperty, readComponents, readLab, type FomPaint, type Surface} from '../model/paint.js'
+import {readWords} from '../model/rendered-text.js'
 import {
   CORNERS,
   INSET_SIDES,
@@ -127,7 +118,9 @@ import type {Read} from '../model/stated.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
 import {
   castPlaces,
+  readDomParents,
   UNSTATED,
+  type Ancestry,
   type AutoLayout,
   type CssomNode,
   type DomNode,

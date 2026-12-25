@@ -1,6 +1,4 @@
-import {paintProperty, readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from './color-scorer.js'
 import {scoreStated} from './spacing-scorer.js'
-import {readWords, TEXT_PROPERTY, type Ancestry} from './text-scorer.js'
 import {FONT_SIZE} from '../model/typography.js'
 import {
   along,
@@ -18,8 +16,10 @@ import type {Declaration} from '../model/declaration.js'
 import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {CORNERS, INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
+import {readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from '../model/fill.js'
 import {
   castPlaces,
+  type Ancestry,
   type CssomNode,
   type DomNode,
   type FomNode,
@@ -28,7 +28,8 @@ import {
   type Measured,
 } from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Components, Surface} from '../model/paint.js'
+import {paintProperty, type Components, type Surface} from '../model/paint.js'
+import {readWords, TEXT_PROPERTY} from '../model/rendered-text.js'
 import type {Agreement, Read, Spacing, Stated, StatedTree} from '../model/stated.js'
 import type {Tree} from '../model/tree.js'
 import {hasArea} from '../pairing/placement.js'

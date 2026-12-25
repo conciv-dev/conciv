@@ -1,5 +1,6 @@
 import {Effect} from 'effect'
-import {deltaE2000, readDesignFill, readLab, readPageFill, type DesignFill} from '../../../src/check/color-scorer.js'
+import {readDesignFill, readPageFill, type DesignFill} from '../../../src/model/fill.js'
+import {deltaE2000, readLab} from '../../../src/model/paint.js'
 import type {DesignError} from '../../../src/errors/errors.js'
 import type {Mapping} from '../../../src/model/mapping.js'
 import {CANDIDATES_KEPT, runPairing} from '../../../src/pairing/pair.js'

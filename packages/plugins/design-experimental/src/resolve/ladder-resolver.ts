@@ -1,17 +1,17 @@
 import {Layer} from 'effect'
-import {
-  deltaE2000,
-  readLab,
-  readPaintAgreement,
-  statedAlpha,
-  writtenColor,
-  type ColorValue,
-  type Lab,
-} from '../check/color-scorer.js'
+import {readPaintAgreement} from '../check/color-scorer.js'
 import {sayRung} from '../model/naming.js'
 import type {CssomNode} from '../model/nodes.js'
 import type {DesignNaming} from '../model/rung.js'
-import type {Components} from '../model/paint.js'
+import {
+  deltaE2000,
+  readLab,
+  statedAlpha,
+  writtenColor,
+  type ColorValue,
+  type Components,
+  type Lab,
+} from '../model/paint.js'
 import type {Relation} from '../hints/amount.js'
 import type {Binding} from '../hints/amount.js'
 import {

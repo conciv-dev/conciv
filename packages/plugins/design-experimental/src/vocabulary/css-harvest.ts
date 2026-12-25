@@ -9,7 +9,7 @@ import type {
   TokenSource,
   UtilityEntry,
 } from '../model/dialect.js'
-import {readLab} from '../check/color-scorer.js'
+import {readLab} from '../model/paint.js'
 
 export type Declared = {
   readonly name: string
