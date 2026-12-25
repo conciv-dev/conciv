@@ -331,7 +331,7 @@ function sessionPort(rows: RowScope, hooks: Pick<SessionPort, 'onRunStart' | 'on
             deletedAt: row.deletedAt,
           }
     },
-    ensure: (sessionId) => ensureRow(rows, sessionId),
+    ensure: (sessionId) => rows.run(ensureRow(rows, sessionId)),
     recordNativeId: (sessionId, harnessId, nativeId) =>
       recordNativeId(rows, {sessionId, harnessKind: harnessId, nativeId}),
     recordUsage: (sessionId, usage) => recordSessionUsage(rows, sessionId, usage),
@@ -664,7 +664,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     run: (query) => earlyRuntime.runInCurrentUnit(query),
     harnessKind: harness.id,
     cwd: opts.cwd,
-    publishCreated: (born) => pluginHost.runUnit('session.create', publishCreated(born)),
+    publishCreated: (born) => publishCreated(born).pipe(unit('session.create'), Effect.provideContext(pluginContext)),
     ids: opts.ids,
   }
   const harnessFor = async (sessionId: SessionId): Promise<HarnessAdapter> => {
@@ -674,7 +674,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const serverSessions: ServerSessions = {
     resumeToken: (sessionId) => nativeIdFor(rows, sessionId),
     recordToken: async (sessionId, token) => {
-      await ensureRow(rows, sessionId)
+      await rows.run(ensureRow(rows, sessionId))
       await recordNativeId(rows, {sessionId, harnessKind: (await harnessFor(sessionId)).id, nativeId: token})
     },
     model: async (sessionId) => readModel(rows, sessionId),
@@ -856,7 +856,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       () => pluginHost.dispose(),
       closeSettings,
     ])
-  await inSpan(tracer, 'Engine.buildPluginHost', {}, () => pluginHost.context()).catch(startFailed([]))
+  const pluginContext = await inSpan(tracer, 'Engine.buildPluginHost', {}, () => pluginHost.context()).catch(
+    startFailed([]),
+  )
   const hubScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
   await pluginHost
     .startOutsideUnits(
@@ -1098,7 +1100,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     catalog: () => engineCatalog({pluginHost, codeMode: driver !== null, collided: reportToolCollision}),
     unavailable: reportUnavailable,
     forSession: (sessionId) => runtime.forSession(sessionId),
-    agentSession: async (ref) => (await ensureAgentRow(rows, ref)).id,
+    agentSession: async (ref) => (await rows.run(ensureAgentRow(rows, ref))).id,
     anonymousSession: () => anonymousExternalRow(rows),
     engine: {harnessKind: rows.harnessKind, cwd: rows.cwd},
     tabRows: (only) => readTabRows(tabRowDeps, only),
@@ -1251,10 +1253,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     .runUnit(
       'engine.start',
       Effect.gen(function* () {
-        yield* Effect.tryPromise({
-          try: () => inSpan(tracer, 'Engine.ensureConfiguredRows', {}, () => ensureConfiguredRows(rows, opts.cfg)),
-          catch: (error) => error,
-        })
+        yield* ensureConfiguredRows(rows, opts.cfg)
         yield* Effect.tryPromise({
           try: () => inSpan(tracer, 'Engine.supervisePlugins', {}, plugins.supervise),
           catch: (error) => error,
@@ -1306,24 +1305,24 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   )
 }
 
-async function ensureConfiguredRows(rows: RowScope, cfg: ResolvedConcivConfig): Promise<void> {
+const ensureConfiguredRows = Effect.fn('Engine.ensureConfiguredRows')(function* (
+  rows: RowScope,
+  cfg: ResolvedConcivConfig,
+) {
   const {sessionId, harnessSessionId} = cfg
   if (harnessSessionId !== undefined) {
-    await ensureAgentRow(rows, {harnessKind: rows.harnessKind, cwd: rows.cwd, nativeId: harnessSessionId}).catch(
-      (error: unknown) => {
-        throw engineRuntimeErrors.HARNESS_SESSION_NOT_ENSURED({
-          harnessSessionId,
-          ...causeFrom(error),
-        })
-      },
+    yield* ensureAgentRow(rows, {harnessKind: rows.harnessKind, cwd: rows.cwd, nativeId: harnessSessionId}).pipe(
+      Effect.mapError((cause) =>
+        engineRuntimeErrors.HARNESS_SESSION_NOT_ENSURED({harnessSessionId, ...causeFrom(cause)}),
+      ),
     )
   }
   if (sessionId !== undefined) {
-    await ensureRow(rows, sessionId).catch((error: unknown) => {
-      throw engineRuntimeErrors.SESSION_NOT_ENSURED({sessionId, ...causeFrom(error)})
-    })
+    yield* ensureRow(rows, sessionId).pipe(
+      Effect.mapError((cause) => engineRuntimeErrors.SESSION_NOT_ENSURED({sessionId, ...causeFrom(cause)})),
+    )
   }
-}
+})
 
 const UNNAMED_CLIENT = 'unnamed'
 

@@ -20,7 +20,15 @@ export const engineRuntimeErrors = /* @__PURE__ */ defineErrorCatalog('engine-ru
     message: ({key}: {key: string}) => `conciv: the settings file "${key}" could not be read`,
     fix: 'Repair or delete the settings file; conciv reads it again on the next change.',
   },
+  NATIVE_ROW_CLAIMED: {
+    status: 409,
+    message: 'another session already holds this harness session',
+    why: 'two sessions tried to claim the same native session concurrently',
+    fix: 'use the session that already holds the native session',
+  },
   NATIVE_ROW_VANISHED: {
+    why: 'the session could not be found after its native claim was settled',
+    fix: 'refresh the session list and reopen the native session',
     message: ({nativeId}: {nativeId: string}) =>
       `session row for native session "${nativeId}" vanished while claiming it`,
   },

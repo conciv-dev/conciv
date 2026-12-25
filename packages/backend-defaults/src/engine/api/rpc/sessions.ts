@@ -4,7 +4,7 @@ import {Effect, Stream} from 'effect'
 import {and, eq, isNull} from 'drizzle-orm'
 import {uniqBy} from 'es-toolkit'
 import type {ContractedRouter} from '@orpc/server'
-import {type contract, type SessionHit, type SessionMeta} from '@conciv/protocol'
+import {type contract, type SessionHit} from '@conciv/protocol'
 import {
   SessionId,
   type HarnessLoginStatus,
@@ -17,7 +17,6 @@ import {
 import type {
   HarnessListCursor,
   HarnessListPage,
-  HarnessSessionMeta,
   TranscriptCursor,
   TranscriptPage,
   TranscriptTailOptions,
@@ -46,7 +45,7 @@ import {inSpan} from '../../../ai.js'
 import {causeFrom, engineErrors, harnessErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import {Log} from '@internal/log'
-import {attempt} from '@conciv/backend-app-api/util/attempt'
+import {attempt, operationFailed} from '@conciv/backend-app-api/util/attempt'
 
 async function loadNativePage(
   chat: ChatContext,
@@ -72,23 +71,22 @@ async function loadNativePage(
   }
 }
 
-async function loadNativeMeta(chat: ChatContext, row: SessionRecord): Promise<HarnessSessionMeta | undefined> {
+const loadNativeMeta = Effect.fn('Sessions.readNativeMeta')(function* (chat: ChatContext, row: SessionRecord) {
   const nativeId = row.harnessSessionId
   const history = chat.harnesses.find((harness) => harness.id === row.harnessKind)?.history
   if (nativeId === null || history === undefined) return undefined
-  try {
-    const meta = await inSpan(chat.tracer, 'Sessions.readNativeMeta', {'conciv.harness.id': row.harnessKind}, () =>
-      history.meta(chat.cwd, nativeId),
-    )
-    return meta ?? undefined
-  } catch (error) {
-    chat.runtime.logInUnit(
-      'sessions.list',
-      Log.error('[core] reading a native session failed', {harness: row.harnessKind, nativeId, cause: error}),
-    )
-    return undefined
-  }
-}
+  yield* Effect.annotateCurrentSpan({'conciv.harness.id': row.harnessKind})
+  const meta = yield* attempt('read native session metadata', () => history.meta(chat.cwd, nativeId)).pipe(
+    Effect.catch((cause) =>
+      Log.error('Reading a native session failed, using its stored metadata', {
+        harness: row.harnessKind,
+        nativeId,
+        cause,
+      }).pipe(Effect.as(undefined)),
+    ),
+  )
+  return meta ?? undefined
+})
 
 function nullWhenFirstPageEmpty(page: TranscriptPage, before: TranscriptCursor | null): TranscriptPage | null {
   return page.messages.length === 0 && page.earlier === null && before === null ? null : page
@@ -103,7 +101,7 @@ async function loadTranscriptTail(
 ): Promise<TranscriptPage | null> {
   const history = chat.harnesses.find((harness) => harness.id === harnessKind)?.history
   if (history === undefined)
-    return loadSavedPage(chat, await rowByNativeRef(chat.rows, {harnessKind, cwd, nativeId}), options)
+    return loadSavedPage(chat, await chat.rows.run(rowByNativeRef(chat.rows, {harnessKind, cwd, nativeId})), options)
   if (history.withinProject && !(await history.withinProject(cwd, nativeId))) return null
   try {
     const page = await inSpan(chat.tracer, 'Sessions.readTranscriptTail', {'conciv.harness.id': harnessKind}, () =>
@@ -140,12 +138,15 @@ async function listedPages(chat: ChatContext, page: HarnessListPage): Promise<Na
 
 type ListedHit = Omit<SessionHit, 'resume'>
 
-export async function rpcSessionMeta(chat: ChatContext, sessionId: SessionId): Promise<SessionMeta | null> {
-  const row = await chat.rows.run(rowById(chat.rows, sessionId))
+export const rpcSessionMeta = Effect.fn('core.sessions.rpcSessionMeta')(function* (
+  chat: ChatContext,
+  sessionId: SessionId,
+) {
+  const row = yield* rowById(chat.rows, sessionId)
   if (!row) return null
-  const context = {store: chat.rows, running: await chat.plane.running()}
-  return buildSessionMeta(context, {row, native: await loadNativeMeta(chat, row)})
-}
+  const context = {store: chat.rows, running: yield* attempt('list running sessions', () => chat.plane.running())}
+  return yield* buildSessionMeta(context, {row, native: yield* loadNativeMeta(chat, row)})
+})
 
 async function sessionPage(
   chat: ChatContext,
@@ -263,11 +264,6 @@ const sameModel = (model: string | null = null) => (model === null ? isNull(sess
 const sameEffort = (effort: ReasoningEffort | null = null) =>
   effort === null ? isNull(sessions.effort) : eq(sessions.effort, effort)
 
-async function ensuredRow(chat: ChatContext, sessionId: SessionId): Promise<SessionRecord | null> {
-  await ensureRow(chat.rows, sessionId)
-  return chat.rows.run(rowById(chat.rows, sessionId))
-}
-
 type SessionChoice = {sessionId: SessionId; model?: string; effort?: ReasoningEffort | null}
 
 function keptEffort(effort: ReasoningEffort | null | undefined, efforts: readonly ReasoningEffort[]) {
@@ -306,7 +302,7 @@ export function switchSessionChoice(
       checkSessionChoice(chat, {choice, before, harness}),
     )
     if (typeof checked === 'string') return checked
-    yield* attempt('ensure the session exists', () => ensureRow(chat.rows, choice.sessionId))
+    yield* ensureRow(chat.rows, choice.sessionId)
     const written = yield* chat.db
       .update(sessions)
       .set({model: choice.model, effort: checked.effort, updatedAt: Date.now()})
@@ -320,7 +316,7 @@ export function switchSessionChoice(
         ),
       )
       .returning({id: sessions.id})
-      .pipe(Effect.orDie)
+      .pipe(Effect.mapError(operationFailed('save the session choice')))
     if (written.length > 0) return 'switched' as const
     return yield* switchSessionChoice(chat, choice)
   })
@@ -371,7 +367,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     get: os.sessions.get.handler(
       handlerGen(function* ({input}) {
-        const meta = yield* attempt('read session metadata', () => rpcSessionMeta(chat, input.sessionId))
+        const meta = yield* rpcSessionMeta(chat, input.sessionId)
         if (meta === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
         return meta
       }),
@@ -392,12 +388,10 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     create: os.sessions.create.handler(
       handlerGen(function* () {
-        return yield* attempt('create the session', async () => {
-          const {sessionId} = await createChatSession(scope)
-          const session = await rpcSessionMeta(chat, sessionId)
-          if (session === null) throw engineErrors.SESSION_VANISHED({sessionId})
-          return {sessionId, session}
-        })
+        const {sessionId} = yield* createChatSession(scope)
+        const session = yield* rpcSessionMeta(chat, sessionId)
+        if (session === null) return yield* Effect.fail(engineErrors.SESSION_VANISHED({sessionId}))
+        return {sessionId, session}
       }),
     ),
     resolve: os.sessions.resolve.handler(
@@ -409,7 +403,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     open: os.sessions.open.handler(
       handlerGen(function* ({input}) {
-        const opened = yield* attempt('open the native session', () => openNativeRow(scope, input))
+        const opened = yield* openNativeRow(scope, input)
         if (opened === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
         return opened
       }),
@@ -451,7 +445,8 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     switchHarness: os.sessions.switchHarness.handler(
       handlerGen(function* ({input}) {
-        const row = yield* attempt('ensure the session exists', () => ensuredRow(chat, input.sessionId))
+        yield* ensureRow(scope, input.sessionId)
+        const row = yield* rowById(scope, input.sessionId)
         if (!row) return yield* Effect.fail(engineErrors.NOT_FOUND())
         const target = chat.harnesses.find((harness) => harness.id === input.harnessId)
         if (!target) return yield* Effect.fail(engineErrors.UNKNOWN_HARNESS())
@@ -469,9 +464,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
             )
         }
         if (chat.plane.driving(input.sessionId)) return yield* Effect.fail(engineErrors.SESSION_RUNNING())
-        yield* attempt('switch harnesses', () =>
-          switchRowHarness(scope, {sessionId: input.sessionId, harnessKind: target.id, model}),
-        )
+        yield* switchRowHarness(scope, {sessionId: input.sessionId, harnessKind: target.id, model})
         return {harnessId: target.id}
       }),
     ),

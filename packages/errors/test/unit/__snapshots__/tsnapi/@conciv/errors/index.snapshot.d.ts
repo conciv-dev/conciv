@@ -1726,8 +1726,16 @@ export declare const engineRuntimeErrors: import("evlog").ErrorCatalog<"engine-r
     }) => string;
     readonly fix: "Repair or delete the settings file; conciv reads it again on the next change.";
   };
+  readonly NATIVE_ROW_CLAIMED: {
+    readonly status: 409;
+    readonly message: "another session already holds this harness session";
+    readonly why: "two sessions tried to claim the same native session concurrently";
+    readonly fix: "use the session that already holds the native session";
+  };
   readonly NATIVE_ROW_VANISHED: {
-    message: ({ nativeId }: {
+    readonly why: "the session could not be found after its native claim was settled";
+    readonly fix: "refresh the session list and reopen the native session";
+    readonly message: ({ nativeId }: {
       nativeId: string;
     }) => string;
   };

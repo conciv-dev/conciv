@@ -210,7 +210,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
           const sessionId = supplied ?? SessionId.create(ids)
           yield* Effect.annotateCurrentSpan({sessionId})
           const choice = yield* createdModel(chat, input, sessionId)
-          yield* attempt('create the session', () => createChatSession(chat.rows, sessionId))
+          yield* createChatSession(chat.rows, sessionId)
           yield* describeCreated({store: chat.rows, search, pluginHost}, sessionId, input)
           if (choice !== null && !(yield* applyModelChoice(chat, sessionId, choice))) {
             return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))

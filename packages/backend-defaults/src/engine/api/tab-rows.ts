@@ -138,7 +138,7 @@ function openPageRow(place: Place, tab: BrowserTabList['tabs'][number]): PageRow
 
 async function sessionRow(asked: {deps: TabRowDeps; place: Place; sessionId: SessionId}): Promise<SessionRow[]> {
   const {deps, place, sessionId} = asked
-  const meta = await rpcSessionMeta(deps.chat, sessionId)
+  const meta = await deps.pluginHost.runInCurrentUnit(rpcSessionMeta(deps.chat, sessionId))
   if (meta === null || meta.hidden) return []
   return [
     {

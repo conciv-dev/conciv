@@ -43,14 +43,14 @@ function chatRow(scope: RowScope, sessionId: SessionId): FreshRowInput {
   }
 }
 
-export async function createChatSession(
+export const createChatSession = Effect.fn('core.sessions.createChatSession')(function* (
   scope: RowScope,
   sessionId: SessionId = SessionId.create(scope.ids),
-): Promise<{sessionId: SessionId}> {
-  await createRow(scope, chatRow(scope, sessionId))
-  await markNew(scope, sessionId)
+) {
+  yield* createRow(scope, chatRow(scope, sessionId))
+  yield* markNew(scope, sessionId)
   return {sessionId}
-}
+}, Effect.uninterruptible)
 
 function cleanTitle(title: string): string {
   return title
