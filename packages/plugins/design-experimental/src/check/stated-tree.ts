@@ -33,7 +33,7 @@ import {readWords, TEXT_PROPERTY} from '../model/rendered-text.js'
 import type {Agreement, Read, Spacing, Stated, StatedTree} from '../model/stated.js'
 import type {Tree} from '../model/tree.js'
 import {hasArea} from '../pairing/placement.js'
-import {readLengthPx} from '../vocabulary/css-harvest.js'
+import {readLengthPx} from '../model/length.js'
 import {LETTER_SPACING, LINE_HEIGHT, readTypeLength} from '../model/typography.js'
 
 const NONE = 0

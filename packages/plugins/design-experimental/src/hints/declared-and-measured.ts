@@ -14,7 +14,7 @@ import type {AutoLayout, CssomNode, DomNode, FomNode} from '../model/nodes.js'
 import {FONT_SIZE} from '../model/typography.js'
 import {hasArea} from '../pairing/placement.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
-import {readLengthPx} from '../vocabulary/css-harvest.js'
+import {readLengthPx} from '../model/length.js'
 import type {Bleed} from './flow.js'
 import type {Arrangement} from './reflow.js'
 

@@ -141,7 +141,7 @@ import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
 import type {Unit} from '../resolve/unit-fit.js'
 import type {Resolver} from '../services/resolver.js'
 import type {Region} from '../tools/schemas.js'
-import {readLengthPx} from '../vocabulary/css-harvest.js'
+import {readLengthPx} from '../model/length.js'
 
 const NO_LENGTH = 0
 

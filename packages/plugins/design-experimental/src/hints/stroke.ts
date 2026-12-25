@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
-import {readLengthPx} from '../vocabulary/css-harvest.js'
+import {readLengthPx} from '../model/length.js'
 import {AmountSchema, authoredAs, TokenSchema} from './amount.js'
 
 const AUTHORED_ZERO = /^0(\.0+)?$/

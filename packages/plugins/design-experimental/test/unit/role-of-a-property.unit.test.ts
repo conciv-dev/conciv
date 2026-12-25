@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
-import type {Dialect, Resolved} from '../../src/model/dialect.js'
-import {harvestCss, readDialect, readRoles} from '../../src/vocabulary/css-harvest.js'
+import {readRoles, type Dialect, type Resolved} from '../../src/model/dialect.js'
+import {harvestCss, readDialect} from '../../src/vocabulary/css-harvest.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 
 describe('a property the project states carries a role, so rung three has something to look its value up by', () => {
