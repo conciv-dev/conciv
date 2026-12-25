@@ -677,5 +677,19 @@ describe.concurrent('terminal access', () => {
     expect(keyed.map((session) => session.harnessKind).toSorted()).toEqual(['claude', 'codex'])
     expect(keyed).toHaveLength(2)
     expect(keyed.map((session) => session.id)).not.toContain(engine.session.id)
+
+    const holder = (kind: string) => keyed.find((session) => session.harnessKind === kind)?.id
+    await expect(rpc.sessions.resolve({id: thread})).rejects.toMatchObject({
+      code: 'HARNESS_SESSION_AMBIGUOUS',
+      message: `more than one harness holds the harness session "${thread}": claude, codex`,
+    })
+    await expect(rpc.sessions.resolve({id: thread, harnessKind: 'codex'})).resolves.toEqual({
+      sessionId: holder('codex'),
+    })
+    const asClaude = makeRpcClient(engine.address.apiBase, {
+      token: engine.address.token,
+      context: {concivOrigin: 'hub', concivClient: 'claude'},
+    })
+    await expect(asClaude.sessions.resolve({id: thread})).resolves.toEqual({sessionId: holder('claude')})
   })
 })
