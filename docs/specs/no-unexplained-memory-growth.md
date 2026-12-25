@@ -530,7 +530,40 @@ teardown — one per accumulated local draft, which is why the early numbers gre
 count (18 nodes a cycle over 2 cycles, 154 over 10). The sweep's unmount guard closes it; with both in place
 the one-line cleanup leaves no timer at all.
 
-## The last number, and why it is not a leak
+## CONTESTED AND REOPENED: one panel is pinned for the life of the page
+
+The section below says the last number is a one-time cost. A `WeakRef<ShadowRoot>` instrument — one weak
+reference per cycle, reported at every reading, locator-free — says it is paid once but is **a whole pinned
+panel**, not a chunk or a database creation:
+
+```
+open-only  alive [[0],[0,1],[0],[0,3],[0],[0],[0],[0,7],[0,8],[0],[0,10],[0,10],[0,10],[0,10]]
+open-draft alive [[0],[0,1],[0,2],[0,3],[0,4],[0,5],[0,6],[0,7],[0,8],[0,9],[0,10],[0,11],[0,12],[0,13]]
+```
+
+Two slots, never more. **Cycle 0's shadow root never dies** — alive at all 14 readings and through 9 s of
+drain, in both tests, 404 nodes and 157 listeners — and the newest cycle's root is often still alive at the
+reading and is freed by the next cycle. So a batch reports `(one or two panels) / N`: 235 at N = 2, 47 at
+N = 10, and 0 whenever both slots are free at both ends. Every figure in the section below — 96.2, 82.4,
+47.3, 1, 0 — is that arithmetic rather than a property of drafts, of the host element or of batch order.
+
+The correlation is sharper than "the page's first batch": the second test's cycle 0 is the fifteenth-plus
+widget that page mounted and is pinned too. What the two have in common is being **the first mount after the
+browser profile is wiped** (`vitest-config/src/browser-setup.ts` deletes storage, cookies, every IndexedDB
+database and every cache between tests). Refuted on the way there: draft rows (3 to 17 over 14 cycles with
+nodes flat), typing, engine identity, selection, the focus-navigation slot, and the gc timer (none survives,
+and this retention does not drain).
+
+Being settled now: whether a second permanent root appears after a mid-test wipe, which would put the owner
+on the first-storage path — the tab claim's first stored id, the first-run history write, or a drafts
+database creation. Whether a real host page can reach it at all, as opposed to only a wiped-profile test, is
+part of that answer and decides how much it matters.
+
+Consequence for the gate, which is being rewritten because of this: an open-depth batch carries up to two
+panels of offset, so a per-cycle quotient is the wrong assertion. Assert on surviving roots — no cycle's
+shadow root alive once the next cycle has run — and the wide budget below can go.
+
+## The last number, as it was read before that instrument existed
 
 With the fix, a bare mount and unmount is 0 nodes and 0 listeners. The open-and-draft cycle looked like it
 still grew — 47 nodes, 15.7 listeners and 631 KB per cycle at ten cycles while sitting at the floor at two —
