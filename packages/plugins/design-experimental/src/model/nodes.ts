@@ -101,6 +101,7 @@ export type FomNode = Identified & {
   readonly sizing: FomSizing | null
   readonly constraints: FomConstraints | null
   readonly variables: Readonly<Record<string, string>>
+  readonly styles?: Readonly<Record<string, string>>
   readonly variants: Readonly<Record<string, string>>
   readonly children: readonly FomNode[]
 }
