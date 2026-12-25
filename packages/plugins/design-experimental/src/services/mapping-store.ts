@@ -10,7 +10,7 @@ import type {KeyedFile} from '../model/opening.js'
 import type {RunFacts, RunScored} from '../model/run.js'
 import type {Measurement} from '../page/measurement.js'
 import type {WidthInterval} from '../page/intervals.js'
-import type {Swept} from './images.js'
+import type {Swept} from '../model/sweep.js'
 import type {Recorded} from '../store/readings.js'
 import type {SeenNode} from '../store/seen.js'
 import type {

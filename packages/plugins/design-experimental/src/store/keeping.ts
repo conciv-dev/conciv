@@ -3,11 +3,11 @@ import {and, eq, inArray, isNotNull, isNull, sql} from 'drizzle-orm'
 import {Clock, Effect} from 'effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {Revision} from '../model/mapping.js'
+import type {Swept, SweptAsset} from '../model/sweep.js'
 import type {Retention, RevisionRetention} from '../pairing/retention.js'
-import type {Swept} from '../services/images.js'
 import type {StoreDatabase} from './mapping-store.js'
 import {ballots, designs, observations, runs, targets} from './store-schema.js'
-import {sweepMachine, type SweptAsset} from './sweep-machine.js'
+import {sweepMachine} from './sweep-machine.js'
 
 const NOTHING = 0
 

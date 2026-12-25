@@ -1,29 +1,4 @@
-import type {Machine} from '../model/machine.js'
-import type {Retention} from '../pairing/retention.js'
-
-export type SweptAsset = {
-  readonly digest: string
-  readonly bytes: number
-  readonly at: number
-  readonly reachable: boolean
-}
-
-export type SweepInput = {
-  readonly assets: readonly SweptAsset[]
-  readonly now: number
-  readonly retention: Retention
-}
-
-export type SweepStopped = 'under the ceiling' | 'nothing left to take' | 'budget spent'
-
-export type SweepOutput = {
-  readonly take: readonly string[]
-  readonly bytes: number
-  readonly held: number
-  readonly stopped: SweepStopped
-}
-
-export type SweepMachine = Machine<SweepInput, SweepOutput>
+import type {SweepMachine, SweepStopped, SweptAsset} from '../model/sweep.js'
 
 const NOTHING = 0
 

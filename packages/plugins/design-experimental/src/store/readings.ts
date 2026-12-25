@@ -4,12 +4,12 @@ import {Clock, Effect} from 'effect'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {Revision} from '../model/mapping.js'
+import type {Swept, SweptAsset} from '../model/sweep.js'
 import {MeasurementSchema, type Measurement} from '../page/measurement.js'
 import type {Retention} from '../pairing/retention.js'
-import type {Swept} from '../services/images.js'
 import type {StoreDatabase} from './mapping-store.js'
 import {readings, runs, targets} from './store-schema.js'
-import {sweepMachine, type SweptAsset} from './sweep-machine.js'
+import {sweepMachine} from './sweep-machine.js'
 
 export type Recorded =
   | {readonly state: 'read'; readonly run: Revision; readonly said: Measurement}
