@@ -159,9 +159,7 @@ type FileTarget = {readonly key: string; readonly ids: Maker; readonly watcher: 
 const openSettingsFile = Effect.fn('settings.file.open')(function* (location: SettingsLocation, target: FileTarget) {
   yield* FileSystem.FileSystem.use((fs) => fs.makeDirectory(location.directory, {recursive: true})).pipe(
     Effect.provide(NodeFileSystem.layer),
-    Effect.mapError((error) =>
-      ((cause: unknown) => engineErrors.SETTINGS_DIRECTORY_FAILED(causeFrom(cause)))(error.reason.cause ?? error),
-    ),
+    Effect.mapError((error) => engineErrors.SETTINGS_DIRECTORY_FAILED(causeFrom(error.reason.cause ?? error))),
     Effect.catch((error) =>
       Log.warn('[core] the settings folder could not be made, changes made outside conciv are not followed', {
         directory: location.directory,

@@ -60,9 +60,9 @@ export const renameSession = Effect.fn('core.sessions.rename')(function* (
   renaming: SessionRenaming,
   sessionId: SessionId,
   given: string,
-) {
+): Effect.fn.Return<'missing' | {title: string}, EvlogError, Bus.Interface> {
   const row = yield* rowById(renaming.store, sessionId)
-  if (!row) return 'missing' as const
+  if (!row) return 'missing'
   const title = cleanTitle(given)
   yield* renaming.store.db
     .update(sessions)

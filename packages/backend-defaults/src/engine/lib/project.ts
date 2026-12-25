@@ -40,9 +40,7 @@ const readText = Effect.fn('core.project.readText')(function* (path: string) {
       (error) => AbsentFileSchema.safeParse(error.reason.cause).success,
       () => Effect.succeed(null),
     ),
-    Effect.mapError((error) =>
-      ((cause: unknown) => engineErrors.PROJECT_READ_FAILED(causeFrom(cause)))(error.reason.cause ?? error),
-    ),
+    Effect.mapError((error) => engineErrors.PROJECT_READ_FAILED(causeFrom(error.reason.cause ?? error))),
   )
 })
 

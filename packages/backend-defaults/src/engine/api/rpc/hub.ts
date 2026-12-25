@@ -66,7 +66,7 @@ export function createHubInstaller(
         },
         (error: unknown) => {
           Deferred.doneUnsafe(exited, Effect.void)
-          resume(Effect.fail(((cause: unknown) => engineErrors.HUB_REFRESH_FAILED(causeFrom(cause)))(error)))
+          resume(Effect.fail(engineErrors.HUB_REFRESH_FAILED(causeFrom(error))))
         },
       )
       return Deferred.await(exited)

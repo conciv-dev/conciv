@@ -173,7 +173,14 @@ export function layer(retention: Retention) {
       })
       yield* Effect.addFinalizer(() =>
         Deferred.isDone(ready).pipe(
-          Effect.flatMap((bound) => (bound ? flush.pipe(Effect.timeoutOption(FLUSH_WAIT), Effect.orDie) : Effect.void)),
+          Effect.flatMap((bound) =>
+            bound
+              ? flush.pipe(
+                  Effect.timeoutOption(FLUSH_WAIT),
+                  Effect.catch((cause) => Log.error('The final log batch could not be stored.', {cause})),
+                )
+              : Effect.void,
+          ),
         ),
       )
 

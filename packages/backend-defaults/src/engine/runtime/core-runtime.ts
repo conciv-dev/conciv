@@ -1,3 +1,4 @@
+import type {EvlogError} from 'evlog'
 import {Effect} from 'effect'
 import type {SessionId} from '@conciv/types/chat-types'
 import type {ChatPlane} from '../../index.js'
@@ -41,14 +42,16 @@ function makeSessionScope(deps: CoreRuntimeDeps, id: SessionId): SessionScope {
       hydrate: (window) => deps.plane.hydrate(id, window),
     },
     run: {
-      stop: Effect.fn('core.sessions.stop')(function* (runIds?: readonly string[]) {
+      stop: Effect.fn('core.sessions.stop')(function* (
+        runIds?: readonly string[],
+      ): Effect.fn.Return<{ok: true; stopped: boolean}, EvlogError> {
         const outside = (runIds ?? []).flatMap((runId) => readMirroredCall(runId) ?? [])
         if (outside.length > 0 && outside.length === runIds?.length)
-          return {ok: true as const, stopped: yield* deps.outsideCalls.stop(id, outside)}
+          return {ok: true, stopped: yield* deps.outsideCalls.stop(id, outside)}
         const {stopped} = yield* deps.plane.stop(id, runIds)
         const interrupted = yield* deps.interruptIdle(id, stopped)
         const cancelled = yield* deps.cancelCodeModeJobs(id)
-        return {ok: true as const, stopped: stopped || interrupted || cancelled}
+        return {ok: true, stopped: stopped || interrupted || cancelled}
       }, Effect.uninterruptible),
       compact: () => deps.interruptIdle(id, true).pipe(Effect.andThen(deps.plane.compact(id))),
       live: () => deps.plane.live(id),

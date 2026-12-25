@@ -1,4 +1,4 @@
-import {Effect} from 'effect'
+import {Effect, Result} from 'effect'
 import {access, readFile} from 'node:fs/promises'
 import {ChatEventType, sessionRunEvent, type ChatEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
 import {tokenUsageToSnapshot, toTokenUsage, type UsageSnapshot} from '@conciv/types/usage-types'
@@ -287,19 +287,19 @@ export function deletedSessionError(sessionId: SessionId): EvlogError {
   return sessionErrors.DELETED({sessionId, internal: {sessionId}})
 }
 
-async function refuseLoggedOut(harness: HarnessAdapter, signal: AbortSignal, runtime: EngineRuntime): Promise<void> {
-  const login = await runtime.runUnit(
-    'harness.login',
-    resolveHarnessLogin(harness, {signal, refresh: false}).pipe(
-      Effect.catch((cause) =>
-        Log.error('[chat] checking the harness login failed, the turn runs', {harness: harness.id, cause}).pipe(
-          Effect.as({loggedIn: true as const}),
-        ),
-      ),
-    ),
-  )
-  if (!login.loggedIn) throw aiErrors.HARNESS_LOGGED_OUT({message: login.message})
-}
+const refuseLoggedOut = Effect.fn('core.sessions.requireLogin')(function* (
+  harness: HarnessAdapter,
+  signal: AbortSignal,
+) {
+  const login = yield* Effect.result(resolveHarnessLogin(harness, {signal, refresh: false}))
+  if (Result.isFailure(login)) {
+    return yield* Log.error('[chat] checking the harness login failed, the turn runs', {
+      harness: harness.id,
+      cause: login.failure,
+    })
+  }
+  if (!login.success.loggedIn) return yield* Effect.fail(aiErrors.HARNESS_LOGGED_OUT({message: login.success.message}))
+})
 
 export function turnHooks(
   deps: TurnDeps,
@@ -315,7 +315,7 @@ export function turnHooks(
     plan: async (turn, runSignal) => {
       const sessionId = SessionId.parse(turn.threadId)
       const harness = await deps.runtime.runInCurrentUnit(deps.harnessFor(sessionId))
-      await refuseLoggedOut(harness, runSignal, deps.runtime)
+      await deps.runtime.runUnit('harness.login', refuseLoggedOut(harness, runSignal))
       const systemText = await buildSystemText(deps.systemPrompt, harness.capabilities.systemPrompt, deps.runtime)
       const row = await deps.runtime.runInCurrentUnit(deps.sessions.row(sessionId))
       const own = ownRow(harness, row)

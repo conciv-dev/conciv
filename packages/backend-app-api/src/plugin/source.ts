@@ -83,8 +83,6 @@ const digest = Effect.fn('PluginModule.digest')(function* (file: string, directo
     : fs.readFile(file).pipe(Effect.map((bytes) => Buffer.from(bytes)))
   return yield* read.pipe(
     Effect.map(Hash.sha256),
-    Effect.mapError((error) =>
-      ((cause: unknown) => engineErrors.PLUGIN_SOURCE_FAILED(causeFrom(cause)))(error.reason.cause ?? error),
-    ),
+    Effect.mapError((error) => engineErrors.PLUGIN_SOURCE_FAILED(causeFrom(error.reason.cause ?? error))),
   )
 })

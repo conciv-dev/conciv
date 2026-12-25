@@ -355,7 +355,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     hydrate,
     history: (sessionId) => hydrate(sessionId).pipe(Effect.map((thread) => thread.messages)),
     stop: (sessionId, runIds) =>
-      server.stop(sessionId, runIds).pipe(Effect.map((stopped) => ({ok: true as const, stopped}))),
+      server.stop(sessionId, runIds).pipe(Effect.map((stopped): {ok: true; stopped: boolean} => ({ok: true, stopped}))),
     compact: compactSession,
     clear: (sessionId) => endRuns(sessionId).pipe(Effect.andThen(clearThread(deps.store, sessionId))),
     endRuns,
