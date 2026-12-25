@@ -68,15 +68,15 @@ describe('the agent asks for permission', () => {
 
     await expect.element(page.getByRole('group', {name: 'Permission request'})).toMatchTextContent('release_ship next')
     expect((await screen.findAllByRole('img', {name: 'denied'})).at(-1)).toBeVisible()
-    const first = screen.getByRole('group', {name: 'Permission request'})
-    await user.click(first)
-    expect(first).toHaveFocus()
+    const first = page.getByRole('group', {name: 'Permission request'})
+    await first.click()
+    await expect.element(first).toHaveFocus()
     await user.keyboard('{Escape}')
 
     await expect.element(page.getByRole('group', {name: 'Permission request'})).toMatchTextContent('release_ship beta')
-    const second = screen.getByRole('group', {name: 'Permission request'})
-    await user.click(second)
-    expect(second).toHaveFocus()
+    const second = page.getByRole('group', {name: 'Permission request'})
+    await second.click()
+    await expect.element(second).toHaveFocus()
     await user.keyboard('{Control>}{Enter}{/Control}')
 
     expect(await screen.findByText('Beta is shipped')).toBeVisible()
