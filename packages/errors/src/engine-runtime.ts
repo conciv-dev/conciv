@@ -67,6 +67,12 @@ export const engineRuntimeErrors = /* @__PURE__ */ defineErrorCatalog('engine-ru
     why: 'The streaming response failed before the run could finish',
     fix: 'Check the run and harness logs for the last event',
   },
+  SEARCH_INDEX_FAILED: {
+    status: 500,
+    message: ({step}: {step: string}) => `the engine could not ${step}`,
+    why: 'The session search worker could not process the index request',
+    fix: 'Check the worker logs and restart the engine to rebuild the session index',
+  },
   SEARCH_WORKER_STOP_FAILED: {
     status: 500,
     message: 'the session search worker could not stop',

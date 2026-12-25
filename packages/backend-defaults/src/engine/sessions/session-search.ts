@@ -1,11 +1,9 @@
 import {aborted} from '../lib/aborted.js'
 import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
-import {once} from 'node:events'
-import {setImmediate as nextTurn} from 'node:timers/promises'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {MessageChannel, Worker} from 'node:worker_threads'
-import {Effect, PubSub, Stream} from 'effect'
-import {realpath} from 'node:fs/promises'
+import {Effect, Exit, Fiber, FileSystem, PubSub, Queue, Scope, Stream} from 'effect'
 import {extname, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {and, eq, inArray, isNotNull} from 'drizzle-orm'
@@ -13,8 +11,6 @@ import {difference, keyBy, sortBy, uniq, xor, zipObject} from 'es-toolkit'
 import {createORPCClient} from '@orpc/client'
 import {RPCLink} from '@orpc/client/message-port'
 import type {RouterClient} from '@orpc/server'
-import {AsyncQueuer} from '@tanstack/pacer'
-import {inSpan, type Tracer} from '../../ai.js'
 import {HarnessSessionId} from '@conciv/types/chat-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {
@@ -35,20 +31,20 @@ import type {SessionsChange} from '@conciv/protocol'
 import type {Found, NativePage} from './session-rows.js'
 import type {SearchIndexRouter} from './search-index-worker.js'
 import {Log} from '@internal/log'
-import {promiseInUnit} from '@internal/log/server'
+import {unit, type UnitRuntime, type LogSettingsInterface} from '@internal/log/server'
 
 type SessionSearchDeps = {
   db: ConcivDb
   cwd: string
   harnesses: readonly HarnessAdapter[]
-  runtime: EngineRuntime
-  tracer: Tracer | undefined
+  runtime: UnitRuntime<LogSettingsInterface>
+  scope: Scope.Scope
 }
 
 type SessionSearch = {
-  listed(): void
+  listed: Effect.Effect<void, EvlogError>
   changes(signal: AbortSignal | undefined): AsyncIteratorObject<SessionsChange, unknown, void>
-  pages(term: string, page: HarnessListPage, everywhere: boolean): Promise<NativePage[]>
+  pages(term: string, page: HarnessListPage, everywhere: boolean): Effect.Effect<NativePage[], EvlogError>
   retitle(harnessKind: string, nativeId: HarnessSessionId, title: string): Effect.Effect<void, EvlogError>
   cover(cwd: string): void
   dispose: Effect.Effect<void, EvlogError>
@@ -86,7 +82,7 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
     running: Running | null
     version: number
     scopes: HarnessListScope[]
-    everywhere: Promise<void> | null
+    everywhere: Effect.Effect<void> | null
   } = {
     running: null,
     version: Date.now(),
@@ -100,75 +96,59 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
     PubSub.publishUnsafe(indexedChanges, {version: state.version})
   }
 
-  const rebuildNow = async (): Promise<void> => {
-    if (state.running === null) return
-    const running = state.running
-    await state.scopes.reduce<Promise<void>>(async (previous, scope) => {
-      await previous
-      await indexScope(running, scope)
-    }, Promise.resolve())
-  }
-  const rebuild = (): Promise<void> =>
-    deps.runtime.runOwnUnit(
-      'sessions.index',
-      promiseInUnit(rebuildNow).pipe(
-        Effect.catch((error) =>
-          state.running?.stopped.signal.aborted
-            ? Effect.void
-            : Log.error('[core] indexing the sessions for search failed, a later search retries', {cause: error}),
-        ),
-      ),
-    )
-
-  const titlePasses = async (running: Running, scope: HarnessListScope): Promise<TitlePass[]> =>
-    indexed.reduce<Promise<TitlePass[]>>(async (previous, source) => {
-      const done = await previous
-      await nextTurn()
-      return [...done, await titlePass(running, source, scope)]
-    }, Promise.resolve([]))
-
-  const indexScope = async (running: Running, scope: HarnessListScope): Promise<void> => {
-    const passes = await titlePasses(running, scope)
-    if (passes.some((pass) => pass.changed)) indexedChanged()
-    if (
-      await textPass(
-        running,
-        passes.flatMap((pass) => pass.unread),
-      )
-    )
-      indexedChanged()
-  }
-
-  const refreshes = new AsyncQueuer<'refresh'>(rebuild, {
-    concurrency: 1,
-    maxSize: 1,
-    started: true,
-  })
-
+  const lifetime = Scope.forkUnsafe(deps.scope, 'sequential')
+  const refreshes = deps.runtime.runSyncInCurrentUnit(Queue.dropping<void>(1))
   const refresh = (): void => {
-    refreshes.addItem('refresh')
+    Queue.offerUnsafe(refreshes, undefined)
   }
+  const titlePasses = (running: Running, scope: HarnessListScope) =>
+    Effect.forEach(indexed, (source) => Effect.andThen(Effect.yieldNow, titlePass(running, source, scope)))
+
+  const rebuild = Effect.fn('core.sessions.rebuildIndex')(function* () {
+    const running = state.running
+    if (!running) return
+    for (const scope of state.scopes.slice()) {
+      const passes = yield* titlePasses(running, scope)
+      if (passes.some((pass) => pass.changed)) indexedChanged()
+      if (
+        yield* textPass(
+          running,
+          passes.flatMap((pass) => pass.unread),
+        )
+      )
+        indexedChanged()
+    }
+  })
 
   const folderScoped = (cwd: string): boolean => state.scopes.some((scope) => 'cwd' in scope && sameCwd(scope.cwd, cwd))
 
-  const titlePass = async (running: Running, source: Indexed, scope: HarnessListScope): Promise<TitlePass> => {
-    const signal = running.stopped.signal
-    const folder = 'cwd' in scope ? scope.cwd : null
-    const scoped =
-      folder === null
-        ? Promise.all(state.scopes.flatMap((listed) => ('cwd' in listed ? [resolveFolder(listed.cwd)] : [])))
-        : null
-    const statesOwned = async (known: Record<string, string>) => {
-      const rows = await running.index.states({harness: source.harness.id}, {signal})
-      if (scoped === null) return rows.filter((row) => folder !== null && sameCwd(row.cwd, folder))
-      return (await keepUnscoped(rows, scoped, known)).kept
-    }
-    try {
-      const walked = await listedSessions(source.history, scope)
-      const unscoped = scoped === null ? {kept: walked, folders: {}} : await keepUnscoped(walked, scoped, {})
+  const titlePass = (running: Running, source: Indexed, scope: HarnessListScope): Effect.Effect<TitlePass> =>
+    Effect.gen(function* () {
+      const folder = 'cwd' in scope ? scope.cwd : null
+      const scoped =
+        folder === null
+          ? yield* Effect.forkChild(
+              Effect.forEach(
+                state.scopes.flatMap((listed) => ('cwd' in listed ? [listed.cwd] : [])),
+                resolveFolder,
+                {concurrency: 'unbounded'},
+              ),
+            )
+          : null
+      const walked = yield* listedSessions(source.history, scope)
+      const unscoped =
+        scoped === null ? {kept: walked, folders: {}} : yield* keepUnscoped(walked, Fiber.join(scoped), {})
       const metas = unscoped.kept
-      const titles = await rowTitles(deps.db, {harnessKind: source.harness.id, metas, runtime: deps.runtime})
-      const states = keyBy(await statesOwned(unscoped.folders), (row) => row.id)
+      const titles = yield* rowTitles(deps.db, {harnessKind: source.harness.id, metas})
+      const statesOwned = Effect.gen(function* () {
+        const rows = yield* Effect.tryPromise({
+          try: (signal) => running.index.states({harness: source.harness.id}, indexOptions(running, signal)),
+          catch: indexFailed('read indexed sessions'),
+        })
+        if (scoped === null) return rows.filter((row) => folder !== null && sameCwd(row.cwd, folder))
+        return (yield* keepUnscoped(rows, Fiber.join(scoped), unscoped.folders)).kept
+      })
+      const states = keyBy(yield* statesOwned, (row) => row.id)
       const listed = metas.map((meta): Listed => {
         const id = formatDocumentId(source.harness.id, meta.id)
         const cwd = folder ?? meta.cwd
@@ -176,79 +156,98 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
       })
       const listedIds = listed.map(({meta}) => formatDocumentId(source.harness.id, meta.id))
       const gone = difference(Object.keys(states), listedIds)
-      await running.index.remove({ids: gone}, {signal})
+      yield* Effect.tryPromise({
+        try: (signal) => running.index.remove({ids: gone}, indexOptions(running, signal)),
+        catch: indexFailed('remove stale sessions'),
+      })
       const retitled = listed.filter((entry) => !sameListing(entry.current, entry))
-      await running.index.list({listings: retitled.map(buildListing)}, {signal})
-      const indexedIds = (await statesOwned(unscoped.folders)).map((row) => row.id)
+      yield* Effect.tryPromise({
+        try: (signal) => running.index.list({listings: retitled.map(buildListing)}, indexOptions(running, signal)),
+        catch: indexFailed('index session titles'),
+      })
+      const indexedIds = (yield* statesOwned).map((row) => row.id)
       const mismatched = xor(indexedIds, listedIds)
       if (mismatched.length > 0) {
-        deps.runtime.logInUnit(
-          'sessions.index',
-          Log.error('[core] the search index and its session list disagree', {harness: source.harness.id, mismatched}),
-        )
+        yield* Log.error('[core] the search index and its session list disagree', {
+          harness: source.harness.id,
+          mismatched,
+        })
       }
       return {changed: gone.length > 0 || retitled.length > 0, unread: listed.filter(unreadNow)}
-    } catch (error) {
-      if (!signal.aborted) {
-        deps.runtime.logInUnit(
-          'sessions.index',
-          Log.error('[core] indexing the sessions for search failed, a later search retries', {
-            harness: source.harness.id,
-            cause: error,
-          }),
-        )
-      }
-      return {changed: false, unread: []}
-    }
-  }
+    }).pipe(
+      Effect.provide(NodeFileSystem.layer),
+      Effect.catch((error) =>
+        Effect.as(
+          running.stopped.signal.aborted
+            ? Effect.void
+            : Log.error('[core] indexing the sessions for search failed, a later search retries', {
+                harness: source.harness.id,
+                cause: error,
+              }),
+          {changed: false, unread: []},
+        ),
+      ),
+    )
 
-  const widenEverywhere = async (running: Running): Promise<void> => {
+  const widenEverywhere = Effect.fn('core.sessions.widenIndex')(function* (running: Running) {
     const scope: HarnessListScope = {everywhere: true}
-    const passes = await titlePasses(running, scope)
+    const passes = yield* titlePasses(running, scope)
     if (!state.scopes.some((listed) => 'everywhere' in listed)) state.scopes.push(scope)
     if (passes.some((pass) => pass.changed)) indexedChanged()
-  }
+  })
 
-  const textPass = async (running: Running, unread: Listed[]): Promise<boolean> => {
+  const textPass = Effect.fn('core.sessions.indexText')(function* (running: Running, unread: Listed[]) {
     const ordered = sortBy(unread, [(entry) => entry.meta.sizeBytes ?? 0])
-    return ordered.reduce<Promise<boolean>>(async (previous, entry) => {
-      const changed = await previous
-      return (await readInto(running, entry, Date.now())) || changed
-    }, Promise.resolve(false))
-  }
-
-  const readInto = async (running: Running, entry: Listed, now: number): Promise<boolean> => {
-    const current = entry.current
-    const text = await entry.source.history.messages(entry.cwd, entry.meta.id).then(readText, (error: unknown) => {
-      if (current === undefined || current.read || current.readAt === 0) {
-        deps.runtime.logInUnit(
-          'sessions.index',
-          Log.error(
-            '[core] reading a session for search failed, it is found by its title until a later search reads it',
-            {harness: entry.source.harness.id, nativeId: entry.meta.id, cause: error},
+    let changed = false
+    for (const entry of ordered) {
+      const now = Date.now()
+      const current = entry.current
+      const text = yield* Effect.tryPromise({
+        try: () => entry.source.history.messages(entry.cwd, entry.meta.id),
+        catch: (cause) =>
+          engineErrors.TRANSCRIPT_READ_FAILED({step: 'read session text for search', ...causeFrom(cause)}),
+      }).pipe(
+        Effect.map(readText),
+        Effect.catch((error) =>
+          Effect.as(
+            current === undefined || current.read || current.readAt === 0
+              ? Log.error(
+                  '[core] reading a session for search failed, it is found by its title until a later search reads it',
+                  {harness: entry.source.harness.id, nativeId: entry.meta.id, cause: error},
+                )
+              : Effect.void,
+            null,
           ),
-        )
-      }
-      return null
-    })
-    await running.index.read(
-      {listing: buildListing(entry), text, readAt: now, readUpdatedAt: entry.meta.updatedAt},
-      {signal: running.stopped.signal},
-    )
-    return text !== null
-  }
+        ),
+      )
+      yield* Effect.tryPromise({
+        try: (signal) =>
+          running.index.read(
+            {listing: buildListing(entry), text, readAt: now, readUpdatedAt: entry.meta.updatedAt},
+            indexOptions(running, signal),
+          ),
+        catch: indexFailed('index session text'),
+      })
+      if (text !== null) changed = true
+    }
+    return changed
+  })
 
-  const searchHits = async (
+  const searchHits = Effect.fn('core.sessions.searchIndex')(function* (
     running: Running,
     term: string,
     after: HarnessListCursor | null,
     limit: number,
     everywhere: boolean,
-  ): Promise<Hit[]> => {
-    const found = await running.index.search(
-      {term, tolerance: typoTolerance(term), cwd: everywhere ? null : deps.cwd, after, limit},
-      {signal: running.stopped.signal},
-    )
+  ): Effect.fn.Return<Hit[], EvlogError> {
+    const found = yield* Effect.tryPromise({
+      try: (signal) =>
+        running.index.search(
+          {term, tolerance: typoTolerance(term), cwd: everywhere ? null : deps.cwd, after, limit},
+          indexOptions(running, signal),
+        ),
+      catch: indexFailed('search the session index'),
+    })
     return found.flatMap((hit) => {
       const harness = indexed.find((source) => source.harness.id === hit.harness)?.harness
       if (harness === undefined) return []
@@ -268,26 +267,55 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
         },
       ]
     })
-  }
+  })
+
+  const stop = Effect.gen(function* () {
+    const running = state.running
+    if (!running) return
+    running.stopped.abort()
+    yield* Effect.tryPromise({
+      try: () => running.worker.terminate(),
+      catch: (cause) => engineRuntimeErrors.SEARCH_WORKER_STOP_FAILED(causeFrom(cause)),
+    }).pipe(Effect.catch((cause) => Log.error('[core] stopping the search worker failed', {cause})))
+  })
+  deps.runtime.runSyncInCurrentUnit(
+    Effect.gen(function* () {
+      yield* Scope.addFinalizer(lifetime, stop)
+      yield* Effect.forkIn(
+        Effect.forever(
+          Queue.take(refreshes).pipe(
+            Effect.andThen(
+              rebuild().pipe(
+                Effect.catch((cause) =>
+                  state.running?.stopped.signal.aborted
+                    ? Effect.void
+                    : Log.error('[core] indexing the sessions for search failed, a later search retries', {cause}),
+                ),
+                unit('sessions.index'),
+              ),
+            ),
+          ),
+        ),
+        lifetime,
+      )
+    }),
+  )
 
   return {
-    listed() {
-      if (state.running !== null) return
-      const running = startIndex(() => {
-        running.stopped.abort()
-        state.running = null
-        state.everywhere = null
-      }, deps.runtime)
+    listed: Effect.gen(function* () {
+      if (state.running !== null || lifetime.state._tag === 'Closed') return
+      const running = yield* Effect.try({
+        try: () =>
+          startIndex(() => {
+            running.stopped.abort()
+            state.running = null
+            state.everywhere = null
+          }, deps.runtime),
+        catch: indexFailed('start the search worker'),
+      })
       state.running = running
-      void inSpan(deps.tracer, 'SessionSearch.startWorker', {}, async () => once(running.worker, 'online')).catch(
-        (error: unknown) =>
-          deps.runtime.forkUnit(
-            'sessions.index',
-            Log.error('[core] the session search index worker did not start', {cause: error}),
-          ),
-      )
-      setImmediate(refresh)
-    },
+      refresh()
+    }).pipe(Effect.uninterruptible),
     async *changes(signal) {
       const current = Stream.sync((): SessionsChange => ({version: state.version}))
       const feed = Stream.unwrap(
@@ -297,13 +325,16 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
       )
       yield* Stream.toAsyncIterable(Stream.interruptWhen(feed, aborted(signal)))
     },
-    async pages(term, page, everywhere) {
+    pages: Effect.fn('core.sessions.searchPages')(function* (term: string, page: HarnessListPage, everywhere: boolean) {
       const running = state.running
       if (running === null)
         return indexed.map(({harness}) => ({harnessKind: harness.id, page: {sessions: [], next: null}}))
-      if (everywhere) await (state.everywhere ??= widenEverywhere(running))
+      if (everywhere) {
+        state.everywhere ??= yield* Effect.cached(widenEverywhere(running))
+        yield* state.everywhere
+      }
       refresh()
-      const found = await searchHits(running, term, page.after, page.limit, everywhere)
+      const found = yield* searchHits(running, term, page.after, page.limit, everywhere)
       const paged = pageAfter(found, page, (hit) => ({
         updatedAt: hit.meta.updatedAt,
         id: hit.meta.id,
@@ -316,7 +347,7 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
           found: new Map(hits.map((hit) => [hit.meta.id, hit.found])),
         }
       })
-    },
+    }),
     retitle: Effect.fn('core.sessions.retitle')(function* (
       harnessKind: string,
       nativeId: HarnessSessionId,
@@ -338,18 +369,16 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
       state.scopes.push({cwd})
       refresh()
     },
-    dispose: Effect.gen(function* () {
-      refreshes.stop()
-      refreshes.clear()
-      if (state.running === null) return
-      state.running.stopped.abort()
-      const {worker} = state.running
-      yield* Effect.tryPromise({
-        try: () => worker.terminate(),
-        catch: (cause) => engineRuntimeErrors.SEARCH_WORKER_STOP_FAILED(causeFrom(cause)),
-      })
-    }),
+    dispose: Scope.close(lifetime, Exit.void),
   }
+}
+
+function indexOptions(running: Running, signal: AbortSignal) {
+  return {signal: AbortSignal.any([running.stopped.signal, signal])}
+}
+
+function indexFailed(step: string) {
+  return (cause: unknown) => engineRuntimeErrors.SEARCH_INDEX_FAILED({step, ...causeFrom(cause)})
 }
 
 function startIndex(exited: () => void, runtime: EngineRuntime): Running {
@@ -358,7 +387,10 @@ function startIndex(exited: () => void, runtime: EngineRuntime): Running {
   worker.on('error', (error) =>
     runtime.forkUnit('sessions.index', Log.error('[core] the session search index worker failed', {cause: error})),
   )
-  worker.on('exit', exited)
+  worker.once('exit', () => {
+    channel.port1.close()
+    exited()
+  })
   worker.unref()
   channel.port1.unref()
   const index: SearchIndex = createORPCClient(new RPCLink({port: channel.port1}))
@@ -377,52 +409,69 @@ function unreadNow(entry: Listed): boolean {
   return Date.now() - current.readAt >= LIVE_REINDEX_MS
 }
 
-async function resolveFolder(cwd: string): Promise<string> {
-  return realpath(resolve(cwd)).catch(() => resolve(cwd))
+function resolveFolder(cwd: string) {
+  return Effect.flatMap(FileSystem.FileSystem, (fs) =>
+    fs.realPath(resolve(cwd)).pipe(Effect.catch(() => Effect.succeed(resolve(cwd)))),
+  )
 }
 
-async function keepUnscoped<Item extends {cwd: string}>(
+function keepUnscoped<Item extends {cwd: string}>(
   items: Item[],
-  scoped: Promise<string[]>,
+  scoped: Effect.Effect<string[]>,
   known: Record<string, string>,
-): Promise<{kept: Item[]; folders: Record<string, string>}> {
-  const missing = difference(uniq(items.map((item) => item.cwd)), Object.keys(known))
-  const folders = {...known, ...zipObject(missing, await Promise.all(missing.map(resolveFolder)))}
-  const excluded = await scoped
-  return {kept: items.filter((item) => !excluded.includes(folders[item.cwd] ?? resolve(item.cwd))), folders}
+) {
+  return Effect.gen(function* () {
+    const missing = difference(uniq(items.map((item) => item.cwd)), Object.keys(known))
+    const folders = {
+      ...known,
+      ...zipObject(missing, yield* Effect.forEach(missing, resolveFolder, {concurrency: 'unbounded'})),
+    }
+    const excluded = yield* scoped
+    return {kept: items.filter((item) => !excluded.includes(folders[item.cwd] ?? resolve(item.cwd))), folders}
+  })
 }
 
-async function listedSessions(history: HarnessHistory, scope: HarnessListScope): Promise<HarnessSessionMeta[]> {
+const listedSessions = Effect.fn('core.sessions.listForIndex')(function* (
+  history: HarnessHistory,
+  scope: HarnessListScope,
+) {
   const collected: HarnessSessionMeta[] = []
-  const walk = async (after: HarnessListCursor | null): Promise<HarnessSessionMeta[]> => {
-    const listed = await history.list(scope, {after, limit: REFRESH_PAGE})
+  let after: HarnessListCursor | null = null
+  do {
+    const listed = yield* Effect.tryPromise({
+      try: () => history.list(scope, {after, limit: REFRESH_PAGE}),
+      catch: (cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause)),
+    })
     collected.push(...listed.sessions)
-    return listed.next === null ? collected : walk(listed.next)
-  }
-  return walk(null)
-}
+    after = listed.next
+  } while (after !== null)
+  return collected
+})
 
-type TitledThreads = {harnessKind: string; metas: HarnessSessionMeta[]; runtime: EngineRuntime}
+type TitledThreads = {harnessKind: string; metas: HarnessSessionMeta[]}
 
-async function rowTitles(db: ConcivDb, threads: TitledThreads): Promise<ReadonlyMap<string, string>> {
-  const rows = await threads.runtime.runInCurrentUnit(
-    db
-      .select({nativeId: sessionHarnesses.harnessSessionId, title: sessions.title})
-      .from(sessionHarnesses)
-      .innerJoin(sessions, eq(sessions.id, sessionHarnesses.sessionId))
-      .where(
-        and(
-          eq(sessionHarnesses.harnessKind, threads.harnessKind),
-          isNotNull(sessions.title),
-          inArray(
-            sessionHarnesses.harnessSessionId,
-            threads.metas.map((meta) => meta.id),
-          ),
+const rowTitles = Effect.fn('core.sessions.rowTitles')(function* (db: ConcivDb, threads: TitledThreads) {
+  const rows = yield* db
+    .select({nativeId: sessionHarnesses.harnessSessionId, title: sessions.title})
+    .from(sessionHarnesses)
+    .innerJoin(sessions, eq(sessions.id, sessionHarnesses.sessionId))
+    .where(
+      and(
+        eq(sessionHarnesses.harnessKind, threads.harnessKind),
+        isNotNull(sessions.title),
+        inArray(
+          sessionHarnesses.harnessSessionId,
+          threads.metas.map((meta) => meta.id),
         ),
       ),
-  )
+    )
+    .pipe(
+      Effect.mapError((cause) =>
+        engineErrors.SESSION_READ_FAILED({step: 'read indexed session titles', ...causeFrom(cause)}),
+      ),
+    )
   return new Map(rows.flatMap((row) => (row.title === null ? [] : [[row.nativeId, row.title]])))
-}
+})
 
 function sameListing(current: IndexState | undefined, entry: Listed): boolean {
   return (

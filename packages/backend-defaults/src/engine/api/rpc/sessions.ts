@@ -342,7 +342,7 @@ export const listedSessionPage = Effect.fn('core.sessions.listedSessionPage')(fu
   input: SessionPageInput,
 ): Effect.fn.Return<{sessions: ListedHit[]; next: HarnessListCursor | null}, EvlogError> {
   const page = yield* sessionPage(chat, input, null, (cursorPage) => listedPages(chat, cursorPage))
-  search.listed()
+  yield* search.listed
   return page
 })
 
@@ -351,12 +351,7 @@ export function searchedSessionPage(
   search: Pick<SessionSearch, 'pages'>,
   input: SessionPageInput & {term: string; everywhere: boolean},
 ) {
-  return sessionPage(chat, input, input.term, (cursorPage) =>
-    Effect.tryPromise({
-      try: () => search.pages(input.term, cursorPage, input.everywhere),
-      catch: (cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause)),
-    }),
-  )
+  return sessionPage(chat, input, input.term, (cursorPage) => search.pages(input.term, cursorPage, input.everywhere))
 }
 
 export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.sessions, EngineRpcContext> {

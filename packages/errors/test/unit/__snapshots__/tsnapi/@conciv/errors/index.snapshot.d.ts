@@ -2459,6 +2459,14 @@ export declare const engineRuntimeErrors: import("evlog").ErrorCatalog<"engine-r
     readonly why: "The streaming response failed before the run could finish";
     readonly fix: "Check the run and harness logs for the last event";
   };
+  readonly SEARCH_INDEX_FAILED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: "The session search worker could not process the index request";
+    readonly fix: "Check the worker logs and restart the engine to rebuild the session index";
+  };
   readonly SEARCH_WORKER_STOP_FAILED: {
     readonly status: 500;
     readonly message: "the session search worker could not stop";

@@ -1063,7 +1063,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     cwd: chatDeps.cwd,
     harnesses: chatDeps.harnesses,
     runtime: pluginHost,
-    tracer,
+    scope: pluginHost.scope,
   })
   const project = {
     root: opts.cwd,
