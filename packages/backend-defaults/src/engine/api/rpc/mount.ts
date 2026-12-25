@@ -98,7 +98,7 @@ export type EngineServices =
   | readonly ConfigPolicy.Info[]
 
 export type PluginHost = UnitRuntime<EngineServices> &
-  Pick<ManagedRuntime.ManagedRuntime<EngineServices, never>, 'context' | 'scope' | 'dispose'>
+  Pick<ManagedRuntime.ManagedRuntime<EngineServices, EvlogError>, 'context' | 'contextEffect' | 'scope' | 'dispose'>
 
 export type EngineRpcContext = RpcContext & EvlogLoggerContext & WithEffectContext<EngineServices>
 

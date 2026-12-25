@@ -4,7 +4,7 @@ import {randomInt, timingSafeEqual} from 'node:crypto'
 import {handlerGen} from '@orpc/effect'
 import {unwatchFile, watchFile} from 'node:fs'
 import {join} from 'node:path'
-import {Effect, Semaphore} from 'effect'
+import {Effect, FiberSet, Semaphore} from 'effect'
 import {Hono} from 'hono'
 import type {WSContext} from 'hono/ws'
 import {REVOKED_SOCKET_CLOSE_CODE} from '@conciv/client'
@@ -26,6 +26,7 @@ import {corsMiddleware, type CorsVars} from './lib/cors.js'
 import type {EngineRuntime} from './lib/logging.js'
 import {engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
+import {unit, type LogSettings} from '@internal/log/server'
 
 export const AUTH_PROCEDURE_PATHS: readonly string[] = [
   '/rpc/auth/trust',
@@ -195,19 +196,19 @@ const trustedHashes = Effect.fn('core.trustedHashes')(function* (stateDir: strin
   return new Set(entries.map((entry) => entry.hash))
 }, Effect.provide(NodeFileSystem.layer))
 
-export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRuntime): Promise<TrustedBrowsers> {
-  await runtime.runInCurrentUnit(ensureStateDirectory(stateDir).pipe(Effect.provide(NodeFileSystem.layer)))
+export const watchTrustedBrowsers = Effect.fn('core.watchTrustedBrowsers')(function* (stateDir: string) {
+  yield* ensureStateDirectory(stateDir).pipe(Effect.provide(NodeFileSystem.layer))
+  const run = yield* FiberSet.makeRuntime<LogSettings.Interface>()
   const sockets = new Map<EngineSocket, {hash: string; revoked: () => void}>()
   const turns = Semaphore.makeUnsafe(1)
-  let hashes = await runtime.runInCurrentUnit(trustedHashes(stateDir))
+  let hashes = yield* trustedHashes(stateDir)
   const reread = trustedHashes(stateDir).pipe(
     Effect.map((next) => {
       hashes = next
     }),
   )
   const closeRevoked = () => {
-    runtime.forkUnit(
-      'login.trust-changed',
+    run(
       turns.withPermit(reread).pipe(
         Effect.map(() => {
           for (const [socket, held] of sockets) {
@@ -216,11 +217,16 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
             socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
           }
         }),
+        unit('login.trust-changed'),
       ),
     )
   }
   const file = join(stateDir, TRUSTED_BROWSERS_FILE)
-  watchFile(file, {interval: TRUST_FILE_POLL_MS, persistent: false}, closeRevoked)
+  const close = () => unwatchFile(file, closeRevoked)
+  yield* Effect.acquireRelease(
+    Effect.sync(() => watchFile(file, {interval: TRUST_FILE_POLL_MS, persistent: false}, closeRevoked)),
+    () => Effect.sync(close),
+  )
   return {
     has: (token) => hashes.has(tokenHash(token)),
     grant: (requester, grantedAt) =>
@@ -238,9 +244,9 @@ export async function watchTrustedBrowsers(stateDir: string, runtime: EngineRunt
         if (sockets.get(socket) === held) sockets.delete(socket)
       }
     },
-    close: () => unwatchFile(file, closeRevoked),
-  }
-}
+    close,
+  } satisfies TrustedBrowsers
+})
 
 const MAX_UNAUTHORIZED_PAGES = 32
 

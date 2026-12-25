@@ -17,7 +17,7 @@ import {EngineId} from './lib/engine-id.js'
 import {makeMaker, type Maker} from '@conciv/protocol/schema/identifier'
 import type {EngineRuntime} from './lib/logging.js'
 import {inSpan, type Tracer} from '../ai.js'
-import {startObservability, type EngineObservability} from './runtime/observability.js'
+import {openObservability, type EngineObservability} from './runtime/observability.js'
 import {engineMcpUrl, type LoginAnnouncement} from './engine-login.js'
 import {carryEngineRouter, readEngineRouter, type EngineRouterBrand} from './api/rpc/engine-router.js'
 import {makeEditorOpener} from './editor/open.js'
@@ -327,15 +327,18 @@ export async function createBackend(opts: BackendOptions): Promise<Engine> {
     configProvider,
     Effect.all({home: readConcivHome(opts.homeDir), env: readProcessEnv}),
   )
-  const observability = await startObservability({
-    home,
-    fallbackRoots: join(paths.dir, 'plugin-host'),
+  const observability = await runWithProvider(
     configProvider,
-    engineId,
-    logs: savedLogs(cfg.logs, {home, stateDir: paths.dir}),
-    logRetention: cfg.logRetention,
-    logDrain: opts.logDrain,
-  })
+    openObservability({
+      home,
+      fallbackRoots: join(paths.dir, 'plugin-host'),
+      configProvider,
+      engineId,
+      logs: savedLogs(cfg.logs, {home, stateDir: paths.dir}),
+      logRetention: cfg.logRetention,
+      logDrain: opts.logDrain,
+    }),
+  )
   const earlyRuntime = contextUnitRuntime(observability.context)
   const registry = harnessRegistry(configProvider, unitLog(earlyRuntime))
   const starting = (): Promise<Engine> => {

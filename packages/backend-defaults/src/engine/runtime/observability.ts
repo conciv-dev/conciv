@@ -1,3 +1,4 @@
+import {runWithProvider} from '../lib/engine-env.js'
 import type {Tracer} from '../../ai.js'
 import {Global} from '@conciv/backend-app-api'
 import {Observability} from '../../index.js'
@@ -7,7 +8,7 @@ import corePackage from '../../../package.json' with {type: 'json'}
 import {provideGlobalRoots} from './plugin-runtime.js'
 import type {DrainContext} from 'evlog'
 import type {EffectiveLogs, Retention} from '@conciv/types/config-types'
-import {makeUnitRuntime, type LogSettings} from '@internal/log/server'
+import {type LogSettings} from '@internal/log/server'
 import type {Interface as LogStoreInterface} from '../../util/observability/log-store.js'
 import {Log} from '@internal/log'
 
@@ -74,9 +75,14 @@ export type EngineObservability = {
   disposeEffect: Effect.Effect<void>
 }
 
-export async function startObservability(input: ObservabilityInput): Promise<EngineObservability> {
-  const runtime = ManagedRuntime.make(observabilityLayer(input))
-  const context = await runtime.context()
-  const tracer = await makeUnitRuntime(runtime).startOutsideUnits(Observability.tracer)
-  return {context, tracer, dispose: runtime.dispose, disposeEffect: runtime.disposeEffect}
+export function startObservability(input: ObservabilityInput): Promise<EngineObservability> {
+  return runWithProvider(input.configProvider, openObservability(input))
 }
+export const openObservability = Effect.fn('Engine.startObservability')(function* (input: ObservabilityInput) {
+  const runtime = ManagedRuntime.make(observabilityLayer(input))
+  return yield* Effect.gen(function* () {
+    const context = yield* runtime.contextEffect
+    const tracer = yield* Observability.tracer.pipe(Effect.provide(context))
+    return {context, tracer, dispose: runtime.dispose, disposeEffect: runtime.disposeEffect}
+  }).pipe(Effect.onError(() => runtime.disposeEffect))
+})

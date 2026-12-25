@@ -101,14 +101,14 @@ import {askForHarness, assertOutsideAgent, pluginInstructions, currentToolDomain
 import {followPermissionRows} from './runtime/permission-rows.js'
 import {makePluginRuntime, type PluginRuntime} from './runtime/plugin-runtime.js'
 import {devServerAddress} from '../core/tab/dev-server.js'
-import {startObservability, type EngineObservability} from './runtime/observability.js'
+import {openObservability, type EngineObservability} from './runtime/observability.js'
 import type {CoreRuntime, SessionScope} from './runtime/scope-types.js'
 import {makeRpcRouter} from './api/rpc/router.js'
 import {carryEngineRouter, type EngineRouterBrand} from './api/rpc/engine-router.js'
 import {RPC_PREFIX, rpcFetchMiddleware, rpcWebsocketRoute} from '@conciv/serve/rpc'
 import {GROUP_EXIT_TIMEOUT_MS} from '@conciv/harness/local-sandbox'
 import {inSpan, scopedIsolateDriver, type Tracer} from '../ai.js'
-import {runInOrder, type ShutdownStep} from './lib/shutdown.js'
+
 import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {
   connectToken,
@@ -476,6 +476,8 @@ export type MadeApp = {
   trustBrowser: TrustedBrowsers['grant']
   chat: ChatContext
   plane: ChatPlane
+  endingWork: Effect.Effect<void>
+  disposing: Effect.Effect<void>
   endWork: () => Promise<void>
   dispose: () => Promise<void>
   runtime: CoreRuntime
@@ -531,14 +533,20 @@ function publishRunEnd(sessionId: SessionId, run: RunLifecycle, interrupted: 'us
   }).pipe(Effect.asVoid)
 }
 
-export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
-  const configProvider = opts.configProvider ?? defaultConfigProvider()
+export function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
+  return runWithProvider(opts.configProvider ?? defaultConfigProvider(), buildApp(opts))
+}
+
+export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts) {
+  const configProvider = yield* ConfigProvider.ConfigProvider
+  const rollback = (release: Effect.Effect<unknown>) =>
+    Effect.addFinalizer((exit) => (Exit.isFailure(exit) ? release : Effect.void))
   const stateDir = concivStateDir(opts.cfg.stateRoot)
   const engineId = opts.engineId ?? EngineId.create(opts.ids)
   const givenObservability = opts.observability
-  const startOwnObservability = async (): Promise<EngineObservability> => {
-    const home = await runWithProvider(configProvider, readConcivHome(opts.home))
-    return startObservability({
+  const startOwnObservability = Effect.gen(function* () {
+    const home = yield* readConcivHome(opts.home)
+    return yield* openObservability({
       home,
       fallbackRoots: join(stateDir, 'plugin-host'),
       configProvider,
@@ -546,19 +554,16 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       logs: savedLogs(opts.cfg.logs, {home, stateDir}),
       logRetention: opts.cfg.logRetention,
     })
-  }
-  const observability = givenObservability ?? (await startOwnObservability())
-  const releaseObservability = (): Promise<void> | undefined =>
-    givenObservability === undefined ? observability.dispose() : undefined
+  })
+  const observability = givenObservability ?? (yield* startOwnObservability)
+  if (!givenObservability) yield* rollback(observability.disposeEffect)
   const earlyRuntime = contextUnitRuntime(observability.context)
   const tracer = observability.tracer
-  const appEnv = await runWithProvider(configProvider, readAppEnv(opts.home)).catch(async (error: unknown) => {
-    await releaseObservability()
-    throw error
-  })
+  const appEnv = yield* readAppEnv(opts.home)
   const engineLife = new AbortController()
+  yield* rollback(Effect.sync(() => engineLife.abort(engineRuntimeErrors.ENGINE_STOPPED())))
   const registry = opts.harnessRegistry ?? harnessRegistry(configProvider, unitLog(earlyRuntime))
-  const boot = await withSavedModels(
+  const boot = yield* savedModels(
     opts.harness ?? requireHarness(registry, opts.cfg.harness),
     stateDir,
     engineLife.signal,
@@ -566,13 +571,23 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   )
   const harness = boot.harness
   const agentToken = opts.agentToken ?? randomUUID()
-  const browsers = await watchTrustedBrowsers(stateDir, earlyRuntime).catch(async (error: unknown) => {
-    await releaseObservability()
-    throw error
-  })
+  yield* rollback(boot.settled())
+  const browserScope = Scope.makeUnsafe()
+  const closeBrowsers = Scope.close(browserScope, Exit.void)
+  yield* rollback(closeBrowsers)
+  const browsers = yield* watchTrustedBrowsers(stateDir).pipe(
+    Scope.provide(browserScope),
+    Effect.provide(observability.context),
+  )
   const trust = makeConnectionTrust(agentToken, browsers)
-  const listings = await earlyRuntime.runInCurrentUnit(
-    availableHarnesses(boot, opts, registry, stateDir, engineLife.signal, appEnv.path, earlyRuntime),
+  const listings = yield* availableHarnesses(
+    boot,
+    opts,
+    registry,
+    stateDir,
+    engineLife.signal,
+    appEnv.path,
+    earlyRuntime,
   )
   const harnesses = listings.map((listing) => listing.harness)
   const endListing = (listing: SavedModelsHarness) =>
@@ -589,69 +604,50 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     engineLife.abort(engineRuntimeErrors.ENGINE_STOPPED())
     yield* Effect.forEach(listings, endListing, {concurrency: 'unbounded', discard: true})
   })
-  const home = await earlyRuntime.runUnit(
-    'engine.start',
-    openHomeDatabase(appEnv.home).pipe(
-      Effect.map((opened): HomeDatabase => ({ok: true, ...opened})),
-      Effect.catch((error) =>
-        Log.error('conciv: the home could not be opened; stored credentials are unavailable', {
-          home: appEnv.home,
-          cause: error,
-        }).pipe(Effect.as<HomeDatabase>({ok: false, error})),
-      ),
+  yield* rollback(endListings)
+  const home = yield* openHomeDatabase(appEnv.home).pipe(
+    Effect.map((opened): HomeDatabase => ({ok: true, ...opened})),
+    Effect.catch((error) =>
+      Log.error('conciv: the home could not be opened; stored credentials are unavailable', {
+        home: appEnv.home,
+        cause: error,
+      }).pipe(Effect.as<HomeDatabase>({ok: false, error})),
     ),
+    unit('engine.start'),
+    Effect.provide(observability.context),
   )
   const closeHome = () => closeHomeDatabase(home)
+  yield* rollback(Effect.sync(closeHome))
   const dbScope = Scope.makeUnsafe()
-  const closeDb = () => earlyRuntime.runUnit('engine.stop', Scope.close(dbScope, Exit.void))
-  const failedStart =
-    (steps: ShutdownStep[]) =>
-    async (error: unknown): Promise<never> => {
-      await runInOrder(
-        [
-          () => earlyRuntime.runUnit('engine.stop', endListings),
-          ...steps,
-          () => browsers.close(),
-          closeDb,
-          closeHome,
-          releaseObservability,
-        ],
-        'conciv: disposing after a failed start failed',
-      ).catch((failure: unknown) =>
-        earlyRuntime.runUnit('engine.start', Log.error('[core] cleanup after a failed start failed', {cause: failure})),
-      )
-      throw error
-    }
-  const db = await inSpan(tracer, 'Engine.openDatabase', {}, () =>
-    earlyRuntime.startOutsideUnits(openDb(opts.cfg.stateRoot).pipe(Scope.provide(dbScope))),
-  ).catch(failedStart([]))
-  await earlyRuntime.runUnit(
-    'engine.start',
-    LogStore.Service.use((store) => store.bind(db)),
+  yield* rollback(Scope.close(dbScope, Exit.void))
+  const db = yield* openDb(opts.cfg.stateRoot).pipe(
+    Scope.provide(dbScope),
+    Effect.provide(observability.context),
+    Effect.withSpan('Engine.openDatabase'),
+  )
+  yield* LogStore.Service.use((store) => store.bind(db)).pipe(
+    unit('engine.start'),
+    Effect.provide(observability.context),
   )
   const planeRef: {current: ChatPlane | null} = {current: null}
 
   const systemPromptText = opts.systemPromptText ?? opts.cfg.systemPrompt
 
   const settingsScope = Scope.makeUnsafe()
-  const closeSettings = (): Promise<void> => earlyRuntime.runUnit('engine.stop', Scope.close(settingsScope, Exit.void))
-  const settingsContext = await inSpan(tracer, 'Engine.openSettings', {}, () =>
-    earlyRuntime.startOutsideUnits(
-      Layer.build(
-        Settings.layer(Settings.settingsOnDisk({global: appEnv.home, project: stateDir}), opts.ids).pipe(
-          Layer.provide(Watcher.layer().pipe(Layer.orDie, Layer.provide(Watcher.nativeLayer))),
-          Layer.provide(
-            Layer.mergeAll(
-              NodeFileSystem.layer,
-              NodePath.layer,
-              ConfigProvider.layer(configProvider),
-              Layer.succeedContext(observability.context),
-            ),
-          ),
+  yield* rollback(Scope.close(settingsScope, Exit.void))
+  const settingsContext = yield* Layer.build(
+    Settings.layer(Settings.settingsOnDisk({global: appEnv.home, project: stateDir}), opts.ids).pipe(
+      Layer.provide(Watcher.layer().pipe(Layer.orDie, Layer.provide(Watcher.nativeLayer))),
+      Layer.provide(
+        Layer.mergeAll(
+          NodeFileSystem.layer,
+          NodePath.layer,
+          ConfigProvider.layer(configProvider),
+          Layer.succeedContext(observability.context),
         ),
-      ).pipe(Scope.provide(settingsScope)),
+      ),
     ),
-  ).catch(failedStart([]))
+  ).pipe(Scope.provide(settingsScope), Effect.withSpan('Engine.openSettings'))
   const settings = Context.get(settingsContext, Settings.Service)
   const primitives = makeSessionPrimitives()
   const {stream} = primitives
@@ -773,9 +769,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       }).pipe(Effect.provide(pluginContext)),
   })
 
-  const inspectable = await earlyRuntime.startOutsideUnits(settings.inspectable).catch(failedStart([closeSettings]))
+  const inspectable = yield* settings.inspectable
   const logSettings = Context.get(observability.context, LogSettings.Service)
-  await earlyRuntime.startOutsideUnits(logSettings.follow(settings.logs(opts.cfg.logs)))
+  yield* logSettings.follow(settings.logs(opts.cfg.logs))
   const startPlugins = (): PluginRuntime => {
     assertUniqueCapabilityNames([['a conciv assist tool', concivSandboxToolNames()]])
     return makePluginRuntime({
@@ -799,39 +795,26 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       inspectable,
     })
   }
-  const plugins = await Promise.resolve()
-    .then(startPlugins)
-    .catch(failedStart([closeSettings]))
+  const plugins = startPlugins()
+  yield* rollback(plugins.dispose)
   const pluginHost: PluginHost = plugins.runtime
-  const startFailed = (steps: ShutdownStep[]) =>
-    failedStart([
-      () => pluginHost.runUnit('engine.stop', plugins.closeRpc),
-      () => pluginHost.runUnit('engine.stop', plugins.closePlugins),
-      () => pluginHost.runUnit('engine.stop', plugins.closePermissions),
-      ...steps,
-      () => pluginHost.dispose(),
-      closeSettings,
-    ])
-  const pluginContext = await inSpan(tracer, 'Engine.buildPluginHost', {}, () => pluginHost.context()).catch(
-    startFailed([]),
-  )
+  const pluginContext = yield* pluginHost.contextEffect.pipe(Effect.withSpan('Engine.buildPluginHost'))
+  yield* rollback(plugins.closePermissions.pipe(Effect.provide(pluginContext)))
+  yield* rollback(plugins.closePlugins.pipe(Effect.provide(pluginContext)))
+  yield* rollback(plugins.closeRpc.pipe(Effect.provide(pluginContext)))
   const hubScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
-  await pluginHost
-    .startOutsideUnits(
-      FiberHandle.make().pipe(
-        Effect.flatMap((hubUpdate) => FiberHandle.run(hubUpdate, appEnv.hub.refresh.pipe(unit('hub.refresh')))),
-        Scope.provide(hubScope),
-      ),
-    )
-    .catch(startFailed([]))
+  yield* FiberHandle.make().pipe(
+    Effect.flatMap((hubUpdate) => FiberHandle.run(hubUpdate, appEnv.hub.refresh.pipe(unit('hub.refresh')))),
+    Scope.provide(hubScope),
+    Effect.provide(pluginContext),
+  )
   const logListenersScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
-  const runLogListener = await earlyRuntime
-    .startOutsideUnits(FiberSet.makeRuntime<LogSettings.Interface>().pipe(Scope.provide(logListenersScope)))
-    .catch(startFailed([]))
+  const runLogListener = yield* FiberSet.makeRuntime<LogSettings.Interface>().pipe(
+    Scope.provide(logListenersScope),
+    Effect.provide(observability.context),
+  )
   const idleScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
-  const idleTriggers = await pluginHost
-    .startOutsideUnits(FiberMap.make<SessionId>().pipe(Scope.provide(idleScope)))
-    .catch(startFailed([]))
+  const idleTriggers = yield* FiberMap.make<SessionId>().pipe(Scope.provide(idleScope))
   const interruptIdle = Effect.fn('core.sessions.interruptIdle')(function* (sessionId: SessionId, stopped: boolean) {
     const running = yield* FiberMap.has(idleTriggers, sessionId)
     if (running) yield* FiberMap.remove(idleTriggers, sessionId)
@@ -891,9 +874,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       Effect.map((tools) => new Set([...tools.map((tool) => tool.name), ...concivSandboxToolNames()])),
     )
   const hub = appEnv.hub
-  const driver = await pluginHost
-    .runInCurrentUnit(scopedIsolateDriver(pluginHost).pipe(Scope.provide(pluginHost.scope)))
-    .catch(startFailed([]))
+  const driver = yield* scopedIsolateDriver(pluginHost).pipe(Scope.provide(pluginHost.scope))
   const askPermission = async (
     sessionId: SessionId,
     ask: HarnessPermissionAsk,
@@ -909,79 +890,72 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     return {allowed: false, message: 'The ask ended before the user answered it.'}
   }
   const programsScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
-  const programs = await pluginHost.startOutsideUnits(
-    makeCodeModePrograms(
-      (sessionID, program) => planeRef.current?.saveProgram(sessionID, program) ?? Effect.void,
-      (sessionID, program) => planeRef.current?.storeProgram(sessionID, program) ?? Effect.void,
-    ).pipe(Scope.provide(programsScope)),
-  )
+  const programs = yield* makeCodeModePrograms(
+    (sessionID, program) => planeRef.current?.saveProgram(sessionID, program) ?? Effect.void,
+    (sessionID, program) => planeRef.current?.storeProgram(sessionID, program) ?? Effect.void,
+  ).pipe(Scope.provide(programsScope))
   const codeModeJob: CodeModeJob = (input) =>
     pluginHost.runUnit('codemode.run', runCodeModeJob(opts.ids, programs, input), {signal: input.signal})
   const codeModeWait: CodeModeWait = (sessionID, ids, caller, emit) =>
     pluginHost.runUnit('codemode.wait', waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, caller, programs, emit))
-  const plane: ChatPlane = await pluginHost
-    .runInCurrentUnit(
-      createChatPlane({
-        logSettings,
-        scope: pluginHost.scope,
-        cwd: opts.cwd,
-        harnessFor,
-        harnessEnv: opts.harnessEnv ?? (() => appEnv.env),
-        systemPrompt: {
-          systemPromptFile: opts.systemPromptFile,
-          systemPromptText,
-        },
-        store: rows,
-        sessions: sessionPort(rows, {
-          onRunStart,
-          onRunEnd,
-          publish: (sessionId, chunk) => stream.publish(sessionId, chunk),
-        }),
-        toolNames: sessionToolNames,
-        capabilities: codeModeCapabilities,
-        prompt: plugins.prompt,
-        promptHooked: plugins.promptHooked,
-        context: plugins.context,
-        pluginInstructions: (sessionId, reset, inventory) =>
-          pluginHost.runUnit('session.instructions', pluginInstructions(sessionId, reset, inventory)),
-        firstOutputTimeoutMs: opts.firstChunkTimeoutMs,
-        firstStartTimeoutMs: opts.firstStartTimeoutMs,
-        uiCallWaitMs: opts.uiCallWaitMs,
-        uiAnswerWaitMs: opts.uiAnswerWaitMs,
-        groupExitTimeoutMs: opts.stopGraceMs,
-        runtime: pluginHost,
-        driver,
-        askPermission,
-        openPermissions: (sessionId) =>
-          Permission.Service.use((permission) => permission.forSession(SessionSchema.Id.make(sessionId))).pipe(
-            Effect.map((requests) => new Set<string>(requests.map((request) => request.id))),
-            Effect.provide(pluginContext),
-          ),
-        tracer,
-        ids: opts.ids,
-        codeModeJob,
-        codeModeWait,
-        livePrograms: () => liveProgramJobs(programs),
-        inbox: {
-          promote: (sessionId) =>
-            Effect.gen(function* () {
-              const database = yield* Database.Service
-              const bus = yield* Bus.Service
-              return yield* SessionInbox.promote(database.db, bus, sessionId, 'input')
-            }).pipe(unit('inbox.promote'), Effect.provide(pluginContext)),
-        },
-      }),
-    )
-    .catch(startFailed([]))
+  const plane: ChatPlane = yield* createChatPlane({
+    logSettings,
+    scope: pluginHost.scope,
+    cwd: opts.cwd,
+    harnessFor,
+    harnessEnv: opts.harnessEnv ?? (() => appEnv.env),
+    systemPrompt: {
+      systemPromptFile: opts.systemPromptFile,
+      systemPromptText,
+    },
+    store: rows,
+    sessions: sessionPort(rows, {
+      onRunStart,
+      onRunEnd,
+      publish: (sessionId, chunk) => stream.publish(sessionId, chunk),
+    }),
+    toolNames: sessionToolNames,
+    capabilities: codeModeCapabilities,
+    prompt: plugins.prompt,
+    promptHooked: plugins.promptHooked,
+    context: plugins.context,
+    pluginInstructions: (sessionId, reset, inventory) =>
+      pluginHost.runUnit('session.instructions', pluginInstructions(sessionId, reset, inventory)),
+    firstOutputTimeoutMs: opts.firstChunkTimeoutMs,
+    firstStartTimeoutMs: opts.firstStartTimeoutMs,
+    uiCallWaitMs: opts.uiCallWaitMs,
+    uiAnswerWaitMs: opts.uiAnswerWaitMs,
+    groupExitTimeoutMs: opts.stopGraceMs,
+    runtime: pluginHost,
+    driver,
+    askPermission,
+    openPermissions: (sessionId) =>
+      Permission.Service.use((permission) => permission.forSession(SessionSchema.Id.make(sessionId))).pipe(
+        Effect.map((requests) => new Set<string>(requests.map((request) => request.id))),
+        Effect.provide(pluginContext),
+      ),
+    tracer,
+    ids: opts.ids,
+    codeModeJob,
+    codeModeWait,
+    livePrograms: () => liveProgramJobs(programs),
+    inbox: {
+      promote: (sessionId) =>
+        Effect.gen(function* () {
+          const database = yield* Database.Service
+          const bus = yield* Bus.Service
+          return yield* SessionInbox.promote(database.db, bus, sessionId, 'input')
+        }).pipe(unit('inbox.promote'), Effect.provide(pluginContext)),
+    },
+  }).pipe(Effect.provide(pluginContext))
   planeRef.current = plane
-  await pluginHost
-    .startOutsideUnits(
-      followPermissionRows({
-        show: (sessionId, chunk) => stream.publish(sessionId, chunk),
-        store: (sessionId, chunk) => plane.storeActivity(sessionId, chunk),
-      }),
-    )
-    .catch(startFailed([() => pluginHost.runInCurrentUnit(plane.endAllRuns())]))
+  yield* rollback(
+    plane.endAllRuns().pipe(Effect.catch((cause) => Log.error('The chat plane failed to stop.', {cause}))),
+  )
+  yield* followPermissionRows({
+    show: (sessionId, chunk) => stream.publish(sessionId, chunk),
+    store: (sessionId, chunk) => plane.storeActivity(sessionId, chunk),
+  }).pipe(Effect.provide(pluginContext))
   const chatDeps: ChatContext = {
     defaultHarness: harness,
     harnesses,
@@ -997,9 +971,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   }
 
   const outsideScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
-  const outsideCalls = await pluginHost
-    .startOutsideUnits(makeOutsideCalls.pipe(Scope.provide(outsideScope)))
-    .catch(startFailed([]))
+  const outsideCalls = yield* makeOutsideCalls.pipe(Scope.provide(outsideScope), Effect.provide(pluginContext))
   const runtime = makeCoreRuntime({
     primitives,
     plane,
@@ -1033,6 +1005,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     runtime: pluginHost,
     scope: pluginHost.scope,
   })
+  yield* rollback(search.dispose.pipe(Effect.catch((cause) => Log.error('The search worker failed to stop.', {cause}))))
   const project = {
     root: opts.cwd,
     instructions: systemPromptText === undefined || systemPromptText === '' ? null : systemPromptText,
@@ -1086,6 +1059,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       return origin === undefined ? null : engineMcpUrl(origin, agentToken)
     },
   })
+  yield* rollback(Effect.sync(ptys.shutdown))
   const rpcDeps: RpcDeps = {
     ptys,
     code: mcp,
@@ -1129,6 +1103,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     },
   )
   const uninstrumentRpc = instrumentRpc(tracer)
+  yield* rollback(Effect.sync(uninstrumentRpc))
 
   if (opts.widgetPageDir) app.route(WIDGET_PAGE_PATH, makeWidgetPageApp(opts.widgetPageDir))
 
@@ -1148,53 +1123,46 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     phase: {span: string; failed: (cause: Cause.Cause<never>) => Effect.Effect<void>},
   ): Effect.Effect<Effect.Effect<void>> =>
     Effect.cached(Scope.close(scope, Exit.void).pipe(Effect.withSpan(phase.span), Effect.catchCause(phase.failed)))
-  const stopping = await earlyRuntime.runUnit(
-    'engine.start',
-    Effect.gen(function* () {
-      yield* Scope.addFinalizer(
-        workScope,
-        plane.endAllRuns().pipe(
-          Effect.withSpan('Engine.endWork.endAllRuns'),
-          Effect.catch((cause) => Log.error('The engine failed to stop live runs.', {cause})),
-        ),
-      )
-      yield* onStop(
-        workScope,
-        'Engine.endWork.closePermissions',
-        plugins.closePermissions.pipe(Effect.provide(pluginContext)),
-      )
-      yield* onStop(workScope, 'Engine.endWork.stopOutsideCalls', Scope.close(outsideScope, Exit.void))
-      yield* onStop(workScope, 'Engine.endWork.stopPrograms', programs.stop)
-      yield* onStop(workScope, 'Engine.endWork.closeIdleTriggers', Scope.close(idleScope, Exit.void))
-      yield* onStop(workScope, 'Engine.endWork.endListings', endListings)
-      const endingWork = yield* closeOnce(workScope, {
-        span: 'Engine.endWork',
-        failed: (cause) => Log.error('conciv: ending the engine work failed', {cause}),
-      })
-      yield* onStop(disposeScope, 'Engine.dispose.uninstrumentRpc', Effect.sync(uninstrumentRpc))
-      yield* onStop(disposeScope, 'Engine.dispose.closeHome', Effect.sync(closeHome))
-      yield* onStop(disposeScope, 'Engine.dispose.closeDatabase', Scope.close(dbScope, Exit.void))
-      yield* onStop(disposeScope, 'Engine.dispose.disposePluginHost', plugins.dispose)
-      yield* onStop(disposeScope, 'Engine.dispose.closeBrowsers', Effect.sync(browsers.close))
-      yield* onStop(disposeScope, 'Engine.dispose.closeSettings', Scope.close(settingsScope, Exit.void))
-      yield* onStop(disposeScope, 'Engine.dispose.disposeSearch', search.dispose)
-      yield* onStop(disposeScope, 'Engine.dispose.shutdownPtys', Effect.sync(ptys.shutdown))
-      yield* onStop(disposeScope, 'Engine.dispose.stopLogListeners', Scope.close(logListenersScope, Exit.void))
-      yield* onStop(disposeScope, 'Engine.dispose.stopHubUpdate', Scope.close(hubScope, Exit.void))
-      yield* onStop(
-        disposeScope,
-        'Engine.dispose.closePlugins',
-        plugins.closePlugins.pipe(Effect.provide(pluginContext)),
-      )
-      yield* onStop(disposeScope, 'Engine.dispose.closeRpc', plugins.closeRpc.pipe(Effect.provide(pluginContext)))
-      yield* Scope.addFinalizer(disposeScope, endingWork)
-      const disposing = yield* closeOnce(disposeScope, {
-        span: 'Engine.dispose',
-        failed: (cause) => Log.error('conciv: disposing the engine failed', {cause}),
-      })
-      return {endingWork, disposing}
-    }),
-  )
+  const stopping = yield* Effect.gen(function* () {
+    yield* Scope.addFinalizer(
+      workScope,
+      plane.endAllRuns().pipe(
+        Effect.withSpan('Engine.endWork.endAllRuns'),
+        Effect.catch((cause) => Log.error('The engine failed to stop live runs.', {cause})),
+      ),
+    )
+    yield* onStop(
+      workScope,
+      'Engine.endWork.closePermissions',
+      plugins.closePermissions.pipe(Effect.provide(pluginContext)),
+    )
+    yield* onStop(workScope, 'Engine.endWork.stopOutsideCalls', Scope.close(outsideScope, Exit.void))
+    yield* onStop(workScope, 'Engine.endWork.stopPrograms', programs.stop)
+    yield* onStop(workScope, 'Engine.endWork.closeIdleTriggers', Scope.close(idleScope, Exit.void))
+    yield* onStop(workScope, 'Engine.endWork.endListings', endListings)
+    const endingWork = yield* closeOnce(workScope, {
+      span: 'Engine.endWork',
+      failed: (cause) => Log.error('conciv: ending the engine work failed', {cause}),
+    })
+    yield* onStop(disposeScope, 'Engine.dispose.uninstrumentRpc', Effect.sync(uninstrumentRpc))
+    yield* onStop(disposeScope, 'Engine.dispose.closeHome', Effect.sync(closeHome))
+    yield* onStop(disposeScope, 'Engine.dispose.closeDatabase', Scope.close(dbScope, Exit.void))
+    yield* onStop(disposeScope, 'Engine.dispose.disposePluginHost', plugins.dispose)
+    yield* onStop(disposeScope, 'Engine.dispose.closeBrowsers', closeBrowsers)
+    yield* onStop(disposeScope, 'Engine.dispose.closeSettings', Scope.close(settingsScope, Exit.void))
+    yield* onStop(disposeScope, 'Engine.dispose.disposeSearch', search.dispose)
+    yield* onStop(disposeScope, 'Engine.dispose.shutdownPtys', Effect.sync(ptys.shutdown))
+    yield* onStop(disposeScope, 'Engine.dispose.stopLogListeners', Scope.close(logListenersScope, Exit.void))
+    yield* onStop(disposeScope, 'Engine.dispose.stopHubUpdate', Scope.close(hubScope, Exit.void))
+    yield* onStop(disposeScope, 'Engine.dispose.closePlugins', plugins.closePlugins.pipe(Effect.provide(pluginContext)))
+    yield* onStop(disposeScope, 'Engine.dispose.closeRpc', plugins.closeRpc.pipe(Effect.provide(pluginContext)))
+    yield* Scope.addFinalizer(disposeScope, endingWork)
+    const disposing = yield* closeOnce(disposeScope, {
+      span: 'Engine.dispose',
+      failed: (cause) => Log.error('conciv: disposing the engine failed', {cause}),
+    })
+    return {endingWork, disposing}
+  }).pipe(Effect.provide(observability.context))
   const endWork = (): Promise<void> => earlyRuntime.runUnit('engine.stop', stopping.endingWork)
   const dispose = (): Promise<void> =>
     earlyRuntime.startOutsideUnits(
@@ -1212,25 +1180,11 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     onTrusted: opts.onTrusted,
   })
 
-  await pluginHost
-    .runUnit(
-      'engine.start',
-      Effect.gen(function* () {
-        yield* ensureConfiguredRows(rows, opts.cfg)
-        yield* plugins.supervise
-        yield* Log.info('conciv: the engine started', {engineId, harness: harness.id, cwd: opts.cwd})
-      }),
-    )
-    .catch(async (error: unknown) => {
-      await dispose().catch((failure: unknown) =>
-        earlyRuntime.runUnit(
-          'engine.start',
-          Log.error('[core] disposing after a failed start also failed', {cause: failure}),
-        ),
-      )
-      throw error
-    })
-
+  yield* Effect.gen(function* () {
+    yield* ensureConfiguredRows(rows, opts.cfg)
+    yield* plugins.supervise
+    yield* Log.info('conciv: the engine started', {engineId, harness: harness.id, cwd: opts.cwd})
+  }).pipe(unit('engine.start'), Effect.provide(pluginContext))
   return carryEngineRouter(
     {
       app,
@@ -1239,6 +1193,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       trustBrowser: browsers.grant,
       chat: chatDeps,
       plane,
+      ...stopping,
       endWork,
       dispose,
       runtime,
@@ -1263,7 +1218,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     },
     rpc,
   )
-}
+}, Effect.scoped)
 
 const ensureConfiguredRows = Effect.fn('Engine.ensureConfiguredRows')(function* (
   rows: RowScope,

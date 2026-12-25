@@ -409,6 +409,7 @@ export function makePluginRuntime(input: PluginRuntimeInput): PluginRuntime {
   const runtime: PluginHostRuntime = {
     ...units,
     context: managed.context,
+    contextEffect: managed.contextEffect,
     scope: managed.scope,
     dispose: managed.dispose,
   }
