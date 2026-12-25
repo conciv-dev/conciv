@@ -245,8 +245,8 @@ export namespace EffectFlock {
 
         const lockfile = path.join(lockDir, Hex.encode(new Uint8Array(yield* sha1(key))) + '.lock')
 
-        const handle = yield* Effect.acquireRelease(acquireHandle(lockfile, key, {staleMs, timeoutMs}), (handle) =>
-          release(handle),
+        const handle = yield* Effect.acquireRelease(acquireHandle(lockfile, key, {staleMs, timeoutMs}), (acquired) =>
+          release(acquired),
         )
 
         yield* Effect.suspend(() => {

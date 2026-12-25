@@ -74,6 +74,8 @@ import type {PluginHost as PluginHostRuntime} from '../api/rpc/mount.js'
 import type {ResolvedConcivConfig} from '../config.js'
 import * as EventFeed from '../event-feed.js'
 import * as Tab from '../../core/tab/tab.js'
+import * as TabCore from '@conciv/backend-app-api/core/tab'
+import {devServerAddress} from '../../core/tab/dev-server.js'
 import * as TabProjector from '../../core/tab/projector.js'
 import * as Job from '../../core/job/job.js'
 import * as History from '../../core/history/history.js'
@@ -92,9 +94,21 @@ import type {ConcivConfig} from '@conciv/types/config-types'
 import * as Bundler from '@conciv/protocol/schema/bundler'
 import corePackage from '../../../package.json' with {type: 'json'}
 import type {EngineObservability} from './observability.js'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 
 export function provideBundlerSource(bundler: Bundler.BundlerBridge | undefined) {
   return Layer.succeed(PluginHost.BundlerSource, bundler)
+}
+
+function provideTabFacts(input: Pick<PluginRuntimeInput, 'bundler' | 'cwd' | 'unauthorizedPages'>) {
+  return Layer.succeed(
+    TabCore.Facts,
+    TabCore.Facts.of({
+      root: input.cwd,
+      address: devServerAddress(input.bundler),
+      unauthorized: Effect.sync(() => input.unauthorizedPages()),
+    }),
+  )
 }
 
 function diagnostics(subscribe: NonNullable<Bundler.BundlerBridge['subscribe']>) {
@@ -240,6 +254,7 @@ export type PluginRuntimeInput = {
   httpClient: Layer.Layer<HttpClient.HttpClient> | undefined
   harness: HarnessAdapter
   bundler: Bundler.BundlerBridge | undefined
+  unauthorizedPages: () => ReadonlyArray<BrowserTab>
   openInEditor: (file: string, line?: number, column?: number) => void
   sessions: Parameters<typeof provideSessions>[0]
   configProvider: ConfigProvider.ConfigProvider
@@ -334,6 +349,7 @@ function pluginHostLayer(input: PluginRuntimeInput) {
         provideApp(input.inspectable),
         provideServersSource({home: input.home, engineId: input.engineId}),
         provideBundlerSource(input.bundler),
+        provideTabFacts(input),
         provideEditorSource(input.openInEditor),
         provideLogsSource(),
         provideConfiguredPolicies(input.config.policies),

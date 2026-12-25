@@ -31,9 +31,11 @@ export interface BundlerEditor {
 
 export type BundlerConfig = ReturnType<Bundler.BundlerBridge['config']>
 export type BundlerResolved = Awaited<ReturnType<Bundler.BundlerBridge['resolve']>>
+export type BundlerUrls = ReturnType<Bundler.BundlerBridge['urls']>
 
 export interface BundlerDomain {
   readonly transform: Transform<BundlerEditor>
   readonly config: () => Effect.Effect<BundlerConfig, EvlogError>
   readonly resolve: (spec: string, importer?: string) => Effect.Effect<BundlerResolved, EvlogError>
+  readonly urls: () => Effect.Effect<BundlerUrls, EvlogError>
 }

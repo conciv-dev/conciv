@@ -176,14 +176,14 @@ export const layer = Layer.effectDiscard(
       const post = [...internal.post, ...instance.builtin.post()]
       const operations = yield* sources.operations(new Set(running.keys()))
       const immediate = yield* resolve(modules, pre, post, operations, false, running, internal.guarded)
-      const source = (source: Plugin.Source) =>
-        source.type === 'package'
+      const source = (pluginSource: Plugin.Source) =>
+        pluginSource.type === 'package'
           ? {
-              ...source,
-              ...(outdated.has(source.target) ? {outdated: true as const} : {}),
-              ...(updating.has(source.target) ? {updating: true as const} : {}),
+              ...pluginSource,
+              ...(outdated.has(pluginSource.target) ? {outdated: true as const} : {}),
+              ...(updating.has(pluginSource.target) ? {updating: true as const} : {}),
             }
-          : source
+          : pluginSource
       const apply = (resolved: typeof immediate) =>
         registry.activate(
           resolved.plugins.map((plugin) => (plugin.source ? {...plugin, source: source(plugin.source)} : plugin)),

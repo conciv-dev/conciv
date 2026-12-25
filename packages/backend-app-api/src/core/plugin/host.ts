@@ -175,6 +175,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
       config: () => readBundler(bundler, 'Unable to read the dev server config', (current) => current.config()),
       resolve: (spec, importer) =>
         readBundler(bundler, `Unable to resolve ${spec}`, (current) => current.resolve(spec, importer)),
+      urls: () => readBundler(bundler, 'Unable to read the dev server addresses', (current) => current.urls()),
     },
     credential: {
       activate: (input) => integration.connection.activate(Credential.Id.make(input.credentialId)),

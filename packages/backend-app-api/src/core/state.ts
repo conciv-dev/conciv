@@ -39,19 +39,19 @@ const CurrentGroup = Context.Reference<RegistrationGroup | undefined>('@conciv/S
 })
 
 export function group(report: RegistrationGroup['report']) {
-  const group: RegistrationGroup = {failed: false, registrations: new Set(), report}
-  return <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.provideService(effect, CurrentGroup, group)
+  const registrationGroup: RegistrationGroup = {failed: false, registrations: new Set(), report}
+  return <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.provideService(effect, CurrentGroup, registrationGroup)
 }
 
-function disable(group: RegistrationGroup, failure: Failure) {
-  if (group.failed) return
-  group.failed = true
+function disable(registrationGroup: RegistrationGroup, failure: Failure) {
+  if (registrationGroup.failed) return
+  registrationGroup.failed = true
   const notifications = new Set<Effect.Effect<void>>()
-  for (const registration of group.registrations) {
+  for (const registration of registrationGroup.registrations) {
     registration.remove()
     notifications.add(registration.notify)
   }
-  group.report(
+  registrationGroup.report(
     failure,
     Effect.forEach(notifications, (notify) => notify, {discard: true}),
   )
@@ -74,15 +74,15 @@ export function shutdown<A, E, R>(effect: Effect.Effect<A, E, R>) {
   return run(effect, true)
 }
 
-function run<A, E, R>(effect: Effect.Effect<A, E, R>, shutdown: boolean) {
+function run<A, E, R>(effect: Effect.Effect<A, E, R>, closing: boolean) {
   return Effect.uninterruptibleMask((restore) =>
     Effect.gen(function* () {
       const current = yield* CurrentBatch
-      if (current?.active && !shutdown) return yield* restore(effect)
-      const batch: Batch = {active: true, shutdown, notifications: new Set()}
-      const exit = yield* restore(effect.pipe(Effect.provideService(CurrentBatch, batch))).pipe(Effect.exit)
-      batch.active = false
-      const notifications = yield* Effect.forEach(batch.notifications, (notify) => restore(notify).pipe(Effect.exit))
+      if (current?.active && !closing) return yield* restore(effect)
+      const opened: Batch = {active: true, shutdown: closing, notifications: new Set()}
+      const exit = yield* restore(effect.pipe(Effect.provideService(CurrentBatch, opened))).pipe(Effect.exit)
+      opened.active = false
+      const notifications = yield* Effect.forEach(opened.notifications, (notify) => restore(notify).pipe(Effect.exit))
       yield* Exit.asVoidAll([exit, ...notifications])
       return yield* exit
     }),
@@ -116,8 +116,8 @@ export function changes<State>(
 }
 
 export const inherit = Effect.fnUntraced(function* () {
-  const batch = yield* CurrentBatch
-  return <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.provideService(effect, CurrentBatch, batch)
+  const current = yield* CurrentBatch
+  return <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.provideService(effect, CurrentBatch, current)
 })
 
 export interface Options<State, Editor> {
@@ -177,13 +177,13 @@ export function create<State, Editor>(options: Options<State, Editor>): Interfac
     Effect.gen(function* () {
       if (closed) return
       invalidate()
-      const batch = yield* CurrentBatch
-      if (batch?.active) {
-        if (batch.shutdown) {
+      const current = yield* CurrentBatch
+      if (current?.active) {
+        if (current.shutdown) {
           closed = true
           return
         }
-        batch.notifications.add(notify)
+        current.notifications.add(notify)
         return
       }
       yield* restore(notify)
@@ -197,15 +197,15 @@ export function create<State, Editor>(options: Options<State, Editor>): Interfac
     transform: Effect.fn('State.transform')(function* (update) {
       yield* Effect.annotateCurrentSpan('state', options.name ?? 'anonymous')
       const scope = yield* Scope.Scope
-      const group = yield* CurrentGroup
-      if (group?.failed) return {dispose: Effect.void}
+      const registrationGroup = yield* CurrentGroup
+      if (registrationGroup?.failed) return {dispose: Effect.void}
       return yield* Effect.uninterruptible(
         Effect.gen(function* () {
-          const transform = {run: update, group}
+          const transform = {run: update, group: registrationGroup}
           const registration: GroupedRegistration = {
             remove: () => {
               if (!transforms.delete(transform)) return false
-              group?.registrations.delete(registration)
+              registrationGroup?.registrations.delete(registration)
               invalidate()
               return true
             },
@@ -213,7 +213,7 @@ export function create<State, Editor>(options: Options<State, Editor>): Interfac
           }
           const dispose = Effect.uninterruptible(Effect.suspend(() => (registration.remove() ? changed : Effect.void)))
           transforms.add(transform)
-          group?.registrations.add(registration)
+          registrationGroup?.registrations.add(registration)
           yield* Scope.addFinalizer(scope, dispose)
           yield* changed
           return {dispose}

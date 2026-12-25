@@ -212,9 +212,9 @@ export function configured(options?: Options) {
         commit?: (seq: number) => Effect.Effect<void>,
       ) {
         return Effect.gen(function* () {
-          const durable = definition.durable
-          if (!durable) return yield* Effect.void
-          const aggregateId = yield* requireAggregateId(event.type, durable.aggregate, event.data)
+          const manifest = definition.durable
+          if (!manifest) return yield* Effect.void
+          const aggregateId = yield* requireAggregateId(event.type, manifest.aggregate, event.data)
           if (input && input.aggregateID !== aggregateId) {
             yield* Effect.die(
               coreErrors.INVALID_DURABLE_EVENT({
@@ -223,7 +223,7 @@ export function configured(options?: Options) {
               }),
             )
           }
-          const list = projectors.get(versionedType(definition.type, durable.version)) ?? []
+          const list = projectors.get(versionedType(definition.type, manifest.version)) ?? []
           return yield* Effect.uninterruptible(
             Effect.gen(function* () {
               const committed = yield* journal.transaction(
@@ -244,7 +244,7 @@ export function configured(options?: Options) {
                     const stored = yield* journal.eventAt(aggregateId, input.seq)
                     if (
                       stored?.id === event.id &&
-                      stored.type === versionedType(definition.type, durable.version) &&
+                      stored.type === versionedType(definition.type, manifest.version) &&
                       stored.created === (event.created ?? 0) &&
                       Equal.equals(SessionLegacy.event(definition.type, stored.data), encode())
                     ) {
@@ -282,13 +282,13 @@ export function configured(options?: Options) {
                         }),
                       )
                   }
-                  const committed = {
+                  const stamped = {
                     ...event,
-                    durable: {aggregateID: aggregateId, seq, version: durable.version},
+                    durable: {aggregateID: aggregateId, seq, version: manifest.version},
                   } as Event.Payload
-                  const route = yield* prepareRoutes([committed])
+                  const route = yield* prepareRoutes([stamped])
                   for (const projector of list) {
-                    yield* projector(committed)
+                    yield* projector(stamped)
                   }
                   if (commit) yield* commit(seq)
                   yield* journal.advance(aggregateId, seq, row?.ownerID == null ? input?.ownerID : undefined)
@@ -299,11 +299,11 @@ export function configured(options?: Options) {
                         aggregateID: aggregateId,
                         seq,
                         created: event.created ?? 0,
-                        type: versionedType(definition.type, durable.version),
+                        type: versionedType(definition.type, manifest.version),
                         data: encode(),
                       },
                     ])
-                  return {aggregateID: aggregateId, seq, event: committed, route}
+                  return {aggregateID: aggregateId, seq, event: stamped, route}
                 }),
               )
               if (committed) {
@@ -377,42 +377,46 @@ export function configured(options?: Options) {
         })
       }
 
-      const makePayload = (definition: Event.Definition, data: unknown, options: PublishOptions | undefined) =>
+      const makePayload = (definition: Event.Definition, data: unknown, publishOptions: PublishOptions | undefined) =>
         Effect.gen(function* () {
           const serviceLocation = Option.getOrUndefined(yield* Effect.serviceOption(EngineLocation.Service))
-          const location = options?.global
+          const location = publishOptions?.global
             ? undefined
-            : (options?.location ??
+            : (publishOptions?.location ??
               (serviceLocation
                 ? {directory: serviceLocation.directory, workspaceId: serviceLocation.workspaceId}
                 : undefined))
           return {
-            id: options?.id ?? Event.Id.create(ids),
+            id: publishOptions?.id ?? Event.Id.create(ids),
             created: yield* Clock.currentTimeMillis,
-            ...(options?.metadata ? {metadata: options.metadata} : {}),
+            ...(publishOptions?.metadata ? {metadata: publishOptions.metadata} : {}),
             type: definition.type,
             ...(location ? {location} : {}),
             data,
           } as Event.Payload
         })
 
-      function publish<D extends Event.Definition>(definition: D, data: Event.Data<D>, options?: PublishOptions) {
+      function publish<D extends Event.Definition>(
+        definition: D,
+        data: Event.Data<D>,
+        publishOptions?: PublishOptions,
+      ) {
         return Effect.gen(function* () {
-          const event = (yield* makePayload(definition, data, options)) as Event.Payload<D>
-          return yield* publishEvent(definition, event, options?.commit)
+          const event = (yield* makePayload(definition, data, publishOptions)) as Event.Payload<D>
+          return yield* publishEvent(definition, event, publishOptions?.commit)
         })
       }
 
       function publishAll<const I extends readonly [PublishInput, ...PublishInput[]]>(events: I) {
         return Effect.gen(function* () {
-          const payloads = yield* Effect.forEach(events, ([definition, data, options]) =>
+          const payloads = yield* Effect.forEach(events, ([definition, data, publishOptions]) =>
             Effect.gen(function* () {
               const aggregateId = yield* requireAggregateId(definition.type, definition.durable.aggregate, data)
               return {
                 definition,
                 aggregateID: aggregateId,
-                commit: options?.commit,
-                event: yield* makePayload(definition, data, options),
+                commit: publishOptions?.commit,
+                event: yield* makePayload(definition, data, publishOptions),
               }
             }),
           )
@@ -439,18 +443,18 @@ export function configured(options?: Options) {
                     }))
                     const route = yield* prepareRoutes(queued)
                     const rows = new Array<EventJournal.StoredEvent>()
-                    const ids = new Set<Event.Id>()
+                    const seen = new Set<Event.Id>()
                     for (const [index, item] of payloads.entries()) {
                       const seq = firstSeq + index
                       if (persist) {
-                        if (ids.has(item.event.id))
+                        if (seen.has(item.event.id))
                           yield* Effect.die(
                             coreErrors.INVALID_DURABLE_EVENT({
                               type: item.event.type,
                               reason: `Event ${item.event.id} appears more than once in the batch`,
                             }),
                           )
-                        ids.add(item.event.id)
+                        seen.add(item.event.id)
                         const stored = yield* journal.locate(item.event.id)
                         if (stored)
                           yield* Effect.die(
@@ -504,7 +508,7 @@ export function configured(options?: Options) {
 
       function replay(
         event: SerializedEvent,
-        options?: {readonly publish?: boolean; readonly ownerID?: string; readonly strictOwner?: boolean},
+        replayOptions?: {readonly publish?: boolean; readonly ownerID?: string; readonly strictOwner?: boolean},
       ) {
         return Effect.gen(function* () {
           const definition = Durable.get(event.type)
@@ -523,10 +527,10 @@ export function configured(options?: Options) {
               const committed = yield* commitDurableEvent(definition, payload, {
                 seq: event.seq,
                 aggregateID: event.aggregateID,
-                ownerID: options?.ownerID,
-                strictOwner: options?.strictOwner,
+                ownerID: replayOptions?.ownerID,
+                strictOwner: replayOptions?.strictOwner,
               })
-              if (committed && options?.publish) {
+              if (committed && replayOptions?.publish) {
                 yield* notify(committed.event, true)
               }
             }),
@@ -550,9 +554,9 @@ export function configured(options?: Options) {
             Effect.map((location) =>
               Option.match(location, {
                 onNone: () => stream,
-                onSome: (location) => {
+                onSome: (engineLocation) => {
                   const matches = (ref: Location.Ref) =>
-                    ref.directory === location.directory && ref.workspaceId === location.workspaceId
+                    ref.directory === engineLocation.directory && ref.workspaceId === engineLocation.workspaceId
                   return stream.pipe(
                     Stream.filter((event) => {
                       const refs = routes.get(event)
@@ -677,14 +681,14 @@ export function configured(options?: Options) {
               aggregateID: input.aggregateID,
               ...(target >= 0 ? {seq: Event.Seq.make(target)} : {}),
             }
-            const replay: Stream.Stream<LogItem> = readThrough(target).pipe(Stream.concat(Stream.make(marker)))
-            if (!wakes) return replay
+            const backlog: Stream.Stream<LogItem> = readThrough(target).pipe(Stream.concat(Stream.make(marker)))
+            if (!wakes) return backlog
             const live: Stream.Stream<LogItem> = Stream.fromSubscription(wakes).pipe(
               Stream.mapEffect(() => journal.latestSequence(input.aggregateID)),
-              Stream.filter((target) => target > sequence),
-              Stream.flatMap((target) => readThrough(target)),
+              Stream.filter((latest) => latest > sequence),
+              Stream.flatMap((latest) => readThrough(latest)),
             )
-            return Stream.concat(replay, live)
+            return Stream.concat(backlog, live)
           }),
         )
 

@@ -3,7 +3,10 @@ import {defineErrorCatalog} from 'evlog'
 export const SECRET_REFUSAL = 'looks like a secret, so code mode refuses to run it'
 
 const AUTHORIZE_PAGE =
-  'ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there; then call list_tabs again'
+  'if you can drive a browser, run `conciv auth link <that page url> --json` for a one-time link, which expires, and open it yourself to get a page of your own; otherwise ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there. Then call list_tabs again.'
+
+export const NO_PAGE_OPEN_GUIDANCE =
+  'Open a page yourself, if you can drive a browser: `conciv auth link <address> --json` mints a one-time link, which expires, and opening the bare address instead leaves the page unauthorized, which nothing can act in. Or ask the user to open the app, which is the way when you need the page they are looking at. Then list the browser tabs again and name the page to act in. A tool that needs no page runs in this call already, so a pageless call needs none of this.'
 
 export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
   APPROVAL_DENIED: {
@@ -27,15 +30,34 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
     why: 'The engine ends every running call before it closes its connections, so a caller is answered instead of waiting out its own request timeout.',
     fix: 'Call the tool again once the engine is back.',
   },
-  NO_TAB: {
+  NO_PAGE_OPEN: {
     status: 409,
-    message: 'pass tab to execute_typescript; list_tabs lists the open tabs',
-    why: 'An outside run has no tab, and this capability works on the page of one.',
-    fix: 'Call list_tabs, then pass the id of an open tab as tab to execute_typescript.',
+    message: ({root, address}: {root: string; address: string | null}) =>
+      [
+        `The conciv dev server of ${root} is running, and no browser page of it is open.`,
+        address === null ? 'It cannot name an address to open the app at.' : `Open the app at ${address}.`,
+      ].join(' '),
+    why: 'The call needs a browser page and the dev server holds none: no page has connected its widget to it.',
+    fix: NO_PAGE_OPEN_GUIDANCE,
+  },
+  CATALOG_NOT_CALLABLE: {
+    status: 500,
+    message: ({name}: {name: string}) =>
+      `${name} cannot run from the engine's tool list: that list names no session to run it in`,
+    why: 'The engine-wide tool list describes the tools an agent can reach; a call runs through a session.',
+    fix: 'Call the tool through execute_typescript or by its own name, which run it in a session.',
+  },
+  TAB_NOT_NAMED: {
+    status: 409,
+    message: ({tabs}: {tabs: string}) =>
+      `This call names no browser page and did not come from one, so it has no tab to act in. Name one of the pages open on this dev server: ${tabs}.`,
+    why: 'A tool that acts on a page takes the id of that page, and neither the input nor the call carried one.',
+    fix: 'Pass one of those ids as tabId.',
   },
   TAB_NOT_OPEN: {
     status: 404,
-    message: ({tab}: {tab: string}) => `tab ${tab} is not open on this engine; call list_tabs`,
+    message: ({tab, root}: {tab: string; root?: string}) =>
+      `tab ${tab} is not open on ${root === undefined ? 'this engine' : `the conciv dev server of ${root}`}; call list_tabs`,
     why: 'The tab closed, or it is open on another engine.',
     fix: 'Call list_tabs and pass the id of an open tab.',
   },

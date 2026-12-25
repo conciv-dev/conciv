@@ -198,7 +198,7 @@ function collectMessages(entries: Entry[]): ChatMessage[] {
 function pathMessages(path: Entry[]): ChatMessage[] {
   const out: ChatMessage[] = []
   const idState = {n: 0}
-  const open = (role: 'user' | 'assistant', parts: ChatPart[], nativeId: string | undefined): void => {
+  const append = (role: 'user' | 'assistant', parts: ChatPart[], nativeId: string | undefined): void => {
     idState.n += 1
     out.push({id: nativeId ?? `h${idState.n}`, role, parts})
   }
@@ -206,14 +206,14 @@ function pathMessages(path: Entry[]): ChatMessage[] {
   for (const entry of path) {
     const spoken = spokenMessage(entry.message)
     if (spoken) {
-      if (spoken.parts.length > 0) open(spoken.role, spoken.parts, entry.id)
+      if (spoken.parts.length > 0) append(spoken.role, spoken.parts, entry.id)
       continue
     }
     const part = toolResultPart(entry.message)
     if (!part) continue
     const owner = out.findLast((message) => message.role === 'assistant')
     if (owner) owner.parts.push(part)
-    else open('assistant', [part], entry.id)
+    else append('assistant', [part], entry.id)
   }
   return out
 }

@@ -75,7 +75,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     options,
     (messages) => modelMessagesToUIMessages(messages.flatMap(wireRow)),
   )
-  const tabs = createTabs({now: store.now, publish})
+  const tabs = createTabs({now: store.now, publish, root: directory})
   const uiAgent = createUiAgent()
   const plugins = createPlugins(
     {...options, plugins: {[UiAgent.id]: uiAgent.handlers, ...options.plugins}},

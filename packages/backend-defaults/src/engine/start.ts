@@ -8,6 +8,7 @@ import {z} from 'zod'
 import {context, ROOT_CONTEXT} from '@opentelemetry/api'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
 import {harnessRegistry, type HarnessAdapter} from '@conciv/harness'
+import {realpathOrSelf} from '@conciv/harness/cwd'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {Plugin as PluginRegistry} from '@conciv/backend-app-api'
 import {makeApp, type EngineLogs, type MadeApp, type MakeAppOpts} from './app.js'
@@ -101,7 +102,7 @@ export type PortRequest = {exact: number} | {preferred: number}
 export type BackendOptions = {
   options: ConcivConfig
   root: string
-  bridge?: Bundler.BundlerBridge
+  devServer?: Bundler.BundlerBridge
   launchEditor: (file: string, line: number, column?: number) => void
   childEnv?: (corePort: number) => NodeJS.ProcessEnv
   port?: PortRequest
@@ -302,8 +303,9 @@ function registerForOutsideAgents(home: HomeDatabase, row: EngineRow, runtime: E
 
 export async function createBackend(opts: BackendOptions): Promise<Engine> {
   assertAccessToken(opts.accessToken)
+  const root = realpathOrSelf(opts.root)
   const configProvider = opts.configProvider ?? defaultConfigProvider()
-  const cfg = resolveConfig(opts.options, opts.root, configProvider)
+  const cfg = resolveConfig(opts.options, root, configProvider)
   const simulation = cfg.simulate ? opts.simulation : undefined
   const paths = statePaths(cfg.stateRoot)
   await createConcivStateDir(paths.dir)
@@ -338,6 +340,7 @@ export async function createBackend(opts: BackendOptions): Promise<Engine> {
       () =>
         startEngine({
           opts: {...opts, simulation},
+          root,
           cfg,
           configProvider,
           registry,
@@ -360,6 +363,7 @@ export async function createBackend(opts: BackendOptions): Promise<Engine> {
 
 type EngineStart = {
   opts: BackendOptions
+  root: string
   cfg: ResolvedConcivConfig
   configProvider: ConfigProvider.ConfigProvider
   registry: ReturnType<typeof harnessRegistry>
@@ -387,6 +391,7 @@ function stopInUnit(runtime: EngineRuntime, tracer: Tracer | undefined, engineId
 async function startEngine(engine: EngineStart): Promise<Engine> {
   const {
     opts,
+    root,
     cfg,
     configProvider,
     registry,
@@ -417,7 +422,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
   }
 
   const simulation: Simulation | undefined = await opts.simulation?.(
-    {version: ownPackage.version, directory: opts.root, harness: opts.harness, harnesses: opts.harnesses},
+    {version: ownPackage.version, directory: root, harness: opts.harness, harnesses: opts.harnesses},
     configProvider,
   )
   const closeSimulation = async (): Promise<void> => simulation?.close()
@@ -427,12 +432,12 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
     clock: opts.clock,
     harnessRegistry: registry,
     cfg,
-    cwd: opts.root,
+    cwd: root,
     agentToken,
     engineId,
     ids,
     onTrusted: onceNotifier(opts.onClientRequest),
-    bridge: opts.bridge,
+    devServer: opts.devServer,
     openInEditor,
     systemPromptFile: systemPrompt ? paths.systemPrompt : undefined,
     systemPromptText: systemPrompt,
@@ -458,7 +463,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
   const madeApp = Promise.withResolvers<MadeApp>()
   madeApp.promise.catch(() => {})
   const {port, close, restoreRecord} = await servePort(
-    (request, env) => madeApp.promise.then((made) => made.fetch(request, env)),
+    (request, fetchEnv) => madeApp.promise.then((made) => made.fetch(request, fetchEnv)),
     opts.port,
     {file: paths.server, token: agentToken},
     earlyRuntime,
@@ -493,7 +498,7 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
         {
           id: engineId,
           pid: process.pid,
-          root: opts.root,
+          root,
           apiBase: origin,
           token: agentToken,
           mcpUrl: engineMcpUrl(origin, agentToken),

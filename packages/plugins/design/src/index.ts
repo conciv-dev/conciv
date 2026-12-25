@@ -102,7 +102,9 @@ const start = Effect.fn('design.start')(function* (ctx: Context) {
     editor.add(
       designGetTool({reader, page, session, catalog, store: checkStore, options: options.catalog, rules: tolerances}),
     )
-    designCheckTools({checker, options}).forEach((tool) => editor.add(tool))
+    const {check, status} = designCheckTools({checker, options})
+    editor.add(check)
+    editor.add(status)
     editor.add(designQueryTool({store: checkStore, cel}))
     editor.add(designComponentsTool({catalog, store: checkStore, options: options.catalog}))
   })

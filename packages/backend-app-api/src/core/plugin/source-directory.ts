@@ -15,7 +15,7 @@ export const discover = Effect.fn('PluginSourceDirectory.discover')(function* (
     ),
   ))
     .flat()
-    .sort((a, b) => (a.target < b.target ? -1 : a.target > b.target ? 1 : 0))
+    .toSorted((a, b) => (a.target < b.target ? -1 : a.target > b.target ? 1 : 0))
   const targets = yield* Effect.forEach(children, (entry) =>
     Effect.gen(function* () {
       const source = entry.target.endsWith('.ts') || entry.target.endsWith('.js')

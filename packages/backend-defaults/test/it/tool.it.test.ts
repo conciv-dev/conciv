@@ -25,7 +25,7 @@ describe.concurrent('plugin tools', () => {
     )
   })
 
-  test('a tool with an invalid name or the reserved name execute is refused at load and the other tools still answer; a tool that runs in a browser tab is offered with tabId, refused with no tab open, runs in a visible tab first or in the tab named, refuses a malformed or unknown tab id, and never sees tabId; a chat no page ever showed is offered it while a page is open and runs it with no ask, and a deny that chat holds of its own outranks the page-open allow', async ({
+  test('a tool with an invalid name or the reserved name execute is refused at load and the other tools still answer; a tool that asks for a page is offered with its own tabId, refused with the dev server named when no page is open, refused with the open pages listed when it names none, runs in the page it names, and refuses a malformed or unknown tab id; a chat no page ever showed is offered it while a page is open and runs it with no ask, and a deny that chat holds of its own outranks the page-open allow', async ({
     createEngine,
     expect,
   }) => {
@@ -46,7 +46,10 @@ describe.concurrent('plugin tools', () => {
     expect(offered?.find((tool) => tool.name === 'measure_in_tab_direct')?.inputSchema).toMatchObject({
       properties: {
         length: {type: 'number'},
-        tabId: {type: 'string', description: expect.stringContaining('A tab id from browser_tabs.list.')},
+        tabId: {
+          type: 'string',
+          description: expect.stringContaining('Leave it out only when the call comes from the page it acts in'),
+        },
       },
       required: ['length'],
       maxProperties: 2,
@@ -54,9 +57,9 @@ describe.concurrent('plugin tools', () => {
 
     const measure = engine.session.tool('measure_in_tab_direct')
     const coded = engine.session.tool('measure_in_tab')
-    expect((await measure.failure({length: 2})).message).toContain(
-      'No browser tab is open. Ask the user to open the page with the conciv panel',
-    )
+    const noPage = await measure.failure({length: 2})
+    expect(noPage.message).toContain(engine.root)
+    expect(noPage.message).toContain('no browser page of it is open')
     const VISIBLE = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
     const HIDDEN = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000002')
     const UNKNOWN = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000003')
@@ -76,7 +79,10 @@ describe.concurrent('plugin tools', () => {
         {id: HIDDEN, visible: false},
       ],
     })
-    expect(await measure.call({length: 2})).toEqual({tab: VISIBLE, input: {length: 2}})
+    const unnamed = await measure.failure({length: 2})
+    expect(unnamed.message).toContain('Name one of the pages open on this dev server')
+    expect(unnamed.message).toContain(VISIBLE)
+    expect(await measure.call({length: 2, tabId: VISIBLE})).toEqual({tab: VISIBLE, input: {length: 2}})
     expect(await measure.call({length: 3, tabId: HIDDEN})).toEqual({tab: HIDDEN, input: {length: 3}})
     expect(JSON.parse((await coded.failure({length: 4, tabId: 'e12'})).message)).toEqual(
       expect.objectContaining({
@@ -85,15 +91,15 @@ describe.concurrent('plugin tools', () => {
         }),
       }),
     )
-    expect(await coded.call({length: 5})).toEqual({tab: VISIBLE, input: {length: 5}})
+    expect(await coded.call({length: 5, tabId: VISIBLE})).toEqual({tab: VISIBLE, input: {length: 5}})
     expect((await measure.failure({length: 4, tabId: 'e12'})).message).toContain(
       'Invalid arguments for tool measure_in_tab_direct: data/input/tabId must match pattern',
     )
     expect((await measure.failure({length: 4, tabId: UNKNOWN})).message).toContain(
-      `The browser tab ${UNKNOWN} is not open. List the tabs (browser_tabs.list in the chat, list_tabs over MCP)`,
+      `tab ${UNKNOWN} is not open on the conciv dev server of ${engine.root}`,
     )
     const stranger = await engine.newSession('Stranger')
-    expect(await stranger.tool('measure_in_tab_direct').call({length: 2})).toEqual({
+    expect(await stranger.tool('measure_in_tab_direct').call({length: 2, tabId: VISIBLE})).toEqual({
       tab: VISIBLE,
       input: {length: 2},
     })
@@ -107,20 +113,27 @@ describe.concurrent('plugin tools', () => {
     for (const socket of sockets) socket.close()
   })
 
-  test('with no page open a tool the agent rules deny is offered to nobody; a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names, is listed while it runs by tabs.acting for that page and leaves that list when it ends or is stopped, and stays out of the chat; a chat turn drives the page it was sent from, an rpc tool call that names the page in its input lands in that page, a chat turn sent from no page runs a page tool the agent rules deny on the page its input names', async ({
+  test('with no page open a tool that asks for a page is still offered, and refuses by naming the dev server, while the pageless tool that shares its permission stays denied; a page whose panel never opened is listed by its tab id and an outside agent drives it by that id in its own session and in a session it names, an outside rpc call that names no session lands in that page as the hub client it names, is listed while it runs by tabs.acting for that page and leaves that list when it ends or is stopped, and stays out of the chat; a chat turn drives the page it was sent from, and while its page is open it is offered the page tool the agent rules deny and still not the pageless tool they deny, an rpc tool call that names the page in its input lands in that page, a chat turn sent from no page runs a page tool the agent rules deny on the page its input names', async ({
     createEngine,
     expect,
   }) => {
     const engine = await createEngine({
       plugins: ['./test/fixtures/plugins/toolbox'],
       hubAccess: 'open',
-      permissions: [{action: 'measure_in_tab_direct', resource: '*', effect: 'deny'}],
+      permissions: [{action: 'ruler', resource: '*', effect: 'deny'}],
     })
     await engine.reply(TestLLM.text('Ready'))
     await engine.session.send('Hello')
-    expect((await engine.requests())[0]?.tools).toEqual(
-      expect.not.arrayContaining([expect.objectContaining({name: 'measure_in_tab_direct'})]),
+    const offeredWithNoPage = (await engine.requests())[0]?.tools
+    expect(offeredWithNoPage).toEqual(
+      expect.arrayContaining([expect.objectContaining({name: 'measure_in_tab_direct'})]),
     )
+    expect(offeredWithNoPage).toEqual(expect.not.arrayContaining([expect.objectContaining({name: 'measure_direct'})]))
+    const refused = await engine.session.tool('measure_in_tab_direct').failure({length: 2})
+    expect(refused.message).toContain(engine.root)
+    expect(refused.message).toContain('no browser page of it is open')
+    const pageless = await engine.session.tool('measure_direct').failure({length: 3})
+    expect(pageless.message).toContain('measure_direct')
     const page = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000004')
     const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     const neverOpenedShown = await engine.event('tab.opened', {data: {tabId: page}})
@@ -204,6 +217,9 @@ describe.concurrent('plugin tools', () => {
     await held.release()
     const replied: ChatEvent[] = []
     for await (const event of turn) replied.push(event)
+    const fromPageTools = (await engine.requests()).at(-1)?.tools
+    expect(fromPageTools).toEqual(expect.arrayContaining([expect.objectContaining({name: 'measure_in_tab_direct'})]))
+    expect(fromPageTools).toEqual(expect.not.arrayContaining([expect.objectContaining({name: 'measure_direct'})]))
     expect(replied).toContainEqual(
       expect.objectContaining({type: ChatEventType.TOOL_CALL_RESULT, content: expect.stringContaining(shelfPage)}),
     )

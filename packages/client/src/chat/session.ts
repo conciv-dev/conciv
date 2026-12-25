@@ -348,9 +348,9 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
     const ended = chat.isLoading() ? new Promise<void>((resolve) => runEnds.add({runIds, resolve})) : Promise.resolve()
     try {
       await options.stop(runIds)
-    } catch (error) {
+    } catch (cause) {
       chat.stop()
-      throw error
+      throw cause
     } finally {
       setRunSource(stoppedRun)
     }
@@ -369,10 +369,10 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
       const runId = chat.runId()
       setRun((current) => ({phase: 'stop-queued', source: current.source, runId}))
       if (runId === null) return
-      await options.stop([runId]).catch((error: unknown) => options.onError?.(asError(error)))
+      await options.stop([runId]).catch((cause: unknown) => options.onError?.(asError(cause)))
       return
     }
-    await stopRun().catch((error: unknown) => options.onError?.(asError(error)))
+    await stopRun().catch((cause: unknown) => options.onError?.(asError(cause)))
   }
   const withdrawn = createMemo(() => {
     const current = run()

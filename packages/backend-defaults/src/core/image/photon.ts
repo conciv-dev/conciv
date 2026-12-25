@@ -40,10 +40,10 @@ const request = (worker: Worker, content: PhotonNormalize.Content, limits: Reado
       cleanup()
       resume(effect)
     }
-    const reply = (reply: Reply) => {
-      if (reply._tag === 'Done') settle(Effect.succeed(reply.result))
+    const reply = (incoming: Reply) => {
+      if (incoming._tag === 'Done') settle(Effect.succeed(incoming.result))
     }
-    const error = (error: Error) => settle(Effect.die(imageErrors.WORKER_FAILED({reason: error.message, cause: error})))
+    const error = (cause: Error) => settle(Effect.die(imageErrors.WORKER_FAILED({reason: cause.message, cause})))
     const exit = (code: number) => settle(Effect.die(imageErrors.WORKER_EXITED({code})))
     const cleanup = () => {
       worker.off('message', reply).off('messageerror', error).off('error', error).off('exit', exit)
@@ -96,7 +96,7 @@ export function makeWith(spawn: Effect.Effect<Worker, EvlogError>, idleMillis = 
     Effect.tryPromise({
       try: () => (photon ??= PhotonNormalize.load()),
       catch: (cause) => imageErrors.RESIZER_UNAVAILABLE(causeFrom(cause)),
-    }).pipe(Effect.map((photon) => PhotonNormalize.normalize(photon, content, limits)))
+    }).pipe(Effect.map((loaded) => PhotonNormalize.normalize(loaded, content, limits)))
 
   return Effect.fn('Image.Photon.normalize')(function* (
     resource: string,
