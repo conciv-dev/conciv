@@ -7,17 +7,13 @@ import type {PageStamp} from '../../src/page/stamps.js'
 import {readOpenedComponent} from '../../src/model/opening.js'
 import {reviveMapping, type Mapping} from '../../src/model/mapping.js'
 import type {Tree} from '../../src/model/tree.js'
-import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {designStrategies} from '../../src/pairing/registry.js'
-import {measuredScorer} from '../../src/pairing/scorer.js'
-import {assignmentSolver, readConfidence} from '../../src/pairing/solver.js'
-import {bandStabiliser} from '../../src/pairing/stabiliser.js'
+import {readConfidence} from '../../src/pairing/solver.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {CANDIDATES_KEPT, CARRIED_SPINE, EXACT_LABEL, runPairing, SCORED_LABEL} from '../../src/pairing/pair.js'
-import type {NamedMatcher} from '../../src/services/matchers.js'
 import {corpusBench} from '../utils/bench/bench.js'
 import type {LabelledPage} from '../utils/bench/service.js'
-import {testMatchers} from '../utils/matchers.js'
+import {composedPairing} from '../utils/pairing.js'
 
 describe('pairing a design layer with the component a page has not built yet', () => {
   const BOX = {x: 0, y: 0, w: 120, h: 40}
@@ -136,48 +132,38 @@ describe('pairing a design layer with the component a page has not built yet', (
     ],
   })
 
-  const pairingWith = (naming: NamedMatcher) => ({
-    matchers: testMatchers(naming),
-    candidates: nearestCandidates,
-    scorer: measuredScorer,
-    solver: assignmentSolver,
-    covers: [],
-    stabiliser: bandStabiliser,
-  })
-
-  const slotted = (name: string): NamedMatcher => {
-    const found = designStrategies().named('naming', name)
-    if (found === null) throw new Error(`the naming slot registers no strategy named ${name}`)
-    return {named: found.name, use: found.use}
-  }
+  const namedBy = (naming: string) => composedPairing({naming: [{use: naming}]})
 
   const settleTrees = (input: {
-    readonly naming: NamedMatcher
+    readonly naming: string
     readonly left: Tree<FomNode>
     readonly right: Tree<SrcNode>
     readonly previous?: Mapping | null
     readonly carried?: Mapping | null
   }) =>
     Effect.runPromise(
-      runPairing({
-        kind: 'fom-src',
-        left: input.left,
-        right: input.right,
-        seeds: [],
-        previous: input.previous ?? null,
-        explained: null,
-        carried: input.carried ?? null,
-        pairing: pairingWith(input.naming),
-        deadline: {ms: 30_000},
-        rules: MEASURED_TOLERANCES,
-        dialect: NO_DIALECT,
-        band: MEASURED_BAND,
-        keep: CANDIDATES_KEPT,
-        revision: 'r1',
+      Effect.gen(function* settle() {
+        const composed = yield* namedBy(input.naming)
+        return yield* runPairing({
+          kind: 'fom-src',
+          left: input.left,
+          right: input.right,
+          seeds: [],
+          previous: input.previous ?? null,
+          explained: null,
+          carried: input.carried ?? null,
+          pairing: composed.pairing,
+          deadline: {ms: 30_000},
+          rules: MEASURED_TOLERANCES,
+          dialect: NO_DIALECT,
+          band: MEASURED_BAND,
+          keep: CANDIDATES_KEPT,
+          revision: 'r1',
+        })
       }),
     )
 
-  const settleWith = (naming: NamedMatcher) => settleTrees({naming, left: designTree(), right: sourceTree()})
+  const settleWith = (naming: string) => settleTrees({naming, left: designTree(), right: sourceTree()})
 
   const KIT = 'src/ui/kit.tsx'
 
@@ -215,7 +201,7 @@ describe('pairing a design layer with the component a page has not built yet', (
     readonly beside: readonly string[]
   }) => {
     const answer = await settleTrees({
-      naming: slotted(SCORED_LABEL),
+      naming: SCORED_LABEL,
       left: soleDesign(input.layer, input.beside),
       right: soleSource(input.element),
     })
@@ -226,7 +212,7 @@ describe('pairing a design layer with the component a page has not built yet', (
   }
 
   const settleOne = async (input: {readonly layer: string; readonly elements: readonly string[]}) => {
-    const answer = await settleTrees({naming: slotted(SCORED_LABEL), ...onePage(input)})
+    const answer = await settleTrees({naming: SCORED_LABEL, ...onePage(input)})
     const [edge] = answer.value.edges
     const standing = answer.value.at({kind: 'fom-src', left: {model: 'fom', key: input.layer}, right: null})
     const orphan = standing !== null && standing.state === 'orphan' ? standing : null
@@ -294,7 +280,7 @@ describe('pairing a design layer with the component a page has not built yet', (
       solvedHop({layer: 'Badge B', node: '/badge-b', confidence: SCORED_HOP}),
     ]
     const answer = await settleTrees({
-      naming: slotted(CARRIED_SPINE),
+      naming: CARRIED_SPINE,
       left: projectedDesign(),
       right: projectedSource(),
       carried: readSpine(solved),
@@ -331,7 +317,7 @@ describe('pairing a design layer with the component a page has not built yet', (
     ).toBe(true)
 
     const carriedCertainly = await settleTrees({
-      naming: slotted(CARRIED_SPINE),
+      naming: CARRIED_SPINE,
       left: projectedDesign(),
       right: projectedSource(),
       carried: readSpine(solved.map((edge) => ({...edge, confidence: 1, margin: 1}))),
@@ -343,7 +329,7 @@ describe('pairing a design layer with the component a page has not built yet', (
     ).toEqual([1, 1])
 
     const nothingCarried = await settleTrees({
-      naming: slotted(CARRIED_SPINE),
+      naming: CARRIED_SPINE,
       left: projectedDesign(),
       right: projectedSource(),
       carried: null,
@@ -367,7 +353,7 @@ describe('pairing a design layer with the component a page has not built yet', (
     ).toEqual([CARRIED_SPINE, SCORED_LABEL, EXACT_LABEL])
     expect(strategies.byDefault('naming').name).toBe(CARRIED_SPINE)
 
-    const scored = await settleWith(slotted(SCORED_LABEL))
+    const scored = await settleWith(SCORED_LABEL)
     const paired = new Map(scored.value.edges.map((edge) => [edge.left.key, edge.right.key]))
 
     expect([...paired.entries()].toSorted()).toEqual([
@@ -389,7 +375,7 @@ describe('pairing a design layer with the component a page has not built yet', (
       ambiguous !== null && ambiguous.state === 'orphan' ? ambiguous.tried.map((ballot) => ballot.candidate.key) : [],
     ).toEqual([ONE_NAV, OTHER_NAV])
 
-    const exact = await settleWith(slotted(EXACT_LABEL))
+    const exact = await settleWith(EXACT_LABEL)
 
     expect(exact.value.edges, 'the baseline refuses every name it does not carry twice over').toEqual([])
 
@@ -397,12 +383,12 @@ describe('pairing a design layer with the component a page has not built yet', (
       Effect.gen(function* run() {
         const base = yield* corpusBench.run({
           corpus: {fit: [labelled()], held: []},
-          pairing: pairingWith(slotted(EXACT_LABEL)),
+          pairing: (yield* namedBy(EXACT_LABEL)).pairing,
           edits: [],
         })
         const challenger = yield* corpusBench.run({
           corpus: {fit: [labelled()], held: []},
-          pairing: pairingWith(slotted(SCORED_LABEL)),
+          pairing: (yield* namedBy(SCORED_LABEL)).pairing,
           edits: [],
         })
         return yield* corpusBench.compare({base, challenger})

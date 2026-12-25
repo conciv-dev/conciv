@@ -10,11 +10,11 @@ import type {Typography} from '../../src/model/typography.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {CANDIDATES_KEPT, CARRIED_SEEDS, IDENTICAL_KEYS, SCORED_LABEL, runPairing} from '../../src/pairing/pair.js'
 import {designStrategies, GUMTREE} from '../../src/pairing/registry.js'
-import {measuredScorer} from '../../src/pairing/scorer.js'
 import {assignmentSolver, readMargin} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {FLAT_ASSIGNMENT, testMatchers} from '../utils/matchers.js'
+import {composedPairing} from '../utils/pairing.js'
 
 describe('the pairing inputs', () => {
   it('reads a margin that says which side the runner-up is on, and nothing where there is no best to measure against', () => {
@@ -82,14 +82,8 @@ describe('the pairing inputs', () => {
     expect(standing !== null && standing.state === 'orphan' ? standing.tried : []).toEqual([
       {candidate: RIGHT, score: SCORE, chosen: false},
     ])
-    const PAIRING = {
-      matchers: testMatchers(),
-      candidates: nearestCandidates,
-      scorer: measuredScorer,
-      solver: assignmentSolver,
-      covers: [],
-      stabiliser: bandStabiliser,
-    }
+    const composed = await Effect.runPromise(composedPairing())
+    const PAIRING = {...composed.pairing, matchers: testMatchers()}
 
     const BOX = {x: 0, y: 0, w: 10, h: 10}
 
