@@ -223,7 +223,7 @@ function configuredOperations(path: Path.Path, location: Location.Interface, plu
 }
 
 const resolveEntrypoints = (target: string) =>
-  Host.resolve({directory: target}).pipe(
+  Host.resolveEntries({directory: target}).pipe(
     Effect.catch((error) =>
       Log.warn('a plugin target could not be resolved while scanning', {target, cause: error}).pipe(
         Effect.as<Host.Entrypoints>({}),

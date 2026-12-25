@@ -47,6 +47,7 @@
     "@conciv/errors": "workspace:*",
     "@conciv/protocol": "workspace:^",
     "@conciv/types": "workspace:^",
+    "@effect/platform-node": "catalog:",
     "@orpc/effect": "catalog:",
     "@orpc/evlog": "catalog:",
     "effect": "catalog:",

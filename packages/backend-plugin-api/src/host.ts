@@ -1,3 +1,4 @@
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Effect, FileSystem} from 'effect'
 import {causeFrom, pluginHostErrors} from '@conciv/errors'
 import path from 'node:path'
@@ -15,7 +16,11 @@ export interface Entrypoints {
   readonly experimental?: string
 }
 
-export const resolve = Effect.fn('PluginModule.resolve')(function* (input: Target) {
+export function resolve(input: Target): Promise<Entrypoints> {
+  return Effect.runPromise(resolveEntries(input).pipe(Effect.provide(NodeFileSystem.layer)))
+}
+
+export const resolveEntries = Effect.fn('PluginModule.resolve')(function* (input: Target) {
   const manifest = input.name ? undefined : yield* packageManifest(input.directory)
   const target =
     typeof manifest?.name === 'string' && manifest.exports !== undefined ? {...input, name: manifest.name} : input

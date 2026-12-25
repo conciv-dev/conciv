@@ -13,6 +13,10 @@ export interface Target {
 }
 // #endregion
 
+// #region Functions
+export declare function resolve(_: Target): Promise<Entrypoints>;
+// #endregion
+
 // #region Variables
 export declare const packageId: (target: Target) => Effect.Effect<string, import("evlog").CatalogError<"plugin-host.TARGET_READ_FAILED", {
   readonly status: 500;
@@ -22,7 +26,7 @@ export declare const packageId: (target: Target) => Effect.Effect<string, import
   readonly why: "The filesystem refused the read: a permission, a device or an I/O error, not a missing path.";
   readonly fix: "Check the permissions and the device of the plugin path, then load it again.";
 }>, FileSystem.FileSystem>;
-export declare const resolve: (input: Target) => Effect.Effect<{
+export declare const resolveEntries: (input: Target) => Effect.Effect<{
   server: string | undefined;
   rpc: string | undefined;
   experimental: string | undefined;

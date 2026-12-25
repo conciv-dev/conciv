@@ -155,7 +155,7 @@ const load = Effect.fn('PluginModule.load')(function* (
         .stat(operation.target)
         .pipe(Effect.mapError((error) => diskFailure(operation.target, error.reason.cause ?? error)))).type === 'File'
         ? {server: pathToFileURL(operation.target).href}
-        : yield* Host.resolve(target).pipe(
+        : yield* Host.resolveEntries(target).pipe(
             Effect.mapError((error) => diskFailure(operation.target, error.cause ?? error)),
           )
     const entrypoint = entrypoints.server
