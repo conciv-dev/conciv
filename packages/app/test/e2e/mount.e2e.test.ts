@@ -304,3 +304,146 @@ describe('the host page hands the widget an engine', () => {
     forged.unmount()
   })
 })
+
+describe('the host page mounts and unmounts the widget again and again', () => {
+  const WARMUP_CYCLES = 3
+  const FEW_CYCLES = 2
+  const MANY_CYCLES = 10
+  const COLLECTIONS = 3
+  const SETTLE_MS = 150
+  const ALLOWED_LAUNCHED = {nodes: 15, listeners: 5, heapKB: 600}
+  const ALLOWED_DRAFTED = {nodes: 150, listeners: 50, heapKB: 1500}
+  const DRAFT = 'Half-written question'
+  const KEPT = {id: 'ses_kept', title: 'Kept'}
+  const LAUNCHER = 'Open conciv chat'
+  const COMPOSER = 'Message the conciv agent'
+
+  type Reading = {nodes: number; listeners: number; heapKB: number}
+
+  const test = baseTest.extend<{element: HTMLElement; engine: FakeEngine}>({
+    element: async ({task: _task}, use) => {
+      const element = document.createElement('div')
+      document.body.append(element)
+      await use(element)
+      element.remove()
+    },
+    engine: async ({task: _task}, use) => {
+      const engine = createFakeEngine({sessions: [KEPT]})
+      await use(engine)
+      engine.dispose()
+    },
+  })
+
+  test('a cycle that mounts the widget, and a cycle that also opens the panel and takes a draft, each leave no more behind in nodes, listeners or heap than the same page with no widget in it, at two cycles and at ten, and the draft typed the moment before the host unmounted is back in its composer on the next mount', async ({
+    element,
+    engine,
+  }) => {
+    const session = cdp()
+    const sendPanel = (command: WidgetPanelCommand) =>
+      element.dispatchEvent(new CustomEvent(PANEL_EVENT, {detail: command}))
+
+    const inWidget = (label: string): HTMLElement | undefined => {
+      const found = element.querySelector('[data-conciv-root]')?.shadowRoot?.querySelector(`[aria-label="${label}"]`)
+      return found instanceof HTMLElement ? found : undefined
+    }
+    const shown = (label: string) => expect.poll(() => Boolean(inWidget(label))).toBe(true)
+
+    const read = async (): Promise<Reading> => {
+      for (let collection = 0; collection < COLLECTIONS; collection += 1) {
+        await session.send('HeapProfiler.collectGarbage')
+        await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
+      }
+      const counters = await session.send('Memory.getDOMCounters')
+      const heap = await session.send('Runtime.getHeapUsage')
+      return {nodes: counters.nodes, listeners: counters.jsEventListeners, heapKB: Math.round(heap.usedSize / 1024)}
+    }
+
+    const perCycle = (before: Reading, after: Reading, cycles: number): Reading => ({
+      nodes: (after.nodes - before.nodes) / cycles,
+      listeners: (after.listeners - before.listeners) / cycles,
+      heapKB: (after.heapKB - before.heapKB) / cycles,
+    })
+
+    const growth = async (cycle: () => Promise<void>) => {
+      for (let warm = 0; warm < WARMUP_CYCLES; warm += 1) await cycle()
+      const start = await read()
+      for (let few = 0; few < FEW_CYCLES; few += 1) await cycle()
+      const afterFew = await read()
+      for (let many = 0; many < MANY_CYCLES; many += 1) await cycle()
+      const afterMany = await read()
+      return {few: perCycle(start, afterFew, FEW_CYCLES), many: perCycle(afterFew, afterMany, MANY_CYCLES)}
+    }
+
+    const mount = (): MountedConciv =>
+      mountConciv(element, {
+        id: 'cycled',
+        engine: OpaqueEngine.createInstance('v1', {
+          connect: (hostPage) => engine.connect({page: hostPage}),
+          apiBase: engine.apiBase,
+        }),
+      })
+
+    const emptyCycle = async () => {
+      const bare = document.createElement('div')
+      bare.ariaLabel = LAUNCHER
+      element.append(bare)
+      await expect.poll(() => element.contains(bare)).toBe(true)
+      bare.remove()
+    }
+
+    const launcherCycle = async () => {
+      const mounted = mount()
+      await shown(LAUNCHER)
+      mounted.unmount()
+    }
+
+    const draftCycle = async () => {
+      const mounted = mount()
+      sendPanel('open')
+      await shown(COMPOSER)
+      inWidget(COMPOSER)?.focus()
+      await userEvent.keyboard(DRAFT)
+      mounted.unmount()
+    }
+
+    const floor = await growth(emptyCycle)
+    const launched = await growth(launcherCycle)
+    const drafted = await growth(draftCycle)
+
+    console.info('GATE', JSON.stringify({floor, launched, drafted}))
+
+    const noWorse = (grown: Reading, floored: Reading, allowed: Reading) => {
+      expect(grown.nodes).toBeLessThanOrEqual(floored.nodes + allowed.nodes)
+      expect(grown.listeners).toBeLessThanOrEqual(floored.listeners + allowed.listeners)
+      expect(grown.heapKB).toBeLessThanOrEqual(floored.heapKB + allowed.heapKB)
+    }
+    noWorse(launched.few, floor.few, ALLOWED_LAUNCHED)
+    noWorse(launched.many, floor.many, ALLOWED_LAUNCHED)
+    noWorse(drafted.few, floor.few, ALLOWED_DRAFTED)
+    noWorse(drafted.many, floor.many, ALLOWED_DRAFTED)
+
+    const scope = page.elementLocator(element)
+    const composer = scope.getByRole('textbox', {name: COMPOSER})
+    const openKept = async () => {
+      await userEvent.click(scope.getByRole('button', {name: 'Session options'}))
+      await userEvent.click(scope.getByRole('button', {name: 'Session: New session'}))
+      await userEvent.click(scope.getByRole('option', {name: new RegExp(KEPT.title)}))
+      await expect.element(composer).toBeVisible()
+    }
+
+    const typing = mount()
+    sendPanel('open')
+    await expect.element(composer).toBeVisible()
+    await openKept()
+    await userEvent.fill(composer, DRAFT)
+    await expect.element(composer).toHaveTextContent(DRAFT)
+    typing.unmount()
+
+    const reopened = mount()
+    sendPanel('open')
+    await expect.element(composer).toBeVisible()
+    await openKept()
+    await expect.element(composer).toHaveTextContent(DRAFT)
+    reopened.unmount()
+  })
+})
