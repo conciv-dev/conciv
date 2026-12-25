@@ -18,6 +18,8 @@ import type {Region} from '../../src/tools/schemas.js'
 describe('a column whose width the page fixes where the design fills, and the silence where either side states nothing', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
 
+  const A_SECOND = 1000
+
   const DIALECT: Dialect = {
     tokens: [],
     utilities: [],
@@ -271,5 +273,19 @@ describe('a column whose width the page fixes where the design fills, and the si
     expect(left.hints, 'and where the fixed width is the rule left standing, it is the one reported').toMatchObject([
       {builds: 'fixed', authored: {authored: 'utility', utility: 'lg:w-[368px]'}},
     ])
+
+    const began = Date.now()
+    const adversarial = read({
+      sizing: FILLS,
+      declarations: [{...declaring('368px', `.${'\\!'.repeat(30)} .y`), order: 10}],
+    })
+    expect(
+      adversarial.hints,
+      'a selector naming two elements is no single utility, so the width is reported with nothing named for it',
+    ).toMatchObject([{builds: 'fixed', authored: {authored: 'nothing-nameable'}}])
+    expect(
+      Date.now() - began,
+      'and reading that selector is linear in its length: the same shape took over two minutes while the class pattern let a backslash match two ways at once',
+    ).toBeLessThan(A_SECOND)
   })
 })

@@ -51,7 +51,7 @@ const HUGS: readonly string[] = ['fit-content', 'min-content', 'max-content']
 
 const LENGTH = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:px|rem|em|pt|pc|in|cm|mm|q)$/iu
 
-const SINGLE_CLASS = /^\.((?:\\.|[^\s,>+~])+)$/u
+const SINGLE_CLASS = /^\.((?:\\.|[^\s,>+~\\])+)$/u
 
 const ESCAPED = /\\(.)/gu
 
