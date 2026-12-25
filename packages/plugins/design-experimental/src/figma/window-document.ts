@@ -21,6 +21,8 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
     'itemSpacing',
     'layoutGrow',
     'cornerRadius',
+    'opacity',
+    'strokeWeight',
   ]
   const CORNERS = ['topLeftRadius', 'topRightRadius', 'bottomRightRadius', 'bottomLeftRadius']
   const WORDS = [
@@ -30,8 +32,13 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
     'primaryAxisAlignItems',
     'layoutSizingHorizontal',
     'layoutSizingVertical',
+    'strokeAlign',
   ]
+  const SIDES = ['top', 'right', 'bottom', 'left']
 
+  const at = (node: WindowNode, key: string): unknown => (key in node ? node[key] : undefined)
+  const only = (key: string, value: unknown): Readonly<Record<string, unknown>> =>
+    value === undefined ? {} : {[key]: value}
   const held = (value: unknown): Readonly<Record<string, unknown>> | null =>
     typeof value === 'object' && value !== null ? (value as Readonly<Record<string, unknown>>) : null
   const word = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
@@ -87,6 +94,54 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
     })
   }
 
+  const casts = (value: unknown): FigmaNode['effects'] => {
+    const list = settled(value)
+    if (!Array.isArray(list)) return undefined
+    return list.flatMap((entry): NonNullable<FigmaNode['effects']> => {
+      const effect = held(entry)
+      const type = effect === null ? undefined : word(effect.type)
+      if (effect === null || type === undefined) return []
+      const visible = flag(effect.visible)
+      const radius = number(effect.radius)
+      const spread = number(effect.spread)
+      const painted = colour(effect.color)
+      const cast = held(effect.offset)
+      const offset = cast === null ? undefined : {x: number(cast.x) ?? NOTHING, y: number(cast.y) ?? NOTHING}
+      return [
+        {
+          type,
+          ...(visible === undefined ? {} : {visible}),
+          ...(radius === undefined ? {} : {radius}),
+          ...(spread === undefined ? {} : {spread}),
+          ...(painted === undefined ? {} : {color: painted}),
+          ...(offset === undefined ? {} : {offset}),
+        },
+      ]
+    })
+  }
+
+  const weights = (value: unknown): FigmaNode['individualStrokeWeights'] => {
+    const read = held(settled(value))
+    if (read === null) return undefined
+    const found: Record<string, number> = {}
+    for (const side of SIDES) {
+      const px = number(read[side])
+      if (px !== undefined) found[side] = px
+    }
+    return Object.keys(found).length === NOTHING ? undefined : found
+  }
+
+  const properties = (value: unknown): FigmaNode['componentProperties'] => {
+    const read = held(settled(value))
+    if (read === null) return undefined
+    const found: Record<string, {value: unknown}> = {}
+    for (const [name, property] of Object.entries(read)) {
+      const stated = held(property)
+      if (stated !== null && stated.value !== undefined) found[name] = {value: stated.value}
+    }
+    return Object.keys(found).length === NOTHING ? undefined : found
+  }
+
   const unitted = (value: unknown): {value?: number; unit?: string} => {
     const read = held(settled(value))
     return read === null ? {} : {value: number(read.value), unit: word(read.unit)}
@@ -99,14 +154,14 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
   }
 
   const typography = (node: WindowNode): FigmaNode['style'] => {
-    const font = held(settled(node.fontName))
-    const size = number(settled(node.fontSize))
-    const weight = number(settled(node.fontWeight))
-    const height = unitted(node.lineHeight)
-    const spacing = unitted(node.letterSpacing)
+    const font = held(settled(at(node, 'fontName')))
+    const size = number(settled(at(node, 'fontSize')))
+    const weight = number(settled(at(node, 'fontWeight')))
+    const height = unitted(at(node, 'lineHeight'))
+    const spacing = unitted(at(node, 'letterSpacing'))
     const leading = inPixels(height, size)
     const tracking = inPixels(spacing, size)
-    const textCase = word(settled(node.textCase))
+    const textCase = word(settled(at(node, 'textCase')))
     const family = font === null ? undefined : word(font.family)
     const style = {
       ...(family === undefined ? {} : {fontFamily: family}),
@@ -122,14 +177,14 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
 
   const corners = (node: WindowNode): FigmaNode['rectangleCornerRadii'] => {
     const read = CORNERS.flatMap((key) => {
-      const px = number(settled(node[key]))
+      const px = number(settled(at(node, key)))
       return px === undefined ? [] : [px]
     })
     return read.length === CORNERS.length ? read : undefined
   }
 
   const edges = (node: WindowNode): FigmaNode['constraints'] => {
-    const read = held(node.constraints)
+    const read = held(at(node, 'constraints'))
     return read === null ? undefined : {horizontal: word(read.horizontal), vertical: word(read.vertical)}
   }
 
@@ -144,7 +199,7 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
   }
 
   const variables = (node: WindowNode): FigmaNode['boundVariables'] => {
-    const read = held(node.boundVariables)
+    const read = held(at(node, 'boundVariables'))
     if (read === null) return undefined
     const bound: Record<string, {id: string; name?: string}> = {}
     for (const [property, value] of Object.entries(read)) {
@@ -159,36 +214,47 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
   const picked = (node: WindowNode, keys: readonly string[], read: (value: unknown) => unknown) => {
     const found: Record<string, unknown> = {}
     for (const key of keys) {
-      const value = read(node[key])
+      const value = read(settled(at(node, key)))
       if (value !== undefined) found[key] = value
     }
     return found
   }
 
   const grow = (node: WindowNode): FigmaNode => {
-    const children = Array.isArray(node.children) ? node.children : []
-    const characters = word(settled(node.characters))
-    const box = bounds(node.absoluteBoundingBox)
+    const listed = at(node, 'children')
+    const children = Array.isArray(listed) ? listed : []
+    const characters = word(settled(at(node, 'characters')))
+    const box = bounds(at(node, 'absoluteBoundingBox'))
     const style = typography(node)
-    const fills = paints(node.fills)
+    const fills = paints(at(node, 'fills'))
+    const strokes = paints(at(node, 'strokes'))
+    const effects = casts(at(node, 'effects'))
+    const sides = weights(at(node, 'individualStrokeWeights'))
     const constraints = edges(node)
     const radii = corners(node)
     const boundVariables = variables(node)
-    const visible = flag(node.visible)
+    const componentProperties = properties(at(node, 'componentProperties'))
+    const visible = flag(at(node, 'visible'))
+    const clipsContent = flag(at(node, 'clipsContent'))
     return {
       id: word(node.id) ?? '',
       name: word(node.name) ?? '',
       type: word(node.type) ?? '',
-      ...(visible === undefined ? {} : {visible}),
-      ...(box === undefined ? {} : {absoluteBoundingBox: box}),
-      ...(characters === undefined ? {} : {characters}),
-      ...(style === undefined ? {} : {style}),
-      ...(fills === undefined ? {} : {fills}),
+      ...only('visible', visible),
+      ...only('clipsContent', clipsContent),
+      ...only('absoluteBoundingBox', box),
+      ...only('characters', characters),
+      ...only('style', style),
+      ...only('fills', fills),
+      ...only('strokes', strokes),
+      ...only('effects', effects),
+      ...only('individualStrokeWeights', sides),
       ...picked(node, WORDS, word),
       ...picked(node, NUMBERS, number),
-      ...(radii === undefined ? {} : {rectangleCornerRadii: radii}),
-      ...(constraints === undefined ? {} : {constraints}),
-      ...(boundVariables === undefined ? {} : {boundVariables}),
+      ...only('rectangleCornerRadii', radii),
+      ...only('constraints', constraints),
+      ...only('componentProperties', componentProperties),
+      ...only('boundVariables', boundVariables),
       children: children.map((child) => grow(child as WindowNode)),
     }
   }

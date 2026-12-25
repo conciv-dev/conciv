@@ -3,22 +3,41 @@ import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/p
 import type {PluginOptions} from '@conciv/protocol/options'
 import {readFile} from 'node:fs/promises'
 import {isAbsolute, join, resolve} from 'node:path'
-import {Effect, FileSystem, Layer, Result, type Scope} from 'effect'
+import {Effect, FileSystem, Layer, type Redacted, Result, type Scope} from 'effect'
 import {FetchHttpClient} from 'effect/http'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {FomNode} from '../model/nodes.js'
-import {JUST_READ, keepServed, keepUnreached, type Served, type Tree} from '../model/tree.js'
+import {
+  JUST_READ,
+  keepServed,
+  keepUnread,
+  keepUnreached,
+  type Served,
+  type Tree,
+  type Unread,
+  type UnreadFact,
+} from '../model/tree.js'
 import {DesignSource, type Exported} from '../services/design-source.js'
 import {figmaShoot, unreachedShot} from '../shots/design-shots.js'
 import {paintedShoot} from '../shots/painted-shots.js'
 import type {DesignRef, Pasted} from '../tools/schemas.js'
 import {cachedFigmaApiLayer, FIGMA_API, FigmaApi, readNodesDocument, refName} from './figma-api.js'
-import {declareFigmaKey, FigmaKey, findFigmaKey} from './figma-key.js'
+import {declareFigmaKey, declareFigmaMcpKey, FigmaKey, findFigmaKey, findFigmaMcpKey} from './figma-key.js'
+import {figmaReadScript, FIGMA_SCRIPT_SAYS, namesAFigmaNode, readScriptAnswer} from './figma-mcp-script.js'
 import {FigmaNodesDocumentSchema, type FigmaNodesDocument} from './figma-schema.js'
 import {pickFrame, readFomTree} from './fom-reader.js'
-import {mcpDesignSource} from './mcp-design-source.js'
-import {connectDevMode, DEV_MODE_SERVER} from './mcp-server.js'
+import {mcpDesignSource, readNodeId} from './mcp-design-source.js'
+import {
+  connectFigmaMcp,
+  DEV_MODE_SERVER,
+  devModeDoorway,
+  FIGMA_DESKTOP_DOOR,
+  FIGMA_MCP_DOOR,
+  FIGMA_MCP_SERVER,
+  figmaMcpDoorway,
+  type FigmaMcp,
+} from './mcp-server.js'
 import {readDesignThroughStore, readFilledDesign} from '../store/design-cache.js'
 import {StoreDb, type StoreDatabase} from '../store/mapping-store.js'
 import type {FigmaBrowser} from '../services/figma-browser.js'
@@ -56,6 +75,55 @@ const browserDesignSource = (browser: FigmaBrowser): DesignSource => ({
           Effect.map(grow(document, input.ref, refName(input.ref)), (tree) => keepServed(tree, BROWSER_READ)),
         ),
   shoot: (input) => unreachedShot({door: BROWSER_DOOR, ref: input.ref, scale: input.scale, reason: UNPICTURED}),
+})
+
+const FIGMA_MCP_READ: Served = {door: FIGMA_MCP_DOOR, read: 'fresh', age: JUST_READ}
+
+const MCP_UNPICTURED =
+  'it runs a read of the document through use_figma and serves no image call, so the REST API is asked for the picture'
+
+const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['reflow']
+
+const UNEXPRESSED =
+  'the Figma plugin API states no reflow rule on a node, so neither this door nor any other Figma door reads one: a stack, wrap or scroll statement is conciv\u2019s own and only a design document the project names states it'
+
+const USE_FIGMA_CALL = 'use_figma'
+
+const uncarriedByTheFigmaMcp: Unread = {
+  facts: [...UNEXPRESSED_FACTS],
+  how: 'uncarried',
+  door: FIGMA_MCP_DOOR,
+  call: USE_FIGMA_CALL,
+  reason: UNEXPRESSED,
+}
+
+const UNSCRIPTED =
+  'the design names a node this door will not put in a script, because it is not spelled the way a Figma node id is'
+
+const readThroughFigmaMcp = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>, DesignError> =>
+  Effect.gen(function* () {
+    const node = readNodeId(ref)
+    if (!namesAFigmaNode(node))
+      return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: `${FIGMA_MCP_DOOR}: ${UNSCRIPTED}`}))
+    const answered = yield* mcp.run({file: ref.file, code: figmaReadScript(node), says: FIGMA_SCRIPT_SAYS})
+    const read = readScriptAnswer(answered)
+    if ('detail' in read)
+      return yield* Effect.fail(designErrors.UNPARSED({file: `the ${USE_FIGMA_CALL} answer`, detail: read.detail}))
+    const tree = yield* grow(read.document, {file: ref.file, node}, refName(ref))
+    yield* Log.info('a design was read through the Figma MCP, which runs the read in the file itself', {
+      door: FIGMA_MCP_DOOR,
+      ref: refName(ref),
+      nodes: Object.keys(tree.byKey).length,
+    })
+    return keepServed(keepUnread(tree, [uncarriedByTheFigmaMcp]), FIGMA_MCP_READ)
+  })
+
+const figmaMcpDesignSource = (mcp: FigmaMcp): DesignSource => ({
+  read: (input) =>
+    'pasted' in input
+      ? Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: PASTED}))
+      : readThroughFigmaMcp(mcp, input.ref),
+  shoot: (input) => unreachedShot({door: FIGMA_MCP_DOOR, ref: input.ref, scale: input.scale, reason: MCP_UNPICTURED}),
 })
 
 const pastedRef: DesignRef = {file: PASTED, node: ''}
@@ -131,7 +199,7 @@ const pictured =
     Effect.flatMap(local.shoot(input), (exported) =>
       'shot' in exported
         ? Effect.succeed(exported)
-        : Log.warn('a local Figma door could not picture the design node, the REST API is asked instead', {
+        : Log.warn('a Figma door could not picture the design node, the door behind it is asked instead', {
             door,
             ref: refName(input.ref),
             reason: exported.unreached.reason,
@@ -148,7 +216,7 @@ const localFirst = (local: DesignSource, rest: DesignSource, door: string): Desi
       ? rest.read(input)
       : local.read(input).pipe(
           Effect.tapError((cause) =>
-            Log.warn('a local Figma door could not serve the design, the REST API answers instead', {
+            Log.warn('a Figma door could not serve the design, the door behind it answers instead', {
               door,
               ref: refName(input.ref),
               cause,
@@ -176,6 +244,8 @@ const DesignOptionsSchema = z.looseObject({
   figmaApiUrl: z.url().optional(),
   figmaDesktopServer: z.boolean().optional(),
   figmaDesktopServerUrl: z.url().optional(),
+  figmaMcp: z.boolean().optional(),
+  figmaMcpUrl: z.url().optional(),
   figmaBrowser: z.boolean().optional(),
   figmaBrowserProfile: z.string().min(1).optional(),
 })
@@ -202,14 +272,62 @@ const asksForDesktopServer = (options: unknown): boolean =>
 const desktopServer = (options: unknown): string =>
   DesignOptionsSchema.safeParse(options ?? {}).data?.figmaDesktopServerUrl ?? DEV_MODE_SERVER
 
+const FIGMA_MCP_OPTION = 'figmaMcp'
+
+const MCP_TOKEN_ASKED =
+  'save a Figma MCP access token in the design settings, or export FIGMA_MCP_TOKEN for the engine; it is an OAuth access token for https://mcp.figma.com/mcp with the mcp:connect scope, and a figd_ personal access token is refused by that server'
+
+const asksForFigmaMcp = (options: unknown): boolean =>
+  DesignOptionsSchema.safeParse(options ?? {}).data?.figmaMcp === true
+
+const figmaMcpServer = (options: unknown): string =>
+  DesignOptionsSchema.safeParse(options ?? {}).data?.figmaMcpUrl ?? FIGMA_MCP_SERVER
+
+const figmaMcpBehind = (input: {
+  readonly rest: DesignSource
+  readonly options: PluginOptions
+  readonly token: Redacted.Redacted<string> | null
+}): Effect.Effect<DesignSource, DesignError, Scope.Scope> =>
+  Effect.gen(function* () {
+    const {options, rest, token} = input
+    if (!asksForFigmaMcp(options)) return rest
+    if (token === null) {
+      yield* Log.warn(
+        'the project asked for the Figma MCP and no access token is saved, the REST API answers instead',
+        {
+          option: FIGMA_MCP_OPTION,
+          asked: MCP_TOKEN_ASKED,
+        },
+      )
+      return rest
+    }
+    const server = figmaMcpServer(options)
+    const cloud = yield* Effect.result(connectFigmaMcp(figmaMcpDoorway({server, token})))
+    if (Result.isFailure(cloud)) {
+      yield* Log.info('the Figma MCP did not answer, the REST API answers behind the local doors instead', {
+        option: FIGMA_MCP_OPTION,
+        server,
+        cause: cloud.failure,
+      })
+      return rest
+    }
+    yield* Log.info('the Figma MCP answered, it reads the saved document behind whichever local door is asked first', {
+      option: FIGMA_MCP_OPTION,
+      server,
+      serves: [...cloud.success.serves],
+    })
+    return localFirst(figmaMcpDesignSource(cloud.success), rest, FIGMA_MCP_DOOR)
+  })
+
 const chosenDesignSource = (input: {
   readonly rest: DesignSource
   readonly options: PluginOptions
   readonly browser: FigmaBrowser | null
   readonly project: string
+  readonly mcpToken: Redacted.Redacted<string> | null
 }): Effect.Effect<DesignSource, DesignError, Scope.Scope> =>
   Effect.gen(function* () {
-    const {browser, options, rest} = input
+    const {browser, options} = input
     const path = designSourcePath(options)
     if (path !== null) {
       yield* Log.info('the project named a design document to read, it is the design source', {
@@ -218,22 +336,23 @@ const chosenDesignSource = (input: {
       })
       return fileDesignSource({path, project: input.project})
     }
+    const rest = yield* figmaMcpBehind({rest: input.rest, options, token: input.mcpToken})
     if (browser !== null && asksForBrowser(options)) {
       yield* Log.info('the project asked for the Figma editor in a browser, it is the design source', {
         option: BROWSER_OPTION,
       })
-      return localFirst(browserDesignSource(browser), rest, 'the Figma editor in a browser')
+      return localFirst(browserDesignSource(browser), rest, BROWSER_DOOR)
     }
     if (!asksForDesktopServer(options)) {
-      yield* Log.info('the project did not ask for the Figma desktop server, the REST API is the design source', {
+      yield* Log.info('the project did not ask for the Figma desktop server, the door behind it is the design source', {
         option: DESKTOP_OPTION,
       })
       return rest
     }
     const server = desktopServer(options)
-    const local = yield* Effect.result(connectDevMode(server))
+    const local = yield* Effect.result(connectFigmaMcp(devModeDoorway(server)))
     if (Result.isFailure(local)) {
-      yield* Log.info('the Figma desktop server did not answer, the REST API is the design source', {
+      yield* Log.info('the Figma desktop server did not answer, the door behind it is the design source', {
         server,
         cause: local.failure,
       })
@@ -241,8 +360,9 @@ const chosenDesignSource = (input: {
     }
     yield* Log.info('the Figma desktop server answered, it is the design source for the open document', {
       server,
+      serves: [...local.success.serves],
     })
-    return localFirst(mcpDesignSource(local.success), rest, 'the Figma desktop server')
+    return localFirst(mcpDesignSource(local.success), rest, FIGMA_DESKTOP_DOOR)
   })
 
 export const figmaApiLayerFor = (
@@ -259,14 +379,17 @@ export const figmaDesignSourceLayer = (
   Layer.effect(DesignSource)(
     Effect.gen(function* () {
       yield* Effect.orDie(declareFigmaKey(ctx))
+      yield* Effect.orDie(declareFigmaMcpKey(ctx))
       const api = yield* FigmaApi
       const db = yield* StoreDb
+      const mcpToken = yield* Effect.orDie(findFigmaMcpKey(ctx))
       const chosen = yield* Effect.orDie(
         chosenDesignSource({
           rest: figmaDesignSource(api, db),
           options: ctx.options,
           browser,
           project: ctx.location.project.directory,
+          mcpToken,
         }),
       )
       return filledFromStore(chosen, db)

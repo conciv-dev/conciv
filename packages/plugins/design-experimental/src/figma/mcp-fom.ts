@@ -22,7 +22,7 @@ const CONTEXT_CALL: McpTool = 'get_design_context'
 const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['opacity', 'reflow', 'constraints']
 
 const UNEXPRESSED =
-  'get_design_context states the open document as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this door reads none of the three; the REST API reads all three'
+  'get_design_context states the open document as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this door reads none of the three; the REST API and the Figma MCP read the opacity and the constraint anchor, and no Figma door states a reflow rule at all — that statement is conciv’s own and only a design document the project names carries it'
 
 const uncarriedByTheDesktopDoor = (): readonly Unread[] => [
   {
