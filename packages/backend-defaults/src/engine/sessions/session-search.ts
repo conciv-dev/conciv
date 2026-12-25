@@ -153,7 +153,7 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
       const walked = yield* listedSessions(source.history, scope)
       const unscoped =
         scoped === null ? {kept: walked, folders: {}} : yield* keepUnscoped(walked, Fiber.join(scoped), {})
-      const metas = unscoped.kept
+      const metas = folder !== null && scope !== project ? walked.filter((meta) => meta.cwd === folder) : unscoped.kept
       const titles = yield* rowTitles(deps.db, {harnessKind: source.harness.id, metas})
       const statesOwned = Effect.gen(function* () {
         const rows = yield* Effect.tryPromise({
@@ -210,7 +210,7 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
 
   const widenEverywhere = Effect.fn('core.sessions.widenIndex')(function* (running: Running) {
     if (!state.scopes.includes(allFolders)) state.scopes.push(allFolders)
-    const pending = state.scopes.filter((scope) => scope !== project && !running.titled.has(scope))
+    const pending = state.scopes.filter((scope) => !running.titled.has(scope))
     if (pending.length === 0) return
     yield* running.writes
       .withPermit(
