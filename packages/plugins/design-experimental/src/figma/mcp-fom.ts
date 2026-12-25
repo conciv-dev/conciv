@@ -108,7 +108,6 @@ const grown = (shape: McpShape, within: Within): FomNode => {
   const content = {
     name: shape.name,
     kind: shape.kind,
-    box: {x: absolute.x - growth.origin.x, y: absolute.y - growth.origin.y, w: absolute.w, h: absolute.h},
     clips: held === undefined ? null : facts.clips,
     radius: facts.radius,
     text: facts.text,
@@ -127,6 +126,7 @@ const grown = (shape: McpShape, within: Within): FomNode => {
     key: shape.id,
     fingerprint: mintFingerprint(content),
     ...content,
+    box: {x: absolute.x - growth.origin.x, y: absolute.y - growth.origin.y, w: absolute.w, h: absolute.h},
     children: shape.children.map((child) =>
       grown(child, {box: absolute, axis: facts.autoLayout?.axis ?? null, growth}),
     ),
