@@ -181,7 +181,7 @@ describe('a padding is read from what the page states, side by side', () => {
 
   const SIDEWAYS: Padding = {top: null, right: 0, bottom: null, left: 0}
 
-  it('asks for the padding-left it can read off a row packed at its start, says the padding-right went unread because it is free space, says the two sides the page already keeps agree, and counts a side no token names off the base the design\u2019s own spacings fit', () => {
+  it('asks for the padding-left it can read off a row packed at its start, says the padding-right went unread because it is free space, says the two sides the page already keeps agree, and states a side no token names as a multiple of the unit the design\u2019s own spacings fit', () => {
     expect(
       read({
         padding: EVEN,
@@ -215,16 +215,16 @@ describe('a padding is read from what the page states, side by side', () => {
 
     expect(
       counted.filter((hint) => hint.kind === 'pad'),
-      'a side no token of the project names states how many counts of the base the design\u2019s own spacings fit it is, in a shape no reader can mistake for a token to go and look up',
+      'a side no token of the project names states how many of the unit the design\u2019s own spacings fit it is, in a shape no reader can mistake for a token to go and look up and none that spells the length out as a number',
     ).toMatchObject([
-      {kind: 'pad', top: 'agreed', right: 'unread', bottom: 'agreed', left: {fitted: '3 counts of 4px'}},
+      {kind: 'pad', top: 'agreed', right: 'unread', bottom: 'agreed', left: {fitted: 'calc(var(--space) * 3)'}},
     ])
 
     expect(
       counted.flatMap((hint) => (hint.kind === 'escape' ? [hint.why] : [])),
-      'and the answer states that base once, so a reader holding a count reaches the length the design states without leaving the answer',
+      'and the answer names the unit those multiples count, and asks for it to be declared at the base the design\u2019s own spacings fit, without spelling that base as a length anywhere a reader could take the number instead',
     ).toEqual([
-      "the design states 6 spacings and 6 of them are whole multiples of 4px; that base is fitted from the design's own numbers and is no token either side names, so every pad and gap below states its count of that base, which a reader multiplies by 4px to reach the length the design states, and declaring --space: 4px once at the root is what would turn those counts into a name the project has",
+      "the design states 6 spacings and 6 of them are whole multiples of one base its own spacings fit; that base is fitted from the design's own numbers and is no token either side names, so every pad and gap below states its count of it as a multiple of --space, which nothing declares yet, and declaring --space once at the root, at the base the design's own spacings fit, is what turns those multiples into a name the project has",
     ])
   })
 
