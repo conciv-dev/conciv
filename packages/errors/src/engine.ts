@@ -38,6 +38,12 @@ export const engineErrorEntries = {
     why: 'no session with that id exists on this engine',
     fix: 'list the sessions and use an id from that list',
   },
+  SESSION_NOT_RESOLVED: {
+    status: 500,
+    message: ({step}: {step: string}) => `the session store failed while ${step}`,
+    why: 'a read or a write on the sessions store failed, so the engine cannot say which session the caller means',
+    fix: "read the engine's logs for the failure, and report it",
+  },
   HARNESS_SESSION_AMBIGUOUS: {
     status: 409,
     message: ({nativeId, kinds}: {nativeId: string; kinds: readonly string[]}) =>

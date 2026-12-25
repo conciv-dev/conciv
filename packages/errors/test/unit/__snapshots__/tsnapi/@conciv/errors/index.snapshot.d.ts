@@ -1198,6 +1198,14 @@ export declare const engineErrorEntries: {
     readonly why: 'no session with that id exists on this engine';
     readonly fix: 'list the sessions and use an id from that list';
   };
+  readonly SESSION_NOT_RESOLVED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'a read or a write on the sessions store failed, so the engine cannot say which session the caller means';
+    readonly fix: "read the engine's logs for the failure, and report it";
+  };
   readonly HARNESS_SESSION_AMBIGUOUS: {
     readonly status: 409;
     readonly message: ({ nativeId, kinds }: {
@@ -1453,6 +1461,14 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'session not found';
     readonly why: 'no session with that id exists on this engine';
     readonly fix: 'list the sessions and use an id from that list';
+  };
+  readonly SESSION_NOT_RESOLVED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'a read or a write on the sessions store failed, so the engine cannot say which session the caller means';
+    readonly fix: "read the engine's logs for the failure, and report it";
   };
   readonly HARNESS_SESSION_AMBIGUOUS: {
     readonly status: 409;
