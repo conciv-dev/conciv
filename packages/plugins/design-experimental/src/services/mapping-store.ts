@@ -17,6 +17,7 @@ import type {
   Banded,
   Change,
   Concluded,
+  MappingTarget,
   EdgeFacts,
   FindingFacts,
   ObservationFacts,
@@ -27,8 +28,6 @@ import type {
   UnexplainedFacts,
 } from '../model/row.js'
 import type {DesignRef} from '../tools/schemas.js'
-
-export type MappingTarget = {readonly route: string; readonly design: DesignRef}
 
 export type MappingStore = {
   readonly read: (input: MappingTarget) => Effect.Effect<Mapping | null, DesignError>

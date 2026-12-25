@@ -17,6 +17,7 @@ import {
   UnevaluableSchema,
   UnexplainedFactsSchema,
   type AssetFacts,
+  type MappingTarget,
   type Page,
   type Query,
 } from '../model/row.js'
@@ -25,7 +26,7 @@ import {Cel, greps, sift} from '../store/cel.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import type {Swept} from '../model/sweep.js'
 import {ImageStore} from '../services/images.js'
-import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
+import {MappingStore} from '../services/mapping-store.js'
 import type {SettleServices} from '../pairing/settle.js'
 import {toolFailure} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'

@@ -185,6 +185,8 @@ export type StoredRun = z.infer<typeof StoredRunSchema>
 
 export type StoredFrame = {readonly design: DesignRef; readonly width: number}
 
+export type MappingTarget = {readonly route: string; readonly design: DesignRef}
+
 const BoxlessSchema = z.enum(['dom-of-the-same-key', 'no-single-box', 'unread'])
 
 export type Boxless = z.infer<typeof BoxlessSchema>

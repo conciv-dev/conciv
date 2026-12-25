@@ -20,6 +20,7 @@ import {
   type Banded,
   type Change,
   type EdgeFacts,
+  type MappingTarget,
   type ObservationFacts,
   type Query,
   type StoredFrame,
@@ -33,7 +34,7 @@ import type {ChosenStrategies as Chosen, RunFacts, RunPairs, RunScored} from '..
 import {IntervalEdgeSchema, type WidthInterval} from '../page/intervals.js'
 import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETENTION} from '../pairing/retention.js'
 import {ChosenStrategies} from '../services/chosen.js'
-import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
+import {MappingStore} from '../services/mapping-store.js'
 import {Cel, greps, sift, type CelProgram} from './cel.js'
 import {comparabilityMachine} from './checkout-machine.js'
 import {reuseMachine} from './code-machine.js'
