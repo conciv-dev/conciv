@@ -578,7 +578,25 @@ import of ours would be inlined into `dist/mount-impl-*.js` with its own `listen
 the built chunk, which carried the module's own copy of the map. `@zag-js/focus-visible` is therefore a
 dependency of `@conciv/app` and external in the same list, verified as one `from "@zag-js/focus-visible"` and
 no inlined copy in the npm build, and one inlined copy in the widget global bundle, which externalizes nothing.
-Neither the gate nor any vitest run can see that distinction: both resolve everything from source.
+Neither the gate nor any vitest run can see that distinction: both resolve everything from source, so a tidy-up
+of the externals list would break the claim with every test still green.
+
+So the build counts the copies itself: `focusTrackerCopies(environment, copies)` in `packages/app/vite.config.ts`
+fails the build when an environment's chunks inline `@zag-js/focus-visible` a different number of times than it
+should — none in `client`, exactly one in `widget`. Proven by deleting the external entry and building:
+`[plugin conciv-focus-tracker-copies-in-client] mount-impl claims zag's focus tracking so it never captures the
+panel's shadow root, which works only if it shares one @zag-js/focus-visible with the Ark components: this
+bundle inlines it 1 times, not 0`.
+
+**The gate names the root, because counting cannot see this.** `held.length <= WIDGETS_A_PAGE_MAY_KEEP` passed
+with the pin and without it: three roots alive either way, `[0,15,21]` unclaimed against `[5,15,21]` claimed,
+where 15 or 18 is the page's first open cycle and the third slot roves. Only index 0 — the first widget the
+page ever mounted, which is by construction the first root zag can see — separates the two. The gate therefore
+asserts that the roots of the first `WARMUP_CYCLES` cycles are free, and keeps the ceiling as a second signal.
+Measured three runs each way: it passes 3/3 with the claim and fails 3/3 without it, reading
+`the first widgets a page ever mounted, whose shadow root it still holds: of 31 mounted, the page still holds
+[0,15,21]: expected [ +0 ] to deeply equal []`. A wider window cannot be asserted: index 5 was alive in one
+claimed run and index 15 or 18 in every run, both legitimately.
 
 **The instrument that settled it, and every contradictory number before it:** a `WeakRef<ShadowRoot>` per
 cycle, taken before `unmount()`, reported after three collections. Counters cannot tell a one-panel offset
@@ -673,6 +691,10 @@ What it asserts, and why in this shape:
   image, unmounts, and the last cycle remounts and reads the draft back, so the gate also fails if a fix
   closes the leak by dropping the user's last edit.
 - A control variant with no widget runs in the same test, as the floor.
+- A `WeakRef` to every cycle's shadow root, and two assertions over that census: the roots of the page's first
+  three cycles are all free, **named** rather than counted, and no more than five of the 31 roots are alive at
+  all. The named assertion is the one that catches a pinned root, because a pin does not change the count —
+  measured below.
 - Three collections 150 ms apart, per the protocol above.
 - Acceptance: it fails on `main` as it is today, and the failure is seen before any fix lands. A gate nobody
   watched fail guards nothing.

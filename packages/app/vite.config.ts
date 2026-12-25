@@ -20,6 +20,26 @@ function classicScriptLoaders(): Plugin {
   }
 }
 
+const FOCUS_TRACKING_MODULE = /[\\/]@zag-js[\\/]focus-visible[\\/]/
+
+function focusTrackerCopies(environmentName: string, copies: number): Plugin {
+  return {
+    name: `conciv-focus-tracker-copies-in-${environmentName}`,
+    applyToEnvironment: (environment) => environment.name === environmentName,
+    generateBundle(_options, bundle) {
+      const inlined = Object.values(bundle).flatMap((chunk) =>
+        chunk.type === 'chunk' ? chunk.moduleIds.filter((id) => FOCUS_TRACKING_MODULE.test(id)) : [],
+      )
+      if (inlined.length === copies) return
+      this.error(
+        `mount-impl claims zag's focus tracking so it never captures the panel's shadow root, which works only if it ` +
+          `shares one @zag-js/focus-visible with the Ark components: this bundle inlines it ${inlined.length} times, ` +
+          `not ${copies}`,
+      )
+    },
+  }
+}
+
 const SERVER_MODULE = /__vite-browser-external|^node:|[\\/]evlog[\\/]dist[\\/]toolkit(?:\.mjs$|[\\/])/
 
 function noServerCodeInWidget(): Plugin {
@@ -39,7 +59,15 @@ function noServerCodeInWidget(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [UnoCSS(), solid(), classicScriptLoaders(), noServerCodeInWidget(), concivTest({browser: true})],
+  plugins: [
+    UnoCSS(),
+    solid(),
+    classicScriptLoaders(),
+    noServerCodeInWidget(),
+    focusTrackerCopies('client', 0),
+    focusTrackerCopies('widget', 1),
+    concivTest({browser: true}),
+  ],
   define: {'define.amd': 'false'},
   server: {warmup: {clientFiles: ['./src/mount-impl.tsx']}},
   builder: {},

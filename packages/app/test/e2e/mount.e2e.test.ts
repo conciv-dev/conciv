@@ -343,7 +343,7 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     },
   })
 
-  test('a cycle that mounts the widget and a cycle that also opens its panel leave no more behind in nodes, listeners or heap than the same page with no widget in it plus the one widget a page may still be holding, at two cycles and at ten, and leave the shadow root of no earlier cycle alive however many widgets have lived in the page; a cycle that also types a draft stays inside its own budget; and the draft typed the moment before the host unmounted is back in its composer on the next mount', async ({
+  test('a cycle that mounts the widget and a cycle that also opens its panel leave no more behind in nodes, listeners or heap than the same page with no widget in it plus the one widget a page may still be holding, at two cycles and at ten, and leave the shadow root of none of the first widgets it ever mounted alive, however many widgets have lived in the page; a cycle that also types a draft stays inside its own budget; and the draft typed the moment before the host unmounted is back in its composer on the next mount', async ({
     element,
     engine,
   }) => {
@@ -446,7 +446,12 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     const held = stillHeld()
     const drafted = await growth(draftCycle)
 
-    expect(held.length, `widgets whose shadow root a page still holds, of ${roots.length} mounted`).toBeLessThanOrEqual(
+    const census = `of ${roots.length} mounted, the page still holds ${JSON.stringify(held)}`
+    expect(
+      held.filter((cycle) => cycle < WARMUP_CYCLES),
+      `the first widgets a page ever mounted, whose shadow root it still holds: ${census}`,
+    ).toEqual([])
+    expect(held.length, `widgets whose shadow root a page still holds: ${census}`).toBeLessThanOrEqual(
       WIDGETS_A_PAGE_MAY_KEEP,
     )
 

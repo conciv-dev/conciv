@@ -12,3 +12,9 @@ first thing a mount does, so zag never sees a shadow root: `trackFocusVisible({r
 over four launcher mounts and four panel mounts, by a weak reference to each cycle's shadow root: the first panel
 held before, no panel held after, matching the patch to the node. A host page that already uses zag keeps the
 tracker it set up and never held our panel either, and a second widget on the same page changes nothing.
+
+The claim works only while the widget shares one copy of `@zag-js/focus-visible` with the Ark components, so
+that package is a dependency of `@conciv/app` and external in its client build beside `@ark-ui` and `@conciv`,
+and the build now counts the copies each bundle inlines and fails when the number is wrong. The widget's own
+memory gate asserts which shadow roots a page has let go of rather than how many it still holds, since a
+pinned root does not change the count.
