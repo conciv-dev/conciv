@@ -226,9 +226,30 @@ gate drives the panel through the public `PANEL_EVENT` handle, waits by hand-que
 truthy element, and keeps every locator and every `userEvent` call outside the measured window — the draft
 read-back goes in a final cycle after the last measurement.
 
-Still unexplained, and flagged rather than hidden: the clamped open-panel depth read 3 nodes / 0 listeners in
-one run of that probe and 104 / 41 in another of mine. It fits the same cause, since an open cycle resolves
-more locators against a much larger subtree, but a locator-free run at the open depth has not been done.
+The open depth, measured the same way, closes the last question. Driven entirely through the public
+`PANEL_EVENT` handle, readiness hand-queried in the shadow root, two runs:
+
+| variant                           | nodes  | listeners | heap           | 300 s timers per cycle |
+| --------------------------------- | ------ | --------- | -------------- | ---------------------- |
+| no widget (control)               | 0      | 0         | 1.2 KB         | 0                      |
+| open, hand-polled, clamp off      | 410.63 | 164       | 4433 / 4152 KB | 5                      |
+| open, hand-polled, clamp on       | 1      | 0         | 76 / 74 KB     | 0                      |
+| open, `expect.element`, clamp off | 408    | 164       | 3602 KB        | 5                      |
+| open, `expect.element`, clamp on  | 408    | 163.88    | 3523 KB        | 0                      |
+
+- **Clamped and locator-free, the open depth is approximately zero** — 1 node, 0 listeners, ~75 KB against a
+  control of 0/0/1.2. Nothing at the open depth is unattributed, and the fix's acceptance criterion is sound.
+- **The open-depth locator floor is 408 nodes / 164 listeners / ~3.5 MB**, sixteen times the launcher depth's
+  25/18, because the matched subtree is the whole panel rather than one button. Clamped and located, the open
+  depth still reads 408/164: the instrument retains essentially the entire leak it is measuring.
+- That is the instability, quantified: a located open cycle reports whatever its last match retained, anywhere
+  between 0 and ~408, which is where the 3/0 and the 104/41 both came from. Nothing about the product changed
+  between those runs.
+
+So the whole investigation reduces to **one product defect and one instrument artefact**: query-core's
+`Query#fetch`'s `finally { this.scheduleGc() }` explains both depths, five timers per cycle at each, and
+firing them releases everything at both; and any measured cycle that resolves a locator carries a floor of
+25/18 at the launcher depth and 408/164 at the open depth that no fix can clear.
 
 ## The clamp run, as originally measured
 
