@@ -64,26 +64,33 @@ describe('the layers tree a reader walks the five models by', () => {
 
   const EVERY_LAYER = {fom: true, dom: true, cssom: true, com: true, src: true}
 
-  const built = overlayNodes({
-    observations: [
-      seen('com', 'page', 'body'),
-      seen('com', 'page/badge', 'span', 'page'),
-      seen('fom', '1:1', 'Badge'),
-      seen('dom', 'dom:1', 'span.badge'),
-      seen('cssom', 'css:1', 'span.badge'),
-      seen('src', 'badge.tsx#Badge', 'Badge'),
-    ],
-    edges: [
-      edge('com-dom', 'page/badge', 'dom:1'),
-      edge('com-src', 'page/badge', 'badge.tsx#Badge'),
-      edge('fom-dom', '1:1', 'dom:1'),
-      edge('fom-src', '1:1', 'badge.tsx#Badge'),
-      edge('dom-cssom', 'dom:1', 'css:1'),
-    ],
-    findings: [],
-    stated: null,
-    designNode: '1:1',
-  })
+  const PAGE = [
+    seen('com', 'page', 'body'),
+    seen('com', 'page/badge', 'span', 'page'),
+    seen('fom', '1:1', 'Badge'),
+    seen('dom', 'dom:1', 'span.badge'),
+    seen('cssom', 'css:1', 'span.badge'),
+    seen('src', 'badge.tsx#Badge', 'Badge'),
+  ]
+
+  const PAIRED = [
+    edge('com-dom', 'page/badge', 'dom:1'),
+    edge('com-src', 'page/badge', 'badge.tsx#Badge'),
+    edge('fom-dom', '1:1', 'dom:1'),
+    edge('fom-src', '1:1', 'badge.tsx#Badge'),
+    edge('dom-cssom', 'dom:1', 'css:1'),
+  ]
+
+  const read = (input: {readonly observations: readonly ObservationFacts[]; readonly edges: readonly EdgeFacts[]}) =>
+    overlayNodes({
+      observations: input.observations,
+      edges: input.edges,
+      findings: [],
+      stated: null,
+      designNode: '1:1',
+    })
+
+  const built = read({observations: PAGE, edges: PAIRED})
 
   it('opens from the component to the design node, the element, what painted it and the source', () => {
     const index = overlayTreeIndex({nodes: built.nodes, layers: EVERY_LAYER})
@@ -117,5 +124,22 @@ describe('the layers tree a reader walks the five models by', () => {
     })
     expect(off.rows.some((row) => row.layer === 'cssom')).toBe(false)
     expect(off.rows.some((row) => row.drawn === 'dom:dom:1')).toBe(true)
+
+    const alsoNamed = read({
+      observations: [...PAGE, seen('fom', '1:2', 'Badge, hot')],
+      edges: [...PAIRED, edge('fom-com', '1:1', 'page/badge'), edge('fom-com', '1:2', 'page/badge')],
+    })
+    const stated = overlayTreeRows({
+      index: overlayTreeIndex({nodes: alsoNamed.nodes, layers: EVERY_LAYER}),
+      expanded: new Set(['com:page', 'com:page/com:page/badge']),
+    })
+    expect(stated.rows.map((row) => [row.depth, row.reach, row.drawn])).toEqual([
+      [0, 'root', 'com:page'],
+      [1, 'child', 'com:page/badge'],
+      [2, 'design', 'fom:1:1'],
+      [2, 'design', 'fom:1:2'],
+      [2, 'element', 'dom:dom:1'],
+      [2, 'source', 'src:badge.tsx#Badge'],
+    ])
   })
 })
