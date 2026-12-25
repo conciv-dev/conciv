@@ -346,10 +346,6 @@ export type ResolveAsk = {id?: string; harnessKind?: string}
 
 type ResolvedSession = Effect.Effect<{sessionId: SessionId}, EvlogError>
 
-function readingStore<A>(step: string, read: () => Effect.Effect<A, unknown>): Effect.Effect<A, EvlogError> {
-  return read().pipe(Effect.mapError((cause) => engineErrors.SESSION_NOT_RESOLVED({step, ...causeFrom(cause)})))
-}
-
 function openedSession(opened: {sessionId: SessionId} | null): ResolvedSession {
   return opened === null ? Effect.fail(engineErrors.NOT_FOUND()) : Effect.succeed(opened)
 }
@@ -358,14 +354,8 @@ function resolveThread(scope: RowScope, ask: {nativeId: HarnessSessionId; harnes
   return Effect.gen(function* () {
     const {nativeId, harnessKind} = ask
     if (harnessKind !== undefined)
-      return yield* openedSession(
-        yield* readingStore('opening the harness session', () =>
-          openNativeRow(scope, {harnessKind, cwd: scope.cwd, nativeId}),
-        ),
-      )
-    const claims = yield* readingStore('reading the sessions that claim the harness session', () =>
-      claimsOnThread(scope, {cwd: scope.cwd, nativeId}),
-    )
+      return yield* openedSession(yield* openNativeRow(scope, {harnessKind, cwd: scope.cwd, nativeId}))
+    const claims = yield* claimsOnThread(scope, {cwd: scope.cwd, nativeId})
     const claimingKinds = [...new Set(claims.map((claim) => claim.harnessKind))]
     const claimingSessions = new Set(claims.map((claim) => claim.session.id))
     if (claimingSessions.size > 1) {
@@ -384,11 +374,7 @@ function resolveThread(scope: RowScope, ask: {nativeId: HarnessSessionId; harnes
       nativeId,
       cwd: scope.cwd,
     })
-    return yield* openedSession(
-      yield* readingStore('opening the harness session', () =>
-        openNativeRow(scope, {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId}),
-      ),
-    )
+    return yield* openedSession(yield* openNativeRow(scope, {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId}))
   })
 }
 
@@ -396,15 +382,15 @@ export function resolveRow(scope: RowScope, body: ResolveAsk): ResolvedSession {
   return Effect.gen(function* () {
     const asked = body.id
     if (asked !== undefined && asked !== '' && isSessionId(asked)) {
-      const existing = yield* readingStore('reading the session row', () => rowById(scope, asked))
+      const existing = yield* rowById(scope, asked)
       return yield* openedSession(existing?.deletedAt === null ? {sessionId: existing.id} : null)
     }
     const nativeId = HarnessSessionIdSchema.safeParse(asked)
     if (nativeId.success) return yield* resolveThread(scope, {nativeId: nativeId.data, harnessKind: body.harnessKind})
-    const latest = yield* readingStore('reading the latest session row', () => latestRow(scope))
+    const latest = yield* latestRow(scope)
     if (latest) return {sessionId: latest.id}
     const minted = SessionIdMaker.create(scope.ids)
-    yield* readingStore('making the session row', () => ensureRow(scope, minted))
+    yield* ensureRow(scope, minted)
     return {sessionId: minted}
   })
 }

@@ -14,9 +14,9 @@ import type {BrowserTabId} from '@conciv/types/chat-types'
 import {z} from 'zod'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {Log} from '@internal/log'
-import {LogSettings, unit} from '@internal/log/server'
+import {EvlogLogger, inUnit, LogSettings, unit} from '@internal/log/server'
 import {Effect, Scope, RcMap, Semaphore} from 'effect'
-import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 
 export type Turn =
@@ -95,7 +95,8 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
   logSettings,
 }: DeliveryDeps): Effect.fn.Return<ChatDelivery> {
   const driveTurn = Effect.fn('ChatServer.drive')(function* (turn: Turn, messages: Array<ChatMessage | ModelMessage>) {
-    const failed = (cause: unknown) => engineRuntimeErrors.TURN_DRAIN_FAILED(causeFrom(cause))
+    const failed = (cause: unknown) => catalogError(cause) ?? engineRuntimeErrors.TURN_DRAIN_FAILED(causeFrom(cause))
+    const logger = yield* Effect.serviceOption(EvlogLogger)
     const controller = new AbortController()
     const lifetime = yield* Effect.scope
     const active = yield* Effect.acquireRelease(
@@ -103,7 +104,7 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
         try: () => {
           IdentifiedMessagesSchema.parse(messages)
           const durability = memoryStream({runId: turn.runId})
-          return {durability, ...run(turn, messages, controller, lifetime)}
+          return inUnit(logger, () => ({durability, ...run(turn, messages, controller, lifetime)}))
         },
         catch: failed,
       }),
@@ -115,10 +116,12 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
     )
     yield* Effect.tryPromise({
       try: () =>
-        toServerSentEventsResponse(finishLast(active.events), {
-          durability: {adapter: active.durability, batch: LIVE_BATCH},
-          debug,
-        }).text(),
+        inUnit(logger, () =>
+          toServerSentEventsResponse(finishLast(active.events), {
+            durability: {adapter: active.durability, batch: LIVE_BATCH},
+            debug,
+          }).text(),
+        ),
       catch: failed,
     })
   }, Effect.scoped)
@@ -140,7 +143,7 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
     await runtime.runInCurrentUnit(
       Effect.scoped(
         Effect.gen(function* () {
-          const failed = (cause: unknown) => engineErrors.CHAT_REQUEST_FAILED(causeFrom(cause))
+          const failed = (cause: unknown) => catalogError(cause) ?? engineErrors.CHAT_REQUEST_FAILED(causeFrom(cause))
           const parsed = yield* Effect.tryPromise({
             try: async () =>
               chatParamsFromRequestBody({

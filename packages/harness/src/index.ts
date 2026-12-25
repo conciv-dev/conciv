@@ -1,8 +1,8 @@
 export {defineHarness, resolveChatConfig, prepareChatMessages} from './_shared/contract.js'
 export type {HarnessAdapter, HarnessChatConfig} from './_shared/contract.js'
 import {Effect, type ConfigProvider} from 'effect'
-import {causeFrom, harnessErrors, engineErrors} from '@conciv/errors'
-import {EvlogError, type Log} from 'evlog'
+import {catalogError, causeFrom, harnessErrors, engineErrors} from '@conciv/errors'
+import type {Log} from 'evlog'
 import type {HarnessCommandsContext} from '@conciv/types/harness-types'
 import type {HarnessLoginStatus} from '@conciv/types/chat-types'
 import {interruptedBy, type HarnessAdapter} from './_shared/contract.js'
@@ -36,16 +36,22 @@ export function harnessRegistry(provider: ConfigProvider.ConfigProvider, logger:
   }
 }
 
-export const resolveHarnessModels = Effect.fn('core.sessions.harnessModels')(function* (
+export function resolveHarnessModels(adapter: HarnessAdapter, {signal}: {signal: AbortSignal}) {
+  const models = adapter.models
+  return Promise.resolve(typeof models === 'function' ? models({signal}) : (models ?? []))
+}
+
+export const resolveHarnessModelsEffect = Effect.fn('core.sessions.harnessModels')(function* (
   adapter: HarnessAdapter,
   {signal}: {signal?: AbortSignal} = {},
 ) {
-  if (adapter.queries?.models) return yield* interruptedBy(adapter.queries.models, signal)
   const models = adapter.models
+  if (models?.query) return yield* interruptedBy(models.query, signal)
   if (typeof models !== 'function') return models ?? []
   return yield* Effect.tryPromise({
     try: async (interrupted) => models({signal: signal ? AbortSignal.any([signal, interrupted]) : interrupted}),
-    catch: (cause) => harnessErrors.MODELS_NOT_LISTED({harness: adapter.id, ...causeFrom(cause)}),
+    catch: (cause) =>
+      catalogError(cause) ?? harnessErrors.MODELS_NOT_LISTED({harness: adapter.id, ...causeFrom(cause)}),
   })
 })
 
@@ -64,7 +70,8 @@ export const resolveHarnessLogin = Effect.fn('core.sessions.harnessLogin')(funct
         signal: options.signal ? AbortSignal.any([options.signal, signal]) : signal,
         refresh: options.refresh,
       }),
-    catch: (cause) => harnessErrors.LOGIN_NOT_CHECKED({harness: adapter.id, ...causeFrom(cause)}),
+    catch: (cause) =>
+      catalogError(cause) ?? harnessErrors.LOGIN_NOT_CHECKED({harness: adapter.id, ...causeFrom(cause)}),
   })
 })
 export {historyOperations} from './_shared/history.js'
@@ -74,7 +81,8 @@ export const resolveDefaultModel = Effect.fn('core.sessions.defaultModel')(funct
   if (!adapter.defaultModel) return null
   return yield* Effect.tryPromise({
     try: adapter.defaultModel.bind(adapter),
-    catch: (cause) => harnessErrors.DEFAULT_MODEL_NOT_READ({harness: adapter.id, ...causeFrom(cause)}),
+    catch: (cause) =>
+      catalogError(cause) ?? harnessErrors.DEFAULT_MODEL_NOT_READ({harness: adapter.id, ...causeFrom(cause)}),
   })
 })
 
@@ -87,7 +95,6 @@ export const resolveHarnessCommands = Effect.fn('core.sessions.commands')(functi
   if (!commands) return []
   return yield* Effect.tryPromise({
     try: () => commands(context),
-    catch: (cause) =>
-      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.COMMAND_LIST_FAILED(causeFrom(cause)),
+    catch: (cause) => catalogError(cause) ?? engineErrors.COMMAND_LIST_FAILED(causeFrom(cause)),
   })
 })

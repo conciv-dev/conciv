@@ -1,7 +1,7 @@
 import {Effect, FileSystem} from 'effect'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {FetchHttpClient, HttpClient} from 'effect/http'
-import {engineErrors, causeFrom} from '@conciv/errors'
+import {engineErrors, catalogError, causeFrom} from '@conciv/errors'
 import {z} from 'zod'
 import {listEngines, prepareRegistry, retireEngine, acquireHomeDb, type EngineRow} from './registry/home-db.js'
 
@@ -19,7 +19,7 @@ export function checkEngines(home: string, options: CheckOptions) {
   return Effect.runPromise(probeEngines(home, options))
 }
 
-const failed = (cause: unknown) => engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))
+const failed = (cause: unknown) => catalogError(cause) ?? engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))
 
 export const probeEngines = Effect.fn('core.home.checkEngines')(
   function* (home: string, options: CheckOptions) {

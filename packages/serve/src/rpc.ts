@@ -9,8 +9,8 @@ import type {RequestLogger} from 'evlog'
 import {requestLogger, rpcEventsPlugin, type EvlogLoggerContext, type LogSettings} from '@internal/log/server'
 import {valid} from 'semver'
 import {z} from 'zod'
-import {causeFrom, serveErrors} from '@conciv/errors'
-import {Deferred, Effect, Exit, Scope} from 'effect'
+import {catalogError, causeFrom, serveErrors} from '@conciv/errors'
+import {Cause, Deferred, Effect, Exit, Scope} from 'effect'
 import {Log} from '@internal/log'
 import type {UnitRuntime} from '@internal/log/server'
 import {
@@ -95,16 +95,26 @@ function guardedStream(
   const close = Scope.close(scope, Exit.void)
   const release = Effect.tryPromise({
     try: async () => stream.return?.(),
-    catch: (cause) => serveErrors.STREAM_CLOSE_FAILED(causeFrom(cause)),
+    catch: (cause) => catalogError(cause) ?? serveErrors.STREAM_CLOSE_FAILED(causeFrom(cause)),
   }).pipe(Effect.catch((cause) => Log.error('An RPC event stream failed to close.', {cause})))
   runtime.runSyncInCurrentUnit(Scope.addFinalizer(scope, release))
   const read = Effect.tryPromise({
     try: async () => stream.next(),
-    catch: (cause) => (cause instanceof ORPCError ? cause : serveErrors.STREAM_READ_FAILED(causeFrom(cause))),
+    catch: (cause) =>
+      cause instanceof ORPCError ? cause : (catalogError(cause) ?? serveErrors.STREAM_READ_FAILED(causeFrom(cause))),
   }).pipe(Effect.raceFirst(Deferred.await(streams.refused)))
   return new AsyncIteratorClass(
-    () => (streams.unsent() > MAX_UNSENT_BYTES ? Promise.reject(slowConsumer()) : runtime.runInCurrentUnit(read)),
-    () => runtime.runInCurrentUnit(close),
+    async () => {
+      if (streams.unsent() > MAX_UNSENT_BYTES) throw slowConsumer()
+      const exit = await runtime.runUnitExit('rpc.stream', read)
+      if (Exit.isSuccess(exit)) return exit.value
+      if (Cause.hasInterruptsOnly(exit.cause)) return {done: true, value: undefined}
+      throw Cause.squash(exit.cause)
+    },
+    async () => {
+      const exit = await runtime.runUnitExit('rpc.close', close)
+      if (Exit.isFailure(exit) && !Cause.hasInterruptsOnly(exit.cause)) throw Cause.squash(exit.cause)
+    },
   )
 }
 
@@ -295,7 +305,9 @@ export function rpcWebsocketRoute(
           return
         }
         const reply = Deferred.makeUnsafe<boolean>()
-        const replied = runtime.runInCurrentUnit(Deferred.await(reply))
+        const replied = runtime
+          .runUnitExit('rpc.reply', Deferred.await(reply))
+          .then((exit) => Exit.isSuccess(exit) && exit.value)
         const answer = (ok: boolean) => {
           streams.replies.delete(reply)
           Deferred.doneUnsafe(reply, Effect.succeed(ok))

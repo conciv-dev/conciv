@@ -1,6 +1,6 @@
 import {Effect, type Scope} from 'effect'
-import {EvlogError} from 'evlog'
-import {causeFrom, harnessErrors} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
+import {catalogError, causeFrom, harnessErrors} from '@conciv/errors'
 import type {HarnessLoginStatus} from '@conciv/types/chat-types'
 import type {HarnessCommand, HarnessCommandsContext, HarnessModel} from '@conciv/types/harness-types'
 import type {TextAdapter} from '../adapters.js'
@@ -48,9 +48,7 @@ export function resolveChatConfig(adapter: HarnessAdapter, deps: HarnessChatDeps
   return Effect.tryPromise({
     try: () => adapter.chatConfig(deps),
     catch: (cause) =>
-      EvlogError.isEvlogError(cause) && cause.code
-        ? cause
-        : harnessErrors.CHAT_CONFIG_FAILED({harness: adapter.id, ...causeFrom(cause)}),
+      catalogError(cause) ?? harnessErrors.CHAT_CONFIG_FAILED({harness: adapter.id, ...causeFrom(cause)}),
   })
 }
 
@@ -60,7 +58,7 @@ export function prepareChatMessages(config: HarnessChatConfig, messages: ModelMe
   if (!prepare) return Effect.succeed(messages)
   return Effect.tryPromise({
     try: () => prepare.call(config, messages),
-    catch: (cause) => harnessErrors.MESSAGE_PREPARATION_FAILED(causeFrom(cause)),
+    catch: (cause) => catalogError(cause) ?? harnessErrors.MESSAGE_PREPARATION_FAILED(causeFrom(cause)),
   })
 }
 
@@ -73,7 +71,7 @@ type HarnessAdapterBase = {
   chatConfig: ((deps: HarnessChatDeps) => Promise<HarnessChatConfig>) & {configure?: ChatSetup}
 
   queries?: Partial<HarnessQueries>
-  models?: HarnessModels
+  models?: HarnessModels & {query?: HarnessQueries['models']}
   defaultModel?: () => Promise<string>
 
   tty?: {command(ctx: HarnessConnectContext): TtyCommand}
@@ -122,7 +120,9 @@ type HarnessQueries = {
 export function modelQueries(queries: Pick<HarnessQueries, 'models' | 'defaultModel'> & Partial<HarnessQueries>) {
   return {
     queries,
-    models: ({signal}: {signal?: AbortSignal} = {}) => Effect.runPromise(queries.models, {signal}),
+    models: Object.assign(({signal}: {signal?: AbortSignal} = {}) => Effect.runPromise(queries.models, {signal}), {
+      query: queries.models,
+    }),
     defaultModel: () => Effect.runPromise(queries.defaultModel),
   }
 }

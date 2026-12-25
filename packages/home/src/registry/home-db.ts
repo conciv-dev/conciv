@@ -8,7 +8,7 @@ import {migrateSync} from 'drizzle-orm/sqlite-core/async/session'
 import envPaths from 'env-paths'
 import {EvlogError} from 'evlog'
 import {z} from 'zod'
-import {homeErrors, causeFrom, engineErrors} from '@conciv/errors'
+import {homeErrors, catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import {homeMigrations} from './home-migrations.gen.js'
 import {openDatabase} from '../migration-lock.js'
 import {openMigratedDb} from './migrated-db.js'
@@ -43,7 +43,7 @@ const HOME_FILES = ['home.db', 'home.lock']
 const FILE_MODE = 0o600
 const FOLDER_MODE = 0o700
 
-const registryFailed = (cause: unknown) => engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))
+const registryFailed = (cause: unknown) => catalogError(cause) ?? engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))
 
 export const prepareRegistry = Effect.fn('core.home.prepare')(function* (home: string) {
   const fs = yield* FileSystem.FileSystem

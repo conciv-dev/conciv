@@ -19,7 +19,7 @@ import {imageBlocks, imagesIn, withoutImages} from '@conciv/types/chat-message-t
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 import {inSpan, type SpanAttributes, type Tracer} from './spans.js'
 import type {EngineRuntime} from '../engine/lib/logging.js'
-import {aiErrors, engineRuntimeErrors, causeFrom} from '@conciv/errors'
+import {aiErrors, engineRuntimeErrors, catalogError, causeFrom} from '@conciv/errors'
 import {Log} from '@internal/log'
 
 export type AskPermission = (threadId: string, ask: HarnessPermissionAsk) => Effect.Effect<HarnessPermissionVerdict>
@@ -110,7 +110,8 @@ const answer = Effect.fn('ToolServer.answer')(function* (
   request: Request,
 ) {
   if (request.method !== 'POST') return new Response(null, {status: 405})
-  const failed = (cause: unknown) => engineRuntimeErrors.TOOL_SERVER_REQUEST_FAILED(causeFrom(cause))
+  const failed = (cause: unknown) =>
+    catalogError(cause) ?? engineRuntimeErrors.TOOL_SERVER_REQUEST_FAILED(causeFrom(cause))
   const message = parsed(yield* Effect.tryPromise({try: () => request.text(), catch: failed}))
   if (message === undefined) return new Response('invalid JSON body', {status: 400})
   const core = coreFor(message)

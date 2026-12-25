@@ -1,7 +1,7 @@
 import {Effect, FileSystem} from 'effect'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {causeFrom, engineErrors} from '@conciv/errors'
-import {EvlogError} from 'evlog'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
 import type {HarnessHistory} from '@conciv/types/harness-types'
 
 type HistoryMethod = 'list' | 'meta' | 'messages' | 'tail' | 'withinProject' | 'transcriptRoot' | 'transcriptPath'
@@ -17,10 +17,7 @@ type HistoryInput = Pick<HistoryOperations<unknown, FileSystem.FileSystem>, 'lis
 type NativeHistory = HarnessHistory & {operations?: HistoryOperations}
 
 function readFailed(step: string) {
-  return (cause: unknown) =>
-    EvlogError.isEvlogError(cause) && cause.code
-      ? cause
-      : engineErrors.TRANSCRIPT_READ_FAILED({step, ...causeFrom(cause)})
+  return (cause: unknown) => catalogError(cause) ?? engineErrors.TRANSCRIPT_READ_FAILED({step, ...causeFrom(cause)})
 }
 
 export function defineHistory(input: HistoryInput): NativeHistory {
@@ -81,7 +78,7 @@ export function historyOperations(history: NativeHistory): HistoryOperations {
     list: (scope, page) =>
       Effect.tryPromise({
         try: () => history.list(scope, page),
-        catch: (cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause)),
+        catch: (cause) => catalogError(cause) ?? engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause)),
       }),
     meta: (cwd, id) =>
       Effect.tryPromise({try: () => history.meta(cwd, id), catch: readFailed('read native session metadata')}),
@@ -104,10 +101,7 @@ export function historyOperations(history: NativeHistory): HistoryOperations {
       withinProject
         ? Effect.tryPromise({
             try: () => withinProject.call(history, cwd, id),
-            catch: (cause) =>
-              EvlogError.isEvlogError(cause) && cause.code
-                ? cause
-                : engineErrors.TRANSCRIPT_PROJECT_FAILED(causeFrom(cause)),
+            catch: (cause) => catalogError(cause) ?? engineErrors.TRANSCRIPT_PROJECT_FAILED(causeFrom(cause)),
           })
         : Effect.succeed(true),
     transcriptPath: (cwd, id) =>

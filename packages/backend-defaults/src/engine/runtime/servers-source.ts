@@ -13,7 +13,7 @@ import {PluginHost} from '@conciv/backend-app-api'
 import {Context, Effect, Result, Latch, Layer, Ref, Schedule, Semaphore, Stream} from 'effect'
 import {differenceBy, isEqual, memoize, uniqBy} from 'es-toolkit'
 import {homeDbReads} from '../lib/home-db-watch.js'
-import {causeFrom, engineErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import {contextUnitRuntime, LogSettings, unit} from '@internal/log/server'
 
@@ -62,7 +62,7 @@ const reachHome = Effect.fn('core.servers.reachHome')(function* (home: string): 
 })
 
 const listedRows = Effect.fn('core.servers.rows')(function* (reach: HomeReach) {
-  const failed = (cause: unknown) => engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))
+  const failed = (cause: unknown) => catalogError(cause) ?? engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))
   if (!reach.ok) return yield* Effect.fail(failed(reach.error))
   const db = yield* acquireHomeDb(reach.home)
   return yield* Effect.try({try: () => listEngines(db), catch: failed})

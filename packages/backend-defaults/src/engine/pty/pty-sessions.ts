@@ -1,7 +1,7 @@
 import type {IPty} from '@lydell/node-pty'
 import {Effect, FileSystem, Schema, Result} from 'effect'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {causeFrom, engineErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {statics} from '@conciv/protocol/schema'
 import type {TtyCommand, TtyServerControl} from '@conciv/types/terminal-types'
@@ -97,7 +97,7 @@ function createFrameInjector(write: (chunk: string) => void): FrameInjector {
 }
 
 function failed(cause: unknown) {
-  return engineErrors.TERMINAL_CREATE_FAILED(causeFrom(cause))
+  return catalogError(cause) ?? engineErrors.TERMINAL_CREATE_FAILED(causeFrom(cause))
 }
 const ensureSpawnHelperExecutable = Effect.fn('core.pty.ensureExecutable')(function* () {
   if (process.platform !== 'darwin') return

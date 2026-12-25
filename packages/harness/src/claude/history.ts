@@ -20,7 +20,7 @@ import {whenMissing} from '../_shared/when-missing.js'
 import {foldJsonlFileEffect} from '../_shared/fold-jsonl-file.js'
 import {tailLines} from '../_shared/tail-lines.js'
 import {CONCIV_MCP_SERVER} from '../init/claude/names.js'
-import {causeFrom, engineErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import {sdk} from './sdk.js'
 
 const TextBlock = z.object({type: z.literal('text'), text: z.string()})
@@ -387,7 +387,7 @@ const listSessions = Effect.fn('core.history.listSessions')(function* (scope: Ha
   const {listSessions: listSdkSessions} = yield* sdk
   const listed = yield* Effect.tryPromise({
     try: () => listSdkSessions(projectCwd === null ? {} : {dir: projectCwd, includeWorktrees: false}),
-    catch: (cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause)),
+    catch: (cause) => catalogError(cause) ?? engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause)),
   })
   const metas = listed.flatMap((info) => metaOfInfo(info, projectCwd))
   const paged = pageAfter(metas, page, (meta) => ({updatedAt: meta.updatedAt, id: meta.id}))
@@ -419,7 +419,9 @@ export const sessionMeta = Effect.fn('core.history.sessionMeta')(function* (
   const {getSessionInfo} = yield* sdk
   const info = yield* Effect.tryPromise({
     try: () => getSessionInfo(sessionId, {dir: cwd}),
-    catch: (cause) => engineErrors.TRANSCRIPT_READ_FAILED({step: 'read Claude session metadata', ...causeFrom(cause)}),
+    catch: (cause) =>
+      catalogError(cause) ??
+      engineErrors.TRANSCRIPT_READ_FAILED({step: 'read Claude session metadata', ...causeFrom(cause)}),
   })
   return info === undefined ? null : (metaOfInfo(info, cwd).at(0) ?? null)
 })

@@ -30,14 +30,7 @@ export declare const resolveEntries: (input: Target) => Effect.Effect<{
   server: string | undefined;
   rpc: string | undefined;
   experimental: string | undefined;
-}, import("evlog").CatalogError<"plugin-host.TARGET_READ_FAILED", {
-  readonly status: 500;
-  readonly message: ({ target }: {
-    target: string;
-  }) => string;
-  readonly why: "The filesystem refused the read: a permission, a device or an I/O error, not a missing path.";
-  readonly fix: "Check the permissions and the device of the plugin path, then load it again.";
-}>, FileSystem.FileSystem>;
+}, import("evlog").EvlogError, FileSystem.FileSystem>;
 // #endregion
 
 // #region Other

@@ -56,7 +56,7 @@ import type {ChatTool} from '@conciv/types/chat-tool-types'
 import {askingToolProvisioner, type AskPermission} from './tool-bridge-server.js'
 import {executeOutcomes, withoutUnansweredOutsideCalls} from './execute-outcomes.js'
 import {codeModeTools, readSecretRefusal, stoppedWith, tracedDriver} from './code-mode.js'
-import {causeFrom, engineErrors, aiErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors, aiErrors} from '@conciv/errors'
 import type {CodeDriver} from './quickjs-thread.js'
 import {createDelivery, endsTheRun, readTerminalPhase, type ChatDelivery, type Turn} from './delivery.js'
 import {guardedAdapter} from './run-guard.js'
@@ -406,7 +406,7 @@ function buildDiscovery(tool: ChatTool | null): CodeDiscovery | null {
     run: (toolNames) =>
       Effect.tryPromise({
         try: async () => execute({toolNames}),
-        catch: (cause) => engineErrors.TOOL_LIST_FAILED(causeFrom(cause)),
+        catch: (cause) => catalogError(cause) ?? engineErrors.TOOL_LIST_FAILED(causeFrom(cause)),
       }),
   }
 }
@@ -690,7 +690,8 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
   const requestCancel = Effect.fn('ChatServer.requestCancel')(function* (runId: string) {
     return yield* Effect.tryPromise({
       try: () => requestRunCancel(stores.runs, runId),
-      catch: (cause) => engineErrors.RUN_STOP_FAILED({step: 'stop chat runs', ...causeFrom(cause)}),
+      catch: (cause) =>
+        catalogError(cause) ?? engineErrors.RUN_STOP_FAILED({step: 'stop chat runs', ...causeFrom(cause)}),
     })
   })
   const endRuns = Effect.fn('ChatServer.cancelRuns')(function* (threadId: string, runs: [string, LiveRun][]) {
@@ -1115,7 +1116,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     const stopping = filterLiveRuns(threadId).filter(([, entry]) => entry.controller.signal.aborted)
     yield* waitForRuns(stopping)
     const failed = (cause: unknown) =>
-      engineErrors.CHAT_HISTORY_FAILED({step: 'load chat history', ...causeFrom(cause)})
+      catalogError(cause) ?? engineErrors.CHAT_HISTORY_FAILED({step: 'load chat history', ...causeFrom(cause)})
     yield* savingShown(threadId, Effect.void)
     const thread = yield* Effect.tryPromise({
       try: async (signal) => {

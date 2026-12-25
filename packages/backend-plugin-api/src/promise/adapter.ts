@@ -22,7 +22,7 @@ import type {Info} from './tool.js'
 import type {BundlerHooks} from './bundler.js'
 import {Cause, Effect, Exit, FiberHandle, Option, Schema, Stream} from 'effect'
 import {EvlogError} from 'evlog'
-import {causeFrom, pluginHostErrors} from '@conciv/errors'
+import {catalogError, causeFrom, pluginHostErrors} from '@conciv/errors'
 import type {Scope} from 'effect'
 import {define} from '../effect/plugin.js'
 import type {ToolFailures, ToolHooks} from '../effect/tool.js'
@@ -172,7 +172,8 @@ const makeStreams = Effect.fn('Plugin.Event.makeStreams')(function* (plugin: str
       (close) =>
         Effect.tryPromise({
           try: close,
-          catch: (cause) => pluginHostErrors.SUBSCRIPTION_CLOSE_FAILED({plugin, ...causeFrom(cause)}),
+          catch: (cause) =>
+            catalogError(cause) ?? pluginHostErrors.SUBSCRIPTION_CLOSE_FAILED({plugin, ...causeFrom(cause)}),
         }).pipe(Effect.result),
       {concurrency: 'unbounded'},
     ).pipe(
@@ -352,6 +353,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
                             Effect.tryPromise({
                               try: () => context.progress(update),
                               catch: (cause) =>
+                                catalogError(cause) ??
                                 pluginHostErrors.TOOL_PROGRESS_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
                             }).pipe(
                               Effect.catch((error) => {
@@ -554,7 +556,8 @@ export function fromPromise(plugin: Plugin.Plugin) {
                   ...input,
                   run: Effect.tryPromise({
                     try: work,
-                    catch: (cause) => pluginHostErrors.JOB_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                    catch: (cause) =>
+                      catalogError(cause) ?? pluginHostErrors.JOB_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
                   }),
                   ...(cancel === undefined
                     ? {}
@@ -562,6 +565,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
                         cancel: Effect.tryPromise({
                           try: cancel,
                           catch: (cause) =>
+                            catalogError(cause) ??
                             pluginHostErrors.JOB_CANCEL_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
                         }),
                       }),
@@ -580,7 +584,9 @@ export function fromPromise(plugin: Plugin.Plugin) {
                   notice: (info) =>
                     Effect.tryPromise({
                       try: () => notice(info),
-                      catch: (cause) => pluginHostErrors.JOB_NOTICE_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                      catch: (cause) =>
+                        catalogError(cause) ??
+                        pluginHostErrors.JOB_NOTICE_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
                     }),
                 }),
               ),
@@ -591,7 +597,9 @@ export function fromPromise(plugin: Plugin.Plugin) {
                 host.session.hook(name, (event) =>
                   Effect.tryPromise({
                     try: async () => callback(event),
-                    catch: (cause) => pluginHostErrors.SESSION_HOOK_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                    catch: (cause) =>
+                      catalogError(cause) ??
+                      pluginHostErrors.SESSION_HOOK_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
                   }),
                 ),
               ),
@@ -625,13 +633,15 @@ export function fromPromise(plugin: Plugin.Plugin) {
         yield* Effect.acquireRelease(
           Effect.tryPromise({
             try: async () => plugin.setup(context2),
-            catch: (cause) => pluginHostErrors.SETUP_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+            catch: (cause) =>
+              catalogError(cause) ?? pluginHostErrors.SETUP_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
           }),
           (cleanup) =>
             typeof cleanup === 'function'
               ? Effect.tryPromise({
                   try: async () => cleanup(),
-                  catch: (cause) => pluginHostErrors.CLEANUP_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                  catch: (cause) =>
+                    catalogError(cause) ?? pluginHostErrors.CLEANUP_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
                 }).pipe(Effect.catch((cause) => Log.error('A plugin failed to clean up', {plugin: plugin.id, cause})))
               : Effect.void,
         )
@@ -697,7 +707,7 @@ const toolHook: {
     promiseInUnit(run).pipe(
       Effect.catch((cause) =>
         Log.error('A plugin failed after executing a tool.', {
-          cause: pluginHostErrors.TOOL_AFTER_FAILED(causeFrom(cause)),
+          cause: catalogError(cause) ?? pluginHostErrors.TOOL_AFTER_FAILED(causeFrom(cause)),
         }),
       ),
     ),

@@ -56,12 +56,7 @@ export declare function withHomeDb<T>(_: PreparedHome, _: (_: HomeDb) => T): T;
 // #region Variables
 export declare const acquireHomeDb: (home: string & z.$brand<"PreparedHome">) => Effect.Effect<import("drizzle-orm/node-sqlite").NodeSQLiteDatabase<import("drizzle-orm").EmptyRelations> & {
   $client: import("node:sqlite").DatabaseSync;
-}, import("evlog").CatalogError<"engine.HOME_REGISTRY_FAILED", {
-  readonly status: 500;
-  readonly message: 'the engine could not connect to the home registry';
-  readonly why: 'The local registry connection failed';
-  readonly fix: 'Check the home directory and registry database';
-}>, import("effect/Scope").Scope>;
+}, EvlogError, import("effect/Scope").Scope>;
 export declare const HUB_PROTOCOL: number;
 export declare const openExistingHome: (home: string) => Effect.Effect<(import("drizzle-orm/node-sqlite").NodeSQLiteDatabase<import("drizzle-orm").EmptyRelations> & {
   $client: import("node:sqlite").DatabaseSync;

@@ -2,6 +2,7 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import type {DrainContext, EvlogError} from 'evlog'
 import type {HomeDatabase} from '../core/database/home.js'
 import {randomUUID} from 'node:crypto'
+import {context, ROOT_CONTEXT} from '@opentelemetry/api'
 import {serveHono, type ServeFetch} from '@conciv/serve'
 import {probeEngines, HUB_PROTOCOL, registerEngine, retireEngine, type EngineRow} from '@conciv/home'
 import {type ConfigProvider, Deferred, Effect, Exit, FileSystem, type Layer, Schedule, Scope, Stream} from 'effect'
@@ -369,7 +370,7 @@ const listenForApp = Effect.fn('core.server.listenForApp')(function* (
     (request, fetchEnv) =>
       earlyRuntime
         .runInCurrentUnit(Deferred.await(ready), {signal: request.signal})
-        .then((made) => made.fetch(request, fetchEnv)),
+        .then((made) => context.with(ROOT_CONTEXT, () => made.fetch(request, fetchEnv))),
     {request: opts.port, file: paths.server},
   ).pipe(Effect.provide(NodeFileSystem.layer), Scope.provide(scope), Effect.withSpan('Engine.listen'))
   const restore = yield* writePersistedPort(paths.server, {port, token: agentToken}).pipe(

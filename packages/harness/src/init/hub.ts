@@ -1,7 +1,7 @@
 import {existsSync} from 'node:fs'
 import {Effect, FileSystem, Result, Deferred, Scope} from 'effect'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {causeFrom, engineErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
 import {isAbsolute, join} from 'node:path'
@@ -100,7 +100,7 @@ export function createHubConnections(home: string, run?: Run) {
       ? (argv, options) =>
           Effect.tryPromise({
             try: () => run(argv, options),
-            catch: (cause) => engineErrors.HUB_CONNECT_FAILED(causeFrom(cause)),
+            catch: (cause) => catalogError(cause) ?? engineErrors.HUB_CONNECT_FAILED(causeFrom(cause)),
           })
       : makeChildRun(),
   )
@@ -256,7 +256,7 @@ const underLease = Effect.fn('core.hub.underLease')(function* (
       lease.ok
         ? Effect.try({
             try: () => endHubOperation(db, operation),
-            catch: (cause) => engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause)),
+            catch: (cause) => catalogError(cause) ?? engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause)),
           }).pipe(Effect.catch((cause) => Log.error('The hub operation lease could not be released.', {key, cause})))
         : Effect.void,
   )
@@ -307,7 +307,8 @@ export function makeChildRun(env?: NodeJS.ProcessEnv): ChildRun {
     const [bin, ...args] = argv
     if (bin === undefined) return {ok: false, output: '', message: 'the harness gave no command to run'}
     const exited = yield* Deferred.make<void>()
-    const failed = (cause: unknown) => engineErrors.HUB_COMMAND_FAILED({bin, ...causeFrom(cause)})
+    const failed = (cause: unknown) =>
+      catalogError(cause) ?? engineErrors.HUB_COMMAND_FAILED({bin, ...causeFrom(cause)})
     return yield* Effect.callback<RunOutcome, EvlogError>((resume) => {
       const start = () =>
         execa(bin, args, {
@@ -344,7 +345,7 @@ export function makeChildRun(env?: NodeJS.ProcessEnv): ChildRun {
   })
 }
 
-const registryFailure = (cause: unknown) => engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))
+const registryFailure = (cause: unknown) => catalogError(cause) ?? engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))
 
 const readGeneration = Effect.fn('core.hub.readGeneration')(
   function* (home: PreparedHome) {

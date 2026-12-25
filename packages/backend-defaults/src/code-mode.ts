@@ -1,12 +1,12 @@
 import {Script} from 'node:vm'
 import {z} from 'zod'
-import {Cause, Effect, Option, Result, Schema} from 'effect'
+import {Cause, Effect, Exit, Option, Result, Schema} from 'effect'
 import type {UnitRuntime} from '@internal/log/server'
 import {partition} from 'es-toolkit'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {EvlogError} from 'evlog'
 import {approvalDenied, CodeFilesCapability, describeSchemas} from './ai.js'
-import {aiErrors, causeFrom} from '@conciv/errors'
+import {aiErrors, catalogError, causeFrom} from '@conciv/errors'
 import {cappedValue, failureText, safeStringify} from '@conciv/protocol'
 import {Agent, Permission, SessionSchema, Tool, ToolRuntime} from '@conciv/backend-app-api'
 import * as CodeMode from './codemode/codemode.js'
@@ -116,6 +116,8 @@ function refusal(name: string, cause: Cause.Cause<Tool.Error>): unknown {
   const failure = Cause.findErrorOption(cause)
   if (Option.isSome(failure) && Permission.isDeclined(failure.value.error)) return approvalDenied(name)
   if (Option.isSome(failure)) {
+    const known = catalogError(failure.value.error)
+    if (known) return known
     const {type, message} = toSessionError(failure.value)
     return aiErrors.TOOL_FAILED({message, internal: {type}})
   }
@@ -379,7 +381,7 @@ function visibleTool(capability: CodeCapability): CodeModeToolRuntime.VisibleToo
 
 type SandboxSearch = (input: unknown) => Promise<unknown>
 
-type SearchRunner = Pick<UnitRuntime<never>, 'runUnit'>
+type SearchRunner = Pick<UnitRuntime<never>, 'runUnit' | 'runUnitExit'>
 
 function sandboxIndex(capabilities: readonly CodeCapability[]) {
   const searchIndex = CodeModeToolRuntime.prepare(capabilities.map(visibleTool))
@@ -416,6 +418,12 @@ export type ChatToolSet = {
   directed: CodeCapability[]
 }
 
+function toolResult(name: string, exit: Exit.Exit<CapabilityResult, EvlogError>) {
+  if (Exit.isSuccess(exit)) return exit.value
+  if (Cause.hasInterruptsOnly(exit.cause)) throw aiErrors.TOOL_STOPPED({name})
+  throw Cause.squash(exit.cause)
+}
+
 function chatTool(capability: CodeCapability, request: ToolRequest, lazy: boolean, runner: SearchRunner): ChatTool {
   return defineTool({
     name: capability.name,
@@ -427,7 +435,7 @@ function chatTool(capability: CodeCapability, request: ToolRequest, lazy: boolea
     try {
       const toolCallId = context?.toolCallId
       const signal = context?.abortSignal
-      const {value, files, text} = await runner.runUnit(
+      const exit = await runner.runUnitExit(
         'tool.call',
         capability.execute(args, {
           ...request,
@@ -436,6 +444,7 @@ function chatTool(capability: CodeCapability, request: ToolRequest, lazy: boolea
         }),
         {signal},
       )
+      const {value, files, text} = toolResult(capability.name, exit)
       if (!lazy) return cappedValue(directValue(value, files, text))
       context?.getOptional?.(CodeFilesCapability)?.(files, text)
       return value

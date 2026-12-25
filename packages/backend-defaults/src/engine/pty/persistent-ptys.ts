@@ -1,6 +1,6 @@
 import {Effect} from 'effect'
 import type {EvlogError} from 'evlog'
-import {causeFrom, engineErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import {randomUUID} from 'node:crypto'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import type {ServerHarness as ServerConfig} from '@conciv/types/harness-types'
@@ -45,7 +45,7 @@ function describePty(session: TtySession, sessionId: SessionId): PersistentPtyIn
 
 export function createPersistentPtys(deps: PersistentPtyDeps) {
   const ttys = createTtySessions({env: deps.env, ids: deps.ids})
-  const failed = (cause: unknown) => engineErrors.TERMINAL_CREATE_FAILED(causeFrom(cause))
+  const failed = (cause: unknown) => catalogError(cause) ?? engineErrors.TERMINAL_CREATE_FAILED(causeFrom(cause))
   const live = Effect.fn('core.pty.live')(function* (
     sessionId: SessionId,
   ): Effect.fn.Return<TtySession | undefined, EvlogError> {

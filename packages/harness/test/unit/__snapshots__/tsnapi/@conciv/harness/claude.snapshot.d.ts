@@ -14,9 +14,11 @@ export declare function claude(_: ConfigProvider.ConfigProvider): {
     login: (refresh: boolean, scope?: import("effect/Scope").Scope, signal?: AbortSignal) => import("effect/Effect").Effect<import("@conciv/types/chat-types").HarnessLoginStatus, import("evlog").EvlogError>;
     commands: (context: import("@conciv/types/harness-types").HarnessCommandsContext) => import("effect/Effect").Effect<import("@conciv/types/harness-types").HarnessCommand[], import("evlog").EvlogError>;
   }>;
-  models: ({ signal }?: {
+  models: (({ signal }?: {
     signal?: AbortSignal;
-  }) => Promise<import("@conciv/types/harness-types").HarnessModel[]>;
+  }) => Promise<import("@conciv/types/harness-types").HarnessModel[]>) & {
+    query: import("effect/Effect").Effect<import("@conciv/types/harness-types").HarnessModel[], import("evlog").EvlogError, never>;
+  };
   defaultModel: () => Promise<string>;
   id: string;
   binName: string;

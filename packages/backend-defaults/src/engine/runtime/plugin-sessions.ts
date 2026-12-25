@@ -1,4 +1,4 @@
-import {resolveHarnessModels} from '@conciv/harness'
+import {resolveHarnessModelsEffect} from '@conciv/harness'
 import type {Context} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import {Effect, Layer} from 'effect'
@@ -94,7 +94,7 @@ function sessionInfo(chat: ChatContext, row: SessionRecord): SessionInfo {
 }
 
 function modelChoice(harness: HarnessAdapter, ref: ModelRef, signal: AbortSignal) {
-  return resolveHarnessModels(harness, {signal}).pipe(
+  return resolveHarnessModelsEffect(harness, {signal}).pipe(
     Effect.map((models): ModelChoice | null => {
       if (ref.providerId !== harness.id) return null
       const listed = models.find((candidate) => candidate.id === ref.id && candidate.disabled !== true)
@@ -234,13 +234,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
           yield* Effect.annotateCurrentSpan({sessionId: input.sessionId})
           const {chat} = started()
           yield* found(input.sessionId)
-          const harness = yield* chat
-            .harnessFor(input.sessionId)
-            .pipe(
-              Effect.mapError((cause) =>
-                sessionErrors.HARNESS_READ_FAILED({sessionId: input.sessionId, ...causeFrom(cause)}),
-              ),
-            )
+          const harness = yield* chat.harnessFor(input.sessionId)
           const choice = yield* modelChoice(harness, input.model, chat.signal)
           if (choice === null || !(yield* applyModelChoice(chat, input.sessionId, choice))) {
             return yield* Effect.fail(

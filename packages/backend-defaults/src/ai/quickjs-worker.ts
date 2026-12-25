@@ -1,5 +1,5 @@
 import {Context, Effect, Layer} from 'effect'
-import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import type {MessagePort} from 'node:worker_threads'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -44,7 +44,7 @@ function workerHost(port: MessagePort) {
       yield* Effect.acquireRelease(Effect.succeed(port), (channel) => Effect.sync(() => channel.close()))
       return yield* Effect.try({
         try: (): Host => createORPCClient(new RPCLink({port})),
-        catch: (cause) => engineRuntimeErrors.WORKER_HOST_FAILED(causeFrom(cause)),
+        catch: (cause) => catalogError(cause) ?? engineRuntimeErrors.WORKER_HOST_FAILED(causeFrom(cause)),
       })
     }),
   )
@@ -52,7 +52,8 @@ function workerHost(port: MessagePort) {
 
 const runTask = Effect.fn('CodeMode.runTask')(function* (task: QuickJSTask) {
   const host = yield* WorkerHost
-  const unavailable = (cause: unknown) => engineRuntimeErrors.WORKER_HOST_FAILED(causeFrom(cause))
+  const unavailable = (cause: unknown) =>
+    catalogError(cause) ?? engineRuntimeErrors.WORKER_HOST_FAILED(causeFrom(cause))
   yield* Effect.tryPromise({try: () => host.started(), catch: unavailable})
   const result = yield* execution(task, host).pipe(
     Effect.catch((error) => Effect.succeed(failedRun(error.cause ?? error))),
@@ -130,7 +131,7 @@ const execution = Effect.fn('CodeMode.executeIsolate')(function* (task: QuickJST
   )
   return yield* Effect.tryPromise({
     try: () => context.execute(`${TIMERS}\n${emptyArgumentDefaults(task.names)}\n${task.code}`),
-    catch: (cause) => engineRuntimeErrors.ISOLATE_EXECUTION_FAILED(causeFrom(cause)),
+    catch: (cause) => catalogError(cause) ?? engineRuntimeErrors.ISOLATE_EXECUTION_FAILED(causeFrom(cause)),
   })
 }, Effect.scoped)
 

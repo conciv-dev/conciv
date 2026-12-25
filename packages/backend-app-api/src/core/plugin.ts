@@ -16,7 +16,7 @@ import * as NodeChildProcessSpawner from '@effect/platform-node/NodeChildProcess
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 import {Hash} from '../util/hash.js'
-import {causeFrom, pluginHostErrors} from '@conciv/errors'
+import {catalogError, causeFrom, pluginHostErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
 import type {BundlerCode} from '@conciv/backend-plugin-api/effect/plugin'
 import {
@@ -436,6 +436,8 @@ function slotInfo(slot: Slot): Plugin.Info {
 
 function describeLoadFailure(error: Error) {
   if (!EvlogError.isEvlogError(error)) return `failed to load plugin: ${error.name}: ${error.message}`
+  if (pluginHostErrors.SETUP_FAILED.is(error) && error.cause instanceof Error)
+    return error.cause.stack ?? error.cause.toString()
   const failure = `failed to load plugin: ${error.code}: ${error.message}`
   return error.fix === undefined ? failure : `${failure} (${error.fix})`
 }
@@ -451,6 +453,8 @@ function runHook<Answer>(hook: BundlerHook, plugin: string, module: string, run:
   return Effect.suspend(run).pipe(
     Effect.catchCause((cause) => {
       const failure = Cause.squash(cause)
+      const known = catalogError(failure)
+      if (known) return Effect.fail(known)
       const reason = failure instanceof Error ? failure.message : String(failure)
       return Effect.fail(
         pluginHostErrors.BUNDLER_HOOK_FAILED({

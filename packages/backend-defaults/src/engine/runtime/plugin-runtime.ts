@@ -68,6 +68,7 @@ import {
   Schedule,
   Schema,
   Scope,
+  type Tracer,
   Queue,
   Stream,
 } from 'effect'
@@ -245,6 +246,7 @@ export function provideHarnessModels(harness: HarnessAdapter) {
 }
 
 export type PluginRuntimeInput = {
+  parent: Tracer.Span
   db: ConcivDb
   cwd: string
   home: string
@@ -403,7 +405,9 @@ export type PluginRuntime = {
 }
 
 export function makePluginRuntime(input: PluginRuntimeInput): PluginRuntime {
-  const managed = ManagedRuntime.make(pluginHostLayer(input).pipe(Layer.provideMerge(input.clock ?? Layer.empty)))
+  const managed = ManagedRuntime.make(
+    pluginHostLayer(input).pipe(Layer.provideMerge(input.clock ?? Layer.empty), Layer.withParentSpan(input.parent)),
+  )
   const supervised = Scope.forkUnsafe(managed.scope, 'sequential')
   const units = makeUnitRuntime(managed)
   const runtime: PluginHostRuntime = {

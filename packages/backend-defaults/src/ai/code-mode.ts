@@ -1,4 +1,4 @@
-import {Context, Effect, Layer} from 'effect'
+import {Cause, Context, Effect, Exit, Fiber, Layer} from 'effect'
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
 import {uniq} from 'es-toolkit'
@@ -208,7 +208,7 @@ function programEmit(context: ToolContext | undefined): ProgramEmit | null {
 function reporting(context: ToolContext | undefined, signal: AbortSignal, report: ProgramSink): ToolContext {
   const emit = context?.emitCustomEvent
   const emitCustomEvent: ToolExecutionContext['emitCustomEvent'] = (name, value, options) => {
-    if (emit !== undefined && (!report(name, value) || deniedCall(name, value))) emit(name, value, options)
+    if (!report(name, value) || deniedCall(name, value)) emit?.(name, value, options)
   }
   return {...context, abortSignal: signal, emitCustomEvent}
 }
@@ -233,10 +233,16 @@ function asJob(
 ): ChatTool {
   const execute = tool.execute
   if (!execute || job === null) return tool
+  const stopped = () => ({
+    success: false,
+    error: {message: aiErrors.TOOL_STOPPED({name: tool.name}).message},
+    logs: [],
+  })
   return {
     ...tool,
-    execute: (args: unknown, context?: ToolContext) =>
-      runtime.runInCurrentUnit(
+    execute: async (args: unknown, context?: ToolContext) => {
+      const exit = await runtime.runUnitExit(
+        'codemode.run',
         job.run({
           sessionID: job.sessionID,
           caller: {origin: 'chat', client: null, clientSession: null, browserTabId: job.browserTabId},
@@ -245,16 +251,16 @@ function asJob(
           run: (signal, report) => runProgram(args, reporting(context, signal, report)),
           outcome: executeOutcome,
           handedOff: (id) => ({success: true, result: handedOffReply(id), logs: []}),
-          stopped: () => ({
-            success: false,
-            error: {message: aiErrors.TOOL_STOPPED({name: tool.name}).message},
-            logs: [],
-          }),
+          stopped,
           named,
           emit: programEmit(context),
         }),
         {signal: context?.abortSignal},
-      ),
+      )
+      if (Exit.isSuccess(exit)) return exit.value
+      if (Cause.hasInterruptsOnly(exit.cause)) return stopped()
+      throw Cause.squash(exit.cause)
+    },
   }
 }
 
@@ -514,7 +520,18 @@ export function codeModeTools({
     })
     if (!execute) return yield* Effect.fail(aiErrors.CODE_MODE_UNAVAILABLE())
     const input = yield* Effect.try({try: () => ProgramInputSchema.parse(args), catch: failed})
-    const output = yield* Effect.tryPromise({try: async () => execute(input, {...context, abortSignal}), catch: failed})
+    const execution = yield* Effect.tryPromise({
+      try: async () => execute(input, {...context, abortSignal}),
+      catch: failed,
+    }).pipe(Effect.forkScoped({startImmediately: true}))
+    const output = yield* Fiber.join(execution).pipe(
+      Effect.onInterrupt(() =>
+        Effect.sync(() => ended.abort()).pipe(
+          Effect.andThen(Fiber.await(execution)),
+          Effect.timeoutOption('2 seconds'),
+        ),
+      ),
+    )
     const result = yield* Effect.try({try: () => ExecuteResultSchema.parse(output), catch: failed})
     const notes = uniq(run.flatMap((parts) => parts.text)).map((content): ChatContentPart => ({type: 'text', content}))
     const files = [...notes, ...run.flatMap((parts) => parts.files)]

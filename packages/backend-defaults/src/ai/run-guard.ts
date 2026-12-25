@@ -1,6 +1,6 @@
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {Cause, Effect, Stream} from 'effect'
-import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import {aborted} from '../engine/lib/aborted.js'
 import {EventType} from '@tanstack/ai'
 import type {TextAdapter} from '@conciv/harness/adapters'
@@ -44,16 +44,14 @@ function advanced(watch: Watch, chunk: ChatEvent, guard: RunGuard): Watch {
   return armed('silent', guard.firstOutputMs, guard.onSilence)
 }
 
-const closeAdapter = Effect.fn('ChatServer.closeAdapter')(function* (
-  iterator: AsyncIterator<ChatEvent>,
-  guard: RunGuard,
-) {
+const closeAdapter = Effect.fnUntraced(function* (iterator: AsyncIterator<ChatEvent>, guard: RunGuard) {
   const close = iterator.return?.bind(iterator)
   if (!close) return
   yield* Effect.tryPromise({
     try: () => close(),
-    catch: (cause) => engineRuntimeErrors.ADAPTER_CLOSE_FAILED(causeFrom(cause)),
+    catch: (cause) => catalogError(cause) ?? engineRuntimeErrors.ADAPTER_CLOSE_FAILED(causeFrom(cause)),
   }).pipe(
+    Effect.withSpan('ChatServer.closeAdapter'),
     Effect.timeoutOrElse({
       duration: guard.closeMs,
       orElse: () => Log.warn('[ai] the adapter stream did not close in time', {closeMs: guard.closeMs}),
@@ -63,7 +61,10 @@ const closeAdapter = Effect.fn('ChatServer.closeAdapter')(function* (
 })
 
 function guarded(start: () => AsyncIterable<ChatEvent>, guard: RunGuard): AsyncIterable<ChatEvent> {
-  const failed = (cause: unknown) => engineRuntimeErrors.ADAPTER_STREAM_FAILED(causeFrom(cause))
+  const failed = (cause: unknown) =>
+    cause instanceof Error && 'code' in cause && typeof cause.code === 'string' && cause.code
+      ? cause
+      : engineRuntimeErrors.ADAPTER_STREAM_FAILED(causeFrom(cause))
   const stream = Stream.unwrap(
     Effect.gen(function* () {
       if (guard.ended.aborted) {

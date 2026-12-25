@@ -14,9 +14,11 @@ export declare function codex(_: ConfigProvider.ConfigProvider, _: CodexLog): {
     login: (refresh: boolean, scope?: import("effect/Scope").Scope, signal?: AbortSignal) => Effect.Effect<HarnessLoginStatus, EvlogError>;
     commands: (context: import("@conciv/types/harness-types").HarnessCommandsContext) => Effect.Effect<import("@conciv/types/harness-types").HarnessCommand[], EvlogError>;
   }>;
-  models: ({ signal }?: {
+  models: (({ signal }?: {
     signal?: AbortSignal;
-  }) => Promise<import("@conciv/types/harness-types").HarnessModel[]>;
+  }) => Promise<import("@conciv/types/harness-types").HarnessModel[]>) & {
+    query: Effect.Effect<import("@conciv/types/harness-types").HarnessModel[], EvlogError, never>;
+  };
   defaultModel: () => Promise<string>;
   id: string;
   binName: string;

@@ -10,11 +10,14 @@ export type HarnessRegistry = {
 
 // #region Functions
 export declare function harnessRegistry(_: ConfigProvider.ConfigProvider, _: Log): HarnessRegistry;
+export declare function resolveHarnessModels(_: HarnessAdapter, { signal }: {
+  signal: AbortSignal;
+}): Promise<import("@conciv/types/harness-types").HarnessModel[]>;
 // #endregion
 
 // #region Variables
-export declare const resolveDefaultModel: (adapter: HarnessAdapter) => Effect.Effect<string | null, EvlogError, never>;
-export declare const resolveHarnessCommands: (adapter: HarnessAdapter, context: HarnessCommandsContext) => Effect.Effect<import("@conciv/types/harness-types").HarnessCommand[], EvlogError, never>;
+export declare const resolveDefaultModel: (adapter: HarnessAdapter) => Effect.Effect<string | null, import("evlog").EvlogError, never>;
+export declare const resolveHarnessCommands: (adapter: HarnessAdapter, context: HarnessCommandsContext) => Effect.Effect<import("@conciv/types/harness-types").HarnessCommand[], import("evlog").EvlogError, never>;
 export declare const resolveHarnessLogin: (adapter: HarnessAdapter, options: {
   signal?: AbortSignal;
   refresh: boolean;
@@ -23,10 +26,10 @@ export declare const resolveHarnessLogin: (adapter: HarnessAdapter, options: {
 } | {
   loggedIn: false;
   message: string;
-}, EvlogError, never>;
-export declare const resolveHarnessModels: (adapter: HarnessAdapter, args_1?: {
+}, import("evlog").EvlogError, never>;
+export declare const resolveHarnessModelsEffect: (adapter: HarnessAdapter, args_1?: {
   signal?: AbortSignal;
-} | undefined) => Effect.Effect<import("@conciv/types/harness-types").HarnessModel[], EvlogError, never>;
+} | undefined) => Effect.Effect<import("@conciv/types/harness-types").HarnessModel[], import("evlog").EvlogError, never>;
 // #endregion
 
 // #region Other

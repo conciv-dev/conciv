@@ -12,7 +12,7 @@ import {context, type Context} from '@opentelemetry/api'
 import type {ExecutionResult, IsolateConfig, IsolateContext, IsolateDriver} from '@tanstack/ai-code-mode'
 import type {QuickJSTask} from './quickjs-worker.js'
 import type {EngineRuntime} from '../engine/lib/logging.js'
-import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 
 const HARD_STOP_GRACE_MS = 1000
@@ -168,7 +168,7 @@ const run = Effect.fn('CodeMode.workerTask')(function* (
   const timeout = config.timeout ?? limits.timeout
   const began = new AbortController()
   const ended = new AbortController()
-  const failed = (cause: unknown) => engineRuntimeErrors.WORKER_TASK_FAILED(causeFrom(cause))
+  const failed = (cause: unknown) => catalogError(cause) ?? engineRuntimeErrors.WORKER_TASK_FAILED(causeFrom(cause))
   const {port1, port2} = yield* Effect.acquireRelease(
     Effect.try({try: () => new MessageChannel(), catch: failed}),
     (ports) =>

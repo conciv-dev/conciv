@@ -1,6 +1,6 @@
 import {historyOperations} from '@conciv/harness'
 import {aborted} from '../lib/aborted.js'
-import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {MessageChannel, Worker} from 'node:worker_threads'
@@ -360,7 +360,7 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
             {id: formatDocumentId(harnessKind, nativeId), title},
             {signal: AbortSignal.any([running.stopped.signal, signal])},
           ),
-        catch: (cause) => engineErrors.SESSION_RENAME_FAILED(causeFrom(cause)),
+        catch: (cause) => catalogError(cause) ?? engineErrors.SESSION_RENAME_FAILED(causeFrom(cause)),
       })
     }),
     cover(cwd) {
@@ -376,7 +376,7 @@ function indexOptions(running: Running, signal: AbortSignal) {
 }
 
 function indexFailed(step: string) {
-  return (cause: unknown) => engineRuntimeErrors.SEARCH_INDEX_FAILED({step, ...causeFrom(cause)})
+  return (cause: unknown) => catalogError(cause) ?? engineRuntimeErrors.SEARCH_INDEX_FAILED({step, ...causeFrom(cause)})
 }
 
 function startIndex(exited: () => void, runtime: EngineRuntime): Running {
@@ -461,8 +461,10 @@ const rowTitles = Effect.fn('core.sessions.rowTitles')(function* (db: ConcivDb, 
       ),
     )
     .pipe(
-      Effect.mapError((cause) =>
-        engineErrors.SESSION_READ_FAILED({step: 'read indexed session titles', ...causeFrom(cause)}),
+      Effect.mapError(
+        (cause) =>
+          catalogError(cause) ??
+          engineErrors.SESSION_READ_FAILED({step: 'read indexed session titles', ...causeFrom(cause)}),
       ),
     )
   return new Map(rows.flatMap((row) => (row.title === null ? [] : [[row.nativeId, row.title]])))

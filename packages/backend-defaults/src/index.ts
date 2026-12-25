@@ -296,9 +296,7 @@ export const createChatPlane = Effect.fn('Engine.createChatPlane')(function* (
       )
       .pipe(Effect.mapError((cause) => engineErrors.COMPACTION_FAILED(causeFrom(cause))))
     if (!marked) return yield* Effect.fail(deletedSessionError(sessionId))
-    yield* server
-      .drive({threadId: sessionId, runId: RunId.create(deps.ids), kind: 'compact', browserTabId: null}, [])
-      .pipe(Effect.mapError((cause) => engineErrors.COMPACTION_FAILED(causeFrom(cause))))
+    yield* server.drive({threadId: sessionId, runId: RunId.create(deps.ids), kind: 'compact', browserTabId: null}, [])
   }, Effect.uninterruptible)
 
   const buildCodeRunner = Effect.fn('ChatPlane.codeRunner')(function* (

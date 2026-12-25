@@ -1,3 +1,4 @@
+import type {EvlogError} from 'evlog'
 import {statSync} from 'node:fs'
 import {Effect, FileSystem} from 'effect'
 import {Log} from '@internal/log'
@@ -6,10 +7,16 @@ import path from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {constants, Script} from 'node:vm'
 import {z} from 'zod'
-import {causeFrom, pluginHostErrors} from '@conciv/errors'
+import {catalogError, causeFrom, pluginHostErrors} from '@conciv/errors'
 
-export const importModule = Effect.fn('PluginModule.importModule')(function* (specifier: string) {
-  const failed = (cause: unknown) => pluginHostErrors.ENTRYPOINT_UNLOADABLE({entry: specifier, ...causeFrom(cause)})
+export const importModule = Effect.fn('PluginModule.importModule')(function* (
+  specifier: string,
+  onFailure?: (cause: unknown) => EvlogError,
+) {
+  const failed = (cause: unknown) =>
+    catalogError(cause) ??
+    onFailure?.(cause) ??
+    pluginHostErrors.ENTRYPOINT_UNLOADABLE({entry: specifier, ...causeFrom(cause)})
   const imported: unknown = yield* Effect.tryPromise({
     try: async () =>
       new Script(`import(${JSON.stringify(specifier)})`, {
@@ -34,7 +41,8 @@ function moduleExports(imported: unknown) {
 
 export const resolveModule = Effect.fn('PluginModule.resolveModule')(function* (specifier: string, directory: string) {
   if (path.isAbsolute(specifier)) return yield* resolveFile(specifier)
-  const failed = (cause: unknown) => pluginHostErrors.TARGET_READ_FAILED({target: specifier, ...causeFrom(cause)})
+  const failed = (cause: unknown) =>
+    catalogError(cause) ?? pluginHostErrors.TARGET_READ_FAILED({target: specifier, ...causeFrom(cause)})
   return yield* Effect.acquireUseRelease(
     Effect.try({
       try: () =>

@@ -155,9 +155,7 @@ const load = Effect.fn('PluginModule.load')(function* (
         .stat(operation.target)
         .pipe(Effect.mapError((error) => diskFailure(operation.target, error.reason.cause ?? error)))).type === 'File'
         ? {server: pathToFileURL(operation.target).href}
-        : yield* Host.resolveEntries(target).pipe(
-            Effect.mapError((error) => diskFailure(operation.target, error.cause ?? error)),
-          )
+        : yield* Host.resolveEntries(target)
     const entrypoint = entrypoints.server
     const found = entrypoint || entrypoints.experimental
     if (!found && !local && options?.install === false) return {pending: true as const}
@@ -169,9 +167,7 @@ const load = Effect.fn('PluginModule.load')(function* (
       ? yield* loadServer(operation.target, entrypoint, local ? sources : undefined, installed?.revision)
       : undefined
     const plugin = server?.plugin ?? {
-      id: yield* Host.packageId(target).pipe(
-        Effect.mapError((error) => diskFailure(operation.target, error.cause ?? error)),
-      ),
+      id: yield* Host.packageId(target),
       effect: () => Effect.void,
     }
     return {entrypoints, server, plugin}

@@ -7,7 +7,7 @@ import {LogsQueryInput} from '@conciv/protocol'
 import {parseInput} from '../util/parse-input.js'
 import {upgradeWebSocket, type ServeFetch} from '@conciv/serve'
 import {HTTPException} from 'hono/http-exception'
-import {type HarnessAdapter, resolveHarnessModels} from '@conciv/harness'
+import {type HarnessAdapter, resolveHarnessModelsEffect} from '@conciv/harness'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {idleFailedEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
 import {RPC_WS_PATH} from '@conciv/types/rpc-types'
@@ -71,6 +71,7 @@ import {
   Layer,
   Option,
   Scope,
+  type Tracer as EffectTracer,
   Stream,
 } from 'effect'
 import {Bus, Database, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
@@ -109,7 +110,7 @@ import {RPC_PREFIX, rpcFetchMiddleware, rpcWebsocketRoute} from '@conciv/serve/r
 import {GROUP_EXIT_TIMEOUT_MS} from '@conciv/harness/local-sandbox'
 import {inSpan, scopedIsolateDriver, type Tracer} from '../ai.js'
 
-import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors, engineRuntimeErrors, harnessErrors} from '@conciv/errors'
 import {
   connectToken,
   engineMcpUrl,
@@ -165,7 +166,11 @@ export function withSavedModels(
   signal: AbortSignal,
   runtime: EngineRuntime,
 ) {
-  return runtime.runInCurrentUnit(savedModels(adapter, stateDir, signal, runtime))
+  return runtime.runInCurrentUnit(
+    savedModels(adapter, stateDir, signal, runtime).pipe(
+      Effect.map(({harness, settled}) => ({harness, settled: () => runtime.runInCurrentUnit(settled())})),
+    ),
+  )
 }
 
 const savedModels = Effect.fn('core.sessions.withSavedModels')(function* (
@@ -181,7 +186,7 @@ const savedModels = Effect.fn('core.sessions.withSavedModels')(function* (
     (_key: string) =>
       Effect.gen(function* () {
         if (signal.aborted) return yield* Effect.fail(engineRuntimeErrors.ENGINE_STOPPED())
-        const listed = yield* resolveHarnessModels(adapter, {signal})
+        const listed = yield* resolveHarnessModelsEffect(adapter, {signal})
         if (signal.aborted) return yield* Effect.fail(engineRuntimeErrors.ENGINE_STOPPED())
         saved = listed
         yield* writePrivateFile(path, JSON.stringify(listed)).pipe(
@@ -197,14 +202,21 @@ const savedModels = Effect.fn('core.sessions.withSavedModels')(function* (
     Effect.catch((cause) =>
       signal.aborted
         ? Effect.void
-        : Log.error('[core] the model list could not be refreshed', {harness: adapter.id, cause}),
+        : Log.error('[core] the model list could not be refreshed', {
+            harness: adapter.id,
+            code: cause.code,
+            cause: cause.code === harnessErrors.MODELS_NOT_LISTED.code ? (cause.cause ?? cause) : cause,
+          }),
     ),
   )
-  const lifetime = Scope.makeUnsafe()
+  const lifetime = yield* Scope.make()
+  const refreshing = yield* FiberSet.make<void>().pipe(Scope.provide(lifetime))
   const list = Effect.gen(function* () {
     if (saved === null) return yield* refresh
     const previous = saved
-    yield* Effect.forkIn(refreshLogged, lifetime)
+    if ((yield* FiberSet.size(refreshing)) === 0) {
+      yield* FiberSet.add(refreshing, runtime.forkUnit('harness.models-refresh', refreshLogged))
+    }
     return previous
   })
   const login = adapter.queries?.login
@@ -214,9 +226,13 @@ const savedModels = Effect.fn('core.sessions.withSavedModels')(function* (
     login: login ? (refreshLogin: boolean) => login(refreshLogin, lifetime) : undefined,
   }
   return {
-    harness: {...adapter, queries, models: () => runtime.runUnit('harness.models-refresh', list)},
+    harness: {...adapter, queries, models: Object.assign(() => runtime.runInCurrentUnit(list), {query: list})},
     settled: () =>
-      Scope.close(lifetime, Exit.void).pipe(Effect.andThen(Cache.getOption(cache, adapter.id)), Effect.ignore),
+      FiberSet.awaitEmpty(refreshing).pipe(
+        Effect.andThen(Cache.getOption(cache, adapter.id)),
+        Effect.ignore,
+        Effect.ensuring(Scope.close(lifetime, Exit.void)),
+      ),
   }
 })
 
@@ -776,9 +792,10 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
   const inspectable = yield* settings.inspectable
   const logSettings = Context.get(observability.context, LogSettings.Service)
   yield* logSettings.follow(settings.logs(opts.cfg.logs))
-  const startPlugins = (): PluginRuntime => {
+  const startPlugins = (parent: EffectTracer.Span): PluginRuntime => {
     assertUniqueCapabilityNames([['a conciv assist tool', concivSandboxToolNames()]])
     return makePluginRuntime({
+      parent,
       db,
       cwd: opts.cwd,
       home: appEnv.home,
@@ -799,10 +816,14 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
       inspectable,
     })
   }
-  const plugins = startPlugins()
-  yield* rollback(plugins.dispose)
+  const {plugins, pluginContext} = yield* Effect.useSpan('Engine.buildPluginHost', (parent) =>
+    Effect.gen(function* () {
+      const host = startPlugins(parent)
+      yield* rollback(host.dispose)
+      return {plugins: host, pluginContext: yield* host.runtime.contextEffect}
+    }),
+  )
   const pluginHost: PluginHost = plugins.runtime
-  const pluginContext = yield* pluginHost.contextEffect.pipe(Effect.withSpan('Engine.buildPluginHost'))
   yield* rollback(plugins.closePermissions.pipe(Effect.provide(pluginContext)))
   yield* rollback(plugins.closePlugins.pipe(Effect.provide(pluginContext)))
   yield* rollback(plugins.closeRpc.pipe(Effect.provide(pluginContext)))
@@ -870,7 +891,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
           name,
           description,
         })),
-      catch: (cause) => engineErrors.TOOL_LIST_FAILED(causeFrom(cause)),
+      catch: (cause) => catalogError(cause) ?? engineErrors.TOOL_LIST_FAILED(causeFrom(cause)),
     })
   })
   const sessionToolNames = (sessionId: SessionId) =>
@@ -998,7 +1019,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     )
     return yield* Effect.try({
       try: () => readOutsideRefusal(exit, client),
-      catch: (cause) => engineErrors.OUTSIDE_ADMISSION_FAILED(causeFrom(cause)),
+      catch: (cause) => catalogError(cause) ?? engineErrors.OUTSIDE_ADMISSION_FAILED(causeFrom(cause)),
     })
   })
   const searchScope = yield* Scope.fork(pluginHost.scope)
@@ -1230,14 +1251,18 @@ const ensureConfiguredRows = Effect.fn('Engine.ensureConfiguredRows')(function* 
   const {sessionId, harnessSessionId} = cfg
   if (harnessSessionId !== undefined) {
     yield* ensureAgentRow(rows, {harnessKind: rows.harnessKind, cwd: rows.cwd, nativeId: harnessSessionId}).pipe(
-      Effect.mapError((cause) =>
-        engineRuntimeErrors.HARNESS_SESSION_NOT_ENSURED({harnessSessionId, ...causeFrom(cause)}),
+      Effect.mapError(
+        (cause) =>
+          catalogError(cause) ??
+          engineRuntimeErrors.HARNESS_SESSION_NOT_ENSURED({harnessSessionId, ...causeFrom(cause)}),
       ),
     )
   }
   if (sessionId !== undefined) {
     yield* ensureRow(rows, sessionId).pipe(
-      Effect.mapError((cause) => engineRuntimeErrors.SESSION_NOT_ENSURED({sessionId, ...causeFrom(cause)})),
+      Effect.mapError(
+        (cause) => catalogError(cause) ?? engineRuntimeErrors.SESSION_NOT_ENSURED({sessionId, ...causeFrom(cause)}),
+      ),
     )
   }
 })

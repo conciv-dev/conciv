@@ -23,7 +23,12 @@ import type {
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
 import {rpcHeader} from '@conciv/types/rpc-types'
-import {resolveDefaultModel, resolveHarnessModels, resolveHarnessLogin, type HarnessAdapter} from '@conciv/harness'
+import {
+  resolveDefaultModel,
+  resolveHarnessModelsEffect,
+  resolveHarnessLogin,
+  type HarnessAdapter,
+} from '@conciv/harness'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {
   ensureRow,
@@ -209,7 +214,7 @@ function recoverWith<A>(harness: HarnessAdapter, fallback: A) {
 }
 
 function listMenuModels(harness: HarnessAdapter) {
-  return resolveHarnessModels(harness).pipe(
+  return resolveHarnessModelsEffect(harness).pipe(
     Effect.map((models) => ({models, modelsFailed: false})),
     Effect.catch(recoverWith(harness, {models: [], modelsFailed: true})),
   )
@@ -268,7 +273,7 @@ const checkSessionChoice = Effect.fn('core.sessions.checkChoice')(function* (
   chat: ChatContext,
   {choice, before, harness}: {choice: SessionChoice; before: SessionRecord | null; harness: HarnessAdapter},
 ): Effect.fn.Return<{effort: ReasoningEffort | null} | 'unknown' | 'unsupported', EvlogError> {
-  const models = yield* resolveHarnessModels(harness, {signal: chat.signal})
+  const models = yield* resolveHarnessModelsEffect(harness, {signal: chat.signal})
   if (choice.model !== undefined && !models.some((listed) => listed.id === choice.model && !listed.disabled))
     return 'unknown'
   const modelId = choice.model ?? before?.model ?? (yield* resolveDefaultModel(harness)) ?? models[0]?.id
@@ -434,7 +439,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
         if (yield* chat.plane.live(input.sessionId)) return yield* Effect.fail(engineErrors.SESSION_RUNNING())
         const model = input.model ?? null
         if (model !== null) {
-          const models = yield* resolveHarnessModels(target, {signal: chat.signal})
+          const models = yield* resolveHarnessModelsEffect(target, {signal: chat.signal})
           if (!models.some((listed) => listed.id === model && !listed.disabled))
             return yield* Effect.fail(
               engineErrors.UNKNOWN_MODEL({message: 'the target harness does not offer that model'}),

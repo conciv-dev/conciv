@@ -1,6 +1,6 @@
 import {Effect} from 'effect'
 import type {EvlogError} from 'evlog'
-import {aiErrors, declaredText, causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {aiErrors, declaredText, catalogError, causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import {Hono} from 'hono'
 import {z} from 'zod'
 import {defineTool} from '@conciv/types/chat-tool-types'
@@ -180,7 +180,7 @@ const UnavailableCallSchema = z.object({
 export const readMcpBody = (raw: Request) =>
   Effect.tryPromise({
     try: async (): Promise<unknown> => raw.clone().json(),
-    catch: (cause) => engineRuntimeErrors.MCP_REQUEST_FAILED(causeFrom(cause)),
+    catch: (cause) => catalogError(cause) ?? engineRuntimeErrors.MCP_REQUEST_FAILED(causeFrom(cause)),
   }).pipe(Effect.catch(() => Effect.succeed(null)))
 
 const unavailableCall = Effect.fn('core.mcp.unavailableCall')(function* (
@@ -232,7 +232,7 @@ const handleMcp = Effect.fn('core.mcp.request')(function* (deps: McpVars['mcp'],
   })
   return yield* Effect.tryPromise({
     try: async () => server.handle(raw),
-    catch: (cause) => engineRuntimeErrors.MCP_REQUEST_FAILED(causeFrom(cause)),
+    catch: (cause) => catalogError(cause) ?? engineRuntimeErrors.MCP_REQUEST_FAILED(causeFrom(cause)),
   })
 })
 
