@@ -26,6 +26,10 @@
       "types": "./dist/engine-builtins.d.ts",
       "import": "./dist/engine-builtins.js"
     },
+    "./prelude": {
+      "types": "./dist/prelude.d.ts",
+      "import": "./dist/prelude.js"
+    },
     "./builtins": {
       "types": "./dist/builtins.d.ts",
       "import": "./dist/builtins.js"
@@ -38,7 +42,8 @@
   },
   "scripts": {
     "build:css": "node scripts/build-css.ts",
-    "build": "pnpm run build:css && tsdown",
+    "build:prelude": "node scripts/build-prelude.ts",
+    "build": "pnpm run build:css && pnpm run build:prelude && tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },

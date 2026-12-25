@@ -3,16 +3,19 @@ import {existsSync} from 'node:fs'
 import {readFile} from 'node:fs/promises'
 import {join, resolve} from 'node:path'
 import getPort from 'get-port'
+import {log} from 'evlog'
 import {z} from 'zod'
 import {ConcivConfigSchema, type ConcivConfig} from '@conciv/types/config-types'
 import {readHostLogs, startHostLog} from './host-log.js'
 import {concivStateDir} from '@conciv/home/state-dir'
+import {writeGeneratedFile} from './generated.js'
+import {pluginPreludes} from './plugin-prelude.js'
+import {WIDGET_PRELUDE_SPECIFIER, emptyPluginPreludePath} from './widget-module.js'
 import type * as Boot from './boot.js'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
 
 export const CONCIV_DEFAULT_PORT = 24170
 
-export const WIDGET_START_SPECIFIER = '@conciv/widget-start'
 const WIDGET_PORT_KEY = 'NEXT_PUBLIC_CONCIV_PORT'
 
 const WIDGET_LOG_REDACT_KEY = 'NEXT_PUBLIC_CONCIV_LOG_REDACT'
@@ -91,6 +94,35 @@ function loadedEnginePort(): number | undefined {
   return readConcivOptions(loaded).port
 }
 
+function preludeModuleTarget(root: string, port: number, preludes: readonly string[]): string {
+  if (preludes.length === 0) return emptyPluginPreludePath()
+  const written = writeGeneratedFile({
+    root,
+    name: `widget-prelude.${String(port)}.gen.js`,
+    source: [`export function runConcivPluginPreludes() {`, ...preludes, `}`, ''].join('\n'),
+  })
+  if (written.error === undefined) return written.path
+  log.error({
+    message: 'could not write the plugin prelude, so the page runs no plugin code before the host framework',
+    action: 'unplugin',
+    path: written.path,
+    error: written.error,
+  })
+  return emptyPluginPreludePath()
+}
+
+function withPreludeAlias(userWebpack: WebpackHook | undefined, target: string): WebpackHook {
+  return (config, context) => {
+    const resolveConfig = config.resolve ?? {}
+    config.resolve = {...resolveConfig, alias: {...resolveConfig.alias, [WIDGET_PRELUDE_SPECIFIER]: target}}
+    return userWebpack ? userWebpack(config, context) : config
+  }
+}
+
+function turbopackWithPrelude(base: TurbopackConfig | undefined, target: string): TurbopackConfig {
+  return {...base, resolveAlias: {...base?.resolveAlias, [WIDGET_PRELUDE_SPECIFIER]: target}}
+}
+
 export async function withConciv<T extends object>(
   nextConfig: T = {} as T,
   options: ConcivConfig = {},
@@ -99,7 +131,14 @@ export async function withConciv<T extends object>(
   const baseEnv = base.env ?? {}
   const baseExternals = base.serverExternalPackages ?? []
   const serverExternalPackages = [...new Set([...baseExternals, ...ENGINE_EXTERNALS])]
-  if (options.enabled === false) return {...nextConfig, env: baseEnv, serverExternalPackages}
+  if (options.enabled === false)
+    return {
+      ...nextConfig,
+      env: baseEnv,
+      serverExternalPackages,
+      turbopack: turbopackWithPrelude(base.turbopack, emptyPluginPreludePath()),
+      webpack: withPreludeAlias(base.webpack, emptyPluginPreludePath()),
+    }
   const port = loadedEnginePort() ?? (await chooseEnginePort(options.port, options.stateRoot ?? process.cwd()))
   const resolved: ConcivConfig = {...options, port}
   const widgetOff = options.widget === false
@@ -118,10 +157,15 @@ export async function withConciv<T extends object>(
   for (const [key, value] of Object.entries(concivEnv)) {
     if (process.env[key] === undefined) process.env[key] = value
   }
+  const preludeTarget = preludeModuleTarget(
+    options.stateRoot ?? process.cwd(),
+    port,
+    widgetOff ? [] : await pluginPreludes(options, process.cwd()),
+  )
   const userWebpack = base.webpack
   const webpack: WebpackHook = (config, context) => {
     const resolveConfig = config.resolve ?? {}
-    const alias: Record<string, string | false> = {...resolveConfig.alias}
+    const alias: Record<string, string | false> = {...resolveConfig.alias, [WIDGET_PRELUDE_SPECIFIER]: preludeTarget}
     if (context.nextRuntime === 'edge') for (const entry of EDGE_REGISTER_ENTRIES) alias[entry] = false
     resolveConfig.alias = alias
     config.resolve = resolveConfig
@@ -132,7 +176,7 @@ export async function withConciv<T extends object>(
     ...nextConfig,
     env: {...userEnv, ...concivEnv},
     serverExternalPackages,
-    turbopack: {...base.turbopack},
+    turbopack: turbopackWithPrelude(base.turbopack, preludeTarget),
     webpack,
   }
 }

@@ -74,9 +74,33 @@ export type Services =
   | ChildProcessSpawner.ChildProcessSpawner
   | LogSettings.Interface
 
+export type Enforce = 'pre' | 'post'
+
 export interface Plugin<R = Scope.Scope, E extends Error = never> {
   readonly id: string
-  readonly effect: (context: Context) => Effect.Effect<void, E, R>
+  /**
+   * @remarks Where this plugin's `prelude` goes among the others: every `pre`, then those without, then every
+   * `post`, ties broken by the order the app's config lists the plugins in.
+   */
+  readonly enforce?: Enforce
+  /**
+   * Produces the code that must run before the host framework. It runs in Node, in the bundler, at config time, and
+   * returns text; it is not the page code and is never turned into it. conciv concatenates what every plugin returns
+   * into the first script the page runs, before the widget is imported.
+   *
+   * The text has to stand on its own: an `import` statement fails the build, and `import()` takes a relative path, an
+   * absolute path or a url, never a bare package name. On Vite that is the page's own limit, since the served script is
+   * a classic one; on webpack, rspack and Next the text lands in a module that could resolve more, and conciv holds it
+   * to the same rule so that one producer's text runs on every bundler. Keep it small — it is synchronous work before
+   * first paint — and reach anything larger with `import()` once it has installed what had to come first.
+   *
+   * @example
+   * ```ts
+   * export default Plugin.define({id: 'hook', enforce: 'pre', prelude: () => readFileSync(hookFile, 'utf8')})
+   * ```
+   */
+  readonly prelude?: () => string
+  readonly effect?: (context: Context) => Effect.Effect<void, E, R>
 }
 
 export function define<R = Scope.Scope, E extends Error = never>(plugin: Plugin<R, E>) {

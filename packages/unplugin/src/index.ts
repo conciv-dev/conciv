@@ -3,35 +3,21 @@ import {createUnplugin, type UnpluginInstance, type UnpluginOptions} from 'unplu
 import type {Engine} from '@conciv/backend'
 import type {ConcivConfig, EffectiveLogs} from '@conciv/types/config-types'
 import {makeEngineBooter, type Builtins} from './core/boot.js'
-import {CONCIV_DEFAULT_PORT, WIDGET_START_SPECIFIER, chooseEnginePort} from './core/nextjs.js'
+import {CONCIV_DEFAULT_PORT, chooseEnginePort} from './core/nextjs.js'
 import {makeViteHook} from './core/vite.js'
 import {isScriptModule, makePluginBundlerHooks} from './core/plugin-bundlers.js'
-import {existsSync, mkdirSync, writeFileSync} from 'node:fs'
-import {join} from 'node:path'
-import {concivStateDir} from '@conciv/home/state-dir'
+import {writeGeneratedFile} from './core/generated.js'
+import {pluginPreludes} from './core/plugin-prelude.js'
 import {isEnginePort} from './core/widget-start.js'
-import {widgetStarterPath} from './core/widget-module.js'
+import {WIDGET_START_SPECIFIER, widgetStarterPath} from './core/widget-module.js'
 import {startHostLog} from './core/host-log.js'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
 
-const STATE_GITIGNORE = ['*', '!.gitignore', '!settings/', '!settings/**', ''].join('\n')
-
-function createStateDirNow(stateDir: string): void {
-  mkdirSync(stateDir, {recursive: true})
-  const ignoreFile = join(stateDir, '.gitignore')
-  if (existsSync(ignoreFile)) return
-  try {
-    writeFileSync(ignoreFile, STATE_GITIGNORE, {flag: 'wx'})
-  } catch (error) {
-    log.error({message: 'could not write the state folder ignore file', action: 'unplugin', path: ignoreFile, error})
-  }
-}
-
 function writeWidgetClient(
   root: string,
-  client: {askedPort: number; port: number; logs: EffectiveLogs},
+  client: {askedPort: number; port: number; logs: EffectiveLogs; preludes: readonly string[]},
 ): string | undefined {
-  const {askedPort, port, logs} = client
+  const {askedPort, port, logs, preludes} = client
   if (!isEnginePort(port)) {
     log.error({
       message: 'the engine port must be an integer from 1 to 65535, so the page gets no widget',
@@ -40,26 +26,24 @@ function writeWidgetClient(
     })
     return undefined
   }
-  const stateDir = concivStateDir(root)
-  const path = join(stateDir, `widget-client.${String(askedPort)}.gen.js`)
-  const source = [
-    `import {startConcivWidget} from '${WIDGET_START_SPECIFIER}'`,
-    `startConcivWidget(${String(port)}, ${JSON.stringify(logs.redact)})`,
-    '',
-  ].join('\n')
-  try {
-    createStateDirNow(stateDir)
-    writeFileSync(path, source, 'utf8')
-  } catch (error) {
-    log.error({
-      message: 'could not write the widget client, so the page gets no widget',
-      action: 'unplugin',
-      path,
-      error,
-    })
-    return undefined
-  }
-  return path
+  const written = writeGeneratedFile({
+    root,
+    name: `widget-client.${String(askedPort)}.gen.js`,
+    source: [
+      `import {startConcivWidget} from '${WIDGET_START_SPECIFIER}'`,
+      ...preludes,
+      `startConcivWidget(${String(port)}, ${JSON.stringify(logs.redact)})`,
+      '',
+    ].join('\n'),
+  })
+  if (written.error === undefined) return written.path
+  log.error({
+    message: 'could not write the widget client, so the page gets no widget',
+    action: 'unplugin',
+    path: written.path,
+    error: written.error,
+  })
+  return undefined
 }
 
 export type {Builtins} from './core/boot.js'
@@ -142,12 +126,13 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
       const client =
         options.widget === false
           ? undefined
-          : writeWidgetClient(compiler.context, {askedPort, port: askedPort, logs: hostLog.current()})
+          : writeWidgetClient(compiler.context, {askedPort, port: askedPort, logs: hostLog.current(), preludes: []})
       compiler.hooks.watchRun.tapPromise('conciv', async () => {
+        const preludes = client === undefined ? [] : await pluginPreludes(options, compiler.context)
         await startEngine((port) => {
           if (
             client === undefined ||
-            writeWidgetClient(compiler.context, {askedPort, port, logs: hostLog.current()}) !== undefined
+            writeWidgetClient(compiler.context, {askedPort, port, logs: hostLog.current(), preludes}) !== undefined
           )
             return
           throw unpluginErrors.WIDGET_CLIENT_NOT_REWRITTEN({port})

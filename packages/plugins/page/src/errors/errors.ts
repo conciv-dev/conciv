@@ -76,10 +76,6 @@ export const pageErrors = /* @__PURE__ */ defineErrorCatalog('page', {
     why: 'The page may have completed the capture, but no server-local file is confirmed.',
     fix: 'Check free space and write access on the server, then take the capture again.',
   },
-  REACT_HOOK_UNAVAILABLE: {
-    message: 'The react devtools hook is unavailable',
-    why: 'Another devtools hook took the slot first, or the page runs no React.',
-  },
   SESSION_NOT_ROUTED: {
     message: 'Page.symbolicate needs a routed session',
     fix: 'Open a chat session first, then try again.',

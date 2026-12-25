@@ -4,9 +4,10 @@ import {PageConnection} from './connection.js'
 import {addPictures, makeGrabStore} from './grabs.js'
 import {PageTools} from './tools.js'
 import {makeSymbolicator} from './symbolicate.js'
+import {pagePrelude} from './prelude.js'
 
 export default Plugin.define({
-  id: 'conciv.page',
+  ...pagePrelude,
   effect: (ctx) =>
     Effect.gen(function* () {
       const symbolicator = yield* makeSymbolicator({root: ctx.location.directory})

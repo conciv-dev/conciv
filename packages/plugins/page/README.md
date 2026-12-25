@@ -143,8 +143,11 @@ the descriptor), so a click that renames its button still reads `Clicked  button
   `new-password` is read as `MASKED_VALUE` (`snapshot.ts:isSensitiveField`, `capture.ts` for captured attributes).
 - Selectors match in the document first, then in the page's open shadow roots, never in the widget's own
   (`snapshot.ts:selectDeep`).
-- The React bridge is installed once, before the renderer registers (`react.ts:installReactBridge`); the react-grab adapter is created once and
-  reused (`grab.ts:getReactGrabAdapter`).
+- The React devtools hook is installed by the plugin's prelude, before the host framework runs: the engine definition's
+  `prelude` (`prelude.ts:pagePrelude`) returns bippy's `install-hook-only` bundle, read from its built output at build
+  time into `src/.generated/react-hook.ts` (`scripts/build-prelude.ts`), and `@conciv/unplugin` concatenates it into the
+  page's first script. The browser part reads the hook that text installed (`react.ts:getRDTHook`); the react-grab
+  adapter is created once and reused (`grab.ts:getReactGrabAdapter`).
 - The package never imports `@conciv/backend-defaults`: the engine reaches the plugin only through the plugin API.
 - A grab snapshot is drawn in an iframe with an empty `sandbox` and the CSP `default-src 'none'; img-src data:;
   style-src 'unsafe-inline' data:; font-src data:`, and only CSS values matching `/^[\w\s%.,()/#-]+$/` are

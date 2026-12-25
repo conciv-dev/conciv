@@ -22,7 +22,6 @@ import type {RefAdder} from './snapshot.js'
 import type {RawFrame, Owner, LocateResult, SourceLoc} from '@conciv/frontend-plugin-api/page'
 import type {TreeNode, HookNode, InspectResult, TreeResult} from './page-introspect-types.js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
-import {causeFrom, pageErrors} from './errors/errors.js'
 import {isElement} from './elements.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- bippy fibers are untyped internals
@@ -32,14 +31,6 @@ type Renderer = {
   overrideProps?: (fiber: Fiber, path: (string | number)[], value: unknown) => void
   overrideHookState?: (fiber: Fiber, id: number, path: (string | number)[], value: unknown) => void
   overrideContext?: (fiber: Fiber, contextType: unknown, path: (string | number)[], value: unknown) => void
-}
-
-export function installReactBridge(): void {
-  try {
-    instrument({})
-  } catch (error) {
-    throw pageErrors.REACT_HOOK_UNAVAILABLE(causeFrom(error))
-  }
 }
 
 function getRenderer(): Renderer | null {

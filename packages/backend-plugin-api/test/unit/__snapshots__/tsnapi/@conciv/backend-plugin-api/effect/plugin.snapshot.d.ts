@@ -42,11 +42,14 @@ export interface Context {
 }
 export interface Plugin<R = Scope.Scope, E extends Error = never> {
   readonly id: string;
-  readonly effect: (_: Context) => Effect.Effect<void, E, R>;
+  readonly enforce?: Enforce;
+  readonly prelude?: () => string;
+  readonly effect?: (_: Context) => Effect.Effect<void, E, R>;
 }
 // #endregion
 
 // #region Types
+export type Enforce = 'pre' | 'post';
 export type Services = Scope.Scope | FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | log_settings_d_exports.Interface;
 // #endregion
 

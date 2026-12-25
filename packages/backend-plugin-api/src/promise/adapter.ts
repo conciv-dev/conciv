@@ -24,7 +24,7 @@ import {Cause, Effect, Exit, FiberHandle, Option, Schema, Stream} from 'effect'
 import {EvlogError} from 'evlog'
 import {pluginHostErrors} from '@conciv/errors'
 import type {Scope} from 'effect'
-import {define} from '../effect/plugin.js'
+import {define, type Context as EffectContext} from '../effect/plugin.js'
 import type {ToolFailures, ToolHooks} from '../effect/tool.js'
 import {AssertInput} from '../permission.js'
 import {adaptIntegration, LocationQuery} from './integration-adapter.js'
@@ -42,7 +42,7 @@ import {
 type HostRegistration = {readonly dispose: Effect.Effect<void>}
 type Registration = {readonly dispose: () => Promise<void>}
 type PromiseContext = Plugin.Context
-type HostRpc = Parameters<Parameters<typeof define>[0]['effect']>[0]['rpc']
+type HostRpc = EffectContext['rpc']
 type PluginUnits = UnitRuntime<Scope.Scope | LogSettings.Interface>
 type StreamAdapter = <A, E>(stream: Stream.Stream<A, E>, options?: {readonly signal?: AbortSignal}) => AsyncIterable<A>
 
@@ -299,8 +299,12 @@ function hostRpcError(context: HostRpcCallContext, error: unknown) {
 }
 
 export function fromPromise(plugin: Plugin.Plugin) {
+  const setup = plugin.setup
+  if (setup === undefined) return define({id: plugin.id, enforce: plugin.enforce, prelude: plugin.prelude})
   return define({
     id: plugin.id,
+    enforce: plugin.enforce,
+    prelude: plugin.prelude,
     effect: (host) =>
       Effect.gen(function* () {
         const encodeEvent = Schema.encodeUnknownEffect(ServerEvent)
@@ -550,7 +554,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
         }
 
         yield* Effect.acquireRelease(
-          Effect.promise(() => Promise.resolve(plugin.setup(context2))),
+          Effect.promise(() => Promise.resolve(setup(context2))),
           (cleanup) => (typeof cleanup === 'function' ? Effect.promise(() => Promise.resolve(cleanup())) : Effect.void),
         )
       }),

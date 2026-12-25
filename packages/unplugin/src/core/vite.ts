@@ -21,6 +21,7 @@ import {
   makePreludeBundleReader,
   resolveWidgetModule,
 } from './widget-module.js'
+import {pluginPreludes} from './plugin-prelude.js'
 import {makeOpenInEditor} from './open-editor.js'
 import {makeViteBridge} from '../vite-bridge.js'
 import {createShutdownTracker, install as installShutdownDeadline, type ShutdownTracker} from './shutdown-deadline.js'
@@ -559,6 +560,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
         embedEntry: builtins.embedEntry ?? '@conciv/app',
         logRedact: logs.redact,
         preludeBundle,
+        pluginPreludes: await pluginPreludes(options, projectRoot),
       })
     },
     transform: {
