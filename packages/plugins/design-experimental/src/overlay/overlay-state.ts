@@ -1,6 +1,6 @@
 import {createStore, type SetStoreFunction} from 'solid-js/store'
 import type {LiveRects, PaintedBy} from './live-page.js'
-import type {OverlayLayer, Scene, Standing} from './overlay-rpc.js'
+import type {OverlayLayer, OverlayStanding, Scene} from './overlay-rpc.js'
 
 export type LayerFlags = Readonly<Record<OverlayLayer, boolean>>
 
@@ -12,10 +12,10 @@ export type SceneHeld =
   | {readonly status: 'ready'; readonly scene: Scene}
   | {readonly status: 'failed'; readonly reason: string}
 
-export type StandingHeld =
+export type OverlayStandingHeld =
   | {readonly status: 'idle'}
   | {readonly status: 'checking'}
-  | {readonly status: 'read'; readonly standing: Standing}
+  | {readonly status: 'read'; readonly standing: OverlayStanding}
   | {readonly status: 'failed'; readonly reason: string}
 
 export type Viewport = {readonly w: number; readonly h: number}
@@ -27,7 +27,7 @@ export type OverlayState = {
   readonly layers: LayerFlags
   readonly revision: string | null
   readonly scene: SceneHeld
-  readonly standing: StandingHeld
+  readonly standing: OverlayStandingHeld
   readonly rects: LiveRects
   readonly painted: ReadonlyMap<string, PaintedBy> | null
   readonly hovered: string | null

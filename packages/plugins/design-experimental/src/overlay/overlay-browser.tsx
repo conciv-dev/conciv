@@ -9,7 +9,7 @@ import {DesignOverlayPanel, type PanelDeps} from './overlay-panel.js'
 import {createSceneReader} from './overlay-load.js'
 import {paintedNodes} from './overlay-painted-machine.js'
 import type {OverlayLayer, Scene} from './overlay-rpc.js'
-import {createOverlayState, type OverlayHeld, type StandingHeld} from './overlay-state.js'
+import {createOverlayState, type OverlayHeld, type OverlayStandingHeld} from './overlay-state.js'
 
 const OVERLAY_PANEL = 'design-overlay'
 
@@ -21,13 +21,13 @@ const STALE: readonly string[] = ['moved', 'superseded']
 
 const READ_FROM_THE_PAGE: OverlayLayer = 'cssom'
 
-const readTone = (standing: StandingHeld): DrawTone => {
+const readTone = (standing: OverlayStandingHeld): DrawTone => {
   if (standing.status !== 'read') return 'unchecked'
   if (STALE.includes(standing.standing.stands)) return 'stale'
   return standing.standing.stands === 'unmoved' ? 'live' : 'unchecked'
 }
 
-const readBanner = (standing: StandingHeld): string | null => {
+const readBanner = (standing: OverlayStandingHeld): string | null => {
   if (standing.status === 'checking') return 'reading whether this page still matches the pairing these boxes came from'
   if (standing.status === 'failed') return standing.reason
   if (standing.status !== 'read') return null

@@ -8,10 +8,10 @@ import {
   readPairedNode,
   type OverlayLayer,
   type OverlayRevision,
+  type OverlayStanding,
   type Scene,
-  type Standing,
 } from './overlay-rpc.js'
-import {EVERY_LAYER, setLayer, type OverlayHeld, type StandingHeld} from './overlay-state.js'
+import {EVERY_LAYER, setLayer, type OverlayHeld, type OverlayStandingHeld} from './overlay-state.js'
 import {LAYER_LABEL, LAYER_TONES} from './overlay-tones.js'
 import {fellBackSaid} from './overlay-unvoted.js'
 
@@ -65,7 +65,8 @@ const STANDING_TITLE: Readonly<Record<string, string>> = {
 const UNMOVED_SAID =
   'every key, fingerprint and content the pairing was settled against is still on this page where it was read, so these boxes describe the page this pairing names'
 
-const standingSaid = (standing: Standing): string => (standing.stands === 'unmoved' ? UNMOVED_SAID : standing.reason)
+const standingSaid = (standing: OverlayStanding): string =>
+  standing.stands === 'unmoved' ? UNMOVED_SAID : standing.reason
 
 const SCALE_DIGITS = 2
 
@@ -111,7 +112,7 @@ function Said(props: {readonly said: readonly string[]; readonly tone: string}):
 const UNREAD_STATES =
   'design nodes whose own statements the design door could not answer, so each is drawn rather than collapsed'
 
-const checkedSaid = (standing: Standing): string | null =>
+const checkedSaid = (standing: OverlayStanding): string | null =>
   'at' in standing
     ? `read against this page laid out at ${String(standing.at)}px, whatever width this window is at`
     : null
@@ -124,7 +125,7 @@ const whenRevision = (revision: OverlayRevision): string => {
   return `#${revision.revision} · ${String(revision.pairsMatched)} matched · ${scored}`
 }
 
-function Standing(props: {readonly ui: Ui; readonly standing: StandingHeld}): JSX.Element {
+function Standing(props: {readonly ui: Ui; readonly standing: OverlayStandingHeld}): JSX.Element {
   return (
     <>
       <Show when={props.standing.status === 'checking'}>
