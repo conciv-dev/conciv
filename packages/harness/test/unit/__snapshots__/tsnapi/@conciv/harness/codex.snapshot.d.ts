@@ -6,12 +6,12 @@ export declare function codex(_: ConfigProvider.ConfigProvider, _: CodexLog): {
   queries: Pick<{
     models: Effect.Effect<import("@conciv/types/harness-types").HarnessModel[], EvlogError>;
     defaultModel: Effect.Effect<string, EvlogError>;
-    login: (refresh: boolean, scope?: import("effect/Scope").Scope) => Effect.Effect<HarnessLoginStatus, EvlogError>;
+    login: (refresh: boolean, scope?: import("effect/Scope").Scope, signal?: AbortSignal) => Effect.Effect<HarnessLoginStatus, EvlogError>;
     commands: (context: import("@conciv/types/harness-types").HarnessCommandsContext) => Effect.Effect<import("@conciv/types/harness-types").HarnessCommand[], EvlogError>;
   }, "defaultModel" | "models"> & Partial<{
     models: Effect.Effect<import("@conciv/types/harness-types").HarnessModel[], EvlogError>;
     defaultModel: Effect.Effect<string, EvlogError>;
-    login: (refresh: boolean, scope?: import("effect/Scope").Scope) => Effect.Effect<HarnessLoginStatus, EvlogError>;
+    login: (refresh: boolean, scope?: import("effect/Scope").Scope, signal?: AbortSignal) => Effect.Effect<HarnessLoginStatus, EvlogError>;
     commands: (context: import("@conciv/types/harness-types").HarnessCommandsContext) => Effect.Effect<import("@conciv/types/harness-types").HarnessCommand[], EvlogError>;
   }>;
   models: ({ signal }?: {

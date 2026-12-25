@@ -31,8 +31,8 @@ function readProbeEnv(provider: ConfigProvider.ConfigProvider): ClaudeProbeEnv {
 }
 
 export function claude(provider: ConfigProvider.ConfigProvider) {
-  const queries = claudeQueries(() => readProbeEnv(provider))
   const configDir = claudeConfigDir({home: homedir(), override: readOptionalConfig(provider, 'CLAUDE_CONFIG_DIR')})
+  const queries = claudeQueries(configDir, () => readProbeEnv(provider))
   return defineHarness({
     id: 'claude',
     binName: 'claude',

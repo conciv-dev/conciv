@@ -1,9 +1,10 @@
-import {Deferred, Effect, Queue, Stream, type Scope} from 'effect'
+import {Context, Deferred, Effect, Layer, Queue, Scope, Stream} from 'effect'
 import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
 import type {
   AccountInfo,
   ModelInfo,
+  Query,
   SDKControlInitializeResponse,
   SDKUserMessage,
   SlashCommand,
@@ -11,6 +12,7 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk'
 import type {HarnessLoginStatus} from '@conciv/types/chat-types'
 import type {HarnessCommand, HarnessCommandsContext, HarnessModel} from '@conciv/types/harness-types'
+import {interruptedBy} from '../_shared/contract.js'
 import {onPath} from '../_shared/on-path.js'
 import {CLAUDE_BIN, mcpServerConfig} from './args.js'
 import {claudePluginDir} from './plugin-dir.js'
@@ -33,14 +35,18 @@ const PROBE_START_TIMEOUT_MS = 30_000
 
 export type ClaudeProbeEnv = Record<string, string | undefined>
 
-const probe = Effect.fn('core.harness.claudeProbe')(function* (options: Options & {env: ClaudeProbeEnv}) {
+type ProbeOptions = Options & {env: ClaudeProbeEnv}
+
+const ProbeSession = Context.Service<Query>('@conciv/ClaudeProbeSession')
+
+const openProbe = Effect.fn('core.harness.openClaudeProbe')(function* (options: ProbeOptions) {
   if (!(yield* onPath(options.env.PATH ?? '', CLAUDE_BIN, options.cwd ?? process.cwd())))
     return yield* Effect.fail(harnessErrors.CLAUDE_NOT_INSTALLED())
   const {query} = yield* sdk
-  const input = yield* Queue.unbounded<SDKUserMessage>()
+  const input = yield* Effect.acquireRelease(Queue.unbounded<SDKUserMessage>(), Queue.shutdown)
   const prompt = yield* Stream.toAsyncIterableEffect(Stream.fromQueue(input))
   const abortController = new AbortController()
-  const session = yield* Effect.acquireRelease(
+  return yield* Effect.acquireRelease(
     Effect.try({
       try: () => query({prompt, options: {...options, pathToClaudeCodeExecutable: CLAUDE_BIN, abortController}}),
       catch: probeFailed,
@@ -48,18 +54,24 @@ const probe = Effect.fn('core.harness.claudeProbe')(function* (options: Options 
     (handle) =>
       Effect.try({
         try: () => {
-          Queue.shutdownUnsafe(input)
           abortController.abort()
           handle.close()
         },
         catch: probeFailed,
       }).pipe(Effect.catch((cause) => Log.error('Closing the Claude probe failed', {cause}))),
   )
-  return yield* Effect.tryPromise({try: () => session.initializationResult(), catch: probeFailed}).pipe(
+})
+
+const probe = Effect.fn('core.harness.claudeProbe')(function* (options: ProbeOptions) {
+  const session = Layer.effect(ProbeSession, openProbe(options))
+  return yield* ProbeSession.use((handle) =>
+    Effect.tryPromise({try: () => handle.initializationResult(), catch: probeFailed}),
+  ).pipe(
+    Effect.provide(session),
     Effect.timeout(PROBE_START_TIMEOUT_MS),
     Effect.catchTag('TimeoutError', (cause) => Effect.fail(probeFailed(cause))),
   )
-}, Effect.scoped)
+})
 
 const CURRENT_GROUP = 'Claude'
 
@@ -102,60 +114,84 @@ function readLogin(init: SDKControlInitializeResponse): HarnessLoginStatus {
   return isLoggedIn(init.account) ? {loggedIn: true} : {loggedIn: false, message: NOT_LOGGED_IN}
 }
 
-export function claudeQueries(environment: () => ClaudeProbeEnv) {
+type ProbeState = {
+  configDir: string
+  held?: SDKControlInitializeResponse
+  pending?: Deferred.Deferred<SDKControlInitializeResponse, EvlogError>
+}
+
+const ClaudeProbe = Context.Reference<{current?: ProbeState}>('@conciv/ClaudeProbe', {
+  defaultValue: () => ({}),
+})
+
+export function claudeQueries(configDir: string, environment: () => ClaudeProbeEnv) {
   const commandsByCwd = new Map<string, HarnessCommand[]>()
-  let held: SDKControlInitializeResponse | undefined
-  let pending: Deferred.Deferred<SDKControlInitializeResponse, EvlogError> | undefined
-  const listed = Effect.suspend(() => {
-    if (pending) return Deferred.await(pending)
-    const gate = Deferred.makeUnsafe<SDKControlInitializeResponse, EvlogError>()
-    pending = gate
-    return probe({cwd: process.cwd(), env: environment()}).pipe(
-      Effect.filterOrFail(
-        (init) => toHarnessModels(init.models).length > 0,
-        () => harnessErrors.CLAUDE_NO_MODELS(),
-      ),
-      Effect.tap((init) =>
-        Effect.sync(() => {
-          held = init
-        }),
-      ),
-      Effect.onExit((exit) =>
-        Effect.sync(() => {
-          pending = undefined
-          Deferred.doneUnsafe(gate, exit)
-        }),
-      ),
-    )
+  const current = Effect.map(ClaudeProbe, (cache) => {
+    if (cache.current?.configDir !== configDir) cache.current = {configDir}
+    return cache.current
   })
+  const listed = (state: ProbeState, signal?: AbortSignal) =>
+    Effect.uninterruptibleMask((restore) => {
+      if (state.pending) return restore(Deferred.await(state.pending))
+      const gate = Deferred.makeUnsafe<SDKControlInitializeResponse, EvlogError>()
+      state.pending = gate
+      return restore(interruptedBy(probe({cwd: process.cwd(), env: environment()}), signal)).pipe(
+        Effect.filterOrFail(
+          (init) => toHarnessModels(init.models).length > 0,
+          () => harnessErrors.CLAUDE_NO_MODELS(),
+        ),
+        Effect.tap((init) =>
+          Effect.sync(() => {
+            state.held = init
+          }),
+        ),
+        Effect.onExit((exit) =>
+          Effect.sync(() => {
+            state.pending = undefined
+            Deferred.doneUnsafe(gate, exit)
+          }),
+        ),
+      )
+    })
   const models = Effect.gen(function* () {
-    const init = held && !pending ? held : yield* listed
+    const state = yield* current
+    const init = state.held && !state.pending ? state.held : yield* listed(state)
     return toHarnessModels(init.models)
   })
   const login = Effect.fn('core.harness.claudeLogin')(function* (
     refresh: boolean,
     owner?: Scope.Scope,
+    signal?: AbortSignal,
   ): Effect.fn.Return<HarnessLoginStatus, EvlogError> {
     if (!(yield* onPath(environment().PATH ?? '', CLAUDE_BIN, process.cwd())))
       return {loggedIn: false, message: harnessErrors.CLAUDE_NOT_INSTALLED.message}
-    if (!held) return readLogin(yield* listed)
-    const status = readLogin(held)
-    if ((refresh || !status.loggedIn) && !pending) {
-      const update = listed.pipe(Effect.catch((cause) => Log.error('Refreshing the Claude login failed', {cause})))
+    const state = yield* current
+    if (!state.held) return readLogin(yield* listed(state))
+    const status = readLogin(state.held)
+    if ((refresh || !status.loggedIn) && !state.pending) {
+      const update = listed(state, signal).pipe(
+        Effect.catch((cause) => Log.error('Refreshing the Claude login failed', {cause})),
+      )
       if (owner) yield* Effect.forkIn(update, owner, {startImmediately: true})
-      else yield* update
+      else {
+        const scope = yield* Scope.make()
+        yield* Effect.forkIn(update.pipe(Effect.onExit((exit) => Scope.close(scope, exit))), scope, {
+          startImmediately: true,
+        })
+      }
     }
     return status
   })
   const commands = Effect.fn('core.harness.claudeCommands')(function* (ctx: HarnessCommandsContext) {
     const cached = commandsByCwd.get(ctx.cwd)
     if (cached) return cached
-    const options: Options & {env: ClaudeProbeEnv} = {cwd: ctx.cwd, env: environment(), permissionMode: 'acceptEdits'}
+    const options: ProbeOptions = {cwd: ctx.cwd, env: environment(), permissionMode: 'acceptEdits'}
     if (ctx.mcpUrl) options.mcpServers = mcpServerConfig(ctx.mcpUrl, ctx.sessionId)
     const pluginDir = yield* claudePluginDir()
     if (pluginDir) options.plugins = [{type: 'local', path: pluginDir}]
     const init = yield* probe(options)
-    if (!held && !pending && toHarnessModels(init.models).length > 0) held = init
+    const state = yield* current
+    if (!state.held && !state.pending && toHarnessModels(init.models).length > 0) state.held = init
     const result = init.commands.map(toHarnessCommand)
     commandsByCwd.set(ctx.cwd, result)
     return result

@@ -101,10 +101,21 @@ export function defineHarness<T extends HarnessAdapter>(adapter: T): T {
   return adapter
 }
 
+export function interruptedBy<A, E>(query: Effect.Effect<A, E>, signal?: AbortSignal) {
+  if (!signal) return query
+  const aborted = Effect.callback<never>((resume) => {
+    const interrupt = () => resume(Effect.interrupt)
+    if (signal.aborted) return interrupt()
+    signal.addEventListener('abort', interrupt, {once: true})
+    return Effect.sync(() => signal.removeEventListener('abort', interrupt))
+  })
+  return Effect.raceFirst(query, aborted)
+}
+
 type HarnessQueries = {
   models: Effect.Effect<HarnessModel[], EvlogError>
   defaultModel: Effect.Effect<string, EvlogError>
-  login: (refresh: boolean, scope?: Scope.Scope) => Effect.Effect<HarnessLoginStatus, EvlogError>
+  login: (refresh: boolean, scope?: Scope.Scope, signal?: AbortSignal) => Effect.Effect<HarnessLoginStatus, EvlogError>
   commands: (context: HarnessCommandsContext) => Effect.Effect<HarnessCommand[], EvlogError>
 }
 
@@ -117,7 +128,7 @@ export function modelQueries(queries: Pick<HarnessQueries, 'models' | 'defaultMo
 }
 
 export function loginProbe(login: HarnessQueries['login']): HarnessLogin {
-  return ({signal, refresh}) => Effect.runPromise(login(refresh ?? false), {signal})
+  return ({signal, refresh}) => Effect.runPromise(login(refresh ?? false, undefined, signal), {signal})
 }
 
 export function commandList(commands: HarnessQueries['commands']): HarnessCommands {

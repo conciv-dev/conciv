@@ -5,7 +5,7 @@ import {causeFrom, harnessErrors, engineErrors} from '@conciv/errors'
 import {EvlogError, type Log} from 'evlog'
 import type {HarnessCommandsContext} from '@conciv/types/harness-types'
 import type {HarnessLoginStatus} from '@conciv/types/chat-types'
-import type {HarnessAdapter} from './_shared/contract.js'
+import {interruptedBy, type HarnessAdapter} from './_shared/contract.js'
 import {claude} from './claude.js'
 import {codex} from './codex.js'
 import {geminiCli} from './gemini-cli/gemini-cli.js'
@@ -53,7 +53,8 @@ export const resolveHarnessLogin = Effect.fn('core.sessions.harnessLogin')(funct
   adapter: HarnessAdapter,
   options: {signal?: AbortSignal; refresh: boolean},
 ) {
-  if (adapter.queries?.login) return yield* interruptedBy(adapter.queries.login(options.refresh), options.signal)
+  if (adapter.queries?.login)
+    return yield* interruptedBy(adapter.queries.login(options.refresh, undefined, options.signal), options.signal)
   const login = adapter.login
   const loggedIn: HarnessLoginStatus = {loggedIn: true}
   if (!login) return loggedIn
@@ -67,17 +68,6 @@ export const resolveHarnessLogin = Effect.fn('core.sessions.harnessLogin')(funct
   })
 })
 export {historyOperations} from './_shared/history.js'
-
-function interruptedBy<A, E>(query: Effect.Effect<A, E>, signal?: AbortSignal) {
-  if (!signal) return query
-  const aborted = Effect.callback<never>((resume) => {
-    const interrupt = () => resume(Effect.interrupt)
-    if (signal.aborted) return interrupt()
-    signal.addEventListener('abort', interrupt, {once: true})
-    return Effect.sync(() => signal.removeEventListener('abort', interrupt))
-  })
-  return Effect.raceFirst(query, aborted)
-}
 
 export const resolveDefaultModel = Effect.fn('core.sessions.defaultModel')(function* (adapter: HarnessAdapter) {
   if (adapter.queries?.defaultModel) return yield* adapter.queries.defaultModel
