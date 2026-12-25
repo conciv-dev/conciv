@@ -225,39 +225,54 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function asJob(tool: ChatTool, job: CodeModeJobBinding | null, runProgram: RunProgram): ChatTool {
+function asJob(
+  tool: ChatTool,
+  job: CodeModeJobBinding | null,
+  runProgram: RunProgram,
+  runtime: EngineRuntime,
+): ChatTool {
   const execute = tool.execute
   if (!execute || job === null) return tool
   return {
     ...tool,
     execute: (args: unknown, context?: ToolContext) =>
-      job.run({
-        sessionID: job.sessionID,
-        caller: {origin: 'chat', client: null, clientSession: null, browserTabId: job.browserTabId},
-        callId: readCallId(context),
-        signal: context?.abortSignal,
-        run: (signal, report) => runProgram(args, reporting(context, signal, report)),
-        outcome: executeOutcome,
-        handedOff: (id) => ({success: true, result: handedOffReply(id), logs: []}),
-        stopped: () => ({success: false, error: {message: aiErrors.TOOL_STOPPED({name: tool.name}).message}, logs: []}),
-        named,
-        emit: programEmit(context),
-      }),
+      runtime.runInCurrentUnit(
+        job.run({
+          sessionID: job.sessionID,
+          caller: {origin: 'chat', client: null, clientSession: null, browserTabId: job.browserTabId},
+          callId: readCallId(context),
+          signal: context?.abortSignal,
+          run: (signal, report) => runProgram(args, reporting(context, signal, report)),
+          outcome: executeOutcome,
+          handedOff: (id) => ({success: true, result: handedOffReply(id), logs: []}),
+          stopped: () => ({
+            success: false,
+            error: {message: aiErrors.TOOL_STOPPED({name: tool.name}).message},
+            logs: [],
+          }),
+          named,
+          emit: programEmit(context),
+        }),
+        {signal: context?.abortSignal},
+      ),
   }
 }
 
-function waitJobsTool(job: CodeModeJobBinding): ChatTool {
+function waitJobsTool(job: CodeModeJobBinding, runtime: EngineRuntime): ChatTool {
   return defineTool({
     name: WAIT_JOBS_TOOL_NAME,
     description: WAIT_JOBS_DESCRIPTION,
     inputSchema: WaitJobsInputSchema,
   }).server(async (input, context) =>
     waitedReply(
-      await job.wait(
-        job.sessionID,
-        input.jobs,
-        {origin: 'chat', client: null, clientSession: null, browserTabId: null},
-        programEmit(context),
+      await runtime.runInCurrentUnit(
+        job.wait(
+          job.sessionID,
+          input.jobs,
+          {origin: 'chat', client: null, clientSession: null, browserTabId: null},
+          programEmit(context),
+        ),
+        {signal: context?.abortSignal},
       ),
     ),
   )
@@ -510,10 +525,10 @@ export function codeModeTools({
     outputSchema: ExecuteResultSchema,
     execute: (args: unknown, context?: ToolContext) => driver.runtime.runInCurrentUnit(runProgram(args, context)),
   }
-  const execute = withResult(asJob(program, job, runProgram), shapeResult)
+  const execute = withResult(asJob(program, job, runProgram, driver.runtime), shapeResult)
   const discover =
     codeMode.discoveryTool === null ? null : {...codeMode.discoveryTool, description: DISCOVER_DESCRIPTION}
-  const wait = job === null ? [] : [withResult(waitJobsTool(job), shapeResult)]
+  const wait = job === null ? [] : [withResult(waitJobsTool(job, driver.runtime), shapeResult)]
   return {
     tools: [...(discover === null ? [execute] : [execute, discover]), ...wait],
     preface: SANDBOX_PREFACE,

@@ -2393,6 +2393,12 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
   };
 }>;
 export declare const engineRuntimeErrors: import("evlog").ErrorCatalog<"engine-runtime", {
+  readonly MCP_REQUEST_FAILED: {
+    readonly status: 500;
+    readonly message: "The engine could not process the MCP request";
+    readonly why: "The request body could not be read or the MCP server rejected the request";
+    readonly fix: "Check the request format and the MCP server diagnostics";
+  };
   readonly WIDGET_FILE_FAILED: {
     readonly status: 500;
     readonly message: "The engine could not read the widget asset";

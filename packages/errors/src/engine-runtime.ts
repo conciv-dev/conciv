@@ -1,6 +1,12 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const engineRuntimeErrors = /* @__PURE__ */ defineErrorCatalog('engine-runtime', {
+  MCP_REQUEST_FAILED: {
+    status: 500,
+    message: 'The engine could not process the MCP request',
+    why: 'The request body could not be read or the MCP server rejected the request',
+    fix: 'Check the request format and the MCP server diagnostics',
+  },
   WIDGET_FILE_FAILED: {
     status: 500,
     message: 'The engine could not read the widget asset',

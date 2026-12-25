@@ -134,10 +134,10 @@ export type Admitted = {
 }
 
 export type CodeSession = {
-  execute: (typescriptCode: string) => Promise<CodeReply>
-  discover: (toolNames: string[]) => Promise<CodeReply>
-  direct: (name: string, input: unknown) => Promise<CodeReply>
-  wait: (jobs: readonly string[] | undefined) => Promise<CodeReply>
+  execute: (typescriptCode: string) => Effect.Effect<CodeReply, EvlogError>
+  discover: (toolNames: string[]) => Effect.Effect<CodeReply, EvlogError>
+  direct: (name: string, input: unknown) => Effect.Effect<CodeReply, EvlogError>
+  wait: (jobs: readonly string[] | undefined) => Effect.Effect<CodeReply, EvlogError>
 }
 
 type CallPublisher = {
@@ -227,13 +227,13 @@ export function refusedReply(refusal: string): CodeReply {
   return {content: [{type: 'text', text: refusal}], isError: true}
 }
 
-async function allowedRun(
-  call: {admitted: Admitted; signal: AbortSignal; runtime: EngineRuntime},
-  run: () => Promise<CodeReply>,
-): Promise<CodeReply> {
-  const refused = await call.runtime.runUnit('mcp.request', call.admitted.allow, {signal: call.signal})
-  return refused === null ? run() : refusedReply(refused)
-}
+const allowedRun = Effect.fn('core.mcp.allowedRun')(function* (
+  admitted: Admitted,
+  run: Effect.Effect<CodeReply, EvlogError>,
+) {
+  const refused = yield* admitted.allow
+  return refused === null ? yield* run : refusedReply(refused)
+})
 
 export const openCodeSession = Effect.fn('core.mcp.openSession')(function* (
   deps: CallDeps,
@@ -276,56 +276,64 @@ export const openCodeSession = Effect.fn('core.mcp.openSession')(function* (
   const sandbox = runner?.code ?? null
   const callId = request.trace.callId
   return {
-    execute: async (typescriptCode) => {
-      if (sandbox === null) return missing(EXECUTE_TOOL_NAME)
-      const result = await deps.codeModeJob<CodeExecuteResult>({
-        sessionID: scope.id,
-        caller,
-        callId,
-        signal: request.signal,
-        run: (signal, report) =>
-          Effect.gen(function* () {
-            const refused = yield* admitted.allow
-            if (refused !== null) return {ok: false as const, error: {message: refused}, logs: [], calls: []}
-            return yield* runExecute(sandbox, {...calls, signal, typescriptCode, report})
+    execute: (typescriptCode) =>
+      Effect.gen(function* () {
+        if (sandbox === null) return missing(EXECUTE_TOOL_NAME)
+        const result = yield* deps.codeModeJob<CodeExecuteResult>({
+          sessionID: scope.id,
+          caller,
+          callId,
+          signal: request.signal,
+          run: (signal, report) =>
+            Effect.gen(function* () {
+              const refused = yield* admitted.allow
+              if (refused !== null) return {ok: false as const, error: {message: refused}, logs: [], calls: []}
+              return yield* runExecute(sandbox, {...calls, signal, typescriptCode, report})
+            }),
+          outcome: (done) => ({text: replyText(codeExecuteReply(done)), failed: !done.ok}),
+          handedOff: (id) => ({ok: true, result: handedOffReply(id, session), logs: [], calls: [callId]}),
+          stopped: () => ({
+            ok: false,
+            error: {message: stoppedText({name: EXECUTE_TOOL_NAME, stopping: deps.stopping})},
+            logs: [],
+            calls: [callId],
           }),
-        outcome: (done) => ({text: replyText(codeExecuteReply(done)), failed: !done.ok}),
-        handedOff: (id) => ({ok: true, result: handedOffReply(id, session), logs: [], calls: [callId]}),
-        stopped: () => ({
-          ok: false,
-          error: {message: stoppedText({name: EXECUTE_TOOL_NAME, stopping: deps.stopping})},
-          logs: [],
-          calls: [callId],
-        }),
-        named: (done) => done,
-        emit,
-      })
-      return codeExecuteReply(result)
-    },
+          named: (done) => done,
+          emit,
+        })
+        return codeExecuteReply(result)
+      }),
     discover: (toolNames) =>
-      allowedRun({admitted, signal: request.signal, runtime: deps.runtime}, async () => {
-        if (toolNames.length === 0 && sandbox !== null) return listedReply(sandbox)
-        const discover = sandbox?.discover ?? null
-        const {asked, told} = splitUnavailable(runner, toolNames)
-        if (asked.length === 0 && told.length > 0)
-          return {content: [{type: 'text', text: safeStringify({unavailable: told})}]}
-        if (discover === null) return missing('discover_tools')
-        const reply = codeDiscoverReply({tools: cappedValue(await discover.run(asked))})
-        if (told.length === 0) return reply
-        return {...reply, content: [...reply.content, {type: 'text', text: safeStringify({unavailable: told})}]}
-      }),
+      allowedRun(
+        admitted,
+        Effect.gen(function* (): Effect.fn.Return<CodeReply, EvlogError> {
+          if (toolNames.length === 0 && sandbox !== null) return listedReply(sandbox)
+          const discover = sandbox?.discover ?? null
+          const {asked, told} = splitUnavailable(runner, toolNames)
+          if (asked.length === 0 && told.length > 0)
+            return {content: [{type: 'text', text: safeStringify({unavailable: told})}]}
+          if (discover === null) return missing('discover_tools')
+          const reply = codeDiscoverReply({tools: cappedValue(yield* discover.run(asked))})
+          if (told.length === 0) return reply
+          return {...reply, content: [...reply.content, {type: 'text', text: safeStringify({unavailable: told})}]}
+        }),
+      ),
     direct: (name, input) =>
-      allowedRun({admitted, signal: request.signal, runtime: deps.runtime}, async () => {
-        const tool = runner?.direct.find((candidate) => candidate.name === name)
-        const unavailable = runner?.unavailable.find((candidate) => candidate.name === name)
-        if (unavailable !== undefined) return refusedReply(declaredText(unavailable.error))
-        if (tool === undefined) return missing(name)
-        return deps.runtime.runUnit('outside.call', runDirect(tool, {...calls, input}), {signal: request.signal})
+      allowedRun(
+        admitted,
+        Effect.gen(function* (): Effect.fn.Return<CodeReply, EvlogError> {
+          const tool = runner?.direct.find((candidate) => candidate.name === name)
+          const unavailable = runner?.unavailable.find((candidate) => candidate.name === name)
+          if (unavailable !== undefined) return refusedReply(declaredText(unavailable.error))
+          if (tool === undefined) return missing(name)
+          return yield* runDirect(tool, {...calls, input})
+        }),
+      ),
+    wait: (jobs) =>
+      Effect.gen(function* (): Effect.fn.Return<CodeReply, EvlogError> {
+        const waited = cappedValue(waitedReply(yield* deps.codeModeWait(scope.id, jobs, caller, emit), session))
+        return {content: [{type: 'text', text: safeStringify(waited)}]}
       }),
-    wait: async (jobs) => {
-      const waited = cappedValue(waitedReply(await deps.codeModeWait(scope.id, jobs, caller, emit), session))
-      return {content: [{type: 'text', text: safeStringify(waited)}]}
-    },
   }
 })
 

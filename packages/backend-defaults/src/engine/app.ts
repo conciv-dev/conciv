@@ -87,7 +87,7 @@ import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 import {savedLogs} from '@conciv/home/log-settings'
-import mcpApp, {type McpVars} from './api/mcp.js'
+import mcpApp, {readMcpBody, type McpVars} from './api/mcp.js'
 import {makeOutsideCalls} from './runtime/outside-calls.js'
 import {readTabRows, type TabRowDeps} from './api/tab-rows.js'
 import {engineCatalog} from './runtime/tool-catalog.js'
@@ -403,7 +403,7 @@ function composeRoutes(
       await next()
     })
     .use(corsMiddleware(deps.version))
-  if (deps.tracer !== undefined) app.use('/api/mcp', mcpSpan(deps.tracer))
+  if (deps.tracer !== undefined) app.use('/api/mcp', mcpSpan(deps.tracer, deps.runtime))
   return app
     .get('/health', (c) => c.json(HealthSchema.parse({ok: true, harness: vars.harnessId, id: deps.engineId})))
     .post('/api/shutdown', (c) => {
@@ -445,8 +445,11 @@ function instrumentRpc(tracer: Tracer | undefined): () => void {
   return () => instrumentation.disable()
 }
 
-function mcpSpan(tracer: Tracer): MiddlewareHandler {
-  return async (c, next) => inSpan(tracer, 'Mcp.request', await mcpAttributes(c.req.raw), next, {root: true})
+function mcpSpan(tracer: Tracer, runtime: EngineRuntime): MiddlewareHandler {
+  return async (c, next) =>
+    inSpan(tracer, 'Mcp.request', mcpAttributes(await runtime.runInCurrentUnit(readMcpBody(c.req.raw))), next, {
+      root: true,
+    })
 }
 
 const McpMessageSchema = z
@@ -456,11 +459,7 @@ const McpMessageSchema = z
   })
   .catch({method: 'unknown'})
 
-async function mcpAttributes(request: Request): Promise<Record<string, string>> {
-  const body: unknown = await request
-    .clone()
-    .json()
-    .catch(() => null)
+function mcpAttributes(body: unknown): Record<string, string> {
   const {method, params} = McpMessageSchema.parse(body)
   return params === undefined ? {'rpc.method': method} : {'rpc.method': method, 'conciv.tool.name': params.name}
 }
@@ -891,9 +890,12 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     (sessionID, program) => planeRef.current?.storeProgram(sessionID, program) ?? Effect.void,
   ).pipe(Scope.provide(programsScope))
   const codeModeJob: CodeModeJob = (input) =>
-    pluginHost.runUnit('codemode.run', runCodeModeJob(opts.ids, programs, input), {signal: input.signal})
+    runCodeModeJob(opts.ids, programs, input).pipe(unit('codemode.run'), Effect.provide(pluginContext))
   const codeModeWait: CodeModeWait = (sessionID, ids, caller, emit) =>
-    pluginHost.runUnit('codemode.wait', waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, caller, programs, emit))
+    waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, caller, programs, emit).pipe(
+      unit('codemode.wait'),
+      Effect.provide(pluginContext),
+    )
   const plane: ChatPlane = yield* createChatPlane({
     logSettings,
     scope: pluginHost.scope,

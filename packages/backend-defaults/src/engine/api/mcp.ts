@@ -1,5 +1,6 @@
 import {Effect} from 'effect'
-import {aiErrors, declaredText} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
+import {aiErrors, declaredText, causeFrom, engineRuntimeErrors} from '@conciv/errors'
 import {Hono} from 'hono'
 import {z} from 'zod'
 import {defineTool} from '@conciv/types/chat-tool-types'
@@ -80,7 +81,7 @@ export type McpVars = {mcp: CallDeps}
 type InSession = (
   target: {tab?: BrowserTabId; session?: SessionId},
   kind: CallKind,
-  run: (code: CodeSession) => Promise<CodeReply>,
+  run: (code: CodeSession) => Effect.Effect<CodeReply, EvlogError>,
 ) => Promise<CodeReply>
 
 function sandboxTools(catalog: ToolCatalog, inSession: InSession) {
@@ -107,12 +108,17 @@ function listTabsTool(deps: CallDeps, request: CallRequest) {
     name: LIST_TABS_TOOL_NAME,
     description: LIST_TABS_DESCRIPTION,
     inputSchema: ListTabsToolSchema,
-  }).server(async (args) => {
-    const refusal = await deps.runtime.runInCurrentUnit(admitCaller(deps, request))
-    if (refusal !== null) return refusedReply(refusal)
-    const {tabs, server} = await deps.runtime.runInCurrentUnit(deps.tabRows(args))
-    return {content: [{type: 'text', text: safeStringify({tabs, server})}], structuredContent: {tabs, server}}
-  })
+  }).server((args) =>
+    deps.runtime.runInCurrentUnit(
+      Effect.gen(function* () {
+        const refusal = yield* admitCaller(deps, request)
+        if (refusal !== null) return refusedReply(refusal)
+        const {tabs, server} = yield* deps.tabRows(args)
+        return {content: [{type: 'text', text: safeStringify({tabs, server})}], structuredContent: {tabs, server}}
+      }),
+      {signal: request.signal},
+    ),
+  )
 }
 
 const engineTools = Effect.fn('core.mcp.tools')(function* (
@@ -125,11 +131,12 @@ const engineTools = Effect.fn('core.mcp.tools')(function* (
       .runInCurrentUnit(
         Effect.gen(function* () {
           const admitted = yield* admit(deps, {request, target: named, kind})
-          return typeof admitted === 'string' ? admitted : yield* openCodeSession(deps, {admitted, request})
+          if (typeof admitted === 'string') return refusedReply(admitted)
+          return yield* run(yield* openCodeSession(deps, {admitted, request}))
         }),
         {signal: request.signal},
       )
-      .then((session) => (typeof session === 'string' ? refusedReply(session) : run(session)))
+
       .catch((error: unknown) => {
         deps.runtime.logInUnit('mcp.request', Log.warn('[mcp] a tool call failed outside its tool', {cause: error}))
         return failedReply(error)
@@ -170,14 +177,18 @@ const UnavailableCallSchema = z.object({
   params: z.object({name: z.string()}),
 })
 
-async function unavailableCall(raw: Request, unavailable: readonly UnavailableTool[]) {
-  if (unavailable.length === 0) return null
-  const call = UnavailableCallSchema.safeParse(
-    await raw
-      .clone()
-      .json()
-      .catch(() => null),
-  )
+export const readMcpBody = (raw: Request) =>
+  Effect.tryPromise({
+    try: async (): Promise<unknown> => raw.clone().json(),
+    catch: (cause) => engineRuntimeErrors.MCP_REQUEST_FAILED(causeFrom(cause)),
+  }).pipe(Effect.catch(() => Effect.succeed(null)))
+
+const unavailableCall = Effect.fn('core.mcp.unavailableCall')(function* (
+  raw: Request,
+  unavailable: readonly UnavailableTool[],
+) {
+  if (!unavailable.length) return null
+  const call = UnavailableCallSchema.safeParse(yield* readMcpBody(raw))
   if (!call.success) return null
   const tool = unavailable.find((each) => each.name === call.data.params.name)
   if (tool === undefined) return null
@@ -186,32 +197,32 @@ async function unavailableCall(raw: Request, unavailable: readonly UnavailableTo
     id: call.data.id,
     result: {content: [{type: 'text' as const, text: declaredText(tool.error)}], isError: true},
   }
-}
+})
 
 const app = new Hono<{Variables: McpVars}>().post('/', (c) =>
-  c.var.mcp.requestUnit('mcp.request', c.req.raw, () => handleMcp(c.var.mcp, c.req.raw)),
+  c.var.mcp.requestUnit('mcp.request', c.req.raw, () =>
+    c.var.mcp.runtime.runInCurrentUnit(handleMcp(c.var.mcp, c.req.raw), {signal: c.req.raw.signal}),
+  ),
 )
 
-async function handleMcp(deps: McpVars['mcp'], raw: Request): Promise<Response> {
+const handleMcp = Effect.fn('core.mcp.request')(function* (deps: McpVars['mcp'], raw: Request) {
   if (loopbackHostAllowlist(raw.headers.get('host')).length === 0) return new Response('forbidden host', {status: 403})
   const header = (name: string): string | null => raw.headers.get(name)
   const trace = callTrace(header, deps.ids)
   const clientSession = nativeIdFromHeaders(raw.headers)
   const request: CallRequest = {
-    caller: deps.runtime.runSyncInCurrentUnit(
-      resolveCaller(deps, {
-        session: sessionIdFromHeaders(raw.headers),
-        nativeId: clientSession,
-        hub: trace.hub,
-      }),
-    ),
+    caller: yield* resolveCaller(deps, {
+      session: sessionIdFromHeaders(raw.headers),
+      nativeId: clientSession,
+      hub: trace.hub,
+    }),
     clientSession,
     trace,
     signal: raw.signal,
   }
-  const catalog = await deps.runtime.runInCurrentUnit(deps.catalog)
-  const {tools, unavailable} = await deps.runtime.runInCurrentUnit(engineTools(deps, {catalog, request}))
-  const refused = await unavailableCall(raw, unavailable)
+  const catalog = yield* deps.catalog
+  const {tools, unavailable} = yield* engineTools(deps, {catalog, request})
+  const refused = yield* unavailableCall(raw, unavailable)
   if (refused !== null) return Response.json(refused)
   const server = createMCPServer({
     name: 'conciv',
@@ -219,7 +230,10 @@ async function handleMcp(deps: McpVars['mcp'], raw: Request): Promise<Response> 
     tools,
     onerror: (error) => deps.runtime.logInUnit('mcp.request', Log.error('[mcp] the MCP server failed', {cause: error})),
   })
-  return server.handle(raw)
-}
+  return yield* Effect.tryPromise({
+    try: async () => server.handle(raw),
+    catch: (cause) => engineRuntimeErrors.MCP_REQUEST_FAILED(causeFrom(cause)),
+  })
+})
 
 export default app

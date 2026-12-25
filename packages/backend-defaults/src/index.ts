@@ -81,7 +81,7 @@ export type CodeSandbox = {
   capabilities: {name: string; description: string}[]
   inventory: CodeModeCatalog.Inventory
   run: (code: string, report: ProgramSink, signal?: AbortSignal) => Effect.Effect<unknown, EvlogError>
-  discover: {description: string; run: (toolNames: string[]) => Promise<unknown>} | null
+  discover: {description: string; run: (toolNames: string[]) => Effect.Effect<unknown, EvlogError>} | null
   declaredCodes: ReadonlySet<string>
 }
 

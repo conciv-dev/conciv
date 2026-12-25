@@ -45,7 +45,7 @@ export type CodeSandbox = {
   run: (_: string, _: ProgramSink, _?: AbortSignal) => Effect.Effect<unknown, EvlogError>;
   discover: {
     description: string;
-    run: (_: string[]) => Promise<unknown>;
+    run: (_: string[]) => Effect.Effect<unknown, EvlogError>;
   } | null;
   declaredCodes: ReadonlySet<string>;
 };

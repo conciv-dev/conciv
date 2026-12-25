@@ -310,7 +310,7 @@ export type ChatThread = {
   page?: z.infer<typeof ThreadPageSchema>
 }
 
-export type CodeDiscovery = {description: string; run: (toolNames: string[]) => Promise<unknown>}
+export type CodeDiscovery = {description: string; run: (toolNames: string[]) => Effect.Effect<unknown, EvlogError>}
 
 export type CodeRunner = {
   run: (code: string, emit: CustomEventSink, signal?: AbortSignal) => Effect.Effect<unknown, EvlogError>
@@ -401,7 +401,14 @@ type OfferedTools = {tools: ChatTool[]; preface: string | null}
 function buildDiscovery(tool: ChatTool | null): CodeDiscovery | null {
   const execute = tool?.execute
   if (tool === null || !execute) return null
-  return {description: tool.description, run: (toolNames) => Promise.resolve(execute({toolNames}))}
+  return {
+    description: tool.description,
+    run: (toolNames) =>
+      Effect.tryPromise({
+        try: async () => execute({toolNames}),
+        catch: (cause) => engineErrors.TOOL_LIST_FAILED(causeFrom(cause)),
+      }),
+  }
 }
 
 const ReconstructedSchema = z.object({

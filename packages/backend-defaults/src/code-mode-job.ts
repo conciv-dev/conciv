@@ -61,7 +61,7 @@ export type CodeModeWait = (
   ids: readonly string[] | undefined,
   caller: Caller,
   emit: ProgramEmit | null,
-) => Promise<WaitedJob[]>
+) => Effect.Effect<WaitedJob[], EvlogError>
 
 export type ProgramSink = (name: string, value: unknown) => boolean
 
@@ -80,7 +80,7 @@ export type CodeModeJobInput<Value> = {
   emit: ProgramEmit | null
 }
 
-export type CodeModeJob = <Value>(input: CodeModeJobInput<Value>) => Promise<Value>
+export type CodeModeJob = <Value>(input: CodeModeJobInput<Value>) => Effect.Effect<Value, EvlogError>
 
 function waitInput(id: string, session: SessionId | null) {
   return {tool: WAIT_JOBS_TOOL_NAME, input: session === null ? {jobs: [id]} : {jobs: [id], session}}
