@@ -70,5 +70,10 @@
   },
   "engines": {
     "node": ">=22.19.0"
+  },
+  "inlinedDependencies": {
+    "@effect/platform-node": "4.1.5",
+    "@effect/platform-node-shared": "4.1.5",
+    "evlog": "2.39.0"
   }
 }
