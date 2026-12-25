@@ -758,8 +758,8 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const wakeAfterRun = (sessionId: SessionId): void => {
     const current = planeRef.current
     if (current === null) return
-    void current
-      .settled(sessionId)
+    void pluginHost
+      .runInCurrentUnit(current.settled(sessionId))
       .then(() => current.wake(sessionId))
       .catch((error: unknown) =>
         pluginHost.forkUnit(
@@ -838,7 +838,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       bundler: opts.devServer,
       unauthorizedPages: trust.unauthorized.list,
       openInEditor: opts.openInEditor,
-      sessions: () => ({chat: chatDeps, runtime, search, pluginHost}),
+      sessions: () => ({chat: chatDeps, runtime, search, pluginContext}),
       inspectable,
     })
   }
@@ -875,28 +875,12 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const idleTriggers = await pluginHost
     .startOutsideUnits(FiberMap.make<SessionId>().pipe(Scope.provide(idleScope)))
     .catch(startFailed([]))
-  const interruptIdle = (sessionId: SessionId, stopped: boolean): Promise<boolean> =>
-    pluginHost.runUnit(
-      'chat.idle',
-      FiberMap.has(idleTriggers, sessionId).pipe(
-        Effect.tap((running) => (running ? FiberMap.remove(idleTriggers, sessionId) : Effect.void)),
-        Effect.tap((running) =>
-          running || stopped
-            ? FiberMap.run(
-                idleTriggers,
-                sessionId,
-                Effect.tryPromise({
-                  try: () => plane.settled(sessionId),
-                  catch: (cause: unknown) =>
-                    EvlogError.isEvlogError(cause) && cause.code
-                      ? cause
-                      : engineErrors.SESSION_SETTLE_FAILED({step: 'settle the session', ...causeFrom(cause)}),
-                }),
-              )
-            : Effect.void,
-        ),
-      ),
-    )
+  const interruptIdle = Effect.fn('core.sessions.interruptIdle')(function* (sessionId: SessionId, stopped: boolean) {
+    const running = yield* FiberMap.has(idleTriggers, sessionId)
+    if (running) yield* FiberMap.remove(idleTriggers, sessionId)
+    if (running || stopped) yield* FiberMap.run(idleTriggers, sessionId, plane.settled(sessionId))
+    return running
+  })
   const reportToolCollision = memoize((name: string) =>
     pluginHost.runUnit(
       'tools.list',
@@ -1057,7 +1041,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     plane,
     model: sessionModel,
     interruptIdle,
-    cancelCodeModeJobs: (sessionId) => pluginHost.runUnit('codemode.cancel', cancelCodeModeJobs(sessionId)),
+    cancelCodeModeJobs: (sessionId) => cancelCodeModeJobs(sessionId).pipe(Effect.provide(pluginContext)),
     outsideCalls,
     runtime: pluginHost,
   })

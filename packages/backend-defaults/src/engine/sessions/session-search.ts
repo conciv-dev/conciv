@@ -1,3 +1,5 @@
+import {causeFrom, engineErrors} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
 import {once} from 'node:events'
 import {setImmediate as nextTurn} from 'node:timers/promises'
 import {MessageChannel, Worker} from 'node:worker_threads'
@@ -46,7 +48,7 @@ type SessionSearch = {
   listed(): void
   changes(signal: AbortSignal | undefined): AsyncIteratorObject<SessionsChange, unknown, void>
   pages(term: string, page: HarnessListPage, everywhere: boolean): Promise<NativePage[]>
-  retitle(harnessKind: string, nativeId: HarnessSessionId, title: string): Promise<void>
+  retitle(harnessKind: string, nativeId: HarnessSessionId, title: string): Effect.Effect<void, EvlogError>
   cover(cwd: string): void
   dispose(): Promise<void>
 }
@@ -314,13 +316,22 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
         }
       })
     },
-    async retitle(harnessKind, nativeId, title) {
-      if (state.running === null) return
-      await state.running.index.rename(
-        {id: formatDocumentId(harnessKind, nativeId), title},
-        {signal: state.running.stopped.signal},
-      )
-    },
+    retitle: Effect.fn('core.sessions.retitle')(function* (
+      harnessKind: string,
+      nativeId: HarnessSessionId,
+      title: string,
+    ) {
+      const running = state.running
+      if (!running) return
+      yield* Effect.tryPromise({
+        try: (signal) =>
+          running.index.rename(
+            {id: formatDocumentId(harnessKind, nativeId), title},
+            {signal: AbortSignal.any([running.stopped.signal, signal])},
+          ),
+        catch: (cause) => engineErrors.SESSION_RENAME_FAILED(causeFrom(cause)),
+      })
+    }),
     cover(cwd) {
       if (folderScoped(cwd)) return
       state.scopes.push({cwd})

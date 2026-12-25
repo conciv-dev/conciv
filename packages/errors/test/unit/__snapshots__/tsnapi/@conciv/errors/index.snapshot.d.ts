@@ -1303,14 +1303,6 @@ export declare const engineErrorEntries: {
     readonly why: 'The endpoint, trust file or model snapshot could not be written with owner-only permissions';
     readonly fix: 'Check the state directory permissions and available disk space';
   };
-  readonly SESSION_SETTLE_FAILED: {
-    readonly status: 500;
-    readonly message: ({ step }: {
-      step: string;
-    }) => string;
-    readonly why: 'The run queue failed while draining';
-    readonly fix: 'Check the active run and its completion log';
-  };
   readonly SHUTDOWN_STEP_FAILED: {
     readonly status: 500;
     readonly message: 'the engine could not release an engine resource';
@@ -1914,14 +1906,6 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'The engine could not replace a private file';
     readonly why: 'The endpoint, trust file or model snapshot could not be written with owner-only permissions';
     readonly fix: 'Check the state directory permissions and available disk space';
-  };
-  readonly SESSION_SETTLE_FAILED: {
-    readonly status: 500;
-    readonly message: ({ step }: {
-      step: string;
-    }) => string;
-    readonly why: 'The run queue failed while draining';
-    readonly fix: 'Check the active run and its completion log';
   };
   readonly SHUTDOWN_STEP_FAILED: {
     readonly status: 500;

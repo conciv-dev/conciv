@@ -69,16 +69,16 @@ export const runningThreadIds = Effect.fn('core.sessions.runningThreadIds')(func
   return new Set(rows.map((row) => row.threadId))
 })
 
-export async function clearThread(store: RowStore, threadId: string): Promise<void> {
+export const clearThread = Effect.fn('ChatServer.clearThread')(function* (store: RowStore, threadId: string) {
   const owned = `${threadId}:`
-  await store.run(
-    store.db.transaction((tx) =>
+  yield* store.db
+    .transaction((tx) =>
       Effect.gen(function* () {
         yield* tx.delete(chatRuns).where(eq(chatRuns.threadId, threadId))
         yield* tx.delete(chatMessages).where(eq(chatMessages.threadId, threadId))
         yield* tx.delete(chatActivities).where(eq(chatActivities.threadId, threadId))
         yield* tx.delete(chatMetadata).where(sql`substr(${chatMetadata.key}, 1, ${owned.length}) = ${owned}`)
       }),
-    ),
-  )
-}
+    )
+    .pipe(Effect.mapError((cause) => engineErrors.SESSION_DELETE_FAILED(causeFrom(cause))))
+})

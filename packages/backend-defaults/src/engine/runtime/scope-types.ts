@@ -1,3 +1,5 @@
+import type {Effect} from 'effect'
+import type {EvlogError} from 'evlog'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {SessionId} from '@conciv/types/chat-types'
@@ -20,9 +22,9 @@ export type SessionHistory = {
 }
 
 export type SessionRun = {
-  stop: (runIds?: readonly string[]) => Promise<{ok: true; stopped: boolean}>
+  stop: (runIds?: readonly string[]) => Effect.Effect<{ok: true; stopped: boolean}, EvlogError>
   compact: () => Promise<void>
-  live: () => Promise<boolean>
+  live: () => Effect.Effect<boolean, EvlogError>
   record: (chunks: readonly ChatEvent[]) => Promise<void>
 }
 

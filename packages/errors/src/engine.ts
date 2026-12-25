@@ -139,12 +139,6 @@ export const engineErrorEntries = {
     why: 'The endpoint, trust file or model snapshot could not be written with owner-only permissions',
     fix: 'Check the state directory permissions and available disk space',
   },
-  SESSION_SETTLE_FAILED: {
-    status: 500,
-    message: ({step}: {step: string}) => `the engine could not ${step}`,
-    why: 'The run queue failed while draining',
-    fix: 'Check the active run and its completion log',
-  },
   SHUTDOWN_STEP_FAILED: {
     status: 500,
     message: 'the engine could not release an engine resource',

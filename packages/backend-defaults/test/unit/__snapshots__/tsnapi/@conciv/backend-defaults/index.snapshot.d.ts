@@ -7,22 +7,22 @@ export type ChatPlane = {
   join: (_: ChatJoin, _?: AbortSignal) => AsyncGenerator<ChatEvent>;
   hydrate: (_: SessionId, _?: ChatHistoryWindow) => Promise<ChatHydration>;
   history: (_: SessionId) => Promise<ChatMessage[]>;
-  stop: (_: SessionId, _?: readonly string[]) => Promise<{
+  stop: (_: SessionId, _?: readonly string[]) => Effect.Effect<{
     ok: true;
     stopped: boolean;
-  }>;
+  }, EvlogError>;
   compact: (_: SessionId) => Promise<void>;
-  clear: (_: SessionId) => Promise<void>;
-  endRuns: (_: SessionId) => Promise<void>;
+  clear: (_: SessionId) => Effect.Effect<void, EvlogError>;
+  endRuns: (_: SessionId) => Effect.Effect<void, EvlogError>;
   endAllRuns: () => Promise<void>;
-  live: (_: SessionId) => Promise<boolean>;
+  live: (_: SessionId) => Effect.Effect<boolean, EvlogError>;
   record: (_: SessionId, _: readonly ChatEvent[]) => Promise<void>;
   saveProgram: (_: SessionId, _: CodeModeProgram) => Promise<void>;
   storeProgram: (_: SessionId, _: CodeModeProgram) => Promise<void>;
   storeActivity: (_: SessionId, _: ChatEvent) => Promise<void>;
   cancelDeadAsks: (_: SessionId) => Promise<void>;
   driving: (_: SessionId) => boolean;
-  settled: (_: SessionId) => Promise<void>;
+  settled: (_: SessionId) => Effect.Effect<void>;
   recordRunError: (_: SessionId, _: string, _: string) => Promise<void>;
   running: () => Effect.Effect<ReadonlySet<string>, EvlogError>;
   answerUi: (_: SessionId, _: string, _: unknown) => boolean;

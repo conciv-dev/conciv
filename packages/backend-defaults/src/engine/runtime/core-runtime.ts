@@ -1,3 +1,4 @@
+import {Effect} from 'effect'
 import type {SessionId} from '@conciv/types/chat-types'
 import type {ChatPlane} from '../../index.js'
 import {sessionRunEvent, type ChatEvent} from '@conciv/types/chat-event-types'
@@ -11,8 +12,8 @@ export type CoreRuntimeDeps = {
   primitives: SessionPrimitives
   plane: ChatPlane
   model: (sessionId: SessionId) => Promise<string | null>
-  interruptIdle: (sessionId: SessionId, stopped: boolean) => Promise<boolean>
-  cancelCodeModeJobs: (sessionId: SessionId) => Promise<boolean>
+  interruptIdle: (sessionId: SessionId, stopped: boolean) => Effect.Effect<boolean>
+  cancelCodeModeJobs: (sessionId: SessionId) => Effect.Effect<boolean>
   outsideCalls: OutsideCalls
   runtime: EngineRuntime
 }
@@ -40,17 +41,17 @@ function makeSessionScope(deps: CoreRuntimeDeps, id: SessionId): SessionScope {
       hydrate: (window) => deps.plane.hydrate(id, window),
     },
     run: {
-      stop: async (runIds) => {
+      stop: Effect.fn('core.sessions.stop')(function* (runIds?: readonly string[]) {
         const outside = (runIds ?? []).flatMap((runId) => readMirroredCall(runId) ?? [])
         if (outside.length > 0 && outside.length === runIds?.length)
-          return {ok: true, stopped: await deps.runtime.runUnit('session.stop', deps.outsideCalls.stop(id, outside))}
-        const {stopped} = await deps.plane.stop(id, runIds)
-        const interrupted = await deps.interruptIdle(id, stopped)
-        const cancelled = await deps.cancelCodeModeJobs(id)
-        return {ok: true, stopped: stopped || interrupted || cancelled}
-      },
+          return {ok: true as const, stopped: yield* deps.outsideCalls.stop(id, outside)}
+        const {stopped} = yield* deps.plane.stop(id, runIds)
+        const interrupted = yield* deps.interruptIdle(id, stopped)
+        const cancelled = yield* deps.cancelCodeModeJobs(id)
+        return {ok: true as const, stopped: stopped || interrupted || cancelled}
+      }, Effect.uninterruptible),
       compact: async () => {
-        await deps.interruptIdle(id, true)
+        await deps.runtime.runInCurrentUnit(deps.interruptIdle(id, true))
         await deps.plane.compact(id)
       },
       live: () => deps.plane.live(id),

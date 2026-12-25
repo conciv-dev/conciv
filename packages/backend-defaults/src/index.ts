@@ -101,19 +101,19 @@ export type ChatPlane = {
   join: (request: ChatJoin, signal?: AbortSignal) => AsyncGenerator<ChatEvent>
   hydrate: (sessionId: SessionId, window?: ChatHistoryWindow) => Promise<ChatHydration>
   history: (sessionId: SessionId) => Promise<ChatMessage[]>
-  stop: (sessionId: SessionId, runIds?: readonly string[]) => Promise<{ok: true; stopped: boolean}>
+  stop: (sessionId: SessionId, runIds?: readonly string[]) => Effect.Effect<{ok: true; stopped: boolean}, EvlogError>
   compact: (sessionId: SessionId) => Promise<void>
-  clear: (sessionId: SessionId) => Promise<void>
-  endRuns: (sessionId: SessionId) => Promise<void>
+  clear: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
+  endRuns: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
   endAllRuns: () => Promise<void>
-  live: (sessionId: SessionId) => Promise<boolean>
+  live: (sessionId: SessionId) => Effect.Effect<boolean, EvlogError>
   record: (sessionId: SessionId, chunks: readonly ChatEvent[]) => Promise<void>
   saveProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
   storeProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
   storeActivity: (sessionId: SessionId, chunk: ChatEvent) => Promise<void>
   cancelDeadAsks: (sessionId: SessionId) => Promise<void>
   driving: (sessionId: SessionId) => boolean
-  settled: (sessionId: SessionId) => Promise<void>
+  settled: (sessionId: SessionId) => Effect.Effect<void>
   recordRunError: (sessionId: SessionId, runId: string, message: string) => Promise<void>
   running: () => Effect.Effect<ReadonlySet<string>, EvlogError>
   answerUi: (sessionId: SessionId, toolCallId: string, value: unknown) => boolean
@@ -186,7 +186,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
 
   const hydrateSession = async (sessionId: SessionId, window?: ChatHistoryWindow): Promise<ChatHydration> => {
     if ((await stores.runs.findActiveRun(sessionId)) === null) {
-      await server.settled(sessionId)
+      await deps.runtime.runInCurrentUnit(server.settled(sessionId))
       if (window?.before === undefined && !(await sessionDeleted(deps.sessions, sessionId)))
         await transcripts.sync(sessionId)
     }
@@ -279,11 +279,11 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     void delivering.driven.then(() => wakeAgain(sessionId, waked)).catch(wakeFailed(sessionId))
   }
 
-  const endRuns = (sessionId: SessionId): Promise<void> => server.endRuns(sessionId)
+  const endRuns = (sessionId: SessionId) => server.endRuns(sessionId)
 
   const compactSession = async (sessionId: SessionId): Promise<void> => {
     if (await sessionDeleted(deps.sessions, sessionId)) throw deletedSessionError(sessionId)
-    await server.stop(sessionId)
+    await deps.runtime.runInCurrentUnit(server.stop(sessionId))
     const {messages} = await hydrate(sessionId)
     const afterMessageId = messages.at(-1)?.id ?? null
     const marked = await deps.store.run(
@@ -348,22 +348,17 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     join: (request, signal) => server.join(request, signal),
     hydrate,
     history: async (sessionId) => (await hydrate(sessionId)).messages,
-    stop: async (sessionId, runIds) => {
-      const stopped = await server.stop(sessionId, runIds)
-      return {ok: true, stopped}
-    },
+    stop: (sessionId, runIds) =>
+      server.stop(sessionId, runIds).pipe(Effect.map((stopped) => ({ok: true as const, stopped}))),
     compact: (sessionId) =>
       inSpan(deps.tracer, 'ChatPlane.compact', {'conciv.session.id': sessionId}, () => compactSession(sessionId)),
-    clear: async (sessionId) => {
-      await endRuns(sessionId)
-      await clearThread(deps.store, sessionId)
-    },
+    clear: (sessionId) => endRuns(sessionId).pipe(Effect.andThen(clearThread(deps.store, sessionId))),
     endRuns,
     endAllRuns: () => {
       ended.abort()
       return server.endAllRuns()
     },
-    live: async (sessionId) => (await stores.runs.findActiveRun(sessionId)) !== null,
+    live: (sessionId) => Effect.map(stores.runs.activeRun(sessionId), (run) => run !== null),
     record: (sessionId, chunks) => server.record(sessionId, chunks),
     saveProgram: (sessionId, program) =>
       server.saveActivity(sessionId, codeModeActivity.snapshot(codeModeRowId(program.job), program)),

@@ -113,13 +113,7 @@ function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, Engin
     ),
     stop: os.chat.stop.handler(
       handlerGen(function* ({input}) {
-        yield* Effect.tryPromise({
-          try: () => deps.runtime.forSession(input.sessionId).run.stop(input.runIds),
-          catch: (cause: unknown) =>
-            EvlogError.isEvlogError(cause) && cause.code
-              ? cause
-              : engineErrors.RUN_STOP_FAILED({step: 'stop chat runs', ...causeFrom(cause)}),
-        })
+        yield* deps.runtime.forSession(input.sessionId).run.stop(input.runIds)
         return {ok: true}
       }),
     ),
@@ -308,11 +302,7 @@ function hubTraced<Value, Failure, Services>(
     const scope = context.session
     const mirrored = {
       threadId: scope.id,
-      live: yield* Effect.tryPromise({
-        try: () => scope.run.live(),
-        catch: (cause: unknown) =>
-          EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.RUN_LOOKUP_FAILED(causeFrom(cause)),
-      }),
+      live: yield* scope.run.live(),
     }
     const mirror = trace.mirror(mirrored, {
       publish: scope.stream.publish,

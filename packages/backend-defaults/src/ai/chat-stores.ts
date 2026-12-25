@@ -6,7 +6,7 @@ import type {ChatStores} from './chat-server.js'
 import {chatActivities, chatMessages, chatMetadata, chatRuns} from '../db/run-schema.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import type {RowStore} from '../db/connection.js'
-import {aiErrors} from '@conciv/errors'
+import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
 import {callRowsAtReplyStart} from './reply.js'
 import {permissionActivity} from '@conciv/types/permission-rows'
 
@@ -80,6 +80,18 @@ function newestAt(createdAts: readonly {createdAt: unknown}[]): number {
 
 export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStores {
   const {db, run} = store
+  const activeRun = Effect.fn('ChatServer.activeRun')(function* (threadId: string) {
+    const failed = (cause: unknown) => engineErrors.RUN_LOOKUP_FAILED(causeFrom(cause))
+    const rows = yield* db
+      .select()
+      .from(chatRuns)
+      .where(and(eq(chatRuns.threadId, threadId), eq(chatRuns.status, 'running')))
+      .orderBy(desc(chatRuns.startedAt))
+      .limit(1)
+      .pipe(Effect.mapError(failed))
+    const row = rows[0]
+    return row === undefined ? null : yield* Effect.try({try: () => mapRun(row), catch: failed})
+  })
   const get = async (runId: string): Promise<RunRecord | null> => {
     const rows = await run(db.select().from(chatRuns).where(eq(chatRuns.runId, runId)).limit(1))
     const row = rows[0]
@@ -221,18 +233,8 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
         if (Object.keys(set).length === 0) return
         await run(db.update(chatRuns).set(set).where(eq(chatRuns.runId, runId)))
       },
-      findActiveRun: async (threadId) => {
-        const rows = await run(
-          db
-            .select()
-            .from(chatRuns)
-            .where(and(eq(chatRuns.threadId, threadId), eq(chatRuns.status, 'running')))
-            .orderBy(desc(chatRuns.startedAt))
-            .limit(1),
-        )
-        const row = rows[0]
-        return row === undefined ? null : mapRun(row)
-      },
+      findActiveRun: (threadId) => run(activeRun(threadId)),
+      activeRun,
       listByThread: async (threadId) => {
         const rows = await run(
           db.select().from(chatRuns).where(eq(chatRuns.threadId, threadId)).orderBy(asc(chatRuns.startedAt)),

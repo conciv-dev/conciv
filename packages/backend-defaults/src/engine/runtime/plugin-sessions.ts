@@ -1,5 +1,5 @@
 import {resolveHarnessModels} from '@conciv/harness'
-import type {UnitRuntime} from '@internal/log/server'
+import type {Context} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import {Effect, Layer} from 'effect'
 import {clamp} from 'es-toolkit'
@@ -33,7 +33,7 @@ type SessionKeyDeps = {
   chat: ChatContext
   runtime: Pick<CoreRuntime, 'forSession'>
   search: Pick<ReturnType<typeof createSessionSearch>, 'retitle' | 'pages' | 'listed'>
-  pluginHost: UnitRuntime<Bus.Interface | KV.Interface | Job.Interface>
+  pluginContext: Context.Context<Bus.Interface | KV.Interface | Job.Interface>
 }
 
 type SessionInfo = Effect.Success<ReturnType<Session.Interface['get']>>
@@ -144,12 +144,7 @@ const describeCreated = Effect.fn('core.sessions.describeCreated')(function* (
   const title = given(input.title)
   const metadata = given(input.metadata)
   const permissions = given(input.permissions)
-  if (title !== undefined)
-    yield* Effect.tryPromise({
-      try: () => renameSession(renaming, sessionId, title),
-      catch: (cause: unknown) =>
-        EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.SESSION_RENAME_FAILED(causeFrom(cause)),
-    })
+  if (title !== undefined) yield* renameSession(renaming, sessionId, title)
   if (metadata !== undefined) yield* setMetadata(renaming.store, sessionId, metadataSchema.parse(metadata))
   if (permissions !== undefined) yield* setPermissions(renaming.store, sessionId, permissionsSchema.parse(permissions))
 })
@@ -206,7 +201,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
           }
         }),
         create: Effect.fn('core.sessions.create')(function* (input) {
-          const {chat, search, pluginHost} = started()
+          const {chat, search, pluginContext} = started()
           const supplied = input.id
           const recorded = supplied === undefined ? null : yield* rowById(chat.rows, supplied)
           if (recorded !== null && recorded.deletedAt === null) return sessionInfo(chat, recorded)
@@ -218,7 +213,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
           yield* Effect.annotateCurrentSpan({sessionId})
           const choice = yield* createdModel(chat, input, sessionId)
           yield* createChatSession(chat.rows, sessionId)
-          yield* describeCreated({store: chat.rows, search, pluginHost}, sessionId, input)
+          yield* describeCreated({store: chat.rows, search}, sessionId, input).pipe(Effect.provide(pluginContext))
           if (choice !== null && !(yield* applyModelChoice(chat, sessionId, choice))) {
             return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))
           }
@@ -227,14 +222,10 @@ export function provideSessions(started: () => SessionKeyDeps) {
         remove: (sessionId) =>
           found(sessionId).pipe(
             Effect.andThen(() => {
-              const {chat, runtime, pluginHost} = started()
-              return Effect.tryPromise({
-                try: () => deleteSession({store: chat.rows, plane: chat.plane, runtime, pluginHost}, sessionId),
-                catch: (cause: unknown) =>
-                  EvlogError.isEvlogError(cause) && cause.code
-                    ? cause
-                    : engineErrors.SESSION_DELETE_FAILED(causeFrom(cause)),
-              })
+              const {chat, runtime, pluginContext} = started()
+              return deleteSession({store: chat.rows, plane: chat.plane, runtime}, sessionId).pipe(
+                Effect.provide(pluginContext),
+              )
             }),
           ),
         switchAgent: (input) =>
@@ -271,14 +262,10 @@ export function provideSessions(started: () => SessionKeyDeps) {
         rename: (input) =>
           found(input.sessionId).pipe(
             Effect.andThen(() => {
-              const {chat, search, pluginHost} = started()
-              return Effect.tryPromise({
-                try: () => renameSession({store: chat.rows, search, pluginHost}, input.sessionId, input.title),
-                catch: (cause: unknown) =>
-                  EvlogError.isEvlogError(cause) && cause.code
-                    ? cause
-                    : engineErrors.SESSION_RENAME_FAILED(causeFrom(cause)),
-              })
+              const {chat, search, pluginContext} = started()
+              return renameSession({store: chat.rows, search}, input.sessionId, input.title).pipe(
+                Effect.provide(pluginContext),
+              )
             }),
             Effect.flatMap((outcome) =>
               outcome === 'missing'
@@ -321,26 +308,12 @@ export function provideSessions(started: () => SessionKeyDeps) {
             }),
           ),
         synthetic,
-        wait: (sessionId) =>
-          found(sessionId).pipe(
-            Effect.andThen(() =>
-              Effect.tryPromise({
-                try: () => started().chat.plane.settled(sessionId),
-                catch: (cause: unknown) =>
-                  EvlogError.isEvlogError(cause) && cause.code
-                    ? cause
-                    : engineErrors.SESSION_SETTLE_FAILED({step: 'wait for the session to settle', ...causeFrom(cause)}),
-              }),
-            ),
-          ),
+        wait: (sessionId) => found(sessionId).pipe(Effect.andThen(() => started().chat.plane.settled(sessionId))),
         interrupt: (sessionId) =>
-          Effect.tryPromise({
-            try: () => started().runtime.forSession(sessionId).run.stop(),
-            catch: (cause: unknown) =>
-              EvlogError.isEvlogError(cause) && cause.code
-                ? cause
-                : engineErrors.RUN_STOP_FAILED({step: 'interrupt the session', ...causeFrom(cause)}),
-          }).pipe(Effect.map(({stopped}) => stopped)),
+          started()
+            .runtime.forSession(sessionId)
+            .run.stop()
+            .pipe(Effect.map(({stopped}) => stopped)),
         runs: {
           list: (input) =>
             parseInput(RunsListInput, input).pipe(Effect.flatMap((parsed) => listRuns(started().chat.db, parsed))),

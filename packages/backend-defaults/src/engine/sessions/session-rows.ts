@@ -415,11 +415,13 @@ export const openNativeRow = Effect.fn('core.sessions.openNativeRow')(function* 
   return {sessionId: claimed.id}
 })
 
-export async function tombstoneRow(store: RowStore, id: SessionId): Promise<void> {
-  await store.run(
-    store.db.update(sessions).set({deletedAt: Date.now(), updatedAt: Date.now()}).where(eq(sessions.id, id)),
-  )
-}
+export const tombstoneRow = Effect.fn('core.sessions.tombstoneRow')(function* (store: RowStore, id: SessionId) {
+  yield* store.db
+    .update(sessions)
+    .set({deletedAt: Date.now(), updatedAt: Date.now()})
+    .where(eq(sessions.id, id))
+    .pipe(Effect.mapError((cause) => engineErrors.SESSION_DELETE_FAILED(causeFrom(cause))))
+})
 
 export const restoreRow = Effect.fn('core.sessions.restoreRow')(function* (store: RowStore, id: SessionId) {
   yield* store.db

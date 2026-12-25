@@ -441,26 +441,14 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
     ),
     rename: os.sessions.rename.handler(
       handlerGen(function* ({input}) {
-        const outcome = yield* Effect.tryPromise({
-          try: () => renameSession({store: scope, search, pluginHost: deps.pluginHost}, input.sessionId, input.title),
-          catch: (cause: unknown) =>
-            EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.SESSION_RENAME_FAILED(causeFrom(cause)),
-        })
+        const outcome = yield* renameSession({store: scope, search}, input.sessionId, input.title)
         if (outcome === 'missing') return yield* Effect.fail(engineErrors.NOT_FOUND())
         return outcome
       }),
     ),
     delete: os.sessions.delete.handler(
       handlerGen(function* ({input}) {
-        yield* Effect.tryPromise({
-          try: () =>
-            deleteSession(
-              {store: scope, plane: chat.plane, runtime: deps.runtime, pluginHost: deps.pluginHost},
-              input.sessionId,
-            ),
-          catch: (cause: unknown) =>
-            EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.SESSION_DELETE_FAILED(causeFrom(cause)),
-        })
+        yield* deleteSession({store: scope, plane: chat.plane, runtime: deps.runtime}, input.sessionId)
         return {ok: true as const}
       }),
     ),
@@ -481,14 +469,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
         const target = chat.harnesses.find((harness) => harness.id === input.harnessId)
         if (!target) return yield* Effect.fail(engineErrors.UNKNOWN_HARNESS())
         if (row.harnessKind === target.id) return {harnessId: target.id}
-        if (
-          yield* Effect.tryPromise({
-            try: () => chat.plane.live(input.sessionId),
-            catch: (cause: unknown) =>
-              EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.RUN_LOOKUP_FAILED(causeFrom(cause)),
-          })
-        )
-          return yield* Effect.fail(engineErrors.SESSION_RUNNING())
+        if (yield* chat.plane.live(input.sessionId)) return yield* Effect.fail(engineErrors.SESSION_RUNNING())
         const model = input.model ?? null
         if (model !== null) {
           const models = yield* resolveHarnessModels(target, {signal: chat.signal})
