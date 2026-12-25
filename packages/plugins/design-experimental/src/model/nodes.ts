@@ -150,6 +150,21 @@ export type DomNode = Identified & {
   readonly children: readonly DomNode[]
 }
 
+type CarriedButNotStatedAboutTheElement = 'key' | 'fingerprint' | 'box' | 'textBoxes' | 'children'
+
+export type StatedElement = Required<Omit<DomNode, CarriedButNotStatedAboutTheElement>>
+
+const inStatedElementOrder = (stated: StatedElement): StatedElement => ({
+  tag: stated.tag,
+  text: stated.text,
+  rendered: stated.rendered,
+  marks: stated.marks,
+  role: stated.role,
+  label: stated.label,
+})
+
+export const mintDomIdentity = (stated: StatedElement): Fingerprint => mintFingerprint(inStatedElementOrder(stated))
+
 export type CssomNode = Identified & {
   readonly declarations: readonly Declaration[]
   readonly properties: Readonly<Record<string, string>>
@@ -157,6 +172,17 @@ export type CssomNode = Identified & {
   readonly variables?: Readonly<Record<string, string>>
   readonly face?: Drawn
 }
+
+type ResolvedAtOneWidthNotStatedAboutTheCascade = 'key' | 'fingerprint' | 'properties' | 'variables' | 'face'
+
+export type StatedCascade = Required<Omit<CssomNode, ResolvedAtOneWidthNotStatedAboutTheCascade>>
+
+const inStatedCascadeOrder = (stated: StatedCascade): StatedCascade => ({
+  declarations: stated.declarations,
+  container: stated.container,
+})
+
+export const mintCssomIdentity = (stated: StatedCascade): Fingerprint => mintFingerprint(inStatedCascadeOrder(stated))
 
 export const PropShapeSchema = z.strictObject({
   name: z.string().min(1),

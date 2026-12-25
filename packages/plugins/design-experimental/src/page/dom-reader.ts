@@ -1,6 +1,5 @@
-import {mintFingerprint} from '../model/fingerprint.js'
 import type {Box, Size} from '../model/geometry.js'
-import type {DomNode, Mark} from '../model/nodes.js'
+import {mintDomIdentity, type DomNode, type Mark, type StatedElement} from '../model/nodes.js'
 import type {DomReader} from '../services/measurer.js'
 import {readKeyedElements, type KeyedElement} from './keys.js'
 import type {PageElement} from './walk.js'
@@ -102,7 +101,7 @@ export const readDom: DomReader = (input) => {
   const grow = (keyed: KeyedElement): DomNode => {
     const {element} = keyed
     const children = keyed.children.map(grow)
-    const content = {
+    const stated: StatedElement = {
       tag: element.tagName.toLowerCase(),
       text: readText(element),
       rendered: readRendered(element),
@@ -112,8 +111,8 @@ export const readDom: DomReader = (input) => {
     }
     const node: DomNode = {
       key: keyed.key,
-      fingerprint: mintFingerprint(content),
-      ...content,
+      fingerprint: mintDomIdentity(stated),
+      ...stated,
       box: readBox(element),
       textBoxes: readTextBoxes(element),
       children,
