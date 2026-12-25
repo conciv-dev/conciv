@@ -77,8 +77,10 @@ function Pricing() {
         <div className="flex items-center justify-center">
           <Badge variant="secondary">Pricing</Badge>
         </div>
-        <h1 className="mx-auto mt-4 max-w-[368px] text-center text-[40px] leading-12 font-semibold tracking-tight">
-          Pick the plan that fits your start-up
+        <h1 className="mx-auto mt-4 text-center text-[40px] leading-12 font-semibold tracking-tight">
+          Pick the plan that
+          <br />
+          fits your start-up
         </h1>
       </header>
       <div className="mx-auto mt-12 grid w-full max-w-6xl grid-cols-2 gap-6">
