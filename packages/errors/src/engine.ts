@@ -187,6 +187,18 @@ export const engineErrorEntries = {
     why: 'The local registry connection failed',
     fix: 'Check the home directory and registry database',
   },
+  WORKER_POOL_CLOSE_FAILED: {
+    status: 500,
+    message: 'the QuickJS worker pool could not shut down',
+    why: 'Piscina rejected the request to destroy the pool',
+    fix: 'Inspect the worker errors and restart the engine to release remaining threads',
+  },
+  WORKER_TERMINATION_FAILED: {
+    status: 500,
+    message: 'a remaining QuickJS worker could not be terminated',
+    why: 'Node rejected forced termination after pool shutdown',
+    fix: 'Check the worker exit logs and restart the engine',
+  },
   RUN_STOP_FAILED: {
     status: 500,
     message: ({step}: {step: string}) => `the engine could not ${step}`,

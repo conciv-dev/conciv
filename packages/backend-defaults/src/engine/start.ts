@@ -529,7 +529,8 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
       port,
       agentToken,
       cfg,
-      trustBrowser: (requester: BrowserRequester, grantedAt:number) => earlyRuntime.runUnit('login.grant', trustBrowser(requester, grantedAt)),
+      trustBrowser: (requester: BrowserRequester, grantedAt: number) =>
+        earlyRuntime.runUnit('login.grant', trustBrowser(requester, grantedAt)),
       logs: made.logs,
       bundler: {
         transform: (code: string, id: string) => runBundlerHook(made, (plugins) => plugins.transform(code, id)),

@@ -1351,6 +1351,18 @@ export declare const engineErrorEntries: {
     readonly why: 'The local registry connection failed';
     readonly fix: 'Check the home directory and registry database';
   };
+  readonly WORKER_POOL_CLOSE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the QuickJS worker pool could not shut down';
+    readonly why: 'Piscina rejected the request to destroy the pool';
+    readonly fix: 'Inspect the worker errors and restart the engine to release remaining threads';
+  };
+  readonly WORKER_TERMINATION_FAILED: {
+    readonly status: 500;
+    readonly message: 'a remaining QuickJS worker could not be terminated';
+    readonly why: 'Node rejected forced termination after pool shutdown';
+    readonly fix: 'Check the worker exit logs and restart the engine';
+  };
   readonly RUN_STOP_FAILED: {
     readonly status: 500;
     readonly message: ({ step }: {
@@ -1960,6 +1972,18 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'the engine could not connect to the home registry';
     readonly why: 'The local registry connection failed';
     readonly fix: 'Check the home directory and registry database';
+  };
+  readonly WORKER_POOL_CLOSE_FAILED: {
+    readonly status: 500;
+    readonly message: 'the QuickJS worker pool could not shut down';
+    readonly why: 'Piscina rejected the request to destroy the pool';
+    readonly fix: 'Inspect the worker errors and restart the engine to release remaining threads';
+  };
+  readonly WORKER_TERMINATION_FAILED: {
+    readonly status: 500;
+    readonly message: 'a remaining QuickJS worker could not be terminated';
+    readonly why: 'Node rejected forced termination after pool shutdown';
+    readonly fix: 'Check the worker exit logs and restart the engine';
   };
   readonly RUN_STOP_FAILED: {
     readonly status: 500;

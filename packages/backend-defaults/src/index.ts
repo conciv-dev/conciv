@@ -105,7 +105,7 @@ export type ChatPlane = {
   compact: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
   clear: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
   endRuns: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
-  endAllRuns: () => Promise<void>
+  endAllRuns: () => Effect.Effect<void, EvlogError>
   live: (sessionId: SessionId) => Effect.Effect<boolean, EvlogError>
   record: (sessionId: SessionId, chunks: readonly ChatEvent[]) => Promise<void>
   saveProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
@@ -359,10 +359,10 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     compact: compactSession,
     clear: (sessionId) => endRuns(sessionId).pipe(Effect.andThen(clearThread(deps.store, sessionId))),
     endRuns,
-    endAllRuns: () => {
+    endAllRuns: Effect.fn('ChatPlane.endAllRuns')(function* () {
       ended.abort()
-      return server.endAllRuns()
-    },
+      yield* server.endAllRuns()
+    }),
     live: (sessionId) => Effect.map(stores.runs.activeRun(sessionId), (run) => run !== null),
     record: (sessionId, chunks) => server.record(sessionId, chunks),
     saveProgram: (sessionId, program) =>

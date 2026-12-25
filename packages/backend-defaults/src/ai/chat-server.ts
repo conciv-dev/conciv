@@ -306,7 +306,7 @@ export type CustomEventSink = (name: string, value: Record<string, unknown>) => 
 export type ChatServer = ChatDelivery & {
   stop: (threadId: string, runIds?: readonly string[]) => Effect.Effect<boolean, EvlogError>
   endRuns: (threadId: string) => Effect.Effect<void, EvlogError>
-  endAllRuns: () => Promise<void>
+  endAllRuns: () => Effect.Effect<void, EvlogError>
   settled: (threadId: string) => Effect.Effect<void>
   driving: (threadId: string) => boolean
   hydrate: (threadId: string, window?: ChatThreadWindow) => Effect.Effect<ChatThread, EvlogError>
@@ -616,11 +616,6 @@ async function* endedWithItsRecord(
     finishReason: 'stop',
     timestamp: Date.now(),
   }
-}
-
-function throwRejected(outcomes: readonly PromiseSettledResult<unknown>[], message: string): void {
-  const failures = outcomes.flatMap((outcome) => (outcome.status === 'rejected' ? [outcome.reason] : []))
-  if (failures.length > 0) throw new AggregateError(failures, message)
 }
 
 export async function createChatServer(config: ChatServerConfig): Promise<ChatServer> {
@@ -1087,7 +1082,24 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     }),
     stop: stopRuns,
     endRuns: endThreadRuns,
-    endAllRuns: () => inSpan(tracer, 'ChatServer.endAllRuns', {}, endAllRuns),
+    endAllRuns: Effect.fn('ChatServer.endAllRuns')(function* () {
+      const threadIds = new Set([...live.values()].map((entry) => entry.threadId))
+      const ended = yield* Effect.forEach(threadIds, (id) => Effect.result(endThreadRuns(id)), {
+        concurrency: 'unbounded',
+      })
+      const failures: EvlogError[] = ended.flatMap((result) => (Result.isFailure(result) ? [result.failure] : []))
+      if (driver !== null) {
+        const disposed = yield* Effect.result(driver.dispose())
+        if (Result.isFailure(disposed)) failures.push(disposed.failure)
+      }
+      if (failures.length > 0)
+        return yield* Effect.fail(
+          engineErrors.RUN_STOP_FAILED({
+            step: 'end live runs and release the code pool',
+            cause: new AggregateError(failures, 'conciv: ending the live runs failed'),
+          }),
+        )
+    }, Effect.uninterruptible),
     driving: (threadId) => filterLiveRuns(threadId).length > 0,
     settled,
     hydrate: hydrateThread,
@@ -1125,25 +1137,6 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
         discover: buildDiscovery(coded.discover),
       }
     },
-  }
-
-  async function endAllRuns(): Promise<void> {
-    const threadIds = new Set([...live.values()].map((entry) => entry.threadId))
-    const ended = await config.runtime.runInCurrentUnit(
-      Effect.forEach(threadIds, (id) => endThreadRuns(id).pipe(Effect.result), {concurrency: 'unbounded'}),
-    )
-    const disposed = await Promise.allSettled([
-      driver === null ? undefined : inSpan(tracer, 'CodeMode.closePool', {}, () => driver.dispose()),
-    ])
-    throwRejected(
-      [
-        ...ended.flatMap((result) =>
-          Result.isFailure(result) ? [{status: 'rejected' as const, reason: result.failure}] : [],
-        ),
-        ...disposed,
-      ],
-      'conciv: ending the live runs failed',
-    )
   }
 
   async function recordChunks(threadId: string, chunks: readonly ChatEvent[]): Promise<void> {

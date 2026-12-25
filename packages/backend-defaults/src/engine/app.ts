@@ -1018,7 +1018,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
         store: (sessionId, chunk) => plane.storeActivity(sessionId, chunk),
       }),
     )
-    .catch(startFailed([() => plane.endAllRuns()]))
+    .catch(startFailed([() => pluginHost.runInCurrentUnit(plane.endAllRuns())]))
   const chatDeps: ChatContext = {
     defaultHarness: harness,
     harnesses,
@@ -1191,7 +1191,13 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const stopping = await earlyRuntime.runUnit(
     'engine.start',
     Effect.gen(function* () {
-      yield* onStop(workScope, {span: 'Engine.endWork.endAllRuns', run: () => plane.endAllRuns()})
+      yield* Scope.addFinalizer(
+        workScope,
+        plane.endAllRuns().pipe(
+          Effect.withSpan('Engine.endWork.endAllRuns'),
+          Effect.catch((cause) => Log.error('The engine failed to stop live runs.', {cause})),
+        ),
+      )
       yield* onStop(workScope, {span: 'Engine.endWork.closePermissions', run: plugins.closePermissions})
       yield* onStop(workScope, {span: 'Engine.endWork.stopOutsideCalls', run: closeChild(outsideScope)})
       yield* onStop(workScope, {
