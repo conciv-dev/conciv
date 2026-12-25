@@ -56,6 +56,42 @@ So the tension is structural, and stating it plainly is most of the design:
 
 The only real decision is **who turns the function into text.**
 
+### Measured: conciv cannot read the function itself
+
+The obvious third answer is that conciv calls `beforeRegister` at config time, or reads its source with
+`toString()`, and hands that to each bundler path. It does not work, for two independent reasons, both measured on
+the page plugin — the one real user of the API.
+
+**Node cannot import the module that holds it.** Importing the plugin's browser entries from Node:
+
+```
+./dist/renderer.js  SyntaxError: The requested module 'js-beautify' does not provide an export named 'html'
+./dist/builtins.js  SyntaxError: The requested module 'js-beautify' does not provide an export named 'html'
+./dist/page.js      imports, but carries no beforeRegister — it is the engine entry
+```
+
+A plugin's browser half is a browser bundle, and this one fails CJS/ESM interop in Node. So the definition that
+holds `beforeRegister` cannot be reached at config time at all, before any question of what to do with it.
+
+**And its source is not runnable on its own.** `installReactBridge` is three lines:
+
+```ts
+export function installReactBridge(): void {
+  try {
+    instrument({})
+  } catch (error) {
+    throw pageErrors.REACT_HOOK_UNAVAILABLE(causeFrom(error))
+  }
+}
+```
+
+`String(fn)` yields exactly that text, referencing `instrument`, `pageErrors` and `causeFrom` — three module-scope
+imports. Inlined into the prelude it throws `instrument is not defined` at the first call. Collecting the bindings a
+stringified function reaches is dependency analysis, which is the compiler answer under another name.
+
+Making every plugin's browser entry Node-importable would address the first and leave the second untouched, so it
+buys nothing on its own. That is why the choice is only between the compiler and the author, and not a third thing.
+
 ## The two answers, and why one is rejected
 
 **A compiler does it.** This is what the two rejected branches built: mark a function in the plugin's engine entry,
