@@ -9,7 +9,6 @@ export function parseTrustedBrowsers(_) {}
 export function readTrustedBrowsers(_) {}
 export function revokeBrowsers(_, _) {}
 export function tokenHash(_) {}
-export function writeTrustedBrowsers(_, _) {}
 // #endregion
 
 // #region Variables
