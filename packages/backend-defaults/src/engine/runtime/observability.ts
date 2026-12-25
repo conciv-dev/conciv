@@ -71,11 +71,12 @@ export type EngineObservability = {
   context: Context.Context<ObservabilityServices>
   tracer: Tracer | undefined
   dispose: () => Promise<void>
+  disposeEffect: Effect.Effect<void>
 }
 
 export async function startObservability(input: ObservabilityInput): Promise<EngineObservability> {
   const runtime = ManagedRuntime.make(observabilityLayer(input))
   const context = await runtime.context()
   const tracer = await makeUnitRuntime(runtime).startOutsideUnits(Observability.tracer)
-  return {context, tracer, dispose: () => runtime.dispose()}
+  return {context, tracer, dispose: runtime.dispose, disposeEffect: runtime.disposeEffect}
 }

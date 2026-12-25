@@ -586,13 +586,10 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
           }),
       }),
     )
-  const endListings = async (): Promise<void> => {
+  const endListings = Effect.gen(function* () {
     engineLife.abort(engineRuntimeErrors.ENGINE_STOPPED())
-    await earlyRuntime.runUnit(
-      'engine.stop',
-      Effect.forEach(listings, endListing, {concurrency: 'unbounded', discard: true}),
-    )
-  }
+    yield* Effect.forEach(listings, endListing, {concurrency: 'unbounded', discard: true})
+  })
   const home = await earlyRuntime.runUnit(
     'engine.start',
     openHomeDatabase(appEnv.home).pipe(
@@ -612,7 +609,14 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     (steps: ShutdownStep[]) =>
     async (error: unknown): Promise<never> => {
       await runInOrder(
-        [endListings, ...steps, () => browsers.close(), closeDb, closeHome, releaseObservability],
+        [
+          () => earlyRuntime.runUnit('engine.stop', endListings),
+          ...steps,
+          () => browsers.close(),
+          closeDb,
+          closeHome,
+          releaseObservability,
+        ],
         'conciv: disposing after a failed start failed',
       ).catch((failure: unknown) =>
         earlyRuntime.runUnit('engine.start', Log.error('[core] cleanup after a failed start failed', {cause: failure})),
@@ -834,9 +838,9 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const pluginHost: PluginHost = plugins.runtime
   const startFailed = (steps: ShutdownStep[]) =>
     failedStart([
-      plugins.closeRpc,
-      plugins.closePlugins,
-      plugins.closePermissions,
+      () => pluginHost.runUnit('engine.stop', plugins.closeRpc),
+      () => pluginHost.runUnit('engine.stop', plugins.closePlugins),
+      () => pluginHost.runUnit('engine.stop', plugins.closePermissions),
       ...steps,
       () => pluginHost.dispose(),
       closeSettings,
@@ -1160,17 +1164,14 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
 
   const workScope = Scope.makeUnsafe('sequential')
   const disposeScope = Scope.makeUnsafe('sequential')
-  const closeChild = (scope: Scope.Closeable) => () => pluginHost.runUnit('engine.stop', Scope.close(scope, Exit.void))
-  const onStop = (scope: Scope.Closeable, step: {span: string; run: () => unknown}): Effect.Effect<void> =>
+  const onStop = (scope: Scope.Closeable, span: string, step: Effect.Effect<unknown, EvlogError>) =>
     Scope.addFinalizer(
       scope,
-      Effect.tryPromise({
-        try: async () => {
-          await inSpan(tracer, step.span, {}, async () => step.run())
-        },
-        catch: (cause: unknown) =>
-          EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.SHUTDOWN_STEP_FAILED(causeFrom(cause)),
-      }).pipe(Effect.orDie),
+      step.pipe(
+        Effect.withSpan(span),
+        Effect.catch((cause) => Log.error('An engine shutdown step failed.', {span, cause})),
+        Effect.asVoid,
+      ),
     )
   const closeOnce = (
     scope: Scope.Closeable,
@@ -1187,30 +1188,35 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
           Effect.catch((cause) => Log.error('The engine failed to stop live runs.', {cause})),
         ),
       )
-      yield* onStop(workScope, {span: 'Engine.endWork.closePermissions', run: plugins.closePermissions})
-      yield* onStop(workScope, {span: 'Engine.endWork.stopOutsideCalls', run: closeChild(outsideScope)})
-      yield* onStop(workScope, {
-        span: 'Engine.endWork.stopPrograms',
-        run: () => pluginHost.runUnit('engine.stop', programs.stop),
-      })
-      yield* onStop(workScope, {span: 'Engine.endWork.closeIdleTriggers', run: closeChild(idleScope)})
-      yield* onStop(workScope, {span: 'Engine.endWork.endListings', run: endListings})
+      yield* onStop(
+        workScope,
+        'Engine.endWork.closePermissions',
+        plugins.closePermissions.pipe(Effect.provide(pluginContext)),
+      )
+      yield* onStop(workScope, 'Engine.endWork.stopOutsideCalls', Scope.close(outsideScope, Exit.void))
+      yield* onStop(workScope, 'Engine.endWork.stopPrograms', programs.stop)
+      yield* onStop(workScope, 'Engine.endWork.closeIdleTriggers', Scope.close(idleScope, Exit.void))
+      yield* onStop(workScope, 'Engine.endWork.endListings', endListings)
       const endingWork = yield* closeOnce(workScope, {
         span: 'Engine.endWork',
         failed: (cause) => Log.error('conciv: ending the engine work failed', {cause}),
       })
-      yield* onStop(disposeScope, {span: 'Engine.dispose.uninstrumentRpc', run: uninstrumentRpc})
-      yield* onStop(disposeScope, {span: 'Engine.dispose.closeHome', run: closeHome})
-      yield* onStop(disposeScope, {span: 'Engine.dispose.closeDatabase', run: closeDb})
-      yield* onStop(disposeScope, {span: 'Engine.dispose.disposePluginHost', run: () => pluginHost.dispose()})
-      yield* onStop(disposeScope, {span: 'Engine.dispose.closeBrowsers', run: () => browsers.close()})
-      yield* onStop(disposeScope, {span: 'Engine.dispose.closeSettings', run: closeSettings})
-      yield* onStop(disposeScope, {span: 'Engine.dispose.disposeSearch', run: search.dispose})
-      yield* onStop(disposeScope, {span: 'Engine.dispose.shutdownPtys', run: ptys.shutdown})
-      yield* onStop(disposeScope, {span: 'Engine.dispose.stopLogListeners', run: closeChild(logListenersScope)})
-      yield* onStop(disposeScope, {span: 'Engine.dispose.stopHubUpdate', run: closeChild(hubScope)})
-      yield* onStop(disposeScope, {span: 'Engine.dispose.closePlugins', run: plugins.closePlugins})
-      yield* onStop(disposeScope, {span: 'Engine.dispose.closeRpc', run: plugins.closeRpc})
+      yield* onStop(disposeScope, 'Engine.dispose.uninstrumentRpc', Effect.sync(uninstrumentRpc))
+      yield* onStop(disposeScope, 'Engine.dispose.closeHome', Effect.sync(closeHome))
+      yield* onStop(disposeScope, 'Engine.dispose.closeDatabase', Scope.close(dbScope, Exit.void))
+      yield* onStop(disposeScope, 'Engine.dispose.disposePluginHost', plugins.dispose)
+      yield* onStop(disposeScope, 'Engine.dispose.closeBrowsers', Effect.sync(browsers.close))
+      yield* onStop(disposeScope, 'Engine.dispose.closeSettings', Scope.close(settingsScope, Exit.void))
+      yield* onStop(disposeScope, 'Engine.dispose.disposeSearch', search.dispose)
+      yield* onStop(disposeScope, 'Engine.dispose.shutdownPtys', Effect.sync(ptys.shutdown))
+      yield* onStop(disposeScope, 'Engine.dispose.stopLogListeners', Scope.close(logListenersScope, Exit.void))
+      yield* onStop(disposeScope, 'Engine.dispose.stopHubUpdate', Scope.close(hubScope, Exit.void))
+      yield* onStop(
+        disposeScope,
+        'Engine.dispose.closePlugins',
+        plugins.closePlugins.pipe(Effect.provide(pluginContext)),
+      )
+      yield* onStop(disposeScope, 'Engine.dispose.closeRpc', plugins.closeRpc.pipe(Effect.provide(pluginContext)))
       yield* Scope.addFinalizer(disposeScope, endingWork)
       const disposing = yield* closeOnce(disposeScope, {
         span: 'Engine.dispose',
@@ -1221,7 +1227,12 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   )
   const endWork = (): Promise<void> => earlyRuntime.runUnit('engine.stop', stopping.endingWork)
   const dispose = (): Promise<void> =>
-    earlyRuntime.runUnit('engine.stop', stopping.disposing).finally(releaseObservability)
+    earlyRuntime.startOutsideUnits(
+      stopping.disposing.pipe(
+        unit('engine.stop'),
+        Effect.ensuring(givenObservability === undefined ? observability.disposeEffect : Effect.void),
+      ),
+    )
 
   const fetch = makeEngineGate<ServeBindings>({
     fetch: (request, env) => app.fetch(request, env),
@@ -1236,10 +1247,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       'engine.start',
       Effect.gen(function* () {
         yield* ensureConfiguredRows(rows, opts.cfg)
-        yield* Effect.tryPromise({
-          try: () => inSpan(tracer, 'Engine.supervisePlugins', {}, plugins.supervise),
-          catch: (error) => error,
-        })
+        yield* plugins.supervise
         yield* Log.info('conciv: the engine started', {engineId, harness: harness.id, cwd: opts.cwd})
       }),
     )

@@ -37,7 +37,7 @@ import {mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
-import {contextUnitRuntime, promiseInUnit, unitLog} from '@internal/log/server'
+import {contextUnitRuntime, promiseInUnit, unit, unitLog} from '@internal/log/server'
 
 const serverStateSchema = z.object({port: z.number().int().min(1).max(65535)})
 
@@ -388,13 +388,6 @@ function endpointNotRemoved(endpointDir: string, error: unknown) {
   return Log.error('conciv: failed to remove the dev endpoint file', {endpointDir, cause: error})
 }
 
-function stopInUnit(runtime: EngineRuntime, tracer: Tracer | undefined, engineId: string, stop: () => Promise<void>) {
-  return runtime.runOwnUnit(
-    'engine.stop',
-    promiseInUnit(() => inSpan(tracer, 'Engine.stop', {'conciv.engine.id': engineId}, stop)),
-  )
-}
-
 async function startEngine(engine: EngineStart): Promise<Engine> {
   const {
     opts,
@@ -547,17 +540,16 @@ async function startEngine(engine: EngineStart): Promise<Engine> {
         load: (id: string) => runBundlerHook(made, (plugins) => plugins.load(id)),
         changes: (listener: () => void) => watchBundlerChanges(made, listener),
       },
-      stop: async () => {
-        try {
-          await stopInUnit(earlyRuntime, tracer, engineId, async () => {
-            await clearEndpoint()
-            retire()
-            await runInOrder([endWork, close, dispose, closeSimulation], 'conciv: stopping the engine failed')
-          })
-        } finally {
-          await observability.dispose()
-        }
-      },
+      stop: () =>
+        earlyRuntime.startOutsideUnits(
+          promiseInUnit(() =>
+            inSpan(tracer, 'Engine.stop', {'conciv.engine.id': engineId}, async () => {
+              await clearEndpoint()
+              retire()
+              await runInOrder([endWork, close, dispose, closeSimulation], 'conciv: stopping the engine failed')
+            }),
+          ).pipe(unit('engine.stop'), Effect.ensuring(observability.disposeEffect), Effect.uninterruptible),
+        ),
     },
     readEngineRouter(made),
   )

@@ -1,3 +1,4 @@
+import type {EvlogError} from 'evlog'
 import type {HarnessAdapter} from '@conciv/harness'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import * as Model from '@conciv/protocol/schema/model'
@@ -70,7 +71,7 @@ import {
   Queue,
   Stream,
 } from 'effect'
-import type {PluginHost as PluginHostRuntime} from '../api/rpc/mount.js'
+import type {EngineServices, PluginHost as PluginHostRuntime} from '../api/rpc/mount.js'
 import type {ResolvedConcivConfig} from '../config.js'
 import * as EventFeed from '../event-feed.js'
 import * as Tab from '../../core/tab/tab.js'
@@ -389,14 +390,15 @@ function modelRef(model: SessionRequest['model']): Model.Ref {
 
 export type PluginRuntime = {
   runtime: PluginHostRuntime
-  supervise: () => Promise<void>
+  supervise: Effect.Effect<void, EvlogError>
+  dispose: Effect.Effect<void>
   awaitActivation: () => Promise<void>
   prompt: (event: SessionPrompt, signal: AbortSignal) => Promise<SessionPrompt>
   promptHooked: () => Promise<boolean>
   context: RequestHook
-  closeRpc: () => Promise<void>
-  closePlugins: () => Promise<void>
-  closePermissions: () => Promise<void>
+  closeRpc: Effect.Effect<void, never, EngineServices>
+  closePlugins: Effect.Effect<void, never, EngineServices>
+  closePermissions: Effect.Effect<void, never, EngineServices>
 }
 
 export function makePluginRuntime(input: PluginRuntimeInput): PluginRuntime {
@@ -411,12 +413,16 @@ export function makePluginRuntime(input: PluginRuntimeInput): PluginRuntime {
   }
   return {
     runtime,
-    supervise: () =>
-      units.startOutsideUnits(
+    dispose: managed.disposeEffect,
+    supervise: managed.contextEffect.pipe(
+      Effect.flatMap((services) =>
         Layer.buildWithScope(PluginSupervisor.layer.pipe(Layer.provide(PluginInternal.layer)), supervised).pipe(
-          Effect.asVoid,
+          Effect.provideContext(services),
         ),
       ),
+      Effect.asVoid,
+      Effect.withSpan('Engine.supervisePlugins'),
+    ),
     awaitActivation: () => runtime.runUnit('plugins.await-activation', Plugin.awaitActivation),
     prompt: (event, signal) =>
       runtime.runUnit(
@@ -449,16 +455,8 @@ export function makePluginRuntime(input: PluginRuntimeInput): PluginRuntime {
         ),
         {signal},
       ),
-    closeRpc: () =>
-      runtime.runUnit(
-        'engine.stop',
-        Rpc.Service.use((rpc) => rpc.close),
-      ),
-    closePlugins: () => runtime.runUnit('engine.stop', Scope.close(supervised, Exit.void)),
-    closePermissions: () =>
-      runtime.runUnit(
-        'engine.stop',
-        Permission.Service.use((permission) => permission.close),
-      ),
+    closeRpc: Rpc.Service.use((rpc) => rpc.close),
+    closePlugins: Scope.close(supervised, Exit.void),
+    closePermissions: Permission.Service.use((permission) => permission.close),
   }
 }

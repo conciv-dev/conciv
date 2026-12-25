@@ -42,7 +42,11 @@ type ToolContext = {
   retire: (result: ExecutionResult) => void
 }
 
-export type CodeDriver = IsolateDriver & {dispose: () => Promise<void>; close: () => Effect.Effect<void, EvlogError>}
+export type CodeDriver = IsolateDriver & {
+  runtime: EngineRuntime
+  dispose: () => Promise<void>
+  close: () => Effect.Effect<void, EvlogError>
+}
 
 const toolRouter = {
   started: os.$context<ToolContext>().handler(({context: toolContext}) => toolContext.started()),
@@ -82,6 +86,7 @@ export function quickJSThreadDriver(limits: QuickJSThreadLimits, runtime: Engine
   return {
     createContext: async (config) => threadContext(config, limits, current, runtime),
     close,
+    runtime,
     dispose: () => runtime.runInCurrentUnit(close()),
   }
 }

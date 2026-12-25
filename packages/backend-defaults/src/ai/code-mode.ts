@@ -15,13 +15,7 @@ import {
   type ToolExecutionContext,
   type ToolResultOutcome,
 } from '@tanstack/ai'
-import {
-  createCodeMode,
-  createCodeModeTool,
-  jsonSchemaToTypeScript,
-  type CodeModeTool,
-  type IsolateDriver,
-} from '@tanstack/ai-code-mode'
+import {createCodeMode, createCodeModeTool, jsonSchemaToTypeScript, type CodeModeTool} from '@tanstack/ai-code-mode'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {CallId} from '@conciv/protocol/schema/tool'
 import {
@@ -38,7 +32,7 @@ import {CODE_MODE_EXTERNAL_PREFIX, CODE_MODE_TIMEOUT_MS} from '@conciv/types/cha
 import {quickJSThreadDriver, type CodeDriver} from './quickjs-thread.js'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {isApprovalDenied} from './approval-denied.js'
-import {engineRuntimeErrors, causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
+import {engineErrors, engineRuntimeErrors, causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
 import {inSpan, type Tracer} from './spans.js'
 import {safeStringify} from '@conciv/protocol'
 import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
@@ -96,8 +90,9 @@ export const scopedIsolateDriver = Effect.fn('Engine.loadIsolateDriver')(functio
   return Context.get(yield* Layer.build(pool), Driver)
 })
 
-export function stoppedWith(driver: IsolateDriver, signal: AbortSignal, runtime: EngineRuntime): IsolateDriver {
+export function stoppedWith(driver: CodeDriver, signal: AbortSignal, runtime: EngineRuntime): CodeDriver {
   return {
+    ...driver,
     createContext: async (config) => {
       const context = await driver.createContext(config)
       const stop = () =>
@@ -119,9 +114,10 @@ export function stoppedWith(driver: IsolateDriver, signal: AbortSignal, runtime:
   }
 }
 
-export function tracedDriver(driver: IsolateDriver, tracer: Tracer | undefined): IsolateDriver {
+export function tracedDriver(driver: CodeDriver, tracer: Tracer | undefined): CodeDriver {
   if (tracer === undefined) return driver
   return {
+    ...driver,
     createContext: async (config) => {
       const context = await inSpan(tracer, 'CodeMode.createContext', {}, () => driver.createContext(config))
       return {
@@ -170,24 +166,6 @@ function withResult(tool: ChatTool, shape: (value: unknown) => unknown): ChatToo
   const execute = tool.execute
   if (!execute) return tool
   return {...tool, execute: async (args: unknown, context?: ToolContext) => shape(await execute(args, context))}
-}
-
-function endingCalls(tool: ChatTool): ChatTool {
-  const execute = tool.execute
-  if (!execute) return tool
-  return {
-    ...tool,
-    execute: async (args: unknown, context?: ToolContext) => {
-      const ended = new AbortController()
-      const caller = context?.abortSignal
-      const abortSignal = caller === undefined ? ended.signal : AbortSignal.any([caller, ended.signal])
-      try {
-        return await execute(args, context === undefined ? {abortSignal} : {...context, abortSignal})
-      } finally {
-        ended.abort()
-      }
-    },
-  }
 }
 
 export type CodeModeJobBinding = {
@@ -447,7 +425,7 @@ const ExecuteResultSchema = z.object({
 })
 
 export type CodeModeToolsInput = {
-  driver: IsolateDriver
+  driver: CodeDriver
   tools: readonly ChatTool[]
   search: ((input: unknown) => Promise<unknown>) | null
   shapeResult: (value: unknown) => unknown
@@ -496,24 +474,36 @@ export function codeModeTools({
     tools: serverTools.map((tool) => childCall(tool, secrets, [], tracer, ids)),
     lazyToolsConfig: {includeDescription: 'first-sentence'},
   })
+  const runProgram = Effect.fn('CodeMode.execute')(function* (args: unknown, context?: ToolContext) {
+    yield* Effect.annotateCurrentSpan({'conciv.tool.call.id': context?.toolCallId ?? ''})
+    const ended = yield* Effect.acquireRelease(
+      Effect.sync(() => new AbortController()),
+      (controller) => Effect.sync(() => controller.abort()),
+    )
+    const caller = context?.abortSignal
+    const abortSignal = caller === undefined ? ended.signal : AbortSignal.any([caller, ended.signal])
+    const run: CallParts[] = []
+    const failed = (cause: unknown) =>
+      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.PROGRAM_RUN_FAILED(causeFrom(cause))
+    const {execute} = yield* Effect.try({
+      try: () =>
+        createCodeModeTool({...config, tools: serverTools.map((each) => childCall(each, secrets, run, tracer, ids))}),
+      catch: failed,
+    })
+    if (!execute) return yield* Effect.fail(aiErrors.CODE_MODE_UNAVAILABLE())
+    const input = yield* Effect.try({try: () => ProgramInputSchema.parse(args), catch: failed})
+    const output = yield* Effect.tryPromise({try: async () => execute(input, {...context, abortSignal}), catch: failed})
+    const result = yield* Effect.try({try: () => ExecuteResultSchema.parse(output), catch: failed})
+    const notes = uniq(run.flatMap((parts) => parts.text)).map((content): ChatContentPart => ({type: 'text', content}))
+    const files = [...notes, ...run.flatMap((parts) => parts.files)]
+    return files.length === 0 ? result : {...result, files}
+  }, Effect.scoped)
   const program: ChatTool = {
     ...codeMode.tool,
     outputSchema: ExecuteResultSchema,
-    execute: (args: unknown, context?: ToolContext) =>
-      inSpan(tracer, 'CodeMode.execute', {'conciv.tool.call.id': context?.toolCallId ?? ''}, async () => {
-        const run: CallParts[] = []
-        const {execute} = createCodeModeTool({
-          ...config,
-          tools: serverTools.map((each) => childCall(each, secrets, run, tracer, ids)),
-        })
-        if (!execute) throw aiErrors.CODE_MODE_UNAVAILABLE()
-        const result = ExecuteResultSchema.parse(await execute(ProgramInputSchema.parse(args), context))
-        const notes = uniq(run.flatMap((parts) => parts.text)).map((content) => ({type: 'text' as const, content}))
-        const files = [...notes, ...run.flatMap((parts) => parts.files)]
-        return files.length === 0 ? result : {...result, files}
-      }),
+    execute: (args: unknown, context?: ToolContext) => driver.runtime.runInCurrentUnit(runProgram(args, context)),
   }
-  const execute = withResult(asJob(endingCalls(program), job), shapeResult)
+  const execute = withResult(asJob(program, job), shapeResult)
   const discover =
     codeMode.discoveryTool === null ? null : {...codeMode.discoveryTool, description: DISCOVER_DESCRIPTION}
   const wait = job === null ? [] : [withResult(waitJobsTool(job), shapeResult)]

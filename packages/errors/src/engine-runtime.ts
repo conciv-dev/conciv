@@ -67,6 +67,12 @@ export const engineRuntimeErrors = /* @__PURE__ */ defineErrorCatalog('engine-ru
     why: 'The streaming response failed before the run could finish',
     fix: 'Check the run and harness logs for the last event',
   },
+  SEARCH_WORKER_STOP_FAILED: {
+    status: 500,
+    message: 'the session search worker could not stop',
+    why: 'Node rejected the worker termination request',
+    fix: 'Check the search worker logs and restart the engine',
+  },
   PROGRAM_FAILED: {
     status: 500,
     message: ({detail}: {detail: string}) => detail,

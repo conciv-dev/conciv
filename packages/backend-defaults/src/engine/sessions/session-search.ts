@@ -1,5 +1,5 @@
 import {aborted} from '../lib/aborted.js'
-import {causeFrom, engineErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import {once} from 'node:events'
 import {setImmediate as nextTurn} from 'node:timers/promises'
@@ -51,7 +51,7 @@ type SessionSearch = {
   pages(term: string, page: HarnessListPage, everywhere: boolean): Promise<NativePage[]>
   retitle(harnessKind: string, nativeId: HarnessSessionId, title: string): Effect.Effect<void, EvlogError>
   cover(cwd: string): void
-  dispose(): Promise<void>
+  dispose: Effect.Effect<void, EvlogError>
 }
 
 type Indexed = {harness: HarnessAdapter; history: HarnessHistory}
@@ -338,13 +338,17 @@ export function createSessionSearch(deps: SessionSearchDeps): SessionSearch {
       state.scopes.push({cwd})
       refresh()
     },
-    async dispose() {
+    dispose: Effect.gen(function* () {
       refreshes.stop()
       refreshes.clear()
       if (state.running === null) return
       state.running.stopped.abort()
-      await state.running.worker.terminate()
-    },
+      const {worker} = state.running
+      yield* Effect.tryPromise({
+        try: () => worker.terminate(),
+        catch: (cause) => engineRuntimeErrors.SEARCH_WORKER_STOP_FAILED(causeFrom(cause)),
+      })
+    }),
   }
 }
 
