@@ -21,7 +21,7 @@ import {
   type Revision,
   type StandingEntry,
 } from '../model/mapping.js'
-import type {AnyNode, CssomNode, DomNode, FomNode, Measured, SrcNode} from '../model/nodes.js'
+import type {AnyNode, CssomNode, DomNode, FomNode, Measured, SeenNode, SrcNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {ChosenStrategies as Chosen, RunFacts} from '../model/run.js'
 import type {WidthBand} from '../page/intervals.js'
@@ -41,19 +41,11 @@ import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Measurer, type Reading} from '../services/measurer.js'
 import {ScorerFactory} from '../services/scorer.js'
-import type {Pairing} from '../services/pair.js'
+import type {KindMatchers as Matchers, Pairing} from '../model/pairing.js'
 import type {CallerSession} from '../services/session.js'
 import {Covers, Solver} from '../services/solver.js'
 import {Stabiliser} from '../services/stabiliser.js'
-import {
-  observationOfWidth,
-  seenComponents,
-  seenDesign,
-  seenPage,
-  seenSource,
-  seenStyles,
-  type SeenNode,
-} from '../store/seen.js'
+import {observationOfWidth, seenComponents, seenDesign, seenPage, seenSource, seenStyles} from '../store/seen.js'
 import type {DesignRef, PageRef, Pasted, Region} from '../tools/schemas.js'
 
 export type SettleInput = {
@@ -93,7 +85,7 @@ type SettleAnswer = Answer<Mapping> & {
 }
 
 export type SettleServices =
-  | KindMatchers
+  | Matchers
   | Candidates
   | Chosen
   | DesignSource

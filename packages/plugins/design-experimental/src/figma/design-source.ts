@@ -48,7 +48,7 @@ import {
   type FigmaMcp,
 } from './mcp-server.js'
 import {readDesignThroughStore, readFilledDesign} from '../store/design-cache.js'
-import {StoreDb, type StoreDatabase} from '../store/mapping-store.js'
+import {StoreDb, type StoreDatabase} from '../store/database.js'
 import type {FigmaBrowser} from '../services/figma-browser.js'
 
 const PASTED = 'the pasted design'

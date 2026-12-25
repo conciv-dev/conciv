@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest'
-import {sweepMachine, type SweptAsset} from '../../src/store/sweep-machine.js'
+import type {SweptAsset} from '../../src/model/sweep.js'
+import {sweepMachine} from '../../src/store/sweep-machine.js'
 import type {Retention} from '../../src/pairing/retention.js'
 
 describe('the sweep a byte ceiling forces', () => {

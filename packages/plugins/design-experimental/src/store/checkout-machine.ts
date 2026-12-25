@@ -1,23 +1,5 @@
-import type {MeasuredAgainst} from '../model/checkout.js'
-import type {Machine} from '../model/machine.js'
+import type {ComparabilityInput, ComparabilityMachine, MeasuredAgainst} from '../model/checkout.js'
 import {strategiesApart} from '../model/run.js'
-
-export type ComparabilityInput = {
-  readonly one: MeasuredAgainst
-  readonly other: MeasuredAgainst
-}
-
-export type ComparabilityOutput =
-  | {readonly state: 'comparable'; readonly checkout: string; readonly head: string}
-  | {
-      readonly state: 'contested'
-      readonly checkout: string
-      readonly head: string
-      readonly differ: readonly string[]
-    }
-  | {readonly state: 'incomparable'; readonly why: readonly string[]}
-
-export type ComparabilityMachine = Machine<ComparabilityInput, ComparabilityOutput>
 
 const NOTHING = 0
 

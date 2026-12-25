@@ -18,7 +18,7 @@ import {
 } from '../model/checkout.js'
 import type {SettledBy} from '../model/code.js'
 import type {ChosenStrategies} from '../model/run.js'
-import type {StoreDatabase} from './mapping-store.js'
+import type {StoreDatabase} from './database.js'
 import {checkouts} from './store-schema.js'
 
 const run = promisify(execFile)

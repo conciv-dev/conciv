@@ -4,22 +4,17 @@ import {and, eq, inArray, isNull, notInArray, sql} from 'drizzle-orm'
 import {Clock, Effect, FileSystem, Layer, Option, Semaphore} from 'effect'
 import {Log} from '@conciv/backend-plugin-api/effect'
 import type {DesignError} from '../errors/errors.js'
+import type {AssetName, ImageRef} from '../model/image.js'
 import type {Revision} from '../model/mapping.js'
 import type {AssetRole} from '../model/row.js'
+import type {Swept, SweptAsset} from '../model/sweep.js'
 import {ASSET_RETENTION, type Retention} from '../pairing/retention.js'
-import {ImageStore, type AssetName, type Swept} from '../services/images.js'
+import {ImageStore} from '../services/images.js'
 import {readPng, type Pixels} from '../raster/raster.js'
 import type {PicturesHeld} from '../tools/schemas.js'
-import {StoreDb, storeFailed, type StoreDatabase} from './mapping-store.js'
-import {sweepMachine, type SweptAsset} from './sweep-machine.js'
+import {StoreDb, storeFailed, type StoreDatabase} from './database.js'
+import {sweepMachine} from './sweep-machine.js'
 import {assets, images} from './store-schema.js'
-
-export type ImageRef = {
-  readonly digest: string
-  readonly bytes: number
-  readonly width: number
-  readonly height: number
-}
 
 export type ImageRead =
   | {readonly state: 'read'; readonly ref: ImageRef; readonly pixels: Pixels; readonly bytes: Uint8Array}

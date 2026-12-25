@@ -13,6 +13,8 @@ import {
   SawSchema,
   UnexplainedSaysSchema,
   type DesignRef,
+  type ReadingGroup,
+  type Unexplained,
 } from '../tools/schemas.js'
 import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema, type EdgeRelation} from './edge.js'
 import {BandTestSchema, RevisionSchema} from './mapping.js'
@@ -182,6 +184,8 @@ export const StoredRunSchema = z.object({
 export type StoredRun = z.infer<typeof StoredRunSchema>
 
 export type StoredFrame = {readonly design: DesignRef; readonly width: number}
+
+export type MappingTarget = {readonly route: string; readonly design: DesignRef}
 
 const BoxlessSchema = z.enum(['dom-of-the-same-key', 'no-single-box', 'unread'])
 
@@ -473,4 +477,9 @@ export const paged = <Row>(input: {
     next: end < results.length ? String(end) : null,
     unevaluable: input.unevaluable,
   }
+}
+
+export type Concluded = {
+  readonly readings: readonly ReadingGroup[]
+  readonly unexplained: readonly Unexplained[]
 }

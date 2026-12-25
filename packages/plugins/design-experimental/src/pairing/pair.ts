@@ -3,8 +3,7 @@ import type {DesignError} from '../errors/errors.js'
 import type {EdgeKind} from '../model/edge.js'
 import type {Mapping} from '../model/mapping.js'
 import type {Answer} from '../model/tree.js'
-import type {KindMatchers, NamedMatcher} from '../services/matchers.js'
-import type {PairInput} from '../services/pair.js'
+import type {KindMatchers, NamedMatcher, PairInput} from '../model/pairing.js'
 import {carriedPairing, joinPairing, undecided} from './joins.js'
 
 export const CANDIDATES_KEPT = 8

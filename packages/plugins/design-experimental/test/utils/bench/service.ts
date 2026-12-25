@@ -5,7 +5,7 @@ import type {EdgeKind} from '../../../src/model/edge.js'
 import type {AnyNode, CssomNode} from '../../../src/model/nodes.js'
 import {RefSchema} from '../../../src/model/ref.js'
 import type {Tree} from '../../../src/model/tree.js'
-import type {Pairing} from '../../../src/services/pair.js'
+import type {Pairing} from '../../../src/model/pairing.js'
 
 const CountSchema = z.number().int().nonnegative()
 

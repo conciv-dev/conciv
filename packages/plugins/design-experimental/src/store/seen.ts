@@ -1,8 +1,7 @@
 import type {PlacedStamp} from '../identity/trees.js'
 import type {Appearance} from '../model/appearance.js'
-import type {CssomNode, DomNode, FomNode, SrcNode} from '../model/nodes.js'
+import type {CssomNode, DomNode, FomNode, SeenNode, SrcNode} from '../model/nodes.js'
 import type {Model} from '../model/ref.js'
-import type {Box} from '../model/geometry.js'
 import type {WidthInterval} from '../page/intervals.js'
 import type {Tree} from '../model/tree.js'
 
@@ -15,18 +14,6 @@ export const intervalOfObservation = (observation: string): WidthInterval | null
   if (named === null) return null
   const width = Number.parseInt(named[1] ?? '', 10)
   return Number.isInteger(width) ? {width, from: width, to: width, fromEdge: 'range', toEdge: 'range'} : null
-}
-
-export type SeenNode = {
-  readonly model: Model
-  readonly key: string
-  readonly parentKey: string | null
-  readonly name: string | null
-  readonly box: Box | null
-  readonly text: string | null
-  readonly fingerprint: string | null
-  readonly appearance: string | null
-  readonly unitKey: string | null
 }
 
 type Parented<N> = {readonly children: readonly N[]}

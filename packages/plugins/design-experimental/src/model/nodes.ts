@@ -6,6 +6,7 @@ import type {Drawn} from '../hints/typeface.js'
 import type {ContainerContext, Declaration} from './declaration.js'
 import type {Axis, Box, Corners, Insets, Padding, Size} from './geometry.js'
 import type {Color, FomPaint} from './paint.js'
+import type {Model} from './ref.js'
 import type {WidthRun} from '../page/intervals.js'
 import type {PageStamp} from '../page/stamps.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
@@ -302,4 +303,16 @@ export type Measured = {
   readonly dom: Tree<DomNode>
   readonly cssom: Tree<CssomNode>
   readonly stamps: readonly PageStamp[]
+}
+
+export type SeenNode = {
+  readonly model: Model
+  readonly key: string
+  readonly parentKey: string | null
+  readonly name: string | null
+  readonly box: Box | null
+  readonly text: string | null
+  readonly fingerprint: string | null
+  readonly appearance: string | null
+  readonly unitKey: string | null
 }

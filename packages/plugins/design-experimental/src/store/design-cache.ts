@@ -20,7 +20,7 @@ import {
 } from '../model/tree.js'
 import {FIGMA_REST_DOOR} from '../shots/design-shots.js'
 import type {DesignRef} from '../tools/schemas.js'
-import type {StoreDatabase} from './mapping-store.js'
+import type {StoreDatabase} from './database.js'
 import {designs} from './store-schema.js'
 
 const VERSION_DOOR = 'the Figma version call'
