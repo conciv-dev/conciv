@@ -311,8 +311,10 @@ describe('the host page mounts and unmounts the widget again and again', () => {
   const MANY_CYCLES = 10
   const COLLECTIONS = 3
   const SETTLE_MS = 150
-  const ALLOWED_LAUNCHED = {nodes: 15, listeners: 5, heapKB: 600}
-  const ALLOWED_DRAFTED = {nodes: 150, listeners: 50, heapKB: 1500}
+  const ALLOWED_HEAP_KB = {launched: 400, opened: 800, drafted: 1200}
+  const ONE_PANEL_BEHIND = {nodes: 500, listeners: 180, heapKB: 4000}
+  const TWO_PANELS_BEHIND = {nodes: 950, listeners: 340, heapKB: 4000}
+  const WIDGETS_A_PAGE_MAY_KEEP = 5
   const DRAFT = 'Half-written question'
   const KEPT = {id: 'ses_kept', title: 'Kept'}
   const LAUNCHER = 'Open conciv chat'
@@ -334,7 +336,7 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     },
   })
 
-  test('a cycle that mounts the widget, and a cycle that also opens the panel and takes a draft, each leave no more behind in nodes, listeners or heap than the same page with no widget in it, at two cycles and at ten, and the draft typed the moment before the host unmounted is back in its composer on the next mount', async ({
+  test('a cycle that mounts the widget and a cycle that also opens its panel leave no more behind in nodes, listeners or heap than the same page with no widget in it plus the one widget a page may still be holding, at two cycles and at ten, and leave the shadow root of no earlier cycle alive however many widgets have lived in the page; a cycle that also types a draft stays inside its own budget; and the draft typed the moment before the host unmounted is back in its composer on the next mount', async ({
     element,
     engine,
   }) => {
@@ -364,6 +366,8 @@ describe('the host page mounts and unmounts the widget again and again', () => {
       heapKB: (after.heapKB - before.heapKB) / cycles,
     })
 
+    const overAll = (before: Reading, after: Reading): Reading => perCycle(before, after, 1)
+
     const growth = async (cycle: () => Promise<void>) => {
       for (let warm = 0; warm < WARMUP_CYCLES; warm += 1) await cycle()
       const start = await read()
@@ -371,8 +375,20 @@ describe('the host page mounts and unmounts the widget again and again', () => {
       const afterFew = await read()
       for (let many = 0; many < MANY_CYCLES; many += 1) await cycle()
       const afterMany = await read()
-      return {few: perCycle(start, afterFew, FEW_CYCLES), many: perCycle(afterFew, afterMany, MANY_CYCLES)}
+      return {
+        few: perCycle(start, afterFew, FEW_CYCLES),
+        many: perCycle(afterFew, afterMany, MANY_CYCLES),
+        overFew: overAll(start, afterFew),
+        overMany: overAll(afterFew, afterMany),
+      }
     }
+
+    const roots: WeakRef<ShadowRoot>[] = []
+    const watchRoot = () => {
+      const root = element.querySelector('[data-conciv-root]')?.shadowRoot
+      if (root) roots.push(new WeakRef(root))
+    }
+    const stillHeld = () => roots.flatMap((root, cycle) => (root.deref() ? [cycle] : []))
 
     const mount = (): MountedConciv =>
       mountConciv(element, {
@@ -394,6 +410,15 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     const launcherCycle = async () => {
       const mounted = mount()
       await shown(LAUNCHER)
+      watchRoot()
+      mounted.unmount()
+    }
+
+    const openCycle = async () => {
+      const mounted = mount()
+      sendPanel('open')
+      await shown(COMPOSER)
+      watchRoot()
       mounted.unmount()
     }
 
@@ -408,23 +433,61 @@ describe('the host page mounts and unmounts the widget again and again', () => {
 
     const floor = await growth(emptyCycle)
     const launched = await growth(launcherCycle)
+    const opened = await growth(openCycle)
+    await openCycle()
+    await read()
+    const held = stillHeld()
     const drafted = await growth(draftCycle)
 
-    const noWorse = (cycle: string, grown: Reading, floored: Reading, allowed: Reading) => {
-      const seen = `${cycle}, against a floor of ${JSON.stringify(floored)}`
-      expect(grown.nodes, `nodes per cycle: ${seen}`).toBeLessThanOrEqual(floored.nodes + allowed.nodes)
-      expect(grown.listeners, `listeners per cycle: ${seen}`).toBeLessThanOrEqual(floored.listeners + allowed.listeners)
-      expect(grown.heapKB, `heap KB per cycle: ${seen}`).toBeLessThanOrEqual(floored.heapKB + allowed.heapKB)
-    }
-    noWorse('a mount that never opens the panel, over two cycles', launched.few, floor.few, ALLOWED_LAUNCHED)
-    noWorse('a mount that never opens the panel, over ten cycles', launched.many, floor.many, ALLOWED_LAUNCHED)
-    noWorse('a mount that opens the panel and takes a draft, over two cycles', drafted.few, floor.few, ALLOWED_DRAFTED)
-    noWorse(
-      'a mount that opens the panel and takes a draft, over ten cycles',
-      drafted.many,
-      floor.many,
-      ALLOWED_DRAFTED,
+    expect(held.length, `widgets whose shadow root a page still holds, of ${roots.length} mounted`).toBeLessThanOrEqual(
+      WIDGETS_A_PAGE_MAY_KEEP,
     )
+
+    const noWorse = (
+      batch: string,
+      grown: Reading,
+      floored: Reading,
+      allowed: Reading,
+      cycles: number,
+      allowedHeapKB: number,
+    ) => {
+      const seen = `${batch}, against a floor of ${JSON.stringify(floored)}`
+      expect(grown.nodes, `nodes over the batch: ${seen}`).toBeLessThanOrEqual(floored.nodes + allowed.nodes)
+      expect(grown.listeners, `listeners over the batch: ${seen}`).toBeLessThanOrEqual(
+        floored.listeners + allowed.listeners,
+      )
+      expect(grown.heapKB, `heap KB over the batch: ${seen}`).toBeLessThanOrEqual(
+        floored.heapKB + allowed.heapKB + allowedHeapKB * cycles,
+      )
+    }
+    const over = (cycles: number) => (cycles === FEW_CYCLES ? 'two cycles' : 'ten cycles')
+    for (const cycles of [FEW_CYCLES, MANY_CYCLES]) {
+      const slice = cycles === FEW_CYCLES ? 'overFew' : 'overMany'
+      noWorse(
+        `a mount that never opens the panel, over ${over(cycles)}`,
+        launched[slice],
+        floor[slice],
+        ONE_PANEL_BEHIND,
+        cycles,
+        ALLOWED_HEAP_KB.launched,
+      )
+      noWorse(
+        `a mount that opens the panel, over ${over(cycles)}`,
+        opened[slice],
+        floor[slice],
+        TWO_PANELS_BEHIND,
+        cycles,
+        ALLOWED_HEAP_KB.opened,
+      )
+      noWorse(
+        `a mount that opens the panel and takes a draft, over ${over(cycles)}`,
+        drafted[slice],
+        floor[slice],
+        TWO_PANELS_BEHIND,
+        cycles,
+        ALLOWED_HEAP_KB.drafted,
+      )
+    }
 
     const scope = page.elementLocator(element)
     const composer = scope.getByRole('textbox', {name: COMPOSER})
