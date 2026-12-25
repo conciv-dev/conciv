@@ -10,6 +10,7 @@ import {
   untrack,
   useContext,
   type Accessor,
+  type Owner,
 } from 'solid-js'
 import {Exit, Layer, ManagedRuntime, Scope} from 'effect'
 import type {Live} from './core.js'
@@ -102,9 +103,23 @@ export function createVisitState<T>(initial: T) {
   return [value, set] as const
 }
 
+function guardCleanups(owner: Owner, report: (error: unknown) => void): void {
+  for (const child of owner.owned ?? []) guardCleanups(child, report)
+
+  if (owner.cleanups)
+    owner.cleanups = owner.cleanups.map((cleanup) => () => {
+      try {
+        cleanup()
+      } catch (error) {
+        report(error)
+      }
+    })
+}
+
 function keyed(read: KeyedSource, callbacks: KeyedCallbacks) {
   const active = activeRun(read, callbacks)
   const log = useLog()
+  const report = (error: unknown) => log.error({message: 'a keyed run failed to clean up', action: 'plugin', error})
 
   createRenderEffect(
     on(active, (current) => {
@@ -117,10 +132,11 @@ function keyed(read: KeyedSource, callbacks: KeyedCallbacks) {
 
       onCleanup(() => {
         lifetime.ended = true
+        if (scope.owner) guardCleanups(scope.owner, report)
         try {
           scope.dispose()
         } catch (error) {
-          log.error({message: 'a keyed run failed to clean up', action: 'plugin', error})
+          report(error)
         }
       })
 

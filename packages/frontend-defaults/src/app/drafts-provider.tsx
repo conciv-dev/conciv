@@ -77,6 +77,9 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
       )
     const reading = new AbortController()
     onCleanup(() => reading.abort())
+    const stopped = new Promise<boolean>((resolve) => {
+      reading.signal.addEventListener('abort', () => resolve(false), {once: true})
+    })
     queryClient.setMutationDefaults<unknown, Error, DraftSave>(utils.drafts.set.mutationKey(), {
       retry: retriableDraftSave,
       gcTime: Infinity,
@@ -94,6 +97,7 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
         forgetDraftSaves(row.sessionId, ['error'])
         const {queryKey} = draftQuery(row.sessionId)
         await queryClient.cancelQueries({queryKey})
+        if (lockedOut() || reading.signal.aborted) return
         queryClient.setQueryData(queryKey, row)
       },
       onError: (error, input) => {
@@ -113,13 +117,11 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
         mutationKey: utils.drafts.set.mutationKey(),
         scope: {id: save.sessionId},
       })
-      return observer
-        .mutate(save)
-        .then(
-          (answer) => answer !== null,
-          () => false,
-        )
-        .finally(() => observer.reset())
+      const mutated = observer.mutate(save).then(
+        (answer) => answer !== null,
+        () => false,
+      )
+      return Promise.race([mutated, stopped]).finally(() => observer.reset())
     }
     const endDraftSaves = (sessionId: string): void => {
       queryClient.setQueryData(draftQuery(sessionId).queryKey, null)
@@ -147,7 +149,8 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
           },
         )
     const forgetGoneDraft = async (sessionId: string): Promise<void> => {
-      if (!store || !(await sessionGone(sessionId))) return
+      if (!store || reading.signal.aborted) return
+      if (!(await sessionGone(sessionId)) || reading.signal.aborted) return
       await store.removeItem(sessionId).catch((error: unknown) => {
         log.error({message: 'could not remove the local draft of a gone session', action: 'drafts', sessionId, error})
       })

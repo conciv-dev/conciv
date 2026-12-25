@@ -49,7 +49,10 @@ function RouterView(props: {router: ConcivRouter}): JSX.Element {
   const {settled} = useHistory()
   const log = useLog()
   const unmounted = new AbortController()
-  onCleanup(() => unmounted.abort())
+  onCleanup(() => {
+    unmounted.abort()
+    router._tx?.[0].abort()
+  })
   const [known] = createResource(() => loadKnownLocation(router, settled, unmounted.signal, log))
   return (
     <Show when={known.state === 'ready'}>

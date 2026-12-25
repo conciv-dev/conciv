@@ -48,6 +48,28 @@ describe('a named widget claims its browser tab id', () => {
     third.abort()
   })
 
+  it('a claim cancelled while it waits saves nothing and does not persist', async () => {
+    const held = BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
+    const storage = mapStorage({'conciv-tab-id:docs': held})
+    const taken = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const holding = navigator.locks.request(`conciv-tab:${held}`, () => {
+      taken.resolve()
+      return release.promise
+    })
+    await taken.promise
+
+    const cancelled = new AbortController()
+    const claiming = claim(storage, cancelled.signal, navigator.locks)
+    cancelled.abort()
+
+    expect(await claiming).toEqual({tab: expect.stringMatching(/^tab_[a-f0-9-]{36}$/u), persist: false})
+    expect(storage.values.get('conciv-tab-id:docs')).toBe(held)
+
+    release.resolve()
+    await holding
+  })
+
   const stored = BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
   it.each([
     {
