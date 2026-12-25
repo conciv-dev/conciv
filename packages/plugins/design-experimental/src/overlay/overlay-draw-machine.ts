@@ -29,6 +29,7 @@ export type Drawn = {
 
 export type Unplaced =
   | 'the page holds no element at the key this node names'
+  | 'the page builds no box at the element this reading was taken at, so there is nothing to draw what paints it on'
   | 'this node names no page element to carry its box'
   | 'the design states no box at this node'
   | 'no paired element anchors the design in the page, so the design boxes cannot be placed'
@@ -67,6 +68,9 @@ const ONCE = 1
 
 const GONE: Unplaced = 'the page holds no element at the key this node names'
 
+const UNBOXED: Unplaced =
+  'the page builds no box at the element this reading was taken at, so there is nothing to draw what paints it on'
+
 const UNNAMED: Unplaced = 'this node names no page element to carry its box'
 
 const UNSTATED: Unplaced = 'the design states no box at this node'
@@ -81,7 +85,9 @@ const AT_ITS_STATED_SIZE = 1
 
 const PASSES_THROUGH: Stated = 'passes-through'
 
-const LAYER_ORDER: Readonly<Record<OverlayLayer, number>> = {cssom: 0, com: 1, dom: 2, fom: 3}
+const LAYER_ORDER: Readonly<Record<OverlayLayer, number>> = {dom: 0, com: 1, cssom: 2, fom: 3}
+
+const READ_FROM_THE_PAGE: OverlayLayer = 'cssom'
 
 const designPairs = (input: {readonly nodes: readonly OverlayNode[]; readonly rects: LiveRects}): readonly Paired[] =>
   input.nodes.flatMap((node): readonly Paired[] => {
@@ -152,7 +158,8 @@ const readDrawnBox = (input: {
   if (node.layer === 'fom') return readDesignBox(input)
   if (node.drawnAt === null) return {why: UNNAMED}
   const rect = input.rects.get(node.drawnAt)
-  return rect === undefined ? {why: GONE} : {box: rect, placedBy: 'partner', partner: null}
+  if (rect !== undefined) return {box: rect, placedBy: 'partner', partner: null}
+  return {why: node.layer === READ_FROM_THE_PAGE ? UNBOXED : GONE}
 }
 
 const countMissing = (counted: Map<string, Missing>, layer: OverlayLayer, why: Unplaced): void => {
@@ -213,6 +220,9 @@ const countCollapsed = (input: {
 const countPlaced = (design: readonly Drawn[], by: PlacedBy): number =>
   design.filter((one) => one.placedBy === by).length
 
+const namedByRevision = (node: OverlayNode): readonly string[] =>
+  node.layer === READ_FROM_THE_PAGE || node.drawnAt === null ? [] : [node.drawnAt]
+
 export const overlayDrawn = (input: DrawInput): DrawOutput => {
   const drawn: Drawn[] = []
   const collapsed: Drawn[] = []
@@ -227,7 +237,7 @@ export const overlayDrawn = (input: DrawInput): DrawOutput => {
     else if (collapses(node)) collapsed.push(one)
     else drawn.push(one)
   }
-  const named = new Set(input.nodes.flatMap((node) => (node.drawnAt === null ? [] : [node.drawnAt])))
+  const named = new Set(input.nodes.flatMap(namedByRevision))
   const design = drawn.filter((one) => one.layer === 'fom')
   return {
     drawn: drawn.toSorted(byPaintingOrder),

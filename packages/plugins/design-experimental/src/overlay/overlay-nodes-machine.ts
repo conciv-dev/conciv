@@ -120,7 +120,7 @@ const paintedNode = (input: {
   stated: null,
   states: null,
   boxless: input.row.boxless ?? 'dom-of-the-same-key',
-  drawnAt: input.painted?.leftKey ?? null,
+  drawnAt: null,
   pairedTo: input.painted?.leftKey ?? null,
   state: input.painted?.state ?? null,
   confidence: input.painted?.confidence ?? null,

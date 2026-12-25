@@ -7,7 +7,8 @@ import {collapsedAbove, overlayDrawn, readRegistration, type Drawn} from './over
 import {DesignOverlayLayer, type DrawTone, type LayerDeps} from './overlay-layer.js'
 import {DesignOverlayPanel, type PanelDeps} from './overlay-panel.js'
 import {createSceneReader} from './overlay-load.js'
-import type {Scene} from './overlay-rpc.js'
+import {paintedNodes} from './overlay-painted-machine.js'
+import type {OverlayLayer, Scene} from './overlay-rpc.js'
 import {createOverlayState, type OverlayHeld, type StandingHeld} from './overlay-state.js'
 
 const OVERLAY_PANEL = 'design-overlay'
@@ -17,6 +18,8 @@ const NO_NODES: Scene['nodes'] = []
 const NO_FINDINGS: readonly FindingFacts[] = []
 
 const STALE: readonly string[] = ['moved', 'superseded']
+
+const READ_FROM_THE_PAGE: OverlayLayer = 'cssom'
 
 const readTone = (standing: StandingHeld): DrawTone => {
   if (standing.status !== 'read') return 'unchecked'
@@ -38,13 +41,24 @@ export const installOverlay = (ctx: Context): void => {
   const reader = createSceneReader({ctx, held})
   const scene = (): Scene | null => (held.state.scene.status === 'ready' ? held.state.scene.scene : null)
 
+  const nodes = createMemo(() => {
+    const read = scene()?.nodes ?? NO_NODES
+    return [
+      ...read.filter((node) => node.layer !== READ_FROM_THE_PAGE),
+      ...paintedNodes({
+        painted: held.state.painted,
+        attributed: read.filter((node) => node.layer === READ_FROM_THE_PAGE),
+      }),
+    ]
+  })
+
   const registration = createMemo(() =>
-    readRegistration({nodes: scene()?.nodes ?? NO_NODES, rects: held.state.rects, anchor: scene()?.anchor ?? null}),
+    readRegistration({nodes: nodes(), rects: held.state.rects, anchor: scene()?.anchor ?? null}),
   )
 
   const drawn = createMemo(() =>
     overlayDrawn({
-      nodes: scene()?.nodes ?? NO_NODES,
+      nodes: nodes(),
       layers: held.state.layers,
       rects: held.state.rects,
       placed: registration(),
@@ -104,8 +118,9 @@ export const installOverlay = (ctx: Context): void => {
   )
 
   createKeyed(
-    () => (held.state.on && held.state.layers.cssom ? held.state.nonce + 1 : undefined),
+    () => (held.state.on && held.state.layers.cssom ? {nonce: held.state.nonce, width: held.state.view.w} : undefined),
     () => held.write({painted: readPaintedBy(document.body)}),
+    {equals: (previous, next) => previous.nonce === next.nonce && previous.width === next.width},
   )
 
   createKeyed(
