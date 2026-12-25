@@ -21,6 +21,7 @@
     "./browser-project": "./src/browser-project.ts"
   },
   "scripts": {
+    "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -58,5 +59,8 @@
     "vite-plugin-solid": {
       "optional": true
     }
+  },
+  "conciv": {
+    "testBudget": 1
   }
 }

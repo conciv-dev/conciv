@@ -428,8 +428,16 @@ function engineHome(root: string, options: HarnessEngineStart): string {
   return options.home ?? join(concivStateDir(root), 'home')
 }
 
+function logEnvTheConfigOverrules(config: ConcivConfig): Record<string, undefined> {
+  return {
+    ...(config.logLevel === undefined ? {} : {CONCIV_LOG_LEVEL: undefined}),
+    ...(config.logRedact === undefined ? {} : {CONCIV_LOG_REDACT: undefined}),
+  }
+}
+
 function isolatedProvider(
   root: string,
+  config: ConcivConfig,
   options: HarnessEngineStart,
   driveEnv: Record<string, string>,
 ): ConfigProvider.ConfigProvider {
@@ -438,6 +446,7 @@ function isolatedProvider(
   return ConfigProvider.fromEnvRecord(
     {
       ...isolatedEnv(process.env, engineHome(root, options), temporary),
+      ...logEnvTheConfigOverrules(config),
       ...options.env,
       ...driveEnv,
       ...(options.fs?.filewatcher === true ? {} : {CONCIV_DISABLE_FILEWATCHER: 'true'}),
@@ -676,6 +685,7 @@ export async function createHarnessEngine(
     options,
     configProvider: isolatedProvider(
       root,
+      config,
       options,
       driveManifest === undefined ? {} : {...driveManifest.env, CONCIV_SIMULATE: 'true'},
     ),

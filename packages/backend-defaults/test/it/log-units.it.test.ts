@@ -8,14 +8,20 @@ import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
 
 describe('the engine logs in units', () => {
-  test('a start, an rpc call, a plugin activation with a unit of the plugin named after it, a background job and a chat turn store only rpc events, named units and the lines of the places that stay outside units, each message a constant sentence, a handled event whose handler logs nothing stores no row while one that logs a line stores its unit with the line, the logs cleanup runs once at start, and a watcher callback the start registered stores its line on its own unit after the start ended', async ({
+  test('a start, an rpc call, a plugin activation with a unit of the plugin named after it, a background job and a chat turn store only rpc events, named units and the lines of the places that stay outside units, each message a constant sentence, a handled event whose handler logs nothing stores no row while one that logs a line stores its unit with the line, the logs cleanup runs once at start, a watcher callback the start registered stores its line on its own unit after the start ended, and the level the test pins outranks a CONCIV_LOG_LEVEL set in the shell', async ({
     createEngine,
     expect,
   }) => {
+    const shellLogLevel = process.env['CONCIV_LOG_LEVEL']
+    process.env['CONCIV_LOG_LEVEL'] = 'error'
+    const restoreShellLogLevel = (): void => {
+      if (shellLogLevel === undefined) delete process.env['CONCIV_LOG_LEVEL']
+      else process.env['CONCIV_LOG_LEVEL'] = shellLogLevel
+    }
     const engine = await createEngine({
       logLevel: 'debug',
       plugins: ['./test/fixtures/plugins/greeter-effect', './test/fixtures/plugins/session-watcher'],
-    })
+    }).finally(restoreShellLogLevel)
     const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     await rpc.auth.issueCode()
     await engine.reply(
