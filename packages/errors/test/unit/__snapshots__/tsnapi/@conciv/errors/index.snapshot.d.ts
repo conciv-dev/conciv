@@ -1391,25 +1391,11 @@ export declare const engineErrorEntries: {
     readonly why: 'The chat server could not stop the selected runs';
     readonly fix: 'Check the active harness process before retrying';
   };
-  readonly PERMISSION_DECISION_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not record the permission decision';
-    readonly why: 'The pending approval could not be resolved';
-    readonly fix: 'Refresh the pending approvals and verify the request is still active';
-  };
   readonly COMMAND_LIST_FAILED: {
     readonly status: 500;
     readonly message: 'the engine could not list harness commands';
     readonly why: 'The harness command provider failed';
     readonly fix: 'Check CLI installation and project configuration';
-  };
-  readonly CALL_MIRROR_FAILED: {
-    readonly status: 500;
-    readonly message: ({ step }: {
-      step: string;
-    }) => string;
-    readonly why: 'The outside call event could not be delivered or recorded';
-    readonly fix: 'Check the session stream and activity store';
   };
   readonly TERMINAL_CREATE_FAILED: {
     readonly status: 500;
@@ -1440,12 +1426,6 @@ export declare const engineErrorEntries: {
     readonly message: 'the engine could not derive a lock filename';
     readonly why: 'The digest provider could not hash the lock key';
     readonly fix: 'Check Web Crypto availability in the engine runtime';
-  };
-  readonly SESSION_WAKE_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not wake the session';
-    readonly why: 'The inbox could not resume the session';
-    readonly fix: 'Check queued messages and the active run';
   };
   readonly PROJECT_READ_FAILED: {
     readonly status: 500;
@@ -1478,14 +1458,6 @@ export declare const engineErrorEntries: {
     readonly message: 'the engine could not flush stored logs';
     readonly why: 'The log store rejected a pending batch';
     readonly fix: 'Check disk space and log database access';
-  };
-  readonly PROGRAM_SAVE_FAILED: {
-    readonly status: 500;
-    readonly message: ({ step }: {
-      step: string;
-    }) => string;
-    readonly why: 'The program snapshot could not be persisted';
-    readonly fix: 'Check the program store and free disk space';
   };
   readonly PROGRAM_RUN_FAILED: {
     readonly status: 500;
@@ -2026,25 +1998,11 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly why: 'The chat server could not stop the selected runs';
     readonly fix: 'Check the active harness process before retrying';
   };
-  readonly PERMISSION_DECISION_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not record the permission decision';
-    readonly why: 'The pending approval could not be resolved';
-    readonly fix: 'Refresh the pending approvals and verify the request is still active';
-  };
   readonly COMMAND_LIST_FAILED: {
     readonly status: 500;
     readonly message: 'the engine could not list harness commands';
     readonly why: 'The harness command provider failed';
     readonly fix: 'Check CLI installation and project configuration';
-  };
-  readonly CALL_MIRROR_FAILED: {
-    readonly status: 500;
-    readonly message: ({ step }: {
-      step: string;
-    }) => string;
-    readonly why: 'The outside call event could not be delivered or recorded';
-    readonly fix: 'Check the session stream and activity store';
   };
   readonly TERMINAL_CREATE_FAILED: {
     readonly status: 500;
@@ -2075,12 +2033,6 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'the engine could not derive a lock filename';
     readonly why: 'The digest provider could not hash the lock key';
     readonly fix: 'Check Web Crypto availability in the engine runtime';
-  };
-  readonly SESSION_WAKE_FAILED: {
-    readonly status: 500;
-    readonly message: 'the engine could not wake the session';
-    readonly why: 'The inbox could not resume the session';
-    readonly fix: 'Check queued messages and the active run';
   };
   readonly PROJECT_READ_FAILED: {
     readonly status: 500;
@@ -2113,14 +2065,6 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'the engine could not flush stored logs';
     readonly why: 'The log store rejected a pending batch';
     readonly fix: 'Check disk space and log database access';
-  };
-  readonly PROGRAM_SAVE_FAILED: {
-    readonly status: 500;
-    readonly message: ({ step }: {
-      step: string;
-    }) => string;
-    readonly why: 'The program snapshot could not be persisted';
-    readonly fix: 'Check the program store and free disk space';
   };
   readonly PROGRAM_RUN_FAILED: {
     readonly status: 500;

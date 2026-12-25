@@ -217,23 +217,11 @@ export const engineErrorEntries = {
     why: 'The chat server could not stop the selected runs',
     fix: 'Check the active harness process before retrying',
   },
-  PERMISSION_DECISION_FAILED: {
-    status: 500,
-    message: 'the engine could not record the permission decision',
-    why: 'The pending approval could not be resolved',
-    fix: 'Refresh the pending approvals and verify the request is still active',
-  },
   COMMAND_LIST_FAILED: {
     status: 500,
     message: 'the engine could not list harness commands',
     why: 'The harness command provider failed',
     fix: 'Check CLI installation and project configuration',
-  },
-  CALL_MIRROR_FAILED: {
-    status: 500,
-    message: ({step}: {step: string}) => `the engine could not ${step}`,
-    why: 'The outside call event could not be delivered or recorded',
-    fix: 'Check the session stream and activity store',
   },
   TERMINAL_CREATE_FAILED: {
     status: 500,
@@ -265,12 +253,6 @@ export const engineErrorEntries = {
     why: 'The digest provider could not hash the lock key',
     fix: 'Check Web Crypto availability in the engine runtime',
   },
-  SESSION_WAKE_FAILED: {
-    status: 500,
-    message: 'the engine could not wake the session',
-    why: 'The inbox could not resume the session',
-    fix: 'Check queued messages and the active run',
-  },
   PROJECT_READ_FAILED: {
     status: 500,
     message: 'the engine could not read project metadata',
@@ -300,12 +282,6 @@ export const engineErrorEntries = {
     message: 'the engine could not flush stored logs',
     why: 'The log store rejected a pending batch',
     fix: 'Check disk space and log database access',
-  },
-  PROGRAM_SAVE_FAILED: {
-    status: 500,
-    message: ({step}: {step: string}) => `the engine could not ${step}`,
-    why: 'The program snapshot could not be persisted',
-    fix: 'Check the program store and free disk space',
   },
   PROGRAM_RUN_FAILED: {
     status: 500,
