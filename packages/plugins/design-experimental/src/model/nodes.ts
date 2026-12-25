@@ -131,6 +131,18 @@ const inStatedOrder = (stated: StatedFacts): StatedFacts => ({
 
 export const mintFomIdentity = (stated: StatedFacts): Fingerprint => mintFingerprint(inStatedOrder(stated))
 
+const CLIPPING_IS_A_PROPERTY_OF: readonly FomKind[] = ['frame', 'component', 'instance']
+
+const A_KIND_THAT_HOLDS_NOTHING_IN_CLIPS_NOTHING = false
+
+const A_KIND_THAT_CLIPS_AND_WAS_NOT_STATED = null
+
+export const readClipping = (kind: FomKind, stated: boolean | undefined): boolean | null =>
+  stated ??
+  (CLIPPING_IS_A_PROPERTY_OF.includes(kind)
+    ? A_KIND_THAT_CLIPS_AND_WAS_NOT_STATED
+    : A_KIND_THAT_HOLDS_NOTHING_IN_CLIPS_NOTHING)
+
 export type Mark = {
   readonly kind: 'image' | 'svg' | 'video'
   readonly source: string
