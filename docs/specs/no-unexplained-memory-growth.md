@@ -594,6 +594,34 @@ the image path is otherwise reachable only through a hidden file input no role q
 `@testing-library/user-event` is not a dependency of `@conciv/app`. Adding a dependency to carry one step of
 one gate is not worth it; the draft read-back still fails if a fix drops the user's last edit.
 
+## The settings visit, closed
+
+The owner of the three listeners a visit was `@tanstack/solid-form`'s `createForm`, which throws away what
+`FormApi.mount()` returns (`dist/esm/createForm.js:24`, `onMount(api.mount)`), so every mounted form left
+three `window` listeners — `form-devtools:request-form-state`, `-form-reset`, `-form-force-submit` — whose
+handlers close over the `FormApi`, its store and its field records. The package's own siblings
+(`createField`, `createFieldGroup`, `createFormGroup`) all release that cleanup, and so does the React
+adapter, so it is a defect in one function. Our call site cannot fix it: a second `form.mount()` registers
+three new handlers and removes only those. It is carried as `patches/@tanstack__solid-form@1.33.5.patch`,
+one line in each of the three builds the package ships; 1.33.6 has the identical code.
+
+Measured over 60 visits in one mounted widget, with a held control counted as exactly 7 both times:
+before, +2.98 listeners and +184 `Object` a visit, with the census growing 60 of each of the three event
+types; after, 0 listeners and an empty census.
+
+**The `Object +8.3` a visit that survived the patch is bounded, not a leak.** Over 150 visits in blocks of 30
+it reads +10.63, +6.17, then -1.5, -1.5, -1.67 a visit, and no object shape grows at all from block 3 on. The
+shapes that grow during the fill are the reader's own session history reaching its cap — `StackEntry`
+(`storage-history/src/stack.ts:5`, `MAX_ENTRIES = 100` at `:3`, kept by `.slice(-MAX_ENTRIES)`), the
+`ParsedHistoryState` of those entries, and the persisted commands held by the test's fake engine row, which
+the client rebuilds with `truncate` every 50 appends. Two pushes a visit against four to five objects a push
+is the arithmetic of the first two blocks exactly.
+
+So with the patch in place, a settings visit on a mounted widget retains **0 nodes, 0 listeners and no
+growing object shape** past the fill. The earlier reading of "+8.3 a visit, flat across three blocks" was
+measured entirely inside the fill phase: the right test — growth that scales with N — was applied one block
+too early.
+
 ## The gate
 
 One test, in the suite that already drives the public handle: `packages/app/test/e2e/mount.e2e.test.ts`, a
