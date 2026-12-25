@@ -3,7 +3,14 @@ import type {Ui} from '@conciv/frontend-plugin-api'
 import type {FindingFacts} from '../model/row.js'
 import type {Placed} from '../pairing/geometry.js'
 import type {Drawn, DrawOutput} from './overlay-draw-machine.js'
-import type {OverlayLayer, OverlayRevision, Scene, Standing} from './overlay-rpc.js'
+import {
+  readDesignNode,
+  readPairedNode,
+  type OverlayLayer,
+  type OverlayRevision,
+  type Scene,
+  type Standing,
+} from './overlay-rpc.js'
 import {EVERY_LAYER, setLayer, type OverlayHeld, type StandingHeld} from './overlay-state.js'
 import {LAYER_LABEL, LAYER_TONES} from './overlay-tones.js'
 
@@ -287,17 +294,21 @@ function Pinned(props: {readonly deps: PanelDeps}): JSX.Element {
               </For>
             </div>
           </Show>
-          <Show when={drawn().node.states !== null}>
-            <div class={ROW}>
-              <span class="color-faint shrink-0">states</span>
-              <span class="color-base">{drawn().node.states}</span>
-            </div>
+          <Show when={readDesignNode(drawn().node)?.states ?? null}>
+            {(states) => (
+              <div class={ROW}>
+                <span class="color-faint shrink-0">states</span>
+                <span class="color-base">{states()}</span>
+              </div>
+            )}
           </Show>
-          <Show when={drawn().node.state !== null}>
-            <div class={ROW}>
-              <span class="color-faint shrink-0">pair</span>
-              <span class="color-base">{`${drawn().node.state} · ${drawn().node.reason ?? 'no reason recorded'}`}</span>
-            </div>
+          <Show when={readPairedNode(drawn().node)?.state ?? null}>
+            {(state) => (
+              <div class={ROW}>
+                <span class="color-faint shrink-0">pair</span>
+                <span class="color-base">{`${state()} · ${drawn().node.reason ?? 'no reason recorded'}`}</span>
+              </div>
+            )}
           </Show>
           <Show
             when={findings().length > 0}

@@ -22,28 +22,83 @@ const StatedSchema = z.enum(['paints', 'positions', 'paints-and-positions', 'pas
 
 export type Stated = z.infer<typeof StatedSchema>
 
-const OverlayNodeSchema = z.object({
-  layer: OverlayLayerSchema,
+const nodeFacts = {
   key: z.string().min(1),
   name: z.string().nullable(),
   parentKey: z.string().nullable(),
-  stated: BoxSchema.nullable(),
-  states: StatedSchema.nullable(),
-  boxless: BoxlessSchema.nullable(),
   drawnAt: z.string().min(1).nullable(),
+  reason: z.string().min(1).nullable(),
+  findings: z.number().int().nonnegative(),
+  violated: z.number().int().nonnegative(),
+}
+
+const pairedFacts = {
   pairedTo: z.string().min(1).nullable(),
   state: PairStateSchema.nullable(),
   confidence: z.number().nullable(),
   margin: z.number().nullable(),
-  reason: z.string().min(1).nullable(),
+}
+
+const FomNodeViewSchema = z.strictObject({
+  layer: z.literal('fom'),
+  ...nodeFacts,
+  ...pairedFacts,
+  stated: BoxSchema.nullable(),
+  states: StatedSchema,
+  boxless: BoxlessSchema.nullable(),
   text: z.string().nullable(),
   unitKey: z.string().min(1).nullable(),
   sourceKey: z.string().min(1).nullable(),
-  findings: z.number().int().nonnegative(),
-  violated: z.number().int().nonnegative(),
 })
 
+const DomNodeViewSchema = z.strictObject({
+  layer: z.literal('dom'),
+  ...nodeFacts,
+  text: z.string().nullable(),
+  unitKey: z.string().min(1).nullable(),
+})
+
+const CssomNodeViewSchema = z.strictObject({
+  layer: z.literal('cssom'),
+  ...nodeFacts,
+  ...pairedFacts,
+})
+
+const ComNodeViewSchema = z.strictObject({
+  layer: z.literal('com'),
+  ...nodeFacts,
+  ...pairedFacts,
+  sourceKey: z.string().min(1).nullable(),
+})
+
+export type FomNodeView = z.infer<typeof FomNodeViewSchema>
+
+export type DomNodeView = z.infer<typeof DomNodeViewSchema>
+
+export type CssomNodeView = z.infer<typeof CssomNodeViewSchema>
+
+export type ComNodeView = z.infer<typeof ComNodeViewSchema>
+
+export type PairedNodeView = FomNodeView | CssomNodeView | ComNodeView
+
+export const OverlayNodeSchema = z.discriminatedUnion('layer', [
+  FomNodeViewSchema,
+  DomNodeViewSchema,
+  CssomNodeViewSchema,
+  ComNodeViewSchema,
+])
+
 export type OverlayNode = z.infer<typeof OverlayNodeSchema>
+
+export const readDesignNode = (node: OverlayNode): FomNodeView | null => (node.layer === 'fom' ? node : null)
+
+export const readPageNode = (node: OverlayNode): DomNodeView | null => (node.layer === 'dom' ? node : null)
+
+export const readPaintedNode = (node: OverlayNode): CssomNodeView | null => (node.layer === 'cssom' ? node : null)
+
+export const readInstanceNode = (node: OverlayNode): ComNodeView | null => (node.layer === 'com' ? node : null)
+
+export const readPairedNode = (node: OverlayNode): PairedNodeView | null => (node.layer === 'dom' ? null : node)
 
 const OverlayRevisionSchema = z.object({
   revision: RevisionSchema,
