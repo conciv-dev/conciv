@@ -9,17 +9,15 @@ import {readPageHash, readTreeHash} from '../identity/hashes.js'
 import {heldStampings, placeInstances, readSrcTree, stampEdges} from '../identity/trees.js'
 import {readSitePosition} from '../page/stamps.js'
 import {
-  contentMoved,
-  keysKnown,
   mappingOfKind,
   mappingOfKinds,
+  pairingMoved,
   persistMapping,
-  printsMoved,
   readPairedFingerprints,
   reviveMapping,
   seenAt,
-  treeMoved,
   type Mapping,
+  type Moved,
   type Revision,
   type StandingEntry,
 } from '../model/mapping.js'
@@ -177,7 +175,8 @@ const PARTLY = 'the solve left nodes of this kind unassigned, so what it paired 
 const UNANSWERED =
   'the pairing read back from the store holds nothing of this kind, and the store does not record whether the run that settled it reached this door, so this answer does not stand for one'
 
-const DESIGN_MODEL = edgeModels(SOLVED_KIND)[0]
+const PARTLY_STORED =
+  'the pairing read back from the store holds a standing of this kind at some of the nodes this reading has and none at the rest, so the run that settled it answered this door for part of them and the rest are unanswered'
 
 const ONLY_ROOT = 1
 
@@ -217,6 +216,18 @@ const ANSWERED_BEFORE: Joined = {
   unreached: NOTHING_UNREACHED,
 }
 
+const partlyStored = (door: string, pending: readonly Ref[]): Joined => ({
+  value: NOTHING_PAIRED,
+  complete: false,
+  pending,
+  unreached: [{door, reason: PARTLY_STORED}],
+})
+
+const NOTHING_STOOD = 0
+
+const standingsOfKind = (recorded: Mapping | null, kind: EdgeKind): ReadonlySet<string> =>
+  new Set((recorded?.standings ?? []).flatMap((entry) => (entry.at.kind === kind ? [seenAt(entry.at.left)] : [])))
+
 const readStoredDoor = (input: {
   readonly recorded: Mapping | null
   readonly kind: EdgeKind
@@ -225,8 +236,12 @@ const readStoredDoor = (input: {
   readonly reachable: boolean
 }): Joined => {
   if (!input.reachable) return unreadAt(input.door)
-  const answered = input.recorded !== null && input.recorded.standings.some((entry) => entry.at.kind === input.kind)
-  return answered ? ANSWERED_BEFORE : unansweredAt(input.door, input.left)
+  const stood = standingsOfKind(input.recorded, input.kind)
+  if (stood.size === NOTHING_STOOD) return unansweredAt(input.door, input.left)
+  const pending = readSide(input.left)
+    .filter((one) => !stood.has(seenAt(one.ref)))
+    .map((one) => one.ref)
+  return pending.length === NOTHING_LEFT ? ANSWERED_BEFORE : partlyStored(input.door, pending)
 }
 
 const answeredEvery = (parts: readonly {readonly complete: boolean}[]): boolean => parts.every((part) => part.complete)
@@ -389,29 +404,32 @@ const servesWhatItStored = (input: {
     readonly designNodes: number
     readonly pageNodes: number
   }
-  readonly previous: Mapping | null
-  readonly shifted: boolean
-  readonly sides: {
-    readonly left: Tree<FomNode>
-    readonly right: Tree<DomNode>
-    readonly styles: Tree<CssomNode>
-  }
+  readonly stored: Mapping | null
+  readonly moved: Moved | null
 }): Effect.Effect<boolean, DesignError> =>
   Effect.gen(function* servedStored() {
-    const {at, previous} = input
-    if (previous === null || input.shifted || contentMoved({mapping: previous, ...input.sides})) return false
-    const vouched = yield* input.store.vouches({revision: previous.revision})
+    const {at, stored} = input
+    if (stored === null) return false
+    if (input.moved !== null) {
+      yield* Log.info('design re-pairs a target because what its stored pairing was made against has moved', {
+        ...at,
+        revision: stored.revision,
+        moved: input.moved,
+      })
+      return false
+    }
+    const vouched = yield* input.store.vouches({revision: stored.revision})
     if (vouched.state === 'moved') {
       yield* Log.info(
         'design re-pairs a target because the pairing it stored was settled by code this call does not run',
-        {...at, revision: previous.revision, why: vouched.why},
+        {...at, revision: stored.revision, why: vouched.why},
       )
       return false
     }
     yield* Log.info('design read a settled target instead of pairing it', {
       ...at,
-      revision: previous.revision,
-      edges: previous.edges.length,
+      revision: stored.revision,
+      edges: stored.edges.length,
       vouched: vouched.state,
       why: vouched.state === 'unvouched' ? vouched.why : NOTHING_DOUBTED,
       paired: false,
@@ -445,12 +463,9 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
   const observation = observationOfWidth(first.width)
   const interval = {width: Math.round(first.width), ...first.interval}
   const seen = yield* input.store.seen(target)
-  const known = stored !== null && keysKnown({mapping: stored, left, right: first.dom})
-  const previous = known ? stored : null
-  const shifted =
-    previous !== null &&
-    (printsMoved({mapping: previous, left, right: first.dom, seen}) ||
-      treeMoved({model: DESIGN_MODEL, tree: left, seen}))
+  const moved =
+    stored === null ? null : pairingMoved({mapping: stored, left, right: first.dom, styles: first.cssom, seen})
+  const previous = moved === 'keys' ? null : stored
   const reused = yield* servesWhatItStored({
     store: input.store,
     at: {
@@ -459,9 +474,8 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
       designNodes: Object.keys(left.byKey).length,
       pageNodes: Object.keys(first.dom.byKey).length,
     },
-    previous,
-    shifted,
-    sides: {left, right: first.dom, styles: first.cssom},
+    stored,
+    moved,
   })
   if (reused) {
     const doors = [
@@ -489,12 +503,6 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
       unreached: doors.flatMap((door) => door.unreached),
     })
   }
-  if (shifted)
-    yield* Log.info('design re-pairs a target because a node it stored now carries another fingerprint at its key', {
-      route: input.page.route,
-      design: input.frame.design.node,
-      revision: previous?.revision ?? null,
-    })
   const paired = yield* runPairing({
     kind: 'fom-dom',
     left,

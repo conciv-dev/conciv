@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {readAppearance} from './appearance.js'
-import {BallotSchema, EdgeKindSchema, EdgeSchema, edgeModels, type Edge, type EdgeKind} from './edge.js'
+import {BallotSchema, EdgeKindSchema, EdgeSchema, edgeModels, SOLVED_KIND, type Edge, type EdgeKind} from './edge.js'
 import type {CssomNode} from './nodes.js'
 import {RefSchema, type Model, type Ref} from './ref.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
@@ -204,3 +204,14 @@ export const treeMoved = (side: {
     const now = node.fingerprint
     return now !== null && side.seen[seenAt({model: side.model, key})] !== now
   })
+
+export type Moved = 'keys' | 'page' | 'design' | 'content'
+
+const DESIGN_MODEL = edgeModels(SOLVED_KIND)[0]
+
+export const pairingMoved = (sides: PaintedSides & {readonly seen: Seen}): Moved | null => {
+  if (!keysKnown(sides)) return 'keys'
+  if (printsMoved(sides)) return 'page'
+  if (treeMoved({model: DESIGN_MODEL, tree: sides.left, seen: sides.seen})) return 'design'
+  return contentMoved(sides) ? 'content' : null
+}
