@@ -1067,7 +1067,7 @@
     "packages/home/drizzle.config.ts",
     "packages/backend-defaults/drizzle.config.ts",
     "packages/publish/turbo/generators/config.ts",
-    "packages/*/test/utils/warm-lazy-chunks.{ts,tsx}",
+    "packages/**/test/utils/warm-lazy-chunks.{ts,tsx}",
     "packages/harness/test/fixtures/acp/agent.mjs",
     "packages/oxlint-plugin/test/fixtures/no-color-literal/*.css",
     "packages/plugins/tanstack/src/devtools-wrapper/{router,query,unified}.ts"

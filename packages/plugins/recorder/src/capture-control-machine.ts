@@ -5,11 +5,16 @@ const CAPTURE_TTL_MS = 10 * 60 * 1000
 
 const VIEWER_LEASE_MS = 20_000
 
-type Capture = {readonly captureId: string; readonly startTs: number; readonly expiresAt: number}
+type Capture = {
+  readonly captureId: string
+  readonly tabId: string
+  readonly startTs: number
+  readonly expiresAt: number
+}
 
 type Viewer = {readonly viewerId: string; readonly expiresAt: number}
 
-export type CaptureRange = {readonly startTs: number; readonly stopTs: number}
+export type CaptureRange = {readonly tabId: string; readonly startTs: number; readonly stopTs: number}
 
 export type CaptureControlState =
   | {readonly status: 'idle'}
@@ -17,7 +22,7 @@ export type CaptureControlState =
   | {readonly status: 'disposed'}
 
 export type CaptureControlEvent =
-  | {readonly type: 'capture.started'; readonly captureId: string; readonly now: number}
+  | {readonly type: 'capture.started'; readonly captureId: string; readonly tabId: string; readonly now: number}
   | {readonly type: 'capture.stopped'; readonly captureId: string; readonly now: number}
   | {readonly type: 'viewer.renewed'; readonly viewerId: string; readonly now: number}
   | {readonly type: 'viewer.dropped'; readonly viewerId: string; readonly now: number}
@@ -70,12 +75,16 @@ function followWith(
   return {state: next.state, effects: [...expired.effects, ...next.effects]}
 }
 
-function startCapture(state: CaptureControlState, captureId: string, now: number): CaptureControlTransition {
+function startCapture(
+  state: CaptureControlState,
+  started: {readonly captureId: string; readonly tabId: string; readonly now: number},
+): CaptureControlTransition {
   const claims = readClaims(state)
+  const {captureId, tabId, now} = started
   return {
     state: settle({
       ...claims,
-      captures: [...claims.captures, {captureId, startTs: now, expiresAt: now + CAPTURE_TTL_MS}],
+      captures: [...claims.captures, {captureId, tabId, startTs: now, expiresAt: now + CAPTURE_TTL_MS}],
     }),
     effects: [{type: 'emit', control: {live: true, snapshot: true, flush: true}}],
   }
@@ -90,7 +99,7 @@ function stopCapture(state: CaptureControlState, captureId: string, now: number)
     state: next,
     effects: [
       {type: 'emit', control: {flush: true, live: isCaptureLive(next)}},
-      {type: 'answer-stop', captureId, range: {startTs: capture.startTs, stopTs: now}},
+      {type: 'answer-stop', captureId, range: {tabId: capture.tabId, startTs: capture.startTs, stopTs: now}},
     ],
   }
 }
@@ -125,7 +134,9 @@ export function transitionCaptureControl(
   const expired = expire(state, event.now)
   if (event.type === 'clock.ticked') return expired
   if (event.type === 'capture.started')
-    return followWith(expired, (current) => startCapture(current, event.captureId, event.now))
+    return followWith(expired, (current) =>
+      startCapture(current, {captureId: event.captureId, tabId: event.tabId, now: event.now}),
+    )
   if (event.type === 'capture.stopped')
     return followWith(expired, (current) => stopCapture(current, event.captureId, event.now))
   if (event.type === 'viewer.renewed')

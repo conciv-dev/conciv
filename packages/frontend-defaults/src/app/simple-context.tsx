@@ -15,14 +15,12 @@ export function createSimpleContext<T, Props extends Record<string, any>>(
       const init = input.init(props)
       const gate = input.gate ?? true
 
-      if (!gate) {
-        return <ctx.Provider value={init}>{props.children}</ctx.Provider>
-      }
-
       const isReady = createMemo(() => {
+        if (!gate) return true
+
         const ready = (init as {ready?: Accessor<boolean> | boolean}).ready
 
-        return ready === undefined || (ready instanceof Function ? ready() : ready)
+        return ready === undefined || (typeof ready === 'function' ? ready() : ready)
       })
 
       return (

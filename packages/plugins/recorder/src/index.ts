@@ -68,13 +68,12 @@ const registerRpc = Effect.fn('recorder.registerRpc')(function* (
     clients: () => Effect.map(rings.clients, (clients) => ({clients})),
     flush: (input) =>
       Effect.gen(function* () {
-        const cursor = yield* rings.append(input.clientId, input.events)
-        yield* Queue.offer(announcements, ['appended', {clientId: input.clientId, cursor}])
+        const cursor = yield* rings.append(input.tabId, input.events)
+        yield* Queue.offer(announcements, ['appended', {tabId: input.tabId, cursor}])
         return OK
       }),
-    window: (input) => Effect.all({events: rings.window(input, input.clientId), cursor: rings.head(input.clientId)}),
-    since: (input) =>
-      Effect.all({events: rings.since(input.cursor, input.clientId), cursor: rings.head(input.clientId)}),
+    window: (input) => Effect.all({events: rings.window(input, input.tabId), cursor: rings.head(input.tabId)}),
+    since: (input) => Effect.all({events: rings.since(input.cursor, input.tabId), cursor: rings.head(input.tabId)}),
     state: () => Effect.map(control.isLive, (live) => ({live})),
     presence: (input) =>
       Effect.as(input.live ? control.renewViewer(input.viewerId) : control.dropViewer(input.viewerId), OK),
@@ -82,12 +81,12 @@ const registerRpc = Effect.fn('recorder.registerRpc')(function* (
       Effect.gen(function* () {
         yield* rings.clear
         const appendCursor = yield* control.emit({snapshot: true, flush: true})
-        yield* control.awaitAppendAfter(appendCursor, RESET_SNAPSHOT_WAIT_MS)
+        yield* control.awaitAnyStreamAfter(appendCursor, RESET_SNAPSHOT_WAIT_MS)
         return OK
       }),
-    log: (input) => Effect.map(rings.window(input, input.clientId), (events) => ({entries: distill(events)})),
+    log: (input) => Effect.map(rings.window(input, input.tabId), (events) => ({entries: distill(events)})),
     'recordings.save': (input) =>
-      Effect.flatMap(rings.window(input, input.clientId), recordings.save).pipe(
+      Effect.flatMap(rings.window(input, input.tabId), recordings.save).pipe(
         Effect.map((stored) =>
           stored.saved
             ? {saved: stored.saved, recordingId: stored.recordingId, summary: recordingSummary(distill(stored.events))}

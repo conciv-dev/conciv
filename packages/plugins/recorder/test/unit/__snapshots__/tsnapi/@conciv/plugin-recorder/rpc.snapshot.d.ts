@@ -44,7 +44,7 @@ export declare const Recorder: {
     };
     flush: {
       input: z.ZodObject<{
-        clientId: z.ZodString;
+        tabId: z.ZodString;
         events: z.ZodArray<z.ZodObject<{
           type: z.ZodNumber;
           data: z.ZodUnknown;
@@ -59,7 +59,7 @@ export declare const Recorder: {
       input: z.ZodObject<{
         fromTs: z.ZodOptional<z.ZodNumber>;
         toTs: z.ZodOptional<z.ZodNumber>;
-        clientId: z.ZodString;
+        tabId: z.ZodString;
       }, z.core.$strip>;
       output: z.ZodObject<{
         events: z.ZodArray<z.ZodObject<{
@@ -72,7 +72,7 @@ export declare const Recorder: {
     };
     since: {
       input: z.ZodObject<{
-        clientId: z.ZodString;
+        tabId: z.ZodString;
         cursor: z.ZodNumber;
       }, z.core.$strip>;
       output: z.ZodObject<{
@@ -109,7 +109,7 @@ export declare const Recorder: {
       input: z.ZodObject<{
         fromTs: z.ZodOptional<z.ZodNumber>;
         toTs: z.ZodOptional<z.ZodNumber>;
-        clientId: z.ZodString;
+        tabId: z.ZodString;
       }, z.core.$strip>;
       output: z.ZodObject<{
         entries: z.ZodArray<z.ZodObject<{
@@ -130,7 +130,7 @@ export declare const Recorder: {
       input: z.ZodObject<{
         fromTs: z.ZodOptional<z.ZodNumber>;
         toTs: z.ZodOptional<z.ZodNumber>;
-        clientId: z.ZodString;
+        tabId: z.ZodString;
       }, z.core.$strip>;
       output: z.ZodUnion<readonly [z.ZodObject<{
         saved: z.ZodLiteral<true>;
@@ -191,7 +191,7 @@ export declare const Recorder: {
     };
     appended: {
       schema: z.ZodObject<{
-        clientId: z.ZodString;
+        tabId: z.ZodString;
         cursor: z.ZodNumber;
       }, z.core.$strip>;
     };

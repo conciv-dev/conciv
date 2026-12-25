@@ -35,7 +35,8 @@ import type {ConcivDb, RowStore} from '../../db/connection.js'
 import {realpathOrSelf, sameCwd} from '@conciv/harness/cwd'
 import {pageAfter} from '@conciv/harness/page'
 import type {EngineRuntime} from '../lib/logging.js'
-import {engineRuntimeErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
 import {Log} from '@internal/log'
 
 export type RowScope = RowStore & {
@@ -301,24 +302,91 @@ async function latestRow(scope: RowScope): Promise<SessionRecord | null> {
   return mine ?? null
 }
 
-export async function resolveRow(scope: RowScope, body: {id?: string}): Promise<{sessionId: SessionId} | null> {
-  if (body.id && isSessionId(body.id)) {
-    const existing = await rowById(scope, body.id)
-    return existing?.deletedAt === null ? {sessionId: existing.id} : null
-  }
-  const nativeId = HarnessSessionIdSchema.safeParse(body.id)
-  if (nativeId.success) {
-    const ref: NativeSessionRef = {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId: nativeId.data}
-    const wrapped = await rowByNativeRef(scope, ref)
-    if (wrapped) return wrapped.deletedAt === null ? {sessionId: wrapped.id} : null
-    const claimed = await claimNativeRow(scope, {ref, origin: 'external'})
-    return {sessionId: claimed.id}
-  }
-  const latest = await latestRow(scope)
-  if (latest) return {sessionId: latest.id}
-  const minted = SessionIdMaker.create(scope.ids)
-  await ensureRow(scope, minted)
-  return {sessionId: minted}
+type ThreadClaim = {harnessKind: string; session: SessionRecord}
+
+async function claimsOnThread(
+  store: RowStore,
+  thread: {cwd: string; nativeId: HarnessSessionId},
+): Promise<ThreadClaim[]> {
+  const rows = await store.run(
+    store.db
+      .select({...sessionColumns, claimedUnder: sessionHarnesses.harnessKind})
+      .from(sessions)
+      .innerJoin(sessionHarnesses, eq(sessionHarnesses.sessionId, sessions.id))
+      .where(and(eq(sessionHarnesses.cwd, thread.cwd), eq(sessionHarnesses.harnessSessionId, thread.nativeId)))
+      .orderBy(sessionHarnesses.harnessKind),
+  )
+  return rows.map((row) => ({harnessKind: row.claimedUnder, session: sessionRecord(row)}))
+}
+
+export type ResolveAsk = {id?: string; harnessKind?: string}
+
+type ResolvedSession = Effect.Effect<{sessionId: SessionId}, EvlogError>
+
+function readingStore<A>(step: string, read: () => Promise<A>): Effect.Effect<A, EvlogError> {
+  return Effect.tryPromise({
+    try: read,
+    catch: (cause) => engineErrors.SESSION_NOT_RESOLVED({step, ...causeFrom(cause)}),
+  })
+}
+
+function openedSession(opened: {sessionId: SessionId} | null): ResolvedSession {
+  return opened === null ? Effect.fail(engineErrors.NOT_FOUND()) : Effect.succeed(opened)
+}
+
+function resolveThread(scope: RowScope, ask: {nativeId: HarnessSessionId; harnessKind?: string}): ResolvedSession {
+  return Effect.gen(function* () {
+    const {nativeId, harnessKind} = ask
+    if (harnessKind !== undefined)
+      return yield* openedSession(
+        yield* readingStore('opening the harness session', () =>
+          openNativeRow(scope, {harnessKind, cwd: scope.cwd, nativeId}),
+        ),
+      )
+    const claims = yield* readingStore('reading the sessions that claim the harness session', () =>
+      claimsOnThread(scope, {cwd: scope.cwd, nativeId}),
+    )
+    const claimingKinds = [...new Set(claims.map((claim) => claim.harnessKind))]
+    const claimingSessions = new Set(claims.map((claim) => claim.session.id))
+    if (claimingSessions.size > 1) {
+      yield* Log.info('[core] more than one session claims this harness session, refusing to guess which is meant', {
+        nativeId,
+        kinds: claimingKinds,
+        cwd: scope.cwd,
+      })
+      return yield* Effect.fail(engineErrors.HARNESS_SESSION_AMBIGUOUS({nativeId, kinds: claimingKinds}))
+    }
+    const onlyClaim = claims[0]
+    if (onlyClaim)
+      return yield* openedSession(onlyClaim.session.deletedAt === null ? {sessionId: onlyClaim.session.id} : null)
+    yield* Log.info('[core] no session claims this harness session, opening it under the harness the engine runs', {
+      harnessKind: scope.harnessKind,
+      nativeId,
+      cwd: scope.cwd,
+    })
+    return yield* openedSession(
+      yield* readingStore('opening the harness session', () =>
+        openNativeRow(scope, {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId}),
+      ),
+    )
+  })
+}
+
+export function resolveRow(scope: RowScope, body: ResolveAsk): ResolvedSession {
+  return Effect.gen(function* () {
+    const asked = body.id
+    if (asked !== undefined && asked !== '' && isSessionId(asked)) {
+      const existing = yield* readingStore('reading the session row', () => rowById(scope, asked))
+      return yield* openedSession(existing?.deletedAt === null ? {sessionId: existing.id} : null)
+    }
+    const nativeId = HarnessSessionIdSchema.safeParse(asked)
+    if (nativeId.success) return yield* resolveThread(scope, {nativeId: nativeId.data, harnessKind: body.harnessKind})
+    const latest = yield* readingStore('reading the latest session row', () => latestRow(scope))
+    if (latest) return {sessionId: latest.id}
+    const minted = SessionIdMaker.create(scope.ids)
+    yield* readingStore('making the session row', () => ensureRow(scope, minted))
+    return {sessionId: minted}
+  })
 }
 
 export async function openNativeRow(scope: RowScope, ref: NativeSessionRef): Promise<{sessionId: SessionId} | null> {

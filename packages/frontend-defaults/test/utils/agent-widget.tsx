@@ -1,7 +1,9 @@
 import {expect} from 'vitest'
 import {page} from 'vitest/browser'
 import type {Engine, EngineFixtures} from '@conciv/backend-test-utils'
+import {makeRpcClient} from '@conciv/client'
 import {Panel, Plugin, Slot} from '@conciv/frontend-plugin-api'
+import {BrowserTabId} from '@conciv/types/chat-types'
 import {Button, TextField} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from './mount-shell.js'
 
@@ -49,7 +51,13 @@ export function startEngine(createEngine: EngineFixtures['createEngine']): Promi
   })
 }
 
-export async function showWidget(engine: Engine): Promise<void> {
+export function openTab(engine: Pick<Engine, 'address'>): Promise<BrowserTabId> {
+  return makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    .tabs.list({})
+    .then(({tabs}) => BrowserTabId.parse(tabs[0]?.id))
+}
+
+export async function showWidget(engine: Engine): Promise<BrowserTabId> {
   const shown = await engine.event('tab.opened')
   await mountShell({
     engine: {address: engine.address},
@@ -58,4 +66,5 @@ export async function showWidget(engine: Engine): Promise<void> {
   })
   await expect.element(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
   await shown.arrived
+  return openTab(engine)
 }

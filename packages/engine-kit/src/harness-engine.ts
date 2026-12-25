@@ -10,6 +10,7 @@ import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
 import {browserClient} from './browser-client.js'
 import type {HarnessAdapter} from '@conciv/harness'
+import type * as Bundler from '@conciv/protocol/schema/bundler'
 import {ChatEventType, runLifecycleEvent, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {pendingAsks} from '@conciv/types/permission-rows'
@@ -53,6 +54,7 @@ type EngineStart = {
   home?: string
   git?: boolean
   plugins?: readonly Plugin<Services>[]
+  devServer?: Bundler.BundlerBridge
   simulation?: true
 }
 
@@ -76,6 +78,7 @@ export type BackendStart = {
   port?: {exact: number}
   accessToken?: string
   plugins: readonly Plugin<Services>[] | undefined
+  devServer: Bundler.BundlerBridge | undefined
   simulation: typeof startSimulation
 }
 
@@ -425,8 +428,16 @@ function engineHome(root: string, options: HarnessEngineStart): string {
   return options.home ?? join(concivStateDir(root), 'home')
 }
 
+function logEnvTheConfigOverrules(config: ConcivConfig): Record<string, undefined> {
+  return {
+    ...(config.logLevel === undefined ? {} : {CONCIV_LOG_LEVEL: undefined}),
+    ...(config.logRedact === undefined ? {} : {CONCIV_LOG_REDACT: undefined}),
+  }
+}
+
 function isolatedProvider(
   root: string,
+  config: ConcivConfig,
   options: HarnessEngineStart,
   driveEnv: Record<string, string>,
 ): ConfigProvider.ConfigProvider {
@@ -435,6 +446,7 @@ function isolatedProvider(
   return ConfigProvider.fromEnvRecord(
     {
       ...isolatedEnv(process.env, engineHome(root, options), temporary),
+      ...logEnvTheConfigOverrules(config),
       ...options.env,
       ...driveEnv,
       ...(options.fs?.filewatcher === true ? {} : {CONCIV_DISABLE_FILEWATCHER: 'true'}),
@@ -567,6 +579,7 @@ function bootApp(
     },
     ...portRequest(config, options.token, previous?.started, connectPort),
     plugins: options.plugins,
+    devServer: options.devServer,
     simulation: startSimulation,
   })
 }
@@ -672,6 +685,7 @@ export async function createHarnessEngine(
     options,
     configProvider: isolatedProvider(
       root,
+      config,
       options,
       driveManifest === undefined ? {} : {...driveManifest.env, CONCIV_SIMULATE: 'true'},
     ),

@@ -1,0 +1,363 @@
+import {describe, expect, it} from 'vitest'
+import {QueryOutputSchema} from '../../src/tools/design-query.js'
+import {readTokenRows, TokenRowSchema} from '../../src/tools/tokens.js'
+import {CheckInputSchema, CheckOutputSchema, RegionSchema} from '../../src/tools/schemas.js'
+
+describe('the tool schemas', () => {
+  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that says it finished while it still lists pending work, says which intervals it read even when it established none, and states every hint its vocabulary could not express rather than dropping it', () => {
+    expect(RegionSchema.safeParse({model: 'fom', key: '100-1110'}).success).toBe(true)
+    expect(RegionSchema.safeParse({model: 'com', key: 'abc'}).success).toBe(false)
+    expect(CheckInputSchema.safeParse({page: null}).success).toBe(false)
+
+    const output = {
+      region: {model: 'fom', key: '100-1110'},
+      verdict: 'not-yet',
+      pairing: {read: 'unpaired', reason: 'no pairing names this region yet'},
+      departures: [],
+      addressed: [],
+      readings: [],
+      unexplained: [],
+      unexpressible: [],
+      intervals: [],
+      places: [],
+      honoured: [],
+      unpaired: [],
+      finished: false,
+      pending: [{model: 'fom', key: '100-1114'}],
+      unserved: [],
+      unreached: [],
+      unread: [],
+      served: {door: 'the Figma REST API', read: 'fresh', age: 0},
+      pictures: {held: 'unread', reason: 'this answer kept no picture, so it names no folder'},
+      pixels: {
+        page: null,
+        design: null,
+        compared: null,
+        differences: [],
+        unattributed: [],
+        pairs: [],
+        sides: [],
+        unread: [{level: 'shot', at: null, reason: 'the page was never measured'}],
+      },
+    }
+    expect(CheckOutputSchema.safeParse(output).success).toBe(true)
+    expect(
+      CheckOutputSchema.safeParse({...output, pixels: {...output.pixels, unread: []}}).success,
+      'an answer that states no comparison and gives no reason is refused',
+    ).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        pixels: {
+          ...output.pixels,
+          compared: {
+            region: {x: 0, y: 0, w: 8, h: 5},
+            outside: {page: 0, design: 0},
+            scale: 1,
+            differing: 3,
+            text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
+          },
+          unread: [],
+        },
+      }).success,
+      'a comparison the answer states stands with neither picture kept, because keeping one is a side effect of comparing them',
+    ).toBe(true)
+    const compared = {
+      region: {x: 0, y: 0, w: 8, h: 5},
+      outside: {page: 0, design: 0},
+      scale: 1,
+      differing: 3,
+      text: {left: 'out', pixels: 0, differing: 0, reason: 'the design states no text in this region'},
+    }
+    const pair = {
+      level: 'shot',
+      target: {model: 'dom', key: '1'},
+      design: {model: 'fom', key: '0:3'},
+      box: {x: 0, y: 0, w: 8, h: 5},
+      cut: {
+        sides: 'both',
+        inPage: {x: 0, y: 0, w: 8, h: 5},
+        inDesign: {x: 2, y: 0, w: 8, h: 5},
+        grew: {grew: 'nothing', reason: 'the design states nothing at this node that paints outside its own box'},
+      },
+      pixels: 40,
+      differing: 3,
+      excluded: 0,
+      registered: {put: 'measured', dx: 0, dy: 0, atZero: 12, atOffset: 12},
+    }
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        pixels: {
+          ...output.pixels,
+          compared,
+          unread: [],
+          pairs: [{...pair, pictures: {pictured: 'crops', page: 'a', design: 'b', difference: 'c', alike: false}}],
+        },
+      }).success,
+      'a pair the pass read carries the three crops it cut there, each named by the digest the store keeps it under',
+    ).toBe(true)
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        pixels: {...output.pixels, compared, unread: [], pairs: [pair]},
+      }).success,
+      'a pair that says nothing at all about its crops is refused, because a crop nobody took says so with its reason',
+    ).toBe(false)
+    const side = {
+      target: {model: 'dom', key: '1'},
+      design: {model: 'fom', key: '0:3'},
+      box: {x: 0, y: 0, w: 8, h: 5},
+      grew: {grew: 'nothing', reason: 'the design states nothing at this node that paints outside its own box'},
+      pictures: {
+        pictured: 'sides',
+        page: 'a',
+        design: 'b',
+        reason: 'the two pictures cover their frames at two scales',
+      },
+    }
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        pixels: {...output.pixels, sides: [side]},
+      }).success,
+      'a side crop stands where no comparison was made, carrying the two pictures a reader opens and the reason there is no third',
+    ).toBe(true)
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        pixels: {...output.pixels, compared, unread: [], sides: [side]},
+      }).success,
+      'an answer that states a comparison carries its pairs, so a side crop beside a comparison is refused rather than left to mean both',
+    ).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        pixels: {
+          ...output.pixels,
+          differences: [
+            {
+              level: 'shot',
+              target: {model: 'dom', key: '1'},
+              design: {model: 'fom', key: '0:3'},
+              box: {x: 0, y: 0, w: 8, h: 5},
+              expectedByChance: 0,
+            },
+          ],
+        },
+      }).success,
+      'a difference standing on a comparison the answer states no region for is refused',
+    ).toBe(false)
+    expect(CheckOutputSchema.safeParse({...output, verdict: 'done', finished: true}).success).toBe(false)
+    expect(CheckOutputSchema.safeParse({...output, intervals: undefined}).success).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        intervals: [
+          {
+            design: {file: 'figma3-tagged-nodes', node: '0:1'},
+            governs: {from: 360, to: 899},
+            interval: {from: 360, to: 899, fromEdge: 'range', toEdge: 'declared'},
+            width: 600,
+            hints: [],
+            unexpressible: [],
+            unevaluable: [{key: '0:3', reason: 'it states no auto-layout anywhere'}],
+          },
+        ],
+      }).success,
+    ).toBe(true)
+
+    const said = {
+      kind: 'gap',
+      target: {model: 'dom', key: '4'},
+      design: {model: 'fom', key: '100-1114'},
+      reason:
+        'the vocabulary cannot express what this gap hint names: amount an authored form carries no absolute length',
+    }
+    expect(
+      CheckOutputSchema.safeParse({...output, unexpressible: [said]}).success,
+      'an answer states the hint its vocabulary could not express, beside the hints it could',
+    ).toBe(true)
+    expect(
+      CheckOutputSchema.safeParse({...output, unexpressible: undefined}).success,
+      'an answer that drops a hint without saying so is refused, because the field it would be stated in is required',
+    ).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({...output, unexpressible: [{...said, reason: ''}]}).success,
+      'a hint stated unexpressed says why, rather than going missing with no reason',
+    ).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({...output, unexpressible: [{...said, amount: {utility: 'gap-[3px]'}}]}).success,
+      'a hint stated unexpressed carries no amount, so it can never read as an observation',
+    ).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        intervals: [
+          {
+            design: {file: 'figma3-tagged-nodes', node: '0:1'},
+            governs: {from: 360, to: 899},
+            interval: {from: 360, to: 899, fromEdge: 'range', toEdge: 'declared'},
+            width: 600,
+            hints: [],
+            unevaluable: [],
+          },
+        ],
+      }).success,
+      'an interval that could express nothing it read says so too',
+    ).toBe(false)
+  })
+})
+
+describe('what an answer that finished the work it set out to do does and does not claim', () => {
+  const THIN_DOOR = {
+    how: 'uncarried',
+    facts: ['text', 'fills', 'autoLayout'],
+    reason: 'this door does not carry them',
+    door: 'the Figma desktop server',
+    call: 'get_design_context',
+  }
+
+  const finishedOverAThinDoor = {
+    region: {model: 'fom', key: '2547:18348'},
+    verdict: 'done',
+    pairing: {read: 'stored', revision: '3', age: 0},
+    departures: [],
+    addressed: [],
+    readings: [],
+    unexplained: [],
+    unexpressible: [],
+    intervals: [],
+    places: [],
+    honoured: [],
+    unpaired: [],
+    finished: true,
+    pending: [],
+    unserved: [],
+    unreached: [],
+    unread: [THIN_DOOR],
+    served: {door: 'the Figma desktop server', read: 'fresh', age: 0},
+    pictures: {held: 'unread', reason: 'this answer kept no picture, so it names no folder'},
+    pixels: {
+      page: null,
+      design: null,
+      compared: null,
+      differences: [],
+      unattributed: [],
+      pairs: [],
+      sides: [],
+      unread: [{level: 'shot', at: null, reason: 'the page was never measured'}],
+    },
+  }
+
+  it('says it finished while naming the facts the door never carried, because finishing the measuring and naming what went unread are two answers and neither stands for the other', () => {
+    expect(
+      CheckOutputSchema.safeParse(finishedOverAThinDoor).success,
+      'an answer may finish every width it measured and still name text, fills and autoLayout as unread',
+    ).toBe(true)
+    expect(
+      CheckOutputSchema.safeParse({...finishedOverAThinDoor, pending: [{model: 'fom', key: '2547:18349'}]}).success,
+      'what it does claim is that nothing is pending, and an answer that says it finished over pending work is refused',
+    ).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({...finishedOverAThinDoor, unread: []}).success,
+      'the same answer over a door that carried everything is the same shape with nothing unread, so a reader tells them apart by unread and never by this flag',
+    ).toBe(true)
+  })
+})
+
+describe('the rows design_query answers from tokens', () => {
+  const DECLARATION = {
+    property: 'border-radius',
+    value: 'calc(var(--radius) + 4px)',
+    authored: 'calc(var(--radius) + 4px)',
+    specificity: [0, 1, 0] as const,
+    order: 7,
+    sheet: 'http://localhost:3003/src/styles.css',
+    selector: '.rounded-xl',
+  }
+
+  const DECLARES = {
+    property: '--radius',
+    value: '0.625rem',
+    authored: '0.625rem',
+    specificity: [0, 1, 0] as const,
+    order: 1,
+    sheet: 'http://localhost:3003/src/styles.css',
+    selector: ':root',
+  }
+
+  const measured = (variables: Readonly<Record<string, string>> | undefined) => {
+    const node = {
+      key: '/S0QHjA/ApequQ',
+      fingerprint: null,
+      declarations: [DECLARES, DECLARATION],
+      properties: {},
+      container: null,
+      variables,
+    }
+    return [
+      {
+        width: 1440,
+        interval: {from: 1440, to: 1440, fromEdge: 'range' as const, toEdge: 'range' as const},
+        taken: 'live' as const,
+        cssom: {root: node, byKey: {[node.key]: node}},
+        stamps: [],
+      },
+    ]
+  }
+
+  const UNREACHED = {
+    facts: ['tokens'],
+    door: 'the page',
+    call: 'design-experimental.measure',
+    how: 'unreadable',
+    reason: 'the page was not read, so it names nothing here: the tab is no longer open',
+  }
+
+  it('answers what the page declares and what it uses as separate rows of one source, resolves each at the element the reading resolved it at, says that an element names a property the page does not have rather than leaving it out, and tells a reading that carried no values from a page that never had them', () => {
+    const resolved = readTokenRows({measured: measured({'--radius': '0.625rem'})})
+    const use = resolved.find((row) => row.kind === 'use')
+    const declared = resolved.find((row) => row.kind === 'declared')
+
+    expect(use).toMatchObject({
+      source: 'page',
+      token: '--radius',
+      value: '0.625rem',
+      unresolved: null,
+      property: 'border-radius',
+      declared: 'calc(var(--radius) + 4px)',
+      selector: '.rounded-xl',
+      width: 1440,
+      taken: 'live',
+    })
+    expect(
+      declared,
+      'what the page declares is a row of its own, so counting what this page names takes no second tool and no harvest',
+    ).toMatchObject({kind: 'declared', token: '--radius', value: '0.625rem', selector: ':root'})
+
+    const missing = readTokenRows({measured: measured({})}).filter((row) => row.kind === 'use')
+    expect(
+      missing.map((row) => ({value: row.value, said: row.unresolved})),
+      'an element that names a property the page does not have is a row saying so, which is the finding a token table would hide as agreement',
+    ).toEqual([{value: null, said: expect.stringContaining('the page does not have it here')}])
+
+    const uncarried = readTokenRows({measured: measured(undefined)}).filter((row) => row.kind === 'use')
+    expect(
+      uncarried.map((row) => row.unresolved),
+      'a reading that carried no resolved values says that, which is a different fact from a page that never gave the property one',
+    ).toEqual([expect.stringContaining('carries no resolved value')])
+
+    expect(
+      QueryOutputSchema.safeParse({results: resolved, total: resolved.length, next: null, unread: []}).success,
+      'the rows ride in the same results the other froms answer in',
+    ).toBe(true)
+    expect(
+      QueryOutputSchema.safeParse({results: [], total: 0, next: null, unread: [UNREACHED]}).success,
+      'a page that could not be read answers no rows and names the door that could not read it',
+    ).toBe(true)
+    expect(TokenRowSchema.safeParse({...use, source: 'project'}).success, 'a row names a source this tool reads').toBe(
+      false,
+    )
+  })
+})

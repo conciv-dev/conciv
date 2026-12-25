@@ -1,0 +1,185 @@
+import {mintFingerprint} from '../model/fingerprint.js'
+import type {Axis, Box} from '../model/geometry.js'
+import type {FomNode} from '../model/nodes.js'
+import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
+import type {McpStyles} from './mcp-context.js'
+import {readMcpFacts} from './mcp-facts.js'
+import type {McpShape} from './mcp-metadata.js'
+import {FIGMA_DESKTOP_DOOR, type McpTool} from './mcp-server.js'
+
+export type McpAbsence = {
+  readonly nodes: number
+  readonly withoutStyles: number
+  readonly textNodes: number
+  readonly textWithoutContent: number
+  readonly withoutSizing: number
+}
+
+export type McpDesign = {readonly tree: Tree<FomNode>; readonly absence: McpAbsence}
+
+const CONTEXT_CALL: McpTool = 'get_design_context'
+
+const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['opacity', 'reflow', 'constraints']
+
+const UNEXPRESSED =
+  'get_design_context states the open document as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this door reads none of the three; the REST API reads all three'
+
+const uncarriedByTheDesktopDoor = (): readonly Unread[] => [
+  {
+    facts: [...UNEXPRESSED_FACTS],
+    how: 'uncarried',
+    door: FIGMA_DESKTOP_DOOR,
+    call: CONTEXT_CALL,
+    reason: UNEXPRESSED,
+  },
+]
+
+const SIZING_FACTS: readonly UnreadFact[] = ['sizing']
+
+const UNSIZED =
+  'get_design_context states a growth word only on the nodes it writes a sizing class for, and it writes none on a node whose growth Figma left at the default, so those nodes state what they were drawn at and not how they arrive at it; the REST API reads layoutSizingHorizontal and layoutSizingVertical for every node'
+
+const unspokenGrowth = (input: {readonly nodes: readonly string[]; readonly of: number}): Unread => ({
+  facts: [...SIZING_FACTS],
+  how: 'unspoken',
+  door: FIGMA_DESKTOP_DOOR,
+  call: CONTEXT_CALL,
+  nodes: [...input.nodes],
+  reason: `${UNSIZED}; it wrote one for ${String(input.of - input.nodes.length)} of the ${String(input.of)} nodes of this design and none for the other ${String(input.nodes.length)}`,
+})
+
+const UNSPOKEN_FACTS: readonly UnreadFact[] = ['text']
+
+const unspokenByTheDesktopDoor = (input: {readonly nodes: readonly string[]; readonly of: number}): Unread => ({
+  facts: [...UNSPOKEN_FACTS],
+  how: 'unspoken',
+  door: FIGMA_DESKTOP_DOOR,
+  call: CONTEXT_CALL,
+  nodes: [...input.nodes],
+  reason: `get_design_context wrote class names for ${String(input.of)} text nodes of this design and the words of ${String(input.nodes.length)} of them nowhere a reader of its code can see, so those nodes state what their type is and not what it says; the REST API reads the words of every one`,
+})
+
+const NONE = 0
+
+const VARIANT = /^(?<name>[^=]+)=(?<value>.*)$/u
+
+const EMPTY: McpStyles = {classes: [], text: null}
+
+const readVariants = (name: string): Readonly<Record<string, string>> => {
+  const parts = name.split(',').map((part) => part.trim())
+  const pairs = parts.flatMap((part) => {
+    const found = VARIANT.exec(part)?.groups
+    return found === undefined ? [] : [[found.name?.trim() ?? '', found.value?.trim() ?? ''] as const]
+  })
+  return pairs.length === parts.length ? Object.fromEntries(pairs) : {}
+}
+
+const placed = (box: Box, parent: Box): Box => ({x: parent.x + box.x, y: parent.y + box.y, w: box.w, h: box.h})
+
+type Tally = {
+  nodes: number
+  withoutStyles: number
+  textNodes: number
+  textWithoutContent: string[]
+  withoutSizing: string[]
+}
+
+type Within = {readonly box: Box; readonly axis: Axis | null; readonly growth: Growth}
+
+type Growth = {
+  readonly styles: Readonly<Record<string, McpStyles>>
+  readonly names: Readonly<Record<string, string>>
+  readonly origin: Box
+  readonly byKey: Record<string, FomNode>
+  readonly tally: Tally
+}
+
+const grown = (shape: McpShape, within: Within): FomNode => {
+  const growth = within.growth
+  const absolute = placed(shape.box, within.box)
+  const held = growth.styles[shape.id]
+  const facts = readMcpFacts({styles: held ?? EMPTY, names: growth.names, within: within.axis})
+  growth.tally.nodes += 1
+  if (held === undefined) growth.tally.withoutStyles += 1
+  if (shape.kind === 'text') growth.tally.textNodes += 1
+  if (shape.kind === 'text' && (facts.text === null || facts.text.content === null))
+    growth.tally.textWithoutContent.push(shape.id)
+  if (facts.sizing === null) growth.tally.withoutSizing.push(shape.id)
+  const content = {
+    name: shape.name,
+    kind: shape.kind,
+    box: {x: absolute.x - growth.origin.x, y: absolute.y - growth.origin.y, w: absolute.w, h: absolute.h},
+    clips: held === undefined ? null : facts.clips,
+    radius: facts.radius,
+    text: facts.text,
+    fills: facts.fills,
+    stroke: facts.stroke,
+    effects: facts.effects,
+    opacity: null,
+    autoLayout: facts.autoLayout,
+    reflow: null,
+    sizing: facts.sizing,
+    constraints: null,
+    variables: facts.variables,
+    variants: readVariants(shape.name),
+  }
+  const built: FomNode = {
+    key: shape.id,
+    fingerprint: mintFingerprint(content),
+    ...content,
+    children: shape.children.map((child) =>
+      grown(child, {box: absolute, axis: facts.autoLayout?.axis ?? null, growth}),
+    ),
+  }
+  growth.byKey[built.key] = built
+  return built
+}
+
+export const readMcpDesign = (
+  shape: McpShape,
+  styles: Readonly<Record<string, McpStyles>>,
+  names: Readonly<Record<string, string>>,
+): McpDesign => {
+  const byKey: Record<string, FomNode> = {}
+  const tally: Tally = {
+    nodes: NONE,
+    withoutStyles: NONE,
+    textNodes: NONE,
+    textWithoutContent: [],
+    withoutSizing: [],
+  }
+  const root = grown(shape, {
+    box: {x: NONE, y: NONE, w: NONE, h: NONE},
+    axis: null,
+    growth: {styles, names, origin: shape.box, byKey, tally},
+  })
+  const answered = Object.keys(styles).length > NONE
+  const unspoken =
+    answered && tally.textWithoutContent.length > NONE
+      ? [unspokenByTheDesktopDoor({nodes: tally.textWithoutContent, of: tally.textNodes})]
+      : []
+  const unsized =
+    answered && tally.withoutSizing.length > NONE ? [unspokenGrowth({nodes: tally.withoutSizing, of: tally.nodes})] : []
+  return {
+    tree: keepUnread({root, byKey}, [...uncarriedByTheDesktopDoor(), ...unspoken, ...unsized]),
+    absence: {
+      ...tally,
+      textWithoutContent: tally.textWithoutContent.length,
+      withoutSizing: tally.withoutSizing.length,
+    },
+  }
+}
+
+const foundIn = (shapes: readonly McpShape[], node: string): McpShape | null => {
+  for (const shape of shapes) {
+    if (shape.id === node) return shape
+    const found = foundIn(shape.children, node)
+    if (found !== null) return found
+  }
+  return null
+}
+
+const NAMES_THE_OPEN_DOCUMENT: readonly string[] = ['', '0:0']
+
+export const pickShape = (shapes: readonly McpShape[], node: string): McpShape | null =>
+  NAMES_THE_OPEN_DOCUMENT.includes(node) ? (shapes[0] ?? null) : foundIn(shapes, node)

@@ -1,0 +1,608 @@
+import {z} from 'zod'
+import {UnevaluableSchema} from '../figma/fom-at-width.js'
+import {HintKindSchema, HintSchema} from '../hints/hint.js'
+import {StandsSchema} from '../model/check.js'
+import {ComponentRankSchema} from '../model/component.js'
+import {EdgeRelationSchema} from '../model/edge.js'
+import {PropShapeSchema} from '../model/nodes.js'
+import {RefSchema} from '../model/ref.js'
+import {ServedSchema, UnreachedSchema, UnreadSchema, UnservedSchema} from '../model/tree.js'
+import {WidthBandSchema, WidthRunSchema} from '../page/intervals.js'
+import {UnexpressibleSchema} from './expressible.js'
+
+export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
+
+export type Region = z.infer<typeof RegionSchema>
+
+const VerdictSchema = z.enum(['broken', 'unsettled', 'not-yet', 'stalled', 'done'])
+
+export type Verdict = z.infer<typeof VerdictSchema>
+
+export const DesignRefSchema = z.object({file: z.string().trim().min(1), node: z.string().trim().min(1)})
+
+export type DesignRef = z.infer<typeof DesignRefSchema>
+
+export const PageRefSchema = z.object({tab: z.string().trim().min(1), route: z.string().min(1)})
+
+export type PageRef = z.infer<typeof PageRefSchema>
+
+const SourcePlaceSchema = z.strictObject({
+  file: z.string().trim().min(1),
+  line: z.number().int().positive(),
+  column: z.number().int().nonnegative(),
+  component: z.string().trim().min(1),
+  props: z.array(PropShapeSchema),
+})
+
+export type SourcePlace = z.infer<typeof SourcePlaceSchema>
+
+export const PlacedComponentSchema = z.discriminatedUnion('state', [
+  z.strictObject({
+    state: z.literal('named'),
+    name: z.string().trim().min(1),
+    importLine: z.string().trim().min(1),
+    specifier: z.string().trim().min(1),
+    exported: z.string().trim().min(1),
+    relation: EdgeRelationSchema,
+    confidence: z.number(),
+    rank: ComponentRankSchema,
+    renders: z.number().int().nonnegative(),
+  }),
+  z.strictObject({
+    state: z.literal('stale'),
+    key: z.string().min(1),
+    relation: EdgeRelationSchema,
+    confidence: z.number(),
+  }),
+])
+
+export type PlacedComponent = z.infer<typeof PlacedComponentSchema>
+
+export const SourcedTargetSchema = z.strictObject({
+  target: RefSchema,
+  source: SourcePlaceSchema.nullable(),
+  component: PlacedComponentSchema.nullable(),
+  unread: z.string().min(1).nullable(),
+})
+
+export type SourcedTarget = z.infer<typeof SourcedTargetSchema>
+
+const PastedSchema = z.unknown()
+
+export type Pasted = z.infer<typeof PastedSchema>
+
+const IntervalFindingsSchema = z.strictObject({
+  design: DesignRefSchema,
+  governs: WidthBandSchema,
+  interval: WidthRunSchema,
+  width: z.number().int().nonnegative(),
+  hints: z.array(HintSchema),
+  unexpressible: z.array(UnexpressibleSchema),
+  unevaluable: z.array(UnevaluableSchema),
+})
+
+export type IntervalFindings = z.infer<typeof IntervalFindingsSchema>
+
+const nothingPendingWhenFinished = (answer: {finished: boolean; pending: readonly unknown[]}) =>
+  !answer.finished || answer.pending.length === 0
+
+const FINISHED_MEANS_NOTHING_PENDING = 'an answer that finished the work it set out to do lists nothing pending'
+
+export const GetInputSchema = z.object({
+  design: z.union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)]),
+  page: PageRefSchema.nullable(),
+  region: RegionSchema.nullable(),
+  document: PastedSchema.nullable(),
+  reread: z.boolean().nullable().default(null),
+})
+
+export const GetOutputSchema = z
+  .object({
+    design: DesignRefSchema,
+    regions: z.array(z.object({region: RegionSchema, verdict: VerdictSchema})),
+    hints: z.array(HintSchema),
+    unexpressible: z.array(UnexpressibleSchema),
+    intervals: z.array(IntervalFindingsSchema),
+    places: z.array(SourcedTargetSchema),
+    unpaired: z.array(RefSchema),
+    pins: z.number().int().nonnegative(),
+    finished: z.boolean(),
+    pending: z.array(RefSchema),
+    unserved: z.array(UnservedSchema),
+    unreached: z.array(UnreachedSchema),
+    unread: z.array(UnreadSchema),
+    served: ServedSchema.nullable(),
+  })
+  .refine(nothingPendingWhenFinished, FINISHED_MEANS_NOTHING_PENDING)
+
+export type GetOutput = z.infer<typeof GetOutputSchema>
+
+const LookLevelSchema = z.enum(['asset', 'shot', 'screen'])
+
+export type LookLevel = z.infer<typeof LookLevelSchema>
+
+const LookedBoxSchema = z.strictObject({x: z.number(), y: z.number(), w: z.number(), h: z.number()})
+
+const LookedDifferenceSchema = z.strictObject({
+  level: LookLevelSchema,
+  target: RefSchema.nullable(),
+  design: RefSchema.nullable(),
+  box: LookedBoxSchema,
+  expectedByChance: z.number(),
+})
+
+export type LookedDifference = z.infer<typeof LookedDifferenceSchema>
+
+const LookedUnreadSchema = z.strictObject({
+  level: LookLevelSchema,
+  at: RefSchema.nullable(),
+  reason: z.string().min(1),
+})
+
+const DigestSchema = z.string().min(1)
+
+const PicturedSchema = z.discriminatedUnion('pictured', [
+  z.strictObject({
+    pictured: z.literal('crops'),
+    page: DigestSchema,
+    design: DigestSchema,
+    difference: DigestSchema,
+    alike: z.boolean(),
+  }),
+  z.strictObject({
+    pictured: z.literal('sides'),
+    page: DigestSchema,
+    design: DigestSchema,
+    reason: z.string().min(1),
+  }),
+  z.strictObject({pictured: z.literal('unread'), reason: z.string().min(1)}),
+])
+
+export type Pictured = z.infer<typeof PicturedSchema>
+
+export const PicturedKindSchema = z.enum(PicturedSchema.def.options.map((option) => option.shape.pictured.value))
+
+const PicturesHeldSchema = z.discriminatedUnion('held', [
+  z.strictObject({held: z.literal('folder'), folder: z.string().min(1), suffix: z.string().min(1)}),
+  z.strictObject({held: z.literal('unread'), reason: z.string().min(1)}),
+])
+
+export type PicturesHeld = z.infer<typeof PicturesHeldSchema>
+
+export const AssetOpensSchema = z.discriminatedUnion('opens', [
+  z.strictObject({opens: z.literal('file'), path: z.string().min(1)}),
+  z.strictObject({opens: z.literal('reclaimed'), at: z.number().int(), reason: z.string().min(1)}),
+  z.strictObject({opens: z.literal('unread'), reason: z.string().min(1)}),
+])
+
+export type AssetOpens = z.infer<typeof AssetOpensSchema>
+
+const PicturesBehindSchema = z.discriminatedUnion('kept', [
+  z.strictObject({
+    kept: z.literal('asked'),
+    from: z.literal('assets'),
+    route: z.string().min(1),
+    revision: z.string().min(1),
+    where: z.string().min(1),
+    took: z.enum(['fresh', 'stored']),
+    reason: z.string().min(1),
+  }),
+  z.strictObject({kept: z.literal('none'), reason: z.string().min(1)}),
+])
+
+export type PicturesBehind = z.infer<typeof PicturesBehindSchema>
+
+const LookedInsetsSchema = z.strictObject({
+  top: z.number(),
+  right: z.number(),
+  bottom: z.number(),
+  left: z.number(),
+})
+
+const GrewSchema = z.discriminatedUnion('grew', [
+  z.strictObject({grew: z.literal('nothing'), reason: z.string().min(1)}),
+  z.strictObject({grew: z.literal('whole'), outside: LookedInsetsSchema, reason: z.string().min(1)}),
+  z.strictObject({
+    grew: z.literal('short'),
+    outside: LookedInsetsSchema,
+    held: LookedInsetsSchema,
+    reason: z.string().min(1),
+  }),
+  z.strictObject({
+    grew: z.literal('unstated'),
+    outside: LookedInsetsSchema,
+    unstated: z.array(z.string().min(1)).readonly(),
+    reason: z.string().min(1),
+  }),
+])
+
+const LookedCutSchema = z.discriminatedUnion('sides', [
+  z.strictObject({
+    sides: z.literal('both'),
+    inPage: LookedBoxSchema,
+    inDesign: LookedBoxSchema,
+    grew: GrewSchema,
+  }),
+  z.strictObject({sides: z.literal('page'), inPage: LookedBoxSchema, reason: z.string().min(1)}),
+])
+
+export type LookedCut = z.infer<typeof LookedCutSchema>
+
+const RegisteredSchema = z.discriminatedUnion('put', [
+  z.strictObject({
+    put: z.literal('measured'),
+    dx: z.number().int(),
+    dy: z.number().int(),
+    atZero: z.number().int().nonnegative(),
+    atOffset: z.number().int().nonnegative(),
+  }),
+  z.strictObject({
+    put: z.literal('unlike'),
+    dx: z.number().int(),
+    dy: z.number().int(),
+    atZero: z.number().int().nonnegative(),
+    atOffset: z.number().int().nonnegative(),
+    agreeing: z.number().nonnegative().lte(1),
+    apart: z.number().nonnegative().lte(1),
+    reason: z.string().min(1),
+  }),
+  z.strictObject({put: z.literal('unread'), reason: z.string().min(1)}),
+])
+
+const LookedPairSchema = z.strictObject({
+  level: LookLevelSchema,
+  target: RefSchema,
+  design: RefSchema,
+  box: LookedBoxSchema,
+  cut: LookedCutSchema,
+  pixels: z.number().int().nonnegative(),
+  differing: z.number().int().nonnegative(),
+  excluded: z.number().int().nonnegative().nullable(),
+  pictures: PicturedSchema,
+  registered: RegisteredSchema,
+})
+
+const LookedSideSchema = z.strictObject({
+  target: RefSchema,
+  design: RefSchema,
+  box: LookedBoxSchema,
+  grew: GrewSchema,
+  pictures: PicturedSchema,
+})
+
+export type LookedSide = z.infer<typeof LookedSideSchema>
+
+export type LookedPair = z.infer<typeof LookedPairSchema>
+
+const lookedThatComparedNothingSaysWhy = (looked: {compared: unknown; unread: readonly unknown[]}) =>
+  looked.compared !== null || looked.unread.length > 0
+
+const LookedTextSchema = z.discriminatedUnion('left', [
+  z.strictObject({
+    left: z.literal('out'),
+    pixels: z.number().int().nonnegative(),
+    differing: z.number().int().nonnegative(),
+    reason: z.string().min(1),
+  }),
+  z.strictObject({left: z.literal('unread'), reason: z.string().min(1)}),
+])
+
+export type LookedText = z.infer<typeof LookedTextSchema>
+
+const textLeftOutIsNoMoreThanWhatWasCompared = (compared: {
+  region: {readonly w: number; readonly h: number}
+  text: LookedText
+}) => {
+  const {text} = compared
+  return (
+    text.left === 'unread' || (text.pixels <= compared.region.w * compared.region.h && text.differing <= text.pixels)
+  )
+}
+
+const LookedComparedSchema = z
+  .strictObject({
+    region: LookedBoxSchema,
+    outside: z.strictObject({
+      page: z.number().int().nonnegative(),
+      design: z.number().int().nonnegative(),
+    }),
+    scale: z.number().positive(),
+    differing: z.number().int().nonnegative(),
+    text: LookedTextSchema,
+  })
+  .refine(
+    textLeftOutIsNoMoreThanWhatWasCompared,
+    'the pixels a comparison left out of itself are pixels it covered, and the differing ones among them are a part of them',
+  )
+
+const pairsStandOnAComparison = (looked: {compared: unknown; pairs: readonly unknown[]}) =>
+  looked.compared !== null || looked.pairs.length === 0
+
+const sidesStandOnTwoPicturesNobodyCompared = (looked: {compared: unknown; sides: readonly unknown[]}) =>
+  looked.compared === null || looked.sides.length === 0
+
+const differenceNamesTheRegionItWasFoundIn = (looked: {
+  compared: unknown
+  differences: readonly unknown[]
+  unattributed: readonly unknown[]
+}) => looked.compared !== null || looked.differences.length + looked.unattributed.length === 0
+
+const pairsSayWhatWasLeftOutOfThem = (looked: {
+  compared: {readonly text: {readonly left: 'out' | 'unread'}} | null
+  pairs: readonly {readonly excluded: number | null}[]
+}) => {
+  const {compared} = looked
+  if (compared === null) return true
+  const unread = compared.text.left === 'unread'
+  return looked.pairs.every((pair) => (pair.excluded === null) === unread)
+}
+
+const LookedSchema = z
+  .strictObject({
+    page: z.string().min(1).nullable(),
+    design: z.string().min(1).nullable(),
+    compared: LookedComparedSchema.nullable(),
+    differences: z.array(LookedDifferenceSchema),
+    unattributed: z.array(LookedDifferenceSchema),
+    pairs: z.array(LookedPairSchema),
+    sides: z.array(LookedSideSchema),
+    unread: z.array(LookedUnreadSchema),
+  })
+  .refine(
+    lookedThatComparedNothingSaysWhy,
+    'an answer that states no comparison and reports no difference says why, rather than saying nothing at all',
+  )
+  .refine(
+    pairsStandOnAComparison,
+    'a pair the answer reports pixels for stands on a comparison the answer states, rather than on none',
+  )
+  .refine(
+    sidesStandOnTwoPicturesNobodyCompared,
+    'a side crop is what a finding carries when the two pictures were not compared, so an answer that states a comparison carries its pairs instead',
+  )
+  .refine(
+    differenceNamesTheRegionItWasFoundIn,
+    'a difference names the region it was found in, rather than standing on a comparison the answer does not state',
+  )
+  .refine(
+    pairsSayWhatWasLeftOutOfThem,
+    'a pair states how many of its pixels the comparison left out exactly when the comparison knew which of them text covers, and states that it does not know when the comparison could not read that',
+  )
+
+export type Looked = z.infer<typeof LookedSchema>
+
+export const CheckInputSchema = z.object({region: RegionSchema, page: PageRefSchema.nullable()})
+
+const AddressSchema = z.discriminatedUnion('names', [
+  z.strictObject({names: z.literal('node'), node: RefSchema}),
+  z.strictObject({names: z.literal('unit'), node: RefSchema, unit: RefSchema, members: z.array(RefSchema)}),
+  z.strictObject({names: z.literal('unread'), node: RefSchema}),
+])
+
+const AddressedSchema = z.strictObject({design: RefSchema, address: AddressSchema})
+
+export type Addressed = z.infer<typeof AddressedSchema>
+
+const PlacedAtSchema = z.discriminatedUnion('placed', [
+  z.strictObject({
+    placed: z.literal('source'),
+    target: RefSchema,
+    source: SourcePlaceSchema,
+    component: PlacedComponentSchema.nullable(),
+  }),
+  z.strictObject({placed: z.literal('unresolved'), target: RefSchema, component: PlacedComponentSchema.nullable()}),
+  z.strictObject({
+    placed: z.literal('unread'),
+    target: RefSchema,
+    component: PlacedComponentSchema.nullable(),
+    reason: z.string().min(1),
+  }),
+  z.strictObject({placed: z.literal('unsought'), target: RefSchema, reason: z.string().min(1)}),
+  z.strictObject({placed: z.literal('untargeted'), reason: z.string().min(1)}),
+])
+
+export type PlacedAt = z.infer<typeof PlacedAtSchema>
+
+export const PlacedKindSchema = z.enum(PlacedAtSchema.def.options.map((option) => option.shape.placed.value))
+export const UnexplainedSaysSchema = z.enum(['unstated', 'unscored', 'honoured', 'unnamed', 'moved'])
+
+const UnexplainedSchema = z.strictObject({
+  design: RefSchema.nullable(),
+  target: RefSchema.nullable(),
+  box: LookedBoxSchema,
+  pixels: z.number().int().nonnegative(),
+  differing: z.number().int().nonnegative(),
+  expectedByChance: z.number(),
+  says: UnexplainedSaysSchema,
+  why: z.string().min(1),
+  place: PlacedAtSchema,
+  pictures: PicturedSchema,
+})
+
+export type Unexplained = z.infer<typeof UnexplainedSchema>
+
+const PixelEvidenceSchema = z.discriminatedUnion('saw', [
+  z.strictObject({
+    saw: z.literal('differences'),
+    differences: z.array(LookedDifferenceSchema).min(1),
+    pictures: PicturedSchema,
+  }),
+  z.strictObject({saw: z.literal('nothing'), pictures: PicturedSchema}),
+  z.strictObject({
+    saw: z.literal('unweighed'),
+    pixels: z.literal(0),
+    reason: z.string().min(1),
+    pictures: PicturedSchema,
+  }),
+  z.strictObject({
+    saw: z.literal('excluded'),
+    excluded: z.number().int().positive(),
+    pixels: z.literal(0),
+    reason: z.string().min(1),
+    pictures: PicturedSchema,
+  }),
+  z.strictObject({saw: z.literal('unread'), unread: z.array(LookedUnreadSchema), pictures: PicturedSchema}),
+])
+
+export type PixelEvidence = z.infer<typeof PixelEvidenceSchema>
+
+export const SawSchema = z.enum(PixelEvidenceSchema.def.options.map((option) => option.shape.saw.value))
+
+export const HonouredSchema = z.enum(['honoured', 'violated', 'advisory'])
+
+export const BecauseSchema = z.enum(['untargeted', 'unpaired', 'unscored'])
+
+const SaidSchema = z.discriminatedUnion('answered', [
+  z.strictObject({
+    answered: z.literal('scored'),
+    page: RefSchema,
+    address: AddressSchema,
+    stands: StandsSchema,
+    verdict: HonouredSchema,
+    observed: z.string().nullable(),
+  }),
+  z.strictObject({answered: z.literal('absent'), because: BecauseSchema}),
+])
+
+export type Said = z.infer<typeof SaidSchema>
+
+export const AnsweredSchema = z.enum(SaidSchema.def.options.map((option) => option.shape.answered.value))
+
+const BallotsBehindSchema = z.strictObject({
+  from: z.literal('ballots'),
+  route: z.string().min(1),
+  revision: z.string().min(1),
+  where: z.string().min(1),
+})
+
+export type BallotsBehind = z.infer<typeof BallotsBehindSchema>
+
+const PairBehindSchema = z.discriminatedUnion('read', [
+  z.strictObject({
+    read: z.literal('scored'),
+    by: z.enum(['stamp', 'cascade', 'vote', 'name', 'declared', 'residue']),
+    confidence: z.number(),
+    margin: z.number(),
+  }),
+  z.strictObject({
+    read: z.literal('carried'),
+    through: RefSchema,
+    confidence: z.number(),
+    margin: z.number(),
+  }),
+])
+
+export type PairBehind = z.infer<typeof PairBehindSchema>
+
+export const PairingBehindSchema = z.strictObject({
+  page: PairBehindSchema.nullable(),
+  source: PairBehindSchema.nullable(),
+})
+
+export type PairingBehind = z.infer<typeof PairingBehindSchema>
+
+const BySchema = z.strictObject({dx: z.number().int(), dy: z.number().int()})
+
+const UnreadShiftSchema = z.strictObject({node: RefSchema, reason: z.string().min(1)})
+
+export type UnreadShift = z.infer<typeof UnreadShiftSchema>
+
+export const DisplacedSchema = z.discriminatedUnion('moved', [
+  z.strictObject({
+    moved: z.literal('by'),
+    shifted: RefSchema,
+    mover: z.strictObject({design: RefSchema, page: RefSchema}),
+    by: BySchema,
+    why: z.string().min(1),
+  }),
+  z.strictObject({
+    moved: z.literal('unattributed'),
+    shifted: RefSchema,
+    by: BySchema,
+    unread: z.array(UnreadShiftSchema).readonly(),
+    why: z.string().min(1),
+  }),
+])
+
+const ReadingAtSchema = z.strictObject({
+  design: RefSchema,
+  stated: RefSchema,
+  displaced: DisplacedSchema.nullable(),
+  interval: WidthRunSchema,
+  widths: z.array(z.number().int().nonnegative()).min(1).readonly(),
+  hint: HintSchema,
+  says: SaidSchema,
+  place: PlacedAtSchema,
+  pixels: PixelEvidenceSchema,
+  pairing: PairingBehindSchema,
+  ballots: BallotsBehindSchema,
+  assets: PicturesBehindSchema,
+})
+
+export type ReadingAt = z.infer<typeof ReadingAtSchema>
+
+const CauseAnswerSchema = z.discriminatedUnion('answered', [
+  z.strictObject({
+    answered: z.literal('scored'),
+    verdict: HonouredSchema,
+    observed: z.string().nullable(),
+  }),
+  z.strictObject({answered: z.literal('absent'), because: BecauseSchema}),
+])
+
+const CauseSchema = z.strictObject({
+  kind: HintKindSchema,
+  states: z.record(z.string(), z.unknown()),
+  answer: CauseAnswerSchema,
+})
+
+export type Cause = z.infer<typeof CauseSchema>
+
+const ReadingGroupSchema = z.strictObject({cause: CauseSchema, seen: z.array(ReadingAtSchema).min(1)})
+
+export type ReadingGroup = z.infer<typeof ReadingGroupSchema>
+
+const PairingReadSchema = z.discriminatedUnion('read', [
+  z.strictObject({
+    read: z.literal('stored'),
+    revision: z.string().min(1),
+    age: z.number().int().nonnegative(),
+  }),
+  z.strictObject({read: z.literal('unaged'), revision: z.string().min(1), reason: z.string().min(1)}),
+  z.strictObject({
+    read: z.literal('unvouched'),
+    revision: z.string().min(1),
+    age: z.number().int().nonnegative(),
+    why: z.array(z.string().min(1)).min(1),
+  }),
+  z.strictObject({read: z.literal('unpaired'), reason: z.string().min(1)}),
+])
+
+export type PairingRead = z.infer<typeof PairingReadSchema>
+
+export const CheckOutputSchema = z
+  .object({
+    region: RegionSchema,
+    verdict: VerdictSchema,
+    pairing: PairingReadSchema,
+    departures: z.array(HintSchema),
+    addressed: z.array(AddressedSchema),
+    readings: z.array(ReadingGroupSchema),
+    unexplained: z.array(UnexplainedSchema),
+    unexpressible: z.array(UnexpressibleSchema),
+    intervals: z.array(IntervalFindingsSchema),
+    places: z.array(SourcedTargetSchema),
+    honoured: z.array(RefSchema),
+    pixels: LookedSchema,
+    pictures: PicturesHeldSchema,
+    unpaired: z.array(RefSchema),
+    finished: z.boolean(),
+    pending: z.array(RefSchema),
+    unserved: z.array(UnservedSchema),
+    unreached: z.array(UnreachedSchema),
+    unread: z.array(UnreadSchema),
+    served: ServedSchema.nullable(),
+  })
+  .refine(nothingPendingWhenFinished, FINISHED_MEANS_NOTHING_PENDING)
+
+export type CheckOutput = z.infer<typeof CheckOutputSchema>

@@ -1,0 +1,95 @@
+import {z} from 'zod'
+import {PropShapeSchema} from './nodes.js'
+
+export const ComponentMarkSchema = z.enum(['prefer', 'do-not-use'])
+
+export type ComponentMark = z.infer<typeof ComponentMarkSchema>
+
+const ComponentTierSchema = z.enum(['kit', 'app'])
+
+export type ComponentTier = z.infer<typeof ComponentTierSchema>
+
+const ComponentRoleSchema = z.enum(['part', 'page'])
+
+export type ComponentRole = z.infer<typeof ComponentRoleSchema>
+
+const ComponentPropSchema = z.strictObject({
+  name: PropShapeSchema.shape.name,
+  kind: PropShapeSchema.shape.kind,
+  uses: z.number().int().nonnegative(),
+})
+
+export type ComponentProp = z.infer<typeof ComponentPropSchema>
+
+export const RankingSchema = z.strictObject({
+  damping: z.number().gt(0).lt(1).default(0.85),
+  epsilon: z.number().gt(0).default(0.000001),
+  iterations: z.number().int().positive().max(1000).default(100),
+  renderWeight: z.number().positive().default(1),
+  importWeight: z.number().positive().default(0.25),
+  repeatedRenders: z.enum(['once', 'each']).default('once'),
+})
+
+export type Ranking = z.infer<typeof RankingSchema>
+
+export const ComponentRankSchema = z.strictObject({
+  score: z.number().finite().nonnegative(),
+  usedBy: z.number().int().nonnegative(),
+  routes: z.number().int().nonnegative().nullable(),
+})
+
+export type ComponentRank = z.infer<typeof ComponentRankSchema>
+
+const ComponentSchema = z.strictObject({
+  name: z.string().min(1),
+  role: ComponentRoleSchema.nullable(),
+  tier: ComponentTierSchema.nullable(),
+  specifier: z.string().min(1),
+  pkg: z.string().nullable(),
+  version: z.string().nullable(),
+  file: z.string().nullable(),
+  exported: z.string().min(1),
+  unresolved: z.string().nullable(),
+  importLine: z.string().min(1),
+  props: z.array(ComponentPropSchema),
+  imports: z.number().int().nonnegative(),
+  renders: z.number().int().nonnegative(),
+  rank: ComponentRankSchema,
+  mark: ComponentMarkSchema.nullable(),
+})
+
+export type Component = z.infer<typeof ComponentSchema>
+
+const UnresolvedSchema = z.strictObject({
+  specifier: z.string().min(1),
+  file: z.string().min(1),
+  reason: z.string().min(1),
+})
+
+export type Unresolved = z.infer<typeof UnresolvedSchema>
+
+const SeedModeSchema = z.enum(['uniform', 'personalized'])
+
+const SeedSourceSchema = z.enum(['declared', 'observed'])
+
+export type SeedSource = z.infer<typeof SeedSourceSchema>
+
+const CatalogSeedsSchema = z.strictObject({
+  mode: SeedModeSchema,
+  source: SeedSourceSchema.nullable(),
+  routes: z.array(z.string().min(1)),
+  unseeded: z.string().nullable(),
+})
+
+export type CatalogSeeds = z.infer<typeof CatalogSeedsSchema>
+
+export const ComponentCatalogSchema = z.strictObject({
+  components: z.array(ComponentSchema),
+  rest: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+  unresolved: z.array(UnresolvedSchema),
+  ranking: RankingSchema,
+  seeds: CatalogSeedsSchema,
+})
+
+export type ComponentCatalog = z.infer<typeof ComponentCatalogSchema>

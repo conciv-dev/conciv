@@ -1,0 +1,122 @@
+import {defineErrorCatalog} from 'evlog'
+
+export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimental', {
+  SOURCE_UNREACHABLE: {
+    status: 502,
+    message: ({ref}: {ref: string}) => `the design at ${ref} could not be reached`,
+    why: 'The Figma REST call failed, or the attached design was not readable.',
+    fix: 'Check the Figma link, then call design_get again, or pass the design as a parsed value.',
+  },
+  LINK_UNREAD: {
+    status: 400,
+    message: ({design}: {design: string}) => `the design ${design} is a link no Figma node can be read from`,
+    why: 'A design is either a file key, which names a design the store already holds, or a Figma URL, which names the node in its node-id. A link with no readable node names neither, and reading it as the document root would state a design the call never gave and pair the page against the whole document.',
+    fix: 'Pass the Figma URL of the frame, with its node-id and no quotes around it, then call design_get again.',
+  },
+  NAMED_NO_FRAME: {
+    status: 400,
+    message: 'the call named no design frame to read the page against',
+    why: 'A design target is one frame per width, so it names at least one Figma node; an empty list names none.',
+    fix: 'Pass the Figma URL of the frame, or one URL per width the design states, then call design_get again.',
+  },
+  DESIGN_SOURCE_REFUSED: {
+    status: 400,
+    message: ({path, detail}: {path: string; detail: string}) =>
+      `the design source the project named, ${path}, could not be used: ${detail}`,
+    why: 'The designSource option names a file holding a Figma nodes document, and the file could not be read or its content is not a Figma nodes document shaped {nodes: {"<id>": {document: {…}}}}.',
+    fix: 'Fix the designSource path in the conciv config, or save the Figma REST nodes document to that path as Figma emits it, then call design_get again.',
+  },
+  KEY_REFUSED: {
+    status: 401,
+    message: 'the saved Figma key was refused',
+    why: 'The personal access token is missing, expired or scoped away from this file.',
+    fix: 'Ask the user to save a fresh Figma personal access token in the design settings, then call design_get again.',
+  },
+  FIGMA_SIGN_IN: {
+    status: 401,
+    message: ({profile}: {profile: string}) => `Figma is not signed in in the browser profile at ${profile}`,
+    why: 'The browser design source reads the editor, and the editor only opens for a signed-in session.',
+    fix: 'Sign in to Figma in the window conciv left open, then call the tool again; the window is reused.',
+  },
+  FIGMA_SESSION_LOST: {
+    status: 503,
+    message: 'the Figma desktop server no longer holds the session conciv opened',
+    why: 'Figma restarted, or its Dev Mode server dropped the session, so the session id conciv holds is unknown to it.',
+    fix: 'conciv opens a new session and calls again by itself; if it keeps happening, check Figma is open with the file in Dev Mode.',
+  },
+  FIGMA_BOUNDED: {
+    status: 504,
+    message: ({call, ms}: {call: string; ms: number}) =>
+      `the Figma desktop server did not answer ${call} inside the ${String(ms)}ms this door bounds it to`,
+    why: 'The Dev Mode server reads the open document on demand, and a file it has not read since Figma started takes far longer than the bound a single call can carry.',
+    fix: 'Open the file in Figma and let it settle, then call design_get again; the answer says which door it came from and what that door could not read.',
+  },
+  UNPARSED: {
+    message: ({file, detail}: {file: string; detail: string}) => `${file} could not be parsed: ${detail}`,
+    why: 'The file is not valid JSX, or it uses syntax the stamper does not read.',
+    fix: 'Fix the syntax error in the file, then call the tool again.',
+  },
+  PAGE_GONE: {
+    status: 409,
+    message: ({page}: {page: string}) => `the page ${page} is no longer open`,
+    why: 'The tab closed, reloaded or navigated away while it was being measured.',
+    fix: 'Ask the user to open the page again and wait for it to connect, then call design_check again.',
+  },
+  CEL_PARSE: {
+    status: 400,
+    message: ({part, detail}: {part: string; detail: string}) =>
+      `the ${part} expression could not be parsed: ${detail}`,
+    why: 'The CEL expression is not valid, or it reaches past the limits the store sets on an expression.',
+    fix: 'Fix the expression where the detail points, then call the tool again.',
+  },
+  CEL_EVAL: {
+    status: 400,
+    message: ({part, detail}: {part: string; detail: string}) => `the ${part} expression could not be run: ${detail}`,
+    why: 'The expression ran against a row it cannot read, or it asked for more than the limits allow.',
+    fix: 'Guard the field the expression reads, then call the tool again.',
+  },
+  STORE: {
+    message: ({detail}: {detail: string}) => `the design store could not be read or written: ${detail}`,
+    why: 'The SQLite file under the plugin storage directory refused the statement, or held a row the schema refuses.',
+    fix: 'Check the plugin storage directory is writable, then call the tool again.',
+  },
+  IMAGE_UNREADABLE: {
+    message: ({file, detail}: {file: string; detail: string}) => `the image ${file} could not be read: ${detail}`,
+    why: 'The referenced file is gone or unreadable, or the decoder it needs could not be loaded.',
+    fix: 'Capture the page and export the design node again, then call design_check again.',
+  },
+  IMAGE_FORMAT: {
+    message: ({file, format}: {file: string; format: string}) =>
+      `the image ${file} is ${format}, which could not be decoded`,
+    why: 'The bytes are in a format the decoder refuses, or they are not an image at all.',
+    fix: 'Re-export the image as PNG, JPEG, WebP, GIF, BMP, TIFF or HEIF, then call design_check again.',
+  },
+  RANKING_REFUSED: {
+    status: 400,
+    message: ({detail}: {detail: string}) => `the component ranking options were refused: ${detail}`,
+    why: 'The ranking block in the plugin options holds a key it does not know, or a number outside its bounds.',
+    fix: 'Fix the ranking block in the conciv config, then start the dev server again.',
+  },
+  COMPOSITION_REFUSED: {
+    status: 400,
+    message: ({slot, detail}: {slot: string; detail: string}) => `the ${slot} composition was refused: ${detail}`,
+    why: 'The pairing block in the plugin options names a strategy or a stage the registry does not hold, or composes them a way the slot cannot run.',
+    fix: 'Fix the pairing block in the conciv config against the strategies the start-up log lists, then start the dev server again.',
+  },
+  DEADLINE_PASSED: {
+    status: 504,
+    message: ({ms}: {ms: number}) => `the stage ran past its deadline of ${ms}ms`,
+    why: 'The page or the pairing search did not finish inside the deadline the call carried.',
+    fix: 'Read the partial answer, then call again for what it lists as pending.',
+  },
+})
+
+export type DesignError = (typeof designErrors)['is'] extends ((error: unknown) => error is infer Failure)
+  ? Failure
+  : never
+
+declare module 'evlog' {
+  interface RegisteredErrorCatalogs {
+    'design-experimental': typeof designErrors
+  }
+}

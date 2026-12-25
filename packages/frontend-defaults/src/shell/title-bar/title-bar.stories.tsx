@@ -323,15 +323,20 @@ const MAX_STEPS = 40
 const DRAG = 40
 const NUDGE_PX = 12
 const PAGE_PX = 120
-const SETTLE_MS = 3000
 const TOLERANCE = 1
 const RELOAD = 'Reload'
 const LATEST = 'Scroll to bottom'
 const scrollsBy = (top: number) => (log: HTMLElement) => log.scrollBy({top, behavior: 'instant'})
-const ARROW_DOWN: ScrollKey = {key: '{ArrowDown}', scroll: scrollsBy(NUDGE_PX)}
-const ARROW_UP: ScrollKey = {key: '{ArrowUp}', scroll: scrollsBy(-NUDGE_PX)}
-const PAGE_DOWN: ScrollKey = {key: '{PageDown}', scroll: scrollsBy(PAGE_PX)}
-const HOME: ScrollKey = {key: '{Home}', scroll: (log) => log.scrollTo({top: 0, behavior: 'instant'})}
+const somewhereNew = (top: number, before: number): boolean => top !== before
+const atTheTop = (top: number, before: number): boolean => top === 0 && before > 0
+const ARROW_DOWN: ScrollKey = {key: '{ArrowDown}', scroll: scrollsBy(NUDGE_PX), lands: somewhereNew}
+const ARROW_UP: ScrollKey = {key: '{ArrowUp}', scroll: scrollsBy(-NUDGE_PX), lands: somewhereNew}
+const PAGE_DOWN: ScrollKey = {key: '{PageDown}', scroll: scrollsBy(PAGE_PX), lands: somewhereNew}
+const HOME: ScrollKey = {
+  key: '{Home}',
+  scroll: (log) => log.scrollTo({top: 0, behavior: 'instant'}),
+  lands: atTheTop,
+}
 const GREW = 'The reply is longer now.'
 const MESSAGE = /^(Question|Reply) \d+/
 const FIRST_REPLY = /^Reply 1\./
@@ -393,35 +398,15 @@ function FoldingThread(): JSX.Element {
   )
 }
 
-function withDeadline<T>(element: Element, start: (settle: (value: T) => void) => () => void): Promise<T | undefined> {
-  const win = element.ownerDocument.defaultView
-  return new Promise((resolve) => {
-    let timer = 0
-    let stop = (): void => undefined
-    let open = true
-    const finish = (value: T | undefined): void => {
-      if (!open) return
-      open = false
-      win?.clearTimeout(timer)
-      stop()
-      resolve(value)
-    }
-    timer = win?.setTimeout(() => finish(undefined), SETTLE_MS) ?? 0
-    stop = start(finish)
-    if (!open) stop()
-  })
-}
-
-function settled(canvasElement: HTMLElement): Promise<unknown> {
+function moving(canvasElement: HTMLElement): Animation[] {
   const win = canvasElement.ownerDocument.defaultView
-  const motions = canvasElement
+  return canvasElement
     .getAnimations({subtree: true})
     .filter((animation) => win !== null && animation instanceof win.CSSTransition)
-  const finished = motions.map((motion) => motion.finished.catch(() => undefined))
-  return withDeadline<true>(canvasElement, (settle) => {
-    void Promise.all(finished).then(() => settle(true))
-    return () => undefined
-  })
+}
+
+function settled(canvasElement: HTMLElement): Promise<void> {
+  return waitFor(() => expect(moving(canvasElement).length, 'the shell stops moving').toBe(0))
 }
 
 async function expectFolded(canvasElement: HTMLElement): Promise<void> {
@@ -447,21 +432,23 @@ function underTheBar(canvasElement: HTMLElement): number {
   return Math.max(0, Math.round(bar.bottom - log.top))
 }
 
-function readable(canvasElement: HTMLElement, row: Element): Promise<boolean | undefined> {
+function readable(canvasElement: HTMLElement, row: Element): Promise<boolean> {
   const log = within(canvasElement).getByRole('log')
-  return withDeadline<boolean>(row, (settle) => {
-    const observer = new IntersectionObserver(([entry]) => settle(entry?.isIntersecting === true), {
-      root: log,
-      rootMargin: `-${underTheBar(canvasElement)}px 0px 0px 0px`,
-    })
+  return new Promise((resolve) => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        observer.disconnect()
+        resolve(entry?.isIntersecting === true)
+      },
+      {root: log, rootMargin: `-${underTheBar(canvasElement)}px 0px 0px 0px`},
+    )
     observer.observe(row)
-    return () => observer.disconnect()
   })
 }
 
 async function seesText(canvasElement: HTMLElement, text: RegExp | string): Promise<boolean> {
   const row = within(canvasElement).queryByText(text)
-  return row === null ? false : (await readable(canvasElement, row)) === true
+  return row === null ? false : readable(canvasElement, row)
 }
 
 async function readerAnchor(canvasElement: HTMLElement): Promise<Anchor> {
@@ -475,13 +462,10 @@ async function readerAnchor(canvasElement: HTMLElement): Promise<Anchor> {
 
 async function expectSeen(canvasElement: HTMLElement, text: RegExp | string): Promise<void> {
   const c = within(canvasElement)
-  const until = Date.now() + SETTLE_MS
-  let shown: boolean | undefined
-  do {
-    await waitFor(() => expect(c.getByText(text)).toBeVisible())
-    shown = await readable(canvasElement, c.getByText(text))
-  } while (shown !== true && Date.now() < until)
-  await expect(shown === true, `the reader sees ${String(text).slice(0, 40)}`).toBe(true)
+  await waitFor(() => expect(c.getByText(text)).toBeVisible())
+  await waitFor(async () =>
+    expect(await readable(canvasElement, c.getByText(text)), `the reader sees ${String(text).slice(0, 40)}`).toBe(true),
+  )
 }
 
 async function expectReaderStill(canvasElement: HTMLElement, anchor: Anchor): Promise<void> {
@@ -500,29 +484,33 @@ async function expectAtEnd(canvasElement: HTMLElement): Promise<void> {
   await expectOpen(canvasElement)
 }
 
-function scrollSettles(log: HTMLElement): Promise<true | undefined> {
-  return withDeadline<true>(log, (settle) => {
-    const onEnd = (): void => settle(true)
-    log.addEventListener('scrollend', onEnd)
-    return () => log.removeEventListener('scrollend', onEnd)
-  })
+function scrollEnded(log: HTMLElement): () => boolean {
+  const seen = {ended: false}
+  log.addEventListener(
+    'scrollend',
+    () => {
+      seen.ended = true
+    },
+    {once: true},
+  )
+  return () => seen.ended
 }
 
-type ScrollKey = {key: string; scroll: (log: HTMLElement) => void}
+type ScrollKey = {key: string; scroll: (log: HTMLElement) => void; lands: (top: number, before: number) => boolean}
 
-async function scrollByKey(canvasElement: HTMLElement, {key, scroll}: ScrollKey): Promise<void> {
+async function movesBy(canvasElement: HTMLElement, {key, scroll, lands}: ScrollKey): Promise<void> {
   const log = within(canvasElement).getByRole('log')
   await userEvent.click(log)
   const before = log.scrollTop
-  const settles = scrollSettles(log)
+  const ended = scrollEnded(log)
   await userEvent.keyboard(key)
   scroll(log)
-  const scrolled = await settles
-  await expect(scrolled === true || log.scrollTop === before, `the thread settles after ${key}`).toBe(true)
+  await waitFor(() => expect(lands(log.scrollTop, before), `the thread moves after ${key}`).toBe(true))
+  await waitFor(() => expect(ended(), `the thread settles after ${key}`).toBe(true))
 }
 
 async function foldsBy(canvasElement: HTMLElement): Promise<void> {
-  await scrollByKey(canvasElement, ARROW_DOWN)
+  await movesBy(canvasElement, ARROW_DOWN)
   await expectFolded(canvasElement)
 }
 
@@ -552,18 +540,18 @@ export const FoldJourney: Story = {
     const page = within(canvasElement.ownerDocument.body)
     await expectAtEnd(canvasElement)
 
-    await scrollByKey(canvasElement, HOME)
+    await movesBy(canvasElement, HOME)
     await waitFor(() => expect(c.getByText('Question 1')).toBeVisible())
     await expectOpen(canvasElement)
     await foldsBy(canvasElement)
-    await scrollByKey(canvasElement, ARROW_UP)
+    await movesBy(canvasElement, ARROW_UP)
     await expectOpen(canvasElement)
 
     for (let step = 0; step < MAX_STEPS && (await seesText(canvasElement, FIRST_REPLY)); step += 1) {
-      await scrollByKey(canvasElement, PAGE_DOWN)
+      await movesBy(canvasElement, PAGE_DOWN)
     }
     await expect(await seesText(canvasElement, FIRST_REPLY)).toBe(false)
-    await scrollByKey(canvasElement, ARROW_UP)
+    await movesBy(canvasElement, ARROW_UP)
     await expectOpen(canvasElement)
     const anchor = await readerAnchor(canvasElement)
     const replyHeight = c.getByText(FIRST_REPLY).getBoundingClientRect().height
@@ -576,7 +564,7 @@ export const FoldJourney: Story = {
     await waitFor(() => expect(c.getByText(OLDER_REPLY)).toBeInTheDocument())
     await expectReaderStill(canvasElement, anchor)
 
-    await scrollByKey(canvasElement, PAGE_DOWN)
+    await movesBy(canvasElement, PAGE_DOWN)
     await expectFolded(canvasElement)
     await userEvent.hover(c.getByRole('banner'))
     await expectFolded(canvasElement)
@@ -604,9 +592,9 @@ export const FoldJourney: Story = {
     await foldsBy(canvasElement)
 
     await dragBanner(canvasElement)
-    await scrollByKey(canvasElement, ARROW_DOWN)
+    await movesBy(canvasElement, ARROW_DOWN)
     await expectFolded(canvasElement)
-    await scrollByKey(canvasElement, ARROW_UP)
+    await movesBy(canvasElement, ARROW_UP)
     await expectOpen(canvasElement)
     await foldsBy(canvasElement)
 
@@ -614,7 +602,7 @@ export const FoldJourney: Story = {
     await expectOpen(canvasElement)
     await userEvent.click(c.getByRole('button', {name: 'Connection'}))
     await waitFor(() => expect(page.getByRole('dialog', {name: 'Connection'})).toBeVisible())
-    await scrollByKey(canvasElement, ARROW_DOWN)
+    await movesBy(canvasElement, ARROW_DOWN)
     await expectOpen(canvasElement)
     await userEvent.click(c.getByRole('button', {name: 'Connection'}))
     await waitFor(() => expect(page.queryByRole('dialog', {name: 'Connection'})).not.toBeInTheDocument())
@@ -623,7 +611,7 @@ export const FoldJourney: Story = {
 
     await foldsBy(canvasElement)
 
-    await scrollByKey(canvasElement, HOME)
+    await movesBy(canvasElement, HOME)
     await expectOpen(canvasElement)
     await foldsBy(canvasElement)
     await waitFor(() => expect(c.getByRole('button', {name: LATEST})).toBeVisible())

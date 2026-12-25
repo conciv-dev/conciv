@@ -83,7 +83,7 @@ function SettingsLayout(): JSX.Element {
         const face = section.options.staticData?.settingsTab
         return face ? [{section, face}] : []
       })
-      .sort((a, b) => a.face.order - b.face.order)
+      .toSorted((a, b) => a.face.order - b.face.order)
       .map(({section, face}): SettingsTab => {
         const link = sectionLink(params().sessionId, section)
         const selected = useMatch({from: section.id, shouldThrow: false, select: () => true})

@@ -104,7 +104,10 @@ describe('the host page drives the widget through its handle', () => {
     await expect.element(launcher).not.toBeInTheDocument()
     const trustedInit = {
       id: 'host',
-      engine: OpaqueEngine.createInstance('v1', {connect: (page) => engine.connect({page}), apiBase: engine.apiBase}),
+      engine: OpaqueEngine.createInstance('v1', {
+        connect: (source) => engine.connect({page: source}),
+        apiBase: engine.apiBase,
+      }),
     }
     const trusted = mountConciv(element, trustedInit)
     mounts.push(trusted)
@@ -195,8 +198,8 @@ describe('the host page hands the widget an engine', () => {
       return ['selection', 'fonts', 'properties'].filter((tag) => document.querySelector(`style[data-conciv-${tag}]`))
     }
 
-    function noteTail(engine: FakeEngine) {
-      return makeEngineRpcClient(() => engine.connect()).logs.tail({source: 'client', where: 'data.action == "note"'})
+    function noteTail(fake: FakeEngine) {
+      return makeEngineRpcClient(() => fake.connect()).logs.tail({source: 'client', where: 'data.action == "note"'})
     }
 
     async function nextNotes(tail: Awaited<ReturnType<typeof noteTail>>) {
@@ -223,7 +226,10 @@ describe('the host page hands the widget an engine', () => {
       target.dispatchEvent(new CustomEvent(PANEL_EVENT, {detail: command}))
     engine.reply(FakeLLM.text('The engine you gave me answered.'))
     const mounted = mountConciv(element, {
-      engine: OpaqueEngine.createInstance('v1', {connect: (page) => engine.connect({page}), apiBase: engine.apiBase}),
+      engine: OpaqueEngine.createInstance('v1', {
+        connect: (source) => engine.connect({page: source}),
+        apiBase: engine.apiBase,
+      }),
       plugins: notesPlugin('first'),
     })
     sendPanel(element, 'open')
@@ -241,7 +247,7 @@ describe('the host page hands the widget an engine', () => {
 
     const other = mountConciv(otherElement, {
       engine: OpaqueEngine.createInstance('v1', {
-        connect: (page) => otherEngine.connect({page}),
+        connect: (source) => otherEngine.connect({page: source}),
         apiBase: otherEngine.apiBase,
       }),
       plugins: notesPlugin('second'),

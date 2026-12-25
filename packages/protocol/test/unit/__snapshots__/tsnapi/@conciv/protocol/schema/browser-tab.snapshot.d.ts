@@ -5,8 +5,13 @@
 export type BrowserTab = z.infer<typeof BrowserTab>;
 export type BrowserTabActing = z.infer<typeof BrowserTabActing>;
 export type BrowserTabList = z.infer<typeof BrowserTabList>;
+export type BrowserTabsAnswer = z.infer<typeof BrowserTabsAnswer>;
 export type BrowserTabsChange = z.infer<typeof BrowserTabsChange>;
 export type HistoryCommand = z.infer<typeof HistoryCommand>;
+export type ListedBrowserTab = z.infer<typeof ListedBrowserTab>;
+export type ListedServer = z.infer<typeof ListedServer>;
+export type TabIdInput = z.infer<typeof TabIdInput>;
+export type TabServer = z.infer<typeof TabServer>;
 export type WidgetHistoryAppend = z.infer<typeof WidgetHistoryAppend>;
 export type WidgetHistoryAppendOutcome = z.infer<typeof WidgetHistoryAppendOutcome>;
 export type WidgetHistoryBatch = z.infer<typeof WidgetHistoryBatch>;
@@ -37,6 +42,21 @@ export declare const BrowserTabList: z.ZodObject<{
   }, z.core.$strip>>;
   focusedTabId: z.ZodNullable<z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">>;
 }, z.core.$strip>;
+export declare const BrowserTabsAnswer: z.ZodObject<{
+  focusedTabId: z.ZodNullable<z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">>;
+  tabs: z.ZodArray<z.ZodObject<{
+    id: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
+    url: z.ZodString;
+    title: z.ZodString;
+    focused: z.ZodBoolean;
+    visible: z.ZodBoolean;
+    server: z.ZodObject<{
+      root: z.ZodString;
+      address: z.ZodNullable<z.ZodString>;
+    }, z.core.$strip>;
+  }, z.core.$strip>>;
+  callerTabId: z.ZodNullable<z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">>;
+}, z.core.$strip>;
 export declare const BrowserTabsChange: z.ZodObject<{
   version: z.ZodNumber;
 }, z.core.$strip>;
@@ -58,6 +78,30 @@ export declare const HistoryCommand: z.ZodDiscriminatedUnion<[z.ZodObject<{
   type: z.ZodLiteral<"drop">;
   count: z.ZodNumber;
 }, z.core.$strip>], "type">;
+export declare const ListedBrowserTab: z.ZodObject<{
+  id: z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">;
+  url: z.ZodString;
+  title: z.ZodString;
+  focused: z.ZodBoolean;
+  visible: z.ZodBoolean;
+  server: z.ZodObject<{
+    root: z.ZodString;
+    address: z.ZodNullable<z.ZodString>;
+  }, z.core.$strip>;
+}, z.core.$strip>;
+export declare const ListedServer: z.ZodObject<{
+  root: z.ZodString;
+  address: z.ZodNullable<z.ZodString>;
+  project: z.ZodOptional<z.ZodString>;
+  branch: z.ZodOptional<z.ZodString>;
+  pages: z.ZodNumber;
+  unauthorized: z.ZodNumber;
+}, z.core.$strip>;
+export declare const TabIdInput: z.ZodOptional<z.core.$ZodBranded<z.ZodString, "ConcivBrowserTabId", "out">>;
+export declare const TabServer: z.ZodObject<{
+  root: z.ZodString;
+  address: z.ZodNullable<z.ZodString>;
+}, z.core.$strip>;
 export declare const WIDGET_HISTORY_MAX_BYTES: number;
 export declare const WidgetHistoryAppend: z.ZodObject<{
   widget: z.ZodString;

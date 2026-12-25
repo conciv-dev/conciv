@@ -109,15 +109,17 @@ export const layer = () =>
       const watchers = yield* RcMap.make({
         lookup: (key: Target) =>
           Effect.gen(function* () {
-            const pubsub = yield* Effect.acquireRelease(PubSub.unbounded<Update>(), (pubsub) => PubSub.shutdown(pubsub))
+            const pubsub = yield* Effect.acquireRelease(PubSub.unbounded<Update>(), (acquired) =>
+              PubSub.shutdown(acquired),
+            )
             const subscription = yield* Effect.acquireRelease(
               native.subscribe({
                 ...key,
                 publish: (update) => PubSub.publishUnsafe(pubsub, update),
               }),
-              (subscription) =>
-                subscription
-                  ? subscription.unsubscribe.pipe(
+              (acquired) =>
+                acquired
+                  ? acquired.unsubscribe.pipe(
                       Effect.ignoreCause,
                       Effect.andThen(Log.info('watcher stopped', {path: key.target, type: key.type})),
                       unit('watcher.stop'),

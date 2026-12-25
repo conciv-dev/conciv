@@ -88,6 +88,7 @@ export type EngineServices =
   | SessionInbox.Interface
   | Session.Interface
   | Tab.Interface
+  | Tab.PageFacts
   | History.Interface
   | Job.Interface
   | LogSettings.Interface

@@ -509,16 +509,36 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
     readonly why: "The engine ends every running call before it closes its connections, so a caller is answered instead of waiting out its own request timeout.";
     readonly fix: "Call the tool again once the engine is back.";
   };
-  readonly NO_TAB: {
+  readonly NO_PAGE_OPEN: {
     readonly status: 409;
-    readonly message: "pass tab to execute_typescript; list_tabs lists the open tabs";
-    readonly why: "An outside run has no tab, and this capability works on the page of one.";
-    readonly fix: "Call list_tabs, then pass the id of an open tab as tab to execute_typescript.";
+    readonly message: ({ root, address }: {
+      root: string;
+      address: string | null;
+    }) => string;
+    readonly why: "The call needs a browser page and the dev server holds none: no page has connected its widget to it.";
+    readonly fix: "Open a page yourself, if you can drive a browser: `conciv auth link <address> --json` mints a one-time link, which expires, and opening the bare address instead leaves the page unauthorized, which nothing can act in. Or ask the user to open the app, which is the way when you need the page they are looking at. Then list the browser tabs again and name the page to act in. A tool that needs no page runs in this call already, so a pageless call needs none of this.";
+  };
+  readonly CATALOG_NOT_CALLABLE: {
+    readonly status: 500;
+    readonly message: ({ name }: {
+      name: string;
+    }) => string;
+    readonly why: "The engine-wide tool list describes the tools an agent can reach; a call runs through a session.";
+    readonly fix: "Call the tool through execute_typescript or by its own name, which run it in a session.";
+  };
+  readonly TAB_NOT_NAMED: {
+    readonly status: 409;
+    readonly message: ({ tabs }: {
+      tabs: string;
+    }) => string;
+    readonly why: "A tool that acts on a page takes the id of that page, and neither the input nor the call carried one.";
+    readonly fix: "Pass one of those ids as tabId.";
   };
   readonly TAB_NOT_OPEN: {
     readonly status: 404;
-    readonly message: ({ tab }: {
+    readonly message: ({ tab, root }: {
       tab: string;
+      root?: string;
     }) => string;
     readonly why: "The tab closed, or it is open on another engine.";
     readonly fix: "Call list_tabs and pass the id of an open tab.";
@@ -529,7 +549,7 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
       href: string;
     }) => string;
     readonly why: "The page runs the conciv widget but has not paired with its dev server: the widget waits for the code the dev server printed.";
-    readonly fix: "ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there; then call list_tabs again";
+    readonly fix: "if you can drive a browser, run `conciv auth link <that page url> --json` for a one-time link, which expires, and open it yourself to get a page of your own; otherwise ask the user to enter, in that page, the 6-digit code printed in the terminal running the dev server, or to open the Link line printed there. Then call list_tabs again.";
   };
   readonly SESSION_NOT_YOURS: {
     readonly status: 403;
@@ -1178,6 +1198,23 @@ export declare const engineErrorEntries: {
     readonly why: 'no session with that id exists on this engine';
     readonly fix: 'list the sessions and use an id from that list';
   };
+  readonly SESSION_NOT_RESOLVED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'a read or a write on the sessions store failed, so the engine cannot say which session the caller means';
+    readonly fix: "read the engine's logs for the failure, and report it";
+  };
+  readonly HARNESS_SESSION_AMBIGUOUS: {
+    readonly status: 409;
+    readonly message: ({ nativeId, kinds }: {
+      nativeId: string;
+      kinds: readonly string[];
+    }) => string;
+    readonly why: 'a harness session id is unique only inside its harness, and the call named no harness kind to pick one';
+    readonly fix: 'send harnessKind with the kind whose session you mean';
+  };
   readonly DELETED: {
     readonly status: 410;
     readonly message: 'the session was deleted';
@@ -1424,6 +1461,23 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'session not found';
     readonly why: 'no session with that id exists on this engine';
     readonly fix: 'list the sessions and use an id from that list';
+  };
+  readonly SESSION_NOT_RESOLVED: {
+    readonly status: 500;
+    readonly message: ({ step }: {
+      step: string;
+    }) => string;
+    readonly why: 'a read or a write on the sessions store failed, so the engine cannot say which session the caller means';
+    readonly fix: "read the engine's logs for the failure, and report it";
+  };
+  readonly HARNESS_SESSION_AMBIGUOUS: {
+    readonly status: 409;
+    readonly message: ({ nativeId, kinds }: {
+      nativeId: string;
+      kinds: readonly string[];
+    }) => string;
+    readonly why: 'a harness session id is unique only inside its harness, and the call named no harness kind to pick one';
+    readonly fix: 'send harnessKind with the kind whose session you mean';
   };
   readonly DELETED: {
     readonly status: 410;
@@ -2949,6 +3003,10 @@ export declare const testKitErrors: import("evlog").ErrorCatalog<"test-kit", {
     readonly message: "a harness adapter cannot cross to the engine in browser mode";
     readonly fix: "Move the test to node to pass a harness adapter.";
   };
+  readonly DEV_SERVER_IN_BROWSER: {
+    readonly message: "a dev server cannot cross to the engine in browser mode";
+    readonly fix: "Move the test to node to attach a dev server.";
+  };
   readonly PLUGIN_OBJECT_IN_BROWSER: {
     readonly message: "in browser mode start.plugins names each plugin by its package name";
     readonly fix: "Pass the plugin package name instead of the plugin object.";
@@ -3015,13 +3073,6 @@ export declare const toolErrors: import("evlog").ErrorCatalog<"tool", {
       id: string;
     }) => string;
     readonly fix: "Give the tool input a zod, Effect or JSON schema.";
-  };
-  readonly IN_TAB_INPUT_NOT_OBJECT: {
-    readonly status: 400;
-    readonly message: ({ id }: {
-      id: string;
-    }) => string;
-    readonly fix: "Give the tool an object input schema, so the platform can add tabId to it.";
   };
   readonly DEFINITION_INVALID: {
     readonly status: 400;

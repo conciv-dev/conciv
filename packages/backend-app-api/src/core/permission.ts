@@ -247,21 +247,21 @@ export const layer = Layer.effect(
       }
     }
 
-    const create = (request: Request, input: Pick<AssertInput, 'agent' | 'fallback'>) =>
+    const create = (asked: Request, input: Pick<AssertInput, 'agent' | 'fallback'>) =>
       Effect.uninterruptible(
         Effect.gen(function* () {
           const deferred = yield* Deferred.make<void, EvlogError>()
-          const item: Pending = {request, agent: input.agent, fallback: input.fallback, deferred}
+          const item: Pending = {request: asked, agent: input.agent, fallback: input.fallback, deferred}
           if (closed) {
             yield* Deferred.interrupt(deferred)
             return item
           }
-          if (pending.has(request.id))
-            return yield* Effect.die(permissionErrors.DUPLICATE_PENDING_ID({requestId: request.id}))
-          pending.set(request.id, item)
+          if (pending.has(asked.id))
+            return yield* Effect.die(permissionErrors.DUPLICATE_PENDING_ID({requestId: asked.id}))
+          pending.set(asked.id, item)
           yield* bus
-            .publish(Permission.Event.Asked, request)
-            .pipe(Effect.onError(() => Effect.sync(() => pending.delete(request.id))))
+            .publish(Permission.Event.Asked, asked)
+            .pipe(Effect.onError(() => Effect.sync(() => pending.delete(asked.id))))
           return item
         }),
       )
@@ -377,7 +377,9 @@ export const layer = Layer.effect(
 
     const forSession = Effect.fn('Permission.forSession')(function* (sessionId: Session.Id) {
       yield* Effect.annotateCurrentSpan({sessionId})
-      return Array.from(pending.values(), (item) => item.request).filter((request) => request.sessionId === sessionId)
+      return Array.from(pending.values(), (item) => item.request).filter(
+        (pendingRequest) => pendingRequest.sessionId === sessionId,
+      )
     })
 
     return Service.of({ask, assert, assertNotDenied, allows, reply, get, forSession, list, close})

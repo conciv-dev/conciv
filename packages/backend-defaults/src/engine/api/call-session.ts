@@ -23,7 +23,6 @@ import type {RequestUnit} from '@internal/log/server'
 import {
   CodeModeCatalog,
   type ChatPlane,
-  type CodeCapability,
   type CodeRunner,
   type CodeSandbox,
   type CodeTool,
@@ -40,16 +39,10 @@ import {
 } from '../../code-mode-job.js'
 import type {callTrace, CallEnd, HubOrigin} from './call-trace.js'
 import {runOutsideCall, type OutsideCalls} from '../runtime/outside-calls.js'
-import type {TabRow} from './tab-rows.js'
+import type {TabRowsAnswer} from './tab-rows.js'
 
 export type CallDeps = {
-  codeRunner: (
-    sessionId: SessionId,
-    publish: (chunk: ChatEvent) => void,
-    caller: Caller,
-    capabilities?: readonly CodeCapability[],
-  ) => Promise<CodeRunner | null>
-  outsideCapabilities: (sessionId: SessionId) => Promise<CodeCapability[]>
+  codeRunner: (sessionId: SessionId, publish: (chunk: ChatEvent) => void, caller: Caller) => Promise<CodeRunner | null>
   catalog: () => Promise<ToolCatalog>
   unavailable: (tool: UnavailableTool) => void
   driving: ChatPlane['driving']
@@ -57,7 +50,7 @@ export type CallDeps = {
   agentSession: (ref: NativeSessionRef) => Promise<SessionId>
   anonymousSession: () => Promise<SessionId>
   engine: {harnessKind: string; cwd: string}
-  tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Promise<TabRow[]>
+  tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Promise<TabRowsAnswer>
   tabOpen: (tabId: BrowserTabId) => Promise<boolean>
   sessionExists: (sessionId: SessionId) => Promise<boolean>
   admitOutside: (
@@ -128,7 +121,6 @@ export type Admitted = {
   scope: SessionScope
   session: SessionId | null
   browserTabId: BrowserTabId | null
-  outside: boolean
   allow: (signal: AbortSignal) => Promise<string | null>
 }
 
@@ -178,7 +170,6 @@ export async function admit(deps: CallDeps, call: AdmissionAsk): Promise<Admitte
     scope: scope ?? (await request.caller.open()),
     session: session ?? null,
     browserTabId,
-    outside: false,
     allow: allowed,
   }
 }
@@ -196,15 +187,13 @@ async function admitHub(
   const {client, browserTabId, session, kind} = ask
   if (session !== undefined && !(await deps.sessionExists(session))) return `session "${session}" does not exist`
   const scope = session === undefined ? await ask.caller.open() : deps.forSession(session)
-  const named = session !== undefined || browserTabId !== null
   const allow = async (signal: AbortSignal) =>
     (await deps.admitOutside(scope, {client, browserTabId}, signal)) ?? (await deps.hubRefusal(client))
   return {
     scope,
     session: session ?? null,
     browserTabId,
-    outside: !named,
-    allow: named && kind === 'act' ? allow : allowed,
+    allow: kind === 'act' ? allow : allowed,
   }
 }
 
@@ -257,8 +246,7 @@ export async function openCodeSession(deps: CallDeps, admission: AdmittedCall): 
   const emit: ProgramEmit = (program) => {
     void mirror.show([codeModeActivity.snapshot(codeModeRowId(program.job), program)])
   }
-  const capabilities = admitted.outside ? await deps.outsideCapabilities(scope.id) : undefined
-  const runner = await deps.codeRunner(scope.id, publish, caller, capabilities)
+  const runner = await deps.codeRunner(scope.id, publish, caller)
   const calls: CallPublisher = {
     publish: mirror.publish,
     settle: mirror.settle,

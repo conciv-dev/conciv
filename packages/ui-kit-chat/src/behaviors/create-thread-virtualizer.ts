@@ -332,11 +332,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const liveNearStart = (): boolean => {
     const element = config.scrollElement()
-    return (
-      element?.isConnected === true &&
-      !instance.isScrolling &&
-      element.scrollTop <= element.clientHeight * NEAR_START_VIEWPORTS
-    )
+    return element?.isConnected === true && element.scrollTop <= element.clientHeight * NEAR_START_VIEWPORTS
   }
 
   const syncAtEnd = () => {

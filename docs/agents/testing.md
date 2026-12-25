@@ -104,8 +104,10 @@ maintainer's yes.
   `environment: 'happy-dom'`; one file may override it with a first-line `// @vitest-environment happy-dom`. vitest
   collects tests only from `test/{unit,it,e2e}/**`.
 - Every package's `test` script is plain `vitest run`. `concivTest()` adds a `globalSetup` that gives the run its own
-  home (removed after) with none of the developer's secrets or `CONCIV_*` variables; it keeps the developer's
-  Playwright browsers folder.
+  home (removed after) with none of the developer's secrets and none of their `CONCIV_*` variables but
+  `CONCIV_LOG_LEVEL` and `CONCIV_LOG_REDACT`, which a test engine reads so a failing test can be debugged at a
+  higher level from the shell, while a level the test pins itself still wins; it keeps the developer's Playwright
+  browsers folder.
 - A package lists the test utilities it uses in its own `devDependencies`, and that must close no loop (a plugin
   dev-depends on `@internal/frontend-test-utils`, never the reverse).
 
@@ -121,6 +123,26 @@ maintainer's yes.
 - Assert with the jest-dom matchers (`toBeVisible`, `toHaveAccessibleName`, `toBeDisabled`, ...), never
   `toBeDefined()` or `toBeTruthy()` on a Testing Library query. One visible match is `getByRole(...)` then
   `toBeVisible()`.
+- **In a browser test, hold a locator, never an element.** `page.getByRole(...)` is lazy and re-queried on
+  every use; `screen.getByRole(...)` returns the node that exists at that instant. Capture one while the DOM
+  is still moving — a card swapping, a panel closing, a row remounting — and every later use is a detached
+  node: the click lands on nothing, focus never arrives, and the next assertion waits out its timeout for a
+  change that cannot happen. The same applies to a non-retrying assertion on a captured element
+  (`expect(el).toHaveFocus()`), which cannot see that its own handle went stale.
+  This is the repo's most common flake, and it only fails on a loaded machine, so it passes locally and
+  reds CI: it turned `main` red in #1664, and four sites in `shell.e2e.test.tsx` in #1659. Capture an
+  element only to assert it is the _same_ one later (`expect(screen.getByRole(...)).toBe(earlier)` proves a
+  part was not remounted), and never to act on.
+- **A test that failed intermittently is read before it is re-run.** Re-running is not diagnosis: it tells
+  you a rate, not a cause, and a rate cannot be acted on. Read the failure output first — it names the
+  matcher, the locator and the line, and the step trace above it gives every locator with its duration, so
+  the one that hung is the one before the error. Then read the test around that line, and check the rules
+  above: the flakes found so far were all visible in the source once someone looked. Only then run it
+  again, and only to confirm a cause you already have. Counting failures across fifteen runs of a package
+  established nothing that reading two assertions did not give in a minute.
+- **A query that retries for presence does not retry for state.** `expect(await screen.findByText('x'))
+  .toBeVisible()` waits until the element exists, then checks visibility once, so anything animating in
+  fails. Use `await expect.element(locator).toBeVisible()`, which retries both.
 - No mocks or stubs (`vi.fn`, `vi.mock`, `vi.spyOn`, `vi.stubGlobal`, `vi.stubEnv`, fake modules). A fake is a real
   implementation the product accepts (the scripted harness, the fake engine, an in-memory store). Config goes through
   Effect `ConfigProvider` or the product's config, never env writes.

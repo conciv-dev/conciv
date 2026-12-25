@@ -51,7 +51,7 @@ type Driver = {
 }
 
 export type DraftStore = AsyncStorage & {
-  putBlob(blob: Blob): Promise<BlobReference | undefined>
+  putBlob(blob: Blob): Promise<BlobReference>
   resolveBlobUrl(blob: {id: string; url?: string}): Promise<string | undefined>
   setDocument(key: string, document: unknown): Promise<void>
   keys(): Promise<string[]>
@@ -145,7 +145,7 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
     const url = URL.createObjectURL(blob)
     dispatch({type: 'blob.materialized', id, blob, url, graceMs})
 
-    return selectRetainedBlob(retention, id)?.url
+    return url
   }
 
   const storeId = retention.nextStoreId
@@ -182,9 +182,8 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
   const putBlob = async (source: Blob) => {
     const blob = await detach(source)
     const id = await driver.putBlob(blob)
-    const url = blobUrl(id, blob, grace)
 
-    return url === undefined ? undefined : {id, url}
+    return {id, url: blobUrl(id, blob, grace)}
   }
   const chunkIds = new Map<string, Promise<string>>()
   const chunks = new Map<string, string>()
@@ -200,10 +199,10 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
 
   const upload = (chunk: string) => {
     const id = driver.putBlob(new Blob([chunk])).then(
-      (id) => {
-        remember(chunks, id, chunk)
+      (stored) => {
+        remember(chunks, stored, chunk)
 
-        return id
+        return stored
       },
       (error: unknown) => {
         if (chunkIds.get(chunk) === id) chunkIds.delete(chunk)
@@ -435,11 +434,7 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
     },
     putBlob,
     resolveBlobUrl,
-    dispose: () => {
-      chunks.clear()
-      chunkIds.clear()
-      dispatch({type: 'store.disposed'})
-    },
+    dispose: () => dispatch({type: 'store.disposed'}),
   }
 }
 function split(text: string) {
@@ -466,73 +461,50 @@ export function openBrowserDrafts(writable: () => boolean): {store: DraftStore; 
   }
 }
 
-function openDraftDatabase(): Promise<IDBDatabase> {
+function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close: () => void} {
+  const log = useLog()
   const request = indexedDB.open('conciv-drafts', 1)
   request.addEventListener('upgradeneeded', () => {
     request.result.createObjectStore('documents')
     request.result.createObjectStore('blobs')
   })
 
-  return new Promise<IDBDatabase>((resolve, reject) => {
-    request.addEventListener('success', () => resolve(request.result))
+  const db = new Promise<IDBDatabase>((resolve, reject) => {
+    request.addEventListener('success', () => {
+      const database = request.result
+      database.addEventListener('versionchange', () => database.close())
+      const transaction = database.transaction(['documents', 'blobs'], 'readwrite')
+      const documents = transaction.objectStore('documents').getAll()
+      documents.addEventListener('success', () => {
+        const used = referenced(`[${documents.result.join(',')}]`)
+        const store = transaction.objectStore('blobs')
+        const blobs = store.openKeyCursor()
+        blobs.addEventListener('success', () => {
+          const cursor = blobs.result
+
+          if (!cursor) return
+
+          if (!used.has(String(cursor.key))) store.delete(cursor.key)
+          cursor.continue()
+        })
+      })
+      transaction.addEventListener('complete', () => resolve(database))
+      transaction.addEventListener('abort', () => resolve(database))
+    })
     request.addEventListener('error', () => reject(request.error))
   })
-}
-
-function sweepUnreferencedBlobs(database: IDBDatabase): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    const transaction = database.transaction(['documents', 'blobs'], 'readwrite')
-    const documents = transaction.objectStore('documents').getAll()
-    documents.addEventListener('success', () => {
-      const used = referenced(`[${documents.result.join(',')}]`)
-      const store = transaction.objectStore('blobs')
-      const blobs = store.openKeyCursor()
-      blobs.addEventListener('success', () => {
-        const cursor = blobs.result
-
-        if (!cursor) return
-
-        if (!used.has(String(cursor.key))) store.delete(cursor.key)
-        cursor.continue()
-      })
-    })
-    transaction.addEventListener('complete', () => resolve())
-    transaction.addEventListener('abort', () => reject(transaction.error))
+  db.catch((error: unknown) => {
+    log.error({message: 'the draft database did not open; drafts stay engine-only', action: 'persistence', error})
   })
-}
 
-function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close: () => void} {
-  const log = useLog()
-  const swept = openDraftDatabase()
-    .then((database) => sweepUnreferencedBlobs(database).finally(() => database.close()))
-    .catch((error: unknown) => {
-      log.error({
-        message: 'the draft database did not open, or still holds blobs no draft references',
-        action: 'persistence',
-        error,
-      })
+  const get = async (store: string, key: string) => {
+    const result = (await db).transaction(store).objectStore(store).get(key)
+
+    return new Promise<unknown>((resolve, reject) => {
+      result.addEventListener('success', () => resolve(result.result))
+      result.addEventListener('error', () => reject(result.error))
     })
-
-  const connected = async <T>(run: (database: IDBDatabase) => Promise<T>): Promise<T> => {
-    await swept
-    const database = await openDraftDatabase()
-
-    try {
-      return await run(database)
-    } finally {
-      database.close()
-    }
   }
-
-  const get = (store: string, key: string) =>
-    connected(
-      (database) =>
-        new Promise<unknown>((resolve, reject) => {
-          const result = database.transaction(store).objectStore(store).get(key)
-          result.addEventListener('success', () => resolve(result.result))
-          result.addEventListener('error', () => reject(result.error))
-        }),
-    )
 
   const committed = (transaction: IDBTransaction) =>
     new Promise<void>((resolve, reject) => {
@@ -541,72 +513,79 @@ function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close
       transaction.addEventListener('abort', () => reject(transaction.error))
     })
 
-  const writeTransaction = (database: IDBDatabase, stores: string | string[]) => {
+  const writeTransaction = async (stores: string | string[]) => {
+    const database = await db
+
     if (!writable()) throw persistenceErrors.NOT_WRITABLE()
 
     return database.transaction(stores, 'readwrite')
   }
 
-  const write = (store: string, key: string, value?: unknown) =>
-    connected((database) => {
-      const transaction = writeTransaction(database, store)
+  const write = async (store: string, key: string, value?: unknown) => {
+    const transaction = await writeTransaction(store)
 
-      if (value === undefined) transaction.objectStore(store).delete(key)
-      else transaction.objectStore(store).put(value, key)
+    if (value === undefined) transaction.objectStore(store).delete(key)
+    else transaction.objectStore(store).put(value, key)
 
-      return committed(transaction)
-    })
+    return committed(transaction)
+  }
+
+  const pending = new Set<Promise<unknown>>()
+  const track = <T>(operation: Promise<T>): Promise<T> => {
+    pending.add(operation)
+    const settle = () => pending.delete(operation)
+    void operation.then(settle, settle)
+    return operation
+  }
+  const settled = (): Promise<void> =>
+    pending.size === 0 ? Promise.resolve() : Promise.allSettled(pending).then(settled)
 
   const store = createDraftStore({
     get: async (key) => StoredTextSchema.safeParse(await get('documents', key)).data ?? null,
-    set: (key, value, strict) =>
-      connected((database) => {
-        const ids = [...referenced(value)]
-        const transaction = writeTransaction(database, ['blobs', 'documents'])
-        const missing: string[] = []
+    set: async (key, value, strict) => {
+      const ids = [...referenced(value)]
+      const transaction = await writeTransaction(['blobs', 'documents'])
+      const missing: string[] = []
 
-        const publish = () => {
-          if (!strict || missing.length === 0) transaction.objectStore('documents').put(value, key)
-          transaction.commit()
-        }
+      const publish = () => {
+        if (!strict || missing.length === 0) transaction.objectStore('documents').put(value, key)
+        transaction.commit()
+      }
 
-        let remaining = ids.length
+      let remaining = ids.length
 
-        if (remaining === 0) publish()
+      if (remaining === 0) publish()
 
-        for (const id of ids) {
-          const lookup = transaction.objectStore('blobs').getKey(id)
-          lookup.addEventListener('success', () => {
-            if (lookup.result === undefined) missing.push(id)
+      for (const id of ids) {
+        const lookup = transaction.objectStore('blobs').getKey(id)
+        lookup.addEventListener('success', () => {
+          if (lookup.result === undefined) missing.push(id)
 
-            if (--remaining === 0) publish()
-          })
-        }
-
-        return new Promise<string[]>((resolve, reject) => {
-          transaction.addEventListener('complete', () => resolve(missing))
-          transaction.addEventListener('error', () => reject(transaction.error))
-          transaction.addEventListener('abort', () => reject(transaction.error))
+          if (--remaining === 0) publish()
         })
-      }),
-    remove: (key) => write('documents', key),
-    clear: () =>
-      connected((database) => {
-        const transaction = database.transaction(['blobs', 'documents'], 'readwrite')
-        transaction.objectStore('documents').clear()
-        transaction.objectStore('blobs').clear()
+      }
 
-        return committed(transaction)
-      }),
-    keys: () =>
-      connected(
-        (database) =>
-          new Promise<string[]>((resolve, reject) => {
-            const request = database.transaction('documents').objectStore('documents').getAllKeys()
-            request.addEventListener('success', () => resolve(request.result.map(String)))
-            request.addEventListener('error', () => reject(request.error))
-          }),
-      ),
+      return new Promise<string[]>((resolve, reject) => {
+        transaction.addEventListener('complete', () => resolve(missing))
+        transaction.addEventListener('error', () => reject(transaction.error))
+        transaction.addEventListener('abort', () => reject(transaction.error))
+      })
+    },
+    remove: (key) => write('documents', key),
+    clear: async () => {
+      const transaction = (await db).transaction(['blobs', 'documents'], 'readwrite')
+      transaction.objectStore('documents').clear()
+      transaction.objectStore('blobs').clear()
+
+      return committed(transaction)
+    },
+    keys: async () => {
+      const keysRequest = (await db).transaction('documents').objectStore('documents').getAllKeys()
+      return new Promise<string[]>((resolve, reject) => {
+        keysRequest.addEventListener('success', () => resolve(keysRequest.result.map(String)))
+        keysRequest.addEventListener('error', () => reject(keysRequest.error))
+      })
+    },
     putBlob: async (blob) => {
       const id = await blobID(blob)
       await write('blobs', id, blob)
@@ -616,7 +595,28 @@ function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close
     getBlob: async (id) => StoredBlobSchema.safeParse(await get('blobs', id)).data ?? null,
   })
 
-  return {store, close: store.dispose}
+  return {
+    store: {
+      ...store,
+      getItem: (key) => track(store.getItem(key)),
+      setItem: (key, value) => track(store.setItem(key, value)),
+      setDocument: (key, document) => track(store.setDocument(key, document)),
+      removeItem: (key) => track(store.removeItem(key)),
+      keys: () => track(store.keys()),
+      clear: () => track(store.clear()),
+      putBlob: (blob) => track(store.putBlob(blob)),
+      resolveBlobUrl: (blob) => track(store.resolveBlobUrl(blob)),
+    },
+    close: () => {
+      store.dispose()
+      void settled()
+        .then(() => db)
+        .then(
+          (database) => database.close(),
+          () => undefined,
+        )
+    },
+  }
 }
 function referenced(json: string) {
   const ids = new Set<string>()
