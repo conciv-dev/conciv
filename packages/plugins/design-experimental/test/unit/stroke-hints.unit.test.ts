@@ -193,6 +193,20 @@ describe('a border and a shadow the design states are read against the page', ()
 
   const page = {root, byKey: {'0': root}}
 
+  const drawnAs = (tag: string) => {
+    const node: DomNode = {...root, tag}
+    return {root: node, byKey: {'0': node}}
+  }
+
+  const vectored = (width: string, colour: string): Readonly<Record<string, string>> => ({
+    'stroke-width': width,
+    stroke: colour,
+    'border-top-width': '0px',
+    'border-right-width': '0px',
+    'border-bottom-width': '0px',
+    'border-left-width': '0px',
+  })
+
   const bordered = (width: string, colour: string): Readonly<Record<string, string>> => ({
     'border-top-width': width,
     'border-right-width': width,
@@ -226,7 +240,9 @@ describe('a border and a shadow the design states are read against the page', ()
     readonly effects?: readonly FomEffect[]
     readonly properties: Readonly<Record<string, string>>
     readonly dialect?: Dialect
+    readonly tag?: string
   }) => {
+    const drawn = input.tag === undefined ? page : drawnAs(input.tag)
     const edges = [pairedTo('0:1', '0')]
     const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
     const design = designed({stroke: input.stroke ?? null, effects: input.effects ?? []})
@@ -242,13 +258,13 @@ describe('a border and a shadow the design states are read against the page', ()
       width: 1280,
       interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
       taken: 'live',
-      dom: page,
+      dom: drawn,
       cssom,
       stamps: [],
     }
     const hints = readHints({
       design,
-      page,
+      page: drawn,
       cssom,
       mapping,
       dialect: input.dialect ?? DIALECT,
@@ -315,6 +331,20 @@ describe('a border and a shadow the design states are read against the page', ()
 
     expect(built.hints).toEqual([])
     expect(built.deltas).toEqual([])
+  })
+
+  it('says nothing where an icon draws the stroke the design states as a vector, not as a border', () => {
+    const built = read({stroke: EDGE, properties: vectored('1px', 'rgb(51, 102, 204)'), tag: 'path'})
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+
+  it('reports the stroke where an icon paints none, rather than reading the width it would draw at', () => {
+    const built = read({stroke: EDGE, properties: vectored('1px', 'none'), tag: 'path'})
+
+    expect(built.hints).toMatchObject([{kind: 'stroke', design: {key: '0:1'}}])
+    expect(built.deltas.map((delta) => delta.honoured)).toEqual(['violated'])
   })
 
   it('states the shadow in pixels where the project names no token a shadow can be written with', () => {

@@ -63,7 +63,14 @@ import {
   type SizeAxis,
   type Square,
 } from './reach.js'
-import type {Stroke, StrokeSide} from './stroke.js'
+import {
+  drawsItsEdgeAsAVector,
+  readVectorStroke,
+  STROKE_PAINT,
+  STROKE_WIDTH,
+  type Stroke,
+  type StrokeSide,
+} from './stroke.js'
 import type {Text} from './text.js'
 import type {Paint, Type, Typeface} from './type.js'
 import {
@@ -1387,8 +1394,20 @@ const sideWidth = (style: CssomNode, side: InsetSide): number | null => {
 const sideColour = (style: CssomNode, side: InsetSide): string | null =>
   style.properties[`border-${side}-color`] ?? null
 
-const readPageStroke = (style: CssomNode | null): PageStroke | null => {
+const vectorStroke = (style: CssomNode): PageStroke | null => {
+  const vector = readVectorStroke(style.properties)
+  if (vector === null) return null
+  const {width, colour} = vector
+  return {
+    widths: {top: width, right: width, bottom: width, left: width},
+    colours: {top: colour, right: colour, bottom: colour, left: colour},
+  }
+}
+
+const readPageStroke = (input: {readonly style: CssomNode | null; readonly tag: string}): PageStroke | null => {
+  const {style} = input
   if (style === null) return null
+  if (drawsItsEdgeAsAVector(input.tag)) return vectorStroke(style)
   const top = sideWidth(style, 'top')
   const right = sideWidth(style, 'right')
   const bottom = sideWidth(style, 'bottom')
@@ -1403,13 +1422,24 @@ const readPageStroke = (style: CssomNode | null): PageStroke | null => {
   return {widths: {top, right, bottom, left}, colours}
 }
 
-const strokeUnread = (input: {readonly target: Ref; readonly design: Ref; readonly stroke: FomStroke}): Escape =>
+type AskedEdge = {readonly width: string; readonly colour: string}
+
+const BORDERED_EDGE: AskedEdge = {width: BORDER_WIDTH, colour: BORDER_COLOR}
+
+const VECTOR_EDGE: AskedEdge = {width: STROKE_WIDTH, colour: STROKE_PAINT}
+
+const strokeUnread = (input: {
+  readonly target: Ref
+  readonly design: Ref
+  readonly stroke: FomStroke
+  readonly edge: AskedEdge
+}): Escape =>
   escapes({
     target: input.target,
     design: input.design,
-    property: BORDER_WIDTH,
+    property: input.edge.width,
     states: namedVariable(readSolidBinding(input.stroke.paints)),
-    why: `the design states a stroke and the page was not read for ${BORDER_WIDTH} or ${BORDER_COLOR}, so neither a departure nor an agreement is established here`,
+    why: `the design states a stroke and the page was not read for ${input.edge.width} or ${input.edge.colour}, so neither a departure nor an agreement is established here`,
   })
 
 const paintedEdge = (page: PageStroke): string | null =>
@@ -1481,12 +1511,14 @@ const readStroke = (input: {
   readonly target: Ref
   readonly design: Ref
   readonly node: FomNode
+  readonly dom: DomNode
   readonly style: CssomNode | null
 }): readonly Hint[] => {
   const {stroke} = input.node
   if (stroke === null) return []
-  const unread = () => [strokeUnread({target: input.target, design: input.design, stroke})]
-  const page = readPageStroke(input.style)
+  const edge = drawsItsEdgeAsAVector(input.dom.tag) ? VECTOR_EDGE : BORDERED_EDGE
+  const unread = () => [strokeUnread({target: input.target, design: input.design, stroke, edge})]
+  const page = readPageStroke({style: input.style, tag: input.dom.tag})
   if (page === null) return unread()
   const weights = INSET_SIDES.some((side) => Math.abs(statedWeight(stroke, side) - page.widths[side]) > AUTHORED_PX)
   if (!weights && !colourDeparts({stroke, page})) return []
@@ -1790,7 +1822,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
       ...readType({reading, target, design, node, style}),
       ...readPaint({reading, target, design, node, style}),
       ...readMedia({target, design, node, dom}),
-      ...readStroke({reading, target, design, node, style}),
+      ...readStroke({reading, target, design, node, dom, style}),
       ...readRounded({reading, target, design, node, style}),
       ...readFixed({reading, target, design, node, parent: parents.get(key) ?? null, dom, style}),
       ...readGrowth({target, design, node, parent: parents.get(key) ?? null, style}),

@@ -20,6 +20,7 @@ import {
 } from '../hints/hint-reader.js'
 import {readOwnPaint, type PaintedBy} from '../hints/painted-by.js'
 import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
+import {drawsItsEdgeAsAVector, STROKE_PAINT, STROKE_WIDTH} from '../hints/stroke.js'
 import type {Type} from '../hints/type.js'
 import {
   FONT_FAMILY,
@@ -650,9 +651,18 @@ const cast = (input: {readonly hint: Effect; readonly asked: Asked; readonly sty
   ])
 }
 
-const drawnEdges = (input: {readonly asked: Asked; readonly style: CssomNode}): Outcome =>
+const VECTOR_STROKE_PROPERTIES: readonly string[] = [STROKE_WIDTH, STROKE_PAINT]
+
+const strokeProperties = (tag: string): readonly string[] =>
+  drawsItsEdgeAsAVector(tag) ? VECTOR_STROKE_PROPERTIES : BORDER_PROPERTIES
+
+const drawnEdges = (input: {
+  readonly asked: Asked
+  readonly style: CssomNode
+  readonly properties: readonly string[]
+}): Outcome =>
   worst(
-    BORDER_PROPERTIES.map((property) =>
+    input.properties.map((property) =>
       grouping({
         agreement: agreedOn({asked: input.asked, property}),
         style: input.style,
@@ -763,6 +773,7 @@ type Scoring = {
   readonly hint: Hint
   readonly asked: Asked
   readonly style: CssomNode
+  readonly dom: DomNode
   readonly extent: number
 }
 
@@ -783,7 +794,7 @@ const scoreStated = (input: Scoring): Outcome => {
   }
   if (hint.kind === 'type') return scoredType({hint, asked, style, extent})
   if (hint.kind === 'text') return said({agreement: agreedOn({asked, property: TEXT_PROPERTY}), renders: hint.renders})
-  if (hint.kind === 'stroke') return drawnEdges({asked, style})
+  if (hint.kind === 'stroke') return drawnEdges({asked, style, properties: strokeProperties(input.dom.tag)})
   if (hint.kind === 'radius') return roundedCorners({asked, style, extent})
   if (hint.kind === 'effect') return cast({hint, asked, style})
   if (hint.kind === 'paint') return painted({asked, style})
@@ -816,7 +827,7 @@ const score = (input: {readonly hint: Hint; readonly asked: Asked; readonly meas
     return PAINT_PROPERTIES.includes(hint.property)
       ? painted({asked, style})
       : scoreEscape({hint, reading: {style, extent}, asked})
-  return scoreStated({hint, asked, style, extent})
+  return scoreStated({hint, asked, style, dom, extent})
 }
 
 export const deltaMachine: DeltaMachine = (input, previous) => {
