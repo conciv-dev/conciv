@@ -2,12 +2,14 @@ import {BACKGROUND_COLOR, TEXT_COLOR} from './color-scorer.js'
 import {FILLED_SHARE_BAND, scoreShare} from './spacing-scorer.js'
 import {shareAt} from './stated-tree.js'
 import {pageCouldTake, readPageRole, ROLES_THE_PAGE_CAN_TAKE, type Control} from '../hints/control.js'
+import type {Effect} from '../hints/effect.js'
 import type {Escape} from '../hints/escape.js'
 import {statesAnAmount, type Bleed, type Fill, type Flow, type Gap, type Pad} from '../hints/flow.js'
 import {GROWTH_WORDS, readBuiltGrowth, saysGrowth, type Growth} from '../hints/growth.js'
 import {
   bleedingSides,
   BORDER_RADIUS,
+  castShadow,
   cornerProperty,
   FIXED_AXES,
   FONT_SIZE,
@@ -596,6 +598,48 @@ const worst = (outcomes: readonly Outcome[]): Outcome => {
 
 const SHADOW_PROPERTIES: readonly string[] = [BOX_SHADOW_PROPERTY]
 
+type Layer = Effect['layers'][number]['layer']
+
+const PAINTS_INSIDE: Layer = 'inner-shadow'
+
+const CAST_LAYERS: readonly Layer[] = ['drop-shadow', PAINTS_INSIDE]
+
+const SAME_SIDE_OR_NOT = 2
+
+const statedSide = (hint: Effect): boolean | null => {
+  const [shadow] = hint.layers.filter((one) => CAST_LAYERS.includes(one.layer))
+  return shadow === undefined ? null : shadow.layer === PAINTS_INSIDE
+}
+
+const builtSide = (style: CssomNode): boolean | null => {
+  const value = style.properties[BOX_SHADOW_PROPERTY]
+  if (value === undefined) return null
+  return castShadow(value)?.inset ?? null
+}
+
+const saysSide = (inside: boolean): string => (inside ? 'inside the element' : 'outside the element')
+
+const cast = (input: {readonly hint: Effect; readonly asked: Asked; readonly style: CssomNode}): Outcome => {
+  const grouped = grouping({
+    agreement: agreedOn({asked: input.asked, property: BOX_SHADOW_PROPERTY}),
+    style: input.style,
+    properties: SHADOW_PROPERTIES,
+  })
+  const stated = statedSide(input.hint)
+  const built = builtSide(input.style)
+  if (stated === null || built === null || stated === built) return grouped
+  return worst([
+    grouped,
+    {
+      verdict: 'violated',
+      observed: `a shadow the page casts ${saysSide(built)} where the design states one cast ${saysSide(stated)}: ${
+        observedIn(input.style, SHADOW_PROPERTIES) ?? BOX_SHADOW_PROPERTY
+      }`,
+      alternatives: SAME_SIDE_OR_NOT,
+    },
+  ])
+}
+
 const drawnEdges = (input: {readonly asked: Asked; readonly style: CssomNode}): Outcome =>
   worst(
     BORDER_PROPERTIES.map((property) =>
@@ -723,12 +767,7 @@ const scoreStated = (input: Scoring): Outcome => {
   if (hint.kind === 'text') return said({agreement: agreedOn({asked, property: TEXT_PROPERTY}), renders: hint.renders})
   if (hint.kind === 'stroke') return drawnEdges({asked, style})
   if (hint.kind === 'radius') return roundedCorners({asked, style, extent})
-  if (hint.kind === 'effect')
-    return grouping({
-      agreement: agreedOn({asked, property: BOX_SHADOW_PROPERTY}),
-      style,
-      properties: SHADOW_PROPERTIES,
-    })
+  if (hint.kind === 'effect') return cast({hint, asked, style})
   if (hint.kind === 'paint') return painted({asked, style})
   if (hint.kind === 'align') return pushed(style)
   if (hint.kind === 'fill') return filled({hint, asked})

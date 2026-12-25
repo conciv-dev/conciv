@@ -65,7 +65,10 @@ const tokensIn = (value: string): readonly string[] => [
   ...new Set(Array.from(value.matchAll(VARIABLE), (found) => found[1] ?? '')),
 ]
 
+const insistedOn = (declaration: Declaration): boolean => declaration.important === true
+
 const outranks = (one: Declaration, other: Declaration): boolean => {
+  if (insistedOn(one) !== insistedOn(other)) return insistedOn(one)
   const [ids, classes, types] = one.specificity
   const [otherIds, otherClasses, otherTypes] = other.specificity
   if (ids !== otherIds) return ids > otherIds

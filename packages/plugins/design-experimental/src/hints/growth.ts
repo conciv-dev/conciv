@@ -62,7 +62,10 @@ const readWord = (value: string): GrowthWord | null => {
   return LENGTH.test(written) ? 'fixed' : null
 }
 
+const insistedOn = (declaration: Declaration): boolean => declaration.important === true
+
 const outranks = (one: Declaration, other: Declaration): boolean => {
+  if (insistedOn(one) !== insistedOn(other)) return insistedOn(one)
   const [ids, classes, types] = one.specificity
   const [theirIds, theirClasses, theirTypes] = other.specificity
   if (ids !== theirIds) return ids > theirIds
