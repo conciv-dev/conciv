@@ -3,18 +3,10 @@ import type {Appearance} from '../model/appearance.js'
 import type {CssomNode, DomNode, FomNode, SrcNode} from '../model/nodes.js'
 import type {Model} from '../model/ref.js'
 import type {Box} from '../model/geometry.js'
-import type {IntervalEdge} from '../page/intervals.js'
+import type {WidthInterval} from '../page/intervals.js'
 import type {Tree} from '../model/tree.js'
 
 export const observationOfWidth = (width: number): string => `w${String(Math.round(width))}`
-
-export type WidthInterval = {
-  readonly width: number
-  readonly from: number
-  readonly to: number
-  readonly fromEdge: IntervalEdge
-  readonly toEdge: IntervalEdge
-}
 
 const WIDTH_LABEL = /^w(\d+)$/
 

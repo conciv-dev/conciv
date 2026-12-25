@@ -202,7 +202,7 @@ function Causes(props: {readonly findings: readonly FindingFacts[]}): JSX.Elemen
                 class={`rounded-pill shrink-0 size-1.5 ${finding.verdict === 'violated' ? 'bg-error' : 'bg-success'}`}
               />
               <span class="color-base min-w-0 truncate">
-                {`${finding.kind} · ${finding.verdict ?? finding.because ?? 'unscored'}`}
+                {`${finding.kind} · ${finding.verdict ?? finding.because ?? 'unscored'} · read at ${String(finding.widthFrom)}–${String(finding.widthTo)}px`}
               </span>
             </div>
           )}

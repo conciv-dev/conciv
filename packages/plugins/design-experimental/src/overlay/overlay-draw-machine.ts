@@ -1,7 +1,6 @@
+import {placeBox, readPlacing, votedPlacing, type Paired, type Placed, type Placing} from '../pairing/geometry.js'
 import type {LiveRects} from './live-page.js'
 import type {Anchor, Box, OverlayLayer, OverlayNode} from './overlay-rpc.js'
-
-export type Placement = {readonly scale: number; readonly dx: number; readonly dy: number}
 
 export type Drawn = {
   readonly id: string
@@ -25,13 +24,14 @@ export type DrawInput = {
   readonly nodes: readonly OverlayNode[]
   readonly layers: Readonly<Record<OverlayLayer, boolean>>
   readonly rects: LiveRects
-  readonly placement: Placement | null
+  readonly placing: Placing | null
 }
 
 export type DrawOutput = {
   readonly drawn: readonly Drawn[]
   readonly missing: readonly Missing[]
   readonly components: ReadonlyMap<string, number>
+  readonly unseen: number
 }
 
 const NONE = 0
@@ -46,19 +46,28 @@ const UNSTATED: Unplaced = 'the design states no box at this node'
 
 const UNANCHORED: Unplaced = 'no paired element anchors the design in the page, so the design boxes cannot be placed'
 
-export const readPlacement = (input: {readonly anchor: Anchor; readonly rect: Box}): Placement | null => {
-  const {anchor, rect} = input
-  if (anchor.fomBox.w <= NONE || rect.w <= NONE) return null
-  const scale = rect.w / anchor.fomBox.w
-  return {scale, dx: rect.x - anchor.fomBox.x * scale, dy: rect.y - anchor.fomBox.y * scale}
-}
+const PLACED_WITHIN_PX = 4
 
-const placed = (box: Box, placement: Placement): Box => ({
-  x: placement.dx + box.x * placement.scale,
-  y: placement.dy + box.y * placement.scale,
-  w: box.w * placement.scale,
-  h: box.h * placement.scale,
-})
+const designPairs = (input: {readonly nodes: readonly OverlayNode[]; readonly rects: LiveRects}): readonly Paired[] =>
+  input.nodes.flatMap((node): readonly Paired[] => {
+    if (node.layer !== 'fom' || node.stated === null || node.drawnAt === null) return []
+    const right = input.rects.get(node.drawnAt)
+    return right === undefined ? [] : [{left: node.stated, right}]
+  })
+
+export const readRegistration = (input: {
+  readonly nodes: readonly OverlayNode[]
+  readonly rects: LiveRects
+  readonly anchor: Anchor | null
+}): Placed | null => {
+  const {anchor} = input
+  if (anchor === null) return null
+  const rect = input.rects.get(anchor.domKey)
+  if (rect === undefined) return null
+  const from = readPlacing({left: anchor.fomBox, right: rect})
+  if (from === null) return null
+  return votedPlacing({pairs: designPairs(input), bin: PLACED_WITHIN_PX, from})
+}
 
 const area = (box: Box): number => box.w * box.h
 
@@ -67,13 +76,13 @@ type Boxed = {readonly box: Box} | {readonly why: Unplaced}
 const readDrawnBox = (input: {
   readonly node: OverlayNode
   readonly rects: LiveRects
-  readonly placement: Placement | null
+  readonly placing: Placing | null
 }): Boxed => {
-  const {node, placement} = input
+  const {node, placing} = input
   if (node.layer === 'fom') {
     if (node.stated === null) return {why: UNSTATED}
-    if (placement === null) return {why: UNANCHORED}
-    return {box: placed(node.stated, placement)}
+    if (placing === null) return {why: UNANCHORED}
+    return {box: placeBox(node.stated, placing)}
   }
   if (node.drawnAt === null) return {why: UNNAMED}
   const rect = input.rects.get(node.drawnAt)
@@ -94,7 +103,7 @@ export const overlayDrawn = (input: DrawInput): DrawOutput => {
     if (!input.layers[node.layer]) continue
     const authored = node.layer === 'com' ? (node.sourceKey ?? node.name) : null
     if (authored !== null) components.set(authored, (components.get(authored) ?? NONE) + ONCE)
-    const boxed = readDrawnBox({node, rects: input.rects, placement: input.placement})
+    const boxed = readDrawnBox({node, rects: input.rects, placing: input.placing})
     if ('why' in boxed) {
       countMissing(missing, node.layer, boxed.why)
       continue
@@ -109,10 +118,12 @@ export const overlayDrawn = (input: DrawInput): DrawOutput => {
       node,
     })
   }
+  const named = new Set(input.nodes.flatMap((node) => (node.drawnAt === null ? [] : [node.drawnAt])))
   return {
     drawn: drawn.toSorted((one, other) => area(other.box) - area(one.box)),
     missing: [...missing.values()],
     components,
+    unseen: [...input.rects.keys()].filter((key) => !named.has(key)).length,
   }
 }
 
