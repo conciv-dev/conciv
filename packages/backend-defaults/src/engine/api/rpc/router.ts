@@ -284,33 +284,18 @@ function hubTraced<Value, Failure, Services>(
       publish: scope.stream.publish,
       record: scope.run.record,
       driving: () => deps.code.driving(scope.id),
-      runtime: deps.code.runtime,
+      scope: deps.code.outsideScope,
     })
     const key = {sessionId: scope.id, callId: trace.callId, running: trace.running}
     const finish = (text: string, ended: CallEnd) =>
-      Effect.tryPromise({
-        try: () => {
-          void mirror.publish(trace.result(mirrored, text, ended))
-          return mirror.settle()
-        },
-        catch: (cause: unknown) =>
-          EvlogError.isEvlogError(cause) && cause.code
-            ? cause
-            : engineErrors.CALL_MIRROR_FAILED({step: 'finish mirroring the call', ...causeFrom(cause)}),
-      })
+      mirror.publish(trace.result(mirrored, text, ended)).pipe(Effect.andThen(mirror.settle()))
     const ending = (exit: Exit.Exit<Value, Failure | EvlogError>) => {
       if (Exit.isSuccess(exit)) return finish(cappedText(safeStringify(exit.value)), 'completed')
       if (Exit.hasInterrupts(exit)) return finish(aiErrors.TOOL_STOPPED({name}).message, 'aborted')
       return finish(failureText(Cause.squash(exit.cause)), 'failed')
     }
     return yield* Effect.uninterruptibleMask((restore) =>
-      Effect.tryPromise({
-        try: () => mirror.publish(trace.start(mirrored, name, input)),
-        catch: (cause: unknown) =>
-          EvlogError.isEvlogError(cause) && cause.code
-            ? cause
-            : engineErrors.CALL_MIRROR_FAILED({step: 'publish the call start', ...causeFrom(cause)}),
-      }).pipe(
+      mirror.publish(trace.start(mirrored, name, input)).pipe(
         Effect.andThen(restore(deps.code.outsideCalls.run(key, run))),
         Effect.onExit((held) => ending(readHeldExit(held))),
         Effect.flatMap((exit) => exit),

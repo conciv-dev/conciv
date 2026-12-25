@@ -25,7 +25,7 @@ export type SessionRun = {
   stop: (runIds?: readonly string[]) => Effect.Effect<{ok: true; stopped: boolean}, EvlogError>
   compact: () => Effect.Effect<void, EvlogError>
   live: () => Effect.Effect<boolean, EvlogError>
-  record: (chunks: readonly ChatEvent[]) => Promise<void>
+  record: (chunks: readonly ChatEvent[]) => Effect.Effect<void, EvlogError>
 }
 
 export type SessionScope = {

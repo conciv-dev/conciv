@@ -93,10 +93,8 @@ export function createPersistentPtys(deps: PersistentPtyDeps) {
   ): Effect.fn.Return<TtySession, EvlogError> {
     const owner = yield* mintToken(input.sessionId)
     const context = yield* connectContext(input, harness, owner)
-    const session = yield* Effect.tryPromise({
-      try: () => ttys.open(input.sessionId, command(context), deps.cwd, ownerKey(harness.id, owner.token), input.size),
-      catch: failed,
-    })
+    const launch = yield* Effect.try({try: () => command(context), catch: failed})
+    const session = yield* ttys.launch(input.sessionId, launch, deps.cwd, ownerKey(harness.id, owner.token), input.size)
     if (context.resume) session.inject(RESUMED_BANNER)
     return session
   })

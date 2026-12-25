@@ -318,7 +318,7 @@ export type ChatServer = ChatDelivery & {
   settled: (threadId: string) => Effect.Effect<void>
   driving: (threadId: string) => boolean
   hydrate: (threadId: string, window?: ChatThreadWindow) => Effect.Effect<ChatThread, EvlogError>
-  record: (threadId: string, chunks: readonly ChatEvent[]) => Promise<void>
+  record: (threadId: string, chunks: readonly ChatEvent[]) => Effect.Effect<void, EvlogError>
   saveActivity: (threadId: string, chunk: ChatEvent) => Effect.Effect<void, EvlogError>
   storeActivity: (threadId: string, chunk: ChatEvent) => Effect.Effect<void, EvlogError>
   codeRunner: (
@@ -943,12 +943,16 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       stopping: false,
       interrupted: [],
     }
+    const stream = streamInSpan(tracer, 'ChatServer.turn', turnAttributes(turn), () =>
+      admitted(turn, messages, controller, entry),
+    )
     live.set(turn.runId, entry)
     return {
-      events: streamInSpan(tracer, 'ChatServer.turn', turnAttributes(turn), () =>
-        admitted(turn, messages, controller, entry),
-      ),
-      release: () => releaseRun(turn.runId, entry),
+      events: stream.events,
+      release: () => {
+        releaseRun(turn.runId, entry)
+        stream.end()
+      },
     }
   }
 
@@ -1145,10 +1149,27 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     driving: (threadId) => filterLiveRuns(threadId).length > 0,
     settled,
     hydrate: hydrateThread,
-    record: (threadId, chunks) =>
-      inSpan(tracer, 'ChatServer.record', {'conciv.session.id': threadId, 'conciv.chunk.count': chunks.length}, () =>
-        recordChunks(threadId, chunks),
-      ),
+    record: Effect.fn('ChatServer.record')(function* (threadId: string, chunks: readonly ChatEvent[]) {
+      yield* Effect.annotateCurrentSpan({'conciv.session.id': threadId, 'conciv.chunk.count': chunks.length})
+      const processor = new StreamProcessor()
+      for (const chunk of chunks) followRun(processor, chunk)
+      yield* settled(threadId)
+      yield* savingShown(
+        threadId,
+        Effect.gen(function* () {
+          yield* saveShown(
+            stores.messages,
+            threadId,
+            processor,
+            (message) => message,
+            [],
+            lastToolResults,
+            () => new Set<string>(),
+          )
+          yield* recordActivities(threadId, chunks)
+        }),
+      )
+    }),
     saveActivity: Effect.fn('ChatServer.saveActivity')(function* (threadId: string, chunk: ChatEvent) {
       yield* Effect.annotateCurrentSpan({'conciv.session.id': threadId})
       yield* settled(threadId)
@@ -1182,30 +1203,5 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
         discover: buildDiscovery(coded.discover),
       }
     },
-  }
-
-  async function recordChunks(threadId: string, chunks: readonly ChatEvent[]): Promise<void> {
-    const processor = new StreamProcessor()
-    for (const chunk of chunks) followRun(processor, chunk)
-    await config.runtime.runInCurrentUnit(
-      Effect.gen(function* () {
-        yield* settled(threadId)
-        yield* savingShown(
-          threadId,
-          Effect.gen(function* () {
-            yield* saveShown(
-              stores.messages,
-              threadId,
-              processor,
-              (message) => message,
-              [],
-              lastToolResults,
-              () => new Set<string>(),
-            )
-            yield* recordActivities(threadId, chunks)
-          }),
-        )
-      }),
-    )
   }
 }

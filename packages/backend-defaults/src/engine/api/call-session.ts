@@ -1,3 +1,4 @@
+import type {Scope} from 'effect'
 import type {Caller} from '@conciv/protocol/schema/tool'
 import {Cause, Effect, Exit} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
@@ -63,6 +64,7 @@ export type CallDeps = {
   ids: Maker
   codeModeJob: CodeModeJob
   codeModeWait: CodeModeWait
+  outsideScope: Scope.Scope
   outsideCalls: OutsideCalls
   stopping: () => boolean
 }
@@ -248,18 +250,20 @@ export async function openCodeSession(deps: CallDeps, admission: AdmittedCall): 
     publish: scope.stream.publish,
     record: scope.run.record,
     driving: () => deps.driving(scope.id),
-    runtime: deps.runtime,
+    scope: deps.outsideScope,
   })
+  const enqueue = (send: Effect.Effect<void>) =>
+    deps.runtime.runSyncInCurrentUnit(Effect.forkIn(send, deps.outsideScope, {startImmediately: true}))
   const publish = (chunk: ChatEvent): void => {
-    void mirror.publish([request.trace.mark(chunk)])
+    enqueue(mirror.publish([request.trace.mark(chunk)]))
   }
   const emit: ProgramEmit = (program) => {
-    void mirror.show([codeModeActivity.snapshot(codeModeRowId(program.job), program)])
+    enqueue(mirror.show([codeModeActivity.snapshot(codeModeRowId(program.job), program)]))
   }
   const runner = await deps.codeRunner(scope.id, publish, caller)
   const calls: CallPublisher = {
-    publish: mirror.publish,
-    settle: mirror.settle,
+    publish: (chunks) => deps.runtime.runInCurrentUnit(mirror.publish(chunks)),
+    settle: () => deps.runtime.runInCurrentUnit(mirror.settle()),
     trace: request.trace,
     run,
     signal: request.signal,

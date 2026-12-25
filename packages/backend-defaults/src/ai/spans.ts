@@ -39,39 +39,32 @@ export function streamInSpan<Value>(
   name: string,
   attributes: SpanAttributes,
   open: () => AsyncIterable<Value>,
-): AsyncIterable<Value> {
-  if (tracer === undefined) return open()
-  return tracer.startActiveSpan(name, {attributes, root: true}, (span) => spanned(span, new AsyncResource(name), open))
-}
-
-async function* spanned<Value>(
-  span: Span,
-  scope: AsyncResource,
-  open: () => AsyncIterable<Value>,
-): AsyncGenerator<Value> {
-  try {
-    yield* scoped(scope, open)
-  } catch (error) {
-    markFailed(span, error)
-    throw error
-  } finally {
-    span.end()
-  }
-}
-
-async function* scoped<Value>(scope: AsyncResource, open: () => AsyncIterable<Value>): AsyncGenerator<Value> {
-  const iterator = scope.runInAsyncScope(() => open()[Symbol.asyncIterator]())
-  const state = {done: false}
-  try {
-    while (!state.done) {
-      const next = await scope.runInAsyncScope(() => iterator.next())
-      if (next.done === true) state.done = true
-      else yield next.value
+) {
+  if (!tracer) return {events: open(), end: () => {}}
+  return tracer.startActiveSpan(name, {attributes, root: true}, (span) => {
+    const resource = new AsyncResource(name)
+    const events: AsyncIterable<Value> = {
+      [Symbol.asyncIterator]() {
+        const iterator = resource.runInAsyncScope(() => open()[Symbol.asyncIterator]())
+        return {
+          next: () =>
+            resource
+              .runInAsyncScope(() => iterator.next())
+              .catch((error: unknown) => {
+                markFailed(span, error)
+                throw error
+              }),
+          return: () =>
+            resource.runInAsyncScope(() => iterator.return?.() ?? Promise.resolve({done: true, value: undefined})),
+        }
+      },
     }
-  } catch (error) {
-    state.done = true
-    throw error
-  } finally {
-    if (!state.done) await scope.runInAsyncScope(async () => iterator.return?.())
-  }
+    return {
+      events,
+      end: () => {
+        resource.emitDestroy()
+        span.end()
+      },
+    }
+  })
 }

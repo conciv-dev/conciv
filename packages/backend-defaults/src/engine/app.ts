@@ -1101,6 +1101,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     codeModeJob,
     codeModeWait,
     outsideCalls,
+    outsideScope,
     stopping: () => engineLife.signal.aborted,
   }
   const ptys = createPersistentPtys({
