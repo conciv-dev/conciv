@@ -50,8 +50,10 @@ export const chosenScorer =
         shifted: fitted.vote.took,
         shiftX: fitted.vote.shift.x,
         shiftY: fitted.vote.shift.y,
+        unvoted: fitted.vote.unvoted,
         voted: fitted.vote.voted,
         against: fitted.vote.against,
+        voters: fitted.vote.voters,
         deltas: fitted.vote.of,
       })
       const lineage = readLineage(input.right)
