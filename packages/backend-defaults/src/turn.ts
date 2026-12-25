@@ -1,6 +1,5 @@
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Effect, FileSystem, Result} from 'effect'
-import {readFile} from 'node:fs/promises'
 import {ChatEventType, sessionRunEvent, type ChatEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
 import {tokenUsageToSnapshot, toTokenUsage, type UsageSnapshot} from '@conciv/types/usage-types'
 import {
@@ -57,8 +56,8 @@ export type SessionPort = {
   recordUsage: (sessionId: SessionId, usage: UsageSnapshot) => Effect.Effect<void, EvlogError>
   recordContextTokens: (sessionId: SessionId, contextTokens: number) => Effect.Effect<void, EvlogError>
   recordActivity: (sessionId: SessionId, title: string, at: number) => Effect.Effect<void, EvlogError>
-  onRunStart: (sessionId: SessionId) => Promise<void>
-  onRunEnd: (sessionId: SessionId, run: RunLifecycle) => Promise<void>
+  onRunStart: (sessionId: SessionId) => Effect.Effect<void>
+  onRunEnd: (sessionId: SessionId, run: RunLifecycle) => Effect.Effect<void, EvlogError>
   publish: (sessionId: SessionId, chunk: ChatEvent) => void
 }
 
@@ -108,26 +107,22 @@ export const COMPACT_FALLBACK_PROMPT =
 
 const TITLE_MAX_CHARS = 120
 
-export async function buildSystemText(
+export const buildSystemText = Effect.fn('core.sessions.systemPrompt')(function* (
   sources: SystemPromptSources,
   mode: HarnessAdapter['capabilities']['systemPrompt'],
-  runtime: EngineRuntime,
-): Promise<string> {
+) {
   if (mode === 'none') return ''
   if (mode !== 'file' || sources.systemPromptFile === undefined) return sources.systemPromptText ?? ''
-  try {
-    return await readFile(sources.systemPromptFile, 'utf8')
-  } catch (error) {
-    runtime.logInUnit(
-      'chat.system-prompt',
+  const fs = yield* FileSystem.FileSystem
+  return yield* fs.readFileString(sources.systemPromptFile).pipe(
+    Effect.catch((cause) =>
       Log.error('[chat] the system prompt file is unreadable, using the inline text', {
         file: sources.systemPromptFile,
-        cause: error,
-      }),
-    )
-    return sources.systemPromptText ?? ''
-  }
-}
+        cause,
+      }).pipe(Effect.as(sources.systemPromptText ?? '')),
+    ),
+  )
+}, Effect.provide(NodeFileSystem.layer))
 
 function ownRow(harness: HarnessAdapter, row: SessionRow | null): SessionRow | null {
   return row?.harnessKind === harness.id ? row : null
@@ -319,7 +314,9 @@ export function turnHooks(
       const sessionId = SessionId.parse(turn.threadId)
       const harness = await deps.runtime.runInCurrentUnit(deps.harnessFor(sessionId))
       await deps.runtime.runUnit('harness.login', refuseLoggedOut(harness, runSignal))
-      const systemText = await buildSystemText(deps.systemPrompt, harness.capabilities.systemPrompt, deps.runtime)
+      const systemText = await deps.runtime.runInCurrentUnit(
+        buildSystemText(deps.systemPrompt, harness.capabilities.systemPrompt),
+      )
       const row = await deps.runtime.runInCurrentUnit(deps.sessions.row(sessionId))
       const own = ownRow(harness, row)
       const model = own?.model ?? null
@@ -379,7 +376,7 @@ export function turnHooks(
         },
         tools: toolSet,
         setup: async () => {
-          await deps.sessions.onRunStart(sessionId)
+          await deps.runtime.runInCurrentUnit(deps.sessions.onRunStart(sessionId))
           await deps.runtime.runInCurrentUnit(context.transcripts.sync(sessionId))
           const {inventory} = await toolSet()
           await normalizer()
@@ -441,11 +438,12 @@ export function turnHooks(
     },
     started: (turn) =>
       deps.sessions.publish(SessionId.parse(turn.threadId), sessionRunEvent.create({runId: turn.runId})),
-    end: async (turn, run) => {
-      const sessionId = SessionId.parse(turn.threadId)
-      await deps.runtime.runInCurrentUnit(context.transcripts.settle(sessionId))
-      await deps.runtime.runInCurrentUnit(recordContext(deps, sessionId))
-      await deps.sessions.onRunEnd(sessionId, run)
-    },
+    end: (turn, run) =>
+      Effect.gen(function* () {
+        const sessionId = SessionId.parse(turn.threadId)
+        yield* context.transcripts.settle(sessionId)
+        yield* recordContext(deps, sessionId)
+        yield* deps.sessions.onRunEnd(sessionId, run)
+      }),
   }
 }

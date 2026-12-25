@@ -109,7 +109,7 @@ export type ChatPlane = {
   cancelDeadAsks: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
   driving: (sessionId: SessionId) => boolean
   settled: (sessionId: SessionId) => Effect.Effect<void>
-  recordRunError: (sessionId: SessionId, runId: string, message: string) => Promise<void>
+  recordRunError: (sessionId: SessionId, runId: string, message: string) => Effect.Effect<void, EvlogError>
   running: () => Effect.Effect<ReadonlySet<string>, EvlogError>
   answerUi: (sessionId: SessionId, toolCallId: string, value: unknown) => boolean
   askUi: (sessionId: SessionId) => Effect.Effect<UiAnswer>
@@ -122,7 +122,9 @@ export type ChatPlane = {
   catchUp: (sessionId: SessionId) => Effect.Effect<ChatEvent[]>
 }
 
-export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
+export const createChatPlane = Effect.fn('Engine.createChatPlane')(function* (
+  deps: ChatPlaneDeps,
+): Effect.fn.Return<ChatPlane, EvlogError> {
   const stores = drizzleChatStores(deps.store, {
     runtime: deps.runtime,
     readHarness: (threadId) => Effect.map(deps.harnessFor(SessionId.parse(threadId)), (harness) => harness.id),
@@ -149,7 +151,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
         : {nativeId: row.nativeId, cwd: row.cwd, harnessKind: row.harnessKind}
     }),
   })
-  const server = await createChatServer({
+  const server = yield* createChatServer({
     scope: deps.scope,
     logSettings: deps.logSettings,
     stores,
@@ -219,7 +221,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
   })
 
   async function* send(request: ChatSend, signal?: AbortSignal): AsyncGenerator<ChatEvent> {
-    if (!isSessionId(request.threadId) || (await stores.runs.known(request.runId))) {
+    if (!isSessionId(request.threadId) || (await deps.runtime.runInCurrentUnit(stores.runs.known(request.runId)))) {
       yield* server.send(request, signal)
       return
     }
@@ -367,11 +369,15 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     }),
     driving: (sessionId) => server.driving(sessionId),
     settled: (sessionId) => server.settled(sessionId),
-    recordRunError: async (sessionId, runId, message) => {
-      const run = (await stores.runs.listByThread(sessionId)).find((stored) => stored.runId === runId)
-      if (run === undefined) throw aiErrors.RUN_NOT_IN_SESSION({runId, sessionId})
-      await stores.runs.update(runId, {error: {message}})
-    },
+    recordRunError: Effect.fn('ChatPlane.recordRunError')(function* (
+      sessionId: SessionId,
+      runId: string,
+      message: string,
+    ) {
+      const run = yield* stores.runs.readRun(runId)
+      if (run?.threadId !== sessionId) return yield* Effect.fail(aiErrors.RUN_NOT_IN_SESSION({runId, sessionId}))
+      yield* stores.runs.updateRun(runId, {error: {message}})
+    }),
     running: () => runningThreadIds(deps.store),
     answerUi: (sessionId, toolCallId, value) => ui.answer(sessionId, toolCallId, value),
     askUi: (sessionId) => ui.wait(sessionId),
@@ -386,7 +392,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     wake,
     codeRunner: buildCodeRunner,
   }
-}
+})
 
 function deliveredIds(messages: readonly ModelMessage[]): string[] {
   return messages.flatMap((message) => (message.id === undefined ? [] : [message.id]))

@@ -339,7 +339,7 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
   return {
     messages: {
       loadThread,
-      loadMessage: (threadId, messageId) => runtime.runInCurrentUnit(loadMessage(threadId, messageId)),
+      loadMessage,
       persistThread,
       wholeThread,
       saveThread: (threadId, messages) => runtime.runInCurrentUnit(persistThread(threadId, messages)),
@@ -352,8 +352,10 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
       activeRun,
       runsForThread,
       listByThread: (threadId) => runtime.runInCurrentUnit(runsForThread(threadId)),
-      known: (runId) => runtime.runInCurrentUnit(Effect.map(get(runId), (record) => record !== null)),
-      listRunning: () => runtime.runInCurrentUnit(listRunning()),
+      known: (runId) => Effect.map(get(runId), (record) => record !== null),
+      readRun: get,
+      updateRun: update,
+      listRunning,
       listReclaimable: (input) => runtime.runInCurrentUnit(listReclaimable(input)),
     },
     activities: {

@@ -676,50 +676,41 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   }
   const serverHarness = (sessionId: SessionId) =>
     harnessFor(sessionId).pipe(Effect.map((adapter) => makeServerHarness(adapter, opts.cwd)))
-  const idleFailed = async (sessionId: SessionId, runId: string, error: unknown): Promise<void> => {
-    await pluginHost.runUnit(
-      'chat.idle',
-      Log.error('[core] the experimental.idle hook failed', {sessionId, runId, cause: error}),
-    )
+  const idleFailed = Effect.fn('core.sessions.idleFailed')(function* (
+    sessionId: SessionId,
+    runId: string,
+    error: unknown,
+  ) {
+    yield* Log.error('[core] the experimental.idle hook failed', {sessionId, runId, cause: error})
     const message = error instanceof Error ? error.message : String(error)
-    await plane
+    yield* plane
       .recordRunError(sessionId, runId, message)
-      .catch((recordError: unknown) =>
-        pluginHost.runUnit(
-          'chat.idle',
-          Log.error('[core] recording the experimental.idle failure failed', {sessionId, runId, cause: recordError}),
+      .pipe(
+        Effect.catch((cause) =>
+          Log.error('[core] recording the experimental.idle failure failed', {sessionId, runId, cause}),
         ),
       )
     stream.publish(sessionId, idleFailedEvent.create({runId}))
-  }
-  const onRunStart = async (sessionId: SessionId): Promise<void> => {
-    await pluginHost
-      .runUnit('chat.turn', publishRunStart(sessionId))
-      .catch((error: unknown) =>
-        pluginHost.runUnit(
-          'chat.turn',
-          Log.error('[core] publishing the start of a run failed', {sessionId, cause: error}),
-        ),
-      )
-  }
-  const onRunEnd = async (sessionId: SessionId, run: RunLifecycle): Promise<void> => {
-    await pluginHost
-      .runUnit(
-        'chat.turn',
-        publishRunEnd(sessionId, run, planeRef.current === null || engineLife.signal.aborted ? 'shutdown' : 'user'),
-      )
-      .catch((error: unknown) =>
-        pluginHost.runUnit(
-          'chat.turn',
-          Log.error('[core] publishing how the run ended failed', {sessionId, runId: run.runId, cause: error}),
-        ),
-      )
-    if (run.phase === 'completed') await idleOrWake(sessionId, run.runId)
-  }
-  const runIdle = async (sessionId: SessionId, runId: string): Promise<void> => {
-    const idled = await pluginHost
-      .runUnitExit(
-        'chat.idle',
+  })
+  const onRunStart = (sessionId: SessionId) =>
+    publishRunStart(sessionId).pipe(
+      Effect.provide(pluginContext),
+      Effect.catchCause((cause) => Log.error('[core] publishing the start of a run failed', {sessionId, cause})),
+    )
+  const inboxWaiting = (sessionId: SessionId) => SessionInbox.has(db, sessionId, 'input')
+  const onRunEnd = Effect.fn('core.sessions.onRunEnd')(function* (sessionId: SessionId, run: RunLifecycle) {
+    const runId = run.runId
+    yield* publishRunEnd(
+      sessionId,
+      run,
+      planeRef.current === null || engineLife.signal.aborted ? 'shutdown' : 'user',
+    ).pipe(
+      Effect.provide(pluginContext),
+      Effect.catchCause((cause) => Log.error('[core] publishing how the run ended failed', {sessionId, runId, cause})),
+    )
+    if (run.phase !== 'completed') return
+    if (!(yield* inboxWaiting(sessionId))) {
+      const idled = yield* Effect.exit(
         FiberMap.run(
           idleTriggers,
           sessionId,
@@ -728,36 +719,24 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
               sessionId: SessionSchema.Id.make(sessionId),
               background: [],
             }),
-          ).pipe(unit('chat.idle')),
+          ).pipe(unit('chat.idle'), Effect.provide(pluginContext)),
           {onlyIfMissing: true},
         ).pipe(Effect.flatMap(Fiber.join)),
       )
-      .catch((error: unknown) => Exit.die(error))
-    if (Exit.isFailure(idled) && !Cause.hasInterruptsOnly(idled.cause))
-      await idleFailed(sessionId, runId, Cause.squash(idled.cause))
-  }
-  const idleOrWake = async (sessionId: SessionId, runId: string): Promise<void> => {
-    if (!(await inboxWaiting(sessionId))) await runIdle(sessionId, runId)
-    if (await inboxWaiting(sessionId)) wakeAfterRun(sessionId)
-  }
-  const inboxWaiting = (sessionId: SessionId): Promise<boolean> =>
-    pluginHost
-      .runInCurrentUnit(Database.Service.use((database) => SessionInbox.has(database.db, sessionId, 'input')))
-      .catch(async (error: unknown) => {
-        await pluginHost.runUnit(
-          'chat.turn',
-          Log.error('[core] the session inbox could not be read', {sessionId, cause: error}),
-        )
-        return false
-      })
-  const wakeAfterRun = (sessionId: SessionId): void => {
+      if (Exit.isFailure(idled) && !Cause.hasInterruptsOnly(idled.cause))
+        yield* idleFailed(sessionId, runId, Cause.squash(idled.cause))
+    }
     const current = planeRef.current
-    if (current === null) return
-    pluginHost.forkUnit(
-      'chat.wake',
-      current.settled(sessionId).pipe(Effect.andThen(current.wake(sessionId)), Effect.forkIn(pluginHost.scope)),
-    )
-  }
+    if (current !== null && (yield* inboxWaiting(sessionId)))
+      yield* current
+        .settled(sessionId)
+        .pipe(
+          Effect.andThen(current.wake(sessionId)),
+          unit('chat.wake'),
+          Effect.provide(pluginContext),
+          Effect.forkIn(pluginHost.scope),
+        )
+  })
   const refusedPage = (error: EvlogError) =>
     error.fix === undefined ? error : new EvlogError({code: error.code, message: `${error.message} ${error.fix}`})
   const assertPanelPage = Effect.gen(function* () {
@@ -940,58 +919,60 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     pluginHost.runUnit('codemode.run', runCodeModeJob(opts.ids, programs, input), {signal: input.signal})
   const codeModeWait: CodeModeWait = (sessionID, ids, caller, emit) =>
     pluginHost.runUnit('codemode.wait', waitSessionJobs(sessionID, ids, WAIT_JOBS_MS, caller, programs, emit))
-  const plane = await inSpan(tracer, 'Engine.createChatPlane', {}, () =>
-    createChatPlane({
-      logSettings,
-      scope: pluginHost.scope,
-      cwd: opts.cwd,
-      harnessFor,
-      harnessEnv: opts.harnessEnv ?? (() => appEnv.env),
-      systemPrompt: {
-        systemPromptFile: opts.systemPromptFile,
-        systemPromptText,
-      },
-      store: rows,
-      sessions: sessionPort(rows, {
-        onRunStart,
-        onRunEnd,
-        publish: (sessionId, chunk) => stream.publish(sessionId, chunk),
+  const plane: ChatPlane = await pluginHost
+    .runInCurrentUnit(
+      createChatPlane({
+        logSettings,
+        scope: pluginHost.scope,
+        cwd: opts.cwd,
+        harnessFor,
+        harnessEnv: opts.harnessEnv ?? (() => appEnv.env),
+        systemPrompt: {
+          systemPromptFile: opts.systemPromptFile,
+          systemPromptText,
+        },
+        store: rows,
+        sessions: sessionPort(rows, {
+          onRunStart,
+          onRunEnd,
+          publish: (sessionId, chunk) => stream.publish(sessionId, chunk),
+        }),
+        toolNames: sessionToolNames,
+        capabilities: codeModeCapabilities,
+        prompt: plugins.prompt,
+        promptHooked: plugins.promptHooked,
+        context: plugins.context,
+        pluginInstructions: (sessionId, reset, inventory) =>
+          pluginHost.runUnit('session.instructions', pluginInstructions(sessionId, reset, inventory)),
+        firstOutputTimeoutMs: opts.firstChunkTimeoutMs,
+        firstStartTimeoutMs: opts.firstStartTimeoutMs,
+        uiCallWaitMs: opts.uiCallWaitMs,
+        uiAnswerWaitMs: opts.uiAnswerWaitMs,
+        groupExitTimeoutMs: opts.stopGraceMs,
+        runtime: pluginHost,
+        driver,
+        askPermission,
+        openPermissions: (sessionId) =>
+          Permission.Service.use((permission) => permission.forSession(SessionSchema.Id.make(sessionId))).pipe(
+            Effect.map((requests) => new Set<string>(requests.map((request) => request.id))),
+            Effect.provide(pluginContext),
+          ),
+        tracer,
+        ids: opts.ids,
+        codeModeJob,
+        codeModeWait,
+        livePrograms: () => liveProgramJobs(programs),
+        inbox: {
+          promote: (sessionId) =>
+            Effect.gen(function* () {
+              const database = yield* Database.Service
+              const bus = yield* Bus.Service
+              return yield* SessionInbox.promote(database.db, bus, sessionId, 'input')
+            }).pipe(unit('inbox.promote'), Effect.provide(pluginContext)),
+        },
       }),
-      toolNames: sessionToolNames,
-      capabilities: codeModeCapabilities,
-      prompt: plugins.prompt,
-      promptHooked: plugins.promptHooked,
-      context: plugins.context,
-      pluginInstructions: (sessionId, reset, inventory) =>
-        pluginHost.runUnit('session.instructions', pluginInstructions(sessionId, reset, inventory)),
-      firstOutputTimeoutMs: opts.firstChunkTimeoutMs,
-      firstStartTimeoutMs: opts.firstStartTimeoutMs,
-      uiCallWaitMs: opts.uiCallWaitMs,
-      uiAnswerWaitMs: opts.uiAnswerWaitMs,
-      groupExitTimeoutMs: opts.stopGraceMs,
-      runtime: pluginHost,
-      driver,
-      askPermission,
-      openPermissions: (sessionId) =>
-        Permission.Service.use((permission) => permission.forSession(SessionSchema.Id.make(sessionId))).pipe(
-          Effect.map((requests) => new Set<string>(requests.map((request) => request.id))),
-          Effect.provide(pluginContext),
-        ),
-      tracer,
-      ids: opts.ids,
-      codeModeJob,
-      codeModeWait,
-      livePrograms: () => liveProgramJobs(programs),
-      inbox: {
-        promote: (sessionId) =>
-          Effect.gen(function* () {
-            const database = yield* Database.Service
-            const bus = yield* Bus.Service
-            return yield* SessionInbox.promote(database.db, bus, sessionId, 'input')
-          }).pipe(unit('inbox.promote'), Effect.provide(pluginContext)),
-      },
-    }),
-  ).catch(startFailed([]))
+    )
+    .catch(startFailed([]))
   planeRef.current = plane
   await pluginHost
     .startOutsideUnits(

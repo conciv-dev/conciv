@@ -23,7 +23,7 @@ export type ChatPlane = {
   cancelDeadAsks: (_: SessionId) => Effect.Effect<void, EvlogError>;
   driving: (_: SessionId) => boolean;
   settled: (_: SessionId) => Effect.Effect<void>;
-  recordRunError: (_: SessionId, _: string, _: string) => Promise<void>;
+  recordRunError: (_: SessionId, _: string, _: string) => Effect.Effect<void, EvlogError>;
   running: () => Effect.Effect<ReadonlySet<string>, EvlogError>;
   answerUi: (_: SessionId, _: string, _: unknown) => boolean;
   askUi: (_: SessionId) => Effect.Effect<UiAnswer>;
@@ -57,8 +57,8 @@ export type CodeTool = {
 };
 // #endregion
 
-// #region Functions
-export declare function createChatPlane(_: ChatPlaneDeps): Promise<ChatPlane>;
+// #region Variables
+export declare const createChatPlane: (deps: ChatPlaneDeps) => Effect.Effect<ChatPlane, EvlogError, never>;
 // #endregion
 
 // #region Referenced (internal)

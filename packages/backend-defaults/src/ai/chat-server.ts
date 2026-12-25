@@ -219,7 +219,7 @@ export type ChatStores = {
   messages: MessageStore & {
     wholeThread: (threadId: string) => Effect.Effect<ModelMessage[], EvlogError>
     persistThread: (threadId: string, messages: ModelMessage[]) => Effect.Effect<void, EvlogError>
-    loadMessage: (threadId: string, messageId: string) => Promise<ModelMessage | null>
+    loadMessage: (threadId: string, messageId: string) => Effect.Effect<ModelMessage | null, EvlogError>
   }
   activities: ActivityStore & {
     readRows: (threadId: string) => Effect.Effect<Awaited<ReturnType<ActivityStore['loadActivities']>>, EvlogError>
@@ -233,8 +233,10 @@ export type ChatStores = {
       createOrResume: (input: Parameters<RunStore['createOrResume']>[0] & {model?: string}) => Promise<RunRecord>
       runsForThread: (threadId: string) => Effect.Effect<RunRecord[], EvlogError>
       activeRun: (threadId: string) => Effect.Effect<RunRecord | null, EvlogError>
-      listRunning: () => Promise<RunRecord[]>
-      known: (runId: string) => Promise<boolean>
+      listRunning: () => Effect.Effect<RunRecord[], EvlogError>
+      readRun: (runId: string) => Effect.Effect<RunRecord | null, EvlogError>
+      updateRun: (...args: Parameters<RunStore['update']>) => Effect.Effect<void, EvlogError>
+      known: (runId: string) => Effect.Effect<boolean, EvlogError>
     }
   metadata: MetadataStore & {
     read: (namespace: string, key: string) => Effect.Effect<unknown, EvlogError>
@@ -266,7 +268,7 @@ export type TurnHooks = {
   admit: (turn: Turn) => Promise<void>
   plan: (turn: Turn, signal: AbortSignal) => Promise<TurnPlan>
   usage: (turn: Turn, usage: TokenUsage) => Promise<void>
-  end: (turn: Turn, run: RunLifecycle) => Promise<void>
+  end: (turn: Turn, run: RunLifecycle) => Effect.Effect<void, EvlogError>
   started: (turn: Turn) => void
 }
 
@@ -418,14 +420,17 @@ function threadUrl(threadId: string, window: ChatThreadWindow): URL {
   return url
 }
 
-async function sweepAbandonedRuns(runs: ChatStores['runs'], hooks: TurnHooks): Promise<void> {
+const sweepAbandonedRuns = Effect.fn('ChatServer.sweepAbandonedRuns')(function* (
+  runs: ChatStores['runs'],
+  hooks: TurnHooks,
+) {
   const now = Date.now()
-  for (const record of await runs.listRunning()) {
-    await runs.update(record.runId, {status: 'aborted', finishedAt: now})
+  for (const record of yield* runs.listRunning()) {
+    yield* runs.updateRun(record.runId, {status: 'aborted', finishedAt: now})
     const turn: Turn = {threadId: record.threadId, runId: record.runId, kind: 'chat', delivered: [], browserTabId: null}
-    await hooks.end(turn, buildLifecycle({...record, status: 'aborted', finishedAt: now}))
+    yield* hooks.end(turn, buildLifecycle({...record, status: 'aborted', finishedAt: now}))
   }
-}
+})
 
 type LiveRun = {
   threadId: string
@@ -626,13 +631,15 @@ async function* endedWithItsRecord(
   }
 }
 
-export async function createChatServer(config: ChatServerConfig): Promise<ChatServer> {
+export const createChatServer = Effect.fn('ChatServer.create')(function* (
+  config: ChatServerConfig,
+): Effect.fn.Return<ChatServer, EvlogError> {
   const {stores, hooks} = config
   const persistence = defineAIPersistence({stores})
   const processLocks = new InMemoryLockStore()
   const locks = defineLock({withLock: (key, work) => processLocks.withLock(key, work)})
-  const writers = await config.runtime.runInCurrentUnit(
-    RcMap.make({lookup: (_threadId: string) => Semaphore.make(1)}).pipe(Scope.provide(config.scope)),
+  const writers = yield* RcMap.make({lookup: (_threadId: string) => Semaphore.make(1)}).pipe(
+    Scope.provide(config.scope),
   )
   const savingShown = <A, E>(threadId: string, write: Effect.Effect<A, E>) =>
     Effect.scoped(RcMap.get(writers, threadId).pipe(Effect.flatMap((lock) => lock.withPermit(write))))
@@ -656,17 +663,21 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
   })
   const driver = config.driver
   const tracer = config.tracer
-  await inSpan(tracer, 'ChatServer.sweepAbandonedRuns', {}, () => sweepAbandonedRuns(stores.runs, hooks))
+  yield* sweepAbandonedRuns(stores.runs, hooks)
 
   const lifecycleChunk = (lifecycle: RunLifecycle): ChatEvent => runLifecycleEvent.create(lifecycle)
 
-  const recordLifecycle = async (runId: string): Promise<RunLifecycle | null> => {
-    const record = await stores.runs.get(runId)
+  const recordLifecycle = Effect.fn('ChatServer.lifecycle')(function* (runId: string) {
+    const record = yield* stores.runs.readRun(runId)
     return record === null ? null : buildLifecycle(record)
-  }
+  })
 
-  const terminalChunk = async (runId: string, phase: RunPhase, error: string | null): Promise<ChatEvent> => {
-    const record = await stores.runs.get(runId)
+  const terminalChunk = Effect.fn('ChatServer.terminalChunk')(function* (
+    runId: string,
+    phase: RunPhase,
+    error: string | null,
+  ) {
+    const record = yield* stores.runs.readRun(runId)
     const now = Date.now()
     return lifecycleChunk({
       runId,
@@ -676,7 +687,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       serverNow: now,
       error,
     })
-  }
+  })
 
   const filterLiveRuns = (threadId: string): [string, LiveRun][] =>
     [...live.entries()].filter(([, entry]) => entry.threadId === threadId)
@@ -778,17 +789,14 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
             Log.error('[ai] saving the reply so far of a run failed', {runId: turn.runId, cause: error}),
           )
         })
-    const settle = async (): Promise<void> => {
-      try {
-        await inSpan(tracer, 'ChatServer.settle', turnAttributes(turn), async () => {
-          const lifecycle = await recordLifecycle(turn.runId)
-          if (lifecycle !== null) await hooks.end(turn, lifecycle)
-        })
-      } catch (error) {
-        config.runtime.logInUnit('chat.turn', Log.error('[ai] ending a run failed', {runId: turn.runId, cause: error}))
-      }
-      releaseRun(turn.runId, entry)
-    }
+    const settle = () =>
+      config.runtime.runInCurrentUnit(
+        recordLifecycle(turn.runId).pipe(
+          Effect.flatMap((lifecycle) => (lifecycle === null ? Effect.void : hooks.end(turn, lifecycle))),
+          Effect.withSpan('ChatServer.settle', {attributes: turnAttributes(turn)}),
+          Effect.catchCause((cause) => Log.error('[ai] ending a run failed', {runId: turn.runId, cause})),
+        ),
+      )
     return defineChatMiddleware({
       name: 'conciv-turn',
       onConfig: async (ctx, current) => {
@@ -840,7 +848,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
         if (PART_ENDS.includes(chunk.type) || countParts(shown) !== parts) await saveSoFar()
         const shaped = await plan.chunk(chunk)
         if (chunk.type === EventType.RUN_STARTED) {
-          const lifecycle = await recordLifecycle(turn.runId)
+          const lifecycle = await config.runtime.runInCurrentUnit(recordLifecycle(turn.runId))
           if (lifecycle === null) return shaped
           return [...shaped, lifecycleChunk(lifecycle)]
         }
@@ -848,7 +856,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
         if (phase === null) return shaped
         const error = chunk.type === EventType.RUN_ERROR ? chunk.message : null
         failure.message = error
-        return [await terminalChunk(turn.runId, phase, error), ...shaped]
+        return [await config.runtime.runInCurrentUnit(terminalChunk(turn.runId, phase, error)), ...shaped]
       },
       onStart: () => {
         if (!entry.controller.signal.aborted) hooks.started(turn)
@@ -872,11 +880,13 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
           return []
         })
         if (failure.message !== null) {
-          await stores.runs.update(turn.runId, {
-            status: 'failed',
-            finishedAt: Date.now(),
-            error: {message: failure.message},
-          })
+          await config.runtime.runInCurrentUnit(
+            stores.runs.updateRun(turn.runId, {
+              status: 'failed',
+              finishedAt: Date.now(),
+              error: {message: failure.message},
+            }),
+          )
         }
         await settle()
       },
@@ -893,7 +903,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     const lastUser = messages[index]
     if (lastUser?.id === undefined) return messages
     const messageId = lastUser.id
-    const stored = await stores.messages.loadMessage(threadId, messageId)
+    const stored = await config.runtime.runInCurrentUnit(stores.messages.loadMessage(threadId, messageId))
     if (stored !== null) return messages.with(index, stored)
     const [converted] = convertMessagesToModelMessages([lastUser])
     if (converted === undefined) return messages
@@ -1056,7 +1066,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
     return endedWithItsRecord(
       turn,
       stream,
-      () => recordLifecycle(turn.runId),
+      () => config.runtime.runInCurrentUnit(recordLifecycle(turn.runId)),
       () => entry.interrupted,
       config.ids,
     )
@@ -1122,7 +1132,7 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       scope: config.scope,
       logSettings: config.logSettings,
       run,
-      seenRun: async (runId) => live.has(runId) || (await stores.runs.known(runId)),
+      seenRun: async (runId) => live.has(runId) || (await config.runtime.runInCurrentUnit(stores.runs.known(runId))),
       debug,
       runtime: config.runtime,
     }),
@@ -1205,4 +1215,4 @@ export async function createChatServer(config: ChatServerConfig): Promise<ChatSe
       }
     },
   }
-}
+})
