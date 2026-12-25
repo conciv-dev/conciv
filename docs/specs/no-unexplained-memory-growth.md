@@ -449,18 +449,42 @@ view, and a throwing cleanup stranding the earlier cleanups of its own keyed run
 
 **A defect found while refuting one of those items, and bigger than the item was:** `crypto.randomUUID()`
 exists only in a secure context, so on a page served over plain http on a LAN address — a developer opening
-their dev server from a phone — every call throws. `createBrowserTabId` is
-`BrowserTabId.parse(\`tab_${crypto.randomUUID()}\`)` (`packages/types/src/chat-types.ts:93-95`), which is also
-the non-persisting fallback tab, so the fallback fails for the same reason as the thing it replaces; the claim's
-`make-uuid` effect (`tab-claim.ts:73`), the no-claim path (`browser-tab-provider.tsx:44`) and the generated
-widget id (`packages/app/src/mount.ts:54`) all call it before anything renders. Measured with the call replaced
-by a throwing function: the widget never shows a launcher, leaves its `[data-conciv-root]`child on the host
-element, and the failure escapes as an unhandled rejection that reaches nobody — no`widget.MOUNT_FAILED`, no
-setup error, no log line. The audit's suggested remedy (an error branch on the provider's resource) cannot help,
-because its fallback makes the same call. The fix is one function: build the uuid from `crypto.getRandomValues`,
-which exists in every context. That is `@conciv/types`, published, and a behaviour change rather than a teardown
-fix, so it is not in this branch. **Linear refused the issue for it (the workspace is at its free issue limit),
-so this paragraph is the only record of it.**
+their dev server from a phone — it is `undefined`. Two different failures follow, depending on the host:
+
+- A host that passes no `id` hits it in the **first statement** of `mountConciv`
+  (`packages/app/src/mount.ts:54`, `WidgetId.safeParse(init.id ?? \`widget_${crypto.randomUUID()}\`)`). Because
+  the API is absent rather than throwing, that raises a `TypeError` synchronously into the host page's own
+  call. Loud, and nothing to do with tab claims.
+- A host that does pass an `id` skips that line and lands on the claim instead
+  (`tab-claim.ts:73`, and the same call on the no-claim path at `browser-tab-provider.tsx:44`). Measured with
+  the call replaced by a throwing function: no launcher, the `[data-conciv-root]` child left on the host
+  element, and an unhandled rejection that reaches nobody — no `widget.MOUNT_FAILED`, no setup error, no log
+  line.
+
+The audit's suggested remedy — an error branch on the tab provider's resource — cannot help either host,
+because its fallback is `createBrowserTabId()` (`packages/types/src/chat-types.ts:93-95`), which makes the
+same call.
+
+The repo already carries the guard pattern and it cannot be copied as it stands:
+`ui-kit-chat/src/primitives/attachment/attachment-adapter.ts:44-47` tests
+`typeof crypto !== 'undefined' && 'randomUUID' in crypto` and falls back to
+`attachment-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`, which is neither a uuid nor
+uuid-shaped and would fail both `BrowserTabId`'s and `WidgetId`'s regex. The precedent is the test, not the
+replacement.
+
+So the fix is a shared helper, not one function: one v4-shaped uuid built from `crypto.getRandomValues`, which
+exists in every context, used by `createBrowserTabId` and by `mount.ts:54`, with `attachmentId` able to drop
+its weaker fallback onto it. That is `@conciv/types` **and** `@conciv/app`, both published, and a behaviour
+change rather than a teardown fix, so it is not in this branch. It is also **unmeasured against a real
+insecure-context page**; nobody has loaded the widget over `http://<lan-ip>` to watch either failure happen.
+
+Not established, and this paragraph must not imply it: whether anything else browser-side breaks the same way.
+A sweep also found `crypto.randomUUID` in `packages/logs-query/src/client-event.ts:42`,
+`packages/plugins/recorder/src/*` and `packages/plugins/ios/src/client.tsx:119`, and which of those run in a
+browser rather than the engine was not checked. The list above is the widget's startup path, not the whole
+surface.
+
+**Linear refused the issue for this (the workspace is at its free issue limit), so this is its only record.**
 
 Confirmed but outside this spec's subject, to be filed rather than fixed here: `id: null` is accepted and
 treated as a named widget with a per-mount random id (`mount.ts:54` uses `??`, `mount-impl.tsx:83` keys off
