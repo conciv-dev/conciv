@@ -84,10 +84,12 @@ describe('a long saved session', () => {
       )
       await sendFromElsewhere(engine, `Question ${index}`)
     }
+    const slowPass = Promise.withResolvers<string>()
     engine.reply(
       ...Array.from({length: 10}, (_, step) =>
         FakeLLM.toolCall(`scan-${step}`, 'Bash', {command: `scan pass ${step}`}, {stdout: 'ok'}),
       ),
+      FakeLLM.toolCall('slow', 'Bash', {command: 'the slow pass'}, () => slowPass.promise),
       FakeLLM.text('Every pass is done.'),
     )
     engine.reply(FakeLLM.text('Nothing left.'))
@@ -122,6 +124,8 @@ describe('a long saved session', () => {
     const composer = page.getByRole('textbox', {name: 'Message the conciv agent'})
     await composer.fill('scan everything')
     await browserInput.keyboard('{Enter}')
+    await expect.element(page.getByText('the slow pass', {exact: true})).toBeVisible()
+    slowPass.resolve('done')
     await expect.element(page.getByText('Every pass is done.', {exact: true})).toBeVisible()
     await browserInput.hover(page.getByRole('button', {name: /scan pass 9/}))
     await browserInput.hover(composer)
