@@ -400,13 +400,7 @@ export function sessionsRouter(deps: RpcDeps): ContractedRouter<typeof contract.
       handlerGen(function* ({input, context}) {
         const caller = hubOrigin((header) => rpcHeader(context, header))
         const harnessKind = input.harnessKind ?? caller?.harnessKind ?? undefined
-        const resolved = yield* Effect.promise(() => resolveRow(scope, {id: input.id, harnessKind}))
-        if (resolved === null) return yield* Effect.fail(engineErrors.NOT_FOUND())
-        if ('heldBy' in resolved)
-          return yield* Effect.fail(
-            engineErrors.HARNESS_SESSION_AMBIGUOUS({nativeId: resolved.nativeId, kinds: resolved.heldBy}),
-          )
-        return resolved
+        return yield* resolveRow(scope, {id: input.id, harnessKind})
       }),
     ),
     open: os.sessions.open.handler(

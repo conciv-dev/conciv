@@ -35,7 +35,8 @@ import type {ConcivDb, RowStore} from '../../db/connection.js'
 import {realpathOrSelf, sameCwd} from '@conciv/harness/cwd'
 import {pageAfter} from '@conciv/harness/page'
 import type {EngineRuntime} from '../lib/logging.js'
-import {engineRuntimeErrors} from '@conciv/errors'
+import {engineErrors, engineRuntimeErrors} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
 import {Log} from '@internal/log'
 
 export type RowScope = RowStore & {
@@ -309,44 +310,60 @@ async function rowsHoldingThread(
 ): Promise<ThreadHolder[]> {
   const rows = await store.run(
     store.db
-      .select({...sessionColumns, heldBy: sessionHarnesses.harnessKind})
+      .select({...sessionColumns, holderKind: sessionHarnesses.harnessKind})
       .from(sessions)
       .innerJoin(sessionHarnesses, eq(sessionHarnesses.sessionId, sessions.id))
       .where(and(eq(sessionHarnesses.cwd, thread.cwd), eq(sessionHarnesses.harnessSessionId, thread.nativeId))),
   )
-  return rows.map((row) => ({harnessKind: row.heldBy, row: sessionRecord(row)}))
+  return rows.map((row) => ({harnessKind: row.holderKind, row: sessionRecord(row)}))
 }
 
 export type ResolveAsk = {id?: string; harnessKind?: string}
 
-export type ResolvedSession = {sessionId: SessionId} | {nativeId: HarnessSessionId; heldBy: readonly string[]}
+type ResolvedSession = Effect.Effect<{sessionId: SessionId}, EvlogError>
 
-async function resolveThread(
-  scope: RowScope,
-  ask: {nativeId: HarnessSessionId; harnessKind: string | undefined},
-): Promise<ResolvedSession | null> {
-  const {nativeId, harnessKind} = ask
-  if (harnessKind !== undefined) return openNativeRow(scope, {harnessKind, cwd: scope.cwd, nativeId})
-  const holders = await rowsHoldingThread(scope, {cwd: scope.cwd, nativeId})
-  if (new Set(holders.map((holder) => holder.row.id)).size > 1)
-    return {nativeId, heldBy: [...new Set(holders.map((holder) => holder.harnessKind))].toSorted()}
-  const held = holders[0]
-  if (held) return held.row.deletedAt === null ? {sessionId: held.row.id} : null
-  return openNativeRow(scope, {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId})
+function openedSession(opened: {sessionId: SessionId} | null): ResolvedSession {
+  return opened === null ? Effect.fail(engineErrors.NOT_FOUND()) : Effect.succeed(opened)
 }
 
-export async function resolveRow(scope: RowScope, body: ResolveAsk): Promise<ResolvedSession | null> {
-  if (body.id && isSessionId(body.id)) {
-    const existing = await rowById(scope, body.id)
-    return existing?.deletedAt === null ? {sessionId: existing.id} : null
-  }
-  const nativeId = HarnessSessionIdSchema.safeParse(body.id)
-  if (nativeId.success) return resolveThread(scope, {nativeId: nativeId.data, harnessKind: body.harnessKind})
-  const latest = await latestRow(scope)
-  if (latest) return {sessionId: latest.id}
-  const minted = SessionIdMaker.create(scope.ids)
-  await ensureRow(scope, minted)
-  return {sessionId: minted}
+function resolveThread(scope: RowScope, ask: {nativeId: HarnessSessionId; harnessKind?: string}): ResolvedSession {
+  return Effect.gen(function* () {
+    const {nativeId, harnessKind} = ask
+    if (harnessKind !== undefined)
+      return yield* openedSession(
+        yield* Effect.promise(() => openNativeRow(scope, {harnessKind, cwd: scope.cwd, nativeId})),
+      )
+    const holders = yield* Effect.promise(() => rowsHoldingThread(scope, {cwd: scope.cwd, nativeId}))
+    if (new Set(holders.map((holder) => holder.row.id)).size > 1)
+      return yield* Effect.fail(
+        engineErrors.HARNESS_SESSION_AMBIGUOUS({
+          nativeId,
+          kinds: [...new Set(holders.map((holder) => holder.harnessKind))].toSorted(),
+        }),
+      )
+    const held = holders[0]
+    if (held) return yield* openedSession(held.row.deletedAt === null ? {sessionId: held.row.id} : null)
+    return yield* openedSession(
+      yield* Effect.promise(() => openNativeRow(scope, {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId})),
+    )
+  })
+}
+
+export function resolveRow(scope: RowScope, body: ResolveAsk): ResolvedSession {
+  return Effect.gen(function* () {
+    const asked = body.id
+    if (asked !== undefined && asked !== '' && isSessionId(asked)) {
+      const existing = yield* Effect.promise(() => rowById(scope, asked))
+      return yield* openedSession(existing?.deletedAt === null ? {sessionId: existing.id} : null)
+    }
+    const nativeId = HarnessSessionIdSchema.safeParse(asked)
+    if (nativeId.success) return yield* resolveThread(scope, {nativeId: nativeId.data, harnessKind: body.harnessKind})
+    const latest = yield* Effect.promise(() => latestRow(scope))
+    if (latest) return {sessionId: latest.id}
+    const minted = SessionIdMaker.create(scope.ids)
+    yield* Effect.promise(() => ensureRow(scope, minted))
+    return {sessionId: minted}
+  })
 }
 
 export async function openNativeRow(scope: RowScope, ref: NativeSessionRef): Promise<{sessionId: SessionId} | null> {
