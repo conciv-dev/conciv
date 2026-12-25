@@ -38,6 +38,8 @@ export { createClipCheck }
 export { createListCollection }
 export { createResizable }
 export { createToaster }
+export { createTreeCollection }
+export { createVirtualTreeRows }
 export { DEFAULT_SKIN_NAME }
 export { Dialog }
 export { Drawer }
@@ -113,6 +115,7 @@ export { Toast }
 export { ToasterInstance }
 export { ToastGroup }
 export { Tooltip }
+export { TreeView }
 export { TruncatedText }
 export { TruncatedTextProps }
 export { useDrawer }
@@ -121,10 +124,13 @@ export { useFloatingPanel }
 export { useFormatHotkey }
 export { useHotkeys }
 export { usePopover }
+export { useTreeView }
 export { VirtualJsonTree }
 export { VirtualJsonTreeProps }
 export { VirtualList }
 export { VirtualListProps }
+export { VirtualTreeRow }
+export { VirtualTreeRows }
 export { writeClipboardText }
 export { writeStorage }
 export { ZoomableImage }

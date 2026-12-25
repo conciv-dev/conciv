@@ -1,4 +1,4 @@
-import {children, createUniqueId, For, mergeProps, onCleanup, Show, splitProps, type JSX} from 'solid-js'
+import {children, createMemo, createUniqueId, For, mergeProps, onCleanup, Show, splitProps, type JSX} from 'solid-js'
 import {
   type Ui,
   type UiIconProps,
@@ -7,7 +7,7 @@ import {
   type UiMenuRadioGroup,
   type UiMenuSubProps,
 } from '@conciv/frontend-plugin-api'
-import {OpaqueUi, type InternalStatusDotProps} from '../frontend-app-api.js'
+import {OpaqueUi, type InternalStatusDotProps, type InternalTreeViewProps} from '../frontend-app-api.js'
 import {Icon as KitIcon, Markdown} from '@conciv/ui-kit-chat'
 import {
   BasicTool,
@@ -48,7 +48,12 @@ import {
   Tabs,
   TextField,
   Tooltip,
+  TreeView,
   TruncatedText,
+  cn,
+  createTreeCollection,
+  createVirtualTreeRows,
+  useTreeView,
   type ButtonSize,
   type StatusDotTone,
   type ButtonVariant,
@@ -98,6 +103,16 @@ const MENU_CONTENT = 'w-max max-w-viewport-inset'
 
 const COLLAPSIBLE_TRIGGER =
   'text-sm leading-inherit color-faint w-fit cursor-pointer focus-ring trans-color-bg hover:color-muted'
+
+const TREE_VIEW = 'overflow-auto'
+
+const TREE_ROOT_KEY = 'conciv:tree-root'
+
+type TreeHost<Row> = {readonly key: string; readonly row: Row | undefined}
+
+function readRow<Row>(host: TreeHost<Row>): {readonly row: Row} | undefined {
+  return host.row === undefined ? undefined : {row: host.row}
+}
 
 const subtitleTone = {
   default: '',
@@ -567,6 +582,7 @@ export const ui = OpaqueUi.createInstance('v1', {
       <Drawer trapFocus {...props} modal={props.contained !== true} />
     </>
   ),
+  TreeView: PluginTreeView,
   Tabs: (props) => {
     const [local, kit] = splitProps(props, ['label', 'value', 'onValueChange', 'tabs'])
     const root = mergeProps({class: 'flex flex-1 flex-col min-h-0', lazyMount: true, unmountOnExit: true}, kit)
@@ -595,6 +611,105 @@ export const ui = OpaqueUi.createInstance('v1', {
     )
   },
 })
+
+function PluginTreeView<Row>(props: InternalTreeViewProps<Row>): JSX.Element {
+  let scrollToRow: ((index: number) => void) | undefined
+  const collection = createMemo(() =>
+    createTreeCollection<TreeHost<Row>>({
+      rootNode: {key: TREE_ROOT_KEY, row: undefined},
+      nodeToValue: (node) => node.key,
+      nodeToString: (node) => node.key,
+      nodeToChildren: (node) =>
+        (node.row === undefined ? props.rows : props.readChildren(node.row)).map((row) => ({
+          key: props.readKey(row),
+          row,
+        })),
+    }),
+  )
+  const tree = useTreeView(() => ({
+    collection: collection(),
+    translations: {treeLabel: props.label},
+    expandedValue: props.expandedValue === undefined ? undefined : [...props.expandedValue],
+    selectedValue: props.selectedValue === undefined ? undefined : [...props.selectedValue],
+    onExpandedChange: (details) => props.onExpandedChange?.(details.expandedValue),
+    onSelectionChange: (details) => props.onSelectionChange?.(details.selectedValue),
+    scrollToIndexFn: (details) => scrollToRow?.(details.index),
+  }))
+  const visibleNodes = createMemo(() => tree().getVisibleNodes())
+  const virtual = createVirtualTreeRows(
+    () => visibleNodes().length,
+    () => props.rowSize,
+  )
+  scrollToRow = virtual.scrollToIndex
+
+  return (
+    <TreeView.RootProvider value={tree}>
+      <TreeView.Tree ref={virtual.setScroller} class={cn(TREE_VIEW, props.class)}>
+        <div role="presentation" style={{position: 'relative', 'min-block-size': `${virtual.totalSize()}px`}}>
+          <For each={virtual.rows()}>
+            {(item) => (
+              <Show when={visibleNodes()[item.index]}>
+                {(visible) => (
+                  <div role="presentation" style={item.style}>
+                    <TreeView.NodeProvider node={visible().node} indexPath={visible().indexPath}>
+                      <Show when={readRow(visible().node)}>
+                        {(found) => (
+                          <TreeRow
+                            row={found().row}
+                            render={props.children}
+                            onEnter={props.onRowEnter}
+                            onLeave={props.onRowLeave}
+                          />
+                        )}
+                      </Show>
+                    </TreeView.NodeProvider>
+                  </div>
+                )}
+              </Show>
+            )}
+          </For>
+        </div>
+      </TreeView.Tree>
+    </TreeView.RootProvider>
+  )
+}
+
+function TreeRow<Row>(props: {
+  readonly row: Row
+  readonly render: (row: Row) => JSX.Element
+  readonly onEnter?: (row: Row) => void
+  readonly onLeave?: (row: Row) => void
+}): JSX.Element {
+  return (
+    <TreeView.NodeContext>
+      {(state) => (
+        <Show
+          when={state().isBranch}
+          fallback={
+            <TreeView.Item
+              onMouseEnter={() => props.onEnter?.(props.row)}
+              onMouseLeave={() => props.onLeave?.(props.row)}
+            >
+              <TreeView.ItemText>{props.render(props.row)}</TreeView.ItemText>
+            </TreeView.Item>
+          }
+        >
+          <TreeView.Branch>
+            <TreeView.BranchControl
+              onMouseEnter={() => props.onEnter?.(props.row)}
+              onMouseLeave={() => props.onLeave?.(props.row)}
+            >
+              <TreeView.BranchIndicator>
+                <Icon name="chevron-right" />
+              </TreeView.BranchIndicator>
+              <TreeView.BranchText>{props.render(props.row)}</TreeView.BranchText>
+            </TreeView.BranchControl>
+          </TreeView.Branch>
+        </Show>
+      )}
+    </TreeView.NodeContext>
+  )
+}
 
 function treeable(value: unknown): object | undefined {
   return Array.isArray(value) || isPlainObject(value) ? value : undefined
