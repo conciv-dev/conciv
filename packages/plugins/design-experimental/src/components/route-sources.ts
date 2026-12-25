@@ -2,7 +2,8 @@ import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/p
 import {Definition as TanstackDefinition} from '@conciv/plugin-tanstack/rpc'
 import {Effect} from 'effect'
 import type {MappingStore} from '../services/mapping-store.js'
-import {NO_ROUTE_KNOWLEDGE, type DeclaredRoute, type RouteReading} from './route-seeds.js'
+import type {DeclaredRoute, RouteReading} from '../model/route.js'
+import {NO_ROUTE_KNOWLEDGE} from './route-seeds.js'
 
 const NOTHING_OBSERVED = 0
 

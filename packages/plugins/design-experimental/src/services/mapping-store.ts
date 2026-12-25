@@ -1,5 +1,5 @@
 import {Context, type Effect} from 'effect'
-import type {ObservedRoute} from '../components/route-seeds.js'
+import type {ObservedRoute} from '../model/route.js'
 import type {DesignError} from '../errors/errors.js'
 import type {ComparabilityOutput} from '../store/checkout-machine.js'
 import type {ReuseOutput} from '../store/code-machine.js'

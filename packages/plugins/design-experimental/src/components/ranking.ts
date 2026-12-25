@@ -1,15 +1,13 @@
 import {Effect} from 'effect'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
-import {RankingSchema, type ComponentRank, type Ranking} from '../model/component.js'
-import {DEFAULT_EXPORT, type ModuleComponents} from './read-module.js'
-import type {RouteSeed} from './route-seeds.js'
+import {identityKey, identityName, RankingSchema, type ComponentRank, type Ranking} from '../model/component.js'
+import type {RouteSeed} from '../model/route.js'
+import type {ModuleComponents} from './read-module.js'
 
 const NONE = 0
 
 const ONE = 1
-
-const KEY_MARK = '#'
 
 const ROUNDING = 1000000
 
@@ -35,12 +33,6 @@ export const rankingOptions = (options: unknown): Effect.Effect<Ranking, DesignE
     try: () => readRanking(options),
     catch: (cause) => designErrors.RANKING_REFUSED({detail: readDetail(cause)}),
   })
-
-export const identityName = (each: {readonly name: string; readonly exported: string}): string =>
-  each.exported === DEFAULT_EXPORT ? each.name : each.exported
-
-export const identityKey = (input: {readonly name: string; readonly pkg: string | null}): string =>
-  `${input.pkg ?? ''}${KEY_MARK}${input.name}`
 
 const declaredKeys = (module: ModuleComponents): readonly string[] =>
   module.declared.map((each) => identityKey({name: identityName(each), pkg: null}))
