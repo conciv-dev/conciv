@@ -15,7 +15,8 @@ import pricingDocument from '../fixtures/figma/pricing.json?raw'
 describe('the design tools are asked about a pricing page a browser renders', () => {
   const DESIGN_SOURCE = 'design/pricing.json'
   const FIXTURE_DOOR = 'the design document on disk'
-  const DESIGN = 'https://www.figma.com/design/pricing/Pricing-390?node-id=1-8'
+  const DESIGN_FILE = 'YEMLsU38sLNpNXfJbUQmmj'
+  const DESIGN = `https://www.figma.com/design/${DESIGN_FILE}/Pricing-390?node-id=1-8`
   const FRAME = '1:8'
   const BADGE = '1:10'
   const BADGE_TEXT = 'I1:10;1:3'
@@ -288,7 +289,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
       const got = await readGet(journey)
       expect(got.served).toMatchObject({door: FIXTURE_DOOR, read: 'fresh'})
-      expect(got.design).toEqual({file: 'pricing', node: FRAME})
+      expect(got.design).toEqual({file: DESIGN_FILE, node: FRAME})
       expect(got.finished).toBe(true)
       expect(got.pending).toEqual([])
       expect(got.unpaired).toEqual([])
