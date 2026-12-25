@@ -501,6 +501,49 @@ is formatted), a failed final history write is silent in the `closed` state, and
 than they claim (the lock unit test never aborts a pending claim; the log stamp test would pass with two
 widgets' stamps swapped).
 
+## What the fix is, measured
+
+`app/query-provider.tsx`'s cleanup is now
+`void client.cancelQueries(undefined, {silent: true}).then(() => client.clear())`. Why that exact shape:
+`QueryClient#cancelQueries` is `Promise.all(findAll(...).map((query) => query.cancel(...)))`
+(`dist/index.js:4402`), `Query#cancel` returns `this.#retryer.promise.then(noop).catch(noop)` (`:2037`), and
+`Query#fetch`'s `finally { this.scheduleGc() }` runs on a continuation of that same retryer promise,
+registered before ours — so by the time our `.then` fires the timer has been armed, and `clear()` destroys
+the query and clears it (`:2048`). `{silent: true}` is what `destroy()` itself passes. No `gcTime` anywhere.
+
+Same probe, same run shape, only that line reverted for the comparison, locator-free, 3 warm cycles then 10:
+
+| cleanup            | nodes/cycle | listeners/cycle | heap/cycle | live 300 s timers |
+| ------------------ | ----------- | --------------- | ---------- | ----------------- |
+| `client.clear()`   | 471         | 157             | 3947 KB    | 65 over 13 cycles |
+| cancel, then clear | 48          | 16              | 905 KB     | **0**             |
+
+Three cleanup shapes were measured and rejected, which is worth keeping so nobody retries them: cancel-then-
+clear on every cache event (471 to 142 nodes, 2 timers, still racy); the same looping while
+`client.isFetching() > 0` (no better than no fix — a live query is always fetching, so the loop never
+reaches the clear); and clearing twice without cancelling (471 to 471, which is the defect restated).
+
+**The open-panel fix depends on a merge, not only on that line.** Before the after-unmount fixes landed, the
+timer census named the re-arming caller outright: `Query.scheduleGc <- index.js:2380 <- async forgetGoneDraft
+(drafts-provider.tsx:120)`. The startup sweep's `sessionGone` called `fetchQuery` per gone draft after
+teardown — one per accumulated local draft, which is why the early numbers grew superlinearly with cycle
+count (18 nodes a cycle over 2 cycles, 154 over 10). The sweep's unmount guard closes it; with both in place
+the one-line cleanup leaves no timer at all.
+
+## What is still growing, and is now owned
+
+With the fix, a bare mount and unmount is 0 nodes and 0 listeners (213-285 KB of heap, unexplained and below
+budget). The open-and-draft cycle is at the floor at two cycles and grows **47 nodes, 15.7 listeners and
+631 KB per cycle at ten**, deterministic to the tenth across three runs, with zero surviving timers. The
+two-versus-ten split is the clue: something turns on after a handful of cycles. A lane owns it.
+
+The gate's draft carries **no image**, which the spec originally asked for. Measured: in `packages/app` the
+widget mounts into a Shadow DOM and `userEvent.paste` produces no attachment chip for `image/png` or for
+`text/plain`, both of which do chip in the shell's own composer suite, which renders without a shadow root;
+the image path is otherwise reachable only through a hidden file input no role query sees, and
+`@testing-library/user-event` is not a dependency of `@conciv/app`. Adding a dependency to carry one step of
+one gate is not worth it; the draft read-back still fails if a fix drops the user's last edit.
+
 ## The gate
 
 One test, in the suite that already drives the public handle: `packages/app/test/e2e/mount.e2e.test.ts`, a
