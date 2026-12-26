@@ -41,6 +41,7 @@ export function TruncatedText(_) {}
 export function useDrawer(_) {}
 export function useFloatingPanel(_) {}
 export function usePopover(_) {}
+export function useTreeView(_) {}
 export function VirtualJsonTree(_) {}
 export function VirtualList(_) {}
 export function writeClipboardText(_) {}
@@ -106,5 +107,4 @@ export { SKINS }
 export { useEnvironmentContext }
 export { useFormatHotkey }
 export { useHotkeys }
-export { useTreeView }
 // #endregion

@@ -7020,6 +7020,9 @@ importers:
       '@zag-js/tooltip':
         specifier: 1.47.0
         version: 1.47.0
+      '@zag-js/tree-view':
+        specifier: 1.47.0
+        version: 1.47.0
       '@zag-js/types':
         specifier: 1.47.0
         version: 1.47.0

@@ -1,8 +1,20 @@
 import {createMemo, splitProps, type Accessor, type ComponentProps, type JSX} from 'solid-js'
-import {TreeView as Ark} from '@ark-ui/solid/tree-view'
+import {
+  TreeView as Ark,
+  type TreeNode,
+  type TreeViewExpandedChangeDetails,
+  type TreeViewRootProps,
+  type TreeViewSelectionChangeDetails,
+  type UseTreeViewProps,
+  type UseTreeViewReturn,
+} from '@ark-ui/solid/tree-view'
+import * as treeView from '@zag-js/tree-view'
 import {createVirtualizer} from '@tanstack/solid-virtual'
+import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {cn} from './utils/cn.js'
+
+const AGENT = {actions: ['expand', 'collapse', 'select', 'deselect'], closed: true} as const
 
 const ROW_HEIGHT = 20
 const OVERSCAN = 10
@@ -54,9 +66,31 @@ function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
   return <Ark.ItemText {...rest} class={cn(TEXT, local.class)} />
 }
 
-export const TreeView = {...Ark, Tree, Branch, BranchControl, BranchIndicator, BranchText, Item, ItemText}
+export type TreeViewProps<Node extends TreeNode> = Omit<
+  UseTreeViewProps<Node>,
+  'onExpandedChange' | 'onSelectionChange'
+> & {
+  onExpandedChange?: (details: TreeViewExpandedChangeDetails<Node>, change: ChangeDetails) => void
+  onSelectionChange?: (details: TreeViewSelectionChangeDetails<Node>, change: ChangeDetails) => void
+}
 
-export {createTreeCollection, useTreeView} from '@ark-ui/solid/tree-view'
+export function useTreeView<Node extends TreeNode>(props: TreeViewProps<Node>): UseTreeViewReturn<Node> {
+  const service = useMachine({machine: treeView, props, agent: AGENT})
+  return createMemo(() => treeView.connect(service, service.normalize))
+}
+
+type RootProps<Node extends TreeNode> = Omit<TreeViewRootProps<Node>, 'onExpandedChange' | 'onSelectionChange'> &
+  Pick<TreeViewProps<Node>, 'onExpandedChange' | 'onSelectionChange'>
+
+function Root<Node extends TreeNode>(props: RootProps<Node> & {readonly getRootNode?: never}) {
+  const [machine, rest] = splitProps(props, treeView.props)
+  const api = useTreeView<Node>(machine)
+  return <Ark.RootProvider value={api} {...rest} />
+}
+
+export const TreeView = {...Ark, Root, Tree, Branch, BranchControl, BranchIndicator, BranchText, Item, ItemText}
+
+export {createTreeCollection} from '@ark-ui/solid/tree-view'
 
 export type VirtualTreeRow = {
   readonly index: number

@@ -618,7 +618,7 @@ function PluginTreeView<Row>(props: InternalTreeViewProps<Row>): JSX.Element {
     createTreeCollection<TreeHost<Row>>({
       rootNode: {key: TREE_ROOT_KEY, row: undefined},
       nodeToValue: (node) => node.key,
-      nodeToString: (node) => node.key,
+      nodeToString: (node) => (node.row === undefined ? node.key : (props.readText?.(node.row) ?? node.key)),
       nodeToChildren: (node) =>
         (node.row === undefined ? props.rows : props.readChildren(node.row)).map((row) => ({
           key: props.readKey(row),
@@ -626,15 +626,26 @@ function PluginTreeView<Row>(props: InternalTreeViewProps<Row>): JSX.Element {
         })),
     }),
   )
-  const tree = useTreeView(() => ({
-    collection: collection(),
-    translations: {treeLabel: props.label},
-    expandedValue: props.expandedValue === undefined ? undefined : [...props.expandedValue],
-    selectedValue: props.selectedValue === undefined ? undefined : [...props.selectedValue],
+  const translations = createMemo(() => ({treeLabel: props.label}))
+  const expandedValue = createMemo(() => (props.expandedValue === undefined ? undefined : [...props.expandedValue]))
+  const selectedValue = createMemo(() => (props.selectedValue === undefined ? undefined : [...props.selectedValue]))
+  const tree = useTreeView<TreeHost<Row>>({
+    get collection() {
+      return collection()
+    },
+    get translations() {
+      return translations()
+    },
+    get expandedValue() {
+      return expandedValue()
+    },
+    get selectedValue() {
+      return selectedValue()
+    },
     onExpandedChange: (details) => props.onExpandedChange?.(details.expandedValue),
     onSelectionChange: (details) => props.onSelectionChange?.(details.selectedValue),
     scrollToIndexFn: (details) => scrollToRow?.(details.index),
-  }))
+  })
   const visibleNodes = createMemo(() => tree().getVisibleNodes())
   const virtual = createVirtualTreeRows(
     () => visibleNodes().length,

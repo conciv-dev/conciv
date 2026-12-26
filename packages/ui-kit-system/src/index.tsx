@@ -81,6 +81,7 @@ export {
   createTreeCollection,
   createVirtualTreeRows,
   useTreeView,
+  type TreeViewProps,
   type VirtualTreeRow,
   type VirtualTreeRows,
 } from './tree-view.js'
