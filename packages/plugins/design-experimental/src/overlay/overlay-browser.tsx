@@ -1,6 +1,7 @@
 import {createMemo, onCleanup} from 'solid-js'
 import {render} from 'solid-js/web'
 import {createKeyed, Panel, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
+import {OpaqueUi} from '@internal/frontend-app-api'
 import type {FindingFacts} from '../model/row.js'
 import {followLivePage, readPaintedBy} from './live-page.js'
 import {collapsedAbove, overlayDrawn, readRegistration, type Drawn} from './overlay-draw-machine.js'
@@ -99,9 +100,10 @@ export const installOverlay = (ctx: Context): void => {
   }
 
   const panelDeps: PanelDeps = {
-    ui: ctx.ui,
+    ui: OpaqueUi.toInternal(ctx.ui),
     held,
     drawn,
+    nodes,
     scene,
     registration,
     focused,

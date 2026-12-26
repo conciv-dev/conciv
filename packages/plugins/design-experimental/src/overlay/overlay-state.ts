@@ -32,6 +32,7 @@ export type OverlayState = {
   readonly painted: ReadonlyMap<string, PaintedBy> | null
   readonly hovered: string | null
   readonly pinned: string | null
+  readonly expanded: ReadonlySet<string>
 }
 
 export type OverlayWrites = SetStoreFunction<OverlayState>
@@ -53,6 +54,7 @@ export const createOverlayState = (): OverlayHeld => {
     painted: null,
     hovered: null,
     pinned: null,
+    expanded: new Set(),
   })
   return {state, write}
 }
