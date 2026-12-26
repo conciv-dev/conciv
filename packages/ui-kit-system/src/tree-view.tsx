@@ -22,7 +22,7 @@ const OVERSCAN = 10
 const TREE = 'flex flex-col svg:shrink-0'
 const BRANCH = 'h-full'
 const ROW =
-  'flex items-center gap-1 box-border h-full leading-4 py-0.5 pe-1 ps-[calc((var(--depth)-1)*.75rem)] hover:bg-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:-outline-offset-2'
+  'flex items-center gap-1 box-border h-full leading-4 py-0.5 pe-1 ps-[calc((var(--depth)-1)*.75rem)] hover:bg-hover data-selected:bg-active data-selected:color-base focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:-outline-offset-2'
 const BRANCH_CONTROL = `${ROW} cursor-pointer`
 const TEXT = 'flex-1 min-w-0 truncate text-cap-box'
 const INDICATOR =

@@ -73,6 +73,7 @@
     "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "solid-js": "catalog:",
+    "storybook": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
