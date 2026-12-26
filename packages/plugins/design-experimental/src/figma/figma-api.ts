@@ -21,6 +21,7 @@ import {StoreDb, type StoreDatabase} from '../store/database.js'
 import {keepShot, readRenderKey, readShot} from '../store/shot-cache.js'
 import type {DesignRef} from '../tools/schemas.js'
 import {FigmaKey} from './figma-key.js'
+import {chunkRenderIds, sentBytes, type RenderChunks} from './render-chunks-machine.js'
 import {
   FigmaFailureSchema,
   FigmaImagesSchema,
@@ -42,8 +43,15 @@ const PNG = 'png'
 const IDS_APART = ','
 const FOR_EXAMPLE = 3
 const NONE = 0
+const ONE_CHUNK = 1
 
-export const FIGMA_IMAGES_CALL = '/v1/images/:key'
+const A_REQUEST_URI_THE_CDN_WILL_NOT_REFUSE = 7000
+
+const A_COLD_CHUNK_FITS_THE_RENDER_DEADLINE_AT = 60
+
+const A_FILE_RENDERS_THIS_MANY_CALLS_AT_A_TIME = 2
+
+const FIGMA_IMAGES_CALL = '/v1/images/:key'
 
 export const A_NODE_THE_RENDER_DID_NOT_PRODUCE = null
 
@@ -176,14 +184,12 @@ const make = (apiUrl: string) =>
           )
     }
 
-    const renderBatch = (
-      asked: readonly RenderAsked[],
-    ): Effect.Effect<Readonly<Record<string, string | null>>, DesignError> =>
+    const renderBatch = (call: {
+      readonly file: string
+      readonly scale: number
+      readonly ids: readonly string[]
+    }): Effect.Effect<Readonly<Record<string, string | null>>, DesignError> =>
       Effect.gen(function* () {
-        const [first] = asked
-        if (first === undefined) return {}
-        const ids = readAskedIds(asked)
-        const call = {file: first.file, scale: first.scale, ids}
         const [took, read] = yield* Effect.timed(Effect.result(renderedUrls(call)))
         const ms = Duration.toMillis(took)
         if (Result.isFailure(read)) {
@@ -191,7 +197,7 @@ const make = (apiUrl: string) =>
             call: FIGMA_IMAGES_CALL,
             file: call.file,
             scale: call.scale,
-            asked: ids.length,
+            asked: call.ids.length,
             ms,
             cause: read.failure.message,
           })
@@ -199,19 +205,88 @@ const make = (apiUrl: string) =>
         }
         yield* sayWhatCameBack({...call, images: read.success, ms})
         return read.success
-      }).pipe(Effect.withSpan('design.picture', {attributes: {call: FIGMA_IMAGES_CALL, ids: asked.length}}))
+      }).pipe(Effect.withSpan('design.picture', {attributes: {call: FIGMA_IMAGES_CALL, ids: call.ids.length}}))
+
+    const chunksOfTheBatch = (input: {
+      readonly file: string
+      readonly scale: number
+      readonly ids: readonly string[]
+    }): RenderChunks =>
+      chunkRenderIds({
+        ids: input.ids,
+        bytes:
+          A_REQUEST_URI_THE_CDN_WILL_NOT_REFUSE -
+          (apiUrl.length + renderCall({file: input.file, scale: input.scale, ids: []}).length),
+        count: A_COLD_CHUNK_FITS_THE_RENDER_DEADLINE_AT,
+      })
+
+    const sayItSplit = (input: {
+      readonly file: string
+      readonly scale: number
+      readonly ids: readonly string[]
+      readonly chunks: RenderChunks
+    }): Effect.Effect<void> =>
+      input.chunks.length <= ONE_CHUNK
+        ? Effect.void
+        : Log.info(
+            'design split the design nodes it asks Figma to render across more than one call, because one call carrying all of them would be refused for its length or would render past the budget a single call is given, and each call stands or falls on its own',
+            {
+              call: FIGMA_IMAGES_CALL,
+              file: input.file,
+              scale: input.scale,
+              asked: input.ids.length,
+              chunks: input.chunks.length,
+              ids: input.chunks.map((chunk) => chunk.length),
+              bytes: input.chunks.map((chunk) => chunk.reduce((held, id) => held + sentBytes(id), NONE)),
+            },
+          )
+
+    const waitingByNode = (
+      entries: readonly Request.Entry<RenderAsked>[],
+    ): ReadonlyMap<string, readonly Request.Entry<RenderAsked>[]> => {
+      const waiting = new Map<string, Request.Entry<RenderAsked>[]>()
+      for (const entry of entries) {
+        const held = waiting.get(entry.request.node)
+        if (held === undefined) waiting.set(entry.request.node, [entry])
+        else held.push(entry)
+      }
+      return waiting
+    }
+
+    const completeChunk = (input: {
+      readonly chunk: readonly string[]
+      readonly waiting: ReadonlyMap<string, readonly Request.Entry<RenderAsked>[]>
+      readonly read: Result.Result<Readonly<Record<string, string | null>>, DesignError>
+    }): void => {
+      for (const id of input.chunk)
+        for (const entry of input.waiting.get(id) ?? [])
+          entry.completeUnsafe(
+            Result.isFailure(input.read)
+              ? Exit.fail(input.read.failure)
+              : Exit.succeed(input.read.success[id] ?? A_NODE_THE_RENDER_DID_NOT_PRODUCE),
+          )
+    }
 
     const renders = RequestResolver.makeGrouped<RenderAsked, string>({
       key: ({request}) => `${request.file}|${String(request.scale)}`,
       resolver: (entries) =>
         Effect.gen(function* () {
-          const read = yield* Effect.result(renderBatch(entries.map((entry) => entry.request)))
-          for (const entry of entries)
-            entry.completeUnsafe(
-              Result.isFailure(read)
-                ? Exit.fail(read.failure)
-                : Exit.succeed(read.success[entry.request.node] ?? A_NODE_THE_RENDER_DID_NOT_PRODUCE),
-            )
+          const asked = entries.map((entry) => entry.request)
+          const [first] = asked
+          if (first === undefined) return
+          const call = {file: first.file, scale: first.scale}
+          const ids = readAskedIds(asked)
+          const chunks = chunksOfTheBatch({...call, ids})
+          const waiting = waitingByNode(entries)
+          yield* sayItSplit({...call, ids, chunks})
+          yield* Effect.forEach(
+            chunks,
+            (chunk) =>
+              Effect.map(Effect.result(renderBatch({...call, ids: chunk})), (read) =>
+                completeChunk({chunk, waiting, read}),
+              ),
+            {concurrency: A_FILE_RENDERS_THIS_MANY_CALLS_AT_A_TIME, discard: true},
+          )
         }),
     })
 

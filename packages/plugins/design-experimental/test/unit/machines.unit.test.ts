@@ -5,6 +5,7 @@ import type {ChosenStrategies} from '../../src/model/run.js'
 import type {MeasuredAgainst} from '../../src/model/checkout.js'
 import {comparabilityMachine} from '../../src/store/checkout-machine.js'
 import {reuseMachine} from '../../src/store/code-machine.js'
+import {chunkRenderIds, sentBytes} from '../../src/figma/render-chunks-machine.js'
 
 describe('the machines', () => {
   it('keeps every machine free of effect and of services', async () => {
@@ -211,5 +212,58 @@ describe('what a comparison of two runs says about the difference between them',
       state: 'incomparable',
       why: ['run 11 was measured against the page at page-1 and run 12 against the page at page-2'],
     })
+  })
+})
+
+describe('how the design nodes of one render call are split across calls that fit', () => {
+  const plain = (count: number, from = 0) =>
+    Array.from({length: count}, (_, at) => `${String(2547 + at + from)}:${String(18000 + at + from)}`)
+
+  const instance = (count: number) => plain(count).map((id) => `I${id};2570:1443;2425:4194`)
+
+  const readBytes = (chunk: readonly string[]) => chunk.reduce((held, id) => held + sentBytes(id), 0)
+
+  it('gives every id to exactly one call, keeps each call inside both bounds, and splits on whichever bound bites first', () => {
+    const BYTES = 6922
+    const COUNT = 60
+
+    const split = chunkRenderIds({ids: plain(212), bytes: BYTES, count: COUNT})
+
+    expect(
+      split.map((chunk) => chunk.length),
+      'a frame of 212 nodes goes out as four calls, the count bound biting before the byte bound',
+    ).toEqual([60, 60, 60, 32])
+    expect(
+      split.flat(),
+      'every id the batch asked for is in exactly one of those calls, in the order it was asked, so none is sent twice and none is dropped',
+    ).toEqual(plain(212))
+    expect(
+      split.every((chunk) => chunk.length <= COUNT && readBytes(chunk) <= BYTES),
+      'and no call breaks either bound',
+    ).toBe(true)
+
+    expect(
+      chunkRenderIds({ids: plain(60), bytes: BYTES, count: COUNT}).length,
+      'a batch that fits goes out as one call and is not split for the sake of splitting',
+    ).toBe(1)
+
+    const byBytes = chunkRenderIds({ids: instance(400), bytes: BYTES, count: Number.MAX_SAFE_INTEGER})
+
+    expect(
+      byBytes.length > 1 && byBytes.every((chunk) => readBytes(chunk) <= BYTES),
+      'with the count bound out of the way the byte bound still splits, measured on the ids as they are sent',
+    ).toBe(true)
+    expect(
+      chunkRenderIds({ids: instance(400), bytes: BYTES, count: Number.MAX_SAFE_INTEGER}).length >
+        chunkRenderIds({ids: plain(400), bytes: BYTES, count: Number.MAX_SAFE_INTEGER}).length,
+      'an instance sub-node id costs more bytes than a plain one, so the same count of them takes more calls, which an id-only bound could not see',
+    ).toBe(true)
+
+    const alone = chunkRenderIds({ids: ['a'.repeat(BYTES * 2)], bytes: BYTES, count: COUNT})
+
+    expect(
+      alone.map((chunk) => chunk.length),
+      'and an id too long to fit a call of its own still goes out, in a call of its own, so what it answers is a fact about that one node and never a silence',
+    ).toEqual([1])
   })
 })
