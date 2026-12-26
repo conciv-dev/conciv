@@ -96,7 +96,7 @@ describe.concurrent('a plugin that fails to load', () => {
       error: /^Plugin must export a default definition with an id and an effect or setup function\.$/,
       detail: /Plugin must export a default definition/,
     },
-    {name: 'setup-throws', error: /setup exploded/, detail: /^Error: setup exploded\n/},
+    {name: 'setup-throws', level: 'error', error: /setup exploded/, detail: /^Error: setup exploded\n/},
     {
       name: 'does-not-strip',
       error: /^The plugin entry file:\/\/.*\/does-not-strip\/server\.ts can't be imported$/,
