@@ -144,6 +144,7 @@ const theSameBox = (boxes: Boxes): boolean =>
   Math.abs(boxes.page.w - boxes.design.w) <= lengthPx && Math.abs(boxes.page.h - boxes.design.h) <= lengthPx
 
 const readsAnotherElement = (input: {readonly pair: Edge; readonly boxes: Boxes | null}): boolean =>
+  !anchorsItsPair(input.pair) &&
   input.pair.relation === A_PART_OF_ITS_PARTNER &&
   input.pair.margin < A_COVER_JOIN_CARRIES_A_VERDICT_FROM &&
   input.boxes !== null &&
