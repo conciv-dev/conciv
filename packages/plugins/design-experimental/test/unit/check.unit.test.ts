@@ -596,6 +596,7 @@ describe('the check reads a built region against the design it came from', () =>
       '0:4': WORDED,
       '0:5': WORDED,
       '0:6': WORDED,
+      '0:7': SMALLER_THAN_THE_PAGE_NODE,
     },
   }
 
@@ -612,7 +613,7 @@ describe('the check reads a built region against the design it came from', () =>
     cover: {id: 'dom:0', level: COVER_JOINED},
   })
 
-  it('names which doubt a departure rests on rather than folding every doubt into one word, and asks of each doubt whether it bears on this reading: a cover join whose two boxes are not the same element says covered, a near-tie that took something holding it says tentative where the reading is of that box, a pair whose boxes agree carries its verdict however the pairing arrived at it, and the reading is kept and still reported in every case', () => {
+  it('names which doubt a departure rests on rather than folding every doubt into one word, and asks of each doubt whether it bears on this reading: a cover join whose two boxes are not the same element says covered, the anchor of that same cover keeps its verdict because it is the pair the assignment decided and not a part of it, a near-tie that took something holding it says tentative where the reading is of that box, a pair whose boxes agree carries its verdict however the pairing arrived at it, and the reading is kept and still reported in every case', () => {
     const settled = pairedTo('0:1', '0')
     const swallowed = {...pairedTo('0:2', '0'), margin: A_NEAR_TIE_THE_ASSIGNMENT_FORCED}
     const joinedElsewhere = joinedTo('0:3')
@@ -624,6 +625,7 @@ describe('the check reads a built region against the design it came from', () =>
     }
     const agreeingNearTie = {...pairedTo('0:5', '0'), margin: A_NEAR_TIE_THE_ASSIGNMENT_FORCED}
     const joinedOnTheSameBox = joinedTo('0:6')
+    const anchorsWhatWasJoined: Edge = {...joinedTo('0:7'), cover: {id: 'dom:0', level: COVER_ANCHOR}}
     const edges: readonly Edge[] = [
       settled,
       swallowed,
@@ -631,6 +633,7 @@ describe('the check reads a built region against the design it came from', () =>
       holdsAnExtraPageNode,
       agreeingNearTie,
       joinedOnTheSameBox,
+      anchorsWhatWasJoined,
     ]
     const standings = [
       standing(settled),
@@ -639,6 +642,7 @@ describe('the check reads a built region against the design it came from', () =>
       standing(holdsAnExtraPageNode),
       tentatively(agreeingNearTie),
       standing(joinedOnTheSameBox),
+      standing(anchorsWhatWasJoined),
     ]
     const mapping = reviveMapping({edges, standings, revision: 'r1', fingerprints: null})
     const page = rendering(THE_WORDS_THE_PAGE_RENDERS)
@@ -659,7 +663,7 @@ describe('the check reads a built region against the design it came from', () =>
 
     expect(
       worded.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
-      'six design nodes state the same words against the same 600x72 page node rendering other words, and the only one qualified is the cover join whose 224x40 design box is not that element: the cover join sitting on the page node box to the pixel says those words as much as the pair the assignment decided does, and so do the node that merely holds an extra page child and the near-tie against a page node of its own size',
+      'seven design nodes state the same words against the same 600x72 page node rendering other words, and the only one qualified is the cover join whose 224x40 design box is not that element: the cover join sitting on the page node box to the pixel says those words as much as the pair the assignment decided does, and so do the node that merely holds an extra page child, the near-tie against a page node of its own size, and the anchor of the same cover as 0:3, which carries the identical relation, margin and boxes and differs only in being the pair the assignment decided rather than a part joined to it',
     ).toEqual([
       ['0:1', 'confident', 'violated'],
       ['0:2', 'confident', 'violated'],
@@ -667,10 +671,11 @@ describe('the check reads a built region against the design it came from', () =>
       ['0:4', 'confident', 'violated'],
       ['0:5', 'confident', 'violated'],
       ['0:6', 'confident', 'violated'],
+      ['0:7', 'confident', 'violated'],
     ])
     expect(
       asLaidOut.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
-      'asked instead what the element is laid out as, the near-tie whose 224x40 design box sits inside the 600x72 page box says tentative, because a node the assignment forced onto something that holds it is reading a box that is not its own, while the near-tie whose design box is the page box to the pixel is reading the right box and keeps its verdict, and the cover join on that same box still reaches no verdict on a box reading, because a page node another design node anchors is not this one laid out',
+      'asked instead what the element is laid out as, the near-tie whose 224x40 design box sits inside the 600x72 page box says tentative, because a node the assignment forced onto something that holds it is reading a box that is not its own, while the near-tie whose design box is the page box to the pixel is reading the right box and keeps its verdict, the cover join on that same box still reaches no verdict on a box reading, because a page node another design node anchors is not this one laid out, and the anchor keeps its box reading too, since the element it was joined to is the element it corresponds to',
     ).toEqual([
       ['0:1', 'confident', 'violated'],
       ['0:2', 'tentative', 'advisory'],
@@ -678,6 +683,7 @@ describe('the check reads a built region against the design it came from', () =>
       ['0:4', 'confident', 'violated'],
       ['0:5', 'confident', 'violated'],
       ['0:6', 'unconfident', 'advisory'],
+      ['0:7', 'confident', 'violated'],
     ])
     expect(
       [...worded, ...asLaidOut].map((delta) => delta.observed),
