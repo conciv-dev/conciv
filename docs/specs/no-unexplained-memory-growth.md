@@ -625,7 +625,14 @@ then dropped) leaves 0 of 5 alive.
 
 What remains after the patch is not product retention: V8's own allocation-site boilerplate keeping one
 getter closure per object-literal site, an editor plugin cache on cycles that type, and vitest's input
-simulator retaining what it last typed into — the typing cousin of the locator floor above.
+simulator retaining what it last typed into.
+
+**That last attribution was wrong, and the correction matters because it understates the product.** The
+floor a typed cycle leaves is not the test's input simulator: it is `prosemirror-history`'s module-level
+`cachedPreserveItemsPlugins` holding the **last editor's** plugins array, and through it the editor, its
+host element and the panel's shadow root (named below, from four snapshots). A real host page has it too.
+It is one slot, overwritten by the next editor that takes a transaction, so it does not accumulate — but it
+is ours to know about rather than something a test harness invented.
 
 ## The last number, as it was read before that instrument existed
 
