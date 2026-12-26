@@ -6,7 +6,7 @@ import type {Ref} from '../../src/model/ref.js'
 import type {Tree} from '../../src/model/tree.js'
 import {absorbedUnits, designUnits, pageUnits, unitKeys} from '../../src/pairing/canonical.js'
 import {coverResidue, readCarriable} from '../../src/pairing/cover.js'
-import {readLineage} from '../../src/pairing/settled.js'
+import {readInverts, readLineage} from '../../src/pairing/settled.js'
 import {readPlaced} from '../../src/pairing/sides.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {readNesting} from '../../src/pairing/wrappers.js'
@@ -158,6 +158,23 @@ describe('the edge cover', () => {
 
     expect(covered.edges).toEqual(solved.value.edges)
     expect(covered.refused).toEqual(solved.value.refused)
+
+    const onto: Ref = {model: 'dom', key: 'd1'}
+    const absorbed = coverResidue({
+      solved: solved.value,
+      costs,
+      refuse: () => price,
+      absorbs: (node) => (node.key === 'f3' ? onto : null),
+    })
+    const carried = absorbed.edges.find((edge) => edge.left.key === 'f3')
+
+    expect(absorbed.refused).toEqual([])
+    expect(carried?.right).toEqual(onto)
+    expect(carried?.relation).toBe('part-of')
+    expect(carried?.reason).toEqual({by: 'carried', from: frame})
+    expect(carried?.cover).toEqual({id: 'dom:d1', level: 1})
+    expect(carried?.margin).toBe(0)
+    expect(absorbed.edges.find((edge) => edge.left.key === 'f1')?.cover).toEqual({id: 'dom:d1', level: 0})
   })
 
   it('pairs two nodes the assignment left over with each other when each is the other best remaining candidate, and leaves a leftover pair that beats neither price refused', async () => {
@@ -243,7 +260,7 @@ describe('what the cover will carry a leftover onto', () => {
     return {root, byKey}
   }
 
-  it('carries a design wrapper onto the page node its only child anchors, keeps carrying a descendant onto its ancestor pair, and still refuses a container that holds more than that child', () => {
+  it('carries a design wrapper onto the page node its only child anchors, keeps carrying a descendant onto its ancestor pair, still refuses a container that holds more than that child, and refuses a partner sitting above the pair of its own parent', () => {
     const design = readTree(
       fom('card', 'frame', [
         fom('title', 'text'),
@@ -262,10 +279,13 @@ describe('what the cover will carry a leftover onto', () => {
       pinned: false,
       moved: null,
     }
+    const lineage = {left: readLineage(design), right: readLineage(page)}
+    const inverts = readInverts({...lineage, edges: [anchor]})
     const carriable = readCarriable({
       edges: [anchor],
-      lineage: {left: readLineage(design), right: readLineage(page)},
+      lineage,
       wrapping: readNesting({side: readPlaced(design), lineage: readLineage(design)}),
+      inverts,
     })
     const partner: Ref = {model: 'dom', key: 'button'}
     const asked = (key: string) => carriable({node: {model: 'fom', key}, partner})
@@ -273,5 +293,14 @@ describe('what the cover will carry a leftover onto', () => {
     expect(asked('buttons')).toEqual({carried: 'joined', relation: 'contains'})
     expect(asked('glyph')).toEqual({carried: 'joined', relation: 'part-of'})
     expect(asked('card').carried).toBe('refused')
+    expect(inverts({left: 'glyph', right: 'body'})).toBe(
+      'glyph would pair to body, which sits above button, the pair of its own parent label',
+    )
+    expect(inverts({left: 'glyph', right: 'button'})).toBeNull()
+    expect(inverts({left: 'card', right: 'body'})).toBeNull()
+    expect(inverts({left: 'buttons', right: 'body'})).toBeNull()
+    expect(carriable({node: {model: 'fom', key: 'glyph'}, partner: {model: 'dom', key: 'body'}}).carried).toBe(
+      'refused',
+    )
   })
 })

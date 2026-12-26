@@ -3,6 +3,7 @@ import type {Edge} from '../model/edge.js'
 import type {Band, Mapping, Standing, StandingEntry} from '../model/mapping.js'
 import {edgeStanding, reviveMapping, standsAt} from '../model/mapping.js'
 import type {Ref} from '../model/ref.js'
+import type {Inverts} from '../services/solver.js'
 import type {Stabiliser} from '../services/stabiliser.js'
 
 const FIRST_RUN = 1
@@ -36,9 +37,11 @@ const keepsIts = (input: {
   readonly incumbent: Edge | null
   readonly band: Band
   readonly claimed: ReadonlySet<string>
+  readonly inverts: Inverts
 }): Edge => {
   if (input.incumbent === null || address(input.incumbent.right) === address(input.fresh.right)) return input.fresh
   if (input.claimed.has(address(input.incumbent.right))) return input.fresh
+  if (input.inverts({left: input.fresh.left.key, right: input.incumbent.right.key}) !== null) return input.fresh
   return input.fresh.margin >= input.band.incumbent ? input.fresh : input.incumbent
 }
 
@@ -48,7 +51,13 @@ export const bandStabiliser: Stabiliser = (input) =>
     const claimed = new Set(ordered.map((edge) => address(edge.right)))
     const held = incumbents(input.previous)
     const edges = ordered.map((fresh) =>
-      keepsIts({fresh, incumbent: held.get(address(fresh.left)) ?? null, band: input.band, claimed}),
+      keepsIts({
+        fresh,
+        incumbent: held.get(address(fresh.left)) ?? null,
+        band: input.band,
+        claimed,
+        inverts: input.inverts,
+      }),
     )
     const standings: StandingEntry[] = edges.map((edge) => {
       const was = input.previous?.at(edgeStanding(edge)) ?? null

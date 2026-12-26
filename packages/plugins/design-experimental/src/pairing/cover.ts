@@ -3,7 +3,7 @@ import {seenAt} from '../model/mapping.js'
 import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
-import type {CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
+import type {Absorbs, CostMatrix, Inverts, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {readChildren, readPlacement} from './placement.js'
 import {sitsUnder, type Lineage} from './settled.js'
 import {readConfidence, readEdgeKind, readMargin, readVoted} from './solver.js'
@@ -28,6 +28,7 @@ export type CoverInput = {
   readonly costs: CostMatrix
   readonly refuse: RefusalPrice
   readonly carriable?: CarriableWith
+  readonly absorbs?: Absorbs
 }
 
 const NOTHING = 0
@@ -163,6 +164,36 @@ const coverJoin = (input: {
   }
 }
 
+const absorbedInto = (input: {
+  readonly leftover: Ref
+  readonly onto: Ref | null
+  readonly seated: {readonly held: ReadonlyMap<string, Edge>; readonly covers: ReadonlyMap<string, Edge>}
+}): Carried | null => {
+  const {leftover, onto, seated} = input
+  if (onto === null) return null
+  const anchor = seated.held.get(seenAt(onto))
+  if (anchor === undefined) return null
+  const id = seenAt(onto)
+  const standing = seated.covers.get(sits(anchor)) ?? anchor
+  if (standing.cover !== undefined && standing.cover.id !== id) return null
+  return {
+    at: sits(anchor),
+    cover: anchored(anchor, 'part-of', id),
+    joined: {
+      kind: anchor.kind,
+      left: leftover,
+      right: onto,
+      relation: 'part-of',
+      reason: {by: 'carried', from: anchor.left},
+      confidence: anchor.confidence,
+      margin: NOTHING,
+      pinned: false,
+      moved: null,
+      cover: {id, level: COVER_JOINED},
+    },
+  }
+}
+
 const readSeats = (
   edges: readonly Edge[],
 ): {readonly byLeft: Map<string, Edge>; readonly byRight: Map<string, Edge>} => {
@@ -210,9 +241,10 @@ export const coverResidue = (input: CoverInput): Pairings => {
   const refused: Refusal[] = []
   for (const refusal of solved.refused) {
     if (byLeft.has(seenAt(refusal.node))) continue
-    const joinedIn = take(
-      coverJoin({leftover: refusal.node, lefts: false, costs, refuse, seated: {held: byRight, covers}, carriable}),
-    )
+    const seated = {held: byRight, covers}
+    const joinedIn =
+      take(coverJoin({leftover: refusal.node, lefts: false, costs, refuse, seated, carriable})) ||
+      take(absorbedInto({leftover: refusal.node, onto: input.absorbs?.(refusal.node) ?? null, seated}))
     if (!joinedIn) refused.push(refusal)
   }
   return {
@@ -260,6 +292,7 @@ export const readCarriable = (input: {
   readonly edges: readonly Edge[]
   readonly lineage: {readonly left: Lineage; readonly right: Lineage}
   readonly wrapping: Nesting
+  readonly inverts: Inverts
 }): Carriable => {
   const leftAt = new Map<string, Ref>()
   const rightAt = new Map<string, Ref>()
@@ -268,6 +301,8 @@ export const readCarriable = (input: {
     if (!rightAt.has(seenAt(edge.left))) rightAt.set(seenAt(edge.left), edge.right)
   }
   return (carry) => {
+    const inverted = input.inverts({left: carry.node.key, right: carry.partner.key})
+    if (inverted !== null) return {carried: 'refused', reason: inverted}
     const seatedLeft = leftAt.get(seenAt(carry.partner))
     const over = seatedLeft ?? rightAt.get(seenAt(carry.partner))
     if (over === undefined) return {carried: 'unseated'}
@@ -315,7 +350,7 @@ export const carriableCosts = (input: {readonly costs: CostMatrix; readonly carr
 
 export const edgeCoverStage = {
   name: 'minimum-weight-edge-cover',
-  does: 'completes the optimal one-to-one assignment into an edge cover: two nodes the assignment left over pair with each other when each is the other best remaining candidate and the score beats both refusal prices, and a node still left over joins the pair its best candidate already decided instead of going unpaired, saying per row whether it contains that partner or is part of it',
+  does: 'completes the optimal one-to-one assignment into an edge cover: two nodes the assignment left over pair with each other when each is the other best remaining candidate and the score beats both refusal prices, and a node still left over joins the pair its best candidate already decided instead of going unpaired, saying per row whether it contains that partner or is part of it; a design node the assignment refused for inverting ancestry and whose best candidate no longer reaches a pair is absorbed onto the partner its own parent settled on, which is a structural answer and carries the confidence of the pair it was carried by and a margin of nothing, because no candidate separated it',
   cites:
     'Padó and Lapata, Optimal Constituent Alignment with Edge Covers for Semantic Projection, ACL 2006:1161-1168; DeNero and Klein, The Complexity of Phrase Alignment Problems, ACL 2008:25-28',
   use: coverResidue,

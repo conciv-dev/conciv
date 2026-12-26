@@ -8,6 +8,7 @@ import type {Model, Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import type {Refusal} from '../services/solver.js'
 import {readChildren, readLabel, readPlacement} from './placement.js'
+import {NOTHING_INVERTS} from './settled.js'
 import {readVoted} from './solver.js'
 
 const MIN_HEIGHT = 2
@@ -252,6 +253,7 @@ export const treePairing: Matcher = (input) =>
       previous: input.previous,
       band: input.band,
       revision: input.revision,
+      inverts: NOTHING_INVERTS,
     })
     return {value: mapping, complete: true, pending: []}
   })
