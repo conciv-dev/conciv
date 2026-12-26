@@ -7,6 +7,7 @@ import type {
   DomNodeView,
   FomNodeView,
   OverlayNode,
+  Positions,
   SrcNodeView,
   Stated,
 } from './overlay-rpc.js'
@@ -16,6 +17,7 @@ export type NodesInput = {
   readonly edges: readonly EdgeFacts[]
   readonly findings: readonly FindingFacts[]
   readonly stated: ReadonlyMap<string, Stated> | null
+  readonly positions: ReadonlyMap<string, Positions> | null
   readonly designNode: string
 }
 
@@ -83,6 +85,7 @@ const designNode = (input: {
   readonly source: EdgeFacts | undefined
   readonly component: EdgeFacts | undefined
   readonly stated: ReadonlyMap<string, Stated> | null
+  readonly positions: ReadonlyMap<string, Positions> | null
   readonly findings: ReadonlyMap<string, number>
   readonly violated: ReadonlyMap<string, number>
 }): FomNodeView => {
@@ -96,6 +99,7 @@ const designNode = (input: {
     coverLevel: paired?.coverLevel ?? null,
     stated: readBox(row),
     states: input.stated === null ? DESIGN_UNREAD : (input.stated.get(row.key) ?? DESIGN_UNREAD),
+    positions: input.positions?.get(row.key) ?? null,
     boxless: row.boxless,
     drawnAt: paired?.rightKey ?? null,
     ...pairedBy(paired, NO_FOM_DOM),
@@ -241,6 +245,7 @@ export const overlayNodes = (input: NodesInput): NodesOutput => {
           source: named.get(row.key),
           component: componented.get(row.key),
           stated: input.stated,
+          positions: input.positions,
           findings: atDesign,
           violated: violatedAtDesign,
         }),

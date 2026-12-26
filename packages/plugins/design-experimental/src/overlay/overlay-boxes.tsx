@@ -15,6 +15,8 @@ const NO_NODES: Scene['nodes'] = []
 
 const NOTHING = 0
 
+const SAID_EXAMPLES = 5
+
 const BOX_STYLE = 'pointer-events-none absolute border border-primary'
 
 const PANEL_STYLE = 'flex flex-col gap-2 p-3'
@@ -75,6 +77,25 @@ export const installDesignBoxes = (ctx: Context): void => {
     () => (shown.on ? {route: location.pathname} : undefined),
     (asked) => void readBoxesScene({ctx, route: asked.route, wrote: (read) => write(read)}),
     {equals: (previous, next) => previous.route === next.route},
+  )
+
+  createKeyed(
+    () => (held.scene.status === 'ready' ? {revision: held.scene.scene.revision} : undefined),
+    () => {
+      const moved = drawn().handedDown
+      if (moved.length === NOTHING) return
+      ctx.log.info({
+        message: 'the design boxes moved the padding a dropped wrapper states onto the node it wrapped',
+        action: BOXES_PANEL,
+        moved: moved.length,
+        examples: moved.slice(NOTHING, SAID_EXAMPLES).map((one) => ({
+          from: one.from,
+          to: one.to,
+          padding: one.padding,
+        })),
+      })
+    },
+    {equals: (previous, next) => previous.revision === next.revision},
   )
 
   createKeyed(
