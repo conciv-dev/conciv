@@ -197,8 +197,14 @@ export const watchTrustedBrowsers = Effect.fn('core.watchTrustedBrowsers')(funct
   const run = yield* FiberSet.makeRuntime<LogSettings.Interface>()
   const sockets = new Map<EngineSocket, {hash: string; revoked: () => void}>()
   const turns = Semaphore.makeUnsafe(1)
+  const file = join(stateDir, TRUSTED_BROWSERS_FILE)
   const read = trustedHashes(stateDir).pipe(
-    Effect.tapError((cause) => Log.error('Browser trust could not be verified, denying access', {stateDir, cause})),
+    Effect.tapError((cause) => {
+      const fields = {stateDir, file, cause}
+      return cause.cause instanceof SyntaxError
+        ? Log.error('[core] the trusted browsers file could not be read because it contains invalid JSON', fields)
+        : Log.error('[core] the trusted browsers file could not be read, denying access', fields)
+    }),
     Effect.result,
   )
   let hashes = yield* read
@@ -221,7 +227,6 @@ export const watchTrustedBrowsers = Effect.fn('core.watchTrustedBrowsers')(funct
       ),
     )
   }
-  const file = join(stateDir, TRUSTED_BROWSERS_FILE)
   const close = () => unwatchFile(file, closeRevoked)
   yield* Effect.acquireRelease(
     Effect.sync(() => watchFile(file, {interval: TRUST_FILE_POLL_MS, persistent: false}, closeRevoked)),
