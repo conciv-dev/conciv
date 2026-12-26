@@ -1,6 +1,6 @@
 import {createContext, createSignal, onCleanup, untrack, useContext, type Accessor, type JSX} from 'solid-js'
 import {EvlogError} from 'evlog'
-import {isCancelledError, useQueryClient} from '@conciv/client'
+import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {tryItErrors} from './errors/errors.js'
 import {TryItConnectMachine} from './connect-machine.js'
@@ -34,14 +34,24 @@ function retryWhileSilent(_failures: number, error: Error): boolean {
   return probeSilent(error)
 }
 
+function probeQuery(request: SweepRequest, input: ConnectInput) {
+  return queryOptions({
+    queryKey: [...PROBE_KEY, request.attempt],
+    queryFn: (context) => input.probe(context.signal),
+    networkMode: 'always',
+    staleTime: 0,
+    gcTime: 0,
+    retry: request.retry ? retryWhileSilent : false,
+    retryDelay: (failures: number) =>
+      Math.min(input.timings.probeMs * 2 ** failures, input.timings.probeMs * PROBE_BACK_OFF_CAP),
+  })
+}
+
 export function createConnect(input: ConnectInput): TryItConnect {
   const queryClient = useQueryClient()
   const [state, setState] = createSignal(TryItConnectMachine.initialConnect.state)
   let slowTimer: ReturnType<typeof setTimeout> | undefined
   let holdTimer: ReturnType<typeof setTimeout> | undefined
-
-  const backOff = (failures: number) =>
-    Math.min(input.timings.probeMs * 2 ** failures, input.timings.probeMs * PROBE_BACK_OFF_CAP)
 
   const dispatch = (event: TryItConnectMachine.ConnectEvent): void => {
     const previous = untrack(state)
@@ -52,25 +62,15 @@ export function createConnect(input: ConnectInput): TryItConnect {
   }
 
   const sweep = (request: SweepRequest): void => {
-    void queryClient
-      .fetchQuery({
-        queryKey: [...PROBE_KEY, request.attempt],
-        queryFn: (context) => input.probe(context.signal),
-        networkMode: 'always',
-        staleTime: 0,
-        gcTime: 0,
-        retry: request.retry ? retryWhileSilent : false,
-        retryDelay: backOff,
-      })
-      .then(
-        (base) => dispatch({type: 'answered', attempt: request.attempt, base}),
-        (error: unknown) => {
-          if (isCancelledError(error)) return
-          if (!probeSilent(error))
-            input.log.error({message: 'the try-it probe failed', action: 'try-it', attempt: request.attempt, error})
-          dispatch({type: 'silent', attempt: request.attempt})
-        },
-      )
+    void queryClient.fetchQuery(probeQuery(request, input)).then(
+      (base) => dispatch({type: 'answered', attempt: request.attempt, base}),
+      (error: unknown) => {
+        if (isCancelledError(error)) return
+        if (!probeSilent(error))
+          input.log.error({message: 'the try-it probe failed', action: 'try-it', attempt: request.attempt, error})
+        dispatch({type: 'silent', attempt: request.attempt})
+      },
+    )
   }
 
   const run = (effect: TryItConnectMachine.ConnectEffect): void => {
