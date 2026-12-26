@@ -15,7 +15,7 @@ import {z} from 'zod'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {Log} from '@internal/log'
 import {EvlogLogger, inUnit, LogSettings, unit} from '@internal/log/server'
-import {type Context, Effect, Scope, RcMap, Semaphore} from 'effect'
+import {Context, Effect, Scope, RcMap, Semaphore, Tracer} from 'effect'
 import {catalogError, causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 
@@ -105,13 +105,13 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
     const logger = yield* Effect.serviceOption(EvlogLogger)
     const controller = new AbortController()
     const lifetime = yield* Effect.scope
-    const context = yield* Effect.context()
+    const turnContext = Context.omit(Tracer.ParentSpan)(yield* Effect.context())
     const active = yield* Effect.acquireRelease(
       Effect.try({
         try: () => {
           IdentifiedMessagesSchema.parse(messages)
           const durability = memoryStream({runId: turn.runId})
-          return inUnit(logger, () => ({durability, ...run(turn, messages, controller, lifetime, root, context)}))
+          return inUnit(logger, () => ({durability, ...run(turn, messages, controller, lifetime, root, turnContext)}))
         },
         catch: failed,
       }),
