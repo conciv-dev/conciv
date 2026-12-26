@@ -11,13 +11,11 @@ describe('a draft typed just before the host unmounts the widget', () => {
 
   const KEPT = {id: 'ses_kept', title: 'Kept'}
 
-  const LONG_DRAFT = `long ${'draft '.repeat(4000)}tail`
+  const TYPED_IN = Array.from({length: CYCLES}, (_value, cycle) => ({id: `ses_cycle${cycle}`, title: `Cycle ${cycle}`}))
 
-  const StoredDraftSchema = z.object({
-    text: z.union([z.string(), z.object({blob: z.object({ids: z.array(z.string())})})]),
-  })
+  const LONG_DRAFT = `long ${'draft '.repeat(12000)}tail`
 
-  type StoredText = z.infer<typeof StoredDraftSchema>['text']
+  const StoredDraftSchema = z.object({text: z.union([z.string(), z.record(z.string(), z.unknown())])})
 
   const emptyDrafts = (): Promise<void> =>
     new Promise((resolve, reject) => {
@@ -29,51 +27,36 @@ describe('a draft typed just before the host unmounts the widget', () => {
 
   const openDrafts = (): Promise<IDBDatabase> =>
     new Promise((resolve, reject) => {
-      const request = indexedDB.open('conciv-drafts', 1)
-      request.addEventListener('upgradeneeded', () => {
-        request.result.createObjectStore('documents')
-        request.result.createObjectStore('blobs')
-      })
+      const request = indexedDB.open('conciv-drafts')
       request.addEventListener('success', () => resolve(request.result))
       request.addEventListener('error', () => reject(request.error))
     })
 
-  const read = <T>(database: IDBDatabase, store: string, made: (from: IDBObjectStore) => IDBRequest<T>): Promise<T> =>
+  const storedDrafts = (): Promise<Map<string, string | undefined>> =>
     new Promise((resolve, reject) => {
-      const request = made(database.transaction(store).objectStore(store))
-      request.addEventListener('success', () => resolve(request.result))
-      request.addEventListener('error', () => reject(request.error))
+      void openDrafts().then((database) => {
+        const documents = database.transaction('documents').objectStore('documents')
+        const keys = documents.getAllKeys()
+        const values = documents.getAll()
+        values.addEventListener('success', () => {
+          database.close()
+          resolve(
+            new Map(
+              keys.result.flatMap((key, index): [string, string | undefined][] => {
+                const parsed = StoredDraftSchema.safeParse(JSON.parse(String(values.result[index])))
+                if (!parsed.success) return []
+                const text = parsed.data.text
+                return [[String(key), typeof text === 'string' ? text : undefined]]
+              }),
+            ),
+          )
+        })
+        values.addEventListener('error', () => {
+          database.close()
+          reject(values.error)
+        })
+      }, reject)
     })
-
-  const connected = async <T>(run: (database: IDBDatabase) => Promise<T>): Promise<T> => {
-    const database = await openDrafts()
-    try {
-      return await run(database)
-    } finally {
-      database.close()
-    }
-  }
-
-  const storedDrafts = (): Promise<Map<string, StoredText>> =>
-    connected(async (database) => {
-      const keys = await read(database, 'documents', (from) => from.getAllKeys())
-      const values = await read(database, 'documents', (from) => from.getAll())
-      const entries = keys.flatMap((key, index): [string, StoredText][] => {
-        const parsed = StoredDraftSchema.safeParse(JSON.parse(String(values[index])))
-        return parsed.success ? [[String(key), parsed.data.text]] : []
-      })
-      return new Map(entries)
-    })
-
-  const joined = (text: StoredText | undefined): Promise<string | undefined> => {
-    if (text === undefined || typeof text === 'string') return Promise.resolve(undefined)
-    return connected(async (database) => {
-      const blobs = await Promise.all(
-        text.blob.ids.map((id) => read<Blob | undefined>(database, 'blobs', (from) => from.get(id))),
-      )
-      return (await Promise.all(blobs.map((blob) => blob?.text() ?? ''))).join('')
-    })
-  }
 
   const tappedConsole = (): string[] => {
     const lines: string[] = []
@@ -96,7 +79,7 @@ describe('a draft typed just before the host unmounts the widget', () => {
       element.remove()
     },
     engine: async ({task: _task}, use) => {
-      const engine = createFakeEngine({sessions: [KEPT]})
+      const engine = createFakeEngine({sessions: [KEPT, ...TYPED_IN]})
       await use(engine)
       engine.dispose()
     },
@@ -120,79 +103,65 @@ describe('a draft typed just before the host unmounts the widget', () => {
       await expect.element(composer).toBeVisible()
       return mounted
     }
-    const openKept = async () => {
+    const openSession = async (title: string) => {
       await userEvent.click(scope.getByRole('button', {name: 'Session options'}))
-      await userEvent.click(scope.getByRole('button', {name: 'Session: New session'}))
-      await userEvent.click(scope.getByRole('option', {name: new RegExp(KEPT.title)}))
+      await userEvent.click(scope.getByRole('button', {name: /^Session: /}))
+      await userEvent.click(scope.getByRole('option', {name: new RegExp(title)}))
       await expect.element(composer).toBeVisible()
     }
     const left = async (mounted: {unmount: () => void}) => {
       mounted.unmount()
       await expect.element(panel).not.toBeInTheDocument()
     }
-    return {composer, openKept, opened, left}
+    return {composer, openSession, opened, left}
   }
 
-  test('is kept whole under the key of the session it was typed in, in every one of eight mount and unmount cycles, leaving every earlier session untouched and reporting no write to a closing database', async ({
+  test('is kept whole under the key of the session it was typed in, named before the draft was read, in every one of eight mount and unmount cycles, leaving every earlier session untouched and reporting no write to a closing database', async ({
     element,
     engine,
   }) => {
     await emptyDrafts()
     onTestFinished(emptyDrafts)
     const printed = tappedConsole()
-    const {composer, opened, left} = widget(element, engine)
-    const taken = new Map<string, StoredText>()
-    const arrived = async () => {
-      const stored = await storedDrafts()
-      return {
-        fresh: [...stored].flatMap(([key, text]) => (taken.has(key) ? [] : [text])),
-        changed: [...taken].flatMap(([key, text]) => (stored.get(key) === text ? [] : [key])),
-      }
-    }
+    const {composer, openSession, opened, left} = widget(element, engine)
+    const kept = new Map<string, string>()
 
-    for (let cycle = 0; cycle < CYCLES; cycle += 1) {
+    for (const [cycle, session] of TYPED_IN.entries()) {
       const typed = `c${cycle} alpha bravo charlie delta echo foxtrot`
       const mounted = await opened()
       await expect.element(composer).toHaveTextContent('')
+      await openSession(session.title)
+      await expect.element(composer).toHaveTextContent('')
       await userEvent.type(composer, typed)
       await left(mounted)
-      await expect.poll(arrived).toEqual({fresh: [typed], changed: []})
-      const stored = await storedDrafts()
-      const key = [...stored.keys()].find((candidate) => !taken.has(candidate)) ?? ''
-      expect(key, 'the key the draft of this cycle was written under').toMatch(/^ses_/)
-      taken.set(key, typed)
+      kept.set(session.id, typed)
+      await expect.poll(storedDrafts).toEqual(new Map(kept))
     }
 
-    expect([...taken.values()]).toHaveLength(CYCLES)
-    expect(await arrived()).toEqual({fresh: [], changed: []})
+    expect(kept.size, 'the sessions typed into').toBe(CYCLES)
     expect(printed.filter((line) => line.includes('connection is closing'))).toEqual([])
   })
 
-  test('comes back in the composer of the session it was typed in, whole, when it was long enough to be stored in pieces', async ({
+  test('comes back in the composer of the session it was typed in, whole, in a widget mounted as soon as the one it was typed in has gone, when it is long enough to be stored in pieces', async ({
     element,
     engine,
   }) => {
     await emptyDrafts()
     onTestFinished(emptyDrafts)
     const printed = tappedConsole()
-    const {composer, openKept, opened, left} = widget(element, engine)
+    const {composer, openSession, opened, left} = widget(element, engine)
 
     const typing = await opened()
-    await openKept()
+    await openSession(KEPT.title)
     await userEvent.fill(composer, LONG_DRAFT)
     await left(typing)
 
-    await expect.poll(() => storedDrafts().then((stored) => joined(stored.get(KEPT.id)))).toBe(LONG_DRAFT)
-
     const reading = await opened()
-    await openKept()
+    await openSession(KEPT.title)
     await expect.element(composer).toHaveTextContent(LONG_DRAFT, {normalizeWhitespace: false})
     await left(reading)
 
-    const stored = await storedDrafts()
-    const inPieces = [...stored].flatMap(([key, text]) => (typeof text === 'string' ? [] : [key]))
-    expect(inPieces, 'the sessions whose draft is stored in pieces').toEqual([KEPT.id])
-    expect(await joined(stored.get(KEPT.id))).toBe(LONG_DRAFT)
+    await expect.poll(storedDrafts).toEqual(new Map([[KEPT.id, undefined]]))
     expect(printed.filter((line) => line.includes('connection is closing'))).toEqual([])
   })
 })

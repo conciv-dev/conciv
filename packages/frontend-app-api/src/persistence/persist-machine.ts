@@ -144,9 +144,15 @@ function transitionWriting(state: LivePersistStoreState, event: WritingEvent): P
   const rolledBack =
     event.type === 'write.failed' && state.last === event.save.serialized && state.last !== event.save.fallback
 
-  if (!rolledBack && writing === state.writing) return same
+  if (rolledBack)
+    return {
+      state: {remote: undefined, baseline: undefined, ...state, status: 'dirty', last: event.save.fallback, writing},
+      effects: EMPTY_EFFECTS,
+    }
 
-  return {state: {...state, last: rolledBack ? event.save.fallback : state.last, writing}, effects: EMPTY_EFFECTS}
+  if (writing === state.writing) return same
+
+  return {state: {...state, writing}, effects: EMPTY_EFFECTS}
 }
 
 export function isPersistReady(state: PersistStoreState) {

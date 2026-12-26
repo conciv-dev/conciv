@@ -16,7 +16,9 @@ The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leavi
   `pagehide` flush issues would be lost on a reload in Chromium and in Firefox, and the reloaded page would read the
   write before it. A write whose blobs are looked up first still needs those lookups to answer before it commits.
 - `persistStore` takes a `writeLeaving` writer beside `write` (`persist.ts`): the flush when the page is left
-  (`flushWhenLeaving`, on `pagehide`) uses it; the flush when the page is hidden (on `visibilitychange` to hidden), the batch (none for the drafts, whose store takes a zero `delay`) and the flush when the owner is disposed use `write`, so while the
+  (`flushWhenLeaving`, on `pagehide`) and the flush when the owner is disposed (`onCleanup`) use it, so the last write a
+  widget makes leaves a copy behind that a refusal cannot take with it; the flush when the page is hidden (on
+  `visibilitychange` to hidden) and the batch (none for the drafts, whose store takes a zero `delay`) use `write`, so while the
   page lives on every write stays on the chain in order and an older chain step never lands after a newer direct
   write. The draft writer queues each write on the
   app's one draft write chain, and a write queued behind a write still in flight never opened its transaction before
@@ -35,9 +37,10 @@ The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leavi
   first sends the machine a `left` event, which starts that unsettled write again through `writeLeaving`, so a write
   still in flight when the page goes is not lost; the draft write can wait on the draft write chain, or be committing
   when the page goes, and would be lost on a reload right after typing.
-- The draft database closes itself when another tab opens it at a newer version (`drafts.ts`, the `versionchange`
-  listener), so one old tab never blocks a newer one. After the close,
-  the old tab stays closed: each later write or blob put fails, is logged, and the composer keeps what is on screen.
+- The draft database is never held open between calls, so one tab never blocks another tab's upgrade: each call opens
+  it, runs its one transaction and closes it when that transaction settles (`drafts.ts` `connected`). A tab that is no
+  longer trusted stops writing on the `writable` check, not on a closed connection: each later write or blob put
+  fails, is logged, and the composer keeps what is on screen.
 - An attached image is put in the draft database only when the composer accepted it (`pane/pane-attachments.ts`,
   the check on the pending attachment's status). An image the composer refused, such as one over its send limit,
   keeps its chip and gets no local copy.
@@ -52,6 +55,13 @@ The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leavi
 - The draft store empties itself (`DraftStore.clear`, the driver's `clear`: one `readwrite` transaction that clears
   `documents` and `blobs`, then the in-memory text chunk caches), used when
   this browser stops being trusted by the engine (`app/drafts-provider.tsx` `forgetLocalDrafts`).
+- A draft document is published only when the bytes it references are there (`drafts.ts` `write`, the driver's `set`
+  taking the ids whose absence it may publish over). The first attempt permits none: a reference with no bytes leaves
+  the stored document as it was, the store puts back the bytes it still holds (`restore`) and tries again, permitting
+  only the ids it could not put back, which is an image whose bytes are gone for good. So an unrepairable image never
+  licenses publishing text whose pieces went missing as it was written: that is logged
+  (`[conciv] the draft was left as it was, the blobs it references went missing as it was written`) and rejected
+  (`NOT_STORED`), and the draft the reader finds is still the one it had.
 - A blob put or a document removal settles when its transaction aborts (`drafts.ts` `write`, the `abort` listener,
   which rejects): an abort without an error event, such as a quota failure at commit after the request succeeded,
   would otherwise leave the attachment chip pending and the app's one draft write chain stalled. No test covers it: the store never exposes its transaction, so an abort at commit cannot be
@@ -61,15 +71,15 @@ The files are split in two: the drafts (`drafts.ts`, `drafts-machine.ts`, `leavi
 - A browser where IndexedDB cannot be opened at all (no `indexedDB`, or `indexedDB.open` throws) gets no draft store
   (`drafts.ts` `openBrowserDrafts`, the one entry both the standalone app and the widget use, returns `null`): the throw is logged
   as `[conciv] drafts stay engine-only` and the app runs with drafts kept by the engine only.
-- `openBrowserDrafts` gives `{store, close}`. `close` (run when the widget unmounts, `app/drafts-provider.tsx`) calls
-  `DraftStore.dispose`, then waits until every call of the browser store in flight (each `getItem`, `setItem`,
-  `setDocument`, `removeItem`, `keys`, `clear`, `putBlob` and `resolveBlobUrl`, from its call until its promise
-  settles, including calls made while it waits) has settled, and only then closes the database connection once it has
-  opened. A save still encoding (awaiting a blob hash, a data URL fetch, the database) lands; a store call made after
-  the close fails and is logged, and the composer's leaving copy keeps its text.
+- `openBrowserDrafts` gives `{store, close}`. `close` (run when the widget unmounts, `app/drafts-provider.tsx`) is
+  `DraftStore.dispose` and nothing else: every call of the browser store opens the database for itself and closes it
+  when its transaction settles, so none is left to close. A save still encoding (awaiting a blob hash, a data URL
+  fetch, the database) lands, and the composer's leaving copy keeps its text.
 - `store.disposed` (`drafts-machine.ts`) is one-way: it cancels every grace timer, revokes every image URL the store
   made, empties the retained blobs and sets `disposed`. The documents and their saves are kept, so a write in flight
-  still counts as the current save and lands. While `disposed`, `blob.materialized` revokes its URL at once and keeps
+  still counts as the current save and lands. The text caches are emptied once and stay empty: while `disposed`
+  nothing is remembered (`drafts.ts` `remember`), so the chunk an upload or a read answers after the widget has gone is
+  not kept, and a disposed store answers a read from the database alone. While `disposed`, `blob.materialized` revokes its URL at once and keeps
   no slot, so no blob is retained and no timer is ever armed again.
 - A stored draft document is checked with zod, not Effect Schema, because the app checks untrusted input with zod. A document that fails the check is logged and read as absent.
 - `drafts.ts` has no `media:` blobs (no media loaders, `setMediaBlobLoader`, `pinMediaBlob`,
