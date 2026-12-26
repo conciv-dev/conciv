@@ -65,7 +65,7 @@ export type Revision = z.infer<typeof RevisionSchema>
 
 const CulledTermsSchema = z.strictObject({near: z.number(), dice: z.number(), family: z.number()})
 
-export const CulledSchema = z.strictObject({
+const CulledSchema = z.strictObject({
   left: RefSchema,
   candidate: RefSchema,
   promise: z.number(),

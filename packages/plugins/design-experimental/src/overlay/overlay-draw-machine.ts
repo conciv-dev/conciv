@@ -1,4 +1,4 @@
-import {placeBox, readPlacing, votedPlacing, type Paired, type Placed} from '../pairing/geometry.js'
+import {placeBox, readPlacing, votedPlacing, type Paired, type Placed} from './overlay-placing.js'
 import type {LiveRects} from './live-page.js'
 import {
   readDesignNode,
