@@ -448,7 +448,7 @@ type LiveRun = {
   controller: AbortController
   ending: AbortController
   settled: Deferred.Deferred<void>
-  stopping: boolean
+  stop?: 'withdraw' | 'cancel'
   shown: StreamProcessor
 }
 
@@ -601,6 +601,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
   const savingShown = <A, E>(threadId: string, write: Effect.Effect<A, E>) =>
     Effect.scoped(RcMap.get(writers, threadId).pipe(Effect.flatMap((lock) => lock.withPermit(write))))
   const live = new Map<string, LiveRun>()
+  const withdrawals = new WeakSet<ChatEvent>()
   const debug = silentCategories({
     debug: () => undefined,
     info: () => undefined,
@@ -621,8 +622,6 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
   const driver = config.driver
   const tracer = config.tracer
   yield* sweepAbandonedRuns(stores.runs, hooks)
-
-  const lifecycleChunk = (lifecycle: RunLifecycle): ChatEvent => runLifecycleEvent.create(lifecycle)
 
   const recordLifecycle = Effect.fn('ChatServer.lifecycle')(function* (runId: string) {
     const record = yield* stores.runs.readRun(runId)
@@ -659,7 +658,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       runs,
       ([runId, entry]) =>
         Effect.gen(function* () {
-          entry.stopping = true
+          entry.stop ??= 'cancel'
           return yield* requestCancel(runId).pipe(
             Effect.ensuring(Effect.sync(() => entry.controller.abort(RUN_CANCEL_REASON))),
             Effect.result,
@@ -691,8 +690,11 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       ? Promise.resolve()
       : config.runtime.runInCurrentUnit(cancelRuns(turn.threadId, olderLiveRuns(turn.threadId, turn.runId)))
   const stopPreparing = (threadId: string, runIds: readonly string[] | undefined): boolean => {
-    const preparing = filterLiveRuns(threadId).filter(([runId]) => runIds === undefined || runIds.includes(runId))
-    for (const [, entry] of preparing) entry.controller.abort(RUN_CANCEL_REASON)
+    const preparing = filterLiveRuns(threadId).filter(([id, entry]) => !entry.stop && (!runIds || runIds.includes(id)))
+    for (const [, entry] of preparing) {
+      entry.stop = 'withdraw'
+      entry.controller.abort(RUN_CANCEL_REASON)
+    }
     return preparing.length > 0
   }
 
@@ -785,7 +787,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         if (chunk.type === EventType.RUN_STARTED) {
           const lifecycle = await config.runtime.runInCurrentUnit(recordLifecycle(turn.runId))
           if (lifecycle === null) return shaped
-          return [...shaped, lifecycleChunk(lifecycle)]
+          return [...shaped, runLifecycleEvent.create(lifecycle)]
         }
         return shaped
       },
@@ -882,7 +884,6 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       controller,
       ending: new AbortController(),
       settled: Deferred.makeUnsafe<void>(),
-      stopping: false,
       shown: new StreamProcessor(),
     }
     const result = Deferred.makeUnsafe<void, unknown>()
@@ -913,7 +914,9 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     const cancelled = aborted(controller.signal).pipe(
       Effect.map(() => {
         const record = buildLifecycle({...turn, startedAt, finishedAt: Date.now(), status: 'aborted'})
-        return Stream.make(lifecycleChunk(record))
+        const event = runLifecycleEvent.create(record)
+        if (entry.stop === 'withdraw') withdrawals.add(event)
+        return Stream.make(event)
       }),
     )
     return Stream.unwrap(
@@ -1023,7 +1026,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         ? Effect.void
         : hooks.end(turn, lifecycle).pipe(Effect.withSpan('ChatServer.settle', {attributes: turnAttributes(turn)}))
     function recordedEnding(lifecycle: RunLifecycle, terminal: ChatEvent | undefined): ChatEvent[] {
-      const status = lifecycleChunk(lifecycle)
+      const status = runLifecycleEvent.create(lifecycle)
       if (lifecycle.phase === 'aborted') return [status]
       if (terminal?.type === EventType.RUN_ERROR) return [status, terminal]
       if (lifecycle.phase === 'failed')
@@ -1124,8 +1127,8 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     if (runIds !== undefined && !runIds.includes(active.runId)) return false
     if (active.cancelRequested === true) return false
     const entry = live.get(active.runId)
-    if (entry?.stopping === true) return false
-    if (entry !== undefined) entry.stopping = true
+    if (entry?.stop) return false
+    if (entry) entry.stop = 'cancel'
     yield* requestCancel(active.runId).pipe(
       Effect.ensuring(Effect.sync(() => entry?.controller.abort(RUN_CANCEL_REASON))),
     )
@@ -1136,6 +1139,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       scope: config.scope,
       logSettings: config.logSettings,
       run,
+      withdrawals,
       debug,
       seenRun: (runId) => (live.has(runId) ? Effect.succeed(true) : stores.runs.known(runId)),
       runtime: config.runtime,

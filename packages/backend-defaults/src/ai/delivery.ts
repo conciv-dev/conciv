@@ -16,7 +16,8 @@ import type {EngineRuntime} from '../engine/lib/logging.js'
 import {Log} from '@internal/log'
 import {EvlogLogger, inUnit, LogSettings, unit} from '@internal/log/server'
 import {Effect, Exit, Scope, RcMap, Semaphore} from 'effect'
-import {catalogError, causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
+import {catalogError, causeFrom, clientErrors, engineErrors, engineRuntimeErrors} from '@conciv/errors'
+import {contract, contractError} from '@conciv/protocol'
 import {EvlogError} from 'evlog'
 
 export type Turn =
@@ -49,6 +50,7 @@ type DeliveryDeps = {
   scope: Scope.Scope
   logSettings: LogSettings.Interface
   seenRun: (runId: string) => Effect.Effect<boolean, EvlogError>
+  withdrawals: WeakSet<ChatEvent>
   debug: DebugConfig
   runtime: EngineRuntime
 }
@@ -73,6 +75,7 @@ export function endsTheRun(chunk: ChatEvent): boolean {
 export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
   run,
   seenRun,
+  withdrawals,
   debug,
   runtime,
   scope,
@@ -130,26 +133,22 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
 
   const starts = yield* RcMap.make({lookup: (_runId: string) => Semaphore.make(1)}).pipe(Scope.provide(scope))
 
-  async function* join({runId, lastEventId}: ChatJoin, signal?: AbortSignal): AsyncGenerator<ChatEvent> {
+  async function* join({runId, lastEventId}: ChatJoin, signal?: AbortSignal, mode: 'send' | 'join' = 'join') {
     for await (const {offset, chunk} of memoryStream({runId}).read(lastEventId ?? FROM_START, signal)) {
+      if (mode === 'send' && withdrawals.has(chunk))
+        throw contractError(clientErrors.MESSAGE_WITHDRAWN(), contract.chat.send['~orpc'].errorMap)
       yield withEventMeta(chunk, {id: offset})
     }
   }
 
   async function* send(request: ChatSend, signal?: AbortSignal): AsyncGenerator<ChatEvent> {
+    const {threadId, runId, messages} = request
     await runtime.runInCurrentUnit(
       Effect.scoped(
         Effect.gen(function* () {
           const failed = (cause: unknown) => catalogError(cause) ?? engineErrors.CHAT_REQUEST_FAILED(causeFrom(cause))
           const parsed = yield* Effect.tryPromise({
-            try: async () =>
-              chatParamsFromRequestBody({
-                threadId: request.threadId,
-                runId: request.runId,
-                messages: request.messages,
-                tools: [],
-                context: [],
-              }),
+            try: () => chatParamsFromRequestBody({threadId, runId, messages, tools: [], context: []}),
             catch: failed,
           })
           const lock = yield* RcMap.get(starts, parsed.runId)
@@ -184,7 +183,7 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
       ),
       {signal},
     )
-    yield* join(request, signal)
+    yield* join(request, signal, 'send')
   }
 
   return {send, join, drive}
