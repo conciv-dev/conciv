@@ -106,15 +106,25 @@ export function createVisitState<T>(initial: T) {
 function guardCleanups(owner: Owner, report: (error: unknown) => void): void {
   for (const child of owner.owned ?? []) guardCleanups(child, report)
 
+  const inside = {running: false}
   const guard = (cleanup: () => void) => () => {
+    const outer = inside.running
+    inside.running = true
     try {
       cleanup()
     } catch (error) {
       report(error)
+    } finally {
+      inside.running = outer
     }
   }
   const guarded = (owner.cleanups ?? []).map(guard)
-  guarded.push = (...late: (() => void)[]) => Array.prototype.push.apply(guarded, late.map(guard))
+  guarded.push = (...late: (() => void)[]) => {
+    const added = late.map(guard)
+    if (!inside.running) return Array.prototype.push.apply(guarded, added)
+    for (const run of added) run()
+    return guarded.length
+  }
   owner.cleanups = guarded
 }
 

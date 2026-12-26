@@ -1,0 +1,5 @@
+---
+'@conciv/app': patch
+---
+
+The widget's claim on the page's focus tracking now survives any number of navigations a reader starts and cancels, and a mount that fails leaves nothing behind on the window. Zag installs its own one-shot teardown before the widget installs its persistent claim, so the two swapped places on every cancelled navigation: the first cancel left the claim in place, the second let the replacement teardown run after it and delete the tracking again, so from then on every other cancelled navigation left the next root that asked — a panel of ours among them — captured for the life of the page. The claim now also re-asserts itself once the cancelled navigation has run every listener, so the order the two are registered in no longer matters, and two widgets on one page both re-claim. The claim is also registered only once the widget has everything it needs to mount: a settings object that throws while the widget is reading it used to leave one window listener per attempt that not even `unmount()` could remove.

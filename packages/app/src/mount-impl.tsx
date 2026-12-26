@@ -67,8 +67,17 @@ function engineSource(init: ConcivInit): EngineSource {
 function letZagTrackFocusOnTheHostPageRatherThanOurShadowRoot(): () => void {
   const claim = () => trackFocusVisible({root: document})()
   claim()
-  window.addEventListener('beforeunload', claim)
-  return () => window.removeEventListener('beforeunload', claim)
+  let again: ReturnType<typeof setTimeout> | undefined
+  const claimAgainOnceTheCancelledNavigationHasRunEveryListener = () => {
+    claim()
+    clearTimeout(again)
+    again = setTimeout(claim)
+  }
+  window.addEventListener('beforeunload', claimAgainOnceTheCancelledNavigationHasRunEveryListener)
+  return () => {
+    clearTimeout(again)
+    window.removeEventListener('beforeunload', claimAgainOnceTheCancelledNavigationHasRunEveryListener)
+  }
 }
 
 export function mountImpl({
@@ -82,7 +91,6 @@ export function mountImpl({
   el: HTMLElement
   panel: PanelProxy
 }): () => void {
-  const releaseFocusClaim = letZagTrackFocusOnTheHostPageRatherThanOurShadowRoot()
   const settings = init.settings ?? metaSettings()
   const engine = engineSource(init)
   const servers = engine.kind === 'address' && engine.apiBase === undefined
@@ -102,6 +110,7 @@ export function mountImpl({
     timings: init.timings,
     drafts: 'browser',
   }
+  const releaseFocusClaim = letZagTrackFocusOnTheHostPageRatherThanOurShadowRoot()
   try {
     const disposeApp = createRoot((dispose) => {
       try {

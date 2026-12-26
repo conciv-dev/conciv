@@ -6,6 +6,7 @@ import {Layer} from 'effect'
 import {makeEngineRpcClient} from '@conciv/client'
 import {Command, createScopedRuntime, Log, Plugin} from '@conciv/frontend-plugin-api'
 import {compose} from '@conciv/frontend-plugin-api/host'
+import type {ConcivSurface} from '@conciv/types/config-types'
 import {PANEL_EVENT, type WidgetPanelCommand} from '@conciv/types/event-bus'
 import {listenerMap} from '@zag-js/focus-visible'
 import {mountConciv, type MountedConciv, type PluginEntry} from '../../src/mount.js'
@@ -29,19 +30,20 @@ describe('a page lets go of the first widget it ever mounted', () => {
     },
   })
 
-  test('the shadow root of the first widget a page mounts, the one widget whose focus tracking every later widget on the page shares, is gone once that widget unmounts, and a navigation its reader starts and cancels leaves the focus tracking of the page claimed', async ({
+  test('the shadow root of the first widget a page mounts, the one widget whose focus tracking every later widget on the page shares, is gone once that widget unmounts, and every navigation its reader starts and cancels, however many of them and however many widgets the page has mounted, leaves the focus tracking of the page claimed', async ({
     element,
     engine,
   }) => {
     const session = cdp()
-    const inWidget = (label: string) =>
-      Boolean(element.querySelector('[data-conciv-root]')?.shadowRoot?.querySelector(`[aria-label="${label}"]`))
+    const inHost = (host: HTMLElement, label: string) =>
+      Boolean(host.querySelector('[data-conciv-root]')?.shadowRoot?.querySelector(`[aria-label="${label}"]`))
+    const inWidget = (label: string) => inHost(element, label)
     const watchRoot = (): WeakRef<ShadowRoot> | undefined => {
       const root = element.querySelector('[data-conciv-root]')?.shadowRoot
       return root ? new WeakRef(root) : undefined
     }
-    const mount = (id: string) =>
-      mountConciv(element, {
+    const mount = (id: string, host: HTMLElement = element) =>
+      mountConciv(host, {
         id,
         engine: OpaqueEngine.createInstance('v1', {
           connect: (hostPage) => engine.connect({page: hostPage}),
@@ -68,11 +70,21 @@ describe('a page lets go of the first widget it ever mounted', () => {
 
     const stillMounted = mount('still-mounted')
     await expect.poll(() => inWidget(LAUNCHER)).toBe(true)
-    window.dispatchEvent(new Event('beforeunload', {cancelable: true}))
-    expect(
-      listenerMap.size,
-      'windows whose focus tracking zag has set up, once a reader has started a navigation and stayed: zero of them means the next root to ask, a panel of ours among them, is captured for the life of the page',
-    ).toBe(1)
+    const alongside = document.createElement('div')
+    document.body.append(alongside)
+    onTestFinished(() => alongside.remove())
+    const second = mount('alongside', alongside)
+    await expect.poll(() => inHost(alongside, LAUNCHER)).toBe(true)
+
+    for (const navigation of [1, 2, 3]) {
+      window.dispatchEvent(new Event('beforeunload', {cancelable: true}))
+      await expect
+        .poll(() => listenerMap.size, {
+          message: `windows whose focus tracking zag has set up, once a reader of a page holding two widgets has started navigation ${navigation} and stayed: zero of them means the next root to ask, a panel of ours among them, is captured for the life of the page`,
+        })
+        .toBe(1)
+    }
+    second.unmount()
     stillMounted.unmount()
   })
 })
@@ -349,7 +361,7 @@ describe('the host page hands the widget an engine', () => {
     expect(document.documentElement.hasAttribute('data-conciv-selecting')).toBe(false)
   })
 
-  test('an engine a host builds itself, copying the public shape, is refused, reported and mounts nothing, and leaves nothing listening on the element', async ({
+  test('an engine a host builds itself, copying the public shape, is refused, reported and mounts nothing, and leaves nothing listening on the element, and a settings object that cannot say where the widget sits is reported the same way and leaves nothing listening on the window', async ({
     element,
   }) => {
     const reported: unknown[] = []
@@ -376,6 +388,25 @@ describe('the host page hands the widget an engine', () => {
       }),
     ])
     forged.unmount()
+
+    const unsayableSurface = mountConciv(element, {
+      settings: {
+        get surface(): ConcivSurface {
+          throw new Error('this host page cannot say where its widget sits')
+        },
+      },
+    })
+
+    await expect.poll(() => reported.length).toBe(2)
+    expect(reported[1]).toEqual(expect.objectContaining({code: 'widget.MOUNT_FAILED'}))
+    unsayableSurface.unmount()
+    window.dispatchEvent(new Event('beforeunload', {cancelable: true}))
+    await expect
+      .poll(() => listenerMap.size, {
+        message:
+          'windows whose focus tracking zag has set up, once a mount that failed before it could report itself has been unmounted and a reader has started a navigation and stayed: one of them is a claim of ours that no unmount can take back',
+      })
+      .toBe(0)
   })
 })
 
@@ -396,7 +427,7 @@ describe('the host page mounts and unmounts the widget again and again', () => {
   const FORM_LISTENERS = /^form-devtools:/
 
   type Reading = {nodes: number; listeners: number; heapKB: number}
-  type Growth = {grown: Reading; kept: number}
+  type Growth = {grown: Reading; kept: number; keptNodes: number}
 
   const test = baseTest.extend<{element: HTMLElement; engine: FakeEngine}>({
     element: async ({task: _task}, use) => {
@@ -446,13 +477,29 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     }
     const stillHeld = () => roots.flatMap((root, cycle) => (root.deref() ? [cycle] : []))
 
+    const nodesUnder = (node: Node): number => {
+      const shadow = node instanceof Element ? node.shadowRoot : null
+      let nodes = shadow ? 1 + nodesUnder(shadow) : 1
+      for (const child of node.childNodes) nodes += nodesUnder(child)
+      return nodes
+    }
+    const nodesStillUnder = (cycle: number): number => {
+      const root = roots[cycle]?.deref()
+      return root ? nodesUnder(root.host) : 0
+    }
+
     const growth = async (cycle: () => Promise<void>): Promise<Growth> => {
       for (let warm = 0; warm < WARMUP_CYCLES; warm += 1) await cycle()
       const start = await read()
-      const heldAtStart = stillHeld().length
+      const heldAtStart = new Set(stillHeld())
       for (let measured = 0; measured < MEASURED_CYCLES; measured += 1) await cycle()
       const end = await read()
-      return {grown: overAll(start, end), kept: Math.max(0, stillHeld().length - heldAtStart)}
+      const kept = stillHeld().filter((held) => !heldAtStart.has(held))
+      return {
+        grown: overAll(start, end),
+        kept: kept.length,
+        keptNodes: kept.reduce((nodes, held) => nodes + nodesStillUnder(held), 0),
+      }
     }
 
     const mount = (): MountedConciv =>
@@ -493,18 +540,29 @@ describe('the host page mounts and unmounts the widget again and again', () => {
       await shown(COMPOSER)
       inWidget(COMPOSER)?.focus()
       await userEvent.keyboard(DIRTYING_KEYSTROKE)
+      watchRoot()
       mounted.unmount()
+    }
+
+    const whatTheKeptWidgetsStillHold = (measured: Growth, oneWidget: Reading): Reading => {
+      const share = Math.min(1, measured.keptNodes / oneWidget.nodes)
+      return {
+        nodes: measured.keptNodes,
+        listeners: oneWidget.listeners * share,
+        heapKB: oneWidget.heapKB * share,
+      }
     }
 
     const noWorse = (batch: string, measured: Growth, floor: Growth, oneWidget: Reading) => {
       const {grown, kept} = measured
       const floored = floor.grown
+      const residue = whatTheKeptWidgetsStillHold(measured, oneWidget)
       const allowed = {
-        nodes: floored.nodes + kept * oneWidget.nodes + A_CYCLE_MAY_LEAVE.nodes * MEASURED_CYCLES,
-        listeners: floored.listeners + kept * oneWidget.listeners + A_CYCLE_MAY_LEAVE.listeners * MEASURED_CYCLES,
-        heapKB: floored.heapKB + kept * oneWidget.heapKB + A_CYCLE_MAY_LEAVE.heapKB * MEASURED_CYCLES,
+        nodes: floored.nodes + residue.nodes + A_CYCLE_MAY_LEAVE.nodes * MEASURED_CYCLES,
+        listeners: floored.listeners + residue.listeners + A_CYCLE_MAY_LEAVE.listeners * MEASURED_CYCLES,
+        heapKB: floored.heapKB + residue.heapKB + A_CYCLE_MAY_LEAVE.heapKB * MEASURED_CYCLES,
       }
-      const seen = `${batch}: ${JSON.stringify(grown)} over ${MEASURED_CYCLES} cycles, against a floor of ${JSON.stringify(floored)} and ${kept} widget(s) the page took hold of during the batch`
+      const seen = `${batch}: ${JSON.stringify(grown)} over ${MEASURED_CYCLES} cycles, against a floor of ${JSON.stringify(floored)} and ${JSON.stringify(residue)} for the ${kept} widget(s), ${measured.keptNodes} node(s) between them, the page took hold of during the batch`
       expect(grown.nodes, `nodes: ${seen}`).toBeLessThanOrEqual(allowed.nodes)
       expect(grown.listeners, `listeners: ${seen}`).toBeLessThanOrEqual(allowed.listeners)
       expect(grown.heapKB, `heap KB: ${seen}`).toBeLessThanOrEqual(allowed.heapKB)
@@ -549,7 +607,7 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     journey.noWorse('a mount that opens the panel', opened, floor, ONE_PANEL_BEHIND)
   })
 
-  test('once a page has mounted enough widgets to stop warming up, a cycle that opens the panel and takes a draft leaves it no more per cycle than the same page with no widget in it, the draft typed the moment before the host unmounted is back in its composer on the next mount, and a reader who has left the settings screen leaves no form listener on the window', async ({
+  test('once a page has mounted enough widgets to stop warming up, a cycle that opens the panel and takes a draft leaves it no more per cycle than the same page with no widget in it and leaves the page holding the shadow roots of no more of those widgets than it may, the draft typed the moment before the host unmounted is back in its composer on the next mount, and a reader who has left the settings screen leaves no form listener on the window', async ({
     element,
     engine,
   }) => {
@@ -559,6 +617,12 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     const drafted = await journey.growth(journey.draftCycle)
 
     journey.noWorse('a mount that opens the panel and takes a draft', drafted, floor, ONE_PANEL_BEHIND)
+
+    const held = journey.stillHeld()
+    expect(
+      held.length,
+      `widgets whose shadow root a page still holds after it has taken a draft in each of them: of ${journey.roots.length} mounted, the page still holds ${JSON.stringify(held)}`,
+    ).toBeLessThanOrEqual(WIDGETS_A_PAGE_MAY_KEEP)
 
     const scope = page.elementLocator(element)
     const composer = scope.getByRole('textbox', {name: COMPOSER})
