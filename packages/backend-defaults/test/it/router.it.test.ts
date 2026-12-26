@@ -602,7 +602,7 @@ describe.concurrent('outside agent CLIs', () => {
     })
     await expect(rpc.meta.connectHub({harness: 'claude'})).resolves.toMatchObject({
       ok: true,
-      note: expect.stringContaining('starts conciv through npx'),
+      note: 'Claude is configured to start conciv through npx because npm was not found on PATH.',
     })
     expect((await listings.next()).value).toMatchObject({
       installs: [],
