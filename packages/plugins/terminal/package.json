@@ -34,9 +34,7 @@
     "@conciv/ui-kit-chat": "workspace:*",
     "@conciv/ui-kit-terminal": "workspace:^",
     "@orpc/client": "catalog:",
-    "@orpc/effect": "catalog:",
     "@solid-primitives/event-listener": "catalog:",
-    "effect": "catalog:",
     "evlog": "catalog:",
     "lucide-solid": "catalog:",
     "zod": "catalog:"
@@ -69,6 +67,6 @@
   },
   "conciv": {
     "builtin": true,
-    "testBudget": 5
+    "testBudget": 6
   }
 }

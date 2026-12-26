@@ -286,3 +286,113 @@ describe('the terminal', () => {
     expect(screen.queryByRole('list', {name: 'Notes'})).not.toBeInTheDocument()
   })
 })
+
+describe('a disposed terminal', () => {
+  type Disposed = {
+    readonly outputAborted: Promise<void>
+    readonly removeAborted: Promise<void>
+    readonly calls: () => number
+  }
+
+  const it = test.extend<{disposed: Disposed}>({
+    disposed: async ({task: _task}, use) => {
+      const outputAborted = Promise.withResolvers<void>()
+      const removeAborted = Promise.withResolvers<void>()
+      const models: ChatModels = {
+        models: [{id: 'opus', name: 'Opus 5.5'}],
+        defaultModel: 'opus',
+        modelsFailed: false,
+        harness: {id: 'claude', name: 'Claude Code', imageInput: false, persistentPty: true},
+        login: {loggedIn: true},
+      }
+      let calls = 0
+      const engine = useFakeEngine(
+        createFakeEngine({
+          harnesses: [models],
+          handlers: {
+            experimental: {
+              persistentPty: {
+                create: ({sessionId, size}) => {
+                  calls += 1
+                  return {
+                    id: 'pty_0123456789ABCDEFGHJKMNPQRS',
+                    sessionId,
+                    size: size ?? {cols: 80, rows: 24},
+                    busy: false,
+                  }
+                },
+                output: async function* (_input, call) {
+                  calls += 1
+                  yield {type: 'meta', cursor: 0}
+                  const signal = call.signal
+                  if (signal === undefined) throw new Error('the pty output call carried no signal')
+                  await new Promise<void>((resolve) => {
+                    signal.addEventListener(
+                      'abort',
+                      () => {
+                        outputAborted.resolve()
+                        resolve()
+                      },
+                      {once: true},
+                    )
+                  })
+                },
+                resize: () => {
+                  calls += 1
+                  return {ok: true}
+                },
+                write: () => {
+                  calls += 1
+                  return {ok: true}
+                },
+                remove: async (_input, call) => {
+                  calls += 1
+                  const signal = call.signal
+                  if (signal === undefined) throw new Error('the pty removal call carried no signal')
+                  await new Promise<void>((resolve) => {
+                    signal.addEventListener(
+                      'abort',
+                      () => {
+                        removeAborted.resolve()
+                        resolve()
+                      },
+                      {once: true},
+                    )
+                  })
+                  return {ok: true}
+                },
+              },
+            },
+          },
+        }),
+      )
+      await renderTestApp({engine, plugins: [{id: 'terminal', plugin: terminal, builtin: true}]})
+      await use({
+        outputAborted: outputAborted.promise,
+        removeAborted: removeAborted.promise,
+        calls: () => calls,
+      })
+      cleanup()
+    },
+  })
+
+  it('a widget that goes away while a restart waits on the engine aborts both that removal and the pty output, and asks the engine for nothing more', async ({
+    disposed,
+  }) => {
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('tab', {name: 'Terminal'}))
+    expect(await screen.findByRole('textbox', {name: 'Terminal input'})).toBeVisible()
+    const newTerminal = screen.getByRole('button', {name: 'New terminal'})
+    await user.click(newTerminal)
+    await expect.element(newTerminal).toBeDisabled()
+
+    const asked = disposed.calls()
+    cleanup()
+    await disposed.outputAborted
+    await disposed.removeAborted
+
+    expect(screen.queryByRole('textbox', {name: 'Terminal input'})).not.toBeInTheDocument()
+    expect(disposed.calls()).toBe(asked)
+  })
+})

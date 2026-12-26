@@ -1,103 +1,131 @@
-import {Duration, Effect, FiberHandle, Schedule, Semaphore, Stream, SubscriptionRef} from 'effect'
+import {createSignal, onCleanup, untrack, type Accessor} from 'solid-js'
 import {ORPCError} from '@orpc/client'
-import {catchORPCErrorCode, createEffectClient} from '@orpc/effect'
-import type {MountedSession} from '@conciv/frontend-plugin-api'
+import type {BaseContext, MountedSession} from '@conciv/frontend-plugin-api'
 import {initialTerminalRun, transitionTerminal} from './terminal-machine.js'
 import type {LiveTerminal, TerminalEffect, TerminalEvent, TerminalRun} from './terminal-machine.js'
-import {Log} from '@conciv/frontend-plugin-api'
 
 const BUSY_REFUSAL = 'The CLI is busy. Wait for it to finish, then try again.'
 const RESTART_FAILED = 'Couldn’t restart the terminal.'
 
-const FOLLOW_RETRY = Schedule.min([Schedule.exponential(Duration.millis(500)), Schedule.spaced(Duration.seconds(30))])
+const FOLLOW_FIRST_WAIT_MS = 500
+const FOLLOW_LONGEST_WAIT_MS = 30_000
 
 type EventClient = MountedSession['server']['client']
 
 type TerminalDriverInput = {
   readonly toast: (message: string) => void
   readonly savePrefs: (sessionId: string, model: string) => void
+  readonly log: BaseContext['log']
 }
 
-type TerminalDriver = {
-  readonly state: SubscriptionRef.SubscriptionRef<TerminalRun>
-  readonly dispatch: (event: TerminalEvent) => Effect.Effect<void>
-}
-
-function caught(cause: unknown) {
-  return cause
+export type TerminalDriver = {
+  readonly state: Accessor<TerminalRun>
+  readonly dispatch: (event: TerminalEvent) => void
 }
 
 function restartMessage(cause: unknown): string {
   return cause instanceof ORPCError && cause.code === 'BUSY' ? BUSY_REFUSAL : RESTART_FAILED
 }
 
-function removePty(session: MountedSession, live: LiveTerminal | null): Effect.Effect<void, unknown> {
-  if (!live) return Effect.void
-  return createEffectClient(session.server.client.experimental.persistentPty)
-    .remove({ptyId: live.ptyId})
-    .pipe(
-      Effect.asVoid,
-      catchORPCErrorCode('PTY_NOT_FOUND', () => Effect.void),
-    )
+function ptyGone(cause: unknown): boolean {
+  return cause instanceof ORPCError && cause.code === 'PTY_NOT_FOUND'
 }
 
-export const runTerminal = Effect.fn('terminal.run')(function* (input: TerminalDriverInput) {
-  const state = yield* SubscriptionRef.make(initialTerminalRun)
-  const removal = yield* FiberHandle.make()
-  const transitions = yield* Semaphore.make(1)
+export function runTerminal(input: TerminalDriverInput): TerminalDriver {
+  const [state, setState] = createSignal(initialTerminalRun)
+  let removal: AbortController | undefined
+  let disposed = false
 
-  const restart = (session: MountedSession, live: LiveTerminal | null) =>
-    removePty(session, live).pipe(
-      Effect.matchEffect({
-        onFailure: (cause) =>
-          Log.error('[terminal] removing the session terminal failed', {cause}).pipe(
-            Effect.andThen(dispatch({type: 'restart.failed', message: restartMessage(cause)})),
-          ),
-        onSuccess: () => dispatch({type: 'restart.done'}),
-      }),
-    )
+  const dispatch = (event: TerminalEvent): void => {
+    if (disposed) return
 
-  const perform = (effect: TerminalEffect): Effect.Effect<unknown> => {
-    if (effect.type === 'remove-pty') return FiberHandle.run(removal, restart(effect.session, effect.live))
-    if (effect.type === 'toast') return Effect.sync(() => input.toast(effect.message))
-    return Effect.sync(() => input.savePrefs(effect.sessionId, effect.model))
+    const previous = untrack(state)
+    const next = transitionTerminal(previous, event)
+
+    if (next.state !== previous) setState(next.state)
+    for (const effect of next.effects) run(effect)
   }
 
-  const dispatch: (event: TerminalEvent) => Effect.Effect<void> = Effect.fn('terminal.dispatch')(function* (event) {
-    yield* transitions.withPermits(1)(
-      SubscriptionRef.modify(state, (current) => {
-        const next = transitionTerminal(current, event)
-        return [next.effects, next.state]
-      }).pipe(Effect.flatMap((effects) => Effect.forEach(effects, perform, {discard: true}))),
+  const removePty = (session: MountedSession, live: LiveTerminal): void => {
+    removal?.abort()
+    const controller = new AbortController()
+    removal = controller
+    void session.server.client.experimental.persistentPty.remove({ptyId: live.ptyId}, {signal: controller.signal}).then(
+      () => {
+        if (!controller.signal.aborted) dispatch({type: 'restart.done'})
+      },
+      (cause: unknown) => {
+        if (controller.signal.aborted) return
+        if (ptyGone(cause)) {
+          dispatch({type: 'restart.done'})
+          return
+        }
+        input.log.error({message: 'removing the session terminal failed', action: 'terminal', error: cause})
+        dispatch({type: 'restart.failed', message: restartMessage(cause)})
+      },
     )
+  }
+
+  const run = (effect: TerminalEffect): void => {
+    if (effect.type === 'remove-pty') {
+      if (effect.live) removePty(effect.session, effect.live)
+      else dispatch({type: 'restart.done'})
+
+      return
+    }
+
+    if (effect.type === 'toast') return input.toast(effect.message)
+    input.savePrefs(effect.sessionId, effect.model)
+  }
+
+  onCleanup(() => {
+    disposed = true
+    removal?.abort()
   })
 
-  const driver: TerminalDriver = {state, dispatch}
-  return driver
-})
+  return {state, dispatch}
+}
 
-export function followDeletedSessions(client: EventClient, forget: (sessionId: string) => void): Effect.Effect<void> {
-  const events = Stream.unwrap(
-    Effect.acquireRelease(
-      Effect.sync(() => new AbortController()),
-      (controller) => Effect.sync(() => controller.abort()),
-    ).pipe(
-      Effect.map((controller) =>
-        Stream.fromAsyncIterable(
-          client.event.subscribe({types: ['session.deleted'], signal: controller.signal}),
-          caught,
-        ),
-      ),
-    ),
-  )
-  return events.pipe(
-    Stream.tapError((cause) => Log.warn('[terminal] following deleted sessions failed', {cause})),
-    Stream.retry(FOLLOW_RETRY),
-    Stream.runForEach((event) =>
-      Effect.sync(() => {
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise<void>((resolve) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const done = (): void => {
+      if (timer !== undefined) clearTimeout(timer)
+      signal.removeEventListener('abort', done)
+      resolve()
+    }
+
+    timer = setTimeout(done, ms)
+    signal.addEventListener('abort', done, {once: true})
+  })
+}
+
+export async function followDeletedSessions(
+  client: EventClient,
+  forget: (sessionId: string) => void,
+  log: BaseContext['log'],
+  signal: AbortSignal,
+): Promise<void> {
+  let nextWait = FOLLOW_FIRST_WAIT_MS
+
+  while (!signal.aborted) {
+    let delivered = false
+    try {
+      for await (const event of client.event.subscribe({types: ['session.deleted'], signal})) {
+        delivered = true
         if (event.type === 'session.deleted') forget(event.data.sessionID)
-      }),
-    ),
-    Effect.ignore,
-  )
+      }
+      if (!signal.aborted)
+        log.warn({message: 'the deleted-session stream ended, deletions are no longer followed', action: 'terminal'})
+
+      return
+    } catch (cause) {
+      if (signal.aborted) return
+      log.warn({message: 'following deleted sessions failed', action: 'terminal', error: cause})
+    }
+
+    if (delivered) nextWait = FOLLOW_FIRST_WAIT_MS
+    await wait(nextWait, signal)
+    nextWait = Math.min(nextWait * 2, FOLLOW_LONGEST_WAIT_MS)
+  }
 }
