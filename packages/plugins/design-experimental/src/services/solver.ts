@@ -16,6 +16,8 @@ export type RefusalPrice = (node: Ref) => number
 
 export type Inverts = (pair: {readonly left: string; readonly right: string}) => string | null
 
+export type Absorbs = (node: Ref) => Ref | null
+
 export type Refusal = {
   readonly node: Ref
   readonly tried: readonly Ballot[]

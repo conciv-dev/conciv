@@ -1,6 +1,6 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
-import type {Ballot, Edge} from '../model/edge.js'
+import {COVER_JOINED, type Ballot, type Edge} from '../model/edge.js'
 import type {Mapping, Standing} from '../model/mapping.js'
 import type {AnyNode, Tolerances} from '../model/nodes.js'
 import type {Matcher} from '../model/pairing.js'
@@ -8,7 +8,7 @@ import type {Ref} from '../model/ref.js'
 import type {Seed} from '../model/seed.js'
 import type {Candidacy} from '../services/candidates.js'
 import type {Scorer, Settled} from '../services/scorer.js'
-import type {CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
+import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {carriableCosts, countUncarried, readCarriable, unbuiltLeftovers, type CoverInput} from './cover.js'
 import {NOTHING_SETTLED, readInverts, readLineage, readSettled} from './settled.js'
 import {address, readPlaced, type Sided} from './sides.js'
@@ -79,6 +79,19 @@ const refusedPair = (edge: Edge): Refusal => ({
   tried: castBallots(edge.reason).map((ballot) => ({...ballot, chosen: false})),
   unseparated: null,
 })
+
+const readAbsorbs = (input: {
+  readonly dropped: ReadonlySet<string>
+  readonly parents: ReadonlyMap<string, string>
+  readonly edges: readonly Edge[]
+}): Absorbs => {
+  const partnered = new Map(input.edges.map((edge) => [edge.left.key, edge.right]))
+  return (node) => {
+    if (!input.dropped.has(node.key)) return null
+    const parent = input.parents.get(node.key)
+    return parent === undefined ? null : (partnered.get(parent) ?? null)
+  }
+}
 
 type Unjoined = {
   readonly node: string
@@ -290,7 +303,18 @@ export const measuredPairing: Matcher = (input) =>
         examples: uncarried.examples,
       })
     const carried = carriableCosts({costs, carriable})
-    const stage = (solved: Pairings): CoverInput => ({solved, costs: carried, refuse, carriable: carriableWith})
+    const absorbs = readAbsorbs({
+      dropped: new Set(inverted.map((one) => one.edge.left.key)),
+      parents: lineage.left.parents,
+      edges: assigned.edges,
+    })
+    const stage = (solved: Pairings): CoverInput => ({
+      solved,
+      costs: carried,
+      refuse,
+      carriable: carriableWith,
+      absorbs,
+    })
     const joined = input.pairing.covers.reduce((solved, cover) => cover(stage(solved)), offered)
     const covered: Pairings = {
       edges: joined.edges,
@@ -303,6 +327,9 @@ export const measuredPairing: Matcher = (input) =>
         covered: covered.edges.length,
         refusedBefore: assigned.refused.length,
         refusedAfter: covered.refused.length,
+        invertedAbsorbed: covered.edges.filter(
+          (edge) => edge.cover?.level === COVER_JOINED && invertedAt.has(address(edge.left)),
+        ).length,
       })
     if (covered.refused.length > NOTHING_UNJOINED) {
       const unjoined = readUnjoined({
