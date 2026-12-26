@@ -16,17 +16,20 @@ import {cn} from './utils/cn.js'
 
 const AGENT = {actions: ['expand', 'collapse', 'select', 'deselect'], closed: true} as const
 
-const ROW_HEIGHT = 20
+const ESTIMATED_ROW_HEIGHT = 24
 const OVERSCAN = 10
 
-const TREE = 'flex flex-col svg:shrink-0'
-const BRANCH = 'h-full'
-const ROW =
-  'flex items-center gap-1 box-border h-full leading-4 py-0.5 pe-1 ps-[calc((var(--depth)-1)*.75rem)] hover:bg-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:-outline-offset-2'
+const INDENT_GUIDES =
+  '[background-image:repeating-linear-gradient(to_right,var(--chat-border)_0_1px,transparent_1px_var(--optical-inset))] [background-size:calc((var(--depth)-1)*var(--optical-inset))_100%] [background-repeat:no-repeat] [background-position:var(--optical-px)_0] rtl:[background-position:right_var(--optical-px)_top_0]'
+const ROW_STATES =
+  'trans-bg motion-reduce:transition-none hover:bg-hover data-selected:bg-primary-soft data-selected:color-base data-selected:hover:bg-primary-soft active:bg-active data-selected:active:bg-active focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:-outline-offset-2'
+
+const TREE = 'flex flex-col optical-inset-4 svg:shrink-0'
+const ROW = `flex items-center box-border pad-optical-1.5 data-[depth]:ps-[calc(var(--optical-px)+(var(--depth)-1)*var(--optical-inset))] ${INDENT_GUIDES} ${ROW_STATES}`
 const BRANCH_CONTROL = `${ROW} cursor-pointer`
-const TEXT = 'flex-1 min-w-0 truncate text-cap-box'
+const TEXT = 'flex-1 min-w-0 truncate min-h-[1lh]'
 const INDICATOR =
-  'inline-flex items-center justify-center shrink-0 [transition:rotate_150ms_var(--ease-out)] data-open:rotate-90'
+  'inline-flex items-center justify-center shrink-0 transition-transform duration-150 ease-out motion-reduce:transition-none data-open:rotate-90'
 
 const NativeItem = nativeFocusPart(Ark.Item, 'div')
 const NativeBranchControl = nativeFocusPart(Ark.BranchControl, 'div')
@@ -38,7 +41,7 @@ function Tree(props: ComponentProps<typeof Ark.Tree>) {
 
 function Branch(props: ComponentProps<typeof Ark.Branch>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Branch {...rest} class={cn(BRANCH, local.class)} />
+  return <Ark.Branch {...rest} class={local.class} />
 }
 
 function BranchControl(props: ComponentProps<typeof NativeBranchControl>) {
@@ -95,6 +98,7 @@ export {createTreeCollection} from '@ark-ui/solid/tree-view'
 export type VirtualTreeRow = {
   readonly index: number
   readonly style: JSX.CSSProperties
+  readonly measure: (element: HTMLElement) => void
 }
 
 export type VirtualTreeRows = {
@@ -114,7 +118,8 @@ export function createVirtualTreeRows(
       return count()
     },
     getScrollElement: () => scroller ?? null,
-    estimateSize: () => rowSize() ?? ROW_HEIGHT,
+    estimateSize: () => rowSize() ?? ESTIMATED_ROW_HEIGHT,
+    measureElement: (element: Element) => element.getBoundingClientRect().height,
     overscan: OVERSCAN,
   })
   const rows = createMemo<readonly VirtualTreeRow[]>(() =>
@@ -125,8 +130,11 @@ export function createVirtualTreeRows(
         'inset-block-start': '0',
         'inset-inline-start': '0',
         'inline-size': '100%',
-        'block-size': `${row.size}px`,
         transform: `translateY(${row.start}px)`,
+      },
+      measure: (element: HTMLElement) => {
+        element.dataset.index = String(row.index)
+        virtualizer.measureElement(element)
       },
     })),
   )

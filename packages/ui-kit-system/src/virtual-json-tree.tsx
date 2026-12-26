@@ -118,7 +118,7 @@ export function VirtualJsonTree(props: VirtualJsonTreeProps): JSX.Element {
                     equals: (previous, next) => previous.join() === next.join(),
                   })
                   return (
-                    <div role="presentation" style={row.style}>
+                    <div role="presentation" ref={row.measure} style={row.style}>
                       <TreeView.NodeProvider node={node()} indexPath={indexPath()}>
                         <JsonRow node={node()} arrow={local.arrow} options={options()} />
                       </TreeView.NodeProvider>

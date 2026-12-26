@@ -1,7 +1,12 @@
 import {For, Show, createMemo, type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {Dynamic} from 'solid-js/web'
 import ChevronRight from 'lucide-solid/icons/chevron-right'
+import Frame from 'lucide-solid/icons/frame'
+import Group from 'lucide-solid/icons/group'
+import ImageIcon from 'lucide-solid/icons/image'
+import Type from 'lucide-solid/icons/type'
 import {TreeView, createTreeCollection, createVirtualTreeRows, useTreeView} from './tree-view.js'
 
 type Layer = {
@@ -17,8 +22,9 @@ const meta: Meta = {
 export default meta
 type Story = StoryObj
 
-const SHELL = 'max-h-56 w-sm bg-sunken border border-base rounded-sm overflow-auto p-1.5 text-xs color-muted'
+const SHELL = 'max-h-56 w-sm bg-sunken border border-base rounded-sm overflow-auto p-1.5 text-xs color-base'
 const KIND = 'shrink-0 color-faint'
+const KIND_ICON = {frame: Frame, group: Group, image: ImageIcon, text: Type}
 const LEAF_KINDS = ['text', 'image', 'group'] as const
 
 function leaves(parent: string, label: string, count: number): Layer[] {
@@ -50,12 +56,15 @@ function scene(): Layer[] {
   })
 }
 
-function LayerRow(props: {layer: Layer}): JSX.Element {
+function KindIcon(props: {layer: Layer}): JSX.Element {
   return (
-    <span class="flex gap-1 min-w-0 items-center">
-      <span class={KIND}>{props.layer.kind}</span>
-      <span class="truncate">{props.layer.label}</span>
-    </span>
+    <Dynamic
+      component={KIND_ICON[props.layer.kind]}
+      class={KIND}
+      role="img"
+      aria-label={props.layer.kind}
+      stroke-width={1.5}
+    />
   )
 }
 
@@ -82,7 +91,7 @@ function Layers(): JSX.Element {
             {(item) => (
               <Show when={visibleNodes()[item.index]}>
                 {(visible) => (
-                  <div role="presentation" style={item.style}>
+                  <div role="presentation" ref={item.measure} style={item.style}>
                     <TreeView.NodeProvider node={visible().node} indexPath={visible().indexPath}>
                       <TreeView.NodeContext>
                         {(state) => (
@@ -90,9 +99,8 @@ function Layers(): JSX.Element {
                             when={state().isBranch}
                             fallback={
                               <TreeView.Item>
-                                <TreeView.ItemText>
-                                  <LayerRow layer={visible().node} />
-                                </TreeView.ItemText>
+                                <KindIcon layer={visible().node} />
+                                <TreeView.ItemText>{visible().node.label}</TreeView.ItemText>
                               </TreeView.Item>
                             }
                           >
@@ -101,9 +109,8 @@ function Layers(): JSX.Element {
                                 <TreeView.BranchIndicator>
                                   <ChevronRight aria-hidden="true" />
                                 </TreeView.BranchIndicator>
-                                <TreeView.BranchText>
-                                  <LayerRow layer={visible().node} />
-                                </TreeView.BranchText>
+                                <KindIcon layer={visible().node} />
+                                <TreeView.BranchText>{visible().node.label}</TreeView.BranchText>
                               </TreeView.BranchControl>
                             </TreeView.Branch>
                           </Show>

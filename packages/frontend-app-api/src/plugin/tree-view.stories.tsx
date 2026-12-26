@@ -6,7 +6,7 @@ import {ui} from './ui'
 
 type Layer = {readonly id: string; readonly label: string; readonly kind: string}
 
-const SHELL = 'max-h-56 w-sm bg-sunken border border-base rounded-sm p-1.5 text-xs color-muted'
+const SHELL = 'max-h-56 w-sm bg-sunken border border-base rounded-sm p-1.5 text-xs color-base'
 
 const LEAF_KINDS = ['text', 'image', 'group'] as const
 

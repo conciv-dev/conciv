@@ -694,7 +694,7 @@ function PluginTreeView<Row>(props: InternalTreeViewProps<Row>): JSX.Element {
                   const line = createMemo(() => readLine(collection(), visible().node), undefined, {equals: sameLine})
 
                   return (
-                    <div role="presentation" style={item.style}>
+                    <div role="presentation" ref={item.measure} style={item.style}>
                       <TreeView.NodeProvider node={visible().node} indexPath={visible().indexPath}>
                         <Show when={line()}>
                           {(found) => (
