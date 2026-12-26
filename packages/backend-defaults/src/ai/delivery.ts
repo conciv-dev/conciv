@@ -8,16 +8,16 @@ import {
 } from '@tanstack/ai'
 
 import {withEventMeta} from '@orpc/server'
-import {isRunPhaseTerminal, runLifecycleEvent, type ChatEvent, type RunPhase} from '@conciv/types/chat-event-types'
+import {isRunPhaseTerminal, runLifecycleEvent, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage, ModelMessage} from '@conciv/types/chat-message-types'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import {z} from 'zod'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {Log} from '@internal/log'
 import {EvlogLogger, inUnit, LogSettings, unit} from '@internal/log/server'
-import {Effect, Scope, RcMap, Semaphore} from 'effect'
+import {Effect, Exit, Scope, RcMap, Semaphore} from 'effect'
 import {catalogError, causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
-import type {EvlogError} from 'evlog'
+import {EvlogError} from 'evlog'
 
 export type Turn =
   | {threadId: string; runId: string; kind: 'chat'; delivered: readonly string[]; browserTabId: BrowserTabId | null}
@@ -45,7 +45,7 @@ type DeliveryDeps = {
     controller: AbortController,
     lifetime: Scope.Scope,
     root: boolean,
-  ) => {events: AsyncIterable<ChatEvent>; release: () => void}
+  ) => {events: AsyncIterable<ChatEvent>; result: Effect.Effect<void, unknown>; release: () => void}
   scope: Scope.Scope
   logSettings: LogSettings.Interface
   seenRun: (runId: string) => Effect.Effect<boolean, EvlogError>
@@ -63,28 +63,11 @@ export function readFinishReason(event: RunFinishedEvent): RunFinishedEvent['fin
   return event.finishReason ?? event.metadata?.tanstack?.finishReason
 }
 
-export function readTerminalPhase(chunk: ChatEvent): RunPhase | null {
-  if (chunk.type === EventType.RUN_ERROR) return 'failed'
-  if (chunk.type !== EventType.RUN_FINISHED) return null
-  return readFinishReason(chunk) === 'tool_calls' ? null : 'completed'
-}
-
 export function endsTheRun(chunk: ChatEvent): boolean {
-  if (readTerminalPhase(chunk) !== null) return true
+  if (chunk.type === EventType.RUN_ERROR) return true
+  if (chunk.type === EventType.RUN_FINISHED) return readFinishReason(chunk) !== 'tool_calls'
   const lifecycle = runLifecycleEvent.parse(chunk)
   return lifecycle !== null && isRunPhaseTerminal(lifecycle.phase)
-}
-
-async function* finishLast(stream: AsyncIterable<ChatEvent>): AsyncGenerator<ChatEvent> {
-  const held: ChatEvent[] = []
-  try {
-    for await (const chunk of stream) {
-      if (endsTheRun(chunk)) held.push(chunk)
-      else yield chunk
-    }
-  } finally {
-    yield* held
-  }
 }
 
 export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
@@ -113,22 +96,31 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
         },
         catch: failed,
       }),
-      (entry, exit) =>
-        Effect.sync(() => {
-          if (exit._tag === 'Failure') controller.abort()
-          entry.release()
-        }),
+      (entry) => Effect.sync(entry.release),
     )
-    yield* Effect.tryPromise({
-      try: () =>
-        inUnit(logger, () =>
-          toServerSentEventsResponse(finishLast(active.events), {
-            durability: {adapter: active.durability, batch: LIVE_BATCH},
-            debug,
-          }).text(),
-        ),
-      catch: failed,
+    const response = inUnit(logger, () =>
+      toServerSentEventsResponse(active.events, {
+        durability: {adapter: active.durability, batch: LIVE_BATCH},
+        debug,
+      }).text(),
+    )
+    const drain = Effect.tryPromise({try: () => response, catch: failed})
+    yield* Effect.addFinalizer((exit) => {
+      if (!Exit.hasInterrupts(exit)) return Effect.void
+      controller.abort()
+      return drain.pipe(
+        Effect.asVoid,
+        Effect.catch((cause) => Log.error('Draining the chat response failed', {runId: turn.runId, cause})),
+      )
     })
+    yield* drain
+    yield* active.result.pipe(
+      Effect.mapError((cause) =>
+        cause instanceof Error && 'code' in cause && typeof cause.code === 'string' && !EvlogError.isEvlogError(cause)
+          ? new EvlogError({message: cause.message, code: cause.code, cause})
+          : failed(cause),
+      ),
+    )
   }, Effect.scoped)
   const drive = (turn: Turn, messages: Array<ChatMessage | ModelMessage>, root = false) =>
     driveTurn(turn, messages, root).pipe(
@@ -164,6 +156,11 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
           yield* lock.withPermit(
             Effect.gen(function* () {
               if (yield* seenRun(parsed.runId)) return
+              const replay = yield* Effect.tryPromise({
+                try: () => memoryStream({runId: parsed.runId}).snapshot(),
+                catch: failed,
+              })
+              if (replay.length > 0) return
               yield* Effect.try({try: () => IdentifiedMessagesSchema.parse(parsed.messages), catch: failed})
               yield* drive(
                 {
