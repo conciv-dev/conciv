@@ -675,6 +675,67 @@ growing object shape** past the fill. The earlier reading of "+8.3 a visit, flat
 measured entirely inside the fill phase: the right test — growth that scales with N — was applied one block
 too early.
 
+## A real engine
+
+Every measurement before this one used the fake engine, an in-memory link that cannot leak a socket, a
+subscription or a server-side row. The seam that fixed that: `test` from `@conciv/backend-test-utils` in
+`packages/app/test/e2e`, with the widget mounted the way a host page mounts it — `mountConciv` given
+`apiBase` and `engineToken` from a real `createEngine()`, so a real engine in node is reached from the
+browser over a real WebSocket. `renderTestApp` cannot carry this (no `mountConciv`, no Shadow DOM, no tab
+claim, a memory draft store), and the root `e2e/` host apps give no heap access.
+
+**Warm, the two engines read the same.** Six batches of eight cycles in one page, three collections 150 ms
+apart before every reading, a `WeakRef` per cycle: a real open-and-unmount cycle is 0 nodes, 0 listeners and
+88 KB; the fake one in the same page and run is 0 / 0 / 85 KB. The roots alive at the end are the first cycle
+of each new shape (`[8, 16, 24]` of 36 mounted) — the one-time cost this spec documents — and index 0 is
+free, so the focus claim holds over a real connection.
+
+- **Sockets: one opened and one closed per cycle, exactly.** Every real batch of eight is eight created and
+  eight closed, including cycles unmounted mid-stream. None survives a cycle at any depth.
+- **Timers: nothing survives.** A census of every `setTimeout` of 400 ms or more and every `setInterval`, by
+  delay and stack, reads zero alive at every reading in every batch — no reconnect, no heartbeat, no
+  collection timer. (The patch is installed after module import, so a module that captured `setTimeout` at
+  import time would be invisible; none of the client's call sites does.)
+- **Mount latency is flat**: 150 ms median from `mountConciv` to a usable composer over 42 real cycles,
+  unchanged while the engine's session table grew from 1 to 15 rows.
+
+### What only the real engine could show
+
+**A settled turn leaves panels alive.** A cycle that types, sends, waits for the answer and unmounts holds
+1 to 3 of 8 panels per real batch; the identical cycle on the fake engine holds 0 of 8, in the same page and
+run. It needs the turn both sent and settled: a cycle unmounted mid-stream holds nothing in both arms, and a
+typed-but-unsent draft releases within 5 s. Not the socket (created equals closed), not the collection timer
+(census empty), not duration (a 1 s settle before unmounting reads the same), and not bounded by 25 s. The
+retainer is **not yet named** — deliberately, rather than handing over a shortest-path walk this spec has
+twice called an artefact. A lane owns it.
+
+**The engine accumulates one session per sent cycle.** `sessions.list` grows 1 → 7 → 13 → 19 → 25 over four
+real batches of six; cycles that only open the panel add none, and nothing reclaims them. This is the
+server-side half of "every mount opens a new session": the row appears the moment the reader sends. Not page
+memory — unbounded engine state for a page that loops demos. **The fake engine does not grow**, which makes
+this the first place in this investigation where it was not a fair stand-in.
+
+`tabs.list` stays 0 throughout: a tab row is held by its socket and leaves when the socket closes. Each cycle
+logs one `POST /tabs.state 500 Peer was closed`, the claim racing its own unmount — noisy, nothing left
+behind.
+
+### A user-visible defect found on the way
+
+**About one mount in thirty never gets an editable composer.** `ui-kit-tap/src/host-in-page.ts` waited on a
+`MutationObserver` pointed at `document`, which never sees an insertion into a shadow tree, so a host that
+becomes connected by being inserted into the widget's shadow root never started its editor — the panel
+renders fully and nothing in it is editable. Proven with no engine involved: a field rendered into a
+detached container and appended into a shadow root stays unstarted, and one irrelevant document mutation
+starts it at once. The widget usually survives because something else mutates the document just after the
+pane mounts; a real connection moves the timing and the latch is the last word. Fixed by polling
+`element.isConnected` on an animation frame, stopped by the owner's cleanup.
+
+### Not measured
+
+Engine-side handles, subscriptions and peers: nothing in the rpc contract reports them, and reading the
+engine process's own counters would need a new browser command in a published package. The browser-trust
+rows each token exchange writes: no rpc lists them. Firefox: the browser project is Chromium only.
+
 ## Firefox
 
 The spec said "Chromium only" because every instrument used was CDP. That qualifier is now lifted for the
