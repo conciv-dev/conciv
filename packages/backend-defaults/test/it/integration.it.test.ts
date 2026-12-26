@@ -116,9 +116,10 @@ describe('a user connects a plugin integration', () => {
     while (helperStatus.status === 'pending') helperStatus = await readHelper()
     expect(helperStatus).toEqual({
       status: 'failed',
-      message: 'The authentication command exited with code 3. Check the command’s sign-in settings and try again.',
+      message: expect.stringMatching(/^The authentication command exited with code 3\./),
       time: helper.data.time,
     })
+    expect(helperStatus).not.toHaveProperty('message', expect.stringContaining('figma-helper-stderr-6b1e'))
 
     for (const credential of await rpc.credential.list())
       seen.push(await rpc.credential.remove({credentialId: credential.id}))
