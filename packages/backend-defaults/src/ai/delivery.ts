@@ -7,7 +7,8 @@ import {
 } from '@tanstack/ai'
 
 import {withEventMeta} from '@orpc/server'
-import type {ChatEvent} from '@conciv/types/chat-event-types'
+import {contract, contractError} from '@conciv/protocol'
+import {runLifecycleEvent, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage, ModelMessage} from '@conciv/types/chat-message-types'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import {z} from 'zod'
@@ -15,7 +16,7 @@ import type {EngineRuntime} from '../engine/lib/logging.js'
 import {Log} from '@internal/log'
 import {EvlogLogger, inUnit, LogSettings, unit} from '@internal/log/server'
 import {Cause, Context, Effect, Fiber, Scope, RcMap, Semaphore, Tracer} from 'effect'
-import {catalogError, causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
+import {catalogError, causeFrom, clientErrors, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
 import type {PendingCalls} from './execute-outcomes.js'
 import {aborted} from '../engine/lib/aborted.js'
@@ -70,6 +71,21 @@ type DeliveryDeps = {
 const FROM_START = '-1'
 
 const IdentifiedMessagesSchema = z.array(z.looseObject({id: z.string().min(1)}))
+
+const withdrawal = Symbol('conciv.messageWithdrawn')
+
+export function withdrawnMessage(runId: string, startedAt: number): ChatEvent {
+  const now = Date.now()
+  const event = runLifecycleEvent.create({
+    runId,
+    phase: 'aborted',
+    startedAt,
+    finishedAt: now,
+    serverNow: now,
+    error: null,
+  })
+  return Object.defineProperty(event, withdrawal, {value: true})
+}
 
 export function readFinishReason(event: RunFinishedEvent): RunFinishedEvent['finishReason'] {
   return event.finishReason ?? event.metadata?.tanstack?.finishReason
@@ -254,7 +270,12 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
       ),
       {signal},
     )
-    yield* join(request, signal)
+    for await (const chunk of join(request, signal)) {
+      if (withdrawal in chunk) {
+        throw contractError(clientErrors.MESSAGE_WITHDRAWN(), contract.chat.send['~orpc'].errorMap)
+      }
+      yield chunk
+    }
   }
 
   return {send, join, drive: (turn, messages) => deliver({turn, messages, root: false})}

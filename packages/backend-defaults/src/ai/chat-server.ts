@@ -64,6 +64,7 @@ import {
   createDelivery,
   runError,
   streamFailure,
+  withdrawnMessage,
   type ChatDelivery,
   type Turn,
   type TurnStart,
@@ -1041,17 +1042,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         Effect.catchCauseIf(
           (cause) => cancelledOnly(entry, cause),
           () => {
-            const now = Date.now()
-            entry.tail.ending.push(
-              runLifecycleEvent.create({
-                runId: turn.runId,
-                phase: 'aborted',
-                startedAt,
-                finishedAt: now,
-                serverNow: now,
-                error: null,
-              }),
-            )
+            entry.tail.ending.push(withdrawnMessage(turn.runId, startedAt))
             return Effect.succeed(Stream.empty)
           },
         ),
