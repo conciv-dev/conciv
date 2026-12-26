@@ -22,7 +22,53 @@ const NONE = 0
 
 const ONE = 1
 
+const ONE_CHILD = 1
+
 const STATES_NOTHING: Stated = 'passes-through'
+
+const PAINTING: readonly Stated[] = ['paints', 'paints-and-positions']
+
+type Design = {
+  readonly byKey: ReadonlyMap<string, FomNodeView>
+  readonly children: ReadonlyMap<string, number>
+}
+
+const readDesign = (nodes: readonly FomNodeView[]): Design => {
+  const children = new Map<string, number>()
+  for (const node of nodes) {
+    if (node.parentKey === null) continue
+    children.set(node.parentKey, (children.get(node.parentKey) ?? NONE) + ONE)
+  }
+  return {byKey: new Map(nodes.map((node) => [node.key, node])), children}
+}
+
+const rootsTheDesign = (design: Design, node: FomNodeView): boolean =>
+  node.parentKey === null || !design.byKey.has(node.parentKey)
+
+const wrapsOneThing = (design: Design, node: FomNodeView): boolean => design.children.get(node.key) === ONE_CHILD
+
+const paints = (node: FomNodeView): boolean => PAINTING.includes(node.states)
+
+const insideAnInstance = (design: Design, node: FomNodeView): boolean => {
+  const over = node.parentKey === null ? undefined : design.byKey.get(node.parentKey)
+  if (over === undefined) return false
+  return over.componentKey !== null || insideAnInstance(design, over)
+}
+
+const placedOnThePage = (input: {readonly node: FomNodeView; readonly rects: LiveRects}): boolean =>
+  input.node.drawnAt !== null && input.rects.has(input.node.drawnAt)
+
+const scaffolds = (input: {
+  readonly design: Design
+  readonly node: FomNodeView
+  readonly rects: LiveRects
+}): boolean => {
+  const {design, node} = input
+  if (!placedOnThePage(input)) return false
+  if (rootsTheDesign(design, node)) return true
+  if (insideAnInstance(design, node)) return true
+  return wrapsOneThing(design, node) && !paints(node)
+}
 
 const coveredBy = (node: FomNodeView): string => (node.coverId === null ? `node:${node.key}` : `cover:${node.coverId}`)
 
@@ -39,12 +85,16 @@ const carriedBy = (input: {readonly cover: readonly FomNodeView[]; readonly rect
 }
 
 export const overlayBoxes: Machine<BoxesInput, BoxesOutput> = (input) => {
-  const covers = new Map<string, FomNodeView[]>()
-  for (const node of input.nodes) {
+  const stated = input.nodes.flatMap((node) => {
     const design = readDesignNode(node)
-    if (design === null) continue
-    const at = coveredBy(design)
-    covers.set(at, [...(covers.get(at) ?? []), design])
+    return design === null ? [] : [design]
+  })
+  const design = readDesign(stated)
+  const covers = new Map<string, FomNodeView[]>()
+  for (const node of stated) {
+    if (scaffolds({design, node, rects: input.rects})) continue
+    const at = coveredBy(node)
+    covers.set(at, [...(covers.get(at) ?? []), node])
   }
   const boxes: DrawnBox[] = []
   let unpartnered = NONE
