@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import {preference} from './preference.js'
 
-const ShortcutCommandSchema = z.enum(['togglePanel', 'quickTerminal', 'quickNewPane', 'toggleMagnetic'])
+const ShortcutCommandSchema = z.enum(['togglePanel', 'quickTerminal', 'quickNewPane', 'toggleMagnetic', 'stopTurn'])
 
 export type ShortcutCommand = z.infer<typeof ShortcutCommandSchema>
 

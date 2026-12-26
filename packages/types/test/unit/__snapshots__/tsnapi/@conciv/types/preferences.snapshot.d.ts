@@ -61,9 +61,9 @@ export declare const PREFERENCES: {
     layer: z.ZodCatch<z.ZodOptional<z.ZodType<boolean, unknown, z.core.$ZodTypeInternals<boolean, unknown>>>>;
   };
   commandShortcuts: {
-    schema: z.ZodType<Partial<Record<"quickNewPane" | "quickTerminal" | "toggleMagnetic" | "togglePanel", string[]>>, unknown, z.core.$ZodTypeInternals<Partial<Record<"quickNewPane" | "quickTerminal" | "toggleMagnetic" | "togglePanel", string[]>>, unknown>>;
-    fallback: Partial<Record<"quickNewPane" | "quickTerminal" | "toggleMagnetic" | "togglePanel", string[]>>;
-    layer: z.ZodCatch<z.ZodOptional<z.ZodType<Partial<Record<"quickNewPane" | "quickTerminal" | "toggleMagnetic" | "togglePanel", string[]>>, unknown, z.core.$ZodTypeInternals<Partial<Record<"quickNewPane" | "quickTerminal" | "toggleMagnetic" | "togglePanel", string[]>>, unknown>>>>;
+    schema: z.ZodType<Partial<Record<"quickNewPane" | "quickTerminal" | "stopTurn" | "toggleMagnetic" | "togglePanel", string[]>>, unknown, z.core.$ZodTypeInternals<Partial<Record<"quickNewPane" | "quickTerminal" | "stopTurn" | "toggleMagnetic" | "togglePanel", string[]>>, unknown>>;
+    fallback: Partial<Record<"quickNewPane" | "quickTerminal" | "stopTurn" | "toggleMagnetic" | "togglePanel", string[]>>;
+    layer: z.ZodCatch<z.ZodOptional<z.ZodType<Partial<Record<"quickNewPane" | "quickTerminal" | "stopTurn" | "toggleMagnetic" | "togglePanel", string[]>>, unknown, z.core.$ZodTypeInternals<Partial<Record<"quickNewPane" | "quickTerminal" | "stopTurn" | "toggleMagnetic" | "togglePanel", string[]>>, unknown>>>>;
   };
 };
 // #endregion

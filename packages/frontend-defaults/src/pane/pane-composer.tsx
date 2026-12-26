@@ -1,4 +1,6 @@
 import {Show, createMemo, type Component, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
+import {createHotkeys, formatForDisplay} from '@tanstack/solid-hotkeys'
 import Ellipsis from 'lucide-solid/icons/ellipsis'
 import Plus from 'lucide-solid/icons/plus'
 import {
@@ -9,12 +11,15 @@ import {
   useChatContext,
   useComposer,
   useComposerContext,
+  useComposerHandlers,
   type AttachmentAdapter,
   type ComposerDraftWriter,
 } from '@conciv/ui-kit-chat'
 import {Tooltip} from '@conciv/ui-kit-system'
 import type {WebStorage} from '@internal/storage-history'
 import {useEngineReachability} from '../app/engine-provider.js'
+import {usePreferences} from '../app/preferences-provider.js'
+import {toRawHotkey} from '../lib/hotkey.js'
 import {
   ComposerInputAdapter,
   type ComposerInputHandle,
@@ -69,10 +74,19 @@ const STOPPING_LABEL = 'Stopping the run'
 const MAX_INLINE_AUTO_ACTIONS = 0
 const REMOVE_FAILED = 'Could not remove the attachment.'
 
+function stopTurnHint(): () => string | undefined {
+  const preferences = usePreferences()
+  return () => {
+    const binding = preferences.shortcut('stopTurn').at(0)
+    return binding === undefined ? undefined : formatForDisplay(binding)
+  }
+}
+
 function ComposerSendControl(): JSX.Element {
   const composer = useComposer()
   const context = useComposerContext()
   const reachability = useEngineReachability()
+  const stopHint = stopTurnHint()
   const locked = () => lockedMessage(reachability.locked())
   const blocked = () => !reachability.online() || locked() !== null
   const empty = () => composer.isEmpty() && context.staged() === 0
@@ -104,14 +118,20 @@ function ComposerSendControl(): JSX.Element {
         aria-label={composer.isStopping() ? STOPPING_LABEL : STOP_LABEL}
       >
         <span class={CAP}>{composer.isStopping() ? 'Stopping…' : 'Stop'}</span>
-        <Show when={!composer.isStopping()}>
-          <span class={TRAILING_HINT} aria-hidden="true">
-            ^C
-          </span>
+        <Show when={composer.isStopping() ? undefined : stopHint()}>
+          {(hint) => (
+            <span class={TRAILING_HINT} aria-hidden="true">
+              {hint()}
+            </span>
+          )}
         </Show>
       </ComposerPrimitive.Cancel>
     </Show>
   )
+}
+
+function selectedText(): string {
+  return document.getSelection()?.toString() ?? ''
 }
 
 function composerPlaceholder(locked: boolean, running: boolean, queued: boolean, idle: string): string {
@@ -131,12 +151,39 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
   const chat = useChatContext()
   const reportFailure = useReportFailure()
   const reachability = useEngineReachability()
+  const preferences = usePreferences()
+  const handlers = useComposerHandlers()
+  const [form, setForm] = createStore<{element: HTMLFormElement | undefined}>({element: undefined})
   const locked = createMemo(() => reachability.locked() !== null)
   const placeholder = createMemo(() =>
     composerPlaceholder(locked(), composer.isRunning(), chat.queue().length > 0, props.placeholder),
   )
+  const stopTurn = (event: KeyboardEvent) => {
+    if (selectedText() !== '') return
+    event.preventDefault()
+    if (handlers.onCancel) {
+      handlers.onCancel()
+      return
+    }
+    composer.cancel()
+  }
+  createHotkeys(() =>
+    composer.canCancel()
+      ? preferences.shortcut('stopTurn').map((binding) => ({
+          hotkey: toRawHotkey(binding),
+          callback: stopTurn,
+          options: {
+            target: form.element ?? null,
+            ignoreInputs: false,
+            preventDefault: false,
+            stopPropagation: false,
+          },
+        }))
+      : [],
+  )
   return (
     <ComposerPrimitive.Root
+      ref={(element) => setForm('element', element)}
       onSubmit={() => props.onSubmitted?.(composer.text())}
       attachmentAdapter={props.attachmentAdapter}
       draftStorage={props.draftStorage}

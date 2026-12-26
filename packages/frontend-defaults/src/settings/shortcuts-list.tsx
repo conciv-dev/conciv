@@ -22,7 +22,14 @@ type ShortcutSection = {title: string; commands: ShortcutEntry[]; fixed: FixedSh
 const ARROW_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
 
 export const SHORTCUT_SECTIONS: ShortcutSection[] = [
-  {title: 'General', commands: [{command: 'togglePanel', label: 'Open or close conciv'}], fixed: []},
+  {
+    title: 'General',
+    commands: [
+      {command: 'togglePanel', label: 'Open or close conciv'},
+      {command: 'stopTurn', label: 'Stop the run'},
+    ],
+    fixed: [],
+  },
   {
     title: 'Quick terminal',
     commands: [
