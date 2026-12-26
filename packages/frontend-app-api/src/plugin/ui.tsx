@@ -1,4 +1,5 @@
 import {children, createMemo, createUniqueId, For, mergeProps, onCleanup, Show, splitProps, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
 import {
   createKeyed,
   type Ui,
@@ -635,6 +636,7 @@ function PluginTreeView<Row>(props: InternalTreeViewProps<Row>): JSX.Element {
         })),
     }),
   )
+  const [focused, setFocused] = createStore<{value: string | null}>({value: null})
   const translations = createMemo(() => ({treeLabel: props.label}))
   const expandedValue = createMemo(() => (props.expandedValue === undefined ? undefined : [...props.expandedValue]))
   const selectedValue = createMemo(() => (props.selectedValue === undefined ? undefined : [...props.selectedValue]))
@@ -651,6 +653,10 @@ function PluginTreeView<Row>(props: InternalTreeViewProps<Row>): JSX.Element {
     get selectedValue() {
       return selectedValue()
     },
+    get focusedValue() {
+      return focused.value
+    },
+    onFocusChange: (details) => setFocused('value', details.focusedValue),
     onExpandedChange: (details) => props.onExpandedChange?.(details.expandedValue),
     onSelectionChange: (details) => props.onSelectionChange?.(details.selectedValue),
     scrollToIndexFn: (details) => scrollToRow?.(details.index),
@@ -661,14 +667,21 @@ function PluginTreeView<Row>(props: InternalTreeViewProps<Row>): JSX.Element {
     () => props.rowSize,
   )
   scrollToRow = virtual.scrollToIndex
-  const selectedIndex = createMemo(() => {
+  const selectedRow = createMemo(() => {
     const [value] = tree().selectedValue
     if (value === undefined) return undefined
     const index = visibleNodes().findIndex((visible) => visible.node.key === value)
-    return index === NO_ROW ? undefined : index
+    return index === NO_ROW ? undefined : {value, index}
   })
 
-  createKeyed(selectedIndex, (index) => virtual.scrollToIndex(index))
+  createKeyed(
+    selectedRow,
+    (row) => {
+      setFocused('value', row.value)
+      virtual.scrollToIndex(row.index)
+    },
+    {equals: (previous, next) => previous.value === next.value && previous.index === next.index},
+  )
 
   return (
     <TreeView.RootProvider value={tree}>
