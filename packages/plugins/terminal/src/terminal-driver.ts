@@ -7,9 +7,6 @@ import type {LiveTerminal, TerminalEffect, TerminalEvent, TerminalRun} from './t
 const BUSY_REFUSAL = 'The CLI is busy. Wait for it to finish, then try again.'
 const RESTART_FAILED = 'Couldn’t restart the terminal.'
 
-const FOLLOW_FIRST_WAIT_MS = 500
-const FOLLOW_LONGEST_WAIT_MS = 30_000
-
 type EventClient = MountedSession['server']['client']
 
 type TerminalDriverInput = {
@@ -47,13 +44,10 @@ export function runTerminal(input: TerminalDriverInput): TerminalDriver {
   }
 
   const removePty = (session: MountedSession, live: LiveTerminal): void => {
-    removal?.abort()
     const controller = new AbortController()
     removal = controller
     void session.server.client.experimental.persistentPty.remove({ptyId: live.ptyId}, {signal: controller.signal}).then(
-      () => {
-        if (!controller.signal.aborted) dispatch({type: 'restart.done'})
-      },
+      () => dispatch({type: 'restart.done'}),
       (cause: unknown) => {
         if (controller.signal.aborted) return
         if (ptyGone(cause)) {
@@ -86,46 +80,17 @@ export function runTerminal(input: TerminalDriverInput): TerminalDriver {
   return {state, dispatch}
 }
 
-function wait(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise<void>((resolve) => {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const done = (): void => {
-      if (timer !== undefined) clearTimeout(timer)
-      signal.removeEventListener('abort', done)
-      resolve()
-    }
-
-    timer = setTimeout(done, ms)
-    signal.addEventListener('abort', done, {once: true})
-  })
-}
-
 export async function followDeletedSessions(
   client: EventClient,
   forget: (sessionId: string) => void,
   log: BaseContext['log'],
   signal: AbortSignal,
 ): Promise<void> {
-  let nextWait = FOLLOW_FIRST_WAIT_MS
-
-  while (!signal.aborted) {
-    let delivered = false
-    try {
-      for await (const event of client.event.subscribe({types: ['session.deleted'], signal})) {
-        delivered = true
-        if (event.type === 'session.deleted') forget(event.data.sessionID)
-      }
-      if (!signal.aborted)
-        log.warn({message: 'the deleted-session stream ended, deletions are no longer followed', action: 'terminal'})
-
-      return
-    } catch (cause) {
-      if (signal.aborted) return
-      log.warn({message: 'following deleted sessions failed', action: 'terminal', error: cause})
+  try {
+    for await (const event of client.event.subscribe({types: ['session.deleted'], signal})) {
+      if (event.type === 'session.deleted') forget(event.data.sessionID)
     }
-
-    if (delivered) nextWait = FOLLOW_FIRST_WAIT_MS
-    await wait(nextWait, signal)
-    nextWait = Math.min(nextWait * 2, FOLLOW_LONGEST_WAIT_MS)
+  } catch (cause) {
+    if (!signal.aborted) log.warn({message: 'stopped following deleted sessions', action: 'terminal', error: cause})
   }
 }
