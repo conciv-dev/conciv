@@ -83,13 +83,12 @@ describe('the try-it plugin while no local engine answers', () => {
     expect(probed.connect.state()).toMatchObject({status: 'probing'})
 
     const probing = probed.probes()
-    const timers = vi.getTimerCount()
     probed.cover()()
     const mounted = probed.cover()
     expect(probed.probes()).toBe(probing)
-    expect(vi.getTimerCount()).toBe(timers)
 
     await clock.advanceTimersByTimeAsync(500)
+    expect(probed.probes()).toBe(probing + 1)
     expect(probed.connect.state()).toMatchObject({status: 'holding', base})
     await clock.advanceTimersByTimeAsync(1_000)
     expect(probed.connect.state()).toEqual({status: 'connected', base})
