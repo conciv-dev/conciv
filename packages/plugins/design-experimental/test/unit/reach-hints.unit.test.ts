@@ -112,6 +112,7 @@ describe('a length the design fixes is answered with the padding step that comes
     sizing,
     constraints: null,
     variables: {},
+    ink: null,
     variants: {},
     clips: null,
     radius: null,

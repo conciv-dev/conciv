@@ -1,4 +1,16 @@
-import {Cache, Context, Effect, FileSystem, Layer, Redacted, Result} from 'effect'
+import {
+  Cache,
+  Context,
+  Duration,
+  Effect,
+  Exit,
+  FileSystem,
+  Layer,
+  Redacted,
+  Request,
+  RequestResolver,
+  Result,
+} from 'effect'
 import {z} from 'zod'
 import {Headers, HttpClient, type HttpClientResponse} from 'effect/http'
 import {Log} from '@conciv/backend-plugin-api/effect'
@@ -27,6 +39,13 @@ const REDIRECTED = 300
 const RENDER_DEADLINE = '10 seconds'
 const BYTES_DEADLINE = '10 seconds'
 const PNG = 'png'
+const IDS_APART = ','
+const FOR_EXAMPLE = 3
+const NONE = 0
+
+export const FIGMA_IMAGES_CALL = '/v1/images/:key'
+
+export const A_NODE_THE_RENDER_DID_NOT_PRODUCE = null
 
 export type ReadNodes = {readonly document: FigmaNodesDocument; readonly render: string | null}
 
@@ -38,12 +57,21 @@ export type FigmaApi = {
   readonly nodes: (ref: DesignRef) => Effect.Effect<ReadNodes, DesignError>
   readonly variables: (ref: DesignRef) => Effect.Effect<VariableNames, DesignError>
   readonly version: (ref: DesignRef) => Effect.Effect<string | null, DesignError>
-  readonly image: (ref: DesignRef, scale: number) => Effect.Effect<Shot, DesignError>
+  readonly image: (ref: DesignRef, scale: number) => Effect.Effect<Shot | null, DesignError>
 }
 
 export const FigmaApi = Context.Service<FigmaApi>('@conciv/plugin-design-experimental/figma/FigmaApi')
 
 export const refName = (ref: DesignRef): string => `${ref.file}/${ref.node}`
+
+type RenderAsked = Request.Request<string | null, DesignError> & {
+  readonly _tag: 'FigmaRender'
+  readonly file: string
+  readonly node: string
+  readonly scale: number
+}
+
+const RenderAsked = Request.tagged<RenderAsked>('FigmaRender')
 
 const unreachable = (ref: DesignRef, detail: string) =>
   designErrors.SOURCE_UNREACHABLE({ref: `${refName(ref)}: ${detail}`})
@@ -90,28 +118,105 @@ const make = (apiUrl: string) =>
         return yield* response.json.pipe(Effect.mapError(() => unreachable(ref, 'Figma sent no JSON')))
       })
 
-    const rendered = (ref: DesignRef, scale: number) =>
+    const readAskedIds = (asked: readonly RenderAsked[]): readonly string[] => [
+      ...new Set(asked.map((one) => one.node)),
+    ]
+
+    const renderCall = (input: {readonly file: string; readonly scale: number; readonly ids: readonly string[]}) =>
+      `/images/${encodeURIComponent(input.file)}?ids=${input.ids.map((id) => encodeURIComponent(id)).join(IDS_APART)}&format=${PNG}&scale=${input.scale}`
+
+    const renderedUrls = (input: {
+      readonly file: string
+      readonly scale: number
+      readonly ids: readonly string[]
+    }): Effect.Effect<Readonly<Record<string, string | null>>, DesignError> =>
       Effect.gen(function* () {
-        const body = yield* answered(
-          `/images/${encodeURIComponent(ref.file)}?ids=${encodeURIComponent(ref.node)}&format=${PNG}&scale=${scale}`,
-          ref,
-        ).pipe(
+        const ref: DesignRef = {file: input.file, node: input.ids.join(IDS_APART)}
+        const body = yield* answered(renderCall(input), ref).pipe(
           Effect.timeoutOrElse({
             duration: RENDER_DEADLINE,
-            orElse: () => Effect.fail(unreachable(ref, 'Figma did not render it in time')),
+            orElse: () => Effect.fail(unreachable(ref, 'Figma did not render them in time')),
           }),
         )
         const parsed = FigmaImagesSchema.safeParse(body)
         if (!parsed.success)
           return yield* Effect.fail(
-            designErrors.UNPARSED({file: `the export of ${refName(ref)}`, detail: z.prettifyError(parsed.error)}),
+            designErrors.UNPARSED({
+              file: `the export of ${refName(ref)}`,
+              detail: z.prettifyError(parsed.error),
+            }),
           )
         const complaint = parsed.data.err ?? null
         if (complaint !== null) return yield* Effect.fail(unreachable(ref, complaint))
-        const url = parsed.data.images[ref.node] ?? null
-        if (url === null) return yield* Effect.fail(unreachable(ref, 'Figma rendered no image for that node'))
-        return url
+        return parsed.data.images
       })
+
+    const sayWhatCameBack = (input: {
+      readonly file: string
+      readonly scale: number
+      readonly ids: readonly string[]
+      readonly images: Readonly<Record<string, string | null>>
+      readonly ms: number
+    }): Effect.Effect<void> => {
+      const missed = input.ids.filter((id) => (input.images[id] ?? A_NODE_THE_RENDER_DID_NOT_PRODUCE) === null)
+      const counted = {
+        call: FIGMA_IMAGES_CALL,
+        file: input.file,
+        scale: input.scale,
+        asked: input.ids.length,
+        rendered: input.ids.length - missed.length,
+        missed: missed.length,
+        ms: input.ms,
+      }
+      return missed.length === NONE
+        ? Log.info('design asked Figma to render a batch of design nodes and every one of them came back', counted)
+        : Log.warn(
+            'design asked Figma to render a batch of design nodes and some of them came back with no image at all, which is a node the render did not produce rather than a call that failed, and each of those is answered as holding no picture',
+            {...counted, forExample: missed.slice(NONE, FOR_EXAMPLE)},
+          )
+    }
+
+    const renderBatch = (
+      asked: readonly RenderAsked[],
+    ): Effect.Effect<Readonly<Record<string, string | null>>, DesignError> =>
+      Effect.gen(function* () {
+        const [first] = asked
+        if (first === undefined) return {}
+        const ids = readAskedIds(asked)
+        const call = {file: first.file, scale: first.scale, ids}
+        const [took, read] = yield* Effect.timed(Effect.result(renderedUrls(call)))
+        const ms = Duration.toMillis(took)
+        if (Result.isFailure(read)) {
+          yield* Log.warn('design asked Figma to render a batch of design nodes and the call itself failed', {
+            call: FIGMA_IMAGES_CALL,
+            file: call.file,
+            scale: call.scale,
+            asked: ids.length,
+            ms,
+            cause: read.failure.message,
+          })
+          return yield* Effect.fail(read.failure)
+        }
+        yield* sayWhatCameBack({...call, images: read.success, ms})
+        return read.success
+      }).pipe(Effect.withSpan('design.picture', {attributes: {call: FIGMA_IMAGES_CALL, ids: asked.length}}))
+
+    const renders = RequestResolver.makeGrouped<RenderAsked, string>({
+      key: ({request}) => `${request.file}|${String(request.scale)}`,
+      resolver: (entries) =>
+        Effect.gen(function* () {
+          const read = yield* Effect.result(renderBatch(entries.map((entry) => entry.request)))
+          for (const entry of entries)
+            entry.completeUnsafe(
+              Result.isFailure(read)
+                ? Exit.fail(read.failure)
+                : Exit.succeed(read.success[entry.request.node] ?? A_NODE_THE_RENDER_DID_NOT_PRODUCE),
+            )
+        }),
+    })
+
+    const rendered = (ref: DesignRef, scale: number): Effect.Effect<string | null, DesignError> =>
+      Effect.request(RenderAsked({file: ref.file, node: ref.node, scale}), renders)
 
     const bytesAt = (url: string, ref: DesignRef) =>
       Effect.gen(function* () {
@@ -142,6 +247,7 @@ const make = (apiUrl: string) =>
       image: (ref, scale) =>
         Effect.gen(function* () {
           const url = yield* rendered(ref, scale)
+          if (url === A_NODE_THE_RENDER_DID_NOT_PRODUCE) return A_NODE_THE_RENDER_DID_NOT_PRODUCE
           const bytes = yield* bytesAt(url, ref)
           const size = readPngSize(bytes)
           if (size === null) return yield* Effect.fail(unreachable(ref, 'what Figma rendered is not a PNG'))
@@ -221,6 +327,13 @@ const cachedFigmaApi = (input: {
     const fetched = (picture: Picture) =>
       Effect.gen(function* () {
         const shot = yield* api.image({file: picture.file, node: picture.node}, picture.scale)
+        if (shot === A_NODE_THE_RENDER_DID_NOT_PRODUCE) {
+          yield* Log.warn(
+            'design asked Figma to render a design node and the render produced no picture of it, so there is nothing to keep and nothing to serve',
+            {...picture},
+          )
+          return A_NODE_THE_RENDER_DID_NOT_PRODUCE
+        }
         const kept = yield* Effect.result(onDisk(keepShot({db, directory, ...picture, shot})))
         if (Result.isFailure(kept))
           yield* Log.warn(
@@ -239,7 +352,7 @@ const cachedFigmaApi = (input: {
     const cache = yield* Cache.make({
       capacity: MEMORY_PICTURES,
       timeToLive: MEMORY_LIFE,
-      lookup: (picture: Picture): Effect.Effect<Shot, DesignError> =>
+      lookup: (picture: Picture): Effect.Effect<Shot | null, DesignError> =>
         Effect.gen(function* () {
           const held = yield* onDisk(readShot({db, directory, ...picture}))
           if (held.state === 'unheld') {
@@ -256,7 +369,7 @@ const cachedFigmaApi = (input: {
           return held.shot
         }),
     })
-    const pictured = (ref: DesignRef, scale: number): Effect.Effect<Shot, DesignError> =>
+    const pictured = (ref: DesignRef, scale: number): Effect.Effect<Shot | null, DesignError> =>
       Effect.gen(function* () {
         const render = yield* readRenderKey({db, ref})
         if (render === null) {
@@ -269,10 +382,12 @@ const cachedFigmaApi = (input: {
         const picture: Picture = {file: ref.file, node: ref.node, render, scale}
         const already = yield* Cache.has(cache, picture)
         return yield* Cache.get(cache, picture).pipe(
-          Effect.tap(() =>
-            already
-              ? Log.info('design served a design node picture this process already held', {...picture})
-              : Effect.void,
+          Effect.tap((shot) =>
+            shot === A_NODE_THE_RENDER_DID_NOT_PRODUCE
+              ? Cache.invalidate(cache, picture)
+              : already
+                ? Log.info('design served a design node picture this process already held', {...picture})
+                : Effect.void,
           ),
           Effect.tapError(() => Cache.invalidate(cache, picture)),
           Effect.withSpan('design.picture', {attributes: {...picture}}),

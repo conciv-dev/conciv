@@ -164,6 +164,7 @@ describe('three levels of looking attribute a difference to the node whose box o
     sizing: null,
     constraints: null,
     variables: {},
+    ink: null,
     variants: {},
     children: [],
   })
@@ -455,6 +456,7 @@ describe('three levels of looking attribute a difference to the node whose box o
       sizing: null,
       constraints: null,
       variables: {},
+      ink: null,
       variants: {},
       clips: null,
       radius: null,
@@ -554,6 +556,7 @@ describe('three levels of looking attribute a difference to the node whose box o
       sizing: null,
       constraints: null,
       variables: {},
+      ink: null,
       variants: {},
       clips: null,
       radius: null,
@@ -681,6 +684,7 @@ describe('a crop holds what the design states paints outside the box, so a findi
     sizing: null,
     constraints: null,
     variables: {},
+    ink: null,
     variants: {},
     children: [],
   })

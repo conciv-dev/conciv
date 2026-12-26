@@ -177,6 +177,7 @@ describe('a border and a shadow the design states are read against the page', ()
       sizing: null,
       constraints: null,
       variables: {},
+      ink: null,
       variants: {},
       clips: null,
       radius: null,

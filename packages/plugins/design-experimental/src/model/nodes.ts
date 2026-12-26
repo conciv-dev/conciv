@@ -91,6 +91,7 @@ export type FomNode = Identified & {
   readonly name: string
   readonly kind: FomKind
   readonly box: Box
+  readonly ink: Box | null
   readonly clips: boolean | null
   readonly radius: Corners | null
   readonly text: TextRun | null
@@ -108,7 +109,7 @@ export type FomNode = Identified & {
   readonly children: readonly FomNode[]
 }
 
-type CarriedButNotStatedAboutTheNode = 'key' | 'fingerprint' | 'box' | 'styles' | 'children'
+type CarriedButNotStatedAboutTheNode = 'key' | 'fingerprint' | 'box' | 'ink' | 'styles' | 'children'
 
 export type StatedFacts = Required<Omit<FomNode, CarriedButNotStatedAboutTheNode>>
 

@@ -51,6 +51,7 @@ describe('the offset a page and a design share', () => {
       sizing: null,
       constraints: null,
       variables: {},
+      ink: null,
       variants: {},
       clips: null,
       radius: null,

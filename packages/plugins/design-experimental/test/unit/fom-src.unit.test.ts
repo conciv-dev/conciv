@@ -36,6 +36,7 @@ describe('pairing a design layer with the component a page has not built yet', (
     sizing: null,
     constraints: null,
     variables: {},
+    ink: null,
     variants: {},
     children,
   })

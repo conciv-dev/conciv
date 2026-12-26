@@ -39,6 +39,7 @@ const FOM_SURGERY: Surgery<FomNode> = {
     sizing: null,
     constraints: null,
     variables: {},
+    ink: null,
     variants: {},
     clips: null,
     radius: null,

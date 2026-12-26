@@ -62,6 +62,7 @@ describe('a length the design states is taken apart into the terms it is a sum o
     sizing: null,
     constraints: null,
     variables: {},
+    ink: null,
     variants: {},
     clips: null,
     radius: null,

@@ -33,6 +33,7 @@ describe('a pixel the design states a paint for, which the page element does not
       sizing: null,
       constraints: null,
       variables: {},
+      ink: null,
       variants: {},
       clips: null,
       radius: null,

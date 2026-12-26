@@ -44,6 +44,7 @@ describe('a design is laid out at a width it was not drawn at', () => {
     sizing: over.sizing ?? FIXED,
     constraints: null,
     variables: {},
+    ink: null,
     variants: {},
     clips: null,
     radius: null,

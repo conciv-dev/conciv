@@ -410,7 +410,7 @@ describe('the payloads Figma itself answers with', () => {
       expect(
         unexpressed?.facts,
         'the facts this door writes no class for anywhere are stated once for the design, not once per node',
-      ).toEqual(['opacity', 'reflow', 'constraints'])
+      ).toEqual(['opacity', 'reflow', 'constraints', 'ink'])
       expect({opacity: root.opacity, reflow: root.reflow, constraints: root.constraints}).toEqual({
         opacity: null,
         reflow: null,

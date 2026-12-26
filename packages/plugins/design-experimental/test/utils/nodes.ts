@@ -23,6 +23,7 @@ export const framed = (input: {
   sizing: null,
   constraints: null,
   variables: {},
+  ink: null,
   variants: {},
   clips: null,
   radius: null,

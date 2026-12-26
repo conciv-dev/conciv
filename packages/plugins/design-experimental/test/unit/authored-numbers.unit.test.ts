@@ -77,6 +77,7 @@ describe('the floor a length is read at follows what the two sides of it are', (
     sizing: states.sizing,
     constraints: null,
     variables: {},
+    ink: null,
     variants: {},
     clips: null,
     radius: states.radius,
