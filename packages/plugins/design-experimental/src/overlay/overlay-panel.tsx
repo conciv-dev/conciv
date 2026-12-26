@@ -236,7 +236,6 @@ const rowTitle = (row: TreeBranch): string => `${LAYER_TONES[row.layer].title} Â
 type TreeWalk = {
   readonly roots: readonly TreeBranch[]
   readonly children: (row: TreeBranch) => readonly TreeBranch[]
-  readonly line: (row: TreeBranch) => JSX.Element
 }
 
 const pickedDrawn = (rows: readonly TreeRow[], value: readonly string[]): string | null => {
@@ -275,15 +274,7 @@ const treeWalked = (index: TreeIndex): TreeWalk => {
     kin.set(row.id, born)
     return born
   }
-  const lines = new Map<string, JSX.Element>()
-  const line = (row: TreeBranch): JSX.Element => {
-    const found = lines.get(row.id)
-    if (found !== undefined) return found
-    const born = treeLine(row)
-    lines.set(row.id, born)
-    return born
-  }
-  return {roots: treeBranchRoots(index).map(kept), children, line}
+  return {roots: treeBranchRoots(index).map(kept), children}
 }
 
 function Tree(props: {readonly deps: PanelDeps}): JSX.Element {
@@ -334,7 +325,7 @@ function Tree(props: {readonly deps: PanelDeps}): JSX.Element {
           onRowEnter={(row) => props.deps.held.write({hovered: row.drawn})}
           onRowLeave={() => props.deps.held.write({hovered: null})}
         >
-          {(row) => walk().line(row)}
+          {(row) => treeLine(row)}
         </props.deps.ui.TreeView>
         <span class="text-xs color-faint">
           {`${String(rows().length)} rows open, from ${String(roots().length)} roots`}
