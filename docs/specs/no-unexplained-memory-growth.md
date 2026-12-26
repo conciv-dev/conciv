@@ -572,6 +572,32 @@ last mount only). A second widget on the page is a no-op by the same early retur
 `changeHandlers`: 200 dropped cost 23 KB and 0 nodes or listeners, 200 released cost 6 KB, so it is a count
 that grows without bound rather than bytes — released immediately.
 
+**Correction: one cancelled navigation was covered, the second was not.** The claim re-registers itself on
+`beforeunload`, because a navigation the reader cancels otherwise leaves zag's tracking torn down and the next root
+to ask captured. But zag installs its own one-shot teardown inside `setupGlobalFocusEvents`
+(`dist/index.mjs:152-158`), and it is installed _before_ our claim's listener, so the two swap places on every
+cancel: on the first cancel the teardown runs first and the claim re-installs a replacement teardown **after**
+itself; on the second the claim runs first, early-returns on a tracker that is still there, and the replacement
+teardown then deletes it. Three dispatches with one mount's claim read `listenerMap` sizes **1, 0, 1** — found in
+isolation against Node `EventTarget` stand-ins, and confirmed in the browser by the gate's own case once it
+dispatched more than once: with the claim as it was, navigation 1 reads 1 and navigation 2 reads 0. Two widgets
+already mounted both run before the replacement teardown and neither can re-arm it.
+
+**The claim now stops depending on the order.** It still claims synchronously on `beforeunload`, which covers the
+cancel where zag's teardown ran first, and it also claims again in a task of its own once the dispatch has run every
+listener, which covers the cancel where the teardown runs after it. A navigation that is not cancelled never runs
+that task, and `unmount()` cancels it. Measured in the browser, a page holding two widgets, three successive
+cancelled navigations: `listenerMap` sizes **1, 1, 1**, against **1, 0** before the fix.
+
+**And one window listener per failed mount.** `mountImpl` registered the claim as its first statement, before it
+read the host's settings — and `settings.surface` is read while the platform is built, outside the `try` that
+releases the claim. A settings object whose getter throws therefore reported `widget.MOUNT_FAILED`, returned no
+disposer, and left one claim closure on `window` that not even `unmount()` could remove, one more per retry. The
+claim is now registered after the platform is built, immediately before the `try` that undoes it, so nothing is
+registered before the point at which a failure is reported and undone. Measured by cancelling a navigation after
+such a mount: with the claim registered first the leaked closure re-claims and `listenerMap` reads 1; registered
+last it reads 0.
+
 The one thing the patch did that the claim needs help with: `packages/app`'s client build externalizes
 `@ark-ui/*` and `@conciv/*`, so the components resolve their `@zag-js/focus-visible` at the host while an
 import of ours would be inlined into `dist/mount-impl-*.js` with its own `listenerMap` — measured by reading
@@ -941,9 +967,11 @@ listeners) failed 1 of 3 clean runs, because what the counters see at open depth
 in flight, `overMany` reading 405, 810 or 1215 nodes in three runs of the same code.
 
 **What it asserts now.** Per variant: warm thirteen cycles, read, run seven, read, with a widget-free control
-variant of the same length in the same case as the floor. A batch may leave the floor's own growth, plus one widget
-for each one the page took hold of while the batch ran — counted from the weak references, not guessed — plus 1.5
-nodes, 0.5 listeners and 150 KB a cycle. Measured three runs, each clean:
+variant of the same length in the same case as the floor. A batch may leave the floor's own growth, plus what the
+widgets the page took hold of while the batch ran are still holding — the weak references name them, and each one's
+residue is counted, not guessed: the nodes under its root, walked at the moment the census reads it, and the
+listener and heap share of one widget at that depth in the same proportion as those nodes are of one widget's
+nodes — plus 1.5 nodes, 0.5 listeners and 150 KB a cycle. Measured three runs, each clean:
 
 ```
 launcher 0 nodes  0 listeners  178-191 KB over 7 cycles, 0 widgets taken hold of
@@ -960,11 +988,38 @@ case cheaper than the one it replaces: 7.9 s and 6.2 s against 8.7 s and 7.3 s i
   caught only while the census reports no new widget held — one held widget is 11 to 18 listeners and 24 to 27
   nodes, which is more than seven mounts of such a leak, which is why the residue term comes from the census rather
   than from a constant.
+- **Why the residue is measured per root and not per root held.** A flat widget's worth per held root pays a
+  regression that holds one _otherwise empty_ detached root for a full panel: 500 nodes, 180 listeners and 4,000 KB
+  of slack, enough to hide 7 listeners and 2,100 KB of unrelated growth, which is more than the injected leak the
+  gate is sized to catch. The census cannot say what a root retained or why it survived, but it can say how large
+  it is, so that is what it pays for: an empty root now earns about one node and nothing else, while a live panel
+  still earns a panel. What the walk sees, measured on a root held strongly through its unmount and three
+  collections: 23 nodes for a launcher widget and 406 for one whose panel is open, counted from the host element
+  down, through the shadow root and any nested one (20 and 395 counted from the shadow root alone). Those are the
+  figures the proportion is calibrated against: 23 of `ONE_LAUNCHER_BEHIND`'s 40 nodes pays 14.4 of its 25
+  listeners, and the counters attribute 24 to 27 nodes and 11 to 18 listeners to a held launcher widget, so the
+  walk under-counts by 1 to 4 nodes and sits mid-range on listeners. That shortfall is inside the 10.5 nodes a
+  batch already allows; two roots newly held in one seven-cycle batch would be the first case to test it, and no
+  clean run has ever held more than one.
+- **What the gate still cannot catch, stated rather than implied.** A leak that holds no shadow root of ours raises
+  no census count at all, so it is caught only by the per-cycle allowance above it: one inert detached node per
+  cycle is 7 nodes against 10.5 allowed and passes, and so does anything under 150 KB a cycle. External backing
+  stores are invisible to the heap channel in any amount — 300 KiB of `ArrayBuffer` a cycle reads as 0 KB, measured
+  in the instrument section below. The per-cycle allowance is not tightened to close that: clean runs read exactly
+  0 nodes and 0 listeners, so the headroom is already all margin, and the three runs behind these numbers are not
+  enough to justify spending it.
 - Each cycle mounts through `mountConciv`, awaits a settled mount, and the draft case opens the panel and types one
-  keystroke; the draft read-back and the settings visit run after the last measurement, so no locator and no
-  `userEvent` call is inside a measured window.
-- The three journeys together: the focus claim (the page's first widget, and a navigation its reader cancels), the
-  launcher and open depths with the census, and the draft depth with the read-back and the form census.
+  keystroke; the draft read-back and the settings visit run after the last measurement. What the protocol excludes
+  from a measured window is a resolved locator, not every helper from `vitest/browser`: `userEvent.keyboard`
+  resolves none, and measured on its own against a control that creates and removes the same field without typing,
+  it leaves 0 nodes and 0 listeners over 14 cycles and about 1.4 KB of heap a call — 10 KB of the 1,050 KB a batch
+  allows. CDP `Input.insertText` costs 0 nodes, 0 listeners and under 0.1 KB a call and would do as well; there is
+  no reason to prefer it. A persistent field typed into across cycles does grow by one node a keystroke under both,
+  which is the element's own editing residue and not the keystroke's: the widget's composer is built and destroyed
+  inside each cycle, so it never accumulates it.
+- The three journeys together: the focus claim (the page's first widget, and every navigation its reader cancels,
+  with two widgets mounted), the launcher and open depths with the census, and the draft depth with its own census,
+  the read-back and the form census.
 - Three collections 150 ms apart, per the protocol above.
 - Acceptance: each assertion was seen to fail on code that has the defect — the claim reverted for the focus
   journey, an injected 300 KiB and one listener per mount for the budgets, and a balanced-but-false
