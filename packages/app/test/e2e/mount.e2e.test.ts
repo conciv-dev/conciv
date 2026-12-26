@@ -421,6 +421,10 @@ describe('the host page mounts and unmounts the widget again and again', () => {
   const WIDGETS_A_PAGE_MAY_KEEP = 5
   const DRAFT = 'Half-written question'
   const DIRTYING_KEYSTROKE = 'H'
+  const RENAMED = 'Named the moment before'
+  const ANNOUNCEMENTS = 'conciv announcements'
+  const LONG_TIMER_MS = 400
+  const COLLECTION_TIMER = /scheduleGc/
   const KEPT = {id: 'ses_kept', title: 'Kept'}
   const LAUNCHER = 'Open conciv chat'
   const COMPOSER = 'Message the conciv agent'
@@ -607,7 +611,7 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     journey.noWorse('a mount that opens the panel', opened, floor, ONE_PANEL_BEHIND)
   })
 
-  test('once a page has mounted enough widgets to stop warming up, a cycle that opens the panel and takes a draft leaves it no more per cycle than the same page with no widget in it and leaves the page holding the shadow roots of no more of those widgets than it may, the draft typed the moment before the host unmounted is back in its composer on the next mount, and a reader who has left the settings screen leaves no form listener on the window', async ({
+  test('once a page has mounted enough widgets to stop warming up, a cycle that opens the panel and takes a draft leaves it no more per cycle than the same page with no widget in it and leaves the page holding the shadow roots of no more of those widgets than it may, the draft typed the moment before the host unmounted is back in its composer on the next mount, a reader who has left the settings screen leaves no form listener on the window, and a session renamed the moment before the host let the widget go leaves no collection timer running', async ({
     element,
     engine,
   }) => {
@@ -694,6 +698,39 @@ describe('the host page mounts and unmounts the widget again and again', () => {
       [...onWindow].filter(([, open]) => open !== 0),
       'form registrations, each its own event type, capture flag and handler, left on window once the reader has left the settings screen',
     ).toEqual([])
+
+    type ArmedTimer = {delay: number; stack: string; handler: WeakRef<object>}
+    const armed: ArmedTimer[] = []
+    const armedBy = (entry: ArmedTimer) =>
+      `${entry.delay} ms, ${
+        entry.stack
+          .split('\n')
+          .find((frame) => COLLECTION_TIMER.test(frame))
+          ?.trim() ?? entry.stack
+      }`
+    const setTimeoutOnPage = window.setTimeout
+    window.setTimeout = ((handler: TimerHandler, delay?: number, ...rest: unknown[]) => {
+      if (typeof handler === 'function' && (delay ?? 0) >= LONG_TIMER_MS)
+        armed.push({delay: delay ?? 0, stack: new Error('armed').stack ?? '', handler: new WeakRef(handler)})
+      return Reflect.apply(setTimeoutOnPage, window, [handler, delay, ...rest]) as number
+    }) as typeof window.setTimeout
+    onTestFinished(() => {
+      window.setTimeout = setTimeoutOnPage
+    })
+
+    await userEvent.click(scope.getByRole('button', {name: 'Connection'}))
+    const card = scope.getByRole('dialog', {name: 'Connection'})
+    await userEvent.click(card.getByRole('button', {name: 'Rename session'}))
+    await userEvent.fill(scope.getByRole('textbox', {name: 'Session title'}), RENAMED)
+    await userEvent.keyboard('{Enter}')
+    await expect.poll(() => journey.inWidget(ANNOUNCEMENTS)?.textContent).toBe(`Renamed to ${RENAMED}`)
+
     reopened.unmount()
+    await journey.read()
+
+    expect(
+      armed.filter((entry) => entry.handler.deref()).map(armedBy),
+      'collection timers still pending once the host has let go of a widget whose reader renamed the session',
+    ).toEqual([])
   })
 })
