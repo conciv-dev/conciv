@@ -87,6 +87,7 @@ export interface NativeInterface {
 export const Native = Context.Service<NativeInterface>('@conciv/Watcher/Native')
 
 export interface Interface {
+  readonly disabled?: boolean
   readonly subscribe: (input: WatchInput, onReady?: Effect.Effect<void>) => Effect.Effect<Stream.Stream<Update>>
 }
 
@@ -103,7 +104,8 @@ export const layer = () =>
   Layer.effect(
     Service,
     Effect.gen(function* () {
-      if (yield* DisableFileWatcherConfig) return Service.of({subscribe: () => Effect.succeed(Stream.empty)})
+      if (yield* DisableFileWatcherConfig)
+        return Service.of({disabled: true, subscribe: () => Effect.succeed(Stream.empty)})
       const native = yield* Native
 
       const watchers = yield* RcMap.make({
@@ -206,7 +208,7 @@ export const testLayer = Layer.effectContext(
     })
     const context = yield* Layer.build(layer().pipe(Layer.provide(Layer.succeed(Native, native))))
     const test = Test.of({
-      subscribe: Context.get(context, Service).subscribe,
+      ...Context.get(context, Service),
       emit: (update) =>
         Effect.sync(() => {
           const target = path.resolve(update.path)

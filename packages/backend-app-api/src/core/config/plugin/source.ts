@@ -3,6 +3,7 @@ import * as ConfigPlugin from '../../../schema/config/plugin.js'
 import {FSUtil} from '../../../util/fs-util.js'
 import * as Host from '@conciv/backend-plugin-api/host'
 import {
+  Cause,
   Context,
   Effect,
   FileSystem,
@@ -62,16 +63,20 @@ export const layer = Layer.effect(
     const reloadLock = Semaphore.makeUnsafe(1)
     const watches = yield* FiberMap.make<string>()
     const configuredWatches = yield* FiberMap.make<string>()
+    const watchFailure = (line: Effect.Effect<void>) =>
+      line.pipe(unit('watcher.failed'), Effect.provideService(LogSettings.Service, logSettings))
     const announceWhenEnded = (target: string, announce: Effect.Effect<void>) =>
       Effect.flatMap(
         Option.match({
-          onNone: () => Log.error('Plugin watch ended without delivering an update after retries', {target}),
+          onNone: () =>
+            Log.error('Plugin watch ended without delivering an update after retries', {target}).pipe(watchFailure),
           onSome: () => announce,
         }),
       )
     const untilArmed = (watch: Effect.Effect<Option.Option<Watcher.Update>>) =>
       watch.pipe(Effect.repeat({schedule: Schedule.exponential('100 millis'), times: 4, until: Option.isSome}))
     const reconcile = Effect.fn('ConfigPluginSource.reconcileWatches')(function* () {
+      if (watcher.disabled) return
       const plan = watchPlan(path, location.directory, concivDirectory, yield* fs.isDir(concivDirectory))
       for (const key of Array.from(watches, ([existing]) => existing)) {
         if (!plan.has(key)) yield* FiberMap.remove(watches, key)
@@ -123,6 +128,7 @@ export const layer = Layer.effect(
     )
     const watchConfiguredSources = Effect.fn('ConfigPluginSource.watchConfiguredSources')(
       function* () {
+        if (watcher.disabled) return
         const targets = yield* configuredTargets
         const inputs = yield* Effect.forEach(
           targets,
@@ -151,12 +157,11 @@ export const layer = Layer.effect(
               ),
             ),
             untilArmed,
-            Effect.catchCause((cause) =>
-              Log.error('configured plugin watch failed', {target: input.path, cause}).pipe(
-                Effect.as(Option.none<Watcher.Update>()),
-              ),
-            ),
             announceWhenEnded(input.path, configuredChanged),
+            Effect.catchCauseIf(
+              (cause) => !Cause.hasInterruptsOnly(cause),
+              (cause) => Log.error('configured plugin watch failed', {target: input.path, cause}).pipe(watchFailure),
+            ),
             FiberMap.run(configuredWatches, key, {startImmediately: true}),
           )
         }

@@ -347,7 +347,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       )
       const exitCode = yield* handle.exitCode
       if (exitCode !== 0) {
-        yield* Log.error('authentication command failed', {
+        yield* Log.warn('authentication command failed', {
           attemptId,
           integrationId: input.integrationId,
           methodId: input.methodId,
