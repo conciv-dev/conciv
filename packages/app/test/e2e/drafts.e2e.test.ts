@@ -21,7 +21,6 @@ describe('a draft typed just before the host unmounts the widget', () => {
     new Promise((resolve, reject) => {
       const request = indexedDB.deleteDatabase('conciv-drafts')
       request.addEventListener('success', () => resolve())
-      request.addEventListener('blocked', () => resolve())
       request.addEventListener('error', () => reject(request.error))
     })
 
