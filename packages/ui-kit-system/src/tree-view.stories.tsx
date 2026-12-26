@@ -140,3 +140,87 @@ export const LayerTree: Story = {
     await waitFor(() => expect(canvas.getByRole('treeitem', {name: 'text Frame 2 child 1'})).toBeVisible())
   },
 }
+
+function outline(): Layer[] {
+  return Array.from({length: 3}, (_, index) => {
+    const value = `page-${index + 1}`
+    const label = `Page ${index + 1}`
+    return {
+      value,
+      label,
+      kind: 'frame' as const,
+      children: [
+        ...leaves(value, label, 3),
+        {
+          value: `${value}/group`,
+          label: `${label} group`,
+          kind: 'group' as const,
+          children: leaves(`${value}/group`, `${label} inner`, 3),
+        },
+      ],
+    }
+  })
+}
+
+function Nodes(props: {layers: Layer[]; path: number[]}): JSX.Element {
+  return (
+    <For each={props.layers}>
+      {(layer, index) => (
+        <TreeView.NodeProvider node={layer} indexPath={[...props.path, index()]}>
+          <Show
+            when={layer.children}
+            fallback={
+              <TreeView.Item>
+                <KindIcon layer={layer} />
+                <TreeView.ItemText>{layer.label}</TreeView.ItemText>
+              </TreeView.Item>
+            }
+          >
+            {(children) => (
+              <TreeView.Branch>
+                <TreeView.BranchControl>
+                  <TreeView.BranchIndicator>
+                    <ChevronRight aria-hidden="true" />
+                  </TreeView.BranchIndicator>
+                  <KindIcon layer={layer} />
+                  <TreeView.BranchText>{layer.label}</TreeView.BranchText>
+                </TreeView.BranchControl>
+                <TreeView.BranchContent>
+                  <Nodes layers={children()} path={[...props.path, index()]} />
+                </TreeView.BranchContent>
+              </TreeView.Branch>
+            )}
+          </Show>
+        </TreeView.NodeProvider>
+      )}
+    </For>
+  )
+}
+
+function Outline(): JSX.Element {
+  const layers = outline()
+  const collection = createTreeCollection<Layer>({
+    rootNode: {value: 'outline', label: 'Outline', kind: 'frame', children: layers},
+  })
+  const tree = useTreeView<Layer>({collection, translations: {treeLabel: 'Outline'}})
+
+  return (
+    <TreeView.RootProvider value={tree}>
+      <TreeView.Tree class={SHELL}>
+        <Nodes layers={layers} path={[]} />
+      </TreeView.Tree>
+    </TreeView.RootProvider>
+  )
+}
+
+export const OutlineTree: Story = {
+  render: () => <Outline />,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('tree', {name: 'Outline'})).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', {name: 'frame Page 1'}))
+    await waitFor(() => expect(canvas.getByRole('treeitem', {name: 'text Page 1 child 1'})).toBeVisible())
+    await userEvent.click(canvas.getByRole('button', {name: 'group Page 1 group'}))
+    await waitFor(() => expect(canvas.getByRole('treeitem', {name: 'text Page 1 inner child 1'})).toBeVisible())
+  },
+}
