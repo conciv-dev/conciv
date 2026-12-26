@@ -5,6 +5,7 @@ import type {EvlogError} from 'evlog'
 import {Cache, Context, Deferred, Duration, Effect, Exit, Layer, Option} from 'effect'
 import * as Bus from './bus.js'
 
+const FORM_CAPACITY = 1024
 const RETENTION = Duration.minutes(10)
 
 export const Id = Form.Id
@@ -77,7 +78,7 @@ export const layer = Layer.effect(
     const forms = yield* Cache.makeWith<Id, Entry>(
       () => Effect.die(new Error('Form cache must be used via set/getSuccess, never get')),
       {
-        capacity: Number.MAX_SAFE_INTEGER,
+        capacity: FORM_CAPACITY,
         timeToLive: (exit) =>
           Exit.isSuccess(exit) && exit.value.state.status === 'pending' ? Duration.infinity : RETENTION,
       },
@@ -95,6 +96,7 @@ export const layer = Layer.effect(
           const id = input.id ?? Id.create(ids)
           const existing = yield* Cache.getSuccess(forms, id)
           if (Option.isSome(existing)) return yield* Effect.fail(formErrors.ALREADY_EXISTS({id}))
+          if ((yield* Cache.size(forms)) >= FORM_CAPACITY) return yield* Effect.fail(formErrors.CAPACITY_REACHED())
           const invalid = validateFields(input.fields)
           if (invalid) return yield* Effect.fail(formErrors.INVALID_FORM({reason: invalid}))
           const form: Info = {
@@ -241,6 +243,8 @@ export function validateFields(fields: ReadonlyArray<Form.Field>) {
     if (keys.has(field.key)) return `Duplicate form field key: ${field.key}`
     keys.add(field.key)
     if (field.type === 'external') continue
+    if (field.type === 'string' && field.pattern !== undefined && !compilePattern(field.pattern))
+      return `Form field has invalid pattern: ${field.key}`
     for (const when of field.when ?? []) {
       const target = earlier.get(when.key)
       if (!target) return `Form field condition must reference an earlier field: ${field.key} -> ${when.key}`

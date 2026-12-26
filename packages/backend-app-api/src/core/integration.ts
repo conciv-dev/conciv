@@ -1,3 +1,4 @@
+import {coreErrors} from '@conciv/errors'
 import {Clock, Config, ConfigProvider, Context, Effect, Equal, Layer, Option, Redacted, Scope, Types} from 'effect'
 import {ChildProcessSpawner} from 'effect/process/ChildProcessSpawner'
 import * as IntegrationSchema from '@conciv/protocol/schema/integration'
@@ -151,7 +152,10 @@ export const layer = Layer.effect(
     const statuses = new Map<string, IntegrationConnection.Status>()
     const statusKey = (integrationId: Id, connection: IntegrationConnection.Info) =>
       `${integrationId}:${IntegrationConnection.key(connection)}`
-    const readEnv = (name: string) => Effect.runSync(Config.option(Config.Redacted(name)).parse(env).pipe(Effect.orDie))
+    const readEnv = (name: string) =>
+      Config.option(Config.Redacted(name))
+        .parse(env)
+        .pipe(Effect.mapError(() => coreErrors.INTEGRATION_ENV_FAILED({name})))
     const state = State.create<Data, Editor>({
       name: 'integration',
       initial: () => ({integrations: new Map<Id, Entry>()}),
@@ -199,8 +203,8 @@ export const layer = Layer.effect(
       },
       notify: State.changes(
         (data) =>
-          Array.from(data.integrations.values(), (entry) => project(entry, resolveConnections(entry, []))).toSorted(
-            (a, b) => a.name.localeCompare(b.name),
+          Array.from(data.integrations.values(), (entry) => project(entry, [])).toSorted((a, b) =>
+            a.name.localeCompare(b.name),
           ),
         () => bus.publish(IntegrationSchema.Event.Updated, {}).pipe(Effect.asVoid),
       ),
@@ -237,16 +241,19 @@ export const layer = Layer.effect(
         }))
         .toReversed()
 
-    const resolveConnections = (entry: Entry | undefined, saved: readonly Credential.Info[]) => {
-      const envConnections = (entry?.methods ?? [])
-        .flatMap((method) => (method.type === 'env' ? method.names : []))
-        .filter((name) => {
-          const value = readEnv(name)
-          return Option.isSome(value) && Redacted.value(value.value).length > 0
-        })
-        .map((name) => ({type: 'env' as const, name}))
-      return [...credentialConnections(saved), ...envConnections]
-    }
+    const resolveConnections = Effect.fnUntraced(function* (
+      entry: Entry | undefined,
+      saved: readonly Credential.Info[],
+    ) {
+      const names = (entry?.methods ?? []).flatMap((method) => (method.type === 'env' ? method.names : []))
+      const present = yield* Effect.filter(names, (name) =>
+        readEnv(name).pipe(Effect.map((value) => Option.isSome(value) && Redacted.value(value.value).length > 0)),
+      )
+      return [
+        ...credentialConnections(saved),
+        ...present.map((name): IntegrationConnection.Info => ({type: 'env', name})),
+      ]
+    })
 
     const project = (entry: Entry, connections: IntegrationConnection.Info[]): Info =>
       Info.make({
@@ -283,20 +290,24 @@ export const layer = Layer.effect(
       get: Effect.fn('Integration.get')(function* (id) {
         const entry = lookup(id)
         if (!entry) return undefined
-        return project(entry, resolveConnections(entry, yield* credentials.list(id)))
+        return project(entry, yield* resolveConnections(entry, yield* credentials.list(id)))
       }),
       list: Effect.fn('Integration.list')(function* () {
         const saved = Map.groupBy(yield* credentials.all(), (credential) => credential.integrationId)
-        return sortedEntries().map((entry) => project(entry, resolveConnections(entry, saved.get(entry.ref.id) ?? [])))
+        return yield* Effect.forEach(sortedEntries(), (entry) =>
+          resolveConnections(entry, saved.get(entry.ref.id) ?? []).pipe(
+            Effect.map((connections) => project(entry, connections)),
+          ),
+        )
       }),
       connection: {
         active: Effect.fn('Integration.connection.active')(function* (id) {
           const entry = lookup(id)
-          return resolveConnections(entry, yield* credentials.list(id))[0]
+          return (yield* resolveConnections(entry, yield* credentials.list(id)))[0]
         }),
         resolve: Effect.fn('Integration.connection.resolve')(function* (connection) {
           if (connection.type === 'env') {
-            const key = readEnv(connection.name)
+            const key = yield* readEnv(connection.name)
             return Option.isSome(key) && Redacted.value(key.value).length > 0
               ? Credential.Key.make({type: 'key', key: key.value})
               : undefined
@@ -349,7 +360,10 @@ export const layer = Layer.effect(
         update: Effect.fn('Integration.connection.update')((credentialId, updates) =>
           credentials.update(credentialId, updates),
         ),
-        remove: Effect.fn('Integration.connection.remove')((credentialId) => credentials.remove(credentialId)),
+        remove: Effect.fn('Integration.connection.remove')(function* (credentialId) {
+          yield* credentials.remove(credentialId)
+          for (const key of statuses.keys()) if (key.endsWith(`:credential:${credentialId}`)) statuses.delete(key)
+        }),
         status: Effect.fn('Integration.connection.status')(function* (input) {
           const key = statusKey(input.integrationId, input.connection)
           if (Equal.equals(statuses.get(key), input.status)) return

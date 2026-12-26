@@ -267,15 +267,19 @@ const checkSessionChoice = Effect.fn('core.sessions.checkChoice')(function* (
   return chosenEffort(choice, before, efforts)
 })
 
+function selectedHarness(chat: ChatContext, before: SessionRecord | null) {
+  return before === null ? chat.defaultHarness : chat.harnesses.find((adapter) => adapter.id === before.harnessKind)
+}
+
 export function switchSessionChoice(
   chat: ChatContext,
   choice: SessionChoice,
+  remaining = 4,
 ): Effect.Effect<'switched' | 'deleted' | 'unknownHarness' | 'unknown' | 'unsupported', EvlogError> {
   return Effect.gen(function* () {
     const before = yield* rowById(chat.rows, choice.sessionId)
     if (before !== null && before.deletedAt !== null) return 'deleted' as const
-    const harness =
-      before === null ? chat.defaultHarness : chat.harnesses.find((adapter) => adapter.id === before.harnessKind)
+    const harness = selectedHarness(chat, before)
     if (harness === undefined) return 'unknownHarness' as const
     const checked = yield* checkSessionChoice(chat, {choice, before, harness})
     if (typeof checked === 'string') return checked
@@ -295,7 +299,9 @@ export function switchSessionChoice(
       .returning({id: sessions.id})
       .pipe(Effect.mapError((cause: unknown) => engineErrors.SESSION_CHOICE_FAILED(causeFrom(cause))))
     if (written.length > 0) return 'switched' as const
-    return yield* switchSessionChoice(chat, choice)
+    if (remaining === 0) return yield* Effect.fail(engineErrors.SESSION_CHOICE_FAILED({}))
+    yield* Effect.yieldNow
+    return yield* switchSessionChoice(chat, choice, remaining - 1)
   })
 }
 

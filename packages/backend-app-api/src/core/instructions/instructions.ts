@@ -25,7 +25,7 @@ export type Removed = typeof removed
 
 export interface Source {
   readonly key: Key
-  readonly read: Effect.Effect<Schema.Json | Unavailable | Removed>
+  readonly read: Effect.Effect<Schema.Json | Unavailable | Removed, EvlogError>
   readonly initial: (value: Schema.Json) => string | undefined
   readonly changed: (previous: Schema.Json, current: Schema.Json) => string | undefined
   readonly removed: (previous: Schema.Json) => string | undefined
@@ -60,34 +60,35 @@ export const empty: List = []
 
 export function make<A>(source: Source.Definition<A>): List {
   const decode = Schema.decodeUnknownOption(source.codec)
-  const encode = Schema.encodeSync(source.codec)
+  const encode = Schema.encodeEffect(source.codec)
   const initial = (value: A) => requireText(source.key, 'initial', source.render.initial(value))
-  const decodeValue = (value: Schema.Json) => Option.getOrUndefined(decode(value))
+  const decodeValue = (value: Schema.Json) =>
+    Option.getOrThrowWith(decode(value), () => instructionsErrors.INVALID_VALUE({key: source.key}))
   return [
     {
       key: source.key,
       read: source.read.pipe(
-        Effect.map((value) => {
-          if (isUnavailable(value)) return unavailable
-          if (isRemoved(value)) return removed
-          return encode(value)
+        Effect.flatMap((value): Effect.Effect<Schema.Json | Unavailable | Removed, EvlogError> => {
+          if (isUnavailable(value)) return Effect.succeed(unavailable)
+          if (isRemoved(value)) return Effect.succeed(removed)
+          const invalid = () => instructionsErrors.INVALID_VALUE({key: source.key})
+          return encode(value).pipe(
+            Effect.mapError(invalid),
+            Effect.filterOrFail((encoded) => Option.isSome(decode(encoded)), invalid),
+          )
         }),
       ),
-      initial: (value) => {
-        const decoded = decodeValue(value)
-        return decoded === undefined ? undefined : initial(decoded)
-      },
+      initial: (value) => initial(decodeValue(value)),
       changed: (previous, current) => {
-        const before = decodeValue(previous)
+        const before = decode(previous)
         const after = decodeValue(current)
-        if (after === undefined) return undefined
-        if (before === undefined) return initial(after)
-        const text = source.render.changed(before, after)
+        if (Option.isNone(before)) return initial(after)
+        const text = source.render.changed(before.value, after)
         return text === undefined ? undefined : requireText(source.key, 'changed', text)
       },
       removed: (previous) => {
         const decoded = decodeValue(previous)
-        return decoded === undefined || source.render.removed === undefined
+        return source.render.removed === undefined
           ? undefined
           : requireText(source.key, 'removed', source.render.removed(decoded))
       },
@@ -105,7 +106,7 @@ export function combine(values: ReadonlyArray<List>): List {
   return sources
 }
 
-export function read(value: List): Effect.Effect<ReadResult> {
+export function read(value: List): Effect.Effect<ReadResult, EvlogError> {
   return Effect.forEach(
     value,
     (source) => source.read.pipe(Effect.map((observed) => ({key: source.key, value: observed}))),

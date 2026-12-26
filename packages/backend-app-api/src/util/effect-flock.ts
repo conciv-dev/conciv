@@ -1,3 +1,4 @@
+import {Log} from '@internal/log'
 import {Hex} from 'effect/encoding'
 import {Context, Effect, Function, Layer, Option, Path, Schedule, Schema} from 'effect'
 import {EvlogError} from 'evlog'
@@ -64,7 +65,7 @@ export namespace EffectFlock {
         EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.LOCK_NAME_FAILED(causeFrom(cause)),
     })
 
-  const isPathGone = (e: PlatformError) => e.reason._tag === 'NotFound' || e.reason._tag === 'Unknown'
+  const isPathGone = (e: PlatformError) => e.reason._tag === 'NotFound'
 
   export interface Owner {
     readonly pid: number
@@ -82,13 +83,18 @@ export namespace EffectFlock {
       const lockRoot = path.join(global.state, 'locks')
       const ensuredDirs = new Set<string>()
 
+      const lockError = (cause: PlatformError) =>
+        filesystemErrors.FILESYSTEM_FAILED({method: cause.reason.method, ...causeFrom(cause)})
       const safeStat = (file: string) =>
         fs.stat(file).pipe(
           Effect.catchIf(isPathGone, () => Effect.void),
-          Effect.orDie,
+          Effect.mapError(lockError),
         )
 
-      const forceRemove = (target: string) => fs.remove(target, {recursive: true}).pipe(Effect.ignore)
+      const forceRemove = (target: string) =>
+        fs
+          .remove(target, {recursive: true, force: true})
+          .pipe(Effect.catch((cause) => Log.error('Failed to remove a lock directory', {target, cause})))
 
       const atomicMkdir = (dir: string) =>
         fs.makeDirectory(dir, {mode: 0o700}).pipe(
@@ -97,7 +103,7 @@ export namespace EffectFlock {
             (e) => e.reason._tag === 'AlreadyExists',
             () => Effect.succeed(false),
           ),
-          Effect.orDie,
+          Effect.mapError(lockError),
         )
 
       const exclusiveWrite = (filePath: string, content: string, lockDir: string, detail: string) =>
@@ -118,7 +124,7 @@ export namespace EffectFlock {
 
       const ensureDir = Effect.fnUntraced(function* (dir: string) {
         if (ensuredDirs.has(dir)) return
-        yield* fs.makeDirectory(dir, {recursive: true}).pipe(Effect.orDie)
+        yield* fs.makeDirectory(dir, {recursive: true}).pipe(Effect.mapError(lockError))
         ensuredDirs.add(dir)
       })
 
@@ -164,8 +170,7 @@ export namespace EffectFlock {
                 (e) => e.reason._tag === 'AlreadyExists',
                 () => cleanStaleBreaker(breakerPath, staleMs),
               ),
-              Effect.catchIf(isPathGone, () => Effect.succeed(false)),
-              Effect.orDie,
+              Effect.mapError((error) => (EvlogError.isEvlogError(error) ? error : lockError(error))),
             )
 
             if (!claimed) return yield* Effect.fail(filesystemErrors.LOCK_NOT_ACQUIRED())
@@ -242,7 +247,7 @@ export namespace EffectFlock {
           yield* forceRemove(handle.lockDir)
         })
 
-      const acquire = Effect.fn('EffectFlock.acquire')(function* (key: string, dir?: string, options: Options = {}) {
+      const hold = Effect.fn('EffectFlock.acquire')(function* (key: string, dir?: string, options: Options = {}) {
         const lockDir = dir ?? lockRoot
         const staleMs = options.staleMs ?? DEFAULT_STALE_MS
         const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
@@ -254,23 +259,34 @@ export namespace EffectFlock {
           release(acquired),
         )
 
-        yield* Effect.suspend(() => {
+        return Effect.suspend(() => {
           const now = new Date()
           return fs.utimes(handle.heartbeatPath, now, now)
         }).pipe(
-          Effect.ignore,
-          Effect.repeat(Schedule.spaced(Math.max(100, Math.floor(staleMs / 3)))),
-          Effect.forkScoped,
+          Effect.mapError(lockError),
+          Effect.tapError((cause) => Log.error('The lock heartbeat failed', {lockfile, cause})),
+          Effect.delay(Math.max(100, Math.floor(staleMs / 3))),
+          Effect.forever,
         )
       })
+
+      const acquire: Interface['acquire'] = (key, dir, options) =>
+        Effect.gen(function* () {
+          const heartbeat = yield* hold(key, dir, options)
+          const holder = yield* Effect.fiber
+          yield* heartbeat.pipe(
+            Effect.tapError(() => Effect.sync(() => holder.interruptUnsafe())),
+            Effect.forkScoped,
+          )
+        })
 
       const withLock: Interface['withLock'] = Function.dual(
         (args) => Effect.isEffect(args[0]),
         <A, E, R>(body: Effect.Effect<A, E, R>, key: string, dir?: string): Effect.Effect<A, E | EvlogError, R> =>
           Effect.scoped(
             Effect.gen(function* () {
-              yield* acquire(key, dir)
-              return yield* body
+              const heartbeat = yield* hold(key, dir)
+              return yield* Effect.raceFirst(body, heartbeat)
             }),
           ),
       )

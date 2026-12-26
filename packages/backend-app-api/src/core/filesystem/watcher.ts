@@ -3,7 +3,6 @@ import {EvlogError} from 'evlog'
 import {hasMagic} from 'glob'
 import picomatch from 'picomatch'
 import {FSUtil} from '../../util/fs-util.js'
-import {isRecord} from '../../util/record.js'
 import {Config, Context, Effect, Exit, FileSystem, Layer, Option, Path, PubSub, RcMap, Scope, Stream} from 'effect'
 import {lazy} from '../util/lazy.js'
 import {watch} from 'node:fs'
@@ -154,7 +153,10 @@ export const layer = () =>
           Effect.gen(function* () {
             const pubsub = yield* RcMap.get(watchers, key)
             const subscription = yield* PubSub.subscribe(pubsub)
-            if (yield* PubSub.isShutdown(pubsub)) return Stream.empty
+            if (yield* PubSub.isShutdown(pubsub)) {
+              yield* RcMap.invalidate(watchers, key)
+              return Stream.empty
+            }
             yield* onReady
             return Stream.fromSubscription(subscription).pipe(
               Stream.takeUntil(rootDeleted),
@@ -271,9 +273,7 @@ export const nativeLayer = Layer.effect(
             } satisfies Subscription
           }).pipe(
             Effect.catch((error) =>
-              isRecord(error) && error.code === 'ENOENT'
-                ? Effect.undefined
-                : Log.error('failed to watch directory', {path: directory, cause: error}).pipe(Effect.as(undefined)),
+              Log.error('failed to watch directory', {path: directory, cause: error}).pipe(Effect.as(undefined)),
             ),
           )
         }

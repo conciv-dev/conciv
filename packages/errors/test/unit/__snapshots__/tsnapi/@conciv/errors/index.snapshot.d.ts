@@ -1097,6 +1097,26 @@ export declare const coreErrors: import("evlog").ErrorCatalog<"core", {
       reason: string;
     }) => string;
   };
+  readonly CREDENTIAL_STORE_FAILED: {
+    readonly message: ({ operation }: {
+      operation: string;
+    }) => string;
+    readonly fix: "Check the engine log for the affected credential or database error";
+  };
+  readonly INTEGRATION_ENV_FAILED: {
+    readonly message: ({ name }: {
+      name: string;
+    }) => string;
+    readonly fix: "Check the environment used by the engine";
+  };
+  readonly RPC_ALREADY_REGISTERED: {
+    readonly message: ({ id, owner, plugin }: {
+      id: string;
+      owner: string;
+      plugin: string;
+    }) => string;
+    readonly fix: "Give each plugin a distinct RPC id";
+  };
   readonly RPC_UNKNOWN_EVENT: {
     readonly status: 404;
     readonly message: ({ event }: {
@@ -1263,7 +1283,7 @@ export declare const engineErrorEntries: {
     readonly fix: 'Check harness credentials and transcript access';
   };
   readonly TRANSCRIPT_METADATA_INVALID: {
-    readonly status: 500;
+    readonly status: 400;
     readonly message: ({ key, value }: {
       key: string;
       value: 'null' | 'undefined';
@@ -1382,6 +1402,13 @@ export declare const engineErrorEntries: {
     readonly message: 'the engine could not admit the outside call';
     readonly why: 'The outside call could not pass its admission check';
     readonly fix: 'Check caller identity and the permission service';
+  };
+  readonly HUB_BIN_FAILED: {
+    readonly status: 500;
+    readonly message: ({ reason }: {
+      reason: string;
+    }) => string;
+    readonly fix: 'Check that npm can report its global package directory and the engine can read it';
   };
   readonly HOME_REGISTRY_FAILED: {
     readonly status: 500;
@@ -1547,14 +1574,6 @@ export declare const engineErrorEntries: {
     readonly message: 'session not found';
     readonly why: 'no session with that id exists on this engine';
     readonly fix: 'list the sessions and use an id from that list';
-  };
-  readonly SESSION_NOT_RESOLVED: {
-    readonly status: 500;
-    readonly message: ({ step }: {
-      step: string;
-    }) => string;
-    readonly why: 'a read or a write on the sessions store failed, so the engine cannot say which session the caller means';
-    readonly fix: "read the engine's logs for the failure, and report it";
   };
   readonly HARNESS_SESSION_AMBIGUOUS: {
     readonly status: 409;
@@ -1732,6 +1751,7 @@ export declare const engineErrorEntries: {
     readonly status: 409;
     readonly message: 'the resource already exists';
     readonly why: 'a resource with that id is already stored';
+    readonly fix: 'use a different id or update the existing resource';
   };
   readonly INTEGRATION_NOT_FOUND: {
     readonly status: 404;
@@ -1743,25 +1763,30 @@ export declare const engineErrorEntries: {
     readonly status: 404;
     readonly message: 'integration method not found';
     readonly why: 'the integration declares no method with that id';
+    readonly fix: 'select one of the methods listed by the integration';
   };
   readonly INTEGRATION_ATTEMPT_NOT_FOUND: {
     readonly status: 404;
     readonly message: 'integration attempt not found';
     readonly why: 'the attempt finished, expired or was cancelled';
+    readonly fix: 'start a new sign-in attempt';
   };
   readonly INTEGRATION_POLICY: {
     readonly status: 400;
     readonly message: 'connecting this integration is not allowed';
     readonly why: 'an integration.connect policy denies it';
+    readonly fix: 'check the integration connection policy';
   };
   readonly INTEGRATION_AUTHORIZATION: {
     readonly status: 400;
     readonly message: 'Authentication failed';
     readonly why: 'the integration refused the sign-in or could not finish it';
+    readonly fix: 'check the account and retry sign-in';
   };
   readonly INTEGRATION_CODE_REQUIRED: {
     readonly status: 400;
     readonly message: 'Authorization code is required';
+    readonly fix: 'submit the code provided by the sign-in page';
   };
   readonly HOME_UNREACHABLE: {
     readonly status: 503;
@@ -1876,7 +1901,7 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly fix: 'Check harness credentials and transcript access';
   };
   readonly TRANSCRIPT_METADATA_INVALID: {
-    readonly status: 500;
+    readonly status: 400;
     readonly message: ({ key, value }: {
       key: string;
       value: 'null' | 'undefined';
@@ -1995,6 +2020,13 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'the engine could not admit the outside call';
     readonly why: 'The outside call could not pass its admission check';
     readonly fix: 'Check caller identity and the permission service';
+  };
+  readonly HUB_BIN_FAILED: {
+    readonly status: 500;
+    readonly message: ({ reason }: {
+      reason: string;
+    }) => string;
+    readonly fix: 'Check that npm can report its global package directory and the engine can read it';
   };
   readonly HOME_REGISTRY_FAILED: {
     readonly status: 500;
@@ -2160,14 +2192,6 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'session not found';
     readonly why: 'no session with that id exists on this engine';
     readonly fix: 'list the sessions and use an id from that list';
-  };
-  readonly SESSION_NOT_RESOLVED: {
-    readonly status: 500;
-    readonly message: ({ step }: {
-      step: string;
-    }) => string;
-    readonly why: 'a read or a write on the sessions store failed, so the engine cannot say which session the caller means';
-    readonly fix: "read the engine's logs for the failure, and report it";
   };
   readonly HARNESS_SESSION_AMBIGUOUS: {
     readonly status: 409;
@@ -2345,6 +2369,7 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly status: 409;
     readonly message: 'the resource already exists';
     readonly why: 'a resource with that id is already stored';
+    readonly fix: 'use a different id or update the existing resource';
   };
   readonly INTEGRATION_NOT_FOUND: {
     readonly status: 404;
@@ -2356,25 +2381,30 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly status: 404;
     readonly message: 'integration method not found';
     readonly why: 'the integration declares no method with that id';
+    readonly fix: 'select one of the methods listed by the integration';
   };
   readonly INTEGRATION_ATTEMPT_NOT_FOUND: {
     readonly status: 404;
     readonly message: 'integration attempt not found';
     readonly why: 'the attempt finished, expired or was cancelled';
+    readonly fix: 'start a new sign-in attempt';
   };
   readonly INTEGRATION_POLICY: {
     readonly status: 400;
     readonly message: 'connecting this integration is not allowed';
     readonly why: 'an integration.connect policy denies it';
+    readonly fix: 'check the integration connection policy';
   };
   readonly INTEGRATION_AUTHORIZATION: {
     readonly status: 400;
     readonly message: 'Authentication failed';
     readonly why: 'the integration refused the sign-in or could not finish it';
+    readonly fix: 'check the account and retry sign-in';
   };
   readonly INTEGRATION_CODE_REQUIRED: {
     readonly status: 400;
     readonly message: 'Authorization code is required';
+    readonly fix: 'submit the code provided by the sign-in page';
   };
   readonly HOME_UNREACHABLE: {
     readonly status: 503;
@@ -2674,6 +2704,11 @@ export declare const filesystemErrors: import("evlog").ErrorCatalog<"filesystem"
   };
 }>;
 export declare const formErrors: import("evlog").ErrorCatalog<"form", {
+  readonly CAPACITY_REACHED: {
+    readonly status: 503;
+    readonly message: "The engine has reached its form limit";
+    readonly fix: "Close pending forms and wait for completed forms to expire";
+  };
   readonly NOT_FOUND: {
     readonly status: 404;
     readonly message: ({ id }: {
@@ -2877,6 +2912,12 @@ export declare const imageErrors: import("evlog").ErrorCatalog<"image", {
   };
 }>;
 export declare const instructionsErrors: import("evlog").ErrorCatalog<"instructions", {
+  readonly INVALID_VALUE: {
+    readonly message: ({ key }: {
+      key: string;
+    }) => string;
+    readonly fix: "Check the instruction codec before retrying the turn";
+  };
   readonly INITIALIZATION_BLOCKED: {
     readonly message: ({ keys }: {
       keys: string;

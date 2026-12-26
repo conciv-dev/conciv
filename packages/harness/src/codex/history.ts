@@ -1,3 +1,4 @@
+import {Log} from '@internal/log'
 import {Effect} from 'effect'
 import {defineHistory} from '../_shared/history.js'
 import {FileSystem} from 'effect'
@@ -68,10 +69,14 @@ const threadRows = Effect.fn('core.history.threadRows')(function* (
   sql: string,
   params: SQLInputValue[],
 ) {
-  return (yield* withDatabase<readonly unknown[]>(dbPath, [], (db) => db.unsafe(sql, params))).flatMap((row) => {
+  const rows = yield* withDatabase<readonly unknown[]>(dbPath, [], (db) => db.unsafe(sql, params))
+  const valid = rows.flatMap((row) => {
     const parsed = ThreadRowSchema.safeParse(row)
     return parsed.success ? [parsed.data] : []
   })
+  if (valid.length !== rows.length)
+    yield* Log.error('Codex history contains unreadable threads', {count: rows.length - valid.length})
+  return valid
 })
 
 function condense(value: string | null | undefined, max: number): string {

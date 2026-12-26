@@ -1,6 +1,6 @@
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import type {EvlogError} from 'evlog'
-import {and, asc, desc, eq, gte, isNotNull, lt, lte, max, sql} from 'drizzle-orm'
+import {and, asc, desc, eq, gte, inArray, isNotNull, lt, lte, max, sql} from 'drizzle-orm'
 import {Effect} from 'effect'
 import type {MessagePage} from '@tanstack/ai-persistence'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
@@ -87,7 +87,7 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
     const rows = yield* db
       .select()
       .from(chatRuns)
-      .where(and(eq(chatRuns.threadId, threadId), eq(chatRuns.status, 'running')))
+      .where(and(eq(chatRuns.threadId, threadId), inArray(chatRuns.status, ['running', 'interrupted'])))
       .orderBy(desc(chatRuns.startedAt))
       .limit(1)
       .pipe(Effect.mapError(failed))
@@ -206,9 +206,12 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
           return Number(dropped.changes) > 0 || written.length > 0 ? written : null
         }),
       )
-      .pipe(Effect.mapError((cause) => engineErrors.TRANSCRIPT_WRITE_FAILED(causeFrom(cause))))
+      .pipe(
+        Effect.uninterruptible,
+        Effect.mapError((cause) => engineErrors.TRANSCRIPT_WRITE_FAILED(causeFrom(cause))),
+      )
     if (changed !== null && opts.saved) yield* opts.saved(threadId, messages, newestAt(changed))
-  }, Effect.uninterruptible)
+  })
 
   const read = Effect.fn('Transcript.readMetadata')(function* (namespace: string, key: string) {
     const rows = yield* db
@@ -271,7 +274,7 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
     const rows = yield* db
       .select()
       .from(chatRuns)
-      .where(eq(chatRuns.status, 'running'))
+      .where(inArray(chatRuns.status, ['running', 'interrupted']))
       .pipe(Effect.mapError(runFailed))
     return rows.map(mapRun)
   })
@@ -284,7 +287,7 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
       .from(chatRuns)
       .where(
         and(
-          eq(chatRuns.status, 'running'),
+          inArray(chatRuns.status, ['running', 'interrupted']),
           isNotNull(chatRuns.detachedSince),
           lte(chatRuns.detachedSince, now - ttlMs),
         ),

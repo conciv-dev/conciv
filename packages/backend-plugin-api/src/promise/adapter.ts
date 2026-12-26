@@ -395,7 +395,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
               const decoded = yield* decode(normalized)
               const result = yield* method(decoded as never)
               return yield* encode(result)
-            }).pipe((effect) => units.runInCurrentUnit(effect))) as PromiseMethod
+            }).pipe(run)) as PromiseMethod
         }
 
         const transform =

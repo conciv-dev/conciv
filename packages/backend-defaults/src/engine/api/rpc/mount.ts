@@ -216,9 +216,15 @@ export function callerHolder(context: RpcContext) {
   return callerShown(context).pipe(Effect.map((shown) => shown?.holder ?? null))
 }
 
-export function headerNativeId(context: RpcContext): HarnessSessionId | null {
+export function headerNativeId(context: RpcContext): Effect.Effect<HarnessSessionId | null, EvlogError> {
   const raw = rpcHeader(context, CONCIV_HARNESS_SESSION_HEADER)?.trim()
-  return isHarnessSessionId(raw) ? raw : null
+  if (!raw) return Effect.succeed(null)
+  if (isHarnessSessionId(raw)) return Effect.succeed(raw)
+  return Effect.fail(
+    engineErrors.BAD_REQUEST({
+      message: `the ${CONCIV_HARNESS_SESSION_HEADER} header carries a malformed harness session id`,
+    }),
+  )
 }
 
 export function callerScope(deps: RpcDeps, context: RpcContext): Effect.Effect<SessionScope, EvlogError> {
@@ -232,7 +238,8 @@ export function callerScope(deps: RpcDeps, context: RpcContext): Effect.Effect<S
             fix: `resolve a session with sessions.resolve and send its id in the ${CONCIV_SESSION_HEADER} header`,
           }),
         )
-      return resolveCaller(deps.code, {session: sessionId, nativeId: headerNativeId(context), hub}).pipe(
+      return headerNativeId(context).pipe(
+        Effect.flatMap((nativeId) => resolveCaller(deps.code, {session: sessionId, nativeId, hub})),
         Effect.flatMap((caller) => caller.open),
       )
     }),

@@ -1,6 +1,11 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const formErrors = /* @__PURE__ */ defineErrorCatalog('form', {
+  CAPACITY_REACHED: {
+    status: 503,
+    message: 'The engine has reached its form limit',
+    fix: 'Close pending forms and wait for completed forms to expire',
+  },
   NOT_FOUND: {
     status: 404,
     message: ({id}: {id: string}) => `Form not found: ${id}`,

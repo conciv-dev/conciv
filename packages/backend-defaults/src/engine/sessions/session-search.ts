@@ -4,7 +4,7 @@ import {catalogError, causeFrom, engineErrors, engineRuntimeErrors} from '@conci
 import type {EvlogError} from 'evlog'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {MessageChannel, Worker} from 'node:worker_threads'
-import {Context, Effect, Fiber, FileSystem, Layer, PubSub, Queue, type Scope, Semaphore, Stream} from 'effect'
+import {Context, Effect, Exit, Fiber, FileSystem, Layer, PubSub, Queue, Scope, Semaphore, Stream} from 'effect'
 import {extname, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {and, eq, inArray, isNotNull} from 'drizzle-orm'
@@ -103,7 +103,7 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
     version: Date.now(),
     scopes: [project],
   }
-  const indexedChanges = yield* Effect.acquireRelease(PubSub.unbounded<SessionsChange>(), PubSub.shutdown)
+  const indexedChanges = yield* Effect.acquireRelease(PubSub.sliding<SessionsChange>(1), PubSub.shutdown)
 
   const indexedChanged = (): void => {
     state.version += 1
@@ -289,16 +289,7 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
     })
   })
 
-  const stop = Effect.gen(function* () {
-    const running = state.running
-    if (!running) return
-    running.stopped.abort()
-    yield* Effect.tryPromise({
-      try: () => running.worker.terminate(),
-      catch: (cause) => engineRuntimeErrors.SEARCH_WORKER_STOP_FAILED(causeFrom(cause)),
-    }).pipe(Effect.catch((cause) => Log.error('[core] stopping the search worker failed', {cause})))
-  })
-  yield* Effect.addFinalizer(() => stop)
+  const starting = yield* Semaphore.make(1)
   yield* Queue.take(refreshes).pipe(
     Effect.andThen(
       rebuild().pipe(
@@ -317,17 +308,18 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
   return {
     listed: Effect.gen(function* () {
       if (state.running !== null || lifetime.state._tag === 'Closed') return
-      const running = yield* Effect.try({
-        try: () =>
-          startIndex(() => {
-            running.stopped.abort()
-            state.running = null
-          }, deps.runtime),
-        catch: indexFailed('start the search worker'),
-      })
+      const owner = yield* Scope.fork(lifetime)
+      const running = yield* startIndex(deps.runtime, (worker) => {
+        if (state.running?.worker === worker) state.running = null
+        deps.runtime.forkUnit('sessions.index', Scope.close(owner, Exit.void))
+      }).pipe(
+        Scope.provide(owner),
+        Effect.onError((cause) => Scope.close(owner, Exit.failCause(cause))),
+      )
+      if (owner.state._tag === 'Closed') return
       state.running = running
       refresh()
-    }).pipe(Effect.uninterruptible),
+    }).pipe(Effect.uninterruptible, starting.withPermit),
     async *changes(signal) {
       const current = Stream.sync((): SessionsChange => ({version: state.version}))
       const feed = Stream.unwrap(
@@ -386,22 +378,51 @@ function indexFailed(step: string) {
   return (cause: unknown) => catalogError(cause) ?? engineRuntimeErrors.SEARCH_INDEX_FAILED({step, ...causeFrom(cause)})
 }
 
-function startIndex(exited: () => void, runtime: EngineRuntime): Running {
-  const channel = new MessageChannel()
-  const worker = new Worker(workerUrl(), {workerData: {port: channel.port2}, transferList: [channel.port2]})
-  worker.on('error', (error) =>
-    runtime.forkUnit('sessions.index', Log.error('[core] the session search index worker failed', {cause: error})),
+const startIndex = Effect.fn('core.sessions.startIndex')(function* (
+  runtime: EngineRuntime,
+  exited: (worker: Worker) => void,
+) {
+  const failed = indexFailed('start the search worker')
+  const channel = yield* Effect.acquireRelease(Effect.try({try: () => new MessageChannel(), catch: failed}), (ports) =>
+    Effect.sync(() => {
+      ports.port1.close()
+      ports.port2.close()
+    }),
   )
-  worker.once('exit', () => {
-    channel.port1.close()
-    exited()
+  const stopped = new AbortController()
+  const worker = yield* Effect.acquireRelease(
+    Effect.try({
+      try: () => new Worker(workerUrl(), {workerData: {port: channel.port2}, transferList: [channel.port2]}),
+      catch: failed,
+    }),
+    (child) =>
+      Effect.gen(function* () {
+        stopped.abort()
+        if (child.threadId === -1) return
+        yield* Effect.tryPromise({
+          try: () => child.terminate(),
+          catch: (cause) => engineRuntimeErrors.SEARCH_WORKER_STOP_FAILED(causeFrom(cause)),
+        }).pipe(Effect.catch((cause) => Log.error('[core] stopping the search worker failed', {cause})))
+      }),
+  )
+  return yield* Effect.try({
+    try: (): Running => {
+      worker.on('error', (cause) =>
+        runtime.forkUnit('sessions.index', Log.error('[core] the session search index worker failed', {cause})),
+      )
+      worker.once('exit', () => {
+        stopped.abort()
+        exited(worker)
+      })
+      worker.unref()
+      channel.port1.unref()
+      const index: SearchIndex = createORPCClient(new RPCLink({port: channel.port1}))
+      channel.port1.start()
+      return {index, worker, stopped, titled: new Set(), writes: Semaphore.makeUnsafe(1)}
+    },
+    catch: failed,
   })
-  worker.unref()
-  channel.port1.unref()
-  const index: SearchIndex = createORPCClient(new RPCLink({port: channel.port1}))
-  channel.port1.start()
-  return {index, worker, stopped: new AbortController(), titled: new Set(), writes: Semaphore.makeUnsafe(1)}
-}
+})
 
 function workerUrl(): URL {
   return new URL(`./search-index-worker${extname(fileURLToPath(import.meta.url))}`, import.meta.url)

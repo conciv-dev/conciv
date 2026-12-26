@@ -64,7 +64,7 @@ export const runningThreadIds = Effect.fn('core.sessions.runningThreadIds')(func
   const rows = yield* store.db
     .selectDistinct({threadId: chatRuns.threadId})
     .from(chatRuns)
-    .where(eq(chatRuns.status, 'running'))
+    .where(inArray(chatRuns.status, ['running', 'interrupted']))
     .pipe(Effect.mapError((cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause))))
   return new Set(rows.map((row) => row.threadId))
 })

@@ -137,7 +137,7 @@ export function configured(options?: Options) {
       const engine = Option.getOrUndefined(yield* Effect.serviceOption(EngineLocation.Service))
       const ids = yield* Identifier.Service
       const pubsub = {
-        live: yield* PubSub.unbounded<Event.Payload>(),
+        live: yield* Effect.acquireRelease(PubSub.bounded<Event.Payload>(512), PubSub.shutdown),
         durable: new Map<string, Set<PubSub.PubSub<void>>>(),
         typed: new Map<string, Set<PubSub.PubSub<Event.Payload>>>(),
       }
@@ -186,7 +186,6 @@ export function configured(options?: Options) {
 
       yield* Effect.addFinalizer(() =>
         Effect.gen(function* () {
-          yield* PubSub.shutdown(pubsub.live)
           yield* Effect.forEach(
             pubsub.durable.values(),
             (pubsubs) => Effect.forEach(pubsubs, PubSub.shutdown, {discard: true}),
@@ -430,7 +429,7 @@ export function configured(options?: Options) {
             )
           }
           return yield* durableLocks.withLock(aggregateId)(
-            Effect.uninterruptible(
+            Effect.uninterruptibleMask((restore) =>
               Effect.gen(function* () {
                 const committed = yield* journal.transaction(
                   Effect.gen(function* () {
@@ -498,7 +497,7 @@ export function configured(options?: Options) {
                     discard: true,
                   },
                 )
-                yield* Effect.forEach(committed.events, (event) => notify(event, true), {discard: true})
+                yield* restore(Effect.forEach(committed.events, (event) => notify(event, true), {discard: true}))
                 return committed.events as PublishResult<I>
               }),
             ),
@@ -581,7 +580,7 @@ export function configured(options?: Options) {
         return local(
           Stream.unwrap(
             Effect.acquireRelease(
-              PubSub.unbounded<Event.Payload>().pipe(
+              PubSub.bounded<Event.Payload>(512).pipe(
                 Effect.tap((subscriber) =>
                   Effect.sync(() => {
                     for (const type of types)

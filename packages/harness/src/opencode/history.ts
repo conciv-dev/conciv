@@ -1,3 +1,4 @@
+import {Log} from '@internal/log'
 import {Effect} from 'effect'
 import {defineHistory} from '../_shared/history.js'
 import {homedir} from 'node:os'
@@ -43,12 +44,18 @@ const DataRowSchema = z.object({id: z.string(), data: z.string()}).loose()
 const StampedRowSchema = DataRowSchema.extend({time_created: z.number()})
 const PartRowSchema = z.object({message_id: z.string(), data: z.string()}).loose()
 
-function parseRows<T extends z.ZodType>(schema: T, rows: readonly unknown[]): z.infer<T>[] {
-  return rows.flatMap((row) => {
+const parseRows = Effect.fnUntraced(function* <T extends z.ZodType>(
+  schema: T,
+  rows: readonly unknown[],
+): Effect.fn.Return<z.infer<T>[]> {
+  const valid = rows.flatMap((row) => {
     const parsed = schema.safeParse(row)
     return parsed.success ? [parsed.data] : []
   })
-}
+  if (valid.length !== rows.length)
+    yield* Log.error('OpenCode history contains unreadable rows', {count: rows.length - valid.length})
+  return valid
+})
 
 const MessageDataSchema = z.object({role: z.enum(['user', 'assistant'])}).loose()
 const TextPartSchema = z.object({type: z.literal('text'), text: z.string()}).loose()
@@ -106,7 +113,9 @@ const TAIL_PARTS =
   'select message_id, data from part where session_id = ? and message_id in (select value from json_each(?)) order by time_created asc, id asc'
 
 function sessionRow(db: SqliteClient.SqliteClient, sessionId: string) {
-  return Effect.map(db.unsafe(SESSION_BY_ID, [sessionId]), (rows) => parseRows(SessionRowSchema, rows).at(0) ?? null)
+  return Effect.flatMap(db.unsafe(SESSION_BY_ID, [sessionId]), (rows) =>
+    parseRows(SessionRowSchema, rows).pipe(Effect.map((valid) => valid.at(0) ?? null)),
+  )
 }
 
 function condense(value: string | null | undefined, max: number): string {
@@ -142,8 +151,8 @@ const transcriptMessages = Effect.fn('core.history.transcriptMessages')(function
     Effect.gen(function* () {
       const session = yield* sessionRow(db, sessionId)
       if (!session || !sameCwd(session.directory, cwd)) return []
-      const messageRows = parseRows(DataRowSchema, yield* db.unsafe(MESSAGES_OF, [sessionId]))
-      const partRows = parseRows(PartRowSchema, yield* db.unsafe(PARTS_OF, [sessionId]))
+      const messageRows = yield* parseRows(DataRowSchema, yield* db.unsafe(MESSAGES_OF, [sessionId]))
+      const partRows = yield* parseRows(PartRowSchema, yield* db.unsafe(PARTS_OF, [sessionId]))
       return buildMessages(messageRows, partRows)
     }),
   )
@@ -171,13 +180,13 @@ const transcriptTail = Effect.fn('core.history.transcriptTail')(function* (
       if (!session || !sameCwd(session.directory, cwd) || cursor?.success === false)
         return {messages: [], earlier: null}
       const created = cursor?.data.created ?? null
-      const rows = parseRows(
+      const rows = yield* parseRows(
         StampedRowSchema,
         yield* db.unsafe(TAIL_MESSAGES, [sessionId, created, created, cursor?.data.id ?? null, options.limit + 1]),
       )
       const kept = rows.slice(0, options.limit).toReversed()
       const oldest = kept.at(0)
-      const partRows = parseRows(
+      const partRows = yield* parseRows(
         PartRowSchema,
         yield* db.unsafe(TAIL_PARTS, [sessionId, JSON.stringify(kept.map((row) => row.id))]),
       )
@@ -198,7 +207,7 @@ const listSessions = Effect.fn('core.history.listSessions')(function* (
   const projectCwd = 'cwd' in scope ? realpathOrSelf(scope.cwd) : null
   return yield* withDatabase<HarnessSessionPage>(dbPath, {sessions: [], next: null}, (db) =>
     Effect.gen(function* () {
-      const rows = parseRows(
+      const rows = yield* parseRows(
         SessionRowSchema,
         yield* db.unsafe(LIST_SESSIONS, [
           projectCwd,

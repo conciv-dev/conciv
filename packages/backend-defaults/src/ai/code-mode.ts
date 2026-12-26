@@ -184,7 +184,7 @@ export type CodeModeJobBinding = {
 
 function executeOutcome(value: unknown): CodeModeOutcome {
   const parsed = ExecuteResultSchema.safeParse(value)
-  if (!parsed.success) return {text: safeStringify(value), failed: false}
+  if (!parsed.success) return {text: 'The script returned an invalid execution result', failed: true}
   const logs = parsed.data.logs ?? []
   const notes = (parsed.data.files ?? []).flatMap((part) => (part.type === 'text' ? [part.content] : []))
   const images = (parsed.data.files ?? []).filter((part) => part.type !== 'text').length

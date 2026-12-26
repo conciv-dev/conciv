@@ -1,4 +1,4 @@
-import {Cause, Clock, Duration, Effect, Exit, Fiber, Redacted, Schedule, Scope, Stream, SynchronizedRef} from 'effect'
+import {Cause, Clock, Duration, Effect, Exit, Redacted, Schedule, Scope, Stream, SynchronizedRef} from 'effect'
 import {ChildProcess} from 'effect/process'
 import {ChildProcessSpawner} from 'effect/process/ChildProcessSpawner'
 import * as IntegrationSchema from '@conciv/protocol/schema/integration'
@@ -34,7 +34,6 @@ type PendingAttempt = {
 type TerminalAttempt = {
   status: 'complete' | 'failed' | 'expired'
   integrationId: Id
-  message?: string
   removeAt: number
   time: AttemptTime
 }
@@ -70,7 +69,7 @@ const errorType = (cause: unknown) => (cause instanceof Error ? cause.name : typ
 
 export const authorize = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
-    Effect.tapError((cause) => Log.warn('integration authorization failed', {errorType: errorType(cause)})),
+    Effect.tapError((cause) => Log.error('integration authorization failed', {errorType: errorType(cause)})),
     Effect.mapError((cause) => authorizationError(cause)),
   )
 
@@ -81,7 +80,7 @@ export function authorizationError(cause: unknown): EvlogError {
 export const answerRefused = (reason: string) => integrationErrors.AUTHORIZATION({reason})
 
 const logFailedAttempt = (attemptId: AttemptId, integrationId: Id, cause: Cause.Cause<unknown>) =>
-  Log.warn('integration attempt failed', {attemptId, integrationId, errorType: errorType(Cause.squash(cause))})
+  Log.error('integration attempt failed', {attemptId, integrationId, errorType: errorType(Cause.squash(cause))})
 
 export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
   const {scope} = deps
@@ -142,7 +141,10 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
     yield* SynchronizedRef.update(ref, (current) => new Map(current).set(attemptId, terminal))
   })
 
-  const settle = Effect.fnUntraced(function* (attemptId: AttemptId, exit: Exit.Exit<Credential.OAuth, unknown>) {
+  const settle = Effect.fn('Integration.oauth.settle')(function* (
+    attemptId: AttemptId,
+    exit: Exit.Exit<Credential.OAuth, unknown>,
+  ) {
     const attempt = yield* claim(attempts, attemptId, exit)
     if (!attempt || Exit.isFailure(exit)) return
     yield* Effect.gen(function* () {
@@ -159,7 +161,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
     }).pipe(Effect.ensuring(close(attempt.scope)))
   }, Effect.uninterruptible)
 
-  const settleCommand = Effect.fnUntraced(function* (
+  const settleCommand = Effect.fn('Integration.command.settle')(function* (
     attemptId: AttemptId,
     exit: Exit.Exit<Redacted.Redacted<string>, unknown>,
   ) {
@@ -246,44 +248,48 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
     const answer = input.answer ?? {}
     const invalid = deps.answerError(method.method.form, answer)
     if (invalid) return yield* Effect.fail(answerRefused(invalid))
-    const attemptScope = yield* Scope.fork(scope)
-    const authorization = yield* authorize(method.authorize(answer)).pipe(
-      Scope.provide(attemptScope),
-      Effect.onExit((exit) => (Exit.isFailure(exit) ? Scope.close(attemptScope, exit) : Effect.void)),
-    )
-    const id = IntegrationSchema.AttemptId.create(deps.ids)
-    const created = yield* Clock.currentTimeMillis
-    const time = {created, expires: authorization.expiresAt ?? created + attemptLifetime}
-    yield* SynchronizedRef.update(attempts, (current) =>
-      new Map(current).set(id, {
-        status: 'pending',
-        completing: authorization.mode === 'auto',
-        persisting: false,
-        authorization,
-        integrationId: input.integrationId,
-        methodId: input.methodId,
-        label: input.label,
-        scope: attemptScope,
-        time,
+    return yield* Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function* () {
+        const attemptScope = yield* Scope.fork(scope)
+        return yield* Effect.gen(function* () {
+          const authorization = yield* restore(authorize(method.authorize(answer)).pipe(Scope.provide(attemptScope)))
+          const id = IntegrationSchema.AttemptId.create(deps.ids)
+          const created = yield* Clock.currentTimeMillis
+          const time = {created, expires: authorization.expiresAt ?? created + attemptLifetime}
+          yield* SynchronizedRef.update(attempts, (current) =>
+            new Map(current).set(id, {
+              status: 'pending',
+              completing: authorization.mode === 'auto',
+              persisting: false,
+              authorization,
+              integrationId: input.integrationId,
+              methodId: input.methodId,
+              label: input.label,
+              scope: attemptScope,
+              time,
+            }),
+          )
+          if (authorization.mode === 'auto') {
+            yield* authorization.callback.pipe(
+              Effect.interruptible,
+              Effect.exit,
+              Effect.flatMap((exit) => settle(id, exit)),
+              unit('integration.attempt', {fields: {integrationId: input.integrationId}}),
+              Effect.updateContext<never, LogSettings.Interface>(() => engineContext),
+              Effect.forkIn(attemptScope, {startImmediately: true}),
+            )
+          }
+          return IntegrationSchema.Attempt.make({
+            attemptId: id,
+            url: authorization.url,
+            instructions: authorization.instructions,
+            mode: authorization.mode,
+            ...(authorization.mode === 'auto' && authorization.submit ? {paste: true as const} : {}),
+            time,
+          })
+        }).pipe(Effect.onError((cause) => Scope.close(attemptScope, Exit.failCause(cause))))
       }),
     )
-    if (authorization.mode === 'auto') {
-      yield* authorization.callback.pipe(
-        Effect.exit,
-        Effect.flatMap((exit) => settle(id, exit)),
-        unit('integration.attempt', {fields: {integrationId: input.integrationId}}),
-        Effect.updateContext<never, LogSettings.Interface>(() => engineContext),
-        Effect.forkIn(attemptScope, {startImmediately: true}),
-      )
-    }
-    return IntegrationSchema.Attempt.make({
-      attemptId: id,
-      url: authorization.url,
-      instructions: authorization.instructions,
-      mode: authorization.mode,
-      ...(authorization.mode === 'auto' && authorization.submit ? {paste: true as const} : {}),
-      time,
-    })
   })
 
   const connectCommand = Effect.fn('Integration.command.connect')(function* (input: {
@@ -319,25 +325,44 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
           stdin: 'ignore',
         }),
       )
-      const stdout = yield* handle.stdout.pipe(Stream.decodeText, Stream.mkString, Effect.forkScoped)
-      const stderr = yield* handle.stderr.pipe(Stream.decodeText, Stream.mkString)
+      const [output, stderrBytes] = yield* Effect.all(
+        [
+          handle.stdout.pipe(
+            Stream.runFoldEffect(
+              () => Buffer.alloc(0),
+              (bytes, chunk) =>
+                bytes.length + chunk.byteLength > 1024 * 1024
+                  ? Effect.fail(new Error('Authentication command output exceeds one MiB'))
+                  : Effect.succeed(Buffer.concat([bytes, chunk])),
+            ),
+          ),
+          handle.stderr.pipe(
+            Stream.runFold(
+              () => 0,
+              (count, chunk) => count + chunk.byteLength,
+            ),
+          ),
+        ],
+        {concurrency: 2},
+      )
       const exitCode = yield* handle.exitCode
       if (exitCode !== 0) {
-        yield* Log.warn('authentication command failed', {
+        yield* Log.error('authentication command failed', {
           attemptId,
           integrationId: input.integrationId,
           methodId: input.methodId,
           exitCode,
-          stderrBytes: Buffer.byteLength(stderr),
+          stderrBytes,
         })
         return yield* Effect.fail(new Error(`Authentication command exited ${exitCode}`))
       }
-      const credential = Redacted.make((yield* Fiber.join(stdout)).trim())
+      const credential = Redacted.make(output.toString('utf8').trim())
       if (!Redacted.value(credential))
         return yield* Effect.fail(new Error('Authentication command returned no credential'))
       return credential
     }).pipe(
       Scope.provide(attemptScope),
+      Effect.interruptible,
       Effect.exit,
       Effect.flatMap((exit) => settleCommand(attemptId, exit)),
       unit('integration.attempt', {fields: {integrationId: input.integrationId}}),
@@ -346,7 +371,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
     )
 
     return IntegrationSchema.CommandAttempt.make({attemptId, time})
-  })
+  }, Effect.uninterruptible)
 
   const oauth = {
     connect: connectOAuth,
@@ -357,7 +382,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       if (attempt.status === 'failed') {
         return {
           status: attempt.status,
-          message: attempt.message ?? 'Authorization failed',
+          message: 'Authorization failed',
           time: attempt.time,
         } satisfies IntegrationSchema.AttemptStatus
       }
@@ -417,7 +442,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       if (attempt.status === 'failed') {
         return {
           status: attempt.status,
-          message: attempt.message ?? 'Authentication failed',
+          message: 'Authentication failed',
           time: attempt.time,
         } satisfies IntegrationSchema.CommandAttemptStatus
       }

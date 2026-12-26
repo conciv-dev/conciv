@@ -1,4 +1,3 @@
-import {existsSync} from 'node:fs'
 import {Effect, FileSystem, Result, Deferred, Scope} from 'effect'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
@@ -58,15 +57,27 @@ const HUB_INSTALL_BUSY = 'another conciv process is installing it right now; con
 const hubBin = Effect.fn('core.hub.hubBin')(function* (
   home: string,
   run: ChildRun,
-): Effect.fn.Return<string | null, EvlogError> {
+): Effect.fn.Return<string | null, EvlogError, FileSystem.FileSystem> {
   const root = yield* run(['npm', 'root', '-g', '--prefix', join(home, HUB_DIR)], {
     timeout: NPM_ROOT_TIMEOUT_MS,
     started: () => null,
   })
-  if (!root.ok) return null
+  if (!root.ok) return yield* Effect.fail(engineErrors.HUB_BIN_FAILED({reason: root.message}))
   const bins = root.output.split('\n').map((line) => join(line.trim(), '@conciv', 'cli', 'dist', 'bin.js'))
-  return bins.find((bin) => isAbsolute(bin) && existsSync(bin)) ?? null
-})
+  const fs = yield* FileSystem.FileSystem
+  for (const bin of bins) {
+    if (
+      isAbsolute(bin) &&
+      (yield* fs
+        .exists(bin)
+        .pipe(
+          Effect.mapError((cause) => engineErrors.HUB_BIN_FAILED({reason: cause.reason._tag, ...causeFrom(cause)})),
+        ))
+    )
+      return bin
+  }
+  return null
+}, Effect.provide(NodeFileSystem.layer))
 
 const installHubCli = Effect.fn('core.hub.installHubCli')(function* (
   prepared: PreparedHome,
@@ -113,6 +124,19 @@ export function createHubConnections(home: string, run?: Run) {
   }
 }
 
+const prepareHubBin = Effect.fnUntraced(function* (prepared: PreparedHome, home: string, run: ChildRun) {
+  const installing = yield* installHubCli(prepared, home, run)
+  const lookup = yield* Effect.result(hubBin(home, run))
+  if (Result.isFailure(lookup)) {
+    yield* Log.error('The installed hub could not be located, using npx', {cause: lookup.failure})
+    return {bin: null, note: ` because ${lookup.failure.message}`}
+  }
+  const bin = lookup.success
+  if (bin !== null || (installing !== BUSY && installing.ok)) return {bin, note: null}
+  const reason = installing === BUSY ? HUB_INSTALL_BUSY : installing.message
+  return {bin, note: `, which is slower, because conciv could not install it: ${reason}`}
+})
+
 export function hubOperations(home: string, run: ChildRun) {
   const list = Effect.fn('core.hub.list')(function* (): Effect.fn.Return<HubConnection[], EvlogError> {
     return ((yield* readHomeDb(home, hubConnections)) ?? []).flatMap((row) => {
@@ -133,23 +157,19 @@ export function hubOperations(home: string, run: ChildRun) {
       if (!prepared.ok) return prepared
       const current = yield* readGeneration(prepared.home)
       if (!current.ok) return current
-      const installing = yield* installHubCli(prepared.home, home, run)
-      const installed = installing === BUSY ? {ok: false, message: HUB_INSTALL_BUSY} : installing
-      const bin = yield* hubBin(home, run)
+      const {bin, note} = yield* prepareHubBin(prepared.home, home, run)
       const install = (leased: LeasedRun) =>
         installHub(hub, hub.add(hubServeArgv(home, harness, bin), {CONCIV_HOME: home}), leased, () =>
           recordSince(prepared.home, harness, hub.name, current.generation),
         )
       const outcome = yield* underLease(prepared.home, harness, run, {timeout: RUN_TIMEOUT_MS}, install)
       if (outcome === BUSY) return {ok: false, message: `${busy(hub.name)}; try again in a moment`}
-      if (!outcome.ok || installed.ok || bin !== null) return outcome
-      return {
-        ok: true,
-        note: `${hub.name} starts conciv through npx, which is slower, because conciv could not install it: ${installed.message}`,
-      }
+      return outcome.ok && note ? {ok: true, note: `${hub.name} starts conciv through npx${note}`} : outcome
     }),
     refresh: Effect.fn('core.hub.refresh')(function* (signal?: AbortSignal): Effect.fn.Return<HubOutcome, EvlogError> {
-      if ((yield* hubBin(home, run)) === null) return {ok: true}
+      const bin = yield* Effect.result(hubBin(home, run))
+      if (Result.isFailure(bin)) return {ok: false, message: bin.failure.message}
+      if (bin.success === null) return {ok: true}
       const prepared = yield* reachHome(home)
       if (!prepared.ok) return prepared
       const installed = yield* installHubCli(prepared.home, home, run, signal)

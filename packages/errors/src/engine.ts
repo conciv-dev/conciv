@@ -98,7 +98,7 @@ export const engineErrorEntries = {
     fix: 'Check harness credentials and transcript access',
   },
   TRANSCRIPT_METADATA_INVALID: {
-    status: 500,
+    status: 400,
     message: ({key, value}: {key: string; value: 'null' | 'undefined'}) => `cannot store ${value} at ${key}`,
     why: 'The caller supplied a missing value for a transcript metadata entry',
     fix: 'Pass a metadata value or delete the entry to remove it',
@@ -210,6 +210,11 @@ export const engineErrorEntries = {
     message: 'the engine could not admit the outside call',
     why: 'The outside call could not pass its admission check',
     fix: 'Check caller identity and the permission service',
+  },
+  HUB_BIN_FAILED: {
+    status: 500,
+    message: ({reason}: {reason: string}) => `the installed hub could not be located (${reason})`,
+    fix: 'Check that npm can report its global package directory and the engine can read it',
   },
   HOME_REGISTRY_FAILED: {
     status: 500,
@@ -367,12 +372,6 @@ export const engineErrorEntries = {
     message: 'session not found',
     why: 'no session with that id exists on this engine',
     fix: 'list the sessions and use an id from that list',
-  },
-  SESSION_NOT_RESOLVED: {
-    status: 500,
-    message: ({step}: {step: string}) => `the session store failed while ${step}`,
-    why: 'a read or a write on the sessions store failed, so the engine cannot say which session the caller means',
-    fix: "read the engine's logs for the failure, and report it",
   },
   HARNESS_SESSION_AMBIGUOUS: {
     status: 409,
@@ -536,6 +535,7 @@ export const engineErrorEntries = {
     status: 409,
     message: 'the resource already exists',
     why: 'a resource with that id is already stored',
+    fix: 'use a different id or update the existing resource',
   },
   INTEGRATION_NOT_FOUND: {
     status: 404,
@@ -547,25 +547,30 @@ export const engineErrorEntries = {
     status: 404,
     message: 'integration method not found',
     why: 'the integration declares no method with that id',
+    fix: 'select one of the methods listed by the integration',
   },
   INTEGRATION_ATTEMPT_NOT_FOUND: {
     status: 404,
     message: 'integration attempt not found',
     why: 'the attempt finished, expired or was cancelled',
+    fix: 'start a new sign-in attempt',
   },
   INTEGRATION_POLICY: {
     status: 400,
     message: 'connecting this integration is not allowed',
     why: 'an integration.connect policy denies it',
+    fix: 'check the integration connection policy',
   },
   INTEGRATION_AUTHORIZATION: {
     status: 400,
     message: 'Authentication failed',
     why: 'the integration refused the sign-in or could not finish it',
+    fix: 'check the account and retry sign-in',
   },
   INTEGRATION_CODE_REQUIRED: {
     status: 400,
     message: 'Authorization code is required',
+    fix: 'submit the code provided by the sign-in page',
   },
   HOME_UNREACHABLE: {
     status: 503,

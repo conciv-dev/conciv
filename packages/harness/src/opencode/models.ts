@@ -5,7 +5,7 @@ import type {EvlogError} from 'evlog'
 import * as NodeStream from '@effect/platform-node/NodeStream'
 import type {Readable} from 'node:stream'
 import {z} from 'zod'
-import {killLeftovers} from '../local-sandbox.js'
+import {GROUP_EXIT_TIMEOUT_MS, killLeftovers} from '../local-sandbox.js'
 import type {HarnessModel} from '@conciv/types/harness-types'
 import {causeFrom, harnessErrors} from '@conciv/errors'
 
@@ -87,8 +87,14 @@ const endGroup = Effect.fn('core.harness.stopModelListing')(function* (child: Ch
   yield* Effect.callback<void>((resume) => {
     const exited = () => resume(Effect.void)
     child.once('exit', exited)
+    if (child.exitCode !== null || child.signalCode !== null) exited()
     return Effect.sync(() => child.off('exit', exited))
-  })
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: GROUP_EXIT_TIMEOUT_MS,
+      orElse: () => Effect.fail(harnessErrors.CLI_STOP_FAILED({})),
+    }),
+  )
 })
 
 const readCapped = Effect.fn('core.harness.readModelListing')(function* (stream: Readable) {

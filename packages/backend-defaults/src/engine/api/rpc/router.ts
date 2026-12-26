@@ -489,7 +489,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
                   clientSession: null,
                   browserTabId,
                 }
-              : {origin: 'hub', client: trace.hub.client, clientSession: headerNativeId(context), browserTabId}
+              : {origin: 'hub', client: trace.hub.client, clientSession: yield* headerNativeId(context), browserTabId}
           const run =
             assist === undefined
               ? runPluginTool(deps, {

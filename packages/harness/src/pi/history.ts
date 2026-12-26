@@ -28,11 +28,11 @@ const transcriptPage = Effect.fn('core.history.transcriptPage')(function* (
   parseId: (name: string) => HarnessSessionId | null,
   readMeta: (id: HarnessSessionId, path: string, stamp: TranscriptStamp) => ReturnType<typeof sessionMeta>,
 ) {
-  const stamped = yield* Effect.forEach(dirs, (dir) => stampedFiles(dir, parseId), {concurrency: 'unbounded'})
+  const stamped = yield* Effect.forEach(dirs, (dir) => stampedFiles(dir, parseId), {concurrency: 8})
   const files = stamped.flat()
   const paged = pageAfter(files, page, (file) => ({updatedAt: file.updatedAt, id: file.id}))
   const read = yield* Effect.forEach(paged.items, (file) => readMeta(file.id, join(file.dir, file.name), file), {
-    concurrency: 'unbounded',
+    concurrency: 8,
   })
   return {sessions: read.filter((meta) => meta !== null), next: paged.next}
 })
@@ -42,7 +42,7 @@ const stampedFiles = Effect.fn('core.history.stampedFiles')(function* (
   parseId: (name: string) => HarnessSessionId | null,
 ) {
   const names = yield* (yield* FileSystem.FileSystem).readDirectory(dir).pipe(Effect.catch(whenMissing<string[]>([])))
-  const stamped = yield* Effect.forEach(names, (name) => stampedFile(dir, name, parseId), {concurrency: 'unbounded'})
+  const stamped = yield* Effect.forEach(names, (name) => stampedFile(dir, name, parseId), {concurrency: 8})
   return stamped.filter((file) => file !== null)
 })
 
@@ -352,7 +352,7 @@ const projectDirs = Effect.fn('core.history.projectDirs')(function* (root: strin
   const contained = yield* Effect.forEach(
     entries.filter((entry) => entry.type === 'Directory'),
     (entry) => containedPath(root, join(root, entry.name)),
-    {concurrency: 'unbounded'},
+    {concurrency: 8},
   )
   return contained.filter((dir) => dir !== null)
 })

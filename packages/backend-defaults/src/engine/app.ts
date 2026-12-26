@@ -71,6 +71,7 @@ import {
   Layer,
   Result,
   Scope,
+  Semaphore,
   type Tracer as EffectTracer,
   Stream,
 } from 'effect'
@@ -220,13 +221,17 @@ const savedModels = Effect.fn('core.sessions.withSavedModels')(function* (
     ),
   )
   const lifetime = yield* Scope.make()
+  const startRefresh = yield* Semaphore.make(1)
   const refreshing = yield* FiberSet.make<void>().pipe(Scope.provide(lifetime))
   const list = Effect.gen(function* () {
     if (saved._tag === 'Failure' || saved.success === null) return yield* refresh
     const previous = saved.success
-    if ((yield* FiberSet.size(refreshing)) === 0) {
-      yield* FiberSet.add(refreshing, runtime.forkUnit('harness.models-refresh', refreshLogged))
-    }
+    yield* startRefresh.withPermit(
+      Effect.gen(function* () {
+        if ((yield* FiberSet.size(refreshing)) !== 0 || signal.aborted) return
+        yield* FiberSet.add(refreshing, runtime.forkUnit('harness.models-refresh', refreshLogged))
+      }).pipe(Effect.uninterruptible),
+    )
     return previous
   })
   const login = adapter.queries?.login

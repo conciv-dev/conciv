@@ -10,6 +10,7 @@ import {
   RUN_CANCEL_REASON,
   sandboxStatusActivity,
   StreamProcessor,
+  type SystemPrompt,
   uiMessageToModelMessages,
   untilFinishReason,
   withTanstackMetadata,
@@ -251,6 +252,8 @@ export type ChatStores = {
 }
 
 export type TurnTools = {
+  refusing: readonly ChatTool[]
+  unavailable: readonly {name: string; error: EvlogError}[]
   codeMode: readonly ChatTool[]
   search: ((input: unknown) => Promise<unknown>) | null
   direct: readonly ChatTool[]
@@ -348,7 +351,7 @@ function endedPhase(phase: RunPhase, cancelRequested: boolean | undefined): RunP
 }
 
 function buildLifecycle(record: RunRecord): RunLifecycle {
-  const stopping = record.status === 'running' && record.cancelRequested === true
+  const stopping = (record.status === 'running' || record.status === 'interrupted') && record.cancelRequested === true
   return {
     runId: record.runId,
     phase: stopping ? 'stopping' : endedPhase(PHASE_BY_STATUS[record.status], record.cancelRequested),
@@ -368,7 +371,7 @@ function failedPlan(error: unknown): TurnPlan {
     }),
     systemPrompts: Effect.succeed([]),
     context: Effect.succeed,
-    tools: Effect.succeed({codeMode: [], search: null, direct: []}),
+    tools: Effect.succeed({codeMode: [], search: null, direct: [], refusing: [], unavailable: []}),
     setup: Effect.void,
     prompt: Effect.succeed,
     expand: Effect.succeed,
@@ -609,7 +612,11 @@ async function* endedWithItsRecord(
   if (seen.ended) return
   yield* interruptedChunks(interrupted(), ids)
   const lifecycle = await recorded()
-  if (lifecycle === null || !isRunPhaseTerminal(lifecycle.phase)) return
+  if (lifecycle === null) {
+    yield {type: EventType.RUN_ERROR, message: 'The chat stream ended without a run record', timestamp: Date.now()}
+    return
+  }
+  if (!isRunPhaseTerminal(lifecycle.phase)) return
   yield runLifecycleEvent.create(lifecycle)
   if (lifecycle.phase !== 'completed') return
   yield {
@@ -763,10 +770,18 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
   function concivTurn(turn: Turn, plan: TurnPlan, view: RunMessages, entry: LiveRun, preface: string | null) {
     const prefaces = preface === null ? [] : [preface]
     const failure: {message: string | null} = {message: null}
-    const prepared: {sent: number; provider: ModelMessage[]; system: readonly string[]} = {
+    const prepared: {
+      sent: number
+      provider: ModelMessage[]
+      system: readonly string[]
+      prompts: readonly SystemPrompt[]
+      parts: number
+    } = {
       sent: 0,
       provider: [],
       system: [],
+      prompts: [],
+      parts: 0,
     }
     const shown = new StreamProcessor()
     const saveSoFar = (finish: (message: ModelMessage) => ModelMessage = (message) => message): Promise<void> =>
@@ -797,10 +812,10 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
             hookedRequest(
               plan.context,
               {
-                system: [...prepared.system, ...prefaces],
+                system: [...prepared.system],
                 messages: [
                   ...prepared.provider,
-                  ...withoutUnansweredOutsideCalls(current.messages).slice(prepared.sent),
+                  ...withoutUnansweredOutsideCalls(current.messages.slice(prepared.sent)),
                 ],
                 options: requestOptions(plan.modelOptions),
               },
@@ -810,7 +825,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
           return {
             messages: [...ctx.messages],
             providerMessages: request.messages,
-            systemPrompts: request.system,
+            systemPrompts: [...request.system, ...prepared.prompts],
             modelOptions: request.options,
             metadata: answeredMetadata(current.metadata, request.result),
           }
@@ -819,16 +834,18 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         return config.runtime.runInCurrentUnit(
           Effect.gen(function* () {
             yield* plan.setup
-            prepared.system = yield* plan.systemPrompts
-            const systemPrompts = [...prepared.system, ...prefaces, ...current.systemPrompts]
+            prepared.system = [...(yield* plan.systemPrompts), ...prefaces]
+            prepared.prompts = current.systemPrompts
+            const systemPrompts = [...prepared.system, ...prepared.prompts]
             const expanded = yield* plan.expand(withoutUnansweredOutsideCalls(current.messages))
-            prepared.sent = expanded.length
+            const messages = withLastUser(
+              view.full,
+              expanded.findLast((message) => message.role === 'user'),
+            )
+            prepared.sent = messages.length
             prepared.provider = yield* plan.providerMessages(expanded)
             return {
-              messages: withLastUser(
-                view.full,
-                expanded.findLast((message) => message.role === 'user'),
-              ),
+              messages,
               providerMessages: prepared.provider,
               systemPrompts,
             }
@@ -838,9 +855,12 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       },
       onChunk: async (ctx, raw) => {
         const chunk = withParentMessage(raw, ctx.currentMessageId)
-        const parts = countParts(shown)
         followRun(shown, chunk)
-        if (PART_ENDS.includes(chunk.type) || countParts(shown) !== parts) await saveSoFar()
+        const parts = countParts(shown)
+        if (PART_ENDS.includes(chunk.type) || parts !== prepared.parts) {
+          prepared.parts = parts
+          await saveSoFar()
+        }
         const shaped = await config.runtime.runInCurrentUnit(plan.chunk(chunk))
         if (chunk.type === EventType.RUN_STARTED) {
           const lifecycle = await config.runtime.runInCurrentUnit(recordLifecycle(turn.runId))
@@ -912,12 +932,20 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     signal: AbortSignal,
   ) {
     const tools = yield* plan.tools
+    const first = tools.unavailable[0]
+    if (first)
+      yield* Log.error('Some tools are unavailable for this turn', {
+        runId: turn.runId,
+        count: tools.unavailable.length,
+        tool: first.name,
+        cause: first.error,
+      })
     const coded =
       driver === null
         ? null
         : codeModeTools({
             driver: stoppedWith(tracedDriver(driver, tracer), signal, config.runtime),
-            tools: tools.codeMode,
+            tools: [...tools.codeMode, ...tools.refusing],
             search: tools.search,
             shapeResult: config.codeModeResult,
             debug,
