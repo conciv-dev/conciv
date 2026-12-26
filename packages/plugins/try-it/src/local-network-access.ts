@@ -1,4 +1,7 @@
-import {Effect, Stream, SubscriptionRef} from 'effect'
+import {createMemo, type Accessor} from 'solid-js'
+import {createEventSignal} from '@solid-primitives/event-listener'
+import {useQuery} from '@conciv/client'
+import {createKeyed, type BaseContext} from '@conciv/frontend-plugin-api'
 import {causeFrom, tryItErrors} from './errors/errors.js'
 
 declare global {
@@ -9,27 +12,36 @@ declare global {
 
 export type LocalNetworkAccessState = 'unknown' | 'unsupported' | PermissionState
 
-const follow = (state: SubscriptionRef.SubscriptionRef<LocalNetworkAccessState>, status: PermissionStatus) =>
-  SubscriptionRef.set(state, status.state).pipe(
-    Effect.andThen(
-      Stream.fromEventListener(status, 'change').pipe(
-        Stream.runForEach(() => SubscriptionRef.set(state, status.state)),
-      ),
-    ),
+const PERMISSION_KEY = ['@conciv/plugin-try-it', 'local-network-access']
+
+export function createLocalNetworkAccess(log: BaseContext['log']): Accessor<LocalNetworkAccessState> {
+  const permission = useQuery(() => ({
+    queryKey: PERMISSION_KEY,
+    queryFn: () => navigator.permissions.query({name: 'local-network-access'}),
+    networkMode: 'always',
+    refetchOnWindowFocus: false,
+    retry: false,
+    gcTime: 0,
+  }))
+
+  createKeyed(
+    () => permission.error,
+    (cause) =>
+      log.error({
+        message: 'the local network access permission could not be read',
+        action: 'try-it',
+        error: tryItErrors.PERMISSION_UNSUPPORTED(causeFrom(cause)),
+      }),
   )
 
-export const localNetworkAccess = Effect.fn('try-it.localNetworkAccess')(function* () {
-  const state = yield* SubscriptionRef.make<LocalNetworkAccessState>('unknown')
-  yield* Effect.tryPromise({
-    try: () => navigator.permissions.query({name: 'local-network-access'}),
-    catch: (cause) => tryItErrors.PERMISSION_UNSUPPORTED(causeFrom(cause)),
-  }).pipe(
-    Effect.flatMap((status) => follow(state, status)),
-    Effect.catchIf(
-      (error) => error.code === tryItErrors.PERMISSION_UNSUPPORTED.code,
-      () => SubscriptionRef.set(state, 'unsupported'),
-    ),
-    Effect.forkScoped,
-  )
-  return state
-})
+  const followed = (): PermissionStatus[] => (permission.data ? [permission.data] : [])
+  const changed = createEventSignal(followed, 'change')
+
+  return createMemo<LocalNetworkAccessState>(() => {
+    changed()
+    const status = permission.data
+
+    if (status) return status.state
+    return permission.isError ? 'unsupported' : 'unknown'
+  })
+}
