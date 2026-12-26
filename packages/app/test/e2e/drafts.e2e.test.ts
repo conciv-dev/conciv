@@ -9,9 +9,12 @@ import {mountConciv} from '../../src/mount.js'
 describe('a draft typed just before the host unmounts the widget', () => {
   const CYCLES = 8
 
-  const KEPT = {id: 'ses_kept', title: 'Kept'}
+  const KEPT = {id: 'ses_draftskept', title: 'Kept'}
 
-  const TYPED_IN = Array.from({length: CYCLES}, (_value, cycle) => ({id: `ses_cycle${cycle}`, title: `Cycle ${cycle}`}))
+  const TYPED_IN = Array.from({length: CYCLES}, (_value, cycle) => ({
+    id: `ses_draftscycle${cycle}`,
+    title: `Cycle ${cycle}`,
+  }))
 
   const LONG_DRAFT = `long ${'draft '.repeat(12000)}tail`
 
@@ -31,7 +34,7 @@ describe('a draft typed just before the host unmounts the widget', () => {
       request.addEventListener('error', () => reject(request.error))
     })
 
-  const storedDrafts = (): Promise<Map<string, string | undefined>> =>
+  const storedDrafts = (own: ReadonlySet<string>): Promise<Map<string, string | undefined>> =>
     new Promise((resolve, reject) => {
       void openDrafts().then((database) => {
         const documents = database.transaction('documents').objectStore('documents')
@@ -42,6 +45,7 @@ describe('a draft typed just before the host unmounts the widget', () => {
           resolve(
             new Map(
               keys.result.flatMap((key, index): [string, string | undefined][] => {
+                if (!own.has(String(key))) return []
                 const parsed = StoredDraftSchema.safeParse(JSON.parse(String(values.result[index])))
                 if (!parsed.success) return []
                 const text = parsed.data.text
@@ -123,6 +127,7 @@ describe('a draft typed just before the host unmounts the widget', () => {
     onTestFinished(emptyDrafts)
     const printed = tappedConsole()
     const {composer, openSession, opened, left} = widget(element, engine)
+    const own = new Set(TYPED_IN.map((session) => session.id))
     const kept = new Map<string, string>()
 
     for (const [cycle, session] of TYPED_IN.entries()) {
@@ -134,7 +139,7 @@ describe('a draft typed just before the host unmounts the widget', () => {
       await userEvent.type(composer, typed)
       await left(mounted)
       kept.set(session.id, typed)
-      await expect.poll(storedDrafts).toEqual(new Map(kept))
+      await expect.poll(() => storedDrafts(own)).toEqual(new Map(kept))
     }
 
     expect(kept.size, 'the sessions typed into').toBe(CYCLES)
@@ -160,7 +165,7 @@ describe('a draft typed just before the host unmounts the widget', () => {
     await expect.element(composer).toHaveTextContent(LONG_DRAFT, {normalizeWhitespace: false})
     await left(reading)
 
-    await expect.poll(storedDrafts).toEqual(new Map([[KEPT.id, undefined]]))
+    await expect.poll(() => storedDrafts(new Set([KEPT.id]))).toEqual(new Map([[KEPT.id, undefined]]))
     expect(printed.filter((line) => line.includes('connection is closing'))).toEqual([])
   })
 })
