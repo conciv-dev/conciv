@@ -1,4 +1,4 @@
-import {For, Show, createMemo, type JSX} from 'solid-js'
+import {For, Show, type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
 import {Dynamic} from 'solid-js/web'
@@ -7,7 +7,7 @@ import Frame from 'lucide-solid/icons/frame'
 import Group from 'lucide-solid/icons/group'
 import ImageIcon from 'lucide-solid/icons/image'
 import Type from 'lucide-solid/icons/type'
-import {TreeView, createTreeCollection, createVirtualTreeRows, useTreeView} from './tree-view.js'
+import {TreeView, createTreeCollection, useTreeView} from './tree-view.js'
 
 type Layer = {
   value: string
@@ -22,7 +22,7 @@ const meta: Meta = {
 export default meta
 type Story = StoryObj
 
-const SHELL = 'max-h-56 w-sm bg-sunken border border-base rounded-sm overflow-auto p-1.5 text-xs color-base'
+const SHELL = 'max-h-56 w-sm bg-sunken border border-base rounded-sm overflow-auto p-1.5 text-sm color-base'
 const KIND = 'shrink-0 color-faint'
 const KIND_ICON = {frame: Frame, group: Group, image: ImageIcon, text: Type}
 const LEAF_KINDS = ['text', 'image', 'group'] as const
@@ -68,100 +68,6 @@ function KindIcon(props: {layer: Layer}): JSX.Element {
   )
 }
 
-function Layers(): JSX.Element {
-  let scrollToRow: ((index: number) => void) | undefined
-  const collection = createTreeCollection<Layer>({
-    rootNode: {value: 'scene', label: 'Scene', kind: 'frame', children: scene()},
-  })
-  const tree = useTreeView<Layer>({
-    collection,
-    defaultExpandedValue: ['frame-1'],
-    translations: {treeLabel: 'Layers'},
-    scrollToIndexFn: (details) => scrollToRow?.(details.index),
-  })
-  const visibleNodes = createMemo(() => tree().getVisibleNodes())
-  const virtual = createVirtualTreeRows(() => visibleNodes().length)
-  scrollToRow = virtual.scrollToIndex
-
-  return (
-    <TreeView.RootProvider value={tree}>
-      <TreeView.Tree ref={virtual.setScroller} class={SHELL}>
-        <div role="presentation" style={{position: 'relative', 'min-block-size': `${virtual.totalSize()}px`}}>
-          <For each={virtual.rows()}>
-            {(item) => (
-              <Show when={visibleNodes()[item.index]}>
-                {(visible) => (
-                  <div role="presentation" ref={item.measure} style={item.style}>
-                    <TreeView.NodeProvider node={visible().node} indexPath={visible().indexPath}>
-                      <TreeView.NodeContext>
-                        {(state) => (
-                          <Show
-                            when={state().isBranch}
-                            fallback={
-                              <TreeView.Item>
-                                <KindIcon layer={visible().node} />
-                                <TreeView.ItemText>{visible().node.label}</TreeView.ItemText>
-                              </TreeView.Item>
-                            }
-                          >
-                            <TreeView.Branch>
-                              <TreeView.BranchControl>
-                                <TreeView.BranchIndicator>
-                                  <ChevronRight aria-hidden="true" />
-                                </TreeView.BranchIndicator>
-                                <KindIcon layer={visible().node} />
-                                <TreeView.BranchText>{visible().node.label}</TreeView.BranchText>
-                              </TreeView.BranchControl>
-                            </TreeView.Branch>
-                          </Show>
-                        )}
-                      </TreeView.NodeContext>
-                    </TreeView.NodeProvider>
-                  </div>
-                )}
-              </Show>
-            )}
-          </For>
-        </div>
-      </TreeView.Tree>
-    </TreeView.RootProvider>
-  )
-}
-
-export const LayerTree: Story = {
-  render: () => <Layers />,
-  play: async ({canvasElement}) => {
-    const canvas = within(canvasElement)
-    await expect(canvas.getByRole('tree', {name: 'Layers'})).toBeVisible()
-    await expect(canvas.getByRole('treeitem', {name: 'text Frame 1 child 1'})).toBeVisible()
-    await userEvent.click(canvas.getByRole('button', {name: 'frame Frame 1'}))
-    await waitFor(() => expect(canvas.getByRole('button', {name: 'frame Frame 2'})).toBeVisible())
-    await userEvent.click(canvas.getByRole('button', {name: 'frame Frame 2'}))
-    await waitFor(() => expect(canvas.getByRole('treeitem', {name: 'text Frame 2 child 1'})).toBeVisible())
-  },
-}
-
-function outline(): Layer[] {
-  return Array.from({length: 3}, (_, index) => {
-    const value = `page-${index + 1}`
-    const label = `Page ${index + 1}`
-    return {
-      value,
-      label,
-      kind: 'frame' as const,
-      children: [
-        ...leaves(value, label, 3),
-        {
-          value: `${value}/group`,
-          label: `${label} group`,
-          kind: 'group' as const,
-          children: leaves(`${value}/group`, `${label} inner`, 3),
-        },
-      ],
-    }
-  })
-}
-
 function Nodes(props: {layers: Layer[]; path: number[]}): JSX.Element {
   return (
     <For each={props.layers}>
@@ -197,12 +103,16 @@ function Nodes(props: {layers: Layer[]; path: number[]}): JSX.Element {
   )
 }
 
-function Outline(): JSX.Element {
-  const layers = outline()
+function Layers(): JSX.Element {
+  const layers = scene()
   const collection = createTreeCollection<Layer>({
-    rootNode: {value: 'outline', label: 'Outline', kind: 'frame', children: layers},
+    rootNode: {value: 'scene', label: 'Scene', kind: 'frame', children: layers},
   })
-  const tree = useTreeView<Layer>({collection, translations: {treeLabel: 'Outline'}})
+  const tree = useTreeView<Layer>({
+    collection,
+    defaultExpandedValue: ['frame-1'],
+    translations: {treeLabel: 'Layers'},
+  })
 
   return (
     <TreeView.RootProvider value={tree}>
@@ -213,14 +123,15 @@ function Outline(): JSX.Element {
   )
 }
 
-export const OutlineTree: Story = {
-  render: () => <Outline />,
+export const LayerTree: Story = {
+  render: () => <Layers />,
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByRole('tree', {name: 'Outline'})).toBeVisible()
-    await userEvent.click(canvas.getByRole('button', {name: 'frame Page 1'}))
-    await waitFor(() => expect(canvas.getByRole('treeitem', {name: 'text Page 1 child 1'})).toBeVisible())
-    await userEvent.click(canvas.getByRole('button', {name: 'group Page 1 group'}))
-    await waitFor(() => expect(canvas.getByRole('treeitem', {name: 'text Page 1 inner child 1'})).toBeVisible())
+    await expect(canvas.getByRole('tree', {name: 'Layers'})).toBeVisible()
+    await expect(canvas.getByRole('treeitem', {name: 'text Frame 1 child 1'})).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', {name: 'frame Frame 1'}))
+    await waitFor(() => expect(canvas.getByRole('button', {name: 'frame Frame 2'})).toBeVisible())
+    await userEvent.click(canvas.getByRole('button', {name: 'frame Frame 2'}))
+    await waitFor(() => expect(canvas.getByRole('treeitem', {name: 'text Frame 2 child 1'})).toBeVisible())
   },
 }

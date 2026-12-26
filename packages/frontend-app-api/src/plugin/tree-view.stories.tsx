@@ -37,7 +37,7 @@ function readKin(row: Layer): Layer[] {
 function line(row: Layer): JSX.Element {
   return (
     <span class="flex gap-1 min-w-0 w-full items-center">
-      <span class="shrink-0 color-faint">{row.kind}</span>
+      <span class="shrink-0 color-muted">{row.kind}</span>
       <span class="truncate">{row.label}</span>
     </span>
   )

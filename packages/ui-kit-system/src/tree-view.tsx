@@ -21,23 +21,23 @@ const AGENT = {actions: ['expand', 'collapse', 'select', 'deselect'], closed: tr
 const ESTIMATED_ROW_HEIGHT = 24
 const OVERSCAN = 10
 
-const RAIL_AT = 'var(--rail-x)'
-const ANCESTOR_SPINES =
-  '[background-image:repeating-linear-gradient(to_right,var(--chat-border)_0_1px,transparent_1px_var(--optical-inset))] [background-size:calc(max(0px,(var(--depth)-2)*var(--optical-inset)))_100%] [background-repeat:no-repeat] [background-position:var(--optical-px)_0] rtl:[background-position:right_var(--optical-px)_top_0]'
-const RAIL_SPINE = `before:content-empty before:absolute before:inset-block-0 before:start-[${RAIL_AT}] before:w-px before:[background-color:var(--chat-border)] before:pointer-events-none`
+const RAIL_SPINE =
+  'before:content-empty before:absolute before:top-0 before:bottom-[calc(-1*var(--spacing))] before:start-[calc((var(--depth)_-_1)*var(--optical-inset)_+_var(--optical-inset)/2)] before:w-px before:[background-color:var(--chat-border-strong)] before:pointer-events-none [&[data-depth="1"]]:before:hidden'
 const RAIL_ELBOW =
-  'data-[rail-end]:before:bottom-auto data-[rail-end]:before:h-[calc(50%+1px)] data-[rail-end]:before:w-[calc(var(--optical-inset)/2)] data-[rail-end]:before:bg-transparent data-[rail-end]:before:border-solid data-[rail-end]:before:border-s data-[rail-end]:before:border-b data-[rail-end]:before:border-base data-[rail-end]:before:rounded-es-xs'
-const RAIL_ARM = `after:content-empty after:absolute after:top-1/2 after:start-[calc(${RAIL_AT}+1px)] after:w-[calc(var(--optical-inset)-1px)] after:h-px after:[background-color:var(--chat-border)] after:pointer-events-none`
-const RAIL = `data-[depth]:[--rail-x:calc(var(--optical-px)+(var(--depth)-2)*var(--optical-inset))] [&[data-depth="1"]]:before:hidden [&[data-depth="1"]]:after:hidden ${ANCESTOR_SPINES} ${RAIL_SPINE} ${RAIL_ELBOW} ${RAIL_ARM}`
+  'data-[rail-end]:before:bottom-auto data-[rail-end]:before:h-[var(--rail-at)] data-[rail-end]:before:w-[calc(var(--optical-inset)/2)] data-[rail-end]:before:bg-transparent data-[rail-end]:before:border-solid data-[rail-end]:before:border-s data-[rail-end]:before:border-b data-[rail-end]:before:[border-color:var(--chat-border-strong)] data-[rail-end]:before:rounded-es-xs'
+const RAIL_TICK =
+  'after:content-empty after:absolute after:top-1/2 after:start-[calc((var(--depth)_-_1)*var(--optical-inset)_+_var(--optical-inset)/2_+_1px)] after:w-[calc(var(--optical-inset)/2_-_1px)] after:h-px after:[background-color:var(--chat-border-strong)] after:pointer-events-none [&[data-depth="1"]]:after:hidden'
+
 const ROW_STATES =
   'trans-bg motion-reduce:transition-none hover:bg-hover data-selected:bg-primary-soft data-selected:color-base data-selected:hover:bg-primary-soft active:bg-active data-selected:active:bg-active focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary focus-visible:-outline-offset-2'
 
+const TREE = 'flex flex-col gap-1 optical-inset-4 [--rail-at:calc((1lh_+_1em)/2_+_1px)] svg:shrink-0'
+const BRANCH = `relative flex flex-col gap-1 ${RAIL_SPINE} ${RAIL_ELBOW}`
 const BRANCH_CONTENT =
   'grid grid-rows-1 data-closed:grid-rows-[0fr] [&:not([data-state=closed])]:anim-collapse-open data-closed:anim-collapse-closed data-closed:invisible data-closed:motion-safe:[transition:visibility_0s_linear_150ms]'
-
-const TREE = 'flex flex-col optical-inset-4 svg:shrink-0'
-const ROW = `relative flex items-center box-border pad-optical-2 data-[depth]:ps-[calc(var(--optical-px)+(var(--depth)-1)*var(--optical-inset))] ${RAIL} ${ROW_STATES}`
-const BRANCH_CONTROL = `${ROW} cursor-pointer`
+const LINE = `relative flex items-center box-border pad-optical-2 data-[depth]:ps-[calc(var(--depth)*var(--optical-inset))] ${RAIL_TICK} ${ROW_STATES}`
+const ROW = `${LINE} ${RAIL_SPINE} ${RAIL_ELBOW}`
+const BRANCH_CONTROL = `${LINE} cursor-pointer`
 const TEXT = 'flex-1 min-w-0 truncate min-h-[1lh]'
 const INDICATOR =
   'inline-flex items-center justify-center shrink-0 transition-transform duration-150 ease-out motion-reduce:transition-none data-open:rotate-90'
@@ -58,20 +58,20 @@ function Tree(props: ComponentProps<typeof Ark.Tree>) {
 
 function Branch(props: ComponentProps<typeof Ark.Branch>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Branch {...rest} class={local.class} />
+  const railEnd = useRailEnd()
+  return <Ark.Branch {...rest} data-rail-end={railEnd()} class={cn(BRANCH, local.class)} />
 }
 
 function BranchControl(props: ComponentProps<typeof NativeBranchControl>) {
   const [local, rest] = splitProps(props, ['class'])
-  const railEnd = useRailEnd()
-  return <NativeBranchControl {...rest} data-rail-end={railEnd()} class={cn(BRANCH_CONTROL, local.class)} />
+  return <NativeBranchControl {...rest} class={cn(BRANCH_CONTROL, local.class)} />
 }
 
 function BranchContent(props: ComponentProps<typeof Ark.BranchContent>) {
   const [local, rest] = splitProps(props, ['class', 'children'])
   return (
     <Ark.BranchContent {...rest} class={cn(BRANCH_CONTENT, local.class)}>
-      <div class="min-h-0 overflow-hidden">{local.children}</div>
+      <div class="flex flex-col gap-1 min-h-0 overflow-hidden">{local.children}</div>
     </Ark.BranchContent>
   )
 }

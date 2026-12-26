@@ -10,7 +10,7 @@ import {cn} from './utils/cn.js'
 const SCOPE = {'data-scope': 'json-tree-view'}
 
 const VALUE_COLORS =
-  '[&_:is([data-kind=key],[data-kind=colon],[data-kind=preview-text])]:color-faint [&_[data-type=string]]:color-primary [&_:is([data-type=number],[data-type=boolean])]:color-success'
+  '[&_:is([data-kind=key],[data-kind=colon],[data-kind=preview-text])]:color-faint [&_[data-selected]_:is([data-kind=key],[data-kind=colon],[data-kind=preview-text])]:color-muted [&_[data-type=string]]:color-primary [&_:is([data-type=number],[data-type=boolean])]:color-success'
 
 type JsonTreeOptions = Partial<JsonNodePreviewOptions>
 
