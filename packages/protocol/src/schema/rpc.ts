@@ -9,7 +9,13 @@ export type ErrorMap = Readonly<Record<string, Tool.ValueSchema>> & {
   readonly [Name in `rpc.${string}`]?: never
 }
 
+export interface Route {
+  readonly method: 'GET'
+  readonly path: `/${string}`
+}
+
 export interface Method {
+  readonly route?: Route
   readonly input: Tool.ValueSchema
   readonly output: Tool.ValueSchema
   readonly errors?: ErrorMap

@@ -1,4 +1,8 @@
 import {Effect} from 'effect'
+import {oc} from '@orpc/contract'
+import {openapi} from '@orpc/openapi'
+import {OpenAPILink} from '@orpc/openapi/fetch'
+import {OpenAPILinkCodec} from '@orpc/openapi/standard'
 import {Log} from '@internal/log'
 import type {EngineClient} from '../connection/rpc-client.js'
 import {z} from 'zod'
@@ -71,8 +75,13 @@ export type RpcMethod<D extends Rpc.PortableDefinition, Name extends keyof D['me
   }
 }
 
-export type PluginClient<D extends Rpc.PortableDefinition, Options = RpcCallOptions> = {
-  readonly [Name in keyof D['methods'] & string]: RpcMethod<D, Name, Options>
+export type PluginClient<D extends Rpc.PortableDefinition, Options = RpcCallOptions, Remote extends boolean = true> = {
+  readonly [Name in keyof D['methods'] & string]: RpcMethod<D, Name, Options> &
+    (Remote extends true
+      ? D['methods'][Name] extends {readonly route: Rpc.Route}
+        ? {readonly url: (...args: RpcArguments<MethodInput<D, Name>, Options>) => Promise<string>}
+        : unknown
+      : unknown)
 } & {
   readonly events: {
     readonly subscribe: <Name extends keyof D['events'] & string>(
@@ -100,8 +109,8 @@ export type RpcEventPayload<
   Name extends keyof D['events'] & string = keyof D['events'] & string,
 > = {[K in Name]: RpcEventPayloadFor<D, K>}[Name]
 
-export interface RpcApi<Options = RpcCallOptions> {
-  <D extends Rpc.PortableDefinition>(definition: D): PluginClient<D, Options>
+export interface RpcApi<Options = RpcCallOptions, Remote extends boolean = true> {
+  <D extends Rpc.PortableDefinition>(definition: D): PluginClient<D, Options, Remote>
 }
 
 const RpcError = z.object({
@@ -152,19 +161,22 @@ export function makeRpc(
     }
     return Object.assign(
       Object.fromEntries(
-        Object.keys(definition.methods).map((name) => [
-          name,
-          rpcMethod(server, definition.id, name, async (input, options) => {
-            try {
-              return await raw.plugin.invoke({rpcId: definition.id, method: name, input}, {signal: options?.signal})
-            } catch (error) {
-              const failure = RpcError.safeParse(error)
-              if (!failure.success) throw error
-              const {type, message, data} = failure.data.data
-              throw data === undefined ? {type, message} : {type, message, data}
-            }
-          }),
-        ]),
+        Object.entries(definition.methods).map(([name, method]) => {
+          if (method.route) return [name, routedMethod({server, raw, rpcId: definition.id, name}, method.route)]
+          return [
+            name,
+            rpcMethod(server, definition.id, name, async (input, options) => {
+              try {
+                return await raw.plugin.invoke({rpcId: definition.id, method: name, input}, {signal: options?.signal})
+              } catch (error) {
+                const failure = RpcError.safeParse(error)
+                if (!failure.success) throw error
+                const {type, message, data} = failure.data.data
+                throw data === undefined ? {type, message} : {type, message, data}
+              }
+            }),
+          ]
+        }),
       ),
       {
         events: {
@@ -209,6 +221,31 @@ export function makeRpc(
       },
     ) as PluginClient<typeof definition>
   }
+}
+
+function routedMethod(
+  {server, raw, rpcId, name}: {server: () => string; raw: EngineClient; rpcId: string; name: string},
+  {method, path}: Rpc.Route,
+) {
+  const contract = oc.meta(openapi({method, path}))
+  const authorize = async (input: unknown, options?: RpcCallOptions) => {
+    const origin = server().replace(/\/$/, '')
+    const {prefix, grant} = await raw.plugin.grant({rpcId, method: name, input}, {signal: options?.signal})
+    return {origin, url: `/${prefix.slice(1)}?grant=${grant}` as const}
+  }
+  return Object.assign(
+    rpcMethod(server, rpcId, name, async (input, options) => {
+      const link = new OpenAPILink(contract, await authorize(input, options))
+      return link.call([], input, {context: {}, signal: options?.signal})
+    }),
+    {
+      url: async (input: unknown, options?: RpcCallOptions) => {
+        const {origin, url} = await authorize(input, options)
+        const codec = new OpenAPILinkCodec(contract, {url})
+        return origin + (await codec.encodeInput(input, [], {context: {}})).url
+      },
+    },
+  )
 }
 
 export function rpcMethod(

@@ -82,6 +82,7 @@
     "@orpc/contract": "catalog:",
     "@orpc/effect": "catalog:",
     "@orpc/evlog": "catalog:",
+    "@orpc/openapi": "catalog:",
     "@orpc/opentelemetry": "catalog:",
     "@orpc/server": "catalog:",
     "@orpc/shared": "catalog:",

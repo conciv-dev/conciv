@@ -543,6 +543,12 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       ),
     },
     plugin: {
+      grant: os.plugin.grant.handler(
+        handlerGen(function* ({input}) {
+          yield* Plugin.awaitActivation
+          return yield* deps.routes.grant(input)
+        }),
+      ),
       invoke: os.plugin.invoke.handler(
         handlerGen(function* ({input}) {
           return yield* pluginCall(input)

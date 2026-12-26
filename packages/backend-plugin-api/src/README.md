@@ -81,6 +81,15 @@ export const Tanstack = Rpc.define({
 })
 ```
 
+A method can add `route: {method: 'GET', path: '/files/{id}'}`. Each parameter occupies a whole segment and names
+an input field. For bytes use `output: z.file()` and return a `File` with its media type. A declared `NOT_FOUND`
+error answers HTTP 404. The engine mounts the path under the registering plugin's ID.
+
+In the browser, `await ctx.client.rpc(Files).read({id})` returns the file. Use
+`await ctx.client.rpc(Files).read.url({id})` to get a fetchable address without calling the handler. The URL
+includes a signed grant valid for one to two minutes. Anyone holding it can read that resource until it expires.
+Keep private data out of the URL and use a different ID when file contents change.
+
 ### `@conciv/backend-plugin-api/host` (`host.ts`)
 
 For the engine-side host only: `resolve(target)` finds a plugin's `server`, `rpc` and `experimental` entry files,

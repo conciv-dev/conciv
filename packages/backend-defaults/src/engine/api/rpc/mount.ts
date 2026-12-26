@@ -1,3 +1,4 @@
+import type {makePluginRoutes} from './plugin-routes.js'
 import type {Tracer} from '../../../ai.js'
 import type * as Identifier from '@conciv/protocol/schema/identifier'
 import {middlewareGen, type EffectWrapOptions, type WithEffectContext} from '@orpc/effect'
@@ -119,6 +120,7 @@ export type ChatContext = {
 }
 
 export type RpcDeps = {
+  routes: ReturnType<typeof makePluginRoutes>
   chat: ChatContext
   tools: (sessionId: SessionId) => Promise<ChatTool[]>
   runtime: CoreRuntime
@@ -275,6 +277,7 @@ const OUTSIDE_EVENT_REFUSAL = "outside agents can't read the engine's event stre
 
 const PLUGIN_PROCEDURES: readonly string[] = [
   'plugin.invoke',
+  'plugin.grant',
   'plugin.list',
   'plugin.experimental',
   'plugin.experimentalChunk',

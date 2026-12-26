@@ -23,7 +23,8 @@ export interface RpcRegistration<D extends Rpc.PortableDefinition> extends Regis
 }
 
 export interface RpcDomain extends RpcApi<
-  Pick<RpcCallOptions, 'signal'> & {readonly location?: never; readonly headers?: never}
+  Pick<RpcCallOptions, 'signal'> & {readonly location?: never; readonly headers?: never},
+  false
 > {
   readonly register: <const D extends Rpc.PortableDefinition>(
     definition: D,

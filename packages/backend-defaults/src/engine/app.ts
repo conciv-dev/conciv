@@ -113,6 +113,7 @@ import {makePluginRuntime, type PluginRuntime} from './runtime/plugin-runtime.js
 import {devServerAddress} from '../core/tab/dev-server.js'
 import {startObservability, type EngineObservability} from './runtime/observability.js'
 import type {CoreRuntime, SessionScope} from './runtime/scope-types.js'
+import {makePluginRoutes} from './api/rpc/plugin-routes.js'
 import {makeRpcRouter} from './api/rpc/router.js'
 import {carryEngineRouter, type EngineRouterBrand} from './api/rpc/engine-router.js'
 import {RPC_PREFIX, rpcFetchMiddleware, rpcWebsocketRoute} from '@conciv/serve/rpc'
@@ -379,6 +380,7 @@ function composeRoutes(
     runtime: EngineRuntime
     tracer: Tracer | undefined
     callContext: (logger: RequestLogger | undefined) => Promise<object>
+    routes: ReturnType<typeof makePluginRoutes>
     events: LogSettings.RpcEvents
   },
 ) {
@@ -424,6 +426,7 @@ function composeRoutes(
         engineCaller: (c) => deps.trust.isEngine(connectToken(c.req.url)),
       }),
     )
+    .get('/plugins/*', deps.routes.serve)
     .route('/api/mcp', mcpApp)
 }
 
@@ -819,9 +822,11 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
   const inspectable = await earlyRuntime.startOutsideUnits(settings.inspectable).catch(failedStart([closeSettings]))
   const logSettings = Context.get(observability.context, LogSettings.Service)
   await earlyRuntime.startOutsideUnits(logSettings.follow(settings.logs(opts.cfg.logs)))
+  const routes = makePluginRoutes(() => pluginHost, logSettings.rpc)
   const startPlugins = (): PluginRuntime => {
     assertUniqueCapabilityNames([['a conciv assist tool', concivSandboxToolNames()]])
     return makePluginRuntime({
+      mountRoutes: routes.mount,
       db,
       cwd: opts.cwd,
       home: appEnv.home,
@@ -1136,6 +1141,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
     },
   })
   const rpcDeps: RpcDeps = {
+    routes,
     ptys,
     code: mcp,
     project,
@@ -1176,6 +1182,7 @@ export async function makeApp(opts: MakeAppOpts): Promise<MadeApp> {
       runtime: pluginHost,
       tracer,
       callContext: makeCallContext(pluginHost),
+      routes,
       events: logSettings.rpc,
     },
   )

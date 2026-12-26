@@ -13,9 +13,20 @@ import {coreErrors} from '@conciv/errors'
 import * as Location from './location.js'
 import {optional, statics} from './schema.js'
 import {Log} from '@internal/log'
+import {inputJsonSchema} from './tool/runtime.js'
+import {isRecord} from '../util/record.js'
+
+export type MountRoutes = (
+  pluginId: string,
+  registration: {
+    rpcId: string
+    routes: readonly (readonly [string, Rpc.Route])[]
+    call: (method: string, input: unknown) => Effect.Effect<unknown, Rpc.Failure>
+  },
+) => () => void
 
 export interface Interface {
-  readonly register: RpcDomain['register']
+  readonly register: (pluginId: string) => RpcDomain['register']
   readonly client: <D extends Rpc.Definition>(definition: D) => RpcClient<D, Rpc.SystemError, never, unknown>
   readonly call: (rpcId: string, method: string, input: unknown) => Effect.Effect<unknown, Rpc.Failure>
   readonly close: Effect.Effect<void>
@@ -35,8 +46,7 @@ const readDeclared = (error: unknown) =>
       )
     : Option.none()
 
-export const layer = Layer.effect(
-  Service,
+const make = (mount: MountRoutes) =>
   Effect.gen(function* () {
     const bus = yield* Bus.Service
     const location = yield* Location.Service
@@ -45,13 +55,11 @@ export const layer = Layer.effect(
     const callContext = {
       error: (type: string, message: string, data?: unknown) => makeDeclaredError(type, message, data),
     }
-    const registrations = new Map<
-      string,
-      Array<{
-        readonly definition: Rpc.Definition
-        readonly handlers: Readonly<Record<string, Function>>
-      }>
-    >()
+    type Entry = {
+      readonly definition: Rpc.Definition
+      readonly handlers: Readonly<Record<string, Function>>
+    }
+    const registrations = new Map<string, Entry[]>()
     const definitions = new WeakMap<
       Rpc.Definition,
       ReadonlyMap<string, {readonly event: Rpc.EventDefinition; readonly definition: Event.Definition}>
@@ -69,50 +77,64 @@ export const layer = Layer.effect(
       return events
     }
 
-    const register = Effect.fn('Rpc.register')(function* <const D extends Rpc.Definition>(
-      definition: D,
-      handlers: RpcHandlers<NoInfer<D>>,
-    ) {
-      const entry = {definition, handlers}
-      const dispose = Effect.sync(() => {
-        const remaining = (registrations.get(definition.id) ?? []).filter((candidate) => candidate !== entry)
-        if (remaining.length === 0) {
-          registrations.delete(definition.id)
-          return
-        }
-        registrations.set(definition.id, remaining)
-      })
-      yield* Effect.acquireRelease(
-        Effect.sync(() => registrations.set(definition.id, [...(registrations.get(definition.id) ?? []), entry])),
-        () => dispose,
-      )
-
-      const events = eventsFor(definition)
-      return {
-        dispose,
-        events: {
-          emit: Effect.fn('Rpc.emit')(function* (...args: Rpc.EventInput<D>) {
-            const registered = events.get(args[0])
-            if (!registered)
-              return yield* Effect.fail(coreErrors.RPC_UNKNOWN_EVENT({event: `${definition.id}.${args[0]}`}))
-            const event = registered.event
-            const data = (yield* encode(event.schema, args[1])) as Readonly<Record<string, unknown>>
-            return yield* bus
-              .publish(registered.definition, data, {
-                location: ref,
-              })
-              .pipe(Effect.asVoid)
+    const register = (pluginId: string) =>
+      Effect.fn('Rpc.register')(function* <const D extends Rpc.Definition>(
+        definition: D,
+        handlers: RpcHandlers<NoInfer<D>>,
+      ) {
+        const entry = {definition, handlers}
+        const routes = Object.entries(definition.methods).flatMap(([name, method]) =>
+          method.route ? [[name, checkedRoute(method.route, method.input)] as const] : [],
+        )
+        const dispose = yield* Effect.acquireRelease(
+          Effect.sync(() => {
+            const remove = routes.length
+              ? mount(pluginId, {rpcId: definition.id, routes, call: (name, input) => dispatch(entry, name, input)})
+              : undefined
+            registrations.set(definition.id, [...(registrations.get(definition.id) ?? []), entry])
+            return Effect.sync(() => {
+              remove?.()
+              const remaining = (registrations.get(definition.id) ?? []).filter((candidate) => candidate !== entry)
+              if (remaining.length === 0) registrations.delete(definition.id)
+              else registrations.set(definition.id, remaining)
+            })
           }),
-        },
-      }
-    })
+          (release) => release,
+        )
 
-    const call = Effect.fn('Rpc.call')(function* (rpcId: string, name: string, input: unknown) {
+        const events = eventsFor(definition)
+        return {
+          dispose,
+          events: {
+            emit: Effect.fn('Rpc.emit')(function* (...args: Rpc.EventInput<D>) {
+              const registered = events.get(args[0])
+              if (!registered)
+                return yield* Effect.fail(coreErrors.RPC_UNKNOWN_EVENT({event: `${definition.id}.${args[0]}`}))
+              const event = registered.event
+              const data = (yield* encode(event.schema, args[1])) as Readonly<Record<string, unknown>>
+              return yield* bus
+                .publish(registered.definition, data, {
+                  location: ref,
+                })
+                .pipe(Effect.asVoid)
+            }),
+          },
+        }
+      })
+
+    const call = (rpcId: string, name: string, input: unknown) =>
+      Effect.suspend(() => {
+        const entry = registrations.get(rpcId)?.at(-1)
+        return entry
+          ? dispatch(entry, name, input)
+          : Effect.fail(failure('rpc.unavailable', `RPC is unavailable: ${rpcId}`))
+      })
+
+    const dispatch = Effect.fn('Rpc.call')(function* (entry: Entry, name: string, input: unknown) {
+      const rpcId = entry.definition.id
       yield* Effect.annotateCurrentSpan({'rpc.id': rpcId, 'rpc.method': name})
       if (yield* Deferred.isDone(closed))
         return yield* Effect.fail(failure('rpc.unavailable', `RPC is unavailable: ${rpcId}`))
-      const entry = registrations.get(rpcId)?.at(-1)
-      if (!entry) return yield* Effect.fail(failure('rpc.unavailable', `RPC is unavailable: ${rpcId}`))
       const method = entry.definition.methods[name]
       const handler = entry.handlers[name]
       if (!Object.hasOwn(entry.definition.methods, name) || !Object.hasOwn(entry.handlers, name) || !method || !handler)
@@ -169,8 +191,31 @@ export const layer = Layer.effect(
     }
 
     return Service.of({register, call, client, close: Deferred.succeed(closed, undefined).pipe(Effect.asVoid)})
-  }),
-)
+  })
+
+export const layer = (mount: MountRoutes) => Layer.effect(Service, make(mount))
+
+function checkedRoute(route: Rpc.Route, input: Tool.ValueSchema) {
+  const {method, path} = route
+  if (method !== 'GET' || !path.startsWith('/') || path.includes('//'))
+    throw coreErrors.RPC_INPUT_INVALID({issues: `Invalid RPC route: ${method} ${path}`})
+  const parameters = new Set<string>()
+  for (const segment of path.split('/')) {
+    if (/^[\w.~!$&'()*+,;=:@-]*$/.test(segment) && segment !== '.' && segment !== '..') continue
+    const name = /^\{([\w-]+)\}$/.exec(segment)?.[1]
+    if (!name || parameters.has(name))
+      throw coreErrors.RPC_INPUT_INVALID({issues: `Invalid RPC route segment: ${segment}`})
+    parameters.add(name)
+  }
+  if (parameters.size > 0) {
+    const {properties} = inputJsonSchema(input)
+    for (const name of parameters) {
+      if (!isRecord(properties) || !Object.hasOwn(properties, name))
+        throw coreErrors.RPC_INPUT_INVALID({issues: `RPC route parameter ${name} is missing from the input schema`})
+    }
+  }
+  return route
+}
 
 const fields = {
   id: Event.Id,

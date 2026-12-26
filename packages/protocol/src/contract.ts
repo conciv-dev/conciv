@@ -526,6 +526,10 @@ export const contract = {
       .output(locationResponse(z.array(FileSystemEntrySchema))),
   },
   plugin: {
+    grant: oc
+      .errors(engineContractErrors('NOT_FOUND', 'BAD_REQUEST', 'APPROVAL_DENIED'))
+      .input(z.object({rpcId: z.string().min(1), method: z.string().min(1), input: z.unknown().optional()}))
+      .output(z.object({prefix: z.string().startsWith('/plugins/'), grant: z.string()})),
     invoke: oc
       .errors(engineContractErrors('PLUGIN_RPC', 'PLUGIN_RPC_INTERNAL', 'APPROVAL_DENIED'))
       .input(z.object({rpcId: z.string().min(1), method: z.string().min(1), input: z.unknown().optional()}))

@@ -18,6 +18,7 @@ export interface Failure<Type extends string = string, Data = unknown> {
   readonly data?: Data;
 }
 export interface Method {
+  readonly route?: Route;
   readonly input: ValueSchema;
   readonly output: ValueSchema;
   readonly errors?: ErrorMap;
@@ -32,6 +33,10 @@ export interface PortableMethod extends Method {
   readonly input: PortableValueSchema;
   readonly output: PortableValueSchema;
   readonly errors?: Readonly<Record<string, PortableValueSchema>> & { readonly [Name in `rpc.${string}`]?: never; };
+}
+export interface Route {
+  readonly method: 'GET';
+  readonly path: `/${string}`;
 }
 // #endregion
 

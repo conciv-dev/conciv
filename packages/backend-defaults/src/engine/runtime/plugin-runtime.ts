@@ -243,6 +243,7 @@ export function provideHarnessModels(harness: HarnessAdapter) {
 }
 
 export type PluginRuntimeInput = {
+  mountRoutes: Rpc.MountRoutes
   db: ConcivDb
   cwd: string
   home: string
@@ -324,7 +325,7 @@ function pluginHostLayer(input: PluginRuntimeInput) {
     Layer.provideMerge(Layer.mergeAll(PluginHooks.layer, ImageLayer.layer)),
     Layer.provideMerge(
       Layer.mergeAll(
-        Rpc.layer,
+        Rpc.layer(input.mountRoutes),
         KV.layer,
         EventFeed.layer,
         FileSystem.layer.pipe(

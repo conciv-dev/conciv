@@ -154,7 +154,9 @@ export const make = Effect.fn('PluginHost.make')(function* (
     app,
     location: locationInfo(),
     options: {},
-    rpc: Object.assign(<D extends Rpc.Definition>(definition: D) => rpc.client(definition), {register: rpc.register}),
+    rpc: Object.assign(<D extends Rpc.Definition>(definition: D) => rpc.client(definition), {
+      register: rpc.register(pluginId),
+    }),
     agent: {
       transform: (callback) =>
         agents.transform((editor) => {
