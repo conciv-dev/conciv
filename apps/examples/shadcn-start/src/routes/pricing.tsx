@@ -83,7 +83,7 @@ function Plan({plan}: {plan: (typeof PLANS)[number]}) {
         </ul>
       </CardContent>
       <CardFooter>
-        <Button className="h-12 w-full rounded-full">Start with {plan.name}</Button>
+        <Button className="h-auto w-full rounded-full py-3.5">Start with {plan.name}</Button>
       </CardFooter>
     </Card>
   )
