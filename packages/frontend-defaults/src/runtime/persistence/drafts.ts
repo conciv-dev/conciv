@@ -42,7 +42,7 @@ export type BlobReference = {id: string; url: string}
 
 type Driver = {
   get(key: string): Promise<string | null>
-  set(key: string, value: string, strict: boolean): Promise<readonly string[]>
+  set(key: string, value: string, permitted: readonly string[]): Promise<readonly string[]>
   remove(key: string): Promise<void>
   keys(): Promise<string[]>
   clear(): Promise<void>
@@ -192,6 +192,7 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
   const chunks = new Map<string, string>()
 
   const remember = <V>(cache: Map<string, V>, key: string, value: V) => {
+    if (retention.disposed) return value
     cache.set(key, value)
 
     const oldest = cache.keys().next()
@@ -359,7 +360,7 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
     const encoded = await encode(document, sources, pin)
 
     if (!isCurrentSave(retention, storeId, key, attempt)) return undefined
-    const missing = await driver.set(key, JSON.stringify(encoded), true)
+    const missing = await driver.set(key, JSON.stringify(encoded), [])
 
     if (missing.length === 0) return imageIDs(encoded)
 
@@ -376,14 +377,15 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
         blobs: unrestored,
       })
     const final = rename(encoded, renamed)
-    const vanished = await driver.set(key, JSON.stringify(final), unrestored.length === 0)
+    const vanished = await driver.set(key, JSON.stringify(final), unrestored)
+    const lost = vanished.filter((id) => !unrestored.includes(id))
 
-    if (unrestored.length === 0 && vanished.length) {
+    if (lost.length) {
       log.error({
         message: 'the draft was left as it was, the blobs it references went missing as it was written',
         action: 'persistence',
         key,
-        blobs: [...vanished],
+        blobs: lost,
       })
       throw persistenceErrors.NOT_STORED({key})
     }
@@ -571,14 +573,14 @@ function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close
 
   const store = createDraftStore({
     get: async (key) => StoredTextSchema.safeParse(await get('documents', key)).data ?? null,
-    set: (key, value, strict) =>
+    set: (key, value, permitted) =>
       connected((database) => {
         const ids = [...referenced(value)]
         const transaction = writeTransaction(database, ['blobs', 'documents'])
         const missing: string[] = []
 
         const publish = () => {
-          if (!strict || missing.length === 0) transaction.objectStore('documents').put(value, key)
+          if (missing.every((id) => permitted.includes(id))) transaction.objectStore('documents').put(value, key)
           transaction.commit()
         }
 
