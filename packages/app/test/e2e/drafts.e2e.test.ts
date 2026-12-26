@@ -9,11 +9,15 @@ import {mountConciv} from '../../src/mount.js'
 describe('a draft typed just before the host unmounts the widget', () => {
   const CYCLES = 8
 
+  const KEPT = {id: 'ses_kept', title: 'Kept'}
+
   const LONG_DRAFT = `long ${'draft '.repeat(4000)}tail`
 
   const StoredDraftSchema = z.object({
     text: z.union([z.string(), z.object({blob: z.object({ids: z.array(z.string())})})]),
   })
+
+  type StoredText = z.infer<typeof StoredDraftSchema>['text']
 
   const emptyDrafts = (): Promise<void> =>
     new Promise((resolve, reject) => {
@@ -50,31 +54,24 @@ describe('a draft typed just before the host unmounts the widget', () => {
     }
   }
 
-  const storedTexts = (): Promise<z.infer<typeof StoredDraftSchema>['text'][]> =>
+  const storedDrafts = (): Promise<Map<string, StoredText>> =>
     connected(async (database) => {
-      const stored = await read(database, 'documents', (from) => from.getAll())
-      return stored.flatMap((entry: unknown) => {
-        const parsed = StoredDraftSchema.safeParse(JSON.parse(String(entry)))
-        return parsed.success ? [parsed.data.text] : []
+      const keys = await read(database, 'documents', (from) => from.getAllKeys())
+      const values = await read(database, 'documents', (from) => from.getAll())
+      const entries = keys.flatMap((key, index): [string, StoredText][] => {
+        const parsed = StoredDraftSchema.safeParse(JSON.parse(String(values[index])))
+        return parsed.success ? [[String(key), parsed.data.text]] : []
       })
+      return new Map(entries)
     })
 
-  const storedText = async (starting: string): Promise<string> => {
-    const texts = await storedTexts()
-    const whole = texts.flatMap((text) => (typeof text === 'string' ? [text] : []))
-    return whole.find((text) => text.startsWith(starting)) ?? ''
-  }
-
-  const storedTextInPieces = async (): Promise<string> => {
-    const texts = await storedTexts()
-    const pieces = texts.flatMap((text) => (typeof text === 'string' ? [] : [text]))[0]
-    if (!pieces) return ''
+  const joined = (text: StoredText | undefined): Promise<string | undefined> => {
+    if (text === undefined || typeof text === 'string') return Promise.resolve(undefined)
     return connected(async (database) => {
       const blobs = await Promise.all(
-        pieces.blob.ids.map((id) => read<Blob | undefined>(database, 'blobs', (from) => from.get(id))),
+        text.blob.ids.map((id) => read<Blob | undefined>(database, 'blobs', (from) => from.get(id))),
       )
-      const chunks = await Promise.all(blobs.map((blob) => blob?.text() ?? ''))
-      return chunks.join('')
+      return (await Promise.all(blobs.map((blob) => blob?.text() ?? ''))).join('')
     })
   }
 
@@ -99,19 +96,13 @@ describe('a draft typed just before the host unmounts the widget', () => {
       element.remove()
     },
     engine: async ({task: _task}, use) => {
-      const engine = createFakeEngine()
+      const engine = createFakeEngine({sessions: [KEPT]})
       await use(engine)
       engine.dispose()
     },
   })
 
-  test('is kept whole in the local store, in every one of eight mount and unmount cycles and for a draft long enough to be stored in pieces, and no cycle reports a write to a closing database', async ({
-    element,
-    engine,
-  }) => {
-    await emptyDrafts()
-    onTestFinished(emptyDrafts)
-    const printed = tappedConsole()
+  const widget = (element: HTMLElement, engine: FakeEngine) => {
     const mount = () =>
       mountConciv(element, {
         id: 'drafts_outlive_close',
@@ -120,30 +111,88 @@ describe('a draft typed just before the host unmounts the widget', () => {
           apiBase: engine.apiBase,
         }),
       })
-    const composer = page.getByRole('textbox', {name: 'Message the conciv agent'})
+    const scope = page.elementLocator(element)
+    const composer = scope.getByRole('textbox', {name: 'Message the conciv agent'})
     const panel = page.getByRole('dialog', {name: 'conciv chat agent'})
-    const open = () =>
+    const opened = async () => {
+      const mounted = mount()
       element.dispatchEvent(new CustomEvent(PANEL_EVENT, {detail: 'open' satisfies WidgetPanelCommand}))
+      await expect.element(composer).toBeVisible()
+      return mounted
+    }
+    const openKept = async () => {
+      await userEvent.click(scope.getByRole('button', {name: 'Session options'}))
+      await userEvent.click(scope.getByRole('button', {name: 'Session: New session'}))
+      await userEvent.click(scope.getByRole('option', {name: new RegExp(KEPT.title)}))
+      await expect.element(composer).toBeVisible()
+    }
+    const left = async (mounted: {unmount: () => void}) => {
+      mounted.unmount()
+      await expect.element(panel).not.toBeInTheDocument()
+    }
+    return {composer, openKept, opened, left}
+  }
+
+  test('is kept whole under the key of the session it was typed in, in every one of eight mount and unmount cycles, leaving every earlier session untouched and reporting no write to a closing database', async ({
+    element,
+    engine,
+  }) => {
+    await emptyDrafts()
+    onTestFinished(emptyDrafts)
+    const printed = tappedConsole()
+    const {composer, opened, left} = widget(element, engine)
+    const taken = new Map<string, StoredText>()
+    const arrived = async () => {
+      const stored = await storedDrafts()
+      return {
+        fresh: [...stored].flatMap(([key, text]) => (taken.has(key) ? [] : [text])),
+        changed: [...taken].flatMap(([key, text]) => (stored.get(key) === text ? [] : [key])),
+      }
+    }
 
     for (let cycle = 0; cycle < CYCLES; cycle += 1) {
       const typed = `c${cycle} alpha bravo charlie delta echo foxtrot`
-      const mounted = mount()
-      open()
-      await expect.element(composer).toBeVisible()
-      await userEvent.type(composer.element(), typed)
-      mounted.unmount()
-      await expect.element(panel).not.toBeInTheDocument()
-      await expect.poll(() => storedText(`c${cycle} `)).toBe(typed)
+      const mounted = await opened()
+      await expect.element(composer).toHaveTextContent('')
+      await userEvent.type(composer, typed)
+      await left(mounted)
+      await expect.poll(arrived).toEqual({fresh: [typed], changed: []})
+      const stored = await storedDrafts()
+      const key = [...stored.keys()].find((candidate) => !taken.has(candidate)) ?? ''
+      expect(key, 'the key the draft of this cycle was written under').toMatch(/^ses_/)
+      taken.set(key, typed)
     }
 
-    const mounted = mount()
-    open()
-    await expect.element(composer).toBeVisible()
-    await userEvent.fill(composer.element(), LONG_DRAFT)
-    mounted.unmount()
-    await expect.element(panel).not.toBeInTheDocument()
-    await expect.poll(storedTextInPieces).toBe(LONG_DRAFT)
+    expect([...taken.values()]).toHaveLength(CYCLES)
+    expect(await arrived()).toEqual({fresh: [], changed: []})
+    expect(printed.filter((line) => line.includes('connection is closing'))).toEqual([])
+  })
 
+  test('comes back in the composer of the session it was typed in, whole, when it was long enough to be stored in pieces', async ({
+    element,
+    engine,
+  }) => {
+    await emptyDrafts()
+    onTestFinished(emptyDrafts)
+    const printed = tappedConsole()
+    const {composer, openKept, opened, left} = widget(element, engine)
+
+    const typing = await opened()
+    await openKept()
+    await userEvent.fill(composer, LONG_DRAFT)
+    await left(typing)
+
+    await expect.poll(() => storedDrafts().then((stored) => joined(stored.get(KEPT.id)))).toBe(LONG_DRAFT)
+
+    const reading = await opened()
+    await openKept()
+    await expect.element(composer).toHaveTextContent(LONG_DRAFT, {normalizeWhitespace: false})
+    await left(reading)
+
+    const stored = await storedDrafts()
+    const inPieces = [...stored].flatMap(([key, text]) => (typeof text === 'string' ? [] : [key]))
+    expect(inPieces, 'the sessions whose draft is stored in pieces').toEqual([KEPT.id])
+    expect(await joined(stored.get(KEPT.id))).toBe(LONG_DRAFT)
     expect(printed.filter((line) => line.includes('connection is closing'))).toEqual([])
   })
 })
