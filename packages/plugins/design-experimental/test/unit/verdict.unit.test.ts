@@ -7,7 +7,7 @@ import type {Edge} from '../../src/model/edge.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import {CheckScorer} from '../../src/services/check-scorer.js'
 import {CheckOutputSchema, GetOutputSchema, type Verdict} from '../../src/tools/schemas.js'
-import {readScored} from '../../src/tools/standings.js'
+import {readScored, readUnpaired} from '../../src/tools/standings.js'
 
 describe('every verdict the tools declare is one a run can reach', () => {
   const pair: Edge = {
@@ -73,5 +73,48 @@ describe('every verdict the tools declare is one a run can reach', () => {
 
     expect(CheckOutputSchema.shape.verdict.options.toSorted()).toEqual(produced)
     expect(GetOutputSchema.shape.regions.element.shape.verdict.options.toSorted()).toEqual(produced)
+  })
+})
+
+describe('what the tools call unpaired', () => {
+  const edge = (input: {
+    readonly kind: Edge['kind']
+    readonly left: string
+    readonly right: string
+    readonly model: Edge['right']['model']
+  }): Edge => ({
+    kind: input.kind,
+    left: {model: 'fom', key: input.left},
+    right: {model: input.model, key: input.right},
+    relation: 'equivalent',
+    reason: {by: 'vote', ballots: []},
+    confidence: 0.9,
+    margin: 0.5,
+    pinned: false,
+    moved: null,
+  })
+  const held = edge({kind: 'fom-dom', left: '2682:18698', right: 'header/badge', model: 'dom'})
+  const away = edge({kind: 'fom-dom', left: '2682:18698', right: 'header', model: 'dom'})
+  const gone = edge({kind: 'fom-dom', left: '2547:18051', right: 'card/button', model: 'dom'})
+  const placed = edge({kind: 'fom-dom', left: '408:1243', right: '18', model: 'dom'})
+
+  it('drops a node whose pair moved, keeps one whose only standing is lost, keeps an orphan, and keeps a node unpaired in one kind although another kind pairs it', () => {
+    const standings: readonly StandingEntry[] = [
+      {at: edgeStanding(held), standing: {state: 'matched', edge: held, runs: 2}},
+      {at: edgeStanding(away), standing: {state: 'lost', was: away, missing: 1}},
+      {at: edgeStanding(gone), standing: {state: 'lost', was: gone, missing: 1}},
+      {
+        at: {kind: 'fom-dom', left: {model: 'fom', key: '408:1244'}, right: null},
+        standing: {state: 'orphan', tried: [], unseparated: null},
+      },
+      {at: edgeStanding(placed), standing: {state: 'matched', edge: placed, runs: 2}},
+      {
+        at: {kind: 'fom-src', left: {model: 'fom', key: '408:1243'}, right: null},
+        standing: {state: 'orphan', tried: [], unseparated: null},
+      },
+    ]
+    const read = readUnpaired(reviveMapping({edges: [held, placed], standings, revision: '9', fingerprints: null}))
+
+    expect(read.map((ref) => ref.key)).toEqual(['2547:18051', '408:1244', '408:1243'])
   })
 })
