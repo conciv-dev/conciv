@@ -29,9 +29,47 @@ So: one part, specified, verified by a person, then the next.
 4. **The store cannot be read.** Nothing is drawn, and one sentence says so with the reason. Never a
    silent empty page.
 
+## Flattening: which nodes earn a box at all
+
+**This is the hard part and the reason four attempts failed.** It is a question about the design's
+graph, not about drawing.
+
+A box means **the design says something is here**. Most nodes in a Figma tree say nothing of their
+own: autolayout wrappers, groups, frames that exist to hold one child. Drawing a box for each of
+them is the noise — and it is not a styling problem that a lighter colour fixes. Those boxes should
+not exist.
+
+What exists today is the weakest possible rule, in `overlay-draw-machine.ts`:
+
+```ts
+const collapses = (node) => node.layer === 'fom' && node.states === PASSES_THROUGH
+```
+
+A frame collapses only when it paints **nothing** and positions **nothing**. On `/pricing-02` that
+removes 15 of 112 and leaves 97 — and a frame that merely states a padding still draws a box
+identical to its child's.
+
+**The rule to find, and it must be found by measuring, not by arguing.** Candidates, each to be
+counted on the real data before any is chosen:
+
+- a node whose box is the same as its only child's box, within a pixel — the two say one thing
+- a node whose box is the same as its parent's box — same
+- a chain of nested nodes sharing one box — one box, at the outermost or innermost, argued
+- a node that paints nothing and whose children cover its whole area — it is a container of things
+  already drawn
+
+**The deliverable is the count, before the code.** For each candidate rule, and for combinations:
+how many boxes survive on `/pricing-02` at 1440, out of 112. Then look at the page with each
+and say which one a person can read. A rule that leaves 12 boxes and a rule that leaves 70 are
+different products, and the number is the decision.
+
+**What must never be collapsed away:** a node the pairing could not place, and a node that paints.
+Losing those hides the thing the tool is for.
+
 ## The boxes
 
-- **One rectangle per FOM node the pairing placed.** FOM only. No DOM, no CSSOM, no COM, no SRC.
+- **One rectangle per FOM node that survives the flattening above.** FOM only. No DOM, no CSSOM, no
+  COM, no SRC.
 - **A paired box sits on its partner's live box.** Its position comes from the element it is paired
   with, as that element is right now, so it follows reflow without re-reading anything.
 - **A box the page built no partner for is not drawn in this part.** Those need the registration
