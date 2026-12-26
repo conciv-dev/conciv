@@ -382,7 +382,8 @@ describe('a disposed terminal', () => {
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('tab', {name: 'Terminal'}))
-    expect(await screen.findByRole('textbox', {name: 'Terminal input'})).toBeVisible()
+    const input = await screen.findByRole('textbox', {name: 'Terminal input'})
+    await expect.element(input).toHaveFocus()
     const newTerminal = screen.getByRole('button', {name: 'New terminal'})
     await user.click(newTerminal)
     await expect.element(newTerminal).toBeDisabled()
