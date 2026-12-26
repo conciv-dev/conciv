@@ -1,4 +1,4 @@
-import {createMemo, splitProps, type Accessor, type ComponentProps, type JSX} from 'solid-js'
+import {createMemo, onMount, splitProps, type Accessor, type ComponentProps, type JSX} from 'solid-js'
 import {
   TreeView as Ark,
   type TreeNode,
@@ -134,7 +134,7 @@ export function createVirtualTreeRows(
       },
       measure: (element: HTMLElement) => {
         element.dataset.index = String(row.index)
-        virtualizer.measureElement(element)
+        onMount(() => virtualizer.measureElement(element))
       },
     })),
   )
