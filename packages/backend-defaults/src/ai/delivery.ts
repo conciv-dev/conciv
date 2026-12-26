@@ -15,9 +15,10 @@ import {z} from 'zod'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {Log} from '@internal/log'
 import {EvlogLogger, inUnit, LogSettings, unit} from '@internal/log/server'
-import {Effect, Scope, RcMap, Semaphore} from 'effect'
+import {Cause, Context, Effect, Scope, RcMap, Semaphore, Tracer} from 'effect'
 import {catalogError, causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
+import {aborted} from '../engine/lib/aborted.js'
 
 export type Turn =
   | {threadId: string; runId: string; kind: 'chat'; delivered: readonly string[]; browserTabId: BrowserTabId | null}
@@ -45,8 +46,10 @@ type DeliveryDeps = {
     controller: AbortController,
     lifetime: Scope.Scope,
     root: boolean,
-  ) => {events: AsyncIterable<ChatEvent>; release: () => void}
+    context: Context.Context<never>,
+  ) => {events: AsyncIterable<ChatEvent>; tail: ChatEvent[]; release: () => void}
   scope: Scope.Scope
+  closeMs: number
   logSettings: LogSettings.Interface
   seenRun: (runId: string) => Effect.Effect<boolean, EvlogError>
   debug: DebugConfig
@@ -75,10 +78,12 @@ export function endsTheRun(chunk: ChatEvent): boolean {
   return lifecycle !== null && isRunPhaseTerminal(lifecycle.phase)
 }
 
-async function* finishLast(stream: AsyncIterable<ChatEvent>): AsyncGenerator<ChatEvent> {
-  const held: ChatEvent[] = []
+async function* finishLast(iterator: AsyncIterator<ChatEvent>, held: ChatEvent[]): AsyncGenerator<ChatEvent> {
   try {
-    for await (const chunk of stream) {
+    for (;;) {
+      const next = await iterator.next()
+      if (next.done) return
+      const chunk = next.value
       if (endsTheRun(chunk)) held.push(chunk)
       else yield chunk
     }
@@ -87,12 +92,32 @@ async function* finishLast(stream: AsyncIterable<ChatEvent>): AsyncGenerator<Cha
   }
 }
 
+export function drainFailure(cause: unknown) {
+  return catalogError(cause) ?? engineRuntimeErrors.TURN_DRAIN_FAILED(causeFrom(cause))
+}
+
+function failReplay(runId: string, durability: ReturnType<typeof memoryStream>, error: EvlogError) {
+  return Effect.tryPromise({
+    try: async () => {
+      const stored = await durability.snapshot()
+      if (!stored.some(({chunk}) => endsTheRun(chunk))) {
+        await durability.append([{type: EventType.RUN_ERROR, message: error.message, timestamp: Date.now()}])
+      }
+    },
+    catch: drainFailure,
+  }).pipe(
+    Effect.ensuring(Effect.promise(() => durability.close())),
+    Effect.catch((cause) => Log.error('[ai] recording the delivery failure failed', {runId, cause})),
+  )
+}
+
 export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
   run,
   seenRun,
   debug,
   runtime,
   scope,
+  closeMs,
   logSettings,
 }: DeliveryDeps): Effect.fn.Return<ChatDelivery> {
   const driveTurn = Effect.fn('ChatServer.drive')(function* (
@@ -100,35 +125,72 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
     messages: Array<ChatMessage | ModelMessage>,
     root: boolean,
   ) {
-    const failed = (cause: unknown) => catalogError(cause) ?? engineRuntimeErrors.TURN_DRAIN_FAILED(causeFrom(cause))
     const logger = yield* Effect.serviceOption(EvlogLogger)
     const controller = new AbortController()
     const lifetime = yield* Effect.scope
+    const turnContext = Context.omit(Tracer.ParentSpan)(yield* Effect.context())
     const active = yield* Effect.acquireRelease(
       Effect.try({
         try: () => {
           IdentifiedMessagesSchema.parse(messages)
           const durability = memoryStream({runId: turn.runId})
-          return inUnit(logger, () => ({durability, ...run(turn, messages, controller, lifetime, root)}))
+          return inUnit(logger, () => ({durability, ...run(turn, messages, controller, lifetime, root, turnContext)}))
         },
-        catch: failed,
+        catch: drainFailure,
       }),
-      (entry, exit) =>
-        Effect.sync(() => {
-          if (exit._tag === 'Failure') controller.abort()
-          entry.release()
+      (entry, exit) => {
+        const release = Effect.sync(entry.release)
+        if (exit._tag !== 'Failure' || Cause.hasInterruptsOnly(exit.cause)) return release
+        return failReplay(turn.runId, entry.durability, drainFailure(Cause.squash(exit.cause))).pipe(
+          Effect.ensuring(release),
+        )
+      },
+    )
+    const iterator = yield* Effect.acquireRelease(
+      Effect.sync(() => active.events[Symbol.asyncIterator]()),
+      (events, exit) =>
+        Effect.gen(function* () {
+          if (exit._tag === 'Failure') controller.abort(exit.cause)
+          yield* Effect.tryPromise({
+            try: async () => inUnit(logger, () => events.return?.()),
+            catch: drainFailure,
+          }).pipe(
+            Effect.timeout(closeMs),
+            Effect.catch((cause) =>
+              Log.error('[ai] closing the chat iterator failed', {runId: turn.runId, closeMs, cause}),
+            ),
+          )
         }),
     )
-    yield* Effect.tryPromise({
-      try: () =>
-        inUnit(logger, () =>
-          toServerSentEventsResponse(finishLast(active.events), {
-            durability: {adapter: active.durability, batch: LIVE_BATCH},
-            debug,
-          }).text(),
-        ),
-      catch: failed,
-    })
+    yield* Effect.acquireUseRelease(
+      Effect.try({
+        try: () => {
+          const response = inUnit(logger, () =>
+            toServerSentEventsResponse(finishLast(iterator, active.tail), {
+              durability: {adapter: active.durability, batch: LIVE_BATCH},
+              debug,
+            }).text(),
+          )
+          return Effect.tryPromise({try: () => response, catch: drainFailure}).pipe(Effect.asVoid)
+        },
+        catch: drainFailure,
+      }),
+      (drain) => Effect.raceFirst(drain, aborted(controller.signal)),
+      (drain, exit) => {
+        if (exit._tag === 'Failure') {
+          controller.abort(exit.cause)
+          if (!Cause.hasInterruptsOnly(exit.cause)) return Effect.void
+        }
+        if (!controller.signal.aborted) return Effect.void
+        return drain.pipe(
+          Effect.timeout(closeMs),
+          Effect.mapError(drainFailure),
+          Effect.tapError((cause) =>
+            Log.error('[ai] draining a stopped turn failed', {runId: turn.runId, closeMs, cause}),
+          ),
+        )
+      },
+    )
   }, Effect.scoped)
   const drive = (turn: Turn, messages: Array<ChatMessage | ModelMessage>, root = false) =>
     driveTurn(turn, messages, root).pipe(
