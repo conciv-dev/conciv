@@ -1,7 +1,7 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {EdgeKindSchema, ScoreSchema, type Score} from '../../src/model/edge.js'
-import {BandSchema} from '../../src/model/mapping.js'
+import {EdgeKindSchema, ScoreSchema, type Edge, type Score} from '../../src/model/edge.js'
+import {BandSchema, edgeStanding, reviveMapping} from '../../src/model/mapping.js'
 import type {Ref} from '../../src/model/ref.js'
 import {SeedSchema} from '../../src/model/seed.js'
 import type {CssomNode, DomNode, FomNode, SrcNode} from '../../src/model/nodes.js'
@@ -81,6 +81,41 @@ describe('the pairing inputs', () => {
     const standing = mapping.at({kind: 'fom-dom', left: LEFT, right: null})
 
     expect(standing?.state).toBe('orphan')
+    const ABOVE: Ref = {model: 'dom', key: 'e0'}
+    const incumbent: Edge = {
+      kind: 'fom-dom',
+      left: LEFT,
+      right: ABOVE,
+      relation: 'equivalent',
+      reason: {by: 'vote', ballots: []},
+      confidence: 1,
+      margin: 1,
+      pinned: false,
+      moved: null,
+    }
+    const challenger: Edge = {...incumbent, right: RIGHT, margin: 0}
+    const settleAgainst = (inverts: Parameters<typeof bandStabiliser>[0]['inverts']) =>
+      Effect.runPromise(
+        bandStabiliser({
+          kind: 'fom-dom',
+          fresh: [challenger],
+          refused: [],
+          previous: reviveMapping({
+            edges: [incumbent],
+            standings: [{at: edgeStanding(incumbent), standing: {state: 'tentative', edge: incumbent, runs: 1}}],
+            revision: 'r1',
+            fingerprints: null,
+          }),
+          band: {...band, mint: 2},
+          revision: 'r2',
+          inverts,
+        }),
+      )
+    const underTheBand = await settleAgainst(NOTHING_INVERTS)
+    const inverting = await settleAgainst((pair) => (pair.right === ABOVE.key ? 'e0 sits above its parent pair' : null))
+
+    expect(underTheBand.edges.map((edge) => edge.right)).toEqual([ABOVE])
+    expect(inverting.edges.map((edge) => edge.right)).toEqual([RIGHT])
     expect(standing !== null && standing.state === 'orphan' ? standing.tried : []).toEqual([
       {candidate: RIGHT, score: SCORE, chosen: false},
     ])

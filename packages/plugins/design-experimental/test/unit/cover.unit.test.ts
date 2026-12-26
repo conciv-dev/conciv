@@ -158,6 +158,23 @@ describe('the edge cover', () => {
 
     expect(covered.edges).toEqual(solved.value.edges)
     expect(covered.refused).toEqual(solved.value.refused)
+
+    const onto: Ref = {model: 'dom', key: 'd1'}
+    const absorbed = coverResidue({
+      solved: solved.value,
+      costs,
+      refuse: () => price,
+      absorbs: (node) => (node.key === 'f3' ? onto : null),
+    })
+    const carried = absorbed.edges.find((edge) => edge.left.key === 'f3')
+
+    expect(absorbed.refused).toEqual([])
+    expect(carried?.right).toEqual(onto)
+    expect(carried?.relation).toBe('part-of')
+    expect(carried?.reason).toEqual({by: 'carried', from: frame})
+    expect(carried?.cover).toEqual({id: 'dom:d1', level: 1})
+    expect(carried?.margin).toBe(0)
+    expect(absorbed.edges.find((edge) => edge.left.key === 'f1')?.cover).toEqual({id: 'dom:d1', level: 0})
   })
 
   it('pairs two nodes the assignment left over with each other when each is the other best remaining candidate, and leaves a leftover pair that beats neither price refused', async () => {
