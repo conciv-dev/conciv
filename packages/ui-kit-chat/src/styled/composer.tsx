@@ -108,9 +108,6 @@ function TrailingStop(props: {onStop: () => void}): JSX.Element {
   return (
     <button {...api().getRootProps()} class={`${TRAILING_BTN}  ${TRAILING_STOP}`} aria-label={STOP_LABEL}>
       <span class="text-cap-box">Stop</span>
-      <span class={TRAILING_HINT} aria-hidden="true">
-        ^C
-      </span>
     </button>
   )
 }
