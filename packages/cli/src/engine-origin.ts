@@ -19,8 +19,12 @@ import {cliErrors} from '@conciv/errors'
 
 const DEFAULT_ENGINE_PORT = '5173'
 
+const PortSchema = z.number().int().min(1).max(65535)
+
+const EnvPortSchema = z.string().regex(/^\d+$/).transform(Number).pipe(PortSchema)
+
 const ServerStateSchema = z.object({
-  port: z.number().int().min(1).max(65535),
+  port: PortSchema,
   token: z.string().min(1).optional(),
 })
 
@@ -48,6 +52,23 @@ type EngineAddress = {origin: string; token: string | undefined}
 
 type EngineOrigin = EngineAddress & {outside: boolean}
 
+function envPort(env: NodeJS.ProcessEnv): number | undefined {
+  const raw = env.CONCIV_PORT
+  if (raw === undefined) return undefined
+  const read = EnvPortSchema.safeParse(raw)
+  if (!read.success) {
+    throw cliErrors.CONCIV_PORT_INVALID({raw})
+  }
+  return read.data
+}
+
+export async function localAddress(cwd: string, env: NodeJS.ProcessEnv): Promise<EngineAddress | undefined> {
+  const discovered = await discoveredEngine(cwd)
+  const port = envPort(env) ?? discovered?.port
+  if (port === undefined) return undefined
+  return scopedOrigin(port, env.CONCIV_TOKEN ?? discovered?.token)
+}
+
 export async function engineOrigin(
   cwd: string,
   env: NodeJS.ProcessEnv,
@@ -56,13 +77,11 @@ export async function engineOrigin(
   const home = concivHome({env})
   if (target.tab !== null) return {...(await tabOwner(home, {tabId: target.tab})), outside: true}
   if (target.session !== null) return {...(await tabOwner(home, {sessionId: target.session})), outside: true}
-  const discovered = await discoveredEngine(cwd)
-  const port = env.CONCIV_PORT ?? discovered?.port
-  const token = env.CONCIV_TOKEN ?? discovered?.token
-  if (port !== undefined) return {...scopedOrigin(port, token), outside: false}
+  const local = await localAddress(cwd, env)
+  if (local !== undefined) return {...local, outside: false}
   const first = await checkEngines(home, {timeoutMs: PROBE_MS})
   if (first.live.length === 0 && first.unreachable.length === 0) {
-    return {...scopedOrigin(DEFAULT_ENGINE_PORT, token), outside: false}
+    return {...scopedOrigin(DEFAULT_ENGINE_PORT, env.CONCIV_TOKEN), outside: false}
   }
   const checked = first.live.length > 0 ? first : await askAgain(home, first.unreachable)
   const latest = checked.live.at(-1)
@@ -72,7 +91,7 @@ export async function engineOrigin(
   return {origin: latest.apiBase, token: latest.token, outside: true}
 }
 
-export function scopedOrigin(port: string | number, token: string | undefined): EngineAddress {
+function scopedOrigin(port: string | number, token: string | undefined): EngineAddress {
   return {origin: `http://127.0.0.1:${port}`, token}
 }
 

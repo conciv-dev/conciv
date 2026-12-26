@@ -1,0 +1,35 @@
+{
+  "name": "@internal/open-browser",
+  "version": "0.0.25",
+  "private": true,
+  "description": "Hands a URL to a browser: the command BROWSER names, a BROWSER script run with node, or the platform's own opener. A port of Vite's openBrowser that reports its failures instead of logging them.",
+  "homepage": "https://conciv.dev",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/conciv-dev/conciv.git",
+    "directory": "packages/open-browser"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "open": "^11.0.4"
+  },
+  "devDependencies": {
+    "@internal/tsconfig": "workspace:*",
+    "@internal/vitest-config": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 1
+  }
+}
