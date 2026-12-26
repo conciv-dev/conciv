@@ -528,7 +528,7 @@ describe.concurrent('harness listing', () => {
 })
 
 describe('a harness whose CLI fails its model list', () => {
-  test('the session models answer with the harness and say the models failed, their rpc event that warns is stored at warn while the level is warn, and the menu keeps the harness with its models failed and, warned by its stream after it answered, is stored at warn too', async ({
+  test('a failed model listing keeps the harness in both answers, marks both RPC events as errors at warn level, and records the fallback in the streamed menu', async ({
     createEngine,
     connect,
     expect,
@@ -546,7 +546,7 @@ describe('a harness whose CLI fails its model list', () => {
       modelsFailed: true,
       harness: {id: 'claude', persistentPty: true},
     })
-    expect((await modelsLogged).value).toEqual(expect.objectContaining({level: 'warn', message: 'rpc meta.models'}))
+    expect((await modelsLogged).value).toEqual(expect.objectContaining({level: 'error', message: 'rpc meta.models'}))
     await modelsEvents.return()
     const harnessesEvents = await rpc.logs.tail({where: 'message == "rpc meta.harnesses"'})
     const harnessesLogged = harnessesEvents.next()
@@ -557,7 +557,8 @@ describe('a harness whose CLI fails its model list', () => {
     })
     expect((await harnessesLogged).value).toEqual(
       expect.objectContaining({
-        level: 'warn',
+        level: 'error',
+        message: 'rpc meta.harnesses',
         data: expect.objectContaining({
           requestLogs: expect.arrayContaining([
             expect.objectContaining({
