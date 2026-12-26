@@ -36,6 +36,7 @@ describe('the overlay rows the rpc carries', () => {
       edges: [],
       findings: [],
       stated: null,
+      positions: null,
       designNode: 'f1',
     }).nodes.find((node) => node.layer === layer)
 

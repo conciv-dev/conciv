@@ -2,7 +2,7 @@ import {statesASide} from '../model/geometry.js'
 import type {AutoLayout, FomNode} from '../model/nodes.js'
 import {readPlacement, type Family} from '../pairing/placement.js'
 import type {Tree} from '../model/tree.js'
-import type {Stated} from './overlay-rpc.js'
+import type {Positions, Stated} from './overlay-rpc.js'
 
 const NOTHING = 0
 
@@ -48,3 +48,10 @@ const readStated = (node: FomNode): Stated => {
 
 export const readStatedByKey = (tree: Tree<FomNode>): ReadonlyMap<string, Stated> =>
   new Map(Object.entries(tree.byKey).map(([key, node]) => [key, readStated(node)]))
+
+export const readPositionsByKey = (tree: Tree<FomNode>): ReadonlyMap<string, Positions> =>
+  new Map(
+    Object.entries(tree.byKey).flatMap(([key, node]): readonly (readonly [string, Positions])[] =>
+      node.autoLayout === null ? [] : [[key, node.autoLayout]],
+    ),
+  )

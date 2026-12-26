@@ -87,6 +87,7 @@ describe('the layers tree a reader walks the five models by', () => {
       edges: input.edges,
       findings: [],
       stated: null,
+      positions: null,
       designNode: '1:1',
     })
 

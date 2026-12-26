@@ -22,6 +22,25 @@ const StatedSchema = z.enum(['paints', 'positions', 'paints-and-positions', 'pas
 
 export type Stated = z.infer<typeof StatedSchema>
 
+const PaddingSchema = z.object({
+  top: z.number().nullable(),
+  right: z.number().nullable(),
+  bottom: z.number().nullable(),
+  left: z.number().nullable(),
+})
+
+const PositionsSchema = z.object({
+  axis: z.enum(['row', 'column']),
+  gap: z.number().nullable(),
+  padding: PaddingSchema.nullable(),
+  align: z.enum(['start', 'center', 'end', 'baseline', 'stretch']),
+  justify: z.enum(['start', 'center', 'end', 'between', 'around']),
+  wrap: z.boolean(),
+  grow: z.boolean(),
+})
+
+export type Positions = z.infer<typeof PositionsSchema>
+
 const nodeFacts = {
   key: z.string().min(1),
   name: z.string().nullable(),
@@ -47,6 +66,7 @@ const FomNodeViewSchema = z.strictObject({
   coverLevel: z.number().int().nonnegative().nullable(),
   stated: BoxSchema.nullable(),
   states: StatedSchema,
+  positions: PositionsSchema.nullable(),
   boxless: BoxlessSchema.nullable(),
   text: z.string().nullable(),
   unitKey: z.string().min(1).nullable(),

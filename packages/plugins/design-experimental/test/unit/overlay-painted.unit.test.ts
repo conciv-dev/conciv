@@ -82,6 +82,7 @@ describe('what paints an element, read from the page beside what the pairing att
       edges: [painted],
       findings: [],
       stated: null,
+      positions: null,
       designNode: 'fom:1',
     })
     const attributed = built.nodes.filter((node) => node.layer === 'cssom')

@@ -7,9 +7,16 @@ import type {WidthInterval} from '../page/intervals.js'
 import type {DesignRef} from '../tools/schemas.js'
 import type {Targets} from '../tools/targets.js'
 import {overlayNodes} from './overlay-nodes-machine.js'
-import {readStatedByKey} from './overlay-stated.js'
+import {readPositionsByKey, readStatedByKey} from './overlay-stated.js'
 import {chooseBand, chooseFrame} from './overlay-width-machine.js'
-import {OVERLAY_ROW_CEILING, type OverlayRevision, type OverlayUnread, type Scene, type Stated} from './overlay-rpc.js'
+import {
+  OVERLAY_ROW_CEILING,
+  type OverlayRevision,
+  type OverlayUnread,
+  type Positions,
+  type Scene,
+  type Stated,
+} from './overlay-rpc.js'
 
 const REVISIONS_SHOWN = 40
 
@@ -91,9 +98,14 @@ const emptyScene = (input: {
 const readStated = (input: {
   readonly source: DesignSource
   readonly design: DesignRef
-}): Effect.Effect<{readonly stated: ReadonlyMap<string, Stated> | null; readonly doors: readonly string[]}> =>
+}): Effect.Effect<{
+  readonly stated: ReadonlyMap<string, Stated> | null
+  readonly positions: ReadonlyMap<string, Positions> | null
+  readonly doors: readonly string[]
+}> =>
   Effect.map(readDesignTree(input.source.read({ref: input.design})), (read) => ({
     stated: read.tree === null ? null : readStatedByKey(read.tree),
+    positions: read.tree === null ? null : readPositionsByKey(read.tree),
     doors: read.unreached.map(
       (one) => `${one.door} answered nothing this call could read a design from: ${one.reason}`,
     ),
@@ -142,6 +154,7 @@ export const readScene = (input: {
       edges: paired.results,
       findings: reported.results,
       stated: read.stated,
+      positions: read.positions,
       designNode: design.node,
     })
     const [first] = sighted.results

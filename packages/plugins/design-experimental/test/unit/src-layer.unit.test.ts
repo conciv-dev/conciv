@@ -106,7 +106,14 @@ describe('the source layer draws on the element the page built from it', () => {
       ['dom:two', SECOND_ELEMENT],
     ])
 
-    const {nodes} = overlayNodes({observations, edges, findings: [], stated: null, designNode: 'fom:Button'})
+    const {nodes} = overlayNodes({
+      observations,
+      edges,
+      findings: [],
+      stated: null,
+      positions: null,
+      designNode: 'fom:Button',
+    })
     const sourced = nodes.flatMap((node) => {
       const read = readSourceNode(node)
       return read === null ? [] : [read]
