@@ -20,7 +20,7 @@ import {z} from 'zod'
 import * as IntegrationSchema from '@conciv/protocol/schema/integration'
 import type * as Identifier from '@conciv/protocol/schema/identifier'
 import {coreErrors, engineErrors, integrationErrors} from '@conciv/errors'
-import type {EvlogError} from 'evlog'
+import {EvlogError, findErrorDefinition} from 'evlog'
 import * as Credential from '../credential.js'
 import type * as Form from '../form.js'
 import type {AnswerCheck, OAuthAuthorization, OAuthImplementation} from './implementation.js'
@@ -80,7 +80,8 @@ export interface AttemptDeps {
   readonly answerError: AnswerCheck
 }
 
-const errorType = (cause: unknown) => (cause instanceof Error ? cause.name : typeof cause)
+const errorType = (cause: unknown) =>
+  cause instanceof Error && typeof cause.constructor === 'function' ? cause.constructor.name : typeof cause
 
 export const authorize = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
@@ -94,14 +95,30 @@ export function authorizationError(cause: unknown): EvlogError {
 
 export const answerRefused = (reason: string) => integrationErrors.AUTHORIZATION({reason})
 
-const signInFailure = (why: string, fix: string) => integrationErrors.AUTHORIZATION({reason: `${why} ${fix}`, why, fix})
+const signInFailureWith = (internal: Record<string, string | number>) => (why: string, fix: string) =>
+  integrationErrors.AUTHORIZATION({reason: `${why} ${fix}`, why, fix, internal})
 
-type SignInFailure = ReturnType<typeof signInFailure>
+type SignInFailure = ReturnType<typeof integrationErrors.AUTHORIZATION>
 
 const providerError = z
   .object({error: z.unknown(), code: z.unknown(), status: z.unknown(), cause: z.unknown()})
   .partial()
 const networkCode = z.enum(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ENETUNREACH', 'EHOSTUNREACH'])
+const knownSignal = z.union([
+  z.int().min(100).max(599),
+  networkCode,
+  z.enum([
+    'invalid_grant',
+    'access_denied',
+    'invalid_client',
+    'ETIMEDOUT',
+    'TransportError',
+    'EncodeError',
+    'InvalidUrlError',
+    'DecodeError',
+    'EmptyBodyError',
+  ]),
+])
 
 function providerSignal(error: unknown) {
   if (isHttpClientError(error)) {
@@ -116,7 +133,8 @@ function providerSignal(error: unknown) {
 }
 
 function oauthFailure(error: unknown) {
-  const signal = providerSignal(error)
+  const signal = knownSignal.safeParse(providerSignal(error)).data ?? 'Unknown'
+  const signInFailure = signInFailureWith({errorType: errorType(error), signal})
   if (signal === 'invalid_grant')
     return signInFailure('The provider rejected the authorization grant.', 'Start sign-in again to get a new code.')
   if (signal === 'access_denied' || signal === 401 || signal === 403)
@@ -146,6 +164,7 @@ function oauthFailure(error: unknown) {
 
 function commandFailure(error: PlatformError.PlatformError | SignInFailure) {
   if (!PlatformError.isPlatformError(error)) return error
+  const signInFailure = signInFailureWith({errorType: errorType(error), signal: error.reason._tag})
   switch (error.reason._tag) {
     case 'NotFound':
       return signInFailure(
@@ -163,15 +182,19 @@ function commandFailure(error: PlatformError.PlatformError | SignInFailure) {
 }
 
 function credentialFailure(cause: Cause.Cause<EvlogError>) {
-  if (engineErrors.HOME_UNREACHABLE.is(Cause.squash(cause))) return engineErrors.HOME_UNREACHABLE()
+  const error = Cause.squash(cause)
+  const signal = EvlogError.isEvlogError(error) && error.code ? findErrorDefinition(error.code)?.code : undefined
+  const internal = {errorType: errorType(error), signal}
+  if (engineErrors.HOME_UNREACHABLE.is(error)) return engineErrors.HOME_UNREACHABLE({internal})
   return coreErrors.CREDENTIAL_STORE_FAILED({
+    internal,
     operation: 'save the sign-in credential.',
     why: 'The credential was obtained but the engine could not finish saving it.',
   })
 }
 
 const logFailedAttempt = (attemptId: AttemptId, integrationId: Id, cause: EvlogError) =>
-  Log.error('integration attempt failed', {attemptId, integrationId, cause})
+  Log.error('integration attempt failed', {attemptId, integrationId, cause, ...cause.internal})
 
 function attemptStatus(attempt: AttemptEntry | CommandAttemptEntry): IntegrationSchema.AttemptStatus {
   const {status, time} = attempt
@@ -195,7 +218,10 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
     const now = yield* Clock.currentTimeMillis
     const failure = Exit.isFailure(exit)
       ? Option.getOrElse(Cause.findErrorOption(exit.cause), () =>
-          signInFailure('Sign-in stopped before it finished.', 'Start sign-in again.'),
+          signInFailureWith({errorType: errorType(Cause.squash(exit.cause))})(
+            'Sign-in stopped before it finished.',
+            'Start sign-in again.',
+          ),
         )
       : undefined
     const attempt = yield* SynchronizedRef.modify(ref, (current) => {
@@ -428,7 +454,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
               (bytes, chunk) =>
                 bytes.length + chunk.byteLength > 1024 * 1024
                   ? Effect.fail(
-                      signInFailure(
+                      signInFailureWith({signal: 'OutputTooLarge'})(
                         'The authentication command returned more than one MiB.',
                         'Configure it to print only the credential.',
                       ),
@@ -447,15 +473,10 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       )
       const exitCode = yield* handle.exitCode
       if (exitCode !== 0) {
-        yield* Log.warn('authentication command failed', {
-          attemptId,
-          integrationId: input.integrationId,
-          methodId: input.methodId,
-          exitCode,
-          stderrBytes,
-        })
+        const details = {methodId: input.methodId, exitCode, stderrBytes}
+        yield* Log.warn('authentication command failed', {attemptId, integrationId: input.integrationId, ...details})
         return yield* Effect.fail(
-          signInFailure(
+          signInFailureWith(details)(
             `The authentication command exited with code ${exitCode}.`,
             'Check the command’s sign-in settings and try again.',
           ),
@@ -464,7 +485,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       const credential = Redacted.make(output.toString('utf8').trim())
       if (!Redacted.value(credential))
         return yield* Effect.fail(
-          signInFailure(
+          signInFailureWith({signal: 'EmptyOutput'})(
             'The authentication command returned no credential.',
             'Configure it to print the credential to standard output.',
           ),
