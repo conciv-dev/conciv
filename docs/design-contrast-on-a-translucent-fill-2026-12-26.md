@@ -4,6 +4,21 @@ Measured 2026-12-26 while building and then deleting the design panel's layers t
 applies to **every hover, highlight and selected state in this kit**, not to the thing it was found
 on.
 
+## In one paragraph
+
+To show that a row is picked you either fill it with a colour or put a mark on it. Every fill this
+kit has is one of two useless things: dark enough to see, and then the muted text sitting on it is
+too faint to read; or light enough for the text, and then you cannot tell the row is picked at all.
+**So a fill is out.** A small coloured dot works, and so does the accent — both are visible and
+neither touches the text.
+
+The second thing, which is the one that bites elsewhere: our fills are translucent, and the
+accessibility checker silently gives up on translucent backgrounds instead of failing. A row can be
+unreadable in every theme and the check will say nothing. **A quiet pass on a translucent fill means
+unmeasured, not fine.**
+
+The rest of this note is how that was measured.
+
 ## The blind spot
 
 `bg-active` is `--chat-fill-strong`:
