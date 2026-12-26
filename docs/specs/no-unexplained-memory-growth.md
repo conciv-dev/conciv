@@ -598,6 +598,17 @@ Measured three runs each way: it passes 3/3 with the claim and fails 3/3 without
 [0,15,21]: expected [ +0 ] to deeply equal []`. A wider window cannot be asserted: index 5 was alive in one
 claimed run and index 15 or 18 in every run, both legitimately.
 
+**Correction: those three runs were filtered runs, and the assertion only works that way.** With the claim
+reverted in place, `pnpm vitest run test/e2e/mount.e2e.test.ts` passes 5/5 in declaration order and the filtered
+`-t` run of the same case fails on `[0,15,21]`. Earlier journeys in the file mount and open widgets before the
+memory case runs, so zag pins one of _their_ roots: it predates the census, adds no measured growth and no watched
+survivor. What the claim guarantees is observable only on the first widget a page ever mounts, so the census of a
+case that is not first cannot see it. A journey of its own, declared before every other in the file, now mounts that
+first widget, keeps a weak reference to its shadow root and asserts the page lets go of it — measured with the claim
+reverted, it fails both filtered and in a full-file run, and passes both ways with the claim. The memory case keeps
+the ceiling (`held.length <= WIDGETS_A_PAGE_MAY_KEEP`) and no longer claims that its own first cycles stand for that
+root.
+
 **The instrument that settled it, and every contradictory number before it:** a `WeakRef<ShadowRoot>` per
 cycle, taken before `unmount()`, reported after three collections. Counters cannot tell a one-panel offset
 from a slope — a batch reports `(one or two panels) / N`, which is 235 at N = 2, 47 at N = 10 and 0 when both
@@ -677,32 +688,84 @@ too early.
 
 ## The gate
 
-One test, in the suite that already drives the public handle: `packages/app/test/e2e/mount.e2e.test.ts`, a
-new `describe` beside the existing mount journeys, which already use `cdp()`. Nothing tests an internal
-module; the journey does what a host page does.
+Two cases of the memory journey, in the suite that already drives the public handle
+(`packages/app/test/e2e/mount.e2e.test.ts`), plus one short journey about the focus claim declared before every
+other in the file. Nothing tests an internal module; each journey does what a host page does.
 
-What it asserts, and why in this shape:
+**What a cycle actually costs, read every four cycles over forty.** Three collections 150 ms apart before each
+reading, locator-free, driven through `PANEL_EVENT` and hand-polled, one fake engine for the run, with a
+`WeakRef` per cycle:
 
-- One journey, consecutive steps: warm up three cycles, measure, run N more, measure, and assert the second
-  measurement's per-cycle delta is no worse than the first's, for DOM nodes, listeners and heap, with the
-  same assertion at N = 2 and N = 10. Counts that do not grow with N is the property; exact byte counts are
-  not, and would fail across browsers and engine versions.
-- Each cycle mounts through `mountConciv`, awaits a settled mount, opens the panel, types a draft with an
-  image, unmounts, and the last cycle remounts and reads the draft back, so the gate also fails if a fix
-  closes the leak by dropping the user's last edit.
-- A control variant with no widget runs in the same test, as the floor.
-- A `WeakRef` to every cycle's shadow root, and two assertions over that census: the roots of the page's first
-  three cycles are all free, **named** rather than counted, and no more than five of the 31 roots are alive at
-  all. The named assertion is the one that catches a pinned root, because a pin does not change the count —
-  measured below.
+```
+launcher  upTo  4: 8.5 nodes  6.75 listeners  9680 KB/cycle  held []
+          upTo  8: 0          0                151 KB        held []
+          upTo 12: 6          2.75             613 KB        held [8]
+          upTo 16: 0          0                 37 KB        held [8]
+          upTo 20..40: 0      0              25-41 KB        held [8] plus the latest
+open      upTo  4: 163.5      39.75           2983 KB        held [0]
+          upTo 12: 102        39.25           1366 KB        held [0,8]
+          upTo 16..40: 0      0              30-66 KB        held [0,8]
+draft     upTo  4: 313.5      88.25          14550 KB        held [0,3]
+          upTo 12: 118.75     39.25           1809 KB        held [0,5,8,11]
+          upTo 16..40: 0      0              57-90 KB        held [0,5,8] plus the latest
+```
+
+So **a cycle leaves nothing, once the page has stopped warming up**: exactly 0 nodes and 0 listeners a cycle at
+every depth from cycle 13 on, and a few tens of KB of heap. Every non-zero step coincides with a root the page took
+hold of, which the weak references name. The ramp before it is warm-up, not growth: it is over by cycle 8 at
+launcher depth and by 12 to 13 at the other two, and it does not transfer between depths — the open depth ramps for
+twelve cycles in a page that has already run forty launcher cycles.
+
+**The old gate measured the ramp.** It warmed three cycles and measured two and then ten, so its whole window sat
+inside it: a launcher batch read 255 to 333 KB, 2.4 to 3 nodes and 1.1 listeners a cycle across five runs, and the
+budgets were sized to pass that — 4,000 KB of residue plus 400 KB a cycle at launcher depth, against which an
+injected 300 KiB and one window listener per mount is 5,800 KB of 8,034 allowed. The per-cycle readings it computed
+were never asserted on at all. Its open-depth ceiling was also not slack: `TWO_PANELS_BEHIND` (950 nodes, 340
+listeners) failed 1 of 3 clean runs, because what the counters see at open depth is one to three recent panels still
+in flight, `overMany` reading 405, 810 or 1215 nodes in three runs of the same code.
+
+**What it asserts now.** Per variant: warm thirteen cycles, read, run seven, read, with a widget-free control
+variant of the same length in the same case as the floor. A batch may leave the floor's own growth, plus one widget
+for each one the page took hold of while the batch ran — counted from the weak references, not guessed — plus 1.5
+nodes, 0.5 listeners and 150 KB a cycle. Measured three runs, each clean:
+
+```
+launcher 0 nodes  0 listeners  178-191 KB over 7 cycles, 0 widgets taken hold of
+open     0        0 / -1       316-334 KB
+draft    0        0            307-333 KB
+```
+
+against a floor of 7 nodes, 0 listeners and -4 to 41 KB. The same code with 300 KiB and one window listener
+retained per mount reads 7 listeners and 2,269 KB and fails on both. Two reads a variant instead of four make the
+case cheaper than the one it replaces: 7.9 s and 6.2 s against 8.7 s and 7.3 s in a full-file run.
+
+- What a per-cycle assertion can and cannot catch, measured: the heap channel catches a per-mount leak above about
+  250 KiB at launcher depth. Nodes and listeners sit at exactly zero, so a one-listener-per-mount regression is
+  caught only while the census reports no new widget held — one held widget is 11 to 18 listeners and 24 to 27
+  nodes, which is more than seven mounts of such a leak, which is why the residue term comes from the census rather
+  than from a constant.
+- Each cycle mounts through `mountConciv`, awaits a settled mount, and the draft case opens the panel and types one
+  keystroke; the draft read-back and the settings visit run after the last measurement, so no locator and no
+  `userEvent` call is inside a measured window.
+- The three journeys together: the focus claim (the page's first widget, and a navigation its reader cancels), the
+  launcher and open depths with the census, and the draft depth with the read-back and the form census.
 - Three collections 150 ms apart, per the protocol above.
-- Acceptance: it fails on `main` as it is today, and the failure is seen before any fix lands. A gate nobody
-  watched fail guards nothing.
+- Acceptance: each assertion was seen to fail on code that has the defect — the claim reverted for the focus
+  journey, an injected 300 KiB and one listener per mount for the budgets, and a balanced-but-false
+  `removeEventListener` pair for the form census.
 
-Budget: `@conciv/app` is at `testBudget: 5`. This adds one case, so the number goes to 6, with the account
-in the PR body: no existing case measures memory, the mount journeys are behavioural and cannot carry a GC
-measurement without destroying their own readings, and the drafts read-back step folds into this case
-rather than adding a second.
+**What the instrument does and does not see**, measured with a control that retains a known amount in the test
+frame: `Runtime.getHeapUsage` reports ten retained 300 KiB strings as 3,001 KB and 100,000 small objects as
+4,385 KB, so it sees the page's heap to the KB; it reports ten retained 300 KiB `Uint8Array`s as 2 KB, because
+array buffers are external to that figure. `Memory.getDOMCounters` sees nodes and listeners created in the test
+frame exactly (20 and 10 for 20 and 10 of them). `performance.memory.usedJSHeapSize` moved 0 KB for all of it and
+is useless here. Disposing the fake engine after thirty cycles returns 1 KB, so none of the measured growth is the
+test's engine.
+
+Budget: `@conciv/app` goes from `testBudget: 7` to 8 for the focus-claim journey. It cannot fold into the journey
+that already mounts the page's first widget: that journey resolves locators against that widget's panel, and
+measured at its end, with the claim in place, its first root is still alive. It cannot fold into the memory case
+either, which is the whole finding above.
 
 ## What this spec will carry when they report
 
