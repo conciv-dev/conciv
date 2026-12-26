@@ -48,7 +48,7 @@ describe('a named widget claims its browser tab id', () => {
     third.abort()
   })
 
-  it('a claim cancelled while it waits saves nothing and does not persist', async () => {
+  it('a claim cancelled while its first step is in flight stops at that step: it saves nothing, does not persist, and answers an id of its own rather than one derived from the id the other document holds', async () => {
     const held = BrowserTabId.parse(`tab_${crypto.randomUUID()}`)
     const storage = mapStorage({'conciv-tab-id:docs': held})
     const taken = Promise.withResolvers<void>()
@@ -63,7 +63,9 @@ describe('a named widget claims its browser tab id', () => {
     const claiming = claim(storage, cancelled.signal, navigator.locks)
     cancelled.abort()
 
-    expect(await claiming).toEqual({tab: expect.stringMatching(/^tab_[a-f0-9-]{36}$/u), persist: false})
+    const cancelledClaim = await claiming
+    expect(cancelledClaim).toEqual({tab: expect.stringMatching(/^tab_[a-f0-9-]{36}$/u), persist: false})
+    expect(cancelledClaim.tab, 'an id derived from the held one, which only the lock step mints').not.toContain('.')
     expect(storage.values.get('conciv-tab-id:docs')).toBe(held)
 
     release.resolve()
