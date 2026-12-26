@@ -25,7 +25,11 @@ those procedures use.
 
 ## Invariants
 
-- `sessions.rename` requires `title` of 1-120 characters and declares `NOT_FOUND`; `sessions.model` declares `NOT_FOUND` and `UNKNOWN_MODEL`; `chat.send` takes an optional `model` and an optional `effort` (a `ReasoningEffortSchema` value or null) and declares `NOT_FOUND`, `UNKNOWN_MODEL` and `UNSUPPORTED_EFFORT` besides `APPROVAL_DENIED`; `sessions.switchHarness` takes a non-empty `harnessId` and an optional non-empty `model` and declares `NOT_FOUND`, `UNKNOWN_HARNESS`, `UNKNOWN_MODEL` and `SESSION_RUNNING`; `SessionMetaSchema` carries a nullable `effort` and `lastRunAt: number | null`, the start of the session's newest run (null until it has run) (`contract.ts`, `rows.ts`).
+- `sessions.rename` requires `title` of 1-120 characters and declares `NOT_FOUND`; `sessions.model` declares `NOT_FOUND` and `UNKNOWN_MODEL`; `sessions.switchHarness` takes a non-empty `harnessId` and an optional non-empty `model` and declares `NOT_FOUND`, `UNKNOWN_HARNESS`, `UNKNOWN_MODEL` and `SESSION_RUNNING`; `SessionMetaSchema` carries a nullable `effort` and `lastRunAt: number | null`, the start of the session's newest run (null until it has run) (`contract.ts`, `rows.ts`).
+- `chat.send` takes an optional `model` and an optional `effort` (a `ReasoningEffortSchema` value or null).
+  It declares `APPROVAL_DENIED`, `DELETED`, `UNKNOWN_HARNESS`, `UNKNOWN_MODEL`, `UNSUPPORTED_EFFORT` and
+  `MESSAGE_WITHDRAWN`. When a message is taken back before admission, the send iterator rejects with
+  `MESSAGE_WITHDRAWN` and `chat.join` replays the aborted lifecycle.
 - `chat.stop` takes optional `runIds`, each a non-empty string (none stops the session's run and cancels its code-mode jobs); `chat.permissionDecision` and `chat.uiReply` name their session in the input and declare `UNKNOWN_REQUEST` (`contract.ts`).
 - `registry.invoke` requires a non-empty `name` and `input` as `record<string, unknown>`, takes an optional `agentSession` (the session of the agent whose process makes the call), and declares the `registryCallErrors` set (`contract.ts`).
 - `ToolCommandSignatureSchema.errors` defaults to `[]` (`contract.ts`).
