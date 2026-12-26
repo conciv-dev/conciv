@@ -74,7 +74,7 @@ type MountShellOptions = {
   readonly history?: RouterHistory
   readonly id?: string | null
   readonly browserTab?: BrowserTabId
-  readonly drafts?: DraftStore
+  readonly drafts?: DraftStore | 'browser'
   readonly loginCode?: string
 }
 
@@ -133,7 +133,7 @@ export async function mountShell(options: MountShellOptions): Promise<PanelProxy
       entries: builtins.map(shellEntry),
       serverBuiltins: builtins.flatMap((plugin) => (plugin.server === true ? [plugin.id] : [])),
     },
-    drafts: {kind: 'given', store: options.drafts ?? memoryDrafts()},
+    drafts: options.drafts === 'browser' ? 'browser' : {kind: 'given', store: options.drafts ?? memoryDrafts()},
     loginCode: options.loginCode,
     panel,
   }

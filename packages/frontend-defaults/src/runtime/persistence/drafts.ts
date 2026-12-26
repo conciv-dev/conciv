@@ -152,10 +152,12 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
   dispatch({type: 'store.registered'})
   const loading = new Map<string, Promise<string | undefined>>()
 
-  const loadBlobUrl = (id: string) => {
+  const loadBlobUrl = (id: string): Promise<string | undefined> => {
     const existing = selectRetainedBlob(retention, id)
 
     if (existing) return Promise.resolve(existing.url)
+
+    if (retention.disposed) return Promise.resolve(undefined)
     const pending = loading.get(id)
 
     if (pending) return pending
@@ -180,6 +182,7 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
   }
 
   const putBlob = async (source: Blob) => {
+    if (retention.disposed) throw persistenceErrors.STORE_DISPOSED()
     const blob = await detach(source)
     const id = await driver.putBlob(blob)
 
@@ -434,7 +437,12 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
     },
     putBlob,
     resolveBlobUrl,
-    dispose: () => dispatch({type: 'store.disposed'}),
+    dispose: () => {
+      dispatch({type: 'store.disposed'})
+      chunks.clear()
+      chunkIds.clear()
+      loading.clear()
+    },
   }
 }
 function split(text: string) {
@@ -451,7 +459,7 @@ function split(text: string) {
   return pieces
 }
 
-export function openBrowserDrafts(writable: () => boolean): {store: DraftStore; close: () => void} | null {
+export function openBrowserDrafts(writable: () => boolean): DraftStore | null {
   const log = useLog()
   try {
     return createBrowserDrafts(writable)
@@ -461,15 +469,14 @@ export function openBrowserDrafts(writable: () => boolean): {store: DraftStore; 
   }
 }
 
-function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close: () => void} {
-  const log = useLog()
+function openDraftDatabase(): Promise<IDBDatabase> {
   const request = indexedDB.open('conciv-drafts', 1)
   request.addEventListener('upgradeneeded', () => {
     request.result.createObjectStore('documents')
     request.result.createObjectStore('blobs')
   })
 
-  const db = new Promise<IDBDatabase>((resolve, reject) => {
+  return new Promise<IDBDatabase>((resolve, reject) => {
     request.addEventListener('success', () => {
       const database = request.result
       database.addEventListener('versionchange', () => database.close())
@@ -493,6 +500,11 @@ function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close
     })
     request.addEventListener('error', () => reject(request.error))
   })
+}
+
+function createBrowserDrafts(writable: () => boolean): DraftStore {
+  const log = useLog()
+  const db = openDraftDatabase()
   db.catch((error: unknown) => {
     log.error({message: 'the draft database did not open; drafts stay engine-only', action: 'persistence', error})
   })
@@ -530,17 +542,7 @@ function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close
     return committed(transaction)
   }
 
-  const pending = new Set<Promise<unknown>>()
-  const track = <T>(operation: Promise<T>): Promise<T> => {
-    pending.add(operation)
-    const settle = () => pending.delete(operation)
-    void operation.then(settle, settle)
-    return operation
-  }
-  const settled = (): Promise<void> =>
-    pending.size === 0 ? Promise.resolve() : Promise.allSettled(pending).then(settled)
-
-  const store = createDraftStore({
+  return createDraftStore({
     get: async (key) => StoredTextSchema.safeParse(await get('documents', key)).data ?? null,
     set: async (key, value, strict) => {
       const ids = [...referenced(value)]
@@ -594,29 +596,6 @@ function createBrowserDrafts(writable: () => boolean): {store: DraftStore; close
     },
     getBlob: async (id) => StoredBlobSchema.safeParse(await get('blobs', id)).data ?? null,
   })
-
-  return {
-    store: {
-      ...store,
-      getItem: (key) => track(store.getItem(key)),
-      setItem: (key, value) => track(store.setItem(key, value)),
-      setDocument: (key, document) => track(store.setDocument(key, document)),
-      removeItem: (key) => track(store.removeItem(key)),
-      keys: () => track(store.keys()),
-      clear: () => track(store.clear()),
-      putBlob: (blob) => track(store.putBlob(blob)),
-      resolveBlobUrl: (blob) => track(store.resolveBlobUrl(blob)),
-    },
-    close: () => {
-      store.dispose()
-      void settled()
-        .then(() => db)
-        .then(
-          (database) => database.close(),
-          () => undefined,
-        )
-    },
-  }
 }
 function referenced(json: string) {
   const ids = new Set<string>()

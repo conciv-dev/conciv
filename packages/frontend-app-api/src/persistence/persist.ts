@@ -125,7 +125,7 @@ export function persistStore<T extends object>(input: {
         : undefined
 
       saver.cancel()
-      dispatch({type: 'disposed', serialized})
+      dispatch({type: 'disposed', serialized}, writeLeaving)
     })
   }
 
