@@ -1,5 +1,4 @@
 import {Show, createMemo, type Component, type JSX} from 'solid-js'
-import {createStore} from 'solid-js/store'
 import {createHotkeys, formatForDisplay} from '@tanstack/solid-hotkeys'
 import Ellipsis from 'lucide-solid/icons/ellipsis'
 import Plus from 'lucide-solid/icons/plus'
@@ -73,6 +72,36 @@ const STOP_LABEL = 'Stop generating'
 const STOPPING_LABEL = 'Stopping the run'
 const MAX_INLINE_AUTO_ACTIONS = 0
 const REMOVE_FAILED = 'Could not remove the attachment.'
+
+function StopTurnHotkey(): JSX.Element {
+  const composer = useComposer()
+  const context = useComposerContext()
+  const handlers = useComposerHandlers()
+  const preferences = usePreferences()
+  const stopTurn = (event: KeyboardEvent) => {
+    if (!composer.canCancel()) return
+    if (selectedText() !== '') return
+    event.preventDefault()
+    if (handlers.onCancel) {
+      handlers.onCancel()
+      return
+    }
+    composer.cancel()
+  }
+  createHotkeys(() =>
+    preferences.shortcut('stopTurn').map((binding) => ({
+      hotkey: toRawHotkey(binding),
+      callback: stopTurn,
+      options: {
+        target: context.element() ?? null,
+        ignoreInputs: false,
+        preventDefault: false,
+        stopPropagation: false,
+      },
+    })),
+  )
+  return <></>
+}
 
 function stopTurnHint(): () => string | undefined {
   const preferences = usePreferences()
@@ -151,39 +180,12 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
   const chat = useChatContext()
   const reportFailure = useReportFailure()
   const reachability = useEngineReachability()
-  const preferences = usePreferences()
-  const handlers = useComposerHandlers()
-  const [form, setForm] = createStore<{element: HTMLFormElement | undefined}>({element: undefined})
   const locked = createMemo(() => reachability.locked() !== null)
   const placeholder = createMemo(() =>
     composerPlaceholder(locked(), composer.isRunning(), chat.queue().length > 0, props.placeholder),
   )
-  const stopTurn = (event: KeyboardEvent) => {
-    if (selectedText() !== '') return
-    event.preventDefault()
-    if (handlers.onCancel) {
-      handlers.onCancel()
-      return
-    }
-    composer.cancel()
-  }
-  createHotkeys(() =>
-    composer.canCancel()
-      ? preferences.shortcut('stopTurn').map((binding) => ({
-          hotkey: toRawHotkey(binding),
-          callback: stopTurn,
-          options: {
-            target: form.element ?? null,
-            ignoreInputs: false,
-            preventDefault: false,
-            stopPropagation: false,
-          },
-        }))
-      : [],
-  )
   return (
     <ComposerPrimitive.Root
-      ref={(element) => setForm('element', element)}
       onSubmit={() => props.onSubmitted?.(composer.text())}
       attachmentAdapter={props.attachmentAdapter}
       draftStorage={props.draftStorage}
@@ -191,6 +193,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
       draftKey={props.draftKey}
       class="flex flex-col relative shrink-0 bg-base border-bs border-base"
     >
+      <StopTurnHotkey />
       <div class="flex flex-nowrap gap-2 overflow-x-auto scrollbar-hidden px-2 py-1.5 shrink-0 empty:hidden">
         {props.notes}
         <ComposerPrimitive.Attachments
