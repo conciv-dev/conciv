@@ -15,7 +15,6 @@ import {
   getTimings,
   HostRootTag,
 } from 'bippy'
-import {Effect, Queue, Stream} from 'effect'
 import {parseStack, hasDebugStack, getParentStack, formatOwnerStack} from 'bippy/source'
 import {from} from 'solid-js'
 import type {RefAdder} from './snapshot.js'
@@ -438,31 +437,38 @@ function startingRoots(): ReadonlySet<Fiber> {
   )
 }
 
-export function watchFibers<T>(log: BaseContext['log'], match: (fiber: Fiber) => T | null): Stream.Stream<T | null> {
-  return Stream.callback<T | null>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        const state: {roots: ReadonlySet<Fiber>; found: Found<T> | null} = {roots: startingRoots(), found: null}
-        const rewalk = () => {
-          state.found = firstMatch(state.roots, match)
-          Queue.offerUnsafe(queue, state.found?.value ?? null)
-        }
-        const subscribed = subscribeCommits(log, (root) => {
-          const roots = nextRenderedRoots(state.roots, root)
-          const moved = roots !== state.roots
-          state.roots = roots
-          if (moved || (state.found !== null && !stillMatches(roots, state.found, match))) return rewalk()
-          if (state.found !== null || !roots.has(root)) return
-          state.found = renderedMatch(root, match)
-          if (state.found) Queue.offerUnsafe(queue, state.found.value)
-        })
-        rewalk()
-        if (!subscribed.ok) Queue.endUnsafe(queue)
-        return subscribed
-      }),
-      (subscribed) => Effect.sync(subscribed.unsubscribe),
-    ),
-  ).pipe(Stream.changes)
+export function watchFibers<T>(
+  log: BaseContext['log'],
+  match: (fiber: Fiber) => T | null,
+  onValue: (value: T | null) => void,
+): () => void {
+  const state: {roots: ReadonlySet<Fiber>; found: Found<T> | null; sent: boolean; last: T | null} = {
+    roots: startingRoots(),
+    found: null,
+    sent: false,
+    last: null,
+  }
+  const emit = (value: T | null) => {
+    if (state.sent && Object.is(state.last, value)) return
+    state.sent = true
+    state.last = value
+    onValue(value)
+  }
+  const rewalk = () => {
+    state.found = firstMatch(state.roots, match)
+    emit(state.found?.value ?? null)
+  }
+  const subscribed = subscribeCommits(log, (root) => {
+    const roots = nextRenderedRoots(state.roots, root)
+    const moved = roots !== state.roots
+    state.roots = roots
+    if (moved || (state.found !== null && !stillMatches(roots, state.found, match))) return rewalk()
+    if (state.found !== null || !roots.has(root)) return
+    state.found = renderedMatch(root, match)
+    if (state.found) emit(state.found.value)
+  })
+  rewalk()
+  return subscribed.unsubscribe
 }
 
 const isNamedComposite = (node: Fiber, name: string): boolean => isCompositeFiber(node) && getDisplayName(node) === name
