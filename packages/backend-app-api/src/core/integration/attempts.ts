@@ -1,9 +1,25 @@
-import {Cause, Clock, Duration, Effect, Exit, Redacted, Schedule, Scope, Stream, SynchronizedRef} from 'effect'
+import {
+  Cause,
+  Clock,
+  Duration,
+  Effect,
+  Exit,
+  Option,
+  PlatformError,
+  Redacted,
+  Schedule,
+  Schema,
+  Scope,
+  Stream,
+  SynchronizedRef,
+} from 'effect'
+import {isHttpClientError} from 'effect/http/HttpClientError'
 import {ChildProcess} from 'effect/process'
 import {ChildProcessSpawner} from 'effect/process/ChildProcessSpawner'
+import {z} from 'zod'
 import * as IntegrationSchema from '@conciv/protocol/schema/integration'
 import type * as Identifier from '@conciv/protocol/schema/identifier'
-import {integrationErrors} from '@conciv/errors'
+import {coreErrors, engineErrors, integrationErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import * as Credential from '../credential.js'
 import type * as Form from '../form.js'
@@ -32,11 +48,10 @@ type PendingAttempt = {
   time: AttemptTime
 }
 type TerminalAttempt = {
-  status: 'complete' | 'failed' | 'expired'
   integrationId: Id
   removeAt: number
   time: AttemptTime
-}
+} & ({status: 'complete' | 'expired'} | {status: 'failed'; message: string})
 type AttemptEntry = PendingAttempt | TerminalAttempt
 
 type PendingCommandAttempt = {
@@ -79,8 +94,89 @@ export function authorizationError(cause: unknown): EvlogError {
 
 export const answerRefused = (reason: string) => integrationErrors.AUTHORIZATION({reason})
 
-const logFailedAttempt = (attemptId: AttemptId, integrationId: Id, cause: Cause.Cause<unknown>) =>
-  Log.error('integration attempt failed', {attemptId, integrationId, errorType: errorType(Cause.squash(cause))})
+const signInFailure = (why: string, fix: string) => integrationErrors.AUTHORIZATION({reason: `${why} ${fix}`, why, fix})
+
+type SignInFailure = ReturnType<typeof signInFailure>
+
+const providerError = z
+  .object({error: z.unknown(), code: z.unknown(), status: z.unknown(), cause: z.unknown()})
+  .partial()
+const networkCode = z.enum(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ECONNRESET', 'ENETUNREACH', 'EHOSTUNREACH'])
+
+function providerSignal(error: unknown) {
+  if (isHttpClientError(error)) {
+    const {reason} = error
+    return reason._tag === 'StatusCodeError' ? reason.response.status : reason._tag
+  }
+  if (Cause.isTimeoutError(error)) return 'ETIMEDOUT'
+  if (error instanceof SyntaxError || error instanceof z.ZodError || Schema.isSchemaError(error)) return 'DecodeError'
+  if (typeof error === 'string') return error
+  const fields = providerError.safeParse(error).data
+  return fields?.error ?? fields?.code ?? fields?.status ?? providerError.safeParse(fields?.cause).data?.code
+}
+
+function oauthFailure(error: unknown) {
+  const signal = providerSignal(error)
+  if (signal === 'invalid_grant')
+    return signInFailure('The provider rejected the authorization grant.', 'Start sign-in again to get a new code.')
+  if (signal === 'access_denied' || signal === 401 || signal === 403)
+    return signInFailure('The provider denied access.', 'Check which account has access and sign in again.')
+  if (signal === 'invalid_client')
+    return signInFailure(
+      'The provider rejected the integration’s credentials.',
+      'Check the OAuth client configuration.',
+    )
+  if (signal === 'ETIMEDOUT')
+    return signInFailure('The sign-in request timed out.', 'Check your connection and try again.')
+  if (signal === 'TransportError' || networkCode.safeParse(signal).success)
+    return signInFailure(
+      'The engine could not reach the sign-in provider.',
+      'Check the engine’s network connection and try again.',
+    )
+  if (signal === 'DecodeError' || signal === 'EmptyBodyError')
+    return signInFailure(
+      'The integration could not read the sign-in response.',
+      'Check the integration settings and try again.',
+    )
+  return signInFailure(
+    'The integration could not finish OAuth sign-in.',
+    'Start sign-in again or contact the integration maintainer.',
+  )
+}
+
+function commandFailure(error: PlatformError.PlatformError | SignInFailure) {
+  if (!PlatformError.isPlatformError(error)) return error
+  switch (error.reason._tag) {
+    case 'NotFound':
+      return signInFailure(
+        'The authentication command was not found.',
+        'Check that it is installed on the engine’s PATH.',
+      )
+    case 'PermissionDenied':
+      return signInFailure(
+        'The engine lacks permission to run the authentication command.',
+        'Check the executable permissions.',
+      )
+    default:
+      return signInFailure('The engine could not run the authentication command.', 'Check the command and try again.')
+  }
+}
+
+function credentialFailure(cause: Cause.Cause<EvlogError>) {
+  if (engineErrors.HOME_UNREACHABLE.is(Cause.squash(cause))) return engineErrors.HOME_UNREACHABLE()
+  return coreErrors.CREDENTIAL_STORE_FAILED({
+    operation: 'save the sign-in credential.',
+    why: 'The credential was obtained but the engine could not finish saving it.',
+  })
+}
+
+const logFailedAttempt = (attemptId: AttemptId, integrationId: Id, cause: EvlogError) =>
+  Log.error('integration attempt failed', {attemptId, integrationId, cause})
+
+function attemptStatus(attempt: AttemptEntry | CommandAttemptEntry): IntegrationSchema.AttemptStatus {
+  const {status, time} = attempt
+  return status === 'failed' ? {status, time, message: attempt.message} : {status, time}
+}
 
 export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
   const {scope} = deps
@@ -94,24 +190,30 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
   const claim = Effect.fnUntraced(function* <Pending extends PendingAttempt | PendingCommandAttempt>(
     ref: AttemptRef<Pending>,
     attemptId: AttemptId,
-    exit: Exit.Exit<unknown, unknown>,
+    exit: Exit.Exit<unknown, SignInFailure>,
   ) {
     const now = yield* Clock.currentTimeMillis
+    const failure = Exit.isFailure(exit)
+      ? Option.getOrElse(Cause.findErrorOption(exit.cause), () =>
+          signInFailure('Sign-in stopped before it finished.', 'Start sign-in again.'),
+        )
+      : undefined
     const attempt = yield* SynchronizedRef.modify(ref, (current) => {
       const match = current.get(attemptId)
       if (!match || match.status !== 'pending' || match.persisting) return [undefined, current]
-      const next: Pending | TerminalAttempt = Exit.isSuccess(exit)
+      const next: Pending | TerminalAttempt = !failure
         ? {...match, persisting: true}
         : {
             status: 'failed',
+            message: failure.message,
             integrationId: match.integrationId,
             time: match.time,
             removeAt: now + terminalRetention,
           }
       return [match, new Map(current).set(attemptId, next)]
     })
-    if (attempt && Exit.isFailure(exit)) {
-      yield* logFailedAttempt(attemptId, attempt.integrationId, exit.cause)
+    if (attempt && failure) {
+      yield* logFailedAttempt(attemptId, attempt.integrationId, failure)
       yield* close(attempt.scope)
     }
     return attempt
@@ -121,29 +223,21 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
     ref: AttemptRef<Pending>,
     attemptId: AttemptId,
     attempt: Pending,
-    persistence: Exit.Exit<void, unknown>,
+    persistence: Exit.Exit<void, EvlogError>,
   ) {
     const settledAt = yield* Clock.currentTimeMillis
-    const terminal: TerminalAttempt = Exit.isSuccess(persistence)
-      ? {
-          status: 'complete',
-          integrationId: attempt.integrationId,
-          time: attempt.time,
-          removeAt: settledAt + terminalRetention,
-        }
-      : {
-          status: 'failed',
-          integrationId: attempt.integrationId,
-          time: attempt.time,
-          removeAt: settledAt + terminalRetention,
-        }
-    if (Exit.isFailure(persistence)) yield* logFailedAttempt(attemptId, attempt.integrationId, persistence.cause)
+    const failure = Exit.isFailure(persistence) ? credentialFailure(persistence.cause) : undefined
+    const details = {integrationId: attempt.integrationId, time: attempt.time, removeAt: settledAt + terminalRetention}
+    const terminal: TerminalAttempt = failure
+      ? {...details, status: 'failed', message: failure.message}
+      : {...details, status: 'complete'}
+    if (failure) yield* logFailedAttempt(attemptId, attempt.integrationId, failure)
     yield* SynchronizedRef.update(ref, (current) => new Map(current).set(attemptId, terminal))
   })
 
   const settle = Effect.fn('Integration.oauth.settle')(function* (
     attemptId: AttemptId,
-    exit: Exit.Exit<Credential.OAuth, unknown>,
+    exit: Exit.Exit<Credential.OAuth, SignInFailure>,
   ) {
     const attempt = yield* claim(attempts, attemptId, exit)
     if (!attempt || Exit.isFailure(exit)) return
@@ -163,7 +257,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
 
   const settleCommand = Effect.fn('Integration.command.settle')(function* (
     attemptId: AttemptId,
-    exit: Exit.Exit<Redacted.Redacted<string>, unknown>,
+    exit: Exit.Exit<Redacted.Redacted<string>, SignInFailure>,
   ) {
     const attempt = yield* claim(commandAttempts, attemptId, exit)
     if (!attempt || Exit.isFailure(exit)) return
@@ -271,6 +365,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
           )
           if (authorization.mode === 'auto') {
             yield* authorization.callback.pipe(
+              Effect.mapError(oauthFailure),
               Effect.interruptible,
               Effect.exit,
               Effect.flatMap((exit) => settle(id, exit)),
@@ -332,7 +427,12 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
               () => Buffer.alloc(0),
               (bytes, chunk) =>
                 bytes.length + chunk.byteLength > 1024 * 1024
-                  ? Effect.fail(new Error('Authentication command output exceeds one MiB'))
+                  ? Effect.fail(
+                      signInFailure(
+                        'The authentication command returned more than one MiB.',
+                        'Configure it to print only the credential.',
+                      ),
+                    )
                   : Effect.succeed(Buffer.concat([bytes, chunk])),
             ),
           ),
@@ -354,14 +454,25 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
           exitCode,
           stderrBytes,
         })
-        return yield* Effect.fail(new Error(`Authentication command exited ${exitCode}`))
+        return yield* Effect.fail(
+          signInFailure(
+            `The authentication command exited with code ${exitCode}.`,
+            'Check the command’s sign-in settings and try again.',
+          ),
+        )
       }
       const credential = Redacted.make(output.toString('utf8').trim())
       if (!Redacted.value(credential))
-        return yield* Effect.fail(new Error('Authentication command returned no credential'))
+        return yield* Effect.fail(
+          signInFailure(
+            'The authentication command returned no credential.',
+            'Configure it to print the credential to standard output.',
+          ),
+        )
       return credential
     }).pipe(
       Scope.provide(attemptScope),
+      Effect.mapError(commandFailure),
       Effect.interruptible,
       Effect.exit,
       Effect.flatMap((exit) => settleCommand(attemptId, exit)),
@@ -379,14 +490,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       const attempt = (yield* SynchronizedRef.get(attempts)).get(input.attemptId)
       if (!attempt || attempt.integrationId !== input.integrationId)
         return yield* Effect.fail(integrationErrors.ATTEMPT_NOT_FOUND(input))
-      if (attempt.status === 'failed') {
-        return {
-          status: attempt.status,
-          message: 'Authorization failed',
-          time: attempt.time,
-        } satisfies IntegrationSchema.AttemptStatus
-      }
-      return {status: attempt.status, time: attempt.time} satisfies IntegrationSchema.AttemptStatus
+      return attemptStatus(attempt)
     }),
     complete: Effect.fn('Integration.oauth.complete')(function* (input: AttemptInput & {readonly code?: string}) {
       const attempt = yield* SynchronizedRef.modify(attempts, (current) => {
@@ -410,7 +514,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       if (attempt.completing)
         return yield* Effect.die(new Error(`OAuth attempt already completing: ${input.attemptId}`))
       const callback = authorization.mode === 'auto' ? authorization.callback : authorization.callback(input.code ?? '')
-      const exit = yield* authorize(callback).pipe(Effect.exit)
+      const exit = yield* callback.pipe(Effect.mapError(oauthFailure), Effect.exit)
       yield* settle(input.attemptId, exit)
       if (Exit.isFailure(exit)) return yield* exit
     }),
@@ -433,20 +537,7 @@ export const makeAttempts = Effect.fnUntraced(function* (deps: AttemptDeps) {
       const attempt = (yield* SynchronizedRef.get(commandAttempts)).get(input.attemptId)
       if (!attempt || attempt.integrationId !== input.integrationId)
         return yield* Effect.fail(integrationErrors.ATTEMPT_NOT_FOUND(input))
-      if (attempt.status === 'pending') {
-        return {
-          status: attempt.status,
-          time: attempt.time,
-        } satisfies IntegrationSchema.CommandAttemptStatus
-      }
-      if (attempt.status === 'failed') {
-        return {
-          status: attempt.status,
-          message: 'Authentication failed',
-          time: attempt.time,
-        } satisfies IntegrationSchema.CommandAttemptStatus
-      }
-      return {status: attempt.status, time: attempt.time} satisfies IntegrationSchema.CommandAttemptStatus
+      return attemptStatus(attempt)
     }),
     cancel: Effect.fn('Integration.command.cancel')((input: AttemptInput) => cancel(commandAttempts, input)),
   }
