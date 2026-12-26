@@ -88,6 +88,7 @@
     "@silvia-odwyer/photon-node": "catalog:",
     "@tanstack/ai": "catalog:",
     "@tanstack/ai-code-mode": "catalog:",
+    "@tanstack/ai-effect": "catalog:",
     "@tanstack/ai-isolate-quickjs": "catalog:",
     "@tanstack/ai-mcp": "catalog:",
     "@tanstack/ai-persistence": "catalog:",
