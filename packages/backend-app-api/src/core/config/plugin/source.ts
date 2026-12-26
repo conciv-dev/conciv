@@ -62,8 +62,13 @@ export const layer = Layer.effect(
     const reloadLock = Semaphore.makeUnsafe(1)
     const watches = yield* FiberMap.make<string>()
     const configuredWatches = yield* FiberMap.make<string>()
-    const announceWhenEnded = (announce: Effect.Effect<void>) =>
-      Effect.flatMap(Option.match({onNone: () => Effect.void, onSome: () => announce}))
+    const announceWhenEnded = (target: string, announce: Effect.Effect<void>) =>
+      Effect.flatMap(
+        Option.match({
+          onNone: () => Log.error('Plugin watch ended without delivering an update after retries', {target}),
+          onSome: () => announce,
+        }),
+      )
     const untilArmed = (watch: Effect.Effect<Option.Option<Watcher.Update>>) =>
       watch.pipe(Effect.repeat({schedule: Schedule.exponential('100 millis'), times: 4, until: Option.isSome}))
     const reconcile = Effect.fn('ConfigPluginSource.reconcileWatches')(function* () {
@@ -81,7 +86,7 @@ export const layer = Layer.effect(
             ),
           ),
           untilArmed,
-          announceWhenEnded(requestReload),
+          announceWhenEnded(target.path, requestReload),
           FiberMap.run(watches, key, {startImmediately: true}),
         )
       }
@@ -122,11 +127,14 @@ export const layer = Layer.effect(
         const inputs = yield* Effect.forEach(
           targets,
           (target) =>
-            fs
-              .isDir(target)
-              .pipe(
-                Effect.map((directory): Watcher.WatchInput => ({path: target, type: directory ? 'directory' : 'file'})),
+            fs.isDir(target).pipe(
+              Effect.map((directory): Watcher.WatchInput => ({path: target, type: directory ? 'directory' : 'file'})),
+              Effect.catch((cause) =>
+                Log.error('Could not inspect the plugin target, watching its parent', {target, cause}).pipe(
+                  Effect.as<Watcher.WatchInput>({path: path.dirname(target), type: 'directory'}),
+                ),
               ),
+            ),
           {concurrency: 8},
         )
         const plan = new Map(inputs.map((input) => [JSON.stringify(input), input]))
@@ -148,7 +156,7 @@ export const layer = Layer.effect(
                 Effect.as(Option.none<Watcher.Update>()),
               ),
             ),
-            announceWhenEnded(configuredChanged),
+            announceWhenEnded(input.path, configuredChanged),
             FiberMap.run(configuredWatches, key, {startImmediately: true}),
           )
         }
@@ -156,7 +164,9 @@ export const layer = Layer.effect(
       (effect) => reloadLock.withPermit(effect),
     )
 
-    yield* reloadLock.withPermit(reconcile())
+    yield* reloadLock
+      .withPermit(reconcile())
+      .pipe(Effect.catch((cause) => Log.error('Could not start plugin directory watches', {cause})))
 
     return Service.of({
       operations: Effect.fn('ConfigPluginSource.operations')(function* (running?: ReadonlySet<string>) {
@@ -222,15 +232,6 @@ function configuredOperations(path: Path.Path, location: Location.Interface, plu
   })
 }
 
-const resolveEntrypoints = (target: string) =>
-  Host.resolveEntries({directory: target}).pipe(
-    Effect.catch((error) =>
-      Log.warn('a plugin target could not be resolved while scanning', {target, cause: error}).pipe(
-        Effect.as<Host.Entrypoints>({}),
-      ),
-    ),
-  )
-
 const scan = Effect.fn('ConfigPluginSource.scan')(function* (
   fs: FSUtil.Interface,
   path: Path.Path,
@@ -243,24 +244,19 @@ const scan = Effect.fn('ConfigPluginSource.scan')(function* (
     Effect.map((targets) => targets.map((target): Operation => ({type: 'add', target, options: {}}))),
   )
   const configured = configuredOperations(path, location, plugins)
-  const resolved = yield* Effect.forEach(configured, (operation) =>
-    Effect.gen(function* () {
-      if (operation.type === 'remove' || !path.isAbsolute(operation.target)) return Option.some(operation)
-      if (yield* fs.isFile(operation.target)) {
-        yield* Log.warn('configured plugin path must be a directory', {target: operation.target})
-        return Option.none<Operation>()
-      }
-      return Option.some<Operation>(operation)
-    }),
-  ).pipe(Effect.map((operations) => operations.flatMap(Option.toArray)))
-  return yield* Effect.forEach([...discovered, ...resolved], (operation) =>
+  return yield* Effect.forEach([...discovered, ...configured], (operation, index) =>
     Effect.gen(function* () {
       if (operation.type === 'remove' || !path.isAbsolute(operation.target)) return [operation]
-      if (!(yield* fs.existsSafe(operation.target))) return [operation]
-      const directory = yield* fs.isDir(operation.target)
+      const target = operation.target
+      if (index >= discovered.length && (yield* fs.isFile(target))) {
+        yield* Log.error('Configured plugin path must be a directory', {target})
+        return []
+      }
+      if (!(yield* fs.exists(target))) return [operation]
+      const directory = yield* fs.isDir(target)
       const entrypoints: Host.Entrypoints = directory
-        ? yield* resolveEntrypoints(operation.target).pipe(Effect.provideService(FileSystem.FileSystem, fs))
-        : {server: pathToFileURL(operation.target).href}
+        ? yield* Host.resolveEntries({directory: target}).pipe(Effect.provideService(FileSystem.FileSystem, fs))
+        : {server: pathToFileURL(target).href}
       const entrypoint = entrypoints.server ?? entrypoints.experimental
       if (!entrypoint) return running.has(operation.target) ? [operation] : []
       if (directory) {
@@ -279,10 +275,20 @@ const scan = Effect.fn('ConfigPluginSource.scan')(function* (
         (entry) =>
           fs.stat(entry).pipe(
             Effect.map((info) => Option.getOrElse(info.mtime, () => new Date(0)).getTime()),
-            Effect.orElseSucceed(() => 0),
+            Effect.catchIf(
+              (error) => error.reason._tag === 'NotFound',
+              () => Effect.succeed(0),
+            ),
           ),
       )
       return [{...operation, mtime: Math.max(...times)}]
-    }),
+    }).pipe(
+      Effect.catch((cause) =>
+        Log.error('The plugin scan failed, forwarding the target to the loader', {
+          target: operation.target,
+          cause,
+        }).pipe(Effect.as([operation])),
+      ),
+    ),
   ).pipe(Effect.map((operations) => operations.flat()))
 })

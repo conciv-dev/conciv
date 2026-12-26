@@ -151,7 +151,6 @@ const sessionPage = Effect.fn('core.sessions.sessionPage')(function* (
     search,
     running: yield* chat.plane.running(),
     includeHidden: input.includeHidden ?? false,
-    runtime: chat.runtime,
     transcriptExists: (row) => Effect.map(loadNativeMeta(chat, row), (meta) => meta !== undefined),
   })
   const counted = uniqBy([...returned, ...listed.sessions], (session) => session.id)

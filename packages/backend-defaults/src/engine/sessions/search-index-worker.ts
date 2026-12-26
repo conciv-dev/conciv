@@ -16,10 +16,7 @@ const ListingSchema = z.object({
 })
 
 const IndexedSchema = ListingSchema.extend({
-  title: z.string().catch(''),
-  updatedAt: z.number().catch(0),
-  sizeBytes: z.number().optional().catch(undefined),
-  body: z.string().catch(''),
+  body: z.string(),
   read: z.boolean(),
   readAt: z.number(),
   readUpdatedAt: z.number(),

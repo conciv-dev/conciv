@@ -206,13 +206,14 @@ function registryCallError(error: unknown): unknown {
   })
 }
 
-function pluginToolError(name: string, cause: Cause.Cause<Tool.Error>): unknown {
+function pluginToolError(name: string, cause: Cause.Cause<Tool.Error | EvlogError>): unknown {
   const defect = Cause.findDefect(cause)
   if (Result.isSuccess(defect) && Permission.isDeclined(defect.success)) {
     return engineErrors.APPROVAL_DENIED({message: approvalDenied(name).message})
   }
   const failure = Cause.findErrorOption(cause)
   if (Option.isNone(failure)) return registryCallError(Cause.squash(cause))
+  if (EvlogError.isEvlogError(failure.value)) return failure.value
   const refused = failure.value.error
   if (Permission.isRefused(refused)) return engineErrors.APPROVAL_DENIED({message: failure.value.message})
   return registryCallError(failure.value)

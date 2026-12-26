@@ -187,7 +187,11 @@ const savedModels = Effect.fn('core.sessions.withSavedModels')(function* (
   const path = join(stateDir, `${adapter.id}-models.json`)
   let saved = yield* Effect.result(readSaved(path))
   if (saved._tag === 'Failure')
-    yield* Log.warn('The saved model list could not be read, querying the harness', {path, cause: saved.failure})
+    yield* Log.error('The saved model list could not be loaded, querying the harness', {
+      path,
+      reason: saved.failure.cause instanceof Error ? saved.failure.cause.name : saved.failure.message,
+      cause: saved.failure,
+    })
   const cache = yield* Cache.makeWith(
     (_key: string) =>
       Effect.gen(function* () {
@@ -1056,14 +1060,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
         Effect.provide(pluginContext),
       ),
     )
-    if (Exit.isSuccess(exit)) return null
-    if (Cause.hasInterruptsOnly(exit.cause)) return yield* Effect.interrupt
-    const cause = Cause.squash(exit.cause)
-    if (Permission.isDeclined(cause) || Permission.isRefused(cause))
-      return `The user denied ${client ?? 'an outside agent'} access to this session; do not retry unless they ask you to.`
-    const failure = catalogError(cause) ?? engineErrors.OUTSIDE_ADMISSION_FAILED(causeFrom(cause))
-    yield* Log.error('Outside agent admission failed', {sessionId: scope.id, cause: failure})
-    return yield* Effect.fail(failure)
+    return yield* outsideDecision(exit, scope.id, client)
   })
   const searchScope = yield* Scope.fork(pluginHost.scope)
   const closeSearch = Scope.close(searchScope, Exit.void)
@@ -1310,3 +1307,18 @@ const ensureConfiguredRows = Effect.fn('Engine.ensureConfiguredRows')(function* 
 })
 
 const UNNAMED_CLIENT = 'unnamed'
+
+const outsideDecision = Effect.fnUntraced(function* (
+  exit: Exit.Exit<void, EvlogError>,
+  sessionId: SessionId,
+  client: string | null,
+) {
+  if (Exit.isSuccess(exit)) return null
+  if (Cause.hasInterruptsOnly(exit.cause)) return yield* Effect.interrupt
+  const cause = Cause.squash(exit.cause)
+  if (Permission.isDeclined(cause) || Permission.isRefused(cause))
+    return `The user denied ${client ?? 'an outside agent'} access to this session; do not retry unless they ask you to.`
+  const failure = catalogError(cause) ?? engineErrors.OUTSIDE_ADMISSION_FAILED(causeFrom(cause))
+  yield* Log.error('Outside agent admission failed', {sessionId, cause: failure})
+  return yield* Effect.fail(failure)
+})

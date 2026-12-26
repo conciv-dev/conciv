@@ -146,7 +146,7 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
               Effect.forEach(
                 state.scopes.flatMap((listed) => ('cwd' in listed ? [listed.cwd] : [])),
                 resolveFolder,
-                {concurrency: 'unbounded'},
+                {concurrency: 8},
               ),
             )
           : null
@@ -435,7 +435,7 @@ function keepUnscoped<Item extends {cwd: string}>(
     const missing = difference(uniq(items.map((item) => item.cwd)), Object.keys(known))
     const folders = {
       ...known,
-      ...zipObject(missing, yield* Effect.forEach(missing, resolveFolder, {concurrency: 'unbounded'})),
+      ...zipObject(missing, yield* Effect.forEach(missing, resolveFolder, {concurrency: 8})),
     }
     const excluded = yield* scoped
     return {kept: items.filter((item) => !excluded.includes(folders[item.cwd] ?? resolve(item.cwd))), folders}

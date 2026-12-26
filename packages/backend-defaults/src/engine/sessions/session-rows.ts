@@ -34,7 +34,6 @@ import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import type {ConcivDb, RowStore} from '../../db/connection.js'
 import {realpathOrSelf, sameCwd} from '@conciv/harness/cwd'
 import {pageAfter} from '@conciv/harness/page'
-import type {EngineRuntime} from '../lib/logging.js'
 import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import {Log} from '@internal/log'
@@ -67,36 +66,45 @@ const openHarnessRow = (record: SessionRecord, ref: NativeSessionRef) => ({
   endedAt: null,
 })
 
-type StoredSessionRow = {permissions: string | null}
+type StoredSessionRow = {id: string; permissions: string | null}
 
-type StoredRulesField = {permissions: PermissionRule[] | null}
-
-export type StoredRules = {readable: true; rules: PermissionRule[] | null} | {readable: false}
+export type StoredRules = {readable: true; rules: PermissionRule[] | null} | {readable: false; cause: unknown}
 
 const StoredRulesSchema = z.array(PermissionRuleSchema)
 
-function parsedJson(text: string): unknown {
+function decodeStoredRules(text: string | null): StoredRules {
+  if (text === null) return {readable: true, rules: null}
   try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
+    return {readable: true, rules: StoredRulesSchema.parse(JSON.parse(text))}
+  } catch (cause) {
+    return {readable: false, cause}
   }
 }
 
-function decodeStoredRules(text: string | null): StoredRules {
-  if (text === null) return {readable: true, rules: null}
-  const rules = StoredRulesSchema.safeParse(parsedJson(text))
-  return rules.success ? {readable: true, rules: rules.data} : {readable: false}
+export function readableRules(sessionId: string, stored: StoredRules) {
+  if (stored.readable) return Effect.succeed(stored.rules)
+  const failure = engineErrors.SESSION_READ_FAILED({
+    step: 'decode session permission rules',
+    ...causeFrom(stored.cause),
+  })
+  return Log.error('The session permission rules are unreadable', {sessionId, cause: failure}).pipe(
+    Effect.andThen(Effect.fail(failure)),
+  )
 }
 
-function withReadablePermissions<Row extends StoredSessionRow>(row: Row): Omit<Row, 'permissions'> & StoredRulesField {
-  const stored = decodeStoredRules(row.permissions)
-  return {...row, permissions: stored.readable ? stored.rules : null}
-}
+const decodedRow = Effect.fnUntraced(function* (row: StoredSessionRow) {
+  const permissions = yield* readableRules(row.id, decodeStoredRules(row.permissions))
+  return SessionRecordSchema.safeParse({...row, permissions})
+})
 
-function sessionRecord(row: StoredSessionRow): SessionRecord {
-  return SessionRecordSchema.parse(withReadablePermissions(row))
-}
+const sessionRecord = Effect.fnUntraced(function* (row: StoredSessionRow) {
+  const parsed = yield* decodedRow(row)
+  if (!parsed.success)
+    return yield* Effect.fail(
+      engineErrors.SESSION_READ_FAILED({step: 'decode the session', ...causeFrom(parsed.error)}),
+    )
+  return parsed.data
+})
 
 export function storedSessionRules(db: ConcivDb, id: SessionId) {
   return db
@@ -116,7 +124,7 @@ export const rowById = Effect.fn('core.sessions.rowById')(function* (store: RowS
     .get()
     .pipe(Effect.mapError(failed))
   if (row === undefined) return null
-  return yield* Effect.try({try: () => sessionRecord(row), catch: failed})
+  return yield* sessionRecord(row)
 })
 
 export const rowByNativeRef = Effect.fn('core.sessions.rowByNativeRef')(function* (
@@ -139,7 +147,7 @@ export const rowByNativeRef = Effect.fn('core.sessions.rowByNativeRef')(function
     .pipe(Effect.mapError(failed))
   const row = rows[0]
   if (!row) return null
-  return yield* Effect.try({try: () => sessionRecord(row), catch: failed})
+  return yield* sessionRecord(row)
 })
 
 export type FreshRowInput = Omit<SessionRecordInput, 'createdAt' | 'updatedAt'>
@@ -317,10 +325,8 @@ const latestRow = Effect.fn('core.sessions.latestRow')(function* (scope: RowScop
     .orderBy(desc(sessions.updatedAt))
     .limit(LATEST_ROW_WINDOW)
     .pipe(Effect.mapError(failed))
-  return yield* Effect.try({
-    try: () => rows.map(sessionRecord).find((row) => sameCwd(row.cwd, scope.cwd)) ?? null,
-    catch: failed,
-  })
+  const row = rows.find((item) => sameCwd(item.cwd, scope.cwd))
+  return row ? yield* sessionRecord(row) : null
 })
 
 type ThreadClaim = {harnessKind: string; session: SessionRecord}
@@ -336,10 +342,9 @@ const claimsOnThread = Effect.fn('core.sessions.claimsOnThread')(function* (
     .where(and(eq(sessionHarnesses.cwd, thread.cwd), eq(sessionHarnesses.harnessSessionId, thread.nativeId)))
     .orderBy(sessionHarnesses.harnessKind)
     .pipe(Effect.mapError((cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause))))
-  return yield* Effect.try({
-    try: () => rows.map((row) => ({harnessKind: row.claimedUnder, session: sessionRecord(row)})),
-    catch: (cause) => engineErrors.SESSION_READ_FAILED({step: 'read the native session', ...causeFrom(cause)}),
-  })
+  return yield* Effect.forEach(rows, (row) =>
+    Effect.map(sessionRecord(row), (session) => ({harnessKind: row.claimedUnder, session})),
+  )
 })
 
 export type ResolveAsk = {id?: string; harnessKind?: string}
@@ -483,7 +488,7 @@ export const anonymousExternalRow = Effect.fn('core.sessions.anonymousExternalRo
     .limit(1)
     .pipe(Effect.mapError(failed))
   const existing = rows[0]
-  if (existing) return yield* Effect.try({try: () => sessionRecord(existing).id, catch: failed})
+  if (existing) return (yield* sessionRecord(existing)).id
   return yield* mintExternalRow(scope)
 })
 
@@ -550,7 +555,6 @@ export type SessionListInput = MetaContext & {
   page: HarnessListPage
   includeHidden: boolean
   search: string | null
-  runtime: EngineRuntime
   transcriptExists: (row: SessionRecord) => Effect.Effect<boolean, EvlogError>
 }
 
@@ -648,14 +652,19 @@ const concivOnlyEntries = Effect.fn('core.sessions.concivOnlyEntries')(function*
     .orderBy(desc(sessions.updatedAt), desc(sessions.id))
     .limit(input.page.limit + 1)
     .pipe(Effect.mapError((cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause))))
-  const read = rowsInCwd(rows, input.cwd, input.runtime)
+  const read = (yield* validRows(rows)).filter((row) => sameCwd(row.cwd, input.cwd))
   const unlisted = yield* Effect.filter(read, (row) => Effect.map(listedNatively(row, input), (listed) => !listed), {
-    concurrency: 'unbounded',
+    concurrency: 8,
   })
-  const last = read.at(-1)
+  const last = rows.length > input.page.limit ? rows.at(-1) : undefined
+  let next: HarnessListCursor | null = null
+  if (last) {
+    if (!isSessionId(last.id)) return yield* Effect.fail(engineErrors.SESSIONS_NOT_LISTED({}))
+    next = {updatedAt: last.updatedAt, id: last.id}
+  }
   return {
     entries: unlisted.map((row) => ({kind: 'row', row, cursor: {updatedAt: row.updatedAt, id: row.id}})),
-    next: rows.length > input.page.limit && last !== undefined ? {updatedAt: last.updatedAt, id: last.id} : null,
+    next,
   }
 })
 
@@ -737,7 +746,7 @@ const currentOwners = Effect.fn('core.sessions.currentOwners')(function* (
     )
     .pipe(Effect.mapError((cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause))))
   return new Map(
-    validRows(SessionRecordSchema, rows.map(withReadablePermissions), 'a session row', input.runtime)
+    (yield* validRows(rows))
       .filter((row): row is SessionRecord & {harnessSessionId: HarnessSessionId} => row.harnessSessionId !== null)
       .map((row) => [nativeKey(row.harnessKind, row.harnessSessionId), row] as const)
       .filter(([key, row]) => sameCwd(row.cwd, homes[key] ?? input.cwd)),
@@ -779,7 +788,7 @@ const earlierOwners = Effect.fn('core.sessions.earlierOwners')(function* (
       ),
     )
     .pipe(Effect.mapError((cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause))))
-  const owners = validRows(SessionRecordSchema, ownerRows.map(withReadablePermissions), 'a session row', input.runtime)
+  const owners = yield* validRows(ownerRows)
   const homes = resolveHomes(natives, input)
   const ownerById = keyBy(owners, (owner) => owner.id)
   const owned = claims
@@ -842,25 +851,14 @@ function resolveHomes(natives: NativeSession[], input: SessionListInput): Record
   return mapValues(keyBy(natives, buildNativeKey), (native) => resolveHome(native, input))
 }
 
-function rowsInCwd(rows: StoredSessionRow[], cwd: string, runtime: EngineRuntime): SessionRecord[] {
-  return validRows(SessionRecordSchema, rows.map(withReadablePermissions), 'a session row', runtime).filter((row) =>
-    sameCwd(row.cwd, cwd),
-  )
-}
-
-function validRows<T>(schema: z.ZodType<T>, rows: unknown[], what: string, runtime: EngineRuntime): T[] {
-  return rows
-    .map((row) => schema.safeParse(row))
-    .filter((parsed) => {
-      if (!parsed.success)
-        runtime.logInUnit(
-          'sessions.list',
-          Log.error('[core] a row failed its schema and is left out of the listing', {what, cause: parsed.error}),
-        )
-      return parsed.success
-    })
-    .map((parsed) => parsed.data)
-}
+const validRows = Effect.fnUntraced(function* (rows: StoredSessionRow[]) {
+  const parsed = yield* Effect.forEach(rows, decodedRow)
+  const failures = parsed.filter((item) => !item.success)
+  const first = failures[0]
+  if (first)
+    yield* Log.error('Invalid session rows were omitted from the listing', {count: failures.length, cause: first.error})
+  return parsed.flatMap((item) => (item.success ? [item.data] : []))
+})
 
 const buildNativeKey = (native: NativeSession): string => nativeKey(native.harnessKind, native.meta.id)
 

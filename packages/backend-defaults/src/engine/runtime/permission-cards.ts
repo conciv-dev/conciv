@@ -1,7 +1,7 @@
 import type {ToolDomain} from '../../index.js'
 import type {ConcivDb} from '../../db/connection.js'
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
-import {SessionId, type BrowserTabId, type PermissionRule} from '@conciv/types/chat-types'
+import {SessionId, type BrowserTabId} from '@conciv/types/chat-types'
 import {
   Agent,
   Bus,
@@ -18,12 +18,11 @@ import {
 import {CodeModeCatalog, CodeModeInstructions, InstructionState, SkillInstructions} from '../../index.js'
 import {Effect, Layer, Option, Schema} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
-import {causeFrom, engineRuntimeErrors, permissionErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, engineRuntimeErrors, permissionErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
 import {partition} from 'es-toolkit'
-import {storedSessionRules, type StoredRules} from '../sessions/session-rows.js'
+import {storedSessionRules, readableRules} from '../sessions/session-rows.js'
 import {loadInstructionEntries} from './instruction-entries.js'
-import {Log} from '@internal/log'
 
 const OUTSIDE_AGENT = 'outside-agent'
 
@@ -33,18 +32,6 @@ type CardDecision = {approvalId: string; reply: Permission.Reply}
 
 const decodeRequestId = Schema.decodeUnknownOption(Permission.Id)
 
-const NO_PLUGIN_TOOLS: PermissionRule[] = [
-  {action: '*', resource: '*', effect: 'deny'},
-  {action: 'execute', resource: '*', effect: 'allow'},
-]
-
-function sessionPermissions(sessionId: SessionId, stored: StoredRules): Effect.Effect<PermissionRule[]> {
-  if (stored.readable) return Effect.succeed(stored.rules ?? [])
-  return Log.warn('[core] the session has permission rules that cannot be read, so it is offered no plugin tools', {
-    sessionId,
-  }).pipe(Effect.as(NO_PLUGIN_TOOLS))
-}
-
 export function permissionSessions(db: ConcivDb) {
   return Layer.succeed(
     Permission.PermissionSessions,
@@ -53,9 +40,13 @@ export function permissionSessions(db: ConcivDb) {
         Effect.gen(function* () {
           const parsed = SessionId.safeParse(sessionId)
           if (!parsed.success) return undefined
-          const stored = yield* storedSessionRules(db, parsed.data).pipe(Effect.orDie)
+          const stored = yield* storedSessionRules(db, parsed.data).pipe(
+            Effect.mapError((cause) =>
+              engineErrors.SESSION_READ_FAILED({step: 'read session permission rules', ...causeFrom(cause)}),
+            ),
+          )
           if (stored === null) return undefined
-          return {agent: Agent.defaultId, permissions: yield* sessionPermissions(parsed.data, stored)}
+          return {agent: Agent.defaultId, permissions: (yield* readableRules(parsed.data, stored)) ?? []}
         }),
     }),
   )
@@ -65,7 +56,7 @@ function sessionRules(
   sessionId: SessionId,
 ): Effect.Effect<
   {agent: Agent.Id; agentRules: Permission.Ruleset; ownRules: Permission.Ruleset},
-  never,
+  EvlogError,
   Agent.Interface | Permission.SessionsInterface
 > {
   return Effect.gen(function* () {
@@ -90,7 +81,7 @@ const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(function* (
   sessionId: SessionId,
 ): Effect.fn.Return<
   ToolDomain,
-  never,
+  EvlogError,
   Tool.Interface | Agent.Interface | Permission.Interface | Permission.SessionsInterface | Identifier.Maker
 > {
   yield* Effect.annotateCurrentSpan({sessionId})
@@ -108,7 +99,7 @@ export const currentToolDomain = Effect.fn('core.permissions.currentToolDomain')
   sessionId: SessionId,
 ): Effect.fn.Return<
   ToolDomain,
-  never,
+  EvlogError,
   | Plugin.Interface
   | Tool.Interface
   | Agent.Interface

@@ -62,7 +62,7 @@ export function assistCapabilities(tools: ConcivServerTool[]): CodeCapability[] 
 
 type EffectRun<R> = <A, E>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E>
 
-type CurrentDomain<R> = (browserTabId: BrowserTabId | null) => Effect.Effect<ToolDomain, never, R>
+type CurrentDomain<R> = (browserTabId: BrowserTabId | null) => Effect.Effect<ToolDomain, EvlogError, R>
 
 function jsonSchemaOnly(schema: ReturnType<typeof ToolRuntime.definition>['inputSchema']): SchemaInput {
   return {...schema}
@@ -110,13 +110,14 @@ function toSessionError(error: unknown): SessionError {
   return {type: 'unknown', message: error instanceof Error ? error.message : String(error)}
 }
 
-function refusal(name: string, cause: Cause.Cause<Tool.Error>): unknown {
+function refusal(name: string, cause: Cause.Cause<Tool.Error | EvlogError>): unknown {
   if (Cause.hasInterruptsOnly(cause)) return aiErrors.TOOL_STOPPED({name})
   const defect = Cause.findDefect(cause)
   if (Result.isSuccess(defect)) return Permission.isDeclined(defect.success) ? approvalDenied(name) : defect.success
   const failure = Cause.findErrorOption(cause)
-  if (Option.isSome(failure) && Permission.isDeclined(failure.value.error)) return approvalDenied(name)
   if (Option.isSome(failure)) {
+    if (EvlogError.isEvlogError(failure.value)) return failure.value
+    if (Permission.isDeclined(failure.value.error)) return approvalDenied(name)
     const known = catalogError(failure.value.error)
     if (known) return known
     const {type, message} = toSessionError(failure.value)
@@ -125,7 +126,11 @@ function refusal(name: string, cause: Cause.Cause<Tool.Error>): unknown {
   return Cause.squash(cause)
 }
 
-function runTool<R>(name: string, run: EffectRun<R>, effect: Effect.Effect<Tool.NormalizedResult, Tool.Error, R>) {
+function runTool<R>(
+  name: string,
+  run: EffectRun<R>,
+  effect: Effect.Effect<Tool.NormalizedResult, Tool.Error | EvlogError, R>,
+) {
   return run(effect).pipe(
     Effect.map((result) => ({
       value: resultValue(result),

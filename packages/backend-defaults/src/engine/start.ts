@@ -197,7 +197,7 @@ const serveRequestedPort = Effect.fn('core.server.serveRequestedPort')(function*
   if (!request) {
     const saved = yield* Effect.result(readPersistedPort(file))
     if (saved._tag === 'Failure') {
-      yield* Log.warn('The saved server port could not be read, choosing a new port', {cause: saved.failure})
+      yield* Log.error('The saved server port could not be read, choosing a new port', {file, cause: saved.failure})
       return yield* serveHono({fetch, port: 0})
     }
     port = saved.success

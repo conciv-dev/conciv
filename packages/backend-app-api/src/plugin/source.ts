@@ -1,4 +1,5 @@
 import {causeFrom, engineErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 import {fileURLToPath} from 'node:url'
 import {Effect, Fiber, FileSystem, Scope} from 'effect'
 import type {EvlogError} from 'evlog'
@@ -90,5 +91,6 @@ const digest = Effect.fn('PluginModule.digest')(function* (file: string, directo
   return yield* read.pipe(
     Effect.map(Hash.sha256),
     Effect.mapError((error) => engineErrors.PLUGIN_SOURCE_FAILED(causeFrom(error.reason.cause ?? error, {file}))),
+    Effect.tapError((error) => Log.warn('Could not verify the plugin source digest', {file, code: error.code})),
   )
 })
