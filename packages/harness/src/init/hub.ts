@@ -1,7 +1,7 @@
 import {Effect, FileSystem, Result, Deferred, Scope} from 'effect'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
-import {Log} from '@internal/log'
+import {Log, evlogLoggerLayer} from '@internal/log'
 import type {EvlogError} from 'evlog'
 import {isAbsolute, join} from 'node:path'
 import {execa} from 'execa'
@@ -115,12 +115,13 @@ export function createHubConnections(home: string, run?: Run) {
           })
       : makeChildRun(),
   )
+  const hostLogs = Effect.provide(evlogLoggerLayer())
   return {
-    list: () => Effect.runPromise(hub.list()),
-    connect: (id: InitHarnessId) => Effect.runPromise(hub.connect(id)),
-    disconnect: (id: InitHarnessId) => Effect.runPromise(hub.disconnect(id)),
-    refresh: (signal: AbortSignal) => Effect.runPromise(hub.refresh(signal)),
-    refusal: (client: string | null) => Effect.runPromise(hub.refusal(client)),
+    list: () => Effect.runPromise(hub.list().pipe(hostLogs)),
+    connect: (id: InitHarnessId) => Effect.runPromise(hub.connect(id).pipe(hostLogs)),
+    disconnect: (id: InitHarnessId) => Effect.runPromise(hub.disconnect(id).pipe(hostLogs)),
+    refresh: (signal: AbortSignal) => Effect.runPromise(hub.refresh(signal).pipe(hostLogs)),
+    refusal: (client: string | null) => Effect.runPromise(hub.refusal(client).pipe(hostLogs)),
   }
 }
 
@@ -128,7 +129,7 @@ const prepareHubBin = Effect.fnUntraced(function* (prepared: PreparedHome, home:
   const installing = yield* installHubCli(prepared, home, run)
   const lookup = yield* Effect.result(hubBin(home, run))
   if (Result.isFailure(lookup)) {
-    yield* Log.error('The installed hub could not be located, using npx', {cause: lookup.failure})
+    yield* Log.warn('The installed hub could not be located, using npx', {code: lookup.failure.code})
     return {bin: null, note: ` because ${lookup.failure.message}`}
   }
   const bin = lookup.success

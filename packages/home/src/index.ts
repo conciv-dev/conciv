@@ -1,4 +1,5 @@
 import {Effect, FileSystem} from 'effect'
+import {evlogLoggerLayer} from '@internal/log'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {FetchHttpClient, HttpClient} from 'effect/http'
 import {engineErrors, catalogError, causeFrom} from '@conciv/errors'
@@ -16,7 +17,7 @@ type Verdict = {row: EngineRow; kind: 'live' | 'retire'} | {row: EngineRow; kind
 type CheckOptions = {timeoutMs: number; roots?: string[]}
 
 export function checkEngines(home: string, options: CheckOptions) {
-  return Effect.runPromise(probeEngines(home, options))
+  return Effect.runPromise(probeEngines(home, options).pipe(Effect.provide(evlogLoggerLayer())))
 }
 
 const failed = (cause: unknown) => catalogError(cause) ?? engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))

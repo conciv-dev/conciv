@@ -3,6 +3,7 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {join} from 'node:path'
 import {z} from 'zod'
 import {Effect, FileSystem} from 'effect'
+import {evlogLoggerLayer} from '@internal/log'
 import {engineErrors, causeFrom} from '@conciv/errors'
 import {ensureStateDirectory, savePrivateFile} from './state-dir.js'
 
@@ -39,7 +40,9 @@ export function parseTrustedBrowsers(raw: string): TrustedBrowser[] {
 }
 
 export function readTrustedBrowsers(stateDir: string): Promise<TrustedBrowser[]> {
-  return Effect.runPromise(trustedBrowserEntries(stateDir).pipe(Effect.provide(NodeFileSystem.layer)))
+  return Effect.runPromise(
+    trustedBrowserEntries(stateDir).pipe(Effect.provide([NodeFileSystem.layer, evlogLoggerLayer()])),
+  )
 }
 
 const persistBrowsers = Effect.fn('core.home.persistBrowsers')(function* (
@@ -51,7 +54,9 @@ const persistBrowsers = Effect.fn('core.home.persistBrowsers')(function* (
 })
 
 export function writeTrustedBrowsers(stateDir: string, browsers: readonly TrustedBrowser[]): Promise<void> {
-  return Effect.runPromise(persistBrowsers(stateDir, browsers).pipe(Effect.provide(NodeFileSystem.layer)))
+  return Effect.runPromise(
+    persistBrowsers(stateDir, browsers).pipe(Effect.provide([NodeFileSystem.layer, evlogLoggerLayer()])),
+  )
 }
 
 export const trustedBrowserEntries = Effect.fn('core.home.trustedBrowserEntries')(function* (stateDir: string) {
@@ -111,5 +116,5 @@ const revoke = Effect.fn('core.home.revokeBrowsers')(function* (stateDir: string
 })
 
 export function revokeBrowsers(stateDir: string, which: {id: string} | 'all'): Promise<TrustedBrowser[]> {
-  return Effect.runPromise(revoke(stateDir, which).pipe(Effect.provide(NodeFileSystem.layer)))
+  return Effect.runPromise(revoke(stateDir, which).pipe(Effect.provide([NodeFileSystem.layer, evlogLoggerLayer()])))
 }
