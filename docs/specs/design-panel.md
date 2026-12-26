@@ -1,80 +1,83 @@
-# The design panel
+# The design overlay
 
-Written 2026-12-26, after the first one was built and thrown away.
+Rewritten 2026-12-26, after a day of building the wrong thing twice.
 
-## What happened, so it does not happen again
+## What it is
 
-A layers tree shipped and the maintainer used it. His words: _"the worst UI I have seen ever"_,
-_"unusable in every way"_. It was approved by an orchestrator who had never put a mouse on it — only
-read a lane's static screenshots. Every defect he found in two minutes needed a pointer and ten
-seconds: a hover that moved the tree out from under the cursor, rows with their glyphs clipped, a
-`JSON.stringify` rendered beside a sentence, a panel that flickered, `1 roots`, and two hundred red
-boxes of equal weight over the page.
+**A live window onto the agent's work, with a way to poke it when it is wrong.**
 
-The brief it was built from said _"it has to look good"_. That is an assertion, not a spec. This file
-is the spec.
+Not a report. Not a findings list. Not a layers tree. An agent is running the design tools against a
+page — pairing design nodes to elements, reading widths, comparing pixels — and a person is watching
+it happen on the page itself, in real time, and correcting it.
 
-## What the reader wants
+That is the whole idea, and everything below follows from it.
 
-One question: **what does this page get wrong against its design, and where do I fix it.**
+## Why the first two attempts failed
 
-Not "show me the object graph". The thing that was built was an object browser — every node, every
-layer, equal weight, a tree to navigate. Nobody arrives with a question that shape.
+The first was an **object browser**: a tree of every node in all five models, 202 boxes drawn over
+the page at equal weight. The maintainer used it and said _"the worst UI I have seen ever"_,
+_"unusable in every way"_, _"so many red triangles means nothing"_.
 
-So the panel is a linter's output, not an inspector.
+The second was a **linter**: a list of departures, each a sentence with a source line, nothing drawn
+until you pick one. Mocked five ways, rejected before it was built — _"not sure what we are
+building"_.
 
-## The four states
+Both were wrong the same way: they present a **finished answer to a reader**. The thing wanted is a
+**live surface over work in progress**, where the person and the agent are both looking at the same
+page at the same time.
 
-**Nothing drawn by default.** The page is the page. An overlay that greets a reader with 202 boxes
-has told them nothing, and 97 design boxes plus 105 page boxes is what the first one did, because it
-drew everything it had paired.
+## The four things it does
 
-1. **Unchecked** — nothing has run on this route. Say so, and what to do.
-2. **Clean** — _no departures_. The reader closes the panel. This state must be as easy to reach and
-   as unambiguous as the others; a tool that cannot say "nothing is wrong" clearly is not trusted
-   when it says something is.
-3. **Findings** — one line: _3 departures_, then three of them. Each is **one sentence and a place**:
+**1. Draw the FOM boxes on the site.** The design's nodes, where the pairing says they land. This is
+the point of the tool and it is the default view — not a mode behind a switch. The first attempt was
+not wrong to draw them; it was wrong that they carried nothing and did nothing.
 
-   > The plan card's radius is 14px. The design states 8px, which this project calls
-   > `--radius-badge`. `src/components/ui/card.tsx:6`
+**2. Hovering a box tells you about that node.** The way Figma's own inspector does: name, size,
+position, what it is paired to, how confident the pairing is, what painted it, what component made
+it. Simple facts, immediately, without clicking.
 
-   That sentence already exists — it is the hint's own `why`, and `design_check` composes it.
-   Rendering `JSON.stringify(finding.states)` beside it, which is what the first one did at
-   `overlay-panel.tsx:371`, is a debug print reaching a reader.
+**3. Overlay the pixel difference.** The design's own render against the page's, composited so a
+person can see where they diverge rather than read that they do. This is a live comparison, not a
+stored screenshot: the reader is checking the result as it comes in.
 
-4. **One picked** — **one box**, on the one node, with its sentence and its source line. Not its
-   siblings, not its layer, not the pairing.
+**4. Say "this is wrong", and the agent hears it.** Clicking a node and marking it tells the agent to
+re-check that pairing, or that design node, or that reading. The person is the corrective signal in
+the loop, not the audience for its output.
 
-## Everything else is behind a switch
+## What this changes about everything already built
 
-The layers, the tree, the per-layer toggles, the pairing's own account of itself — all of it is a
-real answer to a real question, and none of it is the first thing. It lives behind a deliberate
-flip, not in the reader's way.
+- **Boxes are the default, not a toggle.** They are what the tool is for.
+- **The overlay must keep up with the agent.** The pairing is being written while the person watches;
+  the drawing reflects the store as it changes rather than a snapshot taken when the panel opened.
+- **A finding is an annotation on a node, not a row in a list.** Departures belong on the box they
+  are about.
+- **The panel beside the page is secondary.** Most of the surface is the page itself. Whatever panel
+  exists holds what will not fit on a box.
+- **There is a channel back.** The plugin's tools are reachable from the browser half; marking a node
+  wrong is a call, not a note to self.
 
-## Rules this panel answers to
+## Rules it still answers to
 
-- **A hover in the panel never re-lays out the panel.** The first one ran `treeOpenedTo` on a value
-  that a row's own `onRowEnter` wrote, so hovering a row moved it out from under the pointer. If the
-  panel opens itself to reveal something, it does so only for a node picked **on the page**, and the
-  store must be able to say where a pick came from.
-- **Nothing a reader sees is a stringified object.** If a kind has no sentence, that is a gap to
-  report, not a reason to print its fields.
-- **No internal vocabulary.** `unsought`, `untargeted`, `unscored` are how the tool answers itself.
-  A reader gets a sentence or nothing.
-- **A row fits its line**, at every depth, in both themes, measured rather than eyeballed.
-- **One scroller.**
+These came from the failures and survive the rewrite:
+
+- **A hover never re-lays out what you are hovering.** The first attempt opened a tree under the
+  cursor and the row slid away.
+- **Nothing a reader sees is a stringified object**, and no internal vocabulary — `unsought`,
+  `untargeted` — reaches them.
+- **Default to quiet.** 202 boxes at equal weight says nothing. A node with a violated reading must
+  be distinguishable from one the tool merely looked at, and a box a reader is pointing at from one
+  they are not.
+- **A row fits its line**, measured, both themes.
 - **Plurals agree.**
-- **Default to quiet.** Where something must be drawn, a node with a violated finding is
-  distinguishable from one the tool merely looked at. Equal weight on everything is the same as
-  saying nothing.
+- **A fill cannot mark a row carrying muted text** — the token set has nothing that is both visible
+  and safe. Use a mark or the accent. Measured in
+  `docs/design-contrast-on-a-translucent-fill-2026-12-26.md`.
 
 ## How it is proved
 
-**With a pointer.** `user-event` dispatches without hit testing, so it cannot see a feedback loop or
-a row replaced between pointerdown and pointerup — the two defects that mattered most here. Playwright
-`page.mouse`, moving between rows, hovering boxes on the page, scrolling, resizing.
+**With a pointer, by whoever accepts it.** `user-event` dispatches without hit testing and cannot see
+a feedback loop or an element replaced between pointerdown and pointerup — the two defects that
+mattered most. Playwright `page.mouse`, and then a person actually using it.
 
-A screenshot is not proof. For each rule above, the proof is the trace, the measured box, or the
-failing-then-passing check.
-
-**And whoever accepts it uses it**, before saying it works.
+The first attempt was accepted from a lane's static screenshots by an orchestrator who had never put
+a mouse on it. That is how all of this happened.
