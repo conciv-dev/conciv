@@ -43,6 +43,8 @@ const FomNodeViewSchema = z.strictObject({
   layer: z.literal('fom'),
   ...nodeFacts,
   ...pairedFacts,
+  coverId: z.string().min(1).nullable(),
+  coverLevel: z.number().int().nonnegative().nullable(),
   stated: BoxSchema.nullable(),
   states: StatedSchema,
   boxless: BoxlessSchema.nullable(),
