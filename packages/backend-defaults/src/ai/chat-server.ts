@@ -1119,7 +1119,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     )
   }
 
-  const endWithRecord = Effect.fnUntraced(function* (turn: Turn, tail: ChatEvent[]) {
+  const endWithRecord = Effect.fn('ChatServer.endWithRecord')(function* (turn: Turn, tail: ChatEvent[]) {
     if (tail.some(endsTheRun)) return
     const record = yield* Effect.result(recordLifecycle(turn.runId))
     if (Result.isFailure(record)) {
@@ -1150,6 +1150,18 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
           timestamp: Date.now(),
         })
       }
+    } else {
+      yield* Log.error('[ai] the chat stream ended before a final run status was available', {
+        runId: turn.runId,
+        phase: lifecycle.phase,
+      })
+      tail.push({
+        type: EventType.RUN_ERROR,
+        threadId: turn.threadId,
+        runId: turn.runId,
+        message: `The chat stream ended before a final status was available. The run was still marked "${lifecycle.phase}".`,
+        timestamp: Date.now(),
+      })
     }
   })
 
