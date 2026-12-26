@@ -322,6 +322,7 @@ describe('the host page mounts and unmounts the widget again and again', () => {
   const TWO_PANELS_BEHIND = {nodes: 950, listeners: 340, heapKB: 4000}
   const WIDGETS_A_PAGE_MAY_KEEP = 5
   const DRAFT = 'Half-written question'
+  const DIRTYING_KEYSTROKE = 'H'
   const KEPT = {id: 'ses_kept', title: 'Kept'}
   const LAUNCHER = 'Open conciv chat'
   const COMPOSER = 'Message the conciv agent'
@@ -434,7 +435,7 @@ describe('the host page mounts and unmounts the widget again and again', () => {
       sendPanel('open')
       await shown(COMPOSER)
       inWidget(COMPOSER)?.focus()
-      await userEvent.keyboard(DRAFT)
+      await userEvent.keyboard(DIRTYING_KEYSTROKE)
       mounted.unmount()
     }
 
