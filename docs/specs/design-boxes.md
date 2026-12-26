@@ -29,39 +29,52 @@ So: one part, specified, verified by a person, then the next.
 4. **The store cannot be read.** Nothing is drawn, and one sentence says so with the reason. Never a
    silent empty page.
 
-## Flattening: the pairing already did it, and the overlay threw it away
+## Flattening: a structural question, never a geometric one
 
-**A box is drawn per cover, not per node.**
+**Nothing about which nodes earn a box is decided by a pixel.** Width, height and position say
+nothing about whether a node is a statement or scaffolding, and a rule built on them breaks at the
+next viewport, the next content and the next design. Two such rules were written here and both were
+wrong:
 
-The pairing settles several design nodes onto one page element together. That group is a **cover**,
-and every edge carries `coverId` and `coverLevel` — level 0 is the pair the assignment decided, level
-1 a node the cover joined onto it. `model/row.ts` even holds its invariants: `holdsAWholeCover`,
-`coveredRowSaysHowItJoins`.
+- _box equals its parent's box within a pixel_ — removes 1 of 113
+- _box equals its only child's box within a pixel_ — removes 1 of 113, because a Figma wrapper
+  states real padding, so its box is almost never its child's
 
-**The overlay has never read either column.** `grep cover` over `overlay-nodes-machine.ts` and
-`overlay-draw-machine.ts` returns nothing. So it drew one rectangle per node while the engine had
-already decided which nodes are one thing, and every "too many boxes" complaint traces to that.
+**The cover is not the answer either.** It saves 9 rectangles of 110 and cannot ever do more:
+`coverResidue` only fires for what the 1:1 assignment left over, so by construction it never groups a
+tree of wrappers onto one element. Any plan assuming the engine "already decided far fewer things
+exist" is working from a number that is not there.
 
-So the rule is not a new heuristic in the browser:
+### The signals that do say it, all structural
 
-- **One box per cover.** Its rectangle is the element the cover sits on.
-- A design node in no cover is its own box, as before.
-- The old `collapses` rule — paints nothing and positions nothing — stays as it is, under the cover,
-  and is not the mechanism.
+- **A frame with exactly one child is a wrapper.** It holds one thing; the one thing is already
+  drawn. Its padding is real data and belongs on what it wraps — the box is what adds nothing.
+- **Anything inside a component instance is the component's internals**, not the design's statement
+  about this page. Sixteen of the nodes here are `Vector` paths inside icons, each of which paints,
+  so no paint-based rule will ever drop them.
+- **What a node states** — paints, positions, or nothing. `passes-through` already exists and is
+  already read.
+- **Whether it carries text.**
 
-**This is also why a collapsed statement lands correctly for free.** A cover means _these design
-frames collectively describe this element_, so the padding a wrapper states belongs to that element
-by construction rather than by a rule the overlay invents. A `Frame > Frame(padding) > Text` against
-a `div(padding) > span` is a cover decision the pairing already made and can explain.
+### Measured on `/pricing-02`, 113 design nodes
 
-**Do not reimplement any of this in the browser.** If the cover is wrong, that is a finding about the
-pairing and it goes back to the engine — where today's work on `coverJoin` and `readCarriable`
-already lives. An overlay that re-decides what the engine decided will disagree with every other
-answer the tool gives.
+| rule                                      | nodes left |
+| ----------------------------------------- | ---------- |
+| all                                       | 113        |
+| drop frames with exactly one child        | 87         |
+| drop anything inside a component instance | 94         |
+| **both**                                  | **69**     |
 
-**Measure first, as before, and it is still a query:** how many covers are there on `/pricing-02` at
-1440, against 112 nodes? That number is how many boxes this part draws. Report it before writing the
-drawing.
+The survivors read as statements rather than scaffolding: `Badge`, `Button CTA`, `$3800`, `/month`,
+`Pick the plan that fits your start-up`, the feature text, the card frames.
+
+**Where the rule belongs.** Deciding which design nodes are statements is the pairing's job, beside
+the cover, not the browser's. An overlay that decides it alone will disagree with `design_check`'s
+own `addressed` field. Until the engine decides it, the overlay reads what the engine does decide and
+the count is what it is.
+
+**Never collapsed away:** a node the pairing could not place, and a node that paints something the
+page is meant to show.
 
 ## The boxes
 
