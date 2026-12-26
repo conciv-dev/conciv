@@ -774,6 +774,7 @@ overrides:
 packageExtensionsChecksum: sha256-yr0bFk6ayNTVvBr8VN0Oyxj6te/08Jo6BI6ku8OsfpU=
 
 patchedDependencies:
+  '@tanstack/solid-form@1.33.5': c73109fe651241f1e44a786edbdd5e0208eab4d8d5e77a3efa3fe5fc40d4af8d
   '@tanstack/solid-query@5.107.1': 6ca287b8a3085f4433ba1dbacd30d21e25e9c73cb2f279264f59a24b9df6218f
   react-grab@0.2.0: e0153f2086f0d5b49d6b4f9c136b305de38b4544ec7db4e3748a2d0db72f8d57
 
@@ -3600,7 +3601,7 @@ importers:
         version: 0.23.1
       '@tanstack/solid-form':
         specifier: ^1.33.5
-        version: 1.33.5(solid-js@1.9.20)
+        version: 1.33.5(patch_hash=c73109fe651241f1e44a786edbdd5e0208eab4d8d5e77a3efa3fe5fc40d4af8d)(solid-js@1.9.20)
       '@tanstack/solid-hotkeys':
         specifier: 'catalog:'
         version: 0.17.0(solid-js@1.9.20)
@@ -29273,7 +29274,7 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@tanstack/solid-form@1.33.5(solid-js@1.9.20)':
+  '@tanstack/solid-form@1.33.5(patch_hash=c73109fe651241f1e44a786edbdd5e0208eab4d8d5e77a3efa3fe5fc40d4af8d)(solid-js@1.9.20)':
     dependencies:
       '@tanstack/form-core': 1.33.5
       '@tanstack/solid-store': 0.11.2(solid-js@1.9.20)

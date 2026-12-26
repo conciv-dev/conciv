@@ -348,6 +348,12 @@ allowBuilds:
 # real controls are the reviewed lockfile + Socket Firewall, not this cooldown.
 minimumReleaseAge: 2880
 patchedDependencies:
+  # solid-form 1.33.5's createForm calls onMount(api.mount) and drops the cleanup FormApi.mount() returns, so
+  # every mounted form leaves three form-devtools window listeners (request-form-state/-reset/-force-submit)
+  # plus a store subscription behind, each holding its FormApi: the settings screen leaks one set per visit.
+  # Every sibling in the package (createField, createFieldGroup, createFormGroup) and the React adapter already
+  # release it, and solid-form v2 ships exactly this line. Drop it once a 1.x release registers the cleanup.
+  '@tanstack/solid-form@1.33.5': patches/@tanstack__solid-form@1.33.5.patch
   # TanStack/query#11230: cached data resolves the query resource synchronously so background refetches stop
   # re-suspending (focus loss in the composer and model search). The patch only reaches users because
   # @conciv/client bundles the one solid-query + query-core copy the widget and every plugin import; a
