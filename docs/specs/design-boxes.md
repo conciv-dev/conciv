@@ -63,6 +63,22 @@ how many boxes survive on `/pricing-02` at 1440, out of 112. Then look at the pa
 and say which one a person can read. A rule that leaves 12 boxes and a rule that leaves 70 are
 different products, and the number is the decision.
 
+**Collapsing is moving, not deleting.** This is the half that is easy to get wrong and that loses
+data silently.
+
+A wrapper that states a padding, a gap, an alignment or a wrap is stating real design data. If its
+box goes, **that statement must land on the node that survives** — it is not dropped because the
+rectangle was redundant. Two boxes saying one thing is noise; one box saying nothing is a lie.
+
+And the node that survives on the design side is not necessarily paired to the element that carries
+the statement on the page side. The design may be `Frame > Frame(padding: 24) > Text` where the page
+is `div(padding: 24) > span`: the padding is the div's. So a collapsed statement has to be attached
+to **the element that actually carries it**, which the pairing can answer, not to whatever the
+collapsed frame happened to be paired with.
+
+Where a collapsed statement cannot be placed on any element, say so rather than dropping it. A
+statement the tool cannot attach is a finding about the page, not an inconvenience.
+
 **What must never be collapsed away:** a node the pairing could not place, and a node that paints.
 Losing those hides the thing the tool is for.
 
