@@ -12,6 +12,11 @@ export const tryItErrors = /* @__PURE__ */ defineErrorCatalog('tryIt', {
   PERMISSION_UNSUPPORTED: {
     message: 'This browser cannot report the local network access permission',
   },
+  CONNECT_MISSING: {
+    message: 'No try-it connect provider above this view',
+    why: 'A view read the connect state outside the cover that provides it.',
+    fix: 'Render the view inside ConnectProvider.',
+  },
 })
 
 export function causeFrom(

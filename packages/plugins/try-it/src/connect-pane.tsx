@@ -1,9 +1,8 @@
 import type {Ui} from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import {autofocus} from '@solid-primitives/autofocus'
-import {Show, type Accessor, type JSX} from 'solid-js'
-import type {TryItConnectMachine} from './connect-machine.js'
-import type {LocalNetworkAccessState} from './local-network-access.js'
+import {Show, type JSX} from 'solid-js'
+import {useConnect} from './connect.js'
 
 type TryStep = 'copy' | 'run' | 'approve'
 type StepState = 'pending' | 'active' | 'done'
@@ -75,9 +74,6 @@ function Step(props: {
 
 type ConnectPaneProps = {
   token: string
-  state: Accessor<TryItConnectMachine.ConnectState>
-  localNetworkAccess: Accessor<LocalNetworkAccessState>
-  onCopied: () => void
 }
 
 export function ConnectPane(props: ConnectPaneProps & {ui: Ui}): JSX.Element {
@@ -85,19 +81,20 @@ export function ConnectPane(props: ConnectPaneProps & {ui: Ui}): JSX.Element {
 }
 
 function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
+  const connect = useConnect()
   const connected = () => {
-    const status = props.state().status
+    const status = connect.state().status
     return status === 'holding' || status === 'connected'
   }
   const slow = () => {
-    const current = props.state()
+    const current = connect.state()
     return current.status === 'probing' && current.slow
   }
   const copied = () => {
-    const current = props.state()
+    const current = connect.state()
     return (current.status === 'probing' || current.status === 'holding') && current.copied
   }
-  const localNetworkBlocked = () => props.localNetworkAccess() === 'denied'
+  const localNetworkBlocked = () => connect.access() === 'denied'
   const states = () => stepStates({copied: copied(), connected: connected()})
   const origin = window.location.origin
   const promptText = () =>
@@ -120,10 +117,10 @@ function Pane(props: ConnectPaneProps & {ui: InternalUi}): JSX.Element {
 
       <ol class="p-0 list-none flex flex-1 flex-col gap-3 min-h-0 overflow-y-auto animate-chat-fade-in-up animate-duration-[320ms] animate-delay-[40ms] animate-ease-expo animate-fill-mode-backwards motion-reduce:animate-none">
         <Step ui={props.ui} index={1} state={states().copy} title={STEP_TITLES.copy}>
-          <CopyRow ui={props.ui} label="Copy connect command" text={npxText()} onCopy={props.onCopied} />
+          <CopyRow ui={props.ui} label="Copy connect command" text={npxText()} onCopy={connect.copied} />
           <props.ui.Collapsible trigger="or hand it to your coding agent">
             <div class="pt-2 flex flex-col gap-1.5">
-              <CopyRow ui={props.ui} label="Copy agent prompt" text={promptText()} onCopy={props.onCopied} />
+              <CopyRow ui={props.ui} label="Copy agent prompt" text={promptText()} onCopy={connect.copied} />
               <p class="text-sm color-faint leading-inherit">
                 Some agents will ask you to run the command yourself, and that works too.
               </p>
