@@ -1,0 +1,5 @@
+---
+'@conciv/app': patch
+---
+
+The terminal plugin's browser part is Solid and the plugin API, with no Effect left in the window. One signal holds the `TerminalRun` the untouched terminal machine decides, `dispatch` is synchronous over `transitionTerminal`, and a `run(effect)` switch performs the machine's three effects: the toast and the saved model are plain calls, and removing the session's pty is one client call under an `AbortController` the driver holds, which dispatches `restart.done` or `restart.failed` once when it settles, treats `PTY_NOT_FOUND` as a pty already gone, and is superseded by a later removal. The pty output relay is a `for await` under its own `AbortController` that the terminal kit aborts when it disconnects, and deleted sessions are followed by the shell's own subscription shape: one `for await` under an `AbortController` that its `createKeyed` run aborts, re-subscribed per client generation, with no retry ladder of its own, so a stream that drops stops following deletions until the client identity changes. A disposed plugin dispatches nothing and leaves nothing in flight. Everything on screen is unchanged.
