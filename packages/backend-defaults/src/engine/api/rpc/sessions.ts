@@ -218,6 +218,8 @@ export const buildHarnessMenuEntry = Effect.fn('core.rpc.harnessMenuEntry')(func
         Log.error('The harness default model could not be read', {harness: harness.id, cause}).pipe(Effect.as(null)),
       ),
     )) ?? (modelsFailed ? null : (models[0]?.id ?? null))
+  if (modelsFailed)
+    yield* Log.warn('[core] a harness session read failed, using the fallback', {harness: harness.id, modelsFailed})
   const entry: HarnessMenuEntry = {...buildHarnessMeta(harness), models, defaultModel, modelsFailed, login}
   return entry
 })
