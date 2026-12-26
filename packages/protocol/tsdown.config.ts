@@ -5,6 +5,7 @@ export default defineConfig({
     'src/schema/workspace-id.ts',
     'src/schema/session-id.ts',
     'src/schema/session-event.ts',
+    'src/schema/browser-grant.ts',
     'src/schema/browser-tab.ts',
     'src/schema/browser-tab-event.ts',
     'src/schema/job.ts',

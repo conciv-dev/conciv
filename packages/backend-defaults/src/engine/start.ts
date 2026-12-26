@@ -33,7 +33,7 @@ import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.
 
 import {defaultDevEndpointDir, removeDevEndpoint, writeDevEndpoint, writePrivateFile} from './lib/dev-endpoint.js'
 import type {SessionId} from '@conciv/types/chat-types'
-import type {BrowserRequester} from '@conciv/home/engine-trust'
+import type {BrowserGrant, GrantedBrowser} from '@conciv/home/engine-trust'
 
 import {join} from 'node:path'
 import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
@@ -168,7 +168,7 @@ function watchBundlerChanges(made: MadeApp, listener: () => void) {
 export type Engine = {
   port: number
   agentToken: string
-  trustBrowser: (requester: BrowserRequester, grantedAt: number) => Promise<string>
+  trustBrowser: (grant: BrowserGrant) => Promise<GrantedBrowser>
   stop: () => Promise<void>
   bundler: {
     [Hook in keyof PluginBundlerHooks]: (
@@ -525,8 +525,7 @@ const startEngine = Effect.fn('core.server.startEngine')(function* (engine: Engi
       port,
       agentToken,
       cfg,
-      trustBrowser: (requester: BrowserRequester, grantedAt: number) =>
-        earlyRuntime.runUnit('login.grant', trustBrowser(requester, grantedAt)),
+      trustBrowser: (grant: BrowserGrant) => earlyRuntime.runUnit('login.grant', trustBrowser(grant)),
       logs: made.logs,
       bundler: {
         transform: (code: string, id: string) => runBundlerHook(made, (plugins) => plugins.transform(code, id)),

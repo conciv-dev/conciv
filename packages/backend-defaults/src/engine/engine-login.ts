@@ -18,8 +18,11 @@ import {
   grantBrowser,
   trustedBrowserEntries,
   tokenHash,
+  type BrowserGrant,
   type BrowserRequester,
+  type GrantedBrowser,
 } from '@conciv/home/engine-trust'
+import {browserGrantRequester} from '@conciv/protocol/schema/browser-grant'
 import {WIDGET_PAGE_PATH} from './api/widget-page.js'
 import {os} from './api/rpc/mount.js'
 import {corsMiddleware, type CorsVars} from './lib/cors.js'
@@ -180,25 +183,33 @@ export type EngineSocket = Pick<WSContext, 'close'>
 
 export type TrustedBrowsers = {
   has: (token: string) => boolean
-  grant: (requester: BrowserRequester, grantedAt: number) => Effect.Effect<string, EvlogError>
+  grant: (grant: BrowserGrant) => Effect.Effect<GrantedBrowser, EvlogError>
   hold: (socket: EngineSocket, held: {readonly token: string; readonly revoked: () => void}) => () => void
   close: () => void
 }
 
+type HeldSocket = {hash: string; revoked: () => void; expiry: ReturnType<typeof setTimeout> | null}
+
 const TRUST_FILE_POLL_MS = 250
 
-const trustedHashes = Effect.fn('core.trustedHashes')(function* (stateDir: string) {
+const trustedRows = Effect.fn('core.trustedRows')(function* (stateDir: string) {
   const entries = yield* trustedBrowserEntries(stateDir)
-  return new Set(entries.map((entry) => entry.hash))
+  return new Map(entries.map((entry) => [entry.hash, entry.expiresAt]))
 }, Effect.provide(NodeFileSystem.layer))
+
+function rowLives(rows: ReadonlyMap<string, number | null>, hash: string): boolean {
+  const expiresAt = rows.get(hash)
+  if (expiresAt === undefined) return false
+  return expiresAt === null || Date.now() < expiresAt
+}
 
 export const watchTrustedBrowsers = Effect.fn('core.watchTrustedBrowsers')(function* (stateDir: string) {
   yield* ensureStateDirectory(stateDir).pipe(Effect.provide(NodeFileSystem.layer))
   const run = yield* FiberSet.makeRuntime<LogSettings.Interface>()
-  const sockets = new Map<EngineSocket, {hash: string; revoked: () => void}>()
+  const sockets = new Map<EngineSocket, HeldSocket>()
   const turns = Semaphore.makeUnsafe(1)
   const file = join(stateDir, TRUSTED_BROWSERS_FILE)
-  const read = trustedHashes(stateDir).pipe(
+  const read = trustedRows(stateDir).pipe(
     Effect.tapError((cause) => {
       const fields = {stateDir, file, cause}
       return cause.cause instanceof SyntaxError
@@ -207,45 +218,61 @@ export const watchTrustedBrowsers = Effect.fn('core.watchTrustedBrowsers')(funct
     }),
     Effect.result,
   )
-  let hashes = yield* read
-  const trusted = (hash: string) => hashes._tag === 'Success' && hashes.success.has(hash)
+  let rows = yield* read
+  const trusted = (hash: string) => rows._tag === 'Success' && rowLives(rows.success, hash)
   const reread = Effect.map(read, (next) => {
-    hashes = next
+    rows = next
     return next
   })
+  const letGo = (socket: EngineSocket, held: HeldSocket) => {
+    if (sockets.get(socket) !== held) return
+    sockets.delete(socket)
+    if (held.expiry !== null) clearTimeout(held.expiry)
+    held.revoked()
+    socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
+  }
   const closeRevoked = () => {
     run(
       turns.withPermit(reread).pipe(
-        Effect.map(() => {
+        Effect.map((next) => {
+          if (next._tag !== 'Success') return
           for (const [socket, held] of sockets) {
-            if (trusted(held.hash)) continue
-            held.revoked()
-            socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
+            if (rowLives(next.success, held.hash)) continue
+            letGo(socket, held)
           }
         }),
         unit('login.trust-changed'),
       ),
     )
   }
-  const close = () => unwatchFile(file, closeRevoked)
+  const close = () => {
+    unwatchFile(file, closeRevoked)
+    for (const held of sockets.values()) if (held.expiry !== null) clearTimeout(held.expiry)
+    sockets.clear()
+  }
   yield* Effect.acquireRelease(
     Effect.sync(() => watchFile(file, {interval: TRUST_FILE_POLL_MS, persistent: false}, closeRevoked)),
     () => Effect.sync(close),
   )
   return {
     has: (token) => trusted(tokenHash(token)),
-    grant: (requester, grantedAt) =>
-      grantBrowser(stateDir, {requester, grantedAt}).pipe(
+    grant: (grant) =>
+      grantBrowser(stateDir, grant).pipe(
         Effect.provide(NodeFileSystem.layer),
         Effect.tap(() => reread.pipe(Effect.flatMap(Effect.fromResult))),
         Effect.uninterruptible,
         turns.withPermit,
       ),
     hold: (socket, holding) => {
-      const held = {hash: tokenHash(holding.token), revoked: holding.revoked}
+      const held: HeldSocket = {hash: tokenHash(holding.token), revoked: holding.revoked, expiry: null}
       if (!trusted(held.hash)) return () => {}
       sockets.set(socket, held)
+      const expiresAt = rows._tag === 'Success' ? (rows.success.get(held.hash) ?? null) : null
+      held.expiry =
+        expiresAt === null ? null : setTimeout(() => letGo(socket, held), Math.max(expiresAt - Date.now(), 0))
+      held.expiry?.unref()
       return () => {
+        if (held.expiry !== null) clearTimeout(held.expiry)
         if (sockets.get(socket) === held) sockets.delete(socket)
       }
     },
@@ -339,9 +366,9 @@ export function makeAuthRouter(deps: {
             ),
           )
         if (outcome !== 'trusted') return {type: 'refused', reason: outcome}
-        const token = yield* deps.browsers.grant(describeRequester(context), deps.now())
-        context.socket?.admit(token)
-        return {type: 'trusted', token}
+        const granted = yield* deps.browsers.grant({...describeRequester(context), grantedAt: deps.now()})
+        context.socket?.admit(granted.token)
+        return {type: 'trusted', token: granted.token}
       }),
     ),
     requestCode: os.auth.requestCode.handler(
@@ -356,6 +383,12 @@ export function makeAuthRouter(deps: {
       handlerGen(function* ({context}) {
         if (!context.engineCaller) return yield* Effect.fail(engineErrors.FORBIDDEN())
         return yield* Effect.sync(() => deps.codes.issue())
+      }),
+    ),
+    grantBrowser: os.auth.grantBrowser.handler(
+      handlerGen(function* ({input, context}) {
+        if (!context.engineCaller) return yield* Effect.fail(engineErrors.FORBIDDEN())
+        return yield* deps.browsers.grant({...browserGrantRequester(input), grantedAt: deps.now()})
       }),
     ),
   }

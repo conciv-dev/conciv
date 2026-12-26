@@ -34,6 +34,7 @@ import {
   WidgetHistoryLog,
   WidgetHistoryRead,
 } from './schema/browser-tab.js'
+import {BrowserGrantSchema} from './schema/browser-grant.js'
 import {credentialContract, integrationContract} from './integration-contract.js'
 import {
   LogEvent,
@@ -398,6 +399,16 @@ export const contract = {
     issueCode: oc
       .errors(engineContractErrors('FORBIDDEN'))
       .output(z.object({code: z.string().regex(LOGIN_CODE_PATTERN), expiresAt: z.number()})),
+    grantBrowser: oc
+      .errors(engineContractErrors('FORBIDDEN'))
+      .input(BrowserGrantSchema)
+      .output(
+        z.object({
+          token: z.string().max(ENGINE_TOKEN_MAX_LENGTH),
+          id: z.string().min(1),
+          expiresAt: z.number().nullable(),
+        }),
+      ),
   },
   sessions: {
     list: oc
