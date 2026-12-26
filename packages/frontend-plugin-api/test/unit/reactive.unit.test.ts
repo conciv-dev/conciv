@@ -31,7 +31,7 @@ describe('reactive helpers and scope', () => {
     expect(seen).toEqual(['start files', 'end files', 'start search', 'end search', 'end no tab'])
   })
 
-  it('a keyed run runs every cleanup it holds, whichever of them throws and whenever it was registered, including one a child of the run appends while the run is already ending', () => {
+  it('a keyed run runs every cleanup it holds, whichever of them throws and whenever it was registered, including one a child of the run appends while the run is already ending and one a cleanup of the run itself appends while the run is running its own', () => {
     const seen: string[] = []
     const end = createRoot((dispose) => {
       createKeyed(
@@ -42,6 +42,15 @@ describe('reactive helpers and scope', () => {
           onCleanup(() => {
             seen.push('second')
             throw new Error('the second cleanup throws')
+          })
+          onCleanup(() => {
+            seen.push('third')
+            runWithOwner(run, () =>
+              onCleanup(() => {
+                seen.push('appended')
+                throw new Error('the appended cleanup throws')
+              }),
+            )
           })
           createRenderEffect(() => {
             onCleanup(() =>
@@ -59,6 +68,6 @@ describe('reactive helpers and scope', () => {
     })
 
     expect(() => end()).not.toThrow()
-    expect(seen).toEqual(['late', 'second', 'first'])
+    expect(seen).toEqual(['late', 'third', 'appended', 'second', 'first'])
   })
 })
