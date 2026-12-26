@@ -1,12 +1,15 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import type {Score} from '../../src/model/edge.js'
-import type {DomNode, FomNode} from '../../src/model/nodes.js'
+import type {Edge, Score} from '../../src/model/edge.js'
+import type {AnyNode, DomNode, FomNode} from '../../src/model/nodes.js'
 import type {Ref} from '../../src/model/ref.js'
 import type {Tree} from '../../src/model/tree.js'
 import {absorbedUnits, designUnits, pageUnits, unitKeys} from '../../src/pairing/canonical.js'
-import {coverResidue} from '../../src/pairing/cover.js'
+import {coverResidue, readCarriable} from '../../src/pairing/cover.js'
+import {readLineage} from '../../src/pairing/settled.js'
+import {readPlaced} from '../../src/pairing/sides.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
+import {readNesting} from '../../src/pairing/wrappers.js'
 
 describe('the canonicalization', () => {
   it('absorbs an icon into one unit, joins a split text run, looks through a group that paints nothing, and records every member under its unit', () => {
@@ -191,5 +194,84 @@ describe('the edge cover', () => {
     expect(paired?.cover).toBeUndefined()
     expect(paired?.reason.by).toBe('residue')
     expect(covered.refused.map((refusal) => refusal.node.key)).toEqual(['thin'])
+  })
+})
+
+describe('what the cover will carry a leftover onto', () => {
+  const box = {x: 0, y: 0, w: 10, h: 10}
+  const fom = (key: string, kind: FomNode['kind'], children: readonly FomNode[] = []): FomNode => ({
+    key,
+    fingerprint: null,
+    name: key,
+    kind,
+    box,
+    text: null,
+    fills: [],
+    stroke: null,
+    effects: [],
+    opacity: null,
+    autoLayout: null,
+    reflow: null,
+    sizing: null,
+    constraints: null,
+    variables: {},
+    variants: {},
+    clips: null,
+    radius: null,
+    children,
+  })
+  const dom = (key: string, tag: string, children: readonly DomNode[] = []): DomNode => ({
+    key,
+    fingerprint: null,
+    tag,
+    box,
+    text: null,
+    textBoxes: null,
+    rendered: null,
+    marks: [],
+    role: null,
+    label: null,
+    children,
+  })
+  const readTree = <N extends AnyNode & {readonly key: string; readonly children: readonly N[]}>(root: N): Tree<N> => {
+    const byKey: Record<string, N> = {}
+    const walk = (node: N) => {
+      byKey[node.key] = node
+      for (const child of node.children) walk(child)
+    }
+    walk(root)
+    return {root, byKey}
+  }
+
+  it('carries a design wrapper onto the page node its only child anchors, keeps carrying a descendant onto its ancestor pair, and still refuses a container that holds more than that child', () => {
+    const design = readTree(
+      fom('card', 'frame', [
+        fom('title', 'text'),
+        fom('buttons', 'frame', [fom('label', 'text', [fom('glyph', 'vector')])]),
+      ]),
+    )
+    const page = readTree(dom('body', 'div', [dom('button', 'button')]))
+    const anchor: Edge = {
+      kind: 'fom-dom',
+      left: {model: 'fom', key: 'label'},
+      right: {model: 'dom', key: 'button'},
+      relation: 'equivalent',
+      reason: {by: 'vote', ballots: []},
+      confidence: 1,
+      margin: 1,
+      pinned: false,
+      moved: null,
+    }
+    const carriable = readCarriable({
+      edges: [anchor],
+      lineage: {left: readLineage(design), right: readLineage(page)},
+      wrapping: readNesting({side: readPlaced(design), lineage: readLineage(design)}),
+    })
+    const partner: Ref = {model: 'dom', key: 'button'}
+    const asked = (key: string) => carriable({node: {model: 'fom', key}, partner})
+
+    expect(asked('buttons')).toEqual({carried: 'joined', relation: 'contains'})
+    expect(asked('glyph')).toEqual({carried: 'joined', relation: 'part-of'})
+    expect(asked('card').carried).toBe('refused')
   })
 })

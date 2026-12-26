@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {deltaMachine} from '../../src/check/delta-machine.js'
-import {GAP_PROPERTY, readStated, scoreAgreements, type Agreements} from '../../src/check/stated-tree.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
+import {agreementAt, GAP_PROPERTY, scoreAgreements} from '../../src/check/stated-tree.js'
 import type {Spaced} from '../../src/hints/amount.js'
 import type {Hint} from '../../src/hints/hint.js'
 import {readHints} from '../../src/hints/hint-reader.js'
@@ -18,6 +19,7 @@ import type {Spacing, Stated, StatedTree} from '../../src/model/stated.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
 import {readSourcePlaces} from '../../src/tools/source-place.js'
+import {mappedTo, pairedTo, standing} from '../utils/paired.js'
 
 describe('the check reads a built region against the design it came from', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -160,29 +162,10 @@ describe('the check reads a built region against the design it came from', () =>
     },
   ]
 
-  const pairedTo = (fom: string, dom: string): Edge => ({
-    kind: 'fom-dom',
-    left: {model: 'fom', key: fom},
-    right: {model: 'dom', key: dom},
-    relation: 'equivalent',
-    reason: {by: 'vote', ballots: []},
-    confidence: 0.9,
-    margin: 0.5,
-    pinned: false,
-    moved: null,
-  })
-
-  const standing = (edge: Edge): StandingEntry => ({
-    at: edgeStanding(edge),
-    standing: {state: 'matched', edge, runs: 2},
-  })
-
   const check = (style: CssomNode) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const mapping = mappedTo(edges)
     const built = measure(style)
-    const observed = [built]
-    const stated = readStated({design, page: built, mapping})
     const hints = readHints({
       design,
       page: {root, byKey: {'0': root, '1': left, '2': right}},
@@ -196,20 +179,7 @@ describe('the check reads a built region against the design it came from', () =>
     return {
       measured: built,
       hints,
-      deltas: deltaMachine(
-        {
-          hash: 'one',
-          design,
-          agreements: scoreAgreements(stated),
-          stated,
-          hints,
-          observed,
-          pairs: edges,
-          standings: edges.map(standing),
-          region: REGION,
-        },
-        null,
-      ).deltas,
+      deltas: readDeltas({design, hints, mapping, page: built, region: REGION}),
     }
   }
 
@@ -305,7 +275,7 @@ describe('the check reads a built region against the design it came from', () =>
     readonly style: CssomNode
   }) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r3', fingerprints: null})
+    const mapping = mappedTo(edges)
     const built: Measured = {
       width: 1280,
       interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
@@ -412,7 +382,7 @@ describe('the check reads a built region against the design it came from', () =>
     const fanned = {root: outer, byKey: {'0:4': outer, '0:5': inner}}
     const region: Region = {model: 'fom', key: '0:4'}
     const edges = [pairedTo('0:4', '0'), pairedTo('0:5', '0')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r2', fingerprints: null})
+    const mapping = mappedTo(edges)
     const style: CssomNode = {
       key: '0',
       fingerprint: null,
@@ -431,20 +401,7 @@ describe('the check reads a built region against the design it came from', () =>
       unit: null,
       region,
     })
-    const deltas = deltaMachine(
-      {
-        hash: 'two',
-        design: fanned,
-        agreements: scoreAgreements(readStated({design: fanned, page: built, mapping})),
-        stated: readStated({design: fanned, page: built, mapping}),
-        hints,
-        observed: [built],
-        pairs: edges,
-        standings: edges.map(standing),
-        region,
-      },
-      null,
-    ).deltas
+    const deltas = readDeltas({design: fanned, hints, mapping, page: built, region})
 
     expect(hints).toMatchObject([
       {kind: 'flow', target: {model: 'dom', key: '0'}, design: {model: 'fom', key: '0:4'}},
@@ -490,20 +447,15 @@ describe('the check reads a built region against the design it came from', () =>
       flows({design: '0:2', target: '2'}),
       flows({design: '0:3', target: 'never-measured'}),
     ]
-    const deltas = deltaMachine(
-      {
-        hash: 'addressed',
-        design,
-        agreements: {},
-        stated: NO_STATED,
-        hints,
-        observed: [built],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    ).deltas
+    const deltas = deltaMachine({
+      design,
+      stated: NO_STATED,
+      hints,
+      observed: [built],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    }).deltas
 
     expect(deltas.map((delta) => delta.address)).toEqual([
       {
@@ -535,20 +487,15 @@ describe('the check reads a built region against the design it came from', () =>
     const forced = {...pairedTo('0:2', '0'), confidence: THE_ROOT_THE_ASSIGNMENT_FORCED}
     const edges: readonly Edge[] = [confidently, forced]
     const hints = edges.map((edge) => flows({design: edge.left.key, target: '0'}))
-    const deltas = deltaMachine(
-      {
-        hash: 'confident',
-        design,
-        agreements: {},
-        stated: {byPage: {}},
-        hints,
-        observed: [measure(styled(COLUMN))],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    ).deltas
+    const deltas = deltaMachine({
+      design,
+      stated: {byPage: {}},
+      hints,
+      observed: [measure(styled(COLUMN))],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    }).deltas
 
     expect(
       deltas.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
@@ -574,20 +521,15 @@ describe('the check reads a built region against the design it came from', () =>
     }
     const edges: readonly Edge[] = [anchors, joined]
     const hints = edges.map((edge) => flows({design: edge.left.key, target: '0'}))
-    const deltas = deltaMachine(
-      {
-        hash: 'joined',
-        design,
-        agreements: {},
-        stated: {byPage: {}},
-        hints,
-        observed: [measure(styled(COLUMN))],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    ).deltas
+    const deltas = deltaMachine({
+      design,
+      stated: {byPage: {}},
+      hints,
+      observed: [measure(styled(COLUMN))],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    }).deltas
 
     expect(
       deltas.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
@@ -620,20 +562,46 @@ describe('the check reads a built region against the design it came from', () =>
     standing: {state: 'tentative', edge, runs: 1},
   })
 
-  const DIFFERING_WORDS: Agreements = {'0': {content: 'differs'}}
+  const THE_WORDS_THE_PAGE_RENDERS = 'PICK THE PLAN THAT FITS'
 
-  const SMALLER_THAN_THE_PAGE_NODE = slot('0:2', 16, 224)
+  const stating = (node: FomNode): FomNode => ({
+    ...node,
+    text: {
+      content: 'Pick the plan that fits',
+      typography: {
+        family: 'Inter',
+        weight: 400,
+        size: 14,
+        lineHeight: null,
+        letterSpacing: null,
+        capHeight: null,
+        baseline: null,
+      },
+      case: 'original',
+    },
+  })
+
+  const AS_BIG_AS_THE_PAGE_NODE: Box = {x: 0, y: 0, w: 600, h: 72}
+
+  const WORDED = stating(sized('0:1', AS_BIG_AS_THE_PAGE_NODE))
+
+  const SMALLER_THAN_THE_PAGE_NODE = stating(slot('0:2', 16, 224))
 
   const doubted: Tree<FomNode> = {
-    root: card,
+    root: WORDED,
     byKey: {
-      '0:1': card,
+      '0:1': WORDED,
       '0:2': SMALLER_THAN_THE_PAGE_NODE,
       '0:3': SMALLER_THAN_THE_PAGE_NODE,
-      '0:4': card,
-      '0:5': card,
-      '0:6': card,
+      '0:4': WORDED,
+      '0:5': WORDED,
+      '0:6': WORDED,
     },
+  }
+
+  const rendering = (words: string): Measured => {
+    const top: DomNode = {...root, rendered: words}
+    return {...measure(styled(COLUMN)), dom: {root: top, byKey: {'0': top, '1': left, '2': right}}}
   }
 
   const joinedTo = (node: string): Edge => ({
@@ -672,34 +640,22 @@ describe('the check reads a built region against the design it came from', () =>
       tentatively(agreeingNearTie),
       standing(joinedOnTheSameBox),
     ]
-    const worded = deltaMachine(
-      {
-        hash: 'doubted-words',
-        agreements: DIFFERING_WORDS,
-        design: doubted,
-        stated: {byPage: {}},
-        hints: edges.map((edge) => says(edge.left.key)),
-        observed: [measure(styled(COLUMN))],
-        pairs: edges,
-        standings,
-        region: REGION,
-      },
-      null,
-    ).deltas
-    const asLaidOut = deltaMachine(
-      {
-        hash: 'doubted-boxes',
-        agreements: {},
-        design: doubted,
-        stated: {byPage: {}},
-        hints: edges.map((edge) => flows({design: edge.left.key, target: '0'})),
-        observed: [measure(styled(COLUMN))],
-        pairs: edges,
-        standings,
-        region: REGION,
-      },
-      null,
-    ).deltas
+    const mapping = reviveMapping({edges, standings, revision: 'r1', fingerprints: null})
+    const page = rendering(THE_WORDS_THE_PAGE_RENDERS)
+    const worded = readDeltas({
+      design: doubted,
+      hints: edges.map((edge) => says(edge.left.key)),
+      mapping,
+      page,
+      region: REGION,
+    })
+    const asLaidOut = readDeltas({
+      design: doubted,
+      hints: edges.map((edge) => flows({design: edge.left.key, target: '0'})),
+      mapping,
+      page,
+      region: REGION,
+    })
 
     expect(
       worded.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
@@ -791,34 +747,38 @@ describe('the check reads a built region against the design it came from', () =>
     },
   })
 
+  const A_GAP_THE_DESIGN_PAINTS_BEHIND_AND_THE_PAGE_DOES_NOT: StatedTree = {
+    byPage: {
+      '0': {
+        gap: {
+          ...statedLength({property: GAP_PROPERTY, design: 140, page: 141}),
+          spacing: {design: {inside: 140, around: 0, contained: true}, page: spacedInside(141)},
+        },
+      },
+    },
+  }
+
   const spacingDeltas = (input: {
-    readonly agreements: Agreements
     readonly stated: StatedTree
     readonly hints?: readonly Hint[]
     readonly style?: CssomNode
   }): readonly Delta[] => {
     const edges = [pairedTo('0:1', '0')]
     const built = measure(input.style ?? spacedStyle)
-    return deltaMachine(
-      {
-        hash: 'three',
-        design,
-        agreements: input.agreements,
-        stated: input.stated,
-        hints: input.hints ?? spacingHints,
-        observed: [built],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    ).deltas
+    return deltaMachine({
+      design,
+      stated: input.stated,
+      hints: input.hints ?? spacingHints,
+      observed: [built],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    }).deltas
   }
 
   it('scores each hint against the property it names, so a card that keeps its padding while its gap flips answers violated for the gap and honoured for the padding, answers the other way round when the padding is the side that flipped, and answers advisory when the padding side it asks about was never compared', () => {
     expect(
       spacingDeltas({
-        agreements: {'0': {gap: 'differs', 'padding-top': 'agrees'}},
         stated: statedLengths({gap: {design: 16, page: 140}, 'padding-top': {design: 24, page: 24}}),
       }),
     ).toMatchObject([
@@ -827,7 +787,6 @@ describe('the check reads a built region against the design it came from', () =>
     ])
     expect(
       spacingDeltas({
-        agreements: {'0': {gap: 'agrees', 'padding-top': 'differs'}},
         stated: statedLengths({gap: {design: 140, page: 140}, 'padding-top': {design: 8, page: 24}}),
       }),
     ).toMatchObject([
@@ -836,9 +795,9 @@ describe('the check reads a built region against the design it came from', () =>
     ])
     expect(
       spacingDeltas({
-        agreements: {'0': {gap: 'differs'}},
         stated: statedLengths({gap: {design: 16, page: 140}}),
       }),
+      'the stated reading holds a length for the gap and none for the padding side, so the gap is scored against its 16px against 140px and the padding side reaches no verdict rather than borrowing the gap it sits beside',
     ).toMatchObject([
       {hint: {kind: 'gap'}, honoured: 'violated'},
       {hint: {kind: 'pad'}, honoured: 'advisory'},
@@ -868,7 +827,6 @@ describe('the check reads a built region against the design it came from', () =>
   it('honours an amount by the length it names rather than by how the two sides group, so a stated none against a rendered 32px is violated however they group, a token whose length the page keeps is honoured even where the grouping flipped, a relation that names no length is still decided by grouping alone, and a pad hint answers for the worst of the sides it names', () => {
     expect(
       spacingDeltas({
-        agreements: {'0': {'padding-top': 'agrees'}},
         stated: statedLengths({'padding-top': {design: 0, page: 32}}),
         hints: padHint({top: 'none'}),
         style: paddedStyle,
@@ -876,10 +834,16 @@ describe('the check reads a built region against the design it came from', () =>
     ).toMatchObject([{hint: {kind: 'pad'}, honoured: 'violated', observed: '32px'}])
 
     expect(
-      spacingDeltas({
-        agreements: {'0': {gap: 'differs'}},
-        stated: statedLengths({gap: {design: 140, page: 141}}),
+      agreementAt({
+        agreements: scoreAgreements(A_GAP_THE_DESIGN_PAINTS_BEHIND_AND_THE_PAGE_DOES_NOT),
+        key: '0',
+        property: GAP_PROPERTY,
       }),
+      'the grouping difference the next assertion is about is read off this stated reading rather than declared beside it, so a fixture that stopped stating one would fail here instead of quietly proving that a thing which agrees scores as agreeing',
+    ).toBe('differs')
+    expect(
+      spacingDeltas({stated: A_GAP_THE_DESIGN_PAINTS_BEHIND_AND_THE_PAGE_DOES_NOT}),
+      'the design paints a region behind this gap and the page paints none, so the two sides group differently and scoreAgreements reads differs off this very stated reading, and the 140px the design names against the 141px the page lays out is still honoured, because the hint named a length and the length is what answers it',
     ).toMatchObject([
       {hint: {kind: 'gap'}, honoured: 'honoured'},
       {hint: {kind: 'pad'}, honoured: 'advisory'},
@@ -891,7 +855,6 @@ describe('the check reads a built region against the design it came from', () =>
 
     expect(
       spacingDeltas({
-        agreements: {'0': {gap: 'agrees'}},
         stated: statedLengths({gap: {design: 16, page: 140}}),
         hints: relates,
       }),
@@ -899,14 +862,13 @@ describe('the check reads a built region against the design it came from', () =>
 
     expect(
       spacingDeltas({
-        agreements: {'0': {'padding-top': 'agrees', 'padding-left': 'agrees'}},
         stated: statedLengths({'padding-top': {design: 32, page: 32}, 'padding-left': {design: 8, page: 32}}),
         hints: padHint({top: SPACED, left: SPACED}),
         style: paddedStyle,
       }),
     ).toMatchObject([{hint: {kind: 'pad'}, honoured: 'violated', observed: '32px'}])
 
-    expect(spacingDeltas({agreements: {}, stated: NO_STATED})).toMatchObject([
+    expect(spacingDeltas({stated: NO_STATED})).toMatchObject([
       {hint: {kind: 'gap'}, honoured: 'advisory'},
       {hint: {kind: 'pad'}, honoured: 'advisory'},
     ])
@@ -937,20 +899,15 @@ describe('the check reads a built region against the design it came from', () =>
   const escapeDeltas = (stated: StatedTree): readonly Delta[] => {
     const edges = [pairedTo('0:1', '0')]
     const built = measure(shorthandStyle)
-    return deltaMachine(
-      {
-        hash: 'four',
-        design,
-        agreements: {},
-        stated,
-        hints: escaped,
-        observed: [built],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    ).deltas
+    return deltaMachine({
+      design,
+      stated,
+      hints: escaped,
+      observed: [built],
+      pairs: edges,
+      standings: edges.map(standing),
+      region: REGION,
+    }).deltas
   }
 
   it('reads the padding a style states as the shorthand alone, so the length the design states for the side is scored against it and reported rather than left advisory with nothing observed', () => {

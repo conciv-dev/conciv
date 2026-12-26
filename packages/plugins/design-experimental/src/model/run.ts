@@ -1,6 +1,23 @@
-import type {ChosenStrategies} from '../services/chosen.js'
+import type {Slot} from '../pairing/strategies.js'
 import type {Band} from './mapping.js'
 import type {Tolerances} from './nodes.js'
+
+export type ChosenStrategies = Readonly<Record<Slot, string>>
+
+export type SlotApart = {readonly slot: string; readonly one: string; readonly other: string}
+
+export const strategiesApart = (one: ChosenStrategies, other: ChosenStrategies): readonly SlotApart[] => {
+  const slots: Readonly<Record<Slot, readonly [string, string]>> = {
+    nearness: [one.nearness, other.nearness],
+    assignment: [one.assignment, other.assignment],
+    text: [one.text, other.text],
+    structure: [one.structure, other.structure],
+    naming: [one.naming, other.naming],
+  }
+  return Object.entries(slots).flatMap(([slot, [ran, against]]) =>
+    ran === against ? [] : [{slot, one: ran, other: against}],
+  )
+}
 
 export type Timings = {
   readonly designMs: number

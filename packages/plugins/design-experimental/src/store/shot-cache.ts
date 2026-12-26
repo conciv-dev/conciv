@@ -5,7 +5,7 @@ import type {FigmaNode} from '../figma/figma-schema.js'
 import type {Shot} from '../model/shot.js'
 import type {DesignRef} from '../tools/schemas.js'
 import {keepImage, readImage} from './images.js'
-import {storeFailed, type StoreDatabase} from './mapping-store.js'
+import {storeFailed, type StoreDatabase} from './database.js'
 import {assets, designs} from './store-schema.js'
 
 export type ShotRead =

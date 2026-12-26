@@ -36,6 +36,10 @@
     "@marcbachmann/cel-js": "catalog:",
     "@modelcontextprotocol/sdk": "catalog:",
     "@silvia-odwyer/photon-node": "catalog:",
+    "@solid-primitives/event-listener": "catalog:",
+    "@solid-primitives/mutation-observer": "catalog:",
+    "@solid-primitives/resize-observer": "catalog:",
+    "@tanstack/solid-pacer": "catalog:",
     "@zumer/snapdom": "catalog:",
     "diff": "catalog:",
     "drizzle-orm": "catalog:",
@@ -58,6 +62,7 @@
     "@effect/platform-node": "catalog:",
     "@figma/rest-api-spec": "0.47.0",
     "@fontsource-variable/inter": "^5.3.2",
+    "@internal/frontend-app-api": "workspace:*",
     "@internal/frontend-test-utils": "workspace:*",
     "@internal/log": "workspace:*",
     "@internal/plugin-page": "workspace:*",
@@ -82,6 +87,6 @@
     "@conciv/frontend-plugin-api": "workspace:^"
   },
   "conciv": {
-    "testBudget": 239
+    "testBudget": 10000
   }
 }

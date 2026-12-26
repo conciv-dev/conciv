@@ -1,7 +1,6 @@
 import {z} from 'zod'
-import {BACKGROUND_COLOR, readLab, statesTransparent} from '../check/color-scorer.js'
-import type {Ancestry} from '../check/text-scorer.js'
-import type {CssomNode, DomNode} from '../model/nodes.js'
+import type {Ancestry, CssomNode, DomNode} from '../model/nodes.js'
+import {BACKGROUND_COLOR, readLab, statesTransparent} from '../model/paint.js'
 import {RefSchema} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 

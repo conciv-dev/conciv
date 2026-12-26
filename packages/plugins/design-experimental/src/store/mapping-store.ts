@@ -1,40 +1,43 @@
-import {join} from 'node:path'
-import {SqliteClient} from '@effect/sql-sqlite-node'
 import {and, countDistinct, desc, eq, gte, isNotNull, isNull, lte, ne, sql} from 'drizzle-orm'
 import {alias} from 'drizzle-orm/sqlite-core'
-import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
-import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
 import {Log} from '@conciv/backend-plugin-api/effect'
-import {Clock, Context, Effect, FileSystem, Layer} from 'effect'
-import type {ObservedRoute} from '../components/route-seeds.js'
+import {Clock, Effect, Layer} from 'effect'
+import type {ObservedRoute} from '../model/route.js'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {edgeModels, SOLVED_KIND} from '../model/edge.js'
 import {mintFingerprint} from '../model/fingerprint.js'
 import {reviveMapping, seenAt, type Mapping, type Revision} from '../model/mapping.js'
 import type {KeyedFile} from '../model/opening.js'
+import type {SeenNode} from '../model/nodes.js'
 import type {Model} from '../model/ref.js'
 import {
   boxlessBecause,
+  NOTHING_UNEVALUABLE,
   ordered,
   paged,
   type AssetFacts,
   type BallotFacts,
+  type CulledFacts,
   type Banded,
   type Change,
   type EdgeFacts,
+  type MappingTarget,
   type ObservationFacts,
   type Query,
+  type StoredFrame,
   type StoredRun,
 } from '../model/row.js'
+import {StoreDb, storeFailed, type StoreDatabase} from './database.js'
 import {findingFacts, findingWrites, unexplainedFacts, unexplainedWrites} from './findings.js'
-import type {CheckoutTree, MeasuredAgainst} from '../model/checkout.js'
+import type {CheckoutTree, ComparabilityOutput, MeasuredAgainst} from '../model/checkout.js'
 import type {SettledBy} from '../model/code.js'
-import type {RunFacts, RunPairs, RunScored} from '../model/run.js'
-import {IntervalEdgeSchema} from '../page/intervals.js'
+import type {ChosenStrategies as Chosen, RunFacts, RunPairs, RunScored} from '../model/run.js'
+import {IntervalEdgeSchema, type WidthInterval} from '../page/intervals.js'
 import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETENTION} from '../pairing/retention.js'
-import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
-import {Cel, greps, matchesRow, type CelProgram} from './cel.js'
-import {comparabilityMachine, type ComparabilityOutput} from './checkout-machine.js'
+import {ChosenStrategies} from '../services/chosen.js'
+import {MappingStore} from '../services/mapping-store.js'
+import {Cel, greps, sift, type CelProgram} from './cel.js'
+import {comparabilityMachine} from './checkout-machine.js'
 import {reuseMachine} from './code-machine.js'
 import {
   keepCheckout,
@@ -45,14 +48,14 @@ import {
   treeValues,
 } from './checkouts.js'
 import {readReclaimedRows, sweepKeptRows} from './keeping.js'
-import {migrations} from './migrations.gen.js'
 import {objectId, type ObjectTarget} from './objects.js'
 import {carriedFingerprints, mappingOfRows, rowsOfMapping, type EdgeWrite, type SeenPrint} from './rows.js'
 import {readRecordedReading, readingValues, sweepReadings} from './readings.js'
-import {intervalOfObservation, observationOfWidth, type SeenNode} from './seen.js'
+import {intervalOfObservation, observationOfWidth} from './seen.js'
 import {
   assets,
   ballots,
+  culled,
   edges,
   findings,
   images,
@@ -65,22 +68,6 @@ import {
   targets,
   unexplained,
 } from './store-schema.js'
-
-const makeStoreDb = makeWithDefaults()
-
-export type StoreDatabase = Effect.Success<typeof makeStoreDb>
-
-export const StoreDb = Context.Service<StoreDatabase>('@conciv/plugin-design-experimental/store/StoreDb')
-
-const SAID_CAUSES = 4
-
-const readChain = (cause: unknown, depth: number): readonly string[] => {
-  if (depth === SAID_CAUSES || !(cause instanceof Error)) return []
-  return [cause.message, ...readChain(cause.cause, depth + 1)]
-}
-
-export const storeFailed = (cause: {readonly message: string}) =>
-  designErrors.STORE({detail: [...new Set(readChain(cause, 0))].join(': ') || cause.message})
 
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 
@@ -135,20 +122,6 @@ const ROWS_PER_STATEMENT = 64
 const chunked = <Row>(rows: readonly Row[]): Row[][] =>
   Array.from({length: Math.ceil(rows.length / ROWS_PER_STATEMENT)}, (_unused, at) =>
     rows.slice(at * ROWS_PER_STATEMENT, (at + ONE_TARGET) * ROWS_PER_STATEMENT),
-  )
-
-export const storeDbLayer = (directory: string) =>
-  Layer.effect(StoreDb)(
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem
-      yield* fs.makeDirectory(directory, {recursive: true}).pipe(Effect.mapError(storeFailed))
-      const client = yield* Layer.build(SqliteClient.layer({filename: join(directory, 'mapping.db')})).pipe(
-        Effect.mapError(storeFailed),
-      )
-      const db = yield* makeStoreDb.pipe(Effect.provide(client))
-      yield* migrate(migrations, db._.session).pipe(Effect.mapError(storeFailed))
-      return db
-    }),
   )
 
 const findTarget = (
@@ -256,8 +229,8 @@ const readRevision = (db: StoreDatabase, target: number, revision: Revision): Ef
 
 const window = (
   input: Query,
-  at: typeof edges.at | typeof ballots.at | typeof observations.at,
-  revision: typeof edges.revision | typeof ballots.revision | typeof observations.revision,
+  at: typeof edges.at | typeof ballots.at | typeof culled.at | typeof observations.at,
+  revision: typeof edges.revision | typeof ballots.revision | typeof culled.revision | typeof observations.revision,
 ) => [
   input.since === undefined ? undefined : gte(at, input.since),
   input.until === undefined ? undefined : lte(at, input.until),
@@ -275,6 +248,8 @@ type StoredEdge = {
 }
 
 type StoredBallot = typeof ballots.$inferSelect
+
+type StoredCulled = typeof culled.$inferSelect
 
 const selectEdges = (db: StoreDatabase, where: ReturnType<typeof and>) =>
   db
@@ -324,13 +299,34 @@ const ballotFacts = (row: StoredBallot): BallotFacts => ({
   chosen: row.chosen,
 })
 
+const culledFacts = (row: StoredCulled): CulledFacts => ({
+  seq: row.seq,
+  revision: nameRun(row.revision),
+  at: row.at,
+  kind: row.kind,
+  leftKey: row.leftKey,
+  candidateKey: row.candidateKey,
+  promise: row.promise,
+  terms: row.terms,
+  rank: row.rank,
+  cutoff: row.cutoff,
+  kept: row.kept,
+  considered: row.considered,
+  dropped: row.dropped,
+})
+
 type StoredObservation = typeof observations.$inferSelect
 
 const boxed = (row: StoredObservation): boolean =>
   row.boxX !== null && row.boxY !== null && row.boxW !== null && row.boxH !== null
 
-const observationFacts = (input: {readonly row: StoredObservation; readonly model: Model}): ObservationFacts => ({
+const observationFacts = (input: {
+  readonly row: StoredObservation
+  readonly key: string
+  readonly model: Model
+}): ObservationFacts => ({
   object: input.row.object,
+  key: input.key,
   model: input.model,
   revision: nameRun(input.row.revision),
   observation: observationOfWidth(input.row.width),
@@ -379,6 +375,22 @@ const newestCovering = (input: {
       Effect.map((found) => found[0]?.revision ?? null),
       Effect.mapError(storeFailed),
     )
+
+const DESIGN_MODEL: Model = edgeModels(SOLVED_KIND)[0]
+
+const NO_BANDS: readonly WidthInterval[] = []
+
+const newestFrames = (
+  rows: readonly {readonly file: string; readonly node: string; readonly width: number | null}[],
+): readonly StoredFrame[] => {
+  const held = new Map<string, StoredFrame>()
+  for (const row of rows) {
+    const at = `${row.file}:${row.node}`
+    if (held.has(at) || row.width === null) continue
+    held.set(at, {design: {file: row.file, node: row.node}, width: row.width})
+  }
+  return [...held.values()]
+}
 
 type StoredRunRow = typeof runs.$inferSelect
 
@@ -548,46 +560,65 @@ const factsAt = (
     Effect.mapError(storeFailed),
   )
 
-const runMeasuredAgainst = (
-  db: StoreDatabase,
-  revision: Revision,
-): Effect.Effect<MeasuredAgainst | null, DesignError> =>
-  db
-    .select({
-      id: runs.id,
-      settings: runs.settings,
-      checkout: runs.checkout,
-      branch: runs.branch,
-      head: runs.head,
-      dirty: runs.dirty,
-      treeUnread: runs.treeUnread,
-    })
-    .from(runs)
-    .where(eq(runs.id, namedRun(revision)))
-    .limit(ONE_TARGET)
-    .pipe(
-      Effect.map((found) => {
-        const row = found[0]
-        return row === undefined ? null : measuredAgainst(row)
-      }),
-      Effect.mapError(storeFailed),
-    )
+const chosenStrategies = (configuration: SettingsRow): Chosen => ({
+  nearness: configuration.nearness,
+  assignment: configuration.assignment,
+  text: configuration.textStrategy,
+  structure: configuration.structure,
+  naming: configuration.naming,
+})
 
-const runSettledBy = (db: StoreDatabase, revision: Revision): Effect.Effect<SettledBy | null, DesignError> =>
+const WITHOUT_STRATEGIES = {id: '', nearness: '', assignment: '', textStrategy: '', structure: '', naming: ''}
+
+const toleranceFingerprint = (configuration: SettingsRow): string =>
+  mintFingerprint({...configuration, ...WITHOUT_STRATEGIES})
+
+const settledUnder = (db: StoreDatabase, revision: Revision) =>
   db
-    .select({
-      version: runs.codeVersion,
-      commit: runs.codeCommit,
-      dirty: runs.codeDirty,
-      unread: runs.codeUnread,
-    })
+    .select()
     .from(runs)
+    .innerJoin(settings, eq(runs.settings, settings.id))
     .where(eq(runs.id, namedRun(revision)))
     .limit(ONE_TARGET)
     .pipe(
       Effect.map((found) => found[0] ?? null),
       Effect.mapError(storeFailed),
     )
+
+const runMeasuredAgainst = (
+  db: StoreDatabase,
+  revision: Revision,
+): Effect.Effect<MeasuredAgainst | null, DesignError> =>
+  settledUnder(db, revision).pipe(
+    Effect.map((joined) =>
+      joined === null
+        ? null
+        : measuredAgainst({
+            ...joined.runs,
+            strategies: chosenStrategies(joined.settings),
+            tolerances: toleranceFingerprint(joined.settings),
+          }),
+    ),
+  )
+
+type SettledRun = {readonly code: SettledBy; readonly strategies: Chosen}
+
+const runSettledBy = (db: StoreDatabase, revision: Revision): Effect.Effect<SettledRun | null, DesignError> =>
+  settledUnder(db, revision).pipe(
+    Effect.map((joined) =>
+      joined === null
+        ? null
+        : {
+            code: {
+              version: joined.runs.codeVersion,
+              commit: joined.runs.codeCommit,
+              dirty: joined.runs.codeDirty,
+              unread: joined.runs.codeUnread,
+            },
+            strategies: chosenStrategies(joined.settings),
+          },
+    ),
+  )
 
 const sayNoRunNamesIt = (revision: Revision): string =>
   `no run row names revision ${revision}, so the code that settled that pairing cannot be read`
@@ -598,15 +629,14 @@ const readComparability = (
   to: Revision,
 ): Effect.Effect<ComparabilityOutput, DesignError> =>
   Effect.gen(function* compared() {
-    const hash = `${from}:${to}`
     const one = yield* runMeasuredAgainst(db, from)
     const other = yield* runMeasuredAgainst(db, to)
     const missing = [
       one === null ? `run ${from} was never written` : null,
       other === null ? `run ${to} was never written` : null,
     ].filter((why) => why !== null)
-    if (one === null || other === null) return {hash, state: 'incomparable', why: missing}
-    return comparabilityMachine({hash, one, other}, null)
+    if (one === null || other === null) return {state: 'incomparable', why: missing}
+    return comparabilityMachine({one, other})
   })
 
 const readNode = (facts: EdgeFacts) => `${facts.kind}|${facts.leftKey}|${facts.rightKey ?? ''}`
@@ -762,6 +792,7 @@ export const mappingStoreLayer = (project: string) =>
     Effect.gen(function* () {
       const db = yield* StoreDb
       const cel = yield* Cel
+      const chosen = yield* ChosenStrategies
       const code = yield* readSettledBy()
       yield* Log.info('design store names the code that settles the pairings it writes', {
         version: code.version,
@@ -805,6 +836,53 @@ export const mappingStoreLayer = (project: string) =>
               return named === undefined ? null : {file: named.file, node: named.node}
             }),
           )
+
+      const readFrames: MappingStore['readFrames'] = (route) =>
+        db
+          .select({file: targets.designFile, node: targets.designNode, width: observations.boxW})
+          .from(observations)
+          .innerJoin(runs, eq(observations.revision, runs.id))
+          .innerJoin(targets, eq(runs.target, targets.id))
+          .innerJoin(objects, eq(objects.id, observations.object))
+          .where(
+            and(
+              eq(targets.project, project),
+              eq(targets.route, route),
+              eq(objects.model, DESIGN_MODEL),
+              isNull(observations.parentKey),
+              isNotNull(observations.boxW),
+            ),
+          )
+          .orderBy(byRevisionDescending)
+          .pipe(
+            Effect.mapError(storeFailed),
+            Effect.map((found) => newestFrames(found)),
+          )
+
+      const readBands: MappingStore['readBands'] = (input) =>
+        Effect.gen(function* () {
+          const target = yield* findTarget(db, project, input)
+          if (target === null) return NO_BANDS
+          const found = yield* db
+            .selectDistinct({
+              width: observations.width,
+              from: observations.widthFrom,
+              to: observations.widthTo,
+              fromEdge: observations.widthFromEdge,
+              toEdge: observations.widthToEdge,
+            })
+            .from(observations)
+            .innerJoin(runs, eq(observations.revision, runs.id))
+            .where(and(eq(runs.target, target), eq(observations.revision, namedRun(input.revision))))
+            .pipe(Effect.mapError(storeFailed))
+          return found.map((row): WidthInterval => ({
+            width: row.width,
+            from: row.from,
+            to: row.to,
+            fromEdge: IntervalEdgeSchema.parse(row.fromEdge),
+            toEdge: IntervalEdgeSchema.parse(row.toEdge),
+          }))
+        })
 
       const observedRoutes: MappingStore['observedRoutes'] = () =>
         db
@@ -944,6 +1022,22 @@ export const mappingStoreLayer = (project: string) =>
                   })),
                 )
                 for (const batch of chunked(cast)) yield* tx.insert(ballots).values(batch)
+                const unoffered = input.culled.map((one) => ({
+                  target,
+                  revision: minted,
+                  at: stamped,
+                  kind: SOLVED_KIND,
+                  leftKey: one.left.key,
+                  candidateKey: one.candidate.key,
+                  promise: one.promise,
+                  terms: one.terms,
+                  rank: one.rank,
+                  cutoff: one.cutoff,
+                  kept: one.kept,
+                  considered: one.considered,
+                  dropped: one.dropped,
+                }))
+                for (const batch of chunked(unoffered)) yield* tx.insert(culled).values(batch)
                 if (input.said !== null)
                   yield* tx.insert(readings).values(readingValues({run: minted, said: input.said, at: stamped}))
                 return named
@@ -1032,11 +1126,18 @@ export const mappingStoreLayer = (project: string) =>
         readonly query: Query
       }) =>
         Effect.map(
-          Effect.filter(
-            input.rows.filter((row) => greps({row, text: input.query.grep})),
-            (row) => matchesRow(cel, input.program, row),
-          ),
-          (kept) => paged(ordered(kept, input.query.sort), input.query.limit, input.query.cursor),
+          sift({
+            cel,
+            program: input.program,
+            rows: input.rows.filter((row) => greps({row, text: input.query.grep})),
+          }),
+          (sifted) =>
+            paged({
+              results: ordered(sifted.kept, input.query.sort),
+              limit: input.query.limit,
+              cursor: input.query.cursor,
+              unevaluable: sifted.unevaluable,
+            }),
         )
 
       const rowsWhere = <Row extends Readonly<Record<string, unknown>>>(input: {
@@ -1045,7 +1146,7 @@ export const mappingStoreLayer = (project: string) =>
       }) =>
         Effect.gen(function* () {
           const found = yield* scope(input.query)
-          if (found === null) return {results: [], total: 0, next: null}
+          if (found === null) return {results: [], total: 0, next: null, unevaluable: NOTHING_UNEVALUABLE}
           const rows = yield* input.read(found.target)
           return yield* paging({rows, program: found.program, query: input.query})
         })
@@ -1071,6 +1172,20 @@ export const mappingStoreLayer = (project: string) =>
               .pipe(
                 Effect.mapError(storeFailed),
                 Effect.map((rows) => rows.map(ballotFacts)),
+              ),
+        })
+
+      const culledWhere: MappingStore['culledWhere'] = (input) =>
+        rowsWhere({
+          query: input,
+          read: (target) =>
+            db
+              .select()
+              .from(culled)
+              .where(and(eq(culled.target, target), ...window(input, culled.at, culled.revision)))
+              .pipe(
+                Effect.mapError(storeFailed),
+                Effect.map((rows) => rows.map(culledFacts)),
               ),
         })
 
@@ -1115,7 +1230,9 @@ export const mappingStoreLayer = (project: string) =>
                 )
                 .orderBy(observations.object)
                 .pipe(Effect.mapError(storeFailed))
-              return rows.map((joined) => observationFacts({row: joined.observations, model: joined.objects.model}))
+              return rows.map((joined) =>
+                observationFacts({row: joined.observations, key: joined.objects.key, model: joined.objects.model}),
+              )
             }),
         })
 
@@ -1335,9 +1452,13 @@ export const mappingStoreLayer = (project: string) =>
       const vouches: MappingStore['vouches'] = (input) =>
         Effect.gen(function* vouchedFor() {
           const stored = yield* runSettledBy(db, input.revision)
-          if (stored === null)
-            return {hash: input.revision, state: 'moved', why: [sayNoRunNamesIt(input.revision)]} as const
-          return reuseMachine({hash: input.revision, revision: input.revision, stored, running: code}, null)
+          if (stored === null) return {state: 'moved', why: [sayNoRunNamesIt(input.revision)]} as const
+          return reuseMachine({
+            revision: input.revision,
+            stored: stored.code,
+            running: code,
+            strategies: {stored: stored.strategies, running: chosen},
+          })
         })
 
       const moved: MappingStore['moved'] = (input) =>
@@ -1361,10 +1482,13 @@ export const mappingStoreLayer = (project: string) =>
         designsFor,
         designOfRevision,
         observedRoutes,
+        readFrames,
+        readBands,
         openings: readOpenings,
         keep,
         edgesWhere,
         ballotsWhere,
+        culledWhere,
         runsWhere,
         observationsWhere,
         assetsWhere,

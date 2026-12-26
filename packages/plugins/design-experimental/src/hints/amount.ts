@@ -1,20 +1,48 @@
 import {z} from 'zod'
+import {DESIGN_RUNGS} from '../model/rung.js'
 
 const RAW_LENGTH = /(^|[^a-z0-9.])(\d+(\.\d+)?|\.\d+)(e[+-]?\d+)?(px|pt|pc|in|cm|mm|q|rem|rlh)\b/i
 
 const carriesNoRawLength = (named: {as: string}) => !RAW_LENGTH.test(named.as)
 
+const writesNoRawLength = (written: {utility: string}) => !RAW_LENGTH.test(written.utility)
+
+const BindingSchema = z.strictObject({
+  rung: z.enum(DESIGN_RUNGS),
+  name: z.string().trim().min(1),
+})
+
+export type Binding = z.infer<typeof BindingSchema>
+
 const NamedTokenSchema = z
-  .strictObject({token: z.string().trim().min(1), as: z.string().trim().min(1)})
+  .strictObject({
+    token: z.string().trim().min(1),
+    as: z.string().trim().min(1),
+    binds: BindingSchema.optional(),
+  })
   .refine(carriesNoRawLength, 'a token the project names carries no absolute length in its authored form')
 
-const WrittenUtilitySchema = z.strictObject({utility: z.string().trim().min(1)})
+const WrittenUtilitySchema = z
+  .strictObject({utility: z.string().trim().min(1), binds: BindingSchema.optional()})
+  .refine(writesNoRawLength, 'a utility the project writes carries no absolute length in its class name')
 
-export const TokenSchema = z.union([NamedTokenSchema, WrittenUtilitySchema])
+const BoundNameSchema = z.strictObject({binds: BindingSchema})
+
+export type BoundName = z.infer<typeof BoundNameSchema>
+
+export const TokenSchema = z.union([NamedTokenSchema, WrittenUtilitySchema, BoundNameSchema])
 
 export type Token = z.infer<typeof TokenSchema>
 
-export const authoredAs = (token: Token): string => ('utility' in token ? token.utility : token.as)
+export const namesOnlyWhatTheDesignBinds = (token: Token): token is BoundName =>
+  !('utility' in token) && !('as' in token)
+
+export const authoredAs = (token: Token): string => {
+  if (namesOnlyWhatTheDesignBinds(token)) return token.binds.name
+  return 'utility' in token ? token.utility : token.as
+}
+
+export const statesNoRawLength = (token: Token): boolean => !RAW_LENGTH.test(authoredAs(token))
 
 export const RelationSchema = z.enum(['remaining', 'content', 'min-content', 'fit-content', 'equal', 'parent'])
 
@@ -28,12 +56,15 @@ const AbsentSchema = z.literal('none')
 
 export type Absent = z.infer<typeof AbsentSchema>
 
-const COUNTS_OFF_A_BASE = /^\d+ counts? of \d+(\.\d+)?px$/
+const COUNTS_THE_FITTED_UNIT = /^(var\(--[a-z\d-]+\)|calc\(var\(--[a-z\d-]+\) \* \d+(\.\d+)?\))$/
 
 const FittedSpacingSchema = z.strictObject({
   fitted: z
     .string()
-    .regex(COUNTS_OFF_A_BASE, 'a count of the base the design\u2019s own spacings fit, such as 24 counts of 2px'),
+    .regex(
+      COUNTS_THE_FITTED_UNIT,
+      'a multiple of the unit the design\u2019s own spacings fit, such as calc(var(--space) * 6)',
+    ),
 })
 
 export type FittedSpacing = z.infer<typeof FittedSpacingSchema>
@@ -44,12 +75,6 @@ export type Spaced = z.infer<typeof SpacedSchema>
 
 export const countsAFittedBase = (amount: Spaced): amount is FittedSpacing =>
   typeof amount !== 'string' && 'fitted' in amount
-
-const ONE_COUNT = 1
-
-export const countsOffABase = (input: {readonly counts: number; readonly base: number}): FittedSpacing => ({
-  fitted: `${input.counts} ${input.counts === ONE_COUNT ? 'count' : 'counts'} of ${input.base}px`,
-})
 
 export const namesAToken = (amount: Spaced): amount is Token => typeof amount !== 'string' && !countsAFittedBase(amount)
 

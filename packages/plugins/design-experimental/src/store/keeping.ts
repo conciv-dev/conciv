@@ -3,15 +3,13 @@ import {and, eq, inArray, isNotNull, isNull, sql} from 'drizzle-orm'
 import {Clock, Effect} from 'effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import type {Revision} from '../model/mapping.js'
+import type {RevisionTable, StoreSwept, Swept, SweptAsset} from '../model/sweep.js'
 import type {Retention, RevisionRetention} from '../pairing/retention.js'
-import type {Swept} from '../services/images.js'
-import type {StoreDatabase} from './mapping-store.js'
-import {ballots, designs, observations, runs, targets} from './store-schema.js'
-import {sweepMachine, type SweptAsset} from './sweep-machine.js'
+import type {StoreDatabase} from './database.js'
+import {ballots, culled, designs, observations, runs, targets} from './store-schema.js'
+import {sweepMachine} from './sweep-machine.js'
 
 const NOTHING = 0
-
-export type RevisionTable = 'ballots' | 'observations'
 
 type HeldRevision = {
   readonly revision: number
@@ -96,11 +94,15 @@ const takeRevisions = (input: {
   input.db
     .transaction((tx) =>
       Effect.gen(function* take() {
-        if (input.of === 'ballots') yield* tx.delete(ballots).where(inArray(ballots.revision, [...input.take]))
-        else yield* tx.delete(observations).where(inArray(observations.revision, [...input.take]))
+        if (input.of === 'observations')
+          yield* tx.delete(observations).where(inArray(observations.revision, [...input.take]))
+        else {
+          yield* tx.delete(ballots).where(inArray(ballots.revision, [...input.take]))
+          yield* tx.delete(culled).where(inArray(culled.revision, [...input.take]))
+        }
         yield* tx
           .update(runs)
-          .set(input.of === 'ballots' ? {ballotsReclaimed: input.at} : {observationsReclaimed: input.at})
+          .set(input.of === 'observations' ? {observationsReclaimed: input.at} : {ballotsReclaimed: input.at})
           .where(inArray(runs.id, [...input.take]))
       }),
     )
@@ -117,20 +119,16 @@ const sweepRevisions = (input: {
   readonly plan: boolean
 }): Effect.Effect<Swept, DesignError> =>
   Effect.gen(function* sweep() {
-    const held = input.of === 'ballots' ? yield* heldBallots(input.db) : yield* heldObservations(input.db)
-    const pinned = input.of === 'ballots' ? new Set<number>() : yield* coveringRevisions(input.db)
+    const held = input.of === 'observations' ? yield* heldObservations(input.db) : yield* heldBallots(input.db)
+    const pinned = input.of === 'observations' ? yield* coveringRevisions(input.db) : new Set<number>()
     const newest = newestPerTarget(held, input.retention.keepRevisions)
     const reachable = new Set([...newest, ...pinned])
     const now = yield* Clock.currentTimeMillis
-    const decided = sweepMachine(
-      {
-        hash: `${input.of}:${String(now)}:${String(held.length)}`,
-        assets: readSwept(held, reachable),
-        now,
-        retention: input.retention,
-      },
-      null,
-    )
+    const decided = sweepMachine({
+      assets: readSwept(held, reachable),
+      now,
+      retention: input.retention,
+    })
     if (!input.plan && decided.take.length > NOTHING)
       yield* takeRevisions({db: input.db, of: input.of, take: decided.take.map(Number), at: now})
     return {
@@ -171,20 +169,16 @@ const sweepDesigns = (input: {
       .where(isNotNull(designs.document))
       .pipe(Effect.mapError((cause) => designErrors.STORE({detail: cause.message})))
     const now = yield* Clock.currentTimeMillis
-    const decided = sweepMachine(
-      {
-        hash: `designs:${String(now)}:${String(held.length)}`,
-        assets: held.map((row) => ({
-          digest: designKey(row),
-          bytes: row.bytes,
-          at: row.at,
-          reachable: row.reachable !== NOTHING,
-        })),
-        now,
-        retention: input.retention,
-      },
-      null,
-    )
+    const decided = sweepMachine({
+      assets: held.map((row) => ({
+        digest: designKey(row),
+        bytes: row.bytes,
+        at: row.at,
+        reachable: row.reachable !== NOTHING,
+      })),
+      now,
+      retention: input.retention,
+    })
     const taken = new Set(decided.take)
     const rows = held.filter((row) => taken.has(designKey(row)))
     if (!input.plan && rows.length > NOTHING)
@@ -213,12 +207,6 @@ const sweepDesigns = (input: {
       plan: input.plan,
     } satisfies Swept
   })
-
-export type StoreSwept = {
-  readonly ballots: Swept
-  readonly observations: Swept
-  readonly designs: Swept
-}
 
 export const sweepKeptRows = Effect.fn('design.sweep.rows')(function* keep(input: {
   readonly db: StoreDatabase
@@ -273,7 +261,7 @@ export const readReclaimedRows = (input: {
       Effect.map((found) => {
         const row = found[0]
         if (row === undefined) return null
-        return input.of === 'ballots' ? row.ballotsReclaimed : row.observationsReclaimed
+        return input.of === 'observations' ? row.observationsReclaimed : row.ballotsReclaimed
       }),
       Effect.mapError((cause) => designErrors.STORE({detail: cause.message})),
     )

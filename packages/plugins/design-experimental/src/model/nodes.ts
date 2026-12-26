@@ -1,10 +1,12 @@
 import {z} from 'zod'
 import {PercentSchema, RatioSchema} from '../hints/amount.js'
+import {mintFingerprint} from './fingerprint.js'
 import type {Flow} from '../hints/flow.js'
 import type {Drawn} from '../hints/typeface.js'
 import type {ContainerContext, Declaration} from './declaration.js'
 import type {Axis, Box, Corners, Insets, Padding, Size} from './geometry.js'
 import type {Color, FomPaint} from './paint.js'
+import type {Model} from './ref.js'
 import type {WidthRun} from '../page/intervals.js'
 import type {PageStamp} from '../page/stamps.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
@@ -101,9 +103,46 @@ export type FomNode = Identified & {
   readonly sizing: FomSizing | null
   readonly constraints: FomConstraints | null
   readonly variables: Readonly<Record<string, string>>
+  readonly styles?: Readonly<Record<string, string>>
   readonly variants: Readonly<Record<string, string>>
   readonly children: readonly FomNode[]
 }
+
+type CarriedButNotStatedAboutTheNode = 'key' | 'fingerprint' | 'box' | 'styles' | 'children'
+
+export type StatedFacts = Required<Omit<FomNode, CarriedButNotStatedAboutTheNode>>
+
+const inStatedOrder = (stated: StatedFacts): StatedFacts => ({
+  name: stated.name,
+  kind: stated.kind,
+  clips: stated.clips,
+  radius: stated.radius,
+  text: stated.text,
+  fills: stated.fills,
+  stroke: stated.stroke,
+  effects: stated.effects,
+  opacity: stated.opacity,
+  autoLayout: stated.autoLayout,
+  reflow: stated.reflow,
+  sizing: stated.sizing,
+  constraints: stated.constraints,
+  variables: stated.variables,
+  variants: stated.variants,
+})
+
+export const mintFomIdentity = (stated: StatedFacts): Fingerprint => mintFingerprint(inStatedOrder(stated))
+
+const CLIPPING_IS_A_PROPERTY_OF: readonly FomKind[] = ['frame', 'component', 'instance']
+
+const A_KIND_THAT_HOLDS_NOTHING_IN_CLIPS_NOTHING = false
+
+const A_KIND_THAT_CLIPS_AND_WAS_NOT_STATED = null
+
+export const readClipping = (kind: FomKind, stated: boolean | undefined): boolean | null =>
+  stated ??
+  (CLIPPING_IS_A_PROPERTY_OF.includes(kind)
+    ? A_KIND_THAT_CLIPS_AND_WAS_NOT_STATED
+    : A_KIND_THAT_HOLDS_NOTHING_IN_CLIPS_NOTHING)
 
 export type Mark = {
   readonly kind: 'image' | 'svg' | 'video'
@@ -124,6 +163,29 @@ export type DomNode = Identified & {
   readonly children: readonly DomNode[]
 }
 
+type CarriedButNotStatedAboutTheElement = 'key' | 'fingerprint' | 'box' | 'textBoxes' | 'children'
+
+export type StatedElement = Required<Omit<DomNode, CarriedButNotStatedAboutTheElement>>
+
+const inStatedElementOrder = (stated: StatedElement): StatedElement => ({
+  tag: stated.tag,
+  text: stated.text,
+  rendered: stated.rendered,
+  marks: stated.marks,
+  role: stated.role,
+  label: stated.label,
+})
+
+export const mintDomIdentity = (stated: StatedElement): Fingerprint => mintFingerprint(inStatedElementOrder(stated))
+
+export type Ancestry = ReadonlyMap<string, DomNode>
+
+export const readDomParents = (tree: Tree<DomNode>): Ancestry => {
+  const held = new Map<string, DomNode>()
+  for (const node of Object.values(tree.byKey)) for (const child of node.children) held.set(child.key, node)
+  return held
+}
+
 export type CssomNode = Identified & {
   readonly declarations: readonly Declaration[]
   readonly properties: Readonly<Record<string, string>>
@@ -131,6 +193,17 @@ export type CssomNode = Identified & {
   readonly variables?: Readonly<Record<string, string>>
   readonly face?: Drawn
 }
+
+type ResolvedAtOneWidthNotStatedAboutTheCascade = 'key' | 'fingerprint' | 'properties' | 'variables' | 'face'
+
+export type StatedCascade = Required<Omit<CssomNode, ResolvedAtOneWidthNotStatedAboutTheCascade>>
+
+const inStatedCascadeOrder = (stated: StatedCascade): StatedCascade => ({
+  declarations: stated.declarations,
+  container: stated.container,
+})
+
+export const mintCssomIdentity = (stated: StatedCascade): Fingerprint => mintFingerprint(inStatedCascadeOrder(stated))
 
 export const PropShapeSchema = z.strictObject({
   name: z.string().min(1),
@@ -230,4 +303,16 @@ export type Measured = {
   readonly dom: Tree<DomNode>
   readonly cssom: Tree<CssomNode>
   readonly stamps: readonly PageStamp[]
+}
+
+export type SeenNode = {
+  readonly model: Model
+  readonly key: string
+  readonly parentKey: string | null
+  readonly name: string | null
+  readonly box: Box | null
+  readonly text: string | null
+  readonly fingerprint: string | null
+  readonly appearance: string | null
+  readonly unitKey: string | null
 }

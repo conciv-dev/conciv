@@ -1,8 +1,9 @@
 import {
   authoredAs,
   countsAFittedBase,
-  countsOffABase,
   namesAToken,
+  namesOnlyWhatTheDesignBinds,
+  statesNoRawLength,
   RelationSchema,
   type Absent,
   type Amount,
@@ -11,18 +12,23 @@ import {
   type Token,
 } from './amount.js'
 import {
-  paintProperty,
-  readComponents,
-  readDesignFill,
-  readLab,
-  readPageFill,
-  readSolidBinding,
-  readSolidComponents,
-  scoreColor,
-  scorePaint,
-  statesTransparent,
-} from '../check/color-scorer.js'
-import {readDifference, readDomParents, readWords, type Ancestry} from '../check/text-scorer.js'
+  along,
+  bleedingSides,
+  BORDER_RADIUS,
+  castShadow,
+  childrenWithArea,
+  cornerProperty,
+  GAP_OF_AXIS,
+  NOTHING_CAST,
+  readArrangement,
+  readBleedEdge,
+  readGapSides,
+  readInsets,
+  readPageCorners,
+  readTypeSize,
+  SHADOW_PARTS,
+  type PageShadow,
+} from './declared-and-measured.js'
 import {readBehaviours, readDesignRole, readPageRole, type Control} from './control.js'
 import {
   namedVariable,
@@ -43,15 +49,36 @@ import {
   type PadSide,
   type PadSideWord,
 } from './flow.js'
-import {readStatedGrowth, saysGrowth, statesAGrowthWord, type Growth} from './growth.js'
+import {readStatedGrowth, sayGrowth, saysGrowth, statesAGrowthWord, type Growth} from './growth.js'
 import type {Hint} from './hint.js'
 import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
 import {UNSTATED_SPREAD, type Effect, type Unstated} from './effect.js'
 import type {Media} from './media.js'
 import type {CornerRadius, Radius} from './radius.js'
-import type {Fixed, FixedSize, SizeAxis} from './size.js'
-import type {Stroke, StrokeSide} from './stroke.js'
-import type {Text} from './text.js'
+import {
+  FIXED_AXES,
+  fixesTheAxis,
+  readPaddingProperties,
+  readPaddingThatReaches,
+  sayASquare,
+  sayNoNameForIt,
+  sayOneAxisOnly,
+  sayReach,
+  statesASquare,
+  statesTheAmount,
+  type Reach,
+  type SizeAxis,
+  type Square,
+} from './reach.js'
+import {
+  drawsItsEdgeAsAVector,
+  readVectorStroke,
+  STROKE_PAINT,
+  STROKE_WIDTH,
+  type Stroke,
+  type StrokeSide,
+} from './stroke.js'
+import {readDifference, type Text} from './text.js'
 import type {Paint, Type, Typeface} from './type.js'
 import {
   FONT_FAMILY,
@@ -63,6 +90,7 @@ import {
   statedFaceIsAbsent,
 } from './typeface.js'
 import {
+  FONT_SIZE,
   FONT_WEIGHT,
   LETTER_SPACING,
   LINE_HEIGHT,
@@ -71,12 +99,13 @@ import {
   readTypeLength,
 } from '../model/typography.js'
 import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
-import type {FomPaint, Surface} from '../model/paint.js'
+import {readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from '../model/fill.js'
+import {paintProperty, readComponents, readLab, type FomPaint, type Surface} from '../model/paint.js'
+import {scorePaint} from '../pairing/paint-agreement.js'
+import {readWords} from '../model/rendered-text.js'
 import {
   CORNERS,
-  readCornersBy,
   INSET_SIDES,
-  statesACorner,
   type Axis,
   type Box,
   type Corner,
@@ -89,17 +118,19 @@ import type {Read} from '../model/stated.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
 import {
   castPlaces,
+  readDomParents,
   UNSTATED,
+  type Ancestry,
   type AutoLayout,
   type CssomNode,
   type DomNode,
   type FomEffect,
-  type FomKind,
   type FomNode,
   type FomReflow,
   type FomShadow,
   type FomStroke,
 } from '../model/nodes.js'
+import {namedByTheDesign} from '../model/naming.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {hasArea} from '../pairing/placement.js'
@@ -110,7 +141,7 @@ import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
 import type {Unit} from '../resolve/unit-fit.js'
 import type {Resolver} from '../services/resolver.js'
 import type {Region} from '../tools/schemas.js'
-import {readLengthPx} from '../vocabulary/css-harvest.js'
+import {readLengthPx} from '../model/length.js'
 
 const NO_LENGTH = 0
 
@@ -173,8 +204,6 @@ export type HintReading = {
   readonly region: Region
 }
 
-export type Span = {readonly start: number; readonly size: number}
-
 type Amounted = {readonly amount: Spaced} | {readonly escape: Escape}
 
 const ABSENT: Absent = 'none'
@@ -184,9 +213,6 @@ const drawn = (amount: Spaced): amount is Amount => amount !== ABSENT && !counts
 type Placed = {readonly node: FomNode; readonly dom: DomNode}
 
 type Framed = {readonly node: FomNode; readonly ref: Ref}
-
-export const along = (box: Box, axis: Axis): Span =>
-  axis === 'row' ? {start: box.x, size: box.w} : {start: box.y, size: box.h}
 
 const hugs = (boxes: readonly Box[]): Box | null => {
   const [first, ...rest] = boxes
@@ -198,32 +224,12 @@ const hugs = (boxes: readonly Box[]): Box | null => {
   }, first)
 }
 
-export const readInsets = (outer: Box, inner: Box): Insets => ({
-  top: inner.y - outer.y,
-  right: outer.x + outer.w - (inner.x + inner.w),
-  bottom: outer.y + outer.h - (inner.y + inner.h),
-  left: inner.x - outer.x,
-})
-
-export const bleedingSides = (insets: Insets): readonly InsetSide[] =>
-  INSET_SIDES.filter((side) => insets[side] < -lengthPx)
-
 type ImagePaint = Extract<FomPaint, {readonly layer: 'image'}>
 
 const readImagePaint = (node: FomNode): ImagePaint | null =>
   node.fills.reduce<ImagePaint | null>((held, fill) => held ?? (fill.layer === 'image' ? fill : null), null)
 
 const statesMedia = (node: FomNode): boolean => node.kind === 'image' || readImagePaint(node) !== null
-
-const readSmallestGap = (sides: readonly Span[]): number | null => {
-  const ordered = sides.toSorted((left, right) => left.start - right.start)
-  const gaps = ordered.flatMap((side, at) => {
-    const previous = ordered[at - 1]
-    return previous === undefined ? [] : [side.start - (previous.start + previous.size)]
-  })
-  const apart = gaps.filter((gap) => gap >= -lengthPx)
-  return apart.length === 0 ? null : Math.min(...apart)
-}
 
 const escapes = (input: {
   readonly target: Ref
@@ -255,6 +261,31 @@ const saidInstead = (amount: Spaced): string => {
   return `${amount.fitted}, a count off the base the design's own spacings fit`
 }
 
+const refusingALength = (input: {
+  readonly named: Token | null
+  readonly value: DesignValue
+  readonly target: Ref
+  readonly design: Ref
+}): Amounted | null => {
+  const {named} = input
+  if (named === null) return null
+  if (namesOnlyWhatTheDesignBinds(named) || statesNoRawLength(named)) return {amount: named}
+  return {
+    escape: escapes({
+      target: input.target,
+      design: input.design,
+      property: input.value.property,
+      why: `this project names ${authoredAs(named)} for ${input.value.property}, which spells a length rather than naming one, so it hands over the number the design states instead of a name the project has for it`,
+    }),
+  }
+}
+
+const namedToken = (resolved: Extract<Resolved, {tier: 'token'}>): Token | null => {
+  if (!written(resolved.authored)) return null
+  const binds = resolved.binds
+  return {token: resolved.token, as: resolved.authored, ...(binds === undefined ? {} : {binds})}
+}
+
 const readAmounted = (input: {
   readonly resolved: Resolved
   readonly value: DesignValue
@@ -262,15 +293,18 @@ const readAmounted = (input: {
   readonly design: Ref
 }): Amounted | null => {
   const {resolved, value} = input
-  if (resolved.tier === 'token')
-    return written(resolved.authored) ? {amount: {token: resolved.token, as: resolved.authored}} : null
-  if (resolved.tier === 'utility') return written(resolved.className) ? {amount: {utility: resolved.className}} : null
+  const names = (named: Token | null): Amounted | null =>
+    refusingALength({named, value, target: input.target, design: input.design})
+  if (resolved.tier === 'bound') return {amount: {binds: resolved.binds}}
+  if (resolved.tier === 'token') return names(namedToken(resolved))
+  if (resolved.tier === 'utility') return names(written(resolved.className) ? {utility: resolved.className} : null)
   if (resolved.tier === 'unit') {
     const {name} = resolved.declaration
     if (resolved.multiple === NOTHING) return null
-    return {amount: {token: name, as: authoredCount({name, multiple: resolved.multiple})}}
+    return names({token: name, as: authoredCount({name, multiple: resolved.multiple})})
   }
-  if (resolved.tier === 'fitted') return {amount: countsOffABase({counts: resolved.counts, base: resolved.fittedBase})}
+  if (resolved.tier === 'fitted')
+    return {amount: {fitted: authoredCount({name: PROPOSED_UNIT, multiple: resolved.counts})}}
   if (resolved.tier === 'escape') {
     if (!('px' in value) || value.px === NO_LENGTH) return null
     return {
@@ -290,6 +324,27 @@ const readAmounted = (input: {
   return relation.success ? {amount: relation.data} : null
 }
 
+const askTheProject = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly style: CssomNode | null
+  readonly value: DesignValue
+  readonly node?: FomNode
+}): Amounted | null =>
+  readAmounted({
+    resolved: input.reading.resolver.resolve({
+      value: input.value,
+      dialect: input.reading.dialect,
+      unit: input.reading.unit,
+      element: input.style,
+      named: input.node === undefined ? null : namedByTheDesign(input.node, input.value.property),
+    }),
+    value: input.value,
+    target: input.target,
+    design: input.design,
+  })
+
 const countsFromTheUnit = (hint: Hint): boolean => {
   if (hint.kind === 'gap') return countsAFittedBase(hint.amount)
   if (hint.kind === 'pad')
@@ -307,7 +362,7 @@ const declareUnit = (input: {readonly unit: Unit; readonly target: Ref; readonly
     target: input.target,
     design: input.design,
     property: PROPOSED_UNIT,
-    why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of ${unit.base}px${left}; that base is fitted from the design's own numbers and is no token either side names, so every pad and gap below states its count of that base, which a reader multiplies by ${unit.base}px to reach the length the design states, and declaring ${PROPOSED_UNIT}: ${unit.base}px once at the root is what would turn those counts into a name the project has`,
+    why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of one base its own spacings fit${left}; that base is fitted from the design's own numbers and is no token either side names, so every pad and gap below states its count of it as a multiple of ${PROPOSED_UNIT}, which nothing declares yet, and declaring ${PROPOSED_UNIT} once at the root, at the base the design's own spacings fit, is what turns those multiples into a name the project has`,
   })
 }
 
@@ -320,39 +375,6 @@ const readFlow = (input: {readonly target: Ref; readonly design: Ref; readonly l
   align: input.layout.align,
   justify: input.layout.justify,
 })
-
-const SCROLLS: readonly string[] = ['scroll', 'auto']
-
-const WHITESPACE = /\s+/u
-
-const scrollsSideways = (style: CssomNode | null): boolean => {
-  const held = style?.properties
-  if (held === undefined) return false
-  const [sideways] = (held['overflow-x'] ?? held['overflow'] ?? '').trim().split(WHITESPACE)
-  return sideways !== undefined && SCROLLS.includes(sideways)
-}
-
-const readLines = (boxes: readonly Box[]): number => {
-  const tops = boxes.map((box) => box.y).toSorted((left, right) => left - right)
-  return tops.reduce((held, top, at) => {
-    const above = tops[at - 1]
-    return above === undefined || top - above > lengthPx ? held + ONCE : held
-  }, NOTHING)
-}
-
-const childrenWithArea = (dom: DomNode): readonly DomNode[] => dom.children.filter(hasArea)
-
-export const readArrangement = (input: {
-  readonly dom: DomNode
-  readonly style: CssomNode | null
-}): Arrangement | null => {
-  if (scrollsSideways(input.style)) return 'scroll'
-  const boxes = childrenWithArea(input.dom).map((child) => child.box)
-  if (boxes.length < EDGES) return null
-  const lines = readLines(boxes)
-  if (lines === boxes.length) return 'column'
-  return lines === ONCE ? 'row' : 'wrap'
-}
 
 const fitsEveryChild = (input: {readonly dom: DomNode; readonly minChildWidth: number | null}): boolean => {
   const min = input.minChildWidth
@@ -409,66 +431,6 @@ const readReflow = (input: {
   return [hint]
 }
 
-const GAP_OF_AXIS: Readonly<Record<Axis, string>> = {row: 'column-gap', column: 'row-gap'}
-
-const BOTH_AXES: readonly Axis[] = ['row', 'column']
-
-const axesTheLayoutSpans = (layout: AutoLayout): readonly Axis[] => (layout.wrap ? BOTH_AXES : [layout.axis])
-
-export const readDeclaredGap = (input: {readonly style: CssomNode | null; readonly axis: Axis}): number | null => {
-  const value = input.style?.properties[GAP_OF_AXIS[input.axis]]
-  return value === undefined ? null : readLengthPx(value)
-}
-
-export const laidOutGap = (node: {readonly children: readonly {readonly box: Box}[]}, axis: Axis): number | null =>
-  readSmallestGap(node.children.map((child) => along(child.box, axis)))
-
-const distributesItsChildren = (layout: AutoLayout): boolean =>
-  layout.justify === 'between' || layout.justify === 'around'
-
-export type GapSides = {readonly design: number; readonly page: number; readonly axis: Axis}
-
-const apartBy = (sides: GapSides): number => Math.abs(sides.design - sides.page)
-
-const gapSidesOn = (input: {
-  readonly node: FomNode
-  readonly dom: DomNode
-  readonly style: CssomNode | null
-  readonly layout: AutoLayout
-  readonly axis: Axis
-}): GapSides | null => {
-  const {axis} = input
-  const stated = axis === input.layout.axis ? input.layout.gap : null
-  const declared = stated === null ? null : readDeclaredGap({style: input.style, axis})
-  if (stated !== null && declared !== null) return {design: stated, page: declared, axis}
-  const laid = laidOutGap(input.dom, axis)
-  if (laid === null) return null
-  const keeps = stated !== null && !distributesItsChildren(input.layout)
-  const design = keeps ? stated : laidOutGap(input.node, axis)
-  return design === null ? null : {design, page: laid, axis}
-}
-
-export const readGapSides = (input: {
-  readonly node: FomNode
-  readonly dom: DomNode
-  readonly style: CssomNode | null
-  readonly axis: Axis
-}): GapSides | null => {
-  const layout = input.node.autoLayout
-  if (layout === null) {
-    const laid = laidOutGap(input.dom, input.axis)
-    const design = laidOutGap(input.node, input.axis)
-    return laid === null || design === null ? null : {design, page: laid, axis: input.axis}
-  }
-  const read = axesTheLayoutSpans(layout).flatMap((axis): readonly GapSides[] => {
-    const sides = gapSidesOn({...input, layout, axis})
-    return sides === null ? [] : [sides]
-  })
-  const [first, ...rest] = read
-  if (first === undefined) return null
-  return rest.reduce((held, sides) => (apartBy(sides) > apartBy(held) ? sides : held), first)
-}
-
 const readGap = (input: {
   readonly reading: HintReading
   readonly target: Ref
@@ -490,16 +452,13 @@ const readGap = (input: {
   }
   if (sides.design === NO_LENGTH) return statesAGap(ABSENT)
   const value = {property: GAP_OF_AXIS[sides.axis], px: sides.design}
-  const amounted = readAmounted({
-    resolved: input.reading.resolver.resolve({
-      value,
-      dialect: input.reading.dialect,
-      unit: input.reading.unit,
-      element: input.style,
-    }),
-    value,
+  const amounted = askTheProject({
+    reading: input.reading,
     target: input.target,
     design: input.design,
+    style: input.style,
+    value,
+    node: input.node,
   })
   if (amounted === null) return []
   const sharesItsParentsGap = input.parentGap !== null && Math.abs(input.parentGap - sides.design) <= lengthPx
@@ -602,6 +561,7 @@ const readPad = (input: {
   readonly reading: HintReading
   readonly target: Ref
   readonly design: Ref
+  readonly node: FomNode
   readonly dom: DomNode
   readonly style: CssomNode | null
   readonly layout: AutoLayout
@@ -618,6 +578,7 @@ const readPad = (input: {
         dialect: input.reading.dialect,
         unit: input.reading.unit,
         element: input.style,
+        named: namedByTheDesign(input.node, property),
       }),
       value: {property, px},
       target: input.target,
@@ -630,8 +591,18 @@ const readPad = (input: {
     if (observed === null) return {says: SIDE_UNREAD, escape: null}
     if (Math.abs(observed.px - want) <= lengthFloor(observed.read)) return {says: SIDE_AGREED, escape: null}
     if (want === NO_LENGTH) return {says: ABSENT, escape: null}
-    const amounted = resolve(`padding-${side}`, want)
-    if (amounted === null) return {says: SIDE_UNNAMED, escape: null}
+    const property = `padding-${side}`
+    const amounted = resolve(property, want)
+    if (amounted === null)
+      return {
+        says: SIDE_UNNAMED,
+        escape: escapes({
+          target: input.target,
+          design: input.design,
+          property,
+          why: `the design states ${property} at this node and the project answered it with no name at all, so the side is reported unnamed and nothing here names what the design states on it`,
+        }),
+      }
     return 'escape' in amounted ? {says: SIDE_UNNAMED, escape: amounted.escape} : {says: amounted.amount, escape: null}
   }
   const sides = {top: readSide('top'), right: readSide('right'), bottom: readSide('bottom'), left: readSide('left')}
@@ -723,13 +694,6 @@ const readAlign = (input: {
   return [align]
 }
 
-export const FONT_SIZE = 'font-size'
-
-const readTypeSize = (style: CssomNode | null): number | null => {
-  const value = style?.properties[FONT_SIZE]
-  return value === undefined ? null : readLengthPx(value)
-}
-
 const readTypefaceDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): Typeface | null => {
   const states = readStatedTypeface(input.node.text?.typography.family)
   if (states === null) return null
@@ -780,20 +744,18 @@ const readTypeAmount = (input: {
   readonly target: Ref
   readonly design: Ref
   readonly style: CssomNode | null
+  readonly node: FomNode
   readonly length: TypeLength
 }): TypeAmount => {
   const {property, stated} = input.length
   const value: DesignValue = {property, px: stated}
-  const amounted = readAmounted({
-    resolved: input.reading.resolver.resolve({
-      value,
-      dialect: input.reading.dialect,
-      unit: input.reading.unit,
-      element: input.style,
-    }),
-    value,
+  const amounted = askTheProject({
+    reading: input.reading,
     target: input.target,
     design: input.design,
+    style: input.style,
+    value,
+    node: input.node,
   })
   const unnamed: TypeAmount = {property, token: null, escape: null}
   if (amounted === null) return unnamed
@@ -830,7 +792,14 @@ const readType = (input: {
     weight: readWeightDeparture({node: input.node, style: input.style}),
   }
   const amounts = departingLengths({node: input.node, style: input.style}).map((length) =>
-    readTypeAmount({reading: input.reading, target: input.target, design: input.design, style: input.style, length}),
+    readTypeAmount({
+      reading: input.reading,
+      target: input.target,
+      design: input.design,
+      style: input.style,
+      node: input.node,
+      length,
+    }),
   )
   const tokenAt = (property: string): Type['token'] => amounts.find((one) => one.property === property)?.token ?? null
   const departures = amounts.flatMap((one): readonly Escape[] => (one.escape === null ? [] : [one.escape]))
@@ -848,42 +817,6 @@ const readType = (input: {
     trim: null,
   }
   return statesType(type) ? [...departures, type] : departures
-}
-
-export const BORDER_RADIUS = 'border-radius'
-
-export const cornerProperty = (corner: Corner): string => `border-${corner}-radius`
-
-const ELLIPTICAL = '/'
-
-const readShorthandCorners = (value: string): Corners | null => {
-  if (value.includes(ELLIPTICAL)) return null
-  const parts = value.trim().split(WHITESPACE)
-  const lengths = parts.flatMap((part) => {
-    const px = readLengthPx(part)
-    return px === null ? [] : [px]
-  })
-  if (lengths.length !== parts.length) return null
-  const [first, second, third, fourth] = lengths
-  if (first === undefined) return null
-  return {
-    'top-left': first,
-    'top-right': second ?? first,
-    'bottom-right': third ?? first,
-    'bottom-left': fourth ?? second ?? first,
-  }
-}
-
-export const readPageCorners = (style: CssomNode | null): Corners | null => {
-  if (style === null) return null
-  const shorthand = style.properties[BORDER_RADIUS]
-  const every = shorthand === undefined ? null : readShorthandCorners(shorthand)
-  const read = readCornersBy((corner) => {
-    const own = style.properties[cornerProperty(corner)]
-    const px = own === undefined ? null : readLengthPx(own)
-    return px ?? every?.[corner] ?? null
-  })
-  return statesACorner(read) ? read : null
 }
 
 type StatedCorner = {readonly corner: Corner; readonly px: number}
@@ -921,6 +854,7 @@ const readRounded = (input: {
         dialect: input.reading.dialect,
         unit: input.reading.unit,
         element: input.style,
+        named: namedByTheDesign(input.node, property),
       }),
       value: {property, px},
       target: input.target,
@@ -966,26 +900,80 @@ const WIDTH: SizeAxis = 'width'
 
 const HEIGHT: SizeAxis = 'height'
 
-type FixedAxis = {readonly axis: SizeAxis; readonly growth: 'h' | 'v'; readonly dim: 'w' | 'h'}
+type Named =
+  | {readonly names: 'amount'; readonly amount: Token}
+  | {readonly names: 'escape'; readonly escape: Escape}
+  | {readonly names: 'nothing'; readonly said: string}
 
-export const FIXED_AXES: readonly FixedAxis[] = [
-  {axis: WIDTH, growth: 'h', dim: 'w'},
-  {axis: HEIGHT, growth: 'v', dim: 'h'},
-]
-
-const STATES_A_SIZE: readonly FomKind[] = ['frame', 'instance', 'component']
-
-export const fixesTheAxis = (input: {
-  readonly node: FomNode
-  readonly parent: FomNode | null
-  readonly axis: FixedAxis
-}): boolean => {
-  const {node, parent, axis} = input
-  if (!STATES_A_SIZE.includes(node.kind) || node.sizing?.[axis.growth] !== 'fixed') return false
-  return parent === null || node.box[axis.dim] <= parent.box[axis.dim] + lengthPx
+const readProjectName = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly style: CssomNode | null
+  readonly property: string
+  readonly px: number
+}): Named => {
+  const value = {property: input.property, px: input.px}
+  const amounted = askTheProject({
+    reading: input.reading,
+    target: input.target,
+    design: input.design,
+    style: input.style,
+    value,
+  })
+  if (amounted === null)
+    return {names: 'nothing', said: `this project states no ${input.property} it could be named by at all`}
+  if ('escape' in amounted) return {names: 'escape', escape: amounted.escape}
+  const {amount} = amounted
+  if (!namesAToken(amount))
+    return {names: 'nothing', said: `this project answers ${input.property} with ${saidInstead(amount)}`}
+  return {names: 'amount', amount}
 }
 
-const readFixedSize = (input: {
+const readSquare = (input: {
+  readonly reading: HintReading
+  readonly target: Ref
+  readonly design: Ref
+  readonly node: FomNode
+  readonly style: CssomNode | null
+}): readonly Hint[] => {
+  const ask = (property: string): Named =>
+    readProjectName({
+      reading: input.reading,
+      target: input.target,
+      design: input.design,
+      style: input.style,
+      property,
+      px: input.node.box.w,
+    })
+  const across = ask(WIDTH)
+  const alongIt = ask(HEIGHT)
+  const unnamed = (why: string): readonly Hint[] => [
+    escapes({target: input.target, design: input.design, property: WIDTH, why}),
+  ]
+  if (across.names === 'escape') return [across.escape]
+  if (alongIt.names === 'escape') return [alongIt.escape]
+  const named = [across, alongIt].flatMap((side) => (side.names === 'amount' ? [side.amount] : []))
+  const [sizesAcross, sizesAlong] = named
+  if (sizesAcross === undefined || sizesAlong === undefined) {
+    const [unnameable] = [across, alongIt].flatMap((side) => (side.names === 'nothing' ? [side.said] : []))
+    return unnamed(
+      `the design draws a square that holds no text, which is the one shape nothing inside it sizes, and ${unnameable ?? 'this project states no name for it'}`,
+    )
+  }
+  if (authoredAs(sizesAcross) !== authoredAs(sizesAlong))
+    return unnamed(sayOneAxisOnly({across: authoredAs(sizesAcross), along: authoredAs(sizesAlong)}))
+  const square: Square = {
+    kind: 'square',
+    target: input.target,
+    design: input.design,
+    step: sizesAcross,
+    why: sayASquare(sizesAcross),
+  }
+  return [square]
+}
+
+const readFixed = (input: {
   readonly reading: HintReading
   readonly target: Ref
   readonly design: Ref
@@ -994,48 +982,69 @@ const readFixedSize = (input: {
   readonly dom: DomNode
   readonly style: CssomNode | null
 }): readonly Hint[] => {
-  const sizedBy = (px: number, axis: SizeAxis): Token | Escape | null => {
-    const amounted = readAmounted({
-      resolved: input.reading.resolver.resolve({
-        value: {property: axis, px},
-        dialect: input.reading.dialect,
-        unit: input.reading.unit,
-        element: input.style,
-      }),
-      value: {property: axis, px},
+  const fixed = FIXED_AXES.filter((one) => fixesTheAxis({node: input.node, parent: input.parent, axis: one}))
+  const departing = fixed.filter((one) => Math.abs(input.dom.box[one.dim] - input.node.box[one.dim]) > lengthPx)
+  if (departing.length === NOTHING) return []
+  if (fixed.length === FIXED_AXES.length && statesASquare(input.node))
+    return readSquare({
+      reading: input.reading,
       target: input.target,
       design: input.design,
+      node: input.node,
+      style: input.style,
     })
-    if (amounted === null) return null
-    if ('escape' in amounted) return amounted.escape
-    if (!namesAToken(amounted.amount))
-      return escapes({
+  return departing.flatMap((one): readonly Hint[] => {
+    const {axis} = one
+    const padding = readPaddingThatReaches({node: input.node, axis})
+    const properties = readPaddingProperties(axis)
+    if (!statesTheAmount(padding))
+      return [
+        {
+          kind: 'reach',
+          target: input.target,
+          design: input.design,
+          axis,
+          pads: padding,
+          why: sayReach({axis, pads: padding}),
+        } satisfies Reach,
+      ]
+    const asked = properties.map((property) => ({
+      property,
+      named: readProjectName({
+        reading: input.reading,
         target: input.target,
         design: input.design,
-        property: axis,
-        why: `the project answers ${axis} with ${saidInstead(amounted.amount)}, and a fixed ${axis} names a step`,
-      })
-    return amounted.amount
-  }
-  const asked = FIXED_AXES.flatMap((one) => {
-    if (!fixesTheAxis({node: input.node, parent: input.parent, axis: one})) return []
-    const px = input.node.box[one.dim]
-    if (Math.abs(input.dom.box[one.dim] - px) <= lengthPx) return []
-    return [{axis: one.axis, said: sizedBy(px, one.axis)}]
+        style: input.style,
+        property,
+        px: padding.px,
+      }),
+    }))
+    const [named] = asked.flatMap((ask) => (ask.named.names === 'amount' ? [ask.named.amount] : []))
+    const [first] = asked
+    if (named === undefined || first === undefined) {
+      if (first === undefined) return []
+      if (first.named.names === 'escape') return [first.named.escape]
+      return [
+        escapes({
+          target: input.target,
+          design: input.design,
+          property: first.property,
+          why: sayNoNameForIt({axis, said: first.named.names === 'nothing' ? first.named.said : ''}),
+        }),
+      ]
+    }
+    const pads = {names: 'stated', amount: named} as const
+    return [
+      {
+        kind: 'reach',
+        target: input.target,
+        design: input.design,
+        axis,
+        pads,
+        why: sayReach({axis, pads}),
+      } satisfies Reach,
+    ]
   })
-  const refused = asked.flatMap(({said}) => (said !== null && 'kind' in said ? [said] : []))
-  const fixed = asked.flatMap(({axis, said}): readonly Fixed[] =>
-    said !== null && !('kind' in said) ? [{axis, size: said}] : [],
-  )
-  const [stand] = fixed
-  if (stand === undefined) return refused
-  const size: FixedSize = {
-    kind: 'size',
-    target: input.target,
-    design: input.design,
-    fixed: [stand, ...fixed.slice(ONCE)],
-  }
-  return [...refused, size]
 }
 
 const readGrowth = (input: {
@@ -1069,7 +1078,7 @@ const readGrowth = (input: {
       states,
       builds: built.growth,
       authored: built.authored,
-      why: `the design states a ${one.axis} that ${saysGrowth[states]} and the page states a ${one.axis} that ${saysGrowth[built.growth]}, so the two arrive at that ${one.axis} differently and a length compared at one width would not say so`,
+      why: sayGrowth({axis: one.axis, states, builds: built.growth}),
     }
     return [growth]
   })
@@ -1157,6 +1166,7 @@ const readPaint = (input: {
     dialect: input.reading.dialect,
     unit: input.reading.unit,
     element: input.style,
+    named: namedByTheDesign(input.node, property),
   })
   if (resolved.tier === 'escape')
     return [
@@ -1172,11 +1182,17 @@ const readPaint = (input: {
       }),
     ]
   if (resolved.tier !== 'token') return []
+  const binds = resolved.binds
   const paint: Paint = {
     kind: 'paint',
     target: input.target,
     design: input.design,
-    stack: [{layer: 'solid', color: {token: resolved.token, as: resolved.authored}}],
+    stack: [
+      {
+        layer: 'solid',
+        color: {token: resolved.token, as: resolved.authored, ...(binds === undefined ? {} : {binds})},
+      },
+    ],
   }
   return [paint]
 }
@@ -1208,8 +1224,20 @@ const sideWidth = (style: CssomNode, side: InsetSide): number | null => {
 const sideColour = (style: CssomNode, side: InsetSide): string | null =>
   style.properties[`border-${side}-color`] ?? null
 
-const readPageStroke = (style: CssomNode | null): PageStroke | null => {
+const vectorStroke = (style: CssomNode): PageStroke | null => {
+  const vector = readVectorStroke(style.properties)
+  if (vector === null) return null
+  const {width, colour} = vector
+  return {
+    widths: {top: width, right: width, bottom: width, left: width},
+    colours: {top: colour, right: colour, bottom: colour, left: colour},
+  }
+}
+
+const readPageStroke = (input: {readonly style: CssomNode | null; readonly tag: string}): PageStroke | null => {
+  const {style} = input
   if (style === null) return null
+  if (drawsItsEdgeAsAVector(input.tag)) return vectorStroke(style)
   const top = sideWidth(style, 'top')
   const right = sideWidth(style, 'right')
   const bottom = sideWidth(style, 'bottom')
@@ -1224,13 +1252,24 @@ const readPageStroke = (style: CssomNode | null): PageStroke | null => {
   return {widths: {top, right, bottom, left}, colours}
 }
 
-const strokeUnread = (input: {readonly target: Ref; readonly design: Ref; readonly stroke: FomStroke}): Escape =>
+type AskedEdge = {readonly width: string; readonly colour: string}
+
+const BORDERED_EDGE: AskedEdge = {width: BORDER_WIDTH, colour: BORDER_COLOR}
+
+const VECTOR_EDGE: AskedEdge = {width: STROKE_WIDTH, colour: STROKE_PAINT}
+
+const strokeUnread = (input: {
+  readonly target: Ref
+  readonly design: Ref
+  readonly stroke: FomStroke
+  readonly edge: AskedEdge
+}): Escape =>
   escapes({
     target: input.target,
     design: input.design,
-    property: BORDER_WIDTH,
+    property: input.edge.width,
     states: namedVariable(readSolidBinding(input.stroke.paints)),
-    why: `the design states a stroke and the page was not read for ${BORDER_WIDTH} or ${BORDER_COLOR}, so neither a departure nor an agreement is established here`,
+    why: `the design states a stroke and the page was not read for ${input.edge.width} or ${input.edge.colour}, so neither a departure nor an agreement is established here`,
   })
 
 const paintedEdge = (page: PageStroke): string | null =>
@@ -1242,11 +1281,12 @@ const paintedEdge = (page: PageStroke): string | null =>
 const colourDeparts = (input: {readonly stroke: FomStroke; readonly page: PageStroke}): boolean => {
   const colour = readSolidComponents(input.stroke.paints)
   if (colour === null) return false
+  const variable = readSolidBinding(input.stroke.paints)
   const edges = INSET_SIDES.flatMap((side) => {
     const painted = input.page.colours[side]
     return input.page.widths[side] > NO_LENGTH && painted !== null ? [painted] : []
   })
-  return edges.some((painted) => scoreColor({design: colour, page: painted, surface: EDGE}) === 'differs')
+  return edges.some((painted) => scorePaint({design: colour, page: painted, surface: EDGE, variable}) === 'differs')
 }
 
 type Ask = {
@@ -1254,6 +1294,7 @@ type Ask = {
   readonly target: Ref
   readonly design: Ref
   readonly style: CssomNode | null
+  readonly node?: FomNode
 }
 
 const asked = (ask: Ask, value: DesignValue): Amounted | null =>
@@ -1263,6 +1304,7 @@ const asked = (ask: Ask, value: DesignValue): Amounted | null =>
       dialect: ask.reading.dialect,
       unit: ask.reading.unit,
       element: ask.style,
+      named: ask.node === undefined ? null : namedByTheDesign(ask.node, value.property),
     }),
     value,
     target: ask.target,
@@ -1300,19 +1342,27 @@ const readStroke = (input: {
   readonly target: Ref
   readonly design: Ref
   readonly node: FomNode
+  readonly dom: DomNode
   readonly style: CssomNode | null
 }): readonly Hint[] => {
   const {stroke} = input.node
   if (stroke === null) return []
-  const unread = () => [strokeUnread({target: input.target, design: input.design, stroke})]
-  const page = readPageStroke(input.style)
+  const edge = drawsItsEdgeAsAVector(input.dom.tag) ? VECTOR_EDGE : BORDERED_EDGE
+  const unread = () => [strokeUnread({target: input.target, design: input.design, stroke, edge})]
+  const page = readPageStroke({style: input.style, tag: input.dom.tag})
   if (page === null) return unread()
   const weights = INSET_SIDES.some((side) => Math.abs(statedWeight(stroke, side) - page.widths[side]) > AUTHORED_PX)
   if (!weights && !colourDeparts({stroke, page})) return []
   const colour = readSolidComponents(stroke.paints)
   if (colour === null) return unread()
   const strokeVariable = readSolidBinding(stroke.paints)
-  const ask: Ask = {reading: input.reading, target: input.target, design: input.design, style: input.style}
+  const ask: Ask = {
+    reading: input.reading,
+    target: input.target,
+    design: input.design,
+    style: input.style,
+    node: input.node,
+  }
   const weight = asked(ask, {property: BORDER_WIDTH, px: stroke.weight})
   const named = asked(ask, {
     property: BORDER_COLOR,
@@ -1338,46 +1388,12 @@ const readStroke = (input: {
   return [hint]
 }
 
-const SHADOW_LENGTHS = /(-?\d+(?:\.\d+)?)px/gu
-
-const SHADOW_COLOUR = /(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([^)]*\)|#[0-9a-fA-F]{3,8}/u
-
 const NO_SHADOW = 'none'
-
-const SHADOW_PARTS = 3
 
 const readShadows = (effects: readonly FomEffect[]): readonly FomShadow[] =>
   effects.flatMap((effect) => ('blur' in effect ? [effect] : []))
 
-export type PageShadow = {readonly lengths: readonly number[]; readonly colour: string | null; readonly inset: boolean}
-
-const NOTHING_CAST: PageShadow = {lengths: [], colour: null, inset: false}
-
-const SHADOW_LAYERS = /(?:[^(,]|\([^)]*\))+/gu
-
-const PAINTED_INSIDE = /(?:^|\s)inset(?:\s|$)/u
-
 const INNER_SHADOW: FomShadow['layer'] = 'inner-shadow'
-
-const paintsAnything = (layer: string): boolean => {
-  const colour = SHADOW_COLOUR.exec(layer)?.[0]
-  if (colour === undefined) return true
-  return readLab(colour) !== null || !statesTransparent(colour)
-}
-
-export const castShadow = (value: string): PageShadow | null => {
-  const layers = value.match(SHADOW_LAYERS)
-  if (layers === null) return null
-  const painted = layers.find(paintsAnything)
-  if (painted === undefined) return NOTHING_CAST
-  const lengths = [...painted.matchAll(SHADOW_LENGTHS)].map((found) => Number(found[1]))
-  if (lengths.length < SHADOW_PARTS) return null
-  return {
-    lengths,
-    colour: SHADOW_COLOUR.exec(painted)?.[0] ?? null,
-    inset: PAINTED_INSIDE.test(painted),
-  }
-}
 
 const readPageShadow = (input: {readonly style: CssomNode | null; readonly layer: string}): PageShadow | string => {
   const stated = input.style?.properties[BOX_SHADOW]
@@ -1398,7 +1414,14 @@ const shadowDeparts = (input: {readonly shadow: FomShadow; readonly page: PageSh
   if (stated.some((px, at) => px !== UNSTATED && Math.abs(px - (lengths[at] ?? NO_LENGTH)) > AUTHORED_PX)) return true
   const {colour} = input.page
   if (colour === null || readLab(colour) === null) return false
-  return scoreColor({design: readComponents(input.shadow.color), page: colour, surface: EDGE}) === 'differs'
+  return (
+    scorePaint({
+      design: readComponents(input.shadow.color),
+      page: colour,
+      surface: EDGE,
+      variable: input.shadow.color.token,
+    }) === 'differs'
+  )
 }
 
 type ShadowAmounts = {
@@ -1466,7 +1489,13 @@ const readEffect = (input: {
   const page = readPageShadow({style: input.style, layer: shadow.layer})
   if (typeof page === 'string') return [escapes({...unsaid, why: page})]
   if (!shadowDeparts({shadow, page})) return []
-  const ask: Ask = {reading: input.reading, target: input.target, design: input.design, style: input.style}
+  const ask: Ask = {
+    reading: input.reading,
+    target: input.target,
+    design: input.design,
+    style: input.style,
+    node: input.node,
+  }
   const named = readShadowAmounts({ask, shadow, page})
   if (named === null)
     return [escapes({...unsaid, why: whyNoShadowAmount({reading: input.reading, shadow, style: input.style})})]
@@ -1482,65 +1511,29 @@ const readEffect = (input: {
 const readRatio = (box: Box): Ratio | null =>
   box.w > NO_LENGTH && box.h > NO_LENGTH ? `${String(box.w)} / ${String(box.h)}` : null
 
-const namedSize = (amounted: Amounted | null): Media['size'] => {
-  const {amount} = amounted === null || 'escape' in amounted ? {amount: null} : amounted
-  if (amount === null || typeof amount === 'string' || countsAFittedBase(amount)) return null
-  return amount
-}
-
-const refusedLength = (amounted: Amounted | null): readonly Escape[] =>
-  amounted !== null && 'escape' in amounted ? [amounted.escape] : []
-
 const readMedia = (input: {
-  readonly reading: HintReading
   readonly target: Ref
   readonly design: Ref
   readonly node: FomNode
   readonly dom: DomNode
-  readonly style: CssomNode | null
 }): readonly Hint[] => {
   const {node} = input
   if (!statesMedia(node)) return []
   const ratio = readRatio(node.box)
   if (ratio === null) return []
   const paint = readImagePaint(node)
-  const amounted = readAmounted({
-    resolved: input.reading.resolver.resolve({
-      value: {property: HEIGHT, px: node.box.h},
-      dialect: input.reading.dialect,
-      unit: input.reading.unit,
-      element: input.style,
-    }),
-    value: {property: HEIGHT, px: node.box.h},
-    target: input.target,
-    design: input.design,
-  })
   const media: Media = {
     kind: 'media',
     target: input.target,
     design: input.design,
     as: paint !== null && node.children.some(hasArea) ? 'background' : 'photo',
     ratio,
-    size: namedSize(amounted),
+    size: null,
     fit: paint === null ? null : paint.fit,
     decorative: input.dom.marks[0]?.decorative ?? null,
   }
-  return [...refusedLength(amounted), media]
+  return [media]
 }
-
-const INLINE_SIDES: readonly InsetSide[] = ['left', 'right']
-
-const BLOCK_SIDES: readonly InsetSide[] = ['top', 'bottom']
-
-export const readBleedEdge = (sides: readonly InsetSide[]): Bleed['edge'] => {
-  const inline = sides.some((side) => INLINE_SIDES.includes(side))
-  const block = sides.some((side) => BLOCK_SIDES.includes(side))
-  if (inline && block) return 'both'
-  return inline ? 'inline' : 'block'
-}
-
-export const spokenBleed = (insets: Insets, sides: readonly InsetSide[]): string =>
-  sides.map((side) => `${String(Math.round(-insets[side]))}px past the ${side}`).join(' and ')
 
 const readBleed = (input: {
   readonly reading: HintReading
@@ -1618,10 +1611,10 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     const typed = [
       ...readType({reading, target, design, node, style}),
       ...readPaint({reading, target, design, node, style}),
-      ...readMedia({reading, target, design, node, dom, style}),
-      ...readStroke({reading, target, design, node, style}),
+      ...readMedia({target, design, node, dom}),
+      ...readStroke({reading, target, design, node, dom, style}),
       ...readRounded({reading, target, design, node, style}),
-      ...readFixedSize({reading, target, design, node, parent: parents.get(key) ?? null, dom, style}),
+      ...readFixed({reading, target, design, node, parent: parents.get(key) ?? null, dom, style}),
       ...readGrowth({target, design, node, parent: parents.get(key) ?? null, style}),
       ...readEffect({reading, target, design, node, style}),
       ...readSays({target, design, node, dom, parents: pageParents}),
@@ -1645,7 +1638,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
               parentGap: parents.get(key)?.autoLayout?.gap ?? null,
               style,
             }),
-            ...readPad({reading, target, design, dom, style, layout}),
+            ...readPad({reading, target, design, node, dom, style, layout}),
           ]
     const owner = parents.get(key)
     const parent = owner === undefined ? null : place(owner)

@@ -1,15 +1,13 @@
 import {describe, expect, it} from 'vitest'
-import {deltaMachine} from '../../src/check/delta-machine.js'
-import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
 import {readHints} from '../../src/hints/hint-reader.js'
-import type {Edge} from '../../src/model/edge.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 import type {FomPaint} from '../../src/model/paint.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import {NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
+import {mappedTo, pairedTo} from '../utils/paired.js'
 
 describe('a pixel the design states a paint for, which the page element does not paint itself', () => {
   const REGION: Region = {model: 'fom', key: 'panel'}
@@ -73,26 +71,9 @@ describe('a pixel the design states a paint for, which the page element does not
     return {root: above, byKey: {'0': above, '1': style('1', innerPaint)}}
   }
 
-  const pairedTo = (fom: string, dom: string): Edge => ({
-    kind: 'fom-dom',
-    left: {model: 'fom', key: fom},
-    right: {model: 'dom', key: dom},
-    relation: 'equivalent',
-    reason: {by: 'vote', ballots: []},
-    confidence: 0.9,
-    margin: 0.5,
-    pinned: false,
-    moved: null,
-  })
-
-  const standing = (edge: Edge): StandingEntry => ({
-    at: edgeStanding(edge),
-    standing: {state: 'matched', edge, runs: 2},
-  })
-
   const read = (input: {readonly outerPaint: string | null; readonly innerPaint: string | null}) => {
     const edges = [pairedTo('panel', '1')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const mapping = mappedTo(edges)
     const design = designed(SURFACE)
     const cssom = styled(input.outerPaint, input.innerPaint)
     const measured: Measured = {
@@ -113,21 +94,7 @@ describe('a pixel the design states a paint for, which the page element does not
       unit: null,
       region: REGION,
     })
-    const stated = readStated({design, page: measured, mapping})
-    const deltas = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    ).deltas
+    const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
     const mine = (kind: string): boolean => kind === 'painted-by'
     return {hints: hints.filter((hint) => mine(hint.kind)), deltas: deltas.filter((delta) => mine(delta.hint.kind))}
   }

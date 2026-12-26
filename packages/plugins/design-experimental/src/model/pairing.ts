@@ -1,16 +1,19 @@
 import type {Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
-import type {Dialect} from '../model/dialect.js'
-import type {EdgeKind} from '../model/edge.js'
-import type {Band, Mapping, Revision} from '../model/mapping.js'
-import type {AnyNode, Tolerances} from '../model/nodes.js'
-import type {Seed} from '../model/seed.js'
-import type {Answer, Deadline, Tree} from '../model/tree.js'
-import type {Candidates} from './candidates.js'
-import type {KindMatchers} from './matchers.js'
-import type {ScorerFactory} from './scorer.js'
-import type {CoverStage, Solver} from './solver.js'
-import type {Stabiliser} from './stabiliser.js'
+import type {Candidates} from '../services/candidates.js'
+import type {ScorerFactory} from '../services/scorer.js'
+import type {CoverStage, Solver} from '../services/solver.js'
+import type {Stabiliser} from '../services/stabiliser.js'
+import type {Dialect} from './dialect.js'
+import type {EdgeKind} from './edge.js'
+import type {Band, Mapping, Revision} from './mapping.js'
+import type {AnyNode, Tolerances} from './nodes.js'
+import type {Seed} from './seed.js'
+import type {Answer, Deadline, Tree} from './tree.js'
+
+export type NamedMatcher = {readonly named: string; readonly use: Matcher}
+
+export type KindMatchers = {readonly of: (kind: EdgeKind) => NamedMatcher}
 
 export type Pairing = {
   readonly matchers: KindMatchers

@@ -1,7 +1,6 @@
 import {FONT_FAMILY} from '../hints/typeface.js'
 import type {ContainerContext, Declaration, Specificity} from '../model/declaration.js'
-import {mintFingerprint} from '../model/fingerprint.js'
-import type {CssomNode} from '../model/nodes.js'
+import {mintCssomIdentity, type CssomNode, type StatedCascade} from '../model/nodes.js'
 import type {CssomReader} from '../services/measurer.js'
 import {createFaceProbe} from './faces.js'
 import {readKeyedElements, type KeyedElement} from './keys.js'
@@ -151,6 +150,8 @@ const TRACKED: readonly string[] = [
   'border-left-color',
   'border-block',
   'border-inline',
+  'stroke',
+  'stroke-width',
   'outline',
   'outline-width',
   'outline-style',
@@ -482,16 +483,16 @@ export const readCssom: CssomReader = (input) => {
     const {element} = one
     const computed = view.getComputedStyle(element)
     const container = ownContainer(computed) ?? inherited
-    const content = {
+    const stated: StatedCascade = {
       declarations: readDeclarations(element, index, rules.length),
-      properties: readProperties(computed),
       container,
     }
     const node: CssomNode = {
       key: one.key,
-      fingerprint: mintFingerprint(content),
-      ...content,
-      variables: readVariables({computed, declarations: content.declarations}),
+      fingerprint: mintCssomIdentity(stated),
+      ...stated,
+      properties: readProperties(computed),
+      variables: readVariables({computed, declarations: stated.declarations}),
       face: readFace(computed.getPropertyValue(FONT_FAMILY)),
     }
     byKey[one.key] = node

@@ -16,6 +16,7 @@ export function ConfirmDialog(_) {}
 export function createClipboardCopy(_) {}
 export function createClipCheck() {}
 export function createResizable(_) {}
+export function createVirtualTreeRows(_, _) {}
 export function EnvironmentProvider(_) {}
 export function FieldShell(_) {}
 export function FormatNumber(_) {}
@@ -40,6 +41,7 @@ export function TruncatedText(_) {}
 export function useDrawer(_) {}
 export function useFloatingPanel(_) {}
 export function usePopover(_) {}
+export function useTreeView(_) {}
 export function VirtualJsonTree(_) {}
 export function VirtualList(_) {}
 export function writeClipboardText(_) {}
@@ -86,12 +88,14 @@ export var TabsPrimitive /* const */
 export var Toast /* const */
 export var ToastGroup /* const */
 export var Tooltip /* const */
+export var TreeView /* const */
 // #endregion
 
 // #region Other
 export { cn }
 export { createListCollection }
 export { createToaster }
+export { createTreeCollection }
 export { DEFAULT_SKIN_NAME }
 export { FocusTrap }
 export { Highlight }

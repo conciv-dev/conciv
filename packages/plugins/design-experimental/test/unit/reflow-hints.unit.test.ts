@@ -1,14 +1,12 @@
 import {describe, expect, it} from 'vitest'
-import {deltaMachine} from '../../src/check/delta-machine.js'
-import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import type {Dialect} from '../../src/model/dialect.js'
-import type {Edge} from '../../src/model/edge.js'
 import type {Box} from '../../src/model/geometry.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomNode, FomReflow, Measured} from '../../src/model/nodes.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
+import {mappedTo, pairedTo} from '../utils/paired.js'
 
 describe('a stated reflow is read against the arrangement the page lays out', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -99,23 +97,6 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
     return {root, byKey: {'0': root, '1': bare('1'), '2': bare('2')}}
   }
 
-  const pairedTo = (fom: string, dom: string): Edge => ({
-    kind: 'fom-dom',
-    left: {model: 'fom', key: fom},
-    right: {model: 'dom', key: dom},
-    relation: 'equivalent',
-    reason: {by: 'vote', ballots: []},
-    confidence: 0.9,
-    margin: 0.5,
-    pinned: false,
-    moved: null,
-  })
-
-  const standing = (edge: Edge): StandingEntry => ({
-    at: edgeStanding(edge),
-    standing: {state: 'matched', edge, runs: 2},
-  })
-
   const read = (input: {
     readonly reflow: FomReflow
     readonly width: number
@@ -123,7 +104,7 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
     readonly properties?: Readonly<Record<string, string>>
   }) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const mapping = mappedTo(edges)
     const design = designed(input.reflow)
     const page = built({width: input.width, children: input.children})
     const cssom = styled(input.properties ?? {})
@@ -135,7 +116,6 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
       cssom,
       stamps: [],
     }
-    const stated = readStated({design, page: measured, mapping})
     const hints = readHints({
       design,
       page,
@@ -146,20 +126,7 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
       unit: null,
       region: REGION,
     })
-    const {deltas} = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    )
+    const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
     return {
       hints: hints.filter((hint) => hint.kind === 'reflow'),
       deltas: deltas.filter((delta) => delta.hint.kind === 'reflow'),

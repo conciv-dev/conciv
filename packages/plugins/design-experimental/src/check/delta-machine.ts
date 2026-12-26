@@ -1,4 +1,4 @@
-import {BACKGROUND_COLOR, TEXT_COLOR} from './color-scorer.js'
+import {BACKGROUND_COLOR, TEXT_COLOR} from '../model/paint.js'
 import {FILLED_SHARE_BAND, scoreShare} from './spacing-scorer.js'
 import {shareAt} from './stated-tree.js'
 import {pageCouldTake, readPageRole, ROLES_THE_PAGE_CAN_TAKE, type Control} from '../hints/control.js'
@@ -11,15 +11,14 @@ import {
   BORDER_RADIUS,
   castShadow,
   cornerProperty,
-  FIXED_AXES,
-  FONT_SIZE,
   readArrangement,
   readBleedEdge,
   readInsets,
   spokenBleed,
-} from '../hints/hint-reader.js'
+} from '../hints/declared-and-measured.js'
 import {readOwnPaint, type PaintedBy} from '../hints/painted-by.js'
 import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
+import {drawsItsEdgeAsAVector, STROKE_PAINT, STROKE_WIDTH} from '../hints/stroke.js'
 import type {Type} from '../hints/type.js'
 import {
   FONT_FAMILY,
@@ -30,11 +29,11 @@ import {
   stackNames,
   statedFaceIsAbsent,
 } from '../hints/typeface.js'
-import {FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, readRenderedWeight} from '../model/typography.js'
+import {FONT_SIZE, FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, readRenderedWeight} from '../model/typography.js'
 import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
 import type {Media} from '../hints/media.js'
-import type {FixedSize, SizeAxis} from '../hints/size.js'
+import {FIXED_AXES, type SizeAxis} from '../hints/reach.js'
 import type {Address, Delta, Stands} from '../model/check.js'
 import {anchorsItsPair, type Edge, type EdgeRelation} from '../model/edge.js'
 import {edgeStanding, standsAt, type Standing, type StandingEntry} from '../model/mapping.js'
@@ -42,7 +41,7 @@ import {CORNERS, INSET_SIDES, type Box, type InsetSide} from '../model/geometry.
 import type {Machine} from '../model/machine.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Hashed, Tree} from '../model/tree.js'
+import type {Tree} from '../model/tree.js'
 import {pageUnits} from '../pairing/canonical.js'
 import {lengthFloor, MEASURED_BAND, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import type {Region} from '../tools/schemas.js'
@@ -58,15 +57,16 @@ import {
   keepsItsSmallestChild,
   lengthAt,
   padProperty,
+  scoreAgreements,
   STATED_GAP,
   type Agreements,
   type Lengths,
 } from './stated-tree.js'
-import {TEXT_PROPERTY} from './text-scorer.js'
+import {TEXT_PROPERTY} from '../model/rendered-text.js'
+import {readWidthTerms, sayWidthTerms} from './width-terms.js'
 import type {Agreement, StatedTree} from '../model/stated.js'
 
-export type DeltaInput = Hashed & {
-  readonly agreements: Agreements
+export type DeltaInput = {
   readonly design: Tree<FomNode>
   readonly hints: readonly Hint[]
   readonly observed: readonly Measured[]
@@ -76,7 +76,7 @@ export type DeltaInput = Hashed & {
   readonly stated: StatedTree
 }
 
-export type DeltaOutput = Hashed & {readonly deltas: readonly Delta[]}
+export type DeltaOutput = {readonly deltas: readonly Delta[]}
 
 export type DeltaMachine = Machine<DeltaInput, DeltaOutput>
 
@@ -84,7 +84,17 @@ const {lengthPx, reportWhenExpectedByChanceBelow} = MEASURED_TOLERANCES
 
 const {scored: scoredFrom} = MEASURED_BAND
 
-const BOX_READINGS: readonly Hint['kind'][] = ['flow', 'gap', 'pad', 'align', 'bleed', 'reflow', 'size', 'media']
+const BOX_READINGS: readonly Hint['kind'][] = [
+  'flow',
+  'gap',
+  'pad',
+  'align',
+  'bleed',
+  'reflow',
+  'reach',
+  'square',
+  'media',
+]
 
 type Asked = {
   readonly agreements: Agreements
@@ -640,9 +650,18 @@ const cast = (input: {readonly hint: Effect; readonly asked: Asked; readonly sty
   ])
 }
 
-const drawnEdges = (input: {readonly asked: Asked; readonly style: CssomNode}): Outcome =>
+const VECTOR_STROKE_PROPERTIES: readonly string[] = [STROKE_WIDTH, STROKE_PAINT]
+
+const strokeProperties = (tag: string): readonly string[] =>
+  drawsItsEdgeAsAVector(tag) ? VECTOR_STROKE_PROPERTIES : BORDER_PROPERTIES
+
+const drawnEdges = (input: {
+  readonly asked: Asked
+  readonly style: CssomNode
+  readonly properties: readonly string[]
+}): Outcome =>
   worst(
-    BORDER_PROPERTIES.map((property) =>
+    input.properties.map((property) =>
       grouping({
         agreement: agreedOn({asked: input.asked, property}),
         style: input.style,
@@ -678,41 +697,68 @@ const CLAMPS: Readonly<Record<SizeAxis, readonly string[]>> = {
   height: ['min-height', 'max-height'],
 }
 
-export const SIZE_AXES: readonly string[] = FIXED_AXES.map((one) => one.axis)
+const SIZE_AXES: readonly string[] = FIXED_AXES.map((one) => one.axis)
 
 const axisNamed = (property: string): SizeAxis | null => FIXED_AXES.find((one) => one.axis === property)?.axis ?? null
 
 const SIZE_PROPERTIES: readonly string[] = [...SIZE_AXES, ...Object.values(CLAMPS).flat()]
 
 const clampedBy = (style: CssomNode, axis: SizeAxis): string => {
-  const held = CLAMPS[axis].flatMap((property) => {
-    const value = style.properties[property]
-    return value === undefined ? [] : [`${property}: ${value}`]
-  })
-  return held.length === NOTHING ? '' : `, clamped by ${held.join(' and ')}`
+  const held = CLAMPS[axis].filter((property) => style.properties[property] !== undefined)
+  return held.length === NOTHING
+    ? ''
+    : `, and the page holds that length with ${held.join(' and ')}, whose value is a length this reader hands over to nobody`
+}
+
+const BELONGS_TO_A_CHILD: Delta['honoured'] = 'advisory'
+
+const sayUnreadTerms = (style: CssomNode): string => {
+  const declared = SIZE_PROPERTIES.filter((property) => style.properties[property] !== undefined)
+  return declared.length === NOTHING
+    ? 'the page states no size property on this node at all, and this reading takes no length apart for it'
+    : `the page states ${declared.join(', ')} on this node, whose values are lengths this reader hands over to nobody`
 }
 
 const laidOut = (input: {
   readonly asked: Asked
   readonly style: CssomNode
   readonly dom: DomNode
+  readonly node: FomNode | null
+  readonly paired: ReadonlyMap<string, string>
   readonly axes: readonly SizeAxis[]
   readonly extent: number
 }): Outcome => {
+  const {node} = input
   const read = input.axes.map((axis): Outcome => {
     const agreement = agreedOn({asked: input.asked, property: axis})
-    const one = FIXED_AXES.find((held) => held.axis === axis)
-    const px = one === undefined ? NOTHING : input.dom.box[one.dim]
+    const alternatives = agreement === UNSTATED ? ONE : bandsAcross(input.extent)
+    if (node === null)
+      return {
+        verdict: VERDICTS[agreement],
+        observed: `the design node this stands at was not read back from the design tree, so the terms its ${axis} is a sum of were not taken apart here: ${sayUnreadTerms(input.style)}`,
+        alternatives,
+      }
+    const terms = readWidthTerms({node, dom: input.dom, axis, paired: input.paired})
     return {
-      verdict: VERDICTS[agreement],
-      observed: `${String(Math.round(px))}px laid out${clampedBy(input.style, axis)}`,
-      alternatives: agreement === UNSTATED ? ONE : bandsAcross(input.extent),
+      verdict: terms.answers === 'a-child' ? BELONGS_TO_A_CHILD : VERDICTS[agreement],
+      observed: `${sayWidthTerms(terms)}${clampedBy(input.style, axis)}`,
+      alternatives,
     }
   })
-  return read.length === NOTHING ? unscored(input.style, SIZE_PROPERTIES) : worst(read)
+  return read.length === NOTHING
+    ? {verdict: 'advisory', observed: sayUnreadTerms(input.style), alternatives: ONE}
+    : worst(read)
 }
 
-const sizedAxes = (hint: FixedSize): readonly SizeAxis[] => hint.fixed.map((one) => one.axis)
+const BOTH_AXES: readonly SizeAxis[] = FIXED_AXES.map((one) => one.axis)
+
+const axesReadAgainstTheBox = (hint: Hint): readonly SizeAxis[] | null => {
+  if (hint.kind === 'reach') return [hint.axis]
+  if (hint.kind === 'square') return BOTH_AXES
+  if (hint.kind !== 'escape' || PAINT_PROPERTIES.includes(hint.property)) return null
+  const axis = axisNamed(hint.property)
+  return axis === null ? null : [axis]
+}
 
 const padSides = (input: {
   readonly hint: Pad
@@ -745,6 +791,7 @@ type Scoring = {
   readonly hint: Hint
   readonly asked: Asked
   readonly style: CssomNode
+  readonly dom: DomNode
   readonly extent: number
 }
 
@@ -765,7 +812,7 @@ const scoreStated = (input: Scoring): Outcome => {
   }
   if (hint.kind === 'type') return scoredType({hint, asked, style, extent})
   if (hint.kind === 'text') return said({agreement: agreedOn({asked, property: TEXT_PROPERTY}), renders: hint.renders})
-  if (hint.kind === 'stroke') return drawnEdges({asked, style})
+  if (hint.kind === 'stroke') return drawnEdges({asked, style, properties: strokeProperties(input.dom.tag)})
   if (hint.kind === 'radius') return roundedCorners({asked, style, extent})
   if (hint.kind === 'effect') return cast({hint, asked, style})
   if (hint.kind === 'paint') return painted({asked, style})
@@ -774,7 +821,13 @@ const scoreStated = (input: Scoring): Outcome => {
   return ABSENT
 }
 
-const score = (input: {readonly hint: Hint; readonly asked: Asked; readonly measured: Measured}): Outcome | null => {
+const score = (input: {
+  readonly hint: Hint
+  readonly asked: Asked
+  readonly measured: Measured
+  readonly design: Tree<FomNode>
+  readonly paired: ReadonlyMap<string, string>
+}): Outcome | null => {
   const style = input.measured.cssom.byKey[input.asked.target]
   const dom = input.measured.dom.byKey[input.asked.target]
   if (style === undefined || dom === undefined) return null
@@ -791,26 +844,36 @@ const score = (input: {readonly hint: Hint; readonly asked: Asked; readonly meas
       reading: {dom, style},
       keeps: keepsItsSmallestChild({stated: asked.stated, key: asked.target, design: asked.design}),
     })
-  if (hint.kind === 'size') return laidOut({asked, style, dom, axes: sizedAxes(hint), extent})
+  const axes = axesReadAgainstTheBox(hint)
+  if (axes !== null)
+    return laidOut({
+      asked,
+      style,
+      dom,
+      node: input.design.byKey[asked.design] ?? null,
+      paired: input.paired,
+      axes,
+      extent,
+    })
   if (hint.kind === 'growth') return grown({hint, style})
-  if (hint.kind === 'escape') {
-    if (PAINT_PROPERTIES.includes(hint.property)) return painted({asked, style})
-    const axis = axisNamed(hint.property)
-    if (axis !== null) return laidOut({asked, style, dom, axes: [axis], extent})
-    return scoreEscape({hint, reading: {style, extent}, asked})
-  }
-  return scoreStated({hint, asked, style, extent})
+  if (hint.kind === 'escape')
+    return PAINT_PROPERTIES.includes(hint.property)
+      ? painted({asked, style})
+      : scoreEscape({hint, reading: {style, extent}, asked})
+  return scoreStated({hint, asked, style, dom, extent})
 }
 
-export const deltaMachine: DeltaMachine = (input, previous) => {
-  if (previous !== null && previous.hash === input.hash) return previous
+export const deltaMachine: DeltaMachine = (input) => {
+  const agreements = scoreAgreements(input.stated)
   const units = readUnits(input.observed)
   const settled = settledPairs(input.standings)
   const pairs = new Map<string, readonly Edge[]>()
+  const paired = new Map<string, string>()
   for (const edge of input.pairs) {
     if (edge.kind !== 'fom-dom') continue
     const at = namedBy({target: edge.right.key, design: edge.left.key})
     pairs.set(at, [...(pairs.get(at) ?? []), edge])
+    paired.set(edge.left.key, edge.right.key)
   }
   const deltas = input.hints.flatMap((hint): readonly Delta[] => {
     if (!('target' in hint)) return NO_DELTAS
@@ -818,13 +881,13 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
     const named = pairs.get(namedBy({target, design: hint.design.key})) ?? NO_PAIRS
     if (named.length === 0) return NO_DELTAS
     const asked: Asked = {
-      agreements: input.agreements,
+      agreements,
       stated: input.stated,
       target,
       design: hint.design.key,
     }
     const scored = input.observed.flatMap((measured) => {
-      const outcome = score({hint, asked, measured})
+      const outcome = score({hint, asked, measured, design: input.design, paired})
       return outcome === null ? [] : [outcome]
     })
     const outcome = worst(scored)
@@ -848,5 +911,5 @@ export const deltaMachine: DeltaMachine = (input, previous) => {
       }
     })
   })
-  return {hash: input.hash, deltas}
+  return {deltas}
 }

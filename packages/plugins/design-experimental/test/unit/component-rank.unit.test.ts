@@ -2,13 +2,8 @@ import {describe, expect, it} from 'vitest'
 import {listedCatalog} from '../../src/components/rank.js'
 import {readRanking} from '../../src/components/ranking.js'
 import type {ModuleComponents} from '../../src/components/read-module.js'
-import {
-  NO_ROUTE_COMPONENT,
-  NO_ROUTE_KNOWLEDGE,
-  type DeclaredRoute,
-  type ObservedRoute,
-  type RouteReading,
-} from '../../src/components/route-seeds.js'
+import {NO_ROUTE_COMPONENT, NO_ROUTE_KNOWLEDGE} from '../../src/components/route-seeds.js'
+import type {DeclaredRoute, ObservedRoute, RouteReading} from '../../src/model/route.js'
 
 describe('the order the component catalog answers in', () => {
   const LISTED = 20

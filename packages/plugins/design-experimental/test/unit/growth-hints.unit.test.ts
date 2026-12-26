@@ -1,19 +1,18 @@
 import {describe, expect, it} from 'vitest'
-import {deltaMachine} from '../../src/check/delta-machine.js'
-import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
 import {GrowthSchema} from '../../src/hints/growth.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
-import type {Edge} from '../../src/model/edge.js'
 import type {Box} from '../../src/model/geometry.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomNode, FomSizing, Measured} from '../../src/model/nodes.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import type {Tree} from '../../src/model/tree.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {harvestCss, readDialect} from '../../src/vocabulary/css-harvest.js'
 import type {Region} from '../../src/tools/schemas.js'
+import {mappedTo, pairedTo} from '../utils/paired.js'
 
 describe('a column whose width the page fixes where the design fills, and the silence where either side states nothing', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -85,23 +84,6 @@ describe('a column whose width the page fixes where the design fills, and the si
     ...(selector === undefined ? {} : {selector}),
   })
 
-  const pairedTo = (fom: string, dom: string): Edge => ({
-    kind: 'fom-dom',
-    left: {model: 'fom', key: fom},
-    right: {model: 'dom', key: dom},
-    relation: 'equivalent',
-    reason: {by: 'vote', ballots: []},
-    confidence: 0.9,
-    margin: 0.5,
-    pinned: false,
-    moved: null,
-  })
-
-  const standing = (edge: Edge): StandingEntry => ({
-    at: edgeStanding(edge),
-    standing: {state: 'matched', edge, runs: 2},
-  })
-
   const grownIn = (hints: readonly Hint[]): readonly Hint[] => hints.filter((hint) => hint.kind === 'growth')
 
   const read = (input: {
@@ -110,7 +92,7 @@ describe('a column whose width the page fixes where the design fills, and the si
     readonly alone?: boolean
   }) => {
     const edges = [pairedTo('0:1', '0')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const mapping = mappedTo(edges)
     const column = drawn(input.sizing)
     const holder = input.alone === true ? null : holding(column)
     const design: Tree<FomNode> =
@@ -143,21 +125,7 @@ describe('a column whose width the page fixes where the design fills, and the si
       unit: null,
       region: REGION,
     })
-    const stated = readStated({design, page: measured, mapping})
-    const {deltas} = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    )
+    const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
     return {hints: grownIn(hints), deltas: deltas.filter((delta) => delta.hint.kind === 'growth')}
   }
 
@@ -287,5 +255,164 @@ describe('a column whose width the page fixes where the design fills, and the si
       Date.now() - began,
       'and reading that selector is linear in its length: the same shape took over two minutes while the class pattern let a backslash match two ways at once',
     ).toBeLessThan(A_SECOND)
+  })
+})
+
+describe('a width the project states as a count of its own spacing token', () => {
+  const REGION: Region = {model: 'fom', key: '0:1'}
+
+  const PROJECT_CSS = [
+    ':root { --spacing: 0.25rem }',
+    '.size-4 { width: calc(var(--spacing) * 4); height: calc(var(--spacing) * 4) }',
+    '.p-4 { padding: calc(var(--spacing) * 4) }',
+    '.h-auto { height: auto }',
+  ].join('\n')
+
+  const SPOKEN: Dialect = readDialect(harvestCss({source: 'styles.css', css: PROJECT_CSS, from: 'parsed'}))
+
+  const NO_STAMPS: readonly PageStamp[] = []
+
+  const COLUMN: Box = {x: 0, y: 0, w: 16, h: 16}
+
+  const drawn = (sizing: FomSizing | null): FomNode => ({
+    key: 'icon',
+    fingerprint: null,
+    name: 'Check',
+    kind: 'frame',
+    box: COLUMN,
+    text: null,
+    fills: [],
+    stroke: null,
+    effects: [],
+    opacity: null,
+    autoLayout: null,
+    reflow: null,
+    sizing,
+    constraints: null,
+    variables: {},
+    variants: {},
+    clips: null,
+    radius: null,
+    children: [],
+  })
+
+  const holding = (child: FomNode): FomNode => ({
+    ...drawn(null),
+    key: 'row',
+    name: 'Row',
+    box: {x: 0, y: 0, w: 390, h: 240},
+    children: [child],
+  })
+
+  const laidOut = (): DomNode => ({
+    key: '0',
+    fingerprint: null,
+    tag: 'div',
+    box: COLUMN,
+    text: null,
+    textBoxes: null,
+    rendered: null,
+    marks: [],
+    role: null,
+    label: null,
+    children: [],
+  })
+
+  const declaring = (input: {readonly value: string; readonly selector: string}): Declaration => ({
+    property: 'width',
+    value: input.value,
+    authored: input.value,
+    specificity: [0, 1, 0],
+    order: 164,
+    selector: input.selector,
+  })
+
+  const read = (input: {readonly sizing: FomSizing; readonly declaration: Declaration}) => {
+    const edges = [pairedTo('0:1', '0')]
+    const mapping = mappedTo(edges)
+    const column = drawn(input.sizing)
+    const holder = holding(column)
+    const design: Tree<FomNode> = {root: holder, byKey: {'0:0': holder, '0:1': column}}
+    const root = laidOut()
+    const page = {root, byKey: {'0': root}}
+    const style: CssomNode = {
+      key: '0',
+      fingerprint: null,
+      declarations: [input.declaration],
+      properties: {display: 'block'},
+      container: null,
+    }
+    const cssom = {root: style, byKey: {'0': style}}
+    const measured: Measured = {
+      width: 390,
+      interval: {from: 390, to: 390, fromEdge: 'range', toEdge: 'range'},
+      taken: 'live',
+      dom: page,
+      cssom,
+      stamps: NO_STAMPS,
+    }
+    const hints = readHints({
+      design,
+      page,
+      cssom,
+      mapping,
+      dialect: SPOKEN,
+      resolver: ladderResolver,
+      unit: null,
+      region: REGION,
+    })
+    const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
+    const onTheAxis = (hint: Hint): boolean =>
+      (hint.kind === 'growth' && hint.axis === 'width') || (hint.kind === 'escape' && hint.property === 'width')
+    return {hints: hints.filter(onTheAxis), deltas}
+  }
+
+  const COUNTED = 'calc(var(--spacing) * 4)'
+
+  it('names it the length it is, so neither side escapes and the page is answered under the class the project wrote', () => {
+    expect(
+      SPOKEN.scale,
+      'the project states its spacing scale as one token every spacing utility counts off, so a count of it is this project speaking',
+    ).toEqual({name: '--spacing', value: '0.25rem', px: 4})
+
+    const bothFix = read({sizing: {h: 'fixed', v: null}, declaration: declaring({value: COUNTED, selector: '.size-4'})})
+    expect(
+      bothFix.hints,
+      'a count of the project\u2019s own spacing token is a length fixed at the node, so a design that fixes the width departs nowhere and nothing escapes',
+    ).toEqual([])
+
+    const hugs = read({sizing: {h: 'hug', v: null}, declaration: declaring({value: COUNTED, selector: '.size-4'})})
+    expect(hugs.hints, 'where the design hugs instead, the two arrive differently and that is a growth').toEqual([
+      {
+        kind: 'growth',
+        target: {model: 'dom', key: '0'},
+        design: {model: 'fom', key: '0:1'},
+        axis: 'width',
+        states: 'hug',
+        builds: 'fixed',
+        authored: {authored: 'utility', utility: 'size-4'},
+        why: 'the design states a width that is as big as what it holds and the page states a width that is a length fixed at the node itself, so the two arrive at that width differently and a length compared at one width would not say so',
+      },
+    ])
+    expect(
+      hugs.hints.flatMap((hint) => (hint.kind === 'growth' ? [hint.authored.authored] : [])),
+      'the name is the utility the project writes, not a variable the design bound, and the two do not read alike',
+    ).toEqual(['utility'])
+    expect(
+      hugs.deltas.filter((delta) => delta.hint.kind === 'growth'),
+      'and the check reads the same value the same way, so the hint it scores is the one the reader minted',
+    ).toMatchObject([{honoured: 'violated', observed: 'a width that is a length fixed at the node itself'}])
+  })
+
+  it('still escapes a word the project states that names no fill, no hug and no length of its own', () => {
+    const relative = read({sizing: {h: 'hug', v: null}, declaration: declaring({value: 'auto', selector: '.h-auto'})})
+    expect(relative.hints, 'auto grows by the box it sits in, which is neither of the three').toMatchObject([
+      {
+        kind: 'escape',
+        property: 'width',
+        built: {authored: 'utility', utility: 'h-auto'},
+        departure: null,
+      },
+    ])
   })
 })

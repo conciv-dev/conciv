@@ -1,11 +1,10 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import {Clock, Context, Effect} from 'effect'
 import {comparedAt, comparedWidths, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
-import {deltaMachine} from '../check/delta-machine.js'
 import {nothingLooked, readPixels} from '../check/pixels.js'
 import {picturedAtTheWidthTheDesignStates, type Picture, type Picturing} from '../check/picture-width.js'
 import {readUnexplained} from '../check/unexplained.js'
-import {readStated, scoreAgreements} from '../check/stated-tree.js'
+import {readDeltas} from '../check/read-deltas.js'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {readHints, readRegionKeys} from '../hints/hint-reader.js'
 import type {Hint} from '../hints/hint.js'
@@ -24,8 +23,8 @@ import {ImageStore} from '../services/images.js'
 import {PageShots} from '../services/page-shots.js'
 import {PageWidths} from '../services/page-widths.js'
 import {CheckScorer} from '../services/check-scorer.js'
-import type {Concluded} from '../store/findings.js'
-import {MappingStore, type MappingTarget} from '../services/mapping-store.js'
+import type {Concluded, MappingTarget} from '../model/row.js'
+import {MappingStore} from '../services/mapping-store.js'
 import {Measurer} from '../services/measurer.js'
 import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
@@ -63,6 +62,7 @@ const narrow = (mapping: Mapping, held: ReadonlySet<string>): Mapping => ({
   at: mapping.at,
   revision: mapping.revision,
   fingerprints: mapping.fingerprints,
+  culled: mapping.culled,
 })
 
 type Reading = {
@@ -218,32 +218,6 @@ const askPixels = (input: {
     fom: input.held?.tree ?? null,
     pairs: input.held?.mapping.edges ?? NO_EDGES,
   }
-}
-
-const readDeltas = (input: {
-  readonly mapping: Mapping
-  readonly hints: readonly Hint[]
-  readonly design: Tree<FomNode>
-  readonly page: Measured
-  readonly width: number
-  readonly region: Region
-}): readonly Delta[] => {
-  const hash = `${input.page.dom.root.key}:${input.region.key}:${input.mapping.revision}:${input.width}`
-  const stated = readStated({design: input.design, page: input.page, mapping: input.mapping})
-  return deltaMachine(
-    {
-      hash,
-      agreements: scoreAgreements(stated),
-      design: input.design,
-      stated,
-      hints: input.hints,
-      observed: [input.page],
-      pairs: input.mapping.edges,
-      region: input.region,
-      standings: input.mapping.standings,
-    },
-    null,
-  ).deltas
 }
 
 const scoreRun = (input: {
@@ -493,7 +467,6 @@ export const designCheckTool = (input: {
                   hints,
                   design: at.design,
                   page: at.measured,
-                  width: at.width,
                   region: args.region,
                 }),
         })),

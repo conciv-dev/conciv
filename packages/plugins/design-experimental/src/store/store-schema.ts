@@ -1,7 +1,7 @@
 import {sql} from 'drizzle-orm'
 import {check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 import type {EdgeKind, EdgeRelation, EdgeReason, Score} from '../model/edge.js'
-import type {BandTest, Standing} from '../model/mapping.js'
+import type {BandTest, Culled, Standing} from '../model/mapping.js'
 import type {KeyedOpening} from '../model/opening.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
 import type {StatedInterval} from '../page/measurement.js'
@@ -266,6 +266,34 @@ export const ballots = sqliteTable(
   },
   (table) => [
     uniqueIndex('ballots_pair').on(table.target, table.revision, table.kind, table.leftKey, table.candidateKey),
+  ],
+)
+
+export const culled = sqliteTable(
+  'culled',
+  {
+    seq: integer('seq').primaryKey({autoIncrement: true}),
+    target: integer('target_id')
+      .notNull()
+      .references(() => targets.id),
+    revision: integer('revision')
+      .notNull()
+      .references(() => runs.id),
+    at: integer('at').notNull(),
+    kind: text('kind').$type<EdgeKind>().notNull(),
+    leftKey: text('left_key').notNull(),
+    candidateKey: text('candidate_key').notNull(),
+    promise: real('promise').notNull(),
+    terms: text('terms', {mode: 'json'}).$type<Culled['terms']>().notNull(),
+    rank: integer('rank').notNull(),
+    cutoff: real('cutoff').notNull(),
+    kept: integer('kept').notNull(),
+    considered: integer('considered').notNull(),
+    dropped: integer('dropped').notNull(),
+  },
+  (table) => [
+    uniqueIndex('culled_pair').on(table.target, table.revision, table.kind, table.leftKey, table.candidateKey),
+    index('culled_revision').on(table.revision),
   ],
 )
 

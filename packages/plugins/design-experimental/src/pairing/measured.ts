@@ -3,10 +3,10 @@ import {Effect} from 'effect'
 import type {Edge} from '../model/edge.js'
 import type {Mapping, Standing} from '../model/mapping.js'
 import type {AnyNode, Tolerances} from '../model/nodes.js'
+import type {Matcher} from '../model/pairing.js'
 import type {Ref} from '../model/ref.js'
 import type {Seed} from '../model/seed.js'
 import type {Candidacy} from '../services/candidates.js'
-import type {Matcher} from '../services/pair.js'
 import type {Scorer, Settled} from '../services/scorer.js'
 import type {CostMatrix, Pairings, RefusalPrice} from '../services/solver.js'
 import {carriableCosts, countUncarried, readCarriable, unbuiltLeftovers, type CoverInput} from './cover.js'
@@ -191,7 +191,9 @@ export const measuredPairing: Matcher = (input) =>
       edges: grounded.value.edges,
       refused: grounded.value.refused.filter((refusal) => !standsOut(refusal)),
     }
-    const carriableWith = (also: readonly Edge[]) => readCarriable({edges: [...grounded.value.edges, ...also], lineage})
+    const wrapping = readNesting({side: left, lineage: lineage.left})
+    const carriableWith = (also: readonly Edge[]) =>
+      readCarriable({edges: [...grounded.value.edges, ...also], lineage, wrapping})
     const carriable = carriableWith([])
     const seatedAt = new Set(grounded.value.edges.map((edge) => address(edge.right)))
     const leftovers = [
@@ -235,7 +237,8 @@ export const measuredPairing: Matcher = (input) =>
       above: lineage.left.parents,
       nesting: readNesting({side: right, lineage: lineage.right}),
     })
-    const mapping = keepExplained({mapping: settledMapping, wrappers, explained: input.explained})
+    const explained = keepExplained({mapping: settledMapping, wrappers, explained: input.explained})
+    const mapping: Mapping = {...explained, culled: candidacy.culled}
     const complete = blind.complete && grounded.complete
     yield* Log.info('design pairing settled a page', {
       kind: input.kind,
@@ -243,6 +246,7 @@ export const measuredPairing: Matcher = (input) =>
       rightNodes: right.length,
       candidatesKept: kept,
       candidatesDropped: candidacy.dropped,
+      candidatesCulledRecorded: candidacy.culled.length,
       edges: mapping.edges.length,
       revision: mapping.revision,
       matched: countStanding(mapping, 'matched'),

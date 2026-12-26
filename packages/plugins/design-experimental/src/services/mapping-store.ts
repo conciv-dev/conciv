@@ -1,33 +1,34 @@
 import {Context, type Effect} from 'effect'
-import type {ObservedRoute} from '../components/route-seeds.js'
+import type {ObservedRoute} from '../model/route.js'
 import type {DesignError} from '../errors/errors.js'
-import type {ComparabilityOutput} from '../store/checkout-machine.js'
-import type {ReuseOutput} from '../store/code-machine.js'
-import type {Concluded} from '../store/findings.js'
-import type {RevisionTable, StoreSwept} from '../store/keeping.js'
-import type {Mapping, Revision, Seen} from '../model/mapping.js'
+import type {ComparabilityOutput} from '../model/checkout.js'
+import type {ReuseOutput} from '../model/code.js'
+import type {Culled, Mapping, Revision, Seen} from '../model/mapping.js'
+import type {SeenNode} from '../model/nodes.js'
 import type {KeyedFile} from '../model/opening.js'
 import type {RunFacts, RunScored} from '../model/run.js'
 import type {Measurement} from '../page/measurement.js'
-import type {Swept} from './images.js'
-import type {Recorded} from '../store/readings.js'
-import type {SeenNode, WidthInterval} from '../store/seen.js'
+import type {WidthInterval} from '../page/intervals.js'
+import type {Recorded} from '../model/reading.js'
+import type {RevisionTable, StoreSwept, Swept} from '../model/sweep.js'
 import type {
   AssetFacts,
   BallotFacts,
+  CulledFacts,
   Banded,
   Change,
+  Concluded,
+  MappingTarget,
   EdgeFacts,
   FindingFacts,
   ObservationFacts,
   Page,
   Query,
+  StoredFrame,
   StoredRun,
   UnexplainedFacts,
 } from '../model/row.js'
 import type {DesignRef} from '../tools/schemas.js'
-
-export type MappingTarget = {readonly route: string; readonly design: DesignRef}
 
 export type MappingStore = {
   readonly read: (input: MappingTarget) => Effect.Effect<Mapping | null, DesignError>
@@ -37,9 +38,14 @@ export type MappingStore = {
     readonly revision: Revision
   }) => Effect.Effect<DesignRef | null, DesignError>
   readonly observedRoutes: () => Effect.Effect<readonly ObservedRoute[], DesignError>
+  readonly readFrames: (route: string) => Effect.Effect<readonly StoredFrame[], DesignError>
+  readonly readBands: (
+    input: MappingTarget & {readonly revision: Revision},
+  ) => Effect.Effect<readonly WidthInterval[], DesignError>
   readonly write: (
     input: MappingTarget & {
       readonly mapping: Mapping
+      readonly culled: readonly Culled[]
       readonly observation: string
       readonly interval?: WidthInterval
       readonly nodes: readonly SeenNode[]
@@ -59,6 +65,7 @@ export type MappingStore = {
   readonly keep: (input: {readonly file: string; readonly keyed: KeyedFile}) => Effect.Effect<void, DesignError>
   readonly edgesWhere: (input: MappingTarget & Query) => Effect.Effect<Page<EdgeFacts>, DesignError>
   readonly ballotsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<BallotFacts>, DesignError>
+  readonly culledWhere: (input: MappingTarget & Query) => Effect.Effect<Page<CulledFacts>, DesignError>
   readonly runsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<StoredRun>, DesignError>
   readonly observationsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<ObservationFacts>, DesignError>
   readonly assetsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<AssetFacts>, DesignError>

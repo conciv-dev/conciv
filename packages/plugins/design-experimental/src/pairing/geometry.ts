@@ -51,24 +51,47 @@ export const measureNearness: Nearness = (input) => {
 
 export const iouNearness: Nearness = (input) => measureOverlap(input.left, shiftBox(input.right, input.shift))
 
-export const KEPT_NEARNESS: Nearness = measureNearness
+export type Unvoted = 'no-framing' | 'no-deltas' | 'too-few-votes' | 'outvoted-by-the-rest' | 'runner-up-too-close'
 
 export type Vote = {
   readonly shift: Shift
   readonly voted: number
   readonly against: number
   readonly of: number
+  readonly voters: number
   readonly took: boolean
+  readonly unvoted: Unvoted | null
 }
 
-export type Framing = (input: {readonly deltas: readonly Shift[]; readonly bin: number; readonly from: Shift}) => Vote
+export type Framing = (input: {
+  readonly deltas: readonly Shift[]
+  readonly voters: number
+  readonly bin: number
+  readonly from: Shift
+}) => Vote
+
+const NO_VOTES = 0
 
 const LEAST_VOTES = 3
 
+const LEAST_SHARE = 0.5
+
 const MOST_RUNNER_UP = 0.8
 
+const readUnvoted = (input: {
+  readonly voted: number
+  readonly against: number
+  readonly voters: number
+}): Unvoted | null => {
+  if (input.voted === NO_VOTES) return 'no-deltas'
+  if (input.voted < LEAST_VOTES) return 'too-few-votes'
+  if (input.voted < input.voters * LEAST_SHARE) return 'outvoted-by-the-rest'
+  if (input.against > input.voted * MOST_RUNNER_UP) return 'runner-up-too-close'
+  return null
+}
+
 const countBins = (deltas: readonly Shift[], bin: number): readonly (readonly Shift[])[] => {
-  const width = Math.max(bin, 1)
+  const width = bin > 0 ? bin : 1
   const counted = new Map<string, Shift[]>()
   for (const delta of deltas) {
     const cell = `${Math.round(delta.x / width)}:${Math.round(delta.y / width)}`
@@ -84,33 +107,118 @@ const readMean = (deltas: readonly Shift[]): Shift => {
   return {x: total.x / deltas.length, y: total.y / deltas.length}
 }
 
-const countVote = (input: {readonly deltas: readonly Shift[]; readonly bin: number; readonly from: Shift}) => {
+const countVote = (input: {
+  readonly deltas: readonly Shift[]
+  readonly voters: number
+  readonly bin: number
+  readonly from: Shift
+}) => {
   const bins = countBins(input.deltas, input.bin)
   const [mode, runnerUp] = bins
   return {
     mode: mode ?? [],
-    voted: mode?.length ?? 0,
-    against: runnerUp?.length ?? 0,
+    voted: mode?.length ?? NO_VOTES,
+    against: runnerUp?.length ?? NO_VOTES,
     of: input.deltas.length,
+    voters: input.voters,
   }
 }
 
 export const modalOffset: Framing = (input) => {
-  const {mode, voted, against, of} = countVote(input)
-  if (voted === 0) return {shift: input.from, voted, against, of, took: false}
-  return {shift: readMean(mode), voted, against, of, took: true}
+  const {mode, ...counted} = countVote(input)
+  if (counted.voted === NO_VOTES) return {...counted, shift: input.from, took: false, unvoted: 'no-deltas'}
+  return {...counted, shift: readMean(mode), took: true, unvoted: null}
 }
 
 export const votedOffset: Framing = (input) => {
-  const {mode, voted, against, of} = countVote(input)
-  const clear = voted >= LEAST_VOTES && against <= voted * MOST_RUNNER_UP
-  if (!clear) return {shift: input.from, voted, against, of, took: false}
-  return {shift: readMean(mode), voted, against, of, took: true}
+  const {mode, ...counted} = countVote(input)
+  const unvoted = readUnvoted(counted)
+  if (unvoted !== null) return {...counted, shift: input.from, took: false, unvoted}
+  return {...counted, shift: readMean(mode), took: true, unvoted: null}
 }
 
-const NO_VOTE: Vote = {shift: NO_SHIFT, voted: 0, against: 0, of: 0, took: false}
+export type Placing = {readonly scale: number; readonly x: number; readonly y: number}
 
-export const KEPT_FRAMING: Framing = modalOffset
+export const UNPLACED: Placing = {scale: 1, x: 0, y: 0}
+
+export type Paired = {readonly left: Box; readonly right: Box}
+
+const sizeBox = (box: Box, scale: number): Box => ({
+  x: box.x * scale,
+  y: box.y * scale,
+  w: box.w * scale,
+  h: box.h * scale,
+})
+
+export const placeBox = (box: Box, placing: Placing): Box => {
+  const sized = sizeBox(box, placing.scale)
+  return {...sized, x: sized.x + placing.x, y: sized.y + placing.y}
+}
+
+export const readPlacing = (pair: Paired): Placing | null => {
+  if (pair.left.w <= 0 || pair.right.w <= 0) return null
+  const scale = pair.right.w / pair.left.w
+  const shift = readDelta({left: sizeBox(pair.left, scale), right: pair.right})
+  return {scale, x: shift.x, y: shift.y}
+}
+
+export type Sizing = {
+  readonly scale: number
+  readonly voted: number
+  readonly against: number
+  readonly of: number
+  readonly voters: number
+  readonly took: boolean
+  readonly unvoted: Unvoted | null
+}
+
+export type Placed = {readonly placing: Placing; readonly sizing: Sizing; readonly shift: Vote}
+
+export type Registering = (input: {
+  readonly pairs: readonly Paired[]
+  readonly bin: number
+  readonly from: Placing
+}) => Placed
+
+const SCALE_BIN = 0.025
+
+const SIZED_PX = 1
+
+const readScales = (pairs: readonly Paired[]): readonly Shift[] =>
+  pairs
+    .filter((pair) => pair.left.w >= SIZED_PX && pair.right.w >= SIZED_PX)
+    .map((pair) => ({x: pair.right.w / pair.left.w, y: 0}))
+
+const votedSizing = (input: {readonly pairs: readonly Paired[]; readonly from: number}): Sizing => {
+  const deltas = readScales(input.pairs)
+  const vote = votedOffset({deltas, voters: deltas.length, bin: SCALE_BIN, from: {x: input.from, y: 0}})
+  return {
+    scale: vote.shift.x,
+    voted: vote.voted,
+    against: vote.against,
+    of: vote.of,
+    voters: vote.voters,
+    took: vote.took,
+    unvoted: vote.unvoted,
+  }
+}
+
+export const votedPlacing: Registering = (input) => {
+  const sizing = votedSizing({pairs: input.pairs, from: input.from.scale})
+  const deltas = input.pairs.map((pair) => readDelta({left: sizeBox(pair.left, sizing.scale), right: pair.right}))
+  const shift = votedOffset({deltas, voters: deltas.length, bin: input.bin, from: {x: input.from.x, y: input.from.y}})
+  return {placing: {scale: sizing.scale, x: shift.shift.x, y: shift.shift.y}, sizing, shift}
+}
+
+const NO_VOTE: Vote = {
+  shift: NO_SHIFT,
+  voted: NO_VOTES,
+  against: NO_VOTES,
+  of: NO_VOTES,
+  voters: NO_VOTES,
+  took: false,
+  unvoted: 'no-framing',
+}
 
 export const blendNearness = (parts: readonly {readonly use: Nearness; readonly weight: number}[]): Nearness => {
   const [first] = parts
@@ -122,8 +230,11 @@ export const blendNearness = (parts: readonly {readonly use: Nearness; readonly 
 export const foldFraming =
   (stages: readonly Framing[]): Framing =>
   (input) =>
-    stages.reduce((vote, stage) => stage({deltas: input.deltas, bin: input.bin, from: vote.shift}), {
-      ...NO_VOTE,
-      shift: input.from,
-      of: input.deltas.length,
-    })
+    stages.reduce<Vote>(
+      (vote, stage) => {
+        const next = stage({deltas: input.deltas, voters: input.voters, bin: input.bin, from: vote.shift})
+        if (next.took || !vote.took) return next
+        return {...next, shift: vote.shift, took: true, unvoted: null}
+      },
+      {...NO_VOTE, shift: input.from, of: input.deltas.length, voters: input.voters},
+    )

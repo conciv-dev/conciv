@@ -4,6 +4,7 @@ import {onTestFinished} from 'vitest'
 
 export const PRICING_CSS = [
   'body {--space: 2px}',
+  'body {--radius-badge: 8px}',
   'body {margin: 0; width: 390px; background: #ffffff; display: flex; flex-direction: column; font-family: Inter, sans-serif}',
   'body, body * {box-sizing: border-box}',
   '.dx-gap-24 {gap: calc(var(--space) * 24)}',
@@ -30,6 +31,7 @@ export const PRICING_CSS = [
   '.dx-header {display: flex; flex-direction: column; align-items: center}',
   '.dx-badge {background: #f7f7f7; display: flex}',
   '.dx-badge-text {font-size: 12px; font-weight: 500; line-height: 16px; color: #252525}',
+  '.dx-badge-pricing {border-radius: var(--radius-badge)}',
   '.dx-headline {margin: 0; width: 100%; font-size: 40px; font-weight: 600; line-height: 48px; letter-spacing: -1px; color: #252525}',
   '.dx-plans {display: flex; flex-direction: column}',
   '.dx-card {background: #ffffff; border: 1px solid #ebebeb; display: flex; flex-direction: column}',

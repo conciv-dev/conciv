@@ -3494,6 +3494,9 @@ importers:
       solid-js:
         specifier: 1.9.20
         version: 1.9.20
+      storybook:
+        specifier: 'catalog:'
+        version: 10.6.5(@types/react@19.3.0)(prettier@3.9.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -4491,6 +4494,18 @@ importers:
       '@silvia-odwyer/photon-node':
         specifier: 'catalog:'
         version: 0.3.4
+      '@solid-primitives/event-listener':
+        specifier: 'catalog:'
+        version: 2.4.6(solid-js@1.9.20)
+      '@solid-primitives/mutation-observer':
+        specifier: 'catalog:'
+        version: 1.2.4(solid-js@1.9.20)
+      '@solid-primitives/resize-observer':
+        specifier: 'catalog:'
+        version: 2.2.0(solid-js@1.9.20)
+      '@tanstack/solid-pacer':
+        specifier: 'catalog:'
+        version: 0.24.0(solid-js@1.9.20)
       '@zumer/snapdom':
         specifier: 'catalog:'
         version: 3.3.3
@@ -4552,6 +4567,9 @@ importers:
       '@fontsource-variable/inter':
         specifier: ^5.3.2
         version: 5.3.2
+      '@internal/frontend-app-api':
+        specifier: workspace:*
+        version: link:../../frontend-app-api
       '@internal/frontend-test-utils':
         specifier: workspace:*
         version: link:../../frontend-test-utils
@@ -7010,6 +7028,9 @@ importers:
         specifier: 1.47.0
         version: 1.47.0
       '@zag-js/tooltip':
+        specifier: 1.47.0
+        version: 1.47.0
+      '@zag-js/tree-view':
         specifier: 1.47.0
         version: 1.47.0
       '@zag-js/types':

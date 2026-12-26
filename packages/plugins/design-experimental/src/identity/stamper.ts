@@ -14,7 +14,6 @@ import {carryKeys} from './key-machine.js'
 import {
   declinedKeys,
   declinedLists,
-  digest,
   insertAt,
   lineMappings,
   listReading,
@@ -210,10 +209,7 @@ const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
             readModuleComponents({file: named, program: read.program, nodes: read.nodes, openings, files}),
           )
           const before = yield* store.openings(named)
-          const carried = carryKeys(
-            {hash: digest(openings.map((opening) => opening.text)), file: named, before, after: openings},
-            null,
-          )
+          const carried = carryKeys({file: named, before, after: openings})
           yield* store.keep({file: named, keyed: keyedFile({file: named, openings, keys: carried.keys})})
           if (carried.reminted.length > NOTHING)
             yield* Log.warn('design minted a stamp key for an opening whose declared key another opening had taken', {

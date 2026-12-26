@@ -5,7 +5,7 @@ import {Log} from '@conciv/backend-plugin-api/effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {digest} from '../identity/stamp-machine.js'
 import {readPngSize, type Shot} from '../model/shot.js'
-import {StoreDb, type StoreDatabase} from '../store/mapping-store.js'
+import {StoreDb, type StoreDatabase} from '../store/database.js'
 import {keepShot, readRenderKey, readShot} from '../store/shot-cache.js'
 import type {DesignRef} from '../tools/schemas.js'
 import {FigmaKey} from './figma-key.js'
@@ -14,7 +14,9 @@ import {
   FigmaImagesSchema,
   FigmaNodesDocumentSchema,
   FigmaVersionSchema,
+  readVariableNames,
   type FigmaNodesDocument,
+  type VariableNames,
 } from './figma-schema.js'
 
 export const FIGMA_API = 'https://api.figma.com/v1'
@@ -28,8 +30,13 @@ const PNG = 'png'
 
 export type ReadNodes = {readonly document: FigmaNodesDocument; readonly render: string | null}
 
+export const FIGMA_NODES_CALL = '/v1/files/:key/nodes'
+
+export const FIGMA_VARIABLES_CALL = '/v1/files/:key/variables/local'
+
 export type FigmaApi = {
   readonly nodes: (ref: DesignRef) => Effect.Effect<ReadNodes, DesignError>
+  readonly variables: (ref: DesignRef) => Effect.Effect<VariableNames, DesignError>
   readonly version: (ref: DesignRef) => Effect.Effect<string | null, DesignError>
   readonly image: (ref: DesignRef, scale: number) => Effect.Effect<Shot, DesignError>
 }
@@ -140,6 +147,21 @@ const make = (apiUrl: string) =>
           if (size === null) return yield* Effect.fail(unreachable(ref, 'what Figma rendered is not a PNG'))
           return {bytes, width: size.width, height: size.height, scale} satisfies Shot
         }),
+      variables: (ref) =>
+        Effect.flatMap(
+          answered(`/files/${encodeURIComponent(ref.file)}/variables/local`, ref),
+          (body): Effect.Effect<VariableNames, DesignError> => {
+            const names = readVariableNames(body)
+            return names === null
+              ? Effect.fail(
+                  designErrors.UNPARSED({
+                    file: `the variables of ${refName(ref)}`,
+                    detail: `${FIGMA_VARIABLES_CALL} answered no meta.variables table`,
+                  }),
+                )
+              : Effect.succeed(names)
+          },
+        ),
       nodes: (ref) =>
         Effect.flatMap(
           answered(`/files/${encodeURIComponent(ref.file)}/nodes?ids=${encodeURIComponent(ref.node)}`, ref),
@@ -256,7 +278,11 @@ const cachedFigmaApi = (input: {
           Effect.withSpan('design.picture', {attributes: {...picture}}),
         )
       })
-    const straightThrough: Pick<FigmaApi, 'version' | 'nodes'> = {version: api.version, nodes: api.nodes}
+    const straightThrough: Pick<FigmaApi, 'version' | 'nodes' | 'variables'> = {
+      version: api.version,
+      nodes: api.nodes,
+      variables: api.variables,
+    }
     return {...straightThrough, image: pictured}
   })
 

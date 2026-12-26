@@ -4,7 +4,7 @@ import {and, desc, eq, isNotNull, isNull} from 'drizzle-orm'
 import type {DesignError} from '../errors/errors.js'
 import type {FigmaApi} from '../figma/figma-api.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
-import {FACTS_THE_STORE_SUPPLIES, pickFrame, readFilledTree, readFomTree} from '../figma/fom-reader.js'
+import {FACTS_THE_STORE_SUPPLIES, pickFrame, pickStyleNames, readFilledTree, readFomTree} from '../figma/fom-reader.js'
 import type {FomNode} from '../model/nodes.js'
 import {
   JUST_READ,
@@ -20,7 +20,7 @@ import {
 } from '../model/tree.js'
 import {FIGMA_REST_DOOR} from '../shots/design-shots.js'
 import type {DesignRef} from '../tools/schemas.js'
-import type {StoreDatabase} from './mapping-store.js'
+import type {StoreDatabase} from './database.js'
 import {designs} from './store-schema.js'
 
 const VERSION_DOOR = 'the Figma version call'
@@ -256,7 +256,9 @@ export const readFilledDesign = (input: {
     if (held.document.nodes[ref.node] === undefined) return tree
     const frame = pickFrame(held.document, ref.node)
     if (frame === null) return tree
-    const stored = yield* Effect.try(() => readFomTree(frame)).pipe(Effect.orElseSucceed(() => null))
+    const stored = yield* Effect.try(() => readFomTree(frame, pickStyleNames(held.document, ref.node))).pipe(
+      Effect.orElseSucceed(() => null),
+    )
     if (stored === null) return tree
     const filled = missed.reduce(
       (carried, one) => readFilledTree({live: carried, stored, facts: one.facts, nodes: namedNodes(one)}),

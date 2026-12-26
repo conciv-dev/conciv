@@ -1,19 +1,17 @@
 import {describe, expect, it} from 'vitest'
-import {deltaMachine} from '../../src/check/delta-machine.js'
-import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import {MediaSchema} from '../../src/hints/media.js'
 import {PaintLayerSchema, TypeSchema} from '../../src/hints/type.js'
 import type {Declaration} from '../../src/model/declaration.js'
 import type {Dialect} from '../../src/model/dialect.js'
-import type {Edge} from '../../src/model/edge.js'
 import type {Box} from '../../src/model/geometry.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomNode, Mark, Measured} from '../../src/model/nodes.js'
 import type {FomPaint} from '../../src/model/paint.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
+import {mappedTo, pairedTo} from '../utils/paired.js'
 
 describe('the media hints', () => {
   it('sizes each kind the way the spec names', () => {
@@ -196,23 +194,6 @@ describe('an image the design states is read against the box the page builds for
 
   const NO_STAMPS: readonly PageStamp[] = []
 
-  const pairedTo = (fom: string, dom: string): Edge => ({
-    kind: 'fom-dom',
-    left: {model: 'fom', key: fom},
-    right: {model: 'dom', key: dom},
-    relation: 'equivalent',
-    reason: {by: 'vote', ballots: []},
-    confidence: 0.9,
-    margin: 0.5,
-    pinned: false,
-    moved: null,
-  })
-
-  const standing = (edge: Edge): StandingEntry => ({
-    at: edgeStanding(edge),
-    standing: {state: 'matched', edge, runs: 2},
-  })
-
   const read = (input: {
     readonly fills: readonly FomPaint[]
     readonly properties: Readonly<Record<string, string>>
@@ -220,7 +201,7 @@ describe('an image the design states is read against the box the page builds for
     readonly box?: Box
   }) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const mapping = mappedTo(edges)
     const design = designed(input.fills, input.box ?? PHOTO)
     const page = built(input.marks)
     const cssom = styled(input.properties)
@@ -242,38 +223,20 @@ describe('an image the design states is read against the box the page builds for
       unit: null,
       region: REGION,
     })
-    const stated = readStated({design, page: measured, mapping})
-    const deltas = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    ).deltas
+    const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
     return {
       hints: hints.filter((hint) => hint.kind === 'media' || hint.kind === 'escape'),
       deltas: deltas.filter((delta) => delta.hint.kind === 'media'),
     }
   }
 
-  it('states the cropped image box the design draws, beside the height no token names, reports the page that declares another object-fit as the departure it is, and states no image box at all for a design box with no area to state one of', () => {
+  it('states the cropped image box the design draws as a ratio and asks after no height at all, reports the page that declares another object-fit as the departure it is, and states no image box at all for a design box with no area to state one of', () => {
     const reported = read({fills: [CROPPED], properties: {'object-fit': 'none'}, marks: MARKED})
 
-    expect(reported.hints).toMatchObject([
-      {
-        kind: 'escape',
-        property: 'height',
-        states: {authored: 'nothing-nameable'},
-        built: {authored: 'nothing-nameable'},
-        design: {model: 'fom', key: '0:2'},
-      },
+    expect(
+      reported.hints,
+      'a photo is a ratio and a fit, and the height of the box the design drew is neither asked of the project nor escaped when it names no token for it',
+    ).toMatchObject([
       {
         kind: 'media',
         target: {model: 'dom', key: '1'},
@@ -285,6 +248,10 @@ describe('an image the design states is read against the box the page builds for
         decorative: false,
       },
     ])
+    expect(
+      MediaSchema.safeParse({...reported.hints[0], size: {utility: 'h-12'}}).success,
+      'and no media hint can carry one, because a utility that sizes an axis is no size an icon, a logo or a piece of art states',
+    ).toBe(false)
     expect(reported.deltas).toMatchObject([{honoured: 'violated', observed: 'none', pair: {left: {key: '0:2'}}}])
 
     expect(read({fills: [CROPPED], properties: {'object-fit': 'none'}, marks: MARKED, box: FLAT}).hints).toEqual([])

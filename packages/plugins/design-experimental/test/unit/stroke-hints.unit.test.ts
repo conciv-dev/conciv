@@ -1,18 +1,16 @@
 import {describe, expect, it} from 'vitest'
-import {deltaMachine} from '../../src/check/delta-machine.js'
-import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
 import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
 import {pickFrame, readFilledTree, readFomTree} from '../../src/figma/fom-reader.js'
 import {EffectSchema} from '../../src/hints/effect.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import {StrokeSchema} from '../../src/hints/stroke.js'
 import type {Dialect} from '../../src/model/dialect.js'
-import type {Edge} from '../../src/model/edge.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomEffect, FomNode, FomShadow, FomStroke, Measured} from '../../src/model/nodes.js'
 import type {Color} from '../../src/model/paint.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
+import {mappedTo, pairedTo} from '../utils/paired.js'
 
 describe('the stroke hint', () => {
   it('takes its weight as a token, with a weight per drawing side', () => {
@@ -152,6 +150,16 @@ describe('a border and a shadow the design states are read against the page', ()
 
   const SHADOW: FomShadow = {layer: 'drop-shadow', x: 0, y: 2, blur: 8, spread: 0, color: BLUE}
 
+  const BLUE_A_NOTATION_OFF = 'rgb(66, 110, 194)'
+
+  const BOUND_BLUE: Color = {...BLUE, token: '--border-subtle'}
+
+  const BOUND_EDGE: FomStroke = {...EDGE, paints: [{layer: 'solid', color: BOUND_BLUE}]}
+
+  const BOUND_SHADOW: FomShadow = {...SHADOW, color: BOUND_BLUE}
+
+  const CAST_A_NOTATION_OFF = `${BLUE_A_NOTATION_OFF} 0px 2px 8px 0px`
+
   const designed = (input: {readonly stroke: FomStroke | null; readonly effects: readonly FomEffect[]}) => {
     const card: FomNode = {
       key: 'card',
@@ -193,6 +201,20 @@ describe('a border and a shadow the design states are read against the page', ()
 
   const page = {root, byKey: {'0': root}}
 
+  const drawnAs = (tag: string) => {
+    const node: DomNode = {...root, tag}
+    return {root: node, byKey: {'0': node}}
+  }
+
+  const vectored = (width: string, colour: string): Readonly<Record<string, string>> => ({
+    'stroke-width': width,
+    stroke: colour,
+    'border-top-width': '0px',
+    'border-right-width': '0px',
+    'border-bottom-width': '0px',
+    'border-left-width': '0px',
+  })
+
   const bordered = (width: string, colour: string): Readonly<Record<string, string>> => ({
     'border-top-width': width,
     'border-right-width': width,
@@ -204,31 +226,16 @@ describe('a border and a shadow the design states are read against the page', ()
     'border-left-color': colour,
   })
 
-  const pairedTo = (fom: string, dom: string): Edge => ({
-    kind: 'fom-dom',
-    left: {model: 'fom', key: fom},
-    right: {model: 'dom', key: dom},
-    relation: 'equivalent',
-    reason: {by: 'vote', ballots: []},
-    confidence: 0.9,
-    margin: 0.5,
-    pinned: false,
-    moved: null,
-  })
-
-  const standing = (edge: Edge): StandingEntry => ({
-    at: edgeStanding(edge),
-    standing: {state: 'matched', edge, runs: 2},
-  })
-
   const read = (input: {
     readonly stroke?: FomStroke | null
     readonly effects?: readonly FomEffect[]
     readonly properties: Readonly<Record<string, string>>
     readonly dialect?: Dialect
+    readonly tag?: string
   }) => {
+    const drawn = input.tag === undefined ? page : drawnAs(input.tag)
     const edges = [pairedTo('0:1', '0')]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const mapping = mappedTo(edges)
     const design = designed({stroke: input.stroke ?? null, effects: input.effects ?? []})
     const style: CssomNode = {
       key: '0',
@@ -242,13 +249,13 @@ describe('a border and a shadow the design states are read against the page', ()
       width: 1280,
       interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
       taken: 'live',
-      dom: page,
+      dom: drawn,
       cssom,
       stamps: [],
     }
     const hints = readHints({
       design,
-      page,
+      page: drawn,
       cssom,
       mapping,
       dialect: input.dialect ?? DIALECT,
@@ -256,21 +263,7 @@ describe('a border and a shadow the design states are read against the page', ()
       unit: null,
       region: REGION,
     })
-    const stated = readStated({design, page: measured, mapping})
-    const deltas = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    ).deltas
+    const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
     return {hints, deltas}
   }
 
@@ -310,11 +303,45 @@ describe('a border and a shadow the design states are read against the page', ()
     ])
   })
 
+  it('lets a border and a shadow one notation of one token off pass where the design binds a variable, and reports both where it binds nothing', () => {
+    const edge = read({stroke: EDGE, properties: bordered('1px', BLUE_A_NOTATION_OFF)})
+
+    expect(edge.hints).toMatchObject([{kind: 'stroke', design: {key: '0:1'}}])
+
+    const boundEdge = read({stroke: BOUND_EDGE, properties: bordered('1px', BLUE_A_NOTATION_OFF)})
+
+    expect(boundEdge.hints).toEqual([])
+    expect(boundEdge.deltas).toEqual([])
+
+    const cast = read({effects: [SHADOW], properties: {'box-shadow': CAST_A_NOTATION_OFF}})
+
+    expect(cast.hints).toMatchObject([{kind: 'escape', property: 'box-shadow', design: {key: '0:1'}}])
+
+    const boundCast = read({effects: [BOUND_SHADOW], properties: {'box-shadow': CAST_A_NOTATION_OFF}})
+
+    expect(boundCast.hints).toEqual([])
+    expect(boundCast.deltas).toEqual([])
+  })
+
   it('says nothing where the page draws the border the design states, in the width and the colour it states', () => {
     const built = read({stroke: EDGE, properties: bordered('1px', 'rgb(51, 102, 204)')})
 
     expect(built.hints).toEqual([])
     expect(built.deltas).toEqual([])
+  })
+
+  it('says nothing where an icon draws the stroke the design states as a vector, not as a border', () => {
+    const built = read({stroke: EDGE, properties: vectored('1px', 'rgb(51, 102, 204)'), tag: 'path'})
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+
+  it('reports the stroke where an icon paints none, rather than reading the width it would draw at', () => {
+    const built = read({stroke: EDGE, properties: vectored('1px', 'none'), tag: 'path'})
+
+    expect(built.hints).toMatchObject([{kind: 'stroke', design: {key: '0:1'}}])
+    expect(built.deltas.map((delta) => delta.honoured)).toEqual(['violated'])
   })
 
   it('states the shadow in pixels where the project names no token a shadow can be written with', () => {

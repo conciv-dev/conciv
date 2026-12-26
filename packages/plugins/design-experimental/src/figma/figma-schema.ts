@@ -107,6 +107,7 @@ const FigmaNodeSchema = z.object({
   constraints: z.object({horizontal: z.string().optional(), vertical: z.string().optional()}).optional(),
   componentProperties: z.record(z.string(), z.object({value: z.unknown()})).optional(),
   boundVariables: z.record(z.string(), FigmaBoundSchema).optional(),
+  styles: z.record(z.string(), z.string()).optional(),
   get children() {
     return z.array(FigmaNodeSchema).optional()
   },
@@ -114,8 +115,18 @@ const FigmaNodeSchema = z.object({
 
 export type FigmaNode = z.infer<typeof FigmaNodeSchema>
 
+const FigmaStyleSpellingSchema = z.object({name: z.string(), styleType: z.string().optional()})
+
 export const FigmaNodesDocumentSchema = z.object({
-  nodes: z.record(z.string(), z.object({document: FigmaNodeSchema}).nullable()),
+  nodes: z.record(
+    z.string(),
+    z
+      .object({
+        document: FigmaNodeSchema,
+        styles: z.record(z.string(), FigmaStyleSpellingSchema).optional(),
+      })
+      .nullable(),
+  ),
 })
 
 export type FigmaNodesDocument = z.infer<typeof FigmaNodesDocumentSchema>
@@ -131,3 +142,24 @@ export const FigmaImagesSchema = z.object({
     .transform((said) => said ?? null),
   images: z.record(z.string(), z.string().nullable()),
 })
+
+const FigmaVariableSchema = z.object({id: z.string().min(1).optional(), name: z.string().min(1)})
+
+const FigmaVariablesSchema = z.object({
+  meta: z.object({variables: z.record(z.string(), FigmaVariableSchema)}),
+})
+
+export type VariableNames = Readonly<Record<string, string>>
+
+export const NO_VARIABLE_NAMES: VariableNames = {}
+
+export const readVariableNames = (body: unknown): VariableNames | null => {
+  const parsed = FigmaVariablesSchema.safeParse(body)
+  if (!parsed.success) return null
+  const names: Record<string, string> = {}
+  for (const [id, variable] of Object.entries(parsed.data.meta.variables)) {
+    names[id] = variable.name
+    if (variable.id !== undefined) names[variable.id] = variable.name
+  }
+  return names
+}

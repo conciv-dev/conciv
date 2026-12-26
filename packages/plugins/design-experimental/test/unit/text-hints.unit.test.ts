@@ -1,16 +1,14 @@
 import {describe, expect, it} from 'vitest'
-import {deltaMachine} from '../../src/check/delta-machine.js'
-import {readStated, scoreAgreements} from '../../src/check/stated-tree.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import type {Dialect} from '../../src/model/dialect.js'
-import type {Edge} from '../../src/model/edge.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import type {TextCase} from '../../src/model/typography.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import type {Region} from '../../src/tools/schemas.js'
+import {mappedTo, pairedTo} from '../utils/paired.js'
 
 describe('the words a design states are read against the words the page renders', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -285,23 +283,6 @@ describe('the words a design states are read against the words the page renders'
 
   const NO_STAMPS: readonly PageStamp[] = []
 
-  const pairedTo = (fom: string, dom: string): Edge => ({
-    kind: 'fom-dom',
-    left: {model: 'fom', key: fom},
-    right: {model: 'dom', key: dom},
-    relation: 'equivalent',
-    reason: {by: 'vote', ballots: []},
-    confidence: 0.9,
-    margin: 0.5,
-    pinned: false,
-    moved: null,
-  })
-
-  const standing = (edge: Edge): StandingEntry => ({
-    at: edgeStanding(edge),
-    standing: {state: 'matched', edge, runs: 2},
-  })
-
   const scored = (input: {
     readonly says: string | null
     readonly case: TextCase
@@ -309,7 +290,7 @@ describe('the words a design states are read against the words the page renders'
     readonly at: string
   }) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', input.at)]
-    const mapping = reviveMapping({edges, standings: edges.map(standing), revision: 'r1', fingerprints: null})
+    const mapping = mappedTo(edges)
     const design = designed({content: input.says, case: input.case})
     const cssom = bare()
     const measured: Measured = {
@@ -330,21 +311,7 @@ describe('the words a design states are read against the words the page renders'
       unit: null,
       region: REGION,
     })
-    const stated = readStated({design, page: measured, mapping})
-    const deltas = deltaMachine(
-      {
-        hash: 'one',
-        agreements: scoreAgreements(stated),
-        design,
-        stated,
-        hints,
-        observed: [measured],
-        pairs: edges,
-        standings: edges.map(standing),
-        region: REGION,
-      },
-      null,
-    ).deltas
+    const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
     return {
       hints: hints.filter((hint) => hint.kind === 'text'),
       deltas: deltas.filter((delta) => delta.hint.kind === 'text'),

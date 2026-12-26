@@ -1,35 +1,9 @@
-import type {CatalogSeeds, SeedSource} from '../model/component.js'
-import {identityName} from './ranking.js'
+import type {CatalogSeeds} from '../model/component.js'
+import {identityName} from '../model/component.js'
+import type {DeclaredRoute, RouteReading, RouteSeed, SeededRoutes} from '../model/route.js'
 import type {ModuleComponents} from './read-module.js'
 
 const PATH_MARK = '/'
-
-export type DeclaredRoute = {
-  readonly path: string
-  readonly kind: 'page' | 'layout'
-  readonly file: string | null
-}
-
-export type ObservedRoute = {
-  readonly route: string
-  readonly components: readonly string[]
-}
-
-export type RouteReading =
-  | {readonly source: 'declared'; readonly declared: readonly DeclaredRoute[]}
-  | {readonly source: 'observed'; readonly observed: readonly ObservedRoute[]}
-  | {readonly source: null; readonly unseeded: string}
-
-export type RouteSeed = {
-  readonly route: string
-  readonly components: readonly string[]
-}
-
-export type SeededRoutes = {
-  readonly routes: readonly RouteSeed[]
-  readonly source: SeedSource | null
-  readonly unseeded: string | null
-}
 
 export const NO_ROUTE_KNOWLEDGE = 'no plugin declares this project routes and no page of it has been measured'
 
