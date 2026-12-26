@@ -116,6 +116,7 @@ export { ToasterInstance }
 export { ToastGroup }
 export { Tooltip }
 export { TreeView }
+export { TreeViewProps }
 export { TruncatedText }
 export { TruncatedTextProps }
 export { useDrawer }

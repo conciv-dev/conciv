@@ -84,6 +84,7 @@ export interface InternalTreeViewProps<Row> {
   readonly rows: readonly Row[]
   readonly readKey: (row: Row) => string
   readonly readChildren: (row: Row) => readonly Row[]
+  readonly readText?: (row: Row) => string
   readonly children: (row: Row) => JSX.Element
   readonly rowSize?: number
   readonly expandedValue?: readonly string[]

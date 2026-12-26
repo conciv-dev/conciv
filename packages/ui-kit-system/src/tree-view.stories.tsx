@@ -64,12 +64,12 @@ function Layers(): JSX.Element {
   const collection = createTreeCollection<Layer>({
     rootNode: {value: 'scene', label: 'Scene', kind: 'frame', children: scene()},
   })
-  const tree = useTreeView(() => ({
+  const tree = useTreeView<Layer>({
     collection,
     defaultExpandedValue: ['frame-1'],
     translations: {treeLabel: 'Layers'},
-    scrollToIndexFn: (details: {index: number}) => scrollToRow?.(details.index),
-  }))
+    scrollToIndexFn: (details) => scrollToRow?.(details.index),
+  })
   const visibleNodes = createMemo(() => tree().getVisibleNodes())
   const virtual = createVirtualTreeRows(() => visibleNodes().length)
   scrollToRow = virtual.scrollToIndex
