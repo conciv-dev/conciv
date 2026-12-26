@@ -609,6 +609,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
   yield* sayRelated({route: input.page.route, design: input.frame.design.file, catalogue, related})
   const revision = yield* input.store.write({
     ...target,
+    culled: concluded.culled,
     mapping: reviveMapping({
       ...persistMapping(concluded),
       edges: [

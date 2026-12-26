@@ -34,7 +34,7 @@ export type Swept = {
   readonly plan: boolean
 }
 
-export type RevisionTable = 'ballots' | 'observations'
+export type RevisionTable = 'ballots' | 'culled' | 'observations'
 
 export type StoreSwept = {
   readonly ballots: Swept

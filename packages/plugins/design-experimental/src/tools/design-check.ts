@@ -62,6 +62,7 @@ const narrow = (mapping: Mapping, held: ReadonlySet<string>): Mapping => ({
   at: mapping.at,
   revision: mapping.revision,
   fingerprints: mapping.fingerprints,
+  culled: mapping.culled,
 })
 
 type Reading = {

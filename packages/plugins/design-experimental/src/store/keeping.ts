@@ -6,7 +6,7 @@ import type {Revision} from '../model/mapping.js'
 import type {RevisionTable, StoreSwept, Swept, SweptAsset} from '../model/sweep.js'
 import type {Retention, RevisionRetention} from '../pairing/retention.js'
 import type {StoreDatabase} from './database.js'
-import {ballots, designs, observations, runs, targets} from './store-schema.js'
+import {ballots, culled, designs, observations, runs, targets} from './store-schema.js'
 import {sweepMachine} from './sweep-machine.js'
 
 const NOTHING = 0
@@ -94,11 +94,15 @@ const takeRevisions = (input: {
   input.db
     .transaction((tx) =>
       Effect.gen(function* take() {
-        if (input.of === 'ballots') yield* tx.delete(ballots).where(inArray(ballots.revision, [...input.take]))
-        else yield* tx.delete(observations).where(inArray(observations.revision, [...input.take]))
+        if (input.of === 'observations')
+          yield* tx.delete(observations).where(inArray(observations.revision, [...input.take]))
+        else {
+          yield* tx.delete(ballots).where(inArray(ballots.revision, [...input.take]))
+          yield* tx.delete(culled).where(inArray(culled.revision, [...input.take]))
+        }
         yield* tx
           .update(runs)
-          .set(input.of === 'ballots' ? {ballotsReclaimed: input.at} : {observationsReclaimed: input.at})
+          .set(input.of === 'observations' ? {observationsReclaimed: input.at} : {ballotsReclaimed: input.at})
           .where(inArray(runs.id, [...input.take]))
       }),
     )
@@ -115,8 +119,8 @@ const sweepRevisions = (input: {
   readonly plan: boolean
 }): Effect.Effect<Swept, DesignError> =>
   Effect.gen(function* sweep() {
-    const held = input.of === 'ballots' ? yield* heldBallots(input.db) : yield* heldObservations(input.db)
-    const pinned = input.of === 'ballots' ? new Set<number>() : yield* coveringRevisions(input.db)
+    const held = input.of === 'observations' ? yield* heldObservations(input.db) : yield* heldBallots(input.db)
+    const pinned = input.of === 'observations' ? yield* coveringRevisions(input.db) : new Set<number>()
     const newest = newestPerTarget(held, input.retention.keepRevisions)
     const reachable = new Set([...newest, ...pinned])
     const now = yield* Clock.currentTimeMillis
@@ -257,7 +261,7 @@ export const readReclaimedRows = (input: {
       Effect.map((found) => {
         const row = found[0]
         if (row === undefined) return null
-        return input.of === 'ballots' ? row.ballotsReclaimed : row.observationsReclaimed
+        return input.of === 'observations' ? row.observationsReclaimed : row.ballotsReclaimed
       }),
       Effect.mapError((cause) => designErrors.STORE({detail: cause.message})),
     )

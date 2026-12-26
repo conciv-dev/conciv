@@ -3,7 +3,7 @@ import type {ObservedRoute} from '../model/route.js'
 import type {DesignError} from '../errors/errors.js'
 import type {ComparabilityOutput} from '../model/checkout.js'
 import type {ReuseOutput} from '../model/code.js'
-import type {Mapping, Revision, Seen} from '../model/mapping.js'
+import type {Culled, Mapping, Revision, Seen} from '../model/mapping.js'
 import type {SeenNode} from '../model/nodes.js'
 import type {KeyedFile} from '../model/opening.js'
 import type {RunFacts, RunScored} from '../model/run.js'
@@ -14,6 +14,7 @@ import type {RevisionTable, StoreSwept, Swept} from '../model/sweep.js'
 import type {
   AssetFacts,
   BallotFacts,
+  CulledFacts,
   Banded,
   Change,
   Concluded,
@@ -44,6 +45,7 @@ export type MappingStore = {
   readonly write: (
     input: MappingTarget & {
       readonly mapping: Mapping
+      readonly culled: readonly Culled[]
       readonly observation: string
       readonly interval?: WidthInterval
       readonly nodes: readonly SeenNode[]
@@ -63,6 +65,7 @@ export type MappingStore = {
   readonly keep: (input: {readonly file: string; readonly keyed: KeyedFile}) => Effect.Effect<void, DesignError>
   readonly edgesWhere: (input: MappingTarget & Query) => Effect.Effect<Page<EdgeFacts>, DesignError>
   readonly ballotsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<BallotFacts>, DesignError>
+  readonly culledWhere: (input: MappingTarget & Query) => Effect.Effect<Page<CulledFacts>, DesignError>
   readonly runsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<StoredRun>, DesignError>
   readonly observationsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<ObservationFacts>, DesignError>
   readonly assetsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<AssetFacts>, DesignError>

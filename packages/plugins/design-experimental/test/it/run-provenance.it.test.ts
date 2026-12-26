@@ -90,6 +90,7 @@ describe('the strategies a stored run was settled by', () => {
       route: ROUTE,
       design: DESIGN,
       mapping: reviveMapping({edges: [], standings: [], revision: 'unwritten', fingerprints: null}),
+      culled: [],
       observation: input.observation,
       nodes: [],
       run: {...facts(input.strategies), designHash: input.design ?? 'design-hash'},

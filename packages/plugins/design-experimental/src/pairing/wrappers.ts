@@ -32,7 +32,7 @@ export type Nesting = {
 
 type Wrapped = {readonly keys: readonly string[]; readonly covers: number}
 
-const carriesNothingOfItsOwn = (one: Sided) =>
+export const carriesNothingOfItsOwn = (one: Sided): boolean =>
   one.placement.family === 'container' && one.placement.text === '' && !one.placement.marked
 
 export const readNesting = (input: {readonly side: readonly Sided[]; readonly lineage: Lineage}): Nesting => ({
