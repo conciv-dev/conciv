@@ -54,6 +54,7 @@ export default defineConfig({
             /^effect(\/|$)(?!.*\?inline)/,
             /^@ark-ui\/(?!.*\?inline)/,
             /^@conciv\/(?!.*\?inline)/,
+            /^@zag-js\/focus-visible(\/|$)(?!.*\?inline)/,
           ],
         },
       },

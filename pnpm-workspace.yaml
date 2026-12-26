@@ -171,6 +171,7 @@ catalog:
   '@zag-js/anatomy': 1.47.0
   '@zag-js/core': 1.47.0
   '@zag-js/dom-query': 1.47.0
+  '@zag-js/focus-visible': 1.47.0
   '@zag-js/highlight-word': '^1.47.0'
   '@zag-js/solid': 1.47.0
   '@zumer/snapdom': 3.3.3
