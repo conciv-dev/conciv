@@ -106,14 +106,16 @@ export function createVisitState<T>(initial: T) {
 function guardCleanups(owner: Owner, report: (error: unknown) => void): void {
   for (const child of owner.owned ?? []) guardCleanups(child, report)
 
-  if (owner.cleanups)
-    owner.cleanups = owner.cleanups.map((cleanup) => () => {
-      try {
-        cleanup()
-      } catch (error) {
-        report(error)
-      }
-    })
+  const guard = (cleanup: () => void) => () => {
+    try {
+      cleanup()
+    } catch (error) {
+      report(error)
+    }
+  }
+  const guarded = (owner.cleanups ?? []).map(guard)
+  guarded.push = (...late: (() => void)[]) => Array.prototype.push.apply(guarded, late.map(guard))
+  owner.cleanups = guarded
 }
 
 function keyed(read: KeyedSource, callbacks: KeyedCallbacks) {
