@@ -33,7 +33,7 @@ function loadFailure(target: string, cause: Cause.Cause<unknown>) {
   const ref = `err_${crypto.randomUUID().slice(0, 8)}`
   const error = Cause.squash(cause)
   if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt
-  return Log.error('Plugin loading failed', {target: target, ref, cause}).pipe(
+  return Log.error('Plugin loading failed', {target, ref, detail: Cause.pretty(cause), cause}).pipe(
     Effect.as({
       error:
         isLoadError(error) || engineErrors.PLUGIN_SOURCE_FAILED.is(error) ? error.message : 'Plugin failed to load',

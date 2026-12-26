@@ -204,7 +204,7 @@ export const layer = Layer.effect(
         Option.map(describeLoadFailure),
         Option.getOrElse(() => Cause.pretty(exit.cause)),
       )
-      yield* Log.error('Plugin activation failed', {'plugin.id': plugin.id, cause: exit.cause})
+      yield* Log.error('Plugin activation failed', {'plugin.id': plugin.id, detail, cause: exit.cause})
       return {error: detail} as const
     })
 
