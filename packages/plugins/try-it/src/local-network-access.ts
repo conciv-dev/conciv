@@ -34,14 +34,14 @@ export function createLocalNetworkAccess(log: BaseContext['log']): Accessor<Loca
       }),
   )
 
-  const followed = (): PermissionStatus[] => (permission.data ? [permission.data] : [])
+  const followed = (): PermissionStatus[] => (permission.isSuccess && permission.data ? [permission.data] : [])
   const changed = createEventSignal(followed, 'change')
 
   return createMemo<LocalNetworkAccessState>(() => {
     changed()
-    const status = permission.data
+    if (permission.isError) return 'unsupported'
+    if (!permission.isSuccess) return 'unknown'
 
-    if (status) return status.state
-    return permission.isError ? 'unsupported' : 'unknown'
+    return permission.data?.state ?? 'unknown'
   })
 }

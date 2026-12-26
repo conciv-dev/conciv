@@ -1,11 +1,9 @@
 import {z} from 'zod'
-import {useQueryClient} from '@conciv/client'
 import {Plugin, Server, Style, type ServerEntry} from '@conciv/frontend-plugin-api'
 import {connectPorts} from '@conciv/types/connect-ports'
-import {connect} from './connect.js'
+import {ConnectProvider, createConnect} from './connect.js'
 import {TryItConnectMachine} from './connect-machine.js'
 import {ConnectPane} from './connect-pane.js'
-import {createLocalNetworkAccess} from './local-network-access.js'
 import {probeCore} from './probe.js'
 import pluginCss from './.generated/css.js'
 
@@ -29,28 +27,21 @@ const tryIt: Plugin.Definition = Plugin.define({
   setup(ctx) {
     ctx.add(Style, pluginCss)
     const options = TryItOptions.parse(ctx.options)
-    const connection = connect({
+    const connect = createConnect({
       timings: options,
       probe: probeCore({token: options.token, ports: connectPorts(), probeMs: options.probeMs}),
-      queryClient: useQueryClient(),
       log: ctx.log,
     })
-    const access = createLocalNetworkAccess(ctx.log)
-    const copied = () => connection.dispatch({type: 'copied'})
     const cover = () => (
-      <ConnectPane
-        ui={ctx.ui}
-        token={options.token}
-        state={connection.state}
-        localNetworkAccess={access}
-        onCopied={copied}
-      />
+      <ConnectProvider connect={connect}>
+        <ConnectPane ui={ctx.ui} token={options.token} />
+      </ConnectProvider>
     )
 
     ctx.add(Server, () => ({
-      ready: !TryItConnectMachine.awaitingFirstSweep(connection.state()),
+      ready: !TryItConnectMachine.awaitingFirstSweep(connect.state()),
       order: 0,
-      entries: [entry(connection.state(), options.token, cover)],
+      entries: [entry(connect.state(), options.token, cover)],
     }))
   },
 })
