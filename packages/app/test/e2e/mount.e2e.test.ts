@@ -344,10 +344,7 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     },
   })
 
-  test('a cycle that mounts the widget and a cycle that also opens its panel leave no more behind in nodes, listeners or heap than the same page with no widget in it plus the one widget a page may still be holding, at two cycles and at ten, and leave the shadow root of none of the first widgets it ever mounted alive, however many widgets have lived in the page; a cycle that also types a draft stays inside its own budget; and the draft typed the moment before the host unmounted is back in its composer on the next mount', async ({
-    element,
-    engine,
-  }) => {
+  const journeyIn = (element: HTMLElement, engine: FakeEngine) => {
     const session = cdp()
     const sendPanel = (command: WidgetPanelCommand) =>
       element.dispatchEvent(new CustomEvent(PANEL_EVENT, {detail: command}))
@@ -439,23 +436,6 @@ describe('the host page mounts and unmounts the widget again and again', () => {
       mounted.unmount()
     }
 
-    const floor = await growth(emptyCycle)
-    const launched = await growth(launcherCycle)
-    const opened = await growth(openCycle)
-    await openCycle()
-    await read()
-    const held = stillHeld()
-    const drafted = await growth(draftCycle)
-
-    const census = `of ${roots.length} mounted, the page still holds ${JSON.stringify(held)}`
-    expect(
-      held.filter((cycle) => cycle < WARMUP_CYCLES),
-      `the first widgets a page ever mounted, whose shadow root it still holds: ${census}`,
-    ).toEqual([])
-    expect(held.length, `widgets whose shadow root a page still holds: ${census}`).toBeLessThanOrEqual(
-      WIDGETS_A_PAGE_MAY_KEEP,
-    )
-
     const noWorse = (
       batch: string,
       grown: Reading,
@@ -473,27 +453,85 @@ describe('the host page mounts and unmounts the widget again and again', () => {
         floored.heapKB + allowed.heapKB + allowedHeapKB * cycles,
       )
     }
+
     const over = (cycles: number) => (cycles === FEW_CYCLES ? 'two cycles' : 'ten cycles')
+    const slice = (cycles: number) => (cycles === FEW_CYCLES ? 'overFew' : 'overMany')
+
+    return {
+      sendPanel,
+      inWidget,
+      shown,
+      read,
+      growth,
+      mount,
+      stillHeld,
+      roots,
+      emptyCycle,
+      launcherCycle,
+      openCycle,
+      draftCycle,
+      noWorse,
+      over,
+      slice,
+    } as const
+  }
+
+  test('a cycle that mounts the widget and a cycle that also opens its panel leave no more behind in nodes, listeners or heap than the same page with no widget in it plus the one widget a page may still be holding, at two cycles and at ten, and leave the shadow root of none of the first widgets it ever mounted alive, however many widgets have lived in the page', async ({
+    element,
+    engine,
+  }) => {
+    const journey = journeyIn(element, engine)
+
+    const floor = await journey.growth(journey.emptyCycle)
+    const launched = await journey.growth(journey.launcherCycle)
+    const opened = await journey.growth(journey.openCycle)
+    await journey.openCycle()
+    await journey.read()
+    const held = journey.stillHeld()
+
+    const census = `of ${journey.roots.length} mounted, the page still holds ${JSON.stringify(held)}`
+    expect(
+      held.filter((cycle) => cycle < WARMUP_CYCLES),
+      `the first widgets a page ever mounted, whose shadow root it still holds: ${census}`,
+    ).toEqual([])
+    expect(held.length, `widgets whose shadow root a page still holds: ${census}`).toBeLessThanOrEqual(
+      WIDGETS_A_PAGE_MAY_KEEP,
+    )
+
     for (const cycles of [FEW_CYCLES, MANY_CYCLES]) {
-      const slice = cycles === FEW_CYCLES ? 'overFew' : 'overMany'
-      noWorse(
-        `a mount that never opens the panel, over ${over(cycles)}`,
+      const slice = journey.slice(cycles)
+      journey.noWorse(
+        `a mount that never opens the panel, over ${journey.over(cycles)}`,
         launched[slice],
         floor[slice],
         ONE_PANEL_BEHIND,
         cycles,
         ALLOWED_HEAP_KB.launched,
       )
-      noWorse(
-        `a mount that opens the panel, over ${over(cycles)}`,
+      journey.noWorse(
+        `a mount that opens the panel, over ${journey.over(cycles)}`,
         opened[slice],
         floor[slice],
         TWO_PANELS_BEHIND,
         cycles,
         ALLOWED_HEAP_KB.opened,
       )
-      noWorse(
-        `a mount that opens the panel and takes a draft, over ${over(cycles)}`,
+    }
+  })
+
+  test('a cycle that opens the panel and takes a draft stays inside its own budget at two cycles and at ten, the draft typed the moment before the host unmounted is back in its composer on the next mount, and a reader who has left the settings screen leaves no form listener on the window', async ({
+    element,
+    engine,
+  }) => {
+    const journey = journeyIn(element, engine)
+
+    const floor = await journey.growth(journey.emptyCycle)
+    const drafted = await journey.growth(journey.draftCycle)
+
+    for (const cycles of [FEW_CYCLES, MANY_CYCLES]) {
+      const slice = journey.slice(cycles)
+      journey.noWorse(
+        `a mount that opens the panel and takes a draft, over ${journey.over(cycles)}`,
         drafted[slice],
         floor[slice],
         TWO_PANELS_BEHIND,
@@ -511,8 +549,8 @@ describe('the host page mounts and unmounts the widget again and again', () => {
       await expect.element(composer).toBeVisible()
     }
 
-    const typing = mount()
-    sendPanel('open')
+    const typing = journey.mount()
+    journey.sendPanel('open')
     await expect.element(composer).toBeVisible()
     await openKept()
     await userEvent.fill(composer, DRAFT)
@@ -542,8 +580,8 @@ describe('the host page mounts and unmounts the widget again and again', () => {
       window.removeEventListener = removedFromWindow
     })
 
-    const reopened = mount()
-    sendPanel('open')
+    const reopened = journey.mount()
+    journey.sendPanel('open')
     await expect.element(composer).toBeVisible()
     await openKept()
     await expect.element(composer).toHaveTextContent(DRAFT)
