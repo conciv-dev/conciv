@@ -14,6 +14,7 @@ import {mountConciv, type MountedConciv, type PluginEntry} from '../../src/mount
 describe('a page lets go of the first widget it ever mounted', () => {
   const COLLECTIONS = 3
   const SETTLE_MS = 150
+  const QUIET_MS = 1000
   const LAUNCHER = 'Open conciv chat'
 
   const test = baseTest.extend<{element: HTMLElement; engine: FakeEngine}>({
@@ -50,11 +51,32 @@ describe('a page lets go of the first widget it ever mounted', () => {
           apiBase: engine.apiBase,
         }),
       })
+    const collectOnce = async () => {
+      await session.send('HeapProfiler.collectGarbage')
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
+    }
     const collect = async () => {
-      for (let collection = 0; collection < COLLECTIONS; collection += 1) {
-        await session.send('HeapProfiler.collectGarbage')
-        await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
+      for (let collection = 0; collection < COLLECTIONS; collection += 1) await collectOnce()
+    }
+    const stillThereAfter = async (step: string, root: WeakRef<ShadowRoot>) => {
+      await collectOnce()
+      return `${step}: ${root.deref() ? 'still alive' : 'freed'}`
+    }
+    const whatKeptIt = async (root: WeakRef<ShadowRoot>) => {
+      const elements = root.deref()?.querySelectorAll('*').length ?? 0
+      const hostCarriesIt = Boolean(element.querySelector('[data-conciv-root]'))
+      const counters = await session.send('Memory.getDOMCounters')
+      const heap = await session.send('Runtime.getHeapUsage')
+      const steps = [await stillThereAfter('after a fourth collection', root)]
+      if (root.deref()) {
+        await new Promise((resolve) => setTimeout(resolve, QUIET_MS))
+        steps.push(await stillThereAfter(`after ${QUIET_MS} ms of quiet and a fifth collection`, root))
       }
+      if (root.deref()) {
+        await session.send('Runtime.discardConsoleEntries')
+        steps.push(await stillThereAfter('after the console entries were discarded and a sixth collection', root))
+      }
+      return `; it holds ${elements} element(s), the host element ${hostCarriesIt ? 'still carries' : 'no longer carries'} a widget root, the page reads ${counters.documents} document(s), ${counters.nodes} node(s), ${counters.jsEventListeners} listener(s) and ${Math.round(heap.usedSize / 1024)} KB of heap, and ${steps.join('; ')}`
     }
 
     const first = mount('first')
@@ -63,10 +85,12 @@ describe('a page lets go of the first widget it ever mounted', () => {
     first.unmount()
     expect(firstRoot, 'a weak reference to the shadow root of the first widget the page mounted').toBeDefined()
     await collect()
+    const survivor = firstRoot?.deref() ? firstRoot : undefined
+    const why = survivor ? await whatKeptIt(survivor) : ''
     expect(
-      firstRoot?.deref(),
-      'the shadow root of the first widget this page mounted, still alive after it unmounted and the page collected three times',
-    ).toBeUndefined()
+      Boolean(survivor),
+      `the shadow root of the first widget this page mounted, still alive after it unmounted and the page collected three times${why}`,
+    ).toBe(false)
 
     const stillMounted = mount('still-mounted')
     await expect.poll(() => inWidget(LAUNCHER)).toBe(true)
