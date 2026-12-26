@@ -58,9 +58,9 @@ import type {ChatTool} from '@conciv/types/chat-tool-types'
 import {askingToolProvisioner, type AskPermission} from './tool-bridge-server.js'
 import {executeOutcomes, withoutUnansweredOutsideCalls} from './execute-outcomes.js'
 import {codeModeTools, readSecretRefusal, stoppedWith, tracedDriver} from './code-mode.js'
-import {catalogError, causeFrom, engineErrors, engineRuntimeErrors, aiErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors, aiErrors} from '@conciv/errors'
 import type {CodeDriver} from './quickjs-thread.js'
-import {createDelivery, endsTheRun, readTerminalPhase, type ChatDelivery, type Turn} from './delivery.js'
+import {createDelivery, drainFailure, endsTheRun, readTerminalPhase, type ChatDelivery, type Turn} from './delivery.js'
 import {guardedAdapter} from './run-guard.js'
 import {GROUP_EXIT_TIMEOUT_MS, localSandbox} from '@conciv/harness/local-sandbox'
 import {answeredAdapter, answeredMetadata, hookedRequest, type RequestHook} from './model-request.js'
@@ -628,6 +628,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     fileEvents: false,
     lifecycle: {reuse: 'thread', destroyOnComplete: false},
   })
+  const closeMs = config.sandbox.groupExitTimeoutMs ?? GROUP_EXIT_TIMEOUT_MS
   const driver = config.driver
   const tracer = config.tracer
   yield* sweepAbandonedRuns(stores.runs, hooks)
@@ -1014,7 +1015,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         stopped: controller.signal,
         startMs: config.startTimeoutMs,
         firstOutputMs: config.firstOutputTimeoutMs,
-        closeMs: config.sandbox.groupExitTimeoutMs ?? GROUP_EXIT_TIMEOUT_MS,
+        closeMs,
         onNotStarted: () => failed(`the agent did not start within ${seconds(config.startTimeoutMs)}s`),
         onSilence: () => failed(`the agent produced no output within ${seconds(config.firstOutputTimeoutMs)}s`),
         stop: () => controller.abort(RUN_CANCEL_REASON),
@@ -1035,7 +1036,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         defineChatMiddleware({
           name: 'conciv-steer',
           setup: (ctx) => {
-            const stop = () => ctx.abort(RUN_CANCEL_REASON)
+            const stop = () => ctx.abort(controller.signal.reason === RUN_CANCEL_REASON ? RUN_CANCEL_REASON : undefined)
             if (controller.signal.aborted) stop()
             else controller.signal.addEventListener('abort', stop, {once: true})
             return endOlderRuns(turn, entry)
@@ -1087,7 +1088,10 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         ...tracing,
       ],
     })
-    let ended = false
+    return endedWithItsRecord(turn, entry, stream.pipe(Stream.mapError(({cause}) => drainFailure(cause))))
+  }
+
+  function endedWithItsRecord(turn: Turn, entry: LiveRun, stream: Stream.Stream<ChatEvent, EvlogError>) {
     const remaining = Effect.gen(function* (): Effect.fn.Return<ChatEvent[], EvlogError> {
       const chunks: ChatEvent[] = []
       const lifecycle = yield* recordLifecycle(turn.runId)
@@ -1111,24 +1115,27 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       }
       return chunks
     })
-    return stream.pipe(
-      Stream.mapError(({cause}) => catalogError(cause) ?? engineRuntimeErrors.TURN_DRAIN_FAILED(causeFrom(cause))),
-      Stream.tapError((cause) => Log.error('[ai] the chat stream failed', {runId: turn.runId, cause})),
-      Stream.map((chunk) => {
-        ended ||= endsTheRun(chunk)
-        return chunk
-      }),
-      Stream.concat(
-        Stream.suspend(() =>
-          ended
-            ? Stream.empty
-            : Stream.concat(
-                Stream.fromIterable(interruptedChunks(entry.interrupted, config.ids)),
-                Stream.fromIterableEffect(remaining),
-              ),
+    return Stream.suspend(() => {
+      let ended = false
+      return stream.pipe(
+        Stream.tap((chunk) =>
+          Effect.sync(() => {
+            ended ||= endsTheRun(chunk)
+          }),
         ),
-      ),
-    )
+        Stream.concat(
+          Stream.suspend(() =>
+            ended
+              ? Stream.empty
+              : Stream.concat(
+                  Stream.fromIterable(interruptedChunks(entry.interrupted, config.ids)),
+                  Stream.fromIterableEffect(remaining),
+                ),
+          ),
+        ),
+        Stream.tapError((cause) => Log.error('[ai] the chat stream failed', {runId: turn.runId, cause})),
+      )
+    })
   }
 
   const recordActivities = Effect.fn('ChatServer.recordActivities')(function* (
@@ -1188,6 +1195,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
   }, Effect.uninterruptible)
   return {
     ...(yield* createDelivery({
+      closeMs,
       scope: config.scope,
       logSettings: config.logSettings,
       run,
