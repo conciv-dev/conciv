@@ -4,7 +4,7 @@ import {and, eq, inArray, isNull, notInArray, sql} from 'drizzle-orm'
 import {Clock, Effect, FileSystem, Layer, Option, Semaphore} from 'effect'
 import {Log} from '@conciv/backend-plugin-api/effect'
 import type {DesignError} from '../errors/errors.js'
-import type {AssetName, ImageRef} from '../model/image.js'
+import type {AssetName, BytesRead, ImageRef} from '../model/image.js'
 import type {Revision} from '../model/mapping.js'
 import type {AssetRole} from '../model/row.js'
 import type {Swept, SweptAsset} from '../model/sweep.js'
@@ -18,7 +18,7 @@ import {assets, images} from './store-schema.js'
 
 export type ImageRead =
   | {readonly state: 'read'; readonly ref: ImageRef; readonly pixels: Pixels; readonly bytes: Uint8Array}
-  | {readonly state: 'unread'; readonly digest: string; readonly why: string}
+  | {readonly state: 'unread'; readonly digest: string; readonly why: string; readonly reclaimed: number | null}
 
 const IMAGES_FOLDER = 'images'
 
@@ -134,11 +134,11 @@ export const keepImage = (input: {
     return ref
   })
 
-export const readImage = (input: {
+const readImageBytes = (input: {
   readonly db: StoreDatabase
   readonly directory: string
   readonly digest: string
-}): Effect.Effect<ImageRead, DesignError, FileSystem.FileSystem> =>
+}): Effect.Effect<BytesRead, DesignError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const {digest} = input
@@ -155,17 +155,28 @@ export const readImage = (input: {
       .limit(ONE_ROW)
       .pipe(Effect.mapError(storeFailed))
     const row = found[0]
-    if (row === undefined) return {state: 'unread', digest, why: NO_ROW}
-    if (row.reclaimed !== null) return {state: 'unread', digest, why: `${RECLAIMED} ${String(row.reclaimed)}`}
+    if (row === undefined) return {state: 'unread', digest, why: NO_ROW, reclaimed: null}
+    if (row.reclaimed !== null)
+      return {state: 'unread', digest, why: `${RECLAIMED} ${String(row.reclaimed)}`, reclaimed: row.reclaimed}
     const ref: ImageRef = {digest: row.digest, bytes: row.bytes, width: row.width, height: row.height}
     const file = imageFile(input.directory, digest)
     const there = yield* fs.exists(file).pipe(Effect.mapError(storeFailed))
-    if (!there) return {state: 'unread', digest, why: NO_FILE}
+    if (!there) return {state: 'unread', digest, why: NO_FILE, reclaimed: null}
     const bytes = yield* fs.readFile(file).pipe(Effect.mapError(storeFailed))
-    if (digested(bytes) !== digest) return {state: 'unread', digest, why: WRONG_BYTES}
-    const pixels = readPng(bytes)
-    if (pixels === null) return {state: 'unread', digest, why: NOT_A_PNG}
-    return {state: 'read', ref, pixels, bytes}
+    if (digested(bytes) !== digest) return {state: 'unread', digest, why: WRONG_BYTES, reclaimed: null}
+    return {state: 'read', ref, bytes}
+  })
+
+export const readImage = (input: {
+  readonly db: StoreDatabase
+  readonly directory: string
+  readonly digest: string
+}): Effect.Effect<ImageRead, DesignError, FileSystem.FileSystem> =>
+  Effect.map(readImageBytes(input), (read): ImageRead => {
+    if (read.state === 'unread') return read
+    const pixels = readPng(read.bytes)
+    if (pixels === null) return {state: 'unread', digest: read.ref.digest, why: NOT_A_PNG, reclaimed: null}
+    return {state: 'read', ref: read.ref, pixels, bytes: read.bytes}
   })
 
 const REACHABLE = sql<number>`exists (
@@ -261,6 +272,7 @@ export const imageStoreLayer = (directory: string) =>
               plan: input.plan,
             })),
           ),
+        bytes: (digest) => onDisk(readImageBytes({db, directory, digest})),
         where: onDisk(picturesHeld({directory})),
       } satisfies ImageStore
     }),
