@@ -64,7 +64,7 @@ import {createDelivery, drainFailure, endsTheRun, readTerminalPhase, type ChatDe
 import {guardedAdapter} from './run-guard.js'
 import {GROUP_EXIT_TIMEOUT_MS, localSandbox} from '@conciv/harness/local-sandbox'
 import {answeredAdapter, answeredMetadata, hookedRequest, type RequestHook} from './model-request.js'
-import {type Context, Stream, Deferred, Effect, Result, Scope, RcMap, Semaphore} from 'effect'
+import {Cause, type Context, Stream, Deferred, Effect, Result, Scope, RcMap, Semaphore} from 'effect'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {cloneDeepWith, isPlainObject, keyBy, takeWhile} from 'es-toolkit'
 import {inSpan, streamInSpan, type SpanAttributes, type Tracer} from './spans.js'
@@ -448,7 +448,7 @@ type LiveRun = {
   ending: AbortController
   settled: Deferred.Deferred<void>
   stopping: boolean
-  interrupted: ModelMessage[]
+  tail: ChatEvent[]
 }
 
 type RunMessages = {full: ModelMessage[]}
@@ -507,6 +507,7 @@ const saveStoppedTurn = Effect.fn('ChatServer.saveStoppedTurn')(function* (
   threadId: string,
   processor: StreamProcessor,
   ids: Maker,
+  cancelled: boolean,
 ) {
   const stopped = (message: ModelMessage) => withTanstackMetadata(message, {stopReason: 'aborted'})
   const written: {results: ModelMessage[]} = {results: []}
@@ -518,7 +519,7 @@ const saveStoppedTurn = Effect.fn('ChatServer.saveStoppedTurn')(function* (
     [stopped({role: 'assistant', content: null, id: SessionMessage.Id.create(ids)})],
     (thread) => {
       const latest = lastToolResults(thread)
-      written.results = interruptedResults(latest)
+      written.results = interruptedResults(latest, cancelled)
       return [...latest, ...written.results]
     },
   )
@@ -535,18 +536,21 @@ function interruptedChunks(results: readonly ModelMessage[], ids: Maker): ChatEv
             messageId: SessionMessage.Id.create(ids),
             toolCallId: result.toolCallId,
             content: JSON.stringify({error: INTERRUPTED}),
-            metadata: {tanstack: {state: 'output-error'}},
+            metadata: {tanstack: {state: 'output-error', toolResultOutcome: readOutcome(result)}},
           },
         ],
   )
 }
 
-function interruptedResults(thread: readonly ModelMessage[]): ModelMessage[] {
+function interruptedResults(thread: readonly ModelMessage[], cancelled: boolean): ModelMessage[] {
   const answered = new Set(thread.flatMap((message) => (message.role === 'tool' ? [message.toolCallId] : [])))
   return thread.flatMap((message) =>
     (message.toolCalls ?? [])
       .filter((call) => !answered.has(call.id))
-      .map((call) => ({role: 'tool', toolCallId: call.id, content: INTERRUPTED, error: INTERRUPTED})),
+      .map((call) => {
+        const result: ModelMessage = {role: 'tool', toolCallId: call.id, content: INTERRUPTED, error: INTERRUPTED}
+        return cancelled ? withTanstackMetadata(result, {toolResultOutcome: 'cancelled'}) : result
+      }),
   )
 }
 
@@ -853,10 +857,19 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         await saveSoFar((message) => withTanstackMetadata(message, {stopReason: 'error'}))
         await settle()
       },
-      onAbort: async () => {
-        entry.interrupted = await inSpan(tracer, 'ChatServer.saveStoppedTurn', turnAttributes(turn), () =>
+      onAbort: async (_ctx, info) => {
+        const interrupted = await inSpan(tracer, 'ChatServer.saveStoppedTurn', turnAttributes(turn), () =>
           config.runtime.runInCurrentUnit(
-            savingShown(turn.threadId, saveStoppedTurn(stores.messages, turn.threadId, shown, config.ids)),
+            savingShown(
+              turn.threadId,
+              saveStoppedTurn(
+                stores.messages,
+                turn.threadId,
+                shown,
+                config.ids,
+                info.cancelRequested === true && failure.message === null,
+              ),
+            ),
           ),
         ).catch((error: unknown) => {
           config.runtime.logInUnit(
@@ -865,6 +878,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
           )
           return []
         })
+        entry.tail.unshift(...interruptedChunks(interrupted, config.ids))
         if (failure.message !== null) {
           await config.runtime.runInCurrentUnit(
             stores.runs.updateRun(turn.runId, {
@@ -956,7 +970,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       ending: new AbortController(),
       settled: Deferred.makeUnsafe<void>(),
       stopping: false,
-      interrupted: [],
+      tail: [],
     }
     const stream = streamInSpan(
       tracer,
@@ -968,6 +982,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     live.set(turn.runId, entry)
     return {
       events: stream.events,
+      tail: entry.tail,
       release: () => {
         releaseRun(turn.runId, entry)
         stream.end()
@@ -992,6 +1007,12 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       }).pipe(
         Effect.withSpan('ChatServer.prepareTurn', {attributes: turnAttributes(turn)}),
         Effect.raceFirst(aborted(controller.signal).pipe(Effect.andThen(Effect.interrupt))),
+        Effect.tap(() =>
+          Effect.addFinalizer((exit) => {
+            if (exit._tag === 'Failure' && !Cause.hasInterruptsOnly(exit.cause)) return Effect.void
+            return endWithRecord(turn, entry.tail)
+          }),
+        ),
       ),
     )
   }
@@ -1088,55 +1109,49 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         ...tracing,
       ],
     })
-    return endedWithItsRecord(turn, entry, stream.pipe(Stream.mapError(({cause}) => drainFailure(cause))))
+    return stream.pipe(
+      Stream.mapError(({cause}) => drainFailure(cause)),
+      Stream.catchCauseIf(
+        (cause) => controller.signal.reason === RUN_CANCEL_REASON && Cause.hasInterruptsOnly(cause),
+        () => Stream.empty,
+      ),
+      Stream.tapError((cause) => Log.error('[ai] the chat stream failed', {runId: turn.runId, cause})),
+    )
   }
 
-  function endedWithItsRecord(turn: Turn, entry: LiveRun, stream: Stream.Stream<ChatEvent, EvlogError>) {
-    const remaining = Effect.gen(function* (): Effect.fn.Return<ChatEvent[], EvlogError> {
-      const chunks: ChatEvent[] = []
-      const lifecycle = yield* recordLifecycle(turn.runId)
-      if (lifecycle === null) {
-        chunks.push({
-          type: EventType.RUN_ERROR,
-          message: 'The chat stream ended without a run record',
+  const endWithRecord = Effect.fnUntraced(function* (turn: Turn, tail: ChatEvent[]) {
+    if (tail.some(endsTheRun)) return
+    const record = yield* Effect.result(recordLifecycle(turn.runId))
+    if (Result.isFailure(record)) {
+      yield* Log.error('[ai] reading the terminal run record failed', {runId: turn.runId, cause: record.failure})
+      tail.push({
+        type: EventType.RUN_ERROR,
+        message: record.failure.message,
+        code: record.failure.code,
+        timestamp: Date.now(),
+      })
+      return
+    }
+    const lifecycle = record.success
+    if (lifecycle === null) {
+      tail.push({
+        type: EventType.RUN_ERROR,
+        message: 'The chat stream ended without a run record',
+        timestamp: Date.now(),
+      })
+    } else if (isRunPhaseTerminal(lifecycle.phase)) {
+      tail.push(runLifecycleEvent.create(lifecycle))
+      if (lifecycle.phase === 'completed') {
+        tail.push({
+          type: EventType.RUN_FINISHED,
+          threadId: turn.threadId,
+          runId: turn.runId,
+          finishReason: 'stop',
           timestamp: Date.now(),
         })
-      } else if (isRunPhaseTerminal(lifecycle.phase)) {
-        chunks.push(runLifecycleEvent.create(lifecycle))
-        if (lifecycle.phase === 'completed') {
-          chunks.push({
-            type: EventType.RUN_FINISHED,
-            threadId: turn.threadId,
-            runId: turn.runId,
-            finishReason: 'stop',
-            timestamp: Date.now(),
-          })
-        }
       }
-      return chunks
-    })
-    return Stream.suspend(() => {
-      let ended = false
-      return stream.pipe(
-        Stream.tap((chunk) =>
-          Effect.sync(() => {
-            ended ||= endsTheRun(chunk)
-          }),
-        ),
-        Stream.concat(
-          Stream.suspend(() =>
-            ended
-              ? Stream.empty
-              : Stream.concat(
-                  Stream.fromIterable(interruptedChunks(entry.interrupted, config.ids)),
-                  Stream.fromIterableEffect(remaining),
-                ),
-          ),
-        ),
-        Stream.tapError((cause) => Log.error('[ai] the chat stream failed', {runId: turn.runId, cause})),
-      )
-    })
-  }
+    }
+  })
 
   const recordActivities = Effect.fn('ChatServer.recordActivities')(function* (
     threadId: string,

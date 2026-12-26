@@ -47,7 +47,7 @@ type DeliveryDeps = {
     lifetime: Scope.Scope,
     root: boolean,
     context: Context.Context<never>,
-  ) => {events: AsyncIterable<ChatEvent>; release: () => void}
+  ) => {events: AsyncIterable<ChatEvent>; tail: ChatEvent[]; release: () => void}
   scope: Scope.Scope
   closeMs: number
   logSettings: LogSettings.Interface
@@ -78,8 +78,7 @@ export function endsTheRun(chunk: ChatEvent): boolean {
   return lifecycle !== null && isRunPhaseTerminal(lifecycle.phase)
 }
 
-async function* finishLast(iterator: AsyncIterator<ChatEvent>): AsyncGenerator<ChatEvent> {
-  const held: ChatEvent[] = []
+async function* finishLast(iterator: AsyncIterator<ChatEvent>, held: ChatEvent[]): AsyncGenerator<ChatEvent> {
   try {
     for (;;) {
       const next = await iterator.next()
@@ -167,7 +166,7 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
       Effect.try({
         try: () => {
           const response = inUnit(logger, () =>
-            toServerSentEventsResponse(finishLast(iterator), {
+            toServerSentEventsResponse(finishLast(iterator, active.tail), {
               durability: {adapter: active.durability, batch: LIVE_BATCH},
               debug,
             }).text(),
