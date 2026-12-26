@@ -83,12 +83,12 @@ export const Tanstack = Rpc.define({
 
 A method can also declare `route: {method: 'GET', path: '/files/{id}'}`. Use a whole segment for each parameter
 and declare it in the input object, for example `z.object({id: z.string()})`. Other input fields travel in the
-query string. The engine prefixes the path with `/plugins/<encoded plugin id>` and rejects duplicate addresses
+query string. The engine prefixes the path with `/plugins/<encoded RPC id>` and rejects duplicate addresses
 during registration. For bytes, declare `output: z.file()` and return a `File`. Declare `NOT_FOUND` in `errors`
 and return `context.error('NOT_FOUND', 'Missing file')` for a missing file with no error data.
 
-In the widget, `await client.rpc(Files).read({id})` calls the method. `await client.rpc(Files).read.url({id})`
-looks up the active prefix and formats the URL without calling the method. The URL contains no credentials.
+In the widget, `await client.rpc(Files).read({id})` calls the method. `client.rpc(Files).read.url({id})`
+formats the URL synchronously without contacting the engine. The URL contains no credentials.
 A direct fetch still needs the engine's ordinary login.
 
 ### `@conciv/backend-plugin-api/host` (`host.ts`)

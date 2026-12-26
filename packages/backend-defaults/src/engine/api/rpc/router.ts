@@ -535,15 +535,6 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       ),
     },
     plugin: {
-      routePrefix: os.plugin.routePrefix.handler(
-        handlerGen(function* ({input}) {
-          yield* Plugin.awaitActivation
-          const rpc = yield* Rpc.Service
-          const prefix = rpc.routePrefix(input.rpcId)
-          if (!prefix) return yield* Effect.fail(engineErrors.NOT_FOUND({message: 'Unknown plugin route'}))
-          return prefix
-        }),
-      ),
       invoke: os.plugin.invoke.handler(
         handlerGen(function* ({input}) {
           return yield* pluginCall(input)

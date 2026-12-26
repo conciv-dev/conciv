@@ -41,8 +41,8 @@ export function makePluginRoutes(plugins: () => PluginRuntime, events: LogSettin
       return result
     })
 
-  function procedure({prefix, method, path, call}: Rpc.BoundRoute) {
-    return builder.meta(openapi({method, path: `${prefix}${path}`})).handler(
+  function procedure({method, path, call}: Rpc.BoundRoute) {
+    return builder.meta(openapi({method, path})).handler(
       handlerGen(function* ({input, errors}) {
         return yield* call(input).pipe(
           Effect.mapError((error) => {
@@ -58,10 +58,9 @@ export function makePluginRoutes(plugins: () => PluginRuntime, events: LogSettin
   let handler: OpenAPIHandler<RouteContext> | undefined
   const update = (routes: readonly Rpc.BoundRoute[]) => {
     handler = routes.length
-      ? new OpenAPIHandler<RouteContext>(
-          Object.fromEntries(routes.map((route) => [route.prefix + route.path, procedure(route)])),
-          {plugins: [rpcEventsPlugin(events), new ResponseHeadersHandlerPlugin()]},
-        )
+      ? new OpenAPIHandler<RouteContext>(Object.fromEntries(routes.map((route) => [route.path, procedure(route)])), {
+          plugins: [rpcEventsPlugin(events), new ResponseHeadersHandlerPlugin()],
+        })
       : undefined
   }
   const serve: Handler = async (c) => {

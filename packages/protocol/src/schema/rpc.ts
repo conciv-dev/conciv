@@ -32,6 +32,10 @@ export const Route = z.strictObject({
 })
 export type Route = z.infer<typeof Route>
 
+export function routePath(rpcId: string, path: Route['path']): Route['path'] {
+  return `/plugins/${encodeURIComponent(rpcId)}${path}`
+}
+
 export interface Method {
   readonly route?: Route
   readonly input: Tool.ValueSchema

@@ -28,11 +28,12 @@ describe('plugin rpc', () => {
       url.searchParams.set(CONCIV_AUTH_TOKEN_QUERY_PARAM, token)
       return fetch(url)
     }
-    await load('pictures')
     const gallery = Conciv.make(client, {server: () => apiBase}).rpc(Pictures)
     const input = {id: 'a b', variant: 'small'}
-    const url = await gallery.read.url(input)
-    expect(url).toBe(`${apiBase}/plugins/pictures/assets/a%20b?variant=small`)
+    const url = gallery.read.url(input)
+    expect(url).toBe(`${apiBase}/plugins/gallery/assets/a%20b?variant=small`)
+    expect(() => gallery.read.url({id: '..'})).toThrow()
+    await load('pictures')
     expect((await fetch(url)).status).toBe(401)
     expect(await gallery.count({})).toBe(0)
     const file = await gallery.read(input)
@@ -51,13 +52,13 @@ describe('plugin rpc', () => {
     const http = Conciv.make(makeRpcClient(apiBase, {token}), {server: () => apiBase}).rpc(Pictures)
     expect(await (await http.read(input)).bytes()).toEqual(bytes)
     expect((await get(`${url}&unexpected=value`)).status).toBe(400)
-    expect(await (await get('/plugins/documents/assets/a%20b')).text()).toBe('a b')
+    expect(await (await get('/plugins/files/assets/a%20b')).text()).toBe('a b')
     expect((await get('/plugins/unknown/assets/a')).status).toBe(404)
-    expect((await get('/plugins/pictures/missing')).status).toBe(404)
-    expect((await get('/plugins/pictures/assets/missing')).status).toBe(404)
+    expect((await get('/plugins/gallery/missing')).status).toBe(404)
+    expect((await get('/plugins/gallery/assets/missing')).status).toBe(404)
     expect((await get('/rpc/plugin/list')).status).toBe(404)
 
-    const streamUrl = await gallery.stream.url({})
+    const streamUrl = gallery.stream.url({})
     const stream = await get(streamUrl)
     expect(stream.status).toBe(200)
     await load('notes-rpc')
@@ -74,7 +75,8 @@ describe('plugin rpc', () => {
     {path: 'assets/{key}', message: /path/},
     {path: '/assets/{key}.png', message: /\{key\}\.png/},
     {path: '/assets/{typo}', message: /typo/},
-    {path: '/assets/{key}', message: /original\.read.*invalid\.preview/},
+    {path: '/assets/{key}', message: /original\.read.*original\.preview/},
+    {path: '/other/{key}', message: /Duplicate routed RPC id: original/},
     {path: '/assets//item', message: /assets\/\/item/},
     {path: '/assets/./item', message: /assets\/\.\/item/},
     {path: '/assets/../item', message: /assets\/\.\.\/item/},

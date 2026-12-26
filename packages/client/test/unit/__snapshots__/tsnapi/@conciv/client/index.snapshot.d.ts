@@ -131,6 +131,7 @@ export type EffectRpcClient<D extends Rpc.Definition, E = never, Options = RpcCa
 export type EngineClient = RouterContractClient<typeof contract, RpcClientContext>;
 export type EngineConnection = {
   readonly link: ClientLink<RpcClientContext>;
+  readonly fetchRoute?: RouteFetch;
   readonly trust: EngineTrust;
   readonly reset: () => void;
   readonly subscribeReachability: (_: ReachabilityListener) => () => void;
@@ -173,7 +174,7 @@ export type PageSource = () => BrowserTab | undefined;
 export type PluginClient<D extends Rpc.PortableDefinition, Options = RpcCallOptions, Remote extends boolean = true> = { readonly [Name in keyof D['methods'] & string]: RpcMethod<D, Name, Options> & (Remote extends true ? D['methods'][Name] extends {
   readonly route: Rpc.Route;
 } ? {
-  readonly url: (...args: RpcArguments<MethodInput<D, Name>, Options>) => Promise<string>;
+  readonly url: (input: MethodInput<D, Name>) => string;
 } : unknown : unknown); } & {
   readonly events: {
     readonly subscribe: <Name extends keyof D['events'] & string>(_: Name, _?: RpcCallOptions) => AsyncIterable<RpcEventPayload<D, Name>>;
@@ -191,7 +192,6 @@ export type RpcCallOptions = {
   readonly signal?: AbortSignal;
 };
 export type RpcClientContext = RetryLinkPluginContext & {
-  pluginRoute?: Route;
   concivSessionId?: string;
   concivOrigin?: 'hub';
   concivClient?: string;
@@ -337,6 +337,7 @@ type DecodeError<S> = S extends Schema.Top ? Schema.SchemaError : never;
 type MethodInput<D extends Rpc.PortableDefinition, Name extends keyof D['methods']> = Rpc.Input<D['methods'][Name]['input']>;
 type MethodOutput<D extends Rpc.PortableDefinition, Name extends keyof D['methods']> = Rpc.Output<D['methods'][Name]['output']>;
 type PluginList = Awaited<ReturnType<RouterContractClient<typeof contract>['plugin']['list']>>;
+type RouteFetch = (_: string, _: RequestInit) => Promise<Response>;
 type RpcEvent = {
   id: string;
   created: number;

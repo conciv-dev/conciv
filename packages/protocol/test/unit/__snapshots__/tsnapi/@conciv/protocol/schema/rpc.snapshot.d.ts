@@ -71,6 +71,7 @@ export type SystemError = Failure<'rpc.unavailable' | 'rpc.method_not_found' | '
 
 // #region Functions
 export declare function define<const D extends Definition>(_: D): D;
+export declare function routePath(_: string, _: Route['path']): Route['path'];
 // #endregion
 
 // #region Variables

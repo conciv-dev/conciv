@@ -6,4 +6,4 @@
 '@conciv/protocol': patch
 ---
 
-Plugin RPC methods can declare a GET path. The engine mounts it under the plugin's own namespace, and the typed client can call the method or format its URL with `.url(input)`.
+Plugin RPC methods can declare a GET path. The engine mounts it under `/plugins/<encoded RPC id>`, and the typed client can call the method or format its URL locally with `.url(input)`.

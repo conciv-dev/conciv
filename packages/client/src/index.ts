@@ -17,7 +17,14 @@ export type {ServerRef, Servers} from './plugin/servers.js'
 export {Conciv} from './plugin/conciv.js'
 export {makeRpc, rpcMethod} from './plugin/rpc.js'
 export * from './connection/browser-transport.js'
-export * from './connection/rpc-client.js'
+export {
+  type EngineClient,
+  type RpcClientOptions,
+  engineTooOld,
+  makeEngineRpcClient,
+  makeRpcClient,
+  RPC_UNBOUND_MESSAGE,
+} from './connection/rpc-client.js'
 export * from './chat/chat-connection.js'
 export * from './connection/reachability.js'
 export {minDelay} from './min-delay.js'

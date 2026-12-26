@@ -17,7 +17,6 @@ import {Log} from '@internal/log'
 
 export interface Interface {
   readonly register: (plugin: string) => RpcDomain['register']
-  readonly routePrefix: (rpcId: string) => `/plugins/${string}` | undefined
   readonly client: <D extends Rpc.Definition>(definition: D) => RpcClient<D, Rpc.SystemError, never, unknown>
   readonly call: (rpcId: string, method: string, input: unknown) => Effect.Effect<unknown, Rpc.Failure>
   readonly close: Effect.Effect<void>
@@ -40,7 +39,6 @@ const readDeclared = (error: unknown) =>
 export interface BoundRoute extends Rpc.Route {
   readonly rpcId: string
   readonly name: string
-  readonly prefix: `/plugins/${string}`
   readonly call: (input: unknown) => Effect.Effect<unknown, Rpc.Failure>
 }
 
@@ -55,16 +53,16 @@ function invalidRoute(issues: string) {
   return coreErrors.RPC_INPUT_INVALID({issues})
 }
 
-const declaredRoutes = Effect.fn('Rpc.routes')(function* (pluginId: string, definition: Rpc.Definition) {
+const declaredRoutes = Effect.fn('Rpc.routes')(function* (definition: Rpc.Definition) {
   const routes = []
   for (const [name, method] of Object.entries(definition.methods)) {
     if (method.route === undefined) continue
     const parsed = Rpc.Route.safeParse(method.route)
     const label = `${definition.id}.${name}`
     if (!parsed.success) return yield* Effect.fail(invalidRoute(`${label}: ${parsed.error.message}`))
-    if (!pluginId || pluginId === '.' || pluginId === '..' || !pluginId.isWellFormed())
-      return yield* Effect.fail(invalidRoute(`${label}: invalid plugin id`))
-    const prefix = `/plugins/${encodeURIComponent(pluginId)}` as const
+    const rpcId = definition.id
+    if (!rpcId || rpcId === '.' || rpcId === '..' || !rpcId.isWellFormed())
+      return yield* Effect.fail(invalidRoute(`${label}: invalid RPC id`))
     const {path} = parsed.data
     const params = path.split('/').filter((part) => part.startsWith('{'))
     if (params.length) {
@@ -77,7 +75,7 @@ const declaredRoutes = Effect.fn('Rpc.routes')(function* (pluginId: string, defi
           return yield* Effect.fail(invalidRoute(`${label}: missing input property for ${param}`))
       }
     }
-    routes.push({...parsed.data, rpcId: definition.id, name, prefix})
+    routes.push({method: parsed.data.method, path: Rpc.routePath(rpcId, path), rpcId, name})
   }
   return routes
 })
@@ -85,10 +83,10 @@ const declaredRoutes = Effect.fn('Rpc.routes')(function* (pluginId: string, defi
 function collision(routes: readonly BoundRoute[]) {
   const seen = new Map<string, string>()
   for (const route of routes) {
-    const address = route.prefix + route.path.replaceAll(/\{[^}]+\}/g, '{}')
+    const address = route.path.replaceAll(/\{[^}]+\}/g, '{}')
     const name = `${route.rpcId}.${route.name}`
     const other = seen.get(address)
-    if (other) return invalidRoute(`Duplicate GET ${route.prefix}${route.path}: ${other} and ${name}`)
+    if (other) return invalidRoute(`Duplicate GET ${route.path}: ${other} and ${name}`)
     seen.set(address, name)
   }
 }
@@ -108,7 +106,6 @@ export const layer = Layer.effect(
     }
     const registrations = new Map<string, Registration[]>()
     const routes = () => Array.from(registrations.values()).flatMap((stack) => stack.at(-1)?.routes ?? [])
-    const routePrefix = (rpcId: string) => registrations.get(rpcId)?.at(-1)?.routes[0]?.prefix
     const definitions = new WeakMap<
       Rpc.Definition,
       ReadonlyMap<string, {readonly event: Rpc.EventDefinition; readonly definition: Event.Definition}>
@@ -131,7 +128,7 @@ export const layer = Layer.effect(
         definition: D,
         handlers: RpcHandlers<NoInfer<D>>,
       ) {
-        const declared = yield* declaredRoutes(plugin, definition)
+        const declared = yield* declaredRoutes(definition)
         const entry: Registration = {
           plugin,
           definition,
@@ -158,7 +155,7 @@ export const layer = Layer.effect(
             if (entry.routes.length || stack.at(-1)?.routes.length) {
               const error = collision([...routes(), ...entry.routes])
               if (error) return yield* Effect.fail(error)
-              if (stack.length) return yield* Effect.fail(invalidRoute(`Duplicate routed RPC: ${definition.id}`))
+              if (stack.length) return yield* Effect.fail(invalidRoute(`Duplicate routed RPC id: ${definition.id}`))
             }
             registrations.set(definition.id, [...stack, entry])
             publishRoutes()
@@ -257,13 +254,7 @@ export const layer = Layer.effect(
       } as RpcClient<D, Rpc.SystemError, never, unknown>
     }
 
-    return Service.of({
-      register,
-      routePrefix,
-      call,
-      client,
-      close: Deferred.succeed(closed, undefined).pipe(Effect.asVoid),
-    })
+    return Service.of({register, call, client, close: Deferred.succeed(closed, undefined).pipe(Effect.asVoid)})
   }),
 )
 

@@ -1,9 +1,7 @@
-import {oc} from '@orpc/contract'
-import {openapi} from '@orpc/openapi'
-import {OpenAPILinkCodec} from '@orpc/openapi/standard'
+import {makeRoute} from '../connection/plugin-route.js'
+import {fetchRoute, type EngineClient} from '../connection/rpc-client.js'
 import {Effect} from 'effect'
 import {Log} from '@internal/log'
-import type {EngineClient} from '../connection/rpc-client.js'
 import {z} from 'zod'
 import type * as Rpc from '@conciv/protocol/schema/rpc'
 import type {ConcivEvent, RpcEvent} from './events.js'
@@ -78,7 +76,7 @@ export type PluginClient<D extends Rpc.PortableDefinition, Options = RpcCallOpti
   readonly [Name in keyof D['methods'] & string]: RpcMethod<D, Name, Options> &
     (Remote extends true
       ? D['methods'][Name] extends {readonly route: Rpc.Route}
-        ? {readonly url: (...args: RpcArguments<MethodInput<D, Name>, Options>) => Promise<string>}
+        ? {readonly url: (input: MethodInput<D, Name>) => string}
         : unknown
       : unknown)
 } & {
@@ -162,17 +160,13 @@ export function makeRpc(
       Object.fromEntries(
         Object.entries(definition.methods).map(([name, {route}]) => {
           const rpcId = definition.id
-          const prefix = (options?: RpcCallOptions) => raw.plugin.routePrefix({rpcId}, {signal: options?.signal})
+          if (route) {
+            const {get, url} = makeRoute(rpcId, route, server, fetchRoute(raw))
+            return [name, Object.assign(rpcMethod(server, rpcId, name, get), {url})]
+          }
           const method = rpcMethod(server, rpcId, name, async (input, options) => {
             try {
-              const pluginRoute: Rpc.Route | undefined = route && {
-                method: route.method,
-                path: `${await prefix(options)}${route.path}`,
-              }
-              return await raw.plugin.invoke(
-                {rpcId, method: name, input},
-                {signal: options?.signal, context: {pluginRoute}},
-              )
+              return await raw.plugin.invoke({rpcId, method: name, input}, {signal: options?.signal})
             } catch (error) {
               const failure = RpcError.safeParse(error)
               if (!failure.success) throw error
@@ -180,13 +174,7 @@ export function makeRpc(
               throw data === undefined ? {type, message} : {type, message, data}
             }
           })
-          if (!route) return [name, method]
-          const url = async (input: unknown, options?: RpcCallOptions) => {
-            const codec = new OpenAPILinkCodec(oc.meta(openapi(route)), {url: await prefix(options)})
-            const request = await codec.encodeInput(input, [], {context: {}})
-            return server().replace(/\/$/, '') + request.url
-          }
-          return [name, Object.assign(method, {url})]
+          return [name, method]
         }),
       ),
       {

@@ -290,7 +290,6 @@ const OUTSIDE_EVENT_REFUSAL = "outside agents can't read the engine's event stre
 
 const PLUGIN_PROCEDURES: readonly string[] = [
   'plugin.invoke',
-  'plugin.routePrefix',
   'plugin.list',
   'plugin.experimental',
   'plugin.experimentalChunk',

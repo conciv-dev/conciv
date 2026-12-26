@@ -12,8 +12,7 @@ import {
   type StandardLinkPlugin,
   type StandardLinkTransport,
 } from '@orpc/client/standard'
-import {callRoute, engineTarget} from './plugin-route.js'
-import type {Route} from '@conciv/protocol/schema/rpc'
+import {engineTarget, type RouteFetch} from './plugin-route.js'
 import {createEffectClient} from '@orpc/effect'
 import {RetryLinkPlugin, type RetryLinkPluginAttemptOptions, type RetryLinkPluginContext} from '@orpc/client/plugins'
 import {
@@ -77,7 +76,6 @@ import {clientErrors, engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 
 export type RpcClientContext = RetryLinkPluginContext & {
-  pluginRoute?: Route
   concivSessionId?: string
   concivOrigin?: 'hub'
   concivClient?: string
@@ -113,6 +111,7 @@ export type EngineTrust = {
 
 export type EngineConnection = {
   readonly link: ClientLink<RpcClientContext>
+  readonly fetchRoute?: RouteFetch
   readonly trust: EngineTrust
   readonly reset: () => void
   readonly subscribeReachability: (listener: ReachabilityListener) => () => void
@@ -644,12 +643,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   })
 
   const link: ClientLink<RpcClientContext> = {
-    call: async (path, input, options) => {
-      const route = options.context.pluginRoute
-      if (route) {
-        const target = engineTarget(key, current().token ?? (await run(connectToken)))
-        return callRoute(route, {target, input, options})
-      }
+    call: (path, input, options) => {
       runDetached(dispatch({type: 'socket-needed'}))
       if (isStreamingCall(path))
         return watchedWhileOpen(() =>
@@ -793,6 +787,8 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const connection: EngineConnection = {
     link,
+    fetchRoute: async (path, init) =>
+      fetch(engineTarget(key, path, current().token ?? (await run(connectToken))), init),
     trust,
     reset: () => {
       runDetached(dispatch({type: 'reset-requested'}))

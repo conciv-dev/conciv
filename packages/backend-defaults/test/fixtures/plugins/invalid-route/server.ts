@@ -1,10 +1,10 @@
-import {Plugin} from '@conciv/backend-plugin-api'
+import {Plugin, type Rpc} from '@conciv/backend-plugin-api'
 import {z} from 'zod'
 
 export default Plugin.define({
   id: 'invalid-route',
   async setup(ctx) {
-    const route = z.object({method: z.string(), path: z.string()}).parse(ctx.options)
+    const invalidRoute = z.object({method: z.string(), path: z.string()}).parse(ctx.options) as Rpc.Route
     await ctx.rpc.register(
       {
         id: 'original',
@@ -17,9 +17,9 @@ export default Plugin.define({
     )
     await ctx.rpc.register(
       {
-        id: 'invalid',
+        id: 'original',
         methods: {
-          preview: {route, input: z.object({key: z.string()}), output: z.string()},
+          preview: {route: invalidRoute, input: z.object({key: z.string()}), output: z.string()},
         },
         events: {},
       },
