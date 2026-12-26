@@ -92,6 +92,8 @@ const designNode = (input: {
     key: row.key,
     name: row.name,
     parentKey: row.parentKey,
+    coverId: paired?.coverId ?? null,
+    coverLevel: paired?.coverLevel ?? null,
     stated: readBox(row),
     states: input.stated === null ? DESIGN_UNREAD : (input.stated.get(row.key) ?? DESIGN_UNREAD),
     boxless: row.boxless,

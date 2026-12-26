@@ -21,6 +21,8 @@ describe('a paired design box takes its own partner scale', () => {
     key: input.key,
     name: input.key,
     parentKey: null,
+    coverId: null,
+    coverLevel: null,
     stated: input.stated,
     states: 'paints',
     boxless: null,
