@@ -1038,6 +1038,52 @@ that already mounts the page's first widget: that journey resolves locators agai
 measured at its end, with the claim in place, its first root is still alive. It cannot fold into the memory case
 either, which is the whole finding above.
 
+## The closed pull requests, audited, and the one row that did not carry
+
+Four closed-unmerged pull requests had dealt with leaks before this work began. Read against the branch, three
+were fully covered and one left a row behind.
+
+- **#1605** (web-vitals, the scroll listener, the fake connection) is covered: each of its three retainers is
+  released on the branch, and the fake connection's per-turn abort listener is the test channel's, not the
+  product's.
+- **#1529** (the drafts close and the revoked blob URL) is covered by the per-operation connection and the
+  disposal that clears `chunks` and `chunkIds`.
+- **#1492 / #1611** (the session-create disposal path) is covered **except at one call site**: the own-`createRoot`
+  plus `queueMicrotask` shape that #1611 introduced reaches `live-sessions.ts` but did not carry to
+  `createChatSession`. Nothing measured holds there today, because no measured cycle creates a session, so this is
+  recorded as an unverified gap rather than a leak.
+- **The `disposeRouter` patch and the `@tanstack/query` 5.108.7 bump are refuted**, not fixes: neither changes any
+  reading, and the retainer each was meant to address is released by the branch's own cleanup.
+
+### The biggest single retainer of the investigation, found in that audit
+
+`MutationCache.clear()` never calls `destroy()` on the mutations it drops — only `QueryCache.clear()` does, through
+`remove()` to `query.destroy()` to `clearGcTimeout()`. Every `useMutation` observer that unsubscribes at unmount
+re-arms a 300 s collection timer in `removeObserver`, and `client.clear()` then drops the cache without cancelling
+it. The timer's closure reaches the mutation, the mutation reaches its observer, and the observer reaches the
+component scope and through it the widget's whole shadow root.
+
+Measured over a login cycle, which is the one cycle that runs a real mutation on a single hand click (the fake
+engine with `loggedIn: false` and a login code — a rename cannot drive a locator-free cycle, because `renamable()`
+needs a session row that a fresh mount does not have):
+
+|        | nodes/cycle | listeners/cycle | heap/cycle | timers/cycle | roots alive               |
+| ------ | ----------- | --------------- | ---------- | ------------ | ------------------------- |
+| before | 94          | 32              | 968 KB     | 2            | 20 of 20                  |
+| after  | 0           | 0               | 38–46 KB   | 0            | 1 (the known first mount) |
+
+The fix destroys each mutation before clearing, inside the existing cancel-then-clear cleanup. `Mutation` has no
+execute-time re-arm — nothing in its own `execute` re-installs the timer in a `finally` — so one `destroy()` is
+final, and an in-flight mutation is unaffected: with the engine holding `auth.requestCode`, the code still printed
+in both arms.
+
+### Still unproven, stated rather than implied
+
+No test asserts that a pasted blob URL is **actually revoked** after unmount. The drafts tests assert that the
+slot is gone and that a disposed store hands back `undefined`, which is the store's side of the contract; whether
+`URL.revokeObjectURL` ran for every URL the session minted is not checked anywhere. The heap channel cannot see it
+either, since an object URL's backing bytes are external to `Runtime.getHeapUsage`.
+
 ## What this spec will carry when they report
 
 - The ranked list of retainers, each with its owner and the release that frees it.
