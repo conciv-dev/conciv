@@ -17,6 +17,7 @@ import {
   paged,
   type AssetFacts,
   type BallotFacts,
+  type CulledFacts,
   type Banded,
   type Change,
   type EdgeFacts,
@@ -54,6 +55,7 @@ import {intervalOfObservation, observationOfWidth} from './seen.js'
 import {
   assets,
   ballots,
+  culled,
   edges,
   findings,
   images,
@@ -227,8 +229,8 @@ const readRevision = (db: StoreDatabase, target: number, revision: Revision): Ef
 
 const window = (
   input: Query,
-  at: typeof edges.at | typeof ballots.at | typeof observations.at,
-  revision: typeof edges.revision | typeof ballots.revision | typeof observations.revision,
+  at: typeof edges.at | typeof ballots.at | typeof culled.at | typeof observations.at,
+  revision: typeof edges.revision | typeof ballots.revision | typeof culled.revision | typeof observations.revision,
 ) => [
   input.since === undefined ? undefined : gte(at, input.since),
   input.until === undefined ? undefined : lte(at, input.until),
@@ -246,6 +248,8 @@ type StoredEdge = {
 }
 
 type StoredBallot = typeof ballots.$inferSelect
+
+type StoredCulled = typeof culled.$inferSelect
 
 const selectEdges = (db: StoreDatabase, where: ReturnType<typeof and>) =>
   db
@@ -293,6 +297,22 @@ const ballotFacts = (row: StoredBallot): BallotFacts => ({
   score: row.score,
   terms: row.terms,
   chosen: row.chosen,
+})
+
+const culledFacts = (row: StoredCulled): CulledFacts => ({
+  seq: row.seq,
+  revision: nameRun(row.revision),
+  at: row.at,
+  kind: row.kind,
+  leftKey: row.leftKey,
+  candidateKey: row.candidateKey,
+  promise: row.promise,
+  terms: row.terms,
+  rank: row.rank,
+  cutoff: row.cutoff,
+  kept: row.kept,
+  considered: row.considered,
+  dropped: row.dropped,
 })
 
 type StoredObservation = typeof observations.$inferSelect
@@ -1002,6 +1022,22 @@ export const mappingStoreLayer = (project: string) =>
                   })),
                 )
                 for (const batch of chunked(cast)) yield* tx.insert(ballots).values(batch)
+                const unoffered = input.mapping.culled.map((one) => ({
+                  target,
+                  revision: minted,
+                  at: stamped,
+                  kind: SOLVED_KIND,
+                  leftKey: one.left.key,
+                  candidateKey: one.candidate.key,
+                  promise: one.promise,
+                  terms: one.terms,
+                  rank: one.rank,
+                  cutoff: one.cutoff,
+                  kept: one.kept,
+                  considered: one.considered,
+                  dropped: one.dropped,
+                }))
+                for (const batch of chunked(unoffered)) yield* tx.insert(culled).values(batch)
                 if (input.said !== null)
                   yield* tx.insert(readings).values(readingValues({run: minted, said: input.said, at: stamped}))
                 return named
@@ -1136,6 +1172,20 @@ export const mappingStoreLayer = (project: string) =>
               .pipe(
                 Effect.mapError(storeFailed),
                 Effect.map((rows) => rows.map(ballotFacts)),
+              ),
+        })
+
+      const culledWhere: MappingStore['culledWhere'] = (input) =>
+        rowsWhere({
+          query: input,
+          read: (target) =>
+            db
+              .select()
+              .from(culled)
+              .where(and(eq(culled.target, target), ...window(input, culled.at, culled.revision)))
+              .pipe(
+                Effect.mapError(storeFailed),
+                Effect.map((rows) => rows.map(culledFacts)),
               ),
         })
 
@@ -1438,6 +1488,7 @@ export const mappingStoreLayer = (project: string) =>
         keep,
         edgesWhere,
         ballotsWhere,
+        culledWhere,
         runsWhere,
         observationsWhere,
         assetsWhere,

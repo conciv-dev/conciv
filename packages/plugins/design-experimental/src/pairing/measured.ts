@@ -237,7 +237,8 @@ export const measuredPairing: Matcher = (input) =>
       above: lineage.left.parents,
       nesting: readNesting({side: right, lineage: lineage.right}),
     })
-    const mapping = keepExplained({mapping: settledMapping, wrappers, explained: input.explained})
+    const explained = keepExplained({mapping: settledMapping, wrappers, explained: input.explained})
+    const mapping: Mapping = {...explained, culled: candidacy.culled}
     const complete = blind.complete && grounded.complete
     yield* Log.info('design pairing settled a page', {
       kind: input.kind,
@@ -245,6 +246,7 @@ export const measuredPairing: Matcher = (input) =>
       rightNodes: right.length,
       candidatesKept: kept,
       candidatesDropped: candidacy.dropped,
+      candidatesCulledRecorded: candidacy.culled.length,
       edges: mapping.edges.length,
       revision: mapping.revision,
       matched: countStanding(mapping, 'matched'),

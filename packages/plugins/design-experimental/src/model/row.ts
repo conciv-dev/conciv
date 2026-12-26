@@ -118,6 +118,23 @@ export const BallotFactsSchema = BallotRowSchema.extend(StampedSchema.shape)
 
 export type BallotFacts = z.infer<typeof BallotFactsSchema>
 
+const CulledRowSchema = z.object({
+  kind: EdgeKindSchema,
+  leftKey: z.string().min(1),
+  candidateKey: z.string().min(1),
+  promise: z.number(),
+  terms: z.record(z.string().min(1), z.number()),
+  rank: z.number().int().positive(),
+  cutoff: z.number(),
+  kept: z.number().int().nonnegative(),
+  considered: z.number().int().nonnegative(),
+  dropped: z.number().int().nonnegative(),
+})
+
+export const CulledFactsSchema = CulledRowSchema.extend(StampedSchema.shape)
+
+export type CulledFacts = z.infer<typeof CulledFactsSchema>
+
 export const StoredRunSchema = z.object({
   id: z.number().int(),
   revision: RevisionSchema,

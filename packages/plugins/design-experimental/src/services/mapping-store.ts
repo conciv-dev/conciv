@@ -14,6 +14,7 @@ import type {RevisionTable, StoreSwept, Swept} from '../model/sweep.js'
 import type {
   AssetFacts,
   BallotFacts,
+  CulledFacts,
   Banded,
   Change,
   Concluded,
@@ -63,6 +64,7 @@ export type MappingStore = {
   readonly keep: (input: {readonly file: string; readonly keyed: KeyedFile}) => Effect.Effect<void, DesignError>
   readonly edgesWhere: (input: MappingTarget & Query) => Effect.Effect<Page<EdgeFacts>, DesignError>
   readonly ballotsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<BallotFacts>, DesignError>
+  readonly culledWhere: (input: MappingTarget & Query) => Effect.Effect<Page<CulledFacts>, DesignError>
   readonly runsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<StoredRun>, DesignError>
   readonly observationsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<ObservationFacts>, DesignError>
   readonly assetsWhere: (input: MappingTarget & Query) => Effect.Effect<Page<AssetFacts>, DesignError>

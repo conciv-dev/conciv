@@ -63,12 +63,29 @@ export const RevisionSchema = z.string().min(1)
 
 export type Revision = z.infer<typeof RevisionSchema>
 
+const CulledTermsSchema = z.strictObject({near: z.number(), dice: z.number(), family: z.number()})
+
+export const CulledSchema = z.strictObject({
+  left: RefSchema,
+  candidate: RefSchema,
+  promise: z.number(),
+  terms: CulledTermsSchema,
+  rank: z.number().int().positive(),
+  cutoff: z.number(),
+  kept: z.number().int().nonnegative(),
+  considered: z.number().int().nonnegative(),
+  dropped: z.number().int().nonnegative(),
+})
+
+export type Culled = z.infer<typeof CulledSchema>
+
 export type Mapping = {
   readonly edges: readonly Edge[]
   readonly standings: readonly StandingEntry[]
   readonly at: (edge: StandingAt) => Standing | null
   readonly revision: Revision
   readonly fingerprints: Fingerprints | null
+  readonly culled: readonly Culled[]
 }
 
 export const StoredMappingSchema = z.strictObject({
@@ -76,6 +93,7 @@ export const StoredMappingSchema = z.strictObject({
   standings: z.array(StandingEntrySchema).readonly(),
   revision: RevisionSchema,
   fingerprints: FingerprintsSchema.nullable(),
+  culled: z.array(CulledSchema).readonly().optional(),
 })
 
 export type StoredMapping = z.infer<typeof StoredMappingSchema>
@@ -87,6 +105,8 @@ export const standsAt = (edge: {readonly kind: EdgeKind; readonly left: Ref; rea
 
 export const edgeStanding = (edge: Edge): StandingAt => ({kind: edge.kind, left: edge.left, right: edge.right})
 
+const NOTHING_CULLED: readonly Culled[] = []
+
 export const reviveMapping = (stored: StoredMapping): Mapping => {
   const held = new Map(stored.standings.map((entry) => [standsAt(entry.at), entry.standing]))
   return {
@@ -95,6 +115,7 @@ export const reviveMapping = (stored: StoredMapping): Mapping => {
     at: (edge) => held.get(standsAt(edge)) ?? null,
     revision: stored.revision,
     fingerprints: stored.fingerprints,
+    culled: stored.culled ?? NOTHING_CULLED,
   }
 }
 
@@ -116,6 +137,7 @@ export const persistMapping = (mapping: Mapping): StoredMapping => ({
   standings: mapping.standings,
   revision: mapping.revision,
   fingerprints: mapping.fingerprints,
+  culled: mapping.culled,
 })
 
 const NONE = 0
