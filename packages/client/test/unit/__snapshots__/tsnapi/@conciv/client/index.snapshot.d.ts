@@ -174,7 +174,7 @@ export type PageSource = () => BrowserTab | undefined;
 export type PluginClient<D extends Rpc.PortableDefinition, Options = RpcCallOptions, Remote extends boolean = true> = { readonly [Name in keyof D['methods'] & string]: RpcMethod<D, Name, Options> & (Remote extends true ? D['methods'][Name] extends {
   readonly route: Rpc.Route;
 } ? {
-  readonly url: (input: MethodInput<D, Name>) => string;
+  readonly url: (input: MethodInput<D, Name>) => Promise<string>;
 } : unknown : unknown); } & {
   readonly events: {
     readonly subscribe: <Name extends keyof D['events'] & string>(_: Name, _?: RpcCallOptions) => AsyncIterable<RpcEventPayload<D, Name>>;
@@ -298,13 +298,15 @@ export declare function latest<Key extends PreferenceKey>(_: readonly Preference
 export declare function makeBrowserEngineConnection(_: string, _?: BrowserEngineConnectionOptions): BrowserEngineConnection;
 export declare function makeEngineRpcClient(_: () => EngineConnection | undefined, _?: {
   session?: SessionAccessor;
-}): EngineClient;
+}): RoutedEngineClient;
 export declare function makeQueryUtils(_: Omit<EngineClient, 'event'>, _?: QueryUtilsOptions): RouterUtils<Omit<EngineClient, 'event'>>;
 export declare function makeRouterUtils<Router extends AnyNestedClient>(_: Router, _?: QueryUtilsOptions): RouterUtils<Router>;
-export declare function makeRpc(_: EngineClient, _: {
+export declare function makeRpc(_: EngineClient & {
+  readonly fetchRoute?: RouteFetch;
+}, _: {
   subscribe(_?: RpcCallOptions): AsyncIterable<ConcivEvent>;
 }, _: () => string): RpcApi$1;
-export declare function makeRpcClient(_: string, _?: RpcClientOptions): EngineClient;
+export declare function makeRpcClient(_: string, _?: RpcClientOptions): RoutedEngineClient;
 export declare function mergeSettings(_: Record<string, unknown>, _: Record<string, unknown>): Record<string, unknown>;
 export declare function minDelay<T>(_: Promise<T>, _?: MinDelayTiming): Promise<T>;
 export declare function normalizeApiBase(_: string): string;
@@ -337,6 +339,9 @@ type DecodeError<S> = S extends Schema.Top ? Schema.SchemaError : never;
 type MethodInput<D extends Rpc.PortableDefinition, Name extends keyof D['methods']> = Rpc.Input<D['methods'][Name]['input']>;
 type MethodOutput<D extends Rpc.PortableDefinition, Name extends keyof D['methods']> = Rpc.Output<D['methods'][Name]['output']>;
 type PluginList = Awaited<ReturnType<RouterContractClient<typeof contract>['plugin']['list']>>;
+type RoutedEngineClient = EngineClient & {
+  readonly fetchRoute: RouteFetch;
+};
 type RouteFetch = (_: string, _: RequestInit) => Promise<Response>;
 type RpcEvent = {
   id: string;

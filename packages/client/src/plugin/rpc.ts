@@ -1,5 +1,5 @@
-import {makeRoute} from '../connection/plugin-route.js'
-import {fetchRoute, type EngineClient} from '../connection/rpc-client.js'
+import {makeRoute, type RouteFetch} from '../connection/plugin-route.js'
+import {disconnected, type EngineClient} from '../connection/rpc-client.js'
 import {Effect} from 'effect'
 import {Log} from '@internal/log'
 import {z} from 'zod'
@@ -76,7 +76,7 @@ export type PluginClient<D extends Rpc.PortableDefinition, Options = RpcCallOpti
   readonly [Name in keyof D['methods'] & string]: RpcMethod<D, Name, Options> &
     (Remote extends true
       ? D['methods'][Name] extends {readonly route: Rpc.Route}
-        ? {readonly url: (input: MethodInput<D, Name>) => string}
+        ? {readonly url: (input: MethodInput<D, Name>) => Promise<string>}
         : unknown
       : unknown)
 } & {
@@ -117,10 +117,11 @@ const RpcError = z.object({
 })
 
 export function makeRpc(
-  raw: EngineClient,
+  raw: EngineClient & {readonly fetchRoute?: RouteFetch},
   events: {subscribe(options?: RpcCallOptions): AsyncIterable<ConcivEvent>},
   server: () => string,
 ): RpcApi {
+  const fetchRoute = 'fetchRoute' in raw ? raw.fetchRoute : undefined
   return (definition) => {
     const subscribe = (
       name: string,
@@ -161,7 +162,7 @@ export function makeRpc(
         Object.entries(definition.methods).map(([name, {route}]) => {
           const rpcId = definition.id
           if (route) {
-            const {get, url} = makeRoute(rpcId, route, server, fetchRoute(raw))
+            const {get, url} = makeRoute(rpcId, route, server, fetchRoute ?? disconnected)
             return [name, Object.assign(rpcMethod(server, rpcId, name, get), {url})]
           }
           const method = rpcMethod(server, rpcId, name, async (input, options) => {

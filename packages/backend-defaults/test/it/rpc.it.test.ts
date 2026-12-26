@@ -30,9 +30,9 @@ describe('plugin rpc', () => {
     }
     const gallery = Conciv.make(client, {server: () => apiBase}).rpc(Pictures)
     const input = {id: 'a b', variant: 'small'}
-    const url = gallery.read.url(input)
+    const url = await gallery.read.url(input)
     expect(url).toBe(`${apiBase}/plugins/gallery/assets/a%20b?variant=small`)
-    expect(() => gallery.read.url({id: '..'})).toThrow()
+    await expect(gallery.read.url({id: '..'})).rejects.toThrow()
     await load('pictures')
     expect((await fetch(url)).status).toBe(401)
     expect(await gallery.count({})).toBe(0)
@@ -58,7 +58,7 @@ describe('plugin rpc', () => {
     expect((await get('/plugins/gallery/assets/missing')).status).toBe(404)
     expect((await get('/rpc/plugin/list')).status).toBe(404)
 
-    const streamUrl = gallery.stream.url({})
+    const streamUrl = await gallery.stream.url({})
     const stream = await get(streamUrl)
     expect(stream.status).toBe(200)
     await load('notes-rpc')

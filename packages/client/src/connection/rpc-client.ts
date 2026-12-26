@@ -17,13 +17,34 @@ import {engineErrors} from '@conciv/errors'
 
 export type EngineClient = RouterContractClient<typeof contract, RpcClientContext>
 
-const routeFetch = Symbol('routeFetch')
+type RoutedEngineClient = EngineClient & {readonly fetchRoute: RouteFetch}
 
-export function fetchRoute(client: EngineClient & {readonly [routeFetch]?: RouteFetch}): RouteFetch {
-  return client[routeFetch] ?? disconnected
+export function rpcGroups(raw: EngineClient): EngineClient {
+  return {
+    auth: raw.auth,
+    sessions: raw.sessions,
+    tabs: raw.tabs,
+    settings: raw.settings,
+    drafts: raw.drafts,
+    markers: raw.markers,
+    chat: raw.chat,
+    registry: raw.registry,
+    meta: raw.meta,
+    skill: raw.skill,
+    agent: raw.agent,
+    fs: raw.fs,
+    plugin: raw.plugin,
+    credential: raw.credential,
+    integration: raw.integration,
+    experimental: raw.experimental,
+    event: raw.event,
+    logs: raw.logs,
+    history: raw.history,
+    runs: raw.runs,
+  }
 }
 
-async function disconnected(): Promise<never> {
+export async function disconnected(): Promise<never> {
   throw engineUnreachable(RPC_UNBOUND_MESSAGE)
 }
 
@@ -34,7 +55,7 @@ export type RpcClientOptions = {
   interceptors?: RPCLinkOptions<RpcClientContext>['interceptors']
 }
 
-export function makeRpcClient(apiBase: string, options: RpcClientOptions = {}): EngineClient {
+export function makeRpcClient(apiBase: string, options: RpcClientOptions = {}): RoutedEngineClient {
   const target = engineTarget(apiBase, '/rpc', options.token)
   const link = new RPCLink<RpcClientContext>({
     origin: target.origin,
@@ -47,8 +68,8 @@ export function makeRpcClient(apiBase: string, options: RpcClientOptions = {}): 
   const client = createORPCClient<EngineClient>({
     call: (path, input, call) => link.call(path, input, {...call, context: {...caller, ...call.context}}),
   })
-  const get: RouteFetch = (path, init) => fetch(engineTarget(apiBase, path, options.token), init)
-  return Object.assign(client, {[routeFetch]: get})
+  const fetchRoute: RouteFetch = (path, init) => fetch(engineTarget(apiBase, path, options.token), init)
+  return {...rpcGroups(client), fetchRoute}
 }
 
 export function engineTooOld(error: unknown): boolean {
@@ -61,7 +82,7 @@ export const RPC_UNBOUND_MESSAGE = 'conciv core not connected yet'
 export function makeEngineRpcClient(
   connection: () => EngineConnection | undefined,
   from: {session?: SessionAccessor} = {},
-): EngineClient {
+): RoutedEngineClient {
   const client = createORPCClient<EngineClient>({
     call: async (path, input, options) => {
       const current = connection()
@@ -71,6 +92,6 @@ export function makeEngineRpcClient(
       return await current.link.call(path, input, {...options, context})
     },
   })
-  const get: RouteFetch = (path, init) => connection()?.fetchRoute?.(path, init) ?? disconnected()
-  return Object.assign(client, {[routeFetch]: get})
+  const fetchRoute: RouteFetch = (path, init) => connection()?.fetchRoute?.(path, init) ?? disconnected()
+  return {...rpcGroups(client), fetchRoute}
 }
