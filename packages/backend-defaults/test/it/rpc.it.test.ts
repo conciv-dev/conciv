@@ -1,4 +1,7 @@
 import {describe, expect} from 'vitest'
+import {Conciv, makeRpcClient} from '@conciv/client'
+import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
+import {Pictures, pixel} from '../fixtures/plugins/pictures/server.js'
 import {test} from '../utils/engine-test.js'
 
 describe('plugin rpc', () => {
@@ -9,6 +12,79 @@ describe('plugin rpc', () => {
 
     expect(await engine.rpc.call('notes', 'add', {text: 'Buy milk'})).toEqual({count: 1})
     expect(await engine.rpc.call('notes', 'add', {text: 'Call Ada'})).toEqual({count: 2})
+  })
+
+  test('a plugin serves its own files and an open stream finishes when the plugin is replaced', async ({launch}) => {
+    const {engine, client} = await launch({plugins: ['./test/fixtures/plugins/documents']}, {fs: {filewatcher: true}})
+    const {apiBase, token} = engine.address
+    const load = async (fixture: string) => {
+      const source = new URL(`../fixtures/plugins/${fixture}/server.ts`, import.meta.url)
+      const updated = await engine.event('plugin.updated')
+      await engine.write('conciv/plugins/active.ts', `export {default} from '${source.href}'\n`)
+      await updated.arrived
+    }
+    const get = (address: string) => {
+      const url = new URL(address, apiBase)
+      url.searchParams.set(CONCIV_AUTH_TOKEN_QUERY_PARAM, token)
+      return fetch(url)
+    }
+    await load('pictures')
+    const gallery = Conciv.make(client, {server: () => apiBase}).rpc(Pictures)
+    const input = {id: 'a b', variant: 'small'}
+    const url = await gallery.read.url(input)
+    expect(url).toBe(`${apiBase}/plugins/pictures/assets/a%20b?variant=small`)
+    expect((await fetch(url)).status).toBe(401)
+    expect(await gallery.count({})).toBe(0)
+    const file = await gallery.read(input)
+    expect(file).toBeInstanceOf(File)
+    expect(file.name).toBe('pixel.svg')
+    expect(file.type).toBe('image/svg+xml')
+    const bytes = new TextEncoder().encode(pixel)
+    expect(await file.bytes()).toEqual(bytes)
+    const response = await get(url)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe(file.type)
+    expect(response.headers.get('content-length')).toBe(String(bytes.length))
+    expect(response.headers.get('cache-control')).toContain('private')
+    expect(await response.bytes()).toEqual(bytes)
+    expect(await engine.rpc.call('gallery', 'count', {})).toBe(2)
+    const http = Conciv.make(makeRpcClient(apiBase, {token}), {server: () => apiBase}).rpc(Pictures)
+    expect(await (await http.read(input)).bytes()).toEqual(bytes)
+    expect((await get(`${url}&unexpected=value`)).status).toBe(400)
+    expect(await (await get('/plugins/documents/assets/a%20b')).text()).toBe('a b')
+    expect((await get('/plugins/unknown/assets/a')).status).toBe(404)
+    expect((await get('/plugins/pictures/missing')).status).toBe(404)
+    expect((await get('/plugins/pictures/assets/missing')).status).toBe(404)
+    expect((await get('/rpc/plugin/list')).status).toBe(404)
+
+    const streamUrl = await gallery.stream.url({})
+    const stream = await get(streamUrl)
+    expect(stream.status).toBe(200)
+    await load('notes-rpc')
+    expect((await get(streamUrl)).status).toBe(404)
+    expect((await get(url)).status).toBe(404)
+    expect(await stream.text()).toBe('beforeafter')
+    await load('pictures')
+    expect(await (await get(url)).bytes()).toEqual(bytes)
+    expect(await gallery.count({})).toBe(1)
+  })
+
+  test.for([
+    {method: 'POST', path: '/assets/{key}', message: /GET/},
+    {path: 'assets/{key}', message: /path/},
+    {path: '/assets/{key}.png', message: /\{key\}\.png/},
+    {path: '/assets/{typo}', message: /typo/},
+    {path: '/assets/{key}', message: /original\.read.*invalid\.preview/},
+    {path: '/assets//item', message: /assets\/\/item/},
+    {path: '/assets/./item', message: /assets\/\.\/item/},
+    {path: '/assets/../item', message: /assets\/\.\.\/item/},
+  ])('registration rejects $path and identifies the problem', async ({method = 'GET', path, message}, {launch}) => {
+    const {client} = await launch({plugins: [['./test/fixtures/plugins/invalid-route', {method, path}]]})
+    const plugins = await client.plugin.list()
+    expect(plugins.data.find((plugin) => plugin.id === 'invalid-route')?.state).toMatchObject({
+      status: 'failed',
+      error: expect.stringMatching(message),
+    })
   })
 
   test.for([

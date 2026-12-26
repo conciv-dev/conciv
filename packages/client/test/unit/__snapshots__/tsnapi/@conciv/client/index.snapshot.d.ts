@@ -5,8 +5,8 @@
 export interface EffectRpcApi<E = never, Options = RpcCallOptions, EventError = E> {
   <D extends Rpc.Definition>(_: D): RpcClient<D, E, Options, EventError>;
 }
-export interface RpcApi<Options = RpcCallOptions> {
-  <D extends Rpc.PortableDefinition>(_: D): PluginClient<D, Options>;
+export interface RpcApi<Options = RpcCallOptions, Remote extends boolean = true> {
+  <D extends Rpc.PortableDefinition>(_: D): PluginClient<D, Options, Remote>;
 }
 export interface ServerRef {
   readonly id: string;
@@ -170,7 +170,11 @@ export type EngineTrust = {
 };
 export type EngineUnreachable = EvlogError;
 export type PageSource = () => BrowserTab | undefined;
-export type PluginClient<D extends Rpc.PortableDefinition, Options = RpcCallOptions> = { readonly [Name in keyof D['methods'] & string]: RpcMethod<D, Name, Options>; } & {
+export type PluginClient<D extends Rpc.PortableDefinition, Options = RpcCallOptions, Remote extends boolean = true> = { readonly [Name in keyof D['methods'] & string]: RpcMethod<D, Name, Options> & (Remote extends true ? D['methods'][Name] extends {
+  readonly route: Rpc.Route;
+} ? {
+  readonly url: (...args: RpcArguments<MethodInput<D, Name>, Options>) => Promise<string>;
+} : unknown : unknown); } & {
   readonly events: {
     readonly subscribe: <Name extends keyof D['events'] & string>(_: Name, _?: RpcCallOptions) => AsyncIterable<RpcEventPayload<D, Name>>;
     readonly on: <Name extends keyof D['events'] & string>(_: Name, _: (_: RpcEventPayload<D, Name>) => Promise<void> | void, _?: RpcCallOptions) => () => void;
@@ -187,6 +191,7 @@ export type RpcCallOptions = {
   readonly signal?: AbortSignal;
 };
 export type RpcClientContext = RetryLinkPluginContext & {
+  pluginRoute?: Route;
   concivSessionId?: string;
   concivOrigin?: 'hub';
   concivClient?: string;

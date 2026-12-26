@@ -82,6 +82,7 @@
     "@orpc/contract": "catalog:",
     "@orpc/effect": "catalog:",
     "@orpc/evlog": "catalog:",
+    "@orpc/openapi": "catalog:",
     "@orpc/opentelemetry": "catalog:",
     "@orpc/server": "catalog:",
     "@orpc/shared": "catalog:",
@@ -126,7 +127,7 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 149
+    "testBudget": 151
   },
   "inlinedDependencies": {
     "@hono/node-server": "2.1.5"

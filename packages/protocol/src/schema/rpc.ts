@@ -1,3 +1,4 @@
+import {z} from 'zod'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import type {JsonSchema, Schema} from 'effect'
 import type * as Event from './event.js'
@@ -9,7 +10,30 @@ export type ErrorMap = Readonly<Record<string, Tool.ValueSchema>> & {
   readonly [Name in `rpc.${string}`]?: never
 }
 
+const Segment = z.union([
+  z.string().regex(/^\{[\w-]+\}$/),
+  z
+    .string()
+    .regex(/^[^{}\\?#%\s]+$/)
+    .refine((value) => value !== '.' && value !== '..'),
+])
+
+export const Route = z.strictObject({
+  method: z.literal('GET'),
+  path: z.templateLiteral(['/', z.string()]).superRefine((path, context) => {
+    for (const segment of path.slice(1).split('/')) {
+      if (!Segment.safeParse(segment).success)
+        context.addIssue({
+          code: 'custom',
+          message: `Invalid route segment "${segment}" in ${path}. Use whole segments for parameters.`,
+        })
+    }
+  }),
+})
+export type Route = z.infer<typeof Route>
+
 export interface Method {
+  readonly route?: Route
   readonly input: Tool.ValueSchema
   readonly output: Tool.ValueSchema
   readonly errors?: ErrorMap
