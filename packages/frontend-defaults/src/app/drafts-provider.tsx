@@ -77,9 +77,6 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
       )
     const reading = new AbortController()
     onCleanup(() => reading.abort())
-    const stopped = new Promise<boolean>((resolve) => {
-      reading.signal.addEventListener('abort', () => resolve(false), {once: true})
-    })
     queryClient.setMutationDefaults<unknown, Error, DraftSave>(utils.drafts.set.mutationKey(), {
       retry: retriableDraftSave,
       gcTime: Infinity,
@@ -121,7 +118,14 @@ export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
         (answer) => answer !== null,
         () => false,
       )
-      return Promise.race([mutated, stopped]).finally(() => observer.reset())
+      return new Promise<boolean>((resolve) => {
+        const stop = (): void => resolve(false)
+        reading.signal.addEventListener('abort', stop, {once: true})
+        void mutated.then((saved) => {
+          reading.signal.removeEventListener('abort', stop)
+          resolve(saved)
+        })
+      }).finally(() => observer.reset())
     }
     const endDraftSaves = (sessionId: string): void => {
       queryClient.setQueryData(draftQuery(sessionId).queryKey, null)
