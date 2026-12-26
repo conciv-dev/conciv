@@ -79,6 +79,23 @@ export interface InternalTabsProps<T extends string = string> extends Omit<
   readonly tabs: readonly InternalTabsItem<T>[]
 }
 
+export interface InternalTreeViewProps<Row> {
+  readonly label: string
+  readonly rows: readonly Row[]
+  readonly readKey: (row: Row) => string
+  readonly readChildren: (row: Row) => readonly Row[]
+  readonly readText?: (row: Row) => string
+  readonly children: (row: Row) => JSX.Element
+  readonly rowSize?: number
+  readonly expandedValue?: readonly string[]
+  readonly onExpandedChange?: (value: string[]) => void
+  readonly selectedValue?: readonly string[]
+  readonly onSelectionChange?: (value: string[]) => void
+  readonly onRowEnter?: (row: Row) => void
+  readonly onRowLeave?: (row: Row) => void
+  readonly class?: string
+}
+
 export type MentionItem = {id: string; label: string}
 
 export type MentionSegment = {type: 'text'; text: string} | {type: 'mention'; id: string; label: string}
@@ -107,6 +124,7 @@ interface InternalUiMembers {
   Collapsible(props: InternalCollapsibleProps): JSX.Element
   Drawer(props: InternalDrawerProps): JSX.Element
   Tabs<T extends string>(props: InternalTabsProps<T>): JSX.Element
+  TreeView<Row>(props: InternalTreeViewProps<Row>): JSX.Element
 }
 
 type OpaqueUiShape = {

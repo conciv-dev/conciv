@@ -76,6 +76,15 @@ export {FocusTrap, type FocusTrapProps} from './focus-trap.js'
 export {EnvironmentProvider, useEnvironmentContext, type EnvironmentContext} from './environment.js'
 export {LayerAreaContext} from './layer-portal.js'
 export {VirtualJsonTree, type VirtualJsonTreeProps} from './virtual-json-tree.js'
+export {
+  TreeView,
+  createTreeCollection,
+  createVirtualTreeRows,
+  useTreeView,
+  type TreeViewProps,
+  type VirtualTreeRow,
+  type VirtualTreeRows,
+} from './tree-view.js'
 export {VirtualList, type VirtualListProps} from './virtual-list.js'
 export {createResizable, type Grow} from './resize.js'
 export {readStorage, writeStorage} from './storage.js'

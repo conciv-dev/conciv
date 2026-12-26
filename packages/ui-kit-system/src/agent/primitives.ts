@@ -93,6 +93,12 @@ const primitives: Readonly<Partial<Record<string, Primitive>>> = {
     ],
   },
   'checkbox-group': {name: 'checkbox'},
+  'tree-view': {
+    held: [
+      {key: 'expandedValue', change: 'onExpandedChange'},
+      {key: 'selectedValue', change: 'onSelectionChange'},
+    ],
+  },
   'password-input': {held: [{key: 'visible', change: 'onVisibleChange'}]},
   drawer: {held: [{key: 'snapPoint', change: 'onSnapPointChange'}]},
   'floating-panel': {held: [{key: 'size', change: 'onSizeChange', commit: 'onSizeChangeEnd'}]},
