@@ -1,4 +1,3 @@
-import {Clock, Context, Effect, Layer, Ref, Stream} from 'effect'
 import type {AppError} from './rpc.js'
 
 const CAPACITY = 50
@@ -10,10 +9,8 @@ const STACK_MAX = 8_192
 const EMPTY_LENGTH = JSON.stringify({errors: []}).length
 
 export interface ErrorRing {
-  readonly read: (budget: number) => Effect.Effect<{errors: AppError[]}>
+  readonly read: (budget: number) => {errors: AppError[]}
 }
-
-export const ErrorRingService = Context.Service<ErrorRing>('@conciv/plugin-tanstack/ErrorRing')
 
 function readMessage(value: unknown, fallback: string): string {
   if (value instanceof Error) return value.message
@@ -32,37 +29,36 @@ function readRuntimeErrors(stored: ReadonlyArray<AppError>, budget: number): {er
   return {errors: stored.filter((_, index) => (totals[index] ?? 0) <= budget)}
 }
 
-const makeErrorRing = Effect.fn('tanstack.errorRing.make')(function* () {
-  const ring = yield* Ref.make<ReadonlyArray<AppError>>([])
+export function createErrorRing(): {readonly ring: ErrorRing; readonly stop: () => void} {
+  let stored: ReadonlyArray<AppError> = []
 
-  const push = Effect.fn('tanstack.errorRing.push')(function* (message: string, stack: string | null) {
-    const at = yield* Clock.currentTimeMillis
+  function push(message: string, stack: string | null): void {
     const error: AppError = {
       kind: 'runtime',
       id: crypto.randomUUID(),
       message: message.slice(0, MESSAGE_MAX),
       stack: stack?.slice(0, STACK_MAX) ?? null,
       source: null,
-      at,
+      at: Date.now(),
     }
-    yield* Ref.update(ring, (stored) => [...stored, error].slice(-CAPACITY))
-  })
-
-  yield* Stream.fromEventListener<ErrorEvent>(window, 'error').pipe(
-    Stream.runForEach((event) => push(event.message, readStack(event.error))),
-    Effect.forkScoped({startImmediately: true}),
-  )
-  yield* Stream.fromEventListener<PromiseRejectionEvent>(window, 'unhandledrejection').pipe(
-    Stream.runForEach((event) =>
-      push(readMessage(event.reason, 'Unhandled promise rejection'), readStack(event.reason)),
-    ),
-    Effect.forkScoped({startImmediately: true}),
-  )
-
-  const service: ErrorRing = {
-    read: (budget) => Ref.get(ring).pipe(Effect.map((stored) => readRuntimeErrors(stored, budget))),
+    stored = [...stored, error].slice(-CAPACITY)
   }
-  return service
-})
 
-export const errorRingLayer = Layer.effect(ErrorRingService)(makeErrorRing())
+  function onError(event: ErrorEvent): void {
+    push(event.message, readStack(event.error))
+  }
+
+  function onRejection(event: PromiseRejectionEvent): void {
+    push(readMessage(event.reason, 'Unhandled promise rejection'), readStack(event.reason))
+  }
+
+  window.addEventListener('error', onError)
+  window.addEventListener('unhandledrejection', onRejection)
+
+  function stop(): void {
+    window.removeEventListener('error', onError)
+    window.removeEventListener('unhandledrejection', onRejection)
+  }
+
+  return {ring: {read: (budget) => readRuntimeErrors(stored, budget)}, stop}
+}
