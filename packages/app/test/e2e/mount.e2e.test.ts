@@ -56,6 +56,7 @@ describe('a page lets go of the first widget it ever mounted', () => {
       await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
     }
     const collect = async () => {
+      await session.send('Runtime.discardConsoleEntries')
       for (let collection = 0; collection < COLLECTIONS; collection += 1) await collectOnce()
     }
     const stillThereAfter = async (step: string, root: WeakRef<ShadowRoot>) => {
@@ -74,7 +75,9 @@ describe('a page lets go of the first widget it ever mounted', () => {
       }
       if (root.deref()) {
         await session.send('Runtime.discardConsoleEntries')
-        steps.push(await stillThereAfter('after the console entries were discarded and a sixth collection', root))
+        steps.push(
+          await stillThereAfter('after the console entries logged since were discarded and a sixth collection', root),
+        )
       }
       return `; it holds ${elements} element(s), the host element ${hostCarriesIt ? 'still carries' : 'no longer carries'} a widget root, the page reads ${counters.documents} document(s), ${counters.nodes} node(s), ${counters.jsEventListeners} listener(s) and ${Math.round(heap.usedSize / 1024)} KB of heap, and ${steps.join('; ')}`
     }
@@ -483,6 +486,7 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     const shown = (label: string) => expect.poll(() => Boolean(inWidget(label))).toBe(true)
 
     const read = async (): Promise<Reading> => {
+      await session.send('Runtime.discardConsoleEntries')
       for (let collection = 0; collection < COLLECTIONS; collection += 1) {
         await session.send('HeapProfiler.collectGarbage')
         await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
