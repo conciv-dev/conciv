@@ -1084,6 +1084,52 @@ slot is gone and that a disposed store hands back `undefined`, which is the stor
 `URL.revokeObjectURL` ran for every URL the session minted is not checked anywhere. The heap channel cannot see it
 either, since an object URL's backing bytes are external to `Runtime.getHeapUsage`.
 
+## A delete that succeeds and is undone a millisecond later
+
+The drafts journey's two cases shared one store, and the second read a session the first had typed in. Two
+separate races were behind that, and the first fix was necessary without being sufficient.
+
+**The delete raced an open connection.** `emptyDrafts()` resolved on `blocked` as well as on `success`, and a
+blocked `deleteDatabase` has deleted nothing yet — it completes when the last connection closes. So whenever any
+connection still held `conciv-drafts`, the helper carried on with the previous case's data. Measured with a probe
+that opens the database, puts a document in it and calls the old helper: it resolves inside 200 ms with the
+database still there. With the `blocked` listener gone it resolves only after `close()`, and the delete lands.
+
+**Then an open raced a completed delete**, which is the one that only CI saw. Recording every
+`IDBObjectStore.put` through a real cycle:
+
+    unmountedAt 9532, deletedAt 9537, lastPutAt 9538
+    afterDelete  [{store: 'documents', key: 'ses_cycle0', at: 9538}]
+    keysNow      ['ses_cycle0']        three seconds later
+
+One millisecond after a successful delete the key is back: the pending write opens the database, which recreates
+it, and the put lands. The delete was not lost, it was undone. Typing one draft writes its key **5 times** when the
+poll is awaited first and **51** when it is not, and the journey's poll converges on the _first_ of them while the
+rest keep coming with nothing in front of them — which is why this is a coin flip locally and a loss under CI load,
+where the two app e2e files run in parallel in one browser (nothing sets `VITEST_MAX_FORKS`, so `workerCap()`
+returns `undefined`) and share an origin.
+
+**No barrier closes it.** A draft typed just before an unmount is _meant_ to land after the unmount; there is no
+public signal for "the write chain has drained"; and `browser-setup.ts`'s own `clearBrowserProfile`, which runs
+after every case rather than every file, races those same writes. Proving the store empty when `emptyDrafts`
+returns proves nothing a millisecond later.
+
+So each case reads only the keys it declared — the eight cycles assert their eight, the long draft asserts its one
+— and the file's sessions were renamed (`ses_draftskept`, `ses_draftscycle0…7`), which also ends a second hazard:
+`mount.e2e.test.ts` seeds `ses_kept` in the same origin, so a draft of its own under that key could have reached
+this file's assertions.
+
+What that gives up, stated rather than implied: a draft the product writes to some third key _beside_ the right one
+is no longer seen by this file. What it keeps is the defect worth catching, the right text under the wrong key,
+because such a write moves rather than duplicates. Verified by injecting it — `setDocument` writing `${key}x` in
+`packages/frontend-defaults/src/runtime/persistence/drafts.ts` — which fails both cases with an empty map where
+each declared key should be. The reported CI failure is tolerated where it must be: with `ses_draftscycle7` holding
+cycle 7's text in the store before the second case mounts, the second case passes.
+
+Not done, and deliberately: `maxWorkers` is left uncapped. A cap would make the package serial and slower and would
+hide the ordering rather than close it, and with the race closed and the collision renamed away there is nothing it
+would buy.
+
 ## What this spec will carry when they report
 
 - The ranked list of retainers, each with its owner and the release that frees it.
