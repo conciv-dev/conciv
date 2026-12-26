@@ -1,11 +1,5 @@
-import {Context, Effect} from 'effect'
-import type {EvlogError} from 'evlog'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 import {causeFrom, tryItErrors} from './errors/errors.js'
-
-export const TryItProbe = Context.Service<{readonly probe: Effect.Effect<string, EvlogError>}>(
-  '@conciv/plugin-try-it/Probe',
-)
 
 function authedProbeUrl(base: string, token: string): URL {
   const url = new URL('/rpc/meta/harnesses', base)
@@ -13,27 +7,34 @@ function authedProbeUrl(base: string, token: string): URL {
   return url
 }
 
-function probePort(token: string, port: number) {
+async function probePort(port: number, {token, signal}: {token: string; signal: AbortSignal}) {
   const base = `http://127.0.0.1:${port}`
-  return Effect.tryPromise({
-    try: (signal) => fetch(authedProbeUrl(base, token), {method: 'POST', signal}),
-    catch: (cause) => tryItErrors.PROBE_FAILED({port, ...causeFrom(cause)}),
-  }).pipe(
-    Effect.filterOrFail(
-      (response) => response.ok,
-      (response) => tryItErrors.PROBE_FAILED({port, internal: {status: response.status}}),
-    ),
-    Effect.as(base),
-  )
+  let response: Response
+  try {
+    response = await fetch(authedProbeUrl(base, token), {method: 'POST', signal})
+  } catch (cause) {
+    throw tryItErrors.PROBE_FAILED({port, ...causeFrom(cause)})
+  }
+  if (!response.ok) throw tryItErrors.PROBE_FAILED({port, internal: {status: response.status}})
+  return base
 }
 
-export const probeCore = Effect.fn('try-it.probeCore')(function* (
+export async function probeCore(
   token: string,
   ports: readonly number[],
   probeMs: number,
-) {
-  return yield* Effect.raceAll(ports.map((port) => probePort(token, port))).pipe(
-    Effect.timeout(probeMs),
-    Effect.mapError(() => tryItErrors.PROBE_SILENT()),
-  )
-})
+  sweep?: AbortSignal,
+): Promise<string> {
+  const race = new AbortController()
+  const signals = [race.signal, AbortSignal.timeout(probeMs)]
+  if (sweep) signals.push(sweep)
+  const signal = AbortSignal.any(signals)
+  try {
+    return await Promise.any(ports.map((port) => probePort(port, {token, signal})))
+  } catch (error) {
+    if (error instanceof AggregateError) throw tryItErrors.PROBE_SILENT()
+    throw error
+  } finally {
+    race.abort()
+  }
+}

@@ -1,74 +1,89 @@
-import {Effect, FiberHandle, Schedule, Semaphore, SubscriptionRef} from 'effect'
+import {batch, createSignal, untrack} from 'solid-js'
+
 import {tryItErrors} from './errors/errors.js'
 import {TryItConnectMachine} from './connect-machine.js'
-import {TryItProbe} from './probe.js'
 
 type ConnectTimings = {readonly probeMs: number; readonly holdMs: number; readonly slowMs: number}
-
-type ConnectInput = {readonly timings: ConnectTimings}
+type ConnectInput = {readonly timings: ConnectTimings; readonly probe: (signal: AbortSignal) => Promise<string>}
 
 const PROBE_BACK_OFF_CAP = 5
 
-function probeBackOff(probeMs: number) {
-  return Schedule.min([Schedule.exponential(probeMs), Schedule.spaced(probeMs * PROBE_BACK_OFF_CAP)])
+function delay(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(finish, ms)
+    function finish() {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', finish)
+      resolve()
+    }
+    signal.addEventListener('abort', finish, {once: true})
+  })
 }
 
-type Connection = {
-  readonly state: SubscriptionRef.SubscriptionRef<TryItConnectMachine.ConnectState>
-  readonly dispatch: (event: TryItConnectMachine.ConnectEvent) => Effect.Effect<void>
-}
+export function connect({timings, probe}: ConnectInput) {
+  const [state, setState] = createSignal(TryItConnectMachine.initialConnect.state)
+  let slowHint: ReturnType<typeof setTimeout> | undefined
+  let hold: ReturnType<typeof setTimeout> | undefined
+  let sweeper: AbortController | undefined
+  let generation = 0
 
-export const connect = Effect.fn('try-it.connect')(function* (input: ConnectInput) {
-  const {probe} = yield* TryItProbe
-  const state = yield* SubscriptionRef.make(TryItConnectMachine.initialConnect.state)
-  const slowHint = yield* FiberHandle.make()
-  const sweeper = yield* FiberHandle.make()
-  const hold = yield* FiberHandle.make()
-  const transitions = yield* Semaphore.make(1)
-
-  const sweep = Effect.fn('try-it.sweep')(function* (attempt: number, retry: boolean) {
-    const spaced = probe.pipe(
-      Effect.retry({
-        while: (error) => error.code === tryItErrors.PROBE_SILENT.code,
-        schedule: probeBackOff(input.timings.probeMs),
-      }),
-    )
-    yield* (retry ? spaced : probe).pipe(
-      Effect.matchEffect({
-        onFailure: () => dispatch({type: 'silent', attempt}),
-        onSuccess: (base) => dispatch({type: 'answered', attempt, base}),
-      }),
-    )
-  })
-
-  const elapse = Effect.fn('try-it.elapse')(function* (ms: number, event: TryItConnectMachine.ConnectEvent) {
-    yield* Effect.sleep(ms)
-    yield* dispatch(event)
-  })
-
-  const deferred = {startImmediately: false}
-
-  const perform = (effect: TryItConnectMachine.ConnectEffect) => {
-    if (effect.type === 'sweep') return FiberHandle.run(sweeper, sweep(effect.attempt, effect.retry), deferred)
-    if (effect.type === 'startSlow')
-      return FiberHandle.run(slowHint, elapse(input.timings.slowMs, {type: 'slowElapsed'}), deferred)
-    if (effect.type === 'stopSlow') return FiberHandle.clear(slowHint)
-    return FiberHandle.run(hold, elapse(input.timings.holdMs, {type: 'holdElapsed'}), deferred)
+  async function sweep({attempt, retry}: Extract<TryItConnectMachine.ConnectEffect, {type: 'sweep'}>) {
+    sweeper?.abort()
+    sweeper = new AbortController()
+    const {signal} = sweeper
+    const current = ++generation
+    const isCurrent = () => !signal.aborted && current === generation
+    for (let count = 0; isCurrent(); count++) {
+      let base: string
+      try {
+        base = await probe(signal)
+      } catch (error) {
+        if (!isCurrent()) return
+        if (!retry || !tryItErrors.PROBE_SILENT.is(error)) {
+          dispatch({type: 'silent', attempt})
+          return
+        }
+        await delay(timings.probeMs * Math.min(2 ** count, PROBE_BACK_OFF_CAP), signal)
+        continue
+      }
+      if (isCurrent()) dispatch({type: 'answered', attempt, base})
+      return
+    }
   }
 
-  const dispatch: (event: TryItConnectMachine.ConnectEvent) => Effect.Effect<void> = Effect.fn('try-it.dispatch')(
-    function* (event) {
-      yield* transitions.withPermits(1)(
-        SubscriptionRef.modify(state, (current) => {
-          const next = TryItConnectMachine.transitionConnect(current, event)
-          return [next.effects, next.state]
-        }).pipe(Effect.flatMap((effects) => Effect.forEach(effects, perform, {discard: true}))),
-      )
-    },
-  )
+  function perform(effect: TryItConnectMachine.ConnectEffect) {
+    switch (effect.type) {
+      case 'sweep':
+        return void sweep(effect)
+      case 'startSlow':
+        clearTimeout(slowHint)
+        slowHint = setTimeout(() => dispatch({type: 'slowElapsed'}), timings.slowMs)
+        return
+      case 'stopSlow':
+        return clearTimeout(slowHint)
+      case 'startHold':
+        clearTimeout(hold)
+        hold = setTimeout(() => dispatch({type: 'holdElapsed'}), timings.holdMs)
+        return
+    }
+    effect satisfies never
+  }
 
-  yield* Effect.addFinalizer(() => dispatch({type: 'disposed'}))
-  yield* Effect.forEach(TryItConnectMachine.initialConnect.effects, perform, {discard: true})
-  const connection: Connection = {state, dispatch}
-  return connection
-})
+  function dispatch(event: TryItConnectMachine.ConnectEvent) {
+    const next = TryItConnectMachine.transitionConnect(untrack(state), event)
+    batch(() => {
+      setState(next.state)
+      next.effects.forEach(perform)
+    })
+  }
+
+  function dispose() {
+    dispatch({type: 'disposed'})
+    clearTimeout(slowHint)
+    clearTimeout(hold)
+    sweeper?.abort()
+  }
+
+  TryItConnectMachine.initialConnect.effects.forEach(perform)
+  return {state, dispatch, dispose}
+}

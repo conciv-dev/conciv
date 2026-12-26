@@ -1,4 +1,6 @@
-import {Effect, Stream, SubscriptionRef} from 'effect'
+import type {Log} from 'evlog'
+import {from} from 'solid-js'
+
 import {causeFrom, tryItErrors} from './errors/errors.js'
 
 declare global {
@@ -9,27 +11,26 @@ declare global {
 
 export type LocalNetworkAccessState = 'unknown' | 'unsupported' | PermissionState
 
-const follow = (state: SubscriptionRef.SubscriptionRef<LocalNetworkAccessState>, status: PermissionStatus) =>
-  SubscriptionRef.set(state, status.state).pipe(
-    Effect.andThen(
-      Stream.fromEventListener(status, 'change').pipe(
-        Stream.runForEach(() => SubscriptionRef.set(state, status.state)),
-      ),
-    ),
-  )
-
-export const localNetworkAccess = Effect.fn('try-it.localNetworkAccess')(function* () {
-  const state = yield* SubscriptionRef.make<LocalNetworkAccessState>('unknown')
-  yield* Effect.tryPromise({
-    try: () => navigator.permissions.query({name: 'local-network-access'}),
-    catch: (cause) => tryItErrors.PERMISSION_UNSUPPORTED(causeFrom(cause)),
-  }).pipe(
-    Effect.flatMap((status) => follow(state, status)),
-    Effect.catchIf(
-      (error) => error.code === tryItErrors.PERMISSION_UNSUPPORTED.code,
-      () => SubscriptionRef.set(state, 'unsupported'),
-    ),
-    Effect.forkScoped,
-  )
-  return state
-})
+export function localNetworkAccess(log: Log) {
+  return from<LocalNetworkAccessState>((set) => {
+    const controller = new AbortController()
+    async function observe() {
+      let status: PermissionStatus
+      try {
+        status = await navigator.permissions.query({name: 'local-network-access'})
+      } catch (cause) {
+        if (controller.signal.aborted) return
+        const error = tryItErrors.PERMISSION_UNSUPPORTED(causeFrom(cause))
+        log.warn({message: error.message, action: 'try-it', error})
+        set('unsupported')
+        return
+      }
+      if (controller.signal.aborted) return
+      const update = () => set(status.state)
+      status.addEventListener('change', update, {signal: controller.signal})
+      update()
+    }
+    void observe()
+    return () => controller.abort()
+  }, 'unknown')
+}
