@@ -213,7 +213,7 @@ const serveRequestedPort = Effect.fn('core.server.serveRequestedPort')(function*
   )
   if (reserved) return reserved
   const serving = yield* serveHono({fetch, port: 0})
-  yield* Log.warn('The requested port is in use, the engine is listening on another port', {
+  yield* Log.error('The requested port is in use, the engine is listening on another port', {
     preferred: port,
     port: serving.port,
     url: `http://127.0.0.1:${serving.port}`,
@@ -302,9 +302,9 @@ const openBackend = Effect.fn('Engine.openBackend')(function* (
   })
   const earlyRuntime = contextUnitRuntime(observability.context)
   const registry = harnessRegistry(configProvider, unitLog(earlyRuntime))
-  return yield* Effect.suspend(() => {
-    if (!opts.harness && !simulation) requireHarness(registry, cfg.harness)
-    return startEngine({
+  return yield* Effect.gen(function* () {
+    if (!opts.harness && !simulation) yield* requireHarness(registry, cfg.harness)
+    return yield* startEngine({
       opts: {...opts, simulation},
       root,
       cfg,

@@ -340,7 +340,7 @@ export const layer = Layer.effect(
           const maximumAge = name.startsWith('.staging-') ? stagingRetention : retention
           if (!Number.isFinite(timestamp) || keep.has(name) || now - timestamp <= maximumAge) return Effect.void
           return remove(path.join(dir, name), dir).pipe(
-            Effect.catchCause((cause) => Log.warn('failed to remove stale npm generation', {dir, name, cause})),
+            Effect.catchCause((cause) => Log.error('failed to remove stale npm generation', {dir, name, cause})),
           )
         },
         {concurrency: 'unbounded', discard: true},

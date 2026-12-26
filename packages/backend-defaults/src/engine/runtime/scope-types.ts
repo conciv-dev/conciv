@@ -9,7 +9,7 @@ import type {UiAnswer} from '@conciv/types/ui-types'
 export type SessionStream = {
   publish: (chunk: ChatEvent) => void
   listen: (onChunk: (chunk: ChatEvent) => void) => () => void
-  events: () => Stream.Stream<ChatEvent>
+  events: () => Stream.Stream<ChatEvent, EvlogError>
 }
 
 export type SessionAsks = {

@@ -1,3 +1,4 @@
+import {Log} from '@internal/log'
 import {resolveHarnessModelsEffect} from '@conciv/harness'
 import type {Context} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
@@ -182,10 +183,13 @@ export function provideSessions(started: () => SessionKeyDeps) {
             ? listedSessionPage(chat, search, {cursor, limit})
             : searchedSessionPage(chat, search, {cursor, limit, term, everywhere: false})
           const rows = yield* Effect.forEach(page.sessions, (hit) => rowById(chat.rows, hit.id), {
-            concurrency: 'unbounded',
+            concurrency: 8,
           })
+          const present = rows.filter((row) => row !== null)
+          if (rows.length !== present.length)
+            yield* Log.error('[core] listed sessions have no stored row', {count: rows.length - present.length})
           return {
-            data: rows.filter((row) => row !== null).map((row) => sessionInfo(chat, row)),
+            data: present.map((row) => sessionInfo(chat, row)),
             cursor: page.next === null ? {} : {next: JSON.stringify(page.next)},
           }
         }),

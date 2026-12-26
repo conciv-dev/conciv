@@ -10,7 +10,7 @@ import {
 } from '@conciv/home'
 import {Conciv} from '@conciv/client'
 import {PluginHost} from '@conciv/backend-app-api'
-import {Context, Effect, Result, Latch, Layer, Ref, Schedule, Semaphore, Stream} from 'effect'
+import {Context, Effect, Result, Latch, Layer, Ref, Schedule, Semaphore, Stream, Tracer} from 'effect'
 import {differenceBy, isEqual, memoize, uniqBy} from 'es-toolkit'
 import {homeDbReads} from '../lib/home-db-watch.js'
 import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
@@ -73,8 +73,11 @@ const checked = Effect.fn('core.servers.check')(function* (home: string, reach: 
   return {rows: yield* listedRows(reach), reached: engines.live.map((row) => row.id)}
 })
 
-function watchHome(home: string, reach: HomeReach, refresh: Effect.Effect<void>) {
-  return homeDbReads(home, listedRows(reach)).pipe(
+function watchHome(home: string, reach: () => HomeReach, refresh: Effect.Effect<void>) {
+  return homeDbReads(
+    home,
+    Effect.suspend(() => listedRows(reach())),
+  ).pipe(
     Stream.runForEach(() => refresh),
     Effect.catch((cause) => Log.error('[core] the conciv home folder could not be watched', {home, cause})),
   )
@@ -114,7 +117,7 @@ export function provideServersSource(input: ServersSourceInput) {
   return Layer.effect(
     PluginHost.ServersSource,
     Effect.gen(function* () {
-      const reach = yield* reachHome(input.home)
+      let reach = yield* reachHome(input.home)
       const snapshot = yield* Ref.make<Snapshot>({rows: [], reached: []})
       const read = yield* Latch.make()
       const serial = yield* Semaphore.make(1)
@@ -145,7 +148,10 @@ export function provideServersSource(input: ServersSourceInput) {
           clients.clear()
         }),
       )
-      const refresh = checked(input.home, reach).pipe(
+      const refresh = Effect.gen(function* () {
+        if (!reach.ok) reach = yield* reachHome(input.home)
+        return yield* checked(input.home, reach)
+      }).pipe(
         Effect.flatMap((next) => Ref.getAndSet(snapshot, next).pipe(Effect.map((before) => retire(before, next)))),
         Effect.catch((error) =>
           Log.error('[core] the conciv engines could not be listed', {home: input.home, cause: error}),
@@ -157,8 +163,12 @@ export function provideServersSource(input: ServersSourceInput) {
       const pollHealth = refresh.pipe(Effect.schedule(Schedule.spaced(SERVER_HEALTH_POLL_MS)))
       yield* read.await.pipe(
         Effect.andThen(
-          Effect.all([watchHome(input.home, reach, refresh), pollHealth], {concurrency: 'unbounded', discard: true}),
+          Effect.all([watchHome(input.home, () => reach, refresh), pollHealth], {
+            concurrency: 'unbounded',
+            discard: true,
+          }),
         ),
+        Effect.updateContext((context: Context.Context<never>) => Context.omit(Tracer.ParentSpan)(context)),
         Effect.forkScoped,
       )
       const listed = (): ReadonlyArray<EngineRow> => {

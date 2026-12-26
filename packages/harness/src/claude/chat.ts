@@ -125,7 +125,7 @@ const withImageRefs = Effect.fn('core.harness.withImageRefs')(function* (message
 })
 
 export const claudeChatConfig = defineChatConfig(
-  Effect.fn('core.claude.chatConfig')(function* (deps: HarnessChatDeps) {
+  Effect.fn('core.harness.claudeChatConfig')(function* (deps: HarnessChatDeps) {
     const prepare = (messages: ModelMessage[]) =>
       deps.kind === 'compact'
         ? Effect.succeed(withLastUserText(messages, '/compact'))

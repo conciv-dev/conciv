@@ -58,23 +58,18 @@ function listedEfforts(levels: readonly {effort: string}[]): ReasoningEffort[] {
 
 const fallbackModels = (): HarnessModel[] => adapterCodexModels.map((id) => ({id, name: id, group: 'Codex'}))
 
-const parseJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return null
-  }
-}
-
 export function codexHome(env: Record<string, string | undefined>): string {
   return env.CODEX_HOME ?? join(homedir(), '.codex')
 }
 
 export const codexModels = Effect.fn('core.harness.codexModels')(function* (codexDir: string) {
   const text = yield* readOptionalText(join(codexDir, 'models_cache.json'))
-  const parsed = ModelsCacheSchema.safeParse(text === null ? null : parseJson(text))
-  if (!parsed.success) return fallbackModels()
-  return parsed.data.models
+  if (text === null) return fallbackModels()
+  const parsed = yield* Effect.try({
+    try: () => ModelsCacheSchema.parse(JSON.parse(text)),
+    catch: (cause) => harnessErrors.MODELS_NOT_LISTED({harness: 'Codex', ...causeFrom(cause)}),
+  })
+  return parsed.models
     .filter((model) => model.visibility === 'list')
     .toSorted((left, right) => left.priority - right.priority)
     .map((model) => {
@@ -95,7 +90,7 @@ const readConfig = Effect.fn('core.harness.readConfig')(function* (codexDir: str
   }).pipe(
     Effect.catch((error) =>
       Effect.sync(() => {
-        logger.warn({
+        logger.error({
           message: 'ignoring an unparsable config',
           action: 'codex models',
           path,

@@ -504,9 +504,9 @@ export const engineErrorEntries = {
   },
   SLOW_CONSUMER: {
     status: 503,
-    message: 'the reader fell too far behind the terminal output',
+    message: 'the reader fell too far behind the event stream',
     why: 'the reader did not keep up with the output, so the engine ended the stream',
-    fix: 'read the stream again from its last cursor',
+    fix: 'reconnect and resume from the last cursor where available',
   },
   RESERVED_RPC_ERROR: {
     status: 500,

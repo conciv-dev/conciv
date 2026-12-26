@@ -55,7 +55,7 @@ export type TabRow = UnauthorizedRow | PageRow | SessionRow
 
 export type TabRowsAnswer = {tabs: TabRow[]; server: ListedServer}
 
-export const readTabRows = Effect.fn('Tab.readRows')(function* (
+export const readTabRows = Effect.fn('core.rpc.readTabRows')(function* (
   deps: TabRowDeps,
   only: {tab?: BrowserTabId; session?: SessionId},
 ) {
@@ -119,7 +119,7 @@ function openPageRow(place: Place, tab: BrowserTabList['tabs'][number]): PageRow
   }
 }
 
-const sessionRow = Effect.fn('Tab.sessionRow')(function* (asked: {
+const sessionRow = Effect.fn('core.rpc.sessionRow')(function* (asked: {
   deps: TabRowDeps
   place: Place
   sessionId: SessionId

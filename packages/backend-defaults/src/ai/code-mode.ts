@@ -76,7 +76,7 @@ export function loadIsolateDriver(runtime: EngineRuntime): CodeDriver | null {
   }
 }
 
-export const scopedIsolateDriver = Effect.fn('Engine.loadIsolateDriver')(function* (runtime: EngineRuntime) {
+export const scopedIsolateDriver = Effect.fn('CodeMode.loadIsolateDriver')(function* (runtime: EngineRuntime) {
   const pool = Layer.effect(
     Driver,
     Effect.acquireRelease(

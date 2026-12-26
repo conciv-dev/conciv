@@ -63,7 +63,7 @@ const closeLiveSockets = Effect.fn('core.server.closeLiveSockets')(function* (
     socket.terminate()
   })
   if (terminated.size)
-    yield* Log.warn('The server forced WebSocket connections to close', {count: terminated.size, cause: failure})
+    yield* Log.error('The server forced WebSocket connections to close', {count: terminated.size, cause: failure})
 })
 
 const closeServer = Effect.fn('core.server.close')(function* (

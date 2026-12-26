@@ -325,7 +325,7 @@ const detectedHarnesses = Effect.fn('core.harness.detected')(function* (
     (adapter) =>
       onPath(path, adapter.binName, cwd).pipe(
         Effect.tapError((cause) =>
-          Log.warn('The harness executable could not be checked', {harness: adapter.id, cause}),
+          Log.error('The harness executable could not be checked', {harness: adapter.id, cause}),
         ),
         Effect.result,
       ),
@@ -622,7 +622,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
   yield* rollback(Effect.sync(() => engineLife.abort(engineRuntimeErrors.ENGINE_STOPPED())))
   const registry = opts.harnessRegistry ?? harnessRegistry(configProvider, unitLog(earlyRuntime))
   const boot = yield* savedModels(
-    opts.harness ?? requireHarness(registry, opts.cfg.harness),
+    opts.harness ?? (yield* requireHarness(registry, opts.cfg.harness)),
     stateDir,
     engineLife.signal,
     earlyRuntime,
@@ -653,7 +653,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
       Effect.timeoutOrElse({
         duration: opts.stopGraceMs ?? GROUP_EXIT_TIMEOUT_MS,
         orElse: () =>
-          Log.warn('[core] the model listing did not end when the engine stopped; closing without it', {
+          Log.error('[core] the model listing did not end when the engine stopped; closing without it', {
             harness: listing.harness.id,
           }),
       }),
@@ -1019,10 +1019,13 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
   yield* rollback(
     plane.endAllRuns().pipe(Effect.catch((cause) => Log.error('The chat plane failed to stop.', {cause}))),
   )
-  yield* followPermissionRows({
-    show: (sessionId, chunk) => stream.publish(sessionId, chunk),
-    store: (sessionId, chunk) => plane.storeActivity(sessionId, chunk),
-  }).pipe(Effect.provide(pluginContext))
+  yield* Effect.acquireRelease(
+    followPermissionRows({
+      show: (sessionId, chunk) => stream.publish(sessionId, chunk),
+      store: (sessionId, chunk) => plane.storeActivity(sessionId, chunk),
+    }),
+    (unsubscribe) => unsubscribe,
+  ).pipe(Effect.provide(pluginContext), Scope.provide(pluginHost.scope))
   const chatDeps: ChatContext = {
     defaultHarness: harness,
     harnesses,

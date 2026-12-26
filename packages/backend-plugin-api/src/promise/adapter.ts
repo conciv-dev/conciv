@@ -265,7 +265,7 @@ const rpcFromEffect = Effect.fn('Plugin.Rpc.fromEffect')(function* (
                   ),
               ).pipe(
                 Effect.catchCause((cause) =>
-                  Log.warn('a plugin stopped receiving events', {event: name, cause}).pipe(unit('events')),
+                  Log.error('a plugin stopped receiving events', {event: name, cause}).pipe(unit('events')),
                 ),
                 Effect.forkIn(scope, {startImmediately: true}),
               ),

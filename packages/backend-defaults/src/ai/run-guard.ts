@@ -54,7 +54,7 @@ const closeAdapter = Effect.fnUntraced(function* (iterator: AsyncIterator<ChatEv
     Effect.withSpan('ChatServer.closeAdapter'),
     Effect.timeoutOrElse({
       duration: guard.closeMs,
-      orElse: () => Log.warn('[ai] the adapter stream did not close in time', {closeMs: guard.closeMs}),
+      orElse: () => Log.error('[ai] the adapter stream did not close in time', {closeMs: guard.closeMs}),
     }),
     Effect.catch((cause) => Log.error('[ai] closing the adapter stream failed', {cause})),
   )

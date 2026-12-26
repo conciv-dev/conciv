@@ -16,7 +16,7 @@ export function createConcivStateDir(stateDir: string): Promise<string> {
   return Effect.runPromise(ensureStateDirectory(stateDir).pipe(Effect.provide(NodeFileSystem.layer)))
 }
 
-export const ensureStateDirectory = Effect.fn('core.ensureStateDirectory')(function* (stateDir: string) {
+export const ensureStateDirectory = Effect.fn('core.home.ensureStateDirectory')(function* (stateDir: string) {
   const fs = yield* FileSystem.FileSystem
   yield* fs
     .makeDirectory(stateDir, {recursive: true})
@@ -33,7 +33,7 @@ export const ensureStateDirectory = Effect.fn('core.ensureStateDirectory')(funct
 })
 
 const FILE_MODE = 0o600
-export const savePrivateFile = Effect.fn('core.savePrivateFile')(
+export const savePrivateFile = Effect.fn('core.home.savePrivateFile')(
   function* (path: string, contents: string) {
     const fs = yield* FileSystem.FileSystem
     yield* fs.makeDirectory(dirname(path), {recursive: true})
@@ -45,7 +45,7 @@ export const savePrivateFile = Effect.fn('core.savePrivateFile')(
           : fs
               .remove(temp, {force: true})
               .pipe(
-                Effect.catch((cause) => Log.warn('A temporary engine file could not be removed', {path: temp, cause})),
+                Effect.catch((cause) => Log.error('A temporary engine file could not be removed', {path: temp, cause})),
               ),
     )
     yield* fs.writeFileString(tempPath, contents, {mode: FILE_MODE})

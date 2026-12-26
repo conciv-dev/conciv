@@ -42,7 +42,7 @@ export function readTrustedBrowsers(stateDir: string): Promise<TrustedBrowser[]>
   return Effect.runPromise(trustedBrowserEntries(stateDir).pipe(Effect.provide(NodeFileSystem.layer)))
 }
 
-const persistBrowsers = Effect.fn('core.persistBrowsers')(function* (
+const persistBrowsers = Effect.fn('core.home.persistBrowsers')(function* (
   stateDir: string,
   browsers: readonly TrustedBrowser[],
 ) {
@@ -54,7 +54,7 @@ export function writeTrustedBrowsers(stateDir: string, browsers: readonly Truste
   return Effect.runPromise(persistBrowsers(stateDir, browsers).pipe(Effect.provide(NodeFileSystem.layer)))
 }
 
-export const trustedBrowserEntries = Effect.fn('core.trustedBrowserEntries')(function* (stateDir: string) {
+export const trustedBrowserEntries = Effect.fn('core.home.trustedBrowserEntries')(function* (stateDir: string) {
   const fs = yield* FileSystem.FileSystem
   const file = trustFile(stateDir)
   const raw = yield* fs.readFileString(file).pipe(
@@ -79,7 +79,7 @@ export const trustedBrowserEntries = Effect.fn('core.trustedBrowserEntries')(fun
   })
 })
 
-export const grantBrowser = Effect.fn('core.grantBrowser')(function* (
+export const grantBrowser = Effect.fn('core.home.grantBrowser')(function* (
   stateDir: string,
   {requester, grantedAt}: {requester: BrowserRequester; grantedAt: number},
 ) {
@@ -99,7 +99,7 @@ export function isTrustedBrowser(stateDir: string, token: string): Promise<boole
   return readTrustedBrowsers(stateDir).then((entries) => entries.some((entry) => entry.hash === hash))
 }
 
-const revoke = Effect.fn('core.revokeBrowsers')(function* (stateDir: string, which: {id: string} | 'all') {
+const revoke = Effect.fn('core.home.revokeBrowsers')(function* (stateDir: string, which: {id: string} | 'all') {
   const browsers = yield* trustedBrowserEntries(stateDir)
   const revoked = which === 'all' ? browsers : browsers.filter((entry) => entry.id === which.id)
   if (revoked.length !== 0)

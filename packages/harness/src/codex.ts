@@ -55,7 +55,7 @@ function codexTurnAdapter(deps: HarnessChatDeps, model: string): TextAdapter {
   })
 }
 
-const codexChatConfig = Effect.fn('core.codex.chatConfig')(function* (deps: HarnessChatDeps, logger: CodexLog) {
+const codexChatConfig = Effect.fn('core.harness.codexChatConfig')(function* (deps: HarnessChatDeps, logger: CodexLog) {
   return {
     adapter: codexTurnAdapter(deps, deps.model ?? (yield* codexDefaultModel(codexHome(deps.env), logger))),
     modelOptions: deps.resumeSessionId ? {sessionId: deps.resumeSessionId} : {},

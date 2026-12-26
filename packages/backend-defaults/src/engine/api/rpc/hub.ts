@@ -51,11 +51,13 @@ export function createHubInstaller(
               .refresh()
               .pipe(
                 Effect.flatMap((updated) =>
-                  updated.ok ? Effect.void : Log.warn('[core] the conciv hub could not be updated', {home, ...updated}),
+                  updated.ok
+                    ? Effect.void
+                    : Log.error('[core] the conciv hub could not be updated', {home, ...updated}),
                 ),
               ),
       ),
-      Effect.catch((cause) => Log.warn('[core] the conciv hub could not be updated', {home, cause})),
+      Effect.catch((cause) => Log.error('[core] the hub connections could not be read for refresh', {home, cause})),
     ),
     agents: () => homeDbReads(home, agents()),
     connect: connections.connect,

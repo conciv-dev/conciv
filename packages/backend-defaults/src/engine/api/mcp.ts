@@ -138,7 +138,7 @@ const engineTools = Effect.fn('core.mcp.tools')(function* (
       )
 
       .catch((error: unknown) => {
-        deps.runtime.logInUnit('mcp.request', Log.warn('[mcp] a tool call failed outside its tool', {cause: error}))
+        deps.runtime.logInUnit('mcp.request', Log.error('[mcp] a tool call failed outside its tool', {cause: error}))
         return failedReply(error)
       })
   const directTool = (capability: CodeCapability) =>

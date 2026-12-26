@@ -279,7 +279,7 @@ export const nativeLayer = Layer.effect(
         }
         return fs.realPath(input.target).pipe(
           Effect.catch((cause) =>
-            Log.warn('The watch path could not be resolved, using the original path', {cause}).pipe(
+            Log.error('The watch path could not be resolved, using the original path', {cause}).pipe(
               Effect.as(input.target),
             ),
           ),

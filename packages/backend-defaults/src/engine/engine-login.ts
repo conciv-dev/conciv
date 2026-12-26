@@ -198,7 +198,7 @@ export const watchTrustedBrowsers = Effect.fn('core.watchTrustedBrowsers')(funct
   const sockets = new Map<EngineSocket, {hash: string; revoked: () => void}>()
   const turns = Semaphore.makeUnsafe(1)
   const read = trustedHashes(stateDir).pipe(
-    Effect.tapError((cause) => Log.warn('Browser trust could not be verified, denying access', {stateDir, cause})),
+    Effect.tapError((cause) => Log.error('Browser trust could not be verified, denying access', {stateDir, cause})),
     Effect.result,
   )
   let hashes = yield* read

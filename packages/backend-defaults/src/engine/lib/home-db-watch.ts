@@ -12,7 +12,7 @@ export function homeDbReads<A, E>(folder: string, read: Effect.Effect<A, E>) {
     Effect.gen(function* () {
       const scope = yield* Effect.scope
       let db: HomeDb | null = null
-      const poll = Effect.fn('core.home.version')(function* () {
+      const poll = Effect.fnUntraced(function* () {
         db ??= yield* openExistingHome(folder).pipe(Effect.provideService(Scope.Scope, scope))
         const current = db
         if (!current) return null

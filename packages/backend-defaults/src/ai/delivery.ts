@@ -44,6 +44,7 @@ type DeliveryDeps = {
     messages: Array<ChatMessage | ModelMessage>,
     controller: AbortController,
     lifetime: Scope.Scope,
+    root: boolean,
   ) => {events: AsyncIterable<ChatEvent>; release: () => void}
   scope: Scope.Scope
   logSettings: LogSettings.Interface
@@ -94,7 +95,11 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
   scope,
   logSettings,
 }: DeliveryDeps): Effect.fn.Return<ChatDelivery> {
-  const driveTurn = Effect.fn('ChatServer.drive')(function* (turn: Turn, messages: Array<ChatMessage | ModelMessage>) {
+  const driveTurn = Effect.fn('ChatServer.drive')(function* (
+    turn: Turn,
+    messages: Array<ChatMessage | ModelMessage>,
+    root: boolean,
+  ) {
     const failed = (cause: unknown) => catalogError(cause) ?? engineRuntimeErrors.TURN_DRAIN_FAILED(causeFrom(cause))
     const logger = yield* Effect.serviceOption(EvlogLogger)
     const controller = new AbortController()
@@ -104,7 +109,7 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
         try: () => {
           IdentifiedMessagesSchema.parse(messages)
           const durability = memoryStream({runId: turn.runId})
-          return inUnit(logger, () => ({durability, ...run(turn, messages, controller, lifetime)}))
+          return inUnit(logger, () => ({durability, ...run(turn, messages, controller, lifetime, root)}))
         },
         catch: failed,
       }),
@@ -125,8 +130,8 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
       catch: failed,
     })
   }, Effect.scoped)
-  const drive: ChatDelivery['drive'] = (turn, messages) =>
-    driveTurn(turn, messages).pipe(
+  const drive = (turn: Turn, messages: Array<ChatMessage | ModelMessage>, root = false) =>
+    driveTurn(turn, messages, root).pipe(
       unit('chat.turn', {fields: {sessionId: turn.threadId, runId: turn.runId, kind: turn.kind}}),
       Effect.provideService(LogSettings.Service, logSettings),
     )
@@ -169,6 +174,7 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
                   browserTabId: request.browserTabId,
                 },
                 parsed.messages,
+                true,
               ).pipe(
                 Effect.catch((cause) =>
                   Log.error('[ai] a run failed outside its stream', {runId: parsed.runId, cause}),

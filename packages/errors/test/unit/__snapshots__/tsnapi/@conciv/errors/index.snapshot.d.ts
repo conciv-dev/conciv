@@ -1694,9 +1694,9 @@ export declare const engineErrorEntries: {
   };
   readonly SLOW_CONSUMER: {
     readonly status: 503;
-    readonly message: 'the reader fell too far behind the terminal output';
+    readonly message: 'the reader fell too far behind the event stream';
     readonly why: 'the reader did not keep up with the output, so the engine ended the stream';
-    readonly fix: 'read the stream again from its last cursor';
+    readonly fix: 'reconnect and resume from the last cursor where available';
   };
   readonly RESERVED_RPC_ERROR: {
     readonly status: 500;
@@ -2307,9 +2307,9 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
   };
   readonly SLOW_CONSUMER: {
     readonly status: 503;
-    readonly message: 'the reader fell too far behind the terminal output';
+    readonly message: 'the reader fell too far behind the event stream';
     readonly why: 'the reader did not keep up with the output, so the engine ended the stream';
-    readonly fix: 'read the stream again from its last cursor';
+    readonly fix: 'reconnect and resume from the last cursor where available';
   };
   readonly RESERVED_RPC_ERROR: {
     readonly status: 500;

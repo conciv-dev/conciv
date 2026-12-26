@@ -52,7 +52,7 @@ import {causeFrom, engineErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import {Log} from '@internal/log'
 
-const loadNativePage = Effect.fn('Sessions.listNative')(function* (
+const loadNativePage = Effect.fn('core.sessions.listNative')(function* (
   chat: ChatContext,
   harness: HarnessAdapter,
   page: HarnessListPage,
@@ -64,7 +64,7 @@ const loadNativePage = Effect.fn('Sessions.listNative')(function* (
   return {harnessKind: harness.id, page: listed}
 })
 
-const loadNativeMeta = Effect.fn('Sessions.readNativeMeta')(function* (chat: ChatContext, row: SessionRecord) {
+const loadNativeMeta = Effect.fn('core.sessions.readNativeMeta')(function* (chat: ChatContext, row: SessionRecord) {
   const nativeId = row.harnessSessionId
   const history = chat.harnesses.find((harness) => harness.id === row.harnessKind)?.history
   if (nativeId === null || history === undefined) return undefined
@@ -77,7 +77,7 @@ function nullWhenFirstPageEmpty(page: TranscriptPage, before: TranscriptCursor |
   return page.messages.length === 0 && page.earlier === null && before === null ? null : page
 }
 
-const loadTranscriptTail = Effect.fn('Sessions.readTranscriptTail')(function* (
+const loadTranscriptTail = Effect.fn('core.sessions.readTranscriptTail')(function* (
   chat: ChatContext,
   input: {harnessKind: string; nativeId: HarnessSessionId; cwd: string; options: TranscriptTailOptions},
 ) {
@@ -112,7 +112,10 @@ const listedPages = Effect.fn('core.sessions.listedPages')(function* (
     (harness) =>
       loadNativePage(chat, harness, page).pipe(
         Effect.tapError((cause) =>
-          Log.warn('Native listing failed, listing the stored sessions for this harness', {harness: harness.id, cause}),
+          Log.error('Native listing failed, listing the stored sessions for this harness', {
+            harness: harness.id,
+            cause,
+          }),
         ),
         Effect.result,
       ),

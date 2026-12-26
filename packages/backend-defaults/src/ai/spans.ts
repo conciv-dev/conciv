@@ -39,9 +39,10 @@ export function streamInSpan<Value>(
   name: string,
   attributes: SpanAttributes,
   open: () => AsyncIterable<Value>,
+  placement: {root?: boolean} = {},
 ) {
   if (!tracer) return {events: open(), end: () => {}}
-  return tracer.startActiveSpan(name, {attributes, root: true}, (span) => {
+  return tracer.startActiveSpan(name, {attributes, root: placement.root}, (span) => {
     const resource = new AsyncResource(name)
     const events: AsyncIterable<Value> = {
       [Symbol.asyncIterator]() {

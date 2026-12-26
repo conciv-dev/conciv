@@ -694,7 +694,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         catalogError(cause) ?? engineErrors.RUN_STOP_FAILED({step: 'stop chat runs', ...causeFrom(cause)}),
     })
   })
-  const endRuns = Effect.fn('ChatServer.cancelRuns')(function* (threadId: string, runs: [string, LiveRun][]) {
+  const cancelRuns = Effect.fn('ChatServer.cancelRuns')(function* (threadId: string, runs: [string, LiveRun][]) {
     const results = yield* Effect.forEach(
       runs,
       ([runId, entry]) =>
@@ -731,12 +731,12 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
   const settled = Effect.fn('ChatServer.settled')(function* (threadId: string) {
     yield* waitForRuns(filterLiveRuns(threadId))
   })
-  const endThreadRuns = Effect.fn('ChatServer.endRuns')(function* (threadId: string) {
+  const endRuns = Effect.fn('ChatServer.endRuns')(function* (threadId: string) {
     yield* Effect.annotateCurrentSpan({'conciv.session.id': threadId})
     const running = filterLiveRuns(threadId)
     const [cancelled] = yield* Effect.all(
       [
-        endRuns(threadId, running).pipe(
+        cancelRuns(threadId, running).pipe(
           Effect.ensuring(
             Effect.sync(() => {
               for (const [, entry] of running) entry.controller.abort(RUN_CANCEL_REASON)
@@ -753,7 +753,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
   const endOlderRuns = (turn: Turn, entry: LiveRun) =>
     entry.ending.signal.aborted
       ? Promise.resolve()
-      : config.runtime.runInCurrentUnit(endRuns(turn.threadId, olderLiveRuns(turn.threadId, turn.runId)))
+      : config.runtime.runInCurrentUnit(cancelRuns(turn.threadId, olderLiveRuns(turn.threadId, turn.runId)))
   const stopPreparing = (threadId: string, runIds: readonly string[] | undefined): boolean => {
     const preparing = filterLiveRuns(threadId).filter(([runId]) => runIds === undefined || runIds.includes(runId))
     for (const [, entry] of preparing) entry.controller.abort(RUN_CANCEL_REASON)
@@ -947,6 +947,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     messages: Array<ChatMessage | ModelMessage>,
     controller: AbortController,
     lifetime: Scope.Scope,
+    root: boolean,
   ) {
     const entry: LiveRun = {
       lifetime,
@@ -957,8 +958,12 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       stopping: false,
       interrupted: [],
     }
-    const stream = streamInSpan(tracer, 'ChatServer.turn', turnAttributes(turn), () =>
-      admitted(turn, messages, controller, entry),
+    const stream = streamInSpan(
+      tracer,
+      'ChatServer.turn',
+      turnAttributes(turn),
+      () => admitted(turn, messages, controller, entry),
+      {root},
     )
     live.set(turn.runId, entry)
     return {
@@ -1151,10 +1156,10 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       runtime: config.runtime,
     })),
     stop: stopRuns,
-    endRuns: endThreadRuns,
+    endRuns,
     endAllRuns: Effect.fn('ChatServer.endAllRuns')(function* () {
       const threadIds = new Set([...live.values()].map((entry) => entry.threadId))
-      const ended = yield* Effect.forEach(threadIds, (id) => Effect.result(endThreadRuns(id)), {
+      const ended = yield* Effect.forEach(threadIds, (id) => Effect.result(endRuns(id)), {
         concurrency: 'unbounded',
       })
       const failures: EvlogError[] = ended.flatMap((result) => (Result.isFailure(result) ? [result.failure] : []))

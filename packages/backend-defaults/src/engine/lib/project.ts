@@ -52,7 +52,7 @@ const projectName = Effect.fn('core.project.name')(function* (root: string) {
     catch: (cause: unknown) => engineErrors.PROJECT_PARSE_FAILED(causeFrom(cause)),
   }).pipe(
     Effect.catch((cause) =>
-      Log.warn('The project package file could not be parsed, omitting its name', {cause}).pipe(Effect.as(null)),
+      Log.error('The project package file could not be parsed, omitting its name', {cause}).pipe(Effect.as(null)),
     ),
   )
 })

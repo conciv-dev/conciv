@@ -136,7 +136,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
     const live = first ? bus.subscribe([first, ...rest]) : Stream.never
     const events = input.types.includes(Bundler.Event.Status.type) ? Stream.concat(status, live) : live
     if (unknown.length === 0) return events
-    return Stream.unwrap(Log.warn('ignoring unknown event types', {pluginId, types: unknown}).pipe(Effect.as(events)))
+    return Stream.unwrap(Log.error('ignoring unknown event types', {pluginId, types: unknown}).pipe(Effect.as(events)))
   }) as Plugin.Context['event']['subscribe']
 
   const sessionPermission = (input: Parameters<Plugin.Context['permission']['get']>[0]) =>
@@ -275,7 +275,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
             ),
         ).pipe(
           Effect.catchCause((cause) =>
-            Log.warn('a plugin stopped receiving events', {pluginId, types, cause}).pipe(unit('events')),
+            Log.error('a plugin stopped receiving events', {pluginId, types, cause}).pipe(unit('events')),
           ),
           Effect.provideService(LogSettings.Service, logSettings),
           Effect.forkScoped({startImmediately: true}),
@@ -346,7 +346,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
         deliver(input.id, input.sessionID, input.notice).pipe(
           Effect.provideService(Job.Service, jobs),
           Effect.provideService(Session.Service, sessions),
-          Effect.catchCause((cause) => Log.warn('a job could not reach its session', {jobId: input.id, cause})),
+          Effect.catchCause((cause) => Log.error('a job could not reach its session', {jobId: input.id, cause})),
           unit('job.deliver', {fields: {jobId: input.id}}),
           Effect.provideService(LogSettings.Service, logSettings),
         ),

@@ -155,7 +155,7 @@ const openSettingsFile = Effect.fn('settings.file.open')(function* (location: Se
     Effect.provide(NodeFileSystem.layer),
     Effect.mapError((error) => engineErrors.SETTINGS_DIRECTORY_FAILED(causeFrom(error.reason.cause ?? error))),
     Effect.catch((error) =>
-      Log.warn('[core] the settings folder could not be made, changes made outside conciv are not followed', {
+      Log.error('[core] the settings folder could not be made, changes made outside conciv are not followed', {
         directory: location.directory,
         cause: error,
       }),
@@ -168,7 +168,7 @@ const openSettingsFile = Effect.fn('settings.file.open')(function* (location: Se
       failure: undefined,
     })),
     Effect.catch((failure) =>
-      Log.warn('[core] a settings file is unreadable, reading it as empty until it changes', {
+      Log.error('[core] a settings file is unreadable, reading it as empty until it changes', {
         key: target.key,
         cause: failure,
       }).pipe(Effect.as({value: {}, failure})),
@@ -241,7 +241,7 @@ const openSettingsFile = Effect.fn('settings.file.open')(function* (location: Se
       }),
       Effect.catch((failure) => {
         held.failure = failure
-        return Log.warn('[core] re-reading a changed settings file failed, keeping the last one', {
+        return Log.error('[core] re-reading a changed settings file failed, keeping the last one', {
           key: target.key,
           cause: failure,
         })

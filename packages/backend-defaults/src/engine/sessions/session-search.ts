@@ -199,7 +199,7 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
         Effect.as(
           running.stopped.signal.aborted
             ? Effect.void
-            : Log.warn('[core] indexing the sessions for search failed, a later search retries', {
+            : Log.error('[core] indexing the sessions for search failed, a later search retries', {
                 harness: source.harness.id,
                 cause: error,
               }),
@@ -234,7 +234,7 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
           Effect.catch((error) =>
             Effect.as(
               current === undefined || current.read || current.readAt === 0
-                ? Log.warn(
+                ? Log.error(
                     '[core] reading a session for search failed, it is found by its title until a later search reads it',
                     {harness: entry.source.harness.id, nativeId: entry.meta.id, cause: error},
                   )
@@ -305,7 +305,7 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
         Effect.catch((cause) =>
           state.running?.stopped.signal.aborted
             ? Effect.void
-            : Log.warn('[core] indexing the sessions for search failed, a later search retries', {cause}),
+            : Log.error('[core] indexing the sessions for search failed, a later search retries', {cause}),
         ),
         unit('sessions.index'),
       ),

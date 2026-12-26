@@ -130,21 +130,21 @@ export function claudeQueries(configDir: string, environment: () => ClaudeProbeE
     if (cache.current?.configDir !== configDir) cache.current = {configDir}
     return cache.current
   })
-  const makeProbe = Effect.cached(
-    Effect.suspend(() => probe({cwd: process.cwd(), env: environment()})).pipe(
-      Effect.filterOrFail(
-        (init) => toHarnessModels(init.models).length > 0,
-        () => harnessErrors.CLAUDE_NO_MODELS(),
-      ),
+  const probeOnce = Effect.suspend(() => probe({cwd: process.cwd(), env: environment()})).pipe(
+    Effect.filterOrFail(
+      (init) => toHarnessModels(init.models).length > 0,
+      () => harnessErrors.CLAUDE_NO_MODELS(),
     ),
   )
   const listed = (state: ProbeState, signal?: AbortSignal) =>
     Effect.acquireUseRelease(
       Effect.gen(function* () {
-        const read = state.pending?.read ?? (yield* makeProbe)
-        const pending = (state.pending ??= {read, callers: 0})
-        pending.callers++
-        return pending
+        if (!state.pending) {
+          const shared = yield* Effect.cached(probeOnce)
+          state.pending ??= {read: shared, callers: 0}
+        }
+        state.pending.callers++
+        return state.pending
       }),
       ({read}) => interruptedBy(read, signal),
       (pending, exit) =>

@@ -66,7 +66,13 @@ export const followPermissionRows = Effect.fn('core.permissions.followRows')(fun
     }).pipe(
       Effect.flatMap((rows) =>
         Effect.forEach(rows, ({sessionId, chunk}) => {
-          const session = SessionId.parse(sessionId)
+          const parsed = SessionId.safeParse(sessionId)
+          if (!parsed.success)
+            return Log.error('[core] the permission row has an invalid session id', {
+              event: event.type,
+              cause: parsed.error,
+            })
+          const session = parsed.data
           const shown = {...chunk, timestamp: Date.now()}
           deps.show(session, shown)
           return deps.store(session, shown)
@@ -81,7 +87,7 @@ export const followPermissionRows = Effect.fn('core.permissions.followRows')(fun
       Effect.catchDefect((defect) =>
         Log.error('[core] the permission row could not be shown', {
           event: event.type,
-          cause: defect instanceof Error ? defect.message : String(defect),
+          cause: defect,
         }),
       ),
     )

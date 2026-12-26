@@ -1,3 +1,4 @@
+import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
 import type {HarnessAdapter} from '@conciv/harness'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
@@ -68,7 +69,9 @@ import {
   Schedule,
   Schema,
   Scope,
-  type Tracer,
+  Context,
+  Tracer,
+  Result,
   Queue,
   Stream,
 } from 'effect'
@@ -131,6 +134,7 @@ const followDiagnostics = Effect.fn('core.bundler.followDiagnostics')(function* 
   const bus = yield* Bus.Service
   yield* diagnostics(subscribe).pipe(
     Stream.runForEach((diagnostic) => bus.publish(Bundler.Event.Diagnostic, {diagnostic})),
+    Effect.updateContext((context: Context.Context<never>) => Context.omit(Tracer.ParentSpan)(context)),
     Effect.forkScoped,
   )
 })
@@ -283,8 +287,12 @@ const detectVcs = Effect.fn('core.location.detectVcs')(function* (directory: str
     VCS_MARKERS.map((candidate) => ({type: candidate.type, store: join(folder, candidate.marker)})),
   )
   for (const candidate of candidates) {
-    if (yield* files.exists(candidate.store).pipe(Effect.orElseSucceed(() => false)))
-      return {type: candidate.type, store: AbsolutePath.make(candidate.store)}
+    const found = yield* Effect.result(files.exists(candidate.store))
+    if (Result.isFailure(found)) {
+      yield* Log.error('The repository marker could not be checked', {path: candidate.store, cause: found.failure})
+      return undefined
+    }
+    if (found.success) return {type: candidate.type, store: AbsolutePath.make(candidate.store)}
   }
   return undefined
 })

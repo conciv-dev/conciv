@@ -36,7 +36,7 @@ export const layer = Layer.effect(
             const current = status.get(target)
             if (!options?.refresh && current && checkedAt - current.checkedAt < interval) return current.outdated
             const outdated = yield* npm.check(target).pipe(
-              Effect.tapCause((cause) => Log.warn('failed to check plugin update', {target, cause})),
+              Effect.tapCause((cause) => Log.error('failed to check plugin update', {target, cause})),
               Effect.option,
             )
             const value = Option.getOrElse(outdated, () => current?.outdated ?? false)

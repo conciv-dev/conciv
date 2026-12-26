@@ -147,7 +147,7 @@ const storeStopped = (store: ProgramSave, at: number) => (live: LiveProgram) =>
       ),
     ),
     Effect.flatMap((row) => store(live.sessionID, row)),
-    Effect.catchCause((cause) => Log.warn('A Code Mode program could not store its row at engine stop', {cause})),
+    Effect.catchCause((cause) => Log.error('A Code Mode program could not store its row at engine stop', {cause})),
   )
 
 export const makeCodeModePrograms = Effect.fn('CodeModePrograms.make')(function* (
@@ -266,7 +266,7 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
     const saveRow = (row: CodeModeProgram) =>
       programs.save(sessionID, row).pipe(
         Effect.uninterruptible,
-        Effect.catchCause((cause) => Log.warn('a Code Mode script could not save its row', {programId: id, cause})),
+        Effect.catchCause((cause) => Log.error('a Code Mode script could not save its row', {programId: id, cause})),
       )
     const saver = yield* SubscriptionRef.changes(program).pipe(
       Stream.buffer({capacity: 1, strategy: 'sliding'}),
@@ -338,7 +338,7 @@ export function runCodeModeJob<Value>(ids: Maker, programs: CodeModePrograms, in
         if (job?.notificationID === undefined) return yield* settled
         yield* deliver(id, sessionID, (info) => Effect.succeed(notice(info))).pipe(
           Effect.catchCause((cause) =>
-            Log.warn('a Code Mode script could not reach its session', {programId: id, cause}),
+            Log.error('a Code Mode script could not reach its session', {programId: id, cause}),
           ),
           unit('job.deliver', {fields: {jobId: id}}),
           Effect.forkIn(programs.scope),
