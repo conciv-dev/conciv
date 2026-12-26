@@ -1,30 +1,40 @@
 import {Layer} from 'effect'
+import {sayRung} from '../model/naming.js'
+import type {CssomNode} from '../model/nodes.js'
+import type {DesignNaming} from '../model/rung.js'
 import {
   deltaE2000,
   readLab,
-  readPaintAgreement,
   statedAlpha,
   writtenColor,
   type ColorValue,
+  type Components,
   type Lab,
-} from '../check/color-scorer.js'
-import type {CssomNode} from '../model/nodes.js'
-import type {Components} from '../model/paint.js'
+} from '../model/paint.js'
+import {readPaintAgreement} from '../pairing/paint-agreement.js'
 import type {Relation} from '../hints/amount.js'
-import {namedVariable, NOTHING_NAMEABLE, type EscapeDeparture, type TokenRead} from '../hints/escape.js'
-import type {
-  AuthoredForm,
-  Dialect,
-  DesignValue,
-  Resolved,
-  TokenEntry,
-  TokenRole,
-  UtilityEntry,
+import type {Binding} from '../hints/amount.js'
+import {
+  namedByTheDesignAs,
+  namedVariable,
+  NOTHING_NAMEABLE,
+  type EscapeDeparture,
+  type TokenRead,
+} from '../hints/escape.js'
+import {
+  readRoles,
+  type AuthoredForm,
+  type Dialect,
+  type DesignValue,
+  type Resolved,
+  type TokenEntry,
+  type TokenRole,
+  type UtilityEntry,
 } from '../model/dialect.js'
 import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {Resolver} from '../services/resolver.js'
 import {readDeclaredToken} from '../tools/tokens.js'
-import {readLengthPx, readRoles} from '../vocabulary/css-harvest.js'
+import {readLengthPx} from '../model/length.js'
 import {countsWhole, type Unit} from './unit-fit.js'
 
 const NO_ROLES = 0
@@ -51,6 +61,15 @@ type Length = {
   readonly dialect: Dialect
   readonly unit: Unit | null
   readonly element: CssomNode | null
+  readonly named: DesignNaming | null
+}
+
+const readBinding = (named: DesignNaming | null): Binding | null =>
+  named === null || named.name.trim() === '' ? null : {rung: named.rung, name: named.name}
+
+const alsoBound = (resolved: Resolved, named: DesignNaming | null): Resolved => {
+  const binds = readBinding(named)
+  return resolved.tier === 'token' && binds !== null ? {...resolved, binds} : resolved
 }
 
 const SPACING: TokenRole = 'spacing'
@@ -327,6 +346,16 @@ const roleWord = (input: Length): string => {
   return roles.length === NO_ROLES ? UNNAMED_ROLE : roles.join(' or ')
 }
 
+const NO_NAMED_TOKENS = 0
+
+const NAMED_EXAMPLES = 3
+
+const sayTokens = (named: readonly TokenEntry[]): string => {
+  const shown = named.slice(NO_NAMED_TOKENS, NAMED_EXAMPLES).map((entry) => entry.name)
+  const rest = named.length - shown.length
+  return rest > NO_NAMED_TOKENS ? `${shown.join(', ')} and ${rest} more` : shown.join(', ')
+}
+
 const whyNoAmount = (input: Length): string => {
   const counted = countsSpacing(input.property)
   const {unit} = input
@@ -335,6 +364,9 @@ const whyNoAmount = (input: Length): string => {
   const nearest = nearestToken(input)
   if (nearest !== null)
     return `the design states ${input.property} off ${nearest.entry.name}, the nearest token the project has, so no token of the project names it`
+  const named = namedTokens(input)
+  if (named.length > NO_NAMED_TOKENS)
+    return `the project names ${roleWord(input)} with ${sayTokens(named)}, none of which states a length, so no token of the project states a number ${input.property} could take`
   const unproposed = counted ? ' and the design has no unit worth proposing' : ''
   return `the project names no ${roleWord(input)} token${unproposed}, so ${input.property} has none to use`
 }
@@ -351,12 +383,16 @@ const refusesTheLength = (input: Length): Resolved => {
   }
 }
 
-const resolveLength = (input: Length): Resolved =>
-  resolveToken(input) ??
-  resolveUtility(input) ??
-  resolveScale(input) ??
-  resolveMultiple(input) ??
-  refusesTheLength(input)
+const namesWhatTheDesignBinds = (input: Length): Resolved | null => {
+  const binds = readBinding(input.named)
+  return binds === null ? null : {tier: 'bound', binds}
+}
+
+const resolveLength = (input: Length): Resolved => {
+  const byTheProject = resolveToken(input) ?? resolveUtility(input) ?? resolveScale(input) ?? resolveMultiple(input)
+  if (byTheProject !== null) return alsoBound(byTheProject, input.named)
+  return namesWhatTheDesignBinds(input) ?? refusesTheLength(input)
+}
 
 const resolveWord = (input: {
   readonly text: string
@@ -364,6 +400,7 @@ const resolveWord = (input: {
   readonly dialect: Dialect
   readonly unit: Unit | null
   readonly element: CssomNode | null
+  readonly named: DesignNaming | null
 }): Resolved => {
   const spoken = input.text.trim()
   const relation = RELATION_OF_DESIGN_WORD[spoken.toUpperCase()]
@@ -376,14 +413,17 @@ const resolveWord = (input: {
       dialect: input.dialect,
       unit: input.unit,
       element: input.element,
+      named: input.named,
     })
+  const named = input.named
+  const binding = named === null ? '' : `, and ${sayRung(named)}`
   return {
     tier: 'escape',
-    states: NOTHING_NAMEABLE,
+    states: namedByTheDesignAs(named),
     built: NOTHING_NAMEABLE,
     read: NOTHING_READ,
     departure: null,
-    why: `the design gave ${input.property} as "${spoken}", which names neither a relation nor a length`,
+    why: `the design gave ${input.property} as "${spoken}", which names neither a relation nor a length${binding}`,
   }
 }
 
@@ -392,19 +432,24 @@ const resolveValue = (input: {
   readonly dialect: Dialect
   readonly unit: Unit | null
   readonly element: CssomNode | null
+  readonly named?: DesignNaming | null
 }): Resolved => {
   const {value, dialect, unit, element} = input
-  if ('px' in value) return resolveLength({px: value.px, property: value.property, dialect, unit, element})
+  const named = input.named ?? null
+  if ('px' in value) return resolveLength({px: value.px, property: value.property, dialect, unit, element, named})
   if ('color' in value)
-    return resolveColour({
-      color: value.color,
-      property: value.property,
-      renders: value.renders,
-      variable: value.variable,
-      dialect,
-      element,
-    })
-  return resolveWord({text: value.text, property: value.property, dialect, unit, element})
+    return alsoBound(
+      resolveColour({
+        color: value.color,
+        property: value.property,
+        renders: value.renders,
+        variable: value.variable,
+        dialect,
+        element,
+      }),
+      named,
+    )
+  return resolveWord({text: value.text, property: value.property, dialect, unit, element, named})
 }
 
 export const ladderResolver: Resolver = {resolve: resolveValue}

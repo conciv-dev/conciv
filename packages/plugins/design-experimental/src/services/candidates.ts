@@ -1,5 +1,6 @@
 import {Context, type Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
+import type {Culled} from '../model/mapping.js'
 import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
@@ -7,6 +8,7 @@ import type {Tree} from '../model/tree.js'
 export type Candidacy = {
   readonly of: (node: Ref) => readonly Ref[]
   readonly dropped: number
+  readonly culled: readonly Culled[]
 }
 
 export type Candidates = (input: {

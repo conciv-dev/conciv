@@ -2,9 +2,10 @@ import type {Component} from '../model/component.js'
 import type {Edge, EdgeRelation} from '../model/edge.js'
 import {edgeStanding, seenAt, standsAt, type StandingEntry} from '../model/mapping.js'
 import type {FomKind, FomNode} from '../model/nodes.js'
+import type {SeenNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
 import {normaliseText} from '../pairing/text.js'
-import {seenCodeComponents, type SeenNode} from '../store/seen.js'
+import {seenCodeComponents} from '../store/seen.js'
 
 const NOTHING = 0
 

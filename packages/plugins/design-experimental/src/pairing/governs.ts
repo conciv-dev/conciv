@@ -59,6 +59,9 @@ const readBand = (width: number, widths: readonly number[]): WidthBand => {
 const within = (band: WidthBand, width: number): boolean =>
   width >= band.from && (band.to === UNBOUNDED || width <= band.to)
 
+export const governingWidth = (input: {readonly widths: readonly number[]; readonly width: number}): number | null =>
+  input.widths.find((frame) => within(readBand(frame, input.widths), input.width)) ?? null
+
 const statedWidths = (widths: readonly number[]): string => widths.map((width) => `${String(width)}px`).join(', ')
 
 const sayUngoverned = (width: number, widths: readonly number[]): Unserved => ({

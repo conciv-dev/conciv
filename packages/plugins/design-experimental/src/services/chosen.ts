@@ -1,8 +1,4 @@
 import {Context} from 'effect'
-import type {Slot} from '../pairing/strategies.js'
+import type {ChosenStrategies as Chosen} from '../model/run.js'
 
-export type ChosenStrategies = Readonly<Record<Slot, string>>
-
-export const ChosenStrategies = Context.Service<ChosenStrategies>(
-  '@conciv/plugin-design-experimental/services/ChosenStrategies',
-)
+export const ChosenStrategies = Context.Service<Chosen>('@conciv/plugin-design-experimental/services/ChosenStrategies')

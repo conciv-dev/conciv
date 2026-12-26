@@ -4,16 +4,14 @@ import type {Score} from '../model/edge.js'
 import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Scorer, ScorerFactory} from '../services/scorer.js'
-import {KEPT_FRAMING, KEPT_NEARNESS, type Framing, type Nearness} from './geometry.js'
+import type {Framing, Nearness} from './geometry.js'
 import {readLineage} from './settled.js'
 import {parentCredit, readExplained, readNesting} from './wrappers.js'
 import {readPlaced, type Sided} from './sides.js'
-import {KEPT_TEXT, type TextStrategy} from './text.js'
+import type {TextStrategy} from './text.js'
 import {fitTermsWith, readRaw, TERM_NAMES} from './weights.js'
 
 const STRUCTURE_WEIGHT = 1
-
-const KEPT_NEARNESS_SHOWN = 'modal-centre-offset>normalized-gaussian-wasserstein'
 
 const ONE_DESCENDANT = 1
 
@@ -50,8 +48,10 @@ export const chosenScorer =
         shifted: fitted.vote.took,
         shiftX: fitted.vote.shift.x,
         shiftY: fitted.vote.shift.y,
+        unvoted: fitted.vote.unvoted,
         voted: fitted.vote.voted,
         against: fitted.vote.against,
+        voters: fitted.vote.voters,
         deltas: fitted.vote.of,
       })
       const lineage = readLineage(input.right)
@@ -99,8 +99,3 @@ export const chosenScorer =
       }
       return scorer
     })
-
-const textScorer = (strategy: TextStrategy): ScorerFactory =>
-  chosenScorer({text: strategy, nearness: KEPT_NEARNESS, frame: KEPT_FRAMING, shown: KEPT_NEARNESS_SHOWN})
-
-export const measuredScorer: ScorerFactory = textScorer(KEPT_TEXT)

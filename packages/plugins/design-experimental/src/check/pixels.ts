@@ -11,7 +11,7 @@ import {decodeImage} from '../raster/decode.js'
 import {CHANNELS, createRaster, writePng, type Pixels} from '../raster/raster.js'
 import {DesignSource} from '../services/design-source.js'
 import {ImageStore} from '../services/images.js'
-import type {ImageRef} from '../store/images.js'
+import type {ImageRef} from '../model/image.js'
 import {PageShots, type PageShot} from '../services/page-shots.js'
 import type {CallerSession} from '../services/session.js'
 import type {Revision} from '../model/mapping.js'
@@ -33,6 +33,7 @@ import {
   readImageLevels,
   readPairedFrames,
   readRegistration,
+  readRegionExportBox,
   readSideFrames,
   readTextRegions,
   sayWhatNoCropWasCutFor,
@@ -40,6 +41,7 @@ import {
   type Look,
   type Looking,
   type PairReading,
+  type ExportBox,
   type Registered,
   type SideFrames,
 } from './image-levels.js'
@@ -76,6 +78,41 @@ const UNMIRRORED =
 
 const UNSTATED =
   'the design region states no width, so the scale of the picture exported for it cannot be established and the two pictures cannot be compared'
+
+const UNBOXED =
+  'the design read holds no node at the key this region names, so the box the picture exported for it covers could not be read and the two pictures cannot be put on one grid'
+
+const UNINKED =
+  'the box the picture exported for this region covers is no wider than nothing, so the scale of that picture cannot be established and the two pictures cannot be compared'
+
+const INK: ExportBox['reads'] = 'ink'
+
+const AN_EXPORT_COVERS_THE_INK =
+  'Figma exports a node at its absoluteRenderBounds, so this picture covers the ink of the region and not the box it is laid out in, and every crop of it is registered against that ink box'
+
+const NO_INK_BOX_WAS_STATED =
+  'this design read states no render box on the region, so the box it is laid out in is what every crop of this picture is registered against, which is the right box only where the region paints nothing past it'
+
+type PictureBox = ExportBox | {readonly refused: string}
+
+const readPictureBox = (input: {readonly fom: Tree<FomNode> | null; readonly region: string}): PictureBox => {
+  const read = readRegionExportBox(input)
+  if (read === null) return {refused: UNBOXED}
+  return read.box.w <= NOTHING ? {refused: UNINKED} : read
+}
+
+const sayWhichBoxThePictureCovers = (input: {
+  readonly at: Said
+  readonly exportBox: ExportBox
+  readonly statedWidth: number
+}): Effect.Effect<void> =>
+  Log.debug('design states which box of the design region the picture it exports covers', {
+    ...input.at,
+    reads: input.exportBox.reads,
+    box: boxSaid(input.exportBox.box),
+    statedWidth: input.statedWidth,
+    why: input.exportBox.reads === INK ? AN_EXPORT_COVERS_THE_INK : NO_INK_BOX_WAS_STATED,
+  })
 
 const EMPTY_MASK: Mask = {width: NOTHING, height: NOTHING, differs: new Uint8Array(NOTHING)}
 
@@ -519,6 +556,7 @@ const takeBothPictures = (input: {
   readonly region: Region
   readonly key: string
   readonly statedWidth: number
+  readonly exportBox: ExportBox
   readonly deadline: Deadline
 }): Effect.Effect<Took, never, PageShots | DesignSource> =>
   Effect.gen(function* takeThem() {
@@ -531,7 +569,7 @@ const takeBothPictures = (input: {
       deadline: input.deadline,
     })
     if ('unreached' in exported) return {refused: `${exported.unreached.door}: ${exported.unreached.reason}`}
-    const designScale = exported.shot.width / input.statedWidth
+    const designScale = exported.shot.width / input.exportBox.box.w
     const taken = yield* Effect.result(
       shots.read({
         session: input.session,
@@ -739,6 +777,9 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   if (node === undefined) return yield* said(nothingLooked({reason: UNRENDERED, at: target}), at)
   if (statedWidth === null || statedWidth <= NOTHING)
     return yield* said(nothingLooked({reason: UNSTATED, at: region}), at)
+  const exportBox = readPictureBox({fom: input.fom, region: region.key})
+  if ('refused' in exportBox) return yield* said(nothingLooked({reason: exportBox.refused, at: region}), at)
+  yield* sayWhichBoxThePictureCovers({at, exportBox, statedWidth})
   const store = yield* ImageStore
   const both = yield* takeBothPictures({
     session: input.session,
@@ -747,6 +788,7 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
     region,
     key: target.key,
     statedWidth,
+    exportBox,
     deadline: input.deadline,
   })
   if ('refused' in both) return yield* said(nothingLooked({reason: both.refused, at: target}), at)

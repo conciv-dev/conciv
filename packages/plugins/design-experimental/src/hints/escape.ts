@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import type {DesignNaming} from '../model/rung.js'
 import {RefSchema} from '../model/ref.js'
 
 const EscapeDepartureSchema = z.strictObject({
@@ -12,6 +13,7 @@ export const AuthoredSchema = z.discriminatedUnion('authored', [
   z.strictObject({authored: z.literal('token'), token: z.string().trim().min(1)}),
   z.strictObject({authored: z.literal('utility'), utility: z.string().trim().min(1)}),
   z.strictObject({authored: z.literal('variable'), variable: z.string().trim().min(1)}),
+  z.strictObject({authored: z.literal('style'), style: z.string().trim().min(1)}),
   z.strictObject({authored: z.literal('nothing-nameable')}),
 ])
 
@@ -29,6 +31,13 @@ export type TokenRead = z.infer<typeof TokenReadSchema>
 
 export const namedVariable = (variable: string | null): Authored =>
   variable === null || variable.trim() === '' ? NOTHING_NAMEABLE : {authored: 'variable', variable}
+
+export const namedByTheDesignAs = (naming: DesignNaming | null | undefined): Authored => {
+  if (naming === null || naming === undefined || naming.name.trim() === '') return NOTHING_NAMEABLE
+  return naming.rung === 'style'
+    ? {authored: 'style', style: naming.name}
+    : {authored: 'variable', variable: naming.name}
+}
 
 export const EscapeSchema = z.strictObject({
   kind: z.literal('escape'),

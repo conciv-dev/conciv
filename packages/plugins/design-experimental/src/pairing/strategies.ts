@@ -1,4 +1,4 @@
-import type {Matcher} from '../services/pair.js'
+import type {Matcher} from '../model/pairing.js'
 import type {CoverStage, Solver} from '../services/solver.js'
 import type {Framing, Nearness} from './geometry.js'
 import type {TextStrategy} from './text.js'

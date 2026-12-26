@@ -1,13 +1,12 @@
 import type {Edge} from '../model/edge.js'
 import type {Box} from '../model/geometry.js'
 import type {DomNode, FomKind, FomNode, Tolerances} from '../model/nodes.js'
-import type {Components} from '../model/paint.js'
+import {deltaE2000, readLab, type Components} from '../model/paint.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {overlapFromTheCorner} from '../raster/compare.js'
 import {CHANNELS, type Pixels} from '../raster/raster.js'
-import {deltaE2000, readLab} from './color-scorer.js'
 import {paintedOutside, type PaintedOutside} from './outside.js'
 import type {Compare, Mask, Render} from './renders.js'
 
@@ -806,6 +805,25 @@ const unmeasuredPairs = (input: {readonly pairs: readonly Edge[]; readonly dom: 
 const readNode = <Node extends {readonly key: string}>(tree: Tree<Node>, key: string): Node | undefined =>
   tree.root.key === key ? tree.root : tree.byKey[key]
 
+export type ExportBox = {readonly box: Box; readonly reads: 'ink' | 'bounding'}
+
+const A_NODE_EXPORTS_AT_ITS_INK = 'ink'
+
+const NO_INK_BOX_LEAVES_THE_BOUNDING_BOX = 'bounding'
+
+const readExportBox = (node: FomNode): ExportBox =>
+  node.ink === null
+    ? {box: node.box, reads: NO_INK_BOX_LEAVES_THE_BOUNDING_BOX}
+    : {box: node.ink, reads: A_NODE_EXPORTS_AT_ITS_INK}
+
+export const readRegionExportBox = (input: {
+  readonly fom: Tree<FomNode> | null
+  readonly region: string
+}): ExportBox | null => {
+  const node = input.fom === null ? undefined : readNode(input.fom, input.region)
+  return node === undefined ? null : readExportBox(node)
+}
+
 type DrawnText = {readonly box: Box; readonly stated: 'glyphs' | 'element'}
 
 const sayWhatThePageGaveUp = (drawn: readonly DrawnText[]): string => {
@@ -830,7 +848,7 @@ export const readTextRegions = (input: {
   if (tree === null) return {read: 'unread', reason: DESIGN_UNREAD}
   const region = readNode(tree, input.region)
   if (region === undefined) return {read: 'unread', reason: REGION_UNSTATED}
-  const designOrigin = {x: region.box.x, y: region.box.y}
+  const designOrigin = readExportBox(region).box
   const drawn = Object.values(input.dom.byKey).flatMap((node): readonly DrawnText[] => {
     if (node.textBoxes !== null) return node.textBoxes.map((box) => ({box, stated: 'glyphs'}) as const)
     return node.text === null ? [] : [{box: node.box, stated: 'element'}]
@@ -857,7 +875,7 @@ export const readSideFrames = (input: {
   const tree = input.fom
   const region = tree === null ? undefined : readNode(tree, input.region)
   const unread = tree === null ? FRAMES_DESIGN_UNREAD : region === undefined ? FRAMES_REGION_UNSTATED : null
-  const origin = region === undefined ? null : {x: region.box.x, y: region.box.y}
+  const origin = region === undefined ? null : readExportBox(region).box
   const statedBy = (frame: Framed): DesignBox => {
     if (unread !== null || tree === null || origin === null) return {states: 'nothing', reason: unread ?? NODE_UNSTATED}
     const design = readNode(tree, frame.design.key)

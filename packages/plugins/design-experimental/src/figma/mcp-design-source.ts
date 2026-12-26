@@ -4,6 +4,7 @@ import {Effect, Result} from 'effect'
 import {parseSync} from 'oxc-parser'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
+import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
 import {readPngSize, type Shot} from '../model/shot.js'
 import {
@@ -70,7 +71,7 @@ const DefsSchema = z.record(z.string(), z.string())
 
 const XML_ANSWER = '<'
 
-const readNodeId = (ref: DesignRef): string => ref.node.replaceAll('-', ':')
+export const readNodeId = (ref: DesignRef): string => ref.node.replaceAll('-', ':')
 
 const unreachable = (ref: DesignRef, detail: string) =>
   designErrors.SOURCE_UNREACHABLE({ref: `${ref.file}/${ref.node}: ${detail}`})
@@ -174,8 +175,12 @@ const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>,
         reason: coded.unread.reason,
       })
     const design = readMcpDesign(shape, coded.styles ?? NO_STYLES, spelling(defs))
+    const rungs = countRungs(design.tree.root)
     yield* Log.info('a design was read from the Figma desktop server', {
       node,
+      binding: rungs.binding,
+      styled: rungs.styled,
+      bare: rungs.bare,
       nodes: design.absence.nodes,
       withoutStyles: design.absence.withoutStyles,
       textNodes: design.absence.textNodes,

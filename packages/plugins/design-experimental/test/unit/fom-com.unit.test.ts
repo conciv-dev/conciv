@@ -52,6 +52,7 @@ describe('a design frame is related to the component the code renders', () => {
     sizing: null,
     constraints: null,
     variables: {},
+    ink: null,
     variants: over.variants ?? {},
     clips: null,
     radius: null,

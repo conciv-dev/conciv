@@ -35,6 +35,8 @@ const AGREES = 1
 
 const READINGS = 2
 
+const CAST_NOTHING = 0
+
 export const readRaw = (input: {
   readonly left: Sided
   readonly right: Sided
@@ -182,13 +184,15 @@ export const fitTermsWith = (input: {
   const {left, right, candidacy} = input
   const rightByAddress = new Map(right.map((sided) => [address(sided.ref), sided]))
   const scale = measureSpread([...left, ...right].map((sided) => sided.placement.box))
-  const deltas = left.flatMap((one) =>
+  const ballots = left.map((one) =>
     candidacy.of(one.ref).flatMap((ref) => {
       const other = rightByAddress.get(address(ref))
       return other === undefined ? [] : [readDelta({left: one.placement.box, right: other.placement.box})]
     }),
   )
-  const vote = input.frame({deltas, bin: input.rules.lengthPx, from: NO_SHIFT})
+  const deltas = ballots.flat()
+  const voters = ballots.filter((cast) => cast.length > CAST_NOTHING).length
+  const vote = input.frame({deltas, voters, bin: input.rules.lengthPx, from: NO_SHIFT})
   const {shift} = vote
   const reading = readsText({
     strategy: input.strategy,

@@ -6,6 +6,7 @@ import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import {buildColourPricing} from './scenarios/pricing-colour.js'
 import {buildCompletePricing} from './scenarios/pricing-complete.js'
+import {buildCornerPricing} from './scenarios/pricing-corner.js'
 import {buildIncompletePricing} from './scenarios/pricing-incomplete.js'
 import {buildRadiusPricing} from './scenarios/pricing-radius.js'
 import {buildTypePricing} from './scenarios/pricing-type.js'
@@ -14,7 +15,8 @@ import pricingDocument from '../fixtures/figma/pricing.json?raw'
 describe('the design tools are asked about a pricing page a browser renders', () => {
   const DESIGN_SOURCE = 'design/pricing.json'
   const FIXTURE_DOOR = 'the design document on disk'
-  const DESIGN = 'https://www.figma.com/design/pricing/Pricing-390?node-id=1-8'
+  const DESIGN_FILE = 'YEMLsU38sLNpNXfJbUQmmj'
+  const DESIGN = `https://www.figma.com/design/${DESIGN_FILE}/Pricing-390?node-id=1-8`
   const FRAME = '1:8'
   const BADGE = '1:10'
   const BADGE_TEXT = 'I1:10;1:3'
@@ -31,6 +33,13 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   const SOURCE_PAIRING = 'the source pairing'
   const DESIGN_FACE = 'Inter'
   const PAGE_FACE = 'Georgia'
+  const BADGE_RADIUS = '--radius-badge'
+  const ONE_CAUSE = 1
+  const BADGE_STATED = {width: 56, height: 20}
+  const BADGE_TEXT_STATED = {width: 40, height: 16}
+  const BADGE_WHOLE = BADGE_STATED.width * BADGE_STATED.height
+  const BADGE_OUTSIDE_ITS_TEXT = BADGE_WHOLE - BADGE_TEXT_STATED.width * BADGE_TEXT_STATED.height
+  const BADGE_CORNERS_DIFFER = 28
 
   const PicturedSchema = z.discriminatedUnion('pictured', [
     z.looseObject({pictured: z.literal('crops'), difference: z.string().min(1), alike: z.boolean()}),
@@ -39,6 +48,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   ])
 
   const HintSchema = z.looseObject({kind: z.string().min(1), why: z.string().optional()})
+
+  const WeighedSchema = z.looseObject({pixels: z.number().int().nonnegative()})
 
   const GotSchema = z.looseObject({
     design: z.object({file: z.string().min(1), node: z.string().min(1)}),
@@ -285,7 +296,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
       const got = await readGet(journey)
       expect(got.served).toMatchObject({door: FIXTURE_DOOR, read: 'fresh'})
-      expect(got.design).toEqual({file: 'pricing', node: FRAME})
+      expect(got.design).toEqual({file: DESIGN_FILE, node: FRAME})
       expect(got.finished).toBe(true)
       expect(got.pending).toEqual([])
       expect(got.unpaired).toEqual([])
@@ -367,6 +378,43 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
       const edges = await readEdges(journey)
       expect(edges.unpairedLeft).toEqual([])
+
+      const catalog = await readComponents(journey)
+      expect(catalog.total).toBe(NOTHING)
+    })
+  })
+
+  describe('a pricing page whose badge is rounded off the radius the design states for it', () => {
+    test('one radius cause is reported, at the badge and nowhere else in the region, naming the token the project has for the radius the design states, and the pixel channel says the difference it weighed there was not told from chance rather than that it looked and found nothing, over a weighed count asserted only as the badge outside its own text, because how many columns a crop at a fractional box reaches is for the renderer to decide and not for the design', async ({
+      createEngine,
+    }) => {
+      const journey = await openPricing({createEngine, build: buildCornerPricing})
+
+      const got = await readGet(journey)
+      expect(got.served).toMatchObject({door: FIXTURE_DOOR})
+      expect(got.unpaired).toEqual([])
+      expect(got.radiusHints).toBe(ONE_CAUSE)
+
+      const checked = await readCheck(journey)
+      const rounded = readCauses({checked, kind: 'radius'})
+      expect(rounded).toHaveLength(ONE_CAUSE)
+      expect(rounded[0]?.keys).toEqual([BADGE])
+      expect(rounded[0]?.hint).toMatchObject({
+        kind: 'radius',
+        corners: {token: BADGE_RADIUS, as: `var(${BADGE_RADIUS})`},
+      })
+      expect(checked.departures).toEqual(rounded)
+      expect(rounded[0]?.evidence).toMatchObject({saw: 'undistinguished', differing: BADGE_CORNERS_DIFFER})
+      const weighed = WeighedSchema.parse(rounded[0]?.evidence)
+      expect(weighed.pixels).toBeGreaterThanOrEqual(BADGE_OUTSIDE_ITS_TEXT)
+      expect(weighed.pixels).toBeLessThanOrEqual(BADGE_WHOLE)
+      expect(rounded[0]?.pictures).toMatchObject({pictured: 'crops', alike: false})
+      expect(await differingPixels({held: checked.pictures, digest: readDifference(rounded[0])})).toBeGreaterThan(
+        NOTHING,
+      )
+
+      const edges = await readEdges(journey)
+      expect(edges.pagePerDesign[BADGE]).toEqual(expect.any(String))
 
       const catalog = await readComponents(journey)
       expect(catalog.total).toBe(NOTHING)

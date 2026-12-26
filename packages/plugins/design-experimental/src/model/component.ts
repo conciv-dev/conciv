@@ -1,6 +1,16 @@
 import {z} from 'zod'
 import {PropShapeSchema} from './nodes.js'
 
+export const DEFAULT_EXPORT = 'default'
+
+const KEY_MARK = '#'
+
+export const identityName = (each: {readonly name: string; readonly exported: string}): string =>
+  each.exported === DEFAULT_EXPORT ? each.name : each.exported
+
+export const identityKey = (input: {readonly name: string; readonly pkg: string | null}): string =>
+  `${input.pkg ?? ''}${KEY_MARK}${input.name}`
+
 export const ComponentMarkSchema = z.enum(['prefer', 'do-not-use'])
 
 export type ComponentMark = z.infer<typeof ComponentMarkSchema>
