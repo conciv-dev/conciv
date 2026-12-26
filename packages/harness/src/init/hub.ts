@@ -37,7 +37,7 @@ type HubOutcome = {ok: true; note?: string} | {ok: false; message: string}
 
 type HubConnection = {harness: InitHarnessId; name: string; connectedAt: number}
 
-type RunOutcome = {ok: boolean; output: string; message: string}
+type RunOutcome = {ok: boolean; output: string; message: string; code?: string}
 
 type RunOptions = {timeout: number; started: (pid: number) => string | null; signal?: AbortSignal}
 
@@ -62,7 +62,8 @@ const hubBin = Effect.fn('core.hub.hubBin')(function* (
     timeout: NPM_ROOT_TIMEOUT_MS,
     started: () => null,
   })
-  if (!root.ok) return yield* Effect.fail(engineErrors.HUB_BIN_FAILED({reason: root.message}))
+  if (!root.ok)
+    return yield* Effect.fail(engineErrors.HUB_BIN_FAILED({reason: root.message, internal: {npmCode: root.code}}))
   const bins = root.output.split('\n').map((line) => join(line.trim(), '@conciv', 'cli', 'dist', 'bin.js'))
   const fs = yield* FileSystem.FileSystem
   for (const bin of bins) {
@@ -129,13 +130,15 @@ const prepareHubBin = Effect.fnUntraced(function* (prepared: PreparedHome, home:
   const installing = yield* installHubCli(prepared, home, run)
   const lookup = yield* Effect.result(hubBin(home, run))
   if (Result.isFailure(lookup)) {
-    yield* Log.warn('The installed hub could not be located, using npx', {code: lookup.failure.code})
-    return {bin: null, note: ` because ${lookup.failure.message}`}
+    const npmCode = lookup.failure.internal?.npmCode
+    yield* Log.warn('Could not check for an installed hub, using npx', {code: lookup.failure.code, npmCode})
+    const reason = npmCode === 'ENOENT' ? 'npm was not found on PATH' : 'conciv could not check for an installed hub'
+    return {bin: null, note: `is configured to start conciv through npx because ${reason}.`}
   }
   const bin = lookup.success
   if (bin !== null || (installing !== BUSY && installing.ok)) return {bin, note: null}
   const reason = installing === BUSY ? HUB_INSTALL_BUSY : installing.message
-  return {bin, note: `, which is slower, because conciv could not install it: ${reason}`}
+  return {bin, note: `starts conciv through npx, which is slower, because conciv could not install it: ${reason}`}
 })
 
 export function hubOperations(home: string, run: ChildRun) {
@@ -165,7 +168,7 @@ export function hubOperations(home: string, run: ChildRun) {
         )
       const outcome = yield* underLease(prepared.home, harness, run, {timeout: RUN_TIMEOUT_MS}, install)
       if (outcome === BUSY) return {ok: false, message: `${busy(hub.name)}; try again in a moment`}
-      return outcome.ok && note ? {ok: true, note: `${hub.name} starts conciv through npx${note}`} : outcome
+      return outcome.ok && note ? {ok: true, note: `${hub.name} ${note}`} : outcome
     }),
     refresh: Effect.fn('core.hub.refresh')(function* (signal?: AbortSignal): Effect.fn.Return<HubOutcome, EvlogError> {
       const bin = yield* Effect.result(hubBin(home, run))
@@ -354,7 +357,14 @@ export function makeChildRun(env?: NodeJS.ProcessEnv): ChildRun {
           if (refused !== null) return resume(Effect.succeed({ok: false, output: '', message: refused}))
           const message =
             result.stderr.trim() || result.stdout.trim() || result.originalMessage || result.shortMessage || ''
-          resume(Effect.succeed({ok: !result.failed, output: `${result.stdout}\n${result.stderr}`, message}))
+          resume(
+            Effect.succeed({
+              ok: !result.failed,
+              output: `${result.stdout}\n${result.stderr}`,
+              message,
+              ...(result.code ? {code: result.code} : {}),
+            }),
+          )
         },
         (cause: unknown) => {
           Deferred.doneUnsafe(exited, Effect.void)
