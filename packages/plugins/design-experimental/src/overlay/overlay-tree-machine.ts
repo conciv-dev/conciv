@@ -3,7 +3,7 @@ import type {ComNodeView, OverlayLayer, OverlayNode} from './overlay-rpc.js'
 
 export type TreeReach = 'root' | 'child' | 'design' | 'element' | 'painted' | 'source'
 
-export type TreeRow = {
+export type TreeBranch = {
   readonly id: string
   readonly drawn: string
   readonly layer: OverlayLayer
@@ -13,6 +13,10 @@ export type TreeRow = {
   readonly reach: TreeReach
   readonly parent: string | null
   readonly depth: number
+  readonly above: ReadonlySet<string>
+}
+
+export type TreeRow = TreeBranch & {
   readonly children: number
   readonly expanded: boolean
 }
@@ -147,60 +151,50 @@ const countRoots = (index: TreeIndex): Readonly<Record<OverlayLayer, number>> =>
   }
 }
 
-const laid = (input: {
-  readonly index: TreeIndex
-  readonly expanded: ReadonlySet<string>
-  readonly rows: TreeRow[]
-  readonly of: Reached
-  readonly parent: string | null
-  readonly depth: number
-  readonly above: ReadonlySet<string>
-}): void => {
+const branched = (input: {readonly of: Reached; readonly parent: TreeBranch | null}): TreeBranch => {
   const [reach, node] = input.of
   const drawn = readDrawnId(node)
-  if (input.above.has(drawn)) return
-  const id = treeRowId({parent: input.parent, drawn})
-  const kin = treeKin(input.index, node).filter(([, child]) => !input.above.has(readDrawnId(child)))
-  const open = input.expanded.has(id)
-  input.rows.push({
-    id,
+  const parent = input.parent
+  return {
+    id: treeRowId({parent: parent === null ? null : parent.id, drawn}),
     drawn,
     layer: node.layer,
     key: node.key,
     name: node.name,
     node,
     reach,
-    parent: input.parent,
-    depth: input.depth,
-    children: kin.length,
-    expanded: open && kin.length > NONE,
-  })
+    parent: parent === null ? null : parent.id,
+    depth: parent === null ? ROOT_DEPTH : parent.depth + ONCE,
+    above: parent === null ? new Set() : new Set([...parent.above, parent.drawn]),
+  }
+}
+
+export const treeBranchRoots = (index: TreeIndex): readonly TreeBranch[] =>
+  index.roots.map((node) => branched({of: ['root', node], parent: null}))
+
+export const treeBranchKin = (input: {readonly index: TreeIndex; readonly of: TreeBranch}): readonly TreeBranch[] => {
+  const under = new Set([...input.of.above, input.of.drawn])
+  return treeKin(input.index, input.of.node)
+    .filter(([, child]) => !under.has(readDrawnId(child)))
+    .map((child) => branched({of: child, parent: input.of}))
+}
+
+const laid = (input: {
+  readonly index: TreeIndex
+  readonly expanded: ReadonlySet<string>
+  readonly rows: TreeRow[]
+  readonly of: TreeBranch
+}): void => {
+  const kin = treeBranchKin({index: input.index, of: input.of})
+  const open = input.expanded.has(input.of.id)
+  input.rows.push({...input.of, children: kin.length, expanded: open && kin.length > NONE})
   if (!open) return
-  const above = new Set([...input.above, drawn])
-  for (const child of kin)
-    laid({
-      index: input.index,
-      expanded: input.expanded,
-      rows: input.rows,
-      of: child,
-      parent: id,
-      depth: input.depth + ONCE,
-      above,
-    })
+  for (const child of kin) laid({index: input.index, expanded: input.expanded, rows: input.rows, of: child})
 }
 
 export const overlayTreeRows: Machine<TreeInput, TreeOutput> = (input) => {
   const rows: TreeRow[] = []
-  for (const node of input.index.roots)
-    laid({
-      index: input.index,
-      expanded: input.expanded,
-      rows,
-      of: ['root', node],
-      parent: null,
-      depth: ROOT_DEPTH,
-      above: new Set(),
-    })
+  for (const of of treeBranchRoots(input.index)) laid({index: input.index, expanded: input.expanded, rows, of})
   return {rows, roots: countRoots(input.index)}
 }
 
@@ -213,21 +207,16 @@ export const treeOpenedTo = (input: {
     (row) => row.drawn === input.drawn,
   )
   if (found !== undefined) return input.expanded
-  const walk = (of: Reached, parent: string | null, above: ReadonlySet<string>): readonly string[] | null => {
-    const [, node] = of
-    const drawn = readDrawnId(node)
-    if (above.has(drawn)) return null
-    const id = treeRowId({parent, drawn})
-    if (drawn === input.drawn) return []
-    const under = new Set([...above, drawn])
-    for (const child of treeKin(input.index, node)) {
-      const onward = walk(child, id, under)
-      if (onward !== null) return [id, ...onward]
+  const walk = (of: TreeBranch): readonly string[] | null => {
+    if (of.drawn === input.drawn) return []
+    for (const child of treeBranchKin({index: input.index, of})) {
+      const onward = walk(child)
+      if (onward !== null) return [of.id, ...onward]
     }
     return null
   }
-  for (const node of input.index.roots) {
-    const path = walk(['root', node], null, new Set())
+  for (const of of treeBranchRoots(input.index)) {
+    const path = walk(of)
     if (path !== null) return new Set([...input.expanded, ...path])
   }
   return input.expanded

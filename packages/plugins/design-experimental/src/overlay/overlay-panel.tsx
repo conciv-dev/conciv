@@ -1,5 +1,6 @@
 import {For, Show, createMemo, type JSX} from 'solid-js'
-import type {Ui} from '@conciv/frontend-plugin-api'
+import {createKeyed} from '@conciv/frontend-plugin-api'
+import type {InternalUi} from '@internal/frontend-app-api'
 import type {FindingFacts} from '../model/row.js'
 import type {Placed} from '../pairing/geometry.js'
 import type {Drawn, DrawOutput} from './overlay-draw-machine.js'
@@ -7,18 +8,31 @@ import {
   readDesignNode,
   readPairedNode,
   type OverlayLayer,
+  type OverlayNode,
   type OverlayRevision,
   type OverlayStanding,
   type Scene,
 } from './overlay-rpc.js'
-import {EVERY_LAYER, setLayer, type OverlayHeld, type OverlayStandingHeld} from './overlay-state.js'
+import {EVERY_LAYER, setLayer, type LayerFlags, type OverlayHeld, type OverlayStandingHeld} from './overlay-state.js'
 import {LAYER_LABEL, LAYER_TONES} from './overlay-tones.js'
+import {
+  overlayTreeIndex,
+  overlayTreeRows,
+  treeBranchKin,
+  treeBranchRoots,
+  treeOpenedTo,
+  type TreeBranch,
+  type TreeIndex,
+  type TreeReach,
+  type TreeRow,
+} from './overlay-tree-machine.js'
 import {fellBackSaid} from './overlay-unvoted.js'
 
 export type PanelDeps = {
-  readonly ui: Ui
+  readonly ui: InternalUi
   readonly held: OverlayHeld
   readonly drawn: () => DrawOutput
+  readonly nodes: () => readonly OverlayNode[]
   readonly scene: () => Scene | null
   readonly registration: () => Placed | null
   readonly focused: () => Drawn | null
@@ -125,7 +139,7 @@ const whenRevision = (revision: OverlayRevision): string => {
   return `#${revision.revision} · ${String(revision.pairsMatched)} matched · ${scored}`
 }
 
-function Standing(props: {readonly ui: Ui; readonly standing: OverlayStandingHeld}): JSX.Element {
+function Standing(props: {readonly ui: InternalUi; readonly standing: OverlayStandingHeld}): JSX.Element {
   return (
     <>
       <Show when={props.standing.status === 'checking'}>
@@ -164,7 +178,7 @@ function Layers(props: {readonly deps: PanelDeps}): JSX.Element {
 
   return (
     <div class={SECTION}>
-      <span class={HEADING}>Layers</span>
+      <span class={HEADING}>What is drawn</span>
       <For each={EVERY_LAYER}>
         {(layer) => (
           <div class="flex gap-2 items-center">
@@ -180,6 +194,152 @@ function Layers(props: {readonly deps: PanelDeps}): JSX.Element {
           </div>
         )}
       </For>
+    </div>
+  )
+}
+
+const ROW_SIZE = 24
+
+const TREE =
+  'max-h-56 rounded-md border border-base bg-sunken p-1 text-xs color-base [&_[data-selected]]:bg-active [&_[data-selected]]:color-base'
+
+const REACH_SAID: Readonly<Record<TreeReach, string | null>> = {
+  root: null,
+  child: null,
+  design: 'design',
+  element: 'element',
+  painted: 'painted',
+  source: 'source',
+}
+
+const NO_LAYER_SAID = 'Every layer is switched off above, so this tree names nothing; switch one on.'
+
+const NO_NODE_SAID =
+  'This revision names no node at all, so there is nothing to walk; what is not drawn, below, says why.'
+
+const NO_ROOT_SAID = 'This revision names no node in the layers switched on above.'
+
+const nothingSaid = (input: {readonly layers: LayerFlags; readonly nodes: number}): string => {
+  if (!EVERY_LAYER.some((layer) => input.layers[layer])) return NO_LAYER_SAID
+  return input.nodes === NONE ? NO_NODE_SAID : NO_ROOT_SAID
+}
+
+const pairSaid = (node: OverlayNode): string | null => {
+  const paired = readPairedNode(node)
+  if (paired === null) return null
+  if (paired.pairedTo === null) return 'unpaired'
+  return paired.state === null || paired.state === 'matched' ? null : paired.state
+}
+
+const rowTitle = (row: TreeBranch): string => `${LAYER_TONES[row.layer].title} · ${row.key}`
+
+type TreeWalk = {
+  readonly roots: readonly TreeBranch[]
+  readonly children: (row: TreeBranch) => readonly TreeBranch[]
+  readonly line: (row: TreeBranch) => JSX.Element
+}
+
+const pickedDrawn = (rows: readonly TreeRow[], value: readonly string[]): string | null => {
+  const [first] = value
+  if (first === undefined) return null
+  return rows.find((row) => row.id === first)?.drawn ?? null
+}
+
+function treeLine(row: TreeBranch): JSX.Element {
+  const reach = REACH_SAID[row.reach]
+  const pair = pairSaid(row.node)
+  return (
+    <span class="flex gap-1 min-w-0 w-full items-center" title={rowTitle(row)}>
+      <span class={`rounded-pill shrink-0 size-1.5 ${LAYER_TONES[row.layer].dot}`} />
+      {reach === null ? null : <span class="color-faint shrink-0">{reach}</span>}
+      <span class="flex-1 min-w-0 truncate">{row.name ?? row.key}</span>
+      {pair === null ? null : <span class="color-warning shrink-0">{pair}</span>}
+      {row.node.violated > NONE ? <span class="rounded-pill bg-error shrink-0 size-1.5" /> : null}
+    </span>
+  )
+}
+
+const treeWalked = (index: TreeIndex): TreeWalk => {
+  const held = new Map<string, TreeBranch>()
+  const kin = new Map<string, readonly TreeBranch[]>()
+  const kept = (row: TreeBranch): TreeBranch => {
+    const found = held.get(row.id)
+    if (found !== undefined) return found
+    held.set(row.id, row)
+    return row
+  }
+  const children = (row: TreeBranch): readonly TreeBranch[] => {
+    const found = kin.get(row.id)
+    if (found !== undefined) return found
+    const born = treeBranchKin({index, of: row}).map(kept)
+    kin.set(row.id, born)
+    return born
+  }
+  const lines = new Map<string, JSX.Element>()
+  const line = (row: TreeBranch): JSX.Element => {
+    const found = lines.get(row.id)
+    if (found !== undefined) return found
+    const born = treeLine(row)
+    lines.set(row.id, born)
+    return born
+  }
+  return {roots: treeBranchRoots(index).map(kept), children, line}
+}
+
+function Tree(props: {readonly deps: PanelDeps}): JSX.Element {
+  const index = createMemo(() => overlayTreeIndex({nodes: props.deps.nodes(), layers: props.deps.held.state.layers}))
+  const walk = createMemo(() => treeWalked(index()))
+  const roots = createMemo(() => walk().roots)
+  const rows = createMemo(() => overlayTreeRows({index: index(), expanded: props.deps.held.state.expanded}).rows)
+  const selected = createMemo(() => {
+    const at = props.deps.held.state.hovered ?? props.deps.held.state.pinned
+    return at === null
+      ? []
+      : rows()
+          .filter((row) => row.drawn === at)
+          .map((row) => row.id)
+  })
+
+  createKeyed(
+    () => props.deps.held.state.hovered ?? props.deps.held.state.pinned ?? undefined,
+    (drawn) =>
+      props.deps.held.write({
+        expanded: treeOpenedTo({index: index(), expanded: props.deps.held.state.expanded, drawn}),
+      }),
+  )
+
+  return (
+    <div class={SECTION}>
+      <span class={HEADING}>Layers</span>
+      <Show
+        when={roots().length > NONE}
+        fallback={
+          <span class="text-xs color-muted">
+            {nothingSaid({layers: props.deps.held.state.layers, nodes: props.deps.nodes().length})}
+          </span>
+        }
+      >
+        <props.deps.ui.TreeView
+          label="Layers of this page"
+          class={TREE}
+          rows={roots()}
+          rowSize={ROW_SIZE}
+          readKey={(row) => row.id}
+          readChildren={(row) => walk().children(row)}
+          readText={(row) => row.name ?? row.key}
+          expandedValue={[...props.deps.held.state.expanded]}
+          onExpandedChange={(value) => props.deps.held.write({expanded: new Set(value)})}
+          selectedValue={selected()}
+          onSelectionChange={(value) => props.deps.held.write({pinned: pickedDrawn(rows(), value)})}
+          onRowEnter={(row) => props.deps.held.write({hovered: row.drawn})}
+          onRowLeave={() => props.deps.held.write({hovered: null})}
+        >
+          {(row) => walk().line(row)}
+        </props.deps.ui.TreeView>
+        <span class="text-xs color-faint">
+          {`${String(rows().length)} rows open, from ${String(roots().length)} roots`}
+        </span>
+      </Show>
     </div>
   )
 }
@@ -266,7 +426,7 @@ function Pinned(props: {readonly deps: PanelDeps}): JSX.Element {
       fallback={
         <props.deps.ui.Empty
           title="Nothing picked"
-          description="Hover a rectangle on the page to read it, click one to keep it here."
+          description="Hover a row of the tree above or a rectangle on the page to read it, click one to keep it here."
         />
       }
     >
@@ -440,6 +600,7 @@ export function DesignOverlayPanel(props: {readonly deps: PanelDeps}): JSX.Eleme
       </Show>
       <Standing ui={props.deps.ui} standing={props.deps.held.state.standing} />
       <Layers deps={props.deps} />
+      <Tree deps={props.deps} />
       <Pinned deps={props.deps} />
       <Notes deps={props.deps} />
     </div>
