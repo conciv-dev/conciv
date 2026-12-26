@@ -70,6 +70,7 @@ function Frame(): JSX.Element {
         setEditing: () => {},
         dictating: () => false,
         setDictating: () => {},
+        element: () => undefined,
         submit: () => Promise.resolve(),
       }}
     >

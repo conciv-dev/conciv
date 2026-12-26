@@ -10,6 +10,7 @@ export const SHORTCUT_DEFAULTS: Record<ShortcutCommand, string[]> = {
   quickTerminal: ['Mod+`'],
   quickNewPane: ['Mod+D'],
   toggleMagnetic: ['Alt+M'],
+  stopTurn: ['Control+C'],
 }
 
 export type PreferencesApi = {

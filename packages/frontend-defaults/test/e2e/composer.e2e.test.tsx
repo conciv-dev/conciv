@@ -77,7 +77,7 @@ describe('sending with the keyboard', () => {
 })
 
 describe('stopping with Escape', () => {
-  test('Escape in the composer stops a reply that is still working, does nothing while it stops, closes an open slash list first, then closes the panel', async () => {
+  test('Escape in the composer stops a reply that is still working before the engine answers, closes an open slash list first, then closes the panel', async () => {
     const stopHeld = Promise.withResolvers<void>()
     const engine = composerEngine({
       handlers: {
@@ -103,12 +103,12 @@ describe('stopping with Escape', () => {
     expect(input).toHaveFocus()
     await browserInput.keyboard('{Escape}')
 
-    expect(await screen.findByRole('button', {name: 'Stopping the run'})).toBeVisible()
-    await browserInput.keyboard('{Escape}')
-    stopHeld.resolve()
-
     expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Stopping the run'})).not.toBeInTheDocument()
+    expect(screen.queryByRole('status', {name: 'Agent activity'})).not.toBeInTheDocument()
+    expect(screen.getByRole('separator', {name: 'Stopped'})).toBeVisible()
+    stopHeld.resolve()
+
     expect(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
     expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
 
@@ -121,6 +121,35 @@ describe('stopping with Escape', () => {
 
     await browserInput.keyboard('{Escape}')
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+  })
+})
+
+describe('stopping when the engine refuses the stop', () => {
+  test('the run comes back as running instead of leaving the panel reading stopped', async () => {
+    const user = userEvent.setup({delay: null})
+    const engine = composerEngine({
+      handlers: {
+        chat: {
+          stop: async () => {
+            throw new Error('the engine refused the stop')
+          },
+        },
+      },
+    })
+    const gate = engine.gate()
+    engine.reply(FakeLLM.text('Done anyway'))
+    await mountShell({engine})
+
+    const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+    await user.type(input, 'Take your time')
+    expect(input).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await gate.started
+    await user.click(await screen.findByRole('button', {name: 'Stop generating'}))
+
+    await expect.element(page.getByRole('toolbar', {name: 'Session status'}).getByText('RUNNING')).toBeVisible()
+    await expect.element(page.getByRole('status', {name: 'Agent activity'})).toBeVisible()
+    expect(screen.queryByRole('separator', {name: 'Stopped'})).not.toBeInTheDocument()
   })
 })
 

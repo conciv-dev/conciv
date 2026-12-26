@@ -268,7 +268,7 @@ describe('stopping and sending again', () => {
     expect(screen.getByRole('article', {name: 'Reply to: Take your time'})).toMatchTextContent('Halfway there.')
   })
 
-  test('a Stop before the first word shows STOPPING and Stopping… until the run ends, then STOPPED, and the next turn leaves no reply for the stopped one', async () => {
+  test('a Stop before the first word reads STOPPED as it is pressed, and the next turn leaves no reply for the stopped one', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine())
     const gate = engine.gate()
@@ -281,11 +281,9 @@ describe('stopping and sending again', () => {
     await gate.started
     await user.click(await screen.findByRole('button', {name: 'Stop generating'}))
 
-    expect(await within(bar).findByText('STOPPING')).toBeVisible()
-    expect(screen.getByRole('button', {name: 'Stopping the run'})).toBeVisible()
     expect(await within(bar).findByText('STOPPED')).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Stopping the run'})).not.toBeInTheDocument()
-    expect(await screen.findByRole('separator', {name: 'Stopped'})).toBeVisible()
+    expect(screen.getByRole('separator', {name: 'Stopped'})).toBeVisible()
     expect(screen.getByRole('button', {name: 'Send message'})).toBeVisible()
 
     await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Try again')

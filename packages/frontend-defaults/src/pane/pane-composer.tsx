@@ -1,4 +1,5 @@
 import {Show, createMemo, type Component, type JSX} from 'solid-js'
+import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import Ellipsis from 'lucide-solid/icons/ellipsis'
 import Plus from 'lucide-solid/icons/plus'
 import {
@@ -15,6 +16,7 @@ import {
 import {Tooltip} from '@conciv/ui-kit-system'
 import type {WebStorage} from '@internal/storage-history'
 import {useEngineReachability} from '../app/engine-provider.js'
+import {usePreferences} from '../app/preferences-provider.js'
 import {
   ComposerInputAdapter,
   type ComposerInputHandle,
@@ -69,10 +71,19 @@ const STOPPING_LABEL = 'Stopping the run'
 const MAX_INLINE_AUTO_ACTIONS = 0
 const REMOVE_FAILED = 'Could not remove the attachment.'
 
+function stopTurnHint(): () => string | undefined {
+  const preferences = usePreferences()
+  return () => {
+    const binding = preferences.shortcut('stopTurn').at(0)
+    return binding === undefined ? undefined : formatForDisplay(binding)
+  }
+}
+
 function ComposerSendControl(): JSX.Element {
   const composer = useComposer()
   const context = useComposerContext()
   const reachability = useEngineReachability()
+  const stopHint = stopTurnHint()
   const locked = () => lockedMessage(reachability.locked())
   const blocked = () => !reachability.online() || locked() !== null
   const empty = () => composer.isEmpty() && context.staged() === 0
@@ -104,10 +115,12 @@ function ComposerSendControl(): JSX.Element {
         aria-label={composer.isStopping() ? STOPPING_LABEL : STOP_LABEL}
       >
         <span class={CAP}>{composer.isStopping() ? 'Stopping…' : 'Stop'}</span>
-        <Show when={!composer.isStopping()}>
-          <span class={TRAILING_HINT} aria-hidden="true">
-            ^C
-          </span>
+        <Show when={composer.isStopping() ? undefined : stopHint()}>
+          {(hint) => (
+            <span class={TRAILING_HINT} aria-hidden="true">
+              {hint()}
+            </span>
+          )}
         </Show>
       </ComposerPrimitive.Cancel>
     </Show>

@@ -50,6 +50,7 @@ type ComposerState = {
   editing: boolean
   dictating: boolean
   sendingAttachments: boolean
+  element: HTMLFormElement | undefined
 }
 
 const DEFAULT_DRAFT_KEY = 'conciv-composer-draft'
@@ -200,8 +201,21 @@ function Root(props: FormProps): JSX.Element {
     editing: false,
     dictating: false,
     sendingAttachments: false,
+    element: undefined,
   })
-  const [local, rest] = splitProps(props, ['onSubmit', 'attachmentAdapter', 'draftStorage', 'draftWriter', 'draftKey'])
+  const [local, rest] = splitProps(props, [
+    'onSubmit',
+    'attachmentAdapter',
+    'draftStorage',
+    'draftWriter',
+    'draftKey',
+    'ref',
+  ])
+  const takeElement = (element: HTMLFormElement) => {
+    setState('element', element)
+    const forwardRef = local.ref
+    if (typeof forwardRef === 'function') forwardRef(element)
+  }
   const sendFromUser = useSendFromUser()
   const removedIds = new Set<string>()
   let disposed = false
@@ -414,10 +428,11 @@ function Root(props: FormProps): JSX.Element {
         setEditing: (value) => setState('editing', value),
         dictating: () => state.dictating,
         setDictating: (value) => setState('dictating', value),
+        element: () => state.element,
         submit: send,
       }}
     >
-      <Primitive.form onSubmit={(event) => void submit(event)} {...rest} on:focusout={flushDraft} />
+      <Primitive.form onSubmit={(event) => void submit(event)} {...rest} ref={takeElement} on:focusout={flushDraft} />
     </ComposerProvider>
   )
 }
