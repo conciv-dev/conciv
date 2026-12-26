@@ -1130,6 +1130,52 @@ Not done, and deliberately: `maxWorkers` is left uncapped. A cap would make the 
 hide the ordering rather than close it, and with the race closed and the collision renamed away there is nothing it
 would buy.
 
+## The gate adopts its own console rule, and the one assertion that is not yet settled
+
+Two things changed in the gate after the branch was otherwise finished, both worth the record.
+
+**Every reading now discards the console entries first.** The console finding above was measured by a probe and
+written down here, and then no reading in the gate did it: before this change a search for
+`discardConsoleEntries` across the repo returned one hit, in a diagnostic added minutes earlier. `read()` in the
+memory journey and `collect()` in the focus-claim journey each send `Runtime.discardConsoleEntries` before their
+collections now. Measured over two runs of both memory cases per variant plus six further samples of the
+launcher-and-open case, per batch of seven cycles, as nodes / listeners / heap KB:
+
+|            | without the discard                 | with it                            |
+| ---------- | ----------------------------------- | ---------------------------------- |
+| floor      | 7 / 0 / 9, 9, 19, 19                | 7 / 0 / 12, 13, 19, 24             |
+| launcher   | 0 / 0 / 224, 228, 224               | 0 / 0 / 227, 227, 228, 230         |
+| open       | 0 / 0 / 398–486, mean 431.75 over 8 | 0 / 0 / 410–475, mean 434.4 over 8 |
+| draft      | 0 / 0 / 293, 289                    | 0 / 0 / 309, 289                   |
+| roots held | 3 of 41, 2 of 20                    | 3 of 41, 2 and 3 of 20             |
+
+Nothing rises and nothing falls: nodes and listeners are 0 in every batch of both variants, and the open depth's
+two means differ by 2.6 KB over seven cycles against the 1,050 KB a batch allows, inside a per-variant spread of 88
+and 65 KB. No threshold was touched. The first four samples at open depth read 428 against 456 and looked like a
+28 KB rise, which the next four collapsed — a four-sample reading of this instrument is not a finding, which is
+the same lesson the ramp taught and worth repeating here. So the discard buys nothing in today's readings, exactly
+as the spec predicts for cycles that log nothing pinning; what it buys is that the next log line added anywhere
+under a measured cycle cannot be read as a product leak.
+
+**The first assertion of the focus-claim journey is intermittent on CI and the cause is not yet known.** It failed
+once in four CI attempts of this branch — the shadow root of the page's first widget still alive after its unmount
+and three collections — and passed on a re-run of the same commit and on the next push. It has never failed
+locally in any run. Nothing was weakened to get past it: the assertion's strength, `COLLECTIONS` and `SETTLE_MS`
+are as they were.
+
+What the case now does instead is answer the question its next failure asks. On failure only, it escalates from
+the surviving weak reference and puts the reading in the assertion message: how many elements the root still
+holds, whether the host element still carries a widget root, the DOM counters and heap, and then a fourth
+collection, a second of quiet and a fifth, and the entries logged since discarded before a sixth. **Freed at the
+fourth or fifth names an unfinished teardown; freed at the sixth names a line logged during the collections
+themselves; alive after all three says the product holds it.** Both readings were proved against a scratch copy: a
+strong reference held across the unmount reads "still alive" at all three steps, and a root logged once as a
+console argument reads "freed" at the sixth. The assertion reads a boolean captured before the escalation, so
+those extra collections cannot free the root into a pass, and a passing case sends no extra CDP call.
+
+Until that log exists, the honest statement is that this branch's central claim is green on CI and was once not,
+for a reason nobody has named.
+
 ## What this spec will carry when they report
 
 - The ranked list of retainers, each with its owner and the release that frees it.
