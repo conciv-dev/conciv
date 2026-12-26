@@ -1,6 +1,6 @@
 import {Effect} from 'effect'
 import type {EvlogError} from 'evlog'
-import {waitForAbort} from '../util/process.js'
+import {aborted} from '../engine/lib/aborted.js'
 import {EventType} from '@tanstack/ai'
 import {z} from 'zod'
 import * as SessionMessage from '@conciv/protocol/schema/session-message'
@@ -39,7 +39,7 @@ export const hookedRequest = Effect.fn('ChatServer.requestContext')(function* (
   draft: ModelRequest,
   signal: AbortSignal,
 ) {
-  return yield* Effect.raceFirst(hook(draft), waitForAbort(signal).pipe(Effect.catch(() => Effect.succeed(draft))))
+  return yield* Effect.raceFirst(hook(draft), aborted(signal).pipe(Effect.as(draft)))
 })
 export function answeredMetadata(
   metadata: Record<string, unknown> | undefined,

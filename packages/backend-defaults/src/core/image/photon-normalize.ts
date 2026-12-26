@@ -13,10 +13,10 @@ export type Size = {
   readonly maxHeight: number
   readonly maxBytes: number
 }
+export type DecodeError = {readonly _tag: 'DecodeError'; readonly cause: Error | string}
 export type Result =
   | {readonly _tag: 'Unchanged'}
   | {readonly _tag: 'Content'; readonly content: Content}
-  | {readonly _tag: 'DecodeError'}
   | ({readonly _tag: 'SizeError'} & Size)
 
 const PNG_PASSTHROUGH_MAX_BASE64_BYTES = 384 * 1024
@@ -54,15 +54,14 @@ export const normalize = Effect.fn('core.image.normalize')(function* (
   photon: Photon,
   content: Content,
   limits: Readonly<Limits>,
-): Effect.fn.Return<Result, never, Scope.Scope> {
+): Effect.fn.Return<Result, DecodeError, Scope.Scope> {
   const decoded = yield* Effect.acquireRelease(
     Effect.try({
       try: () => photon.PhotonImage.new_from_byteslice(Buffer.from(content.content, 'base64')),
-      catch: (cause) => imageErrors.DECODE_FAILED({resource: content.mime, ...causeFrom(cause)}),
-    }).pipe(Effect.catch(() => Effect.succeed(null))),
-    (image) => Effect.sync(() => image?.free()),
+      catch: (cause): DecodeError => ({_tag: 'DecodeError', cause: cause instanceof Error ? cause : String(cause)}),
+    }),
+    (image) => Effect.sync(() => image.free()),
   )
-  if (!decoded) return {_tag: 'DecodeError'}
   const width = decoded.get_width()
   const height = decoded.get_height()
   const bytes = Buffer.byteLength(content.content, 'utf-8')

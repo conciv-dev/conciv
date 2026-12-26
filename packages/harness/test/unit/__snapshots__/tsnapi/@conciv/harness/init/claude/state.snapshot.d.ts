@@ -25,5 +25,12 @@ export declare const claudeInstallRecords: (configDir: string) => Effect.Effect<
   scope: string;
   installPath: string;
   projectPath?: string | undefined;
-}[], never, FileSystem.FileSystem>;
+}[], import("evlog").CatalogError<"harness.CONFIG_READ_FAILED", {
+  readonly status: 500;
+  readonly message: ({ path }: {
+    path: string;
+  }) => string;
+  readonly why: "A configuration or cache file was unreadable or contained invalid data";
+  readonly fix: "Check that the file is readable by the user running the engine";
+}>, import("effect/FileSystem").FileSystem>;
 // #endregion

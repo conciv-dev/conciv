@@ -978,9 +978,8 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
   ): AsyncGenerator<ChatEvent> {
     const ready = await config.runtime.runInCurrentUnit(
       Effect.gen(function* () {
-        const plan = yield* hooks
-          .plan(turn, controller.signal)
-          .pipe(Effect.catch((error) => Effect.succeed(failedPlan(error))))
+        const planned = yield* Effect.result(hooks.plan(turn, controller.signal))
+        const plan = planned._tag === 'Failure' ? failedPlan(planned.failure) : planned.success
         yield* hooks.admit(turn)
         const prompted = yield* promptedMessages(turn.threadId, messages, plan)
         const offered = yield* offeredTools(turn, plan, controller.signal)

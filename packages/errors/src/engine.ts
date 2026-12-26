@@ -187,6 +187,12 @@ export const engineErrorEntries = {
     why: 'The project state folder could not be initialized',
     fix: 'Check write access to the project directory',
   },
+  TABS_READ_FAILED: {
+    status: 500,
+    message: 'The engine could not read the open browser tabs',
+    why: 'The database query for connected pages failed',
+    fix: 'Check the engine log and database access before retrying',
+  },
   TAB_REGISTRATION_FAILED: {
     status: 500,
     message: 'the engine could not wait for tab registration',

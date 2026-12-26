@@ -19,5 +19,5 @@ export declare function detectHarnesses(_: {
 export declare const discoverHarnesses: (env: {
   PATH: string;
   HOME: string;
-}) => Effect.Effect<FoundHarness[], never, never>;
+}) => Effect.Effect<FoundHarness[], EvlogError, never>;
 // #endregion

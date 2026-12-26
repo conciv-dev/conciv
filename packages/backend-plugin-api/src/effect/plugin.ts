@@ -62,7 +62,7 @@ export interface Context {
 
 export interface BrowserTabDomain {
   /** @remarks Every open page, the visible ones first, each group by the last focused. */
-  readonly list: () => Effect.Effect<BrowserTabList>
+  readonly list: () => Effect.Effect<BrowserTabList, EvlogError>
   /** @remarks The open page with that id; fails `tab.UNKNOWN`. */
   readonly byId: (tabId: BrowserTabId) => Effect.Effect<BrowserTab, EvlogError>
 }

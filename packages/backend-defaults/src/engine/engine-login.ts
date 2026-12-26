@@ -188,11 +188,7 @@ export type TrustedBrowsers = {
 const TRUST_FILE_POLL_MS = 250
 
 const trustedHashes = Effect.fn('core.trustedHashes')(function* (stateDir: string) {
-  const entries = yield* trustedBrowserEntries(stateDir).pipe(
-    Effect.catch((cause) =>
-      Log.error('[core] the trusted browsers file could not be read', {stateDir, cause}).pipe(Effect.as([])),
-    ),
-  )
+  const entries = yield* trustedBrowserEntries(stateDir)
   return new Set(entries.map((entry) => entry.hash))
 }, Effect.provide(NodeFileSystem.layer))
 
@@ -201,18 +197,22 @@ export const watchTrustedBrowsers = Effect.fn('core.watchTrustedBrowsers')(funct
   const run = yield* FiberSet.makeRuntime<LogSettings.Interface>()
   const sockets = new Map<EngineSocket, {hash: string; revoked: () => void}>()
   const turns = Semaphore.makeUnsafe(1)
-  let hashes = yield* trustedHashes(stateDir)
-  const reread = trustedHashes(stateDir).pipe(
-    Effect.map((next) => {
-      hashes = next
-    }),
+  const read = trustedHashes(stateDir).pipe(
+    Effect.tapError((cause) => Log.warn('Browser trust could not be verified, denying access', {stateDir, cause})),
+    Effect.result,
   )
+  let hashes = yield* read
+  const trusted = (hash: string) => hashes._tag === 'Success' && hashes.success.has(hash)
+  const reread = Effect.map(read, (next) => {
+    hashes = next
+    return next
+  })
   const closeRevoked = () => {
     run(
       turns.withPermit(reread).pipe(
         Effect.map(() => {
           for (const [socket, held] of sockets) {
-            if (hashes.has(held.hash)) continue
+            if (trusted(held.hash)) continue
             held.revoked()
             socket.close(REVOKED_SOCKET_CLOSE_CODE, 'this browser is no longer trusted')
           }
@@ -228,17 +228,17 @@ export const watchTrustedBrowsers = Effect.fn('core.watchTrustedBrowsers')(funct
     () => Effect.sync(close),
   )
   return {
-    has: (token) => hashes.has(tokenHash(token)),
+    has: (token) => trusted(tokenHash(token)),
     grant: (requester, grantedAt) =>
       grantBrowser(stateDir, {requester, grantedAt}).pipe(
         Effect.provide(NodeFileSystem.layer),
-        Effect.tap(() => reread),
+        Effect.tap(() => reread.pipe(Effect.flatMap(Effect.fromResult))),
         Effect.uninterruptible,
         turns.withPermit,
       ),
     hold: (socket, holding) => {
       const held = {hash: tokenHash(holding.token), revoked: holding.revoked}
-      if (!hashes.has(held.hash)) return () => {}
+      if (!trusted(held.hash)) return () => {}
       sockets.set(socket, held)
       return () => {
         if (sockets.get(socket) === held) sockets.delete(socket)

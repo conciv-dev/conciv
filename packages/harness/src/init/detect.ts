@@ -1,5 +1,8 @@
 import {Effect, FileSystem} from 'effect'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {causeFrom, harnessErrors} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
+import {whenMissing} from '../_shared/when-missing.js'
 import {delimiter, join} from 'node:path'
 import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
 import {initContributions} from './registry.js'
@@ -10,19 +13,29 @@ const detectHarness = Effect.fn('core.hub.detectHarness')(function* (
   id: InitHarnessId,
   pathDirs: string[],
   home: string,
-): Effect.fn.Return<FoundHarness[], never, FileSystem.FileSystem> {
+): Effect.fn.Return<FoundHarness[], EvlogError, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
   const {bin, configDir} = initContributions[id].detection
   const onPath = yield* Effect.forEach(
     pathDirs,
     (dir) =>
-      fs
-        .stat(join(dir, bin))
-        .pipe(Effect.match({onFailure: () => false, onSuccess: (info) => (info.mode & 0o111) !== 0})),
+      fs.stat(join(dir, bin)).pipe(
+        Effect.map((info) => (info.mode & 0o111) !== 0),
+        Effect.catch(whenMissing(false)),
+        Effect.result,
+      ),
     {concurrency: 'unbounded'},
   )
-  if (onPath.includes(true)) return [{id, via: 'path'}]
-  if (yield* Effect.isSuccess(fs.access(join(home, ...configDir)))) return [{id, via: 'config'}]
+  if (onPath.some((entry) => entry._tag === 'Success' && entry.success)) return [{id, via: 'path'}]
+  const path = join(home, ...configDir)
+  if (
+    yield* fs
+      .exists(path)
+      .pipe(Effect.mapError((cause) => harnessErrors.CONFIG_READ_FAILED({path, ...causeFrom(cause)})))
+  )
+    return [{id, via: 'config'}]
+  const failed = onPath.find((entry) => entry._tag === 'Failure')
+  if (failed) return yield* Effect.fail(harnessErrors.CLI_ACCESS_FAILED({bin, ...causeFrom(failed.failure)}))
   return []
 })
 

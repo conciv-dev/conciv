@@ -55,9 +55,8 @@ const runTask = Effect.fn('CodeMode.runTask')(function* (task: QuickJSTask) {
   const unavailable = (cause: unknown) =>
     catalogError(cause) ?? engineRuntimeErrors.WORKER_HOST_FAILED(causeFrom(cause))
   yield* Effect.tryPromise({try: () => host.started(), catch: unavailable})
-  const result = yield* execution(task, host).pipe(
-    Effect.catch((error) => Effect.succeed(failedRun(error.cause ?? error))),
-  )
+  const executed = yield* Effect.result(execution(task, host))
+  const result = executed._tag === 'Failure' ? failedRun(executed.failure.cause ?? executed.failure) : executed.success
   const retiring = retiringError(result)
   if (retiring === null) return result
   yield* Effect.tryPromise({try: () => host.retire({error: retiring, logs: result.logs ?? []}), catch: unavailable})

@@ -70,6 +70,7 @@ import {
   FiberMap,
   Layer,
   Option,
+  Result,
   Scope,
   type Tracer as EffectTracer,
   Stream,
@@ -150,15 +151,19 @@ const SavedModelsSchema = z.array(HarnessModelSchema)
 
 type SavedModelsHarness = {harness: HarnessAdapter; settled: () => Effect.Effect<void>}
 
-const readSaved = Effect.fn('core.sessions.readSavedModels')(
-  function* (path: string) {
-    const fs = yield* FileSystem.FileSystem
-    const raw = yield* fs.readFileString(path)
-    return yield* Effect.try({try: () => SavedModelsSchema.parse(JSON.parse(raw)), catch: (cause) => cause})
-  },
-  Effect.provide(NodeFileSystem.layer),
-  Effect.catch((cause) => Log.debug('The engine has no usable saved model list', {cause}).pipe(Effect.as(null))),
-)
+const readSaved = Effect.fn('core.sessions.readSavedModels')(function* (path: string) {
+  const fs = yield* FileSystem.FileSystem
+  const failed = (cause: unknown) => harnessErrors.CONFIG_READ_FAILED({path, ...causeFrom(cause)})
+  const raw = yield* fs.readFileString(path).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === 'NotFound',
+      () => Effect.undefined,
+    ),
+    Effect.mapError(failed),
+  )
+  if (raw === undefined) return null
+  return yield* Effect.try({try: () => SavedModelsSchema.parse(JSON.parse(raw)), catch: failed})
+}, Effect.provide(NodeFileSystem.layer))
 
 export function withSavedModels(
   adapter: HarnessAdapter,
@@ -181,14 +186,16 @@ const savedModels = Effect.fn('core.sessions.withSavedModels')(function* (
 ): Effect.fn.Return<SavedModelsHarness> {
   if (typeof adapter.models !== 'function') return {harness: adapter, settled: () => Effect.void}
   const path = join(stateDir, `${adapter.id}-models.json`)
-  let saved = yield* readSaved(path)
+  let saved = yield* Effect.result(readSaved(path))
+  if (saved._tag === 'Failure')
+    yield* Log.warn('The saved model list could not be read, querying the harness', {path, cause: saved.failure})
   const cache = yield* Cache.makeWith(
     (_key: string) =>
       Effect.gen(function* () {
         if (signal.aborted) return yield* Effect.fail(engineRuntimeErrors.ENGINE_STOPPED())
         const listed = yield* resolveHarnessModelsEffect(adapter, {signal})
         if (signal.aborted) return yield* Effect.fail(engineRuntimeErrors.ENGINE_STOPPED())
-        saved = listed
+        saved = Result.succeed(listed)
         yield* writePrivateFile(path, JSON.stringify(listed)).pipe(
           Effect.catch((cause) => Log.error('[core] the model list could not be saved', {path, cause})),
         )
@@ -212,8 +219,8 @@ const savedModels = Effect.fn('core.sessions.withSavedModels')(function* (
   const lifetime = yield* Scope.make()
   const refreshing = yield* FiberSet.make<void>().pipe(Scope.provide(lifetime))
   const list = Effect.gen(function* () {
-    if (saved === null) return yield* refresh
-    const previous = saved
+    if (saved._tag === 'Failure' || saved.success === null) return yield* refresh
+    const previous = saved.success
     if ((yield* FiberSet.size(refreshing)) === 0) {
       yield* FiberSet.add(refreshing, runtime.forkUnit('harness.models-refresh', refreshLogged))
     }
@@ -310,10 +317,21 @@ const detectedHarnesses = Effect.fn('core.harness.detected')(function* (
   cwd: string,
 ) {
   const adapters = registry.list()
-  const found = yield* Effect.forEach(adapters, (adapter) => onPath(path, adapter.binName, cwd), {
-    concurrency: 'unbounded',
+  const found = yield* Effect.forEach(
+    adapters,
+    (adapter) =>
+      onPath(path, adapter.binName, cwd).pipe(
+        Effect.tapError((cause) =>
+          Log.warn('The harness executable could not be checked', {harness: adapter.id, cause}),
+        ),
+        Effect.result,
+      ),
+    {concurrency: 'unbounded'},
+  )
+  return adapters.filter((_adapter, index) => {
+    const checked = found[index]
+    return checked?._tag === 'Success' && checked.success
   })
-  return adapters.filter((adapter, index) => found[index] === true)
 })
 
 const availableHarnesses = Effect.fn('core.harness.available')(function* (
@@ -463,10 +481,22 @@ function instrumentRpc(tracer: Tracer | undefined): () => void {
 }
 
 function mcpSpan(tracer: Tracer, runtime: EngineRuntime): MiddlewareHandler {
-  return async (c, next) =>
-    inSpan(tracer, 'Mcp.request', mcpAttributes(await runtime.runInCurrentUnit(readMcpBody(c.req.raw))), next, {
-      root: true,
-    })
+  return async (c, next) => {
+    const attributes =
+      c.req.method === 'POST'
+        ? await runtime.runInCurrentUnit(
+            readMcpBody(c.req.raw).pipe(
+              Effect.map(mcpAttributes),
+              Effect.catch((failure) =>
+                Log.warn('Could not inspect the MCP request for tracing', {code: failure.code}).pipe(
+                  Effect.as({'rpc.method': 'unreadable'}),
+                ),
+              ),
+            ),
+          )
+        : {'rpc.method': 'unknown'}
+    return inSpan(tracer, 'Mcp.request', attributes, next, {root: true})
+  }
 }
 
 const McpMessageSchema = z
@@ -515,7 +545,16 @@ function makeServerHarness(harness: HarnessAdapter, cwd: string) {
     if (!history) return false
     const path = yield* transcriptPathWithin(history, cwd, token)
     const fs = yield* FileSystem.FileSystem
-    return path !== null && (yield* Effect.isSuccess(fs.access(path)))
+    return (
+      path !== null &&
+      (yield* fs
+        .exists(path)
+        .pipe(
+          Effect.mapError((cause) =>
+            engineErrors.TRANSCRIPT_READ_FAILED({step: 'check terminal transcript access', ...causeFrom(cause)}),
+          ),
+        ))
+    )
   }, Effect.provide(NodeFileSystem.layer))
   return {
     id: harness.id,
@@ -1053,9 +1092,8 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     engine: {harnessKind: rows.harnessKind, cwd: rows.cwd},
     tabRows: (only) => readTabRows(tabRowDeps, only).pipe(Effect.provide(pluginContext)),
     tabOpen: (tabId) =>
-      Tab.Service.use((tabs) => tabs.byId(tabId)).pipe(
-        Effect.as(true),
-        Effect.catch(() => Effect.succeed(false)),
+      Tab.Service.use((tabs) => tabs.list(tabId)).pipe(
+        Effect.map((list) => list.tabs.length > 0),
         Effect.provide(pluginContext),
       ),
     sessionExists: (sessionId) =>

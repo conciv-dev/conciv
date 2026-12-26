@@ -1,5 +1,6 @@
 import {Effect, FileSystem} from 'effect'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {causeFrom, harnessErrors} from '@conciv/errors'
 import {dirname, join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
@@ -15,7 +16,12 @@ export const claudePluginDir = Effect.fn('core.harness.claudePluginDir')(functio
   const candidates = candidateDirs().map((dir) => join(dir, 'plugins', 'claude'))
   const found = yield* Effect.forEach(
     candidates,
-    (candidate) => Effect.isSuccess(fs.access(join(candidate, '.claude-plugin', 'plugin.json'))),
+    (candidate) => {
+      const path = join(candidate, '.claude-plugin', 'plugin.json')
+      return fs
+        .exists(path)
+        .pipe(Effect.mapError((cause) => harnessErrors.CONFIG_READ_FAILED({path, ...causeFrom(cause)})))
+    },
     {concurrency: 'unbounded'},
   )
   return candidates[found.indexOf(true)] ?? null

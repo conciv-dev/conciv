@@ -555,7 +555,7 @@ export type SessionListInput = MetaContext & {
   includeHidden: boolean
   search: string | null
   runtime: EngineRuntime
-  transcriptExists: (row: SessionRecord) => Effect.Effect<boolean>
+  transcriptExists: (row: SessionRecord) => Effect.Effect<boolean, EvlogError>
 }
 
 type NativeSession = {harnessKind: string; meta: HarnessSessionMeta; found: Found}
@@ -666,7 +666,7 @@ const concivOnlyEntries = Effect.fn('core.sessions.concivOnlyEntries')(function*
 const listedNatively = Effect.fn('core.sessions.listedNatively')(function* (
   row: SessionRecord,
   input: SessionListInput,
-): Effect.fn.Return<boolean> {
+): Effect.fn.Return<boolean, EvlogError> {
   const nativeId = row.harnessSessionId
   const page = input.nativePages.find(({harnessKind}) => harnessKind === row.harnessKind)?.page
   if (nativeId === null || page === undefined) return false

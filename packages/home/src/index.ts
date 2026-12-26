@@ -83,7 +83,16 @@ const probe = Effect.fn('core.home.probe')(function* (row: EngineRow, timeoutMs:
   const retired: Verdict = {row, kind: 'retire'}
   if (origin === undefined || !(yield* Effect.try({try: () => processAlive(row.pid), catch: failed}))) return retired
   const fs = yield* FileSystem.FileSystem
-  if (!(yield* Effect.isSuccess(fs.access(row.root)))) return retired
+  const root = yield* Effect.result(fs.exists(row.root))
+  if (root._tag === 'Failure') {
+    const cause = root.failure.reason.cause
+    return {
+      row,
+      kind: 'unreachable',
+      error: cause instanceof Error ? cause.message : root.failure.message,
+    } satisfies Verdict
+  }
+  if (!root.success) return retired
   return yield* HttpClient.get(`${origin}/health`).pipe(
     Effect.flatMap((response) => Effect.map(response.text, (text) => healthVerdict(row, response.status, text))),
     Effect.timeoutOrElse({

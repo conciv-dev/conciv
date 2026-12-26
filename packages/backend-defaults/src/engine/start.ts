@@ -59,9 +59,6 @@ const readPersistedPort = Effect.fn('core.server.readPersistedPort')(function* (
             catch: failed,
           }),
     ),
-    Effect.catch((cause) =>
-      Log.warn('The saved server port could not be read, choosing a new port', {cause}).pipe(Effect.as(undefined)),
-    ),
   )
 })
 
@@ -196,7 +193,15 @@ const serveRequestedPort = Effect.fn('core.server.serveRequestedPort')(function*
 ) {
   const {request, file} = input
   if (request && 'exact' in request) return yield* serveHono({fetch, port: request.exact})
-  const port = request === undefined ? yield* readPersistedPort(file) : request.preferred
+  let port = request?.preferred
+  if (!request) {
+    const saved = yield* Effect.result(readPersistedPort(file))
+    if (saved._tag === 'Failure') {
+      yield* Log.warn('The saved server port could not be read, choosing a new port', {cause: saved.failure})
+      return yield* serveHono({fetch, port: 0})
+    }
+    port = saved.success
+  }
   if (port === undefined) return yield* serveHono({fetch, port: 0})
   const reserved = yield* serveHono({fetch, port}).pipe(
     Effect.retry({

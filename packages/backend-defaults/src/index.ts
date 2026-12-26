@@ -265,11 +265,12 @@ export const createChatPlane = Effect.fn('Engine.createChatPlane')(function* (
       waking.delete(sessionId)
       return pending.again ? wake(sessionId) : Effect.void
     })
-    const driven = yield* deliverInbox(sessionId).pipe(
-      Effect.catch((cause) =>
-        Log.error('[chat] waking a session for its inbox failed', {sessionId, cause}).pipe(Effect.as(null)),
-      ),
-    )
+    const delivery = yield* Effect.result(deliverInbox(sessionId))
+    if (delivery._tag === 'Failure') {
+      yield* Log.warn('[chat] waking a session for its inbox failed', {sessionId, cause: delivery.failure})
+      return yield* finish
+    }
+    const driven = delivery.success
     if (driven === null) return yield* finish
     yield* Fiber.await(driven).pipe(Effect.ensuring(finish), Effect.forkIn(deps.scope))
   }, Effect.uninterruptible)

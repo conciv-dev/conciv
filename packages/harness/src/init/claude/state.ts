@@ -1,4 +1,5 @@
-import {Effect, FileSystem} from 'effect'
+import {Effect} from 'effect'
+import {readOptionalText} from '../../_shared/when-missing.js'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {join, relative} from 'node:path'
 import {z} from 'zod'
@@ -59,14 +60,8 @@ const servesProject = Effect.fn('core.harness.servesProject')(function* (state: 
   return checks.every(Boolean)
 })
 
-function readTextOrNull(path: string) {
-  return Effect.flatMap(FileSystem.FileSystem, (fs) =>
-    fs.readFileString(path).pipe(Effect.catch(() => Effect.succeed(null))),
-  )
-}
-
 const readJsonFile = Effect.fn('core.harness.readJsonFile')(function* (path: string) {
-  const raw = yield* readTextOrNull(path)
+  const raw = yield* readOptionalText(path)
   return raw === null ? null : parseJsonOrNull(raw)
 })
 
@@ -106,7 +101,7 @@ const copyMatches = Effect.fn('core.harness.copyMatches')(function* (
   if (owned.length === 0) return false
   const copies = yield* Effect.forEach(
     owned,
-    (file) => readTextOrNull(join(copyRoot, relative(sourceRoot, file.path))),
+    (file) => readOptionalText(join(copyRoot, relative(sourceRoot, file.path))),
     {concurrency: 'unbounded'},
   )
   return copies.every((copy, index) => copy === owned[index]?.contents)

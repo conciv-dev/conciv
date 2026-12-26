@@ -6,6 +6,7 @@ import type {Maker} from '@conciv/protocol/schema/identifier'
 import {statics} from '@conciv/protocol/schema'
 import type {TtyCommand, TtyServerControl} from '@conciv/types/terminal-types'
 import {constants} from 'node:fs'
+import {z} from 'zod'
 import {access} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {createRequire} from 'node:module'
@@ -99,14 +100,20 @@ function createFrameInjector(write: (chunk: string) => void): FrameInjector {
 function failed(cause: unknown) {
   return catalogError(cause) ?? engineErrors.TERMINAL_CREATE_FAILED(causeFrom(cause))
 }
+const NotExecutable = z.object({code: z.literal('EACCES')})
+
 const ensureSpawnHelperExecutable = Effect.fn('core.pty.ensureExecutable')(function* () {
   if (process.platform !== 'darwin') return
   const helper = resolveSpawnHelper()
   if (!helper) return
   const fs = yield* FileSystem.FileSystem
-  if (!(yield* Effect.isSuccess(fs.access(helper)))) return
-  yield* Effect.tryPromise({try: () => access(helper, constants.X_OK), catch: failed}).pipe(
-    Effect.catch(() => fs.chmod(helper, 0o755).pipe(Effect.mapError(failed))),
+  if (!(yield* fs.exists(helper).pipe(Effect.mapError(failed)))) return
+  yield* Effect.tryPromise({try: () => access(helper, constants.X_OK), catch: (cause) => cause}).pipe(
+    Effect.catchIf(
+      (cause) => NotExecutable.safeParse(cause).success,
+      () => fs.chmod(helper, 0o755),
+    ),
+    Effect.mapError(failed),
   )
 }, Effect.provide(NodeFileSystem.layer))
 

@@ -3,13 +3,13 @@ import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
 import {toModelMessages, type ChatMessage} from '@conciv/types/chat-message-types'
 import type {ChatStores} from './ai.js'
 import {Effect} from 'effect'
+import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
 import {historyOperations} from '@conciv/harness'
 import {anchorKey, TRANSCRIPT_NAMESPACE} from './db/run-schema.js'
 import {readRun, sameTurn} from './ai/reply.js'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import type {HarnessAdapter} from '@conciv/harness'
-import {Log} from '@internal/log'
 
 const MCP_PREFIX = /^mcp__.+?__/
 
@@ -109,12 +109,13 @@ export function createTranscriptImporter(source: TranscriptSource): TranscriptIm
     return yield* historyOperations(history)
       .messages(native.cwd, native.nativeId)
       .pipe(
-        Effect.catch((cause) =>
-          Log.error('[chat] reading the transcript of a native session failed', {
+        Effect.tapError((cause) =>
+          Log.warn('Native transcript import failed, keeping the stored thread and its anchor', {
             nativeId: native.nativeId,
             cause,
-          }).pipe(Effect.as(null)),
+          }),
         ),
+        Effect.result,
       )
   })
   const advance = Effect.fn('Transcript.advance')(function* (sessionId: SessionId, transcript: ChatMessage[]) {
@@ -124,12 +125,13 @@ export function createTranscriptImporter(source: TranscriptSource): TranscriptIm
   })
   const settle = Effect.fn('Transcript.settle')(function* (sessionId: SessionId) {
     const transcript = yield* read(sessionId)
-    if (transcript !== null) yield* advance(sessionId, transcript)
+    if (transcript?._tag === 'Success') yield* advance(sessionId, transcript.success)
   })
   const sync = Effect.fn('Transcript.sync')(function* (sessionId: SessionId) {
     yield* Effect.annotateCurrentSpan({'conciv.session.id': sessionId})
-    const transcript = yield* read(sessionId)
-    if (transcript === null) return
+    const imported = yield* read(sessionId)
+    if (imported?._tag !== 'Success') return
+    const transcript = imported.success
     const anchor = AnchorSchema.parse(yield* stores.metadata.read(TRANSCRIPT_NAMESPACE, anchorKey(sessionId)))
     const anchored = anchor === null ? -1 : transcript.findIndex((message) => message.id === anchor.nativeId)
     const fresh = anchor !== null && anchored === -1 ? [] : transcript.slice(anchored + 1)

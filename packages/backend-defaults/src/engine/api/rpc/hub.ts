@@ -1,3 +1,4 @@
+import type {EvlogError} from 'evlog'
 import {homedir} from 'node:os'
 import {Config, Effect} from 'effect'
 import {discoverHarnesses} from '@conciv/harness/init/detect'
@@ -28,14 +29,8 @@ export function createHubInstaller(
   childEnv: NodeJS.ProcessEnv,
 ) {
   const connections: HubConnections = hubOperations(home, makeChildRun(childEnv))
-  const connected = connections
-    .list()
-    .pipe(
-      Effect.catch((cause) =>
-        Log.error('[core] the conciv home db could not be read', {home, cause}).pipe(Effect.as([])),
-      ),
-    )
-  const agents = Effect.fn('core.hub.agents')(function* (): Effect.fn.Return<HubAgents> {
+  const connected = connections.list()
+  const agents = Effect.fn('core.hub.agents')(function* (): Effect.fn.Return<HubAgents, EvlogError> {
     const present = yield* connected
     const installs = (yield* discoverHarnesses(detectionEnv)).flatMap(({id}) => {
       const hub = initContributions[id].hub
@@ -52,13 +47,15 @@ export function createHubInstaller(
       Effect.flatMap((present) =>
         present.length === 0
           ? Effect.void
-          : connections.refresh().pipe(
-              Effect.flatMap((updated) =>
-                updated.ok ? Effect.void : Log.warn('[core] the conciv hub could not be updated', {home, ...updated}),
+          : connections
+              .refresh()
+              .pipe(
+                Effect.flatMap((updated) =>
+                  updated.ok ? Effect.void : Log.warn('[core] the conciv hub could not be updated', {home, ...updated}),
+                ),
               ),
-              Effect.catch((cause) => Log.error('[core] the conciv hub could not be updated', {home, cause})),
-            ),
       ),
+      Effect.catch((cause) => Log.warn('[core] the conciv hub could not be updated', {home, cause})),
     ),
     agents: () => homeDbReads(home, agents()),
     connect: connections.connect,

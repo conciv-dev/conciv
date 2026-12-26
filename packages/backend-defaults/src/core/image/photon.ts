@@ -53,8 +53,8 @@ export const spawnWorker = Effect.fn('Image.Photon.spawn')(function* (url?: URL)
 })
 
 const request = (worker: Worker, content: PhotonNormalize.Content, limits: Readonly<Limits>) =>
-  Effect.callback<PhotonNormalize.Result, EvlogError>((resume) => {
-    const settle = (effect: Effect.Effect<PhotonNormalize.Result, EvlogError>) => {
+  Effect.callback<PhotonNormalize.Result | PhotonNormalize.DecodeError, EvlogError>((resume) => {
+    const settle = (effect: Effect.Effect<PhotonNormalize.Result | PhotonNormalize.DecodeError, EvlogError>) => {
       cleanup()
       resume(effect)
     }
@@ -118,8 +118,12 @@ export function makeWith(spawn: Effect.Effect<Worker, EvlogError>, idleMillis = 
         )
       }),
     ).pipe(permit.withPermits(1))
-  const inProcess = (content: PhotonNormalize.Content, limits: Readonly<Limits>) =>
-    Effect.flatMap(PhotonNormalize.load, (loaded) => PhotonNormalize.normalize(loaded, content, limits))
+  const inProcess = (resource: string, content: PhotonNormalize.Content, limits: Readonly<Limits>) =>
+    Effect.flatMap(PhotonNormalize.load, (loaded) =>
+      PhotonNormalize.normalize(loaded, content, limits).pipe(
+        Effect.mapError(({cause}) => imageErrors.DECODE_FAILED({resource, ...causeFrom(cause)})),
+      ),
+    )
 
   const normalize = Effect.fn('Image.Photon.normalize')(function* (
     resource: string,
@@ -130,21 +134,21 @@ export function makeWith(spawn: Effect.Effect<Worker, EvlogError>, idleMillis = 
     const result = useWorker
       ? yield* inWorker(content, limits).pipe(
           Effect.catchIf(isWorkerUnavailable, (error) => {
-            if (!useWorker) return inProcess(content, limits)
+            if (!useWorker) return inProcess(resource, content, limits)
             useWorker = false
             return Log.warn('photon worker unavailable, resizing images on the main thread', {cause: error.cause}).pipe(
-              Effect.andThen(inProcess(content, limits)),
+              Effect.andThen(inProcess(resource, content, limits)),
             )
           }),
         )
-      : yield* inProcess(content, limits)
+      : yield* inProcess(resource, content, limits)
     switch (result._tag) {
       case 'Unchanged':
         return content
       case 'Content':
         return result.content
       case 'DecodeError':
-        return yield* Effect.fail(imageErrors.DECODE_FAILED({resource}))
+        return yield* Effect.fail(imageErrors.DECODE_FAILED({resource, ...causeFrom(result.cause)}))
       case 'SizeError': {
         const {_tag, ...size} = result
         return yield* Effect.fail(imageErrors.TOO_LARGE({resource, ...size}))

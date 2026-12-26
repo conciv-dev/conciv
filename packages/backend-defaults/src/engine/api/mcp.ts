@@ -181,7 +181,7 @@ export const readMcpBody = (raw: Request) =>
   Effect.tryPromise({
     try: async (): Promise<unknown> => raw.clone().json(),
     catch: (cause) => catalogError(cause) ?? engineRuntimeErrors.MCP_REQUEST_FAILED(causeFrom(cause)),
-  }).pipe(Effect.catch(() => Effect.succeed(null)))
+  })
 
 const unavailableCall = Effect.fn('core.mcp.unavailableCall')(function* (
   raw: Request,
@@ -222,8 +222,11 @@ const handleMcp = Effect.fn('core.mcp.request')(function* (deps: McpVars['mcp'],
   }
   const catalog = yield* deps.catalog
   const {tools, unavailable} = yield* engineTools(deps, {catalog, request})
-  const refused = yield* unavailableCall(raw, unavailable)
-  if (refused !== null) return Response.json(refused)
+  const inspected = yield* Effect.result(unavailableCall(raw, unavailable))
+  if (inspected._tag === 'Failure') {
+    if (!(inspected.failure.cause instanceof SyntaxError)) return yield* Effect.fail(inspected.failure)
+    yield* Log.warn('Invalid JSON in the MCP request, delegating the parse error to the MCP server')
+  } else if (inspected.success !== null) return Response.json(inspected.success)
   const server = createMCPServer({
     name: 'conciv',
     version: corePackage.version,

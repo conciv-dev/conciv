@@ -1359,6 +1359,12 @@ export declare const engineErrorEntries: {
     readonly why: 'The project state folder could not be initialized';
     readonly fix: 'Check write access to the project directory';
   };
+  readonly TABS_READ_FAILED: {
+    readonly status: 500;
+    readonly message: 'The engine could not read the open browser tabs';
+    readonly why: 'The database query for connected pages failed';
+    readonly fix: 'Check the engine log and database access before retrying';
+  };
   readonly TAB_REGISTRATION_FAILED: {
     readonly status: 500;
     readonly message: 'the engine could not wait for tab registration';
@@ -1965,6 +1971,12 @@ export declare const engineErrors: import("evlog").ErrorCatalog<"engine", {
     readonly message: 'the engine could not create the state directory';
     readonly why: 'The project state folder could not be initialized';
     readonly fix: 'Check write access to the project directory';
+  };
+  readonly TABS_READ_FAILED: {
+    readonly status: 500;
+    readonly message: 'The engine could not read the open browser tabs';
+    readonly why: 'The database query for connected pages failed';
+    readonly fix: 'Check the engine log and database access before retrying';
   };
   readonly TAB_REGISTRATION_FAILED: {
     readonly status: 500;
@@ -2709,6 +2721,14 @@ export declare const harnessErrors: import("evlog").ErrorCatalog<"harness", {
     }) => string;
     readonly why: "The CLI database could not be opened read-only or its history query failed";
     readonly fix: "Check database permissions and the installed CLI schema";
+  };
+  readonly CONFIG_READ_FAILED: {
+    readonly status: 500;
+    readonly message: ({ path }: {
+      path: string;
+    }) => string;
+    readonly why: "A configuration or cache file was unreadable or contained invalid data";
+    readonly fix: "Check that the file is readable by the user running the engine";
   };
   readonly CODEX_CONFIG_INVALID: {
     readonly status: 500;

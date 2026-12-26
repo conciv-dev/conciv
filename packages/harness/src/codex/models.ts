@@ -1,6 +1,7 @@
 import type {Log} from 'evlog'
 import {causeFrom, harnessErrors} from '@conciv/errors'
-import {Effect, FileSystem} from 'effect'
+import {Effect} from 'effect'
+import {readOptionalText} from '../_shared/when-missing.js'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
@@ -57,9 +58,6 @@ function listedEfforts(levels: readonly {effort: string}[]): ReasoningEffort[] {
 
 const fallbackModels = (): HarnessModel[] => adapterCodexModels.map((id) => ({id, name: id, group: 'Codex'}))
 
-const readText = (path: string) =>
-  Effect.flatMap(FileSystem.FileSystem, (fs) => fs.readFileString(path).pipe(Effect.catch(() => Effect.succeed(null))))
-
 const parseJson = (text: string): unknown => {
   try {
     return JSON.parse(text)
@@ -73,7 +71,7 @@ export function codexHome(env: Record<string, string | undefined>): string {
 }
 
 export const codexModels = Effect.fn('core.harness.codexModels')(function* (codexDir: string) {
-  const text = yield* readText(join(codexDir, 'models_cache.json'))
+  const text = yield* readOptionalText(join(codexDir, 'models_cache.json'))
   const parsed = ModelsCacheSchema.safeParse(text === null ? null : parseJson(text))
   if (!parsed.success) return fallbackModels()
   return parsed.data.models
@@ -89,7 +87,7 @@ export type CodexLog = Log
 
 const readConfig = Effect.fn('core.harness.readConfig')(function* (codexDir: string, logger: CodexLog) {
   const path = join(codexDir, 'config.toml')
-  const text = yield* readText(path)
+  const text = yield* readOptionalText(path)
   if (text === null) return {}
   const config = yield* Effect.try({
     try: () => parse(text),

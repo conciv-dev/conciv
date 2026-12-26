@@ -199,7 +199,7 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
         Effect.as(
           running.stopped.signal.aborted
             ? Effect.void
-            : Log.error('[core] indexing the sessions for search failed, a later search retries', {
+            : Log.warn('[core] indexing the sessions for search failed, a later search retries', {
                 harness: source.harness.id,
                 cause: error,
               }),
@@ -234,7 +234,7 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
           Effect.catch((error) =>
             Effect.as(
               current === undefined || current.read || current.readAt === 0
-                ? Log.error(
+                ? Log.warn(
                     '[core] reading a session for search failed, it is found by its title until a later search reads it',
                     {harness: entry.source.harness.id, nativeId: entry.meta.id, cause: error},
                   )
@@ -305,7 +305,7 @@ const makeSearch = Effect.fn('core.sessions.createSearch')(function* (
         Effect.catch((cause) =>
           state.running?.stopped.signal.aborted
             ? Effect.void
-            : Log.error('[core] indexing the sessions for search failed, a later search retries', {cause}),
+            : Log.warn('[core] indexing the sessions for search failed, a later search retries', {cause}),
         ),
         unit('sessions.index'),
       ),
@@ -416,13 +416,19 @@ function unreadNow(entry: Listed): boolean {
 
 function resolveFolder(cwd: string) {
   return Effect.flatMap(FileSystem.FileSystem, (fs) =>
-    fs.realPath(resolve(cwd)).pipe(Effect.catch(() => Effect.succeed(resolve(cwd)))),
+    fs.realPath(resolve(cwd)).pipe(
+      Effect.catchIf(
+        (error) => error.reason._tag === 'NotFound',
+        () => Effect.succeed(resolve(cwd)),
+      ),
+      Effect.mapError(indexFailed('resolve a session folder')),
+    ),
   )
 }
 
 function keepUnscoped<Item extends {cwd: string}>(
   items: Item[],
-  scoped: Effect.Effect<string[]>,
+  scoped: Effect.Effect<string[], EvlogError>,
   known: Record<string, string>,
 ) {
   return Effect.gen(function* () {

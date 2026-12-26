@@ -33,7 +33,7 @@ export interface Interface {
     released: Deferred.Deferred<void>,
   ) => Effect.Effect<Holder | null, never, Scope.Scope>
   readonly update: (tab: BrowserTab, holder: Holder) => Effect.Effect<void, EvlogError>
-  readonly list: () => Effect.Effect<BrowserTabList>
+  readonly list: (tabId?: BrowserTabId) => Effect.Effect<BrowserTabList, EvlogError>
   readonly byId: (tabId: BrowserTabId) => Effect.Effect<BrowserTab, EvlogError>
   readonly act: (call: ActingCall) => Effect.Effect<void, never, Scope.Scope>
   readonly acting: (tabId: BrowserTabId) => Stream.Stream<BrowserTabActing[]>
@@ -48,9 +48,9 @@ export const tabForCall = Effect.fn('Tab.tabForCall')(function* (
 ): Effect.fn.Return<BrowserTab, EvlogError> {
   const named = call.tabId ?? call.browserTabId
   if (named === null) return yield* noTabRefusal({facts: reading.facts, open: (yield* reading.tabs.list()).tabs})
-  return yield* reading.tabs
-    .byId(named)
-    .pipe(Effect.mapError(() => aiErrors.TAB_NOT_OPEN({tab: named, root: reading.facts.root})))
+  const [tab] = (yield* reading.tabs.list(named)).tabs
+  if (!tab) return yield* Effect.fail(aiErrors.TAB_NOT_OPEN({tab: named, root: reading.facts.root}))
+  return tab
 })
 
 export const assertPageOpen = Effect.fn('Tab.assertPageOpen')(function* (reading: {

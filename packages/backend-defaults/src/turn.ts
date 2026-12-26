@@ -115,7 +115,7 @@ export const buildSystemText = Effect.fn('core.sessions.systemPrompt')(function*
   const fs = yield* FileSystem.FileSystem
   return yield* fs.readFileString(sources.systemPromptFile).pipe(
     Effect.catch((cause) =>
-      Log.error('[chat] the system prompt file is unreadable, using the inline text', {
+      Log.warn('[chat] the system prompt file is unreadable, using the inline text', {
         file: sources.systemPromptFile,
         cause,
       }).pipe(Effect.as(sources.systemPromptText ?? '')),

@@ -60,17 +60,8 @@ const loadNativePage = Effect.fn('Sessions.listNative')(function* (
   const history = harness.history
   if (!harness.capabilities.transcriptHistory || history === undefined) return null
   yield* Effect.annotateCurrentSpan({'conciv.harness.id': harness.id})
-  return yield* historyOperations(history)
-    .list({cwd: chat.cwd}, page)
-    .pipe(
-      Effect.map((listed) => ({harnessKind: harness.id, page: listed})),
-      Effect.catch((cause) =>
-        Log.error('[core] listing the native sessions failed, its sessions list from their rows', {
-          harness: harness.id,
-          cause,
-        }).pipe(Effect.as(null)),
-      ),
-    )
+  const listed = yield* historyOperations(history).list({cwd: chat.cwd}, page)
+  return {harnessKind: harness.id, page: listed}
 })
 
 const loadNativeMeta = Effect.fn('Sessions.readNativeMeta')(function* (chat: ChatContext, row: SessionRecord) {
@@ -78,17 +69,7 @@ const loadNativeMeta = Effect.fn('Sessions.readNativeMeta')(function* (chat: Cha
   const history = chat.harnesses.find((harness) => harness.id === row.harnessKind)?.history
   if (nativeId === null || history === undefined) return undefined
   yield* Effect.annotateCurrentSpan({'conciv.harness.id': row.harnessKind})
-  const meta = yield* historyOperations(history)
-    .meta(chat.cwd, nativeId)
-    .pipe(
-      Effect.catch((cause) =>
-        Log.error('Reading a native session failed, using its stored metadata', {
-          harness: row.harnessKind,
-          nativeId,
-          cause,
-        }).pipe(Effect.as(undefined)),
-      ),
-    )
+  const meta = yield* historyOperations(history).meta(chat.cwd, nativeId)
   return meta ?? undefined
 })
 
@@ -106,18 +87,8 @@ const loadTranscriptTail = Effect.fn('Sessions.readTranscriptTail')(function* (
     return yield* loadSavedPage(chat, {row: yield* rowByNativeRef(chat.rows, {harnessKind, cwd, nativeId}), options})
   if (!(yield* historyOperations(history).withinProject(cwd, nativeId))) return null
   yield* Effect.annotateCurrentSpan({'conciv.harness.id': harnessKind})
-  return yield* historyOperations(history)
-    .tail(cwd, nativeId, options)
-    .pipe(
-      Effect.map((page) => nullWhenFirstPageEmpty(page, options.before)),
-      Effect.catch((cause) =>
-        options.signal?.aborted
-          ? Effect.fail(cause)
-          : Log.error('Previewing a native session failed', {harness: harnessKind, nativeId, cause}).pipe(
-              Effect.as(null),
-            ),
-      ),
-    )
+  const tail = yield* historyOperations(history).tail(cwd, nativeId, options)
+  return nullWhenFirstPageEmpty(tail, options.before)
 })
 
 const loadSavedPage = Effect.fn('core.sessions.loadSavedPage')(function* (
@@ -136,10 +107,18 @@ const listedPages = Effect.fn('core.sessions.listedPages')(function* (
   chat: ChatContext,
   page: HarnessListPage,
 ): Effect.fn.Return<NativePage[], EvlogError> {
-  const pages = yield* Effect.forEach(chat.harnesses, (harness) => loadNativePage(chat, harness, page), {
-    concurrency: 'unbounded',
-  })
-  return pages.filter((native) => native !== null)
+  const pages = yield* Effect.forEach(
+    chat.harnesses,
+    (harness) =>
+      loadNativePage(chat, harness, page).pipe(
+        Effect.tapError((cause) =>
+          Log.warn('Native listing failed, listing the stored sessions for this harness', {harness: harness.id, cause}),
+        ),
+        Effect.result,
+      ),
+    {concurrency: 'unbounded'},
+  )
+  return pages.flatMap((read) => (read._tag === 'Success' && read.success !== null ? [read.success] : []))
 })
 
 type ListedHit = Omit<SessionHit, 'resume'>

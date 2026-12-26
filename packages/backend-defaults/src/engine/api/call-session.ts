@@ -62,7 +62,7 @@ export type CallDeps = {
   anonymousSession: () => Effect.Effect<SessionId, EvlogError>
   engine: {harnessKind: string; cwd: string}
   tabRows: (only: {tab?: BrowserTabId; session?: SessionId}) => Effect.Effect<TabRowsAnswer, EvlogError>
-  tabOpen: (tabId: BrowserTabId) => Effect.Effect<boolean>
+  tabOpen: (tabId: BrowserTabId) => Effect.Effect<boolean, EvlogError>
   sessionExists: (sessionId: SessionId) => Effect.Effect<boolean, EvlogError>
   admitOutside: (
     scope: SessionScope,

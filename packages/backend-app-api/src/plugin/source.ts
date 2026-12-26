@@ -3,7 +3,6 @@ import {fileURLToPath} from 'node:url'
 import {Effect, Fiber, FileSystem, Scope} from 'effect'
 import type {EvlogError} from 'evlog'
 import * as Host from '@conciv/backend-plugin-api/host'
-import {Log} from '@internal/log'
 import {Hash} from '../util/hash.js'
 
 type Run = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem>) => Fiber.Fiber<A, E>
@@ -28,7 +27,16 @@ export function createPluginSources(
     read: Effect.fn('PluginModule.readSource')(function* (entrypoint: string, failed: (cause: unknown) => EvlogError) {
       yield* waitForWatches()
       const previous = sources.get(entrypoint)
-      if (previous && (yield* unchanged(previous.files))) return yield* Fiber.join(previous.loaded)
+      if (previous) {
+        const same = yield* unchanged(previous.files).pipe(
+          Effect.tapError(() =>
+            Effect.sync(() => {
+              if (sources.get(entrypoint) === previous) sources.delete(entrypoint)
+            }),
+          ),
+        )
+        if (same) return yield* Fiber.join(previous.loaded)
+      }
       const files: Source['files'] = new Map()
       const track = (file: string, directory = false) => {
         if (files.has(file)) return
@@ -44,9 +52,15 @@ export function createPluginSources(
         (hook) => Effect.sync(() => hook.dispose()),
       ).pipe(Scope.provide(scope))
       const loaded = run(
-        loadModule(prepared.version, failed).pipe(Effect.map((module) => ({version: prepared.version, module}))),
+        loadModule(prepared.version, failed).pipe(
+          Effect.tap(() => Effect.forEach([...files.values()], ({digest}) => Fiber.join(digest), {discard: true})),
+          Effect.map((module) => ({version: prepared.version, module})),
+        ),
       )
       sources.set(entrypoint, {loaded, files})
+      loaded.addObserver((exit) => {
+        if (exit._tag === 'Failure' && sources.get(entrypoint)?.loaded === loaded) sources.delete(entrypoint)
+      })
       const result = yield* Fiber.await(loaded)
       yield* waitForWatches()
       return yield* result
@@ -55,24 +69,16 @@ export function createPluginSources(
 }
 
 const unchanged = Effect.fn('PluginModule.unchanged')(function* (files: Source['files']) {
-  let missing = 0
-  let cause: EvlogError | undefined
-  const absent = (error: EvlogError) => {
-    missing++
-    cause ??= error
-    return Effect.succeed('missing')
-  }
   const same = yield* Effect.forEach(
     [...files],
     ([file, item]) =>
       Effect.gen(function* () {
-        const old = yield* Fiber.join(item.digest).pipe(Effect.catch(absent))
-        const current = yield* digest(file, item.directory).pipe(Effect.catch(absent))
+        const old = yield* Fiber.join(item.digest)
+        const current = yield* digest(file, item.directory)
         return old === current
       }),
     {concurrency: 'unbounded'},
   )
-  if (missing) yield* Log.debug('Unreadable plugin source digests counted as missing', {count: missing, cause})
   return same.every(Boolean)
 })
 
@@ -83,6 +89,6 @@ const digest = Effect.fn('PluginModule.digest')(function* (file: string, directo
     : fs.readFile(file).pipe(Effect.map((bytes) => Buffer.from(bytes)))
   return yield* read.pipe(
     Effect.map(Hash.sha256),
-    Effect.mapError((error) => engineErrors.PLUGIN_SOURCE_FAILED(causeFrom(error.reason.cause ?? error))),
+    Effect.mapError((error) => engineErrors.PLUGIN_SOURCE_FAILED(causeFrom(error.reason.cause ?? error, {file}))),
   )
 })

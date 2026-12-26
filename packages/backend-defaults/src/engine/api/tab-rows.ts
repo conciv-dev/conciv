@@ -63,14 +63,7 @@ export const readTabRows = Effect.fn('Tab.readRows')(function* (
   const everything = tab === undefined && session === undefined
   const unauthorized = everything ? deps.unauthorized() : []
   const tabs = yield* Tab.Service
-  const pages = everything
-    ? (yield* tabs.list()).tabs
-    : tab === undefined
-      ? []
-      : yield* tabs.byId(tab).pipe(
-          Effect.map((open) => [open]),
-          Effect.catch(() => Effect.succeed([])),
-        )
+  const pages = everything || tab !== undefined ? (yield* tabs.list(tab)).tabs : []
   const project = yield* readProject(deps.project)
   const place: Place = {project, address: yield* deps.address}
   const server = listedServer(place, {pages: pages.length, unauthorized: unauthorized.length})

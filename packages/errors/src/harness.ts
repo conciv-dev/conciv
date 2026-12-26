@@ -19,6 +19,12 @@ export const harnessErrors = /* @__PURE__ */ defineErrorCatalog('harness', {
     why: 'The CLI database could not be opened read-only or its history query failed',
     fix: 'Check database permissions and the installed CLI schema',
   },
+  CONFIG_READ_FAILED: {
+    status: 500,
+    message: ({path}: {path: string}) => `The harness could not read ${path}`,
+    why: 'A configuration or cache file was unreadable or contained invalid data',
+    fix: 'Check that the file is readable by the user running the engine',
+  },
   CODEX_CONFIG_INVALID: {
     status: 500,
     message: 'The Codex configuration could not be parsed',
