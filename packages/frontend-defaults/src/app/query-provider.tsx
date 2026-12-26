@@ -13,6 +13,12 @@ export function QueryProvider(props: ParentProps): JSX.Element {
       },
     },
   })
-  onCleanup(() => client.clear())
+  onCleanup(
+    () =>
+      void client.cancelQueries(undefined, {silent: true}).then(() => {
+        for (const mutation of client.getMutationCache().getAll()) mutation.destroy()
+        client.clear()
+      }),
+  )
   return <QueryClientProvider client={client}>{props.children}</QueryClientProvider>
 }
