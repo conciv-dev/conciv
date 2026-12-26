@@ -94,11 +94,6 @@ function settledAhead(current: RunClockSource | null, last: RunLifecycle): boole
   return isRunPhaseTerminal(current.lifecycle.phase) && !isRunPhaseTerminal(last.phase)
 }
 
-function stoppingRun(current: RunClockSource | null): RunClockSource | null {
-  if (current === null || isRunPhaseTerminal(current.lifecycle.phase)) return current
-  return {lifecycle: {...current.lifecycle, phase: 'stopping'}, receivedAt: Date.now()}
-}
-
 function runningHere(source: RunClockSource | null, runId: string): boolean {
   return source !== null && source.lifecycle.runId === runId && !isRunPhaseTerminal(source.lifecycle.phase)
 }
@@ -181,6 +176,7 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
   }
   const receive = (next: RunClockSource | null): void => {
     const current = run()
+    if (next !== null && settledAhead(current.source, next.lifecycle)) return
     if (current.phase !== 'stop-queued' || next === current.source || !heardRun(current.runId, next)) {
       setRun({...current, source: next})
       return
@@ -246,10 +242,7 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
   const connection: ChatSessionConnection = {
     ...connected,
     send: (messages, data, abortSignal, runContext) =>
-      connected.send(messages, data, abortSignal, runContext).catch((error: unknown) => {
-        runEnded(runContext.runId)
-        throw error
-      }),
+      connected.send(messages, data, abortSignal, runContext).finally(() => runEnded(runContext.runId)),
     ...(joinRun === undefined
       ? {}
       : {joinRun: (runId, abortSignal) => endingWith(joinRun(runId, abortSignal), () => runEnded(runId))}),
@@ -344,23 +337,19 @@ export function createChatSession(options: CreateChatSessionOptions): ChatSessio
   }
   const stopRun = async (): Promise<void> => {
     const runIds = seenRunIds()
-    setRunSource(stoppingRun)
+    const running = runSource()
     const ended = chat.isLoading() ? new Promise<void>((resolve) => runEnds.add({runIds, resolve})) : Promise.resolve()
+    const shownStopped = stoppedRun(running)
+    setRunSource(() => shownStopped)
+    chat.stop()
     try {
       await options.stop(runIds)
     } catch (cause) {
-      chat.stop()
+      setRunSource((current) => (current === shownStopped ? running : current))
       throw cause
-    } finally {
-      setRunSource(stoppedRun)
     }
     await ended
-    const stoppedRunId = chat.runId()
-    const shown = shownIds()
-    const window = await latestWindow().finally(() => {
-      if (chat.runId() === stoppedRunId) chat.stop()
-    })
-    showWindow(window, shown)
+    await refresh()
   }
   const queuesStop = (): boolean => chatBusy(chat) && !acknowledged(runSource(), chat.runId())
   const stop = async (): Promise<void> => {
