@@ -369,12 +369,7 @@ function resolveThread(scope: RowScope, ask: {nativeId: HarnessSessionId; harnes
     const onlyClaim = claims[0]
     if (onlyClaim)
       return yield* openedSession(onlyClaim.session.deletedAt === null ? {sessionId: onlyClaim.session.id} : null)
-    yield* Log.info('[core] no session claims this harness session, opening it under the harness the engine runs', {
-      harnessKind: scope.harnessKind,
-      nativeId,
-      cwd: scope.cwd,
-    })
-    return yield* openedSession(yield* openNativeRow(scope, {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId}))
+    return yield* Effect.fail(engineErrors.NOT_FOUND())
   })
 }
 
@@ -387,6 +382,7 @@ export function resolveRow(scope: RowScope, body: ResolveAsk): ResolvedSession {
     }
     const nativeId = HarnessSessionIdSchema.safeParse(asked)
     if (nativeId.success) return yield* resolveThread(scope, {nativeId: nativeId.data, harnessKind: body.harnessKind})
+    if (asked !== undefined) return yield* Effect.fail(engineErrors.NOT_FOUND())
     const latest = yield* latestRow(scope)
     if (latest) return {sessionId: latest.id}
     const minted = SessionIdMaker.create(scope.ids)

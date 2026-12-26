@@ -69,7 +69,6 @@ import {
   FiberSet,
   FiberMap,
   Layer,
-  Option,
   Result,
   Scope,
   type Tracer as EffectTracer,
@@ -945,9 +944,10 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
   ): Effect.fn.Return<HarnessPermissionVerdict> {
     const asked = yield* Effect.exit(askForHarness(sessionId, ask).pipe(Effect.provide(pluginContext)))
     if (Exit.isSuccess(asked)) return asked.value
-    if (!Cause.hasInterruptsOnly(asked.cause))
-      yield* Log.error('The permission ask failed.', {sessionId, cause: Cause.squash(asked.cause)})
-    return {allowed: false, message: 'The ask ended before the user answered it.'}
+    if (Cause.hasInterruptsOnly(asked.cause))
+      return {allowed: false, message: 'The ask ended before the user answered it.'}
+    yield* Log.error('The permission ask failed.', {sessionId, cause: asked.cause})
+    return {allowed: false, message: 'The engine could not check permission for this action.'}
   })
   const programsScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
   const programs = yield* makeCodeModePrograms(
@@ -1056,10 +1056,14 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
         Effect.provide(pluginContext),
       ),
     )
-    return yield* Effect.try({
-      try: () => readOutsideRefusal(exit, client),
-      catch: (cause) => catalogError(cause) ?? engineErrors.OUTSIDE_ADMISSION_FAILED(causeFrom(cause)),
-    })
+    if (Exit.isSuccess(exit)) return null
+    if (Cause.hasInterruptsOnly(exit.cause)) return yield* Effect.interrupt
+    const cause = Cause.squash(exit.cause)
+    if (Permission.isDeclined(cause) || Permission.isRefused(cause))
+      return `The user denied ${client ?? 'an outside agent'} access to this session; do not retry unless they ask you to.`
+    const failure = catalogError(cause) ?? engineErrors.OUTSIDE_ADMISSION_FAILED(causeFrom(cause))
+    yield* Log.error('Outside agent admission failed', {sessionId: scope.id, cause: failure})
+    return yield* Effect.fail(failure)
   })
   const searchScope = yield* Scope.fork(pluginHost.scope)
   const closeSearch = Scope.close(searchScope, Exit.void)
@@ -1306,17 +1310,3 @@ const ensureConfiguredRows = Effect.fn('Engine.ensureConfiguredRows')(function* 
 })
 
 const UNNAMED_CLIENT = 'unnamed'
-
-function refusedByUser(cause: Cause.Cause<unknown>): boolean {
-  return (
-    Cause.hasInterrupts(cause) ||
-    Option.isSome(Cause.findErrorOption(cause)) ||
-    Permission.isDeclined(Cause.squash(cause))
-  )
-}
-
-function readOutsideRefusal(exit: Exit.Exit<void, unknown>, client: string | null): string | null {
-  if (Exit.isSuccess(exit)) return null
-  if (!refusedByUser(exit.cause)) throw Cause.squash(exit.cause)
-  return `The user denied ${client ?? 'an outside agent'} access to this session; do not retry unless they ask you to.`
-}

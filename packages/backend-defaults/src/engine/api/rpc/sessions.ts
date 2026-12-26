@@ -185,23 +185,25 @@ export function buildHarnessMeta(harness: HarnessAdapter): HarnessMeta {
   }
 }
 
-function recoverWith<A>(harness: HarnessAdapter, fallback: A) {
-  return (error: EvlogError) =>
-    Log.warn('[core] a harness session read failed, using the fallback', {harness: harness.id, cause: error}).pipe(
-      Effect.as(fallback),
-    )
-}
-
 function listMenuModels(harness: HarnessAdapter) {
   return resolveHarnessModelsEffect(harness).pipe(
     Effect.map((models) => ({models, modelsFailed: false})),
-    Effect.catch(recoverWith(harness, {models: [], modelsFailed: true})),
+    Effect.catch((cause) =>
+      Log.error('The harness could not list its models', {harness: harness.id, cause}).pipe(
+        Effect.as({models: [], modelsFailed: true}),
+      ),
+    ),
   )
 }
 
 function checkHarnessLogin(harness: HarnessAdapter) {
-  const loggedIn: HarnessLoginStatus = {loggedIn: true}
-  return resolveHarnessLogin(harness, {refresh: true}).pipe(Effect.catch(recoverWith(harness, loggedIn)))
+  return resolveHarnessLogin(harness, {refresh: true}).pipe(
+    Effect.catch((cause) =>
+      Log.error('The harness login check failed', {harness: harness.id, cause}).pipe(
+        Effect.as<HarnessLoginStatus>({loggedIn: false, message: 'The engine could not verify this harness login.'}),
+      ),
+    ),
+  )
 }
 
 export const buildHarnessMenuEntry = Effect.fn('core.rpc.harnessMenuEntry')(function* (harness: HarnessAdapter) {
@@ -209,8 +211,11 @@ export const buildHarnessMenuEntry = Effect.fn('core.rpc.harnessMenuEntry')(func
     concurrency: 'unbounded',
   })
   const defaultModel =
-    (yield* resolveDefaultModel(harness).pipe(Effect.catch(recoverWith(harness, null)))) ??
-    (modelsFailed ? null : (models[0]?.id ?? null))
+    (yield* resolveDefaultModel(harness).pipe(
+      Effect.catch((cause) =>
+        Log.error('The harness default model could not be read', {harness: harness.id, cause}).pipe(Effect.as(null)),
+      ),
+    )) ?? (modelsFailed ? null : (models[0]?.id ?? null))
   const entry: HarnessMenuEntry = {...buildHarnessMeta(harness), models, defaultModel, modelsFailed, login}
   return entry
 })

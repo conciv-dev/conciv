@@ -204,7 +204,7 @@ export const layer = Layer.effect(
         Option.map(describeLoadFailure),
         Option.getOrElse(() => Cause.pretty(exit.cause)),
       )
-      yield* Log.warn('failed to load plugin', {'plugin.id': plugin.id, detail})
+      yield* Log.error('Plugin activation failed', {'plugin.id': plugin.id, cause: exit.cause})
       return {error: detail} as const
     })
 
@@ -302,7 +302,7 @@ export const layer = Layer.effect(
     yield* Queue.take(pendingFailures).pipe(
       Effect.flatMap((item) =>
         Effect.gen(function* () {
-          yield* Log.warn('disabled plugin after transform failure', {
+          yield* Log.error('Plugin disabled after transform failure', {
             'plugin.id': item.plugin.id,
             state: item.failure.state,
             ref: item.ref,
@@ -315,7 +315,7 @@ export const layer = Layer.effect(
               const refreshed = yield* State.batch(item.refresh).pipe(Effect.exit)
               yield* publish(inventory)
               if (Exit.isFailure(refreshed))
-                yield* Log.warn('failed to refresh state after disabling plugin', {
+                yield* Log.error('Failed to refresh state after disabling plugin', {
                   'plugin.id': item.plugin.id,
                   ref: item.ref,
                   cause: refreshed.cause,
@@ -326,7 +326,7 @@ export const layer = Layer.effect(
           Effect.ensuring(
             Scope.close(item.scope, Exit.void).pipe(
               Effect.catchCause((cause) =>
-                Log.warn('failed to clean up disabled plugin', {'plugin.id': item.plugin.id, ref: item.ref, cause}),
+                Log.error('Failed to clean up disabled plugin', {'plugin.id': item.plugin.id, ref: item.ref, cause}),
               ),
               Effect.forkScoped({startImmediately: true}),
             ),

@@ -449,10 +449,7 @@ export const layer = Layer.effect(
           const installed = yield* current(root)
           if (!installed) return Option.none<string>()
           return yield* pick(installed)
-        }).pipe(
-          Effect.scoped,
-          Effect.orElseSucceed(() => Option.none<string>()),
-        ),
+        }).pipe(Effect.scoped),
       )
     })
 

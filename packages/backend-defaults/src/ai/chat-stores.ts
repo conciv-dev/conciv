@@ -10,16 +10,12 @@ import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import type {RowStore} from '../db/connection.js'
 import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
 import {callRowsAtReplyStart} from './reply.js'
-import {permissionActivity} from '@conciv/types/permission-rows'
 
 type ActivityRecords = Parameters<ChatStores['activities']['saveActivities']>[1]
 
-function withKeptApprovals(stored: ActivityRecords, records: ActivityRecords): ActivityRecords {
+function mergeActivities(stored: ActivityRecords, records: ActivityRecords): ActivityRecords {
   const given = new Set(records.map((record) => record.id))
-  const kept = stored.filter(
-    (record) => record.activityType === permissionActivity.activityType && !given.has(record.id),
-  )
-  return [...records, ...kept]
+  return [...records, ...stored.filter((record) => !given.has(record.id))]
 }
 
 type RunRecord = NonNullable<Awaited<ReturnType<ChatStores['runs']['get']>>>
@@ -317,7 +313,7 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
             .orderBy(asc(chatActivities.position))
           const placed = callRowsAtReplyStart(
             thread,
-            withKeptApprovals(
+            mergeActivities(
               stored.map((row) => row.recordJson),
               records,
             ),

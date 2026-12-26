@@ -2641,6 +2641,12 @@ export declare const filesystemErrors: import("evlog").ErrorCatalog<"filesystem"
     }) => string;
     readonly why: "The lock folder no longer belongs to this process.";
   };
+  readonly NPM_CONFIG_FAILED: {
+    readonly status: 500;
+    readonly message: "The npm configuration could not be loaded";
+    readonly why: "The configured registry and credentials could not be determined safely";
+    readonly fix: "Check the project, user and global npmrc files and their permissions";
+  };
   readonly INSTALL_FAILED: {
     readonly message: ({ target, detail }: {
       target: string;

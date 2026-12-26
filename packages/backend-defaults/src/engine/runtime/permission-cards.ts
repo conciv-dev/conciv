@@ -194,7 +194,7 @@ function refused(message: string): HarnessPermissionVerdict {
 export const askForHarness = Effect.fn('core.permissions.askForHarness')(function* (
   sessionId: SessionId,
   ask: HarnessPermissionAsk,
-): Effect.fn.Return<HarnessPermissionVerdict, never, Permission.Interface> {
+): Effect.fn.Return<HarnessPermissionVerdict, EvlogError, Permission.Interface> {
   yield* Effect.annotateCurrentSpan({sessionId})
   const asked = `${ask.action} ${ask.resources.join(', ')}`
   return yield* Permission.Service.use((permission) =>
@@ -209,7 +209,10 @@ export const askForHarness = Effect.fn('core.permissions.askForHarness')(functio
     }),
   ).pipe(
     Effect.as<HarnessPermissionVerdict>({allowed: true}),
-    Effect.catch((error) => Effect.succeed(refused(error.message || `Permission denied: ${asked}`))),
+    Effect.catchIf(
+      (error) => Permission.isRefused(error),
+      (error) => Effect.succeed(refused(error.message || `Permission denied: ${asked}`)),
+    ),
     Effect.catchDefect((defect) =>
       Permission.isDeclined(defect) ? Effect.succeed(refused(`The user rejected ${asked}.`)) : Effect.die(defect),
     ),
