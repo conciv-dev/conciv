@@ -171,6 +171,8 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
   }
 
   const resolveBlobUrl = (blob: {id: string; url?: string}) => {
+    if (retention.disposed) return Promise.resolve(undefined)
+
     if (blob.url) return Promise.resolve(blob.url)
     const existing = selectRetainedBlob(retention, blob.id)
 
@@ -374,7 +376,17 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
         blobs: unrestored,
       })
     const final = rename(encoded, renamed)
-    await driver.set(key, JSON.stringify(final), false)
+    const vanished = await driver.set(key, JSON.stringify(final), unrestored.length === 0)
+
+    if (unrestored.length === 0 && vanished.length) {
+      log.error({
+        message: 'the draft was left as it was, the blobs it references went missing as it was written',
+        action: 'persistence',
+        key,
+        blobs: [...vanished],
+      })
+      throw persistenceErrors.NOT_STORED({key})
+    }
 
     return imageIDs(final)
   }
