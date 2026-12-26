@@ -29,58 +29,39 @@ So: one part, specified, verified by a person, then the next.
 4. **The store cannot be read.** Nothing is drawn, and one sentence says so with the reason. Never a
    silent empty page.
 
-## Flattening: which nodes earn a box at all
+## Flattening: the pairing already did it, and the overlay threw it away
 
-**This is the hard part and the reason four attempts failed.** It is a question about the design's
-graph, not about drawing.
+**A box is drawn per cover, not per node.**
 
-A box means **the design says something is here**. Most nodes in a Figma tree say nothing of their
-own: autolayout wrappers, groups, frames that exist to hold one child. Drawing a box for each of
-them is the noise — and it is not a styling problem that a lighter colour fixes. Those boxes should
-not exist.
+The pairing settles several design nodes onto one page element together. That group is a **cover**,
+and every edge carries `coverId` and `coverLevel` — level 0 is the pair the assignment decided, level
+1 a node the cover joined onto it. `model/row.ts` even holds its invariants: `holdsAWholeCover`,
+`coveredRowSaysHowItJoins`.
 
-What exists today is the weakest possible rule, in `overlay-draw-machine.ts`:
+**The overlay has never read either column.** `grep cover` over `overlay-nodes-machine.ts` and
+`overlay-draw-machine.ts` returns nothing. So it drew one rectangle per node while the engine had
+already decided which nodes are one thing, and every "too many boxes" complaint traces to that.
 
-```ts
-const collapses = (node) => node.layer === 'fom' && node.states === PASSES_THROUGH
-```
+So the rule is not a new heuristic in the browser:
 
-A frame collapses only when it paints **nothing** and positions **nothing**. On `/pricing-02` that
-removes 15 of 112 and leaves 97 — and a frame that merely states a padding still draws a box
-identical to its child's.
+- **One box per cover.** Its rectangle is the element the cover sits on.
+- A design node in no cover is its own box, as before.
+- The old `collapses` rule — paints nothing and positions nothing — stays as it is, under the cover,
+  and is not the mechanism.
 
-**The rule to find, and it must be found by measuring, not by arguing.** Candidates, each to be
-counted on the real data before any is chosen:
+**This is also why a collapsed statement lands correctly for free.** A cover means _these design
+frames collectively describe this element_, so the padding a wrapper states belongs to that element
+by construction rather than by a rule the overlay invents. A `Frame > Frame(padding) > Text` against
+a `div(padding) > span` is a cover decision the pairing already made and can explain.
 
-- a node whose box is the same as its only child's box, within a pixel — the two say one thing
-- a node whose box is the same as its parent's box — same
-- a chain of nested nodes sharing one box — one box, at the outermost or innermost, argued
-- a node that paints nothing and whose children cover its whole area — it is a container of things
-  already drawn
+**Do not reimplement any of this in the browser.** If the cover is wrong, that is a finding about the
+pairing and it goes back to the engine — where today's work on `coverJoin` and `readCarriable`
+already lives. An overlay that re-decides what the engine decided will disagree with every other
+answer the tool gives.
 
-**The deliverable is the count, before the code.** For each candidate rule, and for combinations:
-how many boxes survive on `/pricing-02` at 1440, out of 112. Then look at the page with each
-and say which one a person can read. A rule that leaves 12 boxes and a rule that leaves 70 are
-different products, and the number is the decision.
-
-**Collapsing is moving, not deleting.** This is the half that is easy to get wrong and that loses
-data silently.
-
-A wrapper that states a padding, a gap, an alignment or a wrap is stating real design data. If its
-box goes, **that statement must land on the node that survives** — it is not dropped because the
-rectangle was redundant. Two boxes saying one thing is noise; one box saying nothing is a lie.
-
-And the node that survives on the design side is not necessarily paired to the element that carries
-the statement on the page side. The design may be `Frame > Frame(padding: 24) > Text` where the page
-is `div(padding: 24) > span`: the padding is the div's. So a collapsed statement has to be attached
-to **the element that actually carries it**, which the pairing can answer, not to whatever the
-collapsed frame happened to be paired with.
-
-Where a collapsed statement cannot be placed on any element, say so rather than dropping it. A
-statement the tool cannot attach is a finding about the page, not an inconvenience.
-
-**What must never be collapsed away:** a node the pairing could not place, and a node that paints.
-Losing those hides the thing the tool is for.
+**Measure first, as before, and it is still a query:** how many covers are there on `/pricing-02` at
+1440, against 112 nodes? That number is how many boxes this part draws. Report it before writing the
+drawing.
 
 ## The boxes
 
