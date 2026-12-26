@@ -37,8 +37,12 @@ position, what it is paired to, how confident the pairing is, what painted it, w
 it. Simple facts, immediately, without clicking.
 
 **3. Overlay the pixel difference.** The design's own render against the page's, composited so a
-person can see where they diverge rather than read that they do. This is a live comparison, not a
-stored screenshot: the reader is checking the result as it comes in.
+person can see where they diverge rather than read that they do.
+
+Nobody needs to build a differ: `src/raster/compare.ts`, `pixelmatch` and `@zumer/snapdom` are
+already dependencies, `design_check` already answers `pageDigest`, `designDigest` and
+`differenceDigest` per node, and `design_query from: 'assets'` serves the bytes with a file path.
+The work is drawing what is already computed.
 
 **4. Say "this is wrong", and the agent hears it.** Clicking a node and marking it tells the agent to
 re-check that pairing, or that design node, or that reading. The person is the corrective signal in
@@ -47,8 +51,11 @@ the loop, not the audience for its output.
 ## What this changes about everything already built
 
 - **Boxes are the default, not a toggle.** They are what the tool is for.
-- **The overlay must keep up with the agent.** The pairing is being written while the person watches;
-  the drawing reflects the store as it changes rather than a snapshot taken when the panel opened.
+- **The overlay must keep up with the agent, through live queries.** The pairing is written while
+  the person watches, so the drawing follows the store as it changes rather than a snapshot taken
+  when the panel opened. Use TanStack DB: `packages/plugins/insights` already drives its UI from
+  `@tanstack/db`, `@tanstack/query-db-collection` and `@tanstack/solid-db`, so this is an established
+  pattern in a sibling plugin rather than a new one.
 - **A finding is an annotation on a node, not a row in a list.** Departures belong on the box they
   are about.
 - **The panel beside the page is secondary.** Most of the surface is the page itself. Whatever panel
