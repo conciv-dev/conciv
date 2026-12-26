@@ -20,10 +20,10 @@ const CONTEXT_CALL: McpTool = 'get_design_context'
 
 const DEFS_CALL: McpTool = 'get_variable_defs'
 
-const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['opacity', 'reflow', 'constraints']
+const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['opacity', 'reflow', 'constraints', 'ink']
 
 const UNEXPRESSED =
-  'get_design_context states the open document as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this door reads none of the three; the REST API and the Figma MCP read the opacity and the constraint anchor, and no Figma door states a reflow rule at all — that statement is conciv’s own and only a design document the project names carries it'
+  'get_design_context states the open document as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this door reads none of the three, and it states no render box either, so a node of this design says which box it is laid out in and never which box its ink covers, which is the box Figma would export it at; the REST API and the Figma MCP read the opacity, the constraint anchor and the render box, and no Figma door states a reflow rule at all — that statement is conciv’s own and only a design document the project names carries it'
 
 const UNNAMED_FACTS: readonly UnreadFact[] = ['tokens']
 
@@ -99,6 +99,8 @@ type Tally = {
   withoutSizing: string[]
 }
 
+const A_DOOR_THAT_WRITES_CODE_STATES_NO_RENDER_BOX = null
+
 type Within = {readonly box: Box; readonly axis: Axis | null; readonly growth: Growth}
 
 type Growth = {
@@ -142,6 +144,7 @@ const grown = (shape: McpShape, within: Within): FomNode => {
     fingerprint: mintFomIdentity(stated),
     ...stated,
     box: {x: absolute.x - growth.origin.x, y: absolute.y - growth.origin.y, w: absolute.w, h: absolute.h},
+    ink: A_DOOR_THAT_WRITES_CODE_STATES_NO_RENDER_BOX,
     children: shape.children.map((child) =>
       grown(child, {box: absolute, axis: facts.autoLayout?.axis ?? null, growth}),
     ),

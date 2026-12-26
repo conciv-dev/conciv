@@ -64,6 +64,14 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
     return {x, y, width, height}
   }
 
+  const inked = (node: WindowNode): Partial<FigmaNode> => {
+    if (!('absoluteRenderBounds' in node)) return {}
+    const stated = stating(node, 'absoluteRenderBounds')
+    if (stated === null) return {absoluteRenderBounds: null}
+    const box = bounds(stated)
+    return box === undefined ? {} : {absoluteRenderBounds: box}
+  }
+
   const colour = (value: unknown) => {
     const read = held(value)
     if (read === null) return undefined
@@ -293,6 +301,7 @@ export const readWindowDocument = (figma: WindowFigma, id: string): FigmaNodesDo
     return {
       ...(visible === undefined ? {} : {visible}),
       ...(box === undefined ? {} : {absoluteBoundingBox: box}),
+      ...inked(node),
       ...(clipsContent === undefined ? {} : {clipsContent}),
       ...(radii === undefined ? {} : {rectangleCornerRadii: radii}),
       ...(constraints === undefined ? {} : {constraints}),

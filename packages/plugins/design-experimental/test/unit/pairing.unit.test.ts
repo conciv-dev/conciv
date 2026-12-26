@@ -125,6 +125,7 @@ describe('the pairing inputs', () => {
       sizing: null,
       constraints: null,
       variables: {},
+      ink: null,
       variants: {},
       clips: null,
       radius: null,

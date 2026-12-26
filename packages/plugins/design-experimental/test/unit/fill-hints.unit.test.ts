@@ -55,6 +55,7 @@ describe('a share the design states for a child of an auto layout, read against 
     sizing: input.sizing,
     constraints: null,
     variables: {},
+    ink: null,
     variants: {},
     clips: null,
     radius: null,

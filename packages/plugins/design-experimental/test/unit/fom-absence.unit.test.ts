@@ -185,6 +185,90 @@ describe('a reading the Figma answer carries states what it read and no more', (
     ).toContain('no rung of the naming ladder can match it')
   })
 
+  it('carries the box a node is laid out in and the box its ink covers apart, at the fraction each states, and says nothing of an ink box where the node paints nothing', () => {
+    const tree = grown({
+      absoluteRenderBounds: {x: 0, y: -5, width: 600, height: 102},
+      children: [
+        {
+          id: '1:3',
+          name: 'Badge',
+          type: 'INSTANCE',
+          absoluteBoundingBox: {x: 686.5, y: 64, width: 67, height: 28},
+          absoluteRenderBounds: {x: 686.5, y: 64, width: 67, height: 28},
+        },
+        {
+          id: '1:4',
+          name: 'Label',
+          type: 'TEXT',
+          characters: 'Buy now',
+          absoluteBoundingBox: {x: 141, y: 30, width: 368, height: 96},
+          absoluteRenderBounds: {x: 144.8486328125, y: 34.9599609375, width: 362.55419921875, height: 93.4080810546875},
+        },
+        {
+          id: '1:5',
+          name: 'Spacer',
+          type: 'FRAME',
+          absoluteBoundingBox: {x: 10, y: 10, width: 8, height: 8},
+          absoluteRenderBounds: null,
+        },
+        {
+          id: '1:6',
+          name: 'Divider',
+          type: 'RECTANGLE',
+          absoluteBoundingBox: {x: 178.6665, y: 554, width: 10.6667, height: 7.3333},
+        },
+      ],
+    })
+
+    expect(
+      tree.root.box,
+      'a frame states the box it is laid out in and the reader carries it whole, origin and all',
+    ).toEqual({x: 0, y: 0, w: 600, h: 72})
+    expect(
+      tree.root.ink,
+      'and it carries the box its ink covers beside it, which a shadow pushes past the box it is laid out in',
+    ).toEqual({x: 0, y: -5, w: 600, h: 102})
+
+    expect(
+      tree.byKey['1:3']?.box,
+      'a half-pixel box is carried at the half pixel, because that fraction is what decides whether a crop of it lands on whole pixels',
+    ).toEqual({x: 686.5, y: 64, w: 67, h: 28})
+    expect(tree.byKey['1:3']?.ink, 'a node whose ink fills its box states the same box twice').toEqual({
+      x: 686.5,
+      y: 64,
+      w: 67,
+      h: 28,
+    })
+
+    expect(tree.byKey['1:4']?.box, 'a text node is laid out in the box the frame gives it').toEqual({
+      x: 141,
+      y: 30,
+      w: 368,
+      h: 96,
+    })
+    expect(
+      tree.byKey['1:4']?.ink,
+      'and its ink covers the glyph box inside that, which is the box Figma exports it at and is never the same box',
+    ).toEqual({x: 144.8486328125, y: 34.9599609375, w: 362.55419921875, h: 93.4080810546875})
+
+    expect(
+      tree.byKey['1:5']?.ink,
+      'a node the answer states as painting nothing has no ink box, and the box it is laid out in is never served in its place',
+    ).toBeNull()
+    expect(tree.byKey['1:5']?.box).toEqual({x: 10, y: 10, w: 8, h: 8})
+
+    expect(
+      tree.byKey['1:6']?.ink,
+      'and a node the answer says nothing about states none either, rather than claiming its own bounding box is the box it exports at',
+    ).toBeNull()
+    expect(tree.byKey['1:6']?.box, 'a third of a pixel survives the read as a third of a pixel').toEqual({
+      x: 178.6665,
+      y: 554,
+      w: 10.6667,
+      h: 7.3333,
+    })
+  })
+
   it('states the one anchor it read where the other anchor is unreadable, and nothing at all where neither is', () => {
     expect(read({constraints: {horizontal: 'STRETCH'}}).constraints).toEqual({horizontal: 'stretch', vertical: null})
     expect(read({constraints: {vertical: 'CENTER'}}).constraints).toEqual({horizontal: null, vertical: 'center'})

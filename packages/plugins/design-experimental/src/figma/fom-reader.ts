@@ -336,10 +336,10 @@ const readStyleNames = (node: FigmaNode, spelled: StyleNames): Readonly<Record<s
 }
 
 const boxIn = (bounds: FigmaBounds, origin: FigmaBounds): Box => ({
-  x: Math.round(bounds.x - origin.x),
-  y: Math.round(bounds.y - origin.y),
-  w: Math.round(bounds.width),
-  h: Math.round(bounds.height),
+  x: bounds.x - origin.x,
+  y: bounds.y - origin.y,
+  w: bounds.width,
+  h: bounds.height,
 })
 
 const statedStyles = (
@@ -354,6 +354,13 @@ type Growing = {
   readonly names: VariableNames
   readonly byKey: Record<string, FomNode>
   readonly unnamed: Unnamed
+}
+
+const A_NODE_THAT_PAINTS_NOTHING_STATES_NO_INK_BOX = null
+
+const inkIn = (node: FigmaNode, origin: FigmaBounds): Box | null => {
+  const ink = node.absoluteRenderBounds
+  return ink === undefined || ink === null ? A_NODE_THAT_PAINTS_NOTHING_STATES_NO_INK_BOX : boxIn(ink, origin)
 }
 
 const fomNodes = (node: FigmaNode, growing: Growing): readonly FomNode[] => {
@@ -390,6 +397,7 @@ const fomNodes = (node: FigmaNode, growing: Growing): readonly FomNode[] => {
     ...stated,
     ...statedStyles(readStyleNames(node, growing.spelled)),
     box: boxIn(bounds, growing.origin),
+    ink: inkIn(node, growing.origin),
     children: fomChildren(node, growing),
   }
   growing.byKey[built.key] = built
@@ -522,6 +530,7 @@ const filledNode = (
     ...stated,
     ...statedStyles(live.styles),
     box: live.box,
+    ink: live.ink,
     children,
   }
   byKey[built.key] = built

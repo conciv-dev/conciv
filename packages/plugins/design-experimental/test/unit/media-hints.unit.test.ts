@@ -131,6 +131,7 @@ describe('an image the design states is read against the box the page builds for
       sizing: null,
       constraints: null,
       variables: {},
+      ink: null,
       variants: {},
       clips: null,
       radius: null,

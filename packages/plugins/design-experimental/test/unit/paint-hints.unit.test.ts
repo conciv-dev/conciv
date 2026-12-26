@@ -62,6 +62,7 @@ describe('a colour the design states is read against the colour the page paints'
       sizing: null,
       constraints: null,
       variables: {},
+      ink: null,
       variants: {},
       clips: null,
       radius: null,

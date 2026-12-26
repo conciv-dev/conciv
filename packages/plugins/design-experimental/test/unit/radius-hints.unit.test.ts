@@ -58,6 +58,7 @@ describe('a corner radius the design states is read against the corners the page
     sizing: null,
     constraints: null,
     variables: {},
+    ink: null,
     variants: {},
     clips: null,
     radius,

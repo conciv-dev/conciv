@@ -40,6 +40,7 @@ describe('a design edge that runs past its frame is read against the page that w
     sizing: null,
     constraints: null,
     variables: {},
+    ink: null,
     variants: {},
     clips: false,
     radius: null,
