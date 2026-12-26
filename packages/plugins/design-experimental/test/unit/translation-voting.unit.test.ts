@@ -4,17 +4,8 @@ import type {DomNode, FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {compositionsFrom, pairingOptions} from '../../src/pairing/composition.js'
-import {
-  blendNearness,
-  foldFraming,
-  modalOffset,
-  placeBox,
-  readPlacing,
-  UNPLACED,
-  votedOffset,
-  votedPlacing,
-  type Shift,
-} from '../../src/pairing/geometry.js'
+import {blendNearness, foldFraming, modalOffset, votedOffset, type Shift} from '../../src/pairing/geometry.js'
+import {placeBox, readPlacing, UNPLACED, votedPlacing} from '../../src/overlay/overlay-placing.js'
 import {chooseBand, chooseFrame} from '../../src/overlay/overlay-width-machine.js'
 import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
 import {designStrategies, MODAL_OFFSET, VOTED_OFFSET} from '../../src/pairing/registry.js'

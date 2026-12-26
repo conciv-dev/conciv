@@ -1,4 +1,5 @@
-import type {Placed, Unvoted} from '../pairing/geometry.js'
+import type {Unvoted} from '../pairing/geometry.js'
+import type {Placed} from './overlay-placing.js'
 
 type Counted = {
   readonly against: number
