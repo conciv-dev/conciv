@@ -1,5 +1,6 @@
 import {createComponent, createRoot} from 'solid-js'
 import {createMemoryHistory} from '@tanstack/solid-router'
+import {trackFocusVisible} from '@zag-js/focus-visible'
 import type {PanelProxy} from '@conciv/protocol/widget'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import {ConcivApp, type EngineSource, type Platform} from '@internal/frontend-defaults'
@@ -12,6 +13,10 @@ declare global {
   interface Window {
     __CONCIV_API_BASE__?: string
   }
+}
+
+function claimFocusVisibleForPage(): void {
+  trackFocusVisible({root: document})()
 }
 
 function metaContent(name: string): string {
@@ -74,6 +79,7 @@ export function mountImpl({
   el: HTMLElement
   panel: PanelProxy
 }): () => void {
+  claimFocusVisibleForPage()
   const settings = init.settings ?? metaSettings()
   const engine = engineSource(init)
   const servers = engine.kind === 'address' && engine.apiBase === undefined

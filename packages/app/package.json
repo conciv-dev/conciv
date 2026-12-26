@@ -62,6 +62,7 @@
     "@conciv/ui-kit-tap": "workspace:^",
     "@conciv/ui-kit-terminal": "workspace:^",
     "@tanstack/solid-router": "catalog:",
+    "@zag-js/focus-visible": "1.47.0",
     "effect": "catalog:",
     "evlog": "catalog:",
     "solid-js": "catalog:"
