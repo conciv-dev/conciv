@@ -93,7 +93,6 @@ export const StoredMappingSchema = z.strictObject({
   standings: z.array(StandingEntrySchema).readonly(),
   revision: RevisionSchema,
   fingerprints: FingerprintsSchema.nullable(),
-  culled: z.array(CulledSchema).readonly().optional(),
 })
 
 export type StoredMapping = z.infer<typeof StoredMappingSchema>
@@ -115,7 +114,7 @@ export const reviveMapping = (stored: StoredMapping): Mapping => {
     at: (edge) => held.get(standsAt(edge)) ?? null,
     revision: stored.revision,
     fingerprints: stored.fingerprints,
-    culled: stored.culled ?? NOTHING_CULLED,
+    culled: NOTHING_CULLED,
   }
 }
 
@@ -137,7 +136,6 @@ export const persistMapping = (mapping: Mapping): StoredMapping => ({
   standings: mapping.standings,
   revision: mapping.revision,
   fingerprints: mapping.fingerprints,
-  culled: mapping.culled,
 })
 
 const NONE = 0

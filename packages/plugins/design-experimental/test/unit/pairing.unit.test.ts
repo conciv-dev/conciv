@@ -6,7 +6,6 @@ import type {Ref} from '../../src/model/ref.js'
 import {SeedSchema} from '../../src/model/seed.js'
 import type {CssomNode, DomNode, FomNode, SrcNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
-import type {Typography} from '../../src/model/typography.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {CANDIDATES_KEPT, CARRIED_SEEDS, IDENTICAL_KEYS, SCORED_LABEL, runPairing} from '../../src/pairing/pair.js'
 import {designStrategies, GUMTREE} from '../../src/pairing/registry.js'
@@ -14,6 +13,7 @@ import {assignmentSolver, readMargin} from '../../src/pairing/solver.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {FLAT_ASSIGNMENT, testMatchers} from '../utils/matchers.js'
+import {element, framed} from '../utils/nodes.js'
 import {composedPairing} from '../utils/pairing.js'
 
 describe('the pairing inputs', () => {
@@ -280,64 +280,6 @@ describe('the pairing inputs', () => {
 
 describe('the candidate shortlist of a design node the design served as a leaf', () => {
   it('keeps the page node that sits where it sits, because a childless instance states nothing about what it holds', async () => {
-    const framed = (input: {
-      readonly key: string
-      readonly kind: FomNode['kind']
-      readonly box: FomNode['box']
-      readonly text: string | null
-      readonly children: readonly FomNode[]
-    }): FomNode => ({
-      key: input.key,
-      fingerprint: null,
-      name: input.key,
-      kind: input.kind,
-      box: input.box,
-      text: input.text === null ? null : {content: input.text, typography: UNTYPED, case: 'original'},
-      fills: [],
-      stroke: null,
-      effects: [],
-      opacity: null,
-      autoLayout: null,
-      reflow: null,
-      sizing: null,
-      constraints: null,
-      variables: {},
-      variants: {},
-      clips: null,
-      radius: null,
-      children: input.children,
-    })
-
-    const element = (input: {
-      readonly key: string
-      readonly tag: string
-      readonly box: DomNode['box']
-      readonly text: string | null
-      readonly children: readonly DomNode[]
-    }): DomNode => ({
-      key: input.key,
-      fingerprint: null,
-      tag: input.tag,
-      box: input.box,
-      text: input.text,
-      textBoxes: null,
-      rendered: input.text,
-      marks: [],
-      role: null,
-      label: null,
-      children: input.children,
-    })
-
-    const UNTYPED: Typography = {
-      family: null,
-      weight: null,
-      size: null,
-      lineHeight: null,
-      letterSpacing: null,
-      capHeight: null,
-      baseline: null,
-    }
-
     const ROW = {x: 0, y: 0, w: 300, h: 32}
     const TITLE = {x: 0, y: 0, w: 150, h: 32}
     const BADGE = {x: 170, y: 0, w: 130, h: 28}
@@ -368,62 +310,6 @@ describe('the candidate shortlist of a design node the design served as a leaf',
 })
 
 describe('what the nearness stage dropped', () => {
-  const UNTYPED: Typography = {
-    family: null,
-    weight: null,
-    size: null,
-    lineHeight: null,
-    letterSpacing: null,
-    capHeight: null,
-    baseline: null,
-  }
-  const framed = (input: {
-    readonly key: string
-    readonly kind: FomNode['kind']
-    readonly box: FomNode['box']
-    readonly text: string | null
-    readonly children: readonly FomNode[]
-  }): FomNode => ({
-    key: input.key,
-    fingerprint: null,
-    name: input.key,
-    kind: input.kind,
-    box: input.box,
-    text: input.text === null ? null : {content: input.text, typography: UNTYPED, case: 'original'},
-    fills: [],
-    stroke: null,
-    effects: [],
-    opacity: null,
-    autoLayout: null,
-    reflow: null,
-    sizing: null,
-    constraints: null,
-    variables: {},
-    variants: {},
-    clips: null,
-    radius: null,
-    children: input.children,
-  })
-  const element = (input: {
-    readonly key: string
-    readonly tag: string
-    readonly box: DomNode['box']
-    readonly text: string | null
-    readonly children: readonly DomNode[]
-  }): DomNode => ({
-    key: input.key,
-    fingerprint: null,
-    tag: input.tag,
-    box: input.box,
-    text: input.text,
-    textBoxes: null,
-    rendered: input.text,
-    marks: [],
-    role: null,
-    label: null,
-    children: input.children,
-  })
-
   it('keeps the page element a design wrapper only holds the label of, and says of every candidate it dropped what it weighed and what it kept down to', async () => {
     const label = framed({
       key: 'label',
@@ -475,18 +361,20 @@ describe('what the nearness stage dropped', () => {
 
     const KEEP = 1
     const candidacy = await Effect.runPromise(nearestCandidates({left, right, keep: KEEP}))
+    const kept = candidacy.of({model: 'fom', key: 'buttons'})
     const dropped = candidacy.culled.filter((one) => one.left.key === 'buttons')
 
     expect(
-      candidacy.of({model: 'fom', key: 'buttons'}),
-      'the wrapper carries nothing of its own, so the family and text it is weighed on are its only child’s, and the element that renders that text is kept over the container sitting nearer',
+      kept,
+      'the wrapper carries nothing of its own, so the family and text it is weighed on are its only child’s, and the element that renders that text is kept although a container sits nearer',
     ).toContainEqual({model: 'dom', key: 'button'})
-    expect(dropped.map((one) => one.candidate.key)).toContain('near')
+    expect(dropped.map((one) => one.candidate.key)).toEqual(['page'])
 
-    const missed = dropped.find((one) => one.candidate.key === 'near')
+    const missed = dropped[0]
 
-    expect(missed?.kept).toBe(KEEP)
     expect(missed?.considered).toBe(Object.keys(right.byKey).length)
+    expect(missed?.kept).toBe(kept.length)
+    expect(missed?.dropped).toBe(Object.keys(right.byKey).length - kept.length)
     expect(missed?.promise).toBeLessThan(missed?.cutoff ?? 0)
     expect(missed?.rank).toBeGreaterThan(KEEP)
   })

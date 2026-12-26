@@ -1022,7 +1022,7 @@ export const mappingStoreLayer = (project: string) =>
                   })),
                 )
                 for (const batch of chunked(cast)) yield* tx.insert(ballots).values(batch)
-                const unoffered = input.mapping.culled.map((one) => ({
+                const unoffered = input.culled.map((one) => ({
                   target,
                   revision: minted,
                   at: stamped,

@@ -3,7 +3,7 @@ import type {ObservedRoute} from '../model/route.js'
 import type {DesignError} from '../errors/errors.js'
 import type {ComparabilityOutput} from '../model/checkout.js'
 import type {ReuseOutput} from '../model/code.js'
-import type {Mapping, Revision, Seen} from '../model/mapping.js'
+import type {Culled, Mapping, Revision, Seen} from '../model/mapping.js'
 import type {SeenNode} from '../model/nodes.js'
 import type {KeyedFile} from '../model/opening.js'
 import type {RunFacts, RunScored} from '../model/run.js'
@@ -45,6 +45,7 @@ export type MappingStore = {
   readonly write: (
     input: MappingTarget & {
       readonly mapping: Mapping
+      readonly culled: readonly Culled[]
       readonly observation: string
       readonly interval?: WidthInterval
       readonly nodes: readonly SeenNode[]
