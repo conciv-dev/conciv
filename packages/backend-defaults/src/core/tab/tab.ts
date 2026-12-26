@@ -6,7 +6,7 @@ import * as BrowserTabEvent from '@conciv/protocol/schema/browser-tab-event'
 import * as Bus from '@conciv/backend-app-api/core/bus'
 import * as Database from '@conciv/backend-app-api/core/database/database'
 import {Service, type ActingCall, type Holder} from '@conciv/backend-app-api/core/tab'
-import {tabErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, tabErrors} from '@conciv/errors'
 import {TabTable} from '@conciv/backend-app-api/core/tab/sql'
 import {Log} from '@internal/log'
 
@@ -72,15 +72,19 @@ export const layer = Layer.effect(
         .where(eq(TabTable.open, true))
         .orderBy(desc(TabTable.updated_at))
         .all()
-        .pipe(Effect.orDie)
+        .pipe(Effect.mapError((cause) => engineErrors.TABS_READ_FAILED(causeFrom(cause))))
       const holders = yield* Ref.get(live)
       return rows.filter((row) => HashMap.has(holders, row.id))
     })
 
-    const list = Effect.fn('Tab.list')(function* () {
+    const list = Effect.fn('Tab.list')(function* (tabId?: BrowserTabId) {
       const rows = yield* heldRows()
-      const focusedTabId = readFocusedTabId(rows)
-      return {tabs: rows.toSorted(byServing).map((row) => readTab(row, focusedTabId)), focusedTabId}
+      const focused = readFocusedTabId(rows)
+      const selected = tabId === undefined ? rows.toSorted(byServing) : rows.filter((row) => row.id === tabId)
+      return {
+        tabs: selected.map((row) => readTab(row, focused)),
+        focusedTabId: tabId === undefined || focused === tabId ? focused : null,
+      }
     })
 
     return Service.of({
@@ -120,10 +124,9 @@ export const layer = Layer.effect(
       }),
       list,
       byId: Effect.fn('Tab.byId')(function* (tabId) {
-        const rows = yield* heldRows()
-        const row = rows.find((open) => open.id === tabId)
-        if (row === undefined) return yield* Effect.fail(tabErrors.UNKNOWN({tabId}))
-        return readTab(row, readFocusedTabId(rows))
+        const [tab] = (yield* list(tabId)).tabs
+        if (!tab) return yield* Effect.fail(tabErrors.UNKNOWN({tabId}))
+        return tab
       }),
       act: (call) =>
         Effect.acquireRelease(

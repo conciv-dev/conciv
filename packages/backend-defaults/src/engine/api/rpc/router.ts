@@ -1,8 +1,9 @@
+import {resolveHarnessCommands} from '@conciv/harness'
 import {handlerGen} from '@orpc/effect'
 import {z} from 'zod'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {ORPCError, withEventMeta, type ContractedRouter} from '@orpc/server'
-import type {EvlogError} from 'evlog'
+import {EvlogError} from 'evlog'
 import {asc, eq, sql} from 'drizzle-orm'
 import type {HarnessAdapter} from '@conciv/harness'
 import {drafts, markers} from '../../../db/schema.js'
@@ -62,21 +63,19 @@ import type {Caller} from '@conciv/protocol/schema/tool'
 import {decidePermissionCard} from '../../runtime/permission-cards.js'
 import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
-import {aiErrors, causeFrom, engineErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, aiErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 
 function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, EngineRpcContext> {
   return {
     events: os.chat.events.handler(
       handlerGen(function* ({input, signal}) {
-        return yield* Effect.sync(() =>
-          deps.runtime.forSession(input.sessionId).stream.events(signal ?? new AbortController().signal),
-        )
+        return yield* relayEvents(deps.runtime.forSession(input.sessionId).stream.events(), signal)
       }),
     ),
     send: os.chat.send.handler(
       handlerGen(function* ({input, context, signal, lastEventId}) {
-        const browserTabId = yield* Effect.promise(() => callerPage(context))
+        const browserTabId = yield* callerPage(context)
         if (input.model !== undefined || input.effort !== undefined) {
           const outcome = yield* switchSessionChoice(deps.chat, input)
           if (outcome === 'deleted') return yield* Effect.fail(deletedSessionError(input.sessionId))
@@ -101,29 +100,20 @@ function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, Engin
     ),
     hydrate: os.chat.hydrate.handler(
       handlerGen(function* ({input}) {
-        return yield* Effect.promise(() =>
-          deps.runtime.forSession(input.sessionId).history.hydrate({limit: input.limit, before: input.before}),
-        )
+        return yield* deps.runtime
+          .forSession(input.sessionId)
+          .history.hydrate({limit: input.limit, before: input.before})
       }),
     ),
     stop: os.chat.stop.handler(
       handlerGen(function* ({input}) {
-        yield* Effect.promise(() => deps.runtime.forSession(input.sessionId).run.stop(input.runIds))
+        yield* deps.runtime.forSession(input.sessionId).run.stop(input.runIds)
         return {ok: true}
       }),
     ),
     permissionDecision: os.chat.permissionDecision.handler(
       handlerGen(function* ({input}) {
-        const decided = yield* Effect.promise(() =>
-          decidePermissionCard(
-            {
-              answer: deps.answerPermission,
-              cancelDead: (sessionId) => deps.chat.plane.cancelDeadAsks(sessionId),
-            },
-            input.sessionId,
-            input,
-          ),
-        )
+        const decided = yield* decidePermissionCard(deps.chat.plane.cancelDeadAsks, input.sessionId, input)
         if (!decided) return yield* Effect.fail(engineErrors.UNKNOWN_REQUEST())
         return {ok: true as const}
       }),
@@ -141,7 +131,7 @@ function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, Engin
 }
 
 type CommandSource = {
-  harnessFor: (sessionId: SessionId) => Promise<HarnessAdapter>
+  harnessFor: (sessionId: SessionId) => Effect.Effect<HarnessAdapter, EvlogError>
   cwd: string
   agentToken: string
 }
@@ -152,12 +142,15 @@ function commandSource(name: string): ChatCommand['source'] {
   return 'harness'
 }
 
-async function listCommands(deps: CommandSource, opts: {sessionId: SessionId; origin: string}): Promise<ChatCommands> {
-  const harness = await deps.harnessFor(opts.sessionId)
+const listCommands = Effect.fn('core.rpc.listCommands')(function* (
+  deps: CommandSource,
+  opts: {sessionId: SessionId; origin: string},
+): Effect.fn.Return<ChatCommands, EvlogError> {
+  const harness = yield* deps.harnessFor(opts.sessionId)
   const commands = harness.commands
   if (!commands) return {commands: []}
   const mcpUrl = harness.capabilities.mcp === 'http' ? engineMcpUrl(opts.origin, deps.agentToken) : undefined
-  const list = await commands({cwd: deps.cwd, sessionId: opts.sessionId, mcpUrl})
+  const list = yield* resolveHarnessCommands(harness, {cwd: deps.cwd, sessionId: opts.sessionId, mcpUrl})
   return {
     commands: list.map((command) => ({
       name: command.name,
@@ -166,7 +159,7 @@ async function listCommands(deps: CommandSource, opts: {sessionId: SessionId; or
       source: commandSource(command.name),
     })),
   }
-}
+})
 
 const OUTPUT_CAPACITY = 1024
 
@@ -213,13 +206,14 @@ function registryCallError(error: unknown): unknown {
   })
 }
 
-function pluginToolError(name: string, cause: Cause.Cause<Tool.Error>): unknown {
+function pluginToolError(name: string, cause: Cause.Cause<Tool.Error | EvlogError>): unknown {
   const defect = Cause.findDefect(cause)
   if (Result.isSuccess(defect) && Permission.isDeclined(defect.success)) {
     return engineErrors.APPROVAL_DENIED({message: approvalDenied(name).message})
   }
   const failure = Cause.findErrorOption(cause)
   if (Option.isNone(failure)) return registryCallError(Cause.squash(cause))
+  if (EvlogError.isEvlogError(failure.value)) return failure.value
   const refused = failure.value.error
   if (Permission.isRefused(refused)) return engineErrors.APPROVAL_DENIED({message: failure.value.message})
   return registryCallError(failure.value)
@@ -232,7 +226,7 @@ function admittedPty(deps: RpcDeps, ptyId: string, origin: string | null) {
 
 function requireLiveSession(deps: RpcDeps, sessionId: SessionId): Effect.Effect<void, EvlogError> {
   return Effect.gen(function* () {
-    const row = yield* Effect.promise(() => rowById(deps.chat.rows, sessionId))
+    const row = yield* rowById(deps.chat.rows, sessionId)
     if (row !== null && row.deletedAt === null) return
     return yield* Effect.fail(engineErrors.APPROVAL_DENIED({message: `session "${sessionId}" does not exist`}))
   })
@@ -278,31 +272,31 @@ function hubTraced<Value, Failure, Services>(
   context: SessionContext,
   call: {name: string; input: unknown; trace: ReturnType<typeof callTrace>},
   run: Effect.Effect<Value, Failure, Services>,
-): Effect.Effect<Value, Failure, Services> {
+): Effect.Effect<Value, Failure | EvlogError, Services> {
   const {name, input, trace} = call
   if (trace.hub === null) return run
   return Effect.gen(function* () {
     const scope = context.session
-    const mirrored = {threadId: scope.id, live: yield* Effect.promise(() => scope.run.live())}
+    const mirrored = {
+      threadId: scope.id,
+      live: yield* scope.run.live(),
+    }
     const mirror = trace.mirror(mirrored, {
       publish: scope.stream.publish,
       record: scope.run.record,
       driving: () => deps.code.driving(scope.id),
-      runtime: deps.code.runtime,
+      scope: deps.code.outsideScope,
     })
     const key = {sessionId: scope.id, callId: trace.callId, running: trace.running}
     const finish = (text: string, ended: CallEnd) =>
-      Effect.promise(() => {
-        void mirror.publish(trace.result(mirrored, text, ended))
-        return mirror.settle()
-      })
-    const ending = (exit: Exit.Exit<Value, Failure>) => {
+      mirror.publish(trace.result(mirrored, text, ended)).pipe(Effect.andThen(mirror.settle()))
+    const ending = (exit: Exit.Exit<Value, Failure | EvlogError>) => {
       if (Exit.isSuccess(exit)) return finish(cappedText(safeStringify(exit.value)), 'completed')
       if (Exit.hasInterrupts(exit)) return finish(aiErrors.TOOL_STOPPED({name}).message, 'aborted')
       return finish(failureText(Cause.squash(exit.cause)), 'failed')
     }
     return yield* Effect.uninterruptibleMask((restore) =>
-      Effect.promise(() => mirror.publish(trace.start(mirrored, name, input))).pipe(
+      mirror.publish(trace.start(mirrored, name, input)).pipe(
         Effect.andThen(restore(deps.code.outsideCalls.run(key, run))),
         Effect.onExit((held) => ending(readHeldExit(held))),
         Effect.flatMap((exit) => exit),
@@ -327,8 +321,7 @@ function eventStream(
       Stream.drop(1),
       Stream.map(() => ({id: Event.Id.create(ids), type: 'server.heartbeat', data: {}})),
     )
-    const events = yield* Stream.toAsyncIterableEffect(output.pipe(Stream.merge(heartbeat, {haltStrategy: 'left'})))
-    return relayEvents(events[Symbol.asyncIterator](), signal)
+    return yield* relayEvents(output.pipe(Stream.merge(heartbeat, {haltStrategy: 'left'})), signal)
   })
 }
 
@@ -445,8 +438,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       changes: os.settings.changes.handler(
         handlerGen(function* ({input, signal}) {
           const file = yield* deps.settings.file(input.scope, input.namespace)
-          const snapshots = yield* Stream.toAsyncIterableEffect(file.changes)
-          return relayEvents(snapshots[Symbol.asyncIterator](), signal)
+          return yield* relayEvents(file.changes, signal)
         }),
       ),
     },
@@ -497,7 +489,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
                   clientSession: null,
                   browserTabId,
                 }
-              : {origin: 'hub', client: trace.hub.client, clientSession: headerNativeId(context), browserTabId}
+              : {origin: 'hub', client: trace.hub.client, clientSession: yield* headerNativeId(context), browserTabId}
           const run =
             assist === undefined
               ? runPluginTool(deps, {
@@ -508,7 +500,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
                   widget,
                   caller,
                 })
-              : Effect.tryPromise({try: () => assist.execute(input.input), catch: (error) => error})
+              : assist.execute(input.input)
           return yield* admitOutsideCall(deps, {
             context,
             session: context.session,
@@ -570,7 +562,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
       persistentPty: {
         create: os.experimental.persistentPty.create.handler(
           handlerGen(function* ({input, context}) {
-            const created = yield* Effect.promise(() => deps.ptys.create(input, context.callerOrigin))
+            const created = yield* deps.ptys.create(input, context.callerOrigin)
             if (created === null) return yield* Effect.fail(engineErrors.NO_TTY())
             return created
           }),
@@ -592,8 +584,7 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
               cursor: resumed.success ? resumed.data : input.cursor,
               overflow: () => contractError(engineErrors.SLOW_CONSUMER(), procedure['~orpc'].errorMap),
             })
-            const events = yield* Stream.toAsyncIterableEffect(stream)
-            return ptyEvents(relayEvents(events[Symbol.asyncIterator](), signal))
+            return ptyEvents(yield* relayEvents(stream, signal))
           }),
         ),
         write: os.experimental.persistentPty.write.handler(
@@ -629,49 +620,51 @@ export function makeRpcRouter(deps: RpcDeps): ContractedRouter<typeof contract, 
     meta: {
       models: os.meta.models.handler(
         handlerGen(function* ({input}) {
-          const harness = yield* Effect.promise(() => chat.harnessFor(input.sessionId))
+          const harness = yield* chat.harnessFor(input.sessionId)
           const {models, defaultModel, modelsFailed, login} = yield* buildHarnessMenuEntry(harness)
           return {models, defaultModel, modelsFailed, harness: buildHarnessMeta(harness), login}
         }),
       ),
       harnesses: os.meta.harnesses.handler(
         handlerGen(function* ({signal}) {
-          const snapshots = yield* Stream.toAsyncIterableEffect(
+          return yield* relayEvents(
             streamHarnessMenu(chat.harnesses).pipe(
               Stream.map((harnesses) => ({harnesses, defaultHarness: chat.defaultHarness.id})),
             ),
+            signal ?? chat.signal,
           )
-          return relayEvents(snapshots[Symbol.asyncIterator](), signal ?? chat.signal)
         }),
       ),
       commands: os.meta.commands.handler(
         handlerGen(function* ({input, context}) {
-          return yield* Effect.promise(() => listCommands(chat, {sessionId: input.sessionId, origin: context.origin}))
+          return yield* listCommands(chat, {sessionId: input.sessionId, origin: context.origin})
         }),
       ),
       tools: os.meta.tools.handler(
         handlerGen(function* ({input}) {
-          return {tools: yield* Effect.promise(() => deps.tools(input.sessionId))}
+          return {
+            tools: yield* deps.tools(input.sessionId),
+          }
         }),
       ),
       project: os.meta.project.handler(
         handlerGen(function* () {
-          return yield* Effect.promise(() => readProject(deps.project))
+          return yield* readProject(deps.project)
         }),
       ),
       hubAgents: os.meta.hubAgents.handler(
         handlerGen(function* ({signal}) {
-          return yield* Effect.sync(() => deps.hub.agents(signal))
+          return yield* relayEvents(deps.hub.agents(), signal)
         }),
       ),
       connectHub: os.meta.connectHub.handler(
         handlerGen(function* ({input}) {
-          return yield* Effect.promise(() => deps.hub.connect(input.harness))
+          return yield* deps.hub.connect(input.harness)
         }),
       ),
       disconnectHub: os.meta.disconnectHub.handler(
         handlerGen(function* ({input}) {
-          return yield* Effect.promise(() => deps.hub.disconnect(input.harness))
+          return yield* deps.hub.disconnect(input.harness)
         }),
       ),
     },

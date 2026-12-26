@@ -5,14 +5,22 @@
 export declare function createHubConnections(_: string, _?: Run): {
   list: () => Promise<HubConnection[]>;
   connect: (_: InitHarnessId) => Promise<HubOutcome>;
-  refresh: (_: AbortSignal) => Promise<HubOutcome>;
   disconnect: (_: InitHarnessId) => Promise<HubOutcome>;
+  refresh: (_: AbortSignal) => Promise<HubOutcome>;
   refusal: (_: string | null) => Promise<string | null>;
 };
-export declare function makeChildRun(_?: NodeJS.ProcessEnv): Run;
+export declare function hubOperations(_: string, _: ChildRun): {
+  list: () => Effect.Effect<HubConnection[], EvlogError, never>;
+  connect: (_: "claude" | "codex" | "gemini-cli" | "opencode" | "pi") => Effect.Effect<HubOutcome, EvlogError, never>;
+  refresh: (_?: AbortSignal | undefined) => Effect.Effect<HubOutcome, EvlogError, never>;
+  disconnect: (_: "claude" | "codex" | "gemini-cli" | "opencode" | "pi") => Effect.Effect<HubOutcome, EvlogError, never>;
+  refusal: (_: string | null) => Effect.Effect<string | null, never, never>;
+};
+export declare function makeChildRun(_?: NodeJS.ProcessEnv): ChildRun;
 // #endregion
 
 // #region Referenced (internal)
+type ChildRun = (_: string[], _: RunOptions) => Effect.Effect<RunOutcome, EvlogError>;
 type HubConnection = {
   harness: InitHarnessId;
   name: string;

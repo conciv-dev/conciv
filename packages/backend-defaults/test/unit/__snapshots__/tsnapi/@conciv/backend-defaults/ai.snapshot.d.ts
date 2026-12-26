@@ -28,6 +28,7 @@ export { nestedInput }
 export { opencode }
 export { quickJSThreadDriver }
 export { readFinishReason }
+export { scopedIsolateDriver }
 export { TextAdapter }
 export { Tracer }
 export { Turn }

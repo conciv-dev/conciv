@@ -1,17 +1,18 @@
 import {randomUUID, createHash} from 'node:crypto'
-import {mkdir, writeFile} from 'node:fs/promises'
+import {Effect, FileSystem} from 'effect'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {join} from 'node:path'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 import {claudeCode} from '../adapters.js'
-import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
+import {concivStateDir, ensureStateDirectory} from '@conciv/home/state-dir'
 import {FILE_REF_PREFIX, type HarnessChatDeps, type HarnessImage} from '@conciv/types/harness-types'
-import {type HarnessChatConfig} from '../_shared/contract.js'
+import {defineChatConfig} from '../_shared/contract.js'
 import {definedEntries} from '../_shared/env.js'
 import {lastUserImages} from '../_shared/text-adapter.js'
 import {CLAUDE_BIN} from './args.js'
 import {claudePluginDir} from './plugin-dir.js'
 import {tmpdir} from 'node:os'
-import {harnessErrors} from '@conciv/errors'
+import {causeFrom, harnessErrors} from '@conciv/errors'
 
 const GIT_RISKS = [
   'push --force*',
@@ -44,13 +45,16 @@ export const CLAUDE_ASK_RULES = [
   'Bash(sudo *)',
 ]
 
-async function claudeAskSettingsFile(): Promise<string> {
+const claudeAskSettingsFile = Effect.fn('core.harness.claudeSettings')(function* () {
+  const fs = yield* FileSystem.FileSystem
   const settings = JSON.stringify({permissions: {ask: CLAUDE_ASK_RULES}})
   const digest = createHash('sha256').update(settings).digest('hex').slice(0, 16)
   const path = join(tmpdir(), `conciv-claude-settings-${digest}.json`)
-  await writeFile(path, settings)
+  yield* fs
+    .writeFileString(path, settings)
+    .pipe(Effect.mapError((cause) => harnessErrors.CLAUDE_FILES_FAILED(causeFrom(cause))))
   return path
-}
+}, Effect.provide(NodeFileSystem.layer))
 
 const MCP_TOOL_TIMEOUT_MS = 3_600_000
 
@@ -63,19 +67,28 @@ const IMAGE_EXT: Record<string, string> = {
   'image/webp': 'webp',
 }
 
-export async function imageRefs(images: HarnessImage[], cwd: string): Promise<string> {
-  const tmpDir = join(await createConcivStateDir(concivStateDir(cwd)), 'tmp')
-  await mkdir(tmpDir, {recursive: true})
-  const refs = await Promise.all(
-    images.map(async (img) => {
+export function imageRefs(images: HarnessImage[], cwd: string): Promise<string> {
+  return Effect.runPromise(writeImageRefs(images, cwd))
+}
+
+const writeImageRefs = Effect.fn('core.harness.imageRefs')(function* (images: HarnessImage[], cwd: string) {
+  const tmpDir = join(yield* ensureStateDirectory(concivStateDir(cwd)), 'tmp')
+  const fs = yield* FileSystem.FileSystem
+  const failed = (cause: unknown) => harnessErrors.CLAUDE_FILES_FAILED(causeFrom(cause))
+  yield* fs.makeDirectory(tmpDir, {recursive: true}).pipe(Effect.mapError(failed))
+  const refs = yield* Effect.forEach(
+    images,
+    (img) => {
       const ext = IMAGE_EXT[img.mediaType] ?? 'png'
       const path = join(tmpDir, `img-${randomUUID()}.${ext}`)
-      await writeFile(path, Buffer.from(img.dataBase64, 'base64'))
-      return `@${path}`
-    }),
+      return fs
+        .writeFile(path, Buffer.from(img.dataBase64, 'base64'))
+        .pipe(Effect.mapError(failed), Effect.as(`@${path}`))
+    },
+    {concurrency: 'unbounded'},
   )
   return refs.join(' ')
-}
+}, Effect.provide(NodeFileSystem.layer))
 
 function spaceFreePath(flag: string, path: string): string {
   if (/\s/.test(path)) {
@@ -97,37 +110,44 @@ function withLastUserText(messages: ModelMessage[], text: string): ModelMessage[
   return messages.map((message, index) => (index === lastUserIndex ? {...message, content: text} : message))
 }
 
-async function withImageRefs(messages: ModelMessage[], cwd: string): Promise<ModelMessage[]> {
+const withImageRefs = Effect.fn('core.harness.withImageRefs')(function* (messages: ModelMessage[], cwd: string) {
   const images = lastUserImages(messages)
   if (!images.length) return messages
-  const refsText = `${FILE_REF_PREFIX} ${await imageRefs(images, cwd)}`
+  const refsText = `${FILE_REF_PREFIX} ${yield* writeImageRefs(images, cwd)}`
   const lastUserIndex = messages.findLastIndex((message) => message.role === 'user')
-  return messages.map((message, index) => {
+  return messages.map((message, index): ModelMessage => {
     if (index !== lastUserIndex) return message
     if (typeof message.content === 'string' || message.content === null) {
       return {...message, content: `${message.content ?? ''}${refsText}`}
     }
     return {...message, content: [...message.content, {type: 'text', content: refsText}]}
   })
-}
-
-export const claudeChatConfig = async (deps: HarnessChatDeps): Promise<HarnessChatConfig> => ({
-  adapter: claudeCode(deps.model ?? 'opus', {
-    addDirs: [deps.cwd],
-    claudeExecutable: claudeExecutable(await claudePluginDir(), await claudeAskSettingsFile()),
-    systemPromptMode: 'append',
-    emitDiff: false,
-    allowedTools: BRIDGED_CONCIV_TOOLS,
-    disallowedTools: ['AskUserQuestion'],
-    env: definedEntries({
-      MCP_TOOL_TIMEOUT: String(MCP_TOOL_TIMEOUT_MS),
-      CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: '0',
-      ENABLE_TOOL_SEARCH: 'false',
-      ...deps.env,
-      ...(deps.effort ? {CLAUDE_CODE_EFFORT_LEVEL: deps.effort} : {}),
-    }),
-  }),
-  modelOptions: {permissionMode: 'auto', ...(deps.resumeSessionId ? {sessionId: deps.resumeSessionId} : {})},
-  prepareMessages: async (messages) =>
-    deps.kind === 'compact' ? withLastUserText(messages, '/compact') : withImageRefs(messages, deps.cwd),
 })
+
+export const claudeChatConfig = defineChatConfig(
+  Effect.fn('core.harness.claudeChatConfig')(function* (deps: HarnessChatDeps) {
+    const prepare = (messages: ModelMessage[]) =>
+      deps.kind === 'compact'
+        ? Effect.succeed(withLastUserText(messages, '/compact'))
+        : withImageRefs(messages, deps.cwd)
+    return {
+      adapter: claudeCode(deps.model ?? 'opus', {
+        addDirs: [deps.cwd],
+        claudeExecutable: claudeExecutable(...(yield* Effect.all([claudePluginDir(), claudeAskSettingsFile()]))),
+        systemPromptMode: 'append',
+        emitDiff: false,
+        allowedTools: BRIDGED_CONCIV_TOOLS,
+        disallowedTools: ['AskUserQuestion'],
+        env: definedEntries({
+          MCP_TOOL_TIMEOUT: String(MCP_TOOL_TIMEOUT_MS),
+          CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: '0',
+          ENABLE_TOOL_SEARCH: 'false',
+          ...deps.env,
+          ...(deps.effort ? {CLAUDE_CODE_EFFORT_LEVEL: deps.effort} : {}),
+        }),
+      }),
+      modelOptions: {permissionMode: 'auto', ...(deps.resumeSessionId ? {sessionId: deps.resumeSessionId} : {})},
+      prepare,
+    }
+  }),
+)

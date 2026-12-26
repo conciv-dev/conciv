@@ -5,31 +5,31 @@
 export type ChatPlane = {
   send: (_: ChatSend, _?: AbortSignal) => AsyncGenerator<ChatEvent>;
   join: (_: ChatJoin, _?: AbortSignal) => AsyncGenerator<ChatEvent>;
-  hydrate: (_: SessionId, _?: ChatHistoryWindow) => Promise<ChatHydration>;
-  history: (_: SessionId) => Promise<ChatMessage[]>;
-  stop: (_: SessionId, _?: readonly string[]) => Promise<{
+  hydrate: (_: SessionId, _?: ChatHistoryWindow) => Effect.Effect<ChatHydration, EvlogError>;
+  history: (_: SessionId) => Effect.Effect<ChatMessage[], EvlogError>;
+  stop: (_: SessionId, _?: readonly string[]) => Effect.Effect<{
     ok: true;
     stopped: boolean;
-  }>;
-  compact: (_: SessionId) => Promise<void>;
-  clear: (_: SessionId) => Promise<void>;
-  endRuns: (_: SessionId) => Promise<void>;
-  endAllRuns: () => Promise<void>;
-  live: (_: SessionId) => Promise<boolean>;
-  record: (_: SessionId, _: readonly ChatEvent[]) => Promise<void>;
-  saveProgram: (_: SessionId, _: CodeModeProgram) => Promise<void>;
-  storeProgram: (_: SessionId, _: CodeModeProgram) => Promise<void>;
-  storeActivity: (_: SessionId, _: ChatEvent) => Promise<void>;
-  cancelDeadAsks: (_: SessionId) => Promise<void>;
+  }, EvlogError>;
+  compact: (_: SessionId) => Effect.Effect<void, EvlogError>;
+  clear: (_: SessionId) => Effect.Effect<void, EvlogError>;
+  endRuns: (_: SessionId) => Effect.Effect<void, EvlogError>;
+  endAllRuns: () => Effect.Effect<void, EvlogError>;
+  live: (_: SessionId) => Effect.Effect<boolean, EvlogError>;
+  record: (_: SessionId, _: readonly ChatEvent[]) => Effect.Effect<void, EvlogError>;
+  saveProgram: (_: SessionId, _: CodeModeProgram) => Effect.Effect<void, EvlogError>;
+  storeProgram: (_: SessionId, _: CodeModeProgram) => Effect.Effect<void, EvlogError>;
+  storeActivity: (_: SessionId, _: ChatEvent) => Effect.Effect<void, EvlogError>;
+  cancelDeadAsks: (_: SessionId) => Effect.Effect<void, EvlogError>;
   driving: (_: SessionId) => boolean;
-  settled: (_: SessionId) => Promise<void>;
-  recordRunError: (_: SessionId, _: string, _: string) => Promise<void>;
-  running: () => Promise<ReadonlySet<string>>;
+  settled: (_: SessionId) => Effect.Effect<void>;
+  recordRunError: (_: SessionId, _: string, _: string) => Effect.Effect<void, EvlogError>;
+  running: () => Effect.Effect<ReadonlySet<string>, EvlogError>;
   answerUi: (_: SessionId, _: string, _: unknown) => boolean;
-  askUi: (_: SessionId) => Promise<UiAnswer>;
-  codeRunner: (_: SessionId, _: (_: ChatEvent) => void, _: Caller) => Promise<CodeRunner | null>;
-  wake: (_: SessionId) => Promise<void>;
-  catchUp: (_: SessionId) => Promise<ChatEvent[]>;
+  askUi: (_: SessionId) => Effect.Effect<UiAnswer>;
+  codeRunner: (_: SessionId, _: (_: ChatEvent) => void, _: Caller) => Effect.Effect<CodeRunner | null, EvlogError>;
+  wake: (_: SessionId) => Effect.Effect<void>;
+  catchUp: (_: SessionId) => Effect.Effect<ChatEvent[]>;
 };
 export type CodeRunner = {
   code: CodeSandbox | null;
@@ -42,10 +42,10 @@ export type CodeSandbox = {
     description: string;
   }[];
   inventory: Inventory;
-  run: (_: string, _: ProgramSink, _?: AbortSignal) => Promise<unknown>;
+  run: (_: string, _: ProgramSink, _?: AbortSignal) => Effect.Effect<unknown, EvlogError>;
   discover: {
     description: string;
-    run: (_: string[]) => Promise<unknown>;
+    run: (_: string[]) => Effect.Effect<unknown, EvlogError>;
   } | null;
   declaredCodes: ReadonlySet<string>;
 };
@@ -53,16 +53,18 @@ export type CodeTool = {
   name: string;
   description: string;
   inputSchema: CodeCapability['inputSchema'];
-  run: (_: unknown, _: string, _?: AbortSignal) => Promise<unknown>;
+  run: (_: unknown, _: string, _?: AbortSignal) => Effect.Effect<unknown, EvlogError>;
 };
 // #endregion
 
-// #region Functions
-export declare function createChatPlane(_: ChatPlaneDeps): Promise<ChatPlane>;
+// #region Variables
+export declare const createChatPlane: (deps: ChatPlaneDeps) => Effect.Effect<ChatPlane, EvlogError, never>;
 // #endregion
 
 // #region Referenced (internal)
 type ChatPlaneDeps = TurnDeps & {
+  scope: Scope.Scope;
+  logSettings: log_settings_d_exports.Interface;
   store: RowStore;
   firstOutputTimeoutMs?: number;
   firstStartTimeoutMs?: number;
@@ -70,15 +72,15 @@ type ChatPlaneDeps = TurnDeps & {
   uiAnswerWaitMs?: number;
   groupExitTimeoutMs?: number;
   driver: CodeDriver | null;
-  openPermissions: (_: SessionId) => Promise<ReadonlySet<string>>;
-  tracer: Tracer | undefined;
+  openPermissions: (_: SessionId) => Effect.Effect<ReadonlySet<string>>;
+  tracer: Tracer$1 | undefined;
   inbox: {
-    promote: (_: SessionId) => Promise<number | undefined>;
+    promote: (_: SessionId) => Effect.Effect<number | undefined, EvlogError>;
   };
   ids: Maker;
   codeModeJob: CodeModeJob;
   codeModeWait: CodeModeWait;
-  livePrograms: () => Promise<ReadonlySet<string>>;
+  livePrograms: () => Effect.Effect<ReadonlySet<string>>;
 };
 // #endregion
 

@@ -6,7 +6,7 @@ import * as Bus from '../bus.js'
 import * as Plugin from '../plugin.js'
 import * as InstancePlugins from './instance.js'
 import * as PluginModule from './module.js'
-import {pluginHostErrors} from '@conciv/errors'
+import {engineErrors, pluginHostErrors} from '@conciv/errors'
 import * as SdkPlugins from './sdk.js'
 import * as PluginUpdate from './update.js'
 import {Log} from '@internal/log'
@@ -27,7 +27,24 @@ const isLoadError = (error: unknown): error is EvlogError =>
 
 type Loaded =
   | Effect.Success<ReturnType<Effect.Success<ReturnType<typeof PluginModule.make>>['load']>>
-  | {readonly error: string; readonly ref: string}
+  | {readonly error: string; readonly ref: string; readonly unreadable: boolean}
+
+function loadFailure(target: string, cause: Cause.Cause<unknown>) {
+  const ref = `err_${crypto.randomUUID().slice(0, 8)}`
+  const error = Cause.squash(cause)
+  if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt
+  return Log.error('Plugin loading failed', {target, ref, detail: Cause.pretty(cause), cause}).pipe(
+    Effect.as({
+      error:
+        isLoadError(error) || engineErrors.PLUGIN_SOURCE_FAILED.is(error) ? error.message : 'Plugin failed to load',
+      ref,
+      unreadable:
+        engineErrors.PLUGIN_SOURCE_FAILED.is(error) ||
+        pluginHostErrors.TARGET_READ_FAILED.is(error) ||
+        pluginHostErrors.TARGET_UNREADABLE.is(error),
+    }),
+  )
+}
 
 const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
   modules: Effect.Success<ReturnType<typeof PluginModule.make>>,
@@ -40,15 +57,9 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
   reused?: ReadonlyMap<string, Loaded>,
 ) {
   const loadTarget = (operation: Extract<ConfigPluginSource.Operation, {type: 'add'}>) =>
-    modules.load(operation, {install, running: running.get(operation.target)?.features}).pipe(
-      Effect.catchCause((cause) => {
-        const ref = `err_${crypto.randomUUID().slice(0, 8)}`
-        const error = Cause.squash(cause)
-        return Log.warn('failed to load plugin', {target: operation.target, ref, detail: Cause.pretty(cause)}).pipe(
-          Effect.as({error: isLoadError(error) ? error.message : 'Plugin failed to load', ref}),
-        )
-      }),
-    )
+    modules
+      .load(operation, {install, running: running.get(operation.target)?.features})
+      .pipe(Effect.catchCause((cause) => loadFailure(operation.target, cause)))
   const loads = new Map<string, Loaded>()
   const matches = (selector: string, target: string) =>
     selector === '*' || (selector.endsWith('.*') ? target.startsWith(selector.slice(0, -1)) : selector === target)
@@ -63,6 +74,23 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
     plugins()
       .filter((plugin) => matches(selector, plugin.id) && !guarded.has(plugin.id))
       .forEach((plugin) => enabled.delete(plugin.id))
+  }
+
+  const failedLoad = (target: string, plugin: Extract<Loaded, {error: string}>) => {
+    failures.set(target, {
+      source: PluginModule.source(target),
+      state: {status: 'failed', error: plugin.error, ref: plugin.ref},
+      features: {server: true},
+    })
+    const retained = packages.get(target) ?? running.get(target)
+    if (!retained) return
+    if (plugin.unreadable) {
+      enabled.delete(retained.id)
+      packages.delete(target)
+      return
+    }
+    packages.set(target, retained)
+    enabled.add(retained.id)
   }
 
   for (const operation of operations) {
@@ -82,7 +110,6 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
       continue
     }
 
-    const retained = packages.get(operation.target) ?? running.get(operation.target)
     const plugin = reused?.get(operation.target) ?? (yield* loadTarget(operation))
     loads.set(operation.target, plugin)
     if ('blocked' in plugin) {
@@ -97,14 +124,7 @@ const resolve = Effect.fn('PluginSupervisor.resolve')(function* (
       continue
     }
     if ('error' in plugin) {
-      failures.set(operation.target, {
-        source: PluginModule.source(operation.target),
-        state: {status: 'failed', error: plugin.error, ref: plugin.ref},
-        features: {server: true},
-      })
-      if (!retained) continue
-      packages.set(operation.target, retained)
-      enabled.add(retained.id)
+      failedLoad(operation.target, plugin)
       continue
     }
     failures.delete(operation.target)
@@ -227,7 +247,7 @@ export const layer = Layer.effectDiscard(
         Effect.forkScoped({startImmediately: true}),
       )
     })
-    const triggers = yield* Queue.sliding<number>(1)
+    const triggers = yield* Effect.acquireRelease(Queue.sliding<number>(1), Queue.shutdown)
     const notify = Effect.gen(function* () {
       observed++
       if (!release) release = yield* registry.hold()

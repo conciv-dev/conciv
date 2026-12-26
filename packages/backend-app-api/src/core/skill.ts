@@ -71,13 +71,13 @@ export const prepare = Effect.fn('Skill.prepare')(function* (
   const directory = path.dirname(skill.path)
   if (path.basename(skill.path) !== 'SKILL.md') return {directory, output: toModelOutput(skill, directory, [])}
   const listed = yield* fs.glob('**/*', {root: directory, exclude: FSUtil.ignoreGlobs, dot: true})
-  const files = (yield* Effect.filter(
-    listed.map((file) => path.join(directory, file)),
-    fs.isFile,
-  ))
-    .filter((file) => path.basename(file) !== 'SKILL.md')
-    .toSorted()
-    .slice(0, 10)
+  const files: string[] = []
+  for (const file of listed.toSorted()) {
+    if (path.basename(file) === 'SKILL.md') continue
+    const candidate = path.join(directory, file)
+    if (yield* fs.isFile(candidate)) files.push(candidate)
+    if (files.length === 10) break
+  }
   return {
     directory,
     output: toModelOutput(skill, directory, files),

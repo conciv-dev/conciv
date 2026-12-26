@@ -1,11 +1,11 @@
+import {causeFrom, engineErrors} from '@conciv/errors'
+import {EvlogError} from 'evlog'
 import {hasMagic} from 'glob'
 import picomatch from 'picomatch'
 import {FSUtil} from '../../util/fs-util.js'
-import {isRecord} from '../../util/record.js'
-import {Config, Context, Effect, Exit, Layer, Option, Path, PubSub, RcMap, Scope, Stream} from 'effect'
+import {Config, Context, Effect, Exit, FileSystem, Layer, Option, Path, PubSub, RcMap, Scope, Stream} from 'effect'
 import {lazy} from '../util/lazy.js'
 import {watch} from 'node:fs'
-import {realpath} from 'node:fs/promises'
 import path from 'path'
 import loadBinding from './watcher-binding.js'
 import {Log} from '@internal/log'
@@ -66,7 +66,7 @@ export type WatchInput =
   | {readonly path: string; readonly type: 'directory'; readonly ignore?: readonly string[]}
 
 type Subscription = {
-  readonly unsubscribe: Effect.Effect<void>
+  readonly unsubscribe: Effect.Effect<void, EvlogError>
   readonly backend?: string
 }
 
@@ -81,12 +81,13 @@ type Target = {
 export interface NativeInterface {
   readonly subscribe: (
     input: Target & {readonly publish: (update: Update) => void},
-  ) => Effect.Effect<Subscription | undefined>
+  ) => Effect.Effect<Subscription | undefined, never, Scope.Scope>
 }
 
 export const Native = Context.Service<NativeInterface>('@conciv/Watcher/Native')
 
 export interface Interface {
+  readonly disabled?: boolean
   readonly subscribe: (input: WatchInput, onReady?: Effect.Effect<void>) => Effect.Effect<Stream.Stream<Update>>
 }
 
@@ -103,7 +104,8 @@ export const layer = () =>
   Layer.effect(
     Service,
     Effect.gen(function* () {
-      if (yield* DisableFileWatcherConfig) return Service.of({subscribe: () => Effect.succeed(Stream.empty)})
+      if (yield* DisableFileWatcherConfig)
+        return Service.of({disabled: true, subscribe: () => Effect.succeed(Stream.empty)})
       const native = yield* Native
 
       const watchers = yield* RcMap.make({
@@ -120,7 +122,7 @@ export const layer = () =>
               (acquired) =>
                 acquired
                   ? acquired.unsubscribe.pipe(
-                      Effect.ignoreCause,
+                      Effect.catchCause((cause) => Log.error('failed to unsubscribe', {cause})),
                       Effect.andThen(Log.info('watcher stopped', {path: key.target, type: key.type})),
                       unit('watcher.stop'),
                     )
@@ -153,7 +155,10 @@ export const layer = () =>
           Effect.gen(function* () {
             const pubsub = yield* RcMap.get(watchers, key)
             const subscription = yield* PubSub.subscribe(pubsub)
-            if (yield* PubSub.isShutdown(pubsub)) return Stream.empty
+            if (yield* PubSub.isShutdown(pubsub)) {
+              yield* RcMap.invalidate(watchers, key)
+              return Stream.empty
+            }
             yield* onReady
             return Stream.fromSubscription(subscription).pipe(
               Stream.takeUntil(rootDeleted),
@@ -203,7 +208,7 @@ export const testLayer = Layer.effectContext(
     })
     const context = yield* Layer.build(layer().pipe(Layer.provide(Layer.succeed(Native, native))))
     const test = Test.of({
-      subscribe: Context.get(context, Service).subscribe,
+      ...Context.get(context, Service),
       emit: (update) =>
         Effect.sync(() => {
           const target = path.resolve(update.path)
@@ -226,6 +231,7 @@ export const nativeLayer = Layer.effect(
       ),
     )
     const watcher = lazy(() => tryLoadBinding(bindingPath))
+    const fs = yield* FileSystem.FileSystem
     const units = contextUnitRuntime(yield* Effect.context<LogSettings.Interface>())
     const directories = yield* RcMap.make({
       lookup: (directory: string) =>
@@ -254,29 +260,32 @@ export const nativeLayer = Layer.effect(
             }
           }
           return Effect.gen(function* () {
-            const scope = yield* Scope.make()
+            const scope = yield* Scope.fork(yield* Effect.scope)
             const handle = yield* RcMap.get(directories, directory).pipe(
               Scope.provide(scope),
               Effect.onError(() => Scope.close(scope, Exit.void)),
             )
-            handle.on('change', listener)
-            yield* Scope.addFinalizer(
-              scope,
-              Effect.sync(() => handle.off('change', listener)),
-            )
+            yield* Effect.acquireRelease(
+              Effect.sync(() => handle.on('change', listener)),
+              (watched) => Effect.sync(() => watched.off('change', listener)),
+            ).pipe(Scope.provide(scope))
             return {
               unsubscribe: Scope.close(scope, Exit.void),
               backend: 'node',
             } satisfies Subscription
           }).pipe(
             Effect.catch((error) =>
-              isRecord(error) && error.code === 'ENOENT'
-                ? Effect.undefined
-                : Log.error('failed to watch directory', {path: directory, cause: error}).pipe(Effect.as(undefined)),
+              Log.error('failed to watch directory', {path: directory, cause: error}).pipe(Effect.as(undefined)),
             ),
           )
         }
-        return Effect.promise(() => realpath(input.target).catch(() => input.target)).pipe(
+        return fs.realPath(input.target).pipe(
+          Effect.catch((cause) =>
+            Log.warn('The watch path could not be resolved, using the original path', {
+              path: input.target,
+              reason: cause.reason._tag,
+            }).pipe(Effect.as(input.target)),
+          ),
           Effect.flatMap((real) =>
             subscribeDirectory(
               watcher(),
@@ -318,8 +327,21 @@ function subscribeDirectory(
   const options = bindingOptions(directory, ignore, backend)
   const unsubscribe = lazy(() => native.unsubscribe(directory, callback, options))
   const pending = native.subscribe(directory, callback, options)
-  return Effect.promise(() => pending).pipe(
-    Effect.map(() => ({unsubscribe: Effect.promise(unsubscribe), backend})),
+  return Effect.tryPromise({
+    try: () => pending,
+    catch: (cause: unknown) =>
+      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.WATCH_SUBSCRIBE_FAILED(causeFrom(cause)),
+  }).pipe(
+    Effect.map(() => ({
+      unsubscribe: Effect.tryPromise({
+        try: unsubscribe,
+        catch: (cause: unknown) =>
+          EvlogError.isEvlogError(cause) && cause.code
+            ? cause
+            : engineErrors.WATCH_UNSUBSCRIBE_FAILED(causeFrom(cause)),
+      }),
+      backend,
+    })),
     Effect.onInterrupt(() =>
       Effect.sync(() => {
         pending

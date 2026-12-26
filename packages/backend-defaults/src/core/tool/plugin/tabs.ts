@@ -2,6 +2,7 @@ import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import {TABS_LIST_DESCRIPTION} from '@conciv/backend-app-api/core/tab'
 import {BundlerSource} from '@conciv/backend-app-api/core/plugin/host'
 import {BrowserTabsAnswer, type TabServer} from '@conciv/protocol/schema/browser-tab'
+import * as Tool from '@conciv/protocol/schema/tool'
 import {Effect} from 'effect'
 import {z} from 'zod'
 import {devServerAddress} from '../../tab/dev-server.js'
@@ -43,6 +44,7 @@ export const Plugin = {
                   content: [UNTRUSTED],
                 })),
               ),
+              Effect.mapError((error) => Tool.makeError({message: error.message, error})),
             ),
         })
       })

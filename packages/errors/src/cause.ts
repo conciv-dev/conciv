@@ -1,3 +1,9 @@
+import {EvlogError} from 'evlog'
+
+export function catalogError(cause: unknown): EvlogError | undefined {
+  return EvlogError.isEvlogError(cause) && cause.code ? cause : undefined
+}
+
 export function causeFrom(
   thrown: unknown,
   internal?: Record<string, unknown>,

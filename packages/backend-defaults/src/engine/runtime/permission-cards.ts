@@ -1,7 +1,7 @@
 import type {ToolDomain} from '../../index.js'
 import type {ConcivDb} from '../../db/connection.js'
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
-import {SessionId, type BrowserTabId, type PermissionRule} from '@conciv/types/chat-types'
+import {SessionId, type BrowserTabId} from '@conciv/types/chat-types'
 import {
   Agent,
   Bus,
@@ -18,39 +18,19 @@ import {
 import {CodeModeCatalog, CodeModeInstructions, InstructionState, SkillInstructions} from '../../index.js'
 import {Effect, Layer, Option, Schema} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
-import {instructionsErrors, permissionErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, engineRuntimeErrors, permissionErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
-import {once, partition} from 'es-toolkit'
-import {storedSessionRules, type StoredRules} from '../sessions/session-rows.js'
+import {partition} from 'es-toolkit'
+import {storedSessionRules, readableRules} from '../sessions/session-rows.js'
 import {loadInstructionEntries} from './instruction-entries.js'
-import {Log} from '@internal/log'
-import {contextUnitRuntime, type LogSettings} from '@internal/log/server'
 
 const OUTSIDE_AGENT = 'outside-agent'
 
-export type PermissionOutcome = 'replied' | 'foreign' | 'gone'
-
-export type PermissionAnswer = (
-  sessionId: SessionId,
-  requestId: string,
-  reply: Permission.Reply,
-) => Promise<PermissionOutcome>
+type PermissionOutcome = 'replied' | 'foreign' | 'gone'
 
 type CardDecision = {approvalId: string; reply: Permission.Reply}
 
 const decodeRequestId = Schema.decodeUnknownOption(Permission.Id)
-
-const NO_PLUGIN_TOOLS: PermissionRule[] = [
-  {action: '*', resource: '*', effect: 'deny'},
-  {action: 'execute', resource: '*', effect: 'allow'},
-]
-
-function sessionPermissions(sessionId: SessionId, stored: StoredRules): Effect.Effect<PermissionRule[]> {
-  if (stored.readable) return Effect.succeed(stored.rules ?? [])
-  return Log.warn('[core] the session has permission rules that cannot be read, so it is offered no plugin tools', {
-    sessionId,
-  }).pipe(Effect.as(NO_PLUGIN_TOOLS))
-}
 
 export function permissionSessions(db: ConcivDb) {
   return Layer.succeed(
@@ -60,9 +40,13 @@ export function permissionSessions(db: ConcivDb) {
         Effect.gen(function* () {
           const parsed = SessionId.safeParse(sessionId)
           if (!parsed.success) return undefined
-          const stored = yield* storedSessionRules(db, parsed.data).pipe(Effect.orDie)
+          const stored = yield* storedSessionRules(db, parsed.data).pipe(
+            Effect.mapError((cause) =>
+              engineErrors.SESSION_READ_FAILED({step: 'read session permission rules', ...causeFrom(cause)}),
+            ),
+          )
           if (stored === null) return undefined
-          return {agent: Agent.defaultId, permissions: yield* sessionPermissions(parsed.data, stored)}
+          return {agent: Agent.defaultId, permissions: (yield* readableRules(parsed.data, stored)) ?? []}
         }),
     }),
   )
@@ -72,7 +56,7 @@ function sessionRules(
   sessionId: SessionId,
 ): Effect.Effect<
   {agent: Agent.Id; agentRules: Permission.Ruleset; ownRules: Permission.Ruleset},
-  never,
+  EvlogError,
   Agent.Interface | Permission.SessionsInterface
 > {
   return Effect.gen(function* () {
@@ -97,7 +81,7 @@ const sessionToolDomain = Effect.fn('core.permissions.toolDomain')(function* (
   sessionId: SessionId,
 ): Effect.fn.Return<
   ToolDomain,
-  never,
+  EvlogError,
   Tool.Interface | Agent.Interface | Permission.Interface | Permission.SessionsInterface | Identifier.Maker
 > {
   yield* Effect.annotateCurrentSpan({sessionId})
@@ -115,7 +99,7 @@ export const currentToolDomain = Effect.fn('core.permissions.currentToolDomain')
   sessionId: SessionId,
 ): Effect.fn.Return<
   ToolDomain,
-  never,
+  EvlogError,
   | Plugin.Interface
   | Tool.Interface
   | Agent.Interface
@@ -148,6 +132,11 @@ function observedValues(read: Instructions.ReadResult) {
   return Object.fromEntries(read.flatMap(({key, value}) => (isMarker(value) ? [] : [[key, value]])))
 }
 
+function instructionFailure(error: unknown) {
+  return EvlogError.isEvlogError(error) && error.code
+    ? error
+    : engineRuntimeErrors.INSTRUCTION_STATE_FAILED(causeFrom(error))
+}
 export const pluginInstructions = Effect.fn('core.instructions.load')(function* (
   sessionId: SessionId,
   reset: 'keep' | 'reset',
@@ -157,7 +146,7 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
   const db = (yield* Database.Service).db
   const bus = yield* Bus.Service
   const journal = yield* EventJournal.Service
-  const units = contextUnitRuntime(yield* Effect.context<LogSettings.Interface>())
+
   const id = SessionSchema.Id.make(sessionId)
   const ruleset = yield* sessionRules(sessionId)
   const skills = yield* (yield* SkillInstructions.Service).load(Permission.merge(ruleset.agentRules, ruleset.ownRules))
@@ -172,13 +161,7 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
         return {previewed: preview, observation: observed}
       }),
     )
-    .pipe(
-      Effect.catch((error) =>
-        EvlogError.isEvlogError(error) && error.code === instructionsErrors.INITIALIZATION_BLOCKED.code
-          ? Effect.fail(error)
-          : Effect.die(error),
-      ),
-    )
+    .pipe(Effect.mapError(instructionFailure))
   const commit = db.transaction(() =>
     Effect.gen(function* () {
       yield* InstructionState.commit(db, bus, instructions, observation)
@@ -191,7 +174,7 @@ export const pluginInstructions = Effect.fn('core.instructions.load')(function* 
         ? Instructions.join(Instructions.renderInitial(instructions, observedValues(read)))
         : Instructions.join(previewed.initial),
     update: reset === 'reset' ? '' : previewed.update,
-    told: once(() => units.runInCurrentUnit(commit.pipe(Effect.orDie))),
+    told: yield* Effect.cached(commit.pipe(Effect.mapError(instructionFailure))),
   }
 })
 
@@ -202,7 +185,7 @@ function refused(message: string): HarnessPermissionVerdict {
 export const askForHarness = Effect.fn('core.permissions.askForHarness')(function* (
   sessionId: SessionId,
   ask: HarnessPermissionAsk,
-): Effect.fn.Return<HarnessPermissionVerdict, never, Permission.Interface> {
+): Effect.fn.Return<HarnessPermissionVerdict, EvlogError, Permission.Interface> {
   yield* Effect.annotateCurrentSpan({sessionId})
   const asked = `${ask.action} ${ask.resources.join(', ')}`
   return yield* Permission.Service.use((permission) =>
@@ -217,18 +200,21 @@ export const askForHarness = Effect.fn('core.permissions.askForHarness')(functio
     }),
   ).pipe(
     Effect.as<HarnessPermissionVerdict>({allowed: true}),
-    Effect.catch((error) => Effect.succeed(refused(error.message || `Permission denied: ${asked}`))),
+    Effect.catchIf(
+      (error) => Permission.isRefused(error),
+      (error) => Effect.succeed(refused(error.message || `Permission denied: ${asked}`)),
+    ),
     Effect.catchDefect((defect) =>
       Permission.isDeclined(defect) ? Effect.succeed(refused(`The user rejected ${asked}.`)) : Effect.die(defect),
     ),
   )
 })
 
-export const answerPermission = Effect.fn('core.permissions.answer')(function* (
+const answerPermission = Effect.fn('core.permissions.answer')(function* (
   sessionId: SessionId,
   requestId: string,
   reply: Permission.Reply,
-): Effect.fn.Return<PermissionOutcome, never, Permission.Interface> {
+): Effect.fn.Return<PermissionOutcome, EvlogError, Permission.Interface> {
   yield* Effect.annotateCurrentSpan({sessionId})
   const permission = yield* Permission.Service
   const id = decodeRequestId(requestId)
@@ -242,7 +228,7 @@ export const answerPermission = Effect.fn('core.permissions.answer')(function* (
     Effect.catch((error) =>
       error.code === permissionErrors.REQUEST_NOT_FOUND.code
         ? Effect.succeed<PermissionOutcome>('gone')
-        : Effect.die(error),
+        : Effect.fail(error),
     ),
   )
 })
@@ -269,12 +255,12 @@ export const assertOutsideAgent = Effect.fn('core.permissions.assertOutsideAgent
   })
 })
 
-export async function decidePermissionCard(
-  deps: {answer: PermissionAnswer; cancelDead: (sessionId: SessionId) => Promise<void>},
+export const decidePermissionCard = Effect.fn('core.permissions.decideCard')(function* (
+  cancelDead: (sessionId: SessionId) => Effect.Effect<void, EvlogError>,
   sessionId: SessionId,
   decision: CardDecision,
-): Promise<boolean> {
-  const outcome = await deps.answer(sessionId, decision.approvalId, decision.reply)
-  if (outcome === 'gone') await deps.cancelDead(sessionId)
+) {
+  const outcome = yield* answerPermission(sessionId, decision.approvalId, decision.reply)
+  if (outcome === 'gone') yield* cancelDead(sessionId)
   return outcome === 'replied'
-}
+})

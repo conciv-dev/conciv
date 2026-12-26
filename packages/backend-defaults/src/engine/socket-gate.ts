@@ -1,4 +1,5 @@
-import {Match} from 'effect'
+import type {EngineRuntime} from './lib/logging.js'
+import {Effect, Match} from 'effect'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
 import type {RpcShownPage} from '@conciv/types/rpc-types'
@@ -7,7 +8,7 @@ import type {Showing, ShowPage} from '../core/tab/show-page.js'
 import {AUTH_PROCEDURE_PATHS, connectToken, type ConnectionTrust, type EngineSocket} from './engine-login.js'
 
 type Acquired =
-  | {readonly state: 'acquiring'; readonly settled: Promise<Holder | null>}
+  | {readonly state: 'acquiring'; readonly settled: Effect.Effect<Holder | null>}
   | {readonly state: 'held'; readonly holder: Holder}
   | {readonly state: 'failed'}
 
@@ -143,7 +144,7 @@ function isAuthProcedure(path: readonly string[]): boolean {
 
 export function rpcSocketGate(
   trust: ConnectionTrust,
-  socket: {readonly connectUrl: string; readonly show: ShowPage},
+  socket: {readonly connectUrl: string; readonly show: ShowPage; readonly runtime: EngineRuntime},
 ): RpcSocketGate {
   const offered = connectToken(socket.connectUrl)
   const held: {state: SocketGateState; unwatch: () => void} = {state: socketGateStart, unwatch: () => {}}
@@ -156,15 +157,14 @@ export function rpcSocketGate(
         Match.discriminatorsExhaustive('type')({
           'let-go': (going) => going.release(),
           show: (wanted) => {
-            const handle = socket.show(wanted.tab)
-            apply({type: 'showing', tab: wanted.tab, showing: handle})
-            void handle.settled.then((holder) =>
+            const handle = socket.show(wanted.tab, (holder) =>
               apply({
                 type: 'settled',
                 tab: wanted.tab,
                 acquired: holder === null ? {state: 'failed'} : {state: 'held', holder},
               }),
             )
+            apply({type: 'showing', tab: wanted.tab, showing: handle})
           },
         }),
       ),
@@ -178,6 +178,12 @@ export function rpcSocketGate(
     apply({type: 'admitted', hold})
     return exposed().access === 'all'
   }
+  const ready = Effect.gen(function* () {
+    const waiting = held.state
+    if (waiting.phase === 'open' && waiting.trusted && waiting.page?.acquired.state === 'acquiring')
+      yield* waiting.page.acquired.settled
+    return exposed().shown
+  })
   return {
     trust: {
       allows: (path) => {
@@ -186,12 +192,7 @@ export function rpcSocketGate(
       },
       admit,
       shown: () => exposed().shown,
-      settled: async () => {
-        const waiting = held.state
-        if (waiting.phase === 'open' && waiting.trusted && waiting.page?.acquired.state === 'acquiring')
-          await waiting.page.acquired.settled
-        return exposed().shown
-      },
+      settled: Object.assign(() => socket.runtime.runInCurrentUnit(ready), {ready}),
     },
     engineCaller: trust.isEngine(offered),
     open: (opened) => {

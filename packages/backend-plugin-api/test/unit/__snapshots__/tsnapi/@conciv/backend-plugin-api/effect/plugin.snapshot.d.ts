@@ -3,7 +3,7 @@
  */
 // #region Interfaces
 export interface BrowserTabDomain {
-  readonly list: () => Effect.Effect<BrowserTabList>;
+  readonly list: () => Effect.Effect<BrowserTabList, EvlogError>;
   readonly byId: (_: BrowserTabId) => Effect.Effect<BrowserTab, EvlogError>;
 }
 export interface Context {

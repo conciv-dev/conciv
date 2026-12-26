@@ -1,3 +1,5 @@
+import {causeFrom, engineErrors} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
 import {and, desc, eq, gte, inArray, lt, lte, or, sql} from 'drizzle-orm'
 import {Effect} from 'effect'
 import type {RunsListInput, RunsListOutput} from '@conciv/protocol'
@@ -56,23 +58,27 @@ export const listRuns = Effect.fn('core.runs.list')(function* (db: ConcivDb, inp
   } satisfies RunsListOutput
 })
 
-export async function runningThreadIds(store: RowStore): Promise<ReadonlySet<string>> {
-  const rows = await store.run(
-    store.db.selectDistinct({threadId: chatRuns.threadId}).from(chatRuns).where(eq(chatRuns.status, 'running')),
-  )
+export const runningThreadIds = Effect.fn('core.sessions.runningThreadIds')(function* (
+  store: RowStore,
+): Effect.fn.Return<ReadonlySet<string>, EvlogError> {
+  const rows = yield* store.db
+    .selectDistinct({threadId: chatRuns.threadId})
+    .from(chatRuns)
+    .where(inArray(chatRuns.status, ['running', 'interrupted']))
+    .pipe(Effect.mapError((cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause))))
   return new Set(rows.map((row) => row.threadId))
-}
+})
 
-export async function clearThread(store: RowStore, threadId: string): Promise<void> {
+export const clearThread = Effect.fn('ChatServer.clearThread')(function* (store: RowStore, threadId: string) {
   const owned = `${threadId}:`
-  await store.run(
-    store.db.transaction((tx) =>
+  yield* store.db
+    .transaction((tx) =>
       Effect.gen(function* () {
         yield* tx.delete(chatRuns).where(eq(chatRuns.threadId, threadId))
         yield* tx.delete(chatMessages).where(eq(chatMessages.threadId, threadId))
         yield* tx.delete(chatActivities).where(eq(chatActivities.threadId, threadId))
         yield* tx.delete(chatMetadata).where(sql`substr(${chatMetadata.key}, 1, ${owned.length}) = ${owned}`)
       }),
-    ),
-  )
-}
+    )
+    .pipe(Effect.mapError((cause) => engineErrors.SESSION_DELETE_FAILED(causeFrom(cause))))
+})

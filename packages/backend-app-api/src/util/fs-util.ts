@@ -1,14 +1,14 @@
 import {Context, Effect, FileSystem, Layer, Path} from 'effect'
 import type {PlatformError} from 'effect/PlatformError'
 import type {EvlogError} from 'evlog'
-import {filesystemErrors} from '@conciv/errors'
+import {causeFrom, filesystemErrors} from '@conciv/errors'
 
 export namespace FSUtil {
   export type Error = PlatformError | EvlogError
 
   export interface Interface extends FileSystem.FileSystem {
-    readonly isDir: (path: string) => Effect.Effect<boolean>
-    readonly isFile: (path: string) => Effect.Effect<boolean>
+    readonly isDir: (path: string) => Effect.Effect<boolean, EvlogError>
+    readonly isFile: (path: string) => Effect.Effect<boolean, EvlogError>
     readonly existsSafe: (path: string) => Effect.Effect<boolean>
     readonly readFileStringSafe: (path: string) => Effect.Effect<string | undefined, Error>
     readonly readJson: (path: string) => Effect.Effect<unknown, Error>
@@ -38,15 +38,19 @@ export namespace FSUtil {
         )
       })
 
-      const isDir = Effect.fn('FileSystem.isDir')(function* (target: string) {
-        const info = yield* fs.stat(target).pipe(Effect.catch(() => Effect.void))
-        return info?.type === 'Directory'
-      })
-
-      const isFile = Effect.fn('FileSystem.isFile')(function* (target: string) {
-        const info = yield* fs.stat(target).pipe(Effect.catch(() => Effect.void))
-        return info?.type === 'File'
-      })
+      const checkType = (target: string, type: 'File' | 'Directory') =>
+        fs.stat(target).pipe(
+          Effect.map((info) => info.type === type),
+          Effect.catchIf(
+            (error) => error.reason._tag === 'NotFound',
+            () => Effect.succeed(false),
+          ),
+          Effect.mapError((cause) =>
+            filesystemErrors.FILESYSTEM_FAILED({method: 'stat', ...causeFrom(cause, {target})}),
+          ),
+        )
+      const isDir = Effect.fn('FileSystem.isDir')((target: string) => checkType(target, 'Directory'))
+      const isFile = Effect.fn('FileSystem.isFile')((target: string) => checkType(target, 'File'))
 
       const resolve = Effect.fnUntraced(function* (input: string) {
         const resolved = path.resolve(windows ? windowsPath(input) : input)

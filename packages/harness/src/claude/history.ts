@@ -1,3 +1,5 @@
+import {Effect} from 'effect'
+import {defineHistory} from '../_shared/history.js'
 import {join} from 'node:path'
 import {z} from 'zod'
 import type {ChatPart, ChatMessage} from '@conciv/types/chat-message-types'
@@ -7,8 +9,6 @@ import type {
   HarnessListPage,
   HarnessListScope,
   HarnessSessionMeta,
-  HarnessSessionPage,
-  TranscriptPage,
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
 import type {SDKSessionInfo} from '@anthropic-ai/claude-agent-sdk'
@@ -17,10 +17,11 @@ import {containedPath} from '../_shared/contained-path.js'
 import {realpathOrSelf} from '../cwd.js'
 import {pageAfter} from '../page.js'
 import {whenMissing} from '../_shared/when-missing.js'
-import {foldJsonlFile} from '../_shared/fold-jsonl-file.js'
+import {foldJsonlFileEffect} from '../_shared/fold-jsonl-file.js'
 import {tailLines} from '../_shared/tail-lines.js'
 import {CONCIV_MCP_SERVER} from '../init/claude/names.js'
-import {loadClaudeAgentSdk} from './sdk.js'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
+import {sdk} from './sdk.js'
 
 const TextBlock = z.object({type: z.literal('text'), text: z.string()})
 const ThinkingBlock = z.object({type: z.literal('thinking'), thinking: z.string()})
@@ -381,14 +382,17 @@ export function parseSessionMeta(id: string, cwd: string, jsonl: string, mtime: 
   return metaFromFold(id, cwd, foldTranscript(jsonl), mtime, jsonl)
 }
 
-async function listSessions(scope: HarnessListScope, page: HarnessListPage): Promise<HarnessSessionPage> {
+const listSessions = Effect.fn('core.history.listSessions')(function* (scope: HarnessListScope, page: HarnessListPage) {
   const projectCwd = 'cwd' in scope ? scope.cwd : null
-  const {listSessions: listSdkSessions} = await loadClaudeAgentSdk()
-  const listed = await listSdkSessions(projectCwd === null ? {} : {dir: projectCwd, includeWorktrees: false})
+  const {listSessions: listSdkSessions} = yield* sdk
+  const listed = yield* Effect.tryPromise({
+    try: () => listSdkSessions(projectCwd === null ? {} : {dir: projectCwd, includeWorktrees: false}),
+    catch: (cause) => catalogError(cause) ?? engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause)),
+  })
   const metas = listed.flatMap((info) => metaOfInfo(info, projectCwd))
   const paged = pageAfter(metas, page, (meta) => ({updatedAt: meta.updatedAt, id: meta.id}))
   return {sessions: paged.items, next: paged.next}
-}
+})
 
 function metaOfInfo(info: SDKSessionInfo, projectCwd: string | null): HarnessSessionMeta[] {
   const id = HarnessSessionId.safeParse(info.sessionId)
@@ -406,33 +410,45 @@ function metaOfInfo(info: SDKSessionInfo, projectCwd: string | null): HarnessSes
   ]
 }
 
-export async function sessionMeta(
+export const sessionMeta = Effect.fn('core.history.sessionMeta')(function* (
   configDir: string,
   cwd: string,
   sessionId: string,
-): Promise<HarnessSessionMeta | null> {
-  if (!(await withinProject(configDir, cwd, sessionId))) return null
-  const {getSessionInfo} = await loadClaudeAgentSdk()
-  const info = await getSessionInfo(sessionId, {dir: cwd})
+) {
+  if (!(yield* withinProject(configDir, cwd, sessionId))) return null
+  const {getSessionInfo} = yield* sdk
+  const info = yield* Effect.tryPromise({
+    try: () => getSessionInfo(sessionId, {dir: cwd}),
+    catch: (cause) =>
+      catalogError(cause) ??
+      engineErrors.TRANSCRIPT_READ_FAILED({step: 'read Claude session metadata', ...causeFrom(cause)}),
+  })
   return info === undefined ? null : (metaOfInfo(info, cwd).at(0) ?? null)
-}
+})
 
-export async function withinProject(configDir: string, cwd: string, sessionId: string): Promise<boolean> {
-  return (await containedPath(transcriptRoot(configDir, cwd), transcriptPath(configDir, cwd, sessionId))) !== null
-}
+export const withinProject = Effect.fn('core.history.withinProject')(function* (
+  configDir: string,
+  cwd: string,
+  sessionId: string,
+) {
+  return (yield* containedPath(transcriptRoot(configDir, cwd), transcriptPath(configDir, cwd, sessionId))) !== null
+})
 
-async function transcriptMessages(
+const transcriptMessages = Effect.fn('core.history.transcriptMessages')(function* (
   configDir: string,
   cwd: string,
   sessionId: string,
   options: {signal?: AbortSignal} = {},
-): Promise<ChatMessage[]> {
-  if (!(await withinProject(configDir, cwd, sessionId))) return []
-  const folded = await foldJsonlFile(transcriptPath(configDir, cwd, sessionId), emptyFold(), foldLine, options).catch(
-    whenMissing(null),
-  )
+) {
+  if (!(yield* withinProject(configDir, cwd, sessionId))) return []
+  const folded = yield* foldJsonlFileEffect(
+    transcriptPath(configDir, cwd, sessionId),
+    emptyFold(),
+    foldLine,
+    options,
+  ).pipe(Effect.catch(whenMissing(null)))
   return folded === null ? [] : folded.messages
-}
+})
 
 type TurnLine = {line: string; offset: number; human: boolean; results: boolean; assistant: boolean}
 
@@ -460,14 +476,14 @@ function turnScanner(): (line: string, offset: number) => {line: TurnLine; bound
 
 const ByteCursorSchema = z.string().regex(/^\d+$/).transform(Number)
 
-async function transcriptTail(
+const transcriptTail = Effect.fn('core.history.transcriptTail')(function* (
   configDir: string,
   cwd: string,
   sessionId: string,
   options: TranscriptTailOptions,
-): Promise<TranscriptPage> {
+) {
   const end = options.before === null ? null : ByteCursorSchema.safeParse(options.before)
-  if (end?.success === false || !(await withinProject(configDir, cwd, sessionId))) return {messages: [], earlier: null}
+  if (end?.success === false || !(yield* withinProject(configDir, cwd, sessionId))) return {messages: [], earlier: null}
   const page = tailLines({
     path: transcriptPath(configDir, cwd, sessionId),
     end: end?.data ?? null,
@@ -477,18 +493,18 @@ async function transcriptTail(
     fold: (lines) => lines.reduce((state, turn) => foldLine(state, turn.line, turn.offset), emptyFold()).messages,
     cursor: (turn) => String(turn.offset),
   })
-  return page.catch(whenMissing({messages: [], earlier: null}))
-}
+  return yield* page.pipe(Effect.catch(whenMissing({messages: [], earlier: null})))
+})
 
 export function claudeHistory(configDir: string): HarnessHistory {
-  return {
+  return defineHistory({
     messages: (cwd, sessionId, options) => transcriptMessages(configDir, cwd, sessionId, options),
     tail: (cwd, sessionId, options) => transcriptTail(configDir, cwd, sessionId, options),
-    transcriptPath: async (cwd, sessionId) => transcriptPath(configDir, cwd, sessionId),
-    transcriptRoot: async (cwd) => transcriptRoot(configDir, cwd),
+    transcriptPath: (cwd, sessionId) => Effect.succeed(transcriptPath(configDir, cwd, sessionId)),
+    transcriptRoot: (cwd) => Effect.succeed(transcriptRoot(configDir, cwd)),
     withinProject: (cwd, sessionId) => withinProject(configDir, cwd, sessionId),
     contextTokens: contextTokensFromLine,
     list: listSessions,
     meta: (cwd, sessionId) => sessionMeta(configDir, cwd, sessionId),
-  }
+  })
 }

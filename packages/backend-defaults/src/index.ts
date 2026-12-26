@@ -1,6 +1,8 @@
+import {Result} from 'effect'
+import type {EvlogError} from 'evlog'
 import type {Caller} from '@conciv/protocol/schema/tool'
 import {and, eq, isNotNull} from 'drizzle-orm'
-import {Effect} from 'effect'
+import {Effect, type Scope, Fiber} from 'effect'
 import {
   ChatEventType,
   codeModeActivity,
@@ -10,15 +12,7 @@ import {
   type CodeModeProgram,
 } from '@conciv/types/chat-event-types'
 import {type ChatMessage, type ModelMessage} from '@conciv/types/chat-message-types'
-import {
-  createChatServer,
-  drizzleChatStores,
-  inSpan,
-  type Tracer,
-  type ChatJoin,
-  type ChatSend,
-  type CodeDriver,
-} from './ai.js'
+import {createChatServer, drizzleChatStores, type Tracer, type ChatJoin, type ChatSend, type CodeDriver} from './ai.js'
 import {cappedValue, type ChatHistoryWindow, type ChatHydration} from '@conciv/protocol'
 import {chatRuns} from './db/run-schema.js'
 import {markers} from './db/schema.js'
@@ -30,13 +24,13 @@ import {createUiChannel} from './approvals.js'
 import {MarkerId} from './marker-id.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {RunId} from './run-id.js'
-import {chatToolSet, type CodeCapability, type UnavailableTool} from './code-mode.js'
-import type {ChatTool} from '@conciv/types/chat-tool-types'
+import {chatToolSet, directValue, type CodeCapability, type UnavailableTool} from './code-mode.js'
+import type {ToolRequest} from '@conciv/types/tool-call-types'
 import type * as CodeModeCatalog from './core/codemode/catalog.js'
 import {clearThread, runningThreadIds} from './stores.js'
 import {createTranscriptImporter, messageHarnesses, normalizedMessages, toolNameNormalizer} from './transcript.js'
 import {deletedSessionError, firstUserTitle, sessionDeleted, turnHooks, type TurnDeps} from './turn.js'
-import {aiErrors} from '@conciv/errors'
+import {aiErrors, engineErrors, causeFrom} from '@conciv/errors'
 import type {CodeModeJob, CodeModeWait, ProgramSink} from './code-mode-job.js'
 import {withLostPrograms} from './codemode/program.js'
 import {deadRows, withRows} from './engine/runtime/permission-rows.js'
@@ -58,6 +52,8 @@ const FIRST_OUTPUT_TIMEOUT_MS = 30_000
 const FIRST_START_TIMEOUT_MS = 30_000
 
 type ChatPlaneDeps = TurnDeps & {
+  scope: Scope.Scope
+  logSettings: import('@internal/log/server').LogSettings.Interface
   store: RowStore
   firstOutputTimeoutMs?: number
   firstStartTimeoutMs?: number
@@ -65,27 +61,27 @@ type ChatPlaneDeps = TurnDeps & {
   uiAnswerWaitMs?: number
   groupExitTimeoutMs?: number
   driver: CodeDriver | null
-  openPermissions: (sessionId: SessionId) => Promise<ReadonlySet<string>>
+  openPermissions: (sessionId: SessionId) => Effect.Effect<ReadonlySet<string>>
   tracer: Tracer | undefined
-  inbox: {promote: (sessionId: SessionId) => Promise<number | undefined>}
+  inbox: {promote: (sessionId: SessionId) => Effect.Effect<number | undefined, EvlogError>}
   ids: Maker
   codeModeJob: CodeModeJob
   codeModeWait: CodeModeWait
-  livePrograms: () => Promise<ReadonlySet<string>>
+  livePrograms: () => Effect.Effect<ReadonlySet<string>>
 }
 
 export type CodeTool = {
   name: string
   description: string
   inputSchema: CodeCapability['inputSchema']
-  run: (input: unknown, parentToolCallId: string, signal?: AbortSignal) => Promise<unknown>
+  run: (input: unknown, parentToolCallId: string, signal?: AbortSignal) => Effect.Effect<unknown, EvlogError>
 }
 
 export type CodeSandbox = {
   capabilities: {name: string; description: string}[]
   inventory: CodeModeCatalog.Inventory
-  run: (code: string, report: ProgramSink, signal?: AbortSignal) => Promise<unknown>
-  discover: {description: string; run: (toolNames: string[]) => Promise<unknown>} | null
+  run: (code: string, report: ProgramSink, signal?: AbortSignal) => Effect.Effect<unknown, EvlogError>
+  discover: {description: string; run: (toolNames: string[]) => Effect.Effect<unknown, EvlogError>} | null
   declaredCodes: ReadonlySet<string>
 }
 
@@ -98,60 +94,66 @@ export type CodeRunner = {
 export type ChatPlane = {
   send: (request: ChatSend, signal?: AbortSignal) => AsyncGenerator<ChatEvent>
   join: (request: ChatJoin, signal?: AbortSignal) => AsyncGenerator<ChatEvent>
-  hydrate: (sessionId: SessionId, window?: ChatHistoryWindow) => Promise<ChatHydration>
-  history: (sessionId: SessionId) => Promise<ChatMessage[]>
-  stop: (sessionId: SessionId, runIds?: readonly string[]) => Promise<{ok: true; stopped: boolean}>
-  compact: (sessionId: SessionId) => Promise<void>
-  clear: (sessionId: SessionId) => Promise<void>
-  endRuns: (sessionId: SessionId) => Promise<void>
-  endAllRuns: () => Promise<void>
-  live: (sessionId: SessionId) => Promise<boolean>
-  record: (sessionId: SessionId, chunks: readonly ChatEvent[]) => Promise<void>
-  saveProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
-  storeProgram: (sessionId: SessionId, program: CodeModeProgram) => Promise<void>
-  storeActivity: (sessionId: SessionId, chunk: ChatEvent) => Promise<void>
-  cancelDeadAsks: (sessionId: SessionId) => Promise<void>
+  hydrate: (sessionId: SessionId, window?: ChatHistoryWindow) => Effect.Effect<ChatHydration, EvlogError>
+  history: (sessionId: SessionId) => Effect.Effect<ChatMessage[], EvlogError>
+  stop: (sessionId: SessionId, runIds?: readonly string[]) => Effect.Effect<{ok: true; stopped: boolean}, EvlogError>
+  compact: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
+  clear: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
+  endRuns: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
+  endAllRuns: () => Effect.Effect<void, EvlogError>
+  live: (sessionId: SessionId) => Effect.Effect<boolean, EvlogError>
+  record: (sessionId: SessionId, chunks: readonly ChatEvent[]) => Effect.Effect<void, EvlogError>
+  saveProgram: (sessionId: SessionId, program: CodeModeProgram) => Effect.Effect<void, EvlogError>
+  storeProgram: (sessionId: SessionId, program: CodeModeProgram) => Effect.Effect<void, EvlogError>
+  storeActivity: (sessionId: SessionId, chunk: ChatEvent) => Effect.Effect<void, EvlogError>
+  cancelDeadAsks: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
   driving: (sessionId: SessionId) => boolean
-  settled: (sessionId: SessionId) => Promise<void>
-  recordRunError: (sessionId: SessionId, runId: string, message: string) => Promise<void>
-  running: () => Promise<ReadonlySet<string>>
+  settled: (sessionId: SessionId) => Effect.Effect<void>
+  recordRunError: (sessionId: SessionId, runId: string, message: string) => Effect.Effect<void, EvlogError>
+  running: () => Effect.Effect<ReadonlySet<string>, EvlogError>
   answerUi: (sessionId: SessionId, toolCallId: string, value: unknown) => boolean
-  askUi: (sessionId: SessionId) => Promise<UiAnswer>
-  codeRunner: (sessionId: SessionId, publish: (chunk: ChatEvent) => void, caller: Caller) => Promise<CodeRunner | null>
-  wake: (sessionId: SessionId) => Promise<void>
-  catchUp: (sessionId: SessionId) => Promise<ChatEvent[]>
+  askUi: (sessionId: SessionId) => Effect.Effect<UiAnswer>
+  codeRunner: (
+    sessionId: SessionId,
+    publish: (chunk: ChatEvent) => void,
+    caller: Caller,
+  ) => Effect.Effect<CodeRunner | null, EvlogError>
+  wake: (sessionId: SessionId) => Effect.Effect<void>
+  catchUp: (sessionId: SessionId) => Effect.Effect<ChatEvent[]>
 }
 
-export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
+export const createChatPlane = Effect.fn('Engine.createChatPlane')(function* (
+  deps: ChatPlaneDeps,
+): Effect.fn.Return<ChatPlane, EvlogError> {
   const stores = drizzleChatStores(deps.store, {
-    readHarness: async (threadId) => (await deps.harnessFor(SessionId.parse(threadId))).id,
-    saved: async (threadId, messages, at) => {
-      if (!isSessionId(threadId)) return
-      try {
-        await deps.sessions.recordActivity(threadId, firstUserTitle(messages), at)
-      } catch (error) {
-        await deps.runtime.runUnit(
-          'session.activity',
-          Log.error('[conciv] recording the activity of a session failed', {sessionId: threadId, cause: error}),
-        )
-      }
-    },
+    runtime: deps.runtime,
+    readHarness: (threadId) => Effect.map(deps.harnessFor(SessionId.parse(threadId)), (harness) => harness.id),
+    saved: (threadId, messages, at) =>
+      !isSessionId(threadId)
+        ? Effect.void
+        : deps.sessions
+            .recordActivity(threadId, firstUserTitle(messages), at)
+            .pipe(
+              Effect.catch((cause) =>
+                Log.error('[conciv] recording the activity of a session failed', {sessionId: threadId, cause}),
+              ),
+            ),
   })
   const ui = createUiChannel({callWaitMs: deps.uiCallWaitMs, answerWaitMs: deps.uiAnswerWaitMs, runtime: deps.runtime})
   const transcripts = createTranscriptImporter({
     harnessFor: deps.harnessFor,
     stores,
     toolNames: deps.toolNames,
-    runtime: deps.runtime,
-    tracer: deps.tracer,
-    native: async (sessionId) => {
-      const row = await deps.sessions.row(sessionId)
+    native: Effect.fn('Transcript.native')(function* (sessionId: SessionId) {
+      const row = yield* deps.sessions.row(sessionId)
       return row === null || row.nativeId === null
         ? null
         : {nativeId: row.nativeId, cwd: row.cwd, harnessKind: row.harnessKind}
-    },
+    }),
   })
-  const server = await createChatServer({
+  const server = yield* createChatServer({
+    scope: deps.scope,
+    logSettings: deps.logSettings,
     stores,
     sandbox: {dir: deps.cwd, groupExitTimeoutMs: deps.groupExitTimeoutMs},
     hooks: turnHooks(deps, {ui, transcripts, codeMode: deps.driver !== null}),
@@ -160,49 +162,50 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     firstOutputTimeoutMs: deps.firstOutputTimeoutMs ?? FIRST_OUTPUT_TIMEOUT_MS,
     runtime: deps.runtime,
     driver: deps.driver,
-    askPermission: (threadId, ask, signal) => deps.askPermission(SessionId.parse(threadId), ask, signal),
+    askPermission: (threadId, ask) => deps.askPermission(SessionId.parse(threadId), ask),
     tracer: deps.tracer,
     ids: deps.ids,
     codeModeJob: deps.codeModeJob,
     codeModeWait: deps.codeModeWait,
   })
 
-  const cancelDead = async (
+  const cancelDead = Effect.fn('ChatPlane.cancelDead')(function* (
     sessionId: SessionId,
     open: ReadonlySet<string>,
     messages: readonly ChatMessage[],
-  ): Promise<ChatEvent[]> => {
+  ) {
     const dead = deadRows(open, messages)
     for (const chunk of dead) {
       deps.sessions.publish(sessionId, chunk)
-      await server.storeActivity(sessionId, chunk)
+      yield* server.storeActivity(sessionId, chunk)
     }
     return dead
-  }
-
-  const hydrate = (sessionId: SessionId, window?: ChatHistoryWindow): Promise<ChatHydration> =>
-    inSpan(deps.tracer, 'ChatPlane.hydrate', {'conciv.session.id': sessionId}, () => hydrateSession(sessionId, window))
-
-  const hydrateSession = async (sessionId: SessionId, window?: ChatHistoryWindow): Promise<ChatHydration> => {
-    if ((await stores.runs.findActiveRun(sessionId)) === null) {
-      await server.settled(sessionId)
-      if (window?.before === undefined && !(await sessionDeleted(deps.sessions, sessionId)))
-        await transcripts.sync(sessionId)
+  })
+  const hydrate = Effect.fn('ChatPlane.hydrate')(function* (
+    sessionId: SessionId,
+    window?: ChatHistoryWindow,
+  ): Effect.fn.Return<ChatHydration, EvlogError> {
+    yield* Effect.annotateCurrentSpan({'conciv.session.id': sessionId})
+    if ((yield* stores.runs.activeRun(sessionId)) === null) {
+      yield* server.settled(sessionId)
+      if (window?.before === undefined && !(yield* sessionDeleted(deps.sessions, sessionId)))
+        yield* transcripts.sync(sessionId)
     }
-    const open = await deps.openPermissions(sessionId)
-    const thread = await server.hydrate(sessionId, window)
+    const open = yield* deps.openPermissions(sessionId)
+    const thread = yield* server.hydrate(sessionId, window)
     const shown = withLostPrograms(
-      normalizedMessages(thread.messages, toolNameNormalizer(await deps.toolNames(sessionId))),
-      await deps.livePrograms(),
+      normalizedMessages(thread.messages, toolNameNormalizer(yield* deps.toolNames(sessionId))),
+      yield* deps.livePrograms(),
       Date.now(),
     )
-    const messages = withRows(shown, await cancelDead(sessionId, open, shown))
-    const runs = await deps.store.run(
-      deps.store.db
-        .select({runId: chatRuns.runId, harnessId: chatRuns.harnessId})
-        .from(chatRuns)
-        .where(eq(chatRuns.threadId, sessionId)),
-    )
+    const messages = withRows(shown, yield* cancelDead(sessionId, open, shown))
+    const runs = yield* deps.store.db
+      .select({runId: chatRuns.runId, harnessId: chatRuns.harnessId})
+      .from(chatRuns)
+      .where(eq(chatRuns.threadId, sessionId))
+      .pipe(
+        Effect.mapError((cause) => engineErrors.CHAT_HISTORY_FAILED({step: 'load chat history', ...causeFrom(cause)})),
+      )
     return {
       messages,
       messageHarness: messageHarnesses(messages, Object.fromEntries(runs.map((run) => [run.runId, run.harnessId]))),
@@ -211,17 +214,18 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       interrupts: null,
       page: thread.page,
     }
-  }
-
-  const deliveredMessages = async (sessionId: SessionId, promoted: number | undefined): Promise<ModelMessage[]> =>
-    promoted === undefined || promoted === 0 ? [] : (await stores.messages.loadThread(sessionId)).slice(-promoted)
+  })
+  const deliveredMessages = Effect.fn('ChatPlane.deliveredMessages')(function* (id: SessionId) {
+    const promoted = yield* deps.inbox.promote(id)
+    return promoted === undefined || promoted === 0 ? [] : (yield* stores.messages.wholeThread(id)).slice(-promoted)
+  })
 
   async function* send(request: ChatSend, signal?: AbortSignal): AsyncGenerator<ChatEvent> {
-    if (!isSessionId(request.threadId) || (await stores.runs.known(request.runId))) {
+    if (!isSessionId(request.threadId) || (await deps.runtime.runInCurrentUnit(stores.runs.known(request.runId)))) {
       yield* server.send(request, signal)
       return
     }
-    const delivered = await deliveredMessages(request.threadId, await deps.inbox.promote(request.threadId))
+    const delivered = await deps.runtime.runInCurrentUnit(deliveredMessages(request.threadId))
     yield* server.send(
       {
         ...request,
@@ -232,61 +236,55 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     )
   }
 
-  const deliverInbox = async (sessionId: SessionId): Promise<{driven: Promise<unknown>} | null> => {
-    if (server.driving(sessionId) || (await stores.runs.findActiveRun(sessionId)) !== null) return null
-    const delivered = await deliveredMessages(sessionId, await deps.inbox.promote(sessionId))
+  const deliverInbox = Effect.fn('ChatPlane.deliverInbox')(function* (sessionId: SessionId) {
+    if (server.driving(sessionId) || (yield* stores.runs.activeRun(sessionId)) !== null) return null
+    const delivered = yield* deliveredMessages(sessionId)
     if (delivered.length === 0) return null
     const runId = RunId.create(deps.ids)
-    const driven = server
+    return yield* server
       .drive({threadId: sessionId, runId, kind: 'chat', delivered: deliveredIds(delivered), browserTabId: null}, [])
-      .catch((error: unknown) =>
-        deps.runtime.forkUnit(
-          'chat.wake',
-          Log.error('[chat] the run that delivers the session inbox failed', {sessionId, runId, cause: error}),
+      .pipe(
+        Effect.catch((cause) =>
+          Log.error('[chat] the run that delivers the session inbox failed', {sessionId, runId, cause}),
         ),
+        Effect.forkIn(deps.scope, {startImmediately: true}),
       )
-    return {driven}
-  }
+  })
   const waking = new Map<SessionId, {again: boolean}>()
   const ended = new AbortController()
-  const wakeFailed =
-    (sessionId: SessionId) =>
-    (error: unknown): void => {
-      deps.runtime.forkUnit(
-        'chat.wake',
-        Log.error('[chat] waking a session for its inbox failed', {sessionId, cause: error}),
-      )
-    }
-  const wakeAgain = (sessionId: SessionId, waked: {again: boolean}): Promise<void> => {
-    waking.delete(sessionId)
-    return waked.again ? wake(sessionId) : Promise.resolve()
-  }
-  const wake = async (sessionId: SessionId): Promise<void> => {
+  const wake = Effect.fn('ChatPlane.wake')(function* (sessionId: SessionId): Effect.fn.Return<void> {
     if (ended.signal.aborted) return
     const inFlight = waking.get(sessionId)
-    if (inFlight !== undefined) {
+    if (inFlight) {
       inFlight.again = true
       return
     }
-    const waked = {again: false}
-    waking.set(sessionId, waked)
-    const delivering = await deliverInbox(sessionId).catch(async (error: unknown) => {
-      await wakeAgain(sessionId, waked).catch(wakeFailed(sessionId))
-      throw error
+    const pending = {again: false}
+    waking.set(sessionId, pending)
+    const finish = Effect.suspend(() => {
+      waking.delete(sessionId)
+      return pending.again ? wake(sessionId) : Effect.void
     })
-    if (delivering === null) return wakeAgain(sessionId, waked)
-    void delivering.driven.then(() => wakeAgain(sessionId, waked)).catch(wakeFailed(sessionId))
-  }
+    const delivery = yield* Effect.result(deliverInbox(sessionId))
+    if (delivery._tag === 'Failure') {
+      yield* Log.warn('[chat] waking a session for its inbox failed', {sessionId, cause: delivery.failure})
+      return yield* finish
+    }
+    const driven = delivery.success
+    if (driven === null) return yield* finish
+    yield* Fiber.await(driven).pipe(Effect.ensuring(finish), Effect.forkIn(deps.scope))
+  }, Effect.uninterruptible)
 
-  const endRuns = (sessionId: SessionId): Promise<void> => server.endRuns(sessionId)
+  const endRuns = (sessionId: SessionId) => server.endRuns(sessionId)
 
-  const compactSession = async (sessionId: SessionId): Promise<void> => {
-    if (await sessionDeleted(deps.sessions, sessionId)) throw deletedSessionError(sessionId)
-    await server.stop(sessionId)
-    const {messages} = await hydrate(sessionId)
+  const compactSession = Effect.fn('ChatPlane.compact')(function* (sessionId: SessionId) {
+    yield* Effect.annotateCurrentSpan({'conciv.session.id': sessionId})
+    if (yield* sessionDeleted(deps.sessions, sessionId)) return yield* Effect.fail(deletedSessionError(sessionId))
+    yield* server.stop(sessionId)
+    const {messages} = yield* hydrate(sessionId)
     const afterMessageId = messages.at(-1)?.id ?? null
-    const marked = await deps.store.run(
-      deps.store.db.transaction((tx) =>
+    const marked = yield* deps.store.db
+      .transaction((tx) =>
         Effect.gen(function* () {
           const tombstone = yield* tx
             .select({id: sessions.id})
@@ -296,19 +294,20 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
           yield* tx.insert(markers).values({id: MarkerId.create(deps.ids), sessionId, afterMessageId, kind: 'compact'})
           return true
         }),
-      ),
-    )
-    if (!marked) throw deletedSessionError(sessionId)
-    await server.drive({threadId: sessionId, runId: RunId.create(deps.ids), kind: 'compact', browserTabId: null}, [])
-  }
+      )
+      .pipe(Effect.mapError((cause) => engineErrors.COMPACTION_FAILED(causeFrom(cause))))
+    if (!marked) return yield* Effect.fail(deletedSessionError(sessionId))
+    yield* server.drive({threadId: sessionId, runId: RunId.create(deps.ids), kind: 'compact', browserTabId: null}, [])
+  }, Effect.uninterruptible)
 
-  const buildCodeRunner = async (
+  const buildCodeRunner = Effect.fn('ChatPlane.codeRunner')(function* (
     sessionId: SessionId,
     publish: (chunk: ChatEvent) => void,
     caller: Caller,
-  ): Promise<CodeRunner | null> => {
-    const model = (await deps.sessions.row(sessionId))?.model ?? null
-    const capabilities = await deps.capabilities(sessionId)
+  ): Effect.fn.Return<CodeRunner | null, EvlogError> {
+    yield* Effect.annotateCurrentSpan({'conciv.session.id': sessionId})
+    const model = (yield* deps.sessions.row(sessionId))?.model ?? null
+    const capabilities = yield* deps.capabilities(sessionId)
     const toolSet = chatToolSet(
       capabilities,
       {sessionId, agentId: sessionId, model, ...caller},
@@ -319,7 +318,7 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
     if (runner === null && toolSet.direct.length === 0 && toolSet.unavailable.length === 0) return null
     const emit = (name: string, value: Record<string, unknown>) =>
       publish({type: ChatEventType.CUSTOM, name, value, timestamp: Date.now()})
-    const direct = codeTools(toolSet.direct, toolSet.directed, emit)
+    const direct = codeTools(toolSet.directed, {sessionId, agentId: sessionId, model, ...caller})
     const inventory = toolSet.inventory
     if (runner === null || inventory === undefined) return {code: null, direct, unavailable: toolSet.unavailable}
     return {
@@ -340,92 +339,74 @@ export async function createChatPlane(deps: ChatPlaneDeps): Promise<ChatPlane> {
       direct,
       unavailable: toolSet.unavailable,
     }
-  }
+  })
 
   return {
     send,
     join: (request, signal) => server.join(request, signal),
     hydrate,
-    history: async (sessionId) => (await hydrate(sessionId)).messages,
-    stop: async (sessionId, runIds) => {
-      const stopped = await server.stop(sessionId, runIds)
-      return {ok: true, stopped}
-    },
-    compact: (sessionId) =>
-      inSpan(deps.tracer, 'ChatPlane.compact', {'conciv.session.id': sessionId}, () => compactSession(sessionId)),
-    clear: async (sessionId) => {
-      await endRuns(sessionId)
-      await clearThread(deps.store, sessionId)
-    },
+    history: (sessionId) => hydrate(sessionId).pipe(Effect.map((thread) => thread.messages)),
+    stop: (sessionId, runIds) =>
+      server.stop(sessionId, runIds).pipe(Effect.map((stopped): {ok: true; stopped: boolean} => ({ok: true, stopped}))),
+    compact: compactSession,
+    clear: (sessionId) => endRuns(sessionId).pipe(Effect.andThen(clearThread(deps.store, sessionId))),
     endRuns,
-    endAllRuns: () => {
+    endAllRuns: Effect.fn('ChatPlane.endAllRuns')(function* () {
       ended.abort()
-      return server.endAllRuns()
-    },
-    live: async (sessionId) => (await stores.runs.findActiveRun(sessionId)) !== null,
+      yield* server.endAllRuns()
+    }),
+    live: (sessionId) => Effect.map(stores.runs.activeRun(sessionId), (run) => run !== null),
     record: (sessionId, chunks) => server.record(sessionId, chunks),
     saveProgram: (sessionId, program) =>
       server.saveActivity(sessionId, codeModeActivity.snapshot(codeModeRowId(program.job), program)),
     storeProgram: (sessionId, program) =>
       server.storeActivity(sessionId, codeModeActivity.snapshot(codeModeRowId(program.job), program)),
     storeActivity: (sessionId, chunk) => server.storeActivity(sessionId, chunk),
-    cancelDeadAsks: async (sessionId) => {
-      const open = await deps.openPermissions(sessionId)
-      await cancelDead(sessionId, open, (await server.hydrate(sessionId)).messages)
-    },
+    cancelDeadAsks: Effect.fn('ChatPlane.cancelDeadAsks')(function* (sessionId: SessionId) {
+      const open = yield* deps.openPermissions(sessionId)
+      yield* cancelDead(sessionId, open, (yield* server.hydrate(sessionId)).messages)
+    }),
     driving: (sessionId) => server.driving(sessionId),
     settled: (sessionId) => server.settled(sessionId),
-    recordRunError: async (sessionId, runId, message) => {
-      const run = (await stores.runs.listByThread(sessionId)).find((stored) => stored.runId === runId)
-      if (run === undefined) throw aiErrors.RUN_NOT_IN_SESSION({runId, sessionId})
-      await stores.runs.update(runId, {error: {message}})
-    },
+    recordRunError: Effect.fn('ChatPlane.recordRunError')(function* (
+      sessionId: SessionId,
+      runId: string,
+      message: string,
+    ) {
+      const run = yield* stores.runs.readRun(runId)
+      if (run?.threadId !== sessionId) return yield* Effect.fail(aiErrors.RUN_NOT_IN_SESSION({runId, sessionId}))
+      yield* stores.runs.updateRun(runId, {error: {message}})
+    }),
     running: () => runningThreadIds(deps.store),
     answerUi: (sessionId, toolCallId, value) => ui.answer(sessionId, toolCallId, value),
-    askUi: (sessionId) => ui.ask(sessionId),
-    catchUp: async (sessionId) => {
-      const active = await stores.runs.findActiveRun(sessionId).catch((error: unknown) => {
-        deps.runtime.logInUnit(
-          'session.subscribe',
-          Log.error('[chat] reading the active run for a new subscriber failed', {cause: error}),
-        )
-        return null
-      })
-      return active === null ? [] : [sessionRunEvent.create({runId: active.runId})]
-    },
-    wake: (sessionId) => wake(sessionId).catch(wakeFailed(sessionId)),
-    codeRunner: (sessionId, publish, caller) =>
-      inSpan(deps.tracer, 'ChatPlane.codeRunner', {'conciv.session.id': sessionId}, () =>
-        buildCodeRunner(sessionId, publish, caller),
-      ),
+    askUi: (sessionId) => ui.wait(sessionId),
+    catchUp: Effect.fn('ChatPlane.catchUp')(function* (sessionId: SessionId) {
+      const active = yield* Effect.result(stores.runs.activeRun(sessionId))
+      if (Result.isFailure(active)) {
+        yield* Log.error('[chat] reading the active run for a new subscriber failed', {cause: active.failure})
+        return []
+      }
+      return active.success === null ? [] : [sessionRunEvent.create({runId: active.success.runId})]
+    }),
+    wake,
+    codeRunner: buildCodeRunner,
   }
-}
+})
 
 function deliveredIds(messages: readonly ModelMessage[]): string[] {
   return messages.flatMap((message) => (message.id === undefined ? [] : [message.id]))
 }
 
-type Emitter = (name: string, value: Record<string, unknown>) => void
-
-function codeTools(tools: readonly ChatTool[], capabilities: readonly CodeCapability[], emitter: Emitter): CodeTool[] {
-  return tools.flatMap((tool): CodeTool[] => {
-    const execute = tool.execute
-    const capability = capabilities.find((entry) => entry.name === tool.name)
-    if (!execute || capability === undefined) return []
-    return [
-      {
-        name: tool.name,
-        description: tool.description,
-        inputSchema: capability.inputSchema,
-        run: async (input, parentToolCallId, signal) =>
-          execute(input, {
-            toolCallId: parentToolCallId,
-            emitCustomEvent: emitter,
-            abortSignal: signal,
-          }),
-      },
-    ]
-  })
+function codeTools(capabilities: readonly CodeCapability[], request: ToolRequest): CodeTool[] {
+  return capabilities.map((capability) => ({
+    name: capability.name,
+    description: capability.description,
+    inputSchema: capability.inputSchema,
+    run: (input, toolCallId, signal) =>
+      capability
+        .execute(input, {...request, toolCallId, signal})
+        .pipe(Effect.map(({value, files, text}) => cappedValue(directValue(value, files, text)))),
+  }))
 }
 export * as ConfigAgentPlugin from './core/config/plugin/agent.js'
 export * as SkillInstructions from './core/skill/instructions.js'

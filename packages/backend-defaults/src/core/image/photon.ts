@@ -1,6 +1,6 @@
 import {Effect, Exit, Semaphore} from 'effect'
 import type {EvlogError} from 'evlog'
-import type {Worker} from 'node:worker_threads'
+import {Worker} from 'node:worker_threads'
 import type {Content as ImageContent, Limits} from '@conciv/backend-app-api/core/image'
 import {causeFrom, imageErrors} from '@conciv/errors'
 import * as PhotonNormalize from './photon-normalize.js'
@@ -11,47 +11,69 @@ const WORKER_IDLE_MILLIS = 10_000
 
 const isWorkerUnavailable = (error: EvlogError) => error.code === imageErrors.WORKER_UNAVAILABLE.code
 
-export const spawnWorker = (url?: URL) =>
-  Effect.tryPromise({
-    try: async (signal) => {
-      const {Worker} = await import('node:worker_threads')
-      const worker = new Worker(url ?? new URL('./photon-worker.js', import.meta.url))
-      const abort = () => void worker.terminate()
-      if (signal.aborted) abort()
-      signal.addEventListener('abort', abort, {once: true})
-      try {
-        await new Promise<void>((resolve, reject) => {
-          worker.once('message', () => resolve())
-          worker.once('error', reject)
-          worker.once('exit', (code) => reject(imageErrors.WORKER_EXITED({code})))
-        })
-      } catch (cause) {
-        void worker.terminate()
-        throw cause
-      }
-      return worker
-    },
-    catch: (cause) => imageErrors.WORKER_UNAVAILABLE(causeFrom(cause)),
-  })
+function unavailable(cause: unknown) {
+  return imageErrors.WORKER_UNAVAILABLE(causeFrom(cause))
+}
+
+function terminate(worker: Worker) {
+  return Effect.tryPromise({try: () => worker.terminate(), catch: unavailable}).pipe(
+    Effect.catch((cause) => Log.error('Stopping the image worker failed', {cause})),
+    Effect.asVoid,
+  )
+}
+
+export const spawnWorker = Effect.fn('Image.Photon.spawn')(function* (url?: URL) {
+  return yield* Effect.uninterruptibleMask((restore) =>
+    Effect.gen(function* () {
+      const worker = yield* Effect.try({
+        try: () => new Worker(url ?? new URL('./photon-worker.js', import.meta.url)),
+        catch: unavailable,
+      })
+      const ready = Effect.callback<Worker, EvlogError>((resume) => {
+        const clear = () => {
+          worker.off('message', started).off('error', error).off('exit', exit)
+        }
+        const started = () => {
+          clear()
+          resume(Effect.succeed(worker))
+        }
+        const error = (cause: Error) => {
+          clear()
+          resume(Effect.fail(unavailable(cause)))
+        }
+        const exit = (code: number) => error(imageErrors.WORKER_EXITED({code}))
+        worker.once('message', started).once('error', error).once('exit', exit)
+        return Effect.sync(clear)
+      })
+      return yield* restore(ready).pipe(
+        Effect.onExit((exit) => (Exit.isFailure(exit) ? terminate(worker) : Effect.void)),
+      )
+    }),
+  )
+})
 
 const request = (worker: Worker, content: PhotonNormalize.Content, limits: Readonly<Limits>) =>
-  Effect.callback<PhotonNormalize.Result>((resume) => {
-    const settle = (effect: Effect.Effect<PhotonNormalize.Result>) => {
+  Effect.callback<PhotonNormalize.Result | PhotonNormalize.DecodeError, EvlogError>((resume) => {
+    const settle = (effect: Effect.Effect<PhotonNormalize.Result | PhotonNormalize.DecodeError, EvlogError>) => {
       cleanup()
       resume(effect)
     }
     const reply = (incoming: Reply) => {
       if (incoming._tag === 'Done') settle(Effect.succeed(incoming.result))
     }
-    const error = (cause: Error) => settle(Effect.die(imageErrors.WORKER_FAILED({reason: cause.message, cause})))
-    const exit = (code: number) => settle(Effect.die(imageErrors.WORKER_EXITED({code})))
+    const error = (cause: Error) => settle(Effect.fail(imageErrors.WORKER_FAILED({reason: cause.message, cause})))
+    const exit = (code: number) => settle(Effect.fail(imageErrors.WORKER_EXITED({code})))
     const cleanup = () => {
       worker.off('message', reply).off('messageerror', error).off('error', error).off('exit', exit)
       worker.unref()
     }
     worker.on('message', reply).on('messageerror', error).on('error', error).on('exit', exit)
     worker.ref()
-    worker.postMessage({content, limits} satisfies Request)
+    try {
+      worker.postMessage({content, limits} satisfies Request)
+    } catch (cause) {
+      settle(Effect.fail(unavailable(cause)))
+    }
     return Effect.sync(cleanup)
   })
 
@@ -60,7 +82,7 @@ export function makeWith(spawn: Effect.Effect<Worker, EvlogError>, idleMillis = 
   let current: Worker | undefined
   let idle: ReturnType<typeof setTimeout> | undefined
   let useWorker = true
-  let photon: Promise<PhotonNormalize.Photon> | undefined
+  let closed = false
 
   const discard = (worker: Worker) => {
     if (current === worker) current = undefined
@@ -79,26 +101,31 @@ export function makeWith(spawn: Effect.Effect<Worker, EvlogError>, idleMillis = 
   const inWorker = (content: PhotonNormalize.Content, limits: Readonly<Limits>) =>
     Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
+        if (closed) return yield* Effect.fail(imageErrors.RESIZER_UNAVAILABLE())
         clearTimeout(idle)
         const worker = current ?? (yield* restore(spawn).pipe(Effect.flatMap(track)))
         return yield* restore(request(worker, content, limits)).pipe(
-          Effect.onExit((exit) =>
-            Effect.sync(() => {
-              if (Exit.isFailure(exit)) return discard(worker)
+          Effect.onExit((exit) => {
+            if (Exit.isFailure(exit)) {
+              if (current === worker) current = undefined
+              return terminate(worker)
+            }
+            return Effect.sync(() => {
               idle = setTimeout(() => discard(worker), idleMillis)
               idle.unref()
-            }),
-          ),
+            })
+          }),
         )
       }),
     ).pipe(permit.withPermits(1))
-  const inProcess = (content: PhotonNormalize.Content, limits: Readonly<Limits>) =>
-    Effect.tryPromise({
-      try: () => (photon ??= PhotonNormalize.load()),
-      catch: (cause) => imageErrors.RESIZER_UNAVAILABLE(causeFrom(cause)),
-    }).pipe(Effect.map((loaded) => PhotonNormalize.normalize(loaded, content, limits)))
+  const inProcess = (resource: string, content: PhotonNormalize.Content, limits: Readonly<Limits>) =>
+    Effect.flatMap(PhotonNormalize.load, (loaded) =>
+      PhotonNormalize.normalize(loaded, content, limits).pipe(
+        Effect.mapError(({cause}) => imageErrors.DECODE_FAILED({resource, ...causeFrom(cause)})),
+      ),
+    )
 
-  return Effect.fn('Image.Photon.normalize')(function* (
+  const normalize = Effect.fn('Image.Photon.normalize')(function* (
     resource: string,
     content: ImageContent & {readonly encoding: 'base64'},
     limits: Readonly<Limits>,
@@ -107,27 +134,40 @@ export function makeWith(spawn: Effect.Effect<Worker, EvlogError>, idleMillis = 
     const result = useWorker
       ? yield* inWorker(content, limits).pipe(
           Effect.catchIf(isWorkerUnavailable, (error) => {
-            if (!useWorker) return inProcess(content, limits)
+            if (!useWorker) return inProcess(resource, content, limits)
             useWorker = false
-            return Log.warn('photon worker unavailable, resizing images on the main thread', {cause: error.cause}).pipe(
-              Effect.andThen(inProcess(content, limits)),
-            )
+            return Log.warn('photon worker unavailable, resizing images on the main thread', {
+              code: error.code,
+            }).pipe(Effect.andThen(inProcess(resource, content, limits)))
           }),
         )
-      : yield* inProcess(content, limits)
+      : yield* inProcess(resource, content, limits)
     switch (result._tag) {
       case 'Unchanged':
         return content
       case 'Content':
         return result.content
       case 'DecodeError':
-        return yield* Effect.fail(imageErrors.DECODE_FAILED({resource}))
+        return yield* Effect.fail(imageErrors.DECODE_FAILED({resource, ...causeFrom(result.cause)}))
       case 'SizeError': {
         const {_tag, ...size} = result
         return yield* Effect.fail(imageErrors.TOO_LARGE({resource, ...size}))
       }
     }
   })
+  const close = permit.withPermits(1)(
+    Effect.suspend(() => {
+      closed = true
+      clearTimeout(idle)
+      const held = current
+      current = undefined
+      return held ? terminate(held) : Effect.void
+    }),
+  )
+  return Object.assign(normalize, {close})
 }
 
-export const make = Effect.succeed(makeWith(spawnWorker()))
+export const make = Effect.acquireRelease(
+  Effect.sync(() => makeWith(spawnWorker())),
+  (adapter) => adapter.close,
+)

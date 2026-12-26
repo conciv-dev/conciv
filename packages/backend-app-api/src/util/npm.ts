@@ -1,7 +1,8 @@
+import {unlink, symlink} from 'node:fs/promises'
 import {createHash, randomUUID} from 'node:crypto'
 import {Clock, Effect, Schema, Context, Layer, Option, FileSystem, Path} from 'effect'
 import type {EvlogError} from 'evlog'
-import {causeFrom, filesystemErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, filesystemErrors} from '@conciv/errors'
 import {FSUtil} from './fs-util.js'
 import * as Global from './global.js'
 import {EffectFlock} from './effect-flock.js'
@@ -30,10 +31,10 @@ export interface Package {
 
 export interface Interface {
   readonly add: (pkg: string) => Effect.Effect<Package, EvlogError>
-  readonly resolve: (pkg: string) => Effect.Effect<Package>
+  readonly resolve: (pkg: string) => Effect.Effect<Package, EvlogError>
   readonly check: (pkg: string) => Effect.Effect<boolean, EvlogError>
   readonly update: (pkg: string) => Effect.Effect<Package, EvlogError>
-  readonly which: (pkg: string, bin?: string) => Effect.Effect<string | undefined>
+  readonly which: (pkg: string, bin?: string) => Effect.Effect<string | undefined, EvlogError>
 }
 
 export const Service = Context.Service<Interface>('@conciv/Npm')
@@ -45,24 +46,28 @@ export function sanitize(pkg: string) {
   return Array.from(pkg, (char) => (illegal.has(char) || char.charCodeAt(0) < 32 ? '_' : char)).join('')
 }
 
-export async function isRegistryPackage(pkg: string) {
-  return (await parse(pkg))?.type === 'registry'
-}
+export const isRegistryPackage = Effect.fn('Npm.isRegistryPackage')(function* (pkg: string) {
+  return (yield* parse(pkg))?.type === 'registry'
+})
 
-export async function isInstallablePackage(pkg: string) {
-  return (await parse(pkg)) !== undefined
-}
+export const isInstallablePackage = Effect.fn('Npm.isInstallablePackage')(function* (pkg: string) {
+  return (yield* parse(pkg)) !== undefined
+})
 
-export async function cacheKey(pkg: string) {
-  return key(pkg, await parse(pkg))
-}
+export const cacheKey = Effect.fn('Npm.cacheKey')(function* (pkg: string) {
+  return key(pkg, yield* parse(pkg))
+})
 
 type Target =
   | {readonly type: 'registry'; readonly name: string; readonly spec: string; readonly mutable: boolean}
   | {readonly type: 'git'; readonly name?: string; readonly slug: string; readonly mutable: boolean}
 
-async function parse(pkg: string): Promise<Target | undefined> {
-  const {default: npa} = await import('npm-package-arg')
+const parse = Effect.fn('Npm.parse')(function* (pkg: string): Effect.fn.Return<Target | undefined, EvlogError> {
+  const {default: npa} = yield* Effect.tryPromise({
+    try: () => import('npm-package-arg'),
+    catch: (cause: unknown) =>
+      engineErrors.MODULE_LOAD_FAILED({step: 'load the npm package parser', ...causeFrom(cause)}),
+  })
   try {
     const result = npa(pkg)
     if (result.type === 'git') {
@@ -81,9 +86,9 @@ async function parse(pkg: string): Promise<Target | undefined> {
       mutable: result.type !== 'version',
     }
   } catch {
-    return
+    return yield* Effect.fail(filesystemErrors.INSTALL_UNSUPPORTED_SPEC({action: 'parsing'}))
   }
-}
+})
 
 function decodeTarget(value: string) {
   try {
@@ -144,9 +149,16 @@ export const layer = Layer.effect(
     const fs = yield* FileSystem.FileSystem
     const flock = yield* EffectFlock.Service
     const directory = (pkg: string, target: Target | undefined) => path.join(global.cache, 'npm', key(pkg, target))
+    const directoryEntries = (dir: string) =>
+      fs.readDirectory(dir).pipe(
+        Effect.catchIf(
+          (error) => error.reason._tag === 'NotFound',
+          () => Effect.succeed<string[]>([]),
+        ),
+        Effect.mapError((cause) => installFailed({dir, cause})),
+      )
     const generations = Effect.fnUntraced(function* (dir: string) {
-      return yield* fs.readDirectory(dir).pipe(
-        Effect.orElseSucceed(() => [] as string[]),
+      return yield* directoryEntries(dir).pipe(
         Effect.map((entries) =>
           entries.filter((entry) => /^\d+$/.test(entry)).toSorted((a, b) => Number(a) - Number(b)),
         ),
@@ -210,7 +222,10 @@ export const layer = Layer.effect(
     })
     const reify = (input: {dir: string; config?: string; add?: string[]; update?: boolean}) =>
       Effect.gen(function* () {
-        const {Arborist} = yield* Effect.promise(() => import('@npmcli/arborist'))
+        const {Arborist} = yield* Effect.tryPromise({
+          try: () => import('@npmcli/arborist'),
+          catch: (cause: unknown) => engineErrors.MODULE_LOAD_FAILED({step: 'load npm Arborist', ...causeFrom(cause)}),
+        })
         const add = input.add ?? []
         const options = {
           ...(yield* NpmConfig.load(input.config ?? input.dir)),
@@ -254,7 +269,6 @@ export const layer = Layer.effect(
       dir: string,
       update: boolean,
     ) {
-      yield* flock.acquire(`npm-install:${dir}`)
       const active = yield* current(dir)
       const name = yield* installedName(pkg, active ?? dir, target)
       if (active && !update && (yield* afs.existsSafe(path.join(active, 'node_modules', name)))) {
@@ -287,7 +301,13 @@ export const layer = Layer.effect(
               )
             : []
         return {result, links}
-      }).pipe(Effect.onError(() => remove(staging, dir).pipe(Effect.ignore)))
+      }).pipe(
+        Effect.onError(() =>
+          remove(staging, dir).pipe(
+            Effect.catch((cause) => Log.error('Failed to remove the npm staging directory', {dir, cause})),
+          ),
+        ),
+      )
 
       if (active) {
         const activeEntry = yield* metadata(active, name, path.join(active, 'node_modules', name), target)
@@ -301,7 +321,6 @@ export const layer = Layer.effect(
       const newest = Number((yield* generations(dir)).at(-1) ?? 0)
       const generation = path.join(dir, String(Math.max(completedAt, newest + 1)))
       if (staged.links.length > 0) {
-        const {unlink, symlink} = yield* Effect.promise(() => import('node:fs/promises'))
         yield* Effect.forEach(
           staged.links,
           (link) =>
@@ -313,7 +332,13 @@ export const layer = Layer.effect(
               catch: (cause) => installFailed({dir, cause}),
             }),
           {discard: true},
-        ).pipe(Effect.onError(() => remove(staging, dir).pipe(Effect.ignore)))
+        ).pipe(
+          Effect.onError(() =>
+            remove(staging, dir).pipe(
+              Effect.catch((cause) => Log.error('Failed to remove the npm staging directory', {dir, cause})),
+            ),
+          ),
+        )
       }
       yield* rename(staging, generation, dir)
       return {...staged.result, directory: path.join(generation, 'node_modules', staged.result.name)}
@@ -323,7 +348,7 @@ export const layer = Layer.effect(
       const now = yield* Clock.currentTimeMillis
       const completed = yield* generations(dir)
       const keep = new Set(completed.slice(-2))
-      const entries = yield* fs.readDirectory(dir).pipe(Effect.orElseSucceed(() => [] as string[]))
+      const entries = yield* directoryEntries(dir)
       yield* Effect.forEach(
         entries,
         (name) => {
@@ -333,21 +358,21 @@ export const layer = Layer.effect(
           const maximumAge = name.startsWith('.staging-') ? stagingRetention : retention
           if (!Number.isFinite(timestamp) || keep.has(name) || now - timestamp <= maximumAge) return Effect.void
           return remove(path.join(dir, name), dir).pipe(
-            Effect.catchCause((cause) => Log.warn('failed to remove stale npm generation', {dir, name, cause})),
+            Effect.catchCause((cause) => Log.error('failed to remove stale npm generation', {dir, name, cause})),
           )
         },
-        {concurrency: 'unbounded', discard: true},
+        {concurrency: 8, discard: true},
       )
     })
 
     const add = Effect.fn('Npm.add')(function* (pkg: string) {
-      const target = yield* Effect.promise(() => parse(pkg))
+      const target = yield* parse(pkg)
       const dir = directory(pkg, target)
-      return yield* install(pkg, target, dir, false)
+      return yield* flock.withLock(install(pkg, target, dir, false), `npm-install:${dir}`)
     }, Effect.scoped)
 
     const resolve = Effect.fn('Npm.resolve')(function* (pkg: string) {
-      const target = yield* Effect.promise(() => parse(pkg))
+      const target = yield* parse(pkg)
       const root = directory(pkg, target)
       const generation = yield* current(root)
       const name = yield* installedName(pkg, generation ?? root, target)
@@ -357,7 +382,7 @@ export const layer = Layer.effect(
     })
 
     const check = Effect.fn('Npm.check')(function* (pkg: string) {
-      const target = yield* Effect.promise(() => parse(pkg))
+      const target = yield* parse(pkg)
       const root = directory(pkg, target)
       if (!target)
         return yield* Effect.fail(filesystemErrors.INSTALL_UNSUPPORTED_SPEC({action: 'checks', internal: {dir: root}}))
@@ -366,7 +391,10 @@ export const layer = Layer.effect(
       const name = yield* installedName(pkg, generation ?? root, target)
       const installed = generation ? yield* installedRevision(generation, name, target) : undefined
       if (!installed) return yield* Effect.fail(filesystemErrors.PACKAGE_NOT_INSTALLED({pkg, internal: {dir: root}}))
-      const {manifest, resolve: resolveSpec} = yield* Effect.promise(() => import('pacote'))
+      const {manifest, resolve: resolveSpec} = yield* Effect.tryPromise({
+        try: () => import('pacote'),
+        catch: (cause: unknown) => engineErrors.MODULE_LOAD_FAILED({step: 'load pacote', ...causeFrom(cause)}),
+      })
       const options = {
         ...(yield* NpmConfig.load(root)),
         preferOnline: true,
@@ -385,23 +413,26 @@ export const layer = Layer.effect(
     })
 
     const update = Effect.fn('Npm.update')(function* (pkg: string) {
-      const target = yield* Effect.promise(() => parse(pkg))
+      const target = yield* parse(pkg)
       const dir = directory(pkg, target)
       if (!target)
         return yield* Effect.fail(filesystemErrors.INSTALL_UNSUPPORTED_SPEC({action: 'updates', internal: {dir}}))
       if (!target.mutable) return yield* add(pkg)
-      const installed = yield* install(pkg, target, dir, true)
-      yield* collect(dir)
-      return installed
+      return yield* install(pkg, target, dir, true).pipe(
+        Effect.tap(() =>
+          collect(dir).pipe(Effect.catch((cause) => Log.error('Failed to clean the npm cache', {dir, cause}))),
+        ),
+        flock.withLock(`npm-install:${dir}`),
+      )
     }, Effect.scoped)
 
     const which = Effect.fn('Npm.which')(function* (pkg: string, bin?: string) {
-      const target = yield* Effect.promise(() => parse(pkg))
+      const target = yield* parse(pkg)
       const root = directory(pkg, target)
 
       const pick = Effect.fnUntraced(function* (dir: string) {
         const binDir = path.join(dir, 'node_modules', '.bin')
-        const files = yield* fs.readDirectory(binDir).pipe(Effect.orElseSucceed(() => [] as string[]))
+        const files = yield* directoryEntries(binDir)
 
         const first = files[0]
         if (first === undefined) return Option.none<string>()
@@ -439,10 +470,7 @@ export const layer = Layer.effect(
           const installed = yield* current(root)
           if (!installed) return Option.none<string>()
           return yield* pick(installed)
-        }).pipe(
-          Effect.scoped,
-          Effect.orElseSucceed(() => Option.none<string>()),
-        ),
+        }).pipe(Effect.scoped),
       )
     })
 

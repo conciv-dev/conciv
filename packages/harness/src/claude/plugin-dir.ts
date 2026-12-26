@@ -1,4 +1,6 @@
-import {access} from 'node:fs/promises'
+import {Effect, FileSystem} from 'effect'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {causeFrom, harnessErrors} from '@conciv/errors'
 import {dirname, join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
@@ -9,15 +11,18 @@ function candidateDirs(): string[] {
   return Array.from({length: MAX_LEVELS}, (_, level) => resolve(start, ...Array<string>(level).fill('..')))
 }
 
-async function hasPluginManifest(candidate: string): Promise<boolean> {
-  return access(join(candidate, '.claude-plugin', 'plugin.json')).then(
-    () => true,
-    () => false,
-  )
-}
-
-export async function claudePluginDir(): Promise<string | null> {
+export const claudePluginDir = Effect.fn('core.harness.claudePluginDir')(function* () {
+  const fs = yield* FileSystem.FileSystem
   const candidates = candidateDirs().map((dir) => join(dir, 'plugins', 'claude'))
-  const found = await Promise.all(candidates.map(hasPluginManifest))
+  const found = yield* Effect.forEach(
+    candidates,
+    (candidate) => {
+      const path = join(candidate, '.claude-plugin', 'plugin.json')
+      return fs
+        .exists(path)
+        .pipe(Effect.mapError((cause) => harnessErrors.CONFIG_READ_FAILED({path, ...causeFrom(cause)})))
+    },
+    {concurrency: 'unbounded'},
+  )
   return candidates[found.indexOf(true)] ?? null
-}
+}, Effect.provide(NodeFileSystem.layer))

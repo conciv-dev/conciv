@@ -1,9 +1,10 @@
-import {asc, desc, eq, type SQL} from 'drizzle-orm'
-import {Cause, Clock, Context, Duration, Effect, Fiber, Layer, Option, Redacted, Schema} from 'effect'
+import {asc, desc, eq, sql, type SQL} from 'drizzle-orm'
+import {Cause, Clock, Context, Duration, Effect, Fiber, Layer, Redacted, Schema} from 'effect'
 import * as Credential from '@conciv/protocol/schema/credential'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import type * as Integration from '@conciv/protocol/schema/integration'
-import type {EvlogError} from 'evlog'
+import {EvlogError} from 'evlog'
+import {coreErrors} from '@conciv/errors'
 import * as Database from './database/database.js'
 import * as Bus from './bus.js'
 import {EffectFlock} from '../util/effect-flock.js'
@@ -38,7 +39,7 @@ export const StoredValue = Schema.Union([
 export type StoredValue = typeof StoredValue.Encoded
 
 const encodeStored = Schema.encodeSync(StoredValue)
-const decodeStored = Schema.decodeUnknownOption(StoredValue)
+const decodeStored = Schema.decodeUnknownOption(Schema.fromJsonString(StoredValue))
 
 export const expiring = (value: OAuth, now: number, margin: Duration.Input = Duration.minutes(5)) =>
   value.expires !== 0 && value.expires <= now + Duration.toMillis(margin)
@@ -90,7 +91,7 @@ export function unavailable(error: EvlogError): Interface {
   })
 }
 
-type Row = typeof CredentialTable.$inferSelect
+type Row = Pick<typeof CredentialTable.$inferSelect, 'id' | 'integration_id' | 'label'> & {value: unknown}
 
 const sameSecret = (a: Redacted.Redacted<string>, b: Redacted.Redacted<string>) =>
   Redacted.value(a) === Redacted.value(b)
@@ -109,44 +110,67 @@ export const layer = Layer.effect(
     const ids = yield* Identifier.Service
     const scope = yield* Effect.scope
     const pending = new Map<Id, Fiber.Fiber<OAuth | undefined, unknown>>()
-    const decode = (row: Row) =>
-      Option.getOrThrowWith(
-        decodeStored(row.value),
-        () => new Error(`Stored credential value does not decode: ${row.id}`),
-      )
-    const stored = (row: Row): Info | undefined => {
-      if (!row.integration_id) return
-      return {
-        id: row.id,
-        integrationId: row.integration_id,
-        label: row.label,
-        value: decode(row),
-      }
+    const columns = {
+      id: CredentialTable.id,
+      integration_id: CredentialTable.integration_id,
+      label: CredentialTable.label,
+      value: sql<string>`${CredentialTable.value}`,
     }
-    const storedRows = (rows: ReadonlyArray<Row>) =>
-      rows.flatMap((row) => {
-        const credential = stored(row)
-        return credential ? [credential] : []
-      })
+    const stored = Effect.fnUntraced(function* (row: Row) {
+      const invalid = () => coreErrors.CREDENTIAL_STORE_FAILED({operation: `decode credential ${row.id}`})
+      const value = yield* Effect.fromOption(decodeStored(row.value), invalid)
+      if (!row.integration_id) return yield* Effect.fail(invalid())
+      return {id: row.id, integrationId: row.integration_id, label: row.label, value}
+    })
     const logFailure =
       (message: string, fields: Record<string, unknown>) =>
       <A, E, R>(effect: Effect.Effect<A, E, R>) =>
         effect.pipe(
           Effect.catchCause((cause) => {
+            if (Cause.hasInterrupts(cause)) return Effect.interrupt
+            const error = Cause.squash(cause)
             const errors = summary(cause)
-            return Log.error('a credential operation failed', {...fields, detail: message, errors}).pipe(
-              Effect.andThen(Effect.die(new Error(`${message}: ${errors.map((error) => error.type).join(', ')}`))),
-            )
+            const failure = EvlogError.isEvlogError(error)
+              ? error
+              : coreErrors.CREDENTIAL_STORE_FAILED({operation: message})
+            return Log.error('A credential operation failed', {
+              ...fields,
+              detail: message,
+              errors,
+              cause: failure,
+            }).pipe(Effect.andThen(Effect.fail(failure)))
           }),
         )
+    const inventory = Effect.fnUntraced(function* (records: readonly Row[]) {
+      const available: Info[] = []
+      const broken = new Set<string | null>()
+      const invalid: string[] = []
+      for (const record of records) {
+        const entry = yield* Effect.result(stored(record))
+        if (entry._tag === 'Success') available.push(entry.success)
+        else {
+          invalid.push(record.id)
+          broken.add(record.integration_id)
+        }
+      }
+      if (invalid.length > 0)
+        yield* Log.error('Integrations with unreadable credentials were omitted', {
+          count: invalid.length,
+          credentialId: invalid[0],
+        })
+      return available.filter((entry) => !broken.has(entry.integrationId))
+    })
     const rows = (where?: SQL) =>
       db
-        .select()
+        .select(columns)
         .from(CredentialTable)
         .where(where)
         .orderBy(asc(CredentialTable.active), asc(CredentialTable.time_created), asc(CredentialTable.id))
         .all()
-        .pipe(logFailure('credential list failed', {}), Effect.map(storedRows))
+        .pipe(
+          Effect.flatMap((records) => (where ? Effect.forEach(records, stored) : inventory(records))),
+          logFailure('list the credentials', {}),
+        )
     type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0]
     const currentActive = (tx: Transaction, integrationId: Integration.Id) =>
       tx
@@ -180,12 +204,12 @@ export const layer = Layer.effect(
 
     const get = Effect.fn('Credential.get')(function* (id: Id) {
       const row = yield* db
-        .select()
+        .select(columns)
         .from(CredentialTable)
         .where(eq(CredentialTable.id, id))
         .get()
-        .pipe(logFailure('credential get failed', {credentialId: id}))
-      return row ? stored(row) : undefined
+        .pipe(logFailure('read the credential', {credentialId: id}))
+      return row ? yield* stored(row).pipe(logFailure('read the credential', {credentialId: id})) : undefined
     })
 
     const update = Effect.fn('Credential.update')(function* (id: Id, updates: Partial<Pick<Info, 'label' | 'value'>>) {
@@ -195,7 +219,7 @@ export const layer = Layer.effect(
         .from(CredentialTable)
         .where(eq(CredentialTable.id, id))
         .get()
-        .pipe(logFailure('credential update lookup failed', {credentialId: id}))
+        .pipe(logFailure('find the credential', {credentialId: id}))
       if (!credential?.integrationId) {
         yield* Log.warn('credential update skipped', {credentialId: id, reason: 'credential_missing'})
         return
@@ -207,7 +231,7 @@ export const layer = Layer.effect(
         .where(eq(CredentialTable.id, id))
         .returning({id: CredentialTable.id})
         .get()
-        .pipe(logFailure('credential update failed', {credentialId: id, integrationId: credential.integrationId}))
+        .pipe(logFailure('update the credential', {credentialId: id, integrationId: credential.integrationId}))
       if (!updated) {
         yield* Log.warn('credential update skipped', {credentialId: id, reason: 'credential_removed'})
         return
@@ -280,7 +304,7 @@ export const layer = Layer.effect(
             }),
           )
           .pipe(
-            logFailure('credential create failed', {
+            logFailure('create the credential', {
               credentialId: credential.id,
               integrationId: credential.integrationId,
             }),
@@ -308,7 +332,11 @@ export const layer = Layer.effect(
         const integrationId = yield* db
           .transaction((tx) =>
             Effect.gen(function* () {
-              const credential = yield* tx.select().from(CredentialTable).where(eq(CredentialTable.id, id)).get()
+              const credential = yield* tx
+                .select({integration_id: CredentialTable.integration_id})
+                .from(CredentialTable)
+                .where(eq(CredentialTable.id, id))
+                .get()
               if (!credential?.integration_id) return
               const active = yield* currentActive(tx, credential.integration_id)
               if (active?.id === id) return
@@ -316,7 +344,7 @@ export const layer = Layer.effect(
               return credential.integration_id
             }),
           )
-          .pipe(logFailure('credential activate failed', {credentialId: id}))
+          .pipe(logFailure('activate the credential', {credentialId: id}))
         if (integrationId) {
           yield* Log.info('credential activated', {integrationId, credentialId: id})
           yield* bus.publish(Event.Switched, {integrationId, credentialId: id}, {global: true})
@@ -327,7 +355,11 @@ export const layer = Layer.effect(
         const removed = yield* db
           .transaction((tx) =>
             Effect.gen(function* () {
-              const credential = yield* tx.select().from(CredentialTable).where(eq(CredentialTable.id, id)).get()
+              const credential = yield* tx
+                .select({integration_id: CredentialTable.integration_id})
+                .from(CredentialTable)
+                .where(eq(CredentialTable.id, id))
+                .get()
               if (!credential) return
               const active = credential.integration_id ? yield* currentActive(tx, credential.integration_id) : undefined
               yield* tx.delete(CredentialTable).where(eq(CredentialTable.id, id)).run()
@@ -347,7 +379,7 @@ export const layer = Layer.effect(
               }
             }),
           )
-          .pipe(logFailure('credential remove failed', {credentialId: id}))
+          .pipe(logFailure('remove the credential', {credentialId: id}))
         if (!removed) return
         yield* Log.info('credential removed', {
           credentialId: id,

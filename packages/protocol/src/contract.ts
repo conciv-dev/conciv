@@ -421,7 +421,10 @@ export const contract = {
       .errors(engineContractErrors('NOT_FOUND', 'APPROVAL_DENIED'))
       .input(SessionIdInput.extend({title: z.string().min(1).max(120)}))
       .output(z.object({title: z.string()})),
-    delete: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(Ok),
+    delete: oc
+      .errors(engineContractErrors('APPROVAL_DENIED', 'SESSION_DELETE_FAILED', 'SESSION_CLEANUP_FAILED'))
+      .input(SessionIdInput)
+      .output(Ok),
     model: oc
       .errors(engineContractErrors('DELETED', 'APPROVAL_DENIED', 'UNKNOWN_HARNESS', 'UNKNOWN_MODEL'))
       .input(SessionIdInput.extend({model: z.string()}))

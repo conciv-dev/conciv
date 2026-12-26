@@ -92,7 +92,7 @@ export const layer = Layer.effect(
         ),
     })
 
-    type NormalizedItem = Tool.Content | 'decode' | 'size'
+    type NormalizedItem = Tool.Content | 'decode' | 'size' | 'failed'
     const normalizeImages = Effect.fnUntraced(function* (content: ReadonlyArray<Tool.Content>) {
       const normalized = yield* Effect.forEach(content, (item): Effect.Effect<NormalizedItem> => {
         if (item.type !== 'file' || !item.mime.startsWith('image/')) return Effect.succeed(item)
@@ -108,17 +108,20 @@ export const layer = Layer.effect(
           Effect.catch((error) => {
             if (error.code === imageErrors.DECODE_FAILED.code) return Effect.succeed<NormalizedItem>('decode')
             if (error.code === imageErrors.TOO_LARGE.code) return Effect.succeed<NormalizedItem>('size')
-            return Effect.succeed(item)
+            return Log.error('Tool image normalization failed', {cause: error}).pipe(
+              Effect.as<NormalizedItem>('failed'),
+            )
           }),
         )
       })
-      const note = (reason: 'decode' | 'size', text: string): Tool.Content[] => {
+      const note = (reason: 'decode' | 'size' | 'failed', text: string): Tool.Content[] => {
         const count = normalized.filter((item) => item === reason).length
         if (count === 0) return []
         return [{type: 'text', text: `[${count} image${count === 1 ? '' : 's'} omitted: ${text}]`}]
       }
       return [
         ...normalized.filter((item) => typeof item !== 'string'),
+        ...note('failed', 'image processing failed.'),
         ...note('decode', 'could not be decoded.'),
         ...note('size', 'could not be resized below the image size limit.'),
       ]

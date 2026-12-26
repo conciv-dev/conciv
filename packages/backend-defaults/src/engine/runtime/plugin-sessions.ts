@@ -1,8 +1,10 @@
-import type {UnitRuntime} from '@internal/log/server'
+import {Log} from '@internal/log'
+import {resolveHarnessModelsEffect} from '@conciv/harness'
+import type {Context} from 'effect'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import {Effect, Layer} from 'effect'
 import {clamp} from 'es-toolkit'
-import {resolveHarnessModels, type HarnessAdapter} from '@conciv/harness'
+import type {HarnessAdapter} from '@conciv/harness'
 import {
   HarnessListCursorSchema,
   ReasoningEffortSchema,
@@ -12,10 +14,9 @@ import {
 } from '@conciv/types/chat-types'
 import {Agent, type Bus, type KV, Session} from '@conciv/backend-app-api'
 import type * as Job from '@conciv/backend-app-api/core/job'
-import {causeFrom, engineErrors, sessionErrors} from '@conciv/errors'
+import {causeFrom, sessionErrors} from '@conciv/errors'
 import {RunsListInput} from '@conciv/protocol'
-import {z} from 'zod'
-import type {EvlogError} from 'evlog'
+import {parseInput} from '../../util/parse-input.js'
 import {listRuns} from '../../stores.js'
 import {SessionInbox, SessionSynthetic} from '../../index.js'
 import * as Model from '@conciv/protocol/schema/model'
@@ -24,15 +25,15 @@ import {SessionId} from '@conciv/protocol/schema/session-id'
 import type {ChatContext} from '../api/rpc/mount.js'
 import {listedSessionPage, searchedSessionPage, switchSessionChoice} from '../api/rpc/sessions.js'
 import {createChatSession, deleteSession, renameSession} from '../sessions/session-actions.js'
-import type {createSessionSearch} from '../sessions/session-search.js'
+import type {SessionSearch} from '../sessions/session-search.js'
 import {rowById, setMetadata, setPermissions} from '../sessions/session-rows.js'
 import type {CoreRuntime} from './scope-types.js'
 
 type SessionKeyDeps = {
   chat: ChatContext
   runtime: Pick<CoreRuntime, 'forSession'>
-  search: Pick<ReturnType<typeof createSessionSearch>, 'retitle' | 'pages' | 'listed'>
-  pluginHost: UnitRuntime<Bus.Interface | KV.Interface | Job.Interface>
+  search: Pick<SessionSearch, 'retitle' | 'pages' | 'listed'>
+  pluginContext: Context.Context<Bus.Interface | KV.Interface | Job.Interface>
 }
 
 type SessionInfo = Effect.Success<ReturnType<Session.Interface['get']>>
@@ -44,12 +45,6 @@ type Compaction = Effect.Success<ReturnType<Session.Interface['compact']>>
 
 const DEFAULT_PAGE_SIZE = 30
 const MAX_PAGE_SIZE = 100
-
-export function parseInput<Output>(schema: z.ZodType<Output>, input: unknown): Effect.Effect<Output, EvlogError> {
-  const parsed = schema.safeParse(input)
-  if (parsed.success) return Effect.succeed(parsed.data)
-  return Effect.fail(engineErrors.BAD_REQUEST({message: z.prettifyError(parsed.error)}))
-}
 
 const given = <Value>(value: Value | null | undefined): Value | undefined => value ?? undefined
 
@@ -100,7 +95,7 @@ function sessionInfo(chat: ChatContext, row: SessionRecord): SessionInfo {
 }
 
 function modelChoice(harness: HarnessAdapter, ref: ModelRef, signal: AbortSignal) {
-  return Effect.promise(() => resolveHarnessModels(harness, {signal})).pipe(
+  return resolveHarnessModelsEffect(harness, {signal}).pipe(
     Effect.map((models): ModelChoice | null => {
       if (ref.providerId !== harness.id) return null
       const listed = models.find((candidate) => candidate.id === ref.id && candidate.disabled !== true)
@@ -135,18 +130,18 @@ const createdModel = Effect.fn('core.sessions.chooseCreatedModel')(function* (
   return choice
 })
 
-async function describeCreated(
+const describeCreated = Effect.fn('core.sessions.describeCreated')(function* (
   renaming: Parameters<typeof renameSession>[0],
   sessionId: SessionId,
   input: CreateInput,
-): Promise<void> {
+) {
   const title = given(input.title)
   const metadata = given(input.metadata)
   const permissions = given(input.permissions)
-  if (title !== undefined) await renameSession(renaming, sessionId, title)
-  if (metadata !== undefined) await setMetadata(renaming.store, sessionId, metadataSchema.parse(metadata))
-  if (permissions !== undefined) await setPermissions(renaming.store, sessionId, permissionsSchema.parse(permissions))
-}
+  if (title !== undefined) yield* renameSession(renaming, sessionId, title)
+  if (metadata !== undefined) yield* setMetadata(renaming.store, sessionId, metadataSchema.parse(metadata))
+  if (permissions !== undefined) yield* setPermissions(renaming.store, sessionId, permissionsSchema.parse(permissions))
+})
 
 const readCursor = (cursor: string) =>
   Effect.try({
@@ -160,7 +155,7 @@ const permissionsSchema = SessionRecordSchema.shape.permissions.unwrap().unwrap(
 export function provideSessions(started: () => SessionKeyDeps) {
   const found = Effect.fn('core.sessions.find')(function* (sessionId: SessionId, options?: GetOptions) {
     yield* Effect.annotateCurrentSpan({sessionId})
-    const row = yield* Effect.promise(() => rowById(started().chat.rows, sessionId))
+    const row = yield* rowById(started().chat.rows, sessionId)
     if (row === null || (row.deletedAt !== null && options?.includeDeleted !== true))
       return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))
     return row
@@ -175,7 +170,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
       const inbox = yield* SessionInbox.Service
       const ids = yield* Identifier.Service
       const synthetic = SessionSynthetic.make({get: found}, inbox, ids, (sessionId) =>
-        Effect.promise(() => started().chat.plane.wake(sessionId)),
+        started().chat.plane.wake(sessionId),
       )
       return Session.Service.of({
         get,
@@ -184,21 +179,24 @@ export function provideSessions(started: () => SessionKeyDeps) {
           const cursor = input?.cursor === undefined ? null : yield* readCursor(input.cursor)
           const limit = clamp(Math.trunc(input?.limit ?? DEFAULT_PAGE_SIZE), 1, MAX_PAGE_SIZE)
           const term = input?.search?.trim() ?? ''
-          const page = yield* Effect.promise(() =>
-            term === ''
-              ? listedSessionPage(chat, search, {cursor, limit})
-              : searchedSessionPage(chat, search, {cursor, limit, term, everywhere: false}),
-          )
-          const rows = yield* Effect.promise(() => Promise.all(page.sessions.map((hit) => rowById(chat.rows, hit.id))))
+          const page = yield* term === ''
+            ? listedSessionPage(chat, search, {cursor, limit})
+            : searchedSessionPage(chat, search, {cursor, limit, term, everywhere: false})
+          const rows = yield* Effect.forEach(page.sessions, (hit) => rowById(chat.rows, hit.id), {
+            concurrency: 8,
+          })
+          const present = rows.filter((row) => row !== null)
+          if (rows.length !== present.length)
+            yield* Log.error('[core] listed sessions have no stored row', {count: rows.length - present.length})
           return {
-            data: rows.filter((row) => row !== null).map((row) => sessionInfo(chat, row)),
+            data: present.map((row) => sessionInfo(chat, row)),
             cursor: page.next === null ? {} : {next: JSON.stringify(page.next)},
           }
         }),
         create: Effect.fn('core.sessions.create')(function* (input) {
-          const {chat, search, pluginHost} = started()
+          const {chat, search, pluginContext} = started()
           const supplied = input.id
-          const recorded = supplied === undefined ? null : yield* Effect.promise(() => rowById(chat.rows, supplied))
+          const recorded = supplied === undefined ? null : yield* rowById(chat.rows, supplied)
           if (recorded !== null && recorded.deletedAt === null) return sessionInfo(chat, recorded)
           if (recorded !== null)
             return yield* Effect.fail(
@@ -207,8 +205,8 @@ export function provideSessions(started: () => SessionKeyDeps) {
           const sessionId = supplied ?? SessionId.create(ids)
           yield* Effect.annotateCurrentSpan({sessionId})
           const choice = yield* createdModel(chat, input, sessionId)
-          yield* Effect.promise(() => createChatSession(chat.rows, sessionId))
-          yield* Effect.promise(() => describeCreated({store: chat.rows, search, pluginHost}, sessionId, input))
+          yield* createChatSession(chat.rows, sessionId)
+          yield* describeCreated({store: chat.rows, search}, sessionId, input).pipe(Effect.provide(pluginContext))
           if (choice !== null && !(yield* applyModelChoice(chat, sessionId, choice))) {
             return yield* Effect.fail(sessionErrors.NOT_FOUND({sessionId, internal: {sessionId}}))
           }
@@ -217,9 +215,9 @@ export function provideSessions(started: () => SessionKeyDeps) {
         remove: (sessionId) =>
           found(sessionId).pipe(
             Effect.andThen(() => {
-              const {chat, runtime, pluginHost} = started()
-              return Effect.promise(() =>
-                deleteSession({store: chat.rows, plane: chat.plane, runtime, pluginHost}, sessionId),
+              const {chat, runtime, pluginContext} = started()
+              return deleteSession({store: chat.rows, plane: chat.plane, runtime}, sessionId).pipe(
+                Effect.provide(pluginContext),
               )
             }),
           ),
@@ -240,14 +238,7 @@ export function provideSessions(started: () => SessionKeyDeps) {
           yield* Effect.annotateCurrentSpan({sessionId: input.sessionId})
           const {chat} = started()
           yield* found(input.sessionId)
-          const harness = yield* Effect.tryPromise({
-            try: () => chat.harnessFor(input.sessionId),
-            catch: (cause) =>
-              sessionErrors.HARNESS_READ_FAILED({
-                sessionId: input.sessionId,
-                ...causeFrom(cause),
-              }),
-          }).pipe(Effect.orDie)
+          const harness = yield* chat.harnessFor(input.sessionId)
           const choice = yield* modelChoice(harness, input.model, chat.signal)
           if (choice === null || !(yield* applyModelChoice(chat, input.sessionId, choice))) {
             return yield* Effect.fail(
@@ -258,9 +249,9 @@ export function provideSessions(started: () => SessionKeyDeps) {
         rename: (input) =>
           found(input.sessionId).pipe(
             Effect.andThen(() => {
-              const {chat, search, pluginHost} = started()
-              return Effect.promise(() =>
-                renameSession({store: chat.rows, search, pluginHost}, input.sessionId, input.title),
+              const {chat, search, pluginContext} = started()
+              return renameSession({store: chat.rows, search}, input.sessionId, input.title).pipe(
+                Effect.provide(pluginContext),
               )
             }),
             Effect.flatMap((outcome) =>
@@ -274,17 +265,13 @@ export function provideSessions(started: () => SessionKeyDeps) {
         setMetadata: (input) =>
           found(input.sessionId).pipe(
             Effect.andThen(() =>
-              Effect.promise(() =>
-                setMetadata(started().chat.rows, input.sessionId, metadataSchema.parse(input.metadata)),
-              ),
+              setMetadata(started().chat.rows, input.sessionId, metadataSchema.parse(input.metadata)),
             ),
           ),
         setPermissions: (input) =>
           found(input.sessionId).pipe(
             Effect.andThen(() =>
-              Effect.promise(() =>
-                setPermissions(started().chat.rows, input.sessionId, permissionsSchema.parse(input.permissions)),
-              ),
+              setPermissions(started().chat.rows, input.sessionId, permissionsSchema.parse(input.permissions)),
             ),
           ),
         compact: (input) =>
@@ -298,18 +285,16 @@ export function provideSessions(started: () => SessionKeyDeps) {
                 payload: {},
                 delivery: undefined,
               }
-              return Effect.promise(() => started().runtime.forSession(input.sessionId).run.compact()).pipe(
-                Effect.as(compaction),
-              )
+              return started().runtime.forSession(input.sessionId).run.compact().pipe(Effect.as(compaction))
             }),
           ),
         synthetic,
-        wait: (sessionId) =>
-          found(sessionId).pipe(Effect.andThen(() => Effect.promise(() => started().chat.plane.settled(sessionId)))),
+        wait: (sessionId) => found(sessionId).pipe(Effect.andThen(() => started().chat.plane.settled(sessionId))),
         interrupt: (sessionId) =>
-          Effect.promise(() => started().runtime.forSession(sessionId).run.stop()).pipe(
-            Effect.map(({stopped}) => stopped),
-          ),
+          started()
+            .runtime.forSession(sessionId)
+            .run.stop()
+            .pipe(Effect.map(({stopped}) => stopped)),
         runs: {
           list: (input) =>
             parseInput(RunsListInput, input).pipe(Effect.flatMap((parsed) => listRuns(started().chat.db, parsed))),

@@ -6,8 +6,14 @@ import * as Instructions from '@conciv/backend-app-api/core/instructions/instruc
 import * as SessionEvent from '@conciv/protocol/schema/session-event'
 import * as Session from '@conciv/protocol/schema/session'
 import {InstructionBlobTable, InstructionStateTable} from './sql.js'
-import {sessionErrors} from '@conciv/errors'
+import {sessionErrors, engineRuntimeErrors, catalogError, causeFrom} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
+
+const render = <A>(draw: () => A) =>
+  Effect.try({
+    try: draw,
+    catch: (cause) => catalogError(cause) ?? engineRuntimeErrors.INSTRUCTION_STATE_FAILED(causeFrom(cause)),
+  })
 
 type DatabaseService = Database.Interface['db']
 
@@ -71,7 +77,9 @@ const renderUpdateText = Effect.fnUntraced(function* (
   const admitted = new Map(
     Object.entries(observation.blobs).map(([hash, value]) => [Instructions.Hash.make(hash), value]),
   )
-  return Instructions.renderUpdate(instructions, previous, dereferenceDelta(observation.delta, admitted))
+  return yield* render(() =>
+    Instructions.renderUpdate(instructions, previous, dereferenceDelta(observation.delta, admitted)),
+  )
 })
 
 export const prepare = Effect.fn('InstructionState.prepare')(function* (
@@ -157,7 +165,7 @@ export const initial = Effect.fn('InstructionState.initial')(function* (
   const state = yield* find(db, sessionId)
   if (!state) return yield* Effect.die(sessionErrors.INSTRUCTION_STATE_MISSING({sessionId}))
   const blobs = yield* loadBlobs(db, Object.values(state.initial_values))
-  return Instructions.renderInitial(instructions, dereference(state.initial_values, blobs))
+  return yield* render(() => Instructions.renderInitial(instructions, dereference(state.initial_values, blobs)))
 })
 
 export const current = Effect.fn('InstructionState.current')(function* (db: DatabaseService, sessionId: Session.Id) {
@@ -177,15 +185,17 @@ export const preview = Effect.fn('InstructionState.preview')(function* (
   )
   if (!state) {
     const values = dereference(result.current, observedBlobs)
-    return {initial: Instructions.renderInitial(instructions, values), update: ''}
+    return {initial: yield* render(() => Instructions.renderInitial(instructions, values)), update: ''}
   }
   const stored = yield* loadBlobs(db, [...Object.values(state.initial_values), ...Object.values(state.current_values)])
   return {
-    initial: Instructions.renderInitial(instructions, dereference(state.initial_values, stored)),
-    update: Instructions.renderUpdate(
-      instructions,
-      dereference(state.current_values, stored),
-      dereferenceDelta(result.delta, observedBlobs),
+    initial: yield* render(() => Instructions.renderInitial(instructions, dereference(state.initial_values, stored))),
+    update: yield* render(() =>
+      Instructions.renderUpdate(
+        instructions,
+        dereference(state.current_values, stored),
+        dereferenceDelta(result.delta, observedBlobs),
+      ),
     ),
   }
 })

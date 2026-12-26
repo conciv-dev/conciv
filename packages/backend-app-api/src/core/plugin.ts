@@ -9,7 +9,6 @@ export {
   State,
 } from '@conciv/protocol/schema/plugin'
 
-import {readFile} from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import * as Plugin from '@conciv/protocol/schema/plugin'
@@ -17,7 +16,7 @@ import * as NodeChildProcessSpawner from '@effect/platform-node/NodeChildProcess
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import * as NodePath from '@effect/platform-node/NodePath'
 import {Hash} from '../util/hash.js'
-import {causeFrom, pluginHostErrors} from '@conciv/errors'
+import {catalogError, causeFrom, pluginHostErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
 import type {BundlerCode} from '@conciv/backend-plugin-api/effect/plugin'
 import {
@@ -26,6 +25,7 @@ import {
   Context,
   Effect,
   Exit,
+  FileSystem,
   Latch,
   Layer,
   Option,
@@ -73,7 +73,7 @@ export const layer = Layer.effect(
       })
     }
     const hold = () => Effect.sync(holdUnsafe)
-    const pendingFailures = yield* Queue.unbounded<PendingFailure>()
+    const pendingFailures = yield* Effect.acquireRelease(Queue.unbounded<PendingFailure>(), Queue.shutdown)
     let discovered: readonly Failure[] = []
     let inventory: Plugin.Info[] = []
     const snapshot = () => [...Array.from(active.values()).map(slotInfo), ...discovered]
@@ -204,7 +204,7 @@ export const layer = Layer.effect(
         Option.map(describeLoadFailure),
         Option.getOrElse(() => Cause.pretty(exit.cause)),
       )
-      yield* Log.warn('failed to load plugin', {'plugin.id': plugin.id, detail})
+      yield* Log.error('Plugin activation failed', {'plugin.id': plugin.id, detail, cause: exit.cause})
       return {error: detail} as const
     })
 
@@ -302,7 +302,7 @@ export const layer = Layer.effect(
     yield* Queue.take(pendingFailures).pipe(
       Effect.flatMap((item) =>
         Effect.gen(function* () {
-          yield* Log.warn('disabled plugin after transform failure', {
+          yield* Log.error('Plugin disabled after transform failure', {
             'plugin.id': item.plugin.id,
             state: item.failure.state,
             ref: item.ref,
@@ -315,7 +315,7 @@ export const layer = Layer.effect(
               const refreshed = yield* State.batch(item.refresh).pipe(Effect.exit)
               yield* publish(inventory)
               if (Exit.isFailure(refreshed))
-                yield* Log.warn('failed to refresh state after disabling plugin', {
+                yield* Log.error('Failed to refresh state after disabling plugin', {
                   'plugin.id': item.plugin.id,
                   ref: item.ref,
                   cause: refreshed.cause,
@@ -326,7 +326,7 @@ export const layer = Layer.effect(
           Effect.ensuring(
             Scope.close(item.scope, Exit.void).pipe(
               Effect.catchCause((cause) =>
-                Log.warn('failed to clean up disabled plugin', {'plugin.id': item.plugin.id, ref: item.ref, cause}),
+                Log.error('Failed to clean up disabled plugin', {'plugin.id': item.plugin.id, ref: item.ref, cause}),
               ),
               Effect.forkScoped({startImmediately: true}),
             ),
@@ -392,23 +392,27 @@ type PendingFailure = {
   readonly release: Effect.Effect<void>
 }
 
-function servedChunks(entry: string, chunks: Chunks, roots: readonly string[]) {
-  return Effect.forEach(
+const servedChunks = Effect.fn('Plugin.serveChunks')(function* (
+  entry: string,
+  chunks: Chunks,
+  roots: readonly string[],
+) {
+  const fs = yield* FileSystem.FileSystem
+  return yield* Effect.forEach(
     closure(chunks, roots),
     (file) =>
-      Effect.tryPromise({
-        try: () => readFile(path.join(path.dirname(entry), file)),
-        catch: () => Plugin.ChunkNotFound.make({file}),
-      }).pipe(
-        Effect.flatMap((bytes) =>
-          Hash.sha256(bytes) === chunks.files.get(file)?.sha256
-            ? Effect.succeed({file, code: bytes.toString('utf8')})
-            : Effect.fail(Plugin.ChunkNotFound.make({file})),
-        ),
+      fs.readFile(path.join(path.dirname(entry), file)).pipe(
+        Effect.mapError(() => Plugin.ChunkNotFound.make({file})),
+        Effect.flatMap((bytes) => {
+          const content = Buffer.from(bytes)
+          return Hash.sha256(content) === chunks.files.get(file)?.sha256
+            ? Effect.succeed({file, code: content.toString('utf8')})
+            : Effect.fail(Plugin.ChunkNotFound.make({file}))
+        }),
       ),
     {concurrency: 8},
   )
-}
+}, Effect.provide(NodeFileSystem.layer))
 
 function closure(chunks: Chunks, roots: readonly string[]): readonly string[] {
   const visit = (order: readonly string[], file: string, trail: readonly string[]): readonly string[] => {
@@ -432,6 +436,8 @@ function slotInfo(slot: Slot): Plugin.Info {
 
 function describeLoadFailure(error: Error) {
   if (!EvlogError.isEvlogError(error)) return `failed to load plugin: ${error.name}: ${error.message}`
+  if (pluginHostErrors.SETUP_FAILED.is(error) && error.cause instanceof Error)
+    return error.cause.stack ?? error.cause.toString()
   const failure = `failed to load plugin: ${error.code}: ${error.message}`
   return error.fix === undefined ? failure : `${failure} (${error.fix})`
 }
@@ -447,6 +453,8 @@ function runHook<Answer>(hook: BundlerHook, plugin: string, module: string, run:
   return Effect.suspend(run).pipe(
     Effect.catchCause((cause) => {
       const failure = Cause.squash(cause)
+      const known = catalogError(failure)
+      if (known) return Effect.fail(known)
       const reason = failure instanceof Error ? failure.message : String(failure)
       return Effect.fail(
         pluginHostErrors.BUNDLER_HOOK_FAILED({

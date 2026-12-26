@@ -131,9 +131,12 @@ rather than one subscribe call:
   `chat.join` streams a run again from a `lastEventId` (`ChatJoinInput`,
   `packages/protocol/src/contract.ts:97`, used at `packages/protocol/src/contract.ts:467`), which is
   how a reload rejoins a run already in flight.
-- **Out-of-band session events** ride the `chat.events` iterator: the session scope yields a catch-up and
-  then the session bus's `events` generator (`packages/backend-defaults/src/engine/runtime/core-runtime.ts:32`), which lives
-  until its `AbortSignal` fires (`packages/backend-defaults/src/engine/runtime/primitives.ts:23-40`).
+- **Out-of-band session events** arrive through `chat.events`. The stream subscribes first so live
+  events queue while it reads catch-up events and running outside calls. It sends that snapshot before
+  draining the queue (`packages/backend-defaults/src/engine/runtime/core-runtime.ts:51-67`).
+  The router passes the request signal to the relay, which interrupts the stream on abort
+  (`packages/backend-defaults/src/engine/api/rpc/router.ts:71-75`,
+  `packages/backend-defaults/src/engine/api/rpc/relay-events.ts:4-8`).
 
 Two consequences:
 
@@ -142,10 +145,11 @@ Two consequences:
   forever. Wait for `'domcontentloaded'`, or for a concrete UI signal (an element appearing/its text
   changing), never `networkidle`. This mirrors the repo's own testing rule (`AGENTS.md`: "never wait for
   Playwright `networkidle` on a page with the live widget; wait for `domcontentloaded` or a UI signal").
-- **A held-open browser context/page from a previous test run** keeps its subscription alive
-  server-side: a bus listener is released only on abort or in the generator's `finally`
-  (`packages/backend-defaults/src/engine/runtime/primitives.ts:50-56`). Always `unmount()`/close the page, don't just
-  navigate away.
+- **A held-open browser context or page** can keep its subscription alive on the server.
+  When the stream scope closes, its finalizer removes the listener and shuts down the queue
+  (`packages/backend-defaults/src/engine/runtime/core-runtime.ts:52-56`,
+  `packages/backend-defaults/src/engine/runtime/primitives.ts:13-20`).
+  Call `unmount()` or close the page when you're done.
 
 ## Red flags: stop and check the mechanism, not the symptom
 

@@ -88,6 +88,8 @@
     "@bomb.sh/router": "0.8.0",
     "@clack/core": "1.5.1",
     "@clack/prompts": "1.8.1",
+    "@effect/platform-node": "4.1.5",
+    "@effect/platform-node-shared": "4.1.5",
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/core": "2.4.0",
     "@modelcontextprotocol/server": "2.4.0",

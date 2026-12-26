@@ -6,7 +6,8 @@ import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
 import {safeStringify} from '@conciv/protocol'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {CallId} from '@conciv/protocol/schema/tool'
-import type {EngineRuntime} from '../lib/logging.js'
+import {Effect, Semaphore, type Scope} from 'effect'
+import type {EvlogError} from 'evlog'
 import {mirrorRunId} from '../runtime/outside-calls.js'
 import {Log} from '@internal/log'
 
@@ -27,9 +28,9 @@ export type CallEnd = Exclude<OutsideCallPhase, 'running'>
 
 type MirrorSink = {
   publish: (chunk: ChatEvent) => void
-  record: (chunks: readonly ChatEvent[]) => Promise<void>
+  record: (chunks: readonly ChatEvent[]) => Effect.Effect<void, EvlogError>
   driving: () => boolean
-  runtime: EngineRuntime
+  scope: Scope.Scope
 }
 
 export function callTrace(header: (name: string) => string | null, ids: Maker) {
@@ -75,38 +76,36 @@ function kept(run: CallRun, marker: CallMarker): boolean {
 
 function mirrorRun(run: CallRun, saved: boolean, sink: MirrorSink) {
   const recorded: ChatEvent[] = []
-  const order = {published: Promise.resolve(), deferred: false}
-  const save = (): Promise<void> =>
-    sink.record([...recorded]).catch((error: unknown) => {
-      sink.runtime.logInUnit(
-        'mcp.request',
-        Log.error('[hub] saving an outside call to the chat failed', {threadId: run.threadId, cause: error}),
-      )
+  const ordered = Semaphore.makeUnsafe(1).withPermits(1)
+  let deferred = false
+  const save = Effect.suspend(() => sink.record(recorded.slice())).pipe(
+    Effect.catch((cause) =>
+      Log.error('[hub] saving an outside call to the chat failed', {threadId: run.threadId, cause}),
+    ),
+  )
+  const show = (chunks: readonly ChatEvent[]) =>
+    Effect.sync(() => {
+      for (const chunk of chunks) sink.publish(chunk)
     })
-  const send = (chunks: readonly ChatEvent[]): void => chunks.forEach((chunk) => sink.publish(chunk))
-  const savedThenSent = async (chunks: readonly ChatEvent[]): Promise<void> => {
-    if (sink.driving()) order.deferred = true
-    else await save()
-    send(chunks)
-  }
   return {
-    publish: (chunks: readonly ChatEvent[]): Promise<void> => {
-      if (!saved) {
-        send(chunks)
-        return Promise.resolve()
-      }
-      recorded.push(...chunks)
-      order.published = order.published.then(() => savedThenSent(chunks))
-      return order.published
-    },
-    show: (chunks: readonly ChatEvent[]): Promise<void> => {
-      order.published = order.published.then(() => send(chunks))
-      return order.published
-    },
-    settle: async (): Promise<void> => {
-      await order.published
-      if (order.deferred) void save()
-    },
+    publish: (chunks: readonly ChatEvent[]) =>
+      ordered(
+        Effect.gen(function* () {
+          if (saved) {
+            recorded.push(...chunks)
+            if (sink.driving()) deferred = true
+            else yield* save
+          }
+          yield* show(chunks)
+        }),
+      ),
+    show: (chunks: readonly ChatEvent[]) => ordered(show(chunks)),
+    settle: () =>
+      ordered(
+        Effect.gen(function* () {
+          if (deferred) yield* Effect.forkIn(save, sink.scope)
+        }),
+      ),
   }
 }
 

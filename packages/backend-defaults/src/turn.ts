@@ -1,4 +1,5 @@
-import {access, readFile} from 'node:fs/promises'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {Effect, FileSystem, Result} from 'effect'
 import {ChatEventType, sessionRunEvent, type ChatEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
 import {tokenUsageToSnapshot, toTokenUsage, type UsageSnapshot} from '@conciv/types/usage-types'
 import {
@@ -7,9 +8,18 @@ import {
   type ContentPart,
   type ModelMessage,
 } from '@conciv/types/chat-message-types'
+import type {TurnPlan} from './ai/chat-server.js'
 import type {Turn, TurnHooks} from './ai.js'
-import {foldJsonlFile, resolveHarnessLogin, transcriptPathWithin} from '@conciv/harness'
-import {isEqual, once} from 'es-toolkit'
+import {
+  resolveChatConfig,
+  prepareChatMessages,
+  resolveDefaultModel,
+  foldJsonlFileEffect,
+  historyOperations,
+  resolveHarnessLogin,
+  transcriptPathWithin,
+} from '@conciv/harness'
+import {isEqual} from 'es-toolkit'
 import {
   ChatContentPartSchema,
   isHarnessSessionId,
@@ -25,7 +35,7 @@ import type {PluginHooks} from '@conciv/backend-app-api'
 import type {UiChannel} from './approvals.js'
 import {chatToolSet, type CodeCapability} from './code-mode.js'
 import {normalizedChunk, toolNameNormalizer, type TranscriptImporter} from './transcript.js'
-import {aiErrors, sessionErrors} from '@conciv/errors'
+import {aiErrors, sessionErrors, causeFrom, engineErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import {Log} from '@internal/log'
 
@@ -39,14 +49,18 @@ export type SessionRow = {
 }
 
 export type SessionPort = {
-  row: (sessionId: SessionId) => Promise<SessionRow | null>
-  ensure: (sessionId: SessionId) => Promise<void>
-  recordNativeId: (sessionId: SessionId, harnessId: string, nativeId: HarnessSessionId) => Promise<void>
-  recordUsage: (sessionId: SessionId, usage: UsageSnapshot) => Promise<void>
-  recordContextTokens: (sessionId: SessionId, contextTokens: number) => Promise<void>
-  recordActivity: (sessionId: SessionId, title: string, at: number) => Promise<void>
-  onRunStart: (sessionId: SessionId) => Promise<void>
-  onRunEnd: (sessionId: SessionId, run: RunLifecycle) => Promise<void>
+  row: (sessionId: SessionId) => Effect.Effect<SessionRow | null, EvlogError>
+  ensure: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
+  recordNativeId: (
+    sessionId: SessionId,
+    harnessId: string,
+    nativeId: HarnessSessionId,
+  ) => Effect.Effect<void, EvlogError>
+  recordUsage: (sessionId: SessionId, usage: UsageSnapshot) => Effect.Effect<void, EvlogError>
+  recordContextTokens: (sessionId: SessionId, contextTokens: number) => Effect.Effect<void, EvlogError>
+  recordActivity: (sessionId: SessionId, title: string, at: number) => Effect.Effect<void, EvlogError>
+  onRunStart: (sessionId: SessionId) => Effect.Effect<void>
+  onRunEnd: (sessionId: SessionId, run: RunLifecycle) => Effect.Effect<void, EvlogError>
   publish: (sessionId: SessionId, chunk: ChatEvent) => void
 }
 
@@ -54,7 +68,7 @@ export type SystemPromptSources = {systemPromptFile?: string; systemPromptText?:
 
 export type InstructionReset = 'keep' | 'reset'
 
-export type PluginInstructions = {initial: string; update: string; told: () => Promise<void>}
+export type PluginInstructions = {initial: string; update: string; told: Effect.Effect<void, EvlogError>}
 
 export type SessionPrompt = PluginHooks.Domains['session']['prompt']
 
@@ -69,26 +83,22 @@ type PromptFile = NonNullable<SessionPrompt['prompt']['files']>[number]
 
 export type TurnDeps = {
   cwd: string
-  harnessFor: (sessionId: SessionId) => Promise<HarnessAdapter>
+  harnessFor: (sessionId: SessionId) => Effect.Effect<HarnessAdapter, EvlogError>
   harnessEnv: (sessionId?: SessionId) => NodeJS.ProcessEnv
   systemPrompt: SystemPromptSources
   sessions: SessionPort
-  toolNames: (sessionId: SessionId) => Promise<ReadonlySet<string>>
-  capabilities: (sessionId: SessionId) => Promise<CodeCapability[]>
-  prompt: (event: SessionPrompt, signal: AbortSignal) => Promise<SessionPrompt>
-  promptHooked: () => Promise<boolean>
-  context: (name: RequestHookName, request: SessionRequest, signal: AbortSignal) => Promise<SessionRequest>
+  toolNames: (sessionId: SessionId) => Effect.Effect<ReadonlySet<string>, EvlogError>
+  capabilities: (sessionId: SessionId) => Effect.Effect<CodeCapability[], EvlogError>
+  prompt: (event: SessionPrompt) => Effect.Effect<SessionPrompt, EvlogError>
+  promptHooked: Effect.Effect<boolean, EvlogError>
+  context: (name: RequestHookName, request: SessionRequest) => Effect.Effect<SessionRequest, EvlogError>
   pluginInstructions: (
     sessionId: SessionId,
     reset: InstructionReset,
     inventory: CodeModeCatalog.Inventory | undefined,
-  ) => Promise<PluginInstructions>
+  ) => Effect.Effect<PluginInstructions, EvlogError>
   runtime: EngineRuntime
-  askPermission: (
-    sessionId: SessionId,
-    ask: HarnessPermissionAsk,
-    signal: AbortSignal,
-  ) => Promise<HarnessPermissionVerdict>
+  askPermission: (sessionId: SessionId, ask: HarnessPermissionAsk) => Effect.Effect<HarnessPermissionVerdict>
 }
 
 export const COMPACT_FALLBACK_PROMPT =
@@ -96,60 +106,55 @@ export const COMPACT_FALLBACK_PROMPT =
 
 const TITLE_MAX_CHARS = 120
 
-export async function buildSystemText(
+export const buildSystemText = Effect.fn('core.sessions.systemPrompt')(function* (
   sources: SystemPromptSources,
   mode: HarnessAdapter['capabilities']['systemPrompt'],
-  runtime: EngineRuntime,
-): Promise<string> {
+) {
   if (mode === 'none') return ''
   if (mode !== 'file' || sources.systemPromptFile === undefined) return sources.systemPromptText ?? ''
-  try {
-    return await readFile(sources.systemPromptFile, 'utf8')
-  } catch (error) {
-    runtime.logInUnit(
-      'chat.system-prompt',
-      Log.error('[chat] the system prompt file is unreadable, using the inline text', {
+  const fs = yield* FileSystem.FileSystem
+  return yield* fs.readFileString(sources.systemPromptFile).pipe(
+    Effect.catch((cause) =>
+      Log.warn('[chat] the system prompt file is unreadable, using the inline text', {
         file: sources.systemPromptFile,
-        cause: error,
-      }),
-    )
-    return sources.systemPromptText ?? ''
-  }
-}
+        cause,
+      }).pipe(Effect.as(sources.systemPromptText ?? '')),
+    ),
+  )
+}, Effect.provide(NodeFileSystem.layer))
 
 function ownRow(harness: HarnessAdapter, row: SessionRow | null): SessionRow | null {
   return row?.harnessKind === harness.id ? row : null
 }
 
-async function resumableToken(
+const existingTranscript = Effect.fn('core.history.existingTranscript')(function* (path: string | null) {
+  if (path === null) return null
+  const fs = yield* FileSystem.FileSystem
+  return yield* fs.access(path).pipe(
+    Effect.as(path),
+    Effect.catchIf(
+      (error) => error.reason._tag === 'NotFound',
+      () => Effect.succeed(null),
+    ),
+    Effect.mapError((cause) =>
+      engineErrors.TRANSCRIPT_READ_FAILED({step: 'check transcript access', ...causeFrom(cause)}),
+    ),
+  )
+})
+
+const resumableToken = Effect.fn('core.history.resumableToken')(function* (
   deps: TurnDeps,
   harness: HarnessAdapter,
   row: SessionRow | null,
-): Promise<HarnessSessionId | null> {
-  if (row === null || row.harnessKind !== harness.id) return null
-  return livingToken(deps, harness, row.nativeId)
-}
-
-function fileExists(path: string): Promise<boolean> {
-  return access(path).then(
-    () => true,
-    () => false,
-  )
-}
-
-async function livingToken(
-  deps: TurnDeps,
-  harness: HarnessAdapter,
-  token: HarnessSessionId | null,
-): Promise<HarnessSessionId | null> {
-  if (token === null || !harness.capabilities.resume) return null
+) {
+  const token = ownRow(harness, row)?.nativeId
+  if (!token || !harness.capabilities.resume) return null
   const history = harness.history
-  if (history === undefined) return token
-  if (history.withinProject && !(await history.withinProject(deps.cwd, token))) return null
-  if (history.transcriptPath === undefined) return token
-  const path = await transcriptPathWithin(history, deps.cwd, token)
-  return path !== null && (await fileExists(path)) ? token : null
-}
+  if (!history) return token
+  if (!history.transcriptPath) return (yield* historyOperations(history).withinProject(deps.cwd, token)) ? token : null
+  const path = yield* transcriptPathWithin(history, deps.cwd, token).pipe(Effect.flatMap(existingTranscript))
+  return path === null ? null : token
+}, Effect.provide(NodeFileSystem.layer))
 
 function mintedSessionId(chunk: ChatEvent): HarnessSessionId | null {
   if (chunk.type !== ChatEventType.CUSTOM || !chunk.name.endsWith('.session-id')) return null
@@ -257,70 +262,81 @@ export function firstUserTitle(messages: readonly ModelMessage[]): string {
   return titleText(messages.find(typedByUser)).slice(0, TITLE_MAX_CHARS)
 }
 
-async function countContextTokens(deps: TurnDeps, sessionId: SessionId): Promise<number | undefined> {
-  const harness = await deps.harnessFor(sessionId)
+const recordContext = Effect.fn('core.history.recordContext')(function* (deps: TurnDeps, sessionId: SessionId) {
+  const harness = yield* deps.harnessFor(sessionId)
   const history = harness.history
-  const row = await deps.sessions.row(sessionId)
-  const nativeId = row?.harnessKind === harness.id ? row.nativeId : null
-  if (!history?.contextTokens || !history.transcriptPath || nativeId === null) return undefined
+  const row = yield* deps.sessions.row(sessionId)
+  const nativeId = ownRow(harness, row)?.nativeId ?? null
+  if (!history?.contextTokens || !history.transcriptPath || nativeId === null) return
   const lineTokens = history.contextTokens
-  const path = await transcriptPathWithin(history, deps.cwd, nativeId)
-  if (path === null || !(await fileExists(path))) return undefined
-  return foldJsonlFile<number | undefined>(path, undefined, (found, line) => lineTokens(line) ?? found)
-}
+  const path = yield* transcriptPathWithin(history, deps.cwd, nativeId).pipe(Effect.flatMap(existingTranscript))
+  if (path === null) return
+  const contextTokens = yield* foldJsonlFileEffect<number | undefined>(
+    path,
+    undefined,
+    (found, line) => lineTokens(line) ?? found,
+  ).pipe(
+    Effect.mapError((cause) =>
+      engineErrors.TRANSCRIPT_READ_FAILED({step: 'count context tokens', ...causeFrom(cause)}),
+    ),
+  )
+  if (contextTokens !== undefined) yield* deps.sessions.recordContextTokens(sessionId, contextTokens)
+}, Effect.provide(NodeFileSystem.layer))
 
-async function recordContext(deps: TurnDeps, sessionId: SessionId): Promise<void> {
-  const contextTokens = await countContextTokens(deps, sessionId)
-  if (contextTokens !== undefined) await deps.sessions.recordContextTokens(sessionId, contextTokens)
-}
-
-export async function sessionDeleted(sessions: SessionPort, sessionId: SessionId): Promise<boolean> {
-  const row = await sessions.row(sessionId)
+export const sessionDeleted = Effect.fn('core.sessions.deleted')(function* (
+  sessions: SessionPort,
+  sessionId: SessionId,
+) {
+  const row = yield* sessions.row(sessionId)
   return row !== null && row.deletedAt !== null
-}
+})
 
 export function deletedSessionError(sessionId: SessionId): EvlogError {
   return sessionErrors.DELETED({sessionId, internal: {sessionId}})
 }
 
-async function refuseLoggedOut(harness: HarnessAdapter, signal: AbortSignal, runtime: EngineRuntime): Promise<void> {
-  const login = await resolveHarnessLogin(harness, {
-    signal,
-    refresh: false,
-    onError: (error) =>
-      runtime.logInUnit(
-        'harness.login',
-        Log.error('[chat] checking the harness login failed, the turn runs', {harness: harness.id, cause: error}),
-      ),
-  })
-  if (!login.loggedIn) throw aiErrors.HARNESS_LOGGED_OUT({message: login.message})
-}
+const refuseLoggedOut = Effect.fn('core.sessions.requireLogin')(function* (
+  harness: HarnessAdapter,
+  signal: AbortSignal,
+) {
+  const login = yield* Effect.result(resolveHarnessLogin(harness, {signal, refresh: false}))
+  if (Result.isFailure(login)) {
+    return yield* Log.error('[chat] checking the harness login failed, the turn runs', {
+      harness: harness.id,
+      cause: login.failure,
+    })
+  }
+  if (!login.success.loggedIn) return yield* Effect.fail(aiErrors.HARNESS_LOGGED_OUT({message: login.success.message}))
+})
 
 export function turnHooks(
   deps: TurnDeps,
   context: {ui: UiChannel; transcripts: TranscriptImporter; codeMode: boolean},
 ): TurnHooks {
   return {
-    admit: async (turn) => {
+    admit: Effect.fn('ChatServer.admit')(function* (turn: Turn) {
       const sessionId = SessionId.parse(turn.threadId)
-      if (await sessionDeleted(deps.sessions, sessionId)) throw deletedSessionError(sessionId)
-      await deps.sessions.ensure(sessionId)
-    },
-    plan: async (turn, runSignal) => {
+      if (yield* sessionDeleted(deps.sessions, sessionId)) return yield* Effect.fail(deletedSessionError(sessionId))
+      yield* deps.sessions.ensure(sessionId)
+    }),
+    plan: Effect.fn('ChatServer.plan')(function* (
+      turn: Turn,
+      runSignal: AbortSignal,
+    ): Effect.fn.Return<TurnPlan, EvlogError> {
       const sessionId = SessionId.parse(turn.threadId)
-      const harness = await deps.harnessFor(sessionId)
-      await refuseLoggedOut(harness, runSignal, deps.runtime)
-      const systemText = await buildSystemText(deps.systemPrompt, harness.capabilities.systemPrompt, deps.runtime)
-      const row = await deps.sessions.row(sessionId)
+      const harness = yield* deps.harnessFor(sessionId)
+      yield* refuseLoggedOut(harness, runSignal)
+      const systemText = yield* buildSystemText(deps.systemPrompt, harness.capabilities.systemPrompt)
+      const row = yield* deps.sessions.row(sessionId)
       const own = ownRow(harness, row)
       const model = own?.model ?? null
-      const resumeSessionId = await resumableToken(deps, harness, row)
+      const resumeSessionId = yield* resumableToken(deps, harness, row)
       const reset: InstructionReset = turn.kind === 'compact' || resumeSessionId === null ? 'reset' : 'keep'
-      const instructions = Promise.withResolvers<PluginInstructions>()
-      const normalizer = once(async () => toolNameNormalizer(await deps.toolNames(sessionId)))
-      const toolSet = async () =>
-        chatToolSet(
-          await deps.capabilities(sessionId),
+
+      const normalizer = yield* Effect.cached(deps.toolNames(sessionId).pipe(Effect.map(toolNameNormalizer)))
+      const toolSet = Effect.gen(function* () {
+        return chatToolSet(
+          yield* deps.capabilities(sessionId),
           {
             sessionId,
             agentId: sessionId,
@@ -333,10 +349,21 @@ export function turnHooks(
           context.codeMode,
           deps.runtime,
         )
-      const config = await harness.chatConfig({
+      })
+      const instructions = yield* Effect.cached(
+        Effect.gen(function* () {
+          yield* deps.sessions.onRunStart(sessionId)
+          yield* context.transcripts.sync(sessionId)
+          const {inventory} = yield* toolSet
+          yield* normalizer
+          return yield* deps.pluginInstructions(sessionId, reset, inventory)
+        }),
+      )
+      const config = yield* resolveChatConfig(harness, {
         cwd: deps.cwd,
         sessionId,
-        askPermission: (ask) => deps.askPermission(sessionId, ask, runSignal),
+        askPermission: (ask) =>
+          deps.runtime.runUnit('permission.ask', deps.askPermission(sessionId, ask), {signal: runSignal}),
         resumeSessionId,
         model: model ?? undefined,
         effort: own?.effort ?? undefined,
@@ -346,91 +373,89 @@ export function turnHooks(
       return {
         adapter: config.adapter,
         modelOptions: config.modelOptions,
-        systemPrompts: async () => [systemText, (await instructions.promise).initial].filter((text) => text !== ''),
-        context: async (request, signal) => {
-          const event = await deps.context(
-            turn.kind === 'compact' ? 'compaction' : 'context',
-            {
+        systemPrompts: instructions.pipe(
+          Effect.map(({initial}) => [systemText, initial].filter((text) => text !== '')),
+        ),
+        context: (request) =>
+          Effect.gen(function* () {
+            const event = yield* deps.context(turn.kind === 'compact' ? 'compaction' : 'context', {
               sessionId,
               model: {id: config.adapter.model, providerId: harness.id, ...(own?.effort ? {variant: own.effort} : {})},
               system: request.system.map((text) => ({type: 'text', text})),
               messages: request.messages,
               options: request.options,
-            },
-            signal,
-          )
-          return {
-            system: event.system.map((part) => part.text),
-            messages: event.messages,
-            options: event.options,
-            ...(turn.kind !== 'compact' || event.result === undefined ? {} : {result: event.result}),
-          }
-        },
+            })
+            return {
+              system: event.system.map((part) => part.text),
+              messages: event.messages,
+              options: event.options,
+              ...(turn.kind !== 'compact' || event.result === undefined ? {} : {result: event.result}),
+            }
+          }),
         tools: toolSet,
-        setup: async () => {
-          await deps.sessions.onRunStart(sessionId)
-          await context.transcripts.sync(sessionId)
-          const {inventory} = await toolSet()
-          await normalizer()
-          instructions.resolve(deps.pluginInstructions(sessionId, reset, inventory))
-        },
-        prompt: async (message, signal) => {
-          if (turn.kind !== 'chat' || message.id === undefined) return message
-          if (!(await deps.promptHooked())) return message
-          const event = promptEvent(sessionId, message.id, message)
-          const prompted = await deps.prompt(structuredClone(event), signal)
-          if (isEqual(prompted, event)) return message
-          return promptedMessage(message, prompted)
-        },
-        expand: async (messages) => {
-          const lastUser = messages.findLast((message) => message.role === 'user')
-          if (turn.kind === 'chat' && lastUser !== undefined && isBlank(lastUser)) {
-            throw aiErrors.MESSAGE_EMPTY()
-          }
-          return messages
-        },
-        providerMessages: async (messages) => {
-          const asked = askedMessages(turn, messages, harness)
-          const prepared = resumeSessionId === null ? asked : newToRun(turn, asked)
-          const told = withUpdate(prepared, (await instructions.promise).update)
-          return (await config.prepareMessages?.(told)) ?? told
-        },
-        chunk: async (chunk) => {
-          const shaped =
-            chunk.type === ChatEventType.TOOL_CALL_START ? normalizedChunk(chunk, await normalizer()) : chunk
-          if (chunk.type === ChatEventType.RUN_FINISHED) await (await instructions.promise).told()
-          if (chunk.type === ChatEventType.RUN_FINISHED && chunk.finishReason !== 'tool_calls') {
-            await recordContext(deps, sessionId)
-          }
-          if (shaped.type === ChatEventType.TOOL_CALL_START) {
-            context.ui.noteToolCall(sessionId, shaped.toolCallId, shaped.toolCallName)
-          }
-          const minted = mintedSessionId(shaped)
-          if (minted !== null) await deps.sessions.recordNativeId(sessionId, harness.id, minted)
-          return [shaped]
-        },
+        setup: Effect.asVoid(instructions),
+        prompt: (message) =>
+          Effect.gen(function* () {
+            if (turn.kind !== 'chat' || message.id === undefined) return message
+            if (!(yield* deps.promptHooked)) return message
+            const event = promptEvent(sessionId, message.id, message)
+            const prompted = yield* deps.prompt(structuredClone(event))
+            if (isEqual(prompted, event)) return message
+            return promptedMessage(message, prompted)
+          }),
+        expand: (messages) =>
+          Effect.gen(function* () {
+            const lastUser = messages.findLast((message) => message.role === 'user')
+            if (turn.kind === 'chat' && lastUser !== undefined && isBlank(lastUser)) {
+              return yield* Effect.fail(aiErrors.MESSAGE_EMPTY())
+            }
+            return messages
+          }),
+        providerMessages: (messages) =>
+          Effect.gen(function* () {
+            const asked = askedMessages(turn, messages, harness)
+            const prepared = resumeSessionId === null ? asked : newToRun(turn, asked)
+            const told = withUpdate(prepared, (yield* instructions).update)
+            return yield* prepareChatMessages(config, told)
+          }),
+        chunk: (chunk) =>
+          Effect.gen(function* () {
+            const shaped =
+              chunk.type === ChatEventType.TOOL_CALL_START ? normalizedChunk(chunk, yield* normalizer) : chunk
+            if (chunk.type === ChatEventType.RUN_FINISHED) yield* (yield* instructions).told
+            if (chunk.type === ChatEventType.RUN_FINISHED && chunk.finishReason !== 'tool_calls') {
+              yield* recordContext(deps, sessionId)
+            }
+            if (shaped.type === ChatEventType.TOOL_CALL_START) {
+              context.ui.noteToolCall(sessionId, shaped.toolCallId, shaped.toolCallName)
+            }
+            const minted = mintedSessionId(shaped)
+            if (minted !== null) yield* deps.sessions.recordNativeId(sessionId, harness.id, minted)
+            return [shaped]
+          }),
       }
-    },
-    usage: async (turn, reported) => {
-      const sessionId = SessionId.parse(turn.threadId)
-      const usage = toTokenUsage(reported)
-      if (usage === undefined) return
-      const modelId =
-        (await deps.sessions.row(sessionId))?.model ??
-        (await (await deps.harnessFor(sessionId)).defaultModel?.()) ??
-        null
-      await deps.sessions.recordUsage(sessionId, {
-        ...tokenUsageToSnapshot(usage, modelId ?? undefined),
-        ...(modelId === null ? {} : {modelId}),
-      })
-    },
+    }),
+    usage: (turn, reported) =>
+      Effect.gen(function* () {
+        const sessionId = SessionId.parse(turn.threadId)
+        const usage = toTokenUsage(reported)
+        if (usage === undefined) return
+        const modelId =
+          (yield* deps.sessions.row(sessionId))?.model ??
+          (yield* resolveDefaultModel(yield* deps.harnessFor(sessionId)))
+        yield* deps.sessions.recordUsage(sessionId, {
+          ...tokenUsageToSnapshot(usage, modelId ?? undefined),
+          ...(modelId === null ? {} : {modelId}),
+        })
+      }),
     started: (turn) =>
       deps.sessions.publish(SessionId.parse(turn.threadId), sessionRunEvent.create({runId: turn.runId})),
-    end: async (turn, run) => {
-      const sessionId = SessionId.parse(turn.threadId)
-      await context.transcripts.settle(sessionId)
-      await recordContext(deps, sessionId)
-      await deps.sessions.onRunEnd(sessionId, run)
-    },
+    end: (turn, run) =>
+      Effect.gen(function* () {
+        const sessionId = SessionId.parse(turn.threadId)
+        yield* context.transcripts.settle(sessionId)
+        yield* recordContext(deps, sessionId)
+        yield* deps.sessions.onRunEnd(sessionId, run)
+      }),
   }
 }

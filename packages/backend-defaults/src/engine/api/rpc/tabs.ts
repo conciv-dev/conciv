@@ -11,7 +11,7 @@ export function tabsRouter(): ContractedRouter<typeof contract.tabs, EngineRpcCo
   return {
     state: os.tabs.state.handler(
       handlerGen(function* ({input, context}) {
-        const holder = yield* Effect.promise(() => callerHolder(context))
+        const holder = yield* callerHolder(context)
         if (holder === null) return yield* Effect.fail(tabErrors.NOT_OPEN())
         yield* Tab.Service.use((tabs) => tabs.update(input.tab, holder))
         return {ok: true as const}
@@ -19,27 +19,18 @@ export function tabsRouter(): ContractedRouter<typeof contract.tabs, EngineRpcCo
     ),
     list: os.tabs.list.handler(
       handlerGen(function* ({input}) {
-        const tabId = input.tabId
-        if (tabId === undefined) return yield* Tab.Service.use((tabs) => tabs.list())
-        return yield* Tab.Service.use((tabs) => tabs.byId(tabId)).pipe(
-          Effect.map((tab) => ({tabs: [tab], focusedTabId: tab.focused ? tab.id : null})),
-          Effect.catch(() => Effect.succeed({tabs: [], focusedTabId: null})),
-        )
+        return yield* Tab.Service.use((tabs) => tabs.list(input.tabId))
       }),
     ),
     changes: os.tabs.changes.handler(
       handlerGen(function* ({signal}) {
-        const changes = yield* Stream.toAsyncIterableEffect(
-          Stream.unwrap(Tab.Service.use((tabs) => Effect.succeed(tabs.changes))),
-        )
-        return relayEvents(changes[Symbol.asyncIterator](), signal)
+        return yield* relayEvents(Stream.unwrap(Tab.Service.use((tabs) => Effect.succeed(tabs.changes))), signal)
       }),
     ),
     acting: os.tabs.acting.handler(
       handlerGen(function* ({input, signal}) {
         const tabs = yield* Tab.Service
-        const acting = yield* Stream.toAsyncIterableEffect(tabs.acting(input.tabId))
-        return relayEvents(acting[Symbol.asyncIterator](), signal)
+        return yield* relayEvents(tabs.acting(input.tabId), signal)
       }),
     ),
   }

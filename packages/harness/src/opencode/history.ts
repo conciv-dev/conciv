@@ -1,6 +1,9 @@
+import {Log} from '@internal/log'
+import {Effect} from 'effect'
+import {defineHistory} from '../_shared/history.js'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
-import type {DatabaseSync} from 'node:sqlite'
+import type {SqliteClient} from '@effect/sql-sqlite-node'
 import {z} from 'zod'
 import {HarnessSessionId} from '@conciv/types/chat-types'
 import type {ChatPart, ChatMessage} from '@conciv/types/chat-message-types'
@@ -41,12 +44,18 @@ const DataRowSchema = z.object({id: z.string(), data: z.string()}).loose()
 const StampedRowSchema = DataRowSchema.extend({time_created: z.number()})
 const PartRowSchema = z.object({message_id: z.string(), data: z.string()}).loose()
 
-function parseRows<T extends z.ZodType>(schema: T, rows: unknown[]): z.infer<T>[] {
-  return rows.flatMap((row) => {
+const parseRows = Effect.fnUntraced(function* <T extends z.ZodType>(
+  schema: T,
+  rows: readonly unknown[],
+): Effect.fn.Return<z.infer<T>[]> {
+  const valid = rows.flatMap((row) => {
     const parsed = schema.safeParse(row)
     return parsed.success ? [parsed.data] : []
   })
-}
+  if (valid.length !== rows.length)
+    yield* Log.error('OpenCode history contains unreadable rows', {count: rows.length - valid.length})
+  return valid
+})
 
 const MessageDataSchema = z.object({role: z.enum(['user', 'assistant'])}).loose()
 const TextPartSchema = z.object({type: z.literal('text'), text: z.string()}).loose()
@@ -103,8 +112,10 @@ const TAIL_MESSAGES =
 const TAIL_PARTS =
   'select message_id, data from part where session_id = ? and message_id in (select value from json_each(?)) order by time_created asc, id asc'
 
-function sessionRow(db: DatabaseSync, sessionId: string): z.infer<typeof SessionRowSchema> | null {
-  return parseRows(SessionRowSchema, db.prepare(SESSION_BY_ID).all(sessionId)).at(0) ?? null
+function sessionRow(db: SqliteClient.SqliteClient, sessionId: string) {
+  return Effect.flatMap(db.unsafe(SESSION_BY_ID, [sessionId]), (rows) =>
+    parseRows(SessionRowSchema, rows).pipe(Effect.map((valid) => valid.at(0) ?? null)),
+  )
 }
 
 function condense(value: string | null | undefined, max: number): string {
@@ -129,21 +140,23 @@ export function buildMessages(
   })
 }
 
-async function transcriptMessages(
+const transcriptMessages = Effect.fn('core.history.transcriptMessages')(function* (
   dbPath: string,
   cwd: string,
   sessionId: string,
   options: {signal?: AbortSignal} = {},
-): Promise<ChatMessage[]> {
-  options.signal?.throwIfAborted()
-  return withDatabase<ChatMessage[]>(dbPath, [], (db) => {
-    const session = sessionRow(db, sessionId)
-    if (!session || !sameCwd(session.directory, cwd)) return []
-    const messageRows = parseRows(DataRowSchema, db.prepare(MESSAGES_OF).all(sessionId))
-    const partRows = parseRows(PartRowSchema, db.prepare(PARTS_OF).all(sessionId))
-    return buildMessages(messageRows, partRows)
-  })
-}
+) {
+  if (options.signal?.aborted) return yield* Effect.interrupt
+  return yield* withDatabase<ChatMessage[]>(dbPath, [], (db) =>
+    Effect.gen(function* () {
+      const session = yield* sessionRow(db, sessionId)
+      if (!session || !sameCwd(session.directory, cwd)) return []
+      const messageRows = yield* parseRows(DataRowSchema, yield* db.unsafe(MESSAGES_OF, [sessionId]))
+      const partRows = yield* parseRows(PartRowSchema, yield* db.unsafe(PARTS_OF, [sessionId]))
+      return buildMessages(messageRows, partRows)
+    }),
+  )
+})
 
 const RowCursorSchema = z
   .string()
@@ -153,68 +166,73 @@ const RowCursorSchema = z
     return {created: Number(cursor.slice(0, separator)), id: cursor.slice(separator + 1)}
   })
 
-async function transcriptTail(
+const transcriptTail = Effect.fn('core.history.transcriptTail')(function* (
   dbPath: string,
   cwd: string,
   sessionId: string,
   options: TranscriptTailOptions,
-): Promise<TranscriptPage> {
-  options.signal?.throwIfAborted()
+) {
+  if (options.signal?.aborted) return yield* Effect.interrupt
   const cursor = options.before === null ? null : RowCursorSchema.safeParse(options.before)
-  return withDatabase<TranscriptPage>(dbPath, {messages: [], earlier: null}, (db) => {
-    const session = sessionRow(db, sessionId)
-    if (!session || !sameCwd(session.directory, cwd) || cursor?.success === false) return {messages: [], earlier: null}
-    const created = cursor?.data.created ?? null
-    const rows = parseRows(
-      StampedRowSchema,
-      db.prepare(TAIL_MESSAGES).all(sessionId, created, created, cursor?.data.id ?? null, options.limit + 1),
-    )
-    const kept = rows.slice(0, options.limit).toReversed()
-    const oldest = kept.at(0)
-    const partRows = parseRows(
-      PartRowSchema,
-      db.prepare(TAIL_PARTS).all(sessionId, JSON.stringify(kept.map((row) => row.id))),
-    )
-    return {
-      messages: buildMessages(kept, partRows),
-      earlier: rows.length > options.limit && oldest !== undefined ? `${oldest.time_created}:${oldest.id}` : null,
-    }
-  })
-}
+  return yield* withDatabase<TranscriptPage>(dbPath, {messages: [], earlier: null}, (db) =>
+    Effect.gen(function* () {
+      const session = yield* sessionRow(db, sessionId)
+      if (!session || !sameCwd(session.directory, cwd) || cursor?.success === false)
+        return {messages: [], earlier: null}
+      const created = cursor?.data.created ?? null
+      const rows = yield* parseRows(
+        StampedRowSchema,
+        yield* db.unsafe(TAIL_MESSAGES, [sessionId, created, created, cursor?.data.id ?? null, options.limit + 1]),
+      )
+      const kept = rows.slice(0, options.limit).toReversed()
+      const oldest = kept.at(0)
+      const partRows = yield* parseRows(
+        PartRowSchema,
+        yield* db.unsafe(TAIL_PARTS, [sessionId, JSON.stringify(kept.map((row) => row.id))]),
+      )
+      return {
+        messages: buildMessages(kept, partRows),
+        earlier: rows.length > options.limit && oldest !== undefined ? `${oldest.time_created}:${oldest.id}` : null,
+      }
+    }),
+  )
+})
 
-async function listSessions(
+const listSessions = Effect.fn('core.history.listSessions')(function* (
   dbPath: string,
   scope: HarnessListScope,
   page: HarnessListPage,
-): Promise<HarnessSessionPage> {
+) {
   const after = page.after
   const projectCwd = 'cwd' in scope ? realpathOrSelf(scope.cwd) : null
-  return withDatabase<HarnessSessionPage>(dbPath, {sessions: [], next: null}, (db) => {
-    const rows = parseRows(
-      SessionRowSchema,
-      db
-        .prepare(LIST_SESSIONS)
-        .all(
+  return yield* withDatabase<HarnessSessionPage>(dbPath, {sessions: [], next: null}, (db) =>
+    Effect.gen(function* () {
+      const rows = yield* parseRows(
+        SessionRowSchema,
+        yield* db.unsafe(LIST_SESSIONS, [
           projectCwd,
           projectCwd,
           after?.updatedAt ?? null,
           after?.updatedAt ?? null,
           after?.id ?? null,
           page.limit + 1,
-        ),
-    )
-    const paged = pageAfter(rows, page, (row) => ({updatedAt: row.time_updated ?? 0, id: row.id}))
-    return {sessions: paged.items.map(sessionMeta), next: paged.next}
-  })
-}
+        ]),
+      )
+      const paged = pageAfter(rows, page, (row) => ({updatedAt: row.time_updated ?? 0, id: row.id}))
+      return {sessions: paged.items.map(sessionMeta), next: paged.next}
+    }),
+  )
+})
 
-async function storedMeta(dbPath: string, cwd: string, sessionId: string): Promise<HarnessSessionMeta | null> {
-  return withDatabase<HarnessSessionMeta | null>(dbPath, null, (db) => {
-    const row = sessionRow(db, sessionId)
-    if (!row || !sameCwd(row.directory, cwd)) return null
-    return sessionMeta(row)
-  })
-}
+const storedMeta = Effect.fn('core.history.storedMeta')(function* (dbPath: string, cwd: string, sessionId: string) {
+  return yield* withDatabase<HarnessSessionMeta | null>(dbPath, null, (db) =>
+    Effect.gen(function* () {
+      const row = yield* sessionRow(db, sessionId)
+      if (!row || !sameCwd(row.directory, cwd)) return null
+      return sessionMeta(row)
+    }),
+  )
+})
 
 function sessionMeta(row: z.infer<typeof SessionRowSchema>): HarnessSessionMeta {
   return {
@@ -230,10 +248,10 @@ function sessionMeta(row: z.infer<typeof SessionRowSchema>): HarnessSessionMeta 
 }
 
 export function opencodeHistory(dbPath: string): HarnessHistory {
-  return {
+  return defineHistory({
     messages: (cwd, sessionId, options) => transcriptMessages(dbPath, cwd, sessionId, options),
     tail: (cwd, sessionId, options) => transcriptTail(dbPath, cwd, sessionId, options),
     list: (scope, page) => listSessions(dbPath, scope, page),
     meta: (cwd, sessionId) => storedMeta(dbPath, cwd, sessionId),
-  }
+  })
 }

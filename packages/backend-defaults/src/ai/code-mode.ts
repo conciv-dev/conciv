@@ -1,3 +1,4 @@
+import {Cause, Context, Effect, Exit, Fiber, Layer} from 'effect'
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
 import {uniq} from 'es-toolkit'
@@ -14,13 +15,7 @@ import {
   type ToolExecutionContext,
   type ToolResultOutcome,
 } from '@tanstack/ai'
-import {
-  createCodeMode,
-  createCodeModeTool,
-  jsonSchemaToTypeScript,
-  type CodeModeTool,
-  type IsolateDriver,
-} from '@tanstack/ai-code-mode'
+import {createCodeMode, createCodeModeTool, jsonSchemaToTypeScript, type CodeModeTool} from '@tanstack/ai-code-mode'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {CallId} from '@conciv/protocol/schema/tool'
 import {
@@ -37,7 +32,7 @@ import {CODE_MODE_EXTERNAL_PREFIX, CODE_MODE_TIMEOUT_MS} from '@conciv/types/cha
 import {quickJSThreadDriver, type CodeDriver} from './quickjs-thread.js'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {isApprovalDenied} from './approval-denied.js'
-import {causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
+import {engineErrors, engineRuntimeErrors, causeFrom, aiErrors, SECRET_REFUSAL} from '@conciv/errors'
 import {inSpan, type Tracer} from './spans.js'
 import {safeStringify} from '@conciv/protocol'
 import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
@@ -61,6 +56,8 @@ const QUICKJS_MEMORY_LIMIT_MB = 256
 
 const QUICKJS_MAX_STACK_BYTES = 2 * 1024 * 1024
 
+const Driver = Context.Service<CodeDriver | null>('@conciv/QuickJSDriver')
+
 export function loadIsolateDriver(runtime: EngineRuntime): CodeDriver | null {
   try {
     return quickJSThreadDriver(
@@ -70,14 +67,32 @@ export function loadIsolateDriver(runtime: EngineRuntime): CodeDriver | null {
   } catch (error) {
     runtime.logInUnit(
       'codemode.run',
-      Log.error('[ai] the code mode driver failed to start', {driver: '@tanstack/ai-isolate-quickjs', cause: error}),
+      Log.error('[ai] the code mode driver failed to start', {
+        driver: '@tanstack/ai-isolate-quickjs',
+        cause: engineRuntimeErrors.WORKER_START_FAILED(causeFrom(error)),
+      }),
     )
     return null
   }
 }
 
-export function stoppedWith(driver: IsolateDriver, signal: AbortSignal, runtime: EngineRuntime): IsolateDriver {
+export const scopedIsolateDriver = Effect.fn('CodeMode.loadIsolateDriver')(function* (runtime: EngineRuntime) {
+  const pool = Layer.effect(
+    Driver,
+    Effect.acquireRelease(
+      Effect.sync(() => loadIsolateDriver(runtime)),
+      (driver) =>
+        driver === null
+          ? Effect.void
+          : driver.close().pipe(Effect.catch((cause) => Log.error('The QuickJS pool could not be released.', {cause}))),
+    ),
+  )
+  return Context.get(yield* Layer.build(pool), Driver)
+})
+
+export function stoppedWith(driver: CodeDriver, signal: AbortSignal, runtime: EngineRuntime): CodeDriver {
   return {
+    ...driver,
     createContext: async (config) => {
       const context = await driver.createContext(config)
       const stop = () =>
@@ -99,9 +114,10 @@ export function stoppedWith(driver: IsolateDriver, signal: AbortSignal, runtime:
   }
 }
 
-export function tracedDriver(driver: IsolateDriver, tracer: Tracer | undefined): IsolateDriver {
+export function tracedDriver(driver: CodeDriver, tracer: Tracer | undefined): CodeDriver {
   if (tracer === undefined) return driver
   return {
+    ...driver,
     createContext: async (config) => {
       const context = await inSpan(tracer, 'CodeMode.createContext', {}, () => driver.createContext(config))
       return {
@@ -119,7 +135,14 @@ function isServerTool(tool: ChatTool): tool is CodeModeTool {
   return '__toolSide' in tool && tool.__toolSide === 'server'
 }
 
-export type CodeModeTools = {tools: ChatTool[]; preface: string; execute: ChatTool; discover: ChatTool | null}
+type RunProgram = (args: unknown, context?: ToolContext) => Effect.Effect<unknown, EvlogError>
+export type CodeModeTools = {
+  runProgram: RunProgram
+  tools: ChatTool[]
+  preface: string
+  execute: ChatTool
+  discover: ChatTool | null
+}
 
 const SANDBOX_PREFACE = `## Code Execution Tool
 
@@ -152,24 +175,6 @@ function withResult(tool: ChatTool, shape: (value: unknown) => unknown): ChatToo
   return {...tool, execute: async (args: unknown, context?: ToolContext) => shape(await execute(args, context))}
 }
 
-function endingCalls(tool: ChatTool): ChatTool {
-  const execute = tool.execute
-  if (!execute) return tool
-  return {
-    ...tool,
-    execute: async (args: unknown, context?: ToolContext) => {
-      const ended = new AbortController()
-      const caller = context?.abortSignal
-      const abortSignal = caller === undefined ? ended.signal : AbortSignal.any([caller, ended.signal])
-      try {
-        return await execute(args, context === undefined ? {abortSignal} : {...context, abortSignal})
-      } finally {
-        ended.abort()
-      }
-    },
-  }
-}
-
 export type CodeModeJobBinding = {
   run: CodeModeJob
   wait: CodeModeWait
@@ -179,7 +184,7 @@ export type CodeModeJobBinding = {
 
 function executeOutcome(value: unknown): CodeModeOutcome {
   const parsed = ExecuteResultSchema.safeParse(value)
-  if (!parsed.success) return {text: safeStringify(value), failed: false}
+  if (!parsed.success) return {text: 'The script returned an invalid execution result', failed: true}
   const logs = parsed.data.logs ?? []
   const notes = (parsed.data.files ?? []).flatMap((part) => (part.type === 'text' ? [part.content] : []))
   const images = (parsed.data.files ?? []).filter((part) => part.type !== 'text').length
@@ -203,7 +208,7 @@ function programEmit(context: ToolContext | undefined): ProgramEmit | null {
 function reporting(context: ToolContext | undefined, signal: AbortSignal, report: ProgramSink): ToolContext {
   const emit = context?.emitCustomEvent
   const emitCustomEvent: ToolExecutionContext['emitCustomEvent'] = (name, value, options) => {
-    if (emit !== undefined && (!report(name, value) || deniedCall(name, value))) emit(name, value, options)
+    if (!report(name, value) || deniedCall(name, value)) emit?.(name, value, options)
   }
   return {...context, abortSignal: signal, emitCustomEvent}
 }
@@ -220,39 +225,60 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function asJob(tool: ChatTool, job: CodeModeJobBinding | null): ChatTool {
+function asJob(
+  tool: ChatTool,
+  job: CodeModeJobBinding | null,
+  runProgram: RunProgram,
+  runtime: EngineRuntime,
+): ChatTool {
   const execute = tool.execute
   if (!execute || job === null) return tool
+  const stopped = () => ({
+    success: false,
+    error: {message: aiErrors.TOOL_STOPPED({name: tool.name}).message},
+    logs: [],
+  })
   return {
     ...tool,
-    execute: (args: unknown, context?: ToolContext) =>
-      job.run({
-        sessionID: job.sessionID,
-        caller: {origin: 'chat', client: null, clientSession: null, browserTabId: job.browserTabId},
-        callId: readCallId(context),
-        signal: context?.abortSignal,
-        run: (signal, report) => execute(args, reporting(context, signal, report)),
-        outcome: executeOutcome,
-        handedOff: (id) => ({success: true, result: handedOffReply(id), logs: []}),
-        stopped: () => ({success: false, error: {message: aiErrors.TOOL_STOPPED({name: tool.name}).message}, logs: []}),
-        named,
-        emit: programEmit(context),
-      }),
+    execute: async (args: unknown, context?: ToolContext) => {
+      const exit = await runtime.runUnitExit(
+        'codemode.run',
+        job.run({
+          sessionID: job.sessionID,
+          caller: {origin: 'chat', client: null, clientSession: null, browserTabId: job.browserTabId},
+          callId: readCallId(context),
+          signal: context?.abortSignal,
+          run: (signal, report) => runProgram(args, reporting(context, signal, report)),
+          outcome: executeOutcome,
+          handedOff: (id) => ({success: true, result: handedOffReply(id), logs: []}),
+          stopped,
+          named,
+          emit: programEmit(context),
+        }),
+        {signal: context?.abortSignal},
+      )
+      if (Exit.isSuccess(exit)) return exit.value
+      if (Cause.hasInterruptsOnly(exit.cause)) return stopped()
+      throw Cause.squash(exit.cause)
+    },
   }
 }
 
-function waitJobsTool(job: CodeModeJobBinding): ChatTool {
+function waitJobsTool(job: CodeModeJobBinding, runtime: EngineRuntime): ChatTool {
   return defineTool({
     name: WAIT_JOBS_TOOL_NAME,
     description: WAIT_JOBS_DESCRIPTION,
     inputSchema: WaitJobsInputSchema,
   }).server(async (input, context) =>
     waitedReply(
-      await job.wait(
-        job.sessionID,
-        input.jobs,
-        {origin: 'chat', client: null, clientSession: null, browserTabId: null},
-        programEmit(context),
+      await runtime.runInCurrentUnit(
+        job.wait(
+          job.sessionID,
+          input.jobs,
+          {origin: 'chat', client: null, clientSession: null, browserTabId: null},
+          programEmit(context),
+        ),
+        {signal: context?.abortSignal},
       ),
     ),
   )
@@ -292,9 +318,12 @@ export function describeSchemas(
 export const CodeFilesCapability =
   createCapability<(files: readonly ChatContentPart[], text: readonly string[]) => void>()('conciv.code-mode-files')
 
-type CallParts = {files: ChatContentPart[]; text: string[]}
+export const CodeFailureCapability = createCapability<(code: string) => void>()('conciv.code-mode-failure')
+
+type CallParts = {files: ChatContentPart[]; text: string[]; code?: string}
 
 const [, provideCodeFiles] = CodeFilesCapability
+const [, provideCodeFailure] = CodeFailureCapability
 
 type ChildTool = {tool: CodeModeTool; converted: CodeModeTool}
 
@@ -309,8 +338,11 @@ function convertedSchemas(tool: CodeModeTool): ChildTool {
   }
 }
 
-function filesContext(parts: CallParts): Pick<NonNullable<ToolContext>, 'getOptional'> {
+function childContext(parts: CallParts): Pick<NonNullable<ToolContext>, 'getOptional'> {
   const scope = {capabilities: new CapabilityRegistry()}
+  provideCodeFailure(scope, (code) => {
+    parts.code = code
+  })
   provideCodeFiles(scope, (files, text) => {
     parts.files.push(...files)
     parts.text.push(...text)
@@ -355,7 +387,7 @@ function runChildCall(
       const input = validated(tool.inputSchema, args, `Input validation failed for tool ${tool.name}`)
       const output: unknown = await execute(
         input,
-        context === undefined ? undefined : {...context, toolCallId: callId, ...filesContext(parts)},
+        context === undefined ? undefined : {...context, toolCallId: callId, ...childContext(parts)},
       )
       const result = validated(tool.outputSchema, output, `Output validation failed for tool ${tool.name}`)
       context?.emitCustomEvent(codeModeResultEvent.name, {callId, result: cardResult(result, parts.files)})
@@ -364,6 +396,7 @@ function runChildCall(
       context?.emitCustomEvent(codeModeErrorEvent.name, {
         callId,
         error: error instanceof Error ? error.message : String(error),
+        ...(parts.code === undefined ? {} : {code: parts.code}),
         ...childOutcome(error),
       })
       throw error
@@ -427,7 +460,7 @@ const ExecuteResultSchema = z.object({
 })
 
 export type CodeModeToolsInput = {
-  driver: IsolateDriver
+  driver: CodeDriver
   tools: readonly ChatTool[]
   search: ((input: unknown) => Promise<unknown>) | null
   shapeResult: (value: unknown) => unknown
@@ -476,30 +509,54 @@ export function codeModeTools({
     tools: serverTools.map((tool) => childCall(tool, secrets, [], tracer, ids)),
     lazyToolsConfig: {includeDescription: 'first-sentence'},
   })
+  const runProgram = Effect.fn('CodeMode.execute')(function* (args: unknown, context?: ToolContext) {
+    yield* Effect.annotateCurrentSpan({'conciv.tool.call.id': context?.toolCallId ?? ''})
+    const ended = yield* Effect.acquireRelease(
+      Effect.sync(() => new AbortController()),
+      (controller) => Effect.sync(() => controller.abort()),
+    )
+    const caller = context?.abortSignal
+    const abortSignal = caller === undefined ? ended.signal : AbortSignal.any([caller, ended.signal])
+    const run: CallParts[] = []
+    const failed = (cause: unknown) =>
+      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.PROGRAM_RUN_FAILED(causeFrom(cause))
+    const {execute} = yield* Effect.try({
+      try: () =>
+        createCodeModeTool({...config, tools: serverTools.map((each) => childCall(each, secrets, run, tracer, ids))}),
+      catch: failed,
+    })
+    if (!execute) return yield* Effect.fail(aiErrors.CODE_MODE_UNAVAILABLE())
+    const input = yield* Effect.try({try: () => ProgramInputSchema.parse(args), catch: failed})
+    const execution = yield* Effect.tryPromise({
+      try: async () => execute(input, {...context, abortSignal}),
+      catch: failed,
+    }).pipe(Effect.forkScoped({startImmediately: true}))
+    const output = yield* Fiber.join(execution).pipe(
+      Effect.onInterrupt(() =>
+        Effect.sync(() => ended.abort()).pipe(
+          Effect.andThen(Fiber.await(execution)),
+          Effect.timeoutOption('2 seconds'),
+        ),
+      ),
+    )
+    const result = yield* Effect.try({try: () => ExecuteResultSchema.parse(output), catch: failed})
+    const notes = uniq(run.flatMap((parts) => parts.text)).map((content): ChatContentPart => ({type: 'text', content}))
+    const files = [...notes, ...run.flatMap((parts) => parts.files)]
+    return files.length === 0 ? result : {...result, files}
+  }, Effect.scoped)
   const program: ChatTool = {
     ...codeMode.tool,
     outputSchema: ExecuteResultSchema,
-    execute: (args: unknown, context?: ToolContext) =>
-      inSpan(tracer, 'CodeMode.execute', {'conciv.tool.call.id': context?.toolCallId ?? ''}, async () => {
-        const run: CallParts[] = []
-        const {execute} = createCodeModeTool({
-          ...config,
-          tools: serverTools.map((each) => childCall(each, secrets, run, tracer, ids)),
-        })
-        if (!execute) throw aiErrors.CODE_MODE_UNAVAILABLE()
-        const result = ExecuteResultSchema.parse(await execute(ProgramInputSchema.parse(args), context))
-        const notes = uniq(run.flatMap((parts) => parts.text)).map((content) => ({type: 'text' as const, content}))
-        const files = [...notes, ...run.flatMap((parts) => parts.files)]
-        return files.length === 0 ? result : {...result, files}
-      }),
+    execute: (args: unknown, context?: ToolContext) => driver.runtime.runInCurrentUnit(runProgram(args, context)),
   }
-  const execute = withResult(asJob(endingCalls(program), job), shapeResult)
+  const execute = withResult(asJob(program, job, runProgram, driver.runtime), shapeResult)
   const discover =
     codeMode.discoveryTool === null ? null : {...codeMode.discoveryTool, description: DISCOVER_DESCRIPTION}
-  const wait = job === null ? [] : [withResult(waitJobsTool(job), shapeResult)]
+  const wait = job === null ? [] : [withResult(waitJobsTool(job, driver.runtime), shapeResult)]
   return {
     tools: [...(discover === null ? [execute] : [execute, discover]), ...wait],
     preface: SANDBOX_PREFACE,
+    runProgram,
     execute,
     discover,
   }

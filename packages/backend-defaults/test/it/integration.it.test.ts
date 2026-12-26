@@ -114,7 +114,11 @@ describe('a user connects a plugin integration', () => {
     }
     let helperStatus = await readHelper()
     while (helperStatus.status === 'pending') helperStatus = await readHelper()
-    expect(helperStatus).toMatchObject({status: 'failed', message: 'Authentication failed'})
+    expect(helperStatus).toEqual({
+      status: 'failed',
+      message: 'The authentication command exited with code 3. Check the command’s sign-in settings and try again.',
+      time: helper.data.time,
+    })
 
     for (const credential of await rpc.credential.list())
       seen.push(await rpc.credential.remove({credentialId: credential.id}))

@@ -1,6 +1,10 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const instructionsErrors = /* @__PURE__ */ defineErrorCatalog('instructions', {
+  INVALID_VALUE: {
+    message: ({key}: {key: string}) => `Instruction source ${key} cannot read its encoded value`,
+    fix: 'Check the instruction codec before retrying the turn',
+  },
   INITIALIZATION_BLOCKED: {
     message: ({keys}: {keys: string}) => `Instruction initialization blocked by unavailable sources: ${keys}`,
     why: 'An instruction source could not be read before the first turn of the session.',

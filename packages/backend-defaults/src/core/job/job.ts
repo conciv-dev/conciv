@@ -1,3 +1,4 @@
+import type {EvlogError} from 'evlog'
 import {asc, eq, or} from 'drizzle-orm'
 import {LogSettings, unit} from '@internal/log/server'
 import {Array, Cause, Clock, Deferred, Effect, Exit, Layer, Ref, Scope, SynchronizedRef} from 'effect'
@@ -34,7 +35,7 @@ type Active = {
   reported: boolean
   cancelledByCaller: boolean
   recovery?: Recovery
-  cancel?: Effect.Effect<void>
+  cancel?: Effect.Effect<void, EvlogError>
 }
 
 type State = {
@@ -46,7 +47,7 @@ type State = {
 type FinishResult = {
   info?: Info
   done?: Deferred.Deferred<Info>
-  cancel?: Effect.Effect<void>
+  cancel?: Effect.Effect<void, EvlogError>
   scope?: Scope.Closeable
   generation?: Scope.Closeable
 }
@@ -427,10 +428,15 @@ const make = Effect.gen(function* () {
         ]
       }),
     )
-    if (result.cancel) yield* result.cancel
-    if (result.info && result.done) yield* Deferred.succeed(result.done, result.info)
-    if (result.scope) yield* Scope.close(result.scope, Exit.void)
-    if (result.generation) yield* consume(id, result.generation)
+    yield* (result.cancel ?? Effect.void).pipe(
+      Effect.ensuring(
+        Effect.gen(function* () {
+          if (result.info && result.done) yield* Deferred.succeed(result.done, result.info)
+          if (result.scope) yield* Scope.close(result.scope, Exit.void)
+          if (result.generation) yield* consume(id, result.generation)
+        }),
+      ),
+    )
     return result.info
   })
 

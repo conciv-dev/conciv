@@ -18,6 +18,12 @@ export const filesystemErrors = /* @__PURE__ */ defineErrorCatalog('filesystem',
     message: ({detail}: {detail: string}) => `Refusing to release: ${detail}`,
     why: 'The lock folder no longer belongs to this process.',
   },
+  NPM_CONFIG_FAILED: {
+    status: 500,
+    message: 'The npm configuration could not be loaded',
+    why: 'The configured registry and credentials could not be determined safely',
+    fix: 'Check the project, user and global npmrc files and their permissions',
+  },
   INSTALL_FAILED: {
     message: ({target, detail}: {target: string; detail: string}) =>
       detail ? `Failed to install ${target}: ${detail}` : `Failed to install ${target}`,

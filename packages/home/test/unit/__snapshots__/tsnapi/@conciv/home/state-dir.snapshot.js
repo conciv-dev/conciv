@@ -3,5 +3,10 @@
  */
 // #region Functions
 export function concivStateDir(_) {}
-export async function createConcivStateDir(_) {}
+export function createConcivStateDir(_) {}
+// #endregion
+
+// #region Variables
+export var ensureStateDirectory /* const */
+export var savePrivateFile /* const */
 // #endregion

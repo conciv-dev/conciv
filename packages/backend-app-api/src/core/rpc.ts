@@ -15,7 +15,7 @@ import {optional, statics} from './schema.js'
 import {Log} from '@internal/log'
 
 export interface Interface {
-  readonly register: RpcDomain['register']
+  readonly register: (plugin: string) => RpcDomain['register']
   readonly client: <D extends Rpc.Definition>(definition: D) => RpcClient<D, Rpc.SystemError, never, unknown>
   readonly call: (rpcId: string, method: string, input: unknown) => Effect.Effect<unknown, Rpc.Failure>
   readonly close: Effect.Effect<void>
@@ -48,6 +48,7 @@ export const layer = Layer.effect(
     const registrations = new Map<
       string,
       Array<{
+        readonly plugin: string
         readonly definition: Rpc.Definition
         readonly handlers: Readonly<Record<string, Function>>
       }>
@@ -69,43 +70,51 @@ export const layer = Layer.effect(
       return events
     }
 
-    const register = Effect.fn('Rpc.register')(function* <const D extends Rpc.Definition>(
-      definition: D,
-      handlers: RpcHandlers<NoInfer<D>>,
-    ) {
-      const entry = {definition, handlers}
-      const dispose = Effect.sync(() => {
-        const remaining = (registrations.get(definition.id) ?? []).filter((candidate) => candidate !== entry)
-        if (remaining.length === 0) {
-          registrations.delete(definition.id)
-          return
-        }
-        registrations.set(definition.id, remaining)
-      })
-      yield* Effect.acquireRelease(
-        Effect.sync(() => registrations.set(definition.id, [...(registrations.get(definition.id) ?? []), entry])),
-        () => dispose,
-      )
-
-      const events = eventsFor(definition)
-      return {
-        dispose,
-        events: {
-          emit: Effect.fn('Rpc.emit')(function* (...args: Rpc.EventInput<D>) {
-            const registered = events.get(args[0])
-            if (!registered)
-              return yield* Effect.fail(coreErrors.RPC_UNKNOWN_EVENT({event: `${definition.id}.${args[0]}`}))
-            const event = registered.event
-            const data = (yield* encode(event.schema, args[1])) as Readonly<Record<string, unknown>>
-            return yield* bus
-              .publish(registered.definition, data, {
-                location: ref,
-              })
-              .pipe(Effect.asVoid)
+    const register = (plugin: string) =>
+      Effect.fn('Rpc.register')(function* <const D extends Rpc.Definition>(
+        definition: D,
+        handlers: RpcHandlers<NoInfer<D>>,
+      ) {
+        const entry = {plugin, definition, handlers}
+        const dispose = Effect.sync(() => {
+          const remaining = (registrations.get(definition.id) ?? []).filter((candidate) => candidate !== entry)
+          if (remaining.length === 0) {
+            registrations.delete(definition.id)
+            return
+          }
+          registrations.set(definition.id, remaining)
+        })
+        yield* Effect.acquireRelease(
+          Effect.suspend(() => {
+            const stack = registrations.get(definition.id) ?? []
+            const owner = stack.at(-1)?.plugin
+            if (owner !== undefined && owner !== plugin)
+              return Effect.fail(coreErrors.RPC_ALREADY_REGISTERED({id: definition.id, owner, plugin}))
+            registrations.set(definition.id, [...stack, entry])
+            return Effect.void
           }),
-        },
-      }
-    })
+          () => dispose,
+        )
+
+        const events = eventsFor(definition)
+        return {
+          dispose,
+          events: {
+            emit: Effect.fn('Rpc.emit')(function* (...args: Rpc.EventInput<D>) {
+              const registered = events.get(args[0])
+              if (!registered)
+                return yield* Effect.fail(coreErrors.RPC_UNKNOWN_EVENT({event: `${definition.id}.${args[0]}`}))
+              const event = registered.event
+              const data = (yield* encode(event.schema, args[1])) as Readonly<Record<string, unknown>>
+              return yield* bus
+                .publish(registered.definition, data, {
+                  location: ref,
+                })
+                .pipe(Effect.asVoid)
+            }),
+          },
+        }
+      })
 
     const call = Effect.fn('Rpc.call')(function* (rpcId: string, name: string, input: unknown) {
       yield* Effect.annotateCurrentSpan({'rpc.id': rpcId, 'rpc.method': name})

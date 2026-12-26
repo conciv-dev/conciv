@@ -1,14 +1,12 @@
-export async function* relayEvents<Value>(events: AsyncIterator<Value>, signal: AbortSignal | undefined) {
-  const stop = () => void events.return?.()
-  signal?.addEventListener('abort', stop, {once: true})
-  try {
-    for (;;) {
-      const step = await events.next()
-      if (step.done === true) return
-      yield step.value
-    }
-  } finally {
-    signal?.removeEventListener('abort', stop)
-    await events.return?.()
-  }
+import {Effect, Stream} from 'effect'
+import {aborted} from '../../lib/aborted.js'
+
+export function relayEvents<A, E, R>(events: Stream.Stream<A, E, R>, signal: AbortSignal | undefined) {
+  return Stream.toAsyncIterableEffect(signal ? Stream.interruptWhen(events, aborted(signal)) : events).pipe(
+    Effect.map(iterator),
+  )
+}
+
+async function* iterator<A>(events: AsyncIterable<A>) {
+  yield* events
 }
