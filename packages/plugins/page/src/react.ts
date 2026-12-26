@@ -442,30 +442,20 @@ export function watchFibers<T>(
   match: (fiber: Fiber) => T | null,
   onValue: (value: T | null) => void,
 ): () => void {
-  const state: {roots: ReadonlySet<Fiber>; found: Found<T> | null; sent: boolean; last: T | null} = {
-    roots: startingRoots(),
-    found: null,
-    sent: false,
-    last: null,
-  }
-  const emit = (value: T | null) => {
-    if (state.sent && Object.is(state.last, value)) return
-    state.sent = true
-    state.last = value
-    onValue(value)
-  }
+  let roots = startingRoots()
+  let found: Found<T> | null = null
   const rewalk = () => {
-    state.found = firstMatch(state.roots, match)
-    emit(state.found?.value ?? null)
+    found = firstMatch(roots, match)
+    onValue(found?.value ?? null)
   }
   const subscribed = subscribeCommits(log, (root) => {
-    const roots = nextRenderedRoots(state.roots, root)
-    const moved = roots !== state.roots
-    state.roots = roots
-    if (moved || (state.found !== null && !stillMatches(roots, state.found, match))) return rewalk()
-    if (state.found !== null || !roots.has(root)) return
-    state.found = renderedMatch(root, match)
-    if (state.found) emit(state.found.value)
+    const next = nextRenderedRoots(roots, root)
+    const moved = next !== roots
+    roots = next
+    if (moved || (found !== null && !stillMatches(next, found, match))) return rewalk()
+    if (found !== null || !next.has(root)) return
+    found = renderedMatch(root, match)
+    if (found) onValue(found.value)
   })
   rewalk()
   return subscribed.unsubscribe

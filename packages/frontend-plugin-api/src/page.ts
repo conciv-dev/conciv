@@ -75,11 +75,12 @@ export interface ReactTree {
   rootFibers(): readonly ReactFiber[]
   /**
    * Follows the first fiber, in the rendered roots, that `match` gives a value for. Calls `onValue` with the current
-   * value and then only when it changes, until the returned function stops it. It walks every rendered root when it
-   * starts and when a root mounts or unmounts. While nothing matches, a commit costs only the fibers that rendered in
-   * it. Once something matches, a commit only checks that the found fiber is still mounted and still gives the same
-   * value, and walks every root once when it does not. Without React's devtools hook it walks once and then never
-   * calls `onValue` again.
+   * match result whenever a commit can have changed it, until the returned function stops it: the same value can
+   * arrive more than once, and a consumer that needs distinct values compares them itself. It walks every rendered
+   * root when it starts and when a root mounts or unmounts. While nothing matches, a commit costs only the fibers
+   * that rendered in it. Once something matches, a commit only checks that the found fiber is still mounted and
+   * still gives the same value, and walks every root once when it does not. Without React's devtools hook it walks
+   * once and then never calls `onValue` again.
    *
    * @param match - Gives the value a fiber holds, or `null`.
    * @param onValue - Takes the matched value, or `null` while nothing matches.
