@@ -1,17 +1,7 @@
-import {
-  createContext,
-  createMemo,
-  createSignal,
-  onCleanup,
-  untrack,
-  useContext,
-  type Accessor,
-  type JSX,
-} from 'solid-js'
-import {createTimer} from '@solid-primitives/timer'
+import {createContext, createSignal, onCleanup, untrack, useContext, type Accessor, type JSX} from 'solid-js'
 import {EvlogError} from 'evlog'
-import {isCancelledError, useQuery, useQueryClient} from '@conciv/client'
-import {createKeyed, type BaseContext} from '@conciv/frontend-plugin-api'
+import {isCancelledError, useQueryClient} from '@conciv/client'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {tryItErrors} from './errors/errors.js'
 import {TryItConnectMachine} from './connect-machine.js'
 import {createLocalNetworkAccess, type LocalNetworkAccessState} from './local-network-access.js'
@@ -33,10 +23,6 @@ export type TryItConnect = {
 
 type SweepRequest = Extract<TryItConnectMachine.ConnectEffect, {readonly type: 'sweep'}>
 
-type SweepOutcome =
-  | {readonly attempt: number; readonly base: string}
-  | {readonly attempt: number; readonly failure: Error}
-
 const PROBE_BACK_OFF_CAP = 5
 const PROBE_KEY = ['@conciv/plugin-try-it', 'probe']
 
@@ -48,92 +34,75 @@ function retryWhileSilent(_failures: number, error: Error): boolean {
   return probeSilent(error)
 }
 
-function sweepEvent(outcome: SweepOutcome, log: BaseContext['log']): TryItConnectMachine.ConnectEvent | undefined {
-  if ('base' in outcome) return {type: 'answered', attempt: outcome.attempt, base: outcome.base}
-  if (isCancelledError(outcome.failure)) return undefined
-  if (!probeSilent(outcome.failure))
-    log.error({message: 'the try-it probe failed', action: 'try-it', attempt: outcome.attempt, error: outcome.failure})
-  return {type: 'silent', attempt: outcome.attempt}
-}
-
 export function createConnect(input: ConnectInput): TryItConnect {
   const queryClient = useQueryClient()
   const [state, setState] = createSignal(TryItConnectMachine.initialConnect.state)
-  const [requested, request] = createSignal<SweepRequest>()
-  const [slowArmed, armSlow] = createSignal(false)
-  const [holdArmed, armHold] = createSignal(false)
+  let slowTimer: ReturnType<typeof setTimeout> | undefined
+  let holdTimer: ReturnType<typeof setTimeout> | undefined
 
-  const probe = useQuery(() => {
-    const sweep = requested()
+  const backOff = (failures: number) =>
+    Math.min(input.timings.probeMs * 2 ** failures, input.timings.probeMs * PROBE_BACK_OFF_CAP)
 
-    return {
-      queryKey: [...PROBE_KEY, sweep],
-      queryFn: (context) => input.probe(context.signal),
-      enabled: sweep !== undefined,
-      networkMode: 'always',
-      refetchOnWindowFocus: false,
-      staleTime: 0,
-      gcTime: 0,
-      retry: sweep?.retry === true ? retryWhileSilent : false,
-      retryDelay: (failures: number) =>
-        Math.min(input.timings.probeMs * 2 ** failures, input.timings.probeMs * PROBE_BACK_OFF_CAP),
+  const dispatch = (event: TryItConnectMachine.ConnectEvent): void => {
+    const previous = untrack(state)
+    const next = TryItConnectMachine.transitionConnect(previous, event)
+
+    if (next.state !== previous) setState(next.state)
+    for (const effect of next.effects) run(effect)
+  }
+
+  const sweep = (request: SweepRequest): void => {
+    void queryClient
+      .fetchQuery({
+        queryKey: [...PROBE_KEY, request.attempt],
+        queryFn: (context) => input.probe(context.signal),
+        networkMode: 'always',
+        staleTime: 0,
+        gcTime: 0,
+        retry: request.retry ? retryWhileSilent : false,
+        retryDelay: backOff,
+      })
+      .then(
+        (base) => dispatch({type: 'answered', attempt: request.attempt, base}),
+        (error: unknown) => {
+          if (isCancelledError(error)) return
+          if (!probeSilent(error))
+            input.log.error({message: 'the try-it probe failed', action: 'try-it', attempt: request.attempt, error})
+          dispatch({type: 'silent', attempt: request.attempt})
+        },
+      )
+  }
+
+  const run = (effect: TryItConnectMachine.ConnectEffect): void => {
+    if (effect.type === 'startSlow') {
+      clearTimeout(slowTimer)
+      slowTimer = setTimeout(() => dispatch({type: 'slowElapsed'}), input.timings.slowMs)
+
+      return
     }
-  })
 
-  const settled = createMemo<SweepOutcome | undefined>(() => {
-    const sweep = requested()
+    if (effect.type === 'stopSlow') return clearTimeout(slowTimer)
 
-    if (!sweep) return undefined
-    if (probe.isError) return {attempt: sweep.attempt, failure: probe.error}
-    if (!probe.isSuccess) return undefined
-    const base = probe.data
+    if (effect.type === 'startHold') {
+      clearTimeout(holdTimer)
+      holdTimer = setTimeout(() => dispatch({type: 'holdElapsed'}), input.timings.holdMs)
 
-    return base === undefined ? undefined : {attempt: sweep.attempt, base}
-  })
+      return
+    }
 
-  const perform = (effect: TryItConnectMachine.ConnectEffect): void => {
-    if (effect.type === 'sweep') request(effect)
-    else if (effect.type === 'startSlow') armSlow(true)
-    else if (effect.type === 'stopSlow') armSlow(false)
-    else armHold(true)
+    sweep(effect)
   }
-
-  function dispatch(event: TryItConnectMachine.ConnectEvent): void {
-    const next = TryItConnectMachine.transitionConnect(state(), event)
-
-    setState(next.state)
-    for (const effect of next.effects) perform(effect)
-  }
-
-  createKeyed(
-    settled,
-    (outcome) => {
-      const event = sweepEvent(outcome, input.log)
-
-      if (event) dispatch(event)
-    },
-    {equals: (previous, next) => previous.attempt === next.attempt},
-  )
-
-  createTimer(
-    () => dispatch({type: 'slowElapsed'}),
-    () => slowArmed() && input.timings.slowMs,
-    setTimeout,
-  )
-  createTimer(
-    () => dispatch({type: 'holdElapsed'}),
-    () => holdArmed() && input.timings.holdMs,
-    setTimeout,
-  )
 
   onCleanup(() => {
     dispatch({type: 'disposed'})
+    clearTimeout(slowTimer)
+    clearTimeout(holdTimer)
     queryClient.removeQueries({queryKey: PROBE_KEY})
   })
 
   const access = createLocalNetworkAccess(input.log)
 
-  for (const effect of TryItConnectMachine.initialConnect.effects) perform(effect)
+  for (const effect of TryItConnectMachine.initialConnect.effects) run(effect)
 
   return {state, access, copied: () => dispatch({type: 'copied'})}
 }

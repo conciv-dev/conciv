@@ -42,7 +42,6 @@
     "@conciv/types": "workspace:^",
     "@solid-primitives/autofocus": "catalog:",
     "@solid-primitives/event-listener": "catalog:",
-    "@solid-primitives/timer": "catalog:",
     "evlog": "catalog:",
     "zod": "catalog:"
   },
