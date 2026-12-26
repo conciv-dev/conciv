@@ -809,14 +809,21 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
             Log.error('[ai] saving the reply so far of a run failed', {runId: turn.runId, cause: error}),
           )
         })
+    const logSettlementFailure = (cause: Cause.Cause<unknown>) =>
+      Log.error('[ai] ending a run failed', {runId: turn.runId, cause})
     const settlementFailed = (cause: Cause.Cause<unknown>) => {
       entry.tail.error ??= runError(Cause.squash(cause))
-      return Log.error('[ai] ending a run failed', {runId: turn.runId, cause})
+      return logSettlementFailure(cause)
     }
     const settle = recordLifecycle(turn.runId).pipe(
-      Effect.flatMap((lifecycle) => (lifecycle === null ? Effect.void : hooks.end(turn, lifecycle))),
-      Effect.withSpan('ChatServer.settle', {attributes: turnAttributes(turn)}),
       Effect.tapCause(settlementFailed),
+      Effect.flatMap((lifecycle) => {
+        if (lifecycle === null) return Effect.void
+        return hooks
+          .end(turn, lifecycle)
+          .pipe(Effect.tapCause(lifecycle.phase === 'aborted' ? logSettlementFailure : settlementFailed))
+      }),
+      Effect.withSpan('ChatServer.settle', {attributes: turnAttributes(turn)}),
     )
     return defineChatMiddleware({
       name: 'conciv-turn',

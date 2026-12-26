@@ -111,10 +111,10 @@ export function runError(cause: unknown): Extract<ChatEvent, {type: 'RUN_ERROR'}
 
 function replayTail(tail: TurnTail, failure: Cause.Cause<unknown> | null): ChatEvent[] {
   const results = [...tail.pending.values()].flatMap(({result}) => result ?? [])
+  if (tail.ending.length > 0) return [...results, ...tail.ending]
   if (failure !== null && !Cause.hasInterruptsOnly(failure)) {
     return [...results, runError(Cause.squash(failure))]
   }
-  if (tail.ending.length > 0) return [...results, ...tail.ending]
   return [...results, tail.error ?? runError(new Error('The chat iterator closed without a final status'))]
 }
 
