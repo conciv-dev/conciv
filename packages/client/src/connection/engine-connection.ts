@@ -12,6 +12,7 @@ import {
   type StandardLinkPlugin,
   type StandardLinkTransport,
 } from '@orpc/client/standard'
+import {engineTarget, type RouteFetch} from './plugin-route.js'
 import {createEffectClient} from '@orpc/effect'
 import {RetryLinkPlugin, type RetryLinkPluginAttemptOptions, type RetryLinkPluginContext} from '@orpc/client/plugins'
 import {
@@ -110,6 +111,7 @@ export type EngineTrust = {
 
 export type EngineConnection = {
   readonly link: ClientLink<RpcClientContext>
+  readonly fetchRoute?: RouteFetch
   readonly trust: EngineTrust
   readonly reset: () => void
   readonly subscribeReachability: (listener: ReachabilityListener) => () => void
@@ -785,6 +787,8 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const connection: EngineConnection = {
     link,
+    fetchRoute: async (path, init) =>
+      fetch(engineTarget(key, path, current().token ?? (await run(connectToken))), init),
     trust,
     reset: () => {
       runDetached(dispatch({type: 'reset-requested'}))

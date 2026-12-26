@@ -79,6 +79,7 @@ import {Bus, Database, Permission, PluginHooks, SessionEvent, SessionSchema} fro
 import * as Tab from '@conciv/backend-app-api/core/tab'
 import {SessionInbox} from '../index.js'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
+import {makePluginRoutes} from './api/rpc/plugin-routes.js'
 import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
 import {showPageOn, type ShowPage} from '../core/tab/show-page.js'
 import {rpcSocketGate} from './socket-gate.js'
@@ -428,6 +429,7 @@ function composeRoutes(
     tracer: Tracer | undefined
     callContext: (logger: RequestLogger | undefined) => Promise<object>
     events: LogSettings.RpcEvents
+    pluginRoutes: ReturnType<typeof makePluginRoutes>['serve']
   },
 ) {
   const app = new Hono<{Variables: CoreVars; Bindings: ServeBindings}>()
@@ -473,6 +475,7 @@ function composeRoutes(
         engineCaller: (c) => deps.trust.isEngine(connectToken(c.req.url)),
       }),
     )
+    .get('/plugins/*', deps.pluginRoutes)
     .route('/api/mcp', mcpApp)
 }
 
@@ -839,10 +842,12 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
   const inspectable = yield* settings.inspectable
   const logSettings = Context.get(observability.context, LogSettings.Service)
   yield* logSettings.follow(settings.logs(opts.cfg.logs))
+  const pluginRoutes = makePluginRoutes(() => plugins, logSettings.rpc)
   const startPlugins = (parent: EffectTracer.Span): PluginRuntime => {
     assertUniqueCapabilityNames([['a conciv assist tool', concivSandboxToolNames()]])
     return makePluginRuntime({
       parent,
+      updateRoutes: pluginRoutes.update,
       db,
       cwd: opts.cwd,
       home: appEnv.home,
@@ -1170,6 +1175,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
       runtime: pluginHost,
       tracer,
       callContext: makeCallContext(pluginHost),
+      pluginRoutes: pluginRoutes.serve,
       events: logSettings.rpc,
     },
   )

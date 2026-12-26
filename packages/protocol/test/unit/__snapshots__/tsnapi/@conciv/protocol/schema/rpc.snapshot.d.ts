@@ -18,6 +18,7 @@ export interface Failure<Type extends string = string, Data = unknown> {
   readonly data?: Data;
 }
 export interface Method {
+  readonly route?: Route;
   readonly input: ValueSchema;
   readonly output: ValueSchema;
   readonly errors?: ErrorMap;
@@ -64,11 +65,20 @@ export type PortableEventDefinition = EventDefinition & {
   readonly schema: PortableEventValueSchema;
 };
 export type PortableValueSchema = StandardSchemaV1<unknown, unknown> | JsonSchema.JsonSchema;
+export type Route = z.infer<typeof Route>;
 export type SystemError = Failure<'rpc.unavailable' | 'rpc.method_not_found' | 'rpc.invalid_input' | 'rpc.invalid_output' | 'rpc.internal', never>;
 // #endregion
 
 // #region Functions
 export declare function define<const D extends Definition>(_: D): D;
+export declare function routePath(_: string, _: Route['path']): Route['path'];
+// #endregion
+
+// #region Variables
+export declare const Route: z.ZodObject<{
+  method: z.ZodLiteral<"GET">;
+  path: z.ZodTemplateLiteral<`/${string}`>;
+}, z.core.$strict>;
 // #endregion
 
 // #region Referenced (internal)
