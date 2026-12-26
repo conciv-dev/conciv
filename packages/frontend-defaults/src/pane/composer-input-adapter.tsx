@@ -1,10 +1,13 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {type JSX} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
+import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {useComposer, useComposerContext, useComposerHandlers} from '@conciv/ui-kit-chat'
 import {RichTextField, type RichTextFieldTriggerSource} from '@conciv/ui-kit-tap'
 import {widgetErrors} from '@conciv/errors'
 import {SENDS_AS_YOU, useOwnComposer} from '../agent/ui-agent.js'
+import {usePreferences} from '../app/preferences-provider.js'
+import {toRawHotkey} from '../lib/hotkey.js'
 
 export type SelectionOffsets = {start: number; end: number}
 
@@ -34,6 +37,39 @@ type ComposerInputAdapterProps = {
   onSubmitted?: (draft: string) => void
 }
 
+function selectedText(): string {
+  return document.getSelection()?.toString() ?? ''
+}
+
+function useStopTurnHotkey(): void {
+  const composer = useComposer()
+  const context = useComposerContext()
+  const handlers = useComposerHandlers()
+  const preferences = usePreferences()
+  const stopTurn = (event: KeyboardEvent) => {
+    if (!composer.canCancel()) return
+    if (selectedText() !== '') return
+    event.preventDefault()
+    if (handlers.onCancel) {
+      handlers.onCancel()
+      return
+    }
+    composer.cancel()
+  }
+  createHotkeys(() =>
+    preferences.shortcut('stopTurn').map((binding) => ({
+      hotkey: toRawHotkey(binding),
+      callback: stopTurn,
+      options: {
+        target: context.element() ?? null,
+        ignoreInputs: false,
+        preventDefault: false,
+        stopPropagation: false,
+      },
+    })),
+  )
+}
+
 function canSubmit(composer: ReturnType<typeof useComposer>, context: ReturnType<typeof useComposerContext>): boolean {
   if (context.sendingAttachments() || composer.isStopping()) return false
   return composer.canSend() || context.staged() > 0
@@ -45,6 +81,7 @@ export function ComposerInputAdapter(props: ComposerInputAdapterProps): JSX.Elem
   const context = useComposerContext()
   const handlers = useComposerHandlers()
   const ownComposer = useOwnComposer()
+  useStopTurnHotkey()
   let wrapper: HTMLDivElement | undefined
   const submit = () => {
     if (!canSubmit(composer, context)) return Promise.reject(widgetErrors.SEND_SKIPPED())
