@@ -1,12 +1,23 @@
 import type {Delta, Scored} from '../model/check.js'
 import type {RunScored} from '../model/run.js'
-import type {Mapping} from '../model/mapping.js'
+import {seenAt, type Mapping, type StandingAt, type StandingEntry} from '../model/mapping.js'
 import type {Ref} from '../model/ref.js'
 
 const UNPAIRED: readonly string[] = ['orphan', 'lost']
 
-export const readUnpaired = (mapping: Mapping): readonly Ref[] =>
-  mapping.standings.flatMap((entry) => (UNPAIRED.includes(entry.standing.state) ? [entry.at.left] : []))
+const PAIRED: readonly string[] = ['matched', 'tentative']
+
+const pairedAs = (at: StandingAt): string => `${at.kind}|${seenAt(at.left)}`
+
+const stillPaired = (standings: readonly StandingEntry[]): ReadonlySet<string> =>
+  new Set(standings.flatMap((entry) => (PAIRED.includes(entry.standing.state) ? [pairedAs(entry.at)] : [])))
+
+export const readUnpaired = (mapping: Mapping): readonly Ref[] => {
+  const paired = stillPaired(mapping.standings)
+  return mapping.standings.flatMap((entry) =>
+    UNPAIRED.includes(entry.standing.state) && !paired.has(pairedAs(entry.at)) ? [entry.at.left] : [],
+  )
+}
 
 export const readPins = (mapping: Mapping): number => mapping.edges.filter((edge) => edge.pinned).length
 
