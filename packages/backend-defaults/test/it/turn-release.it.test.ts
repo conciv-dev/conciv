@@ -22,7 +22,18 @@ test('Stop closes the adapter iterator once while its reply is still gated', asy
     await sending
 
     await engine.restart()
-    const closes = collector.spans().filter((span) => span.name === 'ChatServer.closeAdapter')
+    const spans = collector.spans()
+    const turn = spans.find(
+      (span) => span.name === 'ChatServer.turn' && span.attributes['conciv.run.id'] === activeRun.runId,
+    )
+    assert.isDefined(turn)
+    for (const name of ['ChatServer.prepareTurn', 'ChatServer.saveStoppedTurn']) {
+      const children = spans.filter(
+        (span) => span.name === name && span.attributes['conciv.run.id'] === activeRun.runId,
+      )
+      expect(children).toMatchObject([{parentSpanId: turn.spanId, traceId: turn.traceId}])
+    }
+    const closes = spans.filter((span) => span.name === 'ChatServer.closeAdapter')
     expect(closes).toMatchObject([{failed: false}])
   } finally {
     await collector.close()
