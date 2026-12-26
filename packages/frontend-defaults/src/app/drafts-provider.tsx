@@ -45,8 +45,8 @@ function openDraftStore(): DraftStore | null {
   const {locked} = useEngine().connection
   const browser = openBrowserDrafts(() => !locked())
   if (browser === null) return null
-  onCleanup(browser.close)
-  return browser.store
+  onCleanup(browser.dispose)
+  return browser
 }
 
 export const {use: useDrafts, provider: DraftsProvider} = createSimpleContext({
