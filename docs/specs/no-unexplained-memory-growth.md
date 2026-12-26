@@ -675,6 +675,57 @@ growing object shape** past the fill. The earlier reading of "+8.3 a visit, flat
 measured entirely inside the fill phase: the right test — growth that scales with N — was applied one block
 too early.
 
+## The paths nobody had measured
+
+All of them, measured the same way: Chromium, three collections 150 ms apart before every reading, three warm
+cycles then **three consecutive batches of eight**, a control doing nothing in the same run, a `WeakRef` per
+cycle to whatever the path creates, no locator and no `userEvent` inside a measured window.
+
+**Every one is clean.** Per cycle, batches two and three, nodes and listeners: the viewport pane 0/0, the
+insights pane 0/0, the terminal pane with a real pty 0/0, the page inspector 0/0, a plugin enabled across a
+mount and unmount 0/0, two widgets unmounted in either order 0/0, the pip window 0/0, the quick terminal 0/0,
+a plugin dialog 0/0, a pasted text file 0/0, a pasted image 0/0 after its first batch, and a long streaming
+session 1/1 falling to −1/0.9 — with the heap in every row falling batch over batch towards its floor, which
+is the shape of a warm-up rather than a slope.
+
+### The one thing that looked like a leak, and its owner is the console
+
+The recorder pane kept **27 of 27** panes it had ever rendered, at 22 nodes and ~190 KB a cycle, steady across
+batches. One `Runtime.discardConsoleEntries` before each reading, nothing else changed: **0 nodes, 0
+listeners, 1 of 27 alive**.
+
+Named by cutting one thing at a time, each a full run: the panel's own JSX and hooks are clean; restoring only
+the scope finalizer brings it back; making that finalizer trivial removes it; keeping the real rpc but not
+logging its failure removes it. The chain is `plugins/recorder/src/panel.ts` wrapping `presence` in a warn
+that carries the error object, the finalizer calling `presence(false)` as the pane closes, that call failing
+in the fixture, and the warn reaching the console **with the object attached** — Blink's console message
+storage then keeps the object, whose cause chain reaches the plugin's panel closures, which capture the pane.
+It is the same "options capture the component scope" amplifier this spec already describes, with a console
+entry in place of a query. The finalizer is not hanging: presence started 27 and settled 27.
+
+**Consequence for the protocol, and it is now part of it:** any measured path that logs an object keeps that
+object's whole graph alive until the console entry is dropped. A probe must discard console entries before
+collecting, or it will read a console entry as a product leak. The gate's own cycles read 0/0 without it, but
+nothing stops the next log line from changing that.
+
+### Two instrument lessons from the same runs
+
+A listener census that holds the listener **function** strongly is useless: the same run, same product, read
+216-224 nodes and 115-119 listeners per turn instead of 1 and 1, because the registry retained every
+handler's closure and through it the thread. Hold the target and the function weakly.
+
+And the one surviving listener per streamed turn is the test's own fake: all 27 survivors are
+`packages/test-utils/src/fakes/fake-channel.ts:49`, one abort listener per played reply, never removed.
+Product-side the streaming path is flat, and the ~84 KB a turn is the transcript, which stops when the turns
+stop.
+
+### Not reached
+
+A plugin's own browser part across a widget mount and unmount, for viewport, recorder and insights: their
+packages cannot mount the widget and `packages/app` cannot import them without rewriting the lockfile. What
+stands in its place is each plugin's pane mounted and disposed inside one mounted widget, plus a probe plugin
+carrying a panel, a slot and a command across a real mount and unmount.
+
 ## A real engine
 
 Every measurement before this one used the fake engine, an in-memory link that cannot leak a socket, a
