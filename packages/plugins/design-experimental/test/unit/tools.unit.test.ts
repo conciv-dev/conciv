@@ -349,13 +349,18 @@ describe('the rows design_query answers from tokens', () => {
     ).toEqual([expect.stringContaining('carries no resolved value')])
 
     expect(
-      QueryOutputSchema.safeParse({results: resolved, total: resolved.length, next: null, unread: []}).success,
+      QueryOutputSchema.safeParse({results: resolved, total: resolved.length, next: null, unevaluable: [], unread: []})
+        .success,
       'the rows ride in the same results the other froms answer in',
     ).toBe(true)
     expect(
-      QueryOutputSchema.safeParse({results: [], total: 0, next: null, unread: [UNREACHED]}).success,
+      QueryOutputSchema.safeParse({results: [], total: 0, next: null, unevaluable: [], unread: [UNREACHED]}).success,
       'a page that could not be read answers no rows and names the door that could not read it',
     ).toBe(true)
+    expect(
+      QueryOutputSchema.safeParse({results: [], total: 0, next: null, unread: []}).success,
+      'an answer that states no count of the rows its predicate could not be evaluated against is refused, because a total nothing qualifies is not established',
+    ).toBe(false)
     expect(TokenRowSchema.safeParse({...use, source: 'project'}).success, 'a row names a source this tool reads').toBe(
       false,
     )

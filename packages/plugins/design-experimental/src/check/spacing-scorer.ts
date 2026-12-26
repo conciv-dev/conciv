@@ -1,5 +1,5 @@
-import {scorePaint} from './color-scorer.js'
 import {scoreWords} from './text-scorer.js'
+import {scorePaint} from '../pairing/paint-agreement.js'
 import type {Agreement, Read, Spacing, Stated} from '../model/stated.js'
 import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 

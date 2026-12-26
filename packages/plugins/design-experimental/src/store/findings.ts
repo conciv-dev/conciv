@@ -5,11 +5,6 @@ import {statedByTheDesign} from '../tools/departures.js'
 import type {Cause, PlacedAt, Pictured, ReadingAt, ReadingGroup, Unexplained} from '../tools/schemas.js'
 import type {findings, unexplained} from './store-schema.js'
 
-export type Concluded = {
-  readonly readings: readonly ReadingGroup[]
-  readonly unexplained: readonly Unexplained[]
-}
-
 type FindingWrite = typeof findings.$inferInsert
 
 type UnexplainedWrite = typeof unexplained.$inferInsert

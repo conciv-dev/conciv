@@ -1,19 +1,13 @@
-import type {SettledBy} from '../model/code.js'
+import type {ReuseOutput, SettledBy} from '../model/code.js'
 import type {Machine} from '../model/machine.js'
-import type {Hashed} from '../model/tree.js'
+import {strategiesApart, type ChosenStrategies} from '../model/run.js'
 
-type ReuseInput = Hashed & {
+type ReuseInput = {
   readonly revision: string
   readonly stored: SettledBy
   readonly running: SettledBy
+  readonly strategies: {readonly stored: ChosenStrategies; readonly running: ChosenStrategies}
 }
-
-export type ReuseOutput = Hashed &
-  (
-    | {readonly state: 'current'; readonly version: string}
-    | {readonly state: 'moved'; readonly why: readonly string[]}
-    | {readonly state: 'unvouched'; readonly why: readonly string[]}
-  )
 
 type ReuseMachine = Machine<ReuseInput, ReuseOutput>
 
@@ -49,12 +43,20 @@ const runsDirty = (input: ReuseInput): string | null =>
     ? `this call runs a working copy of this plugin that carries uncommitted changes, so it can neither prove that the code which settled the pairing at revision ${input.revision} is the code running now nor prove that it is not`
     : null
 
+const settledOtherwise = (input: ReuseInput): readonly string[] =>
+  strategiesApart(input.strategies.stored, input.strategies.running).map(
+    (apart) =>
+      `the pairing at revision ${input.revision} was settled by the ${apart.slot} strategy ${apart.one} and this call runs ${apart.other}`,
+  )
+
 export const reuseMachine: ReuseMachine = (input) => {
   const apart = [versionMoved(input), commitMoved(input), namesNoCode(input)].filter((why) => why !== null)
-  if (apart.length > NOTHING) return {hash: input.hash, state: 'moved', why: apart}
+  if (apart.length > NOTHING) return {state: 'moved', why: apart}
+  const otherwise = settledOtherwise(input)
+  if (otherwise.length > NOTHING) return {state: 'settled-otherwise', why: otherwise}
   const doubted = [settledDirty(input), runsDirty(input)].filter((why) => why !== null)
   const {version} = input.running
-  if (version === null) return {hash: input.hash, state: 'unvouched', why: [runsUnnamed(input), ...doubted]}
-  if (doubted.length > NOTHING) return {hash: input.hash, state: 'unvouched', why: doubted}
-  return {hash: input.hash, state: 'current', version}
+  if (version === null) return {state: 'unvouched', why: [runsUnnamed(input), ...doubted]}
+  if (doubted.length > NOTHING) return {state: 'unvouched', why: doubted}
+  return {state: 'current', version}
 }

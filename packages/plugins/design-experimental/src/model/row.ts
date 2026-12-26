@@ -12,6 +12,9 @@ import {
   PlacedKindSchema,
   SawSchema,
   UnexplainedSaysSchema,
+  type DesignRef,
+  type ReadingGroup,
+  type Unexplained,
 } from '../tools/schemas.js'
 import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema, type EdgeRelation} from './edge.js'
 import {BandTestSchema, RevisionSchema} from './mapping.js'
@@ -115,6 +118,23 @@ export const BallotFactsSchema = BallotRowSchema.extend(StampedSchema.shape)
 
 export type BallotFacts = z.infer<typeof BallotFactsSchema>
 
+const CulledRowSchema = z.object({
+  kind: EdgeKindSchema,
+  leftKey: z.string().min(1),
+  candidateKey: z.string().min(1),
+  promise: z.number(),
+  terms: z.record(z.string().min(1), z.number()),
+  rank: z.number().int().positive(),
+  cutoff: z.number(),
+  kept: z.number().int().nonnegative(),
+  considered: z.number().int().nonnegative(),
+  dropped: z.number().int().nonnegative(),
+})
+
+export const CulledFactsSchema = CulledRowSchema.extend(StampedSchema.shape)
+
+export type CulledFacts = z.infer<typeof CulledFactsSchema>
+
 export const StoredRunSchema = z.object({
   id: z.number().int(),
   revision: RevisionSchema,
@@ -180,6 +200,10 @@ export const StoredRunSchema = z.object({
 
 export type StoredRun = z.infer<typeof StoredRunSchema>
 
+export type StoredFrame = {readonly design: DesignRef; readonly width: number}
+
+export type MappingTarget = {readonly route: string; readonly design: DesignRef}
+
 const BoxlessSchema = z.enum(['dom-of-the-same-key', 'no-single-box', 'unread'])
 
 export type Boxless = z.infer<typeof BoxlessSchema>
@@ -197,6 +221,7 @@ export const boxlessBecause = (input: {readonly model: Model; readonly boxed: bo
 
 export const ObservationFactsSchema = z.object({
   object: z.string().min(1),
+  key: z.string().min(1),
   model: RefSchema.shape.model,
   revision: RevisionSchema,
   observation: z.string().min(1),
@@ -386,7 +411,18 @@ const QuerySchema = z.object({
 
 export type Query = z.infer<typeof QuerySchema>
 
-export type Page<Row> = {readonly results: readonly Row[]; readonly total: number; readonly next: string | null}
+export const UnevaluableSchema = z.object({rows: z.number().int().positive(), reason: z.string().min(1)})
+
+export type Unevaluable = z.infer<typeof UnevaluableSchema>
+
+export const NOTHING_UNEVALUABLE: readonly Unevaluable[] = []
+
+export type Page<Row> = {
+  readonly results: readonly Row[]
+  readonly total: number
+  readonly next: string | null
+  readonly unevaluable: readonly Unevaluable[]
+}
 
 const BandedSchema = z.object({
   from: z.number().nullable(),
@@ -422,26 +458,45 @@ const compare = (one: unknown, other: unknown): number => {
   return first < second ? -1 : 1
 }
 
+const BY_SEQ: readonly Order[] = [{field: 'seq', dir: 'asc'}]
+
+const everyColumn = (row: Readonly<Record<string, unknown>>): string => JSON.stringify(row)
+
 export const ordered = <Row extends Readonly<Record<string, unknown>>>(
   rows: readonly Row[],
   order: readonly Order[] | undefined,
 ): readonly Row[] => {
-  const fields = order === undefined || order.length === 0 ? [{field: 'seq', dir: 'asc' as const}] : order
-  return rows.toSorted((one, other) => {
-    for (const each of fields) {
-      const side = compare(one[each.field], other[each.field])
-      if (side !== 0) return each.dir === 'asc' ? side : -side
-    }
-    return 0
-  })
+  const fields = order === undefined || order.length === 0 ? BY_SEQ : order
+  return rows
+    .map((row) => ({row, columns: everyColumn(row)}))
+    .toSorted((one, other) => {
+      for (const each of fields) {
+        const side = compare(one.row[each.field], other.row[each.field])
+        if (side !== 0) return each.dir === 'asc' ? side : -side
+      }
+      return compare(one.columns, other.columns)
+    })
+    .map((held) => held.row)
 }
 
-export const paged = <Row>(
-  results: readonly Row[],
-  limit: number | undefined,
-  cursor: string | undefined,
-): Page<Row> => {
-  const start = cursor === undefined ? 0 : Math.max(0, Number.parseInt(cursor, 10) || 0)
-  const end = start + (limit ?? DEFAULT_LIMIT)
-  return {results: results.slice(start, end), total: results.length, next: end < results.length ? String(end) : null}
+export const paged = <Row>(input: {
+  readonly results: readonly Row[]
+  readonly limit: number | undefined
+  readonly cursor: string | undefined
+  readonly unevaluable: readonly Unevaluable[]
+}): Page<Row> => {
+  const {results} = input
+  const start = input.cursor === undefined ? 0 : Math.max(0, Number.parseInt(input.cursor, 10) || 0)
+  const end = start + (input.limit ?? DEFAULT_LIMIT)
+  return {
+    results: results.slice(start, end),
+    total: results.length,
+    next: end < results.length ? String(end) : null,
+    unevaluable: input.unevaluable,
+  }
+}
+
+export type Concluded = {
+  readonly readings: readonly ReadingGroup[]
+  readonly unexplained: readonly Unexplained[]
 }

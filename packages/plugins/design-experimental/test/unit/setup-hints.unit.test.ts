@@ -24,6 +24,7 @@ describe('a region the check could not set up', () => {
     sizing: null,
     constraints: null,
     variables: {},
+    ink: null,
     variants: {},
     clips: null,
     radius: null,

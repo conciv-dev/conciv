@@ -2,7 +2,7 @@ import {z} from 'zod'
 
 export const IntervalEdgeSchema = z.enum(['range', 'declared', 'declared-unproved', 'bisected', 'unestablished'])
 
-export type IntervalEdge = z.infer<typeof IntervalEdgeSchema>
+type IntervalEdge = z.infer<typeof IntervalEdgeSchema>
 
 export type WidthRange = {readonly from: number; readonly to: number}
 
@@ -21,6 +21,8 @@ export const WidthRunSchema = z.strictObject({
 })
 
 export type WidthRun = z.infer<typeof WidthRunSchema>
+
+export type WidthInterval = WidthRun & {readonly width: number}
 
 export type Unestablished = WidthRange & {readonly reason: string}
 

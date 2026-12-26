@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
-import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
-import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
+import {FigmaNodesDocumentSchema, readVariableNames} from '../../src/figma/figma-schema.js'
+import {pickFrame, readFomTree, type BoundNames} from '../../src/figma/fom-reader.js'
 import {readMcpFacts} from '../../src/figma/mcp-facts.js'
 
 describe('a reading the Figma answer carries states what it read and no more', () => {
@@ -19,11 +19,13 @@ describe('a reading the Figma answer carries states what it read and no more', (
       },
     })
 
-  const read = (node: Record<string, unknown>) => {
+  const grown = (node: Record<string, unknown>, bound: BoundNames | null = null) => {
     const frame = pickFrame(framed(node), '1:2')
     if (frame === null) throw new Error('the fixture holds no frame')
-    return readFomTree(frame).root
+    return readFomTree(frame, undefined, bound)
   }
+
+  const read = (node: Record<string, unknown>) => grown(node).root
 
   it('states the words of a text node whose font size it could not read, with the size unread beside them', () => {
     const label = read({
@@ -88,6 +90,183 @@ describe('a reading the Figma answer carries states what it read and no more', (
     expect(silent.text?.typography.family, 'and so is a node the answer writes no family utility for').toBeNull()
     expect(silent.text?.content, 'the words survive a typeface the door never names').toBe('Buy now')
     expect(silent.text?.typography.size, 'and so does every reading taken beside it').toBe(14)
+  })
+
+  const REST_DOOR = 'the Figma REST API'
+
+  const VARIABLES_CALL = '/v1/files/:key/variables/local'
+
+  const INK = 'VariableID:112:2209'
+
+  const LIBRARY_INK = 'VariableID:900:1'
+
+  const bound = (names: Readonly<Record<string, string>>, refused: string | null = null): BoundNames => ({
+    names,
+    door: REST_DOOR,
+    call: VARIABLES_CALL,
+    refused,
+  })
+
+  const PAINTED = {
+    fills: [{type: 'SOLID', color: {r: 0, g: 0, b: 0, a: 1}}],
+    boundVariables: {fills: {id: INK}},
+  }
+
+  it('names a bound variable from the table the door read, and where no table spells it declares that rather than passing the variable id off as a name', () => {
+    const served = readVariableNames({
+      meta: {
+        variables: {
+          [INK]: {
+            id: INK,
+            name: 'foreground',
+            key: '8d0d6b7f',
+            variableCollectionId: 'VariableCollectionId:112:2208',
+            resolvedType: 'COLOR',
+            valuesByMode: {'112:0': {r: 0, g: 0, b: 0, a: 1}},
+          },
+        },
+        variableCollections: {},
+      },
+    })
+
+    expect(
+      served,
+      'the variables table is keyed by the same variable id a node binding states, so one lookup joins the two',
+    ).toEqual({[INK]: 'foreground'})
+    expect(
+      readVariableNames({meta: {}}),
+      'and an answer carrying no table at all is no table, never an empty one',
+    ).toBeNull()
+
+    const named = grown(PAINTED, bound(served ?? {}))
+
+    expect(named.root.variables, 'a variable the table spells is read as the name the design gave it').toEqual({
+      fills: 'foreground',
+    })
+    expect(named.root.fills[0], 'and the paint it binds carries that name as its token').toEqual({
+      layer: 'solid',
+      color: {r: 0, g: 0, b: 0, a: 1, token: 'foreground'},
+    })
+    expect(named.unread, 'so there is nothing for this read to declare unread').toBeUndefined()
+
+    const subscribed = grown({...PAINTED, boundVariables: {fills: {id: LIBRARY_INK}}}, bound(served ?? {}))
+
+    expect(
+      subscribed.root.variables,
+      'a variable the table does not spell names nothing, and its id is never served in a name own place',
+    ).toEqual({})
+    expect(subscribed.root.fills[0]).toEqual({layer: 'solid', color: {r: 0, g: 0, b: 0, a: 1, token: null}})
+    expect(subscribed.unread, 'the door says which nodes bind a variable it could not spell').toEqual([
+      {
+        facts: ['tokens'],
+        how: 'unspoken',
+        door: REST_DOOR,
+        call: VARIABLES_CALL,
+        nodes: ['1:2'],
+        reason: expect.stringContaining('spelled 0 of the 1 bindings this design states and left 1 on 1 nodes unnamed'),
+      },
+    ])
+
+    const untabled = grown(PAINTED, bound({}, 'it answered Figma answered 403: Limited by Figma plan'))
+
+    expect(untabled.root.variables).toEqual({})
+    expect(untabled.unread, 'and a door that carried no table at all states that, with what the door said').toEqual([
+      {
+        facts: ['tokens'],
+        how: 'uncarried',
+        door: REST_DOOR,
+        call: VARIABLES_CALL,
+        reason: expect.stringContaining('Limited by Figma plan'),
+      },
+    ])
+    expect(
+      untabled.unread?.[0]?.reason,
+      'a bound colour whose name is unread claims nothing about a token the project names',
+    ).toContain('no rung of the naming ladder can match it')
+  })
+
+  it('carries the box a node is laid out in and the box its ink covers apart, at the fraction each states, and says nothing of an ink box where the node paints nothing', () => {
+    const tree = grown({
+      absoluteRenderBounds: {x: 0, y: -5, width: 600, height: 102},
+      children: [
+        {
+          id: '1:3',
+          name: 'Badge',
+          type: 'INSTANCE',
+          absoluteBoundingBox: {x: 686.5, y: 64, width: 67, height: 28},
+          absoluteRenderBounds: {x: 686.5, y: 64, width: 67, height: 28},
+        },
+        {
+          id: '1:4',
+          name: 'Label',
+          type: 'TEXT',
+          characters: 'Buy now',
+          absoluteBoundingBox: {x: 141, y: 30, width: 368, height: 96},
+          absoluteRenderBounds: {x: 144.8486328125, y: 34.9599609375, width: 362.55419921875, height: 93.4080810546875},
+        },
+        {
+          id: '1:5',
+          name: 'Spacer',
+          type: 'FRAME',
+          absoluteBoundingBox: {x: 10, y: 10, width: 8, height: 8},
+          absoluteRenderBounds: null,
+        },
+        {
+          id: '1:6',
+          name: 'Divider',
+          type: 'RECTANGLE',
+          absoluteBoundingBox: {x: 178.6665, y: 554, width: 10.6667, height: 7.3333},
+        },
+      ],
+    })
+
+    expect(
+      tree.root.box,
+      'a frame states the box it is laid out in and the reader carries it whole, origin and all',
+    ).toEqual({x: 0, y: 0, w: 600, h: 72})
+    expect(
+      tree.root.ink,
+      'and it carries the box its ink covers beside it, which a shadow pushes past the box it is laid out in',
+    ).toEqual({x: 0, y: -5, w: 600, h: 102})
+
+    expect(
+      tree.byKey['1:3']?.box,
+      'a half-pixel box is carried at the half pixel, because that fraction is what decides whether a crop of it lands on whole pixels',
+    ).toEqual({x: 686.5, y: 64, w: 67, h: 28})
+    expect(tree.byKey['1:3']?.ink, 'a node whose ink fills its box states the same box twice').toEqual({
+      x: 686.5,
+      y: 64,
+      w: 67,
+      h: 28,
+    })
+
+    expect(tree.byKey['1:4']?.box, 'a text node is laid out in the box the frame gives it').toEqual({
+      x: 141,
+      y: 30,
+      w: 368,
+      h: 96,
+    })
+    expect(
+      tree.byKey['1:4']?.ink,
+      'and its ink covers the glyph box inside that, which is the box Figma exports it at and is never the same box',
+    ).toEqual({x: 144.8486328125, y: 34.9599609375, w: 362.55419921875, h: 93.4080810546875})
+
+    expect(
+      tree.byKey['1:5']?.ink,
+      'a node the answer states as painting nothing has no ink box, and the box it is laid out in is never served in its place',
+    ).toBeNull()
+    expect(tree.byKey['1:5']?.box).toEqual({x: 10, y: 10, w: 8, h: 8})
+
+    expect(
+      tree.byKey['1:6']?.ink,
+      'and a node the answer says nothing about states none either, rather than claiming its own bounding box is the box it exports at',
+    ).toBeNull()
+    expect(tree.byKey['1:6']?.box, 'a third of a pixel survives the read as a third of a pixel').toEqual({
+      x: 178.6665,
+      y: 554,
+      w: 10.6667,
+      h: 7.3333,
+    })
   })
 
   it('states the one anchor it read where the other anchor is unreadable, and nothing at all where neither is', () => {

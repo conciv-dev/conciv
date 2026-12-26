@@ -1,4 +1,5 @@
-import {readLengthPx, type CssHarvest} from './css-harvest.js'
+import {readLengthPx} from '../model/length.js'
+import type {CssHarvest} from './css-harvest.js'
 
 export type DeclaredBoundary = {
   readonly px: number

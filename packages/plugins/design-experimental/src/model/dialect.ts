@@ -1,5 +1,6 @@
 import type {Ch, Percent, Ratio, Relation} from '../hints/amount.js'
 import type {Authored, EscapeDeparture, TokenRead} from '../hints/escape.js'
+import type {Binding} from '../hints/amount.js'
 import type {Components} from './paint.js'
 
 export type AuthoredForm = string
@@ -8,7 +9,47 @@ export type TokenScheme = 'light' | 'dark' | 'any'
 
 export type TokenSource = 'parsed' | 'cssom' | 'bundler'
 
-export type TokenRole = 'spacing' | 'color' | 'type' | 'radius' | 'size'
+export type TokenRole = 'spacing' | 'color' | 'type' | 'radius' | 'size' | 'border' | 'shadow'
+
+const SPACING_PROPERTY = /^(?:gap|row-gap|column-gap|padding|margin|inset)(?:-|$)/
+
+const COLOUR_PROPERTY =
+  /^(?:color|background-color|border-color|border-(?:top|right|bottom|left|block|inline)(?:-start|-end)?-color|outline-color)$/
+
+const TYPE_PROPERTY = /^(?:font(?:-size)?|line-height|letter-spacing)$/
+
+const RADIUS_PROPERTY = /^border-(?:(?:top|bottom)-(?:left|right)-)?radius$/
+
+const SIZE_PROPERTY = /^(?:(?:min|max)-)?(?:width|height|inline-size|block-size)$/
+
+const BORDER_WIDTH_PROPERTY =
+  /^(?:border-(?:(?:top|right|bottom|left|block|inline)(?:-start|-end)?-)?width|stroke-width)$/
+
+const SHADOW_PROPERTY = /^box-shadow$/
+
+const SPACING_ROLE: readonly TokenRole[] = ['spacing']
+
+const COLOUR_ROLE: readonly TokenRole[] = ['color']
+
+const TYPE_ROLE: readonly TokenRole[] = ['type']
+
+const RADIUS_ROLE: readonly TokenRole[] = ['radius']
+
+const SIZE_ROLE: readonly TokenRole[] = ['size']
+
+const BORDER_ROLE: readonly TokenRole[] = ['border']
+
+const SHADOW_ROLE: readonly TokenRole[] = ['shadow']
+
+export const readRoles = (property: string): readonly TokenRole[] => [
+  ...(SPACING_PROPERTY.test(property) ? SPACING_ROLE : []),
+  ...(COLOUR_PROPERTY.test(property) ? COLOUR_ROLE : []),
+  ...(TYPE_PROPERTY.test(property) ? TYPE_ROLE : []),
+  ...(RADIUS_PROPERTY.test(property) ? RADIUS_ROLE : []),
+  ...(SIZE_PROPERTY.test(property) ? SIZE_ROLE : []),
+  ...(BORDER_WIDTH_PROPERTY.test(property) ? BORDER_ROLE : []),
+  ...(SHADOW_PROPERTY.test(property) ? SHADOW_ROLE : []),
+]
 
 export type TokenEntry = {
   readonly name: string
@@ -59,7 +100,8 @@ export type IntrinsicValue = Relation | Ratio | Percent | Ch
 export type UnitDeclaration = {readonly name: string; readonly value: string}
 
 export type Resolved =
-  | {readonly tier: 'token'; readonly token: string; readonly authored: AuthoredForm}
+  | {readonly tier: 'token'; readonly token: string; readonly authored: AuthoredForm; readonly binds?: Binding}
+  | {readonly tier: 'bound'; readonly binds: Binding}
   | {readonly tier: 'utility'; readonly className: string}
   | {readonly tier: 'intrinsic'; readonly value: IntrinsicValue}
   | {readonly tier: 'unit'; readonly multiple: number; readonly declaration: UnitDeclaration}

@@ -54,8 +54,8 @@ function Plan({plan}: {plan: (typeof PLANS)[number]}) {
     <Card
       className={
         plan.recommended
-          ? 'w-full gap-6 rounded-xl border-[3px] border-blue-500 p-8 shadow-lg lg:w-[368px] lg:gap-8'
-          : 'w-full gap-6 rounded-xl p-8 shadow-none lg:w-[368px] lg:gap-8'
+          ? 'w-full gap-6 rounded-xl border-[3px] border-blue-500 p-8 shadow-lg lg:gap-8'
+          : 'w-full gap-6 rounded-xl p-8 shadow-none lg:gap-8'
       }
     >
       <div className="flex w-full flex-col gap-6 lg:gap-8">
@@ -89,7 +89,7 @@ function Plan({plan}: {plan: (typeof PLANS)[number]}) {
           </li>
         ))}
       </ul>
-      <Button variant={plan.recommended ? 'default' : 'outline'} className="h-12 w-full px-6">
+      <Button variant={plan.recommended ? 'default' : 'outline'} className="h-auto w-full border px-6 py-3.5">
         Get started
       </Button>
     </Card>
@@ -104,13 +104,13 @@ function PricingTwo() {
           <Badge variant="outline" className="px-3 py-1 text-sm font-normal">
             Pricing
           </Badge>
-          <h1 className="text-center text-3xl leading-9 font-medium tracking-[-1px] lg:w-[368px] lg:text-5xl lg:leading-12">
+          <h1 className="text-center text-3xl leading-9 font-medium tracking-[-1px] lg:text-5xl lg:leading-12">
             Pick the plan that
             <br />
             fits your start-up
           </h1>
         </header>
-        <div className="flex w-full flex-col gap-6 lg:flex-row lg:items-center lg:justify-center lg:px-16">
+        <div className="grid w-full grid-cols-1 gap-6 lg:grid-cols-3 lg:items-center lg:px-16">
           {PLANS.map((plan) => (
             <Plan key={plan.name} plan={plan} />
           ))}

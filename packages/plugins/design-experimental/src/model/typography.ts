@@ -1,4 +1,4 @@
-import {readLengthPx} from '../vocabulary/css-harvest.js'
+import {readLengthPx} from './length.js'
 
 export type Typography = {
   readonly family: string | null
@@ -9,6 +9,8 @@ export type Typography = {
   readonly capHeight: number | null
   readonly baseline: number | null
 }
+
+export const FONT_SIZE = 'font-size'
 
 export const FONT_WEIGHT = 'font-weight'
 

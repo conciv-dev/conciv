@@ -1,10 +1,8 @@
 import type {JSXOpeningElement, Program, Span} from 'oxc-parser'
 import {packageName, pathSpecifier} from '../identity/stamp-machine.js'
-import type {Unresolved} from '../model/component.js'
+import {DEFAULT_EXPORT, type Unresolved} from '../model/component.js'
 import type {Props} from '../model/nodes.js'
 import type {Opening} from '../model/opening.js'
-
-export const DEFAULT_EXPORT = 'default'
 
 const MEMBER_MARK = '.'
 

@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest'
-import {sweepMachine, type SweptAsset} from '../../src/store/sweep-machine.js'
+import type {SweptAsset} from '../../src/model/sweep.js'
+import {sweepMachine} from '../../src/store/sweep-machine.js'
 import type {Retention} from '../../src/pairing/retention.js'
 
 describe('the sweep a byte ceiling forces', () => {
@@ -20,7 +21,7 @@ describe('the sweep a byte ceiling forces', () => {
   })
 
   const sweep = (assets: readonly SweptAsset[], retention: Retention = RETENTION) =>
-    sweepMachine({hash: 'sweep', assets, now: NOW, retention}, null)
+    sweepMachine({assets, now: NOW, retention})
 
   it('takes the oldest assets a kept run still names only while the directory is over its ceiling', () => {
     const decided = sweep([

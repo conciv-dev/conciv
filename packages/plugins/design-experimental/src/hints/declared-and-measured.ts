@@ -1,0 +1,234 @@
+import {readLab, statesTransparent} from '../model/paint.js'
+import {
+  INSET_SIDES,
+  readCornersBy,
+  statesACorner,
+  type Axis,
+  type Box,
+  type Corner,
+  type Corners,
+  type InsetSide,
+  type Insets,
+} from '../model/geometry.js'
+import type {AutoLayout, CssomNode, DomNode, FomNode} from '../model/nodes.js'
+import {FONT_SIZE} from '../model/typography.js'
+import {hasArea} from '../pairing/placement.js'
+import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import {readLengthPx} from '../model/length.js'
+import type {Bleed} from './flow.js'
+import type {Arrangement} from './reflow.js'
+
+const {lengthPx} = MEASURED_TOLERANCES
+
+const NOTHING = 0
+
+const ONCE = 1
+
+const EDGES = 2
+
+const WHITESPACE = /\s+/u
+
+export type Span = {readonly start: number; readonly size: number}
+
+export const along = (box: Box, axis: Axis): Span =>
+  axis === 'row' ? {start: box.x, size: box.w} : {start: box.y, size: box.h}
+
+export const readInsets = (outer: Box, inner: Box): Insets => ({
+  top: inner.y - outer.y,
+  right: outer.x + outer.w - (inner.x + inner.w),
+  bottom: outer.y + outer.h - (inner.y + inner.h),
+  left: inner.x - outer.x,
+})
+
+const SCROLLS: readonly string[] = ['scroll', 'auto']
+
+const scrollsSideways = (style: CssomNode | null): boolean => {
+  const held = style?.properties
+  if (held === undefined) return false
+  const [sideways] = (held['overflow-x'] ?? held['overflow'] ?? '').trim().split(WHITESPACE)
+  return sideways !== undefined && SCROLLS.includes(sideways)
+}
+
+const readLines = (boxes: readonly Box[]): number => {
+  const tops = boxes.map((box) => box.y).toSorted((left, right) => left - right)
+  return tops.reduce((held, top, at) => {
+    const above = tops[at - 1]
+    return above === undefined || top - above > lengthPx ? held + ONCE : held
+  }, NOTHING)
+}
+
+export const childrenWithArea = (dom: DomNode): readonly DomNode[] => dom.children.filter(hasArea)
+
+export const readArrangement = (input: {
+  readonly dom: DomNode
+  readonly style: CssomNode | null
+}): Arrangement | null => {
+  if (scrollsSideways(input.style)) return 'scroll'
+  const boxes = childrenWithArea(input.dom).map((child) => child.box)
+  if (boxes.length < EDGES) return null
+  const lines = readLines(boxes)
+  if (lines === boxes.length) return 'column'
+  return lines === ONCE ? 'row' : 'wrap'
+}
+
+export const GAP_OF_AXIS: Readonly<Record<Axis, string>> = {row: 'column-gap', column: 'row-gap'}
+
+const BOTH_AXES: readonly Axis[] = ['row', 'column']
+
+const axesTheLayoutSpans = (layout: AutoLayout): readonly Axis[] => (layout.wrap ? BOTH_AXES : [layout.axis])
+
+export const readDeclaredGap = (input: {readonly style: CssomNode | null; readonly axis: Axis}): number | null => {
+  const value = input.style?.properties[GAP_OF_AXIS[input.axis]]
+  return value === undefined ? null : readLengthPx(value)
+}
+
+const readSmallestGap = (sides: readonly Span[]): number | null => {
+  const ordered = sides.toSorted((left, right) => left.start - right.start)
+  const gaps = ordered.flatMap((side, at) => {
+    const previous = ordered[at - 1]
+    return previous === undefined ? [] : [side.start - (previous.start + previous.size)]
+  })
+  const apart = gaps.filter((gap) => gap >= -lengthPx)
+  return apart.length === 0 ? null : Math.min(...apart)
+}
+
+export const laidOutGap = (node: {readonly children: readonly {readonly box: Box}[]}, axis: Axis): number | null =>
+  readSmallestGap(node.children.map((child) => along(child.box, axis)))
+
+const distributesItsChildren = (layout: AutoLayout): boolean =>
+  layout.justify === 'between' || layout.justify === 'around'
+
+export type GapSides = {readonly design: number; readonly page: number; readonly axis: Axis}
+
+const apartBy = (sides: GapSides): number => Math.abs(sides.design - sides.page)
+
+const gapSidesOn = (input: {
+  readonly node: FomNode
+  readonly dom: DomNode
+  readonly style: CssomNode | null
+  readonly layout: AutoLayout
+  readonly axis: Axis
+}): GapSides | null => {
+  const {axis} = input
+  const stated = axis === input.layout.axis ? input.layout.gap : null
+  const declared = stated === null ? null : readDeclaredGap({style: input.style, axis})
+  if (stated !== null && declared !== null) return {design: stated, page: declared, axis}
+  const laid = laidOutGap(input.dom, axis)
+  if (laid === null) return null
+  const keeps = stated !== null && !distributesItsChildren(input.layout)
+  const design = keeps ? stated : laidOutGap(input.node, axis)
+  return design === null ? null : {design, page: laid, axis}
+}
+
+export const readGapSides = (input: {
+  readonly node: FomNode
+  readonly dom: DomNode
+  readonly style: CssomNode | null
+  readonly axis: Axis
+}): GapSides | null => {
+  const layout = input.node.autoLayout
+  if (layout === null) {
+    const laid = laidOutGap(input.dom, input.axis)
+    const design = laidOutGap(input.node, input.axis)
+    return laid === null || design === null ? null : {design, page: laid, axis: input.axis}
+  }
+  const read = axesTheLayoutSpans(layout).flatMap((axis): readonly GapSides[] => {
+    const sides = gapSidesOn({...input, layout, axis})
+    return sides === null ? [] : [sides]
+  })
+  const [first, ...rest] = read
+  if (first === undefined) return null
+  return rest.reduce((held, sides) => (apartBy(sides) > apartBy(held) ? sides : held), first)
+}
+
+export const readTypeSize = (style: CssomNode | null): number | null => {
+  const value = style?.properties[FONT_SIZE]
+  return value === undefined ? null : readLengthPx(value)
+}
+
+export const BORDER_RADIUS = 'border-radius'
+
+export const cornerProperty = (corner: Corner): string => `border-${corner}-radius`
+
+const ELLIPTICAL = '/'
+
+const readShorthandCorners = (value: string): Corners | null => {
+  if (value.includes(ELLIPTICAL)) return null
+  const parts = value.trim().split(WHITESPACE)
+  const lengths = parts.flatMap((part) => {
+    const px = readLengthPx(part)
+    return px === null ? [] : [px]
+  })
+  if (lengths.length !== parts.length) return null
+  const [first, second, third, fourth] = lengths
+  if (first === undefined) return null
+  return {
+    'top-left': first,
+    'top-right': second ?? first,
+    'bottom-right': third ?? first,
+    'bottom-left': fourth ?? second ?? first,
+  }
+}
+
+export const readPageCorners = (style: CssomNode | null): Corners | null => {
+  if (style === null) return null
+  const shorthand = style.properties[BORDER_RADIUS]
+  const every = shorthand === undefined ? null : readShorthandCorners(shorthand)
+  const read = readCornersBy((corner) => {
+    const own = style.properties[cornerProperty(corner)]
+    const px = own === undefined ? null : readLengthPx(own)
+    return px ?? every?.[corner] ?? null
+  })
+  return statesACorner(read) ? read : null
+}
+
+const SHADOW_LENGTHS = /(-?\d+(?:\.\d+)?)px/gu
+
+const SHADOW_COLOUR = /(?:rgba?|hsla?|oklch|oklab|lab|lch|color)\([^)]*\)|#[0-9a-fA-F]{3,8}/u
+
+export const SHADOW_PARTS = 3
+
+export type PageShadow = {readonly lengths: readonly number[]; readonly colour: string | null; readonly inset: boolean}
+
+export const NOTHING_CAST: PageShadow = {lengths: [], colour: null, inset: false}
+
+const SHADOW_LAYERS = /(?:[^(,]|\([^)]*\))+/gu
+
+const PAINTED_INSIDE = /(?:^|\s)inset(?:\s|$)/u
+
+const paintsAnything = (layer: string): boolean => {
+  const colour = SHADOW_COLOUR.exec(layer)?.[0]
+  if (colour === undefined) return true
+  return readLab(colour) !== null || !statesTransparent(colour)
+}
+
+export const castShadow = (value: string): PageShadow | null => {
+  const layers = value.match(SHADOW_LAYERS)
+  if (layers === null) return null
+  const painted = layers.find(paintsAnything)
+  if (painted === undefined) return NOTHING_CAST
+  const lengths = [...painted.matchAll(SHADOW_LENGTHS)].map((found) => Number(found[1]))
+  if (lengths.length < SHADOW_PARTS) return null
+  return {
+    lengths,
+    colour: SHADOW_COLOUR.exec(painted)?.[0] ?? null,
+    inset: PAINTED_INSIDE.test(painted),
+  }
+}
+
+export const bleedingSides = (insets: Insets): readonly InsetSide[] =>
+  INSET_SIDES.filter((side) => insets[side] < -lengthPx)
+
+const INLINE_SIDES: readonly InsetSide[] = ['left', 'right']
+
+const BLOCK_SIDES: readonly InsetSide[] = ['top', 'bottom']
+
+export const readBleedEdge = (sides: readonly InsetSide[]): Bleed['edge'] => {
+  const inline = sides.some((side) => INLINE_SIDES.includes(side))
+  const block = sides.some((side) => BLOCK_SIDES.includes(side))
+  if (inline && block) return 'both'
+  return inline ? 'inline' : 'block'
+}
+
+export const spokenBleed = (insets: Insets, sides: readonly InsetSide[]): string =>
+  sides.map((side) => `${String(Math.round(-insets[side]))}px past the ${side}`).join(' and ')

@@ -3,7 +3,7 @@ import {kindMatchers, SCORED_LABEL} from '../../src/pairing/pair.js'
 import {measuredPairing} from '../../src/pairing/measured.js'
 import {GUMTREE} from '../../src/pairing/registry.js'
 import {treePairing} from '../../src/pairing/tree-match.js'
-import type {KindMatchers, NamedMatcher} from '../../src/services/matchers.js'
+import type {KindMatchers, NamedMatcher} from '../../src/model/pairing.js'
 
 export const FLAT_ASSIGNMENT = 'flat-assignment'
 
