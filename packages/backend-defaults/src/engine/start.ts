@@ -197,8 +197,13 @@ const serveRequestedPort = Effect.fn('core.server.serveRequestedPort')(function*
   if (!request) {
     const saved = yield* Effect.result(readPersistedPort(file))
     if (saved._tag === 'Failure') {
-      yield* Log.error('The saved server port could not be read, choosing a new port', {file, cause: saved.failure})
-      return yield* serveHono({fetch, port: 0})
+      const serving = yield* serveHono({fetch, port: 0})
+      yield* Log.warn('The saved server port could not be read, using a new port', {
+        file,
+        port: serving.port,
+        reason: saved.failure.cause instanceof Error ? saved.failure.cause.name : saved.failure.message,
+      })
+      return serving
     }
     port = saved.success
   }
@@ -213,7 +218,7 @@ const serveRequestedPort = Effect.fn('core.server.serveRequestedPort')(function*
   )
   if (reserved) return reserved
   const serving = yield* serveHono({fetch, port: 0})
-  yield* Log.error('The requested port is in use, the engine is listening on another port', {
+  yield* Log.warn('The requested port is in use, the engine is listening on another port', {
     preferred: port,
     port: serving.port,
     url: `http://127.0.0.1:${serving.port}`,

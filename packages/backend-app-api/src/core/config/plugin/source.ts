@@ -136,7 +136,7 @@ export const layer = Layer.effect(
             fs.isDir(target).pipe(
               Effect.map((directory): Watcher.WatchInput => ({path: target, type: directory ? 'directory' : 'file'})),
               Effect.catch((cause) =>
-                Log.error('Could not inspect the plugin target, watching its parent', {target, cause}).pipe(
+                Log.warn('Could not inspect the plugin target, watching its parent', {target, code: cause.code}).pipe(
                   Effect.as<Watcher.WatchInput>({path: path.dirname(target), type: 'directory'}),
                 ),
               ),
@@ -289,9 +289,9 @@ const scan = Effect.fn('ConfigPluginSource.scan')(function* (
       return [{...operation, mtime: Math.max(...times)}]
     }).pipe(
       Effect.catch((cause) =>
-        Log.error('The plugin scan failed, forwarding the target to the loader', {
+        Log.warn('The plugin scan failed, forwarding the target to the loader', {
           target: operation.target,
-          cause,
+          reason: cause.name,
         }).pipe(Effect.as([operation])),
       ),
     ),

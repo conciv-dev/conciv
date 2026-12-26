@@ -188,10 +188,10 @@ const savedModels = Effect.fn('core.sessions.withSavedModels')(function* (
   const path = join(stateDir, `${adapter.id}-models.json`)
   let saved = yield* Effect.result(readSaved(path))
   if (saved._tag === 'Failure')
-    yield* Log.error('The saved model list could not be loaded, querying the harness', {
+    yield* Log.warn('The saved model list could not be loaded, querying the harness', {
       path,
       reason: saved.failure.cause instanceof Error ? saved.failure.cause.name : saved.failure.message,
-      cause: saved.failure,
+      code: saved.failure.code,
     })
   const cache = yield* Cache.makeWith(
     (_key: string) =>

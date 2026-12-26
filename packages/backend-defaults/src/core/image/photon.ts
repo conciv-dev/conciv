@@ -136,8 +136,8 @@ export function makeWith(spawn: Effect.Effect<Worker, EvlogError>, idleMillis = 
           Effect.catchIf(isWorkerUnavailable, (error) => {
             if (!useWorker) return inProcess(resource, content, limits)
             useWorker = false
-            return Log.error('photon worker unavailable, resizing images on the main thread', {
-              cause: error.cause,
+            return Log.warn('photon worker unavailable, resizing images on the main thread', {
+              code: error.code,
             }).pipe(Effect.andThen(inProcess(resource, content, limits)))
           }),
         )

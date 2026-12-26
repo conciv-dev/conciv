@@ -34,9 +34,10 @@ export const discover = Effect.fn('PluginSourceDirectory.discover')(function* (
       return Option.none<string>()
     }).pipe(
       Effect.catch((cause) =>
-        Log.error('Could not inspect the plugin link, forwarding it to the loader', {target: entry.target, cause}).pipe(
-          Effect.as(Option.some(entry.target)),
-        ),
+        Log.warn('Could not inspect the plugin link, forwarding it to the loader', {
+          target: entry.target,
+          code: cause.code,
+        }).pipe(Effect.as(Option.some(entry.target))),
       ),
     ),
   )

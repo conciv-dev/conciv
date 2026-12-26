@@ -124,7 +124,7 @@ export const closePool = Effect.fn('CodeMode.closePool')(function* (open: OpenPo
     if (pass < CLOSE_PASSES && left.some((thread) => !threads.includes(thread))) continue
     runtime.logInUnit(
       'codemode.run',
-      Log.error('[ai] terminating QuickJS workers left alive after pool shutdown', {
+      Log.warn('[ai] terminating QuickJS workers left alive after pool shutdown', {
         workers: left.length,
       }),
     )

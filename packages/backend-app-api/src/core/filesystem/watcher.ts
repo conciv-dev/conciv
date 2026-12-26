@@ -281,9 +281,10 @@ export const nativeLayer = Layer.effect(
         }
         return fs.realPath(input.target).pipe(
           Effect.catch((cause) =>
-            Log.error('The watch path could not be resolved, using the original path', {cause}).pipe(
-              Effect.as(input.target),
-            ),
+            Log.warn('The watch path could not be resolved, using the original path', {
+              path: input.target,
+              reason: cause.reason._tag,
+            }).pipe(Effect.as(input.target)),
           ),
           Effect.flatMap((real) =>
             subscribeDirectory(
