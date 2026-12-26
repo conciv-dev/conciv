@@ -87,7 +87,9 @@ export function credentialRouter(): ContractedRouter<typeof contract.credential,
     ),
     remove: os.credential.remove.handler(
       handlerGen(function* ({input}) {
-        yield* Credential.Service.use((credential) => credential.remove(Credential.Id.make(input.credentialId)))
+        yield* Integration.Service.use((integration) =>
+          integration.connection.remove(Credential.Id.make(input.credentialId)),
+        )
         return ok
       }),
     ),
