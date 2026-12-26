@@ -675,6 +675,54 @@ growing object shape** past the fill. The earlier reading of "+8.3 a visit, flat
 measured entirely inside the fill phase: the right test — growth that scales with N — was applied one block
 too early.
 
+## Firefox
+
+The spec said "Chromium only" because every instrument used was CDP. That qualifier is now lifted for the
+three questions below, measured in headless Firefox 157 driven by Playwright against a **real host page** —
+a Vite server loading the built `packages/app/dist/mount.js` with its externals resolved from
+`node_modules`, which is the shape an npm consumer gets — with the panel driven only through the public
+`conciv:panel` event and readiness hand-polled in the shadow root.
+
+**Collection in Firefox is induced, not commanded.** No `window.gc`, no `FuzzingFunctions` outside a fuzzing
+build, no `SpecialPowers` outside mochitest, no CDP, and `measureUserAgentSpecificMemory` absent. Pressure is
+applied instead: ten rounds of large buffers, many small objects, and — the part that matters — 3000 detached
+elements each with its own shadow root and a reference cycle, because a shadow root is freed by Firefox's
+cycle collector, which byte pressure alone does not reach. Every settle carries a positive control (a dropped
+shadow tree, collected in 39 of 39 cells) and a negative one (a deliberately held node, alive in every run).
+
+**One settle is not enough, shown rather than assumed**: three runs that read after a single settle disagreed
+with each other (`[]`, `[3,4,…,12]`, `[19,33,34]`); after two settles all six runs agree exactly. That is the
+Firefox cousin of this spec's "two collections is not enough" rule, and a single-settle reading there is
+worthless.
+
+The three answers, six runs, converged figures identical in all of them:
+
+- **The first panel's shadow root does not survive.** Index 0 — the first widget the page ever mounted, the
+  only slot that discriminated the claim from the pin in Chromium — is free in every run. After 13 launcher
+  cycles (19 in the longer run) not one root is alive. After the open phase exactly one is: always the page's
+  **first open** cycle, 13 at N=10 and 19 at N=16 with fifteen more cycles after it — the one-time first-open
+  cost this spec already documents, not a pin.
+- **Listeners do not accumulate at either depth.** Survivors are 27 from the page's first mount at the
+  launcher depth and 206 (27 + 179 from the first open) after the open phase — identical at N=10 and N=16, so
+  the spec's own test, growth that scales with N, returns zero.
+- **Nothing is left in the host document.**
+
+**The zag mechanism is real in Firefox and the claim closes it there**, proved by intervention in isolation
+with no product code involved: a page importing `@zag-js/focus-visible@1.47.0` directly, calling
+`trackFocusVisible({root})` on a detached shadow root, dropping every reference — the root stays alive through
+two settles and is freed by firing `beforeunload`; the same call with `root: document` leaves it free
+throughout. So a regression in the claim would reproduce in Firefox.
+
+Two things that run only in Firefox gave evidence nothing else did. Firing `beforeunload` by hand in the
+widget frees **no** root but does free exactly eight registrations — zag's own global tracker on the host
+page's `document` and `window` — which is direct evidence the tracker was set up against the host page rather
+than our shadow root. And across 23 to 35 cycles the census records **exactly one** `window beforeunload`
+registration, which is in-page evidence that the built bundle and the Ark components share a single copy of
+`@zag-js/focus-visible` — the thing `focusTrackerCopies` guards at build time.
+
+Not measured in Firefox: the widget with the claim removed, which would require editing product code. The
+isolated control covers the mechanism.
+
 ## The gate
 
 One test, in the suite that already drives the public handle: `packages/app/test/e2e/mount.e2e.test.ts`, a
