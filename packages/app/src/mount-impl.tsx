@@ -64,9 +64,11 @@ function engineSource(init: ConcivInit): EngineSource {
   return {kind: 'given', connect: (page) => ({apiBase, connection: connect(page)})}
 }
 
-function letZagTrackFocusOnTheHostPageRatherThanOurShadowRoot(): void {
-  const release = trackFocusVisible({root: document})
-  release()
+function letZagTrackFocusOnTheHostPageRatherThanOurShadowRoot(): () => void {
+  const claim = () => trackFocusVisible({root: document})()
+  claim()
+  window.addEventListener('beforeunload', claim)
+  return () => window.removeEventListener('beforeunload', claim)
 }
 
 export function mountImpl({
@@ -80,7 +82,7 @@ export function mountImpl({
   el: HTMLElement
   panel: PanelProxy
 }): () => void {
-  letZagTrackFocusOnTheHostPageRatherThanOurShadowRoot()
+  const releaseFocusClaim = letZagTrackFocusOnTheHostPageRatherThanOurShadowRoot()
   const settings = init.settings ?? metaSettings()
   const engine = engineSource(init)
   const servers = engine.kind === 'address' && engine.apiBase === undefined
@@ -100,13 +102,22 @@ export function mountImpl({
     timings: init.timings,
     drafts: 'browser',
   }
-  return createRoot((dispose) => {
-    try {
-      createComponent(ConcivApp, {platform})
-    } catch (cause) {
-      dispose()
-      throw cause
+  try {
+    const disposeApp = createRoot((dispose) => {
+      try {
+        createComponent(ConcivApp, {platform})
+      } catch (cause) {
+        dispose()
+        throw cause
+      }
+      return dispose
+    })
+    return () => {
+      releaseFocusClaim()
+      disposeApp()
     }
-    return dispose
-  })
+  } catch (cause) {
+    releaseFocusClaim()
+    throw cause
+  }
 }

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import {createRoot, createSignal, onCleanup} from 'solid-js'
+import {createRenderEffect, createRoot, createSignal, getOwner, onCleanup, runWithOwner} from 'solid-js'
 import {describe, expect, it} from 'vitest'
 import {createKeyed} from '../../src/reactive.js'
 
@@ -31,16 +31,27 @@ describe('reactive helpers and scope', () => {
     expect(seen).toEqual(['start files', 'end files', 'start search', 'end search', 'end no tab'])
   })
 
-  it('a keyed run whose last cleanup throws still runs the cleanups registered before it', () => {
+  it('a keyed run runs every cleanup it holds, whichever of them throws and whenever it was registered, including one a child of the run appends while the run is already ending', () => {
     const seen: string[] = []
     const end = createRoot((dispose) => {
       createKeyed(
         () => 'files',
         () => {
+          const run = getOwner()
           onCleanup(() => seen.push('first'))
           onCleanup(() => {
             seen.push('second')
             throw new Error('the second cleanup throws')
+          })
+          createRenderEffect(() => {
+            onCleanup(() =>
+              runWithOwner(run, () =>
+                onCleanup(() => {
+                  seen.push('late')
+                  throw new Error('the late cleanup throws')
+                }),
+              ),
+            )
           })
         },
       )
@@ -48,6 +59,6 @@ describe('reactive helpers and scope', () => {
     })
 
     expect(() => end()).not.toThrow()
-    expect(seen).toEqual(['second', 'first'])
+    expect(seen).toEqual(['late', 'second', 'first'])
   })
 })

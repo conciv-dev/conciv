@@ -7,7 +7,75 @@ import {makeEngineRpcClient} from '@conciv/client'
 import {Command, createScopedRuntime, Log, Plugin} from '@conciv/frontend-plugin-api'
 import {compose} from '@conciv/frontend-plugin-api/host'
 import {PANEL_EVENT, type WidgetPanelCommand} from '@conciv/types/event-bus'
+import {listenerMap} from '@zag-js/focus-visible'
 import {mountConciv, type MountedConciv, type PluginEntry} from '../../src/mount.js'
+
+describe('a page lets go of the first widget it ever mounted', () => {
+  const COLLECTIONS = 3
+  const SETTLE_MS = 150
+  const LAUNCHER = 'Open conciv chat'
+
+  const test = baseTest.extend<{element: HTMLElement; engine: FakeEngine}>({
+    element: async ({task: _task}, use) => {
+      const element = document.createElement('div')
+      document.body.append(element)
+      await use(element)
+      element.remove()
+    },
+    engine: async ({task: _task}, use) => {
+      const engine = createFakeEngine()
+      await use(engine)
+      engine.dispose()
+    },
+  })
+
+  test('the shadow root of the first widget a page mounts, the one widget whose focus tracking every later widget on the page shares, is gone once that widget unmounts, and a navigation its reader starts and cancels leaves the focus tracking of the page claimed', async ({
+    element,
+    engine,
+  }) => {
+    const session = cdp()
+    const inWidget = (label: string) =>
+      Boolean(element.querySelector('[data-conciv-root]')?.shadowRoot?.querySelector(`[aria-label="${label}"]`))
+    const watchRoot = (): WeakRef<ShadowRoot> | undefined => {
+      const root = element.querySelector('[data-conciv-root]')?.shadowRoot
+      return root ? new WeakRef(root) : undefined
+    }
+    const mount = (id: string) =>
+      mountConciv(element, {
+        id,
+        engine: OpaqueEngine.createInstance('v1', {
+          connect: (hostPage) => engine.connect({page: hostPage}),
+          apiBase: engine.apiBase,
+        }),
+      })
+    const collect = async () => {
+      for (let collection = 0; collection < COLLECTIONS; collection += 1) {
+        await session.send('HeapProfiler.collectGarbage')
+        await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
+      }
+    }
+
+    const first = mount('first')
+    await expect.poll(() => inWidget(LAUNCHER)).toBe(true)
+    const firstRoot = watchRoot()
+    first.unmount()
+    expect(firstRoot, 'a weak reference to the shadow root of the first widget the page mounted').toBeDefined()
+    await collect()
+    expect(
+      firstRoot?.deref(),
+      'the shadow root of the first widget this page mounted, still alive after it unmounted and the page collected three times',
+    ).toBeUndefined()
+
+    const stillMounted = mount('still-mounted')
+    await expect.poll(() => inWidget(LAUNCHER)).toBe(true)
+    window.dispatchEvent(new Event('beforeunload', {cancelable: true}))
+    expect(
+      listenerMap.size,
+      'windows whose focus tracking zag has set up, once a reader has started a navigation and stayed: zero of them means the next root to ask, a panel of ours among them, is captured for the life of the page',
+    ).toBe(1)
+    stillMounted.unmount()
+  })
+})
 
 describe('the host page drives the widget through its handle', () => {
   const HOST_SCROLL = 500
@@ -312,14 +380,13 @@ describe('the host page hands the widget an engine', () => {
 })
 
 describe('the host page mounts and unmounts the widget again and again', () => {
-  const WARMUP_CYCLES = 3
-  const FEW_CYCLES = 2
-  const MANY_CYCLES = 10
+  const WARMUP_CYCLES = 13
+  const MEASURED_CYCLES = 7
   const COLLECTIONS = 3
   const SETTLE_MS = 150
-  const ALLOWED_HEAP_KB = {launched: 400, opened: 800, drafted: 1200}
+  const A_CYCLE_MAY_LEAVE = {nodes: 1.5, listeners: 0.5, heapKB: 150}
+  const ONE_LAUNCHER_BEHIND = {nodes: 40, listeners: 25, heapKB: 1000}
   const ONE_PANEL_BEHIND = {nodes: 500, listeners: 180, heapKB: 4000}
-  const TWO_PANELS_BEHIND = {nodes: 950, listeners: 340, heapKB: 4000}
   const WIDGETS_A_PAGE_MAY_KEEP = 5
   const DRAFT = 'Half-written question'
   const DIRTYING_KEYSTROKE = 'H'
@@ -329,6 +396,7 @@ describe('the host page mounts and unmounts the widget again and again', () => {
   const FORM_LISTENERS = /^form-devtools:/
 
   type Reading = {nodes: number; listeners: number; heapKB: number}
+  type Growth = {grown: Reading; kept: number}
 
   const test = baseTest.extend<{element: HTMLElement; engine: FakeEngine}>({
     element: async ({task: _task}, use) => {
@@ -365,28 +433,11 @@ describe('the host page mounts and unmounts the widget again and again', () => {
       return {nodes: counters.nodes, listeners: counters.jsEventListeners, heapKB: Math.round(heap.usedSize / 1024)}
     }
 
-    const perCycle = (before: Reading, after: Reading, cycles: number): Reading => ({
-      nodes: (after.nodes - before.nodes) / cycles,
-      listeners: (after.listeners - before.listeners) / cycles,
-      heapKB: (after.heapKB - before.heapKB) / cycles,
+    const overAll = (before: Reading, after: Reading): Reading => ({
+      nodes: after.nodes - before.nodes,
+      listeners: after.listeners - before.listeners,
+      heapKB: after.heapKB - before.heapKB,
     })
-
-    const overAll = (before: Reading, after: Reading): Reading => perCycle(before, after, 1)
-
-    const growth = async (cycle: () => Promise<void>) => {
-      for (let warm = 0; warm < WARMUP_CYCLES; warm += 1) await cycle()
-      const start = await read()
-      for (let few = 0; few < FEW_CYCLES; few += 1) await cycle()
-      const afterFew = await read()
-      for (let many = 0; many < MANY_CYCLES; many += 1) await cycle()
-      const afterMany = await read()
-      return {
-        few: perCycle(start, afterFew, FEW_CYCLES),
-        many: perCycle(afterFew, afterMany, MANY_CYCLES),
-        overFew: overAll(start, afterFew),
-        overMany: overAll(afterFew, afterMany),
-      }
-    }
 
     const roots: WeakRef<ShadowRoot>[] = []
     const watchRoot = () => {
@@ -394,6 +445,15 @@ describe('the host page mounts and unmounts the widget again and again', () => {
       if (root) roots.push(new WeakRef(root))
     }
     const stillHeld = () => roots.flatMap((root, cycle) => (root.deref() ? [cycle] : []))
+
+    const growth = async (cycle: () => Promise<void>): Promise<Growth> => {
+      for (let warm = 0; warm < WARMUP_CYCLES; warm += 1) await cycle()
+      const start = await read()
+      const heldAtStart = stillHeld().length
+      for (let measured = 0; measured < MEASURED_CYCLES; measured += 1) await cycle()
+      const end = await read()
+      return {grown: overAll(start, end), kept: Math.max(0, stillHeld().length - heldAtStart)}
+    }
 
     const mount = (): MountedConciv =>
       mountConciv(element, {
@@ -436,26 +496,19 @@ describe('the host page mounts and unmounts the widget again and again', () => {
       mounted.unmount()
     }
 
-    const noWorse = (
-      batch: string,
-      grown: Reading,
-      floored: Reading,
-      allowed: Reading,
-      cycles: number,
-      allowedHeapKB: number,
-    ) => {
-      const seen = `${batch}, against a floor of ${JSON.stringify(floored)}`
-      expect(grown.nodes, `nodes over the batch: ${seen}`).toBeLessThanOrEqual(floored.nodes + allowed.nodes)
-      expect(grown.listeners, `listeners over the batch: ${seen}`).toBeLessThanOrEqual(
-        floored.listeners + allowed.listeners,
-      )
-      expect(grown.heapKB, `heap KB over the batch: ${seen}`).toBeLessThanOrEqual(
-        floored.heapKB + allowed.heapKB + allowedHeapKB * cycles,
-      )
+    const noWorse = (batch: string, measured: Growth, floor: Growth, oneWidget: Reading) => {
+      const {grown, kept} = measured
+      const floored = floor.grown
+      const allowed = {
+        nodes: floored.nodes + kept * oneWidget.nodes + A_CYCLE_MAY_LEAVE.nodes * MEASURED_CYCLES,
+        listeners: floored.listeners + kept * oneWidget.listeners + A_CYCLE_MAY_LEAVE.listeners * MEASURED_CYCLES,
+        heapKB: floored.heapKB + kept * oneWidget.heapKB + A_CYCLE_MAY_LEAVE.heapKB * MEASURED_CYCLES,
+      }
+      const seen = `${batch}: ${JSON.stringify(grown)} over ${MEASURED_CYCLES} cycles, against a floor of ${JSON.stringify(floored)} and ${kept} widget(s) the page took hold of during the batch`
+      expect(grown.nodes, `nodes: ${seen}`).toBeLessThanOrEqual(allowed.nodes)
+      expect(grown.listeners, `listeners: ${seen}`).toBeLessThanOrEqual(allowed.listeners)
+      expect(grown.heapKB, `heap KB: ${seen}`).toBeLessThanOrEqual(allowed.heapKB)
     }
-
-    const over = (cycles: number) => (cycles === FEW_CYCLES ? 'two cycles' : 'ten cycles')
-    const slice = (cycles: number) => (cycles === FEW_CYCLES ? 'overFew' : 'overMany')
 
     return {
       sendPanel,
@@ -471,12 +524,10 @@ describe('the host page mounts and unmounts the widget again and again', () => {
       openCycle,
       draftCycle,
       noWorse,
-      over,
-      slice,
     } as const
   }
 
-  test('a cycle that mounts the widget and a cycle that also opens its panel leave no more behind in nodes, listeners or heap than the same page with no widget in it plus the one widget a page may still be holding, at two cycles and at ten, and leave the shadow root of none of the first widgets it ever mounted alive, however many widgets have lived in the page', async ({
+  test('once a page has mounted enough widgets to stop warming up, a cycle that mounts the widget and a cycle that also opens its panel each leave it no more nodes, listeners or heap per cycle than the same page with no widget in it, give or take a widget the page took hold of while they were measured, and the page holds the shadow roots of no more widgets than it may, however many have lived in it', async ({
     element,
     engine,
   }) => {
@@ -490,36 +541,15 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     const held = journey.stillHeld()
 
     const census = `of ${journey.roots.length} mounted, the page still holds ${JSON.stringify(held)}`
-    expect(
-      held.filter((cycle) => cycle < WARMUP_CYCLES),
-      `the first widgets a page ever mounted, whose shadow root it still holds: ${census}`,
-    ).toEqual([])
     expect(held.length, `widgets whose shadow root a page still holds: ${census}`).toBeLessThanOrEqual(
       WIDGETS_A_PAGE_MAY_KEEP,
     )
 
-    for (const cycles of [FEW_CYCLES, MANY_CYCLES]) {
-      const slice = journey.slice(cycles)
-      journey.noWorse(
-        `a mount that never opens the panel, over ${journey.over(cycles)}`,
-        launched[slice],
-        floor[slice],
-        ONE_PANEL_BEHIND,
-        cycles,
-        ALLOWED_HEAP_KB.launched,
-      )
-      journey.noWorse(
-        `a mount that opens the panel, over ${journey.over(cycles)}`,
-        opened[slice],
-        floor[slice],
-        TWO_PANELS_BEHIND,
-        cycles,
-        ALLOWED_HEAP_KB.opened,
-      )
-    }
+    journey.noWorse('a mount that never opens the panel', launched, floor, ONE_LAUNCHER_BEHIND)
+    journey.noWorse('a mount that opens the panel', opened, floor, ONE_PANEL_BEHIND)
   })
 
-  test('a cycle that opens the panel and takes a draft stays inside its own budget at two cycles and at ten, the draft typed the moment before the host unmounted is back in its composer on the next mount, and a reader who has left the settings screen leaves no form listener on the window', async ({
+  test('once a page has mounted enough widgets to stop warming up, a cycle that opens the panel and takes a draft leaves it no more per cycle than the same page with no widget in it, the draft typed the moment before the host unmounted is back in its composer on the next mount, and a reader who has left the settings screen leaves no form listener on the window', async ({
     element,
     engine,
   }) => {
@@ -528,17 +558,7 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     const floor = await journey.growth(journey.emptyCycle)
     const drafted = await journey.growth(journey.draftCycle)
 
-    for (const cycles of [FEW_CYCLES, MANY_CYCLES]) {
-      const slice = journey.slice(cycles)
-      journey.noWorse(
-        `a mount that opens the panel and takes a draft, over ${journey.over(cycles)}`,
-        drafted[slice],
-        floor[slice],
-        TWO_PANELS_BEHIND,
-        cycles,
-        ALLOWED_HEAP_KB.drafted,
-      )
-    }
+    journey.noWorse('a mount that opens the panel and takes a draft', drafted, floor, ONE_PANEL_BEHIND)
 
     const scope = page.elementLocator(element)
     const composer = scope.getByRole('textbox', {name: COMPOSER})
@@ -557,34 +577,46 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     await expect.element(composer).toHaveTextContent(DRAFT)
     typing.unmount()
 
+    const reopened = journey.mount()
+    journey.sendPanel('open')
+    await expect.element(composer).toBeVisible()
+    await openKept()
+    await expect.element(composer).toHaveTextContent(DRAFT)
+
+    type Listener = EventListenerOrEventListenerObject | null
     const onWindow = new Map<string, number>()
+    const handlerNumbers = new WeakMap<EventListenerOrEventListenerObject, number>()
+    let handlersSeen = 0
     let formsSeen = 0
     const addedToWindow = window.addEventListener
     const removedFromWindow = window.removeEventListener
-    const tally = (type: string, by: number) => {
+    const registration = (type: string, listener: Listener, options?: boolean | AddEventListenerOptions) => {
+      const capturing = typeof options === 'boolean' ? options : (options?.capture ?? false)
+      if (listener !== null && !handlerNumbers.has(listener)) {
+        handlersSeen += 1
+        handlerNumbers.set(listener, handlersSeen)
+      }
+      const handler = listener === null ? 'nothing' : `handler ${handlerNumbers.get(listener)}`
+      return `${type}, ${capturing ? 'capturing' : 'bubbling'}, ${handler}`
+    }
+    const tally = (type: string, key: string, by: number) => {
       if (!FORM_LISTENERS.test(type)) return
-      onWindow.set(type, (onWindow.get(type) ?? 0) + by)
+      if (by < 0 && !onWindow.has(key)) return
+      onWindow.set(key, (onWindow.get(key) ?? 0) + by)
       if (by > 0) formsSeen += by
     }
-    type Listener = EventListenerOrEventListenerObject | null
     window.addEventListener = (type: string, listener: Listener, options?: boolean | AddEventListenerOptions) => {
-      tally(type, 1)
+      tally(type, registration(type, listener, options), 1)
       Reflect.apply(addedToWindow, window, [type, listener, options])
     }
     window.removeEventListener = (type: string, listener: Listener, options?: boolean | EventListenerOptions) => {
-      tally(type, -1)
+      tally(type, registration(type, listener, options), -1)
       Reflect.apply(removedFromWindow, window, [type, listener, options])
     }
     onTestFinished(() => {
       window.addEventListener = addedToWindow
       window.removeEventListener = removedFromWindow
     })
-
-    const reopened = journey.mount()
-    journey.sendPanel('open')
-    await expect.element(composer).toBeVisible()
-    await openKept()
-    await expect.element(composer).toHaveTextContent(DRAFT)
 
     await userEvent.click(scope.getByRole('button', {name: 'Connection'}))
     const settings = scope.getByRole('link', {name: 'Settings', exact: true})
@@ -596,7 +628,7 @@ describe('the host page mounts and unmounts the widget again and again', () => {
     expect(formsSeen, 'window registrations a form makes while the settings screen is open').toBeGreaterThan(0)
     expect(
       [...onWindow].filter(([, open]) => open !== 0),
-      'form registrations left on window once the reader has left the settings screen',
+      'form registrations, each its own event type, capture flag and handler, left on window once the reader has left the settings screen',
     ).toEqual([])
     reopened.unmount()
   })
