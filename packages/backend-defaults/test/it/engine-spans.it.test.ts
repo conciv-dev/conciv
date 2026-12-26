@@ -45,7 +45,7 @@ describe('engine spans', () => {
     'Engine.awaitActivation': 'core.server.startEngine',
     'Engine.openDatabase': 'Engine.makeApp',
     'Engine.buildPluginHost': 'Engine.makeApp',
-    'Engine.loadIsolateDriver': 'Engine.makeApp',
+    'CodeMode.loadIsolateDriver': 'Engine.makeApp',
     'Engine.createChatPlane': 'Engine.makeApp',
     'core.permissions.followRows': 'Engine.makeApp',
     'Engine.ensureConfiguredRows': 'engine.start',
