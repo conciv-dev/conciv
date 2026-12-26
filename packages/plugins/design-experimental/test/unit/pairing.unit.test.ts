@@ -366,3 +366,128 @@ describe('the candidate shortlist of a design node the design served as a leaf',
     expect(candidacy.of({model: 'fom', key: 'title'})).toEqual([{model: 'dom', key: 'heading'}])
   })
 })
+
+describe('what the nearness stage dropped', () => {
+  const UNTYPED: Typography = {
+    family: null,
+    weight: null,
+    size: null,
+    lineHeight: null,
+    letterSpacing: null,
+    capHeight: null,
+    baseline: null,
+  }
+  const framed = (input: {
+    readonly key: string
+    readonly kind: FomNode['kind']
+    readonly box: FomNode['box']
+    readonly text: string | null
+    readonly children: readonly FomNode[]
+  }): FomNode => ({
+    key: input.key,
+    fingerprint: null,
+    name: input.key,
+    kind: input.kind,
+    box: input.box,
+    text: input.text === null ? null : {content: input.text, typography: UNTYPED, case: 'original'},
+    fills: [],
+    stroke: null,
+    effects: [],
+    opacity: null,
+    autoLayout: null,
+    reflow: null,
+    sizing: null,
+    constraints: null,
+    variables: {},
+    variants: {},
+    clips: null,
+    radius: null,
+    children: input.children,
+  })
+  const element = (input: {
+    readonly key: string
+    readonly tag: string
+    readonly box: DomNode['box']
+    readonly text: string | null
+    readonly children: readonly DomNode[]
+  }): DomNode => ({
+    key: input.key,
+    fingerprint: null,
+    tag: input.tag,
+    box: input.box,
+    text: input.text,
+    textBoxes: null,
+    rendered: input.text,
+    marks: [],
+    role: null,
+    label: null,
+    children: input.children,
+  })
+
+  it('keeps the page element a design wrapper only holds the label of, and says of every candidate it dropped what it weighed and what it kept down to', async () => {
+    const label = framed({
+      key: 'label',
+      kind: 'text',
+      box: {x: 110, y: 14, w: 76, h: 20},
+      text: 'Get started',
+      children: [],
+    })
+    const buttons = framed({
+      key: 'buttons',
+      kind: 'frame',
+      box: {x: 8, y: 0, w: 279, h: 48},
+      text: null,
+      children: [label],
+    })
+    const feature = framed({
+      key: 'feature',
+      kind: 'frame',
+      box: {x: 8, y: 300, w: 279, h: 24},
+      text: null,
+      children: [],
+    })
+    const card = framed({
+      key: 'card',
+      kind: 'frame',
+      box: {x: 0, y: 0, w: 300, h: 400},
+      text: null,
+      children: [buttons, feature],
+    })
+    const left: Tree<FomNode> = {root: card, byKey: {card, buttons, label, feature}}
+
+    const button = element({
+      key: 'button',
+      tag: 'button',
+      box: {x: 9, y: 58, w: 277, h: 50},
+      text: 'Get started',
+      children: [],
+    })
+    const near = element({key: 'near', tag: 'div', box: {x: 8, y: 4, w: 279, h: 24}, text: null, children: []})
+    const row = element({key: 'row', tag: 'div', box: {x: 8, y: 300, w: 279, h: 24}, text: null, children: []})
+    const page = element({
+      key: 'page',
+      tag: 'div',
+      box: {x: 0, y: 0, w: 300, h: 400},
+      text: null,
+      children: [near, button, row],
+    })
+    const right: Tree<DomNode> = {root: page, byKey: {page, near, button, row}}
+
+    const KEEP = 1
+    const candidacy = await Effect.runPromise(nearestCandidates({left, right, keep: KEEP}))
+    const dropped = candidacy.culled.filter((one) => one.left.key === 'buttons')
+
+    expect(
+      candidacy.of({model: 'fom', key: 'buttons'}),
+      'the wrapper carries nothing of its own, so the family and text it is weighed on are its only child’s, and the element that renders that text is kept over the container sitting nearer',
+    ).toContainEqual({model: 'dom', key: 'button'})
+    expect(dropped.map((one) => one.candidate.key)).toContain('near')
+
+    const missed = dropped.find((one) => one.candidate.key === 'near')
+
+    expect(missed?.kept).toBe(KEEP)
+    expect(missed?.considered).toBe(Object.keys(right.byKey).length)
+    expect(missed?.promise).toBeLessThan(missed?.cutoff ?? 0)
+    expect(missed?.rank).toBeGreaterThan(KEEP)
+  })
+})

@@ -4,8 +4,10 @@ import type {Ref} from '../model/ref.js'
 import type {Culled} from '../model/mapping.js'
 import type {Candidacy, Candidates} from '../services/candidates.js'
 import {measureSpread, readDelta} from './geometry.js'
+import {readChildren, readPlacement, type Placement} from './placement.js'
 import {address, readPlaced, type Sided} from './sides.js'
-import {measureDice} from './text.js'
+import {measureDice, normaliseText, readBigrams} from './text.js'
+import {carriesNothingOfItsOwn} from './wrappers.js'
 
 const FAMILY_AGREES = 1
 
@@ -16,9 +18,25 @@ const SERVED_AS_A_LEAF: readonly FomKind[] = ['instance', 'component']
 const statesWhatItHolds = (one: Sided): boolean =>
   !('kind' in one.node && SERVED_AS_A_LEAF.includes(one.node.kind) && one.placement.leaf)
 
+const ONLY_CHILD = 1
+
+type Carried = {readonly placement: Placement; readonly words: ReadonlySet<string>}
+
+const readsThrough = (one: Sided): Carried => {
+  const held = readChildren(one.node)
+  const [only] = held
+  if (!carriesNothingOfItsOwn(one) || held.length !== ONLY_CHILD || only === undefined)
+    return {placement: one.placement, words: one.words}
+  const placed = readPlacement(only)
+  if (placed === null) return {placement: one.placement, words: one.words}
+  return {placement: placed, words: readBigrams(normaliseText(placed.text))}
+}
+
 const measureFamily = (left: Sided, right: Sided): number => {
   if (!statesWhatItHolds(left) || !statesWhatItHolds(right)) return FAMILY_DOES_NOT_VOTE
-  return left.placement.family === right.placement.family ? FAMILY_AGREES : FAMILY_DOES_NOT_VOTE
+  return readsThrough(left).placement.family === readsThrough(right).placement.family
+    ? FAMILY_AGREES
+    : FAMILY_DOES_NOT_VOTE
 }
 
 const measureNear = (input: {readonly left: Sided; readonly right: Sided; readonly scale: number}): number => {
@@ -32,7 +50,7 @@ const measureTerms = (input: {
   readonly scale: number
 }): Culled['terms'] => ({
   near: measureNear(input),
-  dice: measureDice(input.left.words, input.right.words),
+  dice: measureDice(readsThrough(input.left).words, readsThrough(input.right).words),
   family: measureFamily(input.left, input.right),
 })
 
