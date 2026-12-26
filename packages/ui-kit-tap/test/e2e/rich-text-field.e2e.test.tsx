@@ -29,7 +29,7 @@ describe('an agent reads a rich text field', () => {
 })
 
 describe('a rich text field placed in the page after it mounts', () => {
-  test('the field gets its editor inside a hidden subtree and leaves no selection listener behind', async () => {
+  test('the field gets its editor inside a hidden subtree, and again when its host joins a shadow tree with nothing else touching the document', async () => {
     function watchSelectionListeners(documents: Document[]): {held: () => number; restore: () => void} {
       const kept = new Map<Document, Set<EventListenerOrEventListenerObject>>()
       for (const target of documents) {
@@ -95,5 +95,13 @@ describe('a rich text field placed in the page after it mounts', () => {
       listeners.restore()
     }
     expect(listeners.held()).toBe(0)
+
+    const shadowHost = document.body.appendChild(document.createElement('div'))
+    const shadow = shadowHost.attachShadow({mode: 'open'})
+    const container = document.createElement('div')
+    render(() => <RichTextField label="Shadow note" value="" onValueChange={() => undefined} />, {container})
+    shadow.append(container)
+    await expect.element(page.getByRole('textbox', {name: 'Shadow note'})).toBeVisible()
+    shadowHost.remove()
   })
 })
