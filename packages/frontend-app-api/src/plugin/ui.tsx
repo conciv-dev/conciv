@@ -1,5 +1,7 @@
 import {children, createMemo, createUniqueId, For, mergeProps, onCleanup, Show, splitProps, type JSX} from 'solid-js'
+import {createStore} from 'solid-js/store'
 import {
+  createKeyed,
   type Ui,
   type UiIconProps,
   type UiMenuCheckbox,
@@ -108,10 +110,18 @@ const TREE_VIEW = 'overflow-auto'
 
 const TREE_ROOT_KEY = 'conciv:tree-root'
 
+const NO_ROW = -1
+
 type TreeHost<Row> = {readonly key: string; readonly row: Row | undefined}
 
-function readRow<Row>(host: TreeHost<Row>): {readonly row: Row} | undefined {
-  return host.row === undefined ? undefined : {row: host.row}
+type TreeLine<Row> = {readonly generation: object; readonly key: string; readonly row: Row}
+
+function readLine<Row>(generation: object, host: TreeHost<Row>): TreeLine<Row> | undefined {
+  return host.row === undefined ? undefined : {generation, key: host.key, row: host.row}
+}
+
+function sameLine<Row>(previous: TreeLine<Row> | undefined, next: TreeLine<Row> | undefined): boolean {
+  return previous?.generation === next?.generation && previous?.key === next?.key
 }
 
 const subtitleTone = {
@@ -626,6 +636,7 @@ function PluginTreeView<Row>(props: InternalTreeViewProps<Row>): JSX.Element {
         })),
     }),
   )
+  const [focused, setFocused] = createStore<{value: string | null}>({value: null})
   const translations = createMemo(() => ({treeLabel: props.label}))
   const expandedValue = createMemo(() => (props.expandedValue === undefined ? undefined : [...props.expandedValue]))
   const selectedValue = createMemo(() => (props.selectedValue === undefined ? undefined : [...props.selectedValue]))
@@ -642,6 +653,10 @@ function PluginTreeView<Row>(props: InternalTreeViewProps<Row>): JSX.Element {
     get selectedValue() {
       return selectedValue()
     },
+    get focusedValue() {
+      return focused.value
+    },
+    onFocusChange: (details) => setFocused('value', details.focusedValue),
     onExpandedChange: (details) => props.onExpandedChange?.(details.expandedValue),
     onSelectionChange: (details) => props.onSelectionChange?.(details.selectedValue),
     scrollToIndexFn: (details) => scrollToRow?.(details.index),
@@ -652,6 +667,21 @@ function PluginTreeView<Row>(props: InternalTreeViewProps<Row>): JSX.Element {
     () => props.rowSize,
   )
   scrollToRow = virtual.scrollToIndex
+  const selectedRow = createMemo(() => {
+    const [value] = tree().selectedValue
+    if (value === undefined) return undefined
+    const index = visibleNodes().findIndex((visible) => visible.node.key === value)
+    return index === NO_ROW ? undefined : {value, index}
+  })
+
+  createKeyed(
+    selectedRow,
+    (row) => {
+      setFocused('value', row.value)
+      virtual.scrollToIndex(row.index)
+    },
+    {equals: (previous, next) => previous.value === next.value && previous.index === next.index},
+  )
 
   return (
     <TreeView.RootProvider value={tree}>
@@ -660,22 +690,26 @@ function PluginTreeView<Row>(props: InternalTreeViewProps<Row>): JSX.Element {
           <For each={virtual.rows()}>
             {(item) => (
               <Show when={visibleNodes()[item.index]}>
-                {(visible) => (
-                  <div role="presentation" style={item.style}>
-                    <TreeView.NodeProvider node={visible().node} indexPath={visible().indexPath}>
-                      <Show when={readRow(visible().node)}>
-                        {(found) => (
-                          <TreeRow
-                            row={found().row}
-                            render={props.children}
-                            onEnter={props.onRowEnter}
-                            onLeave={props.onRowLeave}
-                          />
-                        )}
-                      </Show>
-                    </TreeView.NodeProvider>
-                  </div>
-                )}
+                {(visible) => {
+                  const line = createMemo(() => readLine(collection(), visible().node), undefined, {equals: sameLine})
+
+                  return (
+                    <div role="presentation" style={item.style}>
+                      <TreeView.NodeProvider node={visible().node} indexPath={visible().indexPath}>
+                        <Show when={line()}>
+                          {(found) => (
+                            <TreeRow
+                              row={found().row}
+                              render={props.children}
+                              onEnter={props.onRowEnter}
+                              onLeave={props.onRowLeave}
+                            />
+                          )}
+                        </Show>
+                      </TreeView.NodeProvider>
+                    </div>
+                  )
+                }}
               </Show>
             )}
           </For>
