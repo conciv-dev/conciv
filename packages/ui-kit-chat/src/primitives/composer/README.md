@@ -19,6 +19,7 @@ Headless `Composer` compound: input, send/cancel, attachments with adapters, quo
 - Items are kept by `key`: `addItem` keeps the existing item when its key is already there, `updateItem` changes the value of the item with that key, `removeItem` drops it. The kit never reads `value`. Items travel with the draft: snapshot and restore, the put-back of a failed send, clear, and the persisted form.
 - A quote (`Composer.Quote`, `setQuote`) is kept in the kit's own persisted form only: the app saves drafts to the engine's draft row, whose `DraftRowSchema` has no quote, and the app's bridge writes `quote: null`, so a quote is lost on a reload there. Saving it is to be built with whatever first mounts a quote UI.
 - `composer-actions-core.ts:computeVisibleAutoCount` only grows the visible count when the extra space exceeds `FIT_HYSTERESIS_PX`, to avoid flicker.
+- `useComposerContext().element()` is the `form` `Composer.Root` renders, published so anything inside Root can scope to that one composer (the app binds its stop-the-run hotkey to it, so several composers on a page stay independent). It is `undefined` until Root's own `ref` fires, which is after its children are created, so a reader must stay reactive rather than read it once. A `ref` a consumer passes to `Composer.Root` still runs: Root's own ref records the element and then calls the consumer's with it, so neither clobbers the other.
 - `useComposerContext` throws `Composer.* must be used within a Composer.Root`.
 
 ## Side Effects
