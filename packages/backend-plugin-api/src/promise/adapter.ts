@@ -22,7 +22,7 @@ import type {Info} from './tool.js'
 import type {BundlerHooks} from './bundler.js'
 import {Cause, Effect, Exit, FiberHandle, Option, Schema, Stream} from 'effect'
 import {EvlogError} from 'evlog'
-import {pluginHostErrors} from '@conciv/errors'
+import {catalogError, causeFrom, pluginHostErrors} from '@conciv/errors'
 import type {Scope} from 'effect'
 import {define} from '../effect/plugin.js'
 import type {ToolFailures, ToolHooks} from '../effect/tool.js'
@@ -163,10 +163,32 @@ const readReturned = (error: unknown) =>
       )
     : Option.none()
 
-const makeStreams = Effect.fn('Plugin.Event.makeStreams')(function* () {
+const makeStreams = Effect.fn('Plugin.Event.makeStreams')(function* (plugin: string) {
   const context = yield* Effect.context<Scope.Scope>()
   const subscriptions = new Set<() => Promise<IteratorResult<unknown>>>()
-  yield* Effect.addFinalizer(() => Effect.promise(() => Promise.all(Array.from(subscriptions, (close) => close()))))
+  yield* Effect.addFinalizer(() =>
+    Effect.forEach(
+      Array.from(subscriptions),
+      (close) =>
+        Effect.tryPromise({
+          try: close,
+          catch: (cause) =>
+            catalogError(cause) ?? pluginHostErrors.SUBSCRIPTION_CLOSE_FAILED({plugin, ...causeFrom(cause)}),
+        }).pipe(Effect.result),
+      {concurrency: 'unbounded'},
+    ).pipe(
+      Effect.flatMap((results) => {
+        const failures = results.flatMap((result) => (result._tag === 'Failure' ? [result.failure] : []))
+        return failures.length === 0
+          ? Effect.void
+          : Log.error('Plugin event subscriptions could not close', {
+              plugin,
+              count: failures.length,
+              cause: failures[0],
+            })
+      }),
+    ),
+  )
 
   return (<A, E>(stream: Stream.Stream<A, E>, options?: {readonly signal?: AbortSignal}): AsyncIterable<A> => ({
     [Symbol.asyncIterator]() {
@@ -243,7 +265,7 @@ const rpcFromEffect = Effect.fn('Plugin.Rpc.fromEffect')(function* (
                   ),
               ).pipe(
                 Effect.catchCause((cause) =>
-                  Log.warn('a plugin stopped receiving events', {event: name, cause}).pipe(unit('events')),
+                  Log.error('a plugin stopped receiving events', {event: name, cause}).pipe(unit('events')),
                 ),
                 Effect.forkIn(scope, {startImmediately: true}),
               ),
@@ -305,7 +327,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
       Effect.gen(function* () {
         const encodeEvent = Schema.encodeUnknownEffect(ServerEvent)
         const units = contextUnitRuntime(yield* Effect.context<Scope.Scope | LogSettings.Interface>())
-        const streams = yield* makeStreams()
+        const streams = yield* makeStreams(plugin.id)
 
         const register = (effect: Effect.Effect<HostRegistration, never, Scope.Scope>): Promise<Registration> =>
           units.runInCurrentUnit(effect).then((registration) => ({
@@ -321,12 +343,36 @@ export function fromPromise(plugin: Plugin.Plugin) {
               .runInCurrentUnit(
                 Schema.decodeUnknownEffect(ToolContextIds)(context).pipe(
                   Effect.flatMap((ids) =>
-                    execute(input, {
-                      ...context,
-                      ...ids,
-                      progress: (update) => Effect.promise(() => context.progress(update)),
-                      permission: {assert: (ask) => promised(() => context.permission.assert(ask))},
-                      tab: {get: (tabId) => promised(() => context.tab.get(tabId))},
+                    Effect.gen(function* () {
+                      let rejected: EvlogError | undefined
+                      const result = yield* Effect.exit(
+                        execute(input, {
+                          ...context,
+                          ...ids,
+                          progress: (update) =>
+                            Effect.tryPromise({
+                              try: () => context.progress(update),
+                              catch: (cause) =>
+                                catalogError(cause) ??
+                                pluginHostErrors.TOOL_PROGRESS_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                            }).pipe(
+                              Effect.catch((error) => {
+                                rejected ??= error
+                                return Effect.interrupt
+                              }),
+                            ),
+                          permission: {
+                            assert: (ask) =>
+                              promiseInUnit(() => context.permission.assert(ask)).pipe(Effect.catch(rejectedTool)),
+                          },
+                          tab: {
+                            get: (tabId) =>
+                              promiseInUnit(() => context.tab.get(tabId)).pipe(Effect.catch(rejectedTool)),
+                          },
+                        }),
+                      )
+                      if (rejected) return yield* Effect.fail(rejected)
+                      return yield* result
                     }),
                   ),
                   Effect.exit,
@@ -349,7 +395,7 @@ export function fromPromise(plugin: Plugin.Plugin) {
               const decoded = yield* decode(normalized)
               const result = yield* method(decoded as never)
               return yield* encode(result)
-            }).pipe((effect) => units.runInCurrentUnit(effect))) as PromiseMethod
+            }).pipe(run)) as PromiseMethod
         }
 
         const transform =
@@ -508,8 +554,21 @@ export function fromPromise(plugin: Plugin.Plugin) {
               run(
                 host.job.start({
                   ...input,
-                  run: Effect.tryPromise(work),
-                  ...(cancel === undefined ? {} : {cancel: Effect.promise(cancel)}),
+                  run: Effect.tryPromise({
+                    try: work,
+                    catch: (cause) =>
+                      catalogError(cause) ?? pluginHostErrors.JOB_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                  }),
+                  ...(cancel === undefined
+                    ? {}
+                    : {
+                        cancel: Effect.tryPromise({
+                          try: cancel,
+                          catch: (cause) =>
+                            catalogError(cause) ??
+                            pluginHostErrors.JOB_CANCEL_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                        }),
+                      }),
                 }),
               ),
             get: (id) => run(host.job.get(id)),
@@ -519,11 +578,31 @@ export function fromPromise(plugin: Plugin.Plugin) {
             cancel: (id) => run(host.job.cancel(id)),
             completeBackground: (notificationID) => run(host.job.completeBackground(notificationID)),
             deliver: ({notice, ...input}) =>
-              run(host.job.deliver({...input, notice: (info) => Effect.promise(() => notice(info))})),
+              run(
+                host.job.deliver({
+                  ...input,
+                  notice: (info) =>
+                    Effect.tryPromise({
+                      try: () => notice(info),
+                      catch: (cause) =>
+                        catalogError(cause) ??
+                        pluginHostErrors.JOB_NOTICE_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                    }),
+                }),
+              ),
           },
           session: {
             hook: (name, callback) =>
-              register(host.session.hook(name, (event) => Effect.promise(() => Promise.resolve(callback(event))))),
+              register(
+                host.session.hook(name, (event) =>
+                  Effect.tryPromise({
+                    try: async () => callback(event),
+                    catch: (cause) =>
+                      catalogError(cause) ??
+                      pluginHostErrors.SESSION_HOOK_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                  }),
+                ),
+              ),
             list: adaptMethod(SessionListSchemas, host.session.list),
             create: adaptMethod(SessionCreateSchemas, host.session.create),
             get: adaptMethod(SessionIdSchemas, host.session.get),
@@ -552,14 +631,23 @@ export function fromPromise(plugin: Plugin.Plugin) {
         }
 
         yield* Effect.acquireRelease(
-          Effect.promise(() => Promise.resolve(plugin.setup(context2))),
-          (cleanup) => (typeof cleanup === 'function' ? Effect.promise(() => Promise.resolve(cleanup())) : Effect.void),
+          Effect.tryPromise({
+            try: async () => plugin.setup(context2),
+            catch: (cause) =>
+              catalogError(cause) ?? pluginHostErrors.SETUP_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+          }),
+          (cleanup) =>
+            typeof cleanup === 'function'
+              ? Effect.tryPromise({
+                  try: async () => cleanup(),
+                  catch: (cause) =>
+                    catalogError(cause) ?? pluginHostErrors.CLEANUP_FAILED({plugin: plugin.id, ...causeFrom(cause)}),
+                }).pipe(Effect.catch((cause) => Log.error('A plugin failed to clean up', {plugin: plugin.id, cause})))
+              : Effect.void,
         )
       }),
   })
 }
-
-const hookCall = <Answer>(run: () => Answer | Promise<Answer>) => promiseInUnit(async () => run())
 
 const promiseHook = <Hook>() =>
   Schema.optional(Schema.declare<Hook>((input): input is Hook => typeof input === 'function'))
@@ -577,11 +665,13 @@ function decodePromiseBundlerPart(hooks: unknown, plugin: string): typeof Promis
 }
 
 const adaptBundler = ({transform, resolveId, load}: BundlerHooks) => ({
-  ...(transform === undefined ? {} : {transform: (code: string, id: string) => hookCall(() => transform(code, id))}),
+  ...(transform === undefined
+    ? {}
+    : {transform: (code: string, id: string) => promiseInUnit(async () => transform(code, id))}),
   ...(resolveId === undefined
     ? {}
-    : {resolveId: (id: string, importer: string | undefined) => hookCall(() => resolveId(id, importer))}),
-  ...(load === undefined ? {} : {load: (id: string) => hookCall(() => load(id))}),
+    : {resolveId: (id: string, importer: string | undefined) => promiseInUnit(async () => resolveId(id, importer))}),
+  ...(load === undefined ? {} : {load: (id: string) => promiseInUnit(async () => load(id))}),
 })
 
 type RuntimeSchema = Schema.Codec<unknown, unknown>
@@ -596,12 +686,13 @@ const promiseSchemas = (tool: Tool.Info) => ({
 
 function settledExit<A, E>(exit: Exit.Exit<A, E>): A {
   if (Exit.isSuccess(exit)) return exit.value
-  if (Cause.hasInterruptsOnly(exit.cause)) throw new globalThis.Error('The call was stopped', {cause: exit.cause})
+  if (Cause.hasInterruptsOnly(exit.cause)) throw pluginHostErrors.CALL_STOPPED(causeFrom(exit.cause))
   throw Cause.squash(exit.cause)
 }
 
 const isInterruption = (error: unknown) =>
-  error instanceof globalThis.Error && Cause.isCause(error.cause) && Cause.hasInterruptsOnly(error.cause)
+  (EvlogError.isEvlogError(error) && error.code === pluginHostErrors.CALL_STOPPED.code) ||
+  (error instanceof globalThis.Error && Cause.isCause(error.cause) && Cause.hasInterruptsOnly(error.cause))
 
 const toolError = (error: unknown) =>
   error instanceof globalThis.Error && Schema.is(Tool.Error)(error)
@@ -612,19 +703,23 @@ const toolHook: {
   readonly [Name in keyof ToolHooks]: (run: () => Promise<void>) => Effect.Effect<void, ToolFailures[Name]>
 } = {
   'execute.before': (run) => promiseInUnit(run).pipe(Effect.mapError(toolError)),
-  'execute.after': (run) => promiseInUnit(run).pipe(Effect.orDie),
+  'execute.after': (run) =>
+    promiseInUnit(run).pipe(
+      Effect.catch((cause) =>
+        Log.error('A plugin failed after executing a tool.', {
+          cause: catalogError(cause) ?? pluginHostErrors.TOOL_AFTER_FAILED(causeFrom(cause)),
+        }),
+      ),
+    ),
 }
 
-const promised = <A>(evaluate: (signal: AbortSignal) => PromiseLike<A>) =>
-  promiseInUnit(evaluate).pipe(
-    Effect.catch((error) => (isInterruption(error) ? Effect.interrupt : Effect.fail(toolError(error)))),
-  )
+const rejectedTool = (error: unknown) => (isInterruption(error) ? Effect.interrupt : Effect.fail(toolError(error)))
 
 const executePromiseTool = (units: PluginUnits, tool: Info, input: unknown, context: Tool.Context) =>
   Effect.gen(function* () {
     const {cancel, ...rest} = context
     const runCancel = yield* FiberHandle.makeRuntime<never>()
-    return yield* promised((interrupted) => {
+    return yield* promiseInUnit((interrupted) => {
       const stopped = new AbortController()
       const signal = AbortSignal.any([interrupted, stopped.signal])
       return Promise.resolve(
@@ -660,5 +755,5 @@ const executePromiseTool = (units: PluginUnits, tool: Info, input: unknown, cont
           },
         }),
       )
-    })
+    }).pipe(Effect.catch(rejectedTool))
   }).pipe(Effect.scoped)

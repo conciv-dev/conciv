@@ -1,3 +1,4 @@
+import type {EvlogError} from 'evlog'
 import type {Effect} from 'effect'
 import type * as Job from '@conciv/protocol/schema/job'
 import type {SessionId} from '@conciv/protocol/schema/session-id'
@@ -32,7 +33,7 @@ export type JobNotice = {
 export type JobDeliverInput = {
   readonly id: string
   readonly sessionID: SessionId
-  readonly notice: (info: JobInfo) => Effect.Effect<JobNotice>
+  readonly notice: (info: JobInfo) => Effect.Effect<JobNotice, EvlogError>
 }
 
 export type JobWaitInput = {readonly id: string; readonly timeout?: number}
@@ -51,7 +52,7 @@ export type JobStartInput = {
   readonly recovery?: JobRecovery
   readonly background?: boolean
   readonly run: Effect.Effect<string, unknown>
-  readonly cancel?: Effect.Effect<void>
+  readonly cancel?: Effect.Effect<void, EvlogError>
 }
 
 export interface JobDomain {
@@ -60,7 +61,7 @@ export interface JobDomain {
   readonly wait: (input: JobWaitInput) => Effect.Effect<JobWaitResult>
   readonly block: (input: JobBlockInput) => Effect.Effect<JobBlockResult | undefined>
   readonly background: (id: string) => Effect.Effect<JobInfo | undefined>
-  readonly cancel: (id: string) => Effect.Effect<JobInfo | undefined>
+  readonly cancel: (id: string) => Effect.Effect<JobInfo | undefined, EvlogError>
   readonly completeBackground: (notificationID: string) => Effect.Effect<void>
   readonly deliver: (input: JobDeliverInput) => Effect.Effect<void>
 }

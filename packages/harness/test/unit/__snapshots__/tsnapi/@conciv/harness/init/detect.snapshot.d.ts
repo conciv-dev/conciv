@@ -14,3 +14,10 @@ export declare function detectHarnesses(_: {
   HOME: string;
 }): Promise<FoundHarness[]>;
 // #endregion
+
+// #region Variables
+export declare const discoverHarnesses: (env: {
+  PATH: string;
+  HOME: string;
+}) => Effect.Effect<FoundHarness[], EvlogError, never>;
+// #endregion

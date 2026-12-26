@@ -1,29 +1,35 @@
+import {Effect} from 'effect'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
+import {Log} from '@internal/log'
 import {drizzle} from 'drizzle-orm/node-sqlite'
 import {openDatabase, takeMigrationLock} from '../migration-lock.js'
 
-export function openMigratedDb(options: {
+const failed = (cause: unknown) => catalogError(cause) ?? engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))
+
+export const openMigratedDb = Effect.fn('core.home.openMigratedDb')(function* (options: {
   file: string
   lock: string
   migrate: (db: ReturnType<typeof drizzle>) => void
-}): ReturnType<typeof drizzle> {
-  const db = drizzle({client: openDatabase(options.file)})
-  try {
-    whileMigrationLockHeld(options.lock, () => {
-      db.$client.exec('PRAGMA journal_mode = WAL')
-      options.migrate(db)
-    })
-  } catch (error) {
-    db.$client.close()
-    throw error
-  }
-  return db
-}
-
-function whileMigrationLockHeld(lockFile: string, run: () => void): void {
-  const lock = takeMigrationLock(lockFile)
-  try {
-    run()
-  } finally {
-    lock.close()
-  }
-}
+}) {
+  const client = yield* Effect.try({try: () => openDatabase(options.file), catch: failed})
+  return yield* Effect.acquireUseRelease(
+    Effect.try({try: () => takeMigrationLock(options.lock), catch: failed}),
+    () =>
+      Effect.try({
+        try: () => {
+          const db = drizzle({client})
+          client.exec('PRAGMA journal_mode = WAL')
+          options.migrate(db)
+          return db
+        },
+        catch: failed,
+      }),
+    (lock) => Effect.sync(() => lock.close()),
+  ).pipe(
+    Effect.onError(() =>
+      Effect.try({try: () => client.close(), catch: failed}).pipe(
+        Effect.catch((cause) => Log.error('The home database could not close after a failed migration.', {cause})),
+      ),
+    ),
+  )
+}, Effect.uninterruptible)

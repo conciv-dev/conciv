@@ -1,11 +1,13 @@
 import type {IPty} from '@lydell/node-pty'
-import {Schema} from 'effect'
-import {once} from 'es-toolkit'
+import {Effect, FileSystem, Schema, Result} from 'effect'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {statics} from '@conciv/protocol/schema'
 import type {TtyCommand, TtyServerControl} from '@conciv/types/terminal-types'
 import {constants} from 'node:fs'
-import {access, chmod} from 'node:fs/promises'
+import {z} from 'zod'
+import {access} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
 import {createRequire} from 'node:module'
 
@@ -95,17 +97,25 @@ function createFrameInjector(write: (chunk: string) => void): FrameInjector {
   return {feed, inject}
 }
 
-async function ensureSpawnHelperExecutable(): Promise<void> {
+function failed(cause: unknown) {
+  return catalogError(cause) ?? engineErrors.TERMINAL_CREATE_FAILED(causeFrom(cause))
+}
+const NotExecutable = z.object({code: z.literal('EACCES')})
+
+const ensureSpawnHelperExecutable = Effect.fn('core.pty.ensureExecutable')(function* () {
   if (process.platform !== 'darwin') return
   const helper = resolveSpawnHelper()
   if (!helper) return
-  const present = await access(helper).then(
-    () => true,
-    () => false,
+  const fs = yield* FileSystem.FileSystem
+  if (!(yield* fs.exists(helper).pipe(Effect.mapError(failed)))) return
+  yield* Effect.tryPromise({try: () => access(helper, constants.X_OK), catch: (cause) => cause}).pipe(
+    Effect.catchIf(
+      (cause) => NotExecutable.safeParse(cause).success,
+      () => fs.chmod(helper, 0o755),
+    ),
+    Effect.mapError(failed),
   )
-  if (!present) return
-  await access(helper, constants.X_OK).catch(() => chmod(helper, 0o755))
-}
+}, Effect.provide(NodeFileSystem.layer))
 
 function resolveSpawnHelper(): string | null {
   try {
@@ -134,16 +144,11 @@ declare module '@lydell/node-pty' {
   }
 }
 
-const loadSpawn = once((): Promise<Spawn> =>
-  ensureSpawnHelperExecutable()
-    .then(() => import('@lydell/node-pty'))
-    .then(
-      (module) => module.spawn,
-      (error: unknown) => () => {
-        throw error
-      },
-    ),
-)
+const loadSpawn = Effect.fn('core.pty.loadSpawn')(function* () {
+  yield* ensureSpawnHelperExecutable()
+  const module = yield* Effect.tryPromise({try: () => import('@lydell/node-pty'), catch: failed})
+  return module.spawn
+})
 
 export type TtySink = {data(chunk: string, end: number): void; control(frame: TtyServerControl): void}
 
@@ -175,6 +180,7 @@ export type PtySize = {cols: number; rows: number}
 
 export type TtySessions = {
   open(sessionId: string, command: TtyCommand, cwd: string, owner: string, size?: PtySize): Promise<TtySession>
+  launch(sessionId: string, command: TtyCommand, cwd: string, owner: string, size?: PtySize): Effect.Effect<TtySession>
   get(sessionId: string): TtySession | undefined
   find(id: string): TtySession | undefined
   close(sessionId: string): void
@@ -298,14 +304,14 @@ export function createTtySessions(opts: {
     })
   }
 
-  const open = async (
+  const open = Effect.fn('core.pty.open')(function* (
     sessionId: string,
     command: TtyCommand,
     cwd: string,
     owner: string,
     size?: PtySize,
-  ): Promise<TtySession> => {
-    const spawn = await loadSpawn()
+  ) {
+    const spawn = yield* Effect.result(loadSpawn())
     drop(sessionId)
     const session: TtySession = {
       id: PtyId.create(opts.ids),
@@ -353,7 +359,9 @@ export function createTtySessions(opts: {
       kill: () => drop(sessionId),
       exited: () => readExit(entries.get(sessionId)?.status),
     }
-    const status = spawnPty(spawn, command, cwd, size)
+    const status: PtyStatus = Result.isSuccess(spawn)
+      ? spawnPty(spawn.success, command, cwd, size)
+      : {kind: 'failed', message: spawn.failure.message}
     const entry: Entry = {
       status,
       session,
@@ -373,10 +381,11 @@ export function createTtySessions(opts: {
     entries.set(sessionId, entry)
     if (status.kind === 'running') follow(entry, status.pty)
     return session
-  }
+  })
 
   return {
-    open,
+    open: (...args) => Effect.runPromise(open(...args)),
+    launch: open,
     get: (sessionId) => entries.get(sessionId)?.session,
     find: (id) => [...entries.values()].find((entry) => entry.session.id === id)?.session,
     close: drop,

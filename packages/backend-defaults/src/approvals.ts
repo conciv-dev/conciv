@@ -1,4 +1,5 @@
-import {Effect} from 'effect'
+import {Log} from '@internal/log'
+import {Deferred, Effect} from 'effect'
 import type {EngineRuntime} from './engine/lib/logging.js'
 import {UiAnswerValueSchema, type UiAnswer} from '@conciv/types/ui-types'
 
@@ -12,21 +13,14 @@ const MCP_PREFIX = /^mcp__.+?__/
 
 type UiWaiter = (callId: string | null) => void
 
-type UiAnswerSlot = {value: Promise<unknown>; settle: (value: unknown) => void}
+type UiAnswerSlot = Deferred.Deferred<unknown>
 
 type UiThread = {calls: string[]; waiters: UiWaiter[]; answers: Map<string, UiAnswerSlot>}
-
-function answerSlot(): UiAnswerSlot {
-  const slot: {settle: (value: unknown) => void} = {settle: () => undefined}
-  const value = new Promise<unknown>((resolve) => {
-    slot.settle = resolve
-  })
-  return {value, settle: (answer) => slot.settle(answer)}
-}
 
 export type UiChannel = {
   noteToolCall: (threadId: string, toolCallId: string, toolName: string) => void
   answer: (threadId: string, toolCallId: string, value: unknown) => boolean
+  wait: (threadId: string) => Effect.Effect<UiAnswer>
   ask: (threadId: string) => Promise<UiAnswer>
 }
 
@@ -50,21 +44,44 @@ export function createUiChannel({
     threads.set(threadId, created)
     return created
   }
-  const nextCall = (thread: UiThread): Promise<string | null> => {
+  const nextCall = Effect.fn('core.approvals.nextCall')(function* (thread: UiThread) {
     const queued = thread.calls.shift()
-    if (queued !== undefined) return Promise.resolve(queued)
-    return runtime.runUnit(
-      'approvals.wait',
-      Effect.callback<string | null>(
-        (resume) => void thread.waiters.push((callId) => resume(Effect.succeed(callId))),
-      ).pipe(Effect.timeoutOrElse({duration: callWaitMs, orElse: () => Effect.succeed(null)})),
+    if (queued !== undefined) return queued
+    return yield* Effect.callback<string | null>((resume) => {
+      const waiter: UiWaiter = (callId) => resume(Effect.succeed(callId))
+      thread.waiters.push(waiter)
+      return Effect.sync(() => {
+        const index = thread.waiters.indexOf(waiter)
+        if (index !== -1) thread.waiters.splice(index, 1)
+      })
+    }).pipe(
+      Effect.timeoutOrElse({
+        duration: callWaitMs,
+        orElse: () => Log.debug('The approval call did not arrive before the deadline').pipe(Effect.as(null)),
+      }),
     )
-  }
+  })
+  const ask = Effect.fn('core.approvals.ask')(function* (threadId: string): Effect.fn.Return<UiAnswer> {
+    const thread = ensureThread(threadId)
+    const callId = yield* nextCall(thread)
+    if (callId === null) return UNANSWERED
+    const slot = thread.answers.get(callId)
+    if (slot === undefined) return UNANSWERED
+    const value = yield* Deferred.await(slot).pipe(
+      Effect.timeoutOrElse({
+        duration: answerWaitMs,
+        orElse: () => Log.debug('The approval answer did not arrive before the deadline').pipe(Effect.as(null)),
+      }),
+      Effect.ensuring(Effect.sync(() => thread.answers.delete(callId))),
+    )
+    const parsed = UiAnswerValueSchema.safeParse(value)
+    return parsed.success ? {answered: true, value: parsed.data} : UNANSWERED
+  })
   return {
     noteToolCall: (threadId, toolCallId, toolName) => {
       if (toolName.replace(MCP_PREFIX, '') !== UI_TOOL_NAME) return
       const thread = ensureThread(threadId)
-      thread.answers.set(toolCallId, answerSlot())
+      thread.answers.set(toolCallId, Deferred.makeUnsafe<unknown>())
       const waiter = thread.waiters.shift()
       if (waiter) waiter(toolCallId)
       if (!waiter) thread.calls.push(toolCallId)
@@ -72,24 +89,10 @@ export function createUiChannel({
     answer: (threadId, toolCallId, value) => {
       const slot = threads.get(threadId)?.answers.get(toolCallId)
       if (slot === undefined) return false
-      slot.settle(value)
+      Deferred.doneUnsafe(slot, Effect.succeed(value))
       return true
     },
-    ask: async (threadId) => {
-      const thread = ensureThread(threadId)
-      const callId = await nextCall(thread)
-      if (callId === null) return UNANSWERED
-      const slot = thread.answers.get(callId)
-      if (slot === undefined) return UNANSWERED
-      const value = await runtime.runUnit(
-        'approvals.wait',
-        Effect.promise(() => slot.value).pipe(
-          Effect.timeoutOrElse({duration: answerWaitMs, orElse: () => Effect.succeed(null)}),
-        ),
-      )
-      thread.answers.delete(callId)
-      const parsed = UiAnswerValueSchema.safeParse(value)
-      return parsed.success ? {answered: true, value: parsed.data} : UNANSWERED
-    },
+    wait: ask,
+    ask: (threadId) => runtime.runUnit('approvals.wait', ask(threadId)),
   }
 }

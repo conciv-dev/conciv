@@ -1,11 +1,14 @@
-import {setTimeout as delay} from 'node:timers/promises'
+import type {EngineRuntime} from '../engine/lib/logging.js'
+import {Cause, Effect, Stream} from 'effect'
+import {catalogError, causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {aborted} from '../engine/lib/aborted.js'
 import {EventType} from '@tanstack/ai'
 import type {TextAdapter} from '@conciv/harness/adapters'
 import type {ChatEvent} from '@conciv/types/chat-event-types'
-import type {EngineRuntime} from '../engine/lib/logging.js'
 import {Log} from '@internal/log'
 
 export type RunGuard = {
+  runtime: EngineRuntime
   ended: AbortSignal
   stopped: AbortSignal
   startMs: number
@@ -14,7 +17,6 @@ export type RunGuard = {
   onNotStarted: () => void
   onSilence: () => void
   stop: () => void
-  runtime: EngineRuntime
 }
 
 type Watch = {phase: 'starting' | 'silent' | 'speaking'; disarm: () => void}
@@ -42,67 +44,70 @@ function advanced(watch: Watch, chunk: ChatEvent, guard: RunGuard): Watch {
   return armed('silent', guard.firstOutputMs, guard.onSilence)
 }
 
-async function* stopped(ending: ChatEvent, guard: RunGuard): AsyncIterable<ChatEvent> {
-  try {
-    yield ending
-  } finally {
-    guard.stop()
-  }
-}
-
-async function closed(iterator: AsyncIterator<ChatEvent>, guard: RunGuard): Promise<void> {
-  const closing = Promise.resolve(iterator.return?.()).then(
-    () => true,
-    (error: unknown) => {
-      guard.runtime.logInUnit('chat.turn', Log.error('[ai] closing the adapter stream failed', {cause: error}))
-      return true
-    },
+const closeAdapter = Effect.fnUntraced(function* (iterator: AsyncIterator<ChatEvent>, guard: RunGuard) {
+  const close = iterator.return?.bind(iterator)
+  if (!close) return
+  yield* Effect.tryPromise({
+    try: () => close(),
+    catch: (cause) => catalogError(cause) ?? engineRuntimeErrors.ADAPTER_CLOSE_FAILED(causeFrom(cause)),
+  }).pipe(
+    Effect.withSpan('ChatServer.closeAdapter'),
+    Effect.timeoutOrElse({
+      duration: guard.closeMs,
+      orElse: () => Log.error('[ai] the adapter stream did not close in time', {closeMs: guard.closeMs}),
+    }),
+    Effect.catch((cause) => Log.error('[ai] closing the adapter stream failed', {cause})),
   )
-  const settled = new AbortController()
-  const late = delay(guard.closeMs, false, {ref: false, signal: settled.signal}).catch(() => true)
-  try {
-    const closedInTime = await Promise.race([closing, late])
-    if (!closedInTime)
-      guard.runtime.logInUnit(
-        'chat.turn',
-        Log.warn('[ai] the adapter stream did not close in time', {closeMs: guard.closeMs}),
-      )
-  } finally {
-    settled.abort()
-  }
-}
+})
 
-async function* guarded(start: () => AsyncIterable<ChatEvent>, guard: RunGuard): AsyncIterable<ChatEvent> {
-  if (guard.ended.aborted) {
-    yield* stopped(guard.ended.reason, guard)
-    return
-  }
-  if (guard.stopped.aborted) return
-  const iterator = start()[Symbol.asyncIterator]()
-  const ending = Promise.withResolvers<ChatEvent>()
-  const end = () => ending.resolve(guard.ended.reason)
-  guard.ended.addEventListener('abort', end, {once: true})
-  const finished = Promise.withResolvers<IteratorReturnResult<undefined>>()
-  const finish = () => finished.resolve({done: true, value: undefined})
-  guard.stopped.addEventListener('abort', finish, {once: true})
-  let watch = armed('starting', guard.startMs, guard.onNotStarted)
-  try {
-    for (;;) {
-      const next = await Promise.race([iterator.next(), ending.promise, finished.promise])
-      if ('type' in next) {
-        yield* stopped(next, guard)
-        return
+function guarded(start: () => AsyncIterable<ChatEvent>, guard: RunGuard): AsyncIterable<ChatEvent> {
+  const failed = (cause: unknown) =>
+    cause instanceof Error && 'code' in cause && typeof cause.code === 'string' && cause.code
+      ? cause
+      : engineRuntimeErrors.ADAPTER_STREAM_FAILED(causeFrom(cause))
+  const stream = Stream.unwrap(
+    Effect.gen(function* () {
+      if (guard.ended.aborted) {
+        yield* Effect.addFinalizer(() => Effect.sync(guard.stop))
+        const ending: ChatEvent = guard.ended.reason
+        return Stream.make(ending)
       }
-      if (next.done) return
-      watch = advanced(watch, next.value, guard)
-      yield next.value
-    }
-  } finally {
-    watch.disarm()
-    guard.ended.removeEventListener('abort', end)
-    guard.stopped.removeEventListener('abort', finish)
-    await closed(iterator, guard)
-  }
+      if (guard.stopped.aborted) return Stream.empty
+      const iterator = yield* Effect.acquireRelease(
+        Effect.try({try: () => start()[Symbol.asyncIterator](), catch: failed}),
+        (current) => closeAdapter(current, guard),
+      )
+      let watch = armed('starting', guard.startMs, guard.onNotStarted)
+      yield* Effect.addFinalizer(() => Effect.sync(() => watch.disarm()))
+      let ended = false
+      yield* Effect.addFinalizer(() => (ended ? Effect.sync(guard.stop) : Effect.void))
+      const finish = aborted(guard.stopped).pipe(Effect.andThen(() => Cause.done()))
+      const ending = aborted(guard.ended).pipe(
+        Effect.map((): IteratorResult<ChatEvent> => ({done: false, value: guard.ended.reason})),
+      )
+      return Stream.fromEffectRepeat(
+        Effect.suspend(() => {
+          if (ended) return Cause.done()
+          if (guard.ended.aborted) {
+            ended = true
+            return Effect.succeed<ChatEvent>(guard.ended.reason)
+          }
+          if (guard.stopped.aborted) return Cause.done()
+          return Effect.tryPromise({try: () => iterator.next(), catch: failed}).pipe(
+            Effect.raceFirst(ending),
+            Effect.raceFirst(finish),
+            Effect.flatMap((step) => {
+              if (step.done) return Cause.done()
+              if (guard.ended.aborted && step.value === guard.ended.reason) ended = true
+              else watch = advanced(watch, step.value, guard)
+              return Effect.succeed(step.value)
+            }),
+          )
+        }),
+      )
+    }),
+  )
+  return guard.runtime.runSyncInCurrentUnit(Stream.toAsyncIterableEffect(stream))
 }
 
 export function guardedAdapter(adapter: TextAdapter, guard: RunGuard): TextAdapter {

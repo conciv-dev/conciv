@@ -71,7 +71,7 @@ export interface SessionRules {
 }
 
 export interface SessionsInterface {
-  readonly get: (sessionId: Session.Id) => Effect.Effect<SessionRules | undefined>
+  readonly get: (sessionId: Session.Id) => Effect.Effect<SessionRules | undefined, EvlogError>
 }
 
 export const PermissionSessions = Context.Service<SessionsInterface>('@conciv/PermissionSessions')

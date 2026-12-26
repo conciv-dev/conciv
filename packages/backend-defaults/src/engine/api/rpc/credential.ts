@@ -2,7 +2,7 @@ import {handlerGen} from '@orpc/effect'
 import type {ContractedRouter} from '@orpc/server'
 import {Effect, Redacted} from 'effect'
 import type {contract, CredentialValueInput} from '@conciv/protocol'
-import {engineErrors} from '@conciv/errors'
+import {engineErrors, coreErrors} from '@conciv/errors'
 import {Credential, Integration} from '@conciv/backend-app-api'
 import type * as CredentialSchema from '@conciv/protocol/schema/credential'
 import {os, type EngineRpcContext} from './mount.js'
@@ -64,7 +64,11 @@ export function credentialRouter(): ContractedRouter<typeof contract.credential,
           activate: input.activate,
         })
         const entry = entries(yield* credential.list(created.integrationId)).find((item) => item.id === created.id)
-        return entry ?? {...created, active: false, value: redacted(created.value)}
+        if (!entry)
+          return yield* Effect.fail(
+            coreErrors.CREDENTIAL_STORE_FAILED({operation: `read back the new credential ${created.id}`}),
+          )
+        return entry
       }),
     ),
     update: os.credential.update.handler(
@@ -83,7 +87,9 @@ export function credentialRouter(): ContractedRouter<typeof contract.credential,
     ),
     remove: os.credential.remove.handler(
       handlerGen(function* ({input}) {
-        yield* Credential.Service.use((credential) => credential.remove(Credential.Id.make(input.credentialId)))
+        yield* Integration.Service.use((integration) =>
+          integration.connection.remove(Credential.Id.make(input.credentialId)),
+        )
         return ok
       }),
     ),

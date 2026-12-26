@@ -1,5 +1,7 @@
-import type {Dirent} from 'node:fs'
-import {readdir, stat} from 'node:fs/promises'
+import {Log} from '@internal/log'
+import {Effect} from 'effect'
+import {defineHistory} from '../_shared/history.js'
+import {FileSystem} from 'effect'
 import {join} from 'node:path'
 import type {SQLInputValue} from 'node:sqlite'
 import {z} from 'zod'
@@ -9,8 +11,6 @@ import type {
   HarnessHistory,
   HarnessListPage,
   HarnessListScope,
-  HarnessSessionMeta,
-  HarnessSessionPage,
   TranscriptPage,
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
@@ -20,7 +20,7 @@ import {pageAfter} from '../page.js'
 import {withDatabase} from '../_shared/read-database.js'
 import {whenMissing} from '../_shared/when-missing.js'
 import {parseJsonOrNull} from '../init/json.js'
-import {foldJsonlFile} from '../_shared/fold-jsonl-file.js'
+import {foldJsonlFileEffect} from '../_shared/fold-jsonl-file.js'
 import {tailLines} from '../_shared/tail-lines.js'
 import {readHead} from '../_shared/read-head.js'
 
@@ -33,10 +33,6 @@ export function stateDbPath(home: string): string {
 
 export function sessionsRoot(home: string): string {
   return join(home, 'sessions')
-}
-
-function queryRows(dbPath: string, sql: string, params: SQLInputValue[]): Promise<unknown[]> {
-  return withDatabase<unknown[]>(dbPath, [], (db) => db.prepare(sql).all(...params))
 }
 
 const ThreadRowSchema = z
@@ -68,12 +64,20 @@ const LIST_THREADS = `select ${THREAD_COLUMNS} from threads where (? is null or 
 const THREAD_BY_ID = `select ${THREAD_COLUMNS} from threads where id = ? limit 1`
 const PROJECT_THREAD = `select ${THREAD_COLUMNS} from threads where id = ? and cwd = ? limit 1`
 
-async function threadRows(dbPath: string, sql: string, params: SQLInputValue[]): Promise<ThreadRow[]> {
-  return (await queryRows(dbPath, sql, params)).flatMap((row) => {
+const threadRows = Effect.fn('core.history.threadRows')(function* (
+  dbPath: string,
+  sql: string,
+  params: SQLInputValue[],
+) {
+  const rows = yield* withDatabase<readonly unknown[]>(dbPath, [], (db) => db.unsafe(sql, params))
+  const valid = rows.flatMap((row) => {
     const parsed = ThreadRowSchema.safeParse(row)
     return parsed.success ? [parsed.data] : []
   })
-}
+  if (valid.length !== rows.length)
+    yield* Log.error('Codex history contains unreadable threads', {count: rows.length - valid.length})
+  return valid
+})
 
 function condense(value: string | null | undefined, max: number): string {
   return (value ?? '').replace(/\s+/g, ' ').trim().slice(0, max)
@@ -278,42 +282,39 @@ function contextTokensFromLine(line: string): number | undefined {
   return parsed.success ? parsed.data.info?.total_token_usage.total_tokens : undefined
 }
 
-function rolloutEntries(home: string): Promise<Dirent[]> {
-  return readdir(sessionsRoot(home), {withFileTypes: true, recursive: true}).catch(whenMissing([]))
-}
-
-async function scanForRollout(home: string, sessionId: string): Promise<string | null> {
+const scanForRollout = Effect.fn('core.history.scanForRollout')(function* (home: string, sessionId: string) {
+  const root = sessionsRoot(home)
+  const fs = yield* FileSystem.FileSystem
   const suffix = `-${sessionId}.jsonl`
-  const hit = (await rolloutEntries(home)).find((entry) => entry.isFile() && entry.name.endsWith(suffix))
-  return hit ? containedPath(home, join(hit.parentPath, hit.name)) : null
-}
-
-async function persistedRollout(home: string, sessionId: string): Promise<string | null> {
-  try {
-    const row = (await threadRows(stateDbPath(home), THREAD_BY_ID, [sessionId])).at(0)
-    return row ? await containedPath(home, row.rollout_path) : null
-  } catch {
-    return null
+  const names = yield* fs.readDirectory(root, {recursive: true}).pipe(Effect.catch(whenMissing<string[]>([])))
+  for (const name of names) {
+    if (!name.endsWith(suffix)) continue
+    const path = join(root, name)
+    const info = yield* fs.stat(path).pipe(Effect.catch(whenMissing(null)))
+    if (info?.type === 'File') return yield* containedPath(home, path)
   }
+  return null
+})
+
+export const rolloutPath = Effect.fn('core.history.rolloutPath')(function* (home: string, sessionId: string) {
+  const row = (yield* threadRows(stateDbPath(home), THREAD_BY_ID, [sessionId])).at(0)
+  const path = row ? yield* containedPath(home, row.rollout_path) : null
+  return path ?? (yield* scanForRollout(home, sessionId))
+})
+
+function recordedCwd(path: string) {
+  return readHead(path).pipe(Effect.map(rolloutCwd), Effect.catch(whenMissing(null)))
 }
 
-export async function rolloutPath(home: string, sessionId: string): Promise<string | null> {
-  return (await persistedRollout(home, sessionId)) ?? scanForRollout(home, sessionId)
-}
-
-async function recordedCwd(path: string): Promise<string | null> {
-  try {
-    return rolloutCwd(await readHead(path))
-  } catch (error) {
-    return whenMissing(null)(error)
-  }
-}
-
-async function rolloutWithinProject(home: string, cwd: string, sessionId: string): Promise<boolean> {
-  const path = await rolloutPath(home, sessionId)
-  const found = path === null ? null : await recordedCwd(path)
+const rolloutWithinProject = Effect.fn('core.history.rolloutWithinProject')(function* (
+  home: string,
+  cwd: string,
+  sessionId: string,
+) {
+  const path = yield* rolloutPath(home, sessionId)
+  const found = path === null ? null : yield* recordedCwd(path)
   return found !== null && sameCwd(found, cwd)
-}
+})
 
 type RolloutFold = {spine: CodexSpine; cwd: string | null | undefined}
 
@@ -323,27 +324,31 @@ function foldRolloutLine(state: RolloutFold, line: string, offset: number): Roll
   return state
 }
 
-async function transcriptMessages(
+const transcriptMessages = Effect.fn('core.history.transcriptMessages')(function* (
   home: string,
   cwd: string,
   sessionId: string,
   options: {signal?: AbortSignal} = {},
-): Promise<ChatMessage[]> {
-  const path = await rolloutPath(home, sessionId)
+) {
+  const path = yield* rolloutPath(home, sessionId)
   if (!path) return []
   const empty: RolloutFold = {spine: emptySpine(sessionId), cwd: undefined}
-  const folded = await foldJsonlFile(path, empty, foldRolloutLine, options).catch(whenMissing(null))
+  const folded = yield* foldJsonlFileEffect(path, empty, foldRolloutLine, options).pipe(Effect.catch(whenMissing(null)))
   if (folded === null || typeof folded.cwd !== 'string' || !sameCwd(folded.cwd, cwd)) return []
   return folded.spine.messages
-}
+})
 
-async function listSessions(home: string, scope: HarnessListScope, page: HarnessListPage): Promise<HarnessSessionPage> {
+const listSessions = Effect.fn('core.history.listSessions')(function* (
+  home: string,
+  scope: HarnessListScope,
+  page: HarnessListPage,
+) {
   const after = page.after
-  const [realHome, projectCwd] = await Promise.all([
-    resolveRealPath(home),
-    'cwd' in scope ? resolveRealPath(scope.cwd) : null,
-  ])
-  const rows = await threadRows(stateDbPath(home), LIST_THREADS, [
+  const [realHome, projectCwd] = yield* Effect.all(
+    [resolveRealPath(home), 'cwd' in scope ? resolveRealPath(scope.cwd) : Effect.succeed(null)],
+    {concurrency: 2},
+  )
+  const rows = yield* threadRows(stateDbPath(home), LIST_THREADS, [
     projectCwd,
     projectCwd,
     after?.updatedAt ?? null,
@@ -352,33 +357,33 @@ async function listSessions(home: string, scope: HarnessListScope, page: Harness
     page.limit + 1,
   ])
   const paged = pageAfter(rows, page, (row) => ({updatedAt: millis(row.updated_at_ms, row.updated_at), id: row.id}))
-  const metas = await Promise.all(paged.items.map((row) => threadMeta(realHome, row)))
+  const metas = yield* Effect.forEach(paged.items, (row) => threadMeta(realHome, row), {concurrency: 'unbounded'})
   return {sessions: metas.filter((meta) => meta !== null), next: paged.next}
-}
+})
 
-async function threadMeta(realHome: string, row: ThreadRow): Promise<HarnessSessionMeta | null> {
-  const path = await containedRealPath(realHome, row.rollout_path)
+const threadMeta = Effect.fn('core.history.threadMeta')(function* (realHome: string, row: ThreadRow) {
+  const path = yield* containedRealPath(realHome, row.rollout_path)
   if (path === null) return null
-  const info = await stat(path).catch(whenMissing(null))
+  const info = yield* (yield* FileSystem.FileSystem).stat(path).pipe(Effect.catch(whenMissing(null)))
   if (info === null) return null
   return {
     id: row.id,
     cwd: row.cwd,
     derivedTitle: firstText(row),
     updatedAt: millis(row.updated_at_ms, row.updated_at),
-    sizeBytes: info.size,
+    sizeBytes: Number(info.size),
     model: row.model ?? null,
     totalTokens: row.tokens_used ?? 0,
     lastMessage: condense(row.preview, MAX_PREVIEW) || null,
     createdAt: millis(row.created_at_ms, row.created_at),
   }
-}
+})
 
-async function storedMeta(home: string, cwd: string, sessionId: string): Promise<HarnessSessionMeta | null> {
-  const [realHome, realCwd] = await Promise.all([resolveRealPath(home), resolveRealPath(cwd)])
-  const row = (await threadRows(stateDbPath(home), PROJECT_THREAD, [sessionId, realCwd])).at(0)
-  return row ? threadMeta(realHome, row) : null
-}
+const storedMeta = Effect.fn('core.history.storedMeta')(function* (home: string, cwd: string, sessionId: string) {
+  const [realHome, realCwd] = yield* Effect.all([resolveRealPath(home), resolveRealPath(cwd)], {concurrency: 2})
+  const row = (yield* threadRows(stateDbPath(home), PROJECT_THREAD, [sessionId, realCwd])).at(0)
+  return row ? yield* threadMeta(realHome, row) : null
+})
 
 type EventLine = {event: SpineEvent; offset: number}
 
@@ -398,16 +403,16 @@ const ByteCursorSchema = z.string().regex(/^\d+$/).transform(Number)
 
 const NO_PAGE: TranscriptPage = {messages: [], earlier: null}
 
-async function rolloutTail(
+const rolloutTail = Effect.fn('core.history.rolloutTail')(function* (
   path: string,
   cwd: string,
   sessionId: string,
   options: TranscriptTailOptions,
   end: number | null,
 ) {
-  const found = await recordedCwd(path)
+  const found = yield* recordedCwd(path)
   if (found === null || !sameCwd(found, cwd)) return NO_PAGE
-  return tailLines({
+  return yield* tailLines({
     path,
     end,
     limit: options.limit,
@@ -417,28 +422,28 @@ async function rolloutTail(
       lines.reduce((spine, line) => applyEvent(spine, line.event, line.offset), emptySpine(sessionId)).messages,
     cursor: (line) => String(line.offset),
   })
-}
+})
 
-async function transcriptTail(
+const transcriptTail = Effect.fn('core.history.transcriptTail')(function* (
   home: string,
   cwd: string,
   sessionId: string,
   options: TranscriptTailOptions,
-): Promise<TranscriptPage> {
+) {
   const end = options.before === null ? null : ByteCursorSchema.safeParse(options.before)
   if (end?.success === false) return NO_PAGE
-  const path = await rolloutPath(home, sessionId)
+  const path = yield* rolloutPath(home, sessionId)
   if (path === null) return NO_PAGE
-  return rolloutTail(path, cwd, sessionId, options, end?.data ?? null).catch(whenMissing(NO_PAGE))
-}
+  return yield* rolloutTail(path, cwd, sessionId, options, end?.data ?? null).pipe(Effect.catch(whenMissing(NO_PAGE)))
+})
 
 export function codexHistory(home: string): HarnessHistory {
-  return {
+  return defineHistory({
     messages: (cwd, sessionId, options) => transcriptMessages(home, cwd, sessionId, options),
     tail: (cwd, sessionId, options) => transcriptTail(home, cwd, sessionId, options),
     withinProject: (cwd, sessionId) => rolloutWithinProject(home, cwd, sessionId),
     contextTokens: contextTokensFromLine,
     list: (scope, page) => listSessions(home, scope, page),
     meta: (cwd, sessionId) => storedMeta(home, cwd, sessionId),
-  }
+  })
 }

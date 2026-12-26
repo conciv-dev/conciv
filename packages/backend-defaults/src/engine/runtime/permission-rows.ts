@@ -1,3 +1,4 @@
+import type {EvlogError} from 'evlog'
 import {Effect, Ref, Schema} from 'effect'
 import {keyBy} from 'es-toolkit'
 import {Bus, Permission} from '@conciv/backend-app-api'
@@ -22,7 +23,7 @@ const isCancelled = Schema.is(Permission.Event.Cancelled.data)
 
 type RowDeps = {
   show: (sessionId: SessionId, chunk: ChatEvent) => void
-  store: (sessionId: SessionId, chunk: ChatEvent) => Promise<void>
+  store: (sessionId: SessionId, chunk: ChatEvent) => Effect.Effect<void, EvlogError>
 }
 
 function formatCardTitle(request: Permission.Request): string {
@@ -65,22 +66,28 @@ export const followPermissionRows = Effect.fn('core.permissions.followRows')(fun
     }).pipe(
       Effect.flatMap((rows) =>
         Effect.forEach(rows, ({sessionId, chunk}) => {
-          const session = SessionId.parse(sessionId)
+          const parsed = SessionId.safeParse(sessionId)
+          if (!parsed.success)
+            return Log.error('[core] the permission row has an invalid session id', {
+              event: event.type,
+              cause: parsed.error,
+            })
+          const session = parsed.data
           const shown = {...chunk, timestamp: Date.now()}
           deps.show(session, shown)
-          return Effect.tryPromise(() => deps.store(session, shown))
+          return deps.store(session, shown)
         }),
       ),
       Effect.catch((error) =>
         Log.error('[core] the permission row could not be saved', {
           event: event.type,
-          cause: error instanceof Error ? error.message : String(error),
+          cause: error,
         }),
       ),
       Effect.catchDefect((defect) =>
         Log.error('[core] the permission row could not be shown', {
           event: event.type,
-          cause: defect instanceof Error ? defect.message : String(defect),
+          cause: defect,
         }),
       ),
     )

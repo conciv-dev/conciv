@@ -10,7 +10,6 @@ export type TrustedBrowser = z.infer<typeof TrustedBrowserSchema>;
 // #endregion
 
 // #region Functions
-export declare function grantBrowser(_: string, _: BrowserRequester, _: number): Promise<string>;
 export declare function isMissingFile(_: unknown): boolean;
 export declare function isTrustedBrowser(_: string, _: string): Promise<boolean>;
 export declare function parseTrustedBrowsers(_: string): TrustedBrowser[];
@@ -23,5 +22,46 @@ export declare function writeTrustedBrowsers(_: string, _: readonly TrustedBrows
 // #endregion
 
 // #region Variables
+export declare const grantBrowser: (stateDir: string, args_1: {
+  requester: BrowserRequester;
+  grantedAt: number;
+}) => Effect.Effect<string, import("evlog").CatalogError<"engine.BROWSER_GRANT_FAILED", {
+  readonly status: 500;
+  readonly message: 'the engine could not grant browser access';
+  readonly why: 'The engine could not issue a trusted browser token';
+  readonly fix: 'Check the trust store and requested origin';
+}> | import("evlog").CatalogError<"engine.PRIVATE_FILE_FAILED", {
+  readonly status: 500;
+  readonly message: 'The engine could not replace a private file';
+  readonly why: 'The endpoint, trust file or model snapshot could not be written with owner-only permissions';
+  readonly fix: 'Check the state directory permissions and available disk space';
+}> | import("evlog").CatalogError<"engine.STATE_DIRECTORY_FAILED", {
+  readonly status: 500;
+  readonly message: 'the engine could not create the state directory';
+  readonly why: 'The project state folder could not be initialized';
+  readonly fix: 'Check write access to the project directory';
+}> | import("evlog").CatalogError<"engine.TRUST_READ_FAILED", {
+  readonly status: 500;
+  readonly message: 'The trusted browser list could not be read';
+  readonly why: 'The trust file is unreadable or contains invalid browser records';
+  readonly fix: 'Check its permissions and restore a valid trusted-browsers.json file';
+}> | import("evlog").CatalogError<"tool.STATE_IGNORE_UNWRITABLE", {
+  readonly message: ({ file }: {
+    file: string;
+  }) => string;
+  readonly fix: "Check that the project folder is writable.";
+}>, FileSystem.FileSystem>;
 export declare const TRUSTED_BROWSERS_FILE: string;
+export declare const trustedBrowserEntries: (stateDir: string) => Effect.Effect<{
+  id: string;
+  hash: string;
+  browser: string;
+  origin: string;
+  grantedAt: number;
+}[], import("evlog").CatalogError<"engine.TRUST_READ_FAILED", {
+  readonly status: 500;
+  readonly message: 'The trusted browser list could not be read';
+  readonly why: 'The trust file is unreadable or contains invalid browser records';
+  readonly fix: 'Check its permissions and restore a valid trusted-browsers.json file';
+}>, FileSystem.FileSystem>;
 // #endregion

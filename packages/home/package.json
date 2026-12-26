@@ -41,13 +41,16 @@
   "dependencies": {
     "@conciv/errors": "workspace:*",
     "@conciv/types": "workspace:^",
+    "@effect/platform-node": "catalog:",
     "drizzle-orm": "catalog:",
+    "effect": "catalog:",
     "env-paths": "catalog:",
     "evlog": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@conciv/backend-app-api": "workspace:*",
+    "@internal/log": "workspace:*",
     "@internal/tsconfig": "workspace:*",
     "@internal/vitest-config": "workspace:*",
     "@types/node": "catalog:",

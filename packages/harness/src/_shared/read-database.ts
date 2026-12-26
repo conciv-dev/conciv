@@ -1,16 +1,18 @@
-import {access} from 'node:fs/promises'
-import {DatabaseSync} from 'node:sqlite'
-import {whenMissing} from './when-missing.js'
+import {SqliteClient} from '@effect/sql-sqlite-node'
+import {Effect, FileSystem} from 'effect'
+import {causeFrom, harnessErrors} from '@conciv/errors'
+import type {SqlError} from 'effect/sql/SqlError'
 
-const BUSY_TIMEOUT_MS = 5000
-
-export async function withDatabase<T>(path: string, absent: T, run: (db: DatabaseSync) => T): Promise<T> {
-  const present = await access(path).then(() => true, whenMissing(false))
-  if (!present) return absent
-  const db = new DatabaseSync(path, {readOnly: true, timeout: BUSY_TIMEOUT_MS})
-  try {
-    return run(db)
-  } finally {
-    db.close()
-  }
+export function withDatabase<T>(
+  path: string,
+  absent: T,
+  run: (db: SqliteClient.SqliteClient) => Effect.Effect<T, SqlError>,
+) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    if (!(yield* fs.exists(path))) return absent
+    return yield* Effect.flatMap(SqliteClient.SqliteClient, run).pipe(
+      Effect.provide(SqliteClient.layer({filename: path, readonly: true, disableWAL: true, busyTimeout: 5000})),
+    )
+  }).pipe(Effect.mapError((cause) => harnessErrors.HISTORY_DATABASE_FAILED({path, ...causeFrom(cause)})))
 }

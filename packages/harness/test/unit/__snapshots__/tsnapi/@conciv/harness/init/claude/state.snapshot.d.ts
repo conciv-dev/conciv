@@ -17,6 +17,20 @@ export declare function claudeConfigDir(_: {
   override: string | undefined;
 }): string;
 export declare function claudeConnectServesProject(_: ClaudeConnectInstallState): Promise<boolean>;
-export declare function claudeInstallRecords(_: string): Promise<ClaudeInstallRecord[]>;
 export declare function claudePluginCacheDir(_: string): string;
+// #endregion
+
+// #region Variables
+export declare const claudeInstallRecords: (configDir: string) => Effect.Effect<{
+  scope: string;
+  installPath: string;
+  projectPath?: string | undefined;
+}[], import("evlog").CatalogError<"harness.CONFIG_READ_FAILED", {
+  readonly status: 500;
+  readonly message: ({ path }: {
+    path: string;
+  }) => string;
+  readonly why: "A configuration or cache file was unreadable or contained invalid data";
+  readonly fix: "Check that the file is readable by the user running the engine";
+}>, import("effect/FileSystem").FileSystem>;
 // #endregion

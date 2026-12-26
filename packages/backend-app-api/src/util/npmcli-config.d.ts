@@ -1,5 +1,9 @@
 declare module '@npmcli/config' {
-  type NpmConfig = {load(): Promise<void>; readonly flat: Record<string, unknown>}
+  type NpmConfig = {
+    readonly data: ReadonlyMap<string, {readonly loadError?: unknown}>
+    load(): Promise<void>
+    readonly flat: Record<string, unknown>
+  }
   const Config: new (options: Record<string, unknown>) => NpmConfig
   export default Config
 }

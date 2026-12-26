@@ -1,6 +1,8 @@
 import {eq} from 'drizzle-orm'
-import {Effect} from 'effect'
-import type {UnitRuntime} from '@internal/log/server'
+import {Cause, Effect} from 'effect'
+import {Log} from '@internal/log'
+import {causeFrom, engineErrors} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
 import type {ChatPlane} from '../../index.js'
 import {drafts, SessionInboxTable} from '../../db/schema.js'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
@@ -8,25 +10,20 @@ import type {RowStore} from '../../db/connection.js'
 import {SessionId} from '@conciv/protocol/schema/session-id'
 import {Bus, KV, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
 import * as Job from '@conciv/backend-app-api/core/job'
-import {runInOrder} from '../lib/shutdown.js'
 import {removeInstructionEntries} from '../runtime/instruction-entries.js'
 import {createRow, markNew, rowById, tombstoneRow, type FreshRowInput, type RowScope} from './session-rows.js'
-import type {createSessionSearch} from './session-search.js'
+import type {SessionSearch} from './session-search.js'
 import type {CoreRuntime} from '../runtime/scope-types.js'
-
-type PluginHost = UnitRuntime<Bus.Interface | KV.Interface | Job.Interface>
 
 type SessionRenaming = {
   store: RowStore
-  search: Pick<ReturnType<typeof createSessionSearch>, 'retitle'>
-  pluginHost: PluginHost
+  search: Pick<SessionSearch, 'retitle'>
 }
 
 type SessionDeletion = {
   store: RowStore
   plane: Pick<ChatPlane, 'clear' | 'endRuns'>
   runtime: Pick<CoreRuntime, 'forSession'>
-  pluginHost: PluginHost
 }
 
 function chatRow(scope: RowScope, sessionId: SessionId): FreshRowInput {
@@ -43,14 +40,14 @@ function chatRow(scope: RowScope, sessionId: SessionId): FreshRowInput {
   }
 }
 
-export async function createChatSession(
+export const createChatSession = Effect.fn('core.sessions.createChatSession')(function* (
   scope: RowScope,
   sessionId: SessionId = SessionId.create(scope.ids),
-): Promise<{sessionId: SessionId}> {
-  await createRow(scope, chatRow(scope, sessionId))
-  await markNew(scope, sessionId)
+) {
+  yield* createRow(scope, chatRow(scope, sessionId))
+  yield* markNew(scope, sessionId)
   return {sessionId}
-}
+}, Effect.uninterruptible)
 
 function cleanTitle(title: string): string {
   return title
@@ -60,70 +57,56 @@ function cleanTitle(title: string): string {
     .slice(0, 120)
 }
 
-export async function renameSession(
+export const renameSession = Effect.fn('core.sessions.rename')(function* (
   renaming: SessionRenaming,
   sessionId: SessionId,
   given: string,
-): Promise<{title: string} | 'missing'> {
-  const row = await rowById(renaming.store, sessionId)
+): Effect.fn.Return<'missing' | {title: string}, EvlogError, Bus.Interface> {
+  const row = yield* rowById(renaming.store, sessionId)
   if (!row) return 'missing'
   const title = cleanTitle(given)
-  await renaming.store.run(
-    renaming.store.db.update(sessions).set({title, updatedAt: Date.now()}).where(eq(sessions.id, sessionId)),
-  )
-  if (row.harnessSessionId !== null) await renaming.search.retitle(row.harnessKind, row.harnessSessionId, title)
-  await renaming.pluginHost.runUnit(
-    'session.rename',
-    Bus.Service.use((bus) => bus.publish(SessionEvent.Renamed, {sessionID: SessionSchema.Id.make(sessionId), title})),
+  yield* renaming.store.db
+    .update(sessions)
+    .set({title, updatedAt: Date.now()})
+    .where(eq(sessions.id, sessionId))
+    .pipe(Effect.mapError((cause) => engineErrors.SESSION_RENAME_FAILED(causeFrom(cause))))
+  if (row.harnessSessionId !== null) yield* renaming.search.retitle(row.harnessKind, row.harnessSessionId, title)
+  yield* Bus.Service.use((bus) =>
+    bus.publish(SessionEvent.Renamed, {sessionID: SessionSchema.Id.make(sessionId), title}),
   )
   return {title}
-}
+}, Effect.uninterruptible)
 
-const deletionFailed = 'conciv: deleting the session failed'
-
-export async function deleteSession(deletion: SessionDeletion, sessionId: SessionId): Promise<void> {
-  await deletion.runtime.forSession(sessionId).run.stop()
-  await deletion.plane.endRuns(sessionId)
-  await deletion.pluginHost.runUnit(
-    'session.delete',
-    Job.Service.use((jobs) => jobs.cancelSession(SessionSchema.Id.make(sessionId))),
-  )
-  await deletion.pluginHost.runUnit(
-    'session.delete',
-    KV.Service.use((kv) => removeInstructionEntries(kv, sessionId)),
-  )
-  await tombstoneRow(deletion.store, sessionId)
-  const draftFailures = await deletion.store
-    .run(
+export const deleteSession = Effect.fn('core.sessions.delete')(function* (
+  deletion: SessionDeletion,
+  sessionId: SessionId,
+) {
+  yield* deletion.runtime.forSession(sessionId).run.stop()
+  yield* deletion.plane.endRuns(sessionId)
+  const id = SessionSchema.Id.make(sessionId)
+  yield* Job.Service.use((jobs) => jobs.cancelSession(id))
+  yield* KV.Service.use((kv) => removeInstructionEntries(kv, sessionId))
+  yield* tombstoneRow(deletion.store, sessionId)
+  const cleanup = yield* Effect.all({
+    'drafts and inbox': Effect.exit(
       Effect.all([
         deletion.store.db.delete(drafts).where(eq(drafts.sessionId, sessionId)),
         deletion.store.db.delete(SessionInboxTable).where(eq(SessionInboxTable.session_id, sessionId)),
       ]),
-    )
-    .then(
-      (): unknown[] => [],
-      (failure: unknown) => [failure],
-    )
-  const publishFailures = await deletion.pluginHost
-    .runUnit(
-      'session.delete',
+    ),
+    'session events': Effect.exit(
       Bus.Service.use((bus) =>
-        bus
-          .publish(SessionEvent.Deleted, {sessionID: SessionSchema.Id.make(sessionId)})
-          .pipe(Effect.andThen(bus.remove(sessionId))),
+        bus.publish(SessionEvent.Deleted, {sessionID: id}).pipe(Effect.andThen(bus.remove(sessionId))),
       ),
-    )
-    .then(
-      (): unknown[] => [],
-      (failure: unknown) => [failure],
-    )
-  const cleanupFailures = await runInOrder([() => deletion.plane.clear(sessionId)], deletionFailed).then(
-    (): unknown[] => [],
-    (cleanup: unknown): unknown[] => (cleanup instanceof AggregateError ? cleanup.errors : [cleanup]),
+    ),
+    'chat history': Effect.exit(deletion.plane.clear(sessionId)),
+  })
+  const failures = Object.entries(cleanup).flatMap(([step, exit]) =>
+    exit._tag === 'Failure' ? [{step, cause: exit.cause}] : [],
   )
-  const failures = [...draftFailures, ...publishFailures, ...cleanupFailures]
   if (failures.length === 0) return
-  const [onlyFailure] = failures
-  if (failures.length === 1 && cleanupFailures.length === 0) throw onlyFailure
-  throw new AggregateError(failures, deletionFailed)
-}
+  const steps = failures.map(({step}) => step).join(', ')
+  const cause = Cause.fromReasons(failures.flatMap<Cause.Reason<unknown>>((failure) => failure.cause.reasons))
+  yield* Log.error('Session cleanup failed after deletion.', {sessionId, steps, cause})
+  return yield* Effect.fail(engineErrors.SESSION_CLEANUP_FAILED({steps, internal: {failures}}))
+}, Effect.uninterruptible)

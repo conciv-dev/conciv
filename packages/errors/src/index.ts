@@ -1,5 +1,5 @@
 export {SECRET_REFUSAL, aiErrors} from './ai.js'
-export {causeFrom} from './cause.js'
+export {catalogError, causeFrom} from './cause.js'
 export {chatKitErrors} from './chat-kit.js'
 export {cliErrors} from './cli.js'
 export {clientErrors} from './client.js'

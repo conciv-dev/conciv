@@ -1,3 +1,4 @@
+import {Effect} from 'effect'
 import {aiErrors} from '@conciv/errors'
 import {assistCapabilities, toolCatalog, toolDomainCapabilities, type ToolCatalog} from '../../index.js'
 import {concivSandboxTools, type ConcivToolContext} from '../../tools.js'
@@ -22,14 +23,14 @@ const LISTING_TOOL_CONTEXT: ConcivToolContext = {
   queryLogs: notCallable('logs_query'),
 }
 
-export async function engineCatalog(deps: CatalogDeps): Promise<ToolCatalog> {
-  const domain = defaultToolDomain()
+export const engineCatalog = Effect.fn('core.tools.engineCatalog')(function* (deps: CatalogDeps) {
+  const domain = yield* defaultToolDomain()
   const capabilities = toolDomainCapabilities(
     assistCapabilities(concivSandboxTools(LISTING_TOOL_CONTEXT)),
-    await deps.pluginHost.runUnit('tools.list', domain),
-    () => domain,
-    (effect, signal) => deps.pluginHost.runUnitExit('tool.call', effect, {signal}),
+    domain,
+    () => Effect.succeed(domain),
+    (effect) => effect,
     deps.collided,
   )
-  return toolCatalog(capabilities, deps.codeMode)
-}
+  return toolCatalog(capabilities, deps.codeMode) satisfies ToolCatalog
+})

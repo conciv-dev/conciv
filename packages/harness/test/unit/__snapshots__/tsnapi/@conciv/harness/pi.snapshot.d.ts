@@ -18,7 +18,9 @@ export declare function pi(_: ConfigProvider.ConfigProvider): {
     init: "none";
     login: "none";
   };
-  chatConfig: (_: HarnessChatDeps) => Promise<HarnessChatConfig>;
+  chatConfig: ((_: import("@conciv/types/harness-types").HarnessChatDeps) => Promise<HarnessChatConfig>) & {
+    configure: (_: import("@conciv/types/harness-types").HarnessChatDeps) => Effect.Effect<HarnessChatConfig, import("evlog").EvlogError>;
+  };
   history: import("@conciv/types/harness-types").HarnessHistory;
   resume: {
     command: ({ nativeId }: import("@conciv/types/harness-types").HarnessResumeInput) => {

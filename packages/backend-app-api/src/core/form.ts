@@ -1,10 +1,13 @@
+import {Script} from 'node:vm'
 import * as Form from '@conciv/protocol/schema/form'
 import * as Identifier from '@conciv/protocol/schema/identifier'
 import {formErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
-import {Cache, Context, Deferred, Duration, Effect, Exit, Layer, Option} from 'effect'
+import {Cache, Context, Deferred, Duration, Effect, Exit, Layer, Option, Semaphore} from 'effect'
 import * as Bus from './bus.js'
 
+const PATTERN_TIMEOUT_MS = 50
+const FORM_CAPACITY = 1024
 const RETENTION = Duration.minutes(10)
 
 export const Id = Form.Id
@@ -77,7 +80,7 @@ export const layer = Layer.effect(
     const forms = yield* Cache.makeWith<Id, Entry>(
       () => Effect.die(new Error('Form cache must be used via set/getSuccess, never get')),
       {
-        capacity: Number.MAX_SAFE_INTEGER,
+        capacity: FORM_CAPACITY,
         timeToLive: (exit) =>
           Exit.isSuccess(exit) && exit.value.state.status === 'pending' ? Duration.infinity : RETENTION,
       },
@@ -89,27 +92,38 @@ export const layer = Layer.effect(
       ),
     )
 
+    const admissions = yield* Semaphore.make(1)
     const create = Effect.fn('Form.create')((input: CreateInput) =>
       Effect.uninterruptible(
         Effect.gen(function* () {
           const id = input.id ?? Id.create(ids)
-          const existing = yield* Cache.getSuccess(forms, id)
-          if (Option.isSome(existing)) return yield* Effect.fail(formErrors.ALREADY_EXISTS({id}))
-          const invalid = validateFields(input.fields)
-          if (invalid) return yield* Effect.fail(formErrors.INVALID_FORM({reason: invalid}))
-          const form: Info = {
-            id,
-            sessionId: input.sessionId,
-            title: input.title,
-            ...(input.metadata === undefined ? {} : {metadata: input.metadata}),
-            fields: input.fields,
-          }
-          const entry: Entry = {
-            form,
-            state: {status: 'pending'},
-            deferred: yield* Deferred.make<TerminalState>(),
-          }
-          yield* Cache.set(forms, id, entry)
+          const form = yield* admissions.withPermit(
+            Effect.gen(function* () {
+              const existing = yield* Cache.getSuccess(forms, id)
+              if (Option.isSome(existing)) return yield* Effect.fail(formErrors.ALREADY_EXISTS({id}))
+              if (
+                (yield* Cache.size(forms)) >= FORM_CAPACITY &&
+                Array.from(yield* Cache.values(forms)).length >= FORM_CAPACITY
+              )
+                return yield* Effect.fail(formErrors.CAPACITY_REACHED())
+              const invalid = validateFields(input.fields)
+              if (invalid) return yield* Effect.fail(formErrors.INVALID_FORM({reason: invalid}))
+              const created: Info = {
+                id,
+                sessionId: input.sessionId,
+                title: input.title,
+                ...(input.metadata === undefined ? {} : {metadata: input.metadata}),
+                fields: input.fields,
+              }
+              const entry: Entry = {
+                form: created,
+                state: {status: 'pending'},
+                deferred: yield* Deferred.make<TerminalState>(),
+              }
+              yield* Cache.set(forms, id, entry)
+              return created
+            }),
+          )
           yield* bus.publish(Form.Event.Created, {form}).pipe(Effect.onError(() => Cache.invalidate(forms, id)))
           if (lifecycle.closed) yield* cancel(id).pipe(Effect.orDie)
           return form
@@ -241,6 +255,8 @@ export function validateFields(fields: ReadonlyArray<Form.Field>) {
     if (keys.has(field.key)) return `Duplicate form field key: ${field.key}`
     keys.add(field.key)
     if (field.type === 'external') continue
+    if (field.type === 'string' && field.pattern !== undefined && !compilePattern(field.pattern))
+      return `Form field has invalid pattern: ${field.key}`
     for (const when of field.when ?? []) {
       const target = earlier.get(when.key)
       if (!target) return `Form field condition must reference an earlier field: ${field.key} -> ${when.key}`
@@ -285,7 +301,15 @@ function validateString(field: Form.StringField, value: Form.Value): string | un
   if (field.pattern !== undefined) {
     const pattern = compilePattern(field.pattern)
     if (pattern === undefined) return `Form field has invalid pattern: ${field.key}`
-    if (!pattern.test(value)) return `Form field does not match pattern: ${field.key}`
+    try {
+      const matched: unknown = new Script('pattern.test(value)').runInNewContext(
+        {pattern, value},
+        {timeout: PATTERN_TIMEOUT_MS},
+      )
+      if (matched !== true) return `Form field does not match pattern: ${field.key}`
+    } catch {
+      return `Form field pattern could not be checked: ${field.key}`
+    }
   }
   const format = field.format === undefined ? undefined : formatError(field.format, value)
   if (format !== undefined) return `${format} for form field: ${field.key}`

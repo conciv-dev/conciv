@@ -1,4 +1,4 @@
-import {and, eq, isNull} from 'drizzle-orm'
+import {and, inArray, isNull} from 'drizzle-orm'
 import {Effect} from 'effect'
 import type {ConcivDb} from './connection.js'
 import {chatRuns} from './run-schema.js'
@@ -7,5 +7,5 @@ export const markRunningRunsDetached = Effect.fn('db.runs.markDetached')(functio
   yield* db
     .update(chatRuns)
     .set({detachedSince: now})
-    .where(and(eq(chatRuns.status, 'running'), isNull(chatRuns.detachedSince)))
+    .where(and(inArray(chatRuns.status, ['running', 'interrupted']), isNull(chatRuns.detachedSince)))
 })

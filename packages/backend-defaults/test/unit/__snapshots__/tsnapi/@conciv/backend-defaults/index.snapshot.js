@@ -3,12 +3,12 @@
  */
 // #region Functions
 export function assistCapabilities(_) {}
-export async function createChatPlane(_) {}
 export function toolCatalog(_, _) {}
 export function toolDomainCapabilities(_, _, _, _, _) {}
 // #endregion
 
 // #region Variables
+export var createChatPlane /* const */
 export var MarkerId /* const */
 // #endregion
 

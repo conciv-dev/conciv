@@ -92,18 +92,20 @@ describe.concurrent('a plugin that fails to load', () => {
   test.for([
     {
       name: 'bad-export',
+      level: 'error',
       error: /^Plugin must export a default definition with an id and an effect or setup function\.$/,
       detail: /Plugin must export a default definition/,
     },
-    {name: 'setup-throws', error: /setup exploded/, detail: /^Error: setup exploded\n/},
+    {name: 'setup-throws', level: 'error', error: /setup exploded/, detail: /^Error: setup exploded\n/},
     {
       name: 'does-not-strip',
+      level: 'error',
       error: /^The plugin entry file:\/\/.*\/does-not-strip\/server\.ts can't be imported$/,
       detail: /SyntaxError: TypeScript enum is not supported in strip-only mode/,
     },
   ])(
     'the plugin $name fails alone, the engine lists why and the activation names the same reason',
-    async ({name, error, detail}, {createEngine, expect}) => {
+    async ({name, error, detail, level}, {createEngine, expect}) => {
       const engine = await createEngine({logLevel: 'warn', plugins: [lister, `./test/fixtures/plugins/${name}`]})
       const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
 
@@ -119,7 +121,7 @@ describe.concurrent('a plugin that fails to load', () => {
       const activation = await rpc.logs.query({where: 'message == "plugins.activate"', limit: 10})
       expect(activation.events).toEqual([
         expect.objectContaining({
-          level: 'warn',
+          level,
           data: expect.objectContaining({detail: expect.stringMatching(detail)}),
         }),
       ])

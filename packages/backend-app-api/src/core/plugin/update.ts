@@ -26,7 +26,7 @@ export const layer = Layer.effect(
     const npm = yield* Npm.Service
     const locks = KeyedMutex.makeUnsafe<string>()
     const status = new Map<string, {readonly outdated: boolean; readonly checkedAt: number}>()
-    const changes = yield* PubSub.unbounded<Change>()
+    const changes = yield* Effect.acquireRelease(PubSub.unbounded<Change>(), PubSub.shutdown)
 
     return Service.of({
       check: (target, options) =>
@@ -36,7 +36,7 @@ export const layer = Layer.effect(
             const current = status.get(target)
             if (!options?.refresh && current && checkedAt - current.checkedAt < interval) return current.outdated
             const outdated = yield* npm.check(target).pipe(
-              Effect.tapCause((cause) => Log.warn('failed to check plugin update', {target, cause})),
+              Effect.tapCause((cause) => Log.error('failed to check plugin update', {target, cause})),
               Effect.option,
             )
             const value = Option.getOrElse(outdated, () => current?.outdated ?? false)

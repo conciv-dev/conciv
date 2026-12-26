@@ -1,12 +1,19 @@
 import {basename} from 'node:path'
 import {engineTooOld, makeBrowserEngineConnection, makeEngineRpcClient, type EngineConnection} from '@conciv/client'
-import {checkEngines, listEngines, prepareHome, withHomeDb, type EngineRow, type PreparedHome} from '@conciv/home'
+import {
+  probeEngines,
+  listEngines,
+  prepareRegistry,
+  acquireHomeDb,
+  type EngineRow,
+  type PreparedHome,
+} from '@conciv/home'
 import {Conciv} from '@conciv/client'
 import {PluginHost} from '@conciv/backend-app-api'
-import {Context, Effect, Latch, Layer, Ref, Schedule, Semaphore, Stream} from 'effect'
+import {Context, Effect, Result, Latch, Layer, Ref, Schedule, Semaphore, Stream, Tracer} from 'effect'
 import {differenceBy, isEqual, memoize, uniqBy} from 'es-toolkit'
 import {homeDbReads} from '../lib/home-db-watch.js'
-import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import {contextUnitRuntime, LogSettings, unit} from '@internal/log/server'
 
@@ -47,43 +54,32 @@ function connect(row: EngineRow, tooOld: (apiBase: string) => void): Connected {
 
 type HomeReach = {ok: true; home: PreparedHome} | {ok: false; error: Error}
 
-function reachHome(home: string): Promise<HomeReach> {
-  return prepareHome(home).then(
-    (prepared): HomeReach => ({ok: true, home: prepared}),
-    (error: unknown): HomeReach => ({
-      ok: false,
-      error: error instanceof Error ? error : engineRuntimeErrors.HOME_UNREACHABLE({home, ...causeFrom(error)}),
-    }),
-  )
-}
+const reachHome = Effect.fn('core.servers.reachHome')(function* (home: string): Effect.fn.Return<HomeReach> {
+  const result = yield* Effect.result(prepareRegistry(home))
+  if (Result.isSuccess(result)) return {ok: true, home: result.success}
+  yield* Log.error('The server registry could not be prepared.', {home, cause: result.failure})
+  return {ok: false, error: result.failure}
+})
 
-function listedIn(reach: HomeReach): ReadonlyArray<EngineRow> {
-  if (!reach.ok) throw reach.error
-  return withHomeDb(reach.home, listEngines)
-}
+const listedRows = Effect.fn('core.servers.rows')(function* (reach: HomeReach) {
+  const failed = (cause: unknown) => catalogError(cause) ?? engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))
+  if (!reach.ok) return yield* Effect.fail(failed(reach.error))
+  const db = yield* acquireHomeDb(reach.home)
+  return yield* Effect.try({try: () => listEngines(db), catch: failed})
+}, Effect.scoped)
 
-async function checked(home: string, reach: HomeReach): Promise<Snapshot> {
-  const engines = await checkEngines(home, {timeoutMs: PROBE_MS})
-  return {rows: listedIn(reach), reached: engines.live.map((row) => row.id)}
-}
+const checked = Effect.fn('core.servers.check')(function* (home: string, reach: HomeReach) {
+  const engines = yield* probeEngines(home, {timeoutMs: PROBE_MS})
+  return {rows: yield* listedRows(reach), reached: engines.live.map((row) => row.id)}
+})
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-function watchHome(home: string, reach: HomeReach, refresh: Effect.Effect<void>): Effect.Effect<void> {
-  return Effect.acquireRelease(
-    Effect.sync(() => new AbortController()),
-    (controller) => Effect.sync(() => controller.abort()),
+function watchHome(home: string, reach: () => HomeReach, refresh: Effect.Effect<void>) {
+  return homeDbReads(
+    home,
+    Effect.suspend(() => listedRows(reach())),
   ).pipe(
-    Effect.flatMap((controller) =>
-      Stream.fromAsyncIterable(
-        homeDbReads(home, controller.signal, async () => listedIn(reach)),
-        errorText,
-      ).pipe(Stream.runForEach(() => refresh)),
-    ),
-    Effect.catch((error) => Log.error('[core] the conciv home folder could not be watched', {home, cause: error})),
-    Effect.scoped,
+    Stream.runForEach(() => refresh),
+    Effect.catch((cause) => Log.error('[core] the conciv home folder could not be watched', {home, cause})),
   )
 }
 
@@ -121,7 +117,7 @@ export function provideServersSource(input: ServersSourceInput) {
   return Layer.effect(
     PluginHost.ServersSource,
     Effect.gen(function* () {
-      const reach = yield* Effect.promise(() => reachHome(input.home))
+      let reach = yield* reachHome(input.home)
       const snapshot = yield* Ref.make<Snapshot>({rows: [], reached: []})
       const read = yield* Latch.make()
       const serial = yield* Semaphore.make(1)
@@ -135,18 +131,30 @@ export function provideServersSource(input: ServersSourceInput) {
             uniqBy([...current().rows.filter((row) => row.apiBase === apiBase), ...marked], (row) => row.id),
           ),
         )
-      const clientAt = memoize((row: EngineRow) => connect(row, markTooOld), {getCacheKey: connectionKey})
+      const clients = new Map<string, Connected>()
+      const clientAt = memoize((row: EngineRow) => connect(row, markTooOld), {
+        getCacheKey: connectionKey,
+        cache: clients,
+      })
       const retire = (before: Snapshot, next: Snapshot): void => {
         differenceBy(before.rows, next.rows, connectionKey).forEach((row) => {
-          clientAt.cache.get(connectionKey(row))?.dispose()
-          clientAt.cache.delete(connectionKey(row))
+          clients.get(connectionKey(row))?.dispose()
+          clients.delete(connectionKey(row))
         })
       }
-      yield* Effect.addFinalizer(() => Effect.sync(() => retire(current(), {rows: [], reached: []})))
-      const refresh = Effect.tryPromise(() => checked(input.home, reach)).pipe(
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          clients.forEach((connection) => connection.dispose())
+          clients.clear()
+        }),
+      )
+      const refresh = Effect.gen(function* () {
+        if (!reach.ok) reach = yield* reachHome(input.home)
+        return yield* checked(input.home, reach)
+      }).pipe(
         Effect.flatMap((next) => Ref.getAndSet(snapshot, next).pipe(Effect.map((before) => retire(before, next)))),
         Effect.catch((error) =>
-          Log.error('[core] the conciv engines could not be listed', {home: input.home, cause: errorText(error.cause)}),
+          Log.error('[core] the conciv engines could not be listed', {home: input.home, cause: error}),
         ),
         Semaphore.withPermit(serial),
         unit('servers.refresh'),
@@ -155,13 +163,17 @@ export function provideServersSource(input: ServersSourceInput) {
       const pollHealth = refresh.pipe(Effect.schedule(Schedule.spaced(SERVER_HEALTH_POLL_MS)))
       yield* read.await.pipe(
         Effect.andThen(
-          Effect.all([watchHome(input.home, reach, refresh), pollHealth], {concurrency: 'unbounded', discard: true}),
+          Effect.all([watchHome(input.home, () => reach, refresh), pollHealth], {
+            concurrency: 'unbounded',
+            discard: true,
+          }),
         ),
+        Effect.updateContext((context: Context.Context<never>) => Context.omit(Tracer.ParentSpan)(context)),
         Effect.forkScoped,
       )
       const listed = (): ReadonlyArray<EngineRow> => {
         Latch.openUnsafe(read)
-        return listedIn(reach)
+        return units.runSyncInCurrentUnit(listedRows(reach))
       }
       const serverRef = memoize(
         (first: EngineRow) =>

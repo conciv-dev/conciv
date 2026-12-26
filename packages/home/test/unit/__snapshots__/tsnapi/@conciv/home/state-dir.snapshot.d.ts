@@ -5,3 +5,23 @@
 export declare function concivStateDir(_: string): string;
 export declare function createConcivStateDir(_: string): Promise<string>;
 // #endregion
+
+// #region Variables
+export declare const ensureStateDirectory: (stateDir: string) => Effect.Effect<string, import("evlog").CatalogError<"engine.STATE_DIRECTORY_FAILED", {
+  readonly status: 500;
+  readonly message: 'the engine could not create the state directory';
+  readonly why: 'The project state folder could not be initialized';
+  readonly fix: 'Check write access to the project directory';
+}> | import("evlog").CatalogError<"tool.STATE_IGNORE_UNWRITABLE", {
+  readonly message: ({ file }: {
+    file: string;
+  }) => string;
+  readonly fix: "Check that the project folder is writable.";
+}>, FileSystem.FileSystem>;
+export declare const savePrivateFile: (path: string, contents: string) => Effect.Effect<void, import("evlog").CatalogError<"engine.PRIVATE_FILE_FAILED", {
+  readonly status: 500;
+  readonly message: 'The engine could not replace a private file';
+  readonly why: 'The endpoint, trust file or model snapshot could not be written with owner-only permissions';
+  readonly fix: 'Check the state directory permissions and available disk space';
+}>, FileSystem.FileSystem>;
+// #endregion

@@ -92,7 +92,6 @@
     "@tanstack/ai-mcp": "catalog:",
     "@tanstack/ai-persistence": "catalog:",
     "@tanstack/ai-sandbox": "catalog:",
-    "@tanstack/pacer": "catalog:",
     "devframe": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
@@ -127,6 +126,9 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 148
+    "testBudget": 149
+  },
+  "inlinedDependencies": {
+    "@hono/node-server": "2.1.5"
   }
 }

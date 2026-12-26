@@ -1,36 +1,38 @@
-import {Deferred, Effect, type Cause, type Fiber} from 'effect'
+import {Deferred, Effect, Cause, type Fiber, type Scope} from 'effect'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import * as Tab from '@conciv/backend-app-api/core/tab'
 import {Log} from '@internal/log'
 
 export type Showing = {
-  readonly settled: Promise<Tab.Holder | null>
+  readonly settled: Effect.Effect<Tab.Holder | null>
   readonly release: () => void
 }
 
-export type ShowPage = (tab: BrowserTab) => Showing
+export type ShowPage = (tab: BrowserTab, notify: (holder: Tab.Holder | null) => void) => Showing
 
 type PageRuntime = {
+  readonly scope: Scope.Scope
   readonly forkUnit: (action: string, effect: Effect.Effect<void, never, Tab.Interface>) => Fiber.Fiber<void, never>
 }
 
 export function showPageOn(runtime: PageRuntime): ShowPage {
-  return (tab) => {
-    const settled = Promise.withResolvers<Tab.Holder | null>()
+  return (tab, notify) => {
+    const settled = Deferred.makeUnsafe<Tab.Holder | null>()
     const released = Deferred.makeUnsafe<void>()
-    void runtime.forkUnit(
-      'tabs.show',
-      Tab.Service.use((tabs) => tabs.show(tab, released)).pipe(
-        Effect.tap((holder) => Effect.sync(() => settled.resolve(holder))),
-        Effect.andThen(Deferred.await(released)),
-        Effect.scoped,
-        Effect.catchCause((cause: Cause.Cause<never>) =>
-          Effect.sync(() => settled.resolve(null)).pipe(
-            Effect.andThen(Log.error('[core] a page the engine shows failed', {cause})),
-          ),
-        ),
+    const finish = (holder: Tab.Holder | null) =>
+      Effect.sync(() => {
+        if (Deferred.doneUnsafe(settled, Effect.succeed(holder))) notify(holder)
+      })
+    const show = Tab.Service.use((tabs) => tabs.show(tab, released)).pipe(
+      Effect.tap(finish),
+      Effect.andThen(Deferred.await(released)),
+      Effect.scoped,
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause) ? Effect.void : Log.error('The engine could not show a page.', {cause}),
       ),
+      Effect.ensuring(finish(null)),
     )
-    return {settled: settled.promise, release: () => void Deferred.doneUnsafe(released, Effect.void)}
+    runtime.forkUnit('tabs.show', show.pipe(Effect.forkIn(runtime.scope), Effect.asVoid))
+    return {settled: Deferred.await(settled), release: () => void Deferred.doneUnsafe(released, Effect.void)}
   }
 }

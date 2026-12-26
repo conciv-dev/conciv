@@ -10,24 +10,40 @@ export type HarnessRegistry = {
 
 // #region Functions
 export declare function harnessRegistry(_: ConfigProvider.ConfigProvider, _: Log): HarnessRegistry;
-export declare function resolveHarnessLogin(_: HarnessAdapter, _: {
+export declare function resolveHarnessModels(_: HarnessAdapter, { signal }: {
   signal: AbortSignal;
+}): Promise<import("@conciv/types/harness-types").HarnessModel[]>;
+// #endregion
+
+// #region Variables
+export declare const resolveDefaultModel: (adapter: HarnessAdapter) => Effect.Effect<string | null, import("evlog").EvlogError, never>;
+export declare const resolveHarnessCommands: (adapter: HarnessAdapter, context: HarnessCommandsContext) => Effect.Effect<import("@conciv/types/harness-types").HarnessCommand[], import("evlog").EvlogError, never>;
+export declare const resolveHarnessLogin: (adapter: HarnessAdapter, options: {
+  signal?: AbortSignal;
   refresh: boolean;
-  onError: (_: unknown) => void;
-}): Promise<HarnessLoginStatus>;
-export declare function resolveHarnessModels(_: HarnessAdapter, _: {
-  signal: AbortSignal;
-}): Promise<HarnessModel[]>;
+}) => Effect.Effect<{
+  loggedIn: true;
+} | {
+  loggedIn: false;
+  message: string;
+}, import("evlog").EvlogError, never>;
+export declare const resolveHarnessModelsEffect: (adapter: HarnessAdapter, args_1?: {
+  signal?: AbortSignal;
+} | undefined) => Effect.Effect<import("@conciv/types/harness-types").HarnessModel[], import("evlog").EvlogError, never>;
 // #endregion
 
 // #region Other
 export { containedPath }
 export { defineHarness }
 export { foldJsonlFile }
+export { foldJsonlFileEffect }
 export { HarnessAdapter }
 export { HarnessChatConfig }
+export { historyOperations }
 export { lastUserImages }
 export { lastUserModelText }
 export { onPath }
+export { prepareChatMessages }
+export { resolveChatConfig }
 export { transcriptPathWithin }
 // #endregion

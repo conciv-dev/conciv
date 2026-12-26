@@ -1,10 +1,12 @@
-import {mkdir, rename, rm, writeFile} from 'node:fs/promises'
-import {dirname, join} from 'node:path'
+import {EvlogError} from 'evlog'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {savePrivateFile} from '@conciv/home/state-dir'
+import {join} from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
-import {createStorage, type Driver, type Storage} from 'unstorage'
-import fsDriver from 'unstorage/drivers/fs'
+import type {Storage} from 'unstorage'
+
 import {z} from 'zod'
-import {Context, Effect, Layer, PubSub, Schedule, Schema, Scope, Semaphore, Stream} from 'effect'
+import {Context, Effect, FileSystem, Layer, PubSub, Schedule, Schema, Scope, Semaphore, Stream} from 'effect'
 import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {statics} from '@conciv/protocol/schema'
@@ -13,7 +15,7 @@ import {latest} from '@conciv/client'
 import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
 import {decodePreferences, type Preferences} from '@conciv/types/preferences'
 import type {LogSources} from '@conciv/home/log-settings'
-import {causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import {eachInUnit, type LogSettings} from '@internal/log/server'
 
@@ -29,7 +31,7 @@ const SavedSettingsSchema = z.record(z.string(), z.unknown())
 
 const CONCIV_KEY = 'conciv.json'
 
-export type SettingsLocation = {readonly storage: Storage; readonly directory: string}
+export type SettingsLocation = {readonly storage?: Storage; readonly directory: string}
 
 export type SettingsLocations = Record<SettingsScope, SettingsLocation>
 
@@ -64,27 +66,21 @@ export function settingsOnDisk(folders: Record<SettingsScope, string>): Settings
 }
 
 function locationAt(directory: string): SettingsLocation {
-  return {storage: createStorage({driver: atomicFsDriver(directory)}), directory}
+  return {directory}
 }
 
-function atomicFsDriver(base: string): Driver {
-  const files = fsDriver({base})
-  return {
-    ...files,
-    name: 'conciv-atomic-fs',
-    async setItem(key, value) {
-      const path = join(base, ...key.split(':'))
-      const temporary = `${path}.${process.pid}.tmp`
-      await mkdir(dirname(path), {recursive: true})
-      try {
-        await writeFile(temporary, value, 'utf8')
-        await rename(temporary, path)
-      } catch (error) {
-        await rm(temporary, {force: true})
-        throw error
-      }
-    },
-  }
+const writeSettings = (location: SettingsLocation, key: string, value: string) => {
+  const storage = location.storage
+  if (!storage)
+    return savePrivateFile(join(location.directory, key), value).pipe(
+      Effect.provide(NodeFileSystem.layer),
+      Effect.mapError((cause) => engineErrors.SETTINGS_WRITE_FAILED(causeFrom(cause))),
+    )
+  return Effect.tryPromise({
+    try: () => storage.setItem(key, value),
+    catch: (cause) =>
+      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.SETTINGS_WRITE_FAILED(causeFrom(cause)),
+  })
 }
 
 const SettingsGeneration = Schema.String.check(Schema.isStartingWith('gen_')).pipe(
@@ -155,22 +151,24 @@ function settingsKey(namespace: string): Effect.Effect<string, SettingsFailure> 
 type FileTarget = {readonly key: string; readonly ids: Maker; readonly watcher: Watcher.Interface}
 
 const openSettingsFile = Effect.fn('settings.file.open')(function* (location: SettingsLocation, target: FileTarget) {
-  yield* Effect.tryPromise(() => mkdir(location.directory, {recursive: true})).pipe(
+  yield* FileSystem.FileSystem.use((fs) => fs.makeDirectory(location.directory, {recursive: true})).pipe(
+    Effect.provide(NodeFileSystem.layer),
+    Effect.mapError((error) => engineErrors.SETTINGS_DIRECTORY_FAILED(causeFrom(error.reason.cause ?? error))),
     Effect.catch((error) =>
-      Log.warn('[core] the settings folder could not be made, changes made outside conciv are not followed', {
+      Log.error('[core] the settings folder could not be made, changes made outside conciv are not followed', {
         directory: location.directory,
         cause: error,
       }),
     ),
   )
   const generation = SettingsGeneration.create(target.ids)
-  const started = yield* readSaved(location.storage, target.key).pipe(
+  const started = yield* readSaved(location, target.key).pipe(
     Effect.map((value): {value: Record<string, unknown>; failure: SettingsFailure | undefined} => ({
       value,
       failure: undefined,
     })),
     Effect.catch((failure) =>
-      Log.warn('[core] a settings file is unreadable, reading it as empty until it changes', {
+      Log.error('[core] a settings file is unreadable, reading it as empty until it changes', {
         key: target.key,
         cause: failure,
       }).pipe(Effect.as({value: {}, failure})),
@@ -216,7 +214,7 @@ const openSettingsFile = Effect.fn('settings.file.open')(function* (location: Se
   const writeNow = Effect.suspend(() => {
     if (!held.pending) return Effect.void
     const value = held.snapshot.value
-    return Effect.tryPromise(() => location.storage.setItem(target.key, `${JSON.stringify(value, null, 2)}\n`)).pipe(
+    return writeSettings(location, target.key, `${JSON.stringify(value, null, 2)}\n`).pipe(
       Effect.retry({times: WRITE_RETRIES, schedule: Schedule.spaced(WRITE_RETRY_DELAY)}),
       Effect.andThen(
         Effect.sync(() => {
@@ -233,7 +231,7 @@ const openSettingsFile = Effect.fn('settings.file.open')(function* (location: Se
   }).pipe(Effect.withSpan('settings.write'))
   const reload = Effect.suspend(() => {
     if (held.pending) return Effect.void
-    return readSaved(location.storage, target.key).pipe(
+    return readSaved(location, target.key).pipe(
       Effect.flatMap((next) => {
         held.failure = undefined
         if (isDeepStrictEqual(next, held.snapshot.value)) return Effect.void
@@ -243,7 +241,7 @@ const openSettingsFile = Effect.fn('settings.file.open')(function* (location: Se
       }),
       Effect.catch((failure) => {
         held.failure = failure
-        return Log.warn('[core] re-reading a changed settings file failed, keeping the last one', {
+        return Log.error('[core] re-reading a changed settings file failed, keeping the last one', {
           key: target.key,
           cause: failure,
         })
@@ -302,9 +300,24 @@ const openSettingsFile = Effect.fn('settings.file.open')(function* (location: Se
   }
 })
 
-function readSaved(storage: Storage, key: string): Effect.Effect<Record<string, unknown>, SettingsFailure> {
-  return Effect.tryPromise({
-    try: async () => SavedSettingsSchema.parse((await storage.getItem(key)) ?? {}),
-    catch: (thrown) => engineRuntimeErrors.SETTINGS_FILE_UNREADABLE({key, ...causeFrom(thrown)}),
+const readSaved = Effect.fn('settings.readSaved')(function* (location: SettingsLocation, key: string) {
+  const failed = (cause: unknown) => engineRuntimeErrors.SETTINGS_FILE_UNREADABLE({key, ...causeFrom(cause)})
+  const storage = location.storage
+  if (storage)
+    return yield* Effect.tryPromise({
+      try: async () => SavedSettingsSchema.parse((await storage.getItem(key)) ?? {}),
+      catch: failed,
+    })
+  const fs = yield* FileSystem.FileSystem
+  const text = yield* fs.readFileString(join(location.directory, key)).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === 'NotFound',
+      () => Effect.undefined,
+    ),
+    Effect.mapError(failed),
+  )
+  return yield* Effect.try({
+    try: () => SavedSettingsSchema.parse(text === undefined ? {} : JSON.parse(text)),
+    catch: failed,
   })
-}
+}, Effect.provide(NodeFileSystem.layer))

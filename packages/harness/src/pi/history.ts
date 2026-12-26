@@ -1,6 +1,6 @@
-import {createReadStream, type Dirent} from 'node:fs'
-import {open, readdir, stat} from 'node:fs/promises'
-import {createInterface} from 'node:readline'
+import {Effect} from 'effect'
+import {defineHistory} from '../_shared/history.js'
+import {FileSystem, Option, Stream} from 'effect'
 import {homedir} from 'node:os'
 import {join, resolve} from 'node:path'
 import {z} from 'zod'
@@ -10,54 +10,54 @@ import type {
   HarnessHistory,
   HarnessListPage,
   HarnessListScope,
-  HarnessSessionMeta,
-  HarnessSessionPage,
   TranscriptPage,
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
 import {parseJsonOrNull} from '../init/json.js'
 import {containedPath} from '../_shared/contained-path.js'
 import {whenMissing} from '../_shared/when-missing.js'
-import {foldJsonlFile} from '../_shared/fold-jsonl-file.js'
+import {foldJsonlFileEffect} from '../_shared/fold-jsonl-file.js'
 import {tailLines} from '../_shared/tail-lines.js'
 import {pageAfter} from '../page.js'
 
-type TranscriptFile = {dir: string; name: string; id: HarnessSessionId; updatedAt: number; sizeBytes: number}
-
 type TranscriptStamp = {updatedAt: number; sizeBytes: number}
 
-async function transcriptPage(
+const transcriptPage = Effect.fn('core.history.transcriptPage')(function* (
   dirs: string[],
   page: HarnessListPage,
   parseId: (name: string) => HarnessSessionId | null,
-  readMeta: (id: HarnessSessionId, path: string, stamp: TranscriptStamp) => Promise<HarnessSessionMeta | null>,
-): Promise<HarnessSessionPage> {
-  const stamped = await Promise.all(dirs.map((dir) => stampedFiles(dir, parseId)))
+  readMeta: (id: HarnessSessionId, path: string, stamp: TranscriptStamp) => ReturnType<typeof sessionMeta>,
+) {
+  const stamped = yield* Effect.forEach(dirs, (dir) => stampedFiles(dir, parseId), {concurrency: 8})
   const files = stamped.flat()
   const paged = pageAfter(files, page, (file) => ({updatedAt: file.updatedAt, id: file.id}))
-  const read = await Promise.all(paged.items.map((file) => readMeta(file.id, join(file.dir, file.name), file)))
+  const read = yield* Effect.forEach(paged.items, (file) => readMeta(file.id, join(file.dir, file.name), file), {
+    concurrency: 8,
+  })
   return {sessions: read.filter((meta) => meta !== null), next: paged.next}
-}
+})
 
-async function stampedFiles(
+const stampedFiles = Effect.fn('core.history.stampedFiles')(function* (
   dir: string,
   parseId: (name: string) => HarnessSessionId | null,
-): Promise<TranscriptFile[]> {
-  const names = await readdir(dir).catch(whenMissing([]))
-  const stamped = await Promise.all(names.map((name) => stampedFile(dir, name, parseId)))
+) {
+  const names = yield* (yield* FileSystem.FileSystem).readDirectory(dir).pipe(Effect.catch(whenMissing<string[]>([])))
+  const stamped = yield* Effect.forEach(names, (name) => stampedFile(dir, name, parseId), {concurrency: 8})
   return stamped.filter((file) => file !== null)
-}
+})
 
-async function stampedFile(
+const stampedFile = Effect.fn('core.history.stampedFile')(function* (
   dir: string,
   name: string,
   parseId: (name: string) => HarnessSessionId | null,
-): Promise<TranscriptFile | null> {
+) {
   const id = parseId(name)
-  if (id === null || (await containedPath(dir, join(dir, name))) === null) return null
-  const info = await stat(join(dir, name)).catch(whenMissing(null))
-  return info === null ? null : {dir, name, id, updatedAt: Math.round(info.mtimeMs), sizeBytes: info.size}
-}
+  if (id === null || (yield* containedPath(dir, join(dir, name))) === null) return null
+  const info = yield* (yield* FileSystem.FileSystem).stat(join(dir, name)).pipe(Effect.catch(whenMissing(null)))
+  return info === null
+    ? null
+    : {dir, name, id, updatedAt: Option.getOrUndefined(info.mtime)?.getTime() ?? 0, sizeBytes: Number(info.size)}
+})
 
 const MAX_TITLE = 80
 const TAIL_BYTES = 65_536
@@ -228,28 +228,36 @@ function sessionIdToken(fileName: string): string {
   return separator === -1 ? stem : stem.slice(separator + 1)
 }
 
-async function transcriptPath(root: string, cwd: string, sessionId: string): Promise<string> {
+const transcriptPath = Effect.fn('core.history.transcriptPath')(function* (
+  root: string,
+  cwd: string,
+  sessionId: string,
+) {
   const dir = sessionsDir(root, cwd)
   const suffix = `_${sessionId}.jsonl`
-  const names = await readdir(dir).catch(whenMissing<string[]>([]))
+  const names = yield* (yield* FileSystem.FileSystem).readDirectory(dir).pipe(Effect.catch(whenMissing<string[]>([])))
   return join(dir, names.find((name) => name.endsWith(suffix)) ?? `${sessionId}.jsonl`)
-}
+})
 
-async function containedTranscript(root: string, cwd: string, sessionId: string): Promise<string | null> {
-  return containedPath(sessionsDir(root, cwd), await transcriptPath(root, cwd, sessionId))
-}
+const containedTranscript = Effect.fn('core.history.containedTranscript')(function* (
+  root: string,
+  cwd: string,
+  sessionId: string,
+) {
+  return yield* containedPath(sessionsDir(root, cwd), yield* transcriptPath(root, cwd, sessionId))
+})
 
-async function transcriptMessages(
+const transcriptMessages = Effect.fn('core.history.transcriptMessages')(function* (
   root: string,
   cwd: string,
   sessionId: string,
   options: {signal?: AbortSignal} = {},
-): Promise<ChatMessage[]> {
-  const path = await containedTranscript(root, cwd, sessionId)
+) {
+  const path = yield* containedTranscript(root, cwd, sessionId)
   if (path === null) return []
-  const folded = await foldJsonlFile(path, emptyFold(), foldLine, options).catch(whenMissing(null))
+  const folded = yield* foldJsonlFileEffect(path, emptyFold(), foldLine, options).pipe(Effect.catch(whenMissing(null)))
   return folded === null ? [] : collectMessages(folded.entries)
-}
+})
 
 function startedAt(timestamp: string | undefined): number | undefined {
   const parsed = timestamp ? Date.parse(timestamp) : NaN
@@ -258,16 +266,16 @@ function startedAt(timestamp: string | undefined): number | undefined {
 
 type MetaHead = {cwd: string | null; createdAt: number | undefined; name: string | null; firstUser: string | null}
 
-async function sessionMeta(
+const sessionMeta = Effect.fn('core.history.sessionMeta')(function* (
   id: HarnessSessionId,
   path: string,
   stamp: TranscriptStamp,
   projectCwd: string | null,
-): Promise<HarnessSessionMeta | null> {
-  const head = await metaHead(path).catch(whenMissing(null))
+) {
+  const head = yield* metaHead(path).pipe(Effect.catch(whenMissing(null)))
   const cwd = head?.cwd ?? projectCwd
   if (head === null || cwd === null) return null
-  const name = (await tailName(path, stamp.sizeBytes)) ?? head.name
+  const name = (yield* tailName(path, stamp.sizeBytes)) ?? head.name
   return {
     id,
     cwd,
@@ -276,13 +284,15 @@ async function sessionMeta(
     sizeBytes: stamp.sizeBytes,
     createdAt: head.createdAt,
   }
-}
+})
 
-async function metaHead(path: string): Promise<MetaHead> {
-  const stream = createReadStream(path, {encoding: 'utf8'})
+const metaHead = Effect.fn('core.history.metaHead')(function* (path: string) {
+  const fs = yield* FileSystem.FileSystem
   const head: MetaHead = {cwd: null, createdAt: undefined, name: null, firstUser: null}
-  try {
-    for await (const line of createInterface({input: stream, crlfDelay: Number.POSITIVE_INFINITY})) {
+  yield* fs.stream(path).pipe(
+    Stream.decodeText(),
+    Stream.splitLines,
+    Stream.runForEachWhile((line) => {
       const record = parseJsonOrNull(line.trim())
       const header = HeaderSchema.safeParse(record)
       if (header.success) {
@@ -292,13 +302,11 @@ async function metaHead(path: string): Promise<MetaHead> {
       const info = SessionInfoSchema.safeParse(record)
       if (info.success) head.name = info.data.name
       head.firstUser = readFirstUser(record)
-      if (head.firstUser !== null) return head
-    }
-    return head
-  } finally {
-    stream.destroy()
-  }
-}
+      return Effect.succeed(head.firstUser === null)
+    }),
+  )
+  return head
+})
 
 function readFirstUser(record: unknown): string | null {
   const entry = EntrySchema.safeParse(record)
@@ -309,39 +317,45 @@ function readFirstUser(record: unknown): string | null {
   return text !== undefined && text.type === 'text' ? text.content : null
 }
 
-async function tailName(path: string, sizeBytes: number): Promise<string | null> {
+const tailName = Effect.fn('core.history.tailName')(function* (path: string, sizeBytes: number) {
   if (sizeBytes === 0) return null
   const length = Math.min(sizeBytes, TAIL_BYTES)
-  const handle = await open(path, 'r')
-  try {
-    const {buffer, bytesRead} = await handle.read(Buffer.alloc(length), 0, length, sizeBytes - length)
-    const names = buffer
-      .toString('utf8', 0, bytesRead)
-      .split('\n')
-      .filter((line) => line.includes('"session_info"'))
-      .flatMap((line) => {
-        const info = SessionInfoSchema.safeParse(parseJsonOrNull(line.trim()))
-        return info.success ? [info.data.name] : []
-      })
-    return names.at(-1) ?? null
-  } finally {
-    await handle.close()
-  }
-}
+  const handle = yield* (yield* FileSystem.FileSystem).open(path)
+  const buffer = Buffer.alloc(length)
+  const bytesRead = yield* handle.read(buffer, {position: BigInt(sizeBytes - length)})
+  const names = buffer
+    .toString('utf8', 0, bytesRead)
+    .split('\n')
+    .filter((line) => line.includes('"session_info"'))
+    .flatMap((line) => {
+      const info = SessionInfoSchema.safeParse(parseJsonOrNull(line.trim()))
+      return info.success ? [info.data.name] : []
+    })
+  return names.at(-1) ?? null
+}, Effect.scoped)
 
-async function listSessions(root: string, scope: HarnessListScope, page: HarnessListPage): Promise<HarnessSessionPage> {
+const listSessions = Effect.fn('core.history.listSessions')(function* (
+  root: string,
+  scope: HarnessListScope,
+  page: HarnessListPage,
+) {
   const projectCwd = 'cwd' in scope ? scope.cwd : null
-  const dirs = projectCwd === null ? await projectDirs(root) : [sessionsDir(root, projectCwd)]
-  return transcriptPage(dirs, page, transcriptId, (id, path, stamp) => sessionMeta(id, path, stamp, projectCwd))
-}
+  const dirs = projectCwd === null ? yield* projectDirs(root) : [sessionsDir(root, projectCwd)]
+  return yield* transcriptPage(dirs, page, transcriptId, (id, path, stamp) => sessionMeta(id, path, stamp, projectCwd))
+})
 
-async function projectDirs(root: string): Promise<string[]> {
-  const entries = await readdir(root, {withFileTypes: true}).catch(whenMissing<Dirent[]>([]))
-  const contained = await Promise.all(
-    entries.filter((entry) => entry.isDirectory()).map((entry) => containedPath(root, join(root, entry.name))),
+const projectDirs = Effect.fn('core.history.projectDirs')(function* (root: string) {
+  const fs = yield* FileSystem.FileSystem
+  const entries = yield* fs
+    .readDirectoryEntries(root)
+    .pipe(Effect.catch(whenMissing<readonly FileSystem.DirectoryEntry[]>([])))
+  const contained = yield* Effect.forEach(
+    entries.filter((entry) => entry.type === 'Directory'),
+    (entry) => containedPath(root, join(root, entry.name)),
+    {concurrency: 8},
   )
   return contained.filter((dir) => dir !== null)
-}
+})
 
 function transcriptId(name: string): HarnessSessionId | null {
   if (!name.endsWith('.jsonl')) return null
@@ -349,13 +363,22 @@ function transcriptId(name: string): HarnessSessionId | null {
   return parsed.success ? parsed.data : null
 }
 
-async function storedMeta(root: string, cwd: string, sessionId: HarnessSessionId): Promise<HarnessSessionMeta | null> {
-  const path = await containedTranscript(root, cwd, sessionId)
+const storedMeta = Effect.fn('core.history.storedMeta')(function* (
+  root: string,
+  cwd: string,
+  sessionId: HarnessSessionId,
+) {
+  const path = yield* containedTranscript(root, cwd, sessionId)
   if (path === null) return null
-  const info = await stat(path).catch(whenMissing(null))
+  const info = yield* (yield* FileSystem.FileSystem).stat(path).pipe(Effect.catch(whenMissing(null)))
   if (!info) return null
-  return sessionMeta(sessionId, path, {updatedAt: Math.round(info.mtimeMs), sizeBytes: info.size}, cwd)
-}
+  return yield* sessionMeta(
+    sessionId,
+    path,
+    {updatedAt: Option.getOrUndefined(info.mtime)?.getTime() ?? 0, sizeBytes: Number(info.size)},
+    cwd,
+  )
+})
 
 function parseEntry(line: string): Entry | null {
   const parsed = EntrySchema.safeParse(parseJsonOrNull(line.trim()))
@@ -396,16 +419,16 @@ const ChainCursorSchema = z
     return {end: Number(cursor.slice(0, separator)), wanted: cursor.slice(separator + 1)}
   })
 
-async function transcriptTail(
+const transcriptTail = Effect.fn('core.history.transcriptTail')(function* (
   root: string,
   cwd: string,
   sessionId: string,
   options: TranscriptTailOptions,
-): Promise<TranscriptPage> {
+) {
   const empty: TranscriptPage = {messages: [], earlier: null}
   const cursor = options.before === null ? null : ChainCursorSchema.safeParse(options.before)
   if (cursor?.success === false) return empty
-  const path = await containedTranscript(root, cwd, sessionId)
+  const path = yield* containedTranscript(root, cwd, sessionId)
   if (path === null) return empty
   const page = tailLines({
     path,
@@ -416,16 +439,16 @@ async function transcriptTail(
     fold: pathMessages,
     cursor: (entry, offset) => `${offset}:${entry.parentId}`,
   })
-  return page.catch(whenMissing(empty))
-}
+  return yield* page.pipe(Effect.catch(whenMissing(empty)))
+})
 
 export function piHistory(root: string): HarnessHistory {
-  return {
+  return defineHistory({
     messages: (cwd, sessionId, options) => transcriptMessages(root, cwd, sessionId, options),
     tail: (cwd, sessionId, options) => transcriptTail(root, cwd, sessionId, options),
     transcriptPath: (cwd, sessionId) => transcriptPath(root, cwd, sessionId),
-    transcriptRoot: async (cwd) => sessionsDir(root, cwd),
+    transcriptRoot: (cwd) => Effect.succeed(sessionsDir(root, cwd)),
     list: (scope, page) => listSessions(root, scope, page),
     meta: (cwd, sessionId) => storedMeta(root, cwd, sessionId),
-  }
+  })
 }

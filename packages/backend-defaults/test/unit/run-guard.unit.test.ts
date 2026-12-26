@@ -105,6 +105,6 @@ describe('the run guard', () => {
     const events = await runAdapterTurn(adapter, [{role: 'user', content: 'Hello'}])
 
     expect(events.map((event) => event.type)).toEqual([EventType.RUN_STARTED, EventType.RUN_FINISHED])
-    expect(logged).toEqual([['warn', {message: '[ai] the adapter stream did not close in time', closeMs: 5}]])
+    expect(logged).toEqual([['error', {message: '[ai] the adapter stream did not close in time', closeMs: 5}]])
   })
 })

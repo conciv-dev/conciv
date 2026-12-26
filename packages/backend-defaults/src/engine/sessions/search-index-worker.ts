@@ -16,10 +16,7 @@ const ListingSchema = z.object({
 })
 
 const IndexedSchema = ListingSchema.extend({
-  title: z.string().catch(''),
-  updatedAt: z.number().catch(0),
-  sizeBytes: z.number().optional().catch(undefined),
-  body: z.string().catch(''),
+  body: z.string(),
   read: z.boolean(),
   readAt: z.number(),
   readUpdatedAt: z.number(),
@@ -44,7 +41,6 @@ const ReadInputSchema = z.object({
   listing: ListingSchema,
   text: z.string().nullable(),
   readAt: z.number(),
-  readUpdatedAt: z.number(),
 })
 const RenameInputSchema = z.object({id: z.string(), title: z.string()})
 const SearchInputSchema = z.object({
@@ -87,7 +83,7 @@ export type SearchIndexRouter = {
   states: IndexProcedure<typeof StatesInputSchema, ReadState[]>
   remove: IndexProcedure<typeof RemoveInputSchema, void>
   list: IndexProcedure<typeof ListInputSchema, void>
-  read: IndexProcedure<typeof ReadInputSchema, void>
+  read: IndexProcedure<typeof ReadInputSchema, boolean>
   rename: IndexProcedure<typeof RenameInputSchema, void>
   search: IndexProcedure<typeof SearchInputSchema, IndexedListing[]>
 }
@@ -136,18 +132,19 @@ const router: SearchIndexRouter = {
     )
   }),
   read: os.input(ReadInputSchema).handler(async ({input}) => {
-    const current = readCurrent(input.listing.id) ?? {...input.listing, ...NOTHING_READ}
+    const current = readCurrentListing(input.listing)
+    if (!current) return false
     await upsert(
       index,
       IndexedSchema.parse({
-        ...input.listing,
-        title: current.title,
+        ...current,
         body: input.text ?? current.body,
         read: input.text !== null,
         readAt: input.readAt,
-        readUpdatedAt: input.readUpdatedAt,
+        readUpdatedAt: current.updatedAt,
       }),
     )
+    return true
   }),
   rename: os.input(RenameInputSchema).handler(async ({input}) => {
     const current = readCurrent(input.id)
@@ -195,6 +192,12 @@ port.start()
 
 function buildWhere(cwd: string | null, updatedAt: {eq: number} | {lte: number} | undefined) {
   return {...(cwd === null ? {} : {cwd: {eq: cwd}}), ...(updatedAt === undefined ? {} : {updatedAt})}
+}
+
+function readCurrentListing(listing: z.infer<typeof ListingSchema>) {
+  const current = readCurrent(listing.id)
+  if (current?.cwd !== listing.cwd || current.updatedAt !== listing.updatedAt) return undefined
+  return current
 }
 
 function readCurrent(id: string): z.infer<typeof IndexedSchema> | undefined {

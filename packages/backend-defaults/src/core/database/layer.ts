@@ -1,6 +1,6 @@
+import {causeFrom, engineErrors} from '@conciv/errors'
 import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {Effect, FileSystem, Layer} from 'effect'
-import {chmod} from 'node:fs/promises'
 import {DatabaseSync} from 'node:sqlite'
 import {Database} from '@conciv/backend-app-api'
 import {sqliteLayer, supportsForeignKeyToggle, supportsTuningPragmas} from './sqlite.node.js'
@@ -30,24 +30,33 @@ export function layer(options: Database.Options = {path: ':memory:'}) {
       if (filename === ':memory:') return provide(filename)
       const fs = yield* FileSystem.FileSystem
       if (yield* fs.exists(filename).pipe(Effect.orElseSucceed(() => false))) return provide(filename)
-      yield* Effect.promise(() => restrictToOwner(filename))
+      yield* restrictToOwner(fs, filename)
       return provide(filename)
     }),
   )
 }
 
-async function restrictToOwner(filename: string) {
+const restrictToOwner = Effect.fn('core.database.restrictToOwner')(function* (
+  fs: FileSystem.FileSystem,
+  filename: string,
+) {
   if (process.platform === 'win32') return
-  new DatabaseSync(filename).close()
-  await chmod(filename, 0o600)
-  await Promise.all(
-    [`${filename}-wal`, `${filename}-shm`].map((file) =>
-      chmod(file, 0o600).catch((error: NodeJS.ErrnoException) => {
-        if (error.code !== 'ENOENT') throw error
-      }),
-    ),
+  const failed = (cause: unknown) => engineErrors.DATABASE_MODE_FAILED(causeFrom(cause))
+  yield* Effect.try({try: () => new DatabaseSync(filename).close(), catch: failed})
+  yield* fs.chmod(filename, 0o600).pipe(Effect.mapError(failed))
+  yield* Effect.forEach(
+    [`${filename}-wal`, `${filename}-shm`],
+    (file) =>
+      fs.chmod(file, 0o600).pipe(
+        Effect.catchIf(
+          (error) => error.reason._tag === 'NotFound',
+          () => Effect.void,
+        ),
+        Effect.mapError(failed),
+      ),
+    {concurrency: 'unbounded', discard: true},
   )
-}
+})
 
 export function configured(options?: Database.Options) {
   return layer(options)

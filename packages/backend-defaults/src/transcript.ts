@@ -1,13 +1,15 @@
 import {z} from 'zod'
 import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
 import {toModelMessages, type ChatMessage} from '@conciv/types/chat-message-types'
-import {inSpan, type ChatStores, type Tracer} from './ai.js'
+import type {ChatStores} from './ai.js'
+import {Effect} from 'effect'
+import {Log} from '@internal/log'
+import type {EvlogError} from 'evlog'
+import {historyOperations} from '@conciv/harness'
 import {anchorKey, TRANSCRIPT_NAMESPACE} from './db/run-schema.js'
 import {readRun, sameTurn} from './ai/reply.js'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import type {HarnessAdapter} from '@conciv/harness'
-import type {EngineRuntime} from './engine/lib/logging.js'
-import {Log} from '@internal/log'
 
 const MCP_PREFIX = /^mcp__.+?__/
 
@@ -81,76 +83,67 @@ export function normalizedMessages(messages: ChatMessage[], normalize: (name: st
 const AnchorSchema = z.object({nativeId: z.string().nullable()}).nullable().catch(null)
 
 export type TranscriptSource = {
-  harnessFor: (sessionId: SessionId) => Promise<HarnessAdapter>
+  harnessFor: (sessionId: SessionId) => Effect.Effect<HarnessAdapter, EvlogError>
   stores: ChatStores
-  toolNames: (sessionId: SessionId) => Promise<ReadonlySet<string>>
-  native: (sessionId: SessionId) => Promise<{nativeId: HarnessSessionId; cwd: string; harnessKind: string} | null>
-  runtime: EngineRuntime
-  tracer: Tracer | undefined
+  toolNames: (sessionId: SessionId) => Effect.Effect<ReadonlySet<string>, EvlogError>
+  native: (
+    sessionId: SessionId,
+  ) => Effect.Effect<{nativeId: HarnessSessionId; cwd: string; harnessKind: string} | null, EvlogError>
 }
 
 export type TranscriptImporter = {
-  sync: (sessionId: SessionId) => Promise<void>
-  settle: (sessionId: SessionId) => Promise<void>
+  sync: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
+  settle: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
 }
 
 export function createTranscriptImporter(source: TranscriptSource): TranscriptImporter {
   const {stores} = source
-  const read = async (sessionId: SessionId): Promise<ChatMessage[] | null> => {
-    const harness = await source.harnessFor(sessionId)
+  const read = Effect.fn('Transcript.readNative')(function* (sessionId: SessionId) {
+    const harness = yield* source.harnessFor(sessionId)
     const history = harness.history
-    const native = await source.native(sessionId)
+    const native = yield* source.native(sessionId)
     if (!harness.capabilities.transcriptHistory || history === undefined || native?.harnessKind !== harness.id) {
       return null
     }
-    try {
-      return await inSpan(
-        source.tracer,
-        'Transcript.readNative',
-        {'conciv.session.id': sessionId, 'conciv.harness.id': harness.id},
-        () => history.messages(native.cwd, native.nativeId),
+    yield* Effect.annotateCurrentSpan({'conciv.session.id': sessionId, 'conciv.harness.id': harness.id})
+    return yield* historyOperations(history)
+      .messages(native.cwd, native.nativeId)
+      .pipe(
+        Effect.tapError((cause) =>
+          Log.warn('Native transcript import failed, keeping the stored thread and its anchor', {
+            nativeId: native.nativeId,
+            cause,
+          }),
+        ),
+        Effect.result,
       )
-    } catch (error) {
-      source.runtime.logInUnit(
-        'session.transcript',
-        Log.error('[chat] reading the transcript of a native session failed', {
-          nativeId: native.nativeId,
-          cause: error,
-        }),
-      )
-      return null
-    }
-  }
-  const loadAnchor = async (sessionId: SessionId) =>
-    AnchorSchema.parse(await stores.metadata.get(TRANSCRIPT_NAMESPACE, anchorKey(sessionId)))
-  const advance = async (sessionId: SessionId, transcript: ChatMessage[]): Promise<void> => {
+  })
+  const advance = Effect.fn('Transcript.advance')(function* (sessionId: SessionId, transcript: ChatMessage[]) {
     const tail = transcript.at(-1)
-    if (tail === undefined) return
-    await stores.metadata.set(TRANSCRIPT_NAMESPACE, anchorKey(sessionId), {nativeId: tail.id})
-  }
-  return {
-    sync: (sessionId) =>
-      inSpan(source.tracer, 'Transcript.sync', {'conciv.session.id': sessionId}, () => syncTranscript(sessionId)),
-    settle: async (sessionId) => {
-      const transcript = await read(sessionId)
-      if (transcript !== null) await advance(sessionId, transcript)
-    },
-  }
-
-  async function syncTranscript(sessionId: SessionId): Promise<void> {
-    const transcript = await read(sessionId)
-    if (transcript === null) return
-    const anchor = await loadAnchor(sessionId)
+    if (tail !== undefined)
+      yield* stores.metadata.write(TRANSCRIPT_NAMESPACE, anchorKey(sessionId), {nativeId: tail.id})
+  })
+  const settle = Effect.fn('Transcript.settle')(function* (sessionId: SessionId) {
+    const transcript = yield* read(sessionId)
+    if (transcript?._tag === 'Success') yield* advance(sessionId, transcript.success)
+  })
+  const sync = Effect.fn('Transcript.sync')(function* (sessionId: SessionId) {
+    yield* Effect.annotateCurrentSpan({'conciv.session.id': sessionId})
+    const imported = yield* read(sessionId)
+    if (imported?._tag !== 'Success') return
+    const transcript = imported.success
+    const anchor = AnchorSchema.parse(yield* stores.metadata.read(TRANSCRIPT_NAMESPACE, anchorKey(sessionId)))
     const anchored = anchor === null ? -1 : transcript.findIndex((message) => message.id === anchor.nativeId)
     const fresh = anchor !== null && anchored === -1 ? [] : transcript.slice(anchored + 1)
-    const normalize = toolNameNormalizer(await source.toolNames(sessionId))
-    const stored = await stores.messages.loadThread(sessionId)
+    const normalize = toolNameNormalizer(yield* source.toolNames(sessionId))
+    const stored = yield* stores.messages.wholeThread(sessionId)
     const known = new Set(stored.flatMap((message) => ('id' in message && message.id ? [message.id] : [])))
-    const harnessId = (await source.harnessFor(sessionId)).id
+    const harnessId = (yield* source.harnessFor(sessionId)).id
     const novel = normalizedMessages(fresh, normalize)
       .filter((message) => !known.has(message.id))
       .map((message) => stampedImport(message, harnessId))
-    if (novel.length > 0) await stores.messages.saveThread(sessionId, [...stored, ...toModelMessages(novel)])
-    await advance(sessionId, transcript)
-  }
+    if (novel.length > 0) yield* stores.messages.persistThread(sessionId, [...stored, ...toModelMessages(novel)])
+    yield* advance(sessionId, transcript)
+  })
+  return {sync, settle}
 }

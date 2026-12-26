@@ -1,3 +1,4 @@
+import type {EvlogError} from 'evlog'
 import {Effect} from 'effect'
 import {z} from 'zod'
 import type {ToolCommandSignature} from '@conciv/protocol'
@@ -65,7 +66,7 @@ export function callPluginTool(
   call: {id: string; widget: boolean; caller: Caller},
 ): Effect.Effect<
   Tool.NormalizedResult,
-  Tool.Error,
+  Tool.Error | EvlogError,
   | Plugin.Interface
   | Tool.Interface
   | Agent.Interface

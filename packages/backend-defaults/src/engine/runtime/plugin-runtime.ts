@@ -1,3 +1,5 @@
+import {Log} from '@internal/log'
+import type {EvlogError} from 'evlog'
 import type {HarnessAdapter} from '@conciv/harness'
 import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import * as Model from '@conciv/protocol/schema/model'
@@ -67,10 +69,13 @@ import {
   Schedule,
   Schema,
   Scope,
+  Context,
+  Tracer,
+  Result,
   Queue,
   Stream,
 } from 'effect'
-import type {PluginHost as PluginHostRuntime} from '../api/rpc/mount.js'
+import type {EngineServices, PluginHost as PluginHostRuntime} from '../api/rpc/mount.js'
 import type {ResolvedConcivConfig} from '../config.js'
 import * as EventFeed from '../event-feed.js'
 import * as Tab from '../../core/tab/tab.js'
@@ -81,9 +86,10 @@ import * as Job from '../../core/job/job.js'
 import * as History from '../../core/history/history.js'
 import {provideInstructionEntries} from './instruction-entries.js'
 import {permissionSessions} from './permission-cards.js'
-import {parseInput, provideSessions} from './plugin-sessions.js'
+import {parseInput} from '../../util/parse-input.js'
+import {provideSessions} from './plugin-sessions.js'
 import {LogsAttributesInput, LogsQueryInput} from '@conciv/protocol'
-import {LogSettings, makeUnitRuntime} from '@internal/log/server'
+import {LogSettings, makeUnitRuntime, unit} from '@internal/log/server'
 import * as LogStore from '../../util/observability/log-store.js'
 import {provideServersSource} from './servers-source.js'
 import * as DatabaseHome from '../../core/database/home.js'
@@ -128,6 +134,7 @@ const followDiagnostics = Effect.fn('core.bundler.followDiagnostics')(function* 
   const bus = yield* Bus.Service
   yield* diagnostics(subscribe).pipe(
     Stream.runForEach((diagnostic) => bus.publish(Bundler.Event.Diagnostic, {diagnostic})),
+    Effect.updateContext((context: Context.Context<never>) => Context.omit(Tracer.ParentSpan)(context)),
     Effect.forkScoped,
   )
 })
@@ -243,6 +250,7 @@ export function provideHarnessModels(harness: HarnessAdapter) {
 }
 
 export type PluginRuntimeInput = {
+  parent: Tracer.Span
   db: ConcivDb
   cwd: string
   home: string
@@ -279,8 +287,12 @@ const detectVcs = Effect.fn('core.location.detectVcs')(function* (directory: str
     VCS_MARKERS.map((candidate) => ({type: candidate.type, store: join(folder, candidate.marker)})),
   )
   for (const candidate of candidates) {
-    if (yield* files.exists(candidate.store).pipe(Effect.orElseSucceed(() => false)))
-      return {type: candidate.type, store: AbsolutePath.make(candidate.store)}
+    const found = yield* Effect.result(files.exists(candidate.store))
+    if (Result.isFailure(found)) {
+      yield* Log.error('The repository marker could not be checked', {path: candidate.store, cause: found.failure})
+      return undefined
+    }
+    if (found.success) return {type: candidate.type, store: AbsolutePath.make(candidate.store)}
   }
   return undefined
 })
@@ -389,76 +401,84 @@ function modelRef(model: SessionRequest['model']): Model.Ref {
 
 export type PluginRuntime = {
   runtime: PluginHostRuntime
-  supervise: () => Promise<void>
+  supervise: Effect.Effect<void, EvlogError>
+  dispose: Effect.Effect<void>
   awaitActivation: () => Promise<void>
-  prompt: (event: SessionPrompt, signal: AbortSignal) => Promise<SessionPrompt>
-  promptHooked: () => Promise<boolean>
+  prompt: (event: SessionPrompt) => Effect.Effect<SessionPrompt, EvlogError>
+  promptHooked: Effect.Effect<boolean, EvlogError>
   context: RequestHook
-  closeRpc: () => Promise<void>
-  closePlugins: () => Promise<void>
-  closePermissions: () => Promise<void>
+  closeRpc: Effect.Effect<void, never, EngineServices>
+  closePlugins: Effect.Effect<void, never, EngineServices>
+  closePermissions: Effect.Effect<void, never, EngineServices>
 }
 
 export function makePluginRuntime(input: PluginRuntimeInput): PluginRuntime {
-  const managed = ManagedRuntime.make(pluginHostLayer(input).pipe(Layer.provideMerge(input.clock ?? Layer.empty)))
+  const managed = ManagedRuntime.make(
+    pluginHostLayer(input).pipe(Layer.provideMerge(input.clock ?? Layer.empty), Layer.withParentSpan(input.parent)),
+  )
   const supervised = Scope.forkUnsafe(managed.scope, 'sequential')
   const units = makeUnitRuntime(managed)
   const runtime: PluginHostRuntime = {
     ...units,
     context: managed.context,
+    contextEffect: managed.contextEffect,
     scope: managed.scope,
     dispose: managed.dispose,
   }
   return {
     runtime,
-    supervise: () =>
-      units.startOutsideUnits(
+    dispose: managed.disposeEffect,
+    supervise: managed.contextEffect.pipe(
+      Effect.flatMap((services) =>
         Layer.buildWithScope(PluginSupervisor.layer.pipe(Layer.provide(PluginInternal.layer)), supervised).pipe(
-          Effect.asVoid,
+          Effect.provideContext(services),
         ),
       ),
+      Effect.asVoid,
+      Effect.withSpan('Engine.supervisePlugins'),
+    ),
     awaitActivation: () => runtime.runUnit('plugins.await-activation', Plugin.awaitActivation),
-    prompt: (event, signal) =>
-      runtime.runUnit(
-        'session.prompt',
-        Plugin.awaitActivation.pipe(
-          Effect.andThen(PluginHooks.Service.use((hooks) => hooks.trigger('session', 'prompt', event))),
-        ),
-        {signal},
-      ),
-    promptHooked: () =>
-      runtime.runUnit(
-        'session.prompt',
-        Plugin.awaitActivation.pipe(Effect.andThen(PluginHooks.Service.use((hooks) => hooks.has('session', 'prompt')))),
-      ),
-    context: (name, request, signal) =>
-      runtime.runUnit(
-        'session.context',
-        Plugin.awaitActivation.pipe(
-          Effect.andThen(Session.Service.use((sessions) => sessions.get(request.sessionId))),
-          Effect.flatMap((session) =>
-            PluginHooks.Service.use((hooks) =>
-              hooks.trigger('session', name, {
-                ...request,
-                sessionId: session.id,
-                model: modelRef(request.model),
-                agent: Agent.Id.make(session.agent ?? Agent.defaultId),
-              }),
-            ),
+    prompt: (event) =>
+      managed.contextEffect.pipe(
+        Effect.flatMap((services) =>
+          Plugin.awaitActivation.pipe(
+            Effect.andThen(PluginHooks.Service.use((hooks) => hooks.trigger('session', 'prompt', event))),
+            unit('session.prompt'),
+            Effect.provide(services),
           ),
         ),
-        {signal},
       ),
-    closeRpc: () =>
-      runtime.runUnit(
-        'engine.stop',
-        Rpc.Service.use((rpc) => rpc.close),
+    promptHooked: managed.contextEffect.pipe(
+      Effect.flatMap((services) =>
+        Plugin.awaitActivation.pipe(
+          Effect.andThen(PluginHooks.Service.use((hooks) => hooks.has('session', 'prompt'))),
+          unit('session.prompt'),
+          Effect.provide(services),
+        ),
       ),
-    closePlugins: () => runtime.runUnit('engine.stop', Scope.close(supervised, Exit.void)),
-    closePermissions: () =>
-      runtime.runUnit(
-        'engine.stop',
-        Permission.Service.use((permission) => permission.close),
+    ),
+    context: (name, request) =>
+      managed.contextEffect.pipe(
+        Effect.flatMap((services) =>
+          Plugin.awaitActivation.pipe(
+            Effect.andThen(Session.Service.use((sessions) => sessions.get(request.sessionId))),
+            Effect.flatMap((session) =>
+              PluginHooks.Service.use((hooks) =>
+                hooks.trigger('session', name, {
+                  ...request,
+                  sessionId: session.id,
+                  model: modelRef(request.model),
+                  agent: Agent.Id.make(session.agent ?? Agent.defaultId),
+                }),
+              ),
+            ),
+            unit('session.context'),
+            Effect.provide(services),
+          ),
+        ),
       ),
+    closeRpc: Rpc.Service.use((rpc) => rpc.close),
+    closePlugins: Scope.close(supervised, Exit.void),
+    closePermissions: Permission.Service.use((permission) => permission.close),
   }
 }
