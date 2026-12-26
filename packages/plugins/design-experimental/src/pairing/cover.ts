@@ -5,7 +5,7 @@ import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import type {CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {readChildren, readPlacement} from './placement.js'
-import {sitsUnder, type Lineage} from './settled.js'
+import {sitsUnder, type Inverts, type Lineage} from './settled.js'
 import {readConfidence, readEdgeKind, readMargin, readVoted} from './solver.js'
 import {normaliseText} from './text.js'
 import type {Nesting} from './wrappers.js'
@@ -260,6 +260,7 @@ export const readCarriable = (input: {
   readonly edges: readonly Edge[]
   readonly lineage: {readonly left: Lineage; readonly right: Lineage}
   readonly wrapping: Nesting
+  readonly inverts: Inverts
 }): Carriable => {
   const leftAt = new Map<string, Ref>()
   const rightAt = new Map<string, Ref>()
@@ -268,6 +269,8 @@ export const readCarriable = (input: {
     if (!rightAt.has(seenAt(edge.left))) rightAt.set(seenAt(edge.left), edge.right)
   }
   return (carry) => {
+    const inverted = input.inverts({left: carry.node.key, right: carry.partner.key})
+    if (inverted !== null) return {carried: 'refused', reason: inverted}
     const seatedLeft = leftAt.get(seenAt(carry.partner))
     const over = seatedLeft ?? rightAt.get(seenAt(carry.partner))
     if (over === undefined) return {carried: 'unseated'}
