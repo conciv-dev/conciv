@@ -10,6 +10,7 @@ import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {CANDIDATES_KEPT, CARRIED_SEEDS, IDENTICAL_KEYS, SCORED_LABEL, runPairing} from '../../src/pairing/pair.js'
 import {designStrategies, GUMTREE} from '../../src/pairing/registry.js'
 import {assignmentSolver, readMargin} from '../../src/pairing/solver.js'
+import {NOTHING_INVERTS} from '../../src/pairing/settled.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {FLAT_ASSIGNMENT, testMatchers} from '../utils/matchers.js'
@@ -74,6 +75,7 @@ describe('the pairing inputs', () => {
         previous: null,
         band: {...band, mint: 2},
         revision: 'r1',
+        inverts: NOTHING_INVERTS,
       }),
     )
     const standing = mapping.at({kind: 'fom-dom', left: LEFT, right: null})

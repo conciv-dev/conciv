@@ -9,6 +9,7 @@ import type {Answer, Tree} from '../model/tree.js'
 import type {Matcher, PairInput} from '../model/pairing.js'
 import type {CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {readLabel, readModel} from './placement.js'
+import {NOTHING_INVERTS} from './settled.js'
 import {address, readSide} from './sides.js'
 import {measureDice, normaliseText, readBigrams} from './text.js'
 
@@ -80,6 +81,7 @@ const settle = (input: {
       previous: input.pairs.previous,
       band: input.pairs.band,
       revision: input.pairs.revision,
+      inverts: NOTHING_INVERTS,
     }),
     (mapping): Answer<Mapping> => {
       const pending = input.pending ?? NOTHING_PENDING

@@ -3,6 +3,7 @@ import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import type {Settled} from '../services/scorer.js'
+import type {Inverts} from '../services/solver.js'
 import {readChildren} from './placement.js'
 
 export type Lineage = {
@@ -46,8 +47,6 @@ const readAncestors = (lineage: Lineage, key: string): readonly string[] => {
 export const sitsUnder = (input: {readonly lineage: Lineage; readonly key: string; readonly over: string}): boolean =>
   readAncestors(input.lineage, input.key).includes(input.over)
 
-export type Inverts = (pair: {readonly left: string; readonly right: string}) => string | null
-
 export const readInverts = (input: {
   readonly left: Lineage
   readonly right: Lineage
@@ -61,6 +60,8 @@ export const readInverts = (input: {
     return `${pair.left} would pair to ${pair.right}, which sits above ${over}, the pair of its own parent ${parent}`
   }
 }
+
+export const NOTHING_INVERTS: Inverts = () => null
 
 export const readSettled = (input: {
   readonly left: Lineage
