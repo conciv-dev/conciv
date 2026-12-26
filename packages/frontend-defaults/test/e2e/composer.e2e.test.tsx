@@ -1,6 +1,6 @@
 import {describe, expect, it, test} from 'vitest'
 import {page, userEvent as browserInput} from 'vitest/browser'
-import {fireEvent, screen, within} from '@solidjs/testing-library'
+import {cleanup, fireEvent, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
 import {createORPCClient} from '@orpc/client'
@@ -568,16 +568,18 @@ describe('a harness with no models', () => {
 })
 
 describe('a draft per session', () => {
-  test('each session keeps its own typed draft across switches in the session picker, and a sent draft does not come back', async () => {
+  test('each session keeps its own typed draft across switches in the session picker, a sent draft does not come back, and a draft typed in the tick the widget goes away comes back whole when it mounts again', async () => {
     const user = userEvent.setup()
+    const alpha = `ses_${crypto.randomUUID()}`
+    const beta = `ses_${crypto.randomUUID()}`
     const engine = composerEngine({
       sessions: [
-        {id: 'ses_alpha', title: 'Alpha'},
-        {id: 'ses_beta', title: 'Beta'},
+        {id: alpha, title: 'Alpha'},
+        {id: beta, title: 'Beta'},
       ],
     })
     engine.reply(FakeLLM.text('Shipped'))
-    await mountShell({engine, initialEntries: ['/panel/ses_alpha?open=true']})
+    await mountShell({engine, drafts: 'browser', initialEntries: [`/panel/${alpha}?open=true`]})
 
     const alphaInput = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
     await user.type(alphaInput, 'Half-written idea')
@@ -628,6 +630,14 @@ describe('a draft per session', () => {
     expect(await screen.findByText('Add an instruction…')).toBeVisible()
     const sentInAlpha = screen.getByRole('textbox', {name: 'Message the conciv agent'})
     expect(within(sentInAlpha).queryByText('Half-written idea')).not.toBeInTheDocument()
+
+    const inOneTick = userEvent.setup({delay: null})
+    await inOneTick.type(sentInAlpha, 'Last words')
+    cleanup()
+
+    await mountShell({engine, drafts: 'browser', initialEntries: [`/panel/${alpha}?open=true`]})
+    const afterTheRemount = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+    expect(await within(afterTheRemount).findByText('Last words')).toBeVisible()
   })
 })
 
