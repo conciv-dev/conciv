@@ -16,7 +16,24 @@ and `cutApart` cuts every node's picture out of that one raster locally (`:842`,
 `assets.picturedNode`, were made that way and cost **zero extra calls**.
 
 So a click reads bytes that exist. Where it must make them, it cuts them from a render the run
-already holds. One call per frame per scale, however many nodes a reader opens.
+already holds.
+
+### One render, at most, and today it is N
+
+**The rule: a design read renders at most one picture from Figma, ever. Everything else is a crop.**
+
+That is not what happens. `shoot` is called with `node: input.region.key` — whatever region the
+caller named — so each region checked in a file renders that file again. Measured in the live store:
+**110 runs produced 5 renders, and five of them are one file**, `YEMLsU38sLNpNXfJbUQmmj` at nodes
+`1:8`, `1:9`, `1:14`, `1:15` and `1:22`. By the spike's own result those five were one render and
+four crops.
+
+So the count today is N, where N is how many regions anyone looked at. It should be 1, and a second
+call should only ever mean the design itself changed. A region is a crop like any other node; it is
+not a reason to call Figma.
+
+Fixing that is `design-one-render.md`, not this spec — but this spec is pointless without it, and the
+numbers above are the argument for doing it.
 
 The crop is not an approximation of the export. Measured on `OeGlUQ32uOTCQS1uxqMzTL` frame
 `2547:18355`, opaque pixels at zero tolerance, crop against Figma's own per-node export:
@@ -114,18 +131,24 @@ the paragraph to revisit.
 
 Two consequences the answer must not get wrong:
 
-- **A text node's export is its ink box, not its bounding box.** `2756:9453` has a 368x96 bounding
-  box and Figma returns 363x94. Anything placing a picture by the node's box must use the box the
-  picture actually covers, which is why `ink` is carried on the node.
-- **A fractional box at a scale that does not clear it fails invisibly.** 29 of the 113 renderable
-  nodes in that frame carry one; at a bad scale the crop is 78.133% exact and both pictures still
-  look perfectly fine to the eye. The scale a click uses is chosen, never assumed.
+- **Some nodes can never be cropped exactly, and the crop is still the answer for them.** A crop is
+  exact iff the box times the scale lands on integers, and Figma caps scale at 4. Counted over all
+  113 renderable nodes of that frame: **95 clean at scale 1, 97 at scale 2, 95 at 3, 97 at 4 — and 16
+  clean at no legal scale at all**, vector glyphs on thirds (`w=10.666666984558105`), which never
+  land on integers under any scale from 1 to 4. A slightly soft icon is still the right picture of
+  that slot. Nobody should read "exact iff integral" as a promise the product keeps for every node.
+- **The scale is settled when the frame is rendered, not when someone clicks.** `shoot` takes
+  `SHOT_SCALE`, a module constant, currently `1` (`check/pixels.ts:54`). A click cannot choose a
+  scale — the raster was made long before, and changing it means a new Figma call, which this spec
+  forbids on a pointer. So the requirement sits upstream: **the scale a run renders at is chosen to
+  clear as many boxes as it can.** Scale 2 buys two more nodes than scale 1 and costs four times the
+  pixels. That is a decision, and a constant is not making it.
 
 ## Not in this
 
 - **No new picture is taken to answer a click.** If the store has nothing, the answer says so. Asking
-  Figma on a click puts a 4.7s cold cost behind a pointer, and the batch work in #1684 was done to
-  keep that cost off interactive paths.
+  Figma on a click puts seconds behind a pointer — 4.3s cold for a 5-id call, 7.3s for 113, both
+  measured by the spike — and the batching in #1684 exists to keep that off interactive paths.
 - **The difference image is not this.** `difference`-role assets exist and showing them is the pixel
   overlay, a separate thing.
 - **No new colour token, no new edge kind, no change to the pairing.**
@@ -135,7 +158,6 @@ Two consequences the answer must not get wrong:
 1. **Decode cost is unmeasured.** Cropping a decoded raster is microseconds; cropping from held PNG
    bytes adds a decode, and nobody has timed a decode of a 1440x924 PNG. If the click path ever
    decodes, measure it rather than assume.
-2. **A node in a frame nothing has rendered.** One call either way, so cropping only wins from the
-   second node onward — but 4.3s to 7.3s cold is a bad thing to put behind a pointer. This spec's
-   answer today is that the click says there is no picture rather than making a person wait. Worth
-   revisiting once it is in front of someone.
+2. **A node in a frame nothing has rendered.** This spec's answer is that the click says there is no
+   picture rather than making a person wait seconds on a pointer. Worth revisiting once it is in
+   front of someone.
