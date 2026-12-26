@@ -40,7 +40,6 @@
   "dependencies": {
     "@conciv/ui-kit-system": "workspace:*",
     "@floating-ui/dom": "catalog:",
-    "@solid-primitives/mutation-observer": "catalog:",
     "@tiptap/core": "catalog:",
     "@tiptap/extension-document": "catalog:",
     "@tiptap/extension-hard-break": "catalog:",
@@ -77,6 +76,6 @@
     "solid-js": "^1.9.13"
   },
   "conciv": {
-    "testBudget": 2
+    "testBudget": 3
   }
 }
