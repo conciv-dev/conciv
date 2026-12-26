@@ -3,4 +3,9 @@
  */
 // #region Functions
 export function foldCodeModeRows(_) {}
+export function readRunTranscript(_) {}
+// #endregion
+
+// #region Variables
+export var RunTranscriptSchema /* const */
 // #endregion

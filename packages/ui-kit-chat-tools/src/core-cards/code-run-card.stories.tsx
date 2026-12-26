@@ -1,7 +1,10 @@
-import {type JSX} from 'solid-js'
+import {createMemo, type JSX} from 'solid-js'
+import {createIntervalCounter} from '@solid-primitives/timer'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
-import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
+import {codeModeActivity, codeModeRowId, type CodeModeCall, type CodeModeProgram} from '@conciv/types/chat-event-types'
+import {foldCodeModeRows} from '@conciv/types/code-mode-rows'
+import type {ChatMessage, ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import {INERT_ADD_RESULT, INERT_TOOL_CTX, Trace, ToolTraceRow} from '@conciv/ui-kit-chat/tools'
 import {CodeRunCard, codeRunTool} from './code-run-card.js'
 
@@ -228,5 +231,301 @@ export const EmbeddedOutsideFailure: Story = {
     await expect(c.queryByText(/Tool execution failed/)).toBeNull()
     await expect(c.getByRole('group', {name: 'Error output'})).toBeVisible()
     await waitFor(async () => expect(await codeText(canvasElement)).toContain('[page.invalid-args] wait requires'))
+  },
+}
+
+type ConsoleLine = CodeModeProgram['console'][number]
+
+const RUN_START = Date.UTC(2026, 7, 23, 9, 12, 0)
+
+function at(seconds: number): number {
+  return RUN_START + seconds * 1000
+}
+
+function logLine(seconds: number, message: string): ConsoleLine {
+  return {level: 'log', message, at: at(seconds)}
+}
+
+function warnLine(seconds: number, message: string): ConsoleLine {
+  return {level: 'warn', message, at: at(seconds)}
+}
+
+function errorLine(seconds: number, message: string): ConsoleLine {
+  return {level: 'error', message, at: at(seconds)}
+}
+
+function externalCall(fields: {
+  id: string
+  name: string
+  start: number
+  end?: number
+  status: CodeModeCall['status']
+  error?: string
+}): CodeModeCall {
+  return {
+    id: fields.id,
+    name: fields.name,
+    args: {},
+    status: fields.status,
+    ...(fields.error === undefined ? {} : {error: fields.error}),
+    time: {start: at(fields.start), ...(fields.end === undefined ? {} : {end: at(fields.end)})},
+  }
+}
+
+function program(fields: Partial<CodeModeProgram>): CodeModeProgram {
+  return {job: 'cm_1', toolCallId: 'c1', origin: 'chat', status: 'running', calls: [], console: [], ...fields}
+}
+
+function runPart(run: CodeModeProgram, state: ToolCallPart['state'] = 'input-complete'): ToolCallPart {
+  const executed: ToolCallPart = {
+    type: 'tool-call',
+    id: 'c1',
+    name: 'execute_typescript',
+    arguments: JSON.stringify({typescriptCode: CODE}),
+    state,
+  }
+  const messages: ChatMessage[] = [
+    {id: 'a1', role: 'assistant', parts: [executed]},
+    {
+      id: codeModeRowId(run.job),
+      role: 'activity',
+      parts: [{type: 'activity', activityType: codeModeActivity.activityType, content: run}],
+    },
+  ]
+  const [folded] = foldCodeModeRows(messages).flatMap((message) =>
+    message.parts.flatMap((candidate) => (candidate.type === 'tool-call' && candidate.id === 'c1' ? [candidate] : [])),
+  )
+  return folded ?? executed
+}
+
+function runCard(runPartForCard: ToolCallPart, runResult?: ToolResultPart): JSX.Element {
+  return frame(
+    <CodeRunCard part={runPartForCard} result={runResult} ctx={INERT_TOOL_CTX} addResult={INERT_ADD_RESULT} />,
+  )
+}
+
+const STAMP = /\d\d:\d\d:\d\d/
+
+export const TranscriptEmpty: Story = {
+  render: () => runCard(runPart(program({}))),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await expect(c.getByRole('group', {name: 'transcript'})).toBeVisible()
+    await expect(c.getByRole('button', {name: /0 lines · 0 calls/})).toBeVisible()
+    await expect(c.getByText('Waiting for output…')).toBeVisible()
+    await expect(c.getByLabelText('running')).toBeInTheDocument()
+    await expect(c.queryByText(/failed/)).toBeNull()
+  },
+}
+
+export const TranscriptRunning: Story = {
+  render: () =>
+    runCard(
+      runPart(
+        program({
+          console: [logLine(0, 'reading the canvas'), logLine(2, 'committed 3 elements')],
+          calls: [
+            externalCall({id: 'k1', name: 'external_canvas_read', start: 0, end: 1, status: 'succeeded'}),
+            externalCall({id: 'k2', name: 'external_canvas_draw', start: 2, status: 'running'}),
+          ],
+        }),
+      ),
+    ),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    await expect(c.getByRole('button', {name: /2 lines · 2 calls/})).toBeVisible()
+    await expect(transcript.getByText('reading the canvas')).toBeVisible()
+    await expect(transcript.getByText('committed 3 elements')).toBeVisible()
+    await expect(transcript.getByText('external_canvas_draw')).toBeVisible()
+    await expect(transcript.getAllByRole('img', {name: 'running'}).length).toBe(1)
+    await expect(transcript.getAllByText(STAMP).length).toBe(4)
+    await expect(transcript.getByText('1.0s')).toBeVisible()
+    await expect(transcript.getAllByRole('listitem').length).toBe(4)
+    await expect(transcript.getAllByText('reading the canvas').length).toBe(1)
+  },
+}
+
+export const TranscriptLinesOnly: Story = {
+  render: () => runCard(runPart(program({console: [logLine(0, 'warming up'), warnLine(1, 'slow response')]}))),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    await expect(c.getByRole('button', {name: /2 lines · 0 calls/})).toBeVisible()
+    await expect(transcript.getByText('slow response')).toBeVisible()
+    await expect(transcript.queryByRole('img', {name: 'running'})).toBeNull()
+  },
+}
+
+export const TranscriptCallOnly: Story = {
+  render: () =>
+    runCard(
+      runPart(program({calls: [externalCall({id: 'k1', name: 'external_page_wait', start: 0, status: 'running'})]})),
+    ),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    await expect(c.getByRole('button', {name: /0 lines · 1 call/})).toBeVisible()
+    await expect(transcript.getByText('external_page_wait')).toBeVisible()
+    await expect(transcript.getByRole('img', {name: 'running'})).toBeVisible()
+    await expect(transcript.queryByText('Waiting for output…')).toBeNull()
+  },
+}
+
+export const TranscriptRunFailure: Story = {
+  render: () =>
+    runCard(
+      runPart(
+        program({
+          status: 'failed',
+          console: [logLine(0, 'reading the canvas'), errorLine(1, 'cannot read ids of undefined')],
+        }),
+        'complete',
+      ),
+      failResult,
+    ),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await expect(c.getByLabelText('error')).toBeInTheDocument()
+    await userEvent.click(c.getByRole('button', {name: /exec/}))
+    await userEvent.click(c.getByRole('button', {name: /2 lines · 0 calls/}))
+    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    await expect(transcript.getByText('cannot read ids of undefined')).toBeVisible()
+    await expect(c.getByText(/SyntaxError/)).toBeVisible()
+    await expect(c.getByText(/line 2/)).toBeVisible()
+  },
+}
+
+export const TranscriptCallFailure: Story = {
+  render: () =>
+    runCard(
+      runPart(
+        program({
+          console: [logLine(0, 'retrying the draw')],
+          calls: [
+            externalCall({
+              id: 'k1',
+              name: 'external_canvas_draw',
+              start: 0,
+              end: 1,
+              status: 'failed',
+              error: 'rejected',
+            }),
+            externalCall({id: 'k2', name: 'external_canvas_read', start: 2, status: 'running'}),
+          ],
+        }),
+      ),
+    ),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await expect(within(c.getByRole('button', {name: /exec/})).getByText('1 failed')).toBeVisible()
+    const summary = c.getByRole('button', {name: /1 line · 2 calls/})
+    await expect(within(summary).getByText('1 failed')).toBeVisible()
+    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    await expect(transcript.getByRole('img', {name: 'error'})).toBeVisible()
+    await expect(transcript.getByText('external_canvas_draw')).toBeVisible()
+  },
+}
+
+export const TranscriptCancelled: Story = {
+  render: () =>
+    runCard(
+      runPart(
+        program({
+          status: 'cancelled',
+          console: [logLine(0, 'drawing the first lane')],
+          calls: [externalCall({id: 'k1', name: 'external_canvas_draw', start: 0, status: 'running'})],
+        }),
+      ),
+    ),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await expect(c.getByLabelText('cancelled')).toBeInTheDocument()
+    await expect(c.queryByLabelText('running')).toBeNull()
+    await userEvent.click(c.getByRole('button', {name: /exec/}))
+    await userEvent.click(c.getByRole('button', {name: /1 line · 1 call/}))
+    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    await expect(transcript.getByRole('img', {name: 'cancelled'})).toBeVisible()
+    await expect(transcript.queryByRole('img', {name: 'running'})).toBeNull()
+  },
+}
+
+export const TranscriptLostProgram: Story = {
+  render: () => runCard(part('input-complete')),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await expect(c.queryByRole('group', {name: 'transcript'})).toBeNull()
+    await expect(c.getByLabelText('running')).toBeInTheDocument()
+    await waitFor(async () => expect(await codeText(canvasElement)).toContain('external_canvas_draw'))
+  },
+}
+
+export const TranscriptSettled: Story = {
+  render: () =>
+    runCard(
+      runPart(
+        program({
+          status: 'succeeded',
+          console: [logLine(0, 'committed ["el_9f2"]')],
+          calls: [externalCall({id: 'k1', name: 'external_canvas_draw', start: 0, end: 2, status: 'succeeded'})],
+        }),
+        'complete',
+      ),
+      okResult,
+    ),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await expect(c.getByLabelText('complete')).toBeInTheDocument()
+    await userEvent.click(c.getByRole('button', {name: /exec/}))
+    await expect(c.queryByRole('group', {name: 'console'})).toBeNull()
+    await expect(c.getByText('result')).toBeVisible()
+    const script = c.getByRole('button', {name: /run\.ts/})
+    await expect(script).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(c.getByRole('button', {name: /1 line · 1 call/}))
+    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    await expect(transcript.getAllByText('committed ["el_9f2"]').length).toBe(1)
+    await userEvent.click(script)
+    await waitFor(async () => expect(await codeText(canvasElement)).toContain('external_canvas_draw'))
+  },
+}
+
+const LONG_RUN = program({
+  console: Array.from({length: 200}, (_, index) => logLine(index, `step ${index + 1} of the long run`)),
+  calls: [externalCall({id: 'k1', name: 'external_canvas_draw', start: 0, status: 'running'})],
+})
+
+export const TranscriptLongRun: Story = {
+  render: () => runCard(runPart(LONG_RUN)),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await expect(c.getByRole('button', {name: /200 lines · 1 call/})).toBeVisible()
+    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    await expect(transcript.getByText('step 1 of the long run')).toBeInTheDocument()
+    await expect(transcript.getByText('step 200 of the long run')).toBeInTheDocument()
+  },
+}
+
+const STREAM_LINES = Array.from({length: 14}, (_, index) => logLine(index, `step ${index + 1} of the stream`))
+
+function StreamingRun(): JSX.Element {
+  const ticks = createIntervalCounter(150)
+  const shown = createMemo(() => Math.min(ticks() + 1, STREAM_LINES.length))
+  const run = createMemo(() =>
+    program({
+      console: STREAM_LINES.slice(0, shown()),
+      calls: [externalCall({id: 'k1', name: 'external_canvas_draw', start: 0, status: 'running'})],
+    }),
+  )
+  return frame(
+    <CodeRunCard part={runPart(run())} result={undefined} ctx={INERT_TOOL_CTX} addResult={INERT_ADD_RESULT} />,
+  )
+}
+
+export const TranscriptStreaming: Story = {
+  render: () => <StreamingRun />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await waitFor(() => expect(c.getByText('step 3 of the stream')).toBeVisible())
+    await expect(c.getByText('step 1 of the stream')).toBeVisible()
   },
 }

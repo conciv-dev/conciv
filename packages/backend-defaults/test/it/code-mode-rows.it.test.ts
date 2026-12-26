@@ -2,10 +2,10 @@ import {describe} from 'vitest'
 import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
-import {hydratedRows, sendTurn, streamedRows} from '../utils/program-rows.js'
+import {hydratedRows, readFoldedRun, sendTurn, streamedRows} from '../utils/program-rows.js'
 
 describe('a program the agent runs in its turn', () => {
-  test("the run streams the program's row as its calls settle, the result the agent reads names the job, and a reload reads the same row; the program takes no tab, it runs in the tab its turn was sent from; a host's TanStack devtools bus can clone every event the turns send it", async ({
+  test("the run streams the program's row as its calls settle, the result the agent reads names the job, and a reload reads the same row with its console lines and status on the call it ran, reported once; the program takes no tab, it runs in the tab its turn was sent from; a host's TanStack devtools bus can clone every event the turns send it", async ({
     createEngine,
     connect,
     expect,
@@ -65,6 +65,15 @@ describe('a program the agent runs in its turn', () => {
       })
       expect(JSON.stringify(second?.messages.at(-1))).toContain(String.raw`\"job\":\"${last?.program.job}\"`)
       expect(await hydratedRows(rpc, engine.session.id)).toEqual([last])
+      const folded = await readFoldedRun(rpc, {sessionId: engine.session.id, toolCallId: 'c1'})
+      expect(folded.transcript).toEqual(
+        expect.objectContaining({
+          status: 'succeeded',
+          console: [expect.objectContaining({message: expect.stringContaining('asking')})],
+          calls: [expect.objectContaining({name: expect.stringMatching(/forecast$/), status: 'succeeded'})],
+        }),
+      )
+      expect(folded.programRows).toBe(0)
       const [asked] = await engine.requests()
       expect(asked?.tools.find((tool) => tool.name === 'execute_typescript')?.inputSchema).toEqual(
         expect.objectContaining({properties: {typescriptCode: expect.objectContaining({type: 'string'})}}),

@@ -81,6 +81,22 @@ export {
   diffBlockClass,
   SUNKEN_SURFACE,
 } from './tools/styled/code-block.js'
+export {
+  Transcript,
+  TranscriptCount,
+  TranscriptHeader,
+  TranscriptList,
+  TranscriptMark,
+  TranscriptMeta,
+  TranscriptRow,
+  TranscriptSpoken,
+  TranscriptStamp,
+  TranscriptText,
+  TranscriptTitle,
+  TranscriptViewport,
+  type TranscriptProps,
+  type TranscriptTone,
+} from './tools/styled/transcript.js'
 export {ErrorBlock} from './tools/styled/error-block.js'
 export {parseResultMedia} from './tools/primitives/result-media.js'
 export {ResultImage} from './tools/styled/result-image.js'

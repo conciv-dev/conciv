@@ -102,11 +102,39 @@ function childParts(program: CodeModeProgram, parent: Call): ChatPart[] {
   return processor.getMessages().flatMap((message) => message.parts)
 }
 
-function withChildren(message: ChatMessage, children: Readonly<Record<string, ChatPart[]>>): ChatMessage {
-  if (!message.parts.some((part) => part.type === 'tool-call' && children[part.id] !== undefined)) return message
+export const RunTranscriptSchema = z.object({
+  status: CodeModeProgramSchema.shape.status,
+  calls: CodeModeProgramSchema.shape.calls,
+  console: CodeModeProgramSchema.shape.console,
+})
+
+export type RunTranscript = z.infer<typeof RunTranscriptSchema>
+
+const MetadataSchema = z.record(z.string(), z.unknown())
+
+const TranscriptMetadataSchema = z.object({transcript: RunTranscriptSchema})
+
+export function readRunTranscript(part: ToolCallPart): RunTranscript | null {
+  return TranscriptMetadataSchema.safeParse(part.metadata).data?.transcript ?? null
+}
+
+function withTranscript(part: ToolCallPart, program: CodeModeProgram): ToolCallPart {
+  const metadata = MetadataSchema.safeParse(part.metadata).data ?? {}
+  const transcript: RunTranscript = {status: program.status, calls: program.calls, console: program.console}
+  return {...part, metadata: {...metadata, transcript}}
+}
+
+type Fold = {program: CodeModeProgram; children: ChatPart[]}
+
+function withFold(message: ChatMessage, folds: Readonly<Record<string, Fold>>): ChatMessage {
+  if (!message.parts.some((part) => part.type === 'tool-call' && folds[part.id] !== undefined)) return message
   return {
     ...message,
-    parts: message.parts.flatMap((part) => (part.type === 'tool-call' ? [part, ...(children[part.id] ?? [])] : [part])),
+    parts: message.parts.flatMap((part) => {
+      if (part.type !== 'tool-call') return [part]
+      const fold = folds[part.id]
+      return fold === undefined ? [part] : [withTranscript(part, fold.program), ...fold.children]
+    }),
   }
 }
 
@@ -118,6 +146,8 @@ export function foldCodeModeRows(messages: readonly ChatMessage[]): ChatMessage[
   })
   if (links.length === 0) return [...messages]
   const linked = links.map(({row}) => row.id)
-  const children = Object.fromEntries(links.map(({row, parent}) => [parent.id, childParts(row.program, parent)]))
-  return messages.flatMap((message) => (linked.includes(message.id) ? [] : [withChildren(message, children)]))
+  const folds = Object.fromEntries(
+    links.map(({row, parent}) => [parent.id, {program: row.program, children: childParts(row.program, parent)}]),
+  )
+  return messages.flatMap((message) => (linked.includes(message.id) ? [] : [withFold(message, folds)]))
 }
