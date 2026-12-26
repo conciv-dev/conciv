@@ -56,15 +56,23 @@ import {
 import {type ChatMessage, type ModelMessage, CompactionMetadataSchema} from '@conciv/types/chat-message-types'
 import type {ChatTool} from '@conciv/types/chat-tool-types'
 import {askingToolProvisioner, type AskPermission} from './tool-bridge-server.js'
-import {executeOutcomes, withoutUnansweredOutsideCalls} from './execute-outcomes.js'
+import {executeOutcomes, withoutUnansweredOutsideCalls, type PendingCalls} from './execute-outcomes.js'
 import {codeModeTools, readSecretRefusal, stoppedWith, tracedDriver} from './code-mode.js'
 import {catalogError, causeFrom, engineErrors, aiErrors} from '@conciv/errors'
 import type {CodeDriver} from './quickjs-thread.js'
-import {createDelivery, drainFailure, endsTheRun, readTerminalPhase, type ChatDelivery, type Turn} from './delivery.js'
+import {
+  createDelivery,
+  runError,
+  streamFailure,
+  type ChatDelivery,
+  type Turn,
+  type TurnStart,
+  type TurnTail,
+} from './delivery.js'
 import {guardedAdapter} from './run-guard.js'
 import {GROUP_EXIT_TIMEOUT_MS, localSandbox} from '@conciv/harness/local-sandbox'
 import {answeredAdapter, answeredMetadata, hookedRequest, type RequestHook} from './model-request.js'
-import {Cause, type Context, Stream, Deferred, Effect, Result, Scope, RcMap, Semaphore} from 'effect'
+import {Cause, Stream, Deferred, Effect, Result, Scope, RcMap, Semaphore} from 'effect'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {cloneDeepWith, isPlainObject, keyBy, takeWhile} from 'es-toolkit'
 import {inSpan, streamInSpan, type SpanAttributes, type Tracer} from './spans.js'
@@ -156,7 +164,20 @@ function readOutcome(chunk: unknown): ToolResultOutcome | undefined {
   return OutcomeSchema.safeParse(chunk).data?.metadata.tanstack.toolResultOutcome
 }
 
-function toolHistory() {
+function recordToolResult(recorded: Recorded, chunk: Extract<ChatEvent, {type: 'TOOL_CALL_RESULT'}>) {
+  const call = recorded.get(chunk.toolCallId)
+  const end = Date.now()
+  const time = call?.startedAt === undefined ? {end} : {start: call.startedAt, end}
+  recorded.set(chunk.toolCallId, {
+    metadata: {...call?.metadata, time},
+    failed: FailedResultSchema.safeParse(chunk).success,
+    outcome: readOutcome(chunk),
+    startedAt: call?.startedAt,
+  })
+  return {...chunk, metadata: {...chunk.metadata, time}}
+}
+
+function toolHistory(pending: PendingCalls) {
   const recorded: Recorded = new Map()
   const restore = (ctx: {messages: ReadonlyArray<ModelMessage>}) => {
     ctx.messages = ctx.messages.map((message) => restored(message, recorded))
@@ -167,6 +188,7 @@ function toolHistory() {
       if (chunk.type === ChatEventType.TOOL_CALL_START) {
         const startedAt = Date.now()
         const metadata = {...MetadataSchema.parse(chunk.metadata), time: {start: startedAt}}
+        if (!isSubagentChunk(chunk)) pending.set(chunk.toolCallId, {start: startedAt})
         recorded.set(chunk.toolCallId, {metadata, failed: false, startedAt})
         return [{...chunk, metadata}]
       }
@@ -175,17 +197,11 @@ function toolHistory() {
         return
       }
       if (chunk.type !== ChatEventType.TOOL_CALL_RESULT) return
-      const call = recorded.get(chunk.toolCallId)
-      const end = Date.now()
-      const time = call?.startedAt === undefined ? {end} : {start: call.startedAt, end}
-      recorded.set(chunk.toolCallId, {
-        metadata: {...call?.metadata, time},
-        failed: FailedResultSchema.safeParse(chunk).success,
-        outcome: readOutcome(chunk),
-        startedAt: call?.startedAt,
-      })
+      const result = recordToolResult(recorded, chunk)
       restore(ctx)
-      return [{...chunk, metadata: {...chunk.metadata, time}}]
+      const buffered = pending.get(chunk.toolCallId)
+      if (buffered && !isSubagentChunk(chunk)) buffered.result = result
+      return [result]
     },
     onIteration: restore,
   })
@@ -363,6 +379,36 @@ function buildLifecycle(record: RunRecord): RunLifecycle {
   }
 }
 
+function recordedEnding(
+  {turn, lifecycle, error}: {turn: Turn; lifecycle: RunLifecycle; error: RunRecord['error']},
+  tail: TurnTail,
+): ChatEvent[] {
+  const status = runLifecycleEvent.create(lifecycle)
+  if (lifecycle.phase === 'failed') {
+    return [
+      status,
+      tail.error ?? {
+        type: EventType.RUN_ERROR,
+        message: error?.message ?? 'The chat run failed',
+        code: error?.code,
+        timestamp: Date.now(),
+      },
+    ]
+  }
+  if (tail.error !== undefined) return [tail.error]
+  if (lifecycle.phase === 'aborted') return [status]
+  return [
+    status,
+    tail.finish ?? {
+      type: EventType.RUN_FINISHED,
+      threadId: turn.threadId,
+      runId: turn.runId,
+      finishReason: 'stop',
+      timestamp: Date.now(),
+    },
+  ]
+}
+
 function failedPlan(error: unknown): TurnPlan {
   const message = error instanceof Error ? error.message : String(error)
   return {
@@ -448,7 +494,11 @@ type LiveRun = {
   ending: AbortController
   settled: Deferred.Deferred<void>
   stopping: boolean
-  tail: ChatEvent[]
+  tail: TurnTail
+}
+
+function cancelledOnly(entry: LiveRun, cause: Cause.Cause<unknown>): boolean {
+  return entry.controller.signal.reason === RUN_CANCEL_REASON && Cause.hasInterruptsOnly(cause)
 }
 
 type RunMessages = {full: ModelMessage[]}
@@ -489,70 +539,59 @@ function savedBefore(processor: StreamProcessor): (stored: readonly ModelMessage
     )
 }
 
-function unsavedParts(message: ChatMessage, saved: ReadonlySet<string>): ChatMessage {
+const INTERRUPTED = 'Tool execution interrupted'
+
+function finishPending(entry: LiveRun, stopped: {processor: StreamProcessor; cancelled: boolean; ids: Maker}) {
+  const end = Date.now()
+  for (const [toolCallId, call] of entry.tail.pending) {
+    call.result ??= {
+      type: ChatEventType.TOOL_CALL_RESULT,
+      messageId: SessionMessage.Id.create(stopped.ids),
+      toolCallId,
+      content: JSON.stringify({error: INTERRUPTED}),
+      timestamp: end,
+      metadata: {
+        time: {start: call.start, end},
+        tanstack: {state: 'output-error', ...(stopped.cancelled && {toolResultOutcome: 'cancelled'})},
+      },
+    }
+    followRun(stopped.processor, call.result)
+  }
+}
+
+function endCallTime(message: ModelMessage, pending: PendingCalls): ModelMessage {
+  if (!message.toolCalls?.some((call) => pending.has(call.id))) return message
   return {
     ...message,
-    parts: message.parts.filter((part) => {
-      if (part.type === 'tool-call') return !saved.has(part.id)
-      if (part.type === 'tool-result') return !saved.has(part.toolCallId)
-      return true
+    toolCalls: message.toolCalls.map((call) => {
+      const time = pending.get(call.id)?.result?.metadata?.time
+      return time === undefined ? call : {...call, metadata: {...MetadataSchema.parse(call.metadata), time}}
     }),
   }
 }
 
-const INTERRUPTED = 'Tool execution interrupted'
+type ShownReply = {
+  messages: ChatStores['messages']
+  threadId: string
+  processor: StreamProcessor
+  finish?: (message: ModelMessage) => ModelMessage
+  unshown?: readonly ModelMessage[]
+  pending?: PendingCalls
+  alreadySaved?: (stored: readonly ModelMessage[]) => ReadonlySet<string>
+}
 
 const saveStoppedTurn = Effect.fn('ChatServer.saveStoppedTurn')(function* (
-  messages: ChatStores['messages'],
-  threadId: string,
-  processor: StreamProcessor,
-  ids: Maker,
-  cancelled: boolean,
+  turn: Turn,
+  reply: ShownReply & {ids: Maker},
 ) {
+  yield* Effect.annotateCurrentSpan(turnAttributes(turn))
   const stopped = (message: ModelMessage) => withTanstackMetadata(message, {stopReason: 'aborted'})
-  const written: {results: ModelMessage[]} = {results: []}
-  yield* saveShown(
-    messages,
-    threadId,
-    processor,
-    stopped,
-    [stopped({role: 'assistant', content: null, id: SessionMessage.Id.create(ids)})],
-    (thread) => {
-      const latest = lastToolResults(thread)
-      written.results = interruptedResults(latest, cancelled)
-      return [...latest, ...written.results]
-    },
-  )
-  return written.results
+  yield* saveShown({
+    ...reply,
+    finish: stopped,
+    unshown: [stopped({role: 'assistant', content: null, id: SessionMessage.Id.create(reply.ids)})],
+  })
 })
-
-function interruptedChunks(results: readonly ModelMessage[], ids: Maker): ChatEvent[] {
-  return results.flatMap((result) =>
-    result.toolCallId === undefined
-      ? []
-      : [
-          {
-            type: ChatEventType.TOOL_CALL_RESULT,
-            messageId: SessionMessage.Id.create(ids),
-            toolCallId: result.toolCallId,
-            content: JSON.stringify({error: INTERRUPTED}),
-            metadata: {tanstack: {state: 'output-error', toolResultOutcome: readOutcome(result)}},
-          },
-        ],
-  )
-}
-
-function interruptedResults(thread: readonly ModelMessage[], cancelled: boolean): ModelMessage[] {
-  const answered = new Set(thread.flatMap((message) => (message.role === 'tool' ? [message.toolCallId] : [])))
-  return thread.flatMap((message) =>
-    (message.toolCalls ?? [])
-      .filter((call) => !answered.has(call.id))
-      .map((call) => {
-        const result: ModelMessage = {role: 'tool', toolCallId: call.id, content: INTERRUPTED, error: INTERRUPTED}
-        return cancelled ? withTanstackMetadata(result, {toolResultOutcome: 'cancelled'}) : result
-      }),
-  )
-}
 
 function lastToolResults(thread: ModelMessage[]): ModelMessage[] {
   return thread.filter(
@@ -562,21 +601,28 @@ function lastToolResults(thread: ModelMessage[]): ModelMessage[] {
   )
 }
 
-const saveShown = Effect.fn('ChatServer.saveShown')(function* (
-  messages: ChatStores['messages'],
-  threadId: string,
-  processor: StreamProcessor,
-  finish: (message: ModelMessage) => ModelMessage,
-  unshown: readonly ModelMessage[],
-  seal: (thread: ModelMessage[]) => ModelMessage[],
-  alreadySaved: (stored: readonly ModelMessage[]) => ReadonlySet<string> = savedBefore(processor),
-) {
+const saveShown = Effect.fn('ChatServer.saveShown')(function* ({
+  messages,
+  threadId,
+  processor,
+  finish = (message) => message,
+  unshown = [],
+  pending,
+  alreadySaved = savedBefore(processor),
+}: ShownReply) {
   const stored = yield* messages.wholeThread(threadId)
   const saved = alreadySaved(stored)
   const shown = processor
     .getMessages()
     .filter((message) => message.role === 'assistant')
-    .map((message) => unsavedParts(message, saved))
+    .map((message) => ({
+      ...message,
+      parts: message.parts.filter((part) => {
+        if (part.type === 'tool-call') return !saved.has(part.id)
+        if (part.type === 'tool-result') return pending?.has(part.toolCallId) || !saved.has(part.toolCallId)
+        return true
+      }),
+    }))
     .filter((message) => message.parts.length > 0)
     .flatMap(uiMessageToModelMessages)
     .map(finish)
@@ -584,7 +630,8 @@ const saveShown = Effect.fn('ChatServer.saveShown')(function* (
   if (saving.length === 0) return
   const replaced = new Set(saving.flatMap((message) => (message.id === undefined ? [] : [message.id])))
   const kept = stored.filter((message) => message.id === undefined || !replaced.has(message.id))
-  yield* messages.persistThread(threadId, seal([...kept, ...saving]))
+  const thread = lastToolResults([...kept, ...saving])
+  yield* messages.persistThread(threadId, pending ? thread.map((message) => endCallTime(message, pending)) : thread)
 })
 
 function silentCategories(logger: DebugConfig['logger']): DebugConfig {
@@ -637,28 +684,9 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
   const tracer = config.tracer
   yield* sweepAbandonedRuns(stores.runs, hooks)
 
-  const lifecycleChunk = (lifecycle: RunLifecycle): ChatEvent => runLifecycleEvent.create(lifecycle)
-
   const recordLifecycle = Effect.fn('ChatServer.lifecycle')(function* (runId: string) {
     const record = yield* stores.runs.readRun(runId)
     return record === null ? null : buildLifecycle(record)
-  })
-
-  const terminalChunk = Effect.fn('ChatServer.terminalChunk')(function* (
-    runId: string,
-    phase: RunPhase,
-    error: string | null,
-  ) {
-    const record = yield* stores.runs.readRun(runId)
-    const now = Date.now()
-    return lifecycleChunk({
-      runId,
-      phase: endedPhase(phase, record?.cancelRequested),
-      startedAt: record?.startedAt ?? now,
-      finishedAt: now,
-      serverNow: now,
-      error,
-    })
   })
 
   const filterLiveRuns = (threadId: string): [string, LiveRun][] =>
@@ -742,9 +770,20 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     return preparing.length > 0
   }
 
-  function concivTurn(turn: Turn, plan: TurnPlan, view: RunMessages, entry: LiveRun, preface: string | null) {
+  function concivTurn({
+    turn,
+    plan,
+    view,
+    entry,
+    preface,
+  }: {
+    turn: Turn
+    plan: TurnPlan
+    view: RunMessages
+    entry: LiveRun
+    preface: string | null
+  }) {
     const prefaces = preface === null ? [] : [preface]
-    const failure: {message: string | null} = {message: null}
     const prepared: {
       sent: number
       provider: ModelMessage[]
@@ -759,25 +798,25 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       parts: 0,
     }
     const shown = new StreamProcessor()
+    const reply = {messages: stores.messages, threadId: turn.threadId, processor: shown}
     const saveSoFar = (finish: (message: ModelMessage) => ModelMessage = (message) => message): Promise<void> =>
       config.runtime
-        .runInCurrentUnit(
-          savingShown(turn.threadId, saveShown(stores.messages, turn.threadId, shown, finish, [], lastToolResults)),
-        )
+        .runInCurrentUnit(savingShown(turn.threadId, saveShown({...reply, finish})))
         .catch((error: unknown) => {
           config.runtime.logInUnit(
             'chat.turn',
             Log.error('[ai] saving the reply so far of a run failed', {runId: turn.runId, cause: error}),
           )
         })
-    const settle = () =>
-      config.runtime.runInCurrentUnit(
-        recordLifecycle(turn.runId).pipe(
-          Effect.flatMap((lifecycle) => (lifecycle === null ? Effect.void : hooks.end(turn, lifecycle))),
-          Effect.withSpan('ChatServer.settle', {attributes: turnAttributes(turn)}),
-          Effect.catchCause((cause) => Log.error('[ai] ending a run failed', {runId: turn.runId, cause})),
-        ),
-      )
+    const settlementFailed = (cause: Cause.Cause<unknown>) => {
+      entry.tail.error ??= runError(Cause.squash(cause))
+      return Log.error('[ai] ending a run failed', {runId: turn.runId, cause})
+    }
+    const settle = recordLifecycle(turn.runId).pipe(
+      Effect.flatMap((lifecycle) => (lifecycle === null ? Effect.void : hooks.end(turn, lifecycle))),
+      Effect.withSpan('ChatServer.settle', {attributes: turnAttributes(turn)}),
+      Effect.tapCause(settlementFailed),
+    )
     return defineChatMiddleware({
       name: 'conciv-turn',
       onConfig: async (ctx, current) => {
@@ -824,8 +863,14 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
               providerMessages: prepared.provider,
               systemPrompts,
             }
-          }).pipe(Effect.withSpan('ChatServer.prepareContext', {attributes: turnAttributes(turn)})),
-          {signal: entry.controller.signal},
+          }).pipe(
+            Effect.withSpan('ChatServer.prepareContext', {attributes: turnAttributes(turn)}),
+            Effect.raceFirst(aborted(entry.controller.signal).pipe(Effect.andThen(Effect.interrupt))),
+            Effect.catchCauseIf(
+              (cause) => cancelledOnly(entry, cause),
+              () => Effect.void,
+            ),
+          ),
         )
       },
       onChunk: async (ctx, raw) => {
@@ -840,62 +885,52 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         if (chunk.type === EventType.RUN_STARTED) {
           const lifecycle = await config.runtime.runInCurrentUnit(recordLifecycle(turn.runId))
           if (lifecycle === null) return shaped
-          return [...shaped, lifecycleChunk(lifecycle)]
+          return [...shaped, runLifecycleEvent.create(lifecycle)]
         }
-        const phase = readTerminalPhase(chunk)
-        if (phase === null) return shaped
-        const error = chunk.type === EventType.RUN_ERROR ? chunk.message : null
-        failure.message = error
-        return [await config.runtime.runInCurrentUnit(terminalChunk(turn.runId, phase, error)), ...shaped]
+        if (chunk.type === EventType.RUN_ERROR) entry.tail.error = chunk
+        return shaped
       },
       onStart: () => {
         if (!entry.controller.signal.aborted) hooks.started(turn)
       },
       onUsage: (_ctx, usage) => config.runtime.runInCurrentUnit(hooks.usage(turn, usage)),
-      onFinish: () => settle(),
+      onFinish: () => config.runtime.runInCurrentUnit(settle),
       onError: async () => {
         await saveSoFar((message) => withTanstackMetadata(message, {stopReason: 'error'}))
-        await settle()
+        await config.runtime.runInCurrentUnit(settle)
       },
-      onAbort: async (_ctx, info) => {
-        const interrupted = await inSpan(tracer, 'ChatServer.saveStoppedTurn', turnAttributes(turn), () =>
-          config.runtime.runInCurrentUnit(
-            savingShown(
+      onAbort: (_ctx, info) =>
+        config.runtime.runInCurrentUnit(
+          Effect.gen(function* () {
+            finishPending(entry, {
+              processor: shown,
+              cancelled: info.cancelRequested === true && entry.tail.error === undefined,
+              ids: config.ids,
+            })
+            yield* savingShown(
               turn.threadId,
-              saveStoppedTurn(
-                stores.messages,
-                turn.threadId,
-                shown,
-                config.ids,
-                info.cancelRequested === true && failure.message === null,
-              ),
-            ),
-          ),
-        ).catch((error: unknown) => {
-          config.runtime.logInUnit(
-            'chat.turn',
-            Log.error('[ai] saving the stopped turn of a run failed', {runId: turn.runId, cause: error}),
-          )
-          return []
-        })
-        entry.tail.unshift(...interruptedChunks(interrupted, config.ids))
-        if (failure.message !== null) {
-          await config.runtime.runInCurrentUnit(
-            stores.runs.updateRun(turn.runId, {
-              status: 'failed',
-              finishedAt: Date.now(),
-              error: {message: failure.message},
+              saveStoppedTurn(turn, {...reply, ids: config.ids, pending: entry.tail.pending}),
+            )
+          }).pipe(
+            Effect.onExit((exit) => {
+              if (exit._tag === 'Failure') entry.tail.error = runError(Cause.squash(exit.cause))
+              const error = entry.tail.error
+              if (error === undefined) return Effect.void
+              return stores.runs.updateRun(turn.runId, {
+                status: 'failed',
+                finishedAt: Date.now(),
+                error: {message: error.message, code: error.code},
+              })
             }),
-          )
-        }
-        await settle()
-      },
+            Effect.tapCause(settlementFailed),
+            Effect.onExit(() => settle),
+          ),
+        ),
     })
   }
 
   const promptedMessages = Effect.fn('ChatServer.prompt')(function* (
-    threadId: string,
-    messages: Array<ChatMessage | ModelMessage>,
+    {turn: {threadId}, messages}: TurnStart,
     plan: TurnPlan,
   ) {
     const index = messages.findLastIndex((message) => message.role === 'user')
@@ -912,9 +947,8 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
   })
 
   const offeredTools = Effect.fn('ChatServer.offeredTools')(function* (
-    turn: Turn,
+    {turn, controller: {signal}}: TurnStart,
     plan: TurnPlan,
-    signal: AbortSignal,
   ) {
     const tools = yield* plan.tools
     const first = tools.unavailable[0]
@@ -955,14 +989,8 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     Deferred.doneUnsafe(entry.settled, Effect.void)
   }
 
-  function run(
-    turn: Turn,
-    messages: Array<ChatMessage | ModelMessage>,
-    controller: AbortController,
-    lifetime: Scope.Scope,
-    root: boolean,
-    context: Context.Context<never>,
-  ) {
+  function run(start: TurnStart) {
+    const {turn, controller, lifetime, root, context} = start
     const entry: LiveRun = {
       lifetime,
       threadId: turn.threadId,
@@ -970,13 +998,13 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       ending: new AbortController(),
       settled: Deferred.makeUnsafe<void>(),
       stopping: false,
-      tail: [],
+      tail: {pending: new Map(), ending: []},
     }
     const stream = streamInSpan(
       tracer,
       'ChatServer.turn',
       turnAttributes(turn),
-      () => Stream.toAsyncIterableWith(admitted(turn, messages, controller, entry), context),
+      () => Stream.toAsyncIterableWith(admitted(start, entry), context),
       {root},
     )
     live.set(turn.runId, entry)
@@ -990,20 +1018,17 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     }
   }
 
-  function admitted(
-    turn: Turn,
-    messages: Array<ChatMessage | ModelMessage>,
-    controller: AbortController,
-    entry: LiveRun,
-  ) {
+  function admitted(start: TurnStart, entry: LiveRun) {
+    const {turn, controller} = start
+    const startedAt = Date.now()
     return Stream.unwrap(
       Effect.gen(function* () {
         const planned = yield* Effect.result(hooks.plan(turn, controller.signal))
         const plan = planned._tag === 'Failure' ? failedPlan(planned.failure) : planned.success
         yield* hooks.admit(turn)
-        const prompted = yield* promptedMessages(turn.threadId, messages, plan)
-        const offered = yield* offeredTools(turn, plan, controller.signal)
-        return started(turn, prompted, controller, entry, plan, offered)
+        const messages = yield* promptedMessages(start, plan)
+        const offered = yield* offeredTools(start, plan)
+        return started({turn, messages, entry, plan, offered})
       }).pipe(
         Effect.withSpan('ChatServer.prepareTurn', {attributes: turnAttributes(turn)}),
         Effect.raceFirst(aborted(controller.signal).pipe(Effect.andThen(Effect.interrupt))),
@@ -1013,18 +1038,41 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
             return endWithRecord(turn, entry.tail)
           }),
         ),
+        Effect.catchCauseIf(
+          (cause) => cancelledOnly(entry, cause),
+          () => {
+            const now = Date.now()
+            entry.tail.ending.push(
+              runLifecycleEvent.create({
+                runId: turn.runId,
+                phase: 'aborted',
+                startedAt,
+                finishedAt: now,
+                serverNow: now,
+                error: null,
+              }),
+            )
+            return Effect.succeed(Stream.empty)
+          },
+        ),
       ),
     )
   }
 
-  function started(
-    turn: Turn,
-    messages: Array<ChatMessage | ModelMessage>,
-    controller: AbortController,
-    entry: LiveRun,
-    plan: TurnPlan,
-    offered: OfferedTools,
-  ) {
+  function started({
+    turn,
+    messages,
+    entry,
+    plan,
+    offered,
+  }: {
+    turn: Turn
+    messages: TurnStart['messages']
+    entry: LiveRun
+    plan: TurnPlan
+    offered: OfferedTools
+  }) {
+    const {controller} = entry
     const seconds = (ms: number) => Math.round(ms / 1000)
     const failed = (message: string) => entry.ending.abort({type: EventType.RUN_ERROR, message, timestamp: Date.now()})
     const view: RunMessages = {full: []}
@@ -1086,7 +1134,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
             view.full = current.messages
           },
         }),
-        executeOutcomes(),
+        executeOutcomes(entry.tail.pending),
         ...(turn.kind === 'compact' ? [compactionStamp(stores.messages, config.runtime)] : []),
         defineChatMiddleware({
           name: 'conciv-run-record',
@@ -1104,65 +1152,55 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
             }),
         }),
         withSandbox(sandbox, {locks}),
-        toolHistory(),
-        concivTurn(turn, plan, view, entry, offered.preface),
+        toolHistory(entry.tail.pending),
+        concivTurn({turn, plan, view, entry, preface: offered.preface}),
         ...tracing,
       ],
     })
     return stream.pipe(
-      Stream.mapError(({cause}) => drainFailure(cause)),
+      Stream.mapError(({cause}) => streamFailure(cause)),
       Stream.catchCauseIf(
-        (cause) => controller.signal.reason === RUN_CANCEL_REASON && Cause.hasInterruptsOnly(cause),
+        (cause) => cancelledOnly(entry, cause),
         () => Stream.empty,
       ),
       Stream.tapError((cause) => Log.error('[ai] the chat stream failed', {runId: turn.runId, cause})),
     )
   }
 
-  const endWithRecord = Effect.fn('ChatServer.endWithRecord')(function* (turn: Turn, tail: ChatEvent[]) {
-    if (tail.some(endsTheRun)) return
-    const record = yield* Effect.result(recordLifecycle(turn.runId))
+  const endWithRecord = Effect.fn('ChatServer.endWithRecord')(function* (turn: Turn, tail: TurnTail) {
+    const record = yield* Effect.result(stores.runs.readRun(turn.runId))
     if (Result.isFailure(record)) {
       yield* Log.error('[ai] reading the terminal run record failed', {runId: turn.runId, cause: record.failure})
-      tail.push({
-        type: EventType.RUN_ERROR,
-        message: record.failure.message,
-        code: record.failure.code,
-        timestamp: Date.now(),
-      })
+      tail.ending.push(runError(record.failure))
       return
     }
-    const lifecycle = record.success
-    if (lifecycle === null) {
-      tail.push({
-        type: EventType.RUN_ERROR,
-        message: 'The chat stream ended without a run record',
-        timestamp: Date.now(),
-      })
-    } else if (isRunPhaseTerminal(lifecycle.phase)) {
-      tail.push(runLifecycleEvent.create(lifecycle))
-      if (lifecycle.phase === 'completed') {
-        tail.push({
-          type: EventType.RUN_FINISHED,
-          threadId: turn.threadId,
-          runId: turn.runId,
-          finishReason: 'stop',
+    if (record.success === null) {
+      yield* Log.error('[ai] the chat stream ended without a run record', {runId: turn.runId})
+      tail.ending.push(
+        tail.error ?? {
+          type: EventType.RUN_ERROR,
+          message: 'The chat stream ended without a run record',
           timestamp: Date.now(),
-        })
-      }
-    } else {
-      yield* Log.error('[ai] the chat stream ended before a final run status was available', {
-        runId: turn.runId,
-        phase: lifecycle.phase,
-      })
-      tail.push({
-        type: EventType.RUN_ERROR,
-        threadId: turn.threadId,
-        runId: turn.runId,
-        message: `The chat stream ended before a final status was available. The run was still marked "${lifecycle.phase}".`,
-        timestamp: Date.now(),
-      })
+        },
+      )
+      return
     }
+    const lifecycle = buildLifecycle(record.success)
+    if (isRunPhaseTerminal(lifecycle.phase)) {
+      tail.ending = recordedEnding({turn, lifecycle, error: record.success.error}, tail)
+      return
+    }
+    yield* Log.error('[ai] the chat stream ended before a final run status was available', {
+      runId: turn.runId,
+      phase: lifecycle.phase,
+    })
+    tail.ending.push({
+      type: EventType.RUN_ERROR,
+      threadId: turn.threadId,
+      runId: turn.runId,
+      message: `The chat stream ended before a final status was available. The run was still marked "${lifecycle.phase}".`,
+      timestamp: Date.now(),
+    })
   })
 
   const recordActivities = Effect.fn('ChatServer.recordActivities')(function* (
@@ -1227,7 +1265,6 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       logSettings: config.logSettings,
       run,
       seenRun: (runId) => (live.has(runId) ? Effect.succeed(true) : stores.runs.known(runId)),
-      debug,
       runtime: config.runtime,
     })),
     stop: stopRuns,
@@ -1261,15 +1298,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       yield* savingShown(
         threadId,
         Effect.gen(function* () {
-          yield* saveShown(
-            stores.messages,
-            threadId,
-            processor,
-            (message) => message,
-            [],
-            lastToolResults,
-            () => new Set<string>(),
-          )
+          yield* saveShown({messages: stores.messages, threadId, processor, alreadySaved: () => new Set<string>()})
           yield* recordActivities(threadId, chunks)
         }),
       )

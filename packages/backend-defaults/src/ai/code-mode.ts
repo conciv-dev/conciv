@@ -233,14 +233,13 @@ function asJob(
 ): ChatTool {
   const execute = tool.execute
   if (!execute || job === null) return tool
-  const stopped = () => ({
-    success: false,
-    error: {message: aiErrors.TOOL_STOPPED({name: tool.name}).message},
-    logs: [],
-  })
   return {
     ...tool,
     execute: async (args: unknown, context?: ToolContext) => {
+      const stopped = () => {
+        context?.setResultMetadata?.({conciv: {stopped: true}})
+        return {success: false, error: {message: aiErrors.TOOL_STOPPED({name: tool.name}).message}, logs: []}
+      }
       const exit = await runtime.runUnitExit(
         'codemode.run',
         job.run({
@@ -410,7 +409,7 @@ function childOutcome(error: unknown): {outcome?: ToolResultOutcome} {
   return {}
 }
 
-function isStopped(error: unknown): boolean {
+export function isStopped(error: unknown): boolean {
   if (!(error instanceof Error)) return false
   if (EvlogError.isEvlogError(error) && error.code === aiErrors.TOOL_STOPPED.code) return true
   return isStopped(error.cause)
