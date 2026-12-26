@@ -686,6 +686,55 @@ growing object shape** past the fill. The earlier reading of "+8.3 a visit, flat
 measured entirely inside the fill phase: the right test — growth that scales with N — was applied one block
 too early.
 
+## The last hold, named: a library's module-level cache
+
+The one panel a page keeps after a settled turn is held by **`prosemirror-history@1.5.1`'s module-level
+`cachedPreserveItemsPlugins`** (`dist/index.js:336`, written by `mustPreserveItems` at `:341-352`, called on
+every history transaction). It holds the **last** editor's `state.plugins` array; one of those plugins'
+`spec.view` closure holds the `Editor`, its `<div class="w-full">`, and so the panel's `ShadowRoot`. It
+reaches us through `@tiptap/pm` via `@conciv/ui-kit-tap`, which enables `UndoRedo` at
+`rich-text-field.tsx:277`.
+
+Retainer path, from one snapshot read as retention rather than as a path, identical in four runs:
+
+```
+ShadowRoot <= element <div class="w-full"> <= options <= editor Editor <= (scope) <= view closure
+           <= spec <= [2] Plugin <= cachedPreserveItemsPlugins Array   (prosemirror-history module scope)
+           <= (module scope) <= blink::Modulator <= C++ Persistent roots <= (GC roots)
+```
+
+Reached from `(Global handles)` and `C++ Persistent roots`, **not** from `(Stack roots)`, so it is real
+retention rather than a conservative-stack artefact.
+
+**The cost is one panel per page and it does not accumulate.** The cache holds one array and the next editor
+that takes a transaction replaces it: twenty-four settled turns hold one panel, eight hold two, and a later
+cycle visibly releases an earlier one — the signature of a single slot being overwritten. Nothing on our side
+can clear it: the cache is keyed on `state.plugins` by identity and is module-local, so neither
+`Editor.destroy()` nor any cleanup of ours reaches it. Upstream's own shape would be a `WeakMap` keyed by
+state, or no cache at all.
+
+**The "a settled turn leaks" finding does not survive its own warm-up.** Past thirteen warm-up cycles per arm,
+a real settled-turn cycle reads 0 nodes and 0 listeners, and the fake arm reads the same with the previous
+shape's ramp residue releasing inside it. At twenty-four cycles the **fake** engine held four panels and the
+real one held one. So the transport is not a retainer, and the earlier 1-to-3 extras were the ramp plus a
+roving V8 slot — `AllocationSite -> FeedbackVector -> AccessorPair -> getter closure -> props`, one per
+object-literal site rather than per cycle, which this spec's tail had already predicted and which is now named
+with its path.
+
+### Three instrument corrections worth more than the result
+
+- **A dominator read cannot attribute a detached DOM node here.** `idom(ShadowRoot)` is `(GC roots)` in every
+  snapshot, because a detached panel is reachable from more than one root subtree. The useful question is
+  which root subcategories reach it and by what path, computed per subcategory.
+- **A plain BFS invents retainers through WeakMap value edges.** Gated properly — open an entry only once its
+  key is reachable, to a fixpoint — the ephemeron pass adds _nothing_ (1,251,781 reachable either way). An
+  ungated read blamed Effect's module-level `suspendedStreams`; that is the third time this spec has recorded
+  the same trap.
+- **`detachedness` is 0/1/2, not 0/1** (`kUnknown`/`kAttached`/`kDetached`). Reading `=== 1` as "detached"
+  selects **attached** nodes, which is how a walk from a detached shadow root swallows `HTMLDocument` and
+  reports every bound test helper as a retainer. The `mounted` lane's parser has this bug; fix it before
+  reusing it.
+
 ## The paths nobody had measured
 
 All of them, measured the same way: Chromium, three collections 150 ms apart before every reading, three warm
