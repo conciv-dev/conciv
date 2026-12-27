@@ -36,13 +36,13 @@ const SAID_STYLE = 'text-xs color-muted'
 
 const SHOWN_STYLE = 'flex flex-col gap-2 w-[320px] max-w-[80vw] min-h-0'
 
-const PICTURE_STYLE = 'w-full min-h-0 object-contain rounded-sm border border-base bg-sunken'
+const FRAME_STYLE = 'flex min-h-0 justify-center rounded-md border border-base bg-sunken'
+
+const PICTURE_STYLE = 'min-h-0 max-w-full object-contain'
 
 const NODE_STYLE = 'text-cap-box text-xs color-base font-mono break-all'
 
-const HEAD_STYLE = 'flex shrink-0 items-center justify-between gap-2'
-
-const ACTIONS_STYLE = 'flex shrink-0 items-center icon-lg'
+const HEAD_STYLE = 'flex shrink-0 items-center justify-between gap-2 icon-lg'
 
 const OPEN_IN = 'Open in'
 
@@ -151,6 +151,8 @@ function OpenIn(props: {
     <props.ctx.ui.Menu
       label={OPEN_IN}
       trigger="button"
+      variant="contrast"
+      chevron
       placement="bottom-start"
       items={[...openInItems({ctx: props.ctx, figmaIcon: props.figmaIcon, places: props.places, route: props.route})]}
     />
@@ -191,24 +193,24 @@ function PictureShown(props: {
         <Match when={props.held.status === 'shown' ? props.held : null}>
           {(shown) => (
             <>
-              <img
-                class={PICTURE_STYLE}
-                src={shown().url}
-                width={shown().read.width}
-                height={shown().read.height}
-                alt={`the design of ${sayBox({name: shown().name, key: shown().read.node})}`}
-              />
               <div class={HEAD_STYLE}>
                 <p class={NODE_STYLE}>{sayBox({name: shown().name, key: shown().node})}</p>
+                <Show when={openIn()}>
+                  {(places) => (
+                    <OpenIn ctx={props.ctx} figmaIcon={props.figmaIcon} places={places()} route={props.route} />
+                  )}
+                </Show>
+              </div>
+              <div class={FRAME_STYLE}>
+                <img
+                  class={PICTURE_STYLE}
+                  src={shown().url}
+                  width={shown().read.width}
+                  height={shown().read.height}
+                  alt={`the design of ${sayBox({name: shown().name, key: shown().read.node})}`}
+                />
               </div>
               <PictureFacts ctx={props.ctx} read={shown().read} />
-              <Show when={openIn()}>
-                {(places) => (
-                  <div class={ACTIONS_STYLE}>
-                    <OpenIn ctx={props.ctx} figmaIcon={props.figmaIcon} places={places()} route={props.route} />
-                  </div>
-                )}
-              </Show>
             </>
           )}
         </Match>

@@ -187,9 +187,18 @@ const publicUi: Ui = {
       >
         <Menu.Trigger
           asChild={(triggerProps) => (
-            <Button {...triggerProps()} variant="outline" size="md" disabled={props.disabled}>
+            <Button
+              {...triggerProps()}
+              variant={buttonVariant[props.variant ?? 'neutral'].variant}
+              class={buttonVariant[props.variant ?? 'neutral'].class}
+              size="md"
+              disabled={props.disabled}
+            >
               <Show when={props.icon}>{(icon) => <Icon name={icon()} />}</Show>
               {props.label}
+              <Show when={props.chevron}>
+                <Icon name="chevron-down" />
+              </Show>
             </Button>
           )}
         />
