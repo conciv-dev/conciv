@@ -3,6 +3,7 @@ import {ChatEventType, codeModeActivity, CodeModeProgramSchema, type ChatEvent} 
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {ReasoningEffort} from '@conciv/types/chat-types'
 import type {EngineClient} from '@conciv/client'
+import {foldCodeModeRows, readRunTranscript, type RunTranscript} from '@conciv/types/code-mode-rows'
 import {permissionActivity, PermissionRowContentSchema} from '@conciv/types/permission-rows'
 
 function programRows(messages: readonly ChatMessage[]) {
@@ -69,4 +70,16 @@ export function askedCallIds(events: readonly ChatEvent[]): string[] {
     const row = PermissionRowContentSchema.safeParse(event.content).data
     return row?.status === 'pending' && row.detail.toolCallId !== undefined ? [row.detail.toolCallId] : []
   })
+}
+
+export async function readFoldedRun(
+  rpc: EngineClient,
+  call: {sessionId: string; toolCallId: string},
+): Promise<{transcript: RunTranscript | null; programRows: number}> {
+  const {messages} = await rpc.chat.hydrate({sessionId: call.sessionId})
+  const folded = foldCodeModeRows(messages)
+  const [parent] = folded.flatMap((message) =>
+    message.parts.flatMap((part) => (part.type === 'tool-call' && part.id === call.toolCallId ? [part] : [])),
+  )
+  return {transcript: parent === undefined ? null : readRunTranscript(parent), programRows: programRows(folded).length}
 }

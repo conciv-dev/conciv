@@ -51,6 +51,7 @@
     "@conciv/protocol": "workspace:^",
     "@conciv/types": "workspace:^",
     "@conciv/ui-kit-chat": "workspace:^",
+    "@conciv/ui-kit-chat-tools": "workspace:^",
     "@conciv/ui-kit-system": "workspace:^",
     "@jridgewell/trace-mapping": "catalog:",
     "@solid-primitives/event-listener": "catalog:",

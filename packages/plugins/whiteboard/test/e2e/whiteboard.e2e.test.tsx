@@ -47,8 +47,8 @@ describe('the agent draws on the open canvas', () => {
     await finished.arrived
     expect(await screen.findByText('The checkout sketch is on the canvas')).toBeVisible()
     const sketch = screen.getByRole('article', {name: 'Reply to: Sketch the checkout flow'})
-    expect(within(sketch).getByText('whiteboard_canvas_draw')).toBeVisible()
-    expect(within(sketch).getByRole('button', {name: /whiteboard_canvas_draw\s*2 elements to draft/})).toBeVisible()
+    const draw = within(sketch).getByRole('button', {name: /whiteboard_canvas_draw\s*2 elements to draft/})
+    expect(within(draw).getByText('whiteboard_canvas_draw')).toBeVisible()
     expect(within(sketch).getByRole('button', {name: /whiteboard_canvas_connect\s*cart → pay/})).toBeVisible()
     expect(within(sketch).getByRole('button', {name: /whiteboard_canvas_update\s*updated cart/})).toBeVisible()
     expect(within(sketch).getByRole('button', {name: /whiteboard_canvas_preview\s*3 elements/})).toBeVisible()
@@ -73,7 +73,8 @@ describe('the agent draws on the open canvas', () => {
 
     await tidied.arrived
     expect(await screen.findByText('I removed the pay step and kept the rest')).toBeVisible()
-    expect(within(tidy).getByText('whiteboard_canvas_clear')).toBeVisible()
+    const clear = within(tidy).getByRole('button', {name: /failed whiteboard_canvas_clear/})
+    expect(within(clear).getByText('whiteboard_canvas_clear')).toBeVisible()
   })
 })
 

@@ -1,8 +1,8 @@
 import {isEqual, keyBy, range} from 'es-toolkit'
 import type {JSX} from 'solid-js'
 import {
-  CompactionMetadataSchema,
-  OutsideCallMetadataSchema,
+  isCompactionMetadata,
+  isOutsideCallMetadata,
   type ChatPart,
   type ToolCallPart,
   type ToolResultPart,
@@ -67,7 +67,7 @@ function turnBounds(messages: ReadonlyArray<ChatMessage>): TurnBounds[] {
 }
 
 function opensTurn(message: ChatMessage, previous: ChatMessage | undefined): boolean {
-  return CompactionMetadataSchema.safeParse(message.metadata).success || outsideRun(message) !== outsideRun(previous)
+  return isCompactionMetadata(message.metadata) || outsideRun(message) !== outsideRun(previous)
 }
 
 export function isOutsideTurn(turn: Turn | undefined): boolean {
@@ -80,7 +80,7 @@ export function readOutsideRun(turn: Turn | undefined): string | undefined {
 
 function outsideRun(message: ChatMessage | undefined): string | undefined {
   const call = message?.parts.find((part) => part.type === 'tool-call')
-  return OutsideCallMetadataSchema.safeParse(call?.metadata).data?.conciv.run
+  return isOutsideCallMetadata(call?.metadata) ? call.metadata.conciv.run : undefined
 }
 
 function sameMessage(previous: ChatMessage | undefined, message: ChatMessage | undefined): boolean {

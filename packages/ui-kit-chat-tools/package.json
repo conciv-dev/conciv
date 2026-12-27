@@ -42,6 +42,7 @@
     "@conciv/types": "workspace:^",
     "@conciv/ui-kit-chat": "workspace:^",
     "@conciv/ui-kit-system": "workspace:^",
+    "@solid-primitives/keyed": "catalog:",
     "es-toolkit": "catalog:",
     "lucide-solid": "catalog:",
     "zod": "catalog:"
@@ -50,6 +51,7 @@
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",
+    "@solid-primitives/timer": "catalog:",
     "@types/node": "catalog:",
     "@unocss/postcss": "catalog:",
     "postcss": "catalog:",

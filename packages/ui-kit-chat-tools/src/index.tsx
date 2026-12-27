@@ -17,6 +17,7 @@ export {humanToolName, nowTitle, schemaParams} from '@conciv/ui-kit-chat/tools'
 export {inlineValue, shortenPath, basename, truncate, SUMMARY_KEYS} from './primitives/tools/inline-tool.js'
 
 export {BashCard} from './styled/tools/bash-card.js'
+export {CodeRunTranscript} from './styled/tools/code-run-transcript.js'
 export {concivToolCards} from './conciv-cards.js'
 export {coreToolCards} from './core-cards.js'
 export {ApplyPatchDiff} from './styled/tools/apply-patch-diff.js'

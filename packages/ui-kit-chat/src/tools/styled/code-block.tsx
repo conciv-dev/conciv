@@ -56,13 +56,15 @@ const HEADER_ACTIONS = 'flex flex-none items-center gap-0.5'
 const ACTION_BUTTON = 'shrink-0'
 const CORNER_BUTTON = `${ACTION_BUTTON} size-full`
 const HEADER_ROW_FOLD = 'peer box-border flex items-center min-w-0 pad-optical-1.5 text-xs leading-4'
-const HEADER_ROW = `${HEADER_ROW_FOLD} border-b border-base`
+const HEADER_ROW_FOLDABLE = `${HEADER_ROW_FOLD} border-b border-base in-data-closed:border-transparent`
+export const HEADER_ROW = `${HEADER_ROW_FOLD} border-b border-base`
+export const HEADER_TEXT_BOX = 'text-cap-box flex-1 min-w-0 text-xs leading-4'
 const HEADER_TEXT: Record<CodeBlockTone, string> = {
-  normal: 'text-cap-box flex-1 min-w-0 text-xs leading-4 font-mono color-muted',
-  error: 'text-cap-box flex-1 min-w-0 text-xs leading-4 font-mono color-error',
+  normal: `${HEADER_TEXT_BOX} font-mono color-muted`,
+  error: `${HEADER_TEXT_BOX} font-mono color-error`,
 }
-const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-1.5 color-faint'
-const TITLE_TRIGGER = `group/row ${TITLE_ROW} self-stretch text-start cursor-pointer select-none ${FOCUS_INSET}`
+export const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-1.5 color-faint'
+export const TITLE_TRIGGER = `group/row ${TITLE_ROW} self-stretch text-start cursor-pointer select-none ${FOCUS_INSET}`
 const CODE_CONTENT = `block w-full min-w-0 ${PAINTLESS_HIGHLIGHT} font-mono`
 const STANDALONE_LINE = `overflow-auto whitespace-nowrap ${NO_GAPS}`
 
@@ -119,12 +121,23 @@ export type CodeBlockProps = {
   tone?: CodeBlockTone
   size?: CodeSize
   collapsed?: boolean
+  defaultOpen?: boolean
   class?: string
   children: JSX.Element
 }
 
 export function CodeBlock(props: CodeBlockProps): JSX.Element {
-  const [local] = splitProps(props, ['text', 'label', 'maxHeight', 'tone', 'size', 'collapsed', 'class', 'children'])
+  const [local] = splitProps(props, [
+    'text',
+    'label',
+    'maxHeight',
+    'tone',
+    'size',
+    'collapsed',
+    'defaultOpen',
+    'class',
+    'children',
+  ])
   const cap = (): HeightCap => local.maxHeight ?? 'result'
   const block: CodeBlockContextValue = {
     label: () => local.label,
@@ -138,24 +151,16 @@ export function CodeBlock(props: CodeBlockProps): JSX.Element {
     cn(block.collapsed() ? BOX_FOLD : BOX, BOX_TONE[block.tone()], TEXT_SIZE[block.size()], local.class)
   return (
     <CodeBlockContext.Provider value={block}>
-      <Show
-        when={block.collapsed()}
-        fallback={
-          <div class={boxClass()} role="group" aria-label={local.label} data-code-surface="" data-agent-hidden="">
-            {local.children}
-          </div>
-        }
+      <Collapsible.Root
+        class={boxClass()}
+        defaultOpen={!block.collapsed() || local.defaultOpen === true}
+        role="group"
+        aria-label={local.label}
+        data-code-surface=""
+        data-agent-hidden=""
       >
-        <Collapsible.Root
-          class={boxClass()}
-          role="group"
-          aria-label={local.label}
-          data-code-surface=""
-          data-agent-hidden=""
-        >
-          {local.children}
-        </Collapsible.Root>
-      </Show>
+        {local.children}
+      </Collapsible.Root>
     </CodeBlockContext.Provider>
   )
 }
@@ -164,7 +169,7 @@ export function CodeBlockHeader(props: {children: JSX.Element}): JSX.Element {
   const block = useCodeBlock()
   return (
     <HeaderPlacement.Provider value={true}>
-      <div class={block.collapsed() ? HEADER_ROW_FOLD : HEADER_ROW} data-code-header="">
+      <div class={block.collapsed() ? HEADER_ROW_FOLDABLE : HEADER_ROW} data-code-header="">
         {props.children}
       </div>
     </HeaderPlacement.Provider>
@@ -265,11 +270,7 @@ export function CodeBlockViewport(props: {headed?: boolean; live?: boolean; chil
       scrollViewport(cap)
     )
   }
-  return (
-    <Show when={block.collapsed()} fallback={viewport()}>
-      <Collapsible.Content>{viewport()}</Collapsible.Content>
-    </Show>
-  )
+  return <Collapsible.Content>{viewport()}</Collapsible.Content>
 }
 
 function HighlightedCode(props: {class: string; file: CodeFile; wrap: boolean; lineNumbers: boolean}): JSX.Element {

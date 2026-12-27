@@ -855,11 +855,13 @@ describe('the composer actions menu', () => {
     await user.keyboard('{Enter}')
     expect(await screen.findByRole('article', {name: 'Reply to: First task'})).toBeVisible()
 
-    const trigger = screen.getByRole('button', {name: 'More composer actions'})
-    await user.click(trigger)
-    const menu = await screen.findByRole('menu', {name: 'More composer actions'})
-    await expect.poll(() => menu.getBoundingClientRect().top).toBeGreaterThan(0)
-    expect(menu.getBoundingClientRect().bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top)
+    const trigger = (): HTMLElement => screen.getByRole('button', {name: 'More composer actions'})
+    const menu = (): HTMLElement => screen.getByRole('menu', {name: 'More composer actions'})
+    await user.click(trigger())
+    expect(await screen.findByRole('menu', {name: 'More composer actions'})).toBeVisible()
+    await expect
+      .poll(() => ({opensAbove: menu().getBoundingClientRect().bottom <= trigger().getBoundingClientRect().top}))
+      .toEqual({opensAbove: true})
 
     await user.click(await screen.findByRole('menuitem', {name: 'Start a new session'}))
     expect(await screen.findByText('Started a new session')).toBeVisible()

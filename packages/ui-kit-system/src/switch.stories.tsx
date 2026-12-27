@@ -28,42 +28,45 @@ export const Default: Story = {
   },
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
-    const toggle = c.getByRole('switch', {name: 'Auto-scroll'})
-    const control = canvasElement.querySelector('[data-part="control"]')
-    if (!(control instanceof HTMLElement)) throw storyErrors.ELEMENT_MISSING({element: 'switch control'})
-    const box = control.getBoundingClientRect()
+    const toggle = (): HTMLElement => c.getByRole('switch', {name: 'Auto-scroll'})
+    const control = (): HTMLElement => {
+      const found = canvasElement.querySelector('[data-part="control"]')
+      if (!(found instanceof HTMLElement)) throw storyErrors.ELEMENT_MISSING({element: 'switch control'})
+      return found
+    }
+    const box = control().getBoundingClientRect()
     const y = box.top + box.height / 2
     const drag = (options: {from: number; to: number}) =>
       userEvent.pointer([
-        {keys: '[MouseLeft>]', target: control, coords: {clientX: box.left + options.from, clientY: y}},
-        {target: control, coords: {clientX: box.left + (options.from + options.to) / 2, clientY: y}},
-        {target: control, coords: {clientX: box.left + options.to, clientY: y}},
-        {keys: '[/MouseLeft]', target: control},
+        {keys: '[MouseLeft>]', target: control(), coords: {clientX: box.left + options.from, clientY: y}},
+        {target: control(), coords: {clientX: box.left + (options.from + options.to) / 2, clientY: y}},
+        {target: control(), coords: {clientX: box.left + options.to, clientY: y}},
+        {keys: '[/MouseLeft]', target: control()},
       ])
     await expect(c.getByText('State: off')).toBeVisible()
-    await expect(toggle).not.toBeChecked()
+    await expect(toggle()).not.toBeChecked()
 
     await userEvent.click(c.getByText('Auto-scroll'))
     await waitFor(() => expect(c.getByText('State: on')).toBeVisible())
-    await expect(toggle).toBeChecked()
+    await expect(toggle()).toBeChecked()
 
-    await userEvent.click(control)
-    await waitFor(() => expect(toggle).not.toBeChecked())
+    await userEvent.click(control())
+    await waitFor(() => expect(toggle()).not.toBeChecked())
 
     await drag({from: 8, to: box.width - 2})
-    await waitFor(() => expect(toggle).toBeChecked())
+    await waitFor(() => expect(toggle()).toBeChecked())
     await expect(c.getByText('State: on')).toBeVisible()
 
     await drag({from: box.width - 8, to: box.width - 13})
-    await expect(toggle).toBeChecked()
+    await expect(toggle()).toBeChecked()
     await expect(c.getByText('State: on')).toBeVisible()
 
     await userEvent.pointer([
-      {keys: '[MouseLeft>]', target: control, coords: {clientX: box.left + box.width - 8, clientY: y}},
-      {target: control, coords: {clientX: box.left + 3, clientY: y}},
-      {keys: '[/MouseLeft]', target: control},
+      {keys: '[MouseLeft>]', target: control(), coords: {clientX: box.left + box.width - 8, clientY: y}},
+      {target: control(), coords: {clientX: box.left + 3, clientY: y}},
+      {keys: '[/MouseLeft]', target: control()},
     ])
-    await waitFor(() => expect(toggle).not.toBeChecked())
+    await waitFor(() => expect(toggle()).not.toBeChecked())
     await expect(c.getByText('State: off')).toBeVisible()
   },
 }
@@ -128,20 +131,22 @@ export const Keyboard: Story = {
     await waitFor(() => expect(terms).toBeChecked())
     await expect(canvas.queryByText('Accept the terms to continue.')).toBeNull()
 
-    const archived = canvas.getByRole('switch', {name: 'Archived'})
+    const archived = (): HTMLElement => canvas.getByRole('switch', {name: 'Archived'})
+    const archivedControl = (): HTMLElement => {
+      const found = archived().parentElement?.querySelector('[data-part="control"]')
+      if (!(found instanceof HTMLElement)) throw storyErrors.ELEMENT_MISSING({element: 'archived switch control'})
+      return found
+    }
     await userEvent.click(canvas.getByText('Archived'))
-    await expect(archived).toBeChecked()
-    const archivedControl = archived.parentElement?.querySelector('[data-part="control"]')
-    if (!(archivedControl instanceof HTMLElement))
-      throw storyErrors.ELEMENT_MISSING({element: 'archived switch control'})
-    const box = archivedControl.getBoundingClientRect()
+    await expect(archived()).toBeChecked()
+    const box = archivedControl().getBoundingClientRect()
     const y = box.top + box.height / 2
     await userEvent.pointer([
-      {keys: '[MouseLeft>]', target: archivedControl, coords: {clientX: box.right - 4, clientY: y}},
-      {target: archivedControl, coords: {clientX: box.left + box.width / 2, clientY: y}},
-      {target: archivedControl, coords: {clientX: box.left + 2, clientY: y}},
-      {keys: '[/MouseLeft]', target: archivedControl},
+      {keys: '[MouseLeft>]', target: archivedControl(), coords: {clientX: box.right - 4, clientY: y}},
+      {target: archivedControl(), coords: {clientX: box.left + box.width / 2, clientY: y}},
+      {target: archivedControl(), coords: {clientX: box.left + 2, clientY: y}},
+      {keys: '[/MouseLeft]', target: archivedControl()},
     ])
-    await expect(archived).toBeChecked()
+    await expect(archived()).toBeChecked()
   },
 }

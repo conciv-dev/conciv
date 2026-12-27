@@ -30,6 +30,11 @@ export declare function ApplyPatchDiff(_: ToolCardProps): JSX.Element;
 export declare function basename(_: string): string;
 export declare function BashCard(_: ToolCardProps): JSX.Element;
 export declare function claudeBlockToUnifiedDiff(_: ApplyPatchBlock): string;
+export declare function CodeRunTranscript(_: {
+  transcript: RunTranscript;
+  defaultOpen?: boolean;
+  class?: string;
+}): JSX.Element;
 export declare function DiscoveredApisCard(_: ToolCardProps): JSX.Element;
 export declare function FileEditCard(_: ToolCardProps): JSX.Element;
 export declare function FileReadCard(_: ToolCardProps): JSX.Element;
