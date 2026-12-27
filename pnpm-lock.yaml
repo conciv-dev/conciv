@@ -6801,6 +6801,9 @@ importers:
       '@tanstack/solid-virtual':
         specifier: 'catalog:'
         version: 3.13.51(solid-js@1.9.20)
+      '@zag-js/dom-query':
+        specifier: 'catalog:'
+        version: 1.47.0
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1

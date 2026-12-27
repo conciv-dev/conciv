@@ -11,7 +11,8 @@ import {
 import {createStore, reconcile} from 'solid-js/store'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import {prefersReducedMotion} from '@conciv/ui-kit-system'
+import {prefersReducedMotion, useEnvironmentContext} from '@conciv/ui-kit-system'
+import {createSharedMutationObserver, getAncestorElements} from '@zag-js/dom-query'
 import {createReaderInput} from './create-reader-input.js'
 import {createReaderTravel, type ReaderScroll} from './reader-travel.js'
 import {SCROLL_END_THRESHOLD_PX} from './scroll-end.js'
@@ -72,6 +73,7 @@ export type ThreadVirtualizer = {
 export function createThreadVirtualizer(config: ThreadVirtualizerConfig): ThreadVirtualizer {
   const [scroll, setScroll] = createSignal<ScrollPlace>(restsAtTheEnd)
   const state = (): ScrollPlace => untrack(scroll)
+  const environment = useEnvironmentContext()
   const travel = createReaderTravel()
 
   const distanceFromEnd = (element: HTMLElement): number =>
@@ -187,7 +189,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     reachStart()
   }
 
-  const onRootMutated = (records: MutationRecord[], element: HTMLElement): void => {
+  const onAncestryMutated = (records: MutationRecord[], element: HTMLElement): void => {
     const holds = (nodes: NodeList) => Array.from(nodes).some((node) => node === element || node.contains(element))
     if (records.some((record) => holds(record.removedNodes))) dispatch({type: 'viewport-detached'})
     if (!element.isConnected || state().type !== 'detached') return
@@ -291,12 +293,18 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     update()
   })
 
+  const ancestorChanges = createSharedMutationObserver({childList: true})
+
   createEffect(() => {
     const element = config.scrollElement()
     if (!element) return
-    const observer = new MutationObserver((records) => onRootMutated(records, element))
-    observer.observe(element.getRootNode(), {childList: true, subtree: true})
-    onCleanup(() => observer.disconnect())
+    const root = environment().getRootNode()
+    const watching = getAncestorElements(element)
+      .filter((ancestor) => ancestor === root || root.contains(ancestor))
+      .map((ancestor) => ancestorChanges.observe(ancestor, (records) => onAncestryMutated([...records], element)))
+    onCleanup(() => {
+      for (const stop of watching) stop()
+    })
   })
 
   createEffect(() => {

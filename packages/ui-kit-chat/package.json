@@ -78,6 +78,7 @@
     "@solid-primitives/timer": "catalog:",
     "@tanstack/pacer": "catalog:",
     "@tanstack/solid-virtual": "catalog:",
+    "@zag-js/dom-query": "catalog:",
     "class-variance-authority": "catalog:",
     "es-toolkit": "catalog:",
     "evlog": "catalog:",
