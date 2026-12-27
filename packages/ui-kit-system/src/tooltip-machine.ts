@@ -78,6 +78,23 @@ type RawZagEvent =
 
 const CLOSE_DELAY = 80
 const POSITIONING = {strategy: 'fixed', placement: 'top', gutter: 6} as const
+
+const {closing: zagClosing} = zagTooltip.machine.states
+
+const tooltipPlacedOnlyByTheStateItIsIn = {
+  ...zagTooltip,
+  machine: {
+    ...zagTooltip.machine,
+    on: {...zagTooltip.machine.on, 'triggerValue.set': {actions: ['setTriggerValue']}},
+    states: {
+      ...zagTooltip.machine.states,
+      closing: {
+        ...zagClosing,
+        on: {...zagClosing.on, 'triggerValue.set': {target: 'open' as const, actions: ['setTriggerValue']}},
+      },
+    },
+  },
+}
 const HIDDEN_FROM_AGENT = {shown: () => false}
 const POINTER_LEAVE: RawZagEvent = {type: 'pointer.leave'}
 const CLOSE_WITHOUT_READING_DISPOSED_API: RawZagEvent = {type: 'close', replaces: 'open'}
@@ -137,7 +154,7 @@ function createZag(core: Core, machineOnEvent: Accessor<Machine>): Zag {
     onTriggerValueChange: (details: zagTooltip.TriggerValueChangeDetails) =>
       onTriggerValueChange(machineOnEvent(), details),
   })
-  const service = useMachine({machine: zagTooltip, props, agent: HIDDEN_FROM_AGENT})
+  const service = useMachine({machine: tooltipPlacedOnlyByTheStateItIsIn, props, agent: HIDDEN_FROM_AGENT})
   const api = createMemo(() => zagTooltip.connect(service, service.normalize))
   return {service, api}
 }
