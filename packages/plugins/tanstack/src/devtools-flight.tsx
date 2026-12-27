@@ -1,4 +1,13 @@
-import {createMemo, createSignal, onCleanup, untrack, type Accessor} from 'solid-js'
+import {
+  createContext,
+  createMemo,
+  createSignal,
+  onCleanup,
+  untrack,
+  useContext,
+  type Accessor,
+  type JSX,
+} from 'solid-js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import {z} from 'zod'
 import {createKeyed, type Context, type IconName, type PanelState} from '@conciv/frontend-plugin-api'
@@ -16,6 +25,7 @@ import * as FlightMachine from './devtools-flight-machine.js'
 import {addFliers, type FlightTargets} from './devtools-flight-animation.js'
 import {addWrapper, findWrapper, withoutWrapper, type Announced, type Wrapper} from './devtools-wrappers.js'
 import {showMovedToast} from './devtools-toast.js'
+import {tanstackErrors} from './errors/errors.js'
 
 type Devtool = FlightMachine.Devtool
 
@@ -169,4 +179,22 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
   })
 
   return {state, announced, send: dispatch}
+}
+
+const DevtoolsFlightContext = createContext<DevtoolsFlight>()
+
+export function DevtoolsFlightProvider(props: {
+  readonly flight: DevtoolsFlight
+  readonly children: JSX.Element
+}): JSX.Element {
+  const flight = untrack(() => props.flight)
+
+  return <DevtoolsFlightContext.Provider value={flight}>{props.children}</DevtoolsFlightContext.Provider>
+}
+
+export function useDevtoolsFlight(): DevtoolsFlight {
+  const flight = useContext(DevtoolsFlightContext)
+
+  if (!flight) throw tanstackErrors.FLIGHT_MISSING()
+  return flight
 }

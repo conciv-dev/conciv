@@ -4,7 +4,7 @@ import LayersIcon from 'lucide-solid/icons/layers'
 import RouteIcon from 'lucide-solid/icons/route'
 import {SettingsPage, type Context, type IconName, type Ui} from '@conciv/frontend-plugin-api'
 import * as FlightMachine from './devtools-flight-machine.js'
-import type {DevtoolsFlight} from './devtools-flight.js'
+import {DevtoolsFlightProvider, useDevtoolsFlight, type DevtoolsFlight} from './devtools-flight.js'
 import {findWrapper, type Announced} from './devtools-wrappers.js'
 
 type Devtool = FlightMachine.Devtool
@@ -48,18 +48,19 @@ function renderDevtoolTitle(id: Devtool): JSX.Element {
 
 function DevtoolsSettings(props: {
   readonly ui: Ui
-  readonly state: Accessor<FlightMachine.State>
-  readonly rows: Accessor<readonly Devtool[]>
-  readonly send: (event: FlightMachine.Event) => void
+  readonly listed: Readonly<Record<FlightMachine.Tab, Accessor<boolean>>>
 }): JSX.Element {
+  const flight = useDevtoolsFlight()
+  const rows = () => readRows(flight.announced(), props.listed, flight.state())
+
   return (
     <props.ui.SettingsLayout title="TanStack">
       <props.ui.SettingsSection title="Devtools buttons">
         <Show
-          when={props.rows().length > 0}
+          when={rows().length > 0}
           fallback={<props.ui.SettingsRow title="No TanStack devtools buttons on this page." />}
         >
-          <For each={props.rows()}>
+          <For each={rows()}>
             {(id) => (
               <props.ui.SettingsRow
                 id={`${id}-button`}
@@ -69,8 +70,8 @@ function DevtoolsSettings(props: {
                 <props.ui.Switch
                   label={SWITCH_LABELS[id]}
                   hideLabel
-                  checked={!FlightMachine.isHiding(props.state().buttons[id])}
-                  onChange={(checked) => props.send({type: checked ? 'show' : 'hide', id})}
+                  checked={!FlightMachine.isHiding(flight.state().buttons[id])}
+                  onChange={(checked) => flight.send({type: checked ? 'show' : 'hide', id})}
                 />
               </props.ui.SettingsRow>
             )}
@@ -93,12 +94,9 @@ export function addDevtoolsSettings(
     icon: logo,
     entries: [{id: 'devtools-buttons', title: 'TanStack devtools buttons', keywords: SETTINGS_KEYWORDS}],
     render: () => (
-      <DevtoolsSettings
-        ui={ctx.ui}
-        state={flight.state}
-        rows={() => readRows(flight.announced(), listed, flight.state())}
-        send={flight.send}
-      />
+      <DevtoolsFlightProvider flight={flight}>
+        <DevtoolsSettings ui={ctx.ui} listed={listed} />
+      </DevtoolsFlightProvider>
     ),
   })
 }
