@@ -36,7 +36,7 @@ const SAID_STYLE = 'text-xs color-muted'
 
 const SHOWN_STYLE = 'flex flex-col gap-2 w-[320px] max-w-[80vw] min-h-0'
 
-const FRAME_STYLE = 'flex min-h-0 justify-center rounded-md border border-base bg-sunken'
+const FRAME_STYLE = 'flex min-h-0 justify-center pad-optical-2 rounded-md border border-base bg-sunken'
 
 const PICTURE_STYLE = 'min-h-0 max-w-full object-contain'
 
