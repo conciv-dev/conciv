@@ -3,7 +3,7 @@ import {
   identityKey,
   identityName,
   type Component,
-  type ComponentCatalog,
+  type RankedCatalog,
   type ComponentMark,
   type ComponentProp,
   type ComponentRank,
@@ -208,7 +208,7 @@ export type CatalogReading = {
 
 type ReadCatalog = {
   readonly components: readonly Component[]
-  readonly seeds: ComponentCatalog['seeds']
+  readonly seeds: RankedCatalog['seeds']
 }
 
 const readCatalog = (input: CatalogReading): ReadCatalog => {
@@ -238,7 +238,7 @@ const readCatalog = (input: CatalogReading): ReadCatalog => {
   }
 }
 
-export const listedCatalog = (input: CatalogReading & {readonly limit: number}): ComponentCatalog => {
+export const listedCatalog = (input: CatalogReading & {readonly limit: number}): RankedCatalog => {
   const {components: all, seeds} = readCatalog(input)
   const components = all.slice(NONE, input.limit)
   return {
@@ -251,7 +251,7 @@ export const listedCatalog = (input: CatalogReading & {readonly limit: number}):
   }
 }
 
-export const shownComponent = (input: CatalogReading & {readonly name: string}): ComponentCatalog => {
+export const shownComponent = (input: CatalogReading & {readonly name: string}): RankedCatalog => {
   const {components: all, seeds} = readCatalog(input)
   const wanted = input.name.toLowerCase()
   const found =

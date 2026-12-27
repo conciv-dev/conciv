@@ -2,7 +2,7 @@ import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Option} from 'effect'
 import {heldCorrespondence, type Correspondence} from '../components/fom-com.js'
 import {designErrors, type DesignError} from '../errors/errors.js'
-import type {ComponentCatalog} from '../model/component.js'
+import type {RankedCatalog} from '../model/component.js'
 import {edgeModels, SOLVED_KIND, type Edge, type EdgeKind} from '../model/edge.js'
 import {readAppearance} from '../model/appearance.js'
 import {readPageHash, readTreeHash} from '../identity/hashes.js'
@@ -327,7 +327,7 @@ const NOTHING_DOUBTED: readonly string[] = []
 const sayRelated = (input: {
   readonly route: string
   readonly design: string
-  readonly catalogue: ComponentCatalog
+  readonly catalogue: RankedCatalog
   readonly related: Correspondence
 }) =>
   Effect.gen(function* () {

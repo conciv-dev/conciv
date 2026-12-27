@@ -42,13 +42,16 @@ export type ModuleComponents = {
 const sayUnresolved = (specifier: string): string =>
   `${specifier} names neither a package nor a path, so the components it imports were read with no package and no file of their own`
 
+const unresolvedImport = (each: ImportedComponent): boolean =>
+  each.file === null && each.pkg === null && !pathSpecifier(each.specifier)
+
 const unresolvedImports = (input: {
   readonly file: string
   readonly imported: readonly ImportedComponent[]
 }): readonly Unresolved[] => {
   const held = new Map<string, Unresolved>()
   for (const each of input.imported)
-    if (each.pkg === null && !pathSpecifier(each.specifier))
+    if (unresolvedImport(each))
       held.set(each.specifier, {specifier: each.specifier, file: input.file, reason: sayUnresolved(each.specifier)})
   return [...held.values()]
 }
