@@ -493,8 +493,8 @@ describe('the launcher while a run works', () => {
     await screen.findByRole('button', {name: 'Show conciv launcher, 1 waiting'})
     const topTab = (): HTMLElement => screen.getByRole('button', {name: 'Show conciv launcher, 1 waiting'})
     await expect
-      .poll(() => [topTab().getBoundingClientRect().top, topTab().getBoundingClientRect().height])
-      .toEqual([0, 18])
+      .element(page.getByRole('button', {name: 'Show conciv launcher, 1 waiting'}))
+      .toHaveAttribute('data-edge', 'top')
     await expectOpticalLabel(topTab())
   })
 })

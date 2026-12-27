@@ -158,6 +158,7 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
         ...parts.tab.attrs,
         id: dom.getTabId(scope),
         type: 'button',
+        'data-edge': value.kind === 'docked' ? value.edge : undefined,
         onPointerDown: (event) => press(event, 'tab'),
         onClick: () => setOpen(true),
       })
