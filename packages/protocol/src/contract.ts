@@ -183,7 +183,6 @@ const Ok = z.object({ok: z.literal(true)})
 export const ENGINE_ERROR_STATUS: Readonly<Record<string, number>> = {
   ...COMMON_ERROR_STATUS_MAP,
   ...errorStatuses(engineErrorEntries),
-  MESSAGE_WITHDRAWN: clientErrors.MESSAGE_WITHDRAWN.status,
 }
 
 const HubHarnessInput = z.object({harness: z.enum(INIT_HARNESS_IDS)})
@@ -442,7 +441,7 @@ export const contract = {
       .input(SessionIdInput.extend({model: z.string()}))
       .output(z.object({model: z.string()})),
     compact: oc
-      .errors(engineContractErrors('NOT_FOUND', 'DELETED', 'APPROVAL_DENIED'))
+      .errors(engineContractErrors('NOT_FOUND', 'DELETED', 'APPROVAL_DENIED', 'RUN_WRITE_FAILED', 'RUN_LOOKUP_FAILED'))
       .input(SessionIdInput)
       .output(Ok),
     switchHarness: oc
