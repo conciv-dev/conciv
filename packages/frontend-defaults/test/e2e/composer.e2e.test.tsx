@@ -797,9 +797,7 @@ describe('notes from a plugin', () => {
     await expect.element(input).toHaveFocus()
 
     await user.click(screen.getByRole('button', {name: 'Review'}))
-    expect(
-      await within(await screen.findByRole('list', {name: 'Notes'})).findByText('Make the header sticky'),
-    ).toBeVisible()
+    await expect.element(page.getByRole('list', {name: 'Notes'}).getByText('Make the header sticky')).toBeVisible()
     await user.type(input, 'Polish the page')
     expect(input).toHaveFocus()
     await user.keyboard('{Enter}')

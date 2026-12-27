@@ -202,14 +202,18 @@ export const Basic: Story = {
     const minimize = within(panel).getByRole('button', {name: 'Minimize window'})
     await userEvent.click(minimize)
     const restore = await within(panel).findByRole('button', {name: 'Restore window'})
-    await expect(hitsAtCentre(minimize)).toBe(false)
+    await waitFor(() => expect(hitsAtCentre(minimize), 'the minimize button leaves the centre').toBe(false))
     await userEvent.click(restore)
     await waitFor(() => expect(hitsAtCentre(minimize)).toBe(true))
-    await expect(hitsAtCentre(restore)).toBe(false)
+    await waitFor(() => expect(hitsAtCentre(restore), 'the restore button leaves the centre').toBe(false))
     const shownAt = centreOn(panel)
     await userEvent.click(within(panel).getByRole('button', {name: 'Close Window'}))
     await waitFor(() => expect(page.queryByRole('dialog', {name: 'Floating Panel'})).toBeNull())
-    await expect(panel.contains(document.elementFromPoint(shownAt.x, shownAt.y))).toBe(false)
+    await waitFor(() =>
+      expect(panel.contains(document.elementFromPoint(shownAt.x, shownAt.y)), 'the closed panel leaves its place').toBe(
+        false,
+      ),
+    )
   },
 }
 
