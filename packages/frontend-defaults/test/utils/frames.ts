@@ -32,6 +32,15 @@ function sample(name: string): FrameSample | null {
   }
 }
 
+export async function settledMotion(names: string[]): Promise<void> {
+  await new Promise(requestAnimationFrame)
+  const labelled = [...document.querySelectorAll('[aria-label]')]
+  const parts = names.flatMap((name) => labelled.filter((node) => node.getAttribute('aria-label') === name))
+  await Promise.all(
+    parts.flatMap((part) => part.getAnimations().map((motion) => motion.finished.catch(() => undefined))),
+  )
+}
+
 function capture(names: string[]): Frame {
   return Object.fromEntries(names.map((name) => [name, sample(name)]))
 }
@@ -73,6 +82,13 @@ export function recordReadings(reading: () => number, timing: {ms: number; fromR
   })
 }
 
+function moving(names: string[]): boolean {
+  const labelled = [...document.querySelectorAll('[aria-label]')]
+  return names
+    .flatMap((name) => labelled.filter((node) => node.getAttribute('aria-label') === name))
+    .some((part) => part.getAnimations().some((motion) => motion.playState === 'running'))
+}
+
 type Settling = {settleMs: number; stillFrames: number; mostMs: number}
 
 export async function recordSettling(
@@ -87,7 +103,7 @@ export async function recordSettling(
     const read = (now: number) => {
       frames.push(capture(names))
       const recent = frames.slice(-timing.stillFrames).map((frame) => JSON.stringify(frame))
-      const still = recent.length === timing.stillFrames && new Set(recent).size === 1
+      const still = recent.length === timing.stillFrames && new Set(recent).size === 1 && !moving(names)
       const late = now - begun >= LANDING_MS + timing.mostMs
       if ((still && now - ended.at >= timing.settleMs) || now - ended.at >= timing.mostMs || late) resolve(frames)
       else requestAnimationFrame(read)

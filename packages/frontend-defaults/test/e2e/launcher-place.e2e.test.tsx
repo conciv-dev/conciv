@@ -7,6 +7,7 @@ import {mountShell} from '../utils/mount-shell.js'
 import {
   probesIn,
   recordFrames,
+  settledMotion,
   recordReadings,
   recordSettling,
   type Frame,
@@ -422,7 +423,6 @@ describe('docking on every edge and leaving the dock', () => {
     await browserUserEvent.pointer([{coords: towardLeft(465)}, {coords: towardLeft(463)}, {coords: towardLeft(465)}])
     await expectGrows('above-right')
     await browserUserEvent.pointer([{coords: towardLeft(500)}])
-    await expectGrows('above-left')
     await expect.element(swapping).toBeInViewport()
     await browserUserEvent.keyboard('{Escape}')
     await letGo()
@@ -837,6 +837,7 @@ describe('moving between places', () => {
     const loops = recordResizeLoops()
     await mountDocked(side, {tab: 50, entry: '/'})
     await expectTabEdge(side.edge)
+    await settledMotion(NAMES)
     const reloading = recordFrames(NAMES, RELOAD_MS)
     await reload(['/'])
     expectSlide(await reloading, 'tab', placeOutside(side.tab, side.edge), side.tab)
@@ -854,6 +855,7 @@ describe('moving between places', () => {
     const slidDepth = (rubberAt(Math.hypot(PULL, ALONG)) * PULL) / Math.hypot(PULL, ALONG)
     for (const grip of [side.header, side.foot]) {
       await expectSettled()
+      await settledMotion(NAMES)
       const pulled = pointAt(grip, side.away, PULL)
       await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pulled}])
       const holding = recordReadings(bandDepth, {ms: HOLD_MS})

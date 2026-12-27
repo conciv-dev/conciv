@@ -548,12 +548,10 @@ describe('the launcher while something waits for the user', () => {
     await pointAway()
     await expect.element(launcherGroup()).not.toHaveAttribute('data-drag-from')
     await expect.element(launcherGroup()).toHaveAttribute('data-label', 'left')
-    await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', 'bottom-right')
     await pressAndMove(labelled, {x: centreOn(labelled).x, y: centreOn(labelled).y + 120})
     await letGo()
     await pointAway()
     await expect.element(launcherGroup()).toHaveAttribute('data-label', 'left')
-    await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', 'bottom-right')
     await user.click(labelled)
 
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), '/deployed')

@@ -327,6 +327,10 @@ describe('phone width', () => {
     const user = userEvent.setup()
     await mountShell({engine: shellEngine(), initialEntries: ['/']})
 
+    button('Open conciv chat').focus()
+    await user.keyboard('{Shift>}{ArrowUp}{/Shift}')
+    await expect.element(launcherGroup()).toHaveAttribute('data-corner', 'top-right')
+
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     expect(panel).toBeVisible()
@@ -338,8 +342,6 @@ describe('phone width', () => {
     expect(within(connection).queryByRole('button', {name: 'Panel position'})).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', {name: 'Connection'}))
     await expectConnectionClosed()
-    button('Minimize conciv chat').focus()
-    await user.keyboard('{Shift>}{ArrowUp}{/Shift}')
     await expect.element(launcherGroup()).toHaveAttribute('data-corner', 'top-right')
     await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', 'bottom-right')
     await user.click(panel)
