@@ -136,13 +136,22 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
     }
   }
 
+  const slotRoot: ObjectRoot = {}
+
+  onCleanup(() => slotRoot.dispose?.())
+
   const composer = createMemo(
     on([session.id, bound], ([sessionId, isBound], _, previous?: ComposerSlot) => {
       if (previous && isBound && previous.target.sessionId === sessionId) return previous
 
       previous?.draft.resolve(undefined)
 
-      return createRoot(() => createSlot(sessionId), owner)
+      return createRoot((dispose) => {
+        slotRoot.dispose?.()
+        slotRoot.dispose = dispose
+
+        return createSlot(sessionId)
+      }, owner)
     }),
   )
 
