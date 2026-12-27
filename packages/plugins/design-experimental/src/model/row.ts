@@ -194,6 +194,10 @@ export const StoredRunSchema = z.object({
   head: z.string().min(1).nullable(),
   dirty: z.boolean().nullable(),
   treeUnread: z.string().min(1).nullable(),
+  codeVersion: z.string().min(1).nullable(),
+  codeCommit: z.string().min(1).nullable(),
+  codeDirty: z.boolean().nullable(),
+  codeUnread: z.string().min(1).nullable(),
   ballotsReclaimed: z.number().int().nonnegative().nullable(),
   observationsReclaimed: z.number().int().nonnegative().nullable(),
 })

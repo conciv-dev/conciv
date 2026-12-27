@@ -459,6 +459,10 @@ const runFacts = (
   head: row.head,
   dirty: row.dirty,
   treeUnread: row.treeUnread,
+  codeVersion: row.codeVersion,
+  codeCommit: row.codeCommit,
+  codeDirty: row.codeDirty,
+  codeUnread: row.codeUnread,
   ballotsReclaimed: row.ballotsReclaimed,
   observationsReclaimed: row.observationsReclaimed,
 })

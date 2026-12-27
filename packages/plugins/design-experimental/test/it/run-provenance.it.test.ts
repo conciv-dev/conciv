@@ -10,6 +10,7 @@ import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.j
 import {ChosenStrategies as RunningStrategies} from '../../src/services/chosen.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
 import {Cel, celLayer} from '../../src/store/cel.js'
+import {readSettledBy} from '../../src/store/checkouts.js'
 import {storeDbLayer} from '../../src/store/database.js'
 import {mappingStoreLayer} from '../../src/store/mapping-store.js'
 import {observationOfWidth} from '../../src/store/seen.js'
@@ -119,6 +120,13 @@ describe('the strategies a stored run was settled by', () => {
     )
 
     const [first] = answered.all.results
+    const code = await Effect.runPromise(readSettledBy())
+    expect(first).toMatchObject({
+      codeVersion: code.version,
+      codeCommit: code.commit,
+      codeDirty: code.dirty,
+      codeUnread: code.unread,
+    })
 
     expect(
       first === undefined

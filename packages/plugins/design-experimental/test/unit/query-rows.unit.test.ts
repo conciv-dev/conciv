@@ -151,6 +151,10 @@ describe('paging twice over the row kinds that carry no seq', () => {
     head: null,
     dirty: null,
     treeUnread: null,
+    codeVersion: null,
+    codeCommit: null,
+    codeDirty: null,
+    codeUnread: null,
     ballotsReclaimed: null,
     observationsReclaimed: null,
   }
