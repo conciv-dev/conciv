@@ -13,6 +13,7 @@ import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
 import {createReaderInput} from './create-reader-input.js'
+import {createReaderTravel, type ReaderScroll} from './reader-travel.js'
 import {SCROLL_END_THRESHOLD_PX} from './scroll-end.js'
 import {
   restsAtTheEnd,
@@ -35,38 +36,7 @@ const NEAR_START_VIEWPORTS = 3
 const GLIDE_VIEWPORTS = 2
 const GLIDE_WHOLE_WAY_VIEWPORTS = 12
 
-export type ReaderScroll = {
-  readonly travel: number
-  readonly direction: 'forward' | 'backward' | null
-  readonly scrolling: boolean
-}
-
-function ancestorParents(element: HTMLElement): Node[] {
-  const parents: Node[] = []
-  let node: Node = element
-  for (;;) {
-    const parent = node.parentNode
-    if (!parent) return parents
-    parents.push(parent)
-    node = parent instanceof ShadowRoot ? parent.host : parent
-  }
-}
-
-function sameAncestry(left: Node[], right: Node[]): boolean {
-  return left.length === right.length && left.every((node, index) => node === right[index])
-}
-
-function wraps(nodes: NodeList, element: HTMLElement): boolean {
-  return Array.from(nodes).some((node) => node === element || node.contains(element))
-}
-
-function observeAncestry(observer: MutationObserver, element: HTMLElement, observed: Node[]): Node[] {
-  const parents = ancestorParents(element)
-  if (sameAncestry(parents, observed)) return observed
-  observer.disconnect()
-  for (const parent of parents) observer.observe(parent, {childList: true})
-  return parents
-}
+export type {ReaderScroll}
 
 export type ThreadVirtualizerConfig = {
   scrollElement: Accessor<HTMLElement | undefined>
@@ -102,26 +72,24 @@ export type ThreadVirtualizer = {
 export function createThreadVirtualizer(config: ThreadVirtualizerConfig): ThreadVirtualizer {
   const [scroll, setScroll] = createSignal<ScrollPlace>(restsAtTheEnd)
   const state = (): ScrollPlace => untrack(scroll)
-  let lastReaderTop = 0
-  const [reader, setReader] = createStore<ReaderScroll>({travel: 0, direction: null, scrolling: false})
+  const travel = createReaderTravel()
 
   const distanceFromEnd = (element: HTMLElement): number =>
     element.scrollHeight - element.clientHeight - element.scrollTop
 
-  const writeScroll = (offset: number, behavior: ScrollBehavior | undefined): void => {
-    elementScroll(offset, {adjustments: undefined, behavior}, instance)
-    lastReaderTop = instance.scrollElement?.scrollTop ?? lastReaderTop
+  const takeOver = (element: HTMLElement): void => {
+    instance.scrollOffset = element.scrollTop
+    travel.follows(element.scrollTop)
   }
 
-  const followReader = (element: HTMLElement): void => {
-    const step = element.scrollTop - lastReaderTop
-    lastReaderTop = element.scrollTop
-    if (step === 0 || !state().type.startsWith('holding')) return
-    setReader({travel: reader.travel + step, direction: step > 0 ? 'forward' : 'backward', scrolling: true})
+  const writeScroll = (offset: number, behavior: ScrollBehavior | undefined): void => {
+    elementScroll(offset, {adjustments: undefined, behavior}, instance)
+    const element = instance.scrollElement
+    if (element) travel.follows(element.scrollTop)
   }
 
   const endReaderScroll = (): void => {
-    setReader({scrolling: false})
+    travel.settled()
     if (state().type === 'travelling') dispatch({type: 'command-settled'})
   }
 
@@ -129,8 +97,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     const element = config.scrollElement()
     if (!element?.isConnected || config.count() === 0) return
     if (distanceFromEnd(element) > SCROLL_END_THRESHOLD_PX) element.scrollTop = element.scrollHeight
-    lastReaderTop = element.scrollTop
-    instance.scrollOffset = element.scrollTop
+    takeOver(element)
   }
 
   const jumpNearEnd = (): void => {
@@ -142,7 +109,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     const nearEnd = Math.min(target[0], end) - element.clientHeight * GLIDE_VIEWPORTS
     if (element.scrollTop >= nearEnd) return
     writeScroll(nearEnd, 'auto')
-    instance.scrollOffset = element.scrollTop
+    takeOver(element)
     update()
   }
 
@@ -155,7 +122,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     const element = config.scrollElement()
     if (!element?.isConnected) return
     writeScroll(offset, 'auto')
-    instance.scrollOffset = element.scrollTop
+    takeOver(element)
   }
 
   const apply = (effect: ScrollEffect): void => {
@@ -205,7 +172,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const onScrolled = (): void => {
     const element = config.scrollElement()
     if (!element) return
-    followReader(element)
+    travel.moved(element.scrollTop, state().type.startsWith('holding'))
     instance.scrollOffset = element.scrollTop
     if (state().type === 'detached') {
       if (element.isConnected) dispatch({type: 'viewport-attached', pointerHeld: readerInput.holding()})
@@ -220,8 +187,9 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     reachStart()
   }
 
-  const onAncestryMutated = (records: MutationRecord[], element: HTMLElement): void => {
-    if (records.some((record) => wraps(record.removedNodes, element))) dispatch({type: 'viewport-detached'})
+  const onRootMutated = (records: MutationRecord[], element: HTMLElement): void => {
+    const holds = (nodes: NodeList) => Array.from(nodes).some((node) => node === element || node.contains(element))
+    if (records.some((record) => holds(record.removedNodes))) dispatch({type: 'viewport-detached'})
     if (!element.isConnected || state().type !== 'detached') return
     update()
     dispatch({type: 'viewport-attached', pointerHeld: readerInput.holding()})
@@ -316,7 +284,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
       () => dispatch({type: 'content-grew'}),
     )
     if (element) {
-      lastReaderTop = element.scrollTop
+      travel.follows(element.scrollTop)
       makeEventListener(element, 'scroll', onScrolled, {passive: true})
       makeEventListener(element, 'scrollend', endReaderScroll, {passive: true})
     }
@@ -326,12 +294,8 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   createEffect(() => {
     const element = config.scrollElement()
     if (!element) return
-    let observed: Node[] = []
-    const observer = new MutationObserver((records) => {
-      onAncestryMutated(records, element)
-      if (element.isConnected) observed = observeAncestry(observer, element, observed)
-    })
-    observed = observeAncestry(observer, element, observed)
+    const observer = new MutationObserver((records) => onRootMutated(records, element))
+    observer.observe(element.getRootNode(), {childList: true, subtree: true})
     onCleanup(() => observer.disconnect())
   })
 
@@ -389,7 +353,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     measured,
     atEnd,
     nearStart: () => startKey() !== undefined,
-    readerScroll: () => reader,
+    readerScroll: travel.report,
     landOnEnd: askForTheEnd,
     glideToEnd: askForTheEnd,
     measureRow: (element) =>
