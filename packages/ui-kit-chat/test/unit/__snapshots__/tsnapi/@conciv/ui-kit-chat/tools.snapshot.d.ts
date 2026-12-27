@@ -113,6 +113,8 @@ export { TraceRing }
 export { TraceRunRow }
 export { TraceToolRow }
 export { Transcript }
+export { TranscriptActions }
+export { TranscriptCopyButton }
 export { TranscriptCount }
 export { TranscriptHeader }
 export { TranscriptList }
