@@ -137,7 +137,9 @@ describe("the user works the agent's comments on the canvas", () => {
 
     await user.click(await within(inbox).findByRole('button', {name: /The hero image is blurry/}))
     await user.click(
-      within(await screen.findByRole('dialog', {name: 'Comment thread'})).getByRole('button', {name: 'Close thread'}),
+      await within(await screen.findByRole('dialog', {name: 'Comment thread'})).findByRole('button', {
+        name: 'Close thread',
+      }),
     )
     expect(await screen.findByRole('button', {name: 'AI comment, open, unread'})).toBeVisible()
     expect(screen.getByRole('button', {name: 'AI comment, open'})).toBeVisible()
@@ -191,7 +193,9 @@ describe("the user works the agent's comments on the canvas", () => {
 
     await user.click(within(inbox).getByRole('button', {name: /The hero image is blurry/}))
     await user.click(
-      within(await screen.findByRole('dialog', {name: 'Comment thread'})).getByRole('button', {name: 'Resolve thread'}),
+      await within(await screen.findByRole('dialog', {name: 'Comment thread'})).findByRole('button', {
+        name: 'Resolve thread',
+      }),
     )
     await expect.element(inboxRows.getByRole('button', {name: /The hero image is blurry/})).not.toBeInTheDocument()
     expect(await screen.findByRole('button', {name: 'AI comment, resolved'})).toBeVisible()
@@ -201,7 +205,9 @@ describe("the user works the agent's comments on the canvas", () => {
 
     await user.click(within(inbox).getByRole('button', {name: /The price wraps on small screens/}))
     await user.click(
-      within(await screen.findByRole('dialog', {name: 'Comment thread'})).getByRole('button', {name: 'Delete thread'}),
+      await within(await screen.findByRole('dialog', {name: 'Comment thread'})).findByRole('button', {
+        name: 'Delete thread',
+      }),
     )
     const confirm = await screen.findByRole('dialog', {name: 'Delete this thread?'})
     await user.click(within(confirm).getByRole('button', {name: 'Delete'}))
@@ -292,7 +298,7 @@ describe('the user drags pins on the canvas', () => {
       {keys: '[/MouseLeft]'},
     ])
     await user.click(
-      within(await screen.findByRole('dialog', {name: 'Pin drift'})).getByRole('button', {
+      await within(await screen.findByRole('dialog', {name: 'Pin drift'})).findByRole('button', {
         name: 'Disconnect from source',
       }),
     )

@@ -105,7 +105,7 @@ describe('an agent reaches the page it names', () => {
 
     await userEvent.click(screen.getByRole('button', {name: 'Model: Sonnet 5.5'}))
     await userEvent.click(
-      within(await screen.findByRole('dialog', {name: 'Model'})).getByRole('option', {name: 'Opus 5.5'}),
+      await within(await screen.findByRole('dialog', {name: 'Model'})).findByRole('option', {name: 'Opus 5.5'}),
     )
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
 
@@ -205,7 +205,7 @@ describe('the chat agent hears what changed and what it ran', () => {
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
     await userEvent.click(screen.getByRole('button', {name: 'Model: Sonnet 5.5'}))
     await userEvent.click(
-      within(await screen.findByRole('dialog', {name: 'Model'})).getByRole('option', {name: 'Opus 5.5'}),
+      await within(await screen.findByRole('dialog', {name: 'Model'})).findByRole('option', {name: 'Opus 5.5'}),
     )
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
 
@@ -281,7 +281,7 @@ describe('the chat agent hears what changed and what it ran', () => {
     expect(await sessionOptions()).toEqual({ref: before?.ref, component: 'button', label: 'Session options'})
     await userEvent.click(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'}))
     await userEvent.click(
-      within(await screen.findByRole('dialog', {name: 'Session options'})).getByRole('button', {
+      await within(await screen.findByRole('dialog', {name: 'Session options'})).findByRole('button', {
         name: 'Refresh the conversation',
       }),
     )
@@ -383,7 +383,9 @@ describe('the agent writes in the composer', () => {
       .tool('agent_act')
       .call({tabId, steps: [{ref: 'Message the conciv agent', action: 'submit'}]})
     await userEvent.click(
-      within(await screen.findByRole('group', {name: 'Permission request'})).getByRole('button', {name: 'Allow once'}),
+      await within(await screen.findByRole('group', {name: 'Permission request'})).findByRole('button', {
+        name: 'Allow once',
+      }),
     )
     expect(await emptySubmit).toEqual(
       expect.objectContaining({
@@ -454,7 +456,9 @@ describe('the agent writes in the composer', () => {
     await userEvent.click(within(typeFirstAsk).getByRole('button', {name: 'Allow once'}))
     await expect.element(typeFirstAsk).not.toBeInTheDocument()
     await userEvent.click(
-      within(await screen.findByRole('group', {name: 'Permission request'})).getByRole('button', {name: 'Allow once'}),
+      await within(await screen.findByRole('group', {name: 'Permission request'})).findByRole('button', {
+        name: 'Allow once',
+      }),
     )
     expect(await firstSend).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByText('Auditing')).toBeVisible()
@@ -472,7 +476,9 @@ describe('the agent writes in the composer', () => {
     await userEvent.click(within(countAsk).getByRole('button', {name: 'Allow once'}))
     await expect.element(countAsk).not.toBeInTheDocument()
     await userEvent.click(
-      within(await screen.findByRole('group', {name: 'Permission request'})).getByRole('button', {name: 'Allow once'}),
+      await within(await screen.findByRole('group', {name: 'Permission request'})).findByRole('button', {
+        name: 'Allow once',
+      }),
     )
     expect(JSON.stringify(await failedSend)).toContain('failed: The message could not be sent')
   })
