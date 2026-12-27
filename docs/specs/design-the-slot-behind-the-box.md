@@ -50,25 +50,43 @@ Exact iff `box.x`, `box.y`, `box.w` and `box.h` times the scale are all integers
 two imperfect rows is 1px strokes, not registration: 248 of 287 residual pixels on the card sit
 within 2px of a stroked edge.
 
-## The invariant this breaks, and how
+## The invariant this retires, and why
 
-The overlay's stated rule is that **a pointer does nothing**: every box is `pointer-events-none`, and
-that is verified — 0 of 198 sampled points land on the overlay, a click reaches the page's own
-handler, a drag still selects page text. Click-to-open cannot be added by deleting that rule; the
-page under the overlay is the thing being inspected and it has to stay usable.
+The overlay's stated rule was that **a pointer does nothing**: every box was `pointer-events-none`,
+and that was verified — 0 of 198 sampled points landed on the overlay, a click reached the page's own
+handler, a drag still selected page text.
 
-So the overlay gains **one explicit state**, and only in that state does a box take a pointer:
+That rule was written for an overlay with nothing to click, and it does not survive one whose whole
+point is clicking. It is retired rather than worked around: there is no second state, no modifier
+key, and no mode the overlay enters on its own. The **`Design boxes` switch that already existed is
+the only control** — on means the boxes are drawn and take the pointer, off means nothing is drawn
+and the page is the page again. A reader who wants the page back turns the boxes off.
 
-- **Watching** (today's behaviour, and the default): boxes are drawn, nothing is clickable, the page
-  behaves as if the overlay were not there.
-- **Inspecting**: boxes take hover and click. The page beneath does not receive them.
+The acceptance test moves with it: with the toggle off, no box is drawn and a click reaches the page;
+with it on, a click on a box answers with that box's node.
 
-Switching between them is a deliberate act with a visible affordance, never a modifier key a reader
-has to know about and never a mode the overlay enters on its own. A reader must be able to tell which
-state they are in without clicking anything to find out.
+## Where the answer appears
 
-The existing verification stands as the acceptance test for Watching, unchanged: in Watching, a
-sampled point never lands on the overlay and a click reaches the page.
+**At the box, in a popover anchored to it** — not in the side panel, which is up to 400px away from
+the thing the reader just pointed at.
+
+The popover is contributed from a `page.overlay` slot so it renders inside the widget's Ark
+environment and carries the app's stylesheet; a popover rendered inside `ctx.overlay()` would portal
+to the page's own body and lose both. The picture fills the popover's width with its height left to
+its aspect, so a 52x28 node is enlarged to something a reader can actually judge rather than shown at
+its own few pixels.
+
+`ctx.ui.Image` is not used for it: that is `ResultImage` over `ZoomableImage`, whose image is
+`w-auto h-auto max-h-40`, so it never enlarges — exactly the failure this exists to avoid — and it
+wraps the picture in a button that opens a modal dialog. `ctx.ui.Image` forwards only `src` and
+`alt`, so neither can be overridden from a plugin.
+
+**The anchor is the box's own element, and that element has to survive.** `overlayBoxes` returns
+fresh objects on every measurement, so a `<For>` keyed on item identity rebuilt all 66 box elements
+on each scroll or resize; the element captured at click time was then detached, its rect read all
+zeros, and the popover parked in the viewport corner while its box stayed mid-page. The list is keyed
+on the box id instead, so `For` reuses every row and only the style and label update. A popover whose
+box has left the drawn set does not render, so no anchor outlives the box it names.
 
 ## What a click answers
 
