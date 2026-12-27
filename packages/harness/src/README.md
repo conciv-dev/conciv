@@ -2,7 +2,7 @@
 
 ## Overview
 
-`index.ts` is the package entry (`exports["."]`). `harnessRegistry(provider, logger)` builds the five built-in adapters (claude, codex, gemini-cli, opencode, pi) from one Effect `ConfigProvider` and lists them in that order, and hands `logger` (the plain `log` signatures of `@internal/log`) to the adapters that log (codex); the entry also resolves a harness's models and re-exports the shared helpers. Each adapter except `geminiCli` is a factory of the provider that reads its home dir as Effect Config once, when it runs. Each adapter lives in its own subdirectory (its README holds its rules) and, except gemini-cli, has its own export subpath. `init/` holds the init contributions, `adapters/` the TanStack text adapters, `local-sandbox.ts` the local-process sandbox.
+`index.ts` is the package entry (`exports["."]`). `harnessRegistry(provider, logger)` builds the five built-in adapters (claude, codex, gemini-cli, opencode, pi) from one Effect `ConfigProvider` and lists them in that order, and hands `logger` (the plain `log` signatures of `@internal/log`) to the adapters that log (codex); the entry also resolves a harness's models and re-exports the shared helpers. Each adapter except `geminiCli` is a factory of the provider that reads its home dir as Effect Config once, when it runs. Each adapter lives in its own subdirectory (its README holds its rules) and, except gemini-cli, has its own export subpath. `init/` holds the init contributions, `adapters/` the TanStack text adapters, `local-sandbox.ts` the local-process sandbox (and `NATIVE_FILE_WATCH`, whether that provider offers the `fs.watch` seam a workspace file watcher needs rather than a `find` poll: it exposes it everywhere but Linux).
 
 ## Invariants
 

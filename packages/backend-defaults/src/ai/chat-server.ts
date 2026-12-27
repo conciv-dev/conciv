@@ -63,7 +63,7 @@ import {catalogError, causeFrom, engineErrors, aiErrors} from '@conciv/errors'
 import type {CodeDriver} from './quickjs-thread.js'
 import {createDelivery, endsTheRun, type ChatDelivery, type Turn} from './delivery.js'
 import {guardedAdapter} from './run-guard.js'
-import {GROUP_EXIT_TIMEOUT_MS, localSandbox} from '@conciv/harness/local-sandbox'
+import {GROUP_EXIT_TIMEOUT_MS, localSandbox, NATIVE_FILE_WATCH} from '@conciv/harness/local-sandbox'
 import {answeredAdapter, answeredMetadata, hookedRequest, type RequestHook} from './model-request.js'
 import {Deferred, Effect, Exit, Result, Scope, RcMap, Semaphore, Stream} from 'effect'
 import type {EngineRuntime} from '../engine/lib/logging.js'
@@ -117,6 +117,27 @@ function withoutSandboxStatus() {
       chunk.activityType === sandboxStatusActivity.activityType
         ? null
         : undefined,
+  })
+}
+
+function agentFileEvents(runtime: EngineRuntime) {
+  return defineChatMiddleware({
+    name: 'conciv-agent-file-events',
+    onChunk: (_ctx, chunk) =>
+      chunk.type === EventType.CUSTOM && chunk.name.startsWith('sandbox.file') ? null : undefined,
+    sandbox: {
+      onFile: (ctx, event) =>
+        runtime.runOwnUnit(
+          'ai.file',
+          Log.info('[ai] a workspace file changed during the run', {
+            runId: ctx.runId,
+            threadId: ctx.threadId,
+            change: event.type,
+            path: event.path,
+            touchedAt: event.timestamp,
+          }),
+        ),
+    },
   })
 }
 
@@ -616,7 +637,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     id: 'conciv',
     provider: localSandbox(config.sandbox),
     policy: defineSandboxPolicy({default: 'ask'}),
-    fileEvents: false,
+    fileEvents: NATIVE_FILE_WATCH,
     lifecycle: {reuse: 'thread', destroyOnComplete: false},
   })
   const driver = config.driver
@@ -1016,6 +1037,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
             }),
         }),
         withSandbox(sandbox, {locks}),
+        agentFileEvents(config.runtime),
         toolHistory(),
         concivTurn(turn, plan, view, entry, offered.preface),
         ...tracing,
