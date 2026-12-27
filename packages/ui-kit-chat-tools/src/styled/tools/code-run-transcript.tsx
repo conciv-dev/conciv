@@ -13,6 +13,8 @@ import {
   formatDuration,
   StatusVisual,
   Transcript,
+  TranscriptActions,
+  TranscriptCopyButton,
   TranscriptCount,
   TranscriptHeader,
   TranscriptList,
@@ -198,6 +200,9 @@ export function CodeRunTranscript(props: {
             <TranscriptCount tone="error">{`${failed()} failed`}</TranscriptCount>
           </Show>
         </TranscriptTitle>
+        <TranscriptActions>
+          <TranscriptCopyButton text={spoken()} />
+        </TranscriptActions>
       </TranscriptHeader>
       <TranscriptViewport>
         <TranscriptList>

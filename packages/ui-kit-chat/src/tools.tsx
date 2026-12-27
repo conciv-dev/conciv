@@ -87,6 +87,8 @@ export {
 } from './tools/styled/code-block.js'
 export {
   Transcript,
+  TranscriptActions,
+  TranscriptCopyButton,
   TranscriptCount,
   TranscriptHeader,
   TranscriptList,

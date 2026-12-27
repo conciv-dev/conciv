@@ -1,6 +1,6 @@
 import {createContext, onMount, Show, splitProps, useContext, type JSX} from 'solid-js'
 import {chatKitErrors} from '@conciv/errors'
-import {cn, Collapsible, prefersReducedMotion} from '@conciv/ui-kit-system'
+import {ClipboardCopyButton, cn, Collapsible, prefersReducedMotion} from '@conciv/ui-kit-system'
 import {FOCUS_INSET} from '../../styled/classes.js'
 import {FoldIndicator} from '../../styled/trace/trace-row.js'
 import {followNewestLine} from '../../behaviors/follow-newest-line.js'
@@ -26,6 +26,7 @@ const HEADER = `${HEADER_ROW} in-data-closed:border-transparent`
 const TITLE_TRIGGER = `${BLOCK_TITLE_TRIGGER} trans-color-bg hover:color-base`
 const LABEL = `${HEADER_TEXT_BOX} truncate font-medium color-muted`
 const COUNT = 'shrink-0 font-mono tabular-nums'
+const ACTIONS = 'flex flex-none items-center gap-0.5'
 const VIEWPORT = `w-full max-h-17lh overflow-y-auto ${FOCUS_INSET}`
 const LIST = 'flex flex-col list-none min-w-0 py-2'
 const ROW = 'flex items-start gap-2 min-w-0 px-2 anim-combo'
@@ -112,6 +113,14 @@ export function TranscriptTitle(props: {children: JSX.Element}): JSX.Element {
       </Collapsible.Trigger>
     </Show>
   )
+}
+
+export function TranscriptActions(props: {children: JSX.Element}): JSX.Element {
+  return <div class={ACTIONS}>{props.children}</div>
+}
+
+export function TranscriptCopyButton(props: {text: string}): JSX.Element {
+  return <ClipboardCopyButton text={props.text} size="icon-xs" class="shrink-0" />
 }
 
 export function TranscriptCount(props: {tone?: TranscriptTone; children: JSX.Element}): JSX.Element {

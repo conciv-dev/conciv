@@ -1,6 +1,6 @@
 import {sandboxApprovalActivity, type StreamChunk} from '@tanstack/ai'
 import {z} from 'zod'
-import type {ChatMessage, ChatPart, ToolCallPart} from './chat-message-types.js'
+import {isMetadataRecord, type ChatMessage, type ChatPart, type ToolCallPart} from './chat-message-types.js'
 
 export type ApprovalAsk = {
   approvalId: string
@@ -119,16 +119,20 @@ export function pendingAsks(messages: readonly ChatMessage[]): ApprovalAsk[] {
     }))
 }
 
-const MetadataSchema = z.record(z.string(), z.unknown())
-const AnsweredMetadataSchema = z.object({permission: z.object({reply: z.enum(['once', 'always'])})})
+function answeredReply(metadata: unknown): 'once' | 'always' | undefined {
+  if (!isMetadataRecord(metadata) || !('permission' in metadata)) return undefined
+  const permission = metadata.permission
+  if (!isMetadataRecord(permission) || !('reply' in permission)) return undefined
+  return permission.reply === 'always' || permission.reply === 'once' ? permission.reply : undefined
+}
 
 export function allowedReply(part: ToolCallPart): 'once' | 'always' | undefined {
   if (part.approval?.approved !== true) return undefined
-  return AnsweredMetadataSchema.safeParse(part.metadata).data?.permission.reply ?? 'once'
+  return answeredReply(part.metadata) ?? 'once'
 }
 
 function answeredPart(part: ToolCallPart, row: PermissionRowContent): ToolCallPart {
-  const metadata = MetadataSchema.safeParse(part.metadata).data ?? {}
+  const metadata = isMetadataRecord(part.metadata) ? part.metadata : {}
   return {
     ...part,
     approval: {id: row.approvalId, needsApproval: true, approved: row.status === 'granted'},

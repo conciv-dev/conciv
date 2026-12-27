@@ -79,8 +79,8 @@ function hasResult(output: ExecuteResult | null): boolean {
 
 const FLAT = 'border-none rounded-none'
 const SHELL = '@container min-w-0 w-full'
-const BODY = 'grid min-w-0 w-full border border-base rounded-sm overflow-hidden @2xl:grid-cols-2'
-const PANE = 'min-w-0 min-h-0'
+const BODY = 'grid items-start min-w-0 w-full border border-base rounded-sm overflow-hidden @2xl:grid-cols-2'
+const PANE = 'min-w-0 min-h-0 self-start'
 const PANE_BESIDE = `${PANE} border-t border-base @2xl:border-t-0 @2xl:border-s`
 const PANE_UNDER = `${PANE} border-t border-base @2xl:col-span-2`
 const ANSWER_PANE = 'flex flex-col gap-1.5 min-w-0 pad-optical-1.5'
@@ -217,13 +217,15 @@ function RunAnswer(props: RunAnswerProps): JSX.Element {
 function RunSections(props: RunView): JSX.Element {
   const feed = () => readShownTranscript(props.transcript)
   const logs = () => readLogs(props.output)
+  const live = () => feed()?.status === 'running'
+  const scriptFolded = () => (feed() === null ? leadsWithOutput(props) : !live())
   return (
     <div class={SHELL}>
       <div class={BODY}>
         <Show when={props.code}>
           {(code) => (
             <div class={PANE}>
-              <RunScript code={code()} folded={leadsWithOutput(props)} />
+              <RunScript code={code()} folded={scriptFolded()} />
             </div>
           )}
         </Show>

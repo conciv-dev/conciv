@@ -639,8 +639,12 @@ export const LayoutByCardWidth: Story = {
   ),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
+    for (const card of c.getAllByRole('button', {name: /exec/})) {
+      if (card.getAttribute('aria-expanded') === 'false') await userEvent.click(card)
+    }
     await expect(c.getAllByRole('group', {name: 'Transcript'}).length).toBe(4)
     await expect(c.getAllByRole('group', {name: 'run.ts'}).length).toBe(4)
     await expect(c.getAllByText('result').length).toBe(2)
+    await expect(c.getAllByText('committed ["el_9f2"]').length).toBeGreaterThan(0)
   },
 }
