@@ -444,9 +444,16 @@ export function watchFibers<T>(
 ): () => void {
   let roots = startingRoots()
   let found: Found<T> | null = null
+  const deliver = (value: T | null) => {
+    try {
+      onValue(value)
+    } catch (error) {
+      log.error({message: 'a react tree watcher threw on the value it was given', action: 'page', error})
+    }
+  }
   const rewalk = () => {
     found = firstMatch(roots, match)
-    onValue(found?.value ?? null)
+    deliver(found?.value ?? null)
   }
   const subscribed = subscribeCommits(log, (root) => {
     const next = nextRenderedRoots(roots, root)
@@ -455,9 +462,14 @@ export function watchFibers<T>(
     if (moved || (found !== null && !stillMatches(next, found, match))) return rewalk()
     if (found !== null || !next.has(root)) return
     found = renderedMatch(root, match)
-    if (found) onValue(found.value)
+    if (found) deliver(found.value)
   })
-  rewalk()
+  try {
+    rewalk()
+  } catch (error) {
+    subscribed.unsubscribe()
+    throw error
+  }
   return subscribed.unsubscribe
 }
 
