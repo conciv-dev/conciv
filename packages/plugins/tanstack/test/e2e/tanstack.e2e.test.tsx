@@ -256,6 +256,24 @@ describe("the app's own floating TanStack devtools", () => {
     await expect.element(QUERY_BUTTON).toBeVisible()
   })
 
+  test('a Router devtools button that was already on the page before conciv mounted flies once when the widget opens', async () => {
+    const engine = devtoolsEngine()
+    const {
+      router: {TanStackRouterDevtools},
+    } = await importDevtools()
+    const shop = await startPlantShop()
+    shop.render((router) => createElement(TanStackRouterDevtools, {router, key: 'router'}))
+    await expect.element(ROUTER_BUTTON).not.toBeInTheDocument()
+
+    await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/panel?open=true']})
+    expect(await screen.findByRole('tab', {name: 'Router'})).toBeVisible()
+
+    const toast = await screen.findByRole('status', {name: 'TanStack Router devtools moved into conciv'})
+    await expect.element(toast).toBeVisible()
+    await expect.element(ROUTER_BUTTON).not.toBeInTheDocument()
+    expect(screen.getAllByText(/moved into conciv/)).toHaveLength(1)
+  })
+
   test('two Query devtools on the page and one leaves while the widget is minimized: opening the widget still hides the one left, with its toast', async () => {
     const user = userEvent.setup()
     await renderTestApp({

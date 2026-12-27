@@ -7,7 +7,6 @@ import * as FlightMachine from './devtools-flight-machine.js'
 import {TABS, type Tab} from './devtools-flight-animation.js'
 import type {DevtoolsFlight} from './devtools-flight.js'
 import {findWrapper, type Announced} from './devtools-wrappers.js'
-import {follow} from './solid-runtime.js'
 
 type Devtool = FlightMachine.Devtool
 
@@ -94,17 +93,13 @@ export function addDevtoolsSettings(
     title: 'TanStack',
     icon: logo,
     entries: [{id: 'devtools-buttons', title: 'TanStack devtools buttons', keywords: SETTINGS_KEYWORDS}],
-    render: () => {
-      const announced = follow(flight.announced)
-      const buttons = follow(flight.state)
-      return (
-        <DevtoolsSettings
-          ui={ctx.ui}
-          state={buttons}
-          rows={() => readRows(announced(), listed, buttons())}
-          send={flight.send}
-        />
-      )
-    },
+    render: () => (
+      <DevtoolsSettings
+        ui={ctx.ui}
+        state={flight.state}
+        rows={() => readRows(flight.announced(), listed, flight.state())}
+        send={flight.send}
+      />
+    ),
   })
 }
