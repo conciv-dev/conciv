@@ -7,7 +7,7 @@ import type {Unread} from '../model/tree.js'
 
 const TOKEN_FACTS = ['tokens'] as const
 
-const TOKEN_DOOR = 'the page'
+const TOKEN_DESIGN_SOURCE = 'the page'
 
 const TOKEN_CALL = 'design-experimental.measure'
 
@@ -58,7 +58,7 @@ const UNRESOLVED =
   'this element names this property and no declaration the cascade carries to it leaves it with a value, so the page does not have it here and every declaration that reads it renders unresolved'
 
 const unreadTokens = (reason: string): readonly Unread[] => [
-  {facts: [...TOKEN_FACTS], door: TOKEN_DOOR, call: TOKEN_CALL, how: 'unreadable', reason},
+  {facts: [...TOKEN_FACTS], designSource: TOKEN_DESIGN_SOURCE, call: TOKEN_CALL, how: 'unreadable', reason},
 ]
 
 const tokensIn = (value: string): readonly string[] => [

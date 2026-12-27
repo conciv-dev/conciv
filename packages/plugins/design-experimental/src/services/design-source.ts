@@ -2,7 +2,7 @@ import {Context, Effect, Result} from 'effect'
 import type {DesignError} from '../errors/errors.js'
 import type {FomNode} from '../model/nodes.js'
 import type {Shot} from '../model/shot.js'
-import {DESIGN_SOURCE_DOOR, NOTHING_UNREACHED, type Deadline, type Tree, type Unreached} from '../model/tree.js'
+import {THE_DESIGN_SOURCE, NOTHING_UNREACHED, type Deadline, type Tree, type Unreached} from '../model/tree.js'
 import type {DesignRef, Pasted} from '../tools/schemas.js'
 
 export type Exported = {readonly shot: Shot} | {readonly unreached: Unreached}
@@ -26,6 +26,6 @@ export type ReadDesign = {readonly tree: Tree<FomNode> | null; readonly unreache
 export const readDesignTree = (read: Effect.Effect<Tree<FomNode>, DesignError>): Effect.Effect<ReadDesign> =>
   Effect.map(Effect.result(read), (asked) =>
     Result.isFailure(asked)
-      ? {tree: null, unreached: [{door: DESIGN_SOURCE_DOOR, reason: asked.failure.message}]}
+      ? {tree: null, unreached: [{designSource: THE_DESIGN_SOURCE, reason: asked.failure.message}]}
       : {tree: asked.success, unreached: asked.success.unreached ?? NOTHING_UNREACHED},
   )

@@ -95,7 +95,7 @@ describe('a design read through the Figma plugin API', () => {
         individualStrokeWeights: document?.individualStrokeWeights,
         componentProperties: document?.componentProperties,
       },
-      'the facts the FOM reader already reads off a node are all carried, because a door that drops them answers a design that states less than the node does',
+      'the facts the FOM reader already reads off a node are all carried, because a design source that drops them answers a design that states less than the node does',
     ).toEqual({
       opacity: 0.4,
       clipsContent: false,

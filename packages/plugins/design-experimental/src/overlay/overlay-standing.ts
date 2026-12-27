@@ -25,7 +25,7 @@ const NOTHING_STORED =
   'the store holds no pairing of this route and this design, so there is nothing to draw and nothing to stand on'
 
 const DESIGN_UNREAD =
-  'the design door answered no design, so whether the design moved under this pairing could not be read; the boxes are drawn as history'
+  'the design source answered no design, so whether the design moved under this pairing could not be read; the boxes are drawn as history'
 
 const PAGE_UNREAD =
   'the page answered no reading this call could read a dom from, so whether the page moved under this pairing could not be read'

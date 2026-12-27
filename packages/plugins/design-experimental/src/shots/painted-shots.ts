@@ -698,7 +698,7 @@ const sayTooLarge = (scale: number): string =>
 const sayBadScale = (scale: number): string => `the scale ${String(scale)} is not a positive number of pixels per point`
 
 const saidUndrawn = (input: {
-  readonly door: string
+  readonly designSource: string
   readonly ref: DesignRef
   readonly scale: number
   readonly undrawn: Undrawn
@@ -707,7 +707,7 @@ const saidUndrawn = (input: {
   return Log.warn(
     'design painted a design node without the shape kinds its painter cannot outline, so every node of those kinds is missing from this picture and its pixels there are no evidence about what the page draws',
     {
-      door: input.door,
+      designSource: input.designSource,
       ref: refName(input.ref),
       scale: input.scale,
       kinds: [...input.undrawn].map(([kind, names]) => ({
@@ -720,7 +720,7 @@ const saidUndrawn = (input: {
 }
 
 const saidSubstituted = (input: {
-  readonly door: string
+  readonly designSource: string
   readonly ref: DesignRef
   readonly scale: number
   readonly face: string
@@ -730,7 +730,7 @@ const saidSubstituted = (input: {
   return Log.warn(
     'design painted the words of a design node in the one face its painter has rather than in the face the design states, so the glyph shapes in this picture are the painter\u2019s own and are no evidence about the glyphs the page draws',
     {
-      door: input.door,
+      designSource: input.designSource,
       ref: refName(input.ref),
       scale: input.scale,
       drewIn: input.face,
@@ -741,7 +741,7 @@ const saidSubstituted = (input: {
 }
 
 const saidAsPainted = (input: {
-  readonly door: string
+  readonly designSource: string
   readonly ref: DesignRef
   readonly scale: number
   readonly face: string
@@ -752,27 +752,30 @@ const saidAsPainted = (input: {
   Effect.as(Effect.andThen(saidSubstituted(input), saidUndrawn(input)), {shot: input.shot} satisfies Exported)
 
 const saidUnpainted = (input: {
-  readonly door: string
+  readonly designSource: string
   readonly ref: DesignRef
   readonly scale: number
   readonly reason: string
 }): Effect.Effect<void> =>
   Log.warn(
     'design painted a design node without the words its text nodes state, because the painter could not load the one face it draws glyphs with, so every text node of this picture is blank where the page draws its words',
-    {door: input.door, ref: refName(input.ref), scale: input.scale, reason: input.reason},
+    {designSource: input.designSource, ref: refName(input.ref), scale: input.scale, reason: input.reason},
   )
 
 export const paintedShoot = (input: {
-  readonly door: string
+  readonly designSource: string
   readonly document: Effect.Effect<FigmaNodesDocument, DesignError>
 }): Shoot => {
-  const {door, document} = input
+  const {designSource, document} = input
   return (asked) => {
-    const unreached = (reason: string) => unreachedShot({door, ref: asked.ref, scale: asked.scale, reason})
+    const unreached = (reason: string) => unreachedShot({designSource, ref: asked.ref, scale: asked.scale, reason})
     if (!Number.isFinite(asked.scale) || asked.scale <= NOTHING) return unreached(sayBadScale(asked.scale))
     const drawing = Effect.flatMap(Effect.result(loadFace), (loaded) =>
       Result.isFailure(loaded)
-        ? Effect.as(saidUnpainted({door, ref: asked.ref, scale: asked.scale, reason: loaded.failure.message}), null)
+        ? Effect.as(
+            saidUnpainted({designSource, ref: asked.ref, scale: asked.scale, reason: loaded.failure.message}),
+            null,
+          )
         : Effect.succeed(loaded.success),
     )
     return drawing.pipe(
@@ -794,7 +797,7 @@ export const paintedShoot = (input: {
             const undrawn: Undrawn = new Map()
             const pixels = paintedPixels({node, origin, scale: asked.scale, size, face, substituted, undrawn})
             return saidAsPainted({
-              door,
+              designSource,
               ref: asked.ref,
               scale: asked.scale,
               face: face?.name ?? THE_ONE_FACE_THIS_PAINTER_HAS,

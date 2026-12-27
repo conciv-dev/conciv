@@ -18,7 +18,7 @@ const NOT_A_PNG = 'the page sent something that is not a PNG'
 
 type TabId = BrowserTab['id']
 
-type PageDoor = {
+type PageHost = {
   readonly byId: (tabId: TabId) => Effect.Effect<BrowserTab, EvlogError>
   readonly operate: (input: {
     readonly sessionId: CallerSession
@@ -29,11 +29,11 @@ type PageDoor = {
   }) => Effect.Effect<unknown, {readonly message: string}>
 }
 
-const pageShots = (door: PageDoor): PageShots => ({
+const pageShots = (designSource: PageHost): PageShots => ({
   read: (input) =>
     Effect.gen(function* () {
-      const tab = yield* findTab({browserTabs: {byId: door.byId}}, input.page)
-      const answered = yield* door
+      const tab = yield* findTab({browserTabs: {byId: designSource.byId}}, input.page)
+      const answered = yield* designSource
         .operate({
           sessionId: input.session,
           tabId: tab.id,

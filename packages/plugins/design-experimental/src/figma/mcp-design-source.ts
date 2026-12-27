@@ -24,7 +24,7 @@ import {readMcpStyles, type McpStyles} from './mcp-context.js'
 import {variableKey} from './mcp-facts.js'
 import {pickShape, readMcpDesign} from './mcp-fom.js'
 import {readMcpShapes} from './mcp-metadata.js'
-import {FIGMA_DESKTOP_DOOR, readCallBound, type FigmaMcp, type McpTool} from './mcp-server.js'
+import {FIGMA_DESKTOP_DESIGN_SOURCE, readCallBound, type FigmaMcp, type McpTool} from './mcp-server.js'
 
 const CONTEXT_FILE = 'the design context the Figma desktop server sent'
 
@@ -49,19 +49,19 @@ const CODE_TOOL_FACTS: readonly UnreadFact[] = ['text', 'fills', 'autoLayout']
 
 const STRUCTURE_ALONE = 'so the design was read from get_metadata and get_variable_defs alone'
 
-const BOUNDED = `get_design_context was still reading the open document when the bound this door puts on it ran out, ${STRUCTURE_ALONE}; the design is thin because the call was cut short, not because the node states nothing`
+const BOUNDED = `get_design_context was still reading the open document when the bound this design source puts on it ran out, ${STRUCTURE_ALONE}; the design is thin because the call was cut short, not because the node states nothing`
 
 const REFUSED = `get_design_context refused the node, ${STRUCTURE_ALONE}`
 
 const UNREADABLE = `get_design_context answered with no content at all, ${STRUCTURE_ALONE}`
 
 const sayUnshaped = (shape: string): string =>
-  `get_design_context answered a <${shape}> tree, which this door reads as structure and not as the code it asks that call for, ${STRUCTURE_ALONE}`
+  `get_design_context answered a <${shape}> tree, which this design source reads as structure and not as the code it asks that call for, ${STRUCTURE_ALONE}`
 
 const sayUnparsed = (detail: string): string =>
   `get_design_context answered code the parser refused, ${STRUCTURE_ALONE}; the first thing it refused is: ${detail}`
 
-const UNASKED = `get_design_context states one node as code and this design names the document root, which is what a Figma link that names no node resolves to, so this door did not ask it, ${STRUCTURE_ALONE}`
+const UNASKED = `get_design_context states one node as code and this design names the document root, which is what a Figma link that names no node resolves to, so this design source did not ask it, ${STRUCTURE_ALONE}`
 
 const DOCUMENT_ROOT = '0:0'
 
@@ -118,25 +118,29 @@ type Coded = {readonly styles: Readonly<Record<string, McpStyles>> | null; reado
 
 const BOUNDED_CODE = designErrors.FIGMA_BOUNDED.code
 
-const unreadBy = (door: string, call: McpTool) => ({facts: [...CODE_TOOL_FACTS], door, call})
+const unreadBy = (designSource: string, call: McpTool) => ({facts: [...CODE_TOOL_FACTS], designSource, call})
 
 const boundedOut = (): Unread => ({
-  ...unreadBy(FIGMA_DESKTOP_DOOR, CONTEXT_CALL),
+  ...unreadBy(FIGMA_DESKTOP_DESIGN_SOURCE, CONTEXT_CALL),
   how: 'bounded',
   deadline: readCallBound(CONTEXT_CALL),
   reason: BOUNDED,
 })
 
 const refusedIt = (detail: string): Unread => ({
-  ...unreadBy(FIGMA_DESKTOP_DOOR, CONTEXT_CALL),
+  ...unreadBy(FIGMA_DESKTOP_DESIGN_SOURCE, CONTEXT_CALL),
   how: 'refused',
   reason: `${REFUSED}; it said: ${detail}`,
 })
 
-const unasked = (): Unread => ({...unreadBy(FIGMA_DESKTOP_DOOR, CONTEXT_CALL), how: 'unasked', reason: UNASKED})
+const unasked = (): Unread => ({
+  ...unreadBy(FIGMA_DESKTOP_DESIGN_SOURCE, CONTEXT_CALL),
+  how: 'unasked',
+  reason: UNASKED,
+})
 
 const nothingItCouldRead = (styled: Exclude<Styled, {read: 'styles'}>): Unread => {
-  const said = unreadBy(FIGMA_DESKTOP_DOOR, CONTEXT_CALL)
+  const said = unreadBy(FIGMA_DESKTOP_DESIGN_SOURCE, CONTEXT_CALL)
   if (styled.read === 'nothing') return {...said, how: 'unreadable', reason: UNREADABLE}
   if (styled.read === 'shape') return {...said, how: 'unshaped', shape: styled.shape, reason: sayUnshaped(styled.shape)}
   return {...said, how: 'unparsed', detail: styled.detail, reason: sayUnparsed(styled.detail)}
@@ -157,7 +161,7 @@ const readCode = (mcp: FigmaMcp, node: string): Effect.Effect<Coded> =>
       : {styles: null, unread: nothingItCouldRead(styled)}
   })
 
-const FRESHLY_READ: Served = {door: FIGMA_DESKTOP_DOOR, read: 'fresh', age: JUST_READ}
+const FRESHLY_READ: Served = {designSource: FIGMA_DESKTOP_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}
 
 const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>, DesignError> =>
   Effect.gen(function* () {
@@ -198,7 +202,7 @@ const readPicture = (parts: readonly string[]): Omit<Shot, 'scale'> | null =>
   })[0] ?? null
 
 const sayCapped = (input: {readonly shot: Shot; readonly statedWidth: number; readonly scale: number}): string =>
-  `it exported the node ${String(input.shot.width)} by ${String(input.shot.height)} pixels where the frame it states is ${String(input.statedWidth)} wide at ${String(input.scale)}x, which is ${String(input.shot.scale)}x, and get_screenshot takes nothing that lifts that ceiling: this door fits a node to a ceiling of its own, and a picture at that ceiling is of another layout than the page it would be compared against`
+  `it exported the node ${String(input.shot.width)} by ${String(input.shot.height)} pixels where the frame it states is ${String(input.statedWidth)} wide at ${String(input.scale)}x, which is ${String(input.shot.scale)}x, and get_screenshot takes nothing that lifts that ceiling: this design source fits a node to a ceiling of its own, and a picture at that ceiling is of another layout than the page it would be compared against`
 
 const capped = (input: {readonly shot: Shot; readonly statedWidth: number; readonly scale: number}): string | null => {
   const {scale, shot, statedWidth} = input
@@ -207,7 +211,7 @@ const capped = (input: {readonly shot: Shot; readonly statedWidth: number; reado
 
 const shootDesign = (mcp: FigmaMcp, input: Parameters<DesignSource['shoot']>[0]): Effect.Effect<Exported> => {
   const unreached = (reason: string) =>
-    unreachedShot({door: FIGMA_DESKTOP_DOOR, ref: input.ref, scale: input.scale, reason})
+    unreachedShot({designSource: FIGMA_DESKTOP_DESIGN_SOURCE, ref: input.ref, scale: input.scale, reason})
   if (input.scale !== ONE_TO_ONE) return unreached(SCALED)
   const statedWidth = input.statedWidth
   if (statedWidth === null || statedWidth <= NO_WIDTH) return unreached(UNSCALED)

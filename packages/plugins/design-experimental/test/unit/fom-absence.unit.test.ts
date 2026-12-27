@@ -70,7 +70,7 @@ describe('a reading the Figma answer carries states what it read and no more', (
 
   const SIZE = 'text-[length:14px]'
 
-  it('states the typeface the desktop door names and says nothing where that door names none, so an unnamed family is never an empty one', () => {
+  it('states the typeface the desktop design source names and says nothing where that design source names none, so an unnamed family is never an empty one', () => {
     const named = readMcpFacts({styles: {classes: [FAMILY, SIZE], text: 'Buy now'}, names: {}, within: null})
     const bound = readMcpFacts({
       styles: {classes: [BOUND_TO_NOTHING, SIZE], text: 'Buy now'},
@@ -81,18 +81,18 @@ describe('a reading the Figma answer carries states what it read and no more', (
 
     expect(
       named.text?.typography.family,
-      'the door states the family under the quoting and underscoring it writes',
+      'the design source states the family under the quoting and underscoring it writes',
     ).toBe('Google Sans:Medium')
     expect(
       bound.text?.typography.family,
-      'a family bound to a variable the answer gives no fallback for is a family this door could not read, not a family of no name',
+      'a family bound to a variable the answer gives no fallback for is a family this design source could not read, not a family of no name',
     ).toBeNull()
     expect(silent.text?.typography.family, 'and so is a node the answer writes no family utility for').toBeNull()
-    expect(silent.text?.content, 'the words survive a typeface the door never names').toBe('Buy now')
+    expect(silent.text?.content, 'the words survive a typeface the design source never names').toBe('Buy now')
     expect(silent.text?.typography.size, 'and so does every reading taken beside it').toBe(14)
   })
 
-  const REST_DOOR = 'the Figma REST API'
+  const REST_DESIGN_SOURCE = 'the Figma REST API'
 
   const VARIABLES_CALL = '/v1/files/:key/variables/local'
 
@@ -102,7 +102,7 @@ describe('a reading the Figma answer carries states what it read and no more', (
 
   const bound = (names: Readonly<Record<string, string>>, refused: string | null = null): BoundNames => ({
     names,
-    door: REST_DOOR,
+    designSource: REST_DESIGN_SOURCE,
     call: VARIABLES_CALL,
     refused,
   })
@@ -112,7 +112,7 @@ describe('a reading the Figma answer carries states what it read and no more', (
     boundVariables: {fills: {id: INK}},
   }
 
-  it('names a bound variable from the table the door read, and where no table spells it declares that rather than passing the variable id off as a name', () => {
+  it('names a bound variable from the table the design source read, and where no table spells it declares that rather than passing the variable id off as a name', () => {
     const served = readVariableNames({
       meta: {
         variables: {
@@ -156,11 +156,11 @@ describe('a reading the Figma answer carries states what it read and no more', (
       'a variable the table does not spell names nothing, and its id is never served in a name own place',
     ).toEqual({})
     expect(subscribed.root.fills[0]).toEqual({layer: 'solid', color: {r: 0, g: 0, b: 0, a: 1, token: null}})
-    expect(subscribed.unread, 'the door says which nodes bind a variable it could not spell').toEqual([
+    expect(subscribed.unread, 'the design source says which nodes bind a variable it could not spell').toEqual([
       {
         facts: ['tokens'],
         how: 'unspoken',
-        door: REST_DOOR,
+        designSource: REST_DESIGN_SOURCE,
         call: VARIABLES_CALL,
         nodes: ['1:2'],
         reason: expect.stringContaining('spelled 0 of the 1 bindings this design states and left 1 on 1 nodes unnamed'),
@@ -170,11 +170,14 @@ describe('a reading the Figma answer carries states what it read and no more', (
     const untabled = grown(PAINTED, bound({}, 'it answered Figma answered 403: Limited by Figma plan'))
 
     expect(untabled.root.variables).toEqual({})
-    expect(untabled.unread, 'and a door that carried no table at all states that, with what the door said').toEqual([
+    expect(
+      untabled.unread,
+      'and a design source that carried no table at all states that, with what the design source said',
+    ).toEqual([
       {
         facts: ['tokens'],
         how: 'uncarried',
-        door: REST_DOOR,
+        designSource: REST_DESIGN_SOURCE,
         call: VARIABLES_CALL,
         reason: expect.stringContaining('Limited by Figma plan'),
       },

@@ -144,17 +144,17 @@ const GROWTH_FACT: UnreadFact = 'sizing'
 
 const INK_FACTS: readonly UnreadFact[] = ['ink']
 
-const EVALUATED_DOOR = 'the width evaluator'
+const EVALUATED_DESIGN_SOURCE = 'the width evaluator'
 
 const EVALUATED_CALL = 'evaluateFomAtWidth'
 
 const NO_RENDER_BOX_IS_EVALUATED =
-  'this tree is a layout computed at a width, not one Figma drew, so the box every node carries here is the box the evaluation assigned it and no door states what ink a node would cover once laid out there: the extent a node of this tree would export at is unknown rather than equal to the box beside it'
+  'this tree is a layout computed at a width, not one Figma drew, so the box every node carries here is the box the evaluation assigned it and no design source states what ink a node would cover once laid out there: the extent a node of this tree would export at is unknown rather than equal to the box beside it'
 
 const evaluatedInk: Unread = {
   facts: [...INK_FACTS],
   how: 'uncarried',
-  door: EVALUATED_DOOR,
+  designSource: EVALUATED_DESIGN_SOURCE,
   call: EVALUATED_CALL,
   reason: NO_RENDER_BOX_IS_EVALUATED,
 }
@@ -167,7 +167,7 @@ const sayNoSizing = (node: FomNode, unread: Unread | null): Unevaluable => ({
   reason:
     unread === null
       ? `${node.name} states no sizing, so it keeps the ${node.box.w}x${node.box.h} it was drawn with`
-      : `the growth of ${node.name} is ${unread.how} by ${unread.door} at ${unread.call}, so whether it states one is unread rather than none, and it keeps the ${node.box.w}x${node.box.h} it was drawn with`,
+      : `the growth of ${node.name} is ${unread.how} by ${unread.designSource} at ${unread.call}, so whether it states one is unread rather than none, and it keeps the ${node.box.w}x${node.box.h} it was drawn with`,
 })
 
 const sayNoAutoLayout = (node: FomNode): Unevaluable => ({

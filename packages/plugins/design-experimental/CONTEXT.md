@@ -11,7 +11,7 @@ reader needs.
 
 ## What the plugin does
 
-A **design** is read from a **door**. A **page** is measured in a browser. The two are **paired**,
+A **design** is read from a **design source**. A **page** is measured in a browser. The two are **paired**,
 node to node. What the design states about a node becomes a **hint**; what the page does with it is
 scored into a **delta**; the two are joined into a **departure** that an agent reads. Pixels are
 compared separately and attached as evidence.
@@ -46,30 +46,30 @@ removed for having no producer: a kind with no producer is a missing call.
 
 ## Reading a design
 
-### door
+### designSource
 
 A source that can answer a design: the Figma desktop server, the Figma REST API. The REST API
-answers whenever the desktop door cannot, and both the choice and every fallback are log lines.
-Where it lives: `src/figma/design-source.ts`. **A recording is not a door** — replaying a stored page
-reading attaches no `Served` and names no door.
+answers whenever the desktop design source cannot, and both the choice and every fallback are log lines.
+Where it lives: `src/figma/design-source.ts`. **A recording is not a design source** — replaying a stored page
+reading attaches no `Served` and names no design source.
 
 ### served
 
-Which door answered, whether the answer was `fresh` or `stored`, and how old a stored one is.
+Which design source answered, whether the answer was `fresh` or `stored`, and how old a stored one is.
 Where it lives: `src/model/tree.ts`, `ServedSchema`.
 
 ### unread, and how
 
-What a door could not read, one entry per reason, each naming the facts it covers.
+What a design source could not read, one entry per reason, each naming the facts it covers.
 Where it lives: `src/model/tree.ts:26`.
 
 The arms of `how` are the point of the whole vocabulary: `bounded` (cut short by a deadline),
-`refused` (the door said no), `unreadable` (answered nothing a reader could use), `unshaped`
-(answered a shape this door does not read), `unparsed` (answered code the parser refused), `unasked`
-(this door did not make the call), `uncarried` (**the answer does not carry that fact at all**).
+`refused` (the design source said no), `unreadable` (answered nothing a reader could use), `unshaped`
+(answered a shape this design source does not read), `unparsed` (answered code the parser refused), `unasked`
+(this design source did not make the call), `uncarried` (**the answer does not carry that fact at all**).
 
-**A fact a door could not read and a fact a door never carries are different claims.** An empty
-`unread` means the door carried everything it is asked for, so silence and agreement are different
+**A fact a design source could not read and a fact a design source never carries are different claims.** An empty
+`unread` means the design source carried everything it is asked for, so silence and agreement are different
 answers.
 
 ## What a design states
@@ -159,7 +159,7 @@ The answer is joined, not reduced: no signal is dropped or collapsed into anothe
 ### finished
 
 That every width this call asked for was measured and at least one reading came back. **It says
-nothing about how much the design door carried** — a region whose text, fills and autoLayout were
+nothing about how much the design source carried** — a region whose text, fills and autoLayout were
 never read still finishes, with those facts named in `unread`. It was called `complete` until the
 name was found to read as "this answer is whole".
 

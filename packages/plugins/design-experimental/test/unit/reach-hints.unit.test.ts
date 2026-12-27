@@ -263,7 +263,7 @@ describe('a length the design fixes is answered with the padding step that comes
     expect(filling.deltas).toEqual([])
 
     const unread = read({states: PADDED_TO_116_BY_36, lays: LAYS_140_BY_48, sizing: null})
-    expect(unread.hints, 'a sizing no door stated is unread, and unread is not a hug').toEqual([])
+    expect(unread.hints, 'a sizing no design source stated is unread, and unread is not a hug').toEqual([])
     expect(unread.deltas).toEqual([])
   })
 
@@ -348,7 +348,7 @@ describe('a length the design fixes is answered with the padding step that comes
       const built = read({states: PADDED_TO_116_BY_36, lays: LAYS_140_BY_48, sizing: FIXED_BOTH, kind})
       expect(
         sizedIn(built.hints),
-        `a ${kind} carries no sizing an author set, so the growth a door reports there is the bounds of what is inside it`,
+        `a ${kind} carries no sizing an author set, so the growth a design source reports there is the bounds of what is inside it`,
       ).toEqual([])
       expect(built.deltas.filter((delta) => sizedIn([delta.hint]).length > 0)).toEqual([])
     }

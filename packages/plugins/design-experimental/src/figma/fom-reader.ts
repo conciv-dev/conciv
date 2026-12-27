@@ -438,17 +438,17 @@ export const pickStyleNames = (document: FigmaNodesDocument, node: string): Styl
 
 export type BoundNames = {
   readonly names: VariableNames
-  readonly door: string
+  readonly designSource: string
   readonly call: string
   readonly refused: string | null
 }
 
-const NO_DOOR_ASKED = null
+const NO_DESIGN_SOURCE_ASKED = null
 
 const UNNAMED_FACTS: readonly UnreadFact[] = ['tokens']
 
 const AN_ID_IS_NOT_A_NAME =
-  'a bound variable arrives on a node as a variable id and not as a name, so a door that cannot spell that id reads which property the design binds and never what it binds it to, and no rung of the naming ladder can match it against a token the project names'
+  'a bound variable arrives on a node as a variable id and not as a name, so a design source that cannot spell that id reads which property the design binds and never what it binds it to, and no rung of the naming ladder can match it against a token the project names'
 
 const unnamedBindings = (bound: BoundNames, unnamed: Unnamed): readonly Unread[] => {
   if (unnamed.nodes.length === NOTHING) return []
@@ -456,7 +456,7 @@ const unnamedBindings = (bound: BoundNames, unnamed: Unnamed): readonly Unread[]
   const unspelled = unnamed.variables.length
   const nodes = unnamed.nodes.length
   const bindings = unnamed.spelled + unspelled
-  const said = {facts: [...UNNAMED_FACTS], door: bound.door, call: bound.call}
+  const said = {facts: [...UNNAMED_FACTS], designSource: bound.designSource, call: bound.call}
   if (bound.refused !== null)
     return [
       {
@@ -470,7 +470,7 @@ const unnamedBindings = (bound: BoundNames, unnamed: Unnamed): readonly Unread[]
       ...said,
       how: 'unspoken',
       nodes: [...unnamed.nodes],
-      reason: `${AN_ID_IS_NOT_A_NAME}; the variables table this door read spells the variables this file defines and not one a library it subscribes to defines, so it spelled ${String(unnamed.spelled)} of the ${String(bindings)} bindings this design states and left ${String(unspelled)} on ${String(nodes)} nodes unnamed`,
+      reason: `${AN_ID_IS_NOT_A_NAME}; the variables table this design source read spells the variables this file defines and not one a library it subscribes to defines, so it spelled ${String(unnamed.spelled)} of the ${String(bindings)} bindings this design states and left ${String(unspelled)} on ${String(nodes)} nodes unnamed`,
     },
   ]
 }
@@ -478,7 +478,7 @@ const unnamedBindings = (bound: BoundNames, unnamed: Unnamed): readonly Unread[]
 export const readFomTree = (
   frame: FigmaNode,
   spelled: StyleNames = NAMES_NO_STYLE,
-  bound: BoundNames | null = NO_DOOR_ASKED,
+  bound: BoundNames | null = NO_DESIGN_SOURCE_ASKED,
 ): Tree<FomNode> => {
   const origin = frame.absoluteBoundingBox ?? {x: 0, y: 0, width: 0, height: 0}
   const byKey: Record<string, FomNode> = {}

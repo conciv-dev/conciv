@@ -18,22 +18,22 @@ const UnreadFactSchema = z.enum([
 
 export type UnreadFact = z.infer<typeof UnreadFactSchema>
 
-const UNREAD_BY_A_DOOR = {
+const UNREAD_BY_A_DESIGN_SOURCE = {
   facts: z.array(UnreadFactSchema).min(1),
   reason: z.string().min(1),
-  door: z.string().min(1),
+  designSource: z.string().min(1),
   call: z.string().min(1),
 }
 
 export const UnreadSchema = z.discriminatedUnion('how', [
-  z.object({...UNREAD_BY_A_DOOR, how: z.literal('bounded'), deadline: z.number().int().positive()}),
-  z.object({...UNREAD_BY_A_DOOR, how: z.literal('refused')}),
-  z.object({...UNREAD_BY_A_DOOR, how: z.literal('unreadable')}),
-  z.object({...UNREAD_BY_A_DOOR, how: z.literal('unshaped'), shape: z.string().min(1)}),
-  z.object({...UNREAD_BY_A_DOOR, how: z.literal('unparsed'), detail: z.string().min(1)}),
-  z.object({...UNREAD_BY_A_DOOR, how: z.literal('unasked')}),
-  z.object({...UNREAD_BY_A_DOOR, how: z.literal('unspoken'), nodes: z.array(z.string().min(1)).min(1)}),
-  z.object({...UNREAD_BY_A_DOOR, how: z.literal('uncarried')}),
+  z.object({...UNREAD_BY_A_DESIGN_SOURCE, how: z.literal('bounded'), deadline: z.number().int().positive()}),
+  z.object({...UNREAD_BY_A_DESIGN_SOURCE, how: z.literal('refused')}),
+  z.object({...UNREAD_BY_A_DESIGN_SOURCE, how: z.literal('unreadable')}),
+  z.object({...UNREAD_BY_A_DESIGN_SOURCE, how: z.literal('unshaped'), shape: z.string().min(1)}),
+  z.object({...UNREAD_BY_A_DESIGN_SOURCE, how: z.literal('unparsed'), detail: z.string().min(1)}),
+  z.object({...UNREAD_BY_A_DESIGN_SOURCE, how: z.literal('unasked')}),
+  z.object({...UNREAD_BY_A_DESIGN_SOURCE, how: z.literal('unspoken'), nodes: z.array(z.string().min(1)).min(1)}),
+  z.object({...UNREAD_BY_A_DESIGN_SOURCE, how: z.literal('uncarried')}),
 ])
 
 export type Unread = z.infer<typeof UnreadSchema>
@@ -46,18 +46,18 @@ export const UnservedSchema = z.object({
 
 export type Unserved = z.infer<typeof UnservedSchema>
 
-export const UnreachedSchema = z.object({door: z.string().min(1), reason: z.string().min(1)})
+export const UnreachedSchema = z.object({designSource: z.string().min(1), reason: z.string().min(1)})
 
 export type Unreached = z.infer<typeof UnreachedSchema>
 
-export const DESIGN_SOURCE_DOOR = 'the design source'
+export const THE_DESIGN_SOURCE = 'the design source'
 
 export const NOTHING_UNREACHED: readonly Unreached[] = []
 
 export const NOTHING_UNREAD: readonly Unread[] = []
 
 export const ServedSchema = z.object({
-  door: z.string().min(1),
+  designSource: z.string().min(1),
   read: z.enum(['fresh', 'stored']),
   age: z.number().int().nonnegative(),
 })
@@ -66,7 +66,7 @@ export type Served = z.infer<typeof ServedSchema>
 
 export const JUST_READ = 0
 
-const NO_DOORS = 0
+const NO_DESIGN_SOURCES = 0
 
 const NOTHING_SAID = 0
 
@@ -84,8 +84,10 @@ export const keepServed = <N>(tree: Tree<N>, served: Served | undefined): Tree<N
 export const keepUnread = <N>(tree: Tree<N>, said: readonly Unread[]): Tree<N> =>
   said.length === NOTHING_SAID ? tree : {...tree, unread: [...(tree.unread ?? []), ...said]}
 
-export const keepUnreached = <N>(tree: Tree<N>, doors: readonly Unreached[]): Tree<N> =>
-  doors.length === NO_DOORS ? tree : {...tree, unreached: [...(tree.unreached ?? []), ...doors]}
+export const keepUnreached = <N>(tree: Tree<N>, designSources: readonly Unreached[]): Tree<N> =>
+  designSources.length === NO_DESIGN_SOURCES
+    ? tree
+    : {...tree, unreached: [...(tree.unreached ?? []), ...designSources]}
 
 declare const fingerprint: unique symbol
 

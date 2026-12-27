@@ -94,7 +94,7 @@ describe('asking one design and one page through two strategies', () => {
       return {chosen: composed.chosen, answer}
     })
 
-  it('gets both answers from one config door, names each run by the strategy it ran, and reads a moved score between them', async () => {
+  it('gets both answers from one config field, names each run by the strategy it ran, and reads a moved score between them', async () => {
     const [kept, challenger] = await Effect.runPromise(
       Effect.all([askWith('normalized-gaussian-wasserstein'), askWith('intersection-over-union')]),
     )
@@ -170,7 +170,7 @@ describe('asking one design and one page through two strategies', () => {
     expect(scored(optimal.value.edges)).toBeGreaterThan(scored(baseline.value.edges))
   })
 
-  it('selects the baseline through the config door, so the comparison is reachable without editing the registry', async () => {
+  it('selects the baseline through the config, so the comparison is reachable without editing the registry', async () => {
     const composed = await Effect.runPromise(composedPairing({assignment: [{use: 'greedy-nearest-first'}]}))
 
     expect(

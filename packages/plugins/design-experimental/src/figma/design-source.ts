@@ -20,7 +20,7 @@ import {
   type UnreadFact,
 } from '../model/tree.js'
 import {DesignSource, type Exported} from '../services/design-source.js'
-import {figmaShoot, FIGMA_REST_DOOR, unreachedShot} from '../shots/design-shots.js'
+import {figmaShoot, FIGMA_REST_DESIGN_SOURCE, unreachedShot} from '../shots/design-shots.js'
 import {paintedShoot} from '../shots/painted-shots.js'
 import type {DesignRef, Pasted} from '../tools/schemas.js'
 import {
@@ -40,11 +40,11 @@ import {mcpDesignSource, readNodeId} from './mcp-design-source.js'
 import {
   connectFigmaMcp,
   DEV_MODE_SERVER,
-  devModeDoorway,
-  FIGMA_DESKTOP_DOOR,
-  FIGMA_MCP_DOOR,
+  devModeConnection,
+  FIGMA_DESKTOP_DESIGN_SOURCE,
+  FIGMA_MCP_DESIGN_SOURCE,
   FIGMA_MCP_SERVER,
-  figmaMcpDoorway,
+  figmaMcpConnection,
   type FigmaMcp,
 } from './mcp-server.js'
 import {readDesignThroughStore, readFilledDesign} from '../store/design-cache.js'
@@ -53,7 +53,7 @@ import type {FigmaBrowser} from '../services/figma-browser.js'
 
 const PASTED = 'the pasted design'
 
-const BROWSER_DOOR = 'the Figma editor in a browser'
+const BROWSER_DESIGN_SOURCE = 'the Figma editor in a browser'
 
 const BROWSER_VARIABLES_CALL = 'figma.variables.getVariableById'
 
@@ -63,16 +63,16 @@ const DESKTOP_OPTION = 'figmaDesktopServer'
 
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 
-const namesInTheFile = (door: string, call: string): BoundNames => ({
+const namesInTheFile = (designSource: string, call: string): BoundNames => ({
   names: NO_VARIABLE_NAMES,
-  door,
+  designSource,
   call,
   refused: null,
 })
 
-const carriesNoVariablesTable = (door: string, call: string, why: string): BoundNames => ({
+const carriesNoVariablesTable = (designSource: string, call: string, why: string): BoundNames => ({
   names: NO_VARIABLE_NAMES,
-  door,
+  designSource,
   call,
   refused: why,
 })
@@ -103,7 +103,7 @@ const grow = (
   )
 }
 
-const BROWSER_READ: Served = {door: BROWSER_DOOR, read: 'fresh', age: JUST_READ}
+const BROWSER_READ: Served = {designSource: BROWSER_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}
 
 const browserDesignSource = (browser: FigmaBrowser): DesignSource => ({
   read: (input) =>
@@ -111,14 +111,20 @@ const browserDesignSource = (browser: FigmaBrowser): DesignSource => ({
       ? Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: PASTED}))
       : Effect.flatMap(browser.read(input.ref), (document) =>
           Effect.map(
-            grow(document, input.ref, refName(input.ref), namesInTheFile(BROWSER_DOOR, BROWSER_VARIABLES_CALL)),
+            grow(
+              document,
+              input.ref,
+              refName(input.ref),
+              namesInTheFile(BROWSER_DESIGN_SOURCE, BROWSER_VARIABLES_CALL),
+            ),
             (tree) => keepServed(tree, BROWSER_READ),
           ),
         ),
-  shoot: (input) => unreachedShot({door: BROWSER_DOOR, ref: input.ref, scale: input.scale, reason: UNPICTURED}),
+  shoot: (input) =>
+    unreachedShot({designSource: BROWSER_DESIGN_SOURCE, ref: input.ref, scale: input.scale, reason: UNPICTURED}),
 })
 
-const FIGMA_MCP_READ: Served = {door: FIGMA_MCP_DOOR, read: 'fresh', age: JUST_READ}
+const FIGMA_MCP_READ: Served = {designSource: FIGMA_MCP_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}
 
 const MCP_UNPICTURED =
   'it runs a read of the document through use_figma and serves no image call, so the REST API is asked for the picture'
@@ -126,26 +132,26 @@ const MCP_UNPICTURED =
 const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['reflow']
 
 const UNEXPRESSED =
-  'the Figma plugin API states no reflow rule on a node, so neither this door nor any other Figma door reads one: a stack, wrap or scroll statement is conciv\u2019s own and only a design document the project names states it'
+  'the Figma plugin API states no reflow rule on a node, so no Figma design source reads one: a stack, wrap or scroll statement is conciv\u2019s own and only a design document the project names states it'
 
 const USE_FIGMA_CALL = 'use_figma'
 
 const uncarriedByTheFigmaMcp: Unread = {
   facts: [...UNEXPRESSED_FACTS],
   how: 'uncarried',
-  door: FIGMA_MCP_DOOR,
+  designSource: FIGMA_MCP_DESIGN_SOURCE,
   call: USE_FIGMA_CALL,
   reason: UNEXPRESSED,
 }
 
 const UNSCRIPTED =
-  'the design names a node this door will not put in a script, because it is not spelled the way a Figma node id is'
+  'the design names a node this design source will not put in a script, because it is not spelled the way a Figma node id is'
 
 const readThroughFigmaMcp = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>, DesignError> =>
   Effect.gen(function* () {
     const node = readNodeId(ref)
     if (!namesAFigmaNode(node))
-      return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: `${FIGMA_MCP_DOOR}: ${UNSCRIPTED}`}))
+      return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: `${FIGMA_MCP_DESIGN_SOURCE}: ${UNSCRIPTED}`}))
     const answered = yield* mcp.run({file: ref.file, code: figmaReadScript(node), says: FIGMA_SCRIPT_SAYS})
     const read = readScriptAnswer(answered)
     if ('missed' in read)
@@ -158,10 +164,10 @@ const readThroughFigmaMcp = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<
       read.document,
       {file: ref.file, node},
       refName(ref),
-      namesInTheFile(FIGMA_MCP_DOOR, USE_FIGMA_CALL),
+      namesInTheFile(FIGMA_MCP_DESIGN_SOURCE, USE_FIGMA_CALL),
     )
     yield* Log.info('a design was read through the Figma MCP, which runs the read in the file itself', {
-      door: FIGMA_MCP_DOOR,
+      designSource: FIGMA_MCP_DESIGN_SOURCE,
       ref: refName(ref),
       nodes: Object.keys(tree.byKey).length,
     })
@@ -173,12 +179,13 @@ const figmaMcpDesignSource = (mcp: FigmaMcp): DesignSource => ({
     'pasted' in input
       ? Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: PASTED}))
       : readThroughFigmaMcp(mcp, input.ref),
-  shoot: (input) => unreachedShot({door: FIGMA_MCP_DOOR, ref: input.ref, scale: input.scale, reason: MCP_UNPICTURED}),
+  shoot: (input) =>
+    unreachedShot({designSource: FIGMA_MCP_DESIGN_SOURCE, ref: input.ref, scale: input.scale, reason: MCP_UNPICTURED}),
 })
 
 const pastedRef: DesignRef = {file: PASTED, node: ''}
 
-const PASTED_READ: Served = {door: PASTED, read: 'fresh', age: JUST_READ}
+const PASTED_READ: Served = {designSource: PASTED, read: 'fresh', age: JUST_READ}
 
 const PASTED_CARRIES_NO_TABLE =
   'the design was pasted in as a nodes payload on its own, and no variables table was pasted with it'
@@ -200,14 +207,19 @@ const restBoundNames = (api: FigmaApi, ref: DesignRef): Effect.Effect<BoundNames
           call: FIGMA_VARIABLES_CALL,
           spelled: Object.keys(read.success).length,
         }),
-        {names: read.success, door: FIGMA_REST_DOOR, call: FIGMA_VARIABLES_CALL, refused: null} satisfies BoundNames,
+        {
+          names: read.success,
+          designSource: FIGMA_REST_DESIGN_SOURCE,
+          call: FIGMA_VARIABLES_CALL,
+          refused: null,
+        } satisfies BoundNames,
       )
     return Effect.as(
       Log.info(
-        'the Figma REST API would not spell the variables of this design file, so a bound variable it states by id is read as a binding this door cannot name',
+        'the Figma REST API would not spell the variables of this design file, so a bound variable it states by id is read as a binding this design source cannot name',
         {ref: refName(ref), call: FIGMA_VARIABLES_CALL, reason: read.failure.message},
       ),
-      carriesNoVariablesTable(FIGMA_REST_DOOR, FIGMA_VARIABLES_CALL, `it answered ${read.failure.message}`),
+      carriesNoVariablesTable(FIGMA_REST_DESIGN_SOURCE, FIGMA_VARIABLES_CALL, `it answered ${read.failure.message}`),
     )
   })
 
@@ -225,9 +237,9 @@ const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
         ),
 })
 
-const DESIGN_FILE_DOOR = 'the design document on disk'
+const FILE_DESIGN_SOURCE = 'the design document on disk'
 
-const FILE_READ: Served = {door: DESIGN_FILE_DOOR, read: 'fresh', age: JUST_READ}
+const FILE_READ: Served = {designSource: FILE_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}
 
 const FILE_CARRIES_NO_TABLE =
   'the design is read from a saved nodes document, and a nodes document holds no variables table to spell a variable id with'
@@ -269,22 +281,22 @@ const fileDesignSource = (input: {readonly path: string; readonly project: strin
         ? readPasted(asked.pasted)
         : Effect.flatMap(document, (read) =>
             Effect.map(
-              grow(read, asked.ref, path, carriesNoVariablesTable(DESIGN_FILE_DOOR, path, FILE_CARRIES_NO_TABLE)),
+              grow(read, asked.ref, path, carriesNoVariablesTable(FILE_DESIGN_SOURCE, path, FILE_CARRIES_NO_TABLE)),
               (tree) => keepServed(tree, FILE_READ),
             ),
           ),
-    shoot: paintedShoot({door: DESIGN_FILE_DOOR, document}),
+    shoot: paintedShoot({designSource: FILE_DESIGN_SOURCE, document}),
   }
 }
 
 const pictured =
-  (local: DesignSource, rest: DesignSource, door: string): DesignSource['shoot'] =>
+  (local: DesignSource, rest: DesignSource, designSource: string): DesignSource['shoot'] =>
   (input) =>
     Effect.flatMap(local.shoot(input), (exported) =>
       'shot' in exported
         ? Effect.succeed(exported)
-        : Log.warn('a Figma door could not picture the design node, the door behind it is asked instead', {
-            door,
+        : Log.warn('a Figma design source could not picture the design node, the one behind it is asked instead', {
+            designSource,
             ref: refName(input.ref),
             reason: exported.unreached.reason,
           }).pipe(
@@ -293,22 +305,22 @@ const pictured =
           ),
     )
 
-const localFirst = (local: DesignSource, rest: DesignSource, door: string): DesignSource => ({
-  shoot: pictured(local, rest, door),
+const localFirst = (local: DesignSource, rest: DesignSource, designSource: string): DesignSource => ({
+  shoot: pictured(local, rest, designSource),
   read: (input) =>
     'pasted' in input
       ? rest.read(input)
       : local.read(input).pipe(
           Effect.tapError((cause) =>
-            Log.warn('a Figma door could not serve the design, the door behind it answers instead', {
-              door,
+            Log.warn('a Figma design source could not serve the design, the one behind it answers instead', {
+              designSource,
               ref: refName(input.ref),
               cause,
             }),
           ),
           Effect.catch((cause) =>
             rest.read(input).pipe(
-              Effect.map((tree) => keepUnreached(tree, [{door, reason: cause.message}])),
+              Effect.map((tree) => keepUnreached(tree, [{designSource, reason: cause.message}])),
               Effect.catch(() => Effect.fail(cause)),
             ),
           ),
@@ -386,21 +398,24 @@ const figmaMcpBehind = (input: {
       return rest
     }
     const server = figmaMcpServer(options)
-    const cloud = yield* Effect.result(connectFigmaMcp(figmaMcpDoorway({server, token})))
+    const cloud = yield* Effect.result(connectFigmaMcp(figmaMcpConnection({server, token})))
     if (Result.isFailure(cloud)) {
-      yield* Log.info('the Figma MCP did not answer, the REST API answers behind the local doors instead', {
+      yield* Log.info('the Figma MCP did not answer, the REST API answers behind the local design sources instead', {
         option: FIGMA_MCP_OPTION,
         server,
         cause: cloud.failure,
       })
       return rest
     }
-    yield* Log.info('the Figma MCP answered, it reads the saved document behind whichever local door is asked first', {
-      option: FIGMA_MCP_OPTION,
-      server,
-      serves: [...cloud.success.serves],
-    })
-    return localFirst(figmaMcpDesignSource(cloud.success), rest, FIGMA_MCP_DOOR)
+    yield* Log.info(
+      'the Figma MCP answered, it reads the saved document behind whichever local design source is asked first',
+      {
+        option: FIGMA_MCP_OPTION,
+        server,
+        serves: [...cloud.success.serves],
+      },
+    )
+    return localFirst(figmaMcpDesignSource(cloud.success), rest, FIGMA_MCP_DESIGN_SOURCE)
   })
 
 const chosenDesignSource = (input: {
@@ -425,18 +440,18 @@ const chosenDesignSource = (input: {
       yield* Log.info('the project asked for the Figma editor in a browser, it is the design source', {
         option: BROWSER_OPTION,
       })
-      return localFirst(browserDesignSource(browser), rest, BROWSER_DOOR)
+      return localFirst(browserDesignSource(browser), rest, BROWSER_DESIGN_SOURCE)
     }
     if (!asksForDesktopServer(options)) {
-      yield* Log.info('the project did not ask for the Figma desktop server, the door behind it is the design source', {
+      yield* Log.info('the project did not ask for the Figma desktop server, the design source behind it answers', {
         option: DESKTOP_OPTION,
       })
       return rest
     }
     const server = desktopServer(options)
-    const local = yield* Effect.result(connectFigmaMcp(devModeDoorway(server)))
+    const local = yield* Effect.result(connectFigmaMcp(devModeConnection(server)))
     if (Result.isFailure(local)) {
-      yield* Log.info('the Figma desktop server did not answer, the door behind it is the design source', {
+      yield* Log.info('the Figma desktop server did not answer, the design source behind it answers', {
         server,
         cause: local.failure,
       })
@@ -446,7 +461,7 @@ const chosenDesignSource = (input: {
       server,
       serves: [...local.success.serves],
     })
-    return localFirst(mcpDesignSource(local.success), rest, FIGMA_DESKTOP_DOOR)
+    return localFirst(mcpDesignSource(local.success), rest, FIGMA_DESKTOP_DESIGN_SOURCE)
   })
 
 export const figmaApiLayerFor = (

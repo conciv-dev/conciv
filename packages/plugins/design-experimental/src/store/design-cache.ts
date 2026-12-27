@@ -18,16 +18,16 @@ import {
   type Unread,
   type Unreached,
 } from '../model/tree.js'
-import {FIGMA_REST_DOOR} from '../shots/design-shots.js'
+import {FIGMA_REST_DESIGN_SOURCE} from '../shots/design-shots.js'
 import type {DesignRef} from '../tools/schemas.js'
 import type {StoreDatabase} from './database.js'
 import {designs} from './store-schema.js'
 
-const VERSION_DOOR = 'the Figma version call'
+const VERSION_DESIGN_SOURCE = 'the Figma version call'
 
-const FACTS_DOOR = 'the design read'
+const FACTS_DESIGN_SOURCE = 'the design read'
 
-const DESIGN_STORE_DOOR = 'the design the store held'
+const STORE_DESIGN_SOURCE = 'the design the store held'
 
 const RECLAIMED = 'it was reclaimed by the sweep at'
 
@@ -69,10 +69,10 @@ type DesignKey = {readonly file: string; readonly node: string}
 
 type HeldDesign = {readonly document: FigmaNodesDocument; readonly version: string | null; readonly at: number}
 
-const FRESHLY_READ: Served = {door: FIGMA_REST_DOOR, read: 'fresh', age: JUST_READ}
+const FRESHLY_READ: Served = {designSource: FIGMA_REST_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}
 
 const agedBy = (held: HeldDesign, now: number): Served => ({
-  door: FIGMA_REST_DOOR,
+  designSource: FIGMA_REST_DESIGN_SOURCE,
   read: 'stored',
   age: Math.max(JUST_READ, now - held.at),
 })
@@ -166,7 +166,7 @@ const heldAfterRefusal = (input: {
     const said = input.reread ? REFUSED_REREAD : REFUSED_REFRESH
     return {
       document: kept.document,
-      unreached: [{door: FACTS_DOOR, reason: `${said}: ${cause.message}`}],
+      unreached: [{designSource: FACTS_DESIGN_SOURCE, reason: `${said}: ${cause.message}`}],
       served: agedBy(kept, now),
     }
   })
@@ -197,7 +197,7 @@ export const readDesignThroughStore = (input: {
       })
       return {
         document: held.document,
-        unreached: [{door: VERSION_DOOR, reason: UNVERSIONED}],
+        unreached: [{designSource: VERSION_DESIGN_SOURCE, reason: UNVERSIONED}],
         served: agedBy(held, now),
       }
     }
@@ -225,7 +225,7 @@ export const readDesignThroughStore = (input: {
       unreached:
         reclaimed === null
           ? NOTHING_UNREACHED
-          : [{door: DESIGN_STORE_DOOR, reason: `${RECLAIMED} ${String(reclaimed)}`}],
+          : [{designSource: STORE_DESIGN_SOURCE, reason: `${RECLAIMED} ${String(reclaimed)}`}],
       served: FRESHLY_READ,
     }
   })
@@ -251,7 +251,7 @@ export const readFilledDesign = (input: {
     if (held === null) {
       const reclaimed = yield* readReclaimedDesign(db, ref)
       if (reclaimed === null) return tree
-      return keepUnreached(tree, [{door: DESIGN_STORE_DOOR, reason: `${RECLAIMED} ${String(reclaimed)}`}])
+      return keepUnreached(tree, [{designSource: STORE_DESIGN_SOURCE, reason: `${RECLAIMED} ${String(reclaimed)}`}])
     }
     if (held.document.nodes[ref.node] === undefined) return tree
     const frame = pickFrame(held.document, ref.node)
@@ -277,7 +277,12 @@ export const readFilledDesign = (input: {
       ...(tree.unreached ?? NOTHING_UNREACHED),
       ...(supplied.length === NOTHING_MISSED
         ? NOTHING_UNREACHED
-        : [{door: FACTS_DOOR, reason: `${reason}; the design the store already held supplied ${supplied.join(', ')}`}]),
+        : [
+            {
+              designSource: FACTS_DESIGN_SOURCE,
+              reason: `${reason}; the design the store already held supplied ${supplied.join(', ')}`,
+            },
+          ]),
     ])
     return keepServed(keepUnread(sourced, [...standing, ...short]), tree.served)
   })

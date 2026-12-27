@@ -192,7 +192,10 @@ describe('a column whose width the page fixes where the design fills, and the si
 
   it('says nothing where either side states nothing, because an unread growth and an unauthored width establish neither a departure nor an agreement', () => {
     const unread = read({sizing: null, declarations: [declaring('368px', String.raw`.lg\:w-\[368px\]`)]})
-    expect(unread.hints, 'a door that withholds the growth states nothing for the page to depart from').toEqual([])
+    expect(
+      unread.hints,
+      'a design source that withholds the growth states nothing for the page to depart from',
+    ).toEqual([])
 
     const unauthored = read({sizing: FILLS, declarations: []})
     expect(
