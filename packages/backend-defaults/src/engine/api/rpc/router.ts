@@ -63,7 +63,7 @@ import type {Caller} from '@conciv/protocol/schema/tool'
 import {decidePermissionCard} from '../../runtime/permission-cards.js'
 import type {SessionId, ChatCommand, ChatCommands} from '@conciv/types/chat-types'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
-import {causeFrom, engineErrors, aiErrors} from '@conciv/errors'
+import {catalogError, causeFrom, engineErrors, aiErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 
 function chatRouter(deps: RpcDeps): ContractedRouter<typeof contract.chat, EngineRpcContext> {
@@ -200,6 +200,14 @@ type SessionContext = RpcContext & {session: SessionScope}
 
 function registryCallError(error: unknown): unknown {
   if (error instanceof ORPCError || isCatalogError(engineErrors._prefix, error)) return error
+  const catalog = catalogError(error)
+  if (catalog !== undefined)
+    return engineErrors.HANDLER_ERROR({
+      message: catalog.message,
+      why: catalog.why,
+      fix: catalog.fix,
+      cause: catalog,
+    })
   return engineErrors.HANDLER_ERROR({
     message: error instanceof Error ? error.message : String(error),
     ...causeFrom(error),

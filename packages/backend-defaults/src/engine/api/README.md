@@ -11,5 +11,6 @@ The engine's HTTP surface besides the login: the MCP endpoint that serves the sa
 - A present but invalid session header is an HTTP 400.
 - The MCP endpoint answers 403 'forbidden host' when the host is not a loopback name (DNS rebinding protection); auth stays with the engine gate.
 - An outside run (hub origin, neither `tab` nor `session`) gets the capabilities of the session it resolves, the same set a session-named run gets: a tool that needs no page runs, and a tool that needs one refuses from inside through `context.tab.get` (`ai.NO_PAGE_OPEN`, `ai.TAB_NOT_NAMED`, `ai.TAB_NOT_AUTHORIZED`). It is consented like a named run: an act waits for the card.
+- A failed call reads the failure's own text (`readFailure`, `call-session.ts`): a stopped call reads the stopped error, and a catalog failure reads its message plus its `fix` when it carries one, so the agent is told the guidance, not only what broke.
 - A sandbox result that fails `ExecuteResultSchema` becomes 'the sandbox returned an unreadable result'; error codes are decoded only when the run declared them.
 - The widget page serves only the bundle file and chunk names matching its schema.
