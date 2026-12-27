@@ -310,7 +310,7 @@ export const TranscriptEmpty: Story = {
   render: () => runCard(runPart(program({}))),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
-    await expect(c.getByRole('group', {name: 'transcript'})).toBeVisible()
+    await expect(c.getByRole('group', {name: 'Transcript'})).toBeVisible()
     await expect(c.getByRole('button', {name: /0 lines · 0 calls/})).toBeVisible()
     await expect(c.getByText('Waiting for output…')).toBeVisible()
     const [reserved] = c.getAllByText(STAMP)
@@ -335,7 +335,7 @@ export const TranscriptRunning: Story = {
     ),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
-    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    const transcript = within(c.getByRole('group', {name: 'Transcript'}))
     await expect(c.getByRole('button', {name: /2 lines · 2 calls/})).toBeVisible()
     await expect(transcript.getByText('reading the canvas')).toBeVisible()
     await expect(transcript.getByText('committed 3 elements')).toBeVisible()
@@ -352,7 +352,7 @@ export const TranscriptLinesOnly: Story = {
   render: () => runCard(runPart(program({console: [logLine(0, 'warming up'), warnLine(1, 'slow response')]}))),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
-    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    const transcript = within(c.getByRole('group', {name: 'Transcript'}))
     await expect(c.getByRole('button', {name: /2 lines · 0 calls/})).toBeVisible()
     await expect(transcript.getByText('slow response')).toBeVisible()
     await expect(transcript.queryByRole('img', {name: 'running'})).toBeNull()
@@ -366,7 +366,7 @@ export const TranscriptCallOnly: Story = {
     ),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
-    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    const transcript = within(c.getByRole('group', {name: 'Transcript'}))
     await expect(c.getByRole('button', {name: /0 lines · 1 call/})).toBeVisible()
     await expect(transcript.getByText('external_page_wait')).toBeVisible()
     await expect(transcript.getByRole('img', {name: 'running'})).toBeVisible()
@@ -391,7 +391,7 @@ export const TranscriptRunFailure: Story = {
     await expect(c.getByLabelText('error')).toBeInTheDocument()
     await userEvent.click(c.getByRole('button', {name: /exec/}))
     await userEvent.click(c.getByRole('button', {name: /2 lines · 0 calls/}))
-    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    const transcript = within(c.getByRole('group', {name: 'Transcript'}))
     await expect(transcript.getByText('cannot read ids of undefined')).toBeVisible()
     await expect(c.getByText(/SyntaxError/)).toBeVisible()
     await expect(c.getByText(/line 2/)).toBeVisible()
@@ -423,7 +423,7 @@ export const TranscriptCallFailure: Story = {
     await expect(within(c.getByRole('button', {name: /exec/})).getByText('1 failed')).toBeVisible()
     const summary = c.getByRole('button', {name: /1 line · 2 calls/})
     await expect(within(summary).getByText('1 failed')).toBeVisible()
-    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    const transcript = within(c.getByRole('group', {name: 'Transcript'}))
     await expect(transcript.getByRole('img', {name: 'error'})).toBeVisible()
     await expect(transcript.getByText('external_canvas_draw')).toBeVisible()
   },
@@ -447,7 +447,7 @@ export const TranscriptCancelled: Story = {
     await expect(c.queryByLabelText('running')).toBeNull()
     await userEvent.click(c.getByRole('button', {name: /exec/}))
     await userEvent.click(c.getByRole('button', {name: /1 line · 1 call/}))
-    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    const transcript = within(c.getByRole('group', {name: 'Transcript'}))
     await expect(transcript.getByRole('img', {name: 'cancelled'})).toBeVisible()
     await expect(transcript.queryByRole('img', {name: 'running'})).toBeNull()
   },
@@ -457,7 +457,7 @@ export const TranscriptLostProgram: Story = {
   render: () => runCard(part('input-complete')),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
-    await expect(c.queryByRole('group', {name: 'transcript'})).toBeNull()
+    await expect(c.queryByRole('group', {name: 'Transcript'})).toBeNull()
     await expect(c.getByLabelText('running')).toBeInTheDocument()
     await waitFor(async () => expect(await codeText(canvasElement)).toContain('external_canvas_draw'))
   },
@@ -485,7 +485,7 @@ export const TranscriptSettled: Story = {
     const script = c.getByRole('button', {name: /run\.ts/})
     await expect(script).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(c.getByRole('button', {name: /1 line · 1 call/}))
-    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    const transcript = within(c.getByRole('group', {name: 'Transcript'}))
     await expect(transcript.getAllByText('committed ["el_9f2"]').length).toBe(1)
     await userEvent.click(script)
     await waitFor(async () => expect(await codeText(canvasElement)).toContain('external_canvas_draw'))
@@ -502,7 +502,7 @@ export const TranscriptLongRun: Story = {
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     await expect(c.getByRole('button', {name: /200 lines · 1 call/})).toBeVisible()
-    const transcript = within(c.getByRole('group', {name: 'transcript'}))
+    const transcript = within(c.getByRole('group', {name: 'Transcript'}))
     await expect(transcript.getByText('step 1 of the long run')).toBeInTheDocument()
     await expect(transcript.getByText('step 200 of the long run')).toBeInTheDocument()
   },
@@ -572,6 +572,6 @@ export const TranscriptSizeOptionsThrowaway: Story = {
     await expect(c.getByText(/A — current/)).toBeVisible()
     await expect(c.getByText(/B — larger type/)).toBeVisible()
     await expect(c.getByText(/C — looser density/)).toBeVisible()
-    await expect(c.getAllByRole('group', {name: 'transcript'}).length).toBe(3)
+    await expect(c.getAllByRole('group', {name: 'Transcript'}).length).toBe(3)
   },
 }

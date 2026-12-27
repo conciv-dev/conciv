@@ -9,19 +9,19 @@ import {SUNKEN_SURFACE} from './code-block.js'
 export type TranscriptTone = 'normal' | 'quiet' | 'warning' | 'error'
 
 const TONE_TEXT: Record<TranscriptTone, string> = {
-  normal: 'color-muted',
+  normal: 'color-base',
   quiet: 'color-faint',
   warning: 'color-warning',
   error: 'color-error',
 }
 
-const ROOT = 'flex flex-col min-w-0 w-full gap-1.5'
-const HEADER = 'flex items-center gap-2 min-w-0 text-xs leading-4'
-const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-1.5 color-faint'
-const TITLE_TRIGGER = `group/row ${TITLE_ROW} pad-optical-1.5 self-stretch text-start cursor-pointer select-none rounded-sm trans-color-bg hover:color-muted ${FOCUS_INSET}`
-const LABEL = 'text-cap-box flex-1 min-w-0 truncate uppercase tracking-chat-caps font-mono'
+const ROOT = `${SUNKEN_SURFACE} flex flex-col min-w-0 w-full overflow-hidden`
+const HEADER = 'flex items-center min-w-0 text-xs leading-4 border-b border-base in-data-closed:border-transparent'
+const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-2 color-muted'
+const TITLE_TRIGGER = `group/row ${TITLE_ROW} pad-optical-1.5 self-stretch text-start cursor-pointer select-none trans-color-bg hover:color-base ${FOCUS_INSET}`
+const LABEL = 'text-cap-box flex-1 min-w-0 truncate font-medium'
 const COUNT = 'shrink-0 font-mono tabular-nums'
-const VIEWPORT = `${SUNKEN_SURFACE} w-full max-h-17lh overflow-y-auto ${FOCUS_INSET}`
+const VIEWPORT = `w-full max-h-17lh overflow-y-auto ${FOCUS_INSET}`
 const LIST = 'flex flex-col list-none min-w-0 py-1.5'
 const ROW = 'flex items-start gap-2 min-w-0 px-2 anim-combo'
 const STAMP = 'shrink-0 font-mono text-xs leading-chat-gutter tabular-nums color-faint'
@@ -103,7 +103,7 @@ export function TranscriptTitle(props: {children: JSX.Element}): JSX.Element {
       <Collapsible.Trigger class={TITLE_TRIGGER}>
         <span class={LABEL}>{transcript.label()}</span>
         {props.children}
-        <FoldIndicator />
+        <FoldIndicator shown />
       </Collapsible.Trigger>
     </Show>
   )

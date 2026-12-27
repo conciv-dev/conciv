@@ -4,7 +4,6 @@ import {Key} from '@solid-primitives/keyed'
 import {sortBy} from 'es-toolkit'
 import ChevronRight from 'lucide-solid/icons/chevron-right'
 import CircleAlert from 'lucide-solid/icons/circle-alert'
-import Info from 'lucide-solid/icons/info'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import type {LucideIcon} from 'lucide-solid'
 import type {CodeModeCall} from '@conciv/types/chat-event-types'
@@ -44,7 +43,7 @@ const LINE_TONE: Record<string, TranscriptTone> = {
 }
 
 const LINE_ICON: Record<TranscriptTone, LucideIcon> = {
-  normal: Info,
+  normal: ChevronRight,
   quiet: ChevronRight,
   warning: TriangleAlert,
   error: CircleAlert,
@@ -64,7 +63,7 @@ type CallRow = {key: string; at: number; kind: 'call'; name: string; status: Too
 type TranscriptRowModel = LineRow | CallRow
 
 function readLineTone(level: string): TranscriptTone {
-  return LINE_TONE[level] ?? 'quiet'
+  return LINE_TONE[level] ?? 'normal'
 }
 
 function readCallStatus(call: CodeModeCall, live: boolean): ToolStatus {
@@ -175,7 +174,7 @@ export function CodeRunTranscript(props: {transcript: RunTranscript; defaultOpen
     `${countLabel(local.transcript.console.length, 'line', 'lines')} · ${countLabel(local.transcript.calls.length, 'call', 'calls')}`
   const spoken = () => rows().map(readSpokenLine).join('\n')
   return (
-    <Transcript label="transcript" live={live()} defaultOpen={local.defaultOpen ?? live()}>
+    <Transcript label="Transcript" live={live()} defaultOpen={local.defaultOpen ?? live()}>
       <TranscriptHeader>
         <TranscriptTitle>
           <TranscriptCount>{counts()}</TranscriptCount>
