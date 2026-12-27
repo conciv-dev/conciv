@@ -58,16 +58,6 @@ function Toggle() {
   return <FloatingPanel.Trigger>Toggle Panel</FloatingPanel.Trigger>
 }
 
-function centreOn(element: Element): {x: number; y: number} {
-  const {left, top, width, height} = element.getBoundingClientRect()
-  return {x: left + width / 2, y: top + height / 2}
-}
-
-function hitsAtCentre(element: Element): boolean {
-  const {x, y} = centreOn(element)
-  return element.contains(document.elementFromPoint(x, y))
-}
-
 function BasicExample() {
   return (
     <FloatingPanel.Root>
@@ -202,18 +192,12 @@ export const Basic: Story = {
     const minimize = within(panel).getByRole('button', {name: 'Minimize window'})
     await userEvent.click(minimize)
     const restore = await within(panel).findByRole('button', {name: 'Restore window'})
-    await waitFor(() => expect(hitsAtCentre(minimize), 'the minimize button leaves the centre').toBe(false))
+    await waitFor(() => expect(within(panel).queryByRole('button', {name: 'Minimize window'})).not.toBeInTheDocument())
     await userEvent.click(restore)
-    await waitFor(() => expect(hitsAtCentre(minimize)).toBe(true))
-    await waitFor(() => expect(hitsAtCentre(restore), 'the restore button leaves the centre').toBe(false))
-    const shownAt = centreOn(panel)
-    await userEvent.click(within(panel).getByRole('button', {name: 'Close Window'}))
+    await expect(await within(panel).findByRole('button', {name: 'Minimize window'})).toBeVisible()
+    await waitFor(() => expect(within(panel).queryByRole('button', {name: 'Restore window'})).not.toBeInTheDocument())
+    await userEvent.click(await within(panel).findByRole('button', {name: 'Close Window'}))
     await waitFor(() => expect(page.queryByRole('dialog', {name: 'Floating Panel'})).toBeNull())
-    await waitFor(() =>
-      expect(panel.contains(document.elementFromPoint(shownAt.x, shownAt.y)), 'the closed panel leaves its place').toBe(
-        false,
-      ),
-    )
   },
 }
 

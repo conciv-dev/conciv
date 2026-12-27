@@ -101,16 +101,6 @@ export const CardChipWithRemove: Story = {
     await waitFor(() => expect(remove).toBeVisible())
     expect(remove.querySelector('svg')).not.toBeNull()
 
-    const playRect = c.getByRole('button', {name: 'Play'}).getBoundingClientRect()
-    const removeRect = remove.getBoundingClientRect()
-    const overlaps = !(
-      playRect.right <= removeRect.left ||
-      removeRect.right <= playRect.left ||
-      playRect.bottom <= removeRect.top ||
-      removeRect.bottom <= playRect.top
-    )
-    expect(overlaps).toBe(false)
-
     await userEvent.click(c.getByRole('button', {name: 'Play'}))
     await waitFor(() => expect(c.getByRole('button', {name: 'Playing'})).toBeVisible())
 

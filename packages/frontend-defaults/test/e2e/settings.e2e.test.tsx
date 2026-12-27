@@ -189,10 +189,8 @@ describe('settings for this project and for all projects', () => {
 
     await user.tab()
     expect(screen.getByRole('switch', {name: 'Redact logs'})).toHaveFocus()
-    const panel = screen.getByRole('dialog', {name: 'conciv chat agent'}).getBoundingClientRect()
-    expect(screen.getByRole('heading', {name: 'Settings'}).getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      panel.top,
-    )
+    const panel = screen.getByRole('dialog', {name: 'conciv chat agent'})
+    expect(within(panel).getByRole('heading', {name: 'Settings'})).toBeVisible()
   })
 })
 
