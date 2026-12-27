@@ -28,7 +28,7 @@ describe('the composer menus', () => {
 
     await user.click(await screen.findByRole('button', {name: 'Model: Opus 5.5'}))
     await user.click(
-      within(await screen.findByRole('dialog', {name: 'Model'})).getByRole('option', {name: 'Sonnet 5.5'}),
+      await within(await screen.findByRole('dialog', {name: 'Model'})).findByRole('option', {name: 'Sonnet 5.5'}),
     )
     expect(input).toHaveFocus()
 
@@ -797,7 +797,9 @@ describe('notes from a plugin', () => {
     await expect.element(input).toHaveFocus()
 
     await user.click(screen.getByRole('button', {name: 'Review'}))
-    expect(within(await screen.findByRole('list', {name: 'Notes'})).getByText('Make the header sticky')).toBeVisible()
+    expect(
+      await within(await screen.findByRole('list', {name: 'Notes'})).findByText('Make the header sticky'),
+    ).toBeVisible()
     await user.type(input, 'Polish the page')
     expect(input).toHaveFocus()
     await user.keyboard('{Enter}')

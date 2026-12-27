@@ -105,7 +105,7 @@ describe('an agent reaches the page it names', () => {
 
     await userEvent.click(screen.getByRole('button', {name: 'Model: Sonnet 5.5'}))
     await userEvent.click(
-      within(await screen.findByRole('dialog', {name: 'Model'})).getByRole('option', {name: 'Opus 5.5'}),
+      await within(await screen.findByRole('dialog', {name: 'Model'})).findByRole('option', {name: 'Opus 5.5'}),
     )
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
 
@@ -207,7 +207,7 @@ describe('the chat agent hears what changed and what it ran', () => {
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5'})).toBe(ownModel)
     await userEvent.click(screen.getByRole('button', {name: 'Model: Sonnet 5.5'}))
     await userEvent.click(
-      within(await screen.findByRole('dialog', {name: 'Model'})).getByRole('option', {name: 'Opus 5.5'}),
+      await within(await screen.findByRole('dialog', {name: 'Model'})).findByRole('option', {name: 'Opus 5.5'}),
     )
     await expect.element(page.getByRole('button', {name: /^Model: /}).last()).toHaveAccessibleName('Model: Opus 5.5')
 
@@ -283,7 +283,7 @@ describe('the chat agent hears what changed and what it ran', () => {
     expect(await sessionOptions()).toEqual({ref: before?.ref, component: 'button', label: 'Session options'})
     await userEvent.click(await screen.findByRole('button', {name: 'Session options', description: 'Shelf audit'}))
     await userEvent.click(
-      within(await screen.findByRole('dialog', {name: 'Session options'})).getByRole('button', {
+      await within(await screen.findByRole('dialog', {name: 'Session options'})).findByRole('button', {
         name: 'Refresh the conversation',
       }),
     )

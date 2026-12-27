@@ -74,7 +74,9 @@ describe('find and switch sessions', () => {
     await user.click(screen.getByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))
     await user.click(
-      within(await screen.findByRole('dialog', {name: 'Session options'})).getByRole('button', {name: 'New session'}),
+      await within(await screen.findByRole('dialog', {name: 'Session options'})).findByRole('button', {
+        name: 'New session',
+      }),
     )
     expect(await screen.findByText('Started a new session')).toBeVisible()
 
@@ -112,7 +114,9 @@ describe('a run in the list', () => {
     await user.click(await screen.findByRole('button', {name: 'Session: New session'}))
     expect(await screen.findByRole('option', {name: /, Edited .* · alpha, running$/})).toBeVisible()
     await user.click(
-      within(await screen.findByRole('dialog', {name: 'Session options'})).getByRole('button', {name: 'New session'}),
+      await within(await screen.findByRole('dialog', {name: 'Session options'})).findByRole('button', {
+        name: 'New session',
+      }),
     )
     expect(await screen.findByText('Started a new session')).toBeVisible()
     await titleSentSession(engine, 'Keep going')
@@ -218,7 +222,9 @@ describe('preview a session', () => {
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Show me the plan'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Show me the plan'}))
     await user.click(
-      within(await screen.findByRole('dialog', {name: 'Session options'})).getByRole('button', {name: 'New session'}),
+      await within(await screen.findByRole('dialog', {name: 'Session options'})).findByRole('button', {
+        name: 'New session',
+      }),
     )
     expect(await screen.findByText('Started a new session')).toBeVisible()
 
