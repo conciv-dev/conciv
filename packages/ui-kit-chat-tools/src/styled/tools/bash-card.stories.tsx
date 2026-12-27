@@ -120,6 +120,8 @@ export const LongOutput: Story = {
     await expect(c.getByRole('group', {name: 'Output'})).toHaveTextContent('60 lines')
     await expect(c.queryByRole('button', {name: /^\d+ more lines?$/})).not.toBeInTheDocument()
     await expect(c.queryByRole('button', {name: 'Show less'})).not.toBeInTheDocument()
-    await expect(c.getByRole('group', {name: 'Output code'})).toHaveAttribute('data-code-capped')
+    const viewport = c.getByRole('group', {name: 'Output code'})
+    await expect(viewport).toHaveAttribute('data-code-capped')
+    await expect(viewport.scrollTop).toBe(0)
   },
 }
