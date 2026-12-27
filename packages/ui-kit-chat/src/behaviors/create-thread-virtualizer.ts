@@ -245,7 +245,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     setEndGap(element ? distanceFromEnd(element) : 0)
   }
 
-  const atEnd = createMemo(() => !scroll().type.startsWith('holding') || endGap() <= SCROLL_END_THRESHOLD_PX)
+  const atEnd = createMemo(() => scroll().type === 'travelling' || endGap() <= SCROLL_END_THRESHOLD_PX)
 
   const reachStart = (): void => {
     const start = untrack(() => (liveNearStart() ? config.keyAt(0) : undefined))
