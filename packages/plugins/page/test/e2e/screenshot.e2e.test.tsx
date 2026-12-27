@@ -80,6 +80,7 @@ describe('the page plugin captures the page', () => {
           <p hidden>Results for ferns</p>
           <div style={{height: '300vh'}} />
           <h2 id="reviews">Reviews</h2>
+          <div style={{height: '100vh'}} />
         </main>
       ))
       const reviews = page.getByRole('heading', {name: 'Reviews'})
