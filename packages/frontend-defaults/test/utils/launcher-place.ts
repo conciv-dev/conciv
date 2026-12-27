@@ -252,3 +252,50 @@ export async function reopenOverDelayedLoader(user: UserEvent, pane: HTMLElement
   expect(await screen.findByRole('dialog', PANEL)).toBeVisible()
   expect(within(pane).getByRole('progressbar')).toBeVisible()
 }
+
+export function boxOn(element: Element) {
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the motion journeys sample where a part is frame by frame, the one behaviour no stated fact describes: the parts travel by inline left/top the place machine writes each frame, so they run no animation to await and state no resting fact mid-flight
+  const {left, top, width, height} = element.getBoundingClientRect()
+  return {left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height)}
+}
+
+export function edgesOn(element: Element) {
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the motion journeys sample where a part is frame by frame, the one behaviour no stated fact describes: the parts travel by inline left/top the place machine writes each frame, so they run no animation to await and state no resting fact mid-flight
+  const {left, top, right, bottom} = element.getBoundingClientRect()
+  return {left: Math.round(left), top: Math.round(top), right: Math.round(right), bottom: Math.round(bottom)}
+}
+
+const RULER_SETTLE_MS = 400
+
+export function rulersBy(panel: Element, handle: Element): (number | null)[] {
+  return [...(handle.getAttribute('data-axis') ?? '')].map((axis) => {
+    const ruler = panel.querySelector(`[data-part=ruler][data-axis=${axis}]`)
+    if (!ruler) return null
+    const {width, height} = boxOn(ruler)
+    return axis === 'n' || axis === 's' ? height : width
+  })
+}
+
+export async function recordRulers(panel: Element, handle: Element, action: () => Promise<unknown>) {
+  const samples: ReturnType<typeof rulersBy>[] = []
+  const ended = {at: Number.POSITIVE_INFINITY}
+  const frame = {id: 0}
+  const sampled = new Promise<ReturnType<typeof rulersBy>[]>((resolve) => {
+    const read = (now: number) => {
+      samples.push(rulersBy(panel, handle))
+      if (now - ended.at >= RULER_SETTLE_MS) resolve(samples)
+      else frame.id = requestAnimationFrame(read)
+    }
+    read(performance.now())
+  })
+  try {
+    await action()
+  } catch (error) {
+    cancelAnimationFrame(frame.id)
+    throw error
+  }
+  ended.at = performance.now()
+  return sampled
+}
+
+export const TOP_TAB = {left: 772, top: 0, width: 44, height: 18}
