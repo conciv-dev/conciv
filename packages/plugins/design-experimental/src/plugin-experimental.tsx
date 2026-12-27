@@ -2,7 +2,7 @@ import {Plugin, SettingsPage, Style, ToolRegistry} from '@conciv/frontend-plugin
 import {Page, PageOperation, type PageCapture} from '@conciv/frontend-plugin-api/page'
 import pluginCss from './.generated/css.js'
 import {DESIGN_KEY_SETTINGS, DesignGetFailed, DesignKeySettings} from './identity/key-settings.js'
-import {installDesignBoxes} from './overlay/overlay-boxes.js'
+import {installDesignBoxes} from './overlay/browser/overlay-boxes.js'
 import {MEASURE_OPERATION, MeasureInputSchema} from './page/measurement.js'
 import {SHOT_OPERATION, ShotInputSchema, shotPage} from './page/shot.js'
 import {createMirrorSlot, releaseMirror} from './page/mirror.js'

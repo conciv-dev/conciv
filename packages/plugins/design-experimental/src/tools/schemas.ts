@@ -321,6 +321,9 @@ const pairsStandOnAComparison = (looked: {compared: unknown; pairs: readonly unk
 const sidesStandOnTwoPicturesNobodyCompared = (looked: {compared: unknown; sides: readonly unknown[]}) =>
   looked.compared === null || looked.sides.length === 0
 
+const unweighedCropsStandOnAComparison = (looked: {compared: unknown; unweighed: readonly unknown[]}) =>
+  looked.compared !== null || looked.unweighed.length === 0
+
 const differenceNamesTheRegionItWasFoundIn = (looked: {
   compared: unknown
   differences: readonly unknown[]
@@ -346,6 +349,7 @@ const LookedSchema = z
     unattributed: z.array(LookedDifferenceSchema),
     pairs: z.array(LookedPairSchema),
     sides: z.array(LookedSideSchema),
+    unweighed: z.array(LookedSideSchema),
     unread: z.array(LookedUnreadSchema),
   })
   .refine(
@@ -358,7 +362,11 @@ const LookedSchema = z
   )
   .refine(
     sidesStandOnTwoPicturesNobodyCompared,
-    'a side crop is what a finding carries when the two pictures were not compared, so an answer that states a comparison carries its pairs instead',
+    'a side crop is what a finding carries when the two pictures were not compared, so an answer that states a comparison carries its pairs and its unweighed crops instead',
+  )
+  .refine(
+    unweighedCropsStandOnAComparison,
+    'an unweighed crop is one a comparison cut for a pair it did not weigh on its own, so it stands on a comparison the answer states, rather than on none',
   )
   .refine(
     differenceNamesTheRegionItWasFoundIn,

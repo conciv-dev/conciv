@@ -3,7 +3,7 @@ import type {EdgeFacts, ObservationFacts} from '../../src/model/row.js'
 import {overlayNodes} from '../../src/overlay/overlay-nodes-machine.js'
 import {paintedNodes} from '../../src/overlay/overlay-painted-machine.js'
 import {readPairedNode, type PairedNodeView} from '../../src/overlay/overlay-rpc.js'
-import type {PaintedBy} from '../../src/overlay/live-page.js'
+import type {PaintedBy} from '../../src/overlay/browser/live-page.js'
 
 describe('what paints an element, read from the page beside what the pairing attributed', () => {
   const WIDTH = 1440

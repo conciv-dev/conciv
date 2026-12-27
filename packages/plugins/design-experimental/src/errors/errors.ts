@@ -62,6 +62,13 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The file is not valid JSX, or it uses syntax the stamper does not read.',
     fix: 'Fix the syntax error in the file, then call the tool again.',
   },
+  ANSWER_REFUSED: {
+    status: 500,
+    message: ({tool, broke, wrote}: {tool: string; broke: string; wrote: string}) =>
+      `${tool} built an answer its own output schema refuses, and ${wrote}: ${broke}`,
+    why: 'The tool validates the answer it assembled itself, so a breach here is a defect in this plugin and not anything the call carried: no argument of the call can avoid it, and a retry re-renders the region and rewrites the same rows.',
+    fix: 'Report this with the message above, which names the invariant that broke and the revision already on disk. Do not retry the call; the rows it names are written and a reader can reach them while the answer says it failed.',
+  },
   PAGE_GONE: {
     status: 409,
     message: ({page}: {page: string}) => `the page ${page} is no longer open`,

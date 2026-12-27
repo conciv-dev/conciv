@@ -3,11 +3,11 @@ import {makeEventListener} from '@solid-primitives/event-listener'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
 import {makeResizeObserver} from '@solid-primitives/resize-observer'
 import {createThrottler} from '@tanstack/solid-pacer'
-import type {ContainerContext, Declaration} from '../model/declaration.js'
-import {readCssom} from '../page/cssom-reader.js'
-import {readKeyedElements, type KeyedElement} from '../page/keys.js'
-import {CONCIV_UI, type PageElement} from '../page/walk.js'
-import type {Box} from './overlay-rpc.js'
+import type {ContainerContext, Declaration} from '../../model/declaration.js'
+import {readCssom} from '../../page/cssom-reader.js'
+import {readKeyedElements, type KeyedElement} from '../../page/keys.js'
+import {CONCIV_UI, type PageElement} from '../../page/walk.js'
+import type {Box} from '../overlay-rpc.js'
 
 export type LiveRects = ReadonlyMap<string, Box>
 

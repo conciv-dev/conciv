@@ -1,4 +1,4 @@
-import type {PaintedBy} from './live-page.js'
+import type {PaintedBy} from './browser/live-page.js'
 import type {CssomNodeView, OverlayNode} from './overlay-rpc.js'
 
 const NONE = 0

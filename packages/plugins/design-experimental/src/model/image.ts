@@ -1,6 +1,10 @@
 import type {Revision} from './mapping.js'
 import type {AssetRole} from './row.js'
 
+export type BytesRead =
+  | {readonly state: 'read'; readonly ref: ImageRef; readonly bytes: Uint8Array}
+  | {readonly state: 'unread'; readonly digest: string; readonly why: string; readonly reclaimed: number | null}
+
 export type ImageRef = {
   readonly digest: string
   readonly bytes: number

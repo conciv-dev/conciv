@@ -26,6 +26,7 @@ describe('the answer counts causes, and a cause carries every place it was seen'
     unattributed: [],
     pairs: [],
     sides: [],
+    unweighed: [],
     unread: [{level: 'shot', at: null, reason: 'this run compared no pictures'}],
   }
 

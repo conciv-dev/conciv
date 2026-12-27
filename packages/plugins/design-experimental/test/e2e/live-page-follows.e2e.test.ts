@@ -1,6 +1,6 @@
 import {createRoot} from 'solid-js'
 import {describe, expect, it} from 'vitest'
-import {followLivePage, type LiveReading} from '../../src/overlay/live-page.js'
+import {followLivePage, type LiveReading} from '../../src/overlay/browser/live-page.js'
 
 describe('the design overlay follows the page it draws on, not only the window around it', () => {
   const ABOVE = 'above'

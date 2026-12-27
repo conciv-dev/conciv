@@ -1,6 +1,6 @@
 import {Context, type Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
-import type {AssetName, ImageRef} from '../model/image.js'
+import type {AssetName, BytesRead, ImageRef} from '../model/image.js'
 import type {Revision} from '../model/mapping.js'
 import type {AssetRole} from '../model/row.js'
 import type {Swept} from '../model/sweep.js'
@@ -20,6 +20,7 @@ export type ImageStore = {
     readonly roles: readonly AssetRole[]
   }) => Effect.Effect<void, DesignError>
   readonly sweep: (input: {readonly plan: boolean}) => Effect.Effect<Swept, DesignError>
+  readonly bytes: (digest: string) => Effect.Effect<BytesRead, DesignError>
   readonly where: Effect.Effect<PicturesHeld, DesignError>
 }
 
