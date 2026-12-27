@@ -4,7 +4,13 @@ import {cn, Collapsible, prefersReducedMotion} from '@conciv/ui-kit-system'
 import {FOCUS_INSET} from '../../styled/classes.js'
 import {FoldIndicator} from '../../styled/trace/trace-row.js'
 import {followNewestLine} from '../../behaviors/follow-newest-line.js'
-import {SUNKEN_SURFACE} from './code-block.js'
+import {
+  HEADER_ROW,
+  HEADER_TEXT_BOX,
+  SUNKEN_SURFACE,
+  TITLE_ROW,
+  TITLE_TRIGGER as BLOCK_TITLE_TRIGGER,
+} from './code-block.js'
 
 export type TranscriptTone = 'normal' | 'quiet' | 'warning' | 'error'
 
@@ -16,13 +22,12 @@ const TONE_TEXT: Record<TranscriptTone, string> = {
 }
 
 const ROOT = `${SUNKEN_SURFACE} flex flex-col min-w-0 w-full overflow-hidden`
-const HEADER = 'flex items-center min-w-0 text-xs leading-4 border-b border-base in-data-closed:border-transparent'
-const TITLE_ROW = 'flex flex-1 min-w-0 items-center gap-2 color-muted'
-const TITLE_TRIGGER = `group/row ${TITLE_ROW} pad-optical-1.5 self-stretch text-start cursor-pointer select-none trans-color-bg hover:color-base ${FOCUS_INSET}`
-const LABEL = 'text-cap-box flex-1 min-w-0 truncate font-medium'
+const HEADER = `${HEADER_ROW} in-data-closed:border-transparent`
+const TITLE_TRIGGER = `${BLOCK_TITLE_TRIGGER} trans-color-bg hover:color-base`
+const LABEL = `${HEADER_TEXT_BOX} truncate font-medium color-muted`
 const COUNT = 'shrink-0 font-mono tabular-nums'
 const VIEWPORT = `w-full max-h-17lh overflow-y-auto ${FOCUS_INSET}`
-const LIST = 'flex flex-col list-none min-w-0 py-1.5'
+const LIST = 'flex flex-col list-none min-w-0 py-2'
 const ROW = 'flex items-start gap-2 min-w-0 px-2 anim-combo'
 const STAMP = 'shrink-0 font-mono text-xs leading-chat-gutter tabular-nums color-faint'
 const MARK = 'inline-flex shrink-0 items-center icon-sm leading-chat-gutter'
@@ -94,7 +99,7 @@ export function TranscriptTitle(props: {children: JSX.Element}): JSX.Element {
     <Show
       when={transcript.foldable()}
       fallback={
-        <span class={`${TITLE_ROW} pad-optical-1.5`}>
+        <span class={TITLE_ROW}>
           <span class={LABEL}>{transcript.label()}</span>
           {props.children}
         </span>
