@@ -94,6 +94,8 @@ export function createCommentCompose(input: {
 
     if (coversRoom(current, room)) return current
     const signal = closing.signal
+
+    if (signal.aborted) throw canvasErrors.COMMENTS_UNBOUND()
     const waiting = Promise.withResolvers<ChatCover>()
     const stopWaiting = (): void => waiting.reject(canvasErrors.COMMENTS_UNBOUND())
     signal.addEventListener('abort', stopWaiting, {once: true})
