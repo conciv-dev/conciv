@@ -114,6 +114,7 @@ export function DraggableLauncher(props: {
           : undefined
       }
       data-panel-at={panelAt()}
+      data-launcher-at={footer() ? 'foot' : 'spot'}
       class="contents"
     >
       <Show when={placement.api().hotCorner}>

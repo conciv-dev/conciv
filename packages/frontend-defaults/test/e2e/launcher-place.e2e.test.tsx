@@ -87,7 +87,7 @@ describe('docking on every edge and leaving the dock', () => {
     await user.keyboard('{ArrowRight}{ArrowRight}')
     expect(await widthAt(520)).toHaveFocus()
     await expect.element(panel).toBeInViewport()
-    expect(button('Minimize conciv chat')).toHaveAttribute('data-foot')
+    await expect.element(launcherGroup()).toHaveAttribute('data-launcher-at', 'foot')
 
     await browserUserEvent.hover(button('Minimize conciv chat'))
     await expect.element(page.getByRole('tooltip', {name: 'Minimize conciv chat'})).toBeVisible()
@@ -269,7 +269,7 @@ describe('docking on every edge and leaving the dock', () => {
     await browserUserEvent.keyboard('{Escape}')
     await expectEdge('left', () => widthAt(500))
     await letGo()
-    expect(button('Minimize conciv chat')).toHaveAttribute('data-foot')
+    await expect.element(launcherGroup()).toHaveAttribute('data-launcher-at', 'foot')
 
     await reload(['/'])
     await expectTabEdge('left')
@@ -327,7 +327,7 @@ describe('docking on every edge and leaving the dock', () => {
   const edgeDrops = [
     {
       past: 'left',
-      quadrant: 'bottom-left',
+      corner: 'bottom-left',
       home: toBottomRight,
       beyond: {x: -100, y: 758},
       edge: {x: 26, y: 758},
@@ -336,7 +336,7 @@ describe('docking on every edge and leaving the dock', () => {
     },
     {
       past: 'top',
-      quadrant: 'top-right',
+      corner: 'top-right',
       home: toBottomRight,
       beyond: {x: 1238, y: -100},
       edge: {x: 1238, y: 26},
@@ -345,7 +345,7 @@ describe('docking on every edge and leaving the dock', () => {
     },
     {
       past: 'right',
-      quadrant: 'top-right',
+      corner: 'top-right',
       home: toTopLeft,
       beyond: {x: 1400, y: 42},
       edge: {x: 1254, y: 42},
@@ -354,7 +354,7 @@ describe('docking on every edge and leaving the dock', () => {
     },
     {
       past: 'bottom',
-      quadrant: 'bottom-left',
+      corner: 'bottom-left',
       home: toTopLeft,
       beyond: {x: 42, y: 900},
       edge: {x: 42, y: 774},
@@ -377,12 +377,12 @@ describe('docking on every edge and leaving the dock', () => {
       await pointAway()
       await expect.element(launcherGroup()).not.toHaveAttribute('data-drag-from')
       await expectFloats()
-      await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', drop.quadrant)
+      await expect.element(launcherGroup()).toHaveAttribute('data-corner', drop.corner)
       for (const again of [false, true]) {
         await reload()
         const dropped = await screen.findByRole('dialog', PANEL)
-        await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', drop.quadrant)
-        await expect.element(launcherGroup()).not.toHaveAttribute('data-corner')
+        await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', drop.corner)
+        await expect.element(launcherGroup()).toHaveAttribute('data-corner', drop.corner)
         await expect.element(dropped).toBeInViewport()
         if (again) break
         await browserUserEvent.pointer([
@@ -392,7 +392,7 @@ describe('docking on every edge and leaving the dock', () => {
         ])
         await letGo()
         await pointAway()
-        await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', drop.quadrant)
+        await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', drop.corner)
         await expect.element(dropped).toBeInViewport()
       }
     },
@@ -468,7 +468,7 @@ describe('docking on every edge and leaving the dock', () => {
     })
     expect(growing.length).toBeGreaterThan(pulls.length)
     expect(growing.filter((shown) => shown.left !== 16 || shown.bottom !== 779 || shown.top < 16)).toEqual([])
-    expect(button('Minimize conciv chat')).not.toHaveAttribute('data-foot')
+    await expect.element(launcherGroup()).toHaveAttribute('data-launcher-at', 'spot')
     await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', 'bottom-left')
     await reload()
     await expectGrows('above-left')
