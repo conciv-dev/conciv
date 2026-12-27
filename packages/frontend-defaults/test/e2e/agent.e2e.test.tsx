@@ -157,13 +157,13 @@ describe('an agent reaches the page it names', () => {
         .call({tabId: ownTabId, steps: [{ref: 'conciv launcher', action: 'dock', args: ['left']}]}),
     ).toEqual(expect.objectContaining({ok: true}))
     await userEvent.click(page.getByRole('button', {name: /^Show conciv launcher/}))
-    await expect.element(page.getByRole('group', {name: 'conciv launcher'})).toHaveAttribute('data-edge', 'left')
+    await expect.element(page.getByRole('group', {name: 'conciv launcher'}).last()).toHaveAttribute('data-edge', 'left')
     expect(
       await engine.session
         .tool('agent_act')
         .call({tabId: ownTabId, steps: [{ref: 'conciv launcher', action: 'float'}]}),
     ).toEqual(expect.objectContaining({ok: true}))
-    await expect.element(page.getByRole('group', {name: 'conciv launcher'})).not.toHaveAttribute('data-edge')
+    await expect.element(page.getByRole('group', {name: 'conciv launcher'}).last()).not.toHaveAttribute('data-edge')
     expect(screen.getAllByRole('button', {name: /^Minimize conciv chat/}).at(-1)).toBeVisible()
     expect(screen.queryByRole('button', {name: /^Show conciv launcher/})).not.toBeInTheDocument()
 
