@@ -216,6 +216,13 @@ function pluginToolError(name: string, cause: Cause.Cause<Tool.Error | EvlogErro
   if (EvlogError.isEvlogError(failure.value)) return failure.value
   const refused = failure.value.error
   if (Permission.isRefused(refused)) return engineErrors.APPROVAL_DENIED({message: failure.value.message})
+  if (EvlogError.isEvlogError(refused))
+    return engineErrors.HANDLER_ERROR({
+      message: failure.value.message,
+      why: refused.why,
+      fix: refused.fix,
+      cause: refused,
+    })
   return registryCallError(failure.value)
 }
 

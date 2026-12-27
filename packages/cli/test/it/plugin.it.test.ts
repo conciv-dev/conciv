@@ -3,7 +3,7 @@ import {test as it} from '@conciv/backend-test-utils'
 import {cli} from '../utils/cli.js'
 
 describe('plugin call', () => {
-  it('the output prints, bad JSON sends nothing, and a failing method prints its code, type and data', async ({
+  it("the output prints, bad JSON sends nothing, a failing method prints its code, type and data, and a tool's own 5xx error keeps its fix and is not blamed on the caller", async ({
     createEngine,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/plant-shelf']})
@@ -38,6 +38,18 @@ describe('plugin call', () => {
         code: 'PLUGIN_RPC',
         type: 'sold-out',
         data: {plant: 'fern'},
+      },
+    })
+
+    const wilted = await cli(['tools', 'shelf', 'wilt', 'fern'], {engine})
+    expect(wilted.exitCode).toBe(1)
+    expect(JSON.parse(wilted.stdout)).toEqual({
+      ok: false,
+      error: {
+        kind: 'unexpected',
+        message: 'the shelf wilted the plant',
+        hint: 'Report this with the message above. Do not retry the call.',
+        code: 'HANDLER_ERROR',
       },
     })
   })
