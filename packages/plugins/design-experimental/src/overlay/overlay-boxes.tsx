@@ -12,6 +12,7 @@ import {
   type PictureHeld,
   type PictureTaken,
 } from './overlay-picture-held.js'
+import {revisedByRoute, revisionOnThisRoute} from './overlay-revised.js'
 import {type Box, type FomNodeView, type Scene} from './overlay-rpc.js'
 
 const BOXES_PANEL = 'design-boxes'
@@ -190,6 +191,10 @@ export const installDesignBoxes = (ctx: Context): void => {
     picture: {status: 'idle', node: null},
   })
 
+  const onThisRoute = (): string => location.pathname
+
+  const landed = revisionOnThisRoute({revised: revisedByRoute(ctx), route: onThisRoute})
+
   const scene = (): Scene | null => (held.scene.status === 'ready' ? held.scene.scene : null)
 
   const inspecting = (): boolean => shown.on && held.pointer === INSPECTING
@@ -236,9 +241,12 @@ export const installDesignBoxes = (ctx: Context): void => {
   }
 
   createKeyed(
-    () => (shown.on ? {route: location.pathname} : undefined),
-    (asked) => void readBoxesScene({ctx, route: asked.route, wrote: (read) => write(read)}),
-    {equals: (previous, next) => previous.route === next.route},
+    () => (shown.on ? {route: onThisRoute(), wrote: landed()?.at ?? null} : undefined),
+    (asked) => {
+      holding({status: 'idle', node: null})
+      void readBoxesScene({ctx, route: asked.route, wrote: (read) => write(read)})
+    },
+    {equals: (previous, next) => previous.route === next.route && previous.wrote === next.wrote},
   )
 
   createKeyed(

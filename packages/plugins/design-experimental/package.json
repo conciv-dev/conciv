@@ -39,6 +39,7 @@
     "@solid-primitives/event-listener": "catalog:",
     "@solid-primitives/mutation-observer": "catalog:",
     "@solid-primitives/resize-observer": "catalog:",
+    "@tanstack/solid-db": "catalog:",
     "@tanstack/solid-pacer": "catalog:",
     "@zumer/snapdom": "catalog:",
     "diff": "catalog:",

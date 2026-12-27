@@ -226,6 +226,16 @@ const PictureSchema = z.discriminatedUnion('pictured', [
 
 export type Pictured = z.infer<typeof PictureSchema>
 
+const RevisedSchema = z.object({
+  route: z.string().min(1),
+  design: DesignRefSchema,
+  revision: RevisionSchema,
+  wrote: z.enum(['pairing', 'check']),
+  at: z.number().int(),
+})
+
+export type Revised = z.infer<typeof RevisedSchema>
+
 const Failed = z.object({code: z.string(), fix: z.string()})
 
 const Refused = z.object({session: z.string()})
@@ -267,5 +277,7 @@ export const DesignOverlay = Rpc.define({
       errors: failures,
     },
   },
-  events: {},
+  events: {
+    revised: {schema: RevisedSchema},
+  },
 })

@@ -1,6 +1,6 @@
 import {Log, Plugin} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
-import {Context, Effect, FileSystem, Layer, Path, Ref, Result} from 'effect'
+import {Context, Effect, FileSystem, Layer, Path, Queue, Ref, Result} from 'effect'
 import {checkScorerLayer} from './check/check-scorer.js'
 import {componentsCatalogLayer} from './components/components-catalog.js'
 import {rankingOptions} from './components/ranking.js'
@@ -44,7 +44,9 @@ import {designCheckTool} from './tools/design-check.js'
 import {designComponentsTool} from './tools/design-components.js'
 import {designGetTool} from './tools/design-get.js'
 import {designQueryTool} from './tools/design-query.js'
+import {announcingStore, type Announced} from './overlay/overlay-announced.js'
 import {registerOverlay} from './overlay/overlay-register.js'
+import type {Revised} from './overlay/overlay-rpc.js'
 import {makeTargets} from './tools/targets.js'
 import {DESIGN_NAMESPACE, DESIGN_NAMESPACE_DESCRIPTION} from './tools/tool-options.js'
 
@@ -153,14 +155,20 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       cause: sweptKept.failure.message,
     })
   const targets = yield* makeTargets(Context.get(stored, MappingStore))
-  yield* registerOverlay({ctx, services, targets}).pipe(Effect.orDie)
+  const announced: Announced = yield* Queue.unbounded<Revised>()
+  const announcing = Context.add(
+    services,
+    MappingStore,
+    announcingStore({store: Context.get(services, MappingStore), announced}),
+  )
+  yield* registerOverlay({ctx, services: announcing, targets, announced}).pipe(Effect.orDie)
   const tabs = {byId: ctx.browserTabs.byId}
   yield* ctx.tool.transform((editor) => {
     editor.namespace({name: DESIGN_NAMESPACE, description: DESIGN_NAMESPACE_DESCRIPTION})
-    editor.add(designGetTool({services, tabs, targets}))
-    editor.add(designCheckTool({services, tabs, targets}))
-    editor.add(designQueryTool({services, tabs, targets}))
-    editor.add(designComponentsTool({services}))
+    editor.add(designGetTool({services: announcing, tabs, targets}))
+    editor.add(designCheckTool({services: announcing, tabs, targets}))
+    editor.add(designQueryTool({services: announcing, tabs, targets}))
+    editor.add(designComponentsTool({services: announcing}))
   })
 })
 
