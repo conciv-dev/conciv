@@ -8,6 +8,7 @@ import noForcedClick from './no-forced-click.js'
 import noHandMadeTempDir from './no-hand-made-temp-dir.js'
 import noInnerHtml from './no-inner-html.js'
 import {isDomTestFile} from '@internal/vitest-config/test-layout'
+import noGeometryInTests from './no-geometry-in-tests.js'
 import noLocatorPoll from './no-locator-poll.js'
 import maxTestTimeout from './max-test-timeout.js'
 import noMocks from './no-mocks.js'
@@ -267,6 +268,7 @@ export default {
     'no-hand-made-temp-dir': noHandMadeTempDir,
     'no-inline-timeouts': noInlineTimeouts,
     'no-inner-html': noInnerHtml,
+    'no-geometry-in-tests': noGeometryInTests,
     'no-locator-poll': noLocatorPoll,
     'no-mocks': noMocks,
     'no-module-state': noModuleState,
