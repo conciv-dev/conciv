@@ -1,4 +1,4 @@
-import {createMemo, type JSX} from 'solid-js'
+import {createMemo, For, type JSX} from 'solid-js'
 import {createIntervalCounter} from '@solid-primitives/timer'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within, userEvent, waitFor} from 'storybook/test'
@@ -526,5 +526,52 @@ export const TranscriptStreaming: Story = {
     await waitFor(() => expect(c.queryByText('Waiting for output…')).toBeNull())
     await waitFor(() => expect(c.getByText('step 3 of the stream')).toBeVisible())
     await expect(c.getByText('step 1 of the stream')).toBeVisible()
+  },
+}
+
+const SIZE_SAMPLE = program({
+  console: [logLine(0, 'reading the canvas'), logLine(2, 'committed 3 elements'), warnLine(3, 'retrying once')],
+  calls: [
+    externalCall({id: 'k1', name: 'external_canvas_read', start: 0, end: 1, status: 'succeeded'}),
+    externalCall({id: 'k2', name: 'external_canvas_draw', start: 2, status: 'running'}),
+  ],
+})
+
+const SIZE_OPTIONS: Array<{label: string; class: string}> = [
+  {label: 'A — current: text-xs rows, flush', class: ''},
+  {
+    label: 'B — larger type: text-sm rows, same density',
+    class: '[&_[data-transcript-viewport]_pre]:text-sm [&_[data-transcript-viewport]_span]:text-sm',
+  },
+  {label: 'C — looser density: same type, py-1 per row', class: '[&_[data-transcript-viewport]_li]:py-1'},
+]
+
+export const TranscriptSizeOptionsThrowaway: Story = {
+  name: 'Transcript size options (throwaway comparison)',
+  render: () => (
+    <div class="font-sans p-4 bg-secondary flex flex-col gap-4 w-[34rem]">
+      <For each={SIZE_OPTIONS}>
+        {(option) => (
+          <div class="flex flex-col gap-1.5 min-w-0">
+            <span class="text-xs color-faint font-mono">{option.label}</span>
+            <div class={option.class}>
+              <CodeRunCard
+                part={runPart(SIZE_SAMPLE)}
+                result={undefined}
+                ctx={INERT_TOOL_CTX}
+                addResult={INERT_ADD_RESULT}
+              />
+            </div>
+          </div>
+        )}
+      </For>
+    </div>
+  ),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await expect(c.getByText(/A — current/)).toBeVisible()
+    await expect(c.getByText(/B — larger type/)).toBeVisible()
+    await expect(c.getByText(/C — looser density/)).toBeVisible()
+    await expect(c.getAllByRole('group', {name: 'transcript'}).length).toBe(3)
   },
 }
