@@ -143,6 +143,12 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const pinsToEnd = (element: HTMLElement): boolean =>
     liveAtEnd() || stillOnTheLanding(element) || (landedOffset === undefined && untrack(() => reader.travel) === 0)
 
+  const endIsBelow = (): boolean => {
+    const element = config.scrollElement()
+    if (!element?.isConnected) return false
+    return element.scrollHeight - element.clientHeight - element.scrollTop > SCROLL_END_THRESHOLD_PX
+  }
+
   const landOnEnd = (): void => {
     if (readerWentSomewhere() || ownership === 'gliding-to-end') return
     const element = config.scrollElement()
@@ -164,6 +170,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     }
     unlessHeld('gliding-to-end')
     landedOffset = undefined
+    restingAnchor = {mode: 'resume-following'}
     jumpNearEnd()
     instance.scrollToEnd({behavior: 'smooth'})
   }
@@ -457,7 +464,10 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     atEnd: () => edges.atEnd,
     nearStart: () => edges.start !== undefined,
     readerScroll: () => reader,
-    landOnEnd: returnToEnd,
+    landOnEnd: () => {
+      if (endIsBelow()) glideToEnd()
+      else returnToEnd()
+    },
     glideToEnd,
     measureRow: (element) =>
       queueMicrotask(() => {
