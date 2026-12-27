@@ -281,7 +281,6 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   createComputed((previousCount: number) => {
     const nextCount = config.count()
     instance.setOptions(resolveOptions())
-    sync()
     if (nextCount <= previousCount) return nextCount
     update()
     dispatch({type: 'content-grew'})
