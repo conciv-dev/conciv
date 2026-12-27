@@ -83,7 +83,6 @@ import {AttachmentByMime, type AttachmentCardSlot} from './attachment-dispatch.j
 import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
 import {preloadCodeHighlighter} from '@conciv/solid-diffs'
 import {HighlightedText, Markdown, preloadMarkdownRenderer} from './markdown.js'
-import {PlainTextFallbackContext} from './markdown-context.js'
 import {preloadCodeViews} from '../tools/styled/code-block.js'
 import {codeTheme} from '../theme/code-theme.js'
 import {ToolPartRow, type ToolDisclosure, type ToolRender} from './tool-part-row.js'
@@ -687,7 +686,7 @@ function ThreadRoot(props: ThreadRootProps): JSX.Element {
       class={cn('color-base font-sans flex flex-col h-full min-h-0', props.class)}
       onNearStart={props.onNearStart}
     >
-      <PlainTextFallbackContext.Provider value={false}>{props.children}</PlainTextFallbackContext.Provider>
+      {props.children}
     </ThreadPrimitive.Root>
   )
 }
