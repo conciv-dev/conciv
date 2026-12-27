@@ -53,6 +53,7 @@ export function createCommentCompose(input: {
     | {readonly token: string; readonly room: string | undefined; readonly settle: (text: string) => void}
     | undefined
   let binding: {readonly room: string | undefined; readonly settle: (bound: ChatCover) => void} | undefined
+  const closing = new AbortController()
   let running = false
   let disposed = false
 
@@ -83,26 +84,26 @@ export function createCommentCompose(input: {
 
   const answerOrLeave = (token: string, room: string | undefined): Promise<string> => {
     if (leftRoom(untrack(cover), room)) return Promise.resolve('')
-    return new Promise<string>((resolve) => {
-      answering = {token, room, settle: resolve}
-    })
+    const waiting = Promise.withResolvers<string>()
+    answering = {token, room, settle: waiting.resolve}
+    return waiting.promise
   }
 
   const boundCover = async (room: string | undefined): Promise<ChatCover> => {
     const current = untrack(cover)
 
     if (coversRoom(current, room)) return current
+    const signal = closing.signal
+    const waiting = Promise.withResolvers<ChatCover>()
+    const stopWaiting = (): void => waiting.reject(canvasErrors.COMMENTS_UNBOUND())
+    signal.addEventListener('abort', stopWaiting, {once: true})
+    binding = {room, settle: waiting.resolve}
     try {
-      return await withTimeout(
-        () =>
-          new Promise<ChatCover>((resolve) => {
-            binding = {room, settle: resolve}
-          }),
-        input.bindDeadlineMs,
-      )
+      return await withTimeout(() => waiting.promise, input.bindDeadlineMs, {signal})
     } catch {
       throw canvasErrors.COMMENTS_UNBOUND()
     } finally {
+      signal.removeEventListener('abort', stopWaiting)
       binding = undefined
     }
   }
@@ -166,6 +167,7 @@ export function createCommentCompose(input: {
     disposed = true
     answering?.settle('')
     answering = undefined
+    closing.abort()
   })
 
   return {phase, cover, bind, start, answer}

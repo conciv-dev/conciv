@@ -4,7 +4,7 @@ import {makeEventListener} from '@solid-primitives/event-listener'
 import excalidrawCss from '@excalidraw/excalidraw/index.css?inline'
 import {usePlugin, type Context} from '@conciv/frontend-plugin-api'
 import {Island} from './island.js'
-import {makeLiveCursors, type LiveCursors} from './live-cursors.js'
+import {createLiveCursors, type LiveCursors} from './live-cursors.js'
 import {WhiteboardDbProvider} from './db.js'
 import {CommentsProvider, useComments} from './comments.js'
 import {PinsLayer} from './pins.js'
@@ -12,7 +12,7 @@ import {Inbox, InboxToggle} from './inbox.js'
 import type {ChatCover} from './comments-model.js'
 import {ThreadPopover} from './thread.js'
 import type {CanvasBackground} from './stores.js'
-import {runInOwnerScope, WhiteboardRuntimeProvider, type WhiteboardRuntime} from './solid-runtime.js'
+import {WhiteboardRuntimeProvider, type WhiteboardRuntime} from './solid-runtime.js'
 
 const CANVAS_STYLES = excalidrawCss
   .replaceAll(/:root\[dir=(ltr|rtl)\]/g, ':host(:dir($1))')
@@ -85,7 +85,7 @@ export default function CanvasSurface(props: SurfaceProps): JSX.Element {
   const ctx = usePlugin()
   const canvas = ctx.overlay({styles: [CANVAS_STYLES]})
   const runtime = untrack(() => props.runtime)
-  const cursors = untrack(() => runInOwnerScope(runtime, makeLiveCursors(props.client, props.room)))
+  const cursors = untrack(() => createLiveCursors({client: props.client, room: props.room, log: ctx.log}))
   const overlayRoot = canvas.element.getRootNode()
   if (overlayRoot instanceof ShadowRoot) overlayRoot.host.setAttribute(EXCALIDRAW_INSIDE_MARKER, '')
   onMount(() =>
