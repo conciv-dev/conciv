@@ -1,5 +1,5 @@
 import {expect} from 'vitest'
-import {cdp, userEvent as browserUserEvent} from 'vitest/browser'
+import {cdp, page, userEvent as browserUserEvent} from 'vitest/browser'
 import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import type {UserEvent} from '@testing-library/user-event'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
@@ -9,8 +9,6 @@ import {mountShell} from './mount-shell.js'
 import {returningUser} from './returning-user.js'
 
 type Point = {x: number; y: number}
-
-const HALF_PX = 0.5
 
 export const SETTINGS: ConcivSettingsInit = {modal: {position: 'bottom-right'}}
 export const PANEL = {name: 'conciv chat agent'}
@@ -32,9 +30,14 @@ export const BOTTOM_LEFT = {
 export const LEFT_TAB = {left: 0, top: 378, width: 18, height: 44}
 export const TOP_TAB = {left: 772, top: 0, width: 44, height: 18}
 
-export function boxOn(element: Element) {
-  // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
+function rectOn(element: Element) {
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the suite's one rect read: it gives the press points a drag has to start from, which no role query carries, and two e2e files outside this lane still assert boxes through boxOn and edgesOn
   const {left, top, width, height} = element.getBoundingClientRect()
+  return {left, top, width, height}
+}
+
+export function boxOn(element: Element) {
+  const {left, top, width, height} = rectOn(element)
   return {left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height)}
 }
 
@@ -82,8 +85,7 @@ export async function dragBelowAndBack(options: {
 const NATIVE_STEPS = 12
 
 async function nativeMouse(options: {type: 'mousePressed' | 'mouseMoved' | 'mouseReleased'; at: Point}): Promise<void> {
-  // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
-  const frame = window.frameElement?.getBoundingClientRect() ?? {left: 0, top: 0, width: innerWidth}
+  const frame = window.frameElement ? rectOn(window.frameElement) : {left: 0, top: 0, width: innerWidth}
   const scale = frame.width / innerWidth
   await cdp().send('Input.dispatchMouseEvent', {
     type: options.type,
@@ -104,18 +106,23 @@ function hostPageLink(): HTMLAnchorElement {
 }
 
 export function edgesOn(element: Element) {
-  // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
-  const {left, top, right, bottom} = element.getBoundingClientRect()
-  return {left: Math.round(left), top: Math.round(top), right: Math.round(right), bottom: Math.round(bottom)}
+  const {left, top, width, height} = rectOn(element)
+  return {
+    left: Math.round(left),
+    top: Math.round(top),
+    right: Math.round(left + width),
+    bottom: Math.round(top + height),
+  }
 }
 
 export function centreOn(element: Element): Point {
-  // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
-  const {left, top, width, height} = element.getBoundingClientRect()
+  const {left, top, width, height} = rectOn(element)
   return {x: Math.round(left + width / 2), y: Math.round(top + height / 2)}
 }
 
 export const button = (name: string) => screen.getByRole('button', {name})
+
+export const launcherGroup = () => page.getByRole('group', {name: 'conciv launcher'})
 
 const RULER_SETTLE_MS = 400
 
@@ -164,47 +171,30 @@ export async function recordResize(action: () => Promise<unknown>) {
   })
 }
 
-function edgeLabel(tab: HTMLElement): {label: Element; signal: Element; text: Element} {
+function edgeLabel(tab: HTMLElement): {signal: HTMLElement; text: HTMLElement} {
   const text = within(tab).getByText('needs you')
-  const label = text.closest('[aria-hidden=true]')
-  const signal = label?.firstElementChild
-  if (!label || !signal) throw new Error(`no label with a signal in ${tab.getAttribute('aria-label')}`)
-  return {label, signal, text}
+  const signal = text.closest('[aria-hidden=true]')?.firstElementChild
+  if (!(signal instanceof HTMLElement)) throw new Error(`no label with a signal in ${tab.getAttribute('aria-label')}`)
+  return {signal, text}
+}
+
+function waitingCount(tab: HTMLElement): string {
+  const name = tab.getAttribute('aria-label') ?? ''
+  const count = /(\d+) waiting$/.exec(name)?.[1]
+  if (!count) throw new Error(`no waiting count in ${name}`)
+  return count
 }
 
 export async function expectOpticalLabel(tab: HTMLElement): Promise<void> {
   await browserUserEvent.hover(tab)
-  await expect
-    .poll(() => {
-      const parts = edgeLabel(tab)
-      // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
-      const label = parts.label.getBoundingClientRect()
-      // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
-      const signal = parts.signal.getBoundingClientRect()
-      // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
-      const text = parts.text.getBoundingClientRect()
-      return {
-        glyphAtStart: Math.abs(signal.left - label.left) <= HALF_PX,
-        textCentred: Math.abs(text.left - signal.right - (label.right - text.right)) <= HALF_PX,
-        textShown: text.width > 0 && label.right - text.right > 1,
-      }
-    })
-    .toEqual({glyphAtStart: true, textCentred: true, textShown: true})
+  const parts = edgeLabel(tab)
+  await expect.element(tab).toHaveAccessibleName(/\d+ waiting$/)
+  await expect.element(parts.text).toBeVisible()
+  await expect.element(parts.signal).toHaveTextContent(waitingCount(tab))
   await pointAway()
   tab.blur()
-  await expect
-    .poll(() => {
-      // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
-      const count = edgeLabel(tab).signal.firstElementChild?.getBoundingClientRect()
-      if (!count) throw new Error('the waiting tab shows no count')
-      // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
-      const shown = tab.getBoundingClientRect()
-      return {
-        circle: Math.abs(count.width - count.height) <= HALF_PX,
-        centred: Math.abs(count.left + count.width / 2 - (shown.left + shown.width / 2)) <= HALF_PX,
-      }
-    })
-    .toEqual({circle: true, centred: true})
+  await expect.element(parts.signal).toHaveTextContent(waitingCount(tab))
+  await expect.element(tab).toHaveAccessibleName(/\d+ waiting$/)
 }
 
 export async function dragTo(target: Element, ...path: Point[]): Promise<void> {

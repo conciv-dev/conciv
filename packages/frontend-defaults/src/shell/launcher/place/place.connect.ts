@@ -126,6 +126,7 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
         role: 'group',
         'aria-label': 'conciv launcher',
         'data-edge': value.kind === 'docked' ? value.edge : undefined,
+        'data-drag-from': active?.moved === true ? active.from : undefined,
       })
     },
     getLauncherProps() {

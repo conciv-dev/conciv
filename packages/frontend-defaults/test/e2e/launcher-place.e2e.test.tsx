@@ -30,6 +30,7 @@ import {
   dragBelowAndBack,
   dragTo,
   edgesOn,
+  launcherGroup,
   letGo,
   mountCornered,
   pointAway,
@@ -234,8 +235,8 @@ describe('docking on every edge and leaving the dock', () => {
     await browserUserEvent.pointer([{target: drawer, coords: {x: 200, y: 52}, keys: '[MouseLeft>]'}])
     await browserUserEvent.pointer([{coords: {x: 230, y: 82}}])
     expect(boxOn(drawer)).toEqual(docked)
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
-    expect(document.elementFromPoint(509, 40)?.closest('[role=dialog]')).toBeNull()
+    await expect.element(launcherGroup()).toHaveAttribute('data-edge', 'left')
+    await expect.element(launcherGroup()).not.toHaveAttribute('data-drag-from')
     await letGo()
     await expect.poll(() => boxOn(drawer)).toEqual(docked)
     expect(screen.queryByRole('separator', {name: 'Resize chat height'})).not.toBeInTheDocument()
@@ -243,8 +244,7 @@ describe('docking on every edge and leaving the dock', () => {
     await browserUserEvent.pointer([{target: drawer, coords: {x: 200, y: 52}, keys: '[MouseLeft>]'}])
     await browserUserEvent.pointer([{coords: {x: 640, y: 60}}])
     expect(await screen.findByRole('separator', {name: 'Resize chat height'})).toBeVisible()
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
-    expect(document.elementFromPoint(640, 60)?.closest('header')?.closest('[role=dialog]')).toBe(drawer)
+    await expect.element(launcherGroup()).toHaveAttribute('data-drag-from', 'header')
     await browserUserEvent.keyboard('{Escape}')
     await expect.poll(() => boxOn(drawer)).toEqual(docked)
     await letGo()
@@ -252,10 +252,7 @@ describe('docking on every edge and leaving the dock', () => {
 
     await browserUserEvent.pointer([{coords: {x: 300, y: 780}, keys: '[MouseLeft>]'}, {coords: {x: 320, y: 690}}])
     await browserUserEvent.pointer([{coords: {x: 500, y: 680}}, {coords: {x: 650, y: 690}}])
-    await expect
-      // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
-      .poll(() => document.elementFromPoint(650, 690)?.closest('button'))
-      .toHaveAccessibleName('Minimize conciv chat')
+    await expect.element(launcherGroup()).toHaveAttribute('data-drag-from', 'foot')
     await browserUserEvent.keyboard('{Escape}')
     await expect.poll(() => boxOn(drawer)).toEqual(docked)
     await letGo()
@@ -264,10 +261,8 @@ describe('docking on every edge and leaving the dock', () => {
     await reload(['/'])
     await expect.poll(() => boxOn(button('Show conciv launcher'))).toEqual(LEFT_TAB)
     await pressAndMove(button('Show conciv launcher'), {x: 209, y: 400})
-    await expect
-      // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
-      .poll(() => document.elementFromPoint(209, 400)?.closest('button'))
-      .toHaveAccessibleName('Open conciv chat')
+    await expect.element(launcherGroup()).toHaveAttribute('data-drag-from', 'tab')
+    await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await browserUserEvent.keyboard('{Escape}')
     await expect.poll(() => boxOn(button('Show conciv launcher'))).toEqual(LEFT_TAB)
     expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
@@ -866,8 +861,6 @@ describe('moving between places', () => {
     const slidDepth = (rubberAt(Math.hypot(PULL, ALONG)) * PULL) / Math.hypot(PULL, ALONG)
     for (const grip of [side.header, side.foot]) {
       const pulled = pointAt(grip, side.away, PULL)
-      // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
-      const target = document.elementFromPoint(grip.x, grip.y)
       await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pulled}])
       const holding = recordReadings(bandDepth, {ms: HOLD_MS})
       expectHeld(await recordFrames(NAMES, HOLD_MS), 'panel', side.drawer)
@@ -884,8 +877,8 @@ describe('moving between places', () => {
       expectHeld(sprung, 'panel', side.drawer)
       expectMascotKept(sprung)
       expect(await pageShowsAt([screenAt(side, {along: along + step, across: 1})])).toEqual([false])
-      // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
-      expect(document.elementFromPoint(grip.x, grip.y)).toBe(target)
+      await expect.element(launcherGroup()).toHaveAttribute('data-edge', side.edge)
+      await expect.element(launcherGroup()).not.toHaveAttribute('data-drag-from')
 
       await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pulled}])
       const glide = await record(() => browserUserEvent.pointer([{coords: pointAt(grip, side.away, BREAK_PULL)}]))
