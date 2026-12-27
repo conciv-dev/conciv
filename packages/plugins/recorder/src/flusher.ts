@@ -1,93 +1,79 @@
-import {Duration, Effect, FiberHandle, FiberSet, Schedule, Stream, SubscriptionRef, type Scope} from 'effect'
-import type {EvlogError} from 'evlog'
+import {onCleanup, untrack, type Accessor} from 'solid-js'
+import {makeTimer} from '@solid-primitives/timer'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
 import type {RrwebEvent} from './rpc.js'
 import {RecorderFlusherMachine} from './flusher-machine.js'
-import {makeMachineDriver, type MachineDriver} from './machine-driver.js'
-import {Log} from '@conciv/frontend-plugin-api'
+import {makeMachineDriver} from './browser-driver.js'
+
+const IDLE_FLUSH_MS = 5000
+
+const LIVE_FLUSH_MS = 200
 
 export type Flusher = {
-  readonly state: SubscriptionRef.SubscriptionRef<RecorderFlusherMachine.FlusherState>
-  readonly push: (event: RrwebEvent) => Effect.Effect<void>
-  readonly setLive: (live: boolean) => Effect.Effect<void>
-  readonly requestFlush: Effect.Effect<void>
-  readonly flushNow: Effect.Effect<void>
+  readonly state: Accessor<RecorderFlusherMachine.FlusherState>
+  readonly push: (event: RrwebEvent) => void
+  readonly setLive: (live: boolean) => void
+  readonly requestFlush: () => void
+  readonly flushNow: () => Promise<void>
 }
-
-type FlusherDriver = MachineDriver<RecorderFlusherMachine.FlusherState, RecorderFlusherMachine.FlusherEvent>
-
-const FLUSH_RETRY = Schedule.max([Schedule.exponential('1 second'), Schedule.recurs(3)])
 
 function isSettled(state: RecorderFlusherMachine.FlusherState): boolean {
   return state.status === 'waiting' || state.status === 'disposed'
 }
 
-export const makeFlusher = Effect.fn('recorder.flusher')(function* (options: {
-  readonly send: (events: readonly RrwebEvent[]) => Effect.Effect<void, EvlogError>
-  readonly idle?: Duration.Input
-  readonly live?: Duration.Input
-}): Effect.fn.Return<Flusher, never, Scope.Scope> {
-  const arming = yield* FiberHandle.make()
-  const sending = yield* FiberSet.make()
-  const cadence = (live: boolean): Duration.Input =>
-    live ? (options.live ?? '200 millis') : (options.idle ?? '5 seconds')
+export function makeFlusher(options: {
+  readonly send: (events: readonly RrwebEvent[]) => Promise<void>
+  readonly log: BaseContext['log']
+}): Flusher {
+  const settledWaiters: (() => void)[] = []
+  let clearArm: (() => void) | undefined
 
-  const send = (
-    command: Extract<RecorderFlusherMachine.FlusherEffect, {readonly type: 'send'}>,
-    driver: FlusherDriver,
-  ) =>
-    options.send(command.events).pipe(
-      Effect.tapError((error) => Log.warn('recorder: a flush failed', {cause: error})),
-      Effect.retry({
-        schedule: FLUSH_RETRY,
-        while: () =>
-          Effect.map(
-            SubscriptionRef.get(driver.state),
-            (current) => current.status === 'draining' && current.attempt === command.attempt,
-          ),
-      }),
-      Effect.matchEffect({
-        onSuccess: () => driver.dispatch({type: 'chunk.sent', attempt: command.attempt}),
-        onFailure: () => driver.dispatch({type: 'chunk.failed', attempt: command.attempt}),
-      }),
+  const arm = (live: boolean): void => {
+    clearArm?.()
+    clearArm = makeTimer(
+      () => driver.dispatch({type: 'drain.requested'}),
+      live ? LIVE_FLUSH_MS : IDLE_FLUSH_MS,
+      setTimeout,
     )
+  }
 
-  const arm = (live: boolean, driver: FlusherDriver) =>
-    Effect.asVoid(
-      FiberHandle.run(
-        arming,
-        Effect.andThen(
-          Effect.sleep(cadence(live)),
-          FiberSet.run(sending, driver.dispatch({type: 'drain.requested'}), {startImmediately: false}),
-        ),
-      ),
+  const send = (command: Extract<RecorderFlusherMachine.FlusherEffect, {readonly type: 'send'}>): void => {
+    void options.send(command.events).then(
+      () => driver.dispatch({type: 'chunk.sent', attempt: command.attempt}),
+      (error: unknown) => {
+        options.log.warn({message: 'a recorder flush failed', action: 'recorder', error})
+        driver.dispatch({type: 'chunk.failed', attempt: command.attempt})
+      },
     )
+  }
 
-  const driver = yield* makeMachineDriver({
+  const settle = (): void => {
+    for (const resolve of settledWaiters.splice(0)) resolve()
+  }
+
+  const driver = makeMachineDriver({
     initial: RecorderFlusherMachine.initialFlusher,
     transition: RecorderFlusherMachine.transitionFlusher,
-    run: (command: RecorderFlusherMachine.FlusherEffect, current: FlusherDriver) => {
-      if (command.type === 'arm') return arm(command.live, current)
-      if (command.type === 'cancel-arm') return FiberHandle.clear(arming)
-      if (command.type === 'send')
-        return Effect.asVoid(FiberSet.run(sending, send(command, current), {startImmediately: false}))
-      return Effect.void
+    run: (command: RecorderFlusherMachine.FlusherEffect) => {
+      if (command.type === 'arm') return arm(command.live)
+      if (command.type === 'cancel-arm') return clearArm?.()
+      if (command.type === 'send') return send(command)
+      settle()
     },
   })
 
-  const awaitSettled = SubscriptionRef.changes(driver.state).pipe(
-    Stream.filter(isSettled),
-    Stream.runHead,
-    Effect.asVoid,
-  )
-
-  yield* Effect.addFinalizer(() => Effect.andThen(driver.dispatch({type: 'disposed'}), awaitSettled))
-  yield* arm(false, driver)
+  onCleanup(() => driver.dispatch({type: 'disposed'}))
+  arm(false)
 
   return {
     state: driver.state,
     push: (event) => driver.dispatch({type: 'pushed', event}),
     setLive: (live) => driver.dispatch({type: 'live.changed', live}),
-    requestFlush: driver.dispatch({type: 'drain.requested'}),
-    flushNow: Effect.andThen(driver.dispatch({type: 'drain.requested'}), awaitSettled),
+    requestFlush: () => driver.dispatch({type: 'drain.requested'}),
+    flushNow: () => {
+      driver.dispatch({type: 'drain.requested'})
+      if (isSettled(untrack(driver.state))) return Promise.resolve()
+      return new Promise<void>((resolve) => void settledWaiters.push(resolve))
+    },
   }
-})
+}

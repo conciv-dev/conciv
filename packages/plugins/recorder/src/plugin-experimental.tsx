@@ -6,7 +6,6 @@ import {NoteCard, OpaqueNoteCard, OpaqueUi, type InternalUi} from '@internal/fro
 import {bootCapture} from './page-capture.js'
 import {RecorderPanel} from './panel-view.js'
 import {RecordingCard} from './recording-card.js'
-import {follow, runInOwnerScope} from './solid-runtime.js'
 import pluginCss from './.generated/css.js'
 
 const RECORDING_TOOLS = ['recording_start', 'recording_stop', 'recording_pull'] as const
@@ -156,9 +155,8 @@ const recorder: Plugin.Definition = Plugin.define({
     const runtime = ManagedRuntime.make(Layer.empty)
     onCleanup(() => void runtime.dispose())
     const tabId = ctx.browserTab.id
-    const capture = runInOwnerScope(runtime, bootCapture(ctx, runtime, tabId))
-    const boot = follow(runtime, capture.boot)
-    const captureFailed = () => boot().status === 'failed'
+    const capture = bootCapture(ctx, tabId)
+    const captureFailed = () => capture.boot().status === 'failed'
     ctx.add(Panel, {
       id: recorderTab.id,
       region: 'pane',

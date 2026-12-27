@@ -22,7 +22,7 @@ export function RecorderPanel(props: {
   tabId: string
   runtime: RecorderRuntime
   captureFailed: () => boolean
-  flushNow: Effect.Effect<void>
+  flushNow: () => Promise<void>
   host: PanelProps
 }): JSX.Element {
   const ctx = usePlugin()
@@ -49,7 +49,7 @@ export function RecorderPanel(props: {
         tabId: followedClientId,
         viewerId,
         refresh,
-        flush: flushNow,
+        flush: Effect.promise(() => flushNow()),
         readPiece: videoPieceReader(exportPiece.mutateAsync),
         saveFile: (file) => Effect.sync(() => saveFileToDisk(file)),
         noteSaved: ({recordingId, summary}) => {
