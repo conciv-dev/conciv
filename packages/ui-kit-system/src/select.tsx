@@ -54,7 +54,7 @@ function Trigger(props: ComponentProps<typeof Ark.Trigger>) {
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Content {...rest} class={cn(CONTENT, local.class)} />
+  return <Ark.Content data-layer="dropdown" {...rest} class={cn(CONTENT, local.class)} />
 }
 
 function Item(props: ComponentProps<typeof Ark.Item>) {

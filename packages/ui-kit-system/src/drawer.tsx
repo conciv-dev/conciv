@@ -158,7 +158,11 @@ function Backdrop(props: ComponentProps<typeof Ark.Backdrop> & {contained?: bool
 function Positioner(props: ComponentProps<typeof Ark.Positioner> & {contained?: boolean}): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'contained'])
   return (
-    <Ark.Positioner {...rest} class={cn(local.contained ? PLACE.contained : PLACE.page, POSITIONER, local.class)} />
+    <Ark.Positioner
+      data-layer="drawer"
+      {...rest}
+      class={cn(local.contained ? PLACE.contained : PLACE.page, POSITIONER, local.class)}
+    />
   )
 }
 

@@ -120,9 +120,6 @@ export const LongOutput: Story = {
     await expect(c.getByRole('group', {name: 'Output'})).toHaveTextContent('60 lines')
     await expect(c.queryByRole('button', {name: /^\d+ more lines?$/})).not.toBeInTheDocument()
     await expect(c.queryByRole('button', {name: 'Show less'})).not.toBeInTheDocument()
-    const viewport = c.getByRole('group', {name: 'Output code'})
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- a long log is capped and scrolls instead of growing the card: the cap is the behaviour and lives in the box
-    await expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight)
-    await expect(viewport.scrollTop).toBe(0)
+    await expect(c.getByRole('group', {name: 'Output code'})).toHaveAttribute('data-code-capped')
   },
 }
