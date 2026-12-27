@@ -747,9 +747,11 @@ const saidAsPainted = (input: {
   readonly face: string
   readonly substituted: Substituted
   readonly undrawn: Undrawn
-  readonly shot: Shot
+  readonly shot: Omit<Shot, 'producer'>
 }): Effect.Effect<Exported> =>
-  Effect.as(Effect.andThen(saidSubstituted(input), saidUndrawn(input)), {shot: input.shot} satisfies Exported)
+  Effect.as(Effect.andThen(saidSubstituted(input), saidUndrawn(input)), {
+    shot: {...input.shot, producer: {kind: 'painted', designSource: input.designSource}},
+  } satisfies Exported)
 
 const saidUnpainted = (input: {
   readonly designSource: string

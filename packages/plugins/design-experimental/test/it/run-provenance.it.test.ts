@@ -1,17 +1,23 @@
 import {execFile} from 'node:child_process'
 import {mkdir} from 'node:fs/promises'
+import {join} from 'node:path'
+import {DatabaseSync} from 'node:sqlite'
 import {promisify} from 'node:util'
 import * as NodeServices from '@effect/platform-node/NodeServices'
 import {Effect, Layer} from 'effect'
 import {describe, expect, it} from 'vitest'
+import type {AssetProducer} from '../../src/model/shot.js'
 import {reviveMapping} from '../../src/model/mapping.js'
 import type {ChosenStrategies, RunFacts} from '../../src/model/run.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
+import {writePng} from '../../src/raster/raster.js'
+import {ImageStore} from '../../src/services/images.js'
 import {ChosenStrategies as RunningStrategies} from '../../src/services/chosen.js'
 import {MappingStore} from '../../src/services/mapping-store.js'
 import {Cel, celLayer} from '../../src/store/cel.js'
 import {readSettledBy} from '../../src/store/checkouts.js'
 import {storeDbLayer} from '../../src/store/database.js'
+import {imageStoreLayer} from '../../src/store/images.js'
 import {mappingStoreLayer} from '../../src/store/mapping-store.js'
 import {observationOfWidth} from '../../src/store/seen.js'
 import {composedPairing} from '../utils/pairing.js'
@@ -40,7 +46,7 @@ describe('the strategies a stored run was settled by', () => {
 
   const inStore = <A>(
     input: {readonly directory: string; readonly running: ChosenStrategies},
-    use: (store: MappingStore) => Effect.Effect<A, unknown, Cel>,
+    use: (store: MappingStore) => Effect.Effect<A, unknown, Cel | ImageStore>,
   ): Promise<A> =>
     Effect.runPromise(
       Effect.gen(function* run() {
@@ -48,7 +54,7 @@ describe('the strategies a stored run was settled by', () => {
         return yield* use(store)
       }).pipe(
         Effect.provide(
-          mappingStoreLayer(input.directory).pipe(
+          Layer.merge(mappingStoreLayer(input.directory), imageStoreLayer(input.directory)).pipe(
             Layer.provideMerge(Layer.merge(storeDbLayer(input.directory), celLayer)),
             Layer.provide(Layer.succeed(RunningStrategies)(input.running)),
             Layer.provide(NodeServices.layer),
@@ -157,6 +163,58 @@ describe('the strategies a stored run was settled by', () => {
       answered.greedy.results.map((row) => row.strategyAssignment),
       'and a reader can select the runs one strategy settled, which is what comparing two strategies reads',
     ).toEqual(['greedy-nearest-first'])
+  })
+
+  it('keeps the producer per crop when two design sources return identical bytes and a later check replaces one crop', async () => {
+    const directory = temporary('crop-provenance')
+    const {chosen} = await Effect.runPromise(composedPairing())
+    const rendered = {kind: 'rendered', designSource: 'the Figma REST API'} satisfies AssetProducer
+    const painted = {kind: 'painted', designSource: 'the design document on disk'} satisfies AssetProducer
+    const first = '1:9'
+    const second = '1:10'
+    const query = {route: ROUTE, design: DESIGN}
+    await inStore({directory, running: chosen}, (store) =>
+      Effect.gen(function* () {
+        const run = yield* wrote({store, strategies: chosen, observation: observationOfWidth(WIDE)})
+        const images = yield* ImageStore
+        const size = {width: 1, height: 1}
+        const clear = writePng({...size, data: Uint8Array.of(0, 0, 0, 0)})
+        const solid = writePng({...size, data: Uint8Array.of(0, 0, 0, 255)})
+        const keep = ({
+          picturedNode,
+          producer,
+          bytes,
+        }: {
+          picturedNode: string
+          producer: AssetProducer
+          bytes: Uint8Array
+        }) =>
+          images.keep({
+            ...size,
+            bytes,
+            name: {of: 'run', run, role: 'design', region: DESIGN.node, picturedNode, producer},
+          })
+        const original = yield* keep({picturedNode: first, producer: painted, bytes: clear})
+        yield* keep({picturedNode: second, producer: rendered, bytes: clear})
+        const assets = store.assetsWhere({...query, revision: run})
+        expect((yield* assets).results).toMatchObject([
+          {picturedNode: first, digest: original.digest, producer: painted},
+          {picturedNode: second, digest: original.digest, producer: rendered},
+        ])
+        yield* keep({picturedNode: first, producer: rendered, bytes: clear})
+        expect((yield* assets).results[0]).toMatchObject({digest: original.digest, producer: rendered})
+        const replaced = yield* keep({picturedNode: first, producer: painted, bytes: solid})
+        expect(replaced.digest).not.toBe(original.digest)
+        expect((yield* assets).results).toMatchObject([
+          {picturedNode: first, digest: replaced.digest, producer: painted},
+          {picturedNode: second, digest: original.digest, producer: rendered},
+        ])
+      }),
+    )
+    using db = new DatabaseSync(join(directory, 'mapping.db'))
+    db.exec('UPDATE assets SET producer = NULL')
+    const legacy = await inStore({directory, running: chosen}, (store) => store.assetsWhere(query))
+    expect(legacy.results.map((row) => row.producer)).toEqual(['unknown', 'unknown'])
   })
 
   it('refuses to serve a pairing one strategy settled as the answer to a call that runs another, and names the slot it moved at', async () => {

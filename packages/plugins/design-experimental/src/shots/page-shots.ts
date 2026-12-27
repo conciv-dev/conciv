@@ -61,6 +61,7 @@ const pageShots = (designSource: PageHost): PageShots => ({
         height: size.height,
       })
       return {
+        producer: {kind: 'page', implementation: 'snapdom'},
         bytes,
         width: size.width,
         height: size.height,

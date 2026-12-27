@@ -1,4 +1,5 @@
 import type {Revision} from './mapping.js'
+import type {AssetProducer} from './shot.js'
 import type {AssetRole} from './row.js'
 
 export type BytesRead =
@@ -12,7 +13,7 @@ export type ImageRef = {
   readonly height: number
 }
 
-export type AssetName =
+export type AssetName = {readonly producer: AssetProducer} & (
   | {
       readonly of: 'run'
       readonly role: AssetRole
@@ -28,3 +29,4 @@ export type AssetName =
       readonly render: string
       readonly scale: number
     }
+)

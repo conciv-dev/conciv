@@ -44,6 +44,7 @@ describe('a predicate the query could not evaluate against a row', () => {
       seq: input.seq,
       digest: `d${String(input.seq)}`,
       role: 'page',
+      producer: 'unknown',
       revision: 'r1',
       region: null,
       picturedNode: null,

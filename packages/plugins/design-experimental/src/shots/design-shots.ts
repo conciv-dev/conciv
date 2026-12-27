@@ -1,10 +1,13 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
-import {A_NODE_THE_RENDER_DID_NOT_PRODUCE, FigmaApi, refName} from '../figma/figma-api.js'
+import {
+  A_NODE_THE_RENDER_DID_NOT_PRODUCE,
+  type FigmaApi,
+  FIGMA_REST_DESIGN_SOURCE,
+  refName,
+} from '../figma/figma-api.js'
 import type {DesignSource, Exported} from '../services/design-source.js'
 import type {DesignRef} from '../tools/schemas.js'
-
-export const FIGMA_REST_DESIGN_SOURCE = 'the Figma REST API'
 
 const LATE = 'it did not export the node inside the budget this call gave it'
 

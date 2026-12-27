@@ -2,7 +2,7 @@ import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Result} from 'effect'
 import {and, desc, eq, isNotNull, isNull} from 'drizzle-orm'
 import type {DesignError} from '../errors/errors.js'
-import type {FigmaApi} from '../figma/figma-api.js'
+import {FIGMA_REST_DESIGN_SOURCE, type FigmaApi} from '../figma/figma-api.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
 import {FACTS_THE_STORE_SUPPLIES, pickFrame, pickStyleNames, readFilledTree, readFomTree} from '../figma/fom-reader.js'
 import type {FomNode} from '../model/nodes.js'
@@ -20,7 +20,6 @@ import {
   type Unread,
   type Unreached,
 } from '../model/tree.js'
-import {FIGMA_REST_DESIGN_SOURCE} from '../shots/design-shots.js'
 import type {DesignRef} from '../tools/schemas.js'
 import type {StoreDatabase} from './database.js'
 import {designs} from './store-schema.js'
@@ -263,8 +262,13 @@ const suppliedByStore = (supplied: readonly string[], reason: string): readonly 
         },
       ]
 
-const withSupplement = (served: Served | undefined, held: HeldDesign, supplied: readonly string[], now: number) =>
-  served === undefined || supplied.length === NOTHING_MISSED ? served : {...served, supplement: agedBy(held, now)}
+const withSupplement = (
+  served: Served | undefined,
+  input: {held: HeldDesign; supplied: readonly string[]; now: number},
+) =>
+  served === undefined || input.supplied.length === NOTHING_MISSED
+    ? served
+    : {...served, supplement: agedBy(input.held, input.now)}
 
 export const readFilledDesign = (input: {
   readonly db: StoreDatabase
@@ -308,6 +312,6 @@ export const readFilledDesign = (input: {
       ...(tree.unreached ?? NOTHING_UNREACHED),
       ...suppliedByStore(supplied, reason),
     ])
-    const served = withSupplement(tree.served, held, supplied, yield* Clock.currentTimeMillis)
+    const served = withSupplement(tree.served, {held, supplied, now: yield* Clock.currentTimeMillis})
     return keepServed(keepUnread(sourced, [...standing, ...short]), served)
   })

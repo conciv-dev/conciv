@@ -18,6 +18,7 @@ import {
 } from '../tools/schemas.js'
 import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema, type EdgeRelation} from './edge.js'
 import {BandTestSchema, RevisionSchema} from './mapping.js'
+import {AssetProducerSchema} from './shot.js'
 import {StandsSchema} from './check.js'
 import {RefSchema, type Model} from './ref.js'
 
@@ -257,6 +258,7 @@ export const AssetFactsSchema = z.object({
   seq: z.number().int(),
   digest: z.string().min(1),
   role: AssetRoleSchema,
+  producer: AssetProducerSchema,
   revision: RevisionSchema.nullable(),
   region: z.string().min(1).nullable(),
   picturedNode: z.string().min(1).nullable(),

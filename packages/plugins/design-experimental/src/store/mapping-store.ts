@@ -488,6 +488,7 @@ const assetFacts = (row: {
   seq: row.asset.seq,
   digest: row.asset.digest,
   role: row.asset.role,
+  producer: row.asset.producer ?? 'unknown',
   revision: row.asset.run === null ? null : nameRun(row.asset.run),
   region: row.asset.region,
   picturedNode: row.asset.picturedNode,

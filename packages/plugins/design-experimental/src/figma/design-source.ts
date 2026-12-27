@@ -19,12 +19,13 @@ import {
   type UnreadFact,
 } from '../model/tree.js'
 import {DesignSource, type Exported} from '../services/design-source.js'
-import {figmaShoot, FIGMA_REST_DESIGN_SOURCE, unreachedShot} from '../shots/design-shots.js'
+import {figmaShoot, unreachedShot} from '../shots/design-shots.js'
 import {paintedShoot} from '../shots/painted-shots.js'
 import type {DesignRef, Pasted} from '../tools/schemas.js'
 import {
   cachedFigmaApiLayer,
   FIGMA_API,
+  FIGMA_REST_DESIGN_SOURCE,
   FIGMA_NODES_CALL,
   FIGMA_VARIABLES_CALL,
   FigmaApi,
