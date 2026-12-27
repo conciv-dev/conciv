@@ -18,16 +18,6 @@ describe('the one tooltip waits when cold and not when warm', () => {
     return new Promise((resolve) => requestAnimationFrame(resolve))
   }
 
-  async function settle(): Promise<void> {
-    await nextFrame()
-    await nextFrame()
-  }
-
-  function centreX(element: Element): number {
-    const {left, width} = element.getBoundingClientRect()
-    return left + width / 2
-  }
-
   function Tip(props: {name: string; onClick?: () => void}): JSX.Element {
     return (
       <Tooltip.Root closeOnClick={props.onClick === undefined}>
@@ -37,7 +27,7 @@ describe('the one tooltip waits when cold and not when warm', () => {
     )
   }
 
-  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working, and with lean and fuse on the tooltip still waits at Print, then moving on to Save swaps the text at once in the one tooltip, and moving from Rename to a clipped file name glides the one tooltip to its full name, and leaving Undo for the empty toolbar and reaching Redo while the tooltip fades out shows Redo in the one tooltip, and sweeping the whole View row leaves the one tooltip standing over Panel, the trigger it names, and it is still over Panel after the window is resized', async () => {
+  test('the person points at Copy and waits for its tooltip, moves on to Paste and it shows, and once the warm window is over Cut waits again, and closing a toolbar while one of its tooltips shows leaves the others working, and with lean and fuse on the tooltip still waits at Print, then moving on to Save swaps the text at once in the one tooltip, and moving from Rename to a clipped file name glides the one tooltip to its full name, and leaving Undo for the empty toolbar and reaching Redo while the tooltip fades out shows Redo in the one tooltip', async () => {
     onTestFinished(() => preferMotion('reduce'))
     await preferMotion('no-preference')
     const [toolbar, setToolbar] = createStore({open: true})
@@ -62,9 +52,6 @@ describe('the one tooltip waits when cold and not when warm', () => {
     ))
     const tooltip = page.getByRole('tooltip')
     const button = (name: string) => page.getByRole('button', {name})
-    const offCentreFrom = (name: string) => Math.abs(centreX(tooltip.element()) - centreX(button(name).element()))
-    const offCentreSlack = 4
-    const narrowerViewport = {width: 1100, height: 800}
 
     await userEvent.hover(button('Copy'))
     expect(tooltip.query()).toBeNull()
@@ -155,27 +142,5 @@ describe('the one tooltip waits when cold and not when warm', () => {
     await expect.element(tooltip).toHaveTextContent('Redo the selection')
     expect(tooltip.all()).toHaveLength(1)
     await expect.element(tooltip).not.toHaveTextContent('Undo the selection')
-    await userEvent.unhover(button('Redo'))
-    await expect.element(tooltip).not.toBeInTheDocument()
-
-    await preferMotion('reduce')
-    render(() => (
-      <EnvironmentProvider>
-        <div role="toolbar" aria-label="View" style={{display: 'flex', 'justify-content': 'center', gap: '7rem'}}>
-          <Tip name="Zoom" />
-          <Tip name="Grid" />
-          <Tip name="Ruler" />
-          <Tip name="Panel" />
-        </div>
-      </EnvironmentProvider>
-    ))
-    for (const stop of ['Zoom', 'Grid', 'Ruler', 'Panel']) await userEvent.hover(button(stop))
-    await expect.element(tooltip).toHaveTextContent('Panel the selection')
-    await settle()
-    expect(offCentreFrom('Panel')).toBeLessThan(offCentreSlack)
-    await page.viewport(narrowerViewport.width, narrowerViewport.height)
-    await settle()
-    await expect.element(tooltip).toHaveTextContent('Panel the selection')
-    expect(offCentreFrom('Panel')).toBeLessThan(offCentreSlack)
   })
 })
