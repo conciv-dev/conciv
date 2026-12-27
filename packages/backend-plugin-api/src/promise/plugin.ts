@@ -8,6 +8,7 @@ import type {AgentDomain} from './agent.js'
 import type {BundlerDomain} from './bundler.js'
 import type {EventDomain} from './event.js'
 import type {CredentialDomain, IntegrationDomain} from './integration.js'
+import type {McpDomain} from './mcp.js'
 import type {ModelDomain} from './model.js'
 import type {PermissionDomain} from './permission.js'
 import type {RpcDomain} from './rpc.js'
@@ -35,6 +36,7 @@ export interface Context {
     readonly generate: ExperimentalGenerateApi | undefined
   }
   readonly integration: IntegrationDomain
+  readonly mcp: McpDomain
   readonly model: ModelDomain
   readonly permission: PermissionDomain
   readonly plugin: {

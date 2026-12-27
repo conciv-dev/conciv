@@ -30,6 +30,7 @@ import {
 import type {HarnessAdapter} from '@conciv/harness'
 import type {EngineRuntime} from './engine/lib/logging.js'
 import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
+import type {DeclaredMcpServer} from './engine/runtime/mcp-servers.js'
 import type * as CodeModeCatalog from './core/codemode/catalog.js'
 import type {PluginHooks} from '@conciv/backend-app-api'
 import type {UiChannel} from './approvals.js'
@@ -38,6 +39,7 @@ import {normalizedChunk, toolNameNormalizer, type TranscriptImporter} from './tr
 import {aiErrors, sessionErrors, causeFrom, engineErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
 import {Log} from '@internal/log'
+import * as McpSchema from '@conciv/protocol/schema/mcp'
 
 export type SessionRow = {
   model: string | null
@@ -99,6 +101,7 @@ export type TurnDeps = {
   ) => Effect.Effect<PluginInstructions, EvlogError>
   runtime: EngineRuntime
   askPermission: (sessionId: SessionId, ask: HarnessPermissionAsk) => Effect.Effect<HarnessPermissionVerdict>
+  mcpServers: Effect.Effect<readonly DeclaredMcpServer[], EvlogError>
 }
 
 export const COMPACT_FALLBACK_PROMPT =
@@ -155,6 +158,36 @@ const resumableToken = Effect.fn('core.history.resumableToken')(function* (
   const path = yield* transcriptPathWithin(history, deps.cwd, token).pipe(Effect.flatMap(existingTranscript))
   return path === null ? null : token
 }, Effect.provide(NodeFileSystem.layer))
+
+function agentTools(chunk: ChatEvent): readonly string[] | null {
+  if (chunk.type !== ChatEventType.CUSTOM || !chunk.name.endsWith('.session-id')) return null
+  const value = chunk.value
+  if (typeof value !== 'object' || value === null || !('tools' in value)) return null
+  const tools = value.tools
+  return Array.isArray(tools) && tools.every((tool) => typeof tool === 'string') ? tools : null
+}
+
+function missingMcpServer(chunk: ChatEvent, declared: readonly string[] | undefined): string | undefined {
+  if (!declared?.length) return undefined
+  const tools = agentTools(chunk)
+  if (tools === null) return undefined
+  return declared.find((server) => !tools.some((tool) => tool.startsWith(McpSchema.toolPrefix(server))))
+}
+
+const reportDeclaredMcp = Effect.fnUntraced(function* (
+  harness: HarnessAdapter,
+  declaredMcp: readonly DeclaredMcpServer[],
+  passed: readonly string[] | undefined,
+) {
+  if (declaredMcp.length === 0) return
+  const declared = declaredMcp.map(({plugin, server}) => ({server: server.name, plugin}))
+  yield* passed?.length
+    ? Log.info('[chat] the agent is given the MCP servers plugins declared', {harness: harness.id, declared})
+    : Log.warn('[chat] this harness does not pass declared MCP servers to its CLI, so the agent has none', {
+        harness: harness.id,
+        declared,
+      })
+})
 
 function mintedSessionId(chunk: ChatEvent): HarnessSessionId | null {
   if (chunk.type !== ChatEventType.CUSTOM || !chunk.name.endsWith('.session-id')) return null
@@ -359,9 +392,11 @@ export function turnHooks(
           return yield* deps.pluginInstructions(sessionId, reset, inventory)
         }),
       )
+      const declaredMcp = yield* deps.mcpServers
       const config = yield* resolveChatConfig(harness, {
         cwd: deps.cwd,
         sessionId,
+        mcpServers: declaredMcp.map(({server}) => server),
         askPermission: (ask) =>
           deps.runtime.runUnit('permission.ask', deps.askPermission(sessionId, ask), {signal: runSignal}),
         resumeSessionId,
@@ -370,6 +405,7 @@ export function turnHooks(
         env: deps.harnessEnv(sessionId),
         kind: turn.kind,
       })
+      yield* reportDeclaredMcp(harness, declaredMcp, config.mcpServers)
       return {
         adapter: config.adapter,
         modelOptions: config.modelOptions,
@@ -431,6 +467,8 @@ export function turnHooks(
             }
             const minted = mintedSessionId(shaped)
             if (minted !== null) yield* deps.sessions.recordNativeId(sessionId, harness.id, minted)
+            const missing = missingMcpServer(shaped, config.mcpServers)
+            if (missing !== undefined) return yield* Effect.fail(aiErrors.MCP_SERVER_MISSING({server: missing}))
             return [shaped]
           }),
       }

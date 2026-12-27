@@ -373,7 +373,7 @@ const FIGMA_MCP_OPTION = 'figmaMcp'
 const MCP_TOKEN_ASKED =
   'save a Figma MCP access token in the design settings, or export FIGMA_MCP_TOKEN for the engine; it is an OAuth access token for https://mcp.figma.com/mcp with the mcp:connect scope, and a figd_ personal access token is refused by that server'
 
-const asksForFigmaMcp = (options: unknown): boolean =>
+export const asksForFigmaMcp = (options: unknown): boolean =>
   DesignOptionsSchema.safeParse(options ?? {}).data?.figmaMcp === true
 
 const figmaMcpServer = (options: unknown): string =>

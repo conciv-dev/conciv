@@ -46,6 +46,7 @@ import type {
   InstructionEntry,
   KV,
   Location,
+  Mcp,
   Permission,
   PermissionSaved,
   Plugin,
@@ -68,6 +69,7 @@ export type EngineServices =
   | Tool.Interface
   | Permission.Interface
   | Agent.Interface
+  | Mcp.Interface
   | PermissionSaved.Interface
   | Permission.SessionsInterface
   | PluginHooks.Interface

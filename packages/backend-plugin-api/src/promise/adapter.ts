@@ -1,5 +1,6 @@
 import * as Tool from '@conciv/protocol/schema/tool'
 import * as Agent from '@conciv/protocol/schema/agent'
+import * as Mcp from '@conciv/protocol/schema/mcp'
 import * as SessionMessage from '@conciv/protocol/schema/session-message'
 import type * as Rpc from '@conciv/protocol/schema/rpc'
 import * as EventManifest from '@conciv/protocol/schema/event-manifest'
@@ -126,6 +127,10 @@ const SessionUpdateSchemas = passingUnknownKeys({
 const PluginListSchemas = {
   input: Schema.toType(LocationQuery),
   output: Location.response(Schema.Array(PluginSchema.Info)),
+}
+const McpListSchemas = {
+  input: Schema.toType(LocationQuery),
+  output: Location.response(Schema.Array(Mcp.Server)),
 }
 const SkillListSchemas = {
   input: Schema.toType(LocationQuery),
@@ -457,6 +462,11 @@ export function fromPromise(plugin: Plugin.Plugin) {
           ...adaptIntegration({host, run, register, adaptMethod}),
           experimental: {
             generate: undefined,
+          },
+          mcp: {
+            list: adaptMethod(McpListSchemas, host.mcp.list),
+            transform: transform(host.mcp),
+            reload: () => run(host.mcp.reload()),
           },
           model: {
             list: adaptMethod(ModelListSchemas, host.model.list),

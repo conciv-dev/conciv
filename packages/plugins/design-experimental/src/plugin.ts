@@ -5,7 +5,14 @@ import {checkScorerLayer} from './check/check-scorer.js'
 import {componentsCatalogLayer} from './components/components-catalog.js'
 import {rankingOptions} from './components/ranking.js'
 import {routeReader} from './components/route-sources.js'
-import {figmaApiLayerFor, figmaDesignSourceLayer, asksForBrowser, browserProfile} from './figma/design-source.js'
+import {
+  figmaApiLayerFor,
+  figmaDesignSourceLayer,
+  asksForBrowser,
+  asksForFigmaMcp,
+  browserProfile,
+} from './figma/design-source.js'
+import {declareFigmaAgentMcp, FIGMA_AGENT_MCP_NAME} from './figma/agent-mcp.js'
 import {playwrightFigmaBrowser} from './figma/playwright-browser.js'
 import {FigmaBrowser} from './services/figma-browser.js'
 import {stamperLayer} from './identity/stamper.js'
@@ -76,6 +83,12 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
     ),
     composed: Object.entries(composed.chosen).map(([slot, name]) => `${slot}:${name}`),
   })
+  if (asksForFigmaMcp(ctx.options)) {
+    yield* declareFigmaAgentMcp(ctx)
+    yield* Log.info('the project asked for the Figma MCP, so the agent is given it under the name its CLI knows', {
+      server: FIGMA_AGENT_MCP_NAME,
+    })
+  }
   const browser = asksForBrowser(ctx.options)
     ? yield* Effect.orDie(
         Layer.build(

@@ -6,6 +6,7 @@ import type {Maker} from '@conciv/protocol/schema/identifier'
 import type {ServerHarness as ServerConfig} from '@conciv/types/harness-types'
 import {HarnessSessionId, type SessionId} from '@conciv/types/chat-types'
 import type {HarnessConnectContext} from '@conciv/types/harness-types'
+import type {DeclaredMcpServer} from '../runtime/mcp-servers.js'
 import {createTtySessions, type PtySize, type TtySession} from './pty-sessions.js'
 
 const RESUMED_BANNER = '\u001b[2m─ conciv: resumed session ─\u001b[0m'
@@ -29,6 +30,7 @@ type PersistentPtyDeps = {
   cwd: string
   stateDir: string
   mcpUrl: () => string | null
+  mcpServers: Effect.Effect<readonly DeclaredMcpServer[], EvlogError>
   env: Readonly<Record<string, string>>
   ids: Maker
 }
@@ -83,6 +85,7 @@ export function createPersistentPtys(deps: PersistentPtyDeps) {
       resume: !minted && (!harness.transcriptExists || (yield* harness.transcriptExists(token))),
       model: input.model ?? (yield* deps.sessions.model(input.sessionId)),
       mcpUrl: deps.mcpUrl(),
+      mcpServers: (yield* deps.mcpServers).map(({server}) => server),
     }
   })
 

@@ -25,6 +25,7 @@ import {
   InstancePlugins,
   KV,
   Location,
+  Mcp,
   Npm,
   Permission,
   PermissionSaved,
@@ -324,6 +325,7 @@ function pluginHostLayer(input: PluginRuntimeInput) {
     Layer.provideMerge(
       Layer.mergeAll(
         Agent.layer,
+        Mcp.layer,
         PermissionSaved.layer,
         permissionSessions(input.db),
         Skill.layer,
