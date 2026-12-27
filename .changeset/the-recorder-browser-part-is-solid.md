@@ -8,8 +8,8 @@ panel keep exactly the state machines they had and take one plain driver beside 
 state, a dispatch runs the machine, and the effects the machine returns are performed under the Solid owner
 that created the driver, so every timer, listener and observer the recorder opens is released with the part of
 the panel that opened it. The engine half of the plugin still runs on Effect. The recorder records, replays,
-flushes, pauses on a hidden page and exports video as it did before, with two differences in how a failed call
-is retried.
+flushes, pauses on a hidden page and exports video as it did before, with one difference in how a refused
+flush is retried.
 
 A chunk of recorded events that the engine refuses used to be retried three times with a growing delay and then
 dropped from that attempt. It is now put back at the head of the queue and sent again on the next flush, every
@@ -17,9 +17,8 @@ dropped from that attempt. It is now put back at the head of the queue and sent 
 keeps refusing. A capture is therefore no longer given up on, and the queue's existing eight-megabyte ceiling
 is what bounds how much of it is held while the engine is unreachable.
 
-A live replay reads the newest events whenever the engine says there are some. That read used to be retried on
-its own clock, at most every thirty seconds, when it failed. A read that fails is now logged and left at the
-cursor it had, and the next event the engine reports reads from that cursor again, so a replay catches up as
-soon as the page is touched again rather than on a timer. The replay's subscription itself is still reconnected
-and resumed by the engine connection, and a read that fails no longer ends the replay's following at all,
-where a failing subscription still does.
+A live replay reads the newest events whenever the engine says there are some, and that read is retried on the
+same curve it always was, one second doubling up to thirty, for as long as it keeps failing. It is TanStack
+Query that retries it now rather than the recorder, so a replay that is closed while a read is failing stops
+retrying at once, and the cursor still only moves forward on a read that succeeded. The replay's subscription
+to new events is reconnected and resumed by the engine connection, as before.
