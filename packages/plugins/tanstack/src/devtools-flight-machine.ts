@@ -42,6 +42,7 @@ export type Event =
       readonly reduced: boolean
     }
   | {readonly type: 'landed'; readonly id: Devtool}
+  | {readonly type: 'flight.failed'; readonly id: Devtool}
   | {readonly type: 'show'; readonly id: Devtool}
   | {readonly type: 'hide'; readonly id: Devtool}
 
@@ -103,6 +104,7 @@ const ACTS_FROM: Record<ButtonEvent['type'], (button: ButtonState) => boolean> =
   closed: (button) => button === 'animating',
   lost: (button) => button === 'animating',
   landed: (button) => button === 'animating',
+  'flight.failed': (button) => button === 'animating',
   show: (button) => button !== 'visible',
   hide: (button) => button !== 'hidden',
 }
@@ -116,6 +118,7 @@ function moveButton(state: State, event: ButtonEvent): Step {
     case 'lost':
       return loseFlight(state, event.id)
     case 'landed':
+    case 'flight.failed':
       return land(state, event.id)
     case 'show':
       return chooseButton(state, event.id, 'visible')

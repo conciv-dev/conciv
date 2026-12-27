@@ -137,6 +137,30 @@ describe('a TanStack devtools button flies into its tab once per project', () =>
       ],
     ],
     [
+      'the flight fails on its way in: the button still hides, toasts once and is remembered, and a late landing of the same flight is ignored',
+      [seen(['router']), {type: 'flight.failed', id: 'router'}, {type: 'landed', id: 'router'}],
+      {router: 'hidden'},
+      [
+        {type: 'show', id: 'router'},
+        {type: 'fly', id: 'router'},
+        {type: 'hide', id: 'router'},
+        {type: 'toast', id: 'router'},
+        {type: 'persist', id: 'router', saved: 'hidden'},
+      ],
+    ],
+    [
+      'a flight fails after the user showed the button: nothing happens, because the button is no longer in the air',
+      [seen(['unified']), {type: 'show', id: 'unified'}, {type: 'flight.failed', id: 'unified'}],
+      {unified: 'visible'},
+      [
+        {type: 'show', id: 'unified'},
+        {type: 'fly', id: 'unified'},
+        {type: 'cancel', id: 'unified'},
+        {type: 'show', id: 'unified'},
+        {type: 'persist', id: 'unified', saved: 'visible'},
+      ],
+    ],
+    [
       'the button leaves the page mid-flight: the flight stops, the button is let go and nothing is remembered',
       [seen(['router']), seen([]), {type: 'landed', id: 'router'}],
       {router: 'untouched'},

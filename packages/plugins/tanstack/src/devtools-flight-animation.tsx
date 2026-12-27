@@ -137,8 +137,12 @@ export function addFliers(ctx: Context, targets: FlightTargets) {
     )
     signal.addEventListener('abort', clear, {once: true})
     try {
-      if (from !== undefined)
-        await Promise.all(landing.map((flier) => flyTo(flier.tab, from, flier.element.promise, signal)))
+      if (from === undefined) return
+      const flown = await Promise.allSettled(
+        landing.map((flier) => flyTo(flier.tab, from, flier.element.promise, signal)),
+      )
+      const failures = flown.filter((flight) => flight.status === 'rejected').map((flight) => flight.reason)
+      if (failures.length > 0) throw new AggregateError(failures, `${id} could not fly into ${tabs.join(' and ')}`)
     } finally {
       signal.removeEventListener('abort', clear)
       if (!signal.aborted) clear()

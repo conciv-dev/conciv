@@ -88,6 +88,11 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
   listenForWrappers(DEVTOOLS_GONE_EVENT, (wrapper) => setAnnounced((present) => withoutWrapper(present, wrapper)))
   window.dispatchEvent(new CustomEvent(DEVTOOLS_ASK_EVENT))
 
+  const settle = (id: Devtool, controller: AbortController, event: FlightMachine.Event): void => {
+    if (flights.get(id) === controller) flights.delete(id)
+    if (!controller.signal.aborted) dispatch(event)
+  }
+
   const flyButton = (id: Devtool): void => {
     flights.get(id)?.abort()
     const controller = new AbortController()
@@ -96,13 +101,10 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
     const from = wrapper === undefined ? undefined : readStartRect(wrapper)
     tellShown(id, false)
     void fly(id, listedTabs(id), from, controller.signal).then(
-      () => {
-        if (flights.get(id) === controller) flights.delete(id)
-        if (!controller.signal.aborted) dispatch({type: 'landed', id})
-      },
+      () => settle(id, controller, {type: 'landed', id}),
       (error: unknown) => {
-        if (flights.get(id) === controller) flights.delete(id)
         ctx.log.error({message: 'a devtools flight failed', action: 'tanstack', devtool: id, error})
+        settle(id, controller, {type: 'flight.failed', id})
       },
     )
   }

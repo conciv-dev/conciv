@@ -16,3 +16,9 @@ closed transitions itself from one observation of which buttons the page shows a
 emits the show and hide actions that tell a devtool what it is instead of leaving the driver to re-derive
 them, and it holds the policy that maps a devtool to conciv's tabs. The driver is left with the window
 listeners, the start rectangle, the animation, the flights it cancels and the stored buttons.
+
+A TanStack devtools button whose flight into one of conciv's tabs failed used to stay hidden for the rest of
+the session, with no toast and no switch in settings that could bring it back, because the failure never told
+the flight machine the flight had ended. A failure now ends the flight the same way a landing does: the button
+is hidden, its toast names the tabs it moved into, and the project remembers the choice, so the settings switch
+brings it back. A failure in one tab also no longer stops the logo flying into the others.
