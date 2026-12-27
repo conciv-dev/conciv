@@ -33,6 +33,7 @@ export const execute = (
           ? error
           : Tool.makeError({
               message: error instanceof globalThis.Error ? error.message : String(error),
+              error,
             }),
       ),
     )

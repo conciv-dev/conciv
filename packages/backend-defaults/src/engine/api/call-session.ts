@@ -369,7 +369,8 @@ function readFailure(exit: Exit.Exit<unknown, unknown>, call: {name: string; sto
   if (Exit.isSuccess(exit)) return ''
   if (Exit.hasInterrupts(exit)) return stoppedText(call)
   const failure = Cause.squash(exit.cause)
-  return EvlogError.isEvlogError(failure) ? failure.message : failureText(failure)
+  if (!EvlogError.isEvlogError(failure)) return failureText(failure)
+  return failure.fix === undefined ? failure.message : `${failure.message} ${failure.fix}`
 }
 
 function readExecuted(exit: Exit.Exit<unknown, unknown>, call: {stopping: () => boolean}): ExecuteResult {

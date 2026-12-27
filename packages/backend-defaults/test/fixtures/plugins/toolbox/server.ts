@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {createError} from 'evlog'
 import {Plugin} from '@conciv/backend-plugin-api'
 import {BrowserTabId} from '@conciv/types/chat-types'
 import {TAB_ID_DESCRIPTION} from '@conciv/backend-app-api/core/tab'
@@ -105,7 +106,13 @@ export default Plugin.define({
         output: z.object({text: z.string()}),
         options: {codemode: false},
         execute: async () => {
-          throw new Error('The ruler snapped')
+          throw createError({
+            code: 'ruler.SNAPPED',
+            status: 500,
+            message: 'The ruler snapped',
+            why: 'the ruler broke its own invariant; no argument of the call can avoid it',
+            fix: 'Report this with the message above. Do not retry the call.',
+          })
         },
       })
       tools.add({

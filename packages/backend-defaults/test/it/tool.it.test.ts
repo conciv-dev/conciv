@@ -282,7 +282,10 @@ describe.concurrent('the model calls a plugin tool', () => {
     )
   })
 
-  test('a tool that throws hands its error text to the model', async ({createEngine, expect}) => {
+  test('a tool that throws hands its error text to the model, and an agent calling it by its own name is told the fix too', async ({
+    createEngine,
+    expect,
+  }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/toolbox']})
     await engine.reply(TestLLM.toolCall('c1', 'explode', {}), TestLLM.text('Sorry'))
 
@@ -297,6 +300,10 @@ describe.concurrent('the model calls a plugin tool', () => {
         }),
       ]),
     )
+
+    const snapped = await engine.session.tool('explode').failure({})
+    expect(snapped.message).toContain('The ruler snapped')
+    expect(snapped.message).toContain('Report this with the message above. Do not retry the call.')
   })
 
   test('the execute.before hook changes the input and the execute.after hook changes the result', async ({
