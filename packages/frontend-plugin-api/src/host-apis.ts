@@ -914,6 +914,8 @@ export interface UiMenuProps {
   readonly items: readonly UiMenuEntry[]
   readonly trigger?: 'icon' | 'button'
   readonly icon?: IconName
+  readonly variant?: UiButtonProps['variant']
+  readonly chevron?: boolean
   readonly placement?: 'bottom-start' | 'bottom-end' | 'top-start' | 'top-end'
   readonly disabled?: boolean
 }

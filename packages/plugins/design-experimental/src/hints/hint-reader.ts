@@ -100,7 +100,7 @@ import {
 } from '../model/typography.js'
 import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
 import {readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from '../model/fill.js'
-import {paintProperty, readComponents, readLab, type FomPaint, type Surface} from '../model/paint.js'
+import {paintProperty, readComponents, readLab, type Components, type FomPaint, type Surface} from '../model/paint.js'
 import {scorePaint} from '../pairing/paint-agreement.js'
 import {readWords} from '../model/rendered-text.js'
 import {
@@ -1278,15 +1278,52 @@ const paintedEdge = (page: PageStroke): string | null =>
     null,
   )
 
-const colourDeparts = (input: {readonly stroke: FomStroke; readonly page: PageStroke}): boolean => {
-  const colour = readSolidComponents(input.stroke.paints)
-  if (colour === null) return false
+const strokeDepartsInKind = (input: {
+  readonly target: Ref
+  readonly design: Ref
+  readonly stroke: FomStroke
+  readonly edge: AskedEdge
+  readonly layer: FomPaint['layer']
+  readonly painted: string
+}): Escape =>
+  escapes({
+    target: input.target,
+    design: input.design,
+    property: input.edge.colour,
+    states: namedVariable(readSolidBinding(input.stroke.paints)),
+    departure: {renders: input.painted, suspect: 'undecided'},
+    why: `the design paints this stroke as a ${input.layer} and the page paints ${input.painted}, one flat colour on the edge, so the two depart in kind and no colour comparison stands in for that`,
+  })
+
+const unreadLayer = (paints: readonly FomPaint[]): FomPaint['layer'] | null => paints[NOTHING]?.layer ?? null
+
+const strokePaintUnreadable = (input: {
+  readonly target: Ref
+  readonly design: Ref
+  readonly stroke: FomStroke
+  readonly edge: AskedEdge
+  readonly page: PageStroke
+}): readonly Escape[] => {
+  const {target, design, stroke, edge} = input
+  const layer = unreadLayer(stroke.paints)
+  const painted = paintedEdge(input.page)
+  if (layer === null || painted === null) return [strokeUnread({target, design, stroke, edge})]
+  return [strokeDepartsInKind({target, design, stroke, edge, layer, painted})]
+}
+
+const colourDeparts = (input: {
+  readonly stroke: FomStroke
+  readonly page: PageStroke
+  readonly colour: Components
+}): boolean => {
   const variable = readSolidBinding(input.stroke.paints)
   const edges = INSET_SIDES.flatMap((side) => {
     const painted = input.page.colours[side]
     return input.page.widths[side] > NO_LENGTH && painted !== null ? [painted] : []
   })
-  return edges.some((painted) => scorePaint({design: colour, page: painted, surface: EDGE, variable}) === 'differs')
+  return edges.some(
+    (painted) => scorePaint({design: input.colour, page: painted, surface: EDGE, variable}) === 'differs',
+  )
 }
 
 type Ask = {
@@ -1351,10 +1388,10 @@ const readStroke = (input: {
   const unread = () => [strokeUnread({target: input.target, design: input.design, stroke, edge})]
   const page = readPageStroke({style: input.style, tag: input.dom.tag})
   if (page === null) return unread()
-  const weights = INSET_SIDES.some((side) => Math.abs(statedWeight(stroke, side) - page.widths[side]) > AUTHORED_PX)
-  if (!weights && !colourDeparts({stroke, page})) return []
   const colour = readSolidComponents(stroke.paints)
-  if (colour === null) return unread()
+  if (colour === null) return strokePaintUnreadable({target: input.target, design: input.design, stroke, edge, page})
+  const weights = INSET_SIDES.some((side) => Math.abs(statedWeight(stroke, side) - page.widths[side]) > AUTHORED_PX)
+  if (!weights && !colourDeparts({stroke, page, colour})) return []
   const strokeVariable = readSolidBinding(stroke.paints)
   const ask: Ask = {
     reading: input.reading,

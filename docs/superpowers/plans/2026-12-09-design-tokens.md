@@ -8,7 +8,7 @@
 
 **Tech Stack:** TypeScript, Solid, UnoCSS (presetWind4 under `@internal/uno-preset`), Storybook 10 with `@storybook/addon-vitest` and `@storybook/addon-a11y` (axe), oxlint JS plugins with `RuleTester`.
 
-**Spec:** `docs/specs/design-tokens.md` and Linear [CONCIV-122](https://linear.app/firstweek/issue/CONCIV-122). The issue's Agent notes hold the full old-to-new table.
+**Spec:** `docs/specs/design-tokens.md` and Linear CONCIV-122. The issue's Agent notes hold the full old-to-new table.
 
 ## Global Constraints
 

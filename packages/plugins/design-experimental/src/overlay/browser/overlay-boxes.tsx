@@ -1,7 +1,7 @@
 import {createMemo, For, Match, onCleanup, Show, Switch as Choose, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {render} from 'solid-js/web'
-import {createKeyed, Panel, Slot, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
+import {createKeyed, Panel, Slot, type Context, type IconName, type PanelTab} from '@conciv/frontend-plugin-api'
 import {followLivePage, type LiveRects} from './live-page.js'
 import {overlayBoxes, saidAbout, type DrawnBox} from '../overlay-boxes-machine.js'
 import {readBoxesScene, type SceneHeld} from './overlay-boxes-scene.js'
@@ -12,6 +12,8 @@ import {
   type PictureHeld,
   type PictureTaken,
 } from './overlay-picture-held.js'
+import {openInItems} from './overlay-open-in.js'
+import {overlayPlaces, type NodePlaces} from '../overlay-place-machine.js'
 import {revisedByRoute, revisionOnThisRoute} from './overlay-revised.js'
 import {type Box, type FomNodeView, type Scene} from '../overlay-rpc.js'
 
@@ -32,13 +34,19 @@ const PANEL_STYLE = 'flex flex-col gap-2 p-3'
 
 const SAID_STYLE = 'text-xs color-muted'
 
-const SHOWN_STYLE = 'flex flex-col gap-2 w-[320px] max-w-[80vw] min-h-0 overflow-y-auto'
+const SHOWN_STYLE = 'flex flex-col gap-2 w-[320px] max-w-[80vw] min-h-0'
 
-const PICTURE_STYLE = 'w-full h-auto rounded-sm border border-base bg-sunken'
+const FRAME_STYLE = 'flex min-h-0 justify-center pad-optical-2 rounded-md border border-base bg-sunken'
 
-const NODE_STYLE = 'text-xs color-base font-mono break-all'
+const PICTURE_STYLE = 'min-h-0 max-w-full object-contain'
 
-const FACTS_STYLE = 'flex flex-wrap gap-1'
+const NODE_STYLE = 'text-cap-box text-xs color-base font-mono break-all'
+
+const HEAD_STYLE = 'flex shrink-0 items-center justify-between gap-2 icon-lg'
+
+const OPEN_IN = 'Open in'
+
+const FACTS_STYLE = 'flex shrink-0 flex-wrap gap-1'
 
 const READING = 'reading what the pairing knows about this route'
 
@@ -133,7 +141,32 @@ function PictureFacts(props: {readonly ctx: Context; readonly read: PictureTaken
   )
 }
 
-function PictureShown(props: {readonly ctx: Context; readonly held: PictureHeld}): JSX.Element {
+function OpenIn(props: {
+  readonly ctx: Context
+  readonly figmaIcon: IconName
+  readonly places: NodePlaces
+  readonly route: string
+}): JSX.Element {
+  return (
+    <props.ctx.ui.Menu
+      label={OPEN_IN}
+      trigger="button"
+      variant="contrast"
+      chevron
+      placement="bottom-start"
+      items={[...openInItems({ctx: props.ctx, figmaIcon: props.figmaIcon, places: props.places, route: props.route})]}
+    />
+  )
+}
+
+function PictureShown(props: {
+  readonly ctx: Context
+  readonly figmaIcon: IconName
+  readonly held: PictureHeld
+  readonly places: () => NodePlaces | null
+  readonly route: string
+}): JSX.Element {
+  const openIn = (): NodePlaces | null => props.places()
   return (
     <div class={SHOWN_STYLE}>
       <Choose>
@@ -160,14 +193,23 @@ function PictureShown(props: {readonly ctx: Context; readonly held: PictureHeld}
         <Match when={props.held.status === 'shown' ? props.held : null}>
           {(shown) => (
             <>
-              <img
-                class={PICTURE_STYLE}
-                src={shown().url}
-                width={shown().read.width}
-                height={shown().read.height}
-                alt={`the design of ${sayBox({name: shown().name, key: shown().read.node})}`}
-              />
-              <p class={NODE_STYLE}>{sayBox({name: shown().name, key: shown().read.node})}</p>
+              <div class={HEAD_STYLE}>
+                <p class={NODE_STYLE}>{sayBox({name: shown().name, key: shown().node})}</p>
+                <Show when={openIn()}>
+                  {(places) => (
+                    <OpenIn ctx={props.ctx} figmaIcon={props.figmaIcon} places={places()} route={props.route} />
+                  )}
+                </Show>
+              </div>
+              <div class={FRAME_STYLE}>
+                <img
+                  class={PICTURE_STYLE}
+                  src={shown().url}
+                  width={shown().read.width}
+                  height={shown().read.height}
+                  alt={`the design of ${sayBox({name: shown().name, key: shown().read.node})}`}
+                />
+              </div>
               <PictureFacts ctx={props.ctx} read={shown().read} />
             </>
           )}
@@ -177,7 +219,7 @@ function PictureShown(props: {readonly ctx: Context; readonly held: PictureHeld}
   )
 }
 
-export const installDesignBoxes = (ctx: Context): void => {
+export const installDesignBoxes = (ctx: Context, figmaIcon: IconName): void => {
   const [shown, showing] = ctx.storage.memory(BOXES_SHOWN, {initial: {on: true}})
   const [held, write] = createStore<BoxesHeld>({
     scene: {status: 'idle'},
@@ -201,6 +243,13 @@ export const installDesignBoxes = (ctx: Context): void => {
   })
 
   const named = (key: string): string | null => design().get(key)?.name ?? null
+
+  const placesShown = (): NodePlaces | null => {
+    const node = held.picture.node
+    const read = scene()
+    if (node === null || read === null) return null
+    return overlayPlaces({node, design: read.design, nodes: read.nodes})
+  }
 
   const stillDrawn = (): boolean => {
     const node = held.picture.node
@@ -227,7 +276,7 @@ export const installDesignBoxes = (ctx: Context): void => {
       return holding({status: 'failed', node, name, reason: NO_REVISION}, at)
     const {design: ref, revision, route} = read
     holding({status: 'loading', node, name}, at)
-    void readNodePicture({ctx, design: ref, revision, node, route}).then((answered) => {
+    void readNodePicture({ctx, design: ref, revision, node, frames: box.frames, route}).then((answered) => {
       if (ctx.signal.aborted || held.picture.node !== node) return
       holding(pictureHeld({answered, node, name}), at)
     })
@@ -300,7 +349,13 @@ export const installDesignBoxes = (ctx: Context): void => {
           }}
           label="The design behind this box"
         >
-          <PictureShown ctx={ctx} held={held.picture} />
+          <PictureShown
+            ctx={ctx}
+            figmaIcon={figmaIcon}
+            held={held.picture}
+            places={placesShown}
+            route={onThisRoute()}
+          />
         </ctx.ui.Popover>
       </Show>
     ),
