@@ -145,7 +145,7 @@ export function createWhiteboardDb(
     canvasElements,
     canvasDraftElements,
     bulkUpsertElements: (scope: 'live' | 'draft', rows: ElementRow[]) => elementOps(scope).bulkUpsert(rows),
-    claimPending: (id: string) => whiteboard['canvasPending.claim']({room, id}),
+    claimPending: (id: string, signal: AbortSignal) => whiteboard['canvasPending.claim']({room, id}, {signal}),
     listElements: (scope: 'live' | 'draft') => elementOps(scope).list(),
     bulkDeleteElements: (scope: 'live' | 'draft', elementIds: string[]) => elementOps(scope).bulkDelete(elementIds),
     accountId: (): string => account.value.id ?? fresh,
