@@ -144,6 +144,7 @@ describe('the page plugin captures the page', () => {
       paint.drawImage(seen, 0, 0)
       const colour = (channels: readonly number[]) => channels.slice(0, 3).map((channel) => Math.round(channel / 8))
       const drawnAt = (element: Element) => {
+        // oxlint-disable-next-line conciv/no-geometry-in-tests -- the screenshot tool is handed the region it must capture, so the region is the subject rather than a detail
         const box = element.getBoundingClientRect()
         const read = paint.getImageData(Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2), 1, 1)
         return colour([...read.data])

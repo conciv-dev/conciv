@@ -21,11 +21,13 @@ function sample(name: string): FrameSample | null {
     (node) => node.getAttribute('aria-label') === name,
   )
   if (!element) return null
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the perf gate samples where a part is frame by frame, which is the behaviour it measures
   const {left, top, width, height} = element.getBoundingClientRect()
   const box = {left, top, width, height}
   return {
     box,
     shown: element.checkVisibility({opacityProperty: true, visibilityProperty: true}),
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- hit testing proves the part is the one on screen at that point, which no role query sees
     seen: probesIn(box).map((point) => element.contains(document.elementFromPoint(point.x, point.y))),
   }
 }

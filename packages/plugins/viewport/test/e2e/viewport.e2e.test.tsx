@@ -49,8 +49,11 @@ describe('a person looks at their page as a phone', () => {
 
     expect(written).toBeVisible()
     expect(written).toHaveValue('390')
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
     expect(written.getBoundingClientRect().top).toBeGreaterThanOrEqual(0)
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
     expect(written.getBoundingClientRect().bottom).toBeLessThanOrEqual(framed.y + framed.height)
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
     const belowTheToolbar = document.elementFromPoint(framed.x + 2, framed.y + framed.height - 2)
 
     expect(belowTheToolbar?.closest('[data-conciv-root]') ?? null).not.toBeInTheDocument()
@@ -191,6 +194,7 @@ describe('a person reaches for the controls beside the page itself', () => {
     )
 
     const framed = install().box() ?? {x: 0, y: 0, width: 0, height: 0}
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
     const besideTheToolbar = document.elementFromPoint(framed.x + 2, framed.y + framed.height - 2)
 
     expect(besideTheToolbar?.closest('[data-conciv-root]') ?? null).not.toBeInTheDocument()
@@ -353,11 +357,16 @@ describe('the widget stays usable while the page is a phone', () => {
 
     expect(window.innerWidth).toBe(390)
     expect(centred.x).toBeGreaterThan(0)
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
     expect(element.getBoundingClientRect().x).toBe(0)
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
     expect(panel.getBoundingClientRect().x).toBe(0)
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
     expect(element.getBoundingClientRect().width).toBe(real)
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
     expect(panel.getBoundingClientRect().width).toBe(real)
     expect(getComputedStyle(panel).outlineWidth).toBe('7px')
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
     expect(fixture.card.getBoundingClientRect().x).toBe(Number.parseFloat(getComputedStyle(fixture.card).marginLeft))
 
     sheet.replaceSync(
@@ -370,6 +379,7 @@ describe('the widget stays usable while the page is a phone', () => {
     runtime.set(null)
     await settled()
 
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
     expect(element.getBoundingClientRect().width).toBe(real)
     expect(getComputedStyle(panel).outlineWidth).toBe('7px')
   })
@@ -424,12 +434,17 @@ describe('an emulated page is the same as a really-resized one', () => {
       await page.viewport(host.width, host.height)
     })
     const boxes = () => ({
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
       lead: lead.getBoundingClientRect().toJSON(),
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
       card: fixture.card.getBoundingClientRect().toJSON(),
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
       wide: fixture.wide.getBoundingClientRect().toJSON(),
       innerWidth: window.innerWidth,
       innerHeight: window.innerHeight,
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
       clientWidth: document.documentElement.clientWidth,
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
       clientHeight: document.documentElement.clientHeight,
       narrow: window.matchMedia('(max-width: 600px)').matches,
       scrollY: window.scrollY,
@@ -473,10 +488,13 @@ describe('the page sits in the middle of the window', () => {
     expect(runtime.box()).toEqual({
       x: Math.max(0, (real - PHONE.width) / 2),
       y: 0,
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
       width: document.documentElement.clientWidth,
       height: PHONE.height,
     })
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
     expect(document.documentElement.getBoundingClientRect().x).toBe(0)
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the viewport plugin resizes the page, so the page box is the behaviour under test and not a detail behind it
     expect(fixture.card.getBoundingClientRect().x).toBe(Number.parseFloat(getComputedStyle(fixture.card).marginLeft))
 
     runtime.set(null)

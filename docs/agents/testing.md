@@ -116,10 +116,14 @@ maintainer's yes.
 - Tests do what a user does: queries by role, label and text, `user-event` (never `fireEvent`, except
   `fireEvent.keyDown` with `isComposing` for the IME guard). No CSS, DOM or geometry reads (`toHaveCSS`,
   `getComputedStyle`, `page.evaluate` reads), no class or id locators, no test-ids.
-  One exception, approved by the maintainer (2026-12-08): the launcher and panel motion journeys
-  (`frontend-defaults/test/e2e/launcher-place.e2e.test.tsx`, `test/utils/launcher-place.ts`) read element boxes
-  frame by frame, because the path a part moves along is the behaviour under test and no role query sees it. They
-  still read no CSS.
+  `conciv/no-geometry-in-tests` enforces this and names the replacement for the shape it finds: a rect standing in
+  for presence is `toBeVisible`, a rect against a number wants the component to state the fact, as the launcher tab
+  states the edge it is docked at with `data-edge`. A site the rule cannot answer for carries its own
+  `oxlint-disable-next-line` with its own reason; there is no file-level exemption, so the reason is read where the
+  geometry is. The launcher and panel motion journeys
+  (`frontend-defaults/test/e2e/launcher-place.e2e.test.tsx`, `test/utils/launcher-place.ts`) carry that comment on
+  each line, citing the maintainer's 2026-12-08 approval: the path a part moves along is the behaviour under test and
+  no role query sees it. They still read no CSS.
 - Assert with the jest-dom matchers (`toBeVisible`, `toHaveAccessibleName`, `toBeDisabled`, ...), never
   `toBeDefined()` or `toBeTruthy()` on a Testing Library query. One visible match is `getByRole(...)` then
   `toBeVisible()`.

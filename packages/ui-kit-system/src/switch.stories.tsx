@@ -34,6 +34,7 @@ export const Default: Story = {
       if (!(found instanceof HTMLElement)) throw storyErrors.ELEMENT_MISSING({element: 'switch control'})
       return found
     }
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- a drag needs a point to press and a distance to travel, which is how a person works a switch
     const box = control().getBoundingClientRect()
     const y = box.top + box.height / 2
     const drag = (options: {from: number; to: number}) =>
@@ -139,6 +140,7 @@ export const Keyboard: Story = {
     }
     await userEvent.click(canvas.getByText('Archived'))
     await expect(archived()).toBeChecked()
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- a drag needs a point to press and a distance to travel, which is how a person works a switch
     const box = archivedControl().getBoundingClientRect()
     const y = box.top + box.height / 2
     await userEvent.pointer([

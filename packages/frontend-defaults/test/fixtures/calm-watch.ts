@@ -9,7 +9,7 @@ const TAIL_FRAMES = 30
 
 type FrameGaps = {sampledMs: number; p50: number; p95: number; max: number; over33: number}
 
-export type CalmWatch = {
+type CalmWatch = {
   checkpoint: () => Promise<void>
   endWhenDrawn: (text: string) => Promise<void>
   endWhenScrolledToEnd: () => Promise<void>
@@ -39,6 +39,7 @@ function textDrawn(viewport: HTMLElement, text: string): Promise<void> {
 }
 
 function atEnd(viewport: HTMLElement): boolean {
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- whether the thread is scrolled to its end is the scroll box itself; no role or state reports it
   return viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 1
 }
 

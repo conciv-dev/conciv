@@ -33,6 +33,7 @@ export const LEFT_TAB = {left: 0, top: 378, width: 18, height: 44}
 export const TOP_TAB = {left: 772, top: 0, width: 44, height: 18}
 
 export function boxOn(element: Element) {
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
   const {left, top, width, height} = element.getBoundingClientRect()
   return {left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height)}
 }
@@ -81,6 +82,7 @@ export async function dragBelowAndBack(options: {
 const NATIVE_STEPS = 12
 
 async function nativeMouse(options: {type: 'mousePressed' | 'mouseMoved' | 'mouseReleased'; at: Point}): Promise<void> {
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
   const frame = window.frameElement?.getBoundingClientRect() ?? {left: 0, top: 0, width: innerWidth}
   const scale = frame.width / innerWidth
   await cdp().send('Input.dispatchMouseEvent', {
@@ -102,11 +104,13 @@ function hostPageLink(): HTMLAnchorElement {
 }
 
 export function edgesOn(element: Element) {
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
   const {left, top, right, bottom} = element.getBoundingClientRect()
   return {left: Math.round(left), top: Math.round(top), right: Math.round(right), bottom: Math.round(bottom)}
 }
 
 export function centreOn(element: Element): Point {
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
   const {left, top, width, height} = element.getBoundingClientRect()
   return {x: Math.round(left + width / 2), y: Math.round(top + height / 2)}
 }
@@ -173,8 +177,11 @@ export async function expectOpticalLabel(tab: HTMLElement): Promise<void> {
   await expect
     .poll(() => {
       const parts = edgeLabel(tab)
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
       const label = parts.label.getBoundingClientRect()
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
       const signal = parts.signal.getBoundingClientRect()
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
       const text = parts.text.getBoundingClientRect()
       return {
         glyphAtStart: Math.abs(signal.left - label.left) <= HALF_PX,
@@ -187,8 +194,10 @@ export async function expectOpticalLabel(tab: HTMLElement): Promise<void> {
   tab.blur()
   await expect
     .poll(() => {
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
       const count = edgeLabel(tab).signal.firstElementChild?.getBoundingClientRect()
       if (!count) throw new Error('the waiting tab shows no count')
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: the path a part moves along is the behaviour and no role query sees it
       const shown = tab.getBoundingClientRect()
       return {
         circle: Math.abs(count.width - count.height) <= HALF_PX,

@@ -233,8 +233,11 @@ type RowBoxes = {height: number; centre: number; name: number}
 function readRowBoxes(canvasElement: HTMLElement): RowBoxes {
   const c = within(canvasElement)
   return {
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the title bar keeps the reader where they were while rows change size, which is a before and after of the same part rather than a number
     height: c.getByRole('banner').getBoundingClientRect().height,
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the title bar keeps the reader where they were while rows change size, which is a before and after of the same part rather than a number
     centre: c.getByRole('group', {name: 'Address'}).getBoundingClientRect().width,
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the title bar keeps the reader where they were while rows change size, which is a before and after of the same part rather than a number
     name: c.getByText(PAGE).getBoundingClientRect().left,
   }
 }
@@ -426,7 +429,9 @@ async function expectOpen(canvasElement: HTMLElement): Promise<void> {
 
 function underTheBar(canvasElement: HTMLElement): number {
   const c = within(canvasElement)
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the title bar keeps the reader where they were while rows change size, which is a before and after of the same part rather than a number
   const bar = c.getByRole('banner').getBoundingClientRect()
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the title bar keeps the reader where they were while rows change size, which is a before and after of the same part rather than a number
   const log = c.getByRole('log').getBoundingClientRect()
   return Math.max(0, Math.round(bar.bottom - log.top))
 }
@@ -456,6 +461,7 @@ async function readerAnchor(canvasElement: HTMLElement): Promise<Anchor> {
   const shown = await Promise.all(rows.map((row) => readable(canvasElement, row)))
   const anchor = rows.find((_row, index) => shown[index] === true)
   if (!anchor) throw storyErrors.ELEMENT_MISSING({element: 'visible message'})
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the title bar keeps the reader where they were while rows change size, which is a before and after of the same part rather than a number
   return {text: anchor.textContent ?? '', top: anchor.getBoundingClientRect().top}
 }
 
@@ -471,6 +477,7 @@ async function expectReaderStill(canvasElement: HTMLElement, anchor: Anchor): Pr
   const c = within(canvasElement)
   await expectSeen(canvasElement, anchor.text)
   await waitFor(() =>
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the title bar keeps the reader where they were while rows change size, which is a before and after of the same part rather than a number
     expect(Math.abs(c.getByText(anchor.text).getBoundingClientRect().top - anchor.top)).toBeLessThanOrEqual(TOLERANCE),
   )
   await expectOpen(canvasElement)
@@ -514,7 +521,9 @@ async function foldsBy(canvasElement: HTMLElement): Promise<void> {
 }
 
 function hitAtCentre(element: HTMLElement): Element {
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the title bar keeps the reader where they were while rows change size, which is a before and after of the same part rather than a number
   const box = element.getBoundingClientRect()
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the title bar keeps the reader where they were while rows change size, which is a before and after of the same part rather than a number
   const hit = element.ownerDocument.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
   if (!hit) throw storyErrors.ELEMENT_MISSING({element: 'element under the page name'})
   return hit
@@ -523,6 +532,7 @@ function hitAtCentre(element: HTMLElement): Element {
 async function dragBanner(canvasElement: HTMLElement): Promise<void> {
   const name = within(canvasElement).getByText(PAGE)
   const target = hitAtCentre(name)
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the title bar keeps the reader where they were while rows change size, which is a before and after of the same part rather than a number
   const box = name.getBoundingClientRect()
   const at = {clientX: box.left + box.width / 2, clientY: box.top + box.height / 2}
   await userEvent.pointer([
@@ -553,9 +563,11 @@ export const FoldJourney: Story = {
     await movesBy(canvasElement, ARROW_UP)
     await expectOpen(canvasElement)
     const anchor = await readerAnchor(canvasElement)
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the title bar keeps the reader where they were while rows change size, which is a before and after of the same part rather than a number
     const replyHeight = c.getByText(FIRST_REPLY).getBoundingClientRect().height
     await userEvent.click(c.getByRole('button', {name: 'Expand the first reply'}))
     await waitFor(() =>
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- the title bar keeps the reader where they were while rows change size, which is a before and after of the same part rather than a number
       expect(c.getByText(GREW, {exact: false}).getBoundingClientRect().height).toBeGreaterThan(replyHeight),
     )
     await expectReaderStill(canvasElement, anchor)

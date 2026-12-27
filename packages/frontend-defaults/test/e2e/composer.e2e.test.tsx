@@ -860,6 +860,7 @@ describe('the composer actions menu', () => {
     await user.click(trigger())
     expect(await screen.findByRole('menu', {name: 'More composer actions'})).toBeVisible()
     await expect
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- the menu opens above its trigger: a relation between two parts, which survives a token change where a coordinate would not
       .poll(() => ({opensAbove: menu().getBoundingClientRect().bottom <= trigger().getBoundingClientRect().top}))
       .toEqual({opensAbove: true})
 

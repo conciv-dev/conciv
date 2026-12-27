@@ -19,7 +19,9 @@ const SIZES = [
 ]
 
 function hitsAtCentre(element: Element): boolean {
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- which layer is on top at a point is what the z ladder decides, and only hit testing can ask it
   const {left, top, width, height} = element.getBoundingClientRect()
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- as above: the stacking order is the behaviour under test
   return element.contains(element.ownerDocument.elementFromPoint(left + width / 2, top + height / 2))
 }
 

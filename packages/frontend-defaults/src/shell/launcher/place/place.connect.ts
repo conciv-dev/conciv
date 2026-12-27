@@ -131,6 +131,7 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
       return normalize.element({
         ...parts.launcher.attrs,
         id: dom.getLauncherId(scope),
+        'data-edge': value.kind === 'docked' ? value.edge : undefined,
         onPointerDown(event) {
           press(event, event.currentTarget.hasAttribute('data-foot') ? 'foot' : 'launcher')
         },

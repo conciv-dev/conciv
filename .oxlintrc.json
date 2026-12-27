@@ -781,7 +781,7 @@
     {
       "files": ["**/test/**", "**/*.test.ts", "**/*.test.tsx", "**/*.stories.ts", "**/*.stories.tsx", "e2e/**"],
       "rules": {
-        "conciv/no-geometry-in-tests": "warn"
+        "conciv/no-geometry-in-tests": "error"
       }
     },
     {
