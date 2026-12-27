@@ -151,16 +151,13 @@ const recorder: Plugin.Definition = Plugin.define({
         </>
       ),
     }
-    const tabId = ctx.browserTab.id
-    const capture = bootCapture(ctx, tabId)
+    const capture = bootCapture(ctx)
     const captureFailed = () => capture.boot().status === 'failed'
     ctx.add(Panel, {
       id: recorderTab.id,
       region: 'pane',
       list: () => [recorderTab],
-      render: (host) => (
-        <RecorderPanel tabId={tabId} captureFailed={captureFailed} flushNow={capture.flushNow} host={host} />
-      ),
+      render: (host) => <RecorderPanel captureFailed={captureFailed} flushNow={capture.flushNow} host={host} />,
     })
     ctx.add(OpaqueNoteCard.toInternal(NoteCard), {
       origins: [ctx.id],

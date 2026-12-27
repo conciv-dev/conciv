@@ -42,8 +42,9 @@ async function prepareCapture(
   return {library: library.value, config: config.value, exclude}
 }
 
-export function bootCapture(ctx: Context, tabId: string): PageCapture {
+export function bootCapture(ctx: Context): PageCapture {
   const recorder = ctx.client.rpc(Recorder)
+  const tabId = ctx.browserTab.id
   const page = ctx.use(Page)
   const connected = createMemo(() => ctx.servers.get('engine')?.connected === true)
   const selector = createMemo(() => {
@@ -115,11 +116,9 @@ const APPENDED_EVENT = 'rpc.recorder.appended'
 
 const AppendedHere = z.object({tabId: z.string()})
 
-export function followPage(
-  ctx: Context,
-  tabId: string,
-): (cursor: () => number, onFresh: (fresh: ReplaySource) => void) => void {
+export function followPage(ctx: Context): (cursor: () => number, onFresh: (fresh: ReplaySource) => void) => void {
   const recorder = ctx.client.rpc(Recorder)
+  const tabId = ctx.browserTab.id
   const queryClient = useQueryClient()
   const read = (cursor: number, signal: AbortSignal): Promise<ReplaySource> =>
     recorder.since({tabId, cursor}, {signal}).catch((cause: unknown) => {

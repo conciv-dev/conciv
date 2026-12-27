@@ -17,7 +17,6 @@ function recordingWithEnoughEvents(recording: ReplaySource | undefined): ReplayS
 }
 
 export function RecorderPanel(props: {
-  tabId: string
   captureFailed: () => boolean
   flushNow: () => Promise<void>
   host: PanelProps
@@ -26,10 +25,10 @@ export function RecorderPanel(props: {
   const page = ctx.use(Page)
   const recorder = () => ctx.client.rpc(Recorder)
   const viewerId = crypto.randomUUID()
-  const followedClientId = untrack(() => props.tabId)
+  const tabId = ctx.browserTab.id
   const flushNow = untrack(() => props.flushNow)
   const queryClient = useQueryClient()
-  const recordingKey = () => recorder().window.key({input: {tabId: props.tabId}})
+  const recordingKey = () => recorder().window.key({input: {tabId}})
   const refresh = (): Promise<void> => queryClient.invalidateQueries({queryKey: recordingKey()})
   const save = useMutation(() => recorder()['recordings.save'].mutationOptions())
   const reset = useMutation(() => recorder().reset.mutationOptions())
@@ -40,7 +39,7 @@ export function RecorderPanel(props: {
       client: () => ctx.client,
       save: save.mutateAsync,
       reset: () => reset.mutateAsync(undefined),
-      tabId: followedClientId,
+      tabId,
       viewerId,
       refresh,
       flush: flushNow,
@@ -68,7 +67,7 @@ export function RecorderPanel(props: {
   const live = panel.live
 
   const recording = useQuery(() => ({
-    ...recorder().window.queryOptions({input: {tabId: props.tabId}}),
+    ...recorder().window.queryOptions({input: {tabId}}),
     retry: false,
     refetchOnWindowFocus: false,
   }))
@@ -78,7 +77,7 @@ export function RecorderPanel(props: {
     'appended',
     (event) =>
       untrack(() => {
-        if (event.data.tabId !== props.tabId || recordingWithEnoughEvents(recording.data)) return
+        if (event.data.tabId !== tabId || recordingWithEnoughEvents(recording.data)) return
         void refresh()
       }),
     {signal: ctx.signal},
@@ -87,7 +86,7 @@ export function RecorderPanel(props: {
 
   const playerKit = usePlayerKit()
 
-  const followFrom = followPage(ctx, followedClientId)
+  const followFrom = followPage(ctx)
 
   const replayRef = (kit: PlayerKit, source: ReplaySource) => (container: HTMLDivElement) => {
     if (source.events.length < 2) return
