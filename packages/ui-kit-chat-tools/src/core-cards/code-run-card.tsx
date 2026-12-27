@@ -1,4 +1,4 @@
-import {Match, Show, Switch, type JSX} from 'solid-js'
+import {Match, Show, Switch, untrack, type JSX} from 'solid-js'
 import {compact} from 'es-toolkit'
 import {z} from 'zod'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
@@ -78,13 +78,8 @@ function hasResult(output: ExecuteResult | null): boolean {
 }
 
 const FLAT = 'border-none rounded-none'
-const FILL = `${FLAT} h-full`
-const SHELL = '@container min-w-0 w-full'
-const BODY = 'grid items-start min-w-0 w-full border border-base rounded-sm overflow-hidden @2xl:grid-cols-2'
-const PANE = 'min-w-0 min-h-0 self-start'
-const PANE_OPEN = 'min-w-0 min-h-0 self-stretch'
-const BESIDE = 'border-t border-base @2xl:border-t-0 @2xl:border-s'
-const PANE_UNDER = 'min-w-0 min-h-0 border-t border-base @2xl:col-span-2'
+const BODY = 'flex flex-col min-w-0 w-full border border-base rounded-sm overflow-hidden'
+const PANE = 'min-w-0 border-base not-first:border-t'
 const ANSWER_PANE = 'flex flex-col gap-1.5 min-w-0 pad-optical-1.5'
 
 function ConsoleLogs(props: {logs: string[]}): JSX.Element {
@@ -165,9 +160,10 @@ type RunView = {
   transcript: RunTranscript | null
 }
 
-function RunScript(props: {code: string; folded: boolean}): JSX.Element {
+function RunScript(props: {code: string; open: boolean}): JSX.Element {
+  const seeded = untrack(() => props.open)
   return (
-    <CodeBlock size="xs" label="run.ts" text={props.code} collapsed={props.folded} class={props.folded ? FLAT : FILL}>
+    <CodeBlock size="xs" label="run.ts" text={props.code} collapsed defaultOpen={seeded} class={FLAT}>
       <CodeBlockHeader>
         <CodeBlockTitle>run.ts</CodeBlockTitle>
         <CodeBlockActions>
@@ -219,37 +215,35 @@ function RunSections(props: RunView): JSX.Element {
   const live = () => feed()?.status === 'running'
   const scriptFolded = () => (feed() === null ? leadsWithOutput(props) : !live())
   return (
-    <div class={SHELL}>
-      <div class={BODY}>
-        <Show when={props.code}>
-          {(code) => (
-            <div class={scriptFolded() ? PANE : PANE_OPEN}>
-              <RunScript code={code()} folded={scriptFolded()} />
-            </div>
-          )}
-        </Show>
-        <Show
-          when={feed()}
-          fallback={
-            <Show when={logs().length > 0}>
-              <div class={props.code ? `${PANE_OPEN} ${BESIDE}` : PANE_OPEN}>
-                <ConsoleLogs logs={logs()} />
-              </div>
-            </Show>
-          }
-        >
-          {(transcript) => (
-            <div class={props.code ? `${PANE_OPEN} ${BESIDE}` : PANE_OPEN}>
-              <CodeRunTranscript transcript={transcript()} class={FILL} />
-            </div>
-          )}
-        </Show>
-        <Show when={hasAnswer(props)}>
-          <div class={PANE_UNDER}>
-            <RunAnswer output={props.output} failed={props.failed} result={props.result} />
+    <div class={BODY}>
+      <Show when={props.code}>
+        {(code) => (
+          <div class={PANE}>
+            <RunScript code={code()} open={!scriptFolded()} />
           </div>
-        </Show>
-      </div>
+        )}
+      </Show>
+      <Show
+        when={feed()}
+        fallback={
+          <Show when={logs().length > 0}>
+            <div class={PANE}>
+              <ConsoleLogs logs={logs()} />
+            </div>
+          </Show>
+        }
+      >
+        {(transcript) => (
+          <div class={PANE}>
+            <CodeRunTranscript transcript={transcript()} class={FLAT} />
+          </div>
+        )}
+      </Show>
+      <Show when={hasAnswer(props)}>
+        <div class={PANE}>
+          <RunAnswer output={props.output} failed={props.failed} result={props.result} />
+        </div>
+      </Show>
     </div>
   )
 }
