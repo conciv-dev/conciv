@@ -32,6 +32,8 @@ import {
   type VariableNames,
 } from './figma-schema.js'
 
+export const FIGMA_REST_DESIGN_SOURCE = 'the Figma REST API'
+
 export const FIGMA_API = 'https://api.figma.com/v1'
 const TOKEN_HEADER = 'x-figma-token'
 const UNAUTHORIZED = 401
@@ -326,7 +328,12 @@ const make = (apiUrl: string) =>
           const bytes = yield* bytesAt(url, ref)
           const size = readPngSize(bytes)
           if (size === null) return yield* Effect.fail(unreachable(ref, 'what Figma rendered is not a PNG'))
-          return {bytes, width: size.width, height: size.height, scale} satisfies Shot
+          return {
+            producer: {kind: 'rendered', designSource: FIGMA_REST_DESIGN_SOURCE},
+            bytes,
+            ...size,
+            scale,
+          } satisfies Shot
         }),
       variables: (ref) =>
         Effect.flatMap(

@@ -4,14 +4,15 @@ import type {Edge} from '../model/edge.js'
 import type {Box} from '../model/geometry.js'
 import type {DomNode, FomNode, Tolerances} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Shot} from '../model/shot.js'
+import {imageDigest} from '../identity/hashes.js'
+import type {AssetProducer, Shot} from '../model/shot.js'
 import type {Deadline, Tree} from '../model/tree.js'
 import {comparePixels} from '../raster/compare.js'
 import {decodeImage} from '../raster/decode.js'
 import {CHANNELS, createRaster, writePng, type Pixels} from '../raster/raster.js'
 import {DesignSource} from '../services/design-source.js'
 import {ImageStore} from '../services/images.js'
-import type {ImageRef} from '../model/image.js'
+import type {AssetName, ImageRef} from '../model/image.js'
 import {PageShots, type PageShot} from '../services/page-shots.js'
 import type {CallerSession} from '../services/session.js'
 import type {Revision} from '../model/mapping.js'
@@ -250,6 +251,33 @@ const whyTheTwoPicturesAreOfTwoThings = (input: {
 const sayUnframed = (input: {readonly picture: number; readonly box: number; readonly scale: number}): string =>
   `the picture of the page region is ${String(input.picture)} pixels wide while the reading the boxes come from makes it ${String(Math.round(input.box))} at the ${roughly(input.scale)}x the design was exported at, so those boxes name no part of this picture and nothing was cropped at them`
 
+type Producers = Readonly<Record<LookRole, AssetProducer>>
+
+const identifyProducers = (page: Shot, design: Shot): Producers => ({
+  page: page.producer,
+  design: design.producer,
+  difference: {
+    kind: 'difference',
+    implementation: 'pixelmatch',
+    page: {digest: imageDigest(page.bytes), producer: page.producer},
+    design: {digest: imageDigest(design.bytes), producer: design.producer},
+  },
+})
+
+const pictureNames =
+  (
+    input: {readonly revision: Revision; readonly region: Region; readonly producers: Producers},
+    picturedNode: string | null,
+  ) =>
+  (role: LookRole): AssetName => ({
+    of: 'run',
+    role,
+    producer: input.producers[role],
+    run: input.revision,
+    region: input.region.key,
+    picturedNode,
+  })
+
 type Digests = {readonly page: ImageRef; readonly design: ImageRef}
 
 const keptOnly = (input: {
@@ -278,6 +306,7 @@ const keptOnly = (input: {
 
 const keepPictures = (input: {
   readonly store: ImageStore
+  readonly producers: Producers
   readonly at: Said
   readonly region: Region
   readonly revision: Revision
@@ -287,8 +316,7 @@ const keepPictures = (input: {
 }): Effect.Effect<Digests | null> =>
   Effect.gen(function* keepThem() {
     const {design, difference, page, store} = input
-    const names = (role: LookRole) =>
-      ({of: 'run', role, run: input.revision, region: input.region.key, picturedNode: null}) as const
+    const names = pictureNames(input, null)
     const held = yield* Effect.result(
       Effect.all({
         page: store.keep({bytes: page.bytes, width: page.width, height: page.height, name: names(PAGE_ROLE)}),
@@ -351,6 +379,7 @@ const uncut = (cut: {readonly inPage: Box; readonly inDesign: Box}): LookedCut =
 
 const keepCrops = (input: {
   readonly store: ImageStore
+  readonly producers: Producers
   readonly at: Said
   readonly region: Region
   readonly revision: Revision
@@ -386,14 +415,7 @@ const keepCrops = (input: {
       page: withoutWhatWasLeftOut({picture: page, boxes: input.leftOut, from: grown.inPage}),
       design: withoutWhatWasLeftOut({picture: design, boxes: input.leftOut, from: grown.inDesign}),
     })
-    const names = (role: LookRole) =>
-      ({
-        of: 'run',
-        role,
-        run: input.revision,
-        region: input.region.key,
-        picturedNode: reading.design.key,
-      }) as const
+    const names = pictureNames(input, reading.design.key)
     const held = yield* Effect.result(
       Effect.all({
         page: store.keep({bytes: page.png(), width: page.width, height: page.height, name: names(PAGE_ROLE)}),
@@ -477,6 +499,7 @@ const comparedLooked = (input: {
 }): Effect.Effect<Looked> =>
   Effect.gen(function* compareThem() {
     const {at, designScale, pageScale, pictures, region, revision, store, tolerances} = input
+    const producers = identifyProducers(input.taken.page, input.taken.design)
     const deltaE2000 = tolerances.color.provisionalTextAndEdgeDeltaE2000
     const difference = comparePixels({page: pictures.page, design: pictures.design, deltaE2000})
     const look: Look = {
@@ -503,6 +526,7 @@ const comparedLooked = (input: {
     const [weighed] = looking.weighed
     const painted = weighed === undefined ? null : paintedDifference(weighed.mask)
     const digests = yield* keepPictures({
+      producers,
       store,
       at,
       region,
@@ -517,6 +541,7 @@ const comparedLooked = (input: {
         : yield* Effect.forEach(looking.readings, (reading) =>
             Effect.map(
               keepCrops({
+                producers,
                 store,
                 at,
                 region,
@@ -534,6 +559,7 @@ const comparedLooked = (input: {
       left.frames.length === NOTHING
         ? []
         : yield* keepSides({
+            producers,
             store,
             at,
             region,
@@ -627,7 +653,9 @@ const cutApart = (input: {
 }): Effect.Effect<Looked> =>
   Effect.gen(function* cutThem() {
     const {at, region, revision, store} = input
+    const producers = identifyProducers(input.taken.page, input.taken.design)
     const kept = yield* keepPictures({
+      producers,
       store,
       at,
       region,
@@ -638,6 +666,7 @@ const cutApart = (input: {
     })
     yield* sayNoCropWasCut({at, frames: input.frames})
     const sides = yield* keepSides({
+      producers,
       store,
       at,
       region,
@@ -674,6 +703,7 @@ export const nothingLooked = (input: {readonly reason: string; readonly at: Ref 
 
 const keepSides = (input: {
   readonly store: ImageStore
+  readonly producers: Producers
   readonly at: Said
   readonly region: Region
   readonly revision: Revision
@@ -705,14 +735,7 @@ const keepSides = (input: {
           grew: {grew: 'nothing', reason: NO_CROP_GREW} satisfies Grew,
           pictures: {pictured: 'unread', reason: UNCROPPED} satisfies Pictured,
         }
-      const names = (role: LookRole) =>
-        ({
-          of: 'run',
-          role,
-          run: input.revision,
-          region: input.region.key,
-          picturedNode: frame.design.key,
-        }) as const
+      const names = pictureNames(input, frame.design.key)
       const held = yield* Effect.result(
         Effect.all({
           page: input.store.keep({bytes: page.png(), width: page.width, height: page.height, name: names(PAGE_ROLE)}),

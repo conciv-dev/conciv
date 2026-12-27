@@ -1,11 +1,12 @@
 import {Context, type Effect} from 'effect'
-import type {ComponentCatalog, ComponentMark} from '../model/component.js'
+import type {ComponentMark, Obtain, RankedCatalog} from '../model/component.js'
 import type {ModuleComponents} from '../components/read-module.js'
 
 export type ProjectComponents = {
+  readonly obtain: Effect.Effect<Obtain>
   readonly record: (module: ModuleComponents) => Effect.Effect<void>
-  readonly listed: (input: {readonly limit: number}) => Effect.Effect<ComponentCatalog>
-  readonly shown: (name: string) => Effect.Effect<ComponentCatalog>
+  readonly listed: (input: {readonly limit: number}) => Effect.Effect<RankedCatalog>
+  readonly shown: (name: string) => Effect.Effect<RankedCatalog>
   readonly mark: (input: {readonly name: string; readonly mark: ComponentMark | null}) => Effect.Effect<void>
 }
 

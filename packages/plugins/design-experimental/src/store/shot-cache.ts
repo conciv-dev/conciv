@@ -2,7 +2,7 @@ import {and, desc, eq, isNotNull, isNull} from 'drizzle-orm'
 import {Effect, FileSystem} from 'effect'
 import type {DesignError} from '../errors/errors.js'
 import type {FigmaNode} from '../figma/figma-schema.js'
-import type {Shot} from '../model/shot.js'
+import {ShotProducerSchema, type Shot} from '../model/shot.js'
 import type {DesignRef} from '../tools/schemas.js'
 import {keepImage, readImage} from './images.js'
 import {storeFailed, type StoreDatabase} from './database.js'
@@ -61,7 +61,7 @@ export const readShot = (input: {
   Effect.gen(function* () {
     const {db, directory, file, node, render, scale} = input
     const rows = yield* db
-      .select({digest: assets.digest})
+      .select({digest: assets.digest, producer: assets.producer})
       .from(assets)
       .where(
         and(
@@ -80,7 +80,13 @@ export const readShot = (input: {
     if (read.state === 'unread') return {state: 'unheld', why: read.why}
     return {
       state: 'held',
-      shot: {bytes: read.bytes, width: read.ref.width, height: read.ref.height, scale},
+      shot: {
+        producer: ShotProducerSchema.safeParse(row.producer).data ?? 'unknown',
+        bytes: read.bytes,
+        width: read.ref.width,
+        height: read.ref.height,
+        scale,
+      },
       digest: read.ref.digest,
     }
   })
@@ -102,7 +108,7 @@ export const keepShot = (input: {
       bytes: shot.bytes,
       width: shot.width,
       height: shot.height,
-      name: {of: 'export', role: EXPORT_ROLE, file, node, render, scale},
+      name: {of: 'export', producer: shot.producer, role: EXPORT_ROLE, file, node, render, scale},
     })
     return kept.digest
   })

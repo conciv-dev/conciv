@@ -1,8 +1,8 @@
-import {createHash} from 'node:crypto'
 import {join} from 'node:path'
 import {and, eq, inArray, isNull, notInArray, sql} from 'drizzle-orm'
 import {Clock, Effect, FileSystem, Layer, Option, Semaphore} from 'effect'
 import {Log} from '@conciv/backend-plugin-api/effect'
+import {imageDigest} from '../identity/hashes.js'
 import type {DesignError} from '../errors/errors.js'
 import type {AssetName, BytesRead, ImageRef} from '../model/image.js'
 import type {Revision} from '../model/mapping.js'
@@ -21,8 +21,6 @@ export type ImageRead =
   | {readonly state: 'unread'; readonly digest: string; readonly why: string; readonly reclaimed: number | null}
 
 const IMAGES_FOLDER = 'images'
-
-const DIGEST = 'sha256'
 
 const NO_ROW = 'no row in the store holds this digest'
 
@@ -43,8 +41,6 @@ const ALREADY_SWEEPING = 'a sweep was already running'
 const PNG = '.png'
 
 const NO_FOLDER = 'this store holds no pictures at all, so there is no folder under it a digest names a file in'
-
-const digested = (bytes: Uint8Array): string => createHash(DIGEST).update(bytes).digest('hex')
 
 const imageFile = (directory: string, digest: string): string => join(directory, IMAGES_FOLDER, `${digest}${PNG}`)
 
@@ -113,7 +109,7 @@ export const keepImage = (input: {
 }): Effect.Effect<ImageRef, DesignError, FileSystem.FileSystem> =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
-    const digest = digested(input.bytes)
+    const digest = imageDigest(input.bytes)
     const file = imageFile(input.directory, digest)
     yield* fs.makeDirectory(join(input.directory, IMAGES_FOLDER), {recursive: true}).pipe(Effect.mapError(storeFailed))
     const already = yield* fs.exists(file).pipe(Effect.mapError(storeFailed))
@@ -126,10 +122,11 @@ export const keepImage = (input: {
       .onConflictDoUpdate({target: images.digest, set: {reclaimed: null}})
       .pipe(Effect.mapError(storeFailed))
     const naming = conflictOn(input.name)
+    const produced = {digest, producer: input.name.producer, at, reclaimed: null}
     yield* input.db
       .insert(assets)
-      .values({...named(input.name), digest, at, reclaimed: null})
-      .onConflictDoUpdate({...naming, set: {digest, at, reclaimed: null}})
+      .values({...named(input.name), ...produced})
+      .onConflictDoUpdate({...naming, set: produced})
       .pipe(Effect.mapError(storeFailed))
     return ref
   })
@@ -163,7 +160,7 @@ const readImageBytes = (input: {
     const there = yield* fs.exists(file).pipe(Effect.mapError(storeFailed))
     if (!there) return {state: 'unread', digest, why: NO_FILE, reclaimed: null}
     const bytes = yield* fs.readFile(file).pipe(Effect.mapError(storeFailed))
-    if (digested(bytes) !== digest) return {state: 'unread', digest, why: WRONG_BYTES, reclaimed: null}
+    if (imageDigest(bytes) !== digest) return {state: 'unread', digest, why: WRONG_BYTES, reclaimed: null}
     return {state: 'read', ref, bytes}
   })
 

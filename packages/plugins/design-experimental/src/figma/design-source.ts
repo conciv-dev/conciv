@@ -10,22 +10,22 @@ import {designErrors, type DesignError} from '../errors/errors.js'
 import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
 import {
-  JUST_READ,
+  freshlyRead,
   keepServed,
   keepUnread,
   keepUnreached,
-  type Served,
   type Tree,
   type Unread,
   type UnreadFact,
 } from '../model/tree.js'
 import {DesignSource, type Exported} from '../services/design-source.js'
-import {figmaShoot, FIGMA_REST_DESIGN_SOURCE, unreachedShot} from '../shots/design-shots.js'
+import {figmaShoot, unreachedShot} from '../shots/design-shots.js'
 import {paintedShoot} from '../shots/painted-shots.js'
 import type {DesignRef, Pasted} from '../tools/schemas.js'
 import {
   cachedFigmaApiLayer,
   FIGMA_API,
+  FIGMA_REST_DESIGN_SOURCE,
   FIGMA_NODES_CALL,
   FIGMA_VARIABLES_CALL,
   FigmaApi,
@@ -103,7 +103,7 @@ const grow = (
   )
 }
 
-const BROWSER_READ: Served = {designSource: BROWSER_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}
+const BROWSER_READ = freshlyRead(BROWSER_DESIGN_SOURCE)
 
 const browserDesignSource = (browser: FigmaBrowser): DesignSource => ({
   read: (input) =>
@@ -124,7 +124,7 @@ const browserDesignSource = (browser: FigmaBrowser): DesignSource => ({
     unreachedShot({designSource: BROWSER_DESIGN_SOURCE, ref: input.ref, scale: input.scale, reason: UNPICTURED}),
 })
 
-const FIGMA_MCP_READ: Served = {designSource: FIGMA_MCP_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}
+const FIGMA_MCP_READ = freshlyRead(FIGMA_MCP_DESIGN_SOURCE)
 
 const MCP_UNPICTURED =
   'it runs a read of the document through use_figma and serves no image call, so the REST API is asked for the picture'
@@ -185,7 +185,7 @@ const figmaMcpDesignSource = (mcp: FigmaMcp): DesignSource => ({
 
 const pastedRef: DesignRef = {file: PASTED, node: ''}
 
-const PASTED_READ: Served = {designSource: PASTED, read: 'fresh', age: JUST_READ}
+const PASTED_READ = freshlyRead(PASTED)
 
 const PASTED_CARRIES_NO_TABLE =
   'the design was pasted in as a nodes payload on its own, and no variables table was pasted with it'
@@ -239,7 +239,7 @@ const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
 
 const FILE_DESIGN_SOURCE = 'the design document on disk'
 
-const FILE_READ: Served = {designSource: FILE_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}
+const FILE_READ = freshlyRead(FILE_DESIGN_SOURCE)
 
 const FILE_CARRIES_NO_TABLE =
   'the design is read from a saved nodes document, and a nodes document holds no variables table to spell a variable id with'

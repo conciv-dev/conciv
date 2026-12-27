@@ -1,4 +1,5 @@
 import {describe, expect} from 'vitest'
+import {commands} from 'vitest/browser'
 import {z} from 'zod'
 import {BrowserTabId} from '@conciv/types/chat-types'
 import {test, type EngineFixtures} from '@conciv/backend-test-utils'
@@ -142,14 +143,19 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   async function openPricing(input: {
     readonly createEngine: EngineFixtures['createEngine']
     readonly build: () => HTMLElement
+    readonly figma?: Record<string, string | boolean>
   }): Promise<Journey> {
+    const designSources = input.figma ?? {designSource: DESIGN_SOURCE}
     const engine = await input.createEngine(
       {
-        plugins: [['@conciv/plugin-design-experimental', {designSource: DESIGN_SOURCE}], '@conciv/plugin-viewport'],
+        plugins: [['@conciv/plugin-design-experimental', designSources], '@conciv/plugin-viewport'],
       },
-      {plugins: [PAGE_PLUGIN]},
+      {
+        plugins: [PAGE_PLUGIN],
+        env: input.figma === undefined ? {} : {FIGMA_API_KEY: 'fixture', FIGMA_MCP_TOKEN: 'fixture'},
+      },
     )
-    await engine.write(DESIGN_SOURCE, pricingDocument)
+    if (input.figma === undefined) await engine.write(DESIGN_SOURCE, pricingDocument)
     const opened = await engine.event('tab.opened')
     input.build()
     await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: [`/panel/${engine.session.id}?open=true`]})
@@ -288,6 +294,95 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     return {width: bitmap.width, height: bitmap.height}
   }
 
+  describe('a check names the document, pairing and picture independently', () => {
+    const ShotSchema = z.object({
+      seq: z.number().int(),
+      revision: z.string(),
+      digest: z.string(),
+      producer: z.object({kind: z.string(), designSource: z.string()}),
+    })
+
+    async function inspectCheck(journey: Journey) {
+      const asked = {region: {model: 'fom', key: FRAME}, page: journey.page}
+      const query = {from: 'assets', route: journey.page.route, limit: EVERY_ROW}
+      const program = [
+        `const checked = await external_design_check(${JSON.stringify(asked)})`,
+        `const {results} = await external_design_query(${JSON.stringify(query)})`,
+        'const design = key => results.find(row => row.role === "design" && row.picturedNode === key)',
+        `return {served: checked.served, pairing: checked.pairing.read, region: design(null), crop: design("${BADGE}")}`,
+      ].join('\n')
+      return z
+        .object({
+          served: GotSchema.shape.served,
+          pairing: z.string(),
+          region: ShotSchema,
+          crop: ShotSchema,
+        })
+        .parse(await runProgram({journey, program}))
+    }
+
+    test('a pairing settled from an older cached document keeps its own status', async ({createEngine}) => {
+      const origin = await commands.openFigmaDesignSources()
+      try {
+        const journey = await openPricing({createEngine, build: buildCompletePricing, figma: {figmaApiUrl: origin}})
+        expect((await readGet(journey)).served).toMatchObject({read: 'fresh', readerStatus: 'current'})
+        const root = journey.engine.root.split(/[\\/]/u).at(-1)
+        if (!root) throw new Error('no engine root')
+        await commands.setOlderReader(root)
+        expect((await readGet(journey)).served).toMatchObject({read: 'stored', readerStatus: 'older'})
+        const checked = await inspectCheck(journey)
+        expect(checked.served).toMatchObject({read: 'stored', readerStatus: 'older'})
+        const query = {from: 'runs', route: journey.page.route, revision: checked.crop.revision}
+        const program = `const {results} = await external_design_query(${JSON.stringify(query)}); return results[0].codeDirty`
+        const dirty = z
+          .boolean()
+          .nullable()
+          .parse(await runProgram({journey, program}))
+        expect(checked.pairing).toBe(dirty ? 'unvouched' : 'stored')
+      } finally {
+        await commands.changeFigmaDesignSource({origin, mode: 'close'})
+      }
+    })
+
+    test('MCP reads while REST and desktop replace the same crop with identical and changed bytes', async ({
+      createEngine,
+    }) => {
+      const origin = await commands.openFigmaDesignSources()
+      try {
+        const journey = await openPricing({
+          createEngine,
+          build: buildCompletePricing,
+          figma: {
+            figmaApiUrl: origin,
+            figmaMcp: true,
+            figmaDesktopServer: true,
+            figmaMcpUrl: origin + '/mcp',
+            figmaDesktopServerUrl: origin + '/desktop',
+          },
+        })
+        await readGet(journey)
+        const rest = await inspectCheck(journey)
+        const rendered = {kind: 'rendered', designSource: 'the Figma REST API'}
+        expect(rest.served).toMatchObject({designSource: 'the Figma MCP'})
+        expect(rest.crop.producer).toEqual(rendered)
+        expect(rest.region.producer).toEqual(rendered)
+        await commands.changeFigmaDesignSource({origin, mode: 'white'})
+        const same = await inspectCheck(journey)
+        const desktop = {kind: 'rendered', designSource: 'the Figma desktop server'}
+        expect(same.crop).toEqual({...rest.crop, producer: desktop})
+        expect(same.region).toEqual({...rest.region, producer: desktop})
+        await commands.changeFigmaDesignSource({origin, mode: 'rest'})
+        expect((await inspectCheck(journey)).crop).toEqual(rest.crop)
+        await commands.changeFigmaDesignSource({origin, mode: 'clear'})
+        const changed = await inspectCheck(journey)
+        expect(changed.crop).toMatchObject({seq: rest.crop.seq, revision: rest.crop.revision, producer: desktop})
+        expect(changed.crop.digest).not.toBe(rest.crop.digest)
+      } finally {
+        await commands.changeFigmaDesignSource({origin, mode: 'close'})
+      }
+    })
+  })
+
   describe('a pricing page that matches the design it was built from', () => {
     test('every tool answers from the fixture design source: the design is read, nothing is left pending, no departure is reported, and the store holds a paired edge for every design node the tools name', async ({
       createEngine,
@@ -316,6 +411,32 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect((await pictureSize({held: checked.pictures, digest: checked.pixelsPage ?? ''})).width).toBeGreaterThan(
         NOTHING,
       )
+
+      const query = {from: 'assets', route: journey.page.route, limit: EVERY_ROW}
+      const assets = await runProgram({
+        journey,
+        program: [
+          `const {results} = await external_design_query(${JSON.stringify(query)})`,
+          `return results.filter(row => row.picturedNode === null || row.picturedNode === "${BADGE}")`,
+        ].join('\n'),
+      })
+      const page = {kind: 'page', implementation: 'snapdom'}
+      const design = {kind: 'painted', designSource: FIXTURE_DESIGN_SOURCE}
+      const difference = {
+        kind: 'difference',
+        implementation: 'pixelmatch',
+        page: {digest: checked.pixelsPage, producer: page},
+        design: {digest: checked.pixelsDesign, producer: design},
+      }
+      for (const picturedNode of [null, BADGE]) {
+        expect(assets).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({picturedNode, role: 'page', producer: page}),
+            expect.objectContaining({picturedNode, role: 'design', producer: design}),
+            expect.objectContaining({picturedNode, role: 'difference', producer: difference}),
+          ]),
+        )
+      }
 
       const edges = await readEdges(journey)
       expect(edges.total).toBeGreaterThan(NOTHING)

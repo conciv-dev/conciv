@@ -44,6 +44,7 @@ describe('a predicate the query could not evaluate against a row', () => {
       seq: input.seq,
       digest: `d${String(input.seq)}`,
       role: 'page',
+      producer: 'unknown',
       revision: 'r1',
       region: null,
       picturedNode: null,
@@ -151,6 +152,10 @@ describe('paging twice over the row kinds that carry no seq', () => {
     head: null,
     dirty: null,
     treeUnread: null,
+    codeVersion: null,
+    codeCommit: null,
+    codeDirty: null,
+    codeUnread: null,
     ballotsReclaimed: null,
     observationsReclaimed: null,
   }

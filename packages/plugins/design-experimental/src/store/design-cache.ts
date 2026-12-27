@@ -2,12 +2,14 @@ import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Result} from 'effect'
 import {and, desc, eq, isNotNull, isNull} from 'drizzle-orm'
 import type {DesignError} from '../errors/errors.js'
-import type {FigmaApi} from '../figma/figma-api.js'
+import {FIGMA_REST_DESIGN_SOURCE, type FigmaApi} from '../figma/figma-api.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
 import {FACTS_THE_STORE_SUPPLIES, pickFrame, pickStyleNames, readFilledTree, readFomTree} from '../figma/fom-reader.js'
 import type {FomNode} from '../model/nodes.js'
 import {
+  freshlyRead,
   JUST_READ,
+  READER_FORMAT,
   keepServed,
   keepUnread,
   keepUnreached,
@@ -18,7 +20,6 @@ import {
   type Unread,
   type Unreached,
 } from '../model/tree.js'
-import {FIGMA_REST_DESIGN_SOURCE} from '../shots/design-shots.js'
 import type {DesignRef} from '../tools/schemas.js'
 import type {StoreDatabase} from './database.js'
 import {designs} from './store-schema.js'
@@ -67,12 +68,22 @@ export type ServedDesign = {
 
 type DesignKey = {readonly file: string; readonly node: string}
 
-type HeldDesign = {readonly document: FigmaNodesDocument; readonly version: string | null; readonly at: number}
+type HeldDesign = Pick<typeof designs.$inferSelect, 'version' | 'at' | 'designSource' | 'readerFormat'> & {
+  readonly document: FigmaNodesDocument
+}
 
-const FRESHLY_READ: Served = {designSource: FIGMA_REST_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}
+const FRESHLY_READ = freshlyRead(FIGMA_REST_DESIGN_SOURCE)
+
+const readerStatus = (format: number | null): Served['readerStatus'] => {
+  if (format === null) return 'unknown'
+  if (format === READER_FORMAT) return 'current'
+  return format < READER_FORMAT ? 'older' : 'newer'
+}
 
 const agedBy = (held: HeldDesign, now: number): Served => ({
-  designSource: FIGMA_REST_DESIGN_SOURCE,
+  designSource: held.designSource ?? 'unknown',
+  readerFormat: held.readerFormat ?? 'unknown',
+  readerStatus: readerStatus(held.readerFormat),
   read: 'stored',
   age: Math.max(JUST_READ, now - held.at),
 })
@@ -93,9 +104,7 @@ const readDesignAtVersion = (db: StoreDatabase, ref: DesignKey, version: string)
       .limit(1)
       .pipe(Effect.orElseSucceed(() => []))
     const [row] = rows
-    return row === undefined || row.document === null
-      ? null
-      : {document: row.document, version: row.version, at: row.at}
+    return row === undefined || row.document === null ? null : {...row, document: row.document}
   })
 
 const readNewestDesign = (db: StoreDatabase, ref: DesignKey): Effect.Effect<HeldDesign | null> =>
@@ -108,9 +117,7 @@ const readNewestDesign = (db: StoreDatabase, ref: DesignKey): Effect.Effect<Held
       .limit(1)
       .pipe(Effect.orElseSucceed(() => []))
     const [row] = rows
-    return row === undefined || row.document === null
-      ? null
-      : {document: row.document, version: row.version, at: row.at}
+    return row === undefined || row.document === null ? null : {...row, document: row.document}
   })
 
 const readReclaimedDesign = (db: StoreDatabase, ref: DesignKey): Effect.Effect<number | null> =>
@@ -146,7 +153,17 @@ const keepCachedDesign = (input: {
       .pipe(Effect.orElseSucceed(() => undefined))
     yield* db
       .insert(designs)
-      .values({file: ref.file, node: ref.node, version, render, document, reclaimed: null, at})
+      .values({
+        file: ref.file,
+        node: ref.node,
+        version,
+        render,
+        document,
+        designSource: FRESHLY_READ.designSource,
+        readerFormat: READER_FORMAT,
+        reclaimed: null,
+        at,
+      })
       .pipe(Effect.orElseSucceed(() => undefined))
   })
 
@@ -235,6 +252,24 @@ const suppliedFacts = (missed: readonly Unread[], short: readonly Unread[]): rea
   return [...new Set(missed.flatMap((one) => one.facts))].filter((fact) => !stillMissing.has(fact))
 }
 
+const suppliedByStore = (supplied: readonly string[], reason: string): readonly Unreached[] =>
+  supplied.length === NOTHING_MISSED
+    ? NOTHING_UNREACHED
+    : [
+        {
+          designSource: FACTS_DESIGN_SOURCE,
+          reason: `${reason}; the design the store already held supplied ${supplied.join(', ')}`,
+        },
+      ]
+
+const withSupplement = (
+  served: Served | undefined,
+  input: {held: HeldDesign; supplied: readonly string[]; now: number},
+) =>
+  served === undefined || input.supplied.length === NOTHING_MISSED
+    ? served
+    : {...served, supplement: agedBy(input.held, input.now)}
+
 export const readFilledDesign = (input: {
   readonly db: StoreDatabase
   readonly ref: DesignRef
@@ -275,14 +310,8 @@ export const readFilledDesign = (input: {
     })
     const sourced = keepUnreached(filled, [
       ...(tree.unreached ?? NOTHING_UNREACHED),
-      ...(supplied.length === NOTHING_MISSED
-        ? NOTHING_UNREACHED
-        : [
-            {
-              designSource: FACTS_DESIGN_SOURCE,
-              reason: `${reason}; the design the store already held supplied ${supplied.join(', ')}`,
-            },
-          ]),
+      ...suppliedByStore(supplied, reason),
     ])
-    return keepServed(keepUnread(sourced, [...standing, ...short]), tree.served)
+    const served = withSupplement(tree.served, {held, supplied, now: yield* Clock.currentTimeMillis})
+    return keepServed(keepUnread(sourced, [...standing, ...short]), served)
   })

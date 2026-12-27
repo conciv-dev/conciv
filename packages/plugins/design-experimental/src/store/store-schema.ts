@@ -8,6 +8,7 @@ import type {StatedInterval} from '../page/measurement.js'
 import type {CheckoutState} from '../model/checkout.js'
 import type {Model, Ref} from '../model/ref.js'
 import type {AssetRole, FindingFacts, UnexplainedFacts} from '../model/row.js'
+import type {AssetProducer} from '../model/shot.js'
 import type {Unserved} from '../model/tree.js'
 
 export const checkouts = sqliteTable(
@@ -324,6 +325,8 @@ export const designs = sqliteTable(
     node: text('node').notNull(),
     version: text('version'),
     render: text('render'),
+    designSource: text('designSource'),
+    readerFormat: integer('reader_format'),
     document: text('document', {mode: 'json'}).$type<FigmaNodesDocument>(),
     reclaimed: integer('reclaimed'),
     at: integer('at').notNull(),
@@ -345,6 +348,7 @@ export const assets = sqliteTable(
       .notNull()
       .references(() => images.digest),
     role: text('role').$type<AssetRole>().notNull(),
+    producer: text('producer', {mode: 'json'}).$type<AssetProducer>(),
     run: integer('run').references(() => runs.id),
     region: text('region'),
     file: text('file'),

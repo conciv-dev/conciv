@@ -1,8 +1,9 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
-import {Effect, Layer, Ref, type Schema} from 'effect'
+import {Effect, FileSystem, Layer, Ref, type Schema} from 'effect'
 import {z} from 'zod'
 import {ComponentMarkSchema, type ComponentMark, type Ranking} from '../model/component.js'
 import {ProjectComponents} from '../services/components.js'
+import {readObtain} from './obtain.js'
 import {listedCatalog, shownComponent, readUnresolved, type ComponentMarks} from './rank.js'
 import type {ModuleComponents} from './read-module.js'
 import type {RouteReader} from './route-sources.js'
@@ -60,16 +61,19 @@ const sayUnresolved = (modules: readonly ModuleComponents[]): Effect.Effect<void
 }
 
 export const componentsCatalogLayer = (input: {
+  readonly root: string
   readonly storage: ComponentStorage
   readonly ranking: Ranking
   readonly routes: RouteReader
-}): Layer.Layer<ProjectComponents> =>
+}): Layer.Layer<ProjectComponents, never, FileSystem.FileSystem> =>
   Layer.effect(ProjectComponents)(
     Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
       const walked = yield* Ref.make<ReadonlyMap<string, ModuleComponents>>(new Map())
       const modules = (): Effect.Effect<readonly ModuleComponents[]> =>
         Ref.get(walked).pipe(Effect.map((held) => [...held.values()]))
       return {
+        obtain: modules().pipe(Effect.flatMap((read) => readObtain({fs, root: input.root, modules: read}))),
         record: (module) => Ref.update(walked, (held) => new Map(held).set(module.file, module)),
         listed: (asked) =>
           Effect.all([modules(), readMarks(input.storage), input.routes()]).pipe(

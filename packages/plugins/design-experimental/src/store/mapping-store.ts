@@ -459,6 +459,10 @@ const runFacts = (
   head: row.head,
   dirty: row.dirty,
   treeUnread: row.treeUnread,
+  codeVersion: row.codeVersion,
+  codeCommit: row.codeCommit,
+  codeDirty: row.codeDirty,
+  codeUnread: row.codeUnread,
   ballotsReclaimed: row.ballotsReclaimed,
   observationsReclaimed: row.observationsReclaimed,
 })
@@ -484,6 +488,7 @@ const assetFacts = (row: {
   seq: row.asset.seq,
   digest: row.asset.digest,
   role: row.asset.role,
+  producer: row.asset.producer ?? 'unknown',
   revision: row.asset.run === null ? null : nameRun(row.asset.run),
   region: row.asset.region,
   picturedNode: row.asset.picturedNode,

@@ -8,11 +8,10 @@ import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
 import {readPngSize, type Shot} from '../model/shot.js'
 import {
-  JUST_READ,
+  freshlyRead,
   keepServed,
   keepUnread,
   NOTHING_UNREAD,
-  type Served,
   type Tree,
   type Unread,
   type UnreadFact,
@@ -161,7 +160,7 @@ const readCode = (mcp: FigmaMcp, node: string): Effect.Effect<Coded> =>
       : {styles: null, unread: nothingItCouldRead(styled)}
   })
 
-const FRESHLY_READ: Served = {designSource: FIGMA_DESKTOP_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}
+const FRESHLY_READ = freshlyRead(FIGMA_DESKTOP_DESIGN_SOURCE)
 
 const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>, DesignError> =>
   Effect.gen(function* () {
@@ -194,7 +193,7 @@ const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>,
     return keepServed(keepUnread(design.tree, coded.unread === null ? NOTHING_UNREAD : [coded.unread]), FRESHLY_READ)
   })
 
-const readPicture = (parts: readonly string[]): Omit<Shot, 'scale'> | null =>
+const readPicture = (parts: readonly string[]): Omit<Shot, 'scale' | 'producer'> | null =>
   parts.flatMap((part) => {
     const bytes = new Uint8Array(Buffer.from(part, 'base64'))
     const size = readPngSize(bytes)
@@ -219,7 +218,11 @@ const shootDesign = (mcp: FigmaMcp, input: Parameters<DesignSource['shoot']>[0])
     Effect.flatMap((answered) => {
       const picture = readPicture(answered)
       if (picture === null) return unreached(NOT_A_PNG)
-      const shot: Shot = {...picture, scale: picture.width / statedWidth}
+      const shot: Shot = {
+        ...picture,
+        producer: {kind: 'rendered', designSource: FIGMA_DESKTOP_DESIGN_SOURCE},
+        scale: picture.width / statedWidth,
+      }
       const ceiling = capped({shot, statedWidth, scale: input.scale})
       return ceiling === null ? Effect.succeed<Exported>({shot}) : unreached(ceiling)
     }),

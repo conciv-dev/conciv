@@ -93,7 +93,7 @@ const CatalogSeedsSchema = z.strictObject({
 
 export type CatalogSeeds = z.infer<typeof CatalogSeedsSchema>
 
-export const ComponentCatalogSchema = z.strictObject({
+const RankedCatalogSchema = z.strictObject({
   components: z.array(ComponentSchema),
   rest: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
@@ -102,4 +102,22 @@ export const ComponentCatalogSchema = z.strictObject({
   seeds: CatalogSeedsSchema,
 })
 
-export type ComponentCatalog = z.infer<typeof ComponentCatalogSchema>
+export type RankedCatalog = z.infer<typeof RankedCatalogSchema>
+
+const AdviceSchema = z.strictObject({first: z.string().min(1), ifMissing: z.string().min(1)})
+
+const SharedSchema = z.strictObject({
+  method: z.string().min(1),
+  destination: z.string().min(1),
+  evidence: z.array(z.string().min(1)).min(1),
+})
+
+const ObtainSchema = z.discriminatedUnion('state', [
+  AdviceSchema.extend({state: z.literal('established'), shared: SharedSchema}),
+  AdviceSchema.extend({state: z.literal('local')}),
+  z.strictObject({state: z.literal('unknown'), reason: z.string().min(1)}),
+])
+
+export type Obtain = z.infer<typeof ObtainSchema>
+
+export const ComponentCatalogSchema = RankedCatalogSchema.extend({obtain: ObtainSchema})
