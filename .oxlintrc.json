@@ -779,6 +779,12 @@
       }
     },
     {
+      "files": ["**/test/**", "**/*.test.ts", "**/*.test.tsx", "**/*.stories.ts", "**/*.stories.tsx", "e2e/**"],
+      "rules": {
+        "conciv/no-geometry-in-tests": "error"
+      }
+    },
+    {
       "files": ["**/test/**", "**/*.test.ts", "**/*.test.tsx"],
       "rules": {
         "conciv/banned-vocabulary": "off",

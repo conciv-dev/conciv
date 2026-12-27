@@ -200,6 +200,10 @@ export function stackRoom({launcher, viewport}: {launcher: Box; viewport: Size})
   return Math.max(above, below)
 }
 
+export function besideLauncher({launcher, panel}: {launcher: Box; panel: Box}): boolean {
+  return panel.top < launcher.top + launcher.height && panel.top + panel.height > launcher.top
+}
+
 export function stacks(options: {launcher: Box; panel: Size; viewport: Size}): boolean {
   const {launcher, panel, viewport} = options
   return Math.min(panel.height, Math.max(0, viewport.height - GUTTER * 2)) <= stackRoom({launcher, viewport})

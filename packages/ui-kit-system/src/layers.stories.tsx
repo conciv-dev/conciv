@@ -18,21 +18,8 @@ const SIZES = [
   {value: 'large', label: 'Large'},
 ]
 
-function hitsAtCentre(element: Element): boolean {
-  const {left, top, width, height} = element.getBoundingClientRect()
-  return element.contains(element.ownerDocument.elementFromPoint(left + width / 2, top + height / 2))
-}
-
-function hitsAtCentreWithPointerEvents(element: HTMLElement): boolean {
-  const document = element.ownerDocument
-  const sheet = new CSSStyleSheet()
-  sheet.replaceSync(
-    '[data-scope="tooltip"][data-part="positioner"], [data-scope="tooltip"][data-part="positioner"] * { pointer-events: auto !important; }',
-  )
-  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
-  const hit = hitsAtCentre(element)
-  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((adopted) => adopted !== sheet)
-  return hit
+function statedLayer(element: Element): string | null {
+  return element.closest('[data-layer]')?.getAttribute('data-layer') ?? null
 }
 
 function Popups(): JSX.Element {
@@ -91,17 +78,22 @@ function LayersExample(): JSX.Element {
   )
 }
 
-async function checkPopups(layer: HTMLElement): Promise<void> {
-  const page = within(layer.ownerDocument.body)
-  await userEvent.hover(within(layer).getByRole('button', {name: 'Explain'}))
-  await waitFor(() => expect(page.getByText('Layers sit by purpose')).toBeVisible())
-  await waitFor(() => expect(hitsAtCentreWithPointerEvents(page.getByText('Layers sit by purpose'))).toBe(true))
-  await userEvent.hover(within(layer).getByRole('combobox', {name: 'Size'}))
-  await userEvent.click(within(layer).getByRole('combobox', {name: 'Size'}))
+async function checkPopups(options: {host: HTMLElement; layer: string}): Promise<void> {
+  const {host, layer} = options
+  const page = within(host.ownerDocument.body)
+  await expect(statedLayer(host)).toBe(layer)
+  await userEvent.hover(within(host).getByRole('button', {name: 'Explain'}))
+  const tip = await page.findByText('Layers sit by purpose')
+  await expect(tip).toBeVisible()
+  await expect(statedLayer(tip)).toBe('tooltip')
+  await userEvent.hover(within(host).getByRole('combobox', {name: 'Size'}))
+  await userEvent.click(within(host).getByRole('combobox', {name: 'Size'}))
   const listbox = await page.findByRole('listbox')
-  await waitFor(() => expect(hitsAtCentre(listbox)).toBe(true))
-  await waitFor(() => expect(hitsAtCentre(within(listbox).getByRole('option', {name: 'Medium'}))).toBe(true))
-  await userEvent.click(within(listbox).getByRole('option', {name: 'Medium'}))
+  await expect(listbox).toBeVisible()
+  await expect(statedLayer(listbox)).toBe('dropdown')
+  const medium = within(listbox).getByRole('option', {name: 'Medium'})
+  await expect(medium).toBeVisible()
+  await userEvent.click(medium)
   await waitFor(() => expect(page.queryByRole('listbox')).toBeNull())
 }
 
@@ -113,12 +105,12 @@ export const PopupsOverDialogAndDrawer: Story = {
 
     await userEvent.click(canvas.getByRole('button', {name: 'Open dialog'}))
     const dialog = await page.findByRole('dialog', {name: 'Dialog layers'})
-    await checkPopups(dialog)
+    await checkPopups({host: dialog, layer: 'modal'})
     await userEvent.click(within(dialog).getByRole('button', {name: 'Done'}))
     await waitFor(() => expect(page.queryByRole('dialog', {name: 'Dialog layers'})).toBeNull())
 
     await userEvent.click(canvas.getByRole('button', {name: 'Open drawer'}))
     const drawer = await page.findByRole('dialog', {name: 'Drawer layers'})
-    await checkPopups(drawer)
+    await checkPopups({host: drawer, layer: 'drawer'})
   },
 }

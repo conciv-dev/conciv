@@ -141,9 +141,7 @@ describe('an agent reaches the page it names', () => {
         .tool('agent_act')
         .call({tabId: ownTabId, steps: [{ref: 'conciv launcher', action: 'dock', args: ['left']}]}),
     ).toEqual(expect.objectContaining({ok: true}))
-    await expect
-      .poll(() => screen.getByRole('button', {name: /^Show conciv launcher/}).getBoundingClientRect().left)
-      .toBe(0)
+    await expect.element(page.getByRole('button', {name: /^Show conciv launcher/})).toHaveAttribute('data-edge', 'left')
     expect(screen.queryByRole('button', {name: /^Open conciv chat/})).not.toBeInTheDocument()
     expect(
       await engine.session
@@ -160,16 +158,16 @@ describe('an agent reaches the page it names', () => {
     ).toEqual(expect.objectContaining({ok: true}))
     await userEvent.click(page.getByRole('button', {name: /^Show conciv launcher/}))
     await expect
-      .poll(() => screen.getAllByRole('dialog', {name: 'conciv chat agent'}).at(-1)?.getBoundingClientRect().left)
-      .toBe(0)
+      .element(page.getByRole('group', {name: 'own-widget'}).getByRole('group', {name: 'conciv launcher'}))
+      .toHaveAttribute('data-edge', 'left')
     expect(
       await engine.session
         .tool('agent_act')
         .call({tabId: ownTabId, steps: [{ref: 'conciv launcher', action: 'float'}]}),
     ).toEqual(expect.objectContaining({ok: true}))
     await expect
-      .poll(() => screen.getAllByRole('dialog', {name: 'conciv chat agent'}).at(-1)?.getBoundingClientRect().left)
-      .toBeGreaterThan(0)
+      .element(page.getByRole('group', {name: 'own-widget'}).getByRole('group', {name: 'conciv launcher'}))
+      .not.toHaveAttribute('data-edge')
     expect(screen.getAllByRole('button', {name: /^Minimize conciv chat/}).at(-1)).toBeVisible()
     expect(screen.queryByRole('button', {name: /^Show conciv launcher/})).not.toBeInTheDocument()
 

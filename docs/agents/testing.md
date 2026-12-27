@@ -116,10 +116,23 @@ maintainer's yes.
 - Tests do what a user does: queries by role, label and text, `user-event` (never `fireEvent`, except
   `fireEvent.keyDown` with `isComposing` for the IME guard). No CSS, DOM or geometry reads (`toHaveCSS`,
   `getComputedStyle`, `page.evaluate` reads), no class or id locators, no test-ids.
-  One exception, approved by the maintainer (2026-12-08): the launcher and panel motion journeys
-  (`frontend-defaults/test/e2e/launcher-place.e2e.test.tsx`, `test/utils/launcher-place.ts`) read element boxes
-  frame by frame, because the path a part moves along is the behaviour under test and no role query sees it. They
-  still read no CSS.
+  `conciv/no-geometry-in-tests` enforces this and names the replacement for the shape it finds: a rect standing in
+  for presence is `toBeVisible`, a rect against a number wants the component to state the fact, as the launcher tab
+  states the edge it is docked at with `data-edge`. A site the rule cannot answer for carries its own
+  `oxlint-disable-next-line` with its own reason; there is no file-level exemption, so the reason is read where the
+  geometry is. The 2026-12-08 approval that let two launcher files read boxes is withdrawn: the launcher group and
+  the panel's borders state what a reader sees instead (`data-edge`, `data-corner`, `data-quadrant`, `data-label`,
+  `data-panel-side`, `data-panel-at`, `data-drag-from`, `data-lit`, `data-at`, and `aria-valuenow` for every length),
+  and a claim with no word yet earns one in the product rather than a rect in the test. Two reads survive, each under
+  its own per-line reason and neither asserting anything: the press point a drag starts from and the iframe's offset
+  (`test/utils/launcher-place.ts:rectOn`), and the per-frame sampling behind `test/utils/frames.ts`, which the launcher
+  and panel motion journeys use to prove a dragged part travels along its path instead of jumping. Read a stated fact
+  at a stated rest, never a value the product has stored but not yet painted: `data-edge` and `aria-valuenow` are both
+  true from the first frame of a morph, so a recording started on them samples a part still in flight. The shell says
+  when it is morphing (`data-morphing` on the launcher group, from `placement.ts`'s `morphing`), and a test waits for
+  that to clear before it reads. A morph is `element.animate` and a CSS-transitioned thickness or colour is an
+  `Animation` too, so `getAnimations()` proves both; only the drag-follow, written as inline `left`/`top` per frame,
+  has nothing behind it to await.
 - Assert with the jest-dom matchers (`toBeVisible`, `toHaveAccessibleName`, `toBeDisabled`, ...), never
   `toBeDefined()` or `toBeTruthy()` on a Testing Library query. One visible match is `getByRole(...)` then
   `toBeVisible()`.

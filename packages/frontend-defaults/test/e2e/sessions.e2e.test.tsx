@@ -16,7 +16,7 @@ import {
   titleSentSession,
 } from '../utils/engine-client.js'
 import {forgetQuickHeight, mountShell, shellEngine} from '../utils/mount-shell.js'
-import {centreOn, edgesOn, expectOpticalLabel, letGo, pointAway, pressAndMove} from '../utils/launcher-place.js'
+import {centreOn, expectWaitingLabel, launcherGroup, letGo, pointAway, pressAndMove} from '../utils/launcher-place.js'
 import {returningUser} from '../utils/returning-user.js'
 import {harness, MODEL, textMessage} from '../utils/sample-data.js'
 import {startNewSessionInPopOut} from '../utils/pop-out.js'
@@ -483,7 +483,7 @@ describe('the launcher while a run works', () => {
     again.release()
     const sideTab = await screen.findByRole('button', {name: 'Show conciv launcher, 1 waiting'})
     expect(sideTab).toBeVisible()
-    await expectOpticalLabel(sideTab)
+    await expectWaitingLabel(sideTab)
     await browserInput.pointer([
       {target: sideTab, keys: '[MouseLeft>]'},
       {coords: {x: 300, y: 300}},
@@ -495,7 +495,7 @@ describe('the launcher while a run works', () => {
     await expect
       .element(page.getByRole('button', {name: 'Show conciv launcher, 1 waiting'}))
       .toHaveAttribute('data-edge', 'top')
-    await expectOpticalLabel(topTab())
+    await expectWaitingLabel(topTab())
   })
 })
 
@@ -517,7 +517,7 @@ describe('the launcher while something waits for the user', () => {
     await mountShell({engine, initialEntries: ['/'], plugins: [deployWatchPlugin]})
 
     const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
-    const outerEdge = edgesOn(launcher).right
+    await expect.element(launcherGroup()).toHaveAttribute('data-label-grows', 'left')
     await user.click(launcher)
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Ship main')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
@@ -539,20 +539,19 @@ describe('the launcher while something waits for the user', () => {
     await user.click(screen.getByRole('button', {name: 'Close chat'}))
     expect(screen.getByRole('status', {name: 'conciv announcements'})).toHaveTextContent('conciv: The deploy finished')
     const labelled = await screen.findByRole('button', {name: 'Open conciv chat, The deploy finished'})
-    await expect.poll(() => edgesOn(labelled).right).toBe(outerEdge)
+    await expect.element(launcherGroup()).toHaveAttribute('data-label-grows', 'left')
     await pointAway()
-    const resting = edgesOn(labelled)
     await pressAndMove(labelled, {x: centreOn(labelled).x, y: centreOn(labelled).y - 120})
-    await expect.poll(() => edgesOn(labelled).right).toBe(outerEdge)
+    await expect.element(launcherGroup()).toHaveAttribute('data-drag-from', 'launcher')
+    await expect.element(launcherGroup()).toHaveAttribute('data-label-grows', 'left')
     await letGo()
     await pointAway()
-    await expect.poll(() => edgesOn(labelled).right).toBe(outerEdge)
-    await expect.poll(() => edgesOn(labelled).bottom).toBe(resting.bottom - 120)
+    await expect.element(launcherGroup()).not.toHaveAttribute('data-drag-from')
+    await expect.element(launcherGroup()).toHaveAttribute('data-label-grows', 'left')
     await pressAndMove(labelled, {x: centreOn(labelled).x, y: centreOn(labelled).y + 120})
     await letGo()
     await pointAway()
-    await expect.poll(() => edgesOn(labelled).right).toBe(outerEdge)
-    await expect.poll(() => edgesOn(labelled).bottom).toBe(resting.bottom)
+    await expect.element(launcherGroup()).toHaveAttribute('data-label-grows', 'left')
     await user.click(labelled)
 
     await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), '/deployed')
@@ -562,10 +561,11 @@ describe('the launcher while something waits for the user', () => {
     await user.click(screen.getByRole('button', {name: 'Close chat'}))
     const unlabelled = await screen.findByRole('button', {name: 'Open conciv chat'})
     expect(unlabelled).toBeVisible()
-    await expect.poll(() => edgesOn(unlabelled).right).toBe(outerEdge)
+    await expect.element(launcherGroup()).toHaveAttribute('data-label-grows', 'left')
     await user.click(unlabelled)
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
-    await expect.poll(() => edgesOn(panel).right).toBe(outerEdge)
+    await expect.element(panel).toBeVisible()
+    await expect.element(launcherGroup()).toHaveAttribute('data-panel-side', 'above-right')
   })
 })
 

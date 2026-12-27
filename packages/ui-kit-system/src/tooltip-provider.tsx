@@ -181,6 +181,7 @@ function OneTooltip(props: {stage: Stage}): JSX.Element {
     <>
       <Ark.RootProvider value={boxApi} lazyMount unmountOnExit>
         <Ark.Positioner
+          data-layer="tooltip"
           class={cn(POSITIONER, machine.glide.current() && GLIDE)}
           ref={(element) => mountPositioner(stage, element)}
           onTransitionRun={(event) => startLean({stage, loop: leanLoop, event})}

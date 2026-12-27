@@ -32,11 +32,13 @@ export const RefitsWhenWidthShrinks: Story = {
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     const area = c.getByPlaceholderText('Ask anything…')
-    await waitFor(() => expect(area.scrollHeight).toBeLessThanOrEqual(area.clientHeight))
+    await waitFor(() => expect(area).toHaveAttribute('data-fit', 'content'))
+    const rows = area.dataset.rows
 
     await userEvent.click(c.getByText('narrow'))
 
-    await waitFor(() => expect(area.scrollHeight).toBeLessThanOrEqual(area.clientHeight))
+    await waitFor(() => expect(area).not.toHaveAttribute('data-rows', rows))
+    await expect(area).toHaveAttribute('data-fit', 'content')
   },
 }
 
@@ -50,7 +52,7 @@ export const FitsWhenThePageTransitionsTextareas: Story = {
   ),
   play: async ({canvasElement}) => {
     const padded = within(canvasElement).getByPlaceholderText('Padded note')
-    await waitFor(() => expect(padded.scrollHeight).toBeLessThanOrEqual(padded.clientHeight))
+    await waitFor(() => expect(padded).toHaveAttribute('data-fit', 'content'))
   },
 }
 
@@ -70,9 +72,9 @@ export const Autosize: Story = {
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     const area = c.getByPlaceholderText('Ask anything…')
-    const before = area.clientHeight
+    await waitFor(() => expect(area).toHaveAttribute('data-rows', '1'))
     await userEvent.type(area, 'line one\nline two\nline three')
-    await waitFor(() => expect(area.clientHeight).toBeGreaterThan(before))
+    await waitFor(() => expect(area).toHaveAttribute('data-rows', '3'))
   },
 }
 

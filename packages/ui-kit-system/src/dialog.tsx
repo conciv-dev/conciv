@@ -47,7 +47,7 @@ function Backdrop(props: ComponentProps<typeof Ark.Backdrop>): JSX.Element {
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Positioner {...rest} class={cn(POSITIONER, local.class)} />
+  return <Ark.Positioner data-layer="modal" {...rest} class={cn(POSITIONER, local.class)} />
 }
 
 function Content(props: ComponentProps<typeof Ark.Content> & {size?: 'md' | 'lg' | 'xl'}): JSX.Element {
