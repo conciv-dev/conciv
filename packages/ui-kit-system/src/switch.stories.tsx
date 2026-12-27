@@ -52,7 +52,7 @@ export const Default: Story = {
     await expect(toggle()).not.toBeChecked()
 
     await userEvent.click(c.getByText('Auto-scroll'))
-    await waitFor(() => expect(c.getByText('State: on')).toBeVisible())
+    await waitFor(() => expect(c.queryByText('State: on')).toBeVisible())
     await expect(toggle()).toBeChecked()
 
     await userEvent.click(control())
