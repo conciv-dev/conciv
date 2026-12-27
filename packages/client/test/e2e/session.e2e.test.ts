@@ -107,7 +107,7 @@ describe('a burst of streamed chunks', () => {
       }),
       dispose: disposeRoot,
     }))
-    observable(session.messages).subscribe((messages) =>
+    const subscription = observable(session.messages).subscribe((messages) =>
       shown.push(
         messages
           .flatMap((message) => message.parts.flatMap((part) => (part.type === 'text' ? [part.content] : [])))
@@ -120,6 +120,7 @@ describe('a burst of streamed chunks', () => {
     await expect.poll(() => shown.at(-1)).toBe('Count to five | One two three four five.')
     expect(shown).toEqual(['', 'Count to five', 'Count to five | One two three four five.'])
 
+    subscription.unsubscribe()
     dispose()
   })
 })
