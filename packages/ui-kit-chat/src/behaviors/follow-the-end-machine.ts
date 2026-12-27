@@ -2,8 +2,8 @@ import {SCROLL_END_THRESHOLD_PX} from './scroll-end.js'
 
 export type ScrollRest =
   | {readonly type: 'following'}
-  | {readonly type: 'holding-at-the-end'; readonly offset: number}
-  | {readonly type: 'holding-away'; readonly offset: number}
+  | {readonly type: 'holding'; readonly offset: number}
+  | {readonly type: 'holding-after-key'; readonly offset: number}
 
 export type ScrollPlace =
   | ScrollRest
@@ -62,7 +62,11 @@ function keyAsksForTheEnd(event: {readonly key: string; readonly shift: boolean}
 }
 
 function takenAt(offset: number): ScrollRest {
-  return {type: 'holding-at-the-end', offset}
+  return {type: 'holding', offset}
+}
+
+function takenByKey(offset: number): ScrollRest {
+  return {type: 'holding-after-key', offset}
 }
 
 function asksForTheEnd(animate: boolean): ScrollStep {
@@ -71,7 +75,7 @@ function asksForTheEnd(animate: boolean): ScrollStep {
 }
 
 function resting(state: ScrollPlace): ScrollRest {
-  if (state.type === 'holding-at-the-end' || state.type === 'holding-away') return state
+  if (state.type === 'holding' || state.type === 'holding-after-key') return state
   return FOLLOWING
 }
 
@@ -95,20 +99,19 @@ function whileDetached(state: Extract<ScrollPlace, {type: 'detached'}>, event: S
 function whileFollowing(event: ScrollEvent): ScrollStep {
   if (event.type === 'reader-took-it') return {state: takenAt(event.offset), effects: []}
   if (event.type === 'key-pressed')
-    return keyAsksForTheEnd(event) ? {state: FOLLOWING, effects: []} : {state: takenAt(event.offset), effects: []}
+    return keyAsksForTheEnd(event) ? {state: FOLLOWING, effects: []} : {state: takenByKey(event.offset), effects: []}
   if (event.type === 'content-grew' || event.type === 'content-replaced' || event.type === 'asked-for-the-end')
     return {state: FOLLOWING, effects: [WRITE_THE_END]}
   if (event.type === 'viewport-detached') return detaches(FOLLOWING)
   return {state: FOLLOWING, effects: []}
 }
 
-type Holding = Extract<ScrollPlace, {type: 'holding-at-the-end' | 'holding-away'}>
+type Holding = Extract<ScrollPlace, {type: 'holding' | 'holding-after-key'}>
 
 function scrolledWhileHolding(state: Holding, event: Extract<ScrollEvent, {type: 'scrolled'}>): ScrollStep {
-  const away: ScrollStep = {state: {type: 'holding-away', offset: event.offset}, effects: []}
-  if (!restingOnTheEnd(event.distanceFromEnd)) return away
-  if (state.type === 'holding-at-the-end') return {state: takenAt(event.offset), effects: []}
-  return event.pointerHeld ? away : {state: FOLLOWING, effects: []}
+  if (!restingOnTheEnd(event.distanceFromEnd)) return {state: takenAt(event.offset), effects: []}
+  if (state.type === 'holding-after-key') return {state: takenByKey(event.offset), effects: []}
+  return event.pointerHeld ? {state: takenAt(event.offset), effects: []} : {state: FOLLOWING, effects: []}
 }
 
 function askedWhileHolding(state: Holding, event: ScrollEvent): ScrollStep | undefined {
@@ -117,7 +120,7 @@ function askedWhileHolding(state: Holding, event: ScrollEvent): ScrollStep | und
   if (event.type === 'key-pressed')
     return keyAsksForTheEnd(event) && restingOnTheEnd(event.distanceFromEnd)
       ? {state: FOLLOWING, effects: []}
-      : {state: {...state, offset: event.offset}, effects: []}
+      : {state: takenByKey(event.offset), effects: []}
   return undefined
 }
 
@@ -138,7 +141,7 @@ function whileTravelling(event: ScrollEvent): ScrollStep {
   if (event.type === 'key-pressed')
     return keyAsksForTheEnd(event)
       ? {state: TRAVELLING, effects: []}
-      : {state: takenAt(event.offset), effects: [CANCEL_THE_COMMAND]}
+      : {state: takenByKey(event.offset), effects: [CANCEL_THE_COMMAND]}
   if (event.type === 'wheel-reached-the-end') return {state: FOLLOWING, effects: [CANCEL_THE_COMMAND]}
   if (event.type === 'content-replaced') return {state: FOLLOWING, effects: [CANCEL_THE_COMMAND, WRITE_THE_END]}
   if (event.type === 'command-settled') return {state: FOLLOWING, effects: [WRITE_THE_END]}
@@ -149,7 +152,7 @@ function whileTravelling(event: ScrollEvent): ScrollStep {
 
 export function transitionScroll(state: ScrollPlace, event: ScrollEvent): ScrollStep {
   if (state.type === 'detached') return whileDetached(state, event)
-  if (state.type === 'holding-at-the-end' || state.type === 'holding-away') return whileHolding(state, event)
+  if (state.type === 'holding' || state.type === 'holding-after-key') return whileHolding(state, event)
   if (state.type === 'travelling') return whileTravelling(event)
   return whileFollowing(event)
 }

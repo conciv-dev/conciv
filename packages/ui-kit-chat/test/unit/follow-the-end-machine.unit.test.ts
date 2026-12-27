@@ -5,35 +5,48 @@ describe('a reader takes a scroller that is following its end, and gives it back
   const held = {pointerHeld: true}
   const free = {pointerHeld: false}
 
-  it('writes the end as content grows, holds from the moment the reader touches it, stays held through a scroll that still rests on the end, follows again once they leave and come back, and takes a wheel or an end-directed key as asking for the end', () => {
+  it('writes the end as content grows, holds where a pointer left it however much the stream grows, and follows again on a scroll that rests at the end with nothing held', () => {
     walkScroll([
       {event: {type: 'content-grew'}, state: {type: 'following'}, effects: [{type: 'write-the-end'}]},
-      {event: {type: 'reader-took-it', offset: 900}, state: {type: 'holding-at-the-end', offset: 900}, effects: []},
-      {
-        event: {type: 'scrolled', offset: 900, distanceFromEnd: 0, ...free},
-        state: {type: 'holding-at-the-end', offset: 900},
-        effects: [],
-      },
+      {event: {type: 'reader-took-it', offset: 900}, state: {type: 'holding', offset: 900}, effects: []},
       {
         event: {type: 'scrolled', offset: 400, distanceFromEnd: 700, ...free},
-        state: {type: 'holding-away', offset: 400},
+        state: {type: 'holding', offset: 400},
         effects: [],
       },
-      {event: {type: 'content-grew'}, state: {type: 'holding-away', offset: 400}, effects: []},
+      {event: {type: 'content-grew'}, state: {type: 'holding', offset: 400}, effects: []},
       {
         event: {type: 'scrolled', offset: 1100, distanceFromEnd: 0, ...held},
-        state: {type: 'holding-away', offset: 1100},
+        state: {type: 'holding', offset: 1100},
         effects: [],
       },
       {event: {type: 'scrolled', offset: 1100, distanceFromEnd: 0, ...free}, state: {type: 'following'}, effects: []},
       {event: {type: 'content-grew'}, state: {type: 'following'}, effects: [{type: 'write-the-end'}]},
-      {event: {type: 'reader-took-it', offset: 200}, state: {type: 'holding-at-the-end', offset: 200}, effects: []},
+      {event: {type: 'reader-took-it', offset: 200}, state: {type: 'holding', offset: 200}, effects: []},
       {event: {type: 'wheel-reached-the-end'}, state: {type: 'following'}, effects: []},
+      {event: {type: 'content-grew'}, state: {type: 'following'}, effects: [{type: 'write-the-end'}]},
+    ])
+  })
+
+  it('waits for a key-dropped scroller to leave the end before it follows again, because the first scroll of a smooth key scroll still reports the offset it started from', () => {
+    walkScroll([
       {
-        event: {type: 'key-pressed', key: 'Home', shift: false, offset: 0, distanceFromEnd: 900},
-        state: {type: 'holding-at-the-end', offset: 0},
+        event: {type: 'key-pressed', key: 'PageUp', shift: false, offset: 900, distanceFromEnd: 0},
+        state: {type: 'holding-after-key', offset: 900},
         effects: [],
       },
+      {
+        event: {type: 'scrolled', offset: 900, distanceFromEnd: 0, ...free},
+        state: {type: 'holding-after-key', offset: 900},
+        effects: [],
+      },
+      {event: {type: 'content-grew'}, state: {type: 'holding-after-key', offset: 900}, effects: []},
+      {
+        event: {type: 'scrolled', offset: 500, distanceFromEnd: 400, ...free},
+        state: {type: 'holding', offset: 500},
+        effects: [],
+      },
+      {event: {type: 'scrolled', offset: 900, distanceFromEnd: 0, ...free}, state: {type: 'following'}, effects: []},
       {
         event: {type: 'key-pressed', key: 'End', shift: false, offset: 900, distanceFromEnd: 0},
         state: {type: 'following'},
@@ -63,20 +76,20 @@ describe('a reader asks a scroller for its end', () => {
         },
         {event: {type: 'scrolled', offset: 1000, distanceFromEnd: 0, ...free}, state: {type: 'following'}, effects: []},
         {event: {type: 'content-grew'}, state: {type: 'following'}, effects: [{type: 'write-the-end'}]},
-        {event: {type: 'reader-took-it', offset: 500}, state: {type: 'holding-at-the-end', offset: 500}, effects: []},
+        {event: {type: 'reader-took-it', offset: 500}, state: {type: 'holding', offset: 500}, effects: []},
         {
           event: {type: 'asked-for-the-end', animate: true},
           state: {type: 'travelling'},
           effects: [{type: 'glide-to-the-end'}],
         },
         {event: {type: 'command-settled'}, state: {type: 'following'}, effects: [{type: 'write-the-end'}]},
-        {event: {type: 'reader-took-it', offset: 500}, state: {type: 'holding-at-the-end', offset: 500}, effects: []},
+        {event: {type: 'reader-took-it', offset: 500}, state: {type: 'holding', offset: 500}, effects: []},
         {
           event: {type: 'asked-for-the-end', animate: false},
           state: {type: 'following'},
           effects: [{type: 'write-the-end'}],
         },
-        {event: {type: 'reader-took-it', offset: 500}, state: {type: 'holding-at-the-end', offset: 500}, effects: []},
+        {event: {type: 'reader-took-it', offset: 500}, state: {type: 'holding', offset: 500}, effects: []},
         {
           event: {type: 'asked-for-the-end', animate: true},
           state: {type: 'travelling'},
@@ -84,12 +97,12 @@ describe('a reader asks a scroller for its end', () => {
         },
         {
           event: {type: 'reader-took-it', offset: 320},
-          state: {type: 'holding-at-the-end', offset: 320},
+          state: {type: 'holding', offset: 320},
           effects: [{type: 'cancel-the-command'}],
         },
-        {event: {type: 'content-grew'}, state: {type: 'holding-at-the-end', offset: 320}, effects: []},
+        {event: {type: 'content-grew'}, state: {type: 'holding', offset: 320}, effects: []},
       ],
-      {type: 'holding-away', offset: 0},
+      {type: 'holding', offset: 0},
     )
   })
 })
@@ -103,22 +116,22 @@ describe('a scroller leaves the document, or its content is replaced', () => {
       [
         {
           event: {type: 'viewport-detached'},
-          state: {type: 'detached', resume: {type: 'holding-away', offset: 260}},
+          state: {type: 'detached', resume: {type: 'holding', offset: 260}},
           effects: [],
         },
         {
           event: {type: 'content-grew'},
-          state: {type: 'detached', resume: {type: 'holding-away', offset: 260}},
+          state: {type: 'detached', resume: {type: 'holding', offset: 260}},
           effects: [],
         },
         {
           event: {type: 'viewport-attached', ...held},
-          state: {type: 'detached', resume: {type: 'holding-away', offset: 260}},
+          state: {type: 'detached', resume: {type: 'holding', offset: 260}},
           effects: [],
         },
         {
           event: {type: 'viewport-attached', ...free},
-          state: {type: 'holding-away', offset: 260},
+          state: {type: 'holding', offset: 260},
           effects: [{type: 'write-offset', offset: 260}],
         },
         {
@@ -128,9 +141,9 @@ describe('a scroller leaves the document, or its content is replaced', () => {
         },
         {event: {type: 'viewport-detached'}, state: {type: 'detached', resume: {type: 'following'}}, effects: []},
         {event: {type: 'viewport-attached', ...free}, state: {type: 'following'}, effects: [{type: 'write-the-end'}]},
-        {event: {type: 'reader-took-it', offset: 480}, state: {type: 'holding-at-the-end', offset: 480}, effects: []},
+        {event: {type: 'reader-took-it', offset: 480}, state: {type: 'holding', offset: 480}, effects: []},
         {event: {type: 'content-replaced'}, state: {type: 'following'}, effects: [{type: 'write-the-end'}]},
-        {event: {type: 'reader-took-it', offset: 120}, state: {type: 'holding-at-the-end', offset: 120}, effects: []},
+        {event: {type: 'reader-took-it', offset: 120}, state: {type: 'holding', offset: 120}, effects: []},
         {
           event: {type: 'asked-for-the-end', animate: true},
           state: {type: 'travelling'},
@@ -142,7 +155,7 @@ describe('a scroller leaves the document, or its content is replaced', () => {
           effects: [{type: 'cancel-the-command'}, {type: 'write-the-end'}],
         },
       ],
-      {type: 'holding-away', offset: 260},
+      {type: 'holding', offset: 260},
     )
   })
 })

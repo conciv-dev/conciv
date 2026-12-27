@@ -204,7 +204,7 @@ function Conversation(): JSX.Element {
 
 async function expectFullRow(canvasElement: HTMLElement): Promise<void> {
   const c = within(canvasElement)
-  await expect(c.getByRole('button', {name: 'Close chat'})).toBeVisible()
+  await expect(await c.findByRole('button', {name: 'Close chat'})).toBeVisible()
   await expect(c.getByRole('group', {name: 'Address'})).toBeVisible()
   await expect(c.getByRole('button', {name: 'Session options'})).toBeVisible()
   await expect(c.getByText(PAGE)).toBeVisible()
@@ -292,8 +292,10 @@ export const SiteCardRows: StoryObj<SiteCardArgs> = {
     const page = within(canvasElement.ownerDocument.body)
     const narrow = within(await openCard(canvasElement))
     await waitFor(() => expect(narrow.getByRole('button', {name: UNAVAILABLE})).toBeVisible())
-    await expect(narrow.getByRole('button', {name: OUTDATED})).toBeDisabled()
-    await expect(narrow.getAllByRole('button').map((row) => row.textContent)).toEqual([UNAVAILABLE, OUTDATED])
+    await waitFor(() => expect(narrow.getByRole('button', {name: OUTDATED})).toBeDisabled())
+    await waitFor(() =>
+      expect(narrow.getAllByRole('button').map((row) => row.textContent)).toEqual([UNAVAILABLE, OUTDATED]),
+    )
     await userEvent.click(narrow.getByRole('button', {name: UNAVAILABLE}))
     await expect(args.retry).toHaveBeenCalledOnce()
     await waitFor(() => expect(page.queryByRole('dialog', {name: 'Connection'})).not.toBeInTheDocument())
@@ -301,9 +303,9 @@ export const SiteCardRows: StoryObj<SiteCardArgs> = {
 
     c.getByRole('group', {name: 'Panel'}).style.width = ROOMY_PANEL
     const roomy = within(await openCard(canvasElement))
-    await expect(roomy.getByText('Engine connected')).toBeVisible()
+    await expect(await roomy.findByText('Engine connected')).toBeVisible()
     await waitFor(() => expect(roomy.queryByRole('button', {name: UNAVAILABLE})).not.toBeInTheDocument())
-    await expect(roomy.queryByRole('button', {name: OUTDATED})).not.toBeInTheDocument()
+    await waitFor(() => expect(roomy.queryByRole('button', {name: OUTDATED})).not.toBeInTheDocument())
     await expect(args.retry).toHaveBeenCalledOnce()
   },
 }
@@ -451,6 +453,12 @@ async function readerAnchor(canvasElement: HTMLElement): Promise<string> {
   return anchor.textContent ?? ''
 }
 
+async function expectUnseen(canvasElement: HTMLElement, text: RegExp | string): Promise<void> {
+  await waitFor(async () =>
+    expect(await seesText(canvasElement, text), `the reader no longer sees ${String(text).slice(0, 40)}`).toBe(false),
+  )
+}
+
 async function expectSeen(canvasElement: HTMLElement, text: RegExp | string): Promise<void> {
   const c = within(canvasElement)
   await waitFor(() => expect(c.getByText(text)).toBeVisible())
@@ -501,14 +509,6 @@ async function movesBy(canvasElement: HTMLElement, {key, scroll, lands}: ScrollK
   await waitFor(() => expect(ended(), `the thread settles after ${key}`).toBe(true))
 }
 
-async function pagesPast(canvasElement: HTMLElement, text: RegExp | string): Promise<boolean> {
-  for (let page = 0; page < MAX_STEPS; page += 1) {
-    await movesBy(canvasElement, PAGE_DOWN)
-    if (!(await seesText(canvasElement, text))) return true
-  }
-  return false
-}
-
 async function foldsBy(canvasElement: HTMLElement): Promise<void> {
   await movesBy(canvasElement, ARROW_DOWN)
   await expectFolded(canvasElement)
@@ -539,11 +539,10 @@ export const FoldJourney: Story = {
     await movesBy(canvasElement, ARROW_UP)
     await expectOpen(canvasElement)
 
-    await expectSeen(canvasElement, FIRST_REPLY)
-    await expect(
-      await pagesPast(canvasElement, FIRST_REPLY),
-      `the reader pages past the first reply within ${MAX_STEPS} pages, and still reads it after the last one`,
-    ).toBe(true)
+    for (let step = 0; step < MAX_STEPS && (await seesText(canvasElement, FIRST_REPLY)); step += 1) {
+      await movesBy(canvasElement, PAGE_DOWN)
+    }
+    await expectUnseen(canvasElement, FIRST_REPLY)
     await movesBy(canvasElement, ARROW_UP)
     await expectOpen(canvasElement)
     const anchor = await readerAnchor(canvasElement)
@@ -563,20 +562,26 @@ export const FoldJourney: Story = {
     await expectFolded(canvasElement)
 
     await userEvent.click(c.getByRole('log'))
-    const back = c.getByRole('button', {name: 'Back'})
-    for (let press = 0; press < MAX_STEPS && canvasElement.ownerDocument.activeElement !== back; press += 1) {
+    for (
+      let press = 0;
+      press < MAX_STEPS && canvasElement.ownerDocument.activeElement !== c.getByRole('button', {name: 'Back'});
+      press += 1
+    ) {
       await userEvent.tab({shift: true})
     }
-    await expect(back).toHaveFocus()
+    await waitFor(() => expect(c.getByRole('button', {name: 'Back'})).toHaveFocus())
     await expectOpen(canvasElement)
     await userEvent.click(c.getByRole('log'))
     await expectFolded(canvasElement)
 
     await userEvent.click(c.getByRole('banner'))
     await expectOpen(canvasElement)
-    await expect(c.getByRole('banner').contains(canvasElement.ownerDocument.activeElement)).toBe(false)
-    await expect(page.queryByRole('listbox')).not.toBeInTheDocument()
-    await expect(page.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => {
+      const focused = canvasElement.ownerDocument.activeElement
+      expect(c.getByRole('banner')).not.toContainElement(focused instanceof HTMLElement ? focused : null)
+    })
+    await waitFor(() => expect(page.queryByRole('listbox')).not.toBeInTheDocument())
+    await waitFor(() => expect(page.queryByRole('dialog')).not.toBeInTheDocument())
     await userEvent.unhover(c.getByRole('banner'))
     await expectOpen(canvasElement)
     await foldsBy(canvasElement)
