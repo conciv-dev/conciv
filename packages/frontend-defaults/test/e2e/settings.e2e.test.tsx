@@ -7,6 +7,7 @@ import {createFakeEngine, type FakePluginInfo} from '@internal/test-utils'
 import type {EngineClient} from '@conciv/client'
 import {Plugin, TitlebarItem} from '@conciv/frontend-plugin-api'
 import {pressSettings} from '../utils/connection-card.js'
+import {launcherGroup} from '../utils/launcher-place.js'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {addSession} from '../utils/engine-client.js'
 import {localBundle, statusItemsPlugin} from '../utils/sample-plugins.js'
@@ -660,8 +661,8 @@ describe('recording keyboard shortcuts', () => {
       {coords: {x: 640, y: 400}},
       {keys: '[/MouseLeft]'},
     ])
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the launcher is the thing under the corner the drag left it in, which only hit testing can ask
-    expect(document.elementFromPoint(42, 42)?.closest('button')).toBe(launcher)
+    await expect.element(launcherGroup()).toHaveAttribute('data-corner', 'top-left')
+    await expect.element(launcher).toBeInViewport()
   })
 
   test('a page that turns the quick terminal off locks its shortcut rows', async () => {

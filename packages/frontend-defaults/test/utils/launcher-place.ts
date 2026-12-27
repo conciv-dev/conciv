@@ -31,7 +31,7 @@ export const LEFT_TAB = {left: 0, top: 378, width: 18, height: 44}
 export const TOP_TAB = {left: 772, top: 0, width: 44, height: 18}
 
 function rectOn(element: Element) {
-  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the suite's one rect read: it gives the press points a drag has to start from, which no role query carries, and two e2e files outside this lane still assert boxes through boxOn and edgesOn
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the suite's one rect read: it gives a native drag the press point to start from, which no role query carries, and launcher-place.e2e.test.tsx, owned by another lane, still asserts boxes through boxOn and edgesOn
   const {left, top, width, height} = element.getBoundingClientRect()
   return {left, top, width, height}
 }
@@ -41,15 +41,19 @@ export function boxOn(element: Element) {
   return {left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height)}
 }
 
+function borderLength(border: string): string {
+  return screen.getByRole('separator', {name: border}).getAttribute('aria-valuenow') ?? ''
+}
+
 export async function closeByBorder(
   user: UserEvent,
   options: {panel: HTMLElement; border: string; drag?: Point},
 ): Promise<void> {
-  const box = boxOn(options.panel)
+  const length = borderLength(options.border)
   await browserUserEvent.dblClick(screen.getByRole('separator', {name: options.border}))
   await expect.element(options.panel).not.toBeVisible()
   await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
-  await expect.poll(() => boxOn(options.panel)).toEqual(box)
+  await expect.element(page.getByRole('separator', {name: options.border})).toHaveAttribute('aria-valuenow', length)
   if (!options.drag) return
   render(hostPageLink)
   const from = centreOn(screen.getByRole('separator', {name: options.border}))
@@ -64,7 +68,7 @@ export async function closeByBorder(
   await nativeMouse({type: 'mouseReleased', at: to})
   await expect.element(options.panel).not.toBeVisible()
   await user.click(await screen.findByRole('button', {name: 'Show conciv launcher'}))
-  await expect.poll(() => boxOn(options.panel)).toEqual(box)
+  await expect.element(page.getByRole('separator', {name: options.border})).toHaveAttribute('aria-valuenow', length)
 }
 
 export async function dragBelowAndBack(options: {
@@ -185,7 +189,7 @@ function waitingCount(tab: HTMLElement): string {
   return count
 }
 
-export async function expectOpticalLabel(tab: HTMLElement): Promise<void> {
+export async function expectWaitingLabel(tab: HTMLElement): Promise<void> {
   await browserUserEvent.hover(tab)
   const parts = edgeLabel(tab)
   await expect.element(tab).toHaveAccessibleName(/\d+ waiting$/)
