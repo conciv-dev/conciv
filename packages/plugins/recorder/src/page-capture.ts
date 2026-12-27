@@ -50,8 +50,6 @@ export function bootCapture(ctx: Context, tabId: string): PageCapture {
     const current = page()
     return current.status === 'active' ? current.value.capture.exclude : undefined
   })
-  const onControl = (handle: (control: RecorderControl) => void): (() => void) =>
-    recorder.events.on('control', (event) => handle(event.data))
   const readConfig = (signal: AbortSignal): Promise<RecorderConfig> =>
     recorder.config(undefined, {signal}).catch((cause: unknown) => {
       throw recorderErrors.CONFIG_READ_FAILED(causeFrom(cause))
@@ -68,6 +66,8 @@ export function bootCapture(ctx: Context, tabId: string): PageCapture {
     log: ctx.log,
   })
 
+  let snapshotPage: (() => void) | undefined
+
   const boot = runBoot({
     connected,
     readLive: (signal) =>
@@ -77,24 +77,38 @@ export function bootCapture(ctx: Context, tabId: string): PageCapture {
           throw recorderErrors.STATE_READ_FAILED(causeFrom(cause))
         },
       ),
-    onControl,
     selector,
     prepare: (exclude, signal) => prepareCapture(exclude, readConfig, signal),
-    open: (prepared, onFailed) =>
+    open: (prepared, onFailed) => {
+      snapshotPage = takeFreshSnapshot(prepared.library)
+      onCleanup(() => {
+        snapshotPage = undefined
+      })
       openCaptureSession({
         config: prepared.config,
         record: (config) => startCapture(prepared.library, config, prepared.exclude, (event) => flusher.push(event)),
-        takeSnapshot: takeFreshSnapshot(prepared.library),
         reloadConfig: readConfig,
         flusher,
-        onControl,
         onFailed,
         log: ctx.log,
-      }),
+      })
+    },
     log: ctx.log,
   })
 
-  return {boot, flushNow: flusher.flushNow}
+  const route = (command: RecorderControl): void => {
+    if (command.type === 'live') return boot.setLive(command.live)
+    if (command.type === 'flush') return flusher.requestFlush()
+    if (snapshotPage) return snapshotPage()
+    ctx.log.warn({
+      message: 'the recorder was asked for a page snapshot while no capture was open, so none was taken',
+      action: 'recorder',
+    })
+  }
+
+  onCleanup(recorder.events.on('control', (event) => route(event.data)))
+
+  return {boot: boot.state, flushNow: flusher.flushNow}
 }
 
 const APPENDED_EVENT = 'rpc.recorder.appended'

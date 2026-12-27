@@ -80,7 +80,7 @@ const registerRpc = Effect.fn('recorder.registerRpc')(function* (
     reset: () =>
       Effect.gen(function* () {
         yield* rings.clear
-        const appendCursor = yield* control.emit({snapshot: true, flush: true})
+        const appendCursor = yield* control.emit([{type: 'snapshot'}, {type: 'flush'}])
         yield* control.awaitAnyStreamAfter(appendCursor, RESET_SNAPSHOT_WAIT_MS)
         return OK
       }),

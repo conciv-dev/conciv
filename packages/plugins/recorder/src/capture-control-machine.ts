@@ -42,6 +42,14 @@ type Claims = {readonly captures: readonly Capture[]; readonly viewers: readonly
 
 const NO_CLAIMS: Claims = {captures: [], viewers: []}
 
+const TURNED_LIVE: CaptureControlEffect = {type: 'emit', control: {type: 'live', live: true}}
+
+const TURNED_IDLE: CaptureControlEffect = {type: 'emit', control: {type: 'live', live: false}}
+
+const TAKE_SNAPSHOT: CaptureControlEffect = {type: 'emit', control: {type: 'snapshot'}}
+
+const FLUSH: CaptureControlEffect = {type: 'emit', control: {type: 'flush'}}
+
 export const initialCaptureControl: CaptureControlState = {status: 'idle'}
 
 export function isCaptureLive(state: CaptureControlState): boolean {
@@ -64,7 +72,7 @@ function expire(state: CaptureControlState, now: number): CaptureControlTransiti
   if (captures.length === claims.captures.length && viewers.length === claims.viewers.length)
     return {state, effects: []}
   const next = settle({captures, viewers})
-  return {state: next, effects: isCaptureLive(next) ? [] : [{type: 'emit', control: {live: false}}]}
+  return {state: next, effects: isCaptureLive(next) ? [] : [TURNED_IDLE]}
 }
 
 function followWith(
@@ -86,7 +94,7 @@ function startCapture(
       ...claims,
       captures: [...claims.captures, {captureId, tabId, startTs: now, expiresAt: now + CAPTURE_TTL_MS}],
     }),
-    effects: [{type: 'emit', control: {live: true, snapshot: true, flush: true}}],
+    effects: [TURNED_LIVE, TAKE_SNAPSHOT, FLUSH],
   }
 }
 
@@ -98,7 +106,8 @@ function stopCapture(state: CaptureControlState, captureId: string, now: number)
   return {
     state: next,
     effects: [
-      {type: 'emit', control: {flush: true, live: isCaptureLive(next)}},
+      FLUSH,
+      isCaptureLive(next) ? TURNED_LIVE : TURNED_IDLE,
       {type: 'answer-stop', captureId, range: {tabId: capture.tabId, startTs: capture.startTs, stopTs: now}},
     ],
   }
@@ -114,15 +123,15 @@ function renewViewer(state: CaptureControlState, viewerId: string, now: number):
   const next = settle({...claims, viewers})
   if (known) return {state: next, effects: []}
   const turnsLive: readonly CaptureControlEffect[] =
-    viewers.length === 1 && claims.captures.length === 0 ? [{type: 'emit', control: {live: true}}] : []
-  return {state: next, effects: [...turnsLive, {type: 'emit', control: {snapshot: true, flush: true}}]}
+    viewers.length === 1 && claims.captures.length === 0 ? [TURNED_LIVE] : []
+  return {state: next, effects: [...turnsLive, TAKE_SNAPSHOT, FLUSH]}
 }
 
 function dropViewer(state: CaptureControlState, viewerId: string): CaptureControlTransition {
   const claims = readClaims(state)
   if (!claims.viewers.some((viewer) => viewer.viewerId === viewerId)) return {state, effects: []}
   const next = settle({...claims, viewers: claims.viewers.filter((viewer) => viewer.viewerId !== viewerId)})
-  return {state: next, effects: isCaptureLive(next) ? [] : [{type: 'emit', control: {live: false}}]}
+  return {state: next, effects: isCaptureLive(next) ? [] : [TURNED_IDLE]}
 }
 
 export function transitionCaptureControl(

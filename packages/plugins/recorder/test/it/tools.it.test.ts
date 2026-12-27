@@ -55,9 +55,13 @@ describe.concurrent('the agent records what the user does on the page', () => {
     const otherShown = await engine.event('tab.opened', {data: {tabId: other.id}})
     browserClient(engine.address.apiBase, {token: engine.address.token, page: () => other})
     await otherShown.arrived
-    const turnedLive = await engine.event('rpc.recorder.control')
+    const turnedLive = await engine.event('rpc.recorder.control', {data: {type: 'live'}})
+    const snapshotAsked = await engine.event('rpc.recorder.control', {data: {type: 'snapshot'}})
+    const flushAsked = await engine.event('rpc.recorder.control', {data: {type: 'flush'}})
     const started = engine.session.tool('recording_start').call({tabId: tab.id})
-    expect((await turnedLive.arrived).data).toEqual({live: true, snapshot: true, flush: true})
+    expect((await turnedLive.arrived).data).toEqual({type: 'live', live: true})
+    expect((await snapshotAsked.arrived).data).toEqual({type: 'snapshot'})
+    expect((await flushAsked.arrived).data).toEqual({type: 'flush'})
     const at = Date.now()
     expect(
       await engine.rpc.call('recorder', 'flush', {
@@ -105,9 +109,11 @@ describe.concurrent('the agent records what the user does on the page', () => {
     ).toEqual({ok: true})
     const {captureId} = z.object({captureId: z.string(), startedAt: z.number()}).parse(await started)
 
-    const flushAsked = await engine.event('rpc.recorder.control')
+    const stopFlushAsked = await engine.event('rpc.recorder.control', {data: {type: 'flush'}})
+    const turnedIdle = await engine.event('rpc.recorder.control', {data: {type: 'live'}})
     const stopped = engine.session.tool('recording_stop').call({captureId, keyframes: 0})
-    expect((await flushAsked.arrived).data).toEqual({flush: true, live: false})
+    expect((await stopFlushAsked.arrived).data).toEqual({type: 'flush'})
+    expect((await turnedIdle.arrived).data).toEqual({type: 'live', live: false})
     await engine.rpc.call('recorder', 'flush', {
       tabId: tab.id,
       events: [{type: 3, data: {source: 2, type: 2, id: 4, x: 10, y: 10}, timestamp: at}],
@@ -259,7 +265,7 @@ describe.concurrent('the agent records with nothing to record', () => {
     const noisyShown = await engine.event('tab.opened', {data: {tabId: noisy.id}})
     browserClient(engine.address.apiBase, {token: engine.address.token, page: () => noisy})
     await noisyShown.arrived
-    const capturing = await engine.event('rpc.recorder.control', {data: {live: true, snapshot: true}})
+    const capturing = await engine.event('rpc.recorder.control', {data: {type: 'live', live: true}})
 
     const started = engine.session.tool('recording_start').failure({tabId: tab.id})
     await capturing.arrived
@@ -346,9 +352,11 @@ describe.concurrent('the page streams its events', () => {
       ],
     })
 
-    const snapshotAsked = await engine.event('rpc.recorder.control')
+    const snapshotAsked = await engine.event('rpc.recorder.control', {data: {type: 'snapshot'}})
+    const flushAsked = await engine.event('rpc.recorder.control', {data: {type: 'flush'}})
     const reset = engine.rpc.call('recorder', 'reset')
-    expect((await snapshotAsked.arrived).data).toEqual({snapshot: true, flush: true})
+    expect((await snapshotAsked.arrived).data).toEqual({type: 'snapshot'})
+    expect((await flushAsked.arrived).data).toEqual({type: 'flush'})
     await engine.rpc.call('recorder', 'flush', {
       tabId,
       events: [
@@ -365,9 +373,9 @@ describe.concurrent('the page streams its events', () => {
     const engine = await createEngine({plugins: ['@conciv/plugin-recorder']})
 
     expect(await engine.rpc.call('recorder', 'state')).toEqual({live: false})
-    const turnedLive = await engine.event('rpc.recorder.control')
+    const turnedLive = await engine.event('rpc.recorder.control', {data: {type: 'live'}})
     expect(await engine.rpc.call('recorder', 'presence', {viewerId: 'recorder-tab', live: true})).toEqual({ok: true})
-    expect((await turnedLive.arrived).data).toEqual({live: true})
+    expect((await turnedLive.arrived).data).toEqual({type: 'live', live: true})
     expect(await engine.rpc.call('recorder', 'state')).toEqual({live: true})
 
     expect(await engine.rpc.call('recorder', 'presence', {viewerId: 'recorder-tab', live: false})).toEqual({ok: true})

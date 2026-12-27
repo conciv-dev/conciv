@@ -1,18 +1,21 @@
 import {createMemo, createRoot, onCleanup, type Accessor} from 'solid-js'
 import {createKeyed, type BaseContext} from '@conciv/frontend-plugin-api'
-import type {RecorderControl} from './rpc.js'
 import {RecorderBootMachine} from './boot-machine.js'
 import {makeMachineDriver} from './browser-driver.js'
+
+export type Boot = {
+  readonly state: Accessor<RecorderBootMachine.BootState>
+  readonly setLive: (live: boolean) => void
+}
 
 export function runBoot<Prepared>(options: {
   readonly connected: Accessor<boolean>
   readonly readLive: (signal: AbortSignal) => Promise<boolean>
-  readonly onControl: (handle: (control: RecorderControl) => void) => () => void
   readonly selector: Accessor<string | undefined>
   readonly prepare: (selector: string, signal: AbortSignal) => Promise<Prepared>
   readonly open: (prepared: Prepared, onFailed: () => void) => void
   readonly log: BaseContext['log']
-}): Accessor<RecorderBootMachine.BootState> {
+}): Boot {
   let preparing: AbortController | undefined
   let endSession: (() => void) | undefined
 
@@ -69,17 +72,11 @@ export function runBoot<Prepared>(options: {
     )
   })
 
-  onCleanup(
-    options.onControl((control) => {
-      if (control.live !== undefined) driver.dispatch({type: 'live.read', live: control.live})
-    }),
-  )
-
   const wanted = createMemo(() => (driver.state().live ? options.selector() : undefined))
 
   createKeyed(wanted, (selector) => driver.dispatch({type: 'selector.set', selector}), {
     otherwise: () => driver.dispatch({type: 'selector.cleared'}),
   })
 
-  return driver.state
+  return {state: driver.state, setLive: (live) => driver.dispatch({type: 'live.read', live})}
 }

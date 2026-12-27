@@ -82,7 +82,7 @@ export const register = Effect.fn('RecorderTools.register')(function* (ctx: Pick
           const tab = yield* tool.tab.get(tabId)
           const toTs = yield* Clock.currentTimeMillis
           if (yield* control.isLive) {
-            const streamed = yield* control.emit({flush: true})
+            const streamed = yield* control.emit([{type: 'flush'}])
             yield* control.awaitStreamAfter({tabId: tab.id, streamed}, FLUSH_WAIT_MS)
           }
           return yield* pull({tabId: tab.id, fromTs: toTs - secondsBack * 1000, toTs}, keyframes)

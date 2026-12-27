@@ -183,11 +183,14 @@ export declare const Recorder: {
   };
   readonly events: {
     control: {
-      schema: z.ZodObject<{
-        live: z.ZodOptional<z.ZodBoolean>;
-        flush: z.ZodOptional<z.ZodBoolean>;
-        snapshot: z.ZodOptional<z.ZodBoolean>;
-      }, z.core.$strip>;
+      schema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+        type: z.ZodLiteral<"live">;
+        live: z.ZodBoolean;
+      }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"flush">;
+      }, z.core.$strip>, z.ZodObject<{
+        type: z.ZodLiteral<"snapshot">;
+      }, z.core.$strip>], "type">;
     };
     appended: {
       schema: z.ZodObject<{
