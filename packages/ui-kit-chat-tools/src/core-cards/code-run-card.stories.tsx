@@ -577,3 +577,70 @@ export const TranscriptSizeOptionsThrowaway: Story = {
     await expect(c.getAllByRole('group', {name: 'Transcript'}).length).toBe(3)
   },
 }
+
+const LAYOUT_PROGRAM = program({
+  console: [
+    logLine(0, 'reading the canvas'),
+    logLine(1, 'found 3 lanes'),
+    logLine(2, 'committed ["el_9f2"]'),
+    warnLine(3, 'one lane was already open'),
+  ],
+  calls: [
+    externalCall({id: 'k1', name: 'external_canvas_read', start: 0, end: 1, status: 'succeeded'}),
+    externalCall({id: 'k2', name: 'external_canvas_draw', start: 2, end: 3, status: 'succeeded'}),
+  ],
+})
+
+const LAYOUT_RUNNING = program({
+  console: [logLine(0, 'reading the canvas'), logLine(1, 'found 3 lanes')],
+  calls: [
+    externalCall({id: 'k1', name: 'external_canvas_read', start: 0, end: 1, status: 'succeeded'}),
+    externalCall({id: 'k2', name: 'external_canvas_draw', start: 2, status: 'running'}),
+  ],
+})
+
+const LAYOUT_WIDTHS: Array<{label: string; class: string}> = [
+  {label: 'narrow — one column, script folded at settle', class: 'w-md'},
+  {label: 'wide — two columns, both panes open', class: 'w-5xl'},
+]
+
+function LayoutRow(props: {width: {label: string; class: string}}): JSX.Element {
+  return (
+    <div class="flex flex-col gap-1.5 min-w-0">
+      <span class="text-xs color-faint font-mono">{props.width.label}</span>
+      <div class={props.width.class}>
+        <CodeRunCard
+          part={runPart(LAYOUT_PROGRAM, 'complete')}
+          result={okResult}
+          ctx={INERT_TOOL_CTX}
+          addResult={INERT_ADD_RESULT}
+        />
+      </div>
+      <span class="text-xs color-faint font-mono">{`${props.width.label} · still running`}</span>
+      <div class={props.width.class}>
+        <CodeRunCard
+          part={runPart(LAYOUT_RUNNING)}
+          result={undefined}
+          ctx={INERT_TOOL_CTX}
+          addResult={INERT_ADD_RESULT}
+        />
+      </div>
+    </div>
+  )
+}
+
+export const LayoutByCardWidth: Story = {
+  name: 'Layout by card width (narrow vs wide)',
+  parameters: {layout: 'fullscreen'},
+  render: () => (
+    <div class="font-sans p-4 bg-secondary flex flex-col gap-6">
+      <For each={LAYOUT_WIDTHS}>{(width) => <LayoutRow width={width} />}</For>
+    </div>
+  ),
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    await expect(c.getAllByRole('group', {name: 'Transcript'}).length).toBe(4)
+    await expect(c.getAllByRole('group', {name: 'run.ts'}).length).toBe(4)
+    await expect(c.getAllByText('result').length).toBe(2)
+  },
+}

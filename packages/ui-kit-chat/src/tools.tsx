@@ -79,7 +79,11 @@ export {
   CodeBlockTitle,
   DiffBlock,
   diffBlockClass,
+  HEADER_ROW,
+  HEADER_TEXT_BOX,
   SUNKEN_SURFACE,
+  TITLE_ROW,
+  TITLE_TRIGGER,
 } from './tools/styled/code-block.js'
 export {
   Transcript,

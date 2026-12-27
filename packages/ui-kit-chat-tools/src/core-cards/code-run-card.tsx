@@ -1,4 +1,5 @@
-import {Match, Show, Switch, type JSX} from 'solid-js'
+import {createSignal, Match, Show, Switch, type JSX} from 'solid-js'
+import {createElementSize} from '@solid-primitives/resize-observer'
 import {compact} from 'es-toolkit'
 import {z} from 'zod'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
@@ -14,10 +15,13 @@ import {
   CodeBlockHeader,
   CodeBlockTitle,
   ErrorBlock,
+  HEADER_ROW,
+  HEADER_TEXT_BOX,
   parseInput,
   parseResultPayload,
   resultText,
   ShapedValue,
+  TITLE_ROW,
   ToolCard,
   toolStatus,
   type ToolStatus,
@@ -80,7 +84,8 @@ const BODY = 'grid min-w-0 w-full border border-base rounded-sm overflow-hidden 
 const PANE = 'min-w-0 min-h-0'
 const PANE_BESIDE = `${PANE} border-t border-base @2xl:border-t-0 @2xl:border-s`
 const PANE_UNDER = `${PANE} border-t border-base @2xl:col-span-2`
-const RESULT_PANE = 'flex flex-col gap-1.5 min-w-0 pad-optical-1.5'
+const ANSWER_PANE = 'flex flex-col gap-1.5 min-w-0 pad-optical-1.5'
+const WIDE_CONTAINER_PX = 672
 
 const SECTION_LABEL = 'text-xs color-faint leading-none tracking-chat-caps uppercase font-mono'
 
@@ -192,28 +197,38 @@ type RunAnswerProps = {output: ExecuteResult | null; failed: boolean; result: To
 
 function RunAnswer(props: RunAnswerProps): JSX.Element {
   return (
-    <div class={RESULT_PANE}>
-      <RunResult output={props.output} />
-      <Switch>
-        <Match when={readError(props.output)}>{(error) => <ErrorBox error={error()} />}</Match>
-        <Match when={props.output === null && props.failed}>
-          <ErrorBlock label="Error" message={transportErrorText(props.result)} />
-        </Match>
-      </Switch>
-    </div>
+    <>
+      <div class={HEADER_ROW}>
+        <span class={TITLE_ROW}>
+          <span class={`${HEADER_TEXT_BOX} color-muted font-mono truncate`}>result</span>
+        </span>
+      </div>
+      <div class={ANSWER_PANE}>
+        <RunResult output={props.output} />
+        <Switch>
+          <Match when={readError(props.output)}>{(error) => <ErrorBox error={error()} />}</Match>
+          <Match when={props.output === null && props.failed}>
+            <ErrorBlock label="Error" message={transportErrorText(props.result)} />
+          </Match>
+        </Switch>
+      </div>
+    </>
   )
 }
 
 function RunSections(props: RunView): JSX.Element {
   const feed = () => readShownTranscript(props.transcript)
   const logs = () => readLogs(props.output)
+  const [shell, setShell] = createSignal<HTMLElement>()
+  const size = createElementSize(shell)
+  const wide = () => (size.width ?? 0) >= WIDE_CONTAINER_PX
   return (
-    <div class={SHELL}>
+    <div class={SHELL} ref={setShell}>
       <div class={BODY}>
         <Show when={props.code}>
           {(code) => (
             <div class={PANE}>
-              <RunScript code={code()} folded={leadsWithOutput(props)} />
+              <RunScript code={code()} folded={!wide() && leadsWithOutput(props)} />
             </div>
           )}
         </Show>
