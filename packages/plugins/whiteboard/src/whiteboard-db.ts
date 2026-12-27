@@ -24,6 +24,7 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
   const log = plugin.log
   const feed = createChangeFeed(rpcChangeSource(client, room, log), {retryMs: catchUpRetryMs, log})
   const account = plugin.stores.account
+  const closing = new AbortController()
   const onWriteFailed = (error: unknown): void => {
     log.error({message: 'a whiteboard change could not be saved', action: 'whiteboard', room, error})
     void plugin.toast.show({title: 'Could not save your whiteboard change. Try again.', variant: 'error'})
@@ -35,6 +36,7 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
     whiteboardCollectionOptions<CommentRow, Omit<CommentRow, 'sessionId'>>({
       feed,
       room,
+      signal: closing.signal,
       table: 'comments',
       ops: {
         list: () => whiteboard['comments.list']({room}),
@@ -52,6 +54,7 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
     whiteboardCollectionOptions<PinRow, Omit<PinRow, 'room'>>({
       feed,
       room,
+      signal: closing.signal,
       table: 'pins',
       ops: {
         list: () => whiteboard['pins.list']({room}),
@@ -69,6 +72,7 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
     whiteboardCollectionOptions<ReadRow, Omit<ReadRow, 'sessionId'>>({
       feed,
       room,
+      signal: closing.signal,
       table: 'reads',
       ops: {
         list: () => whiteboard['reads.list']({room}),
@@ -86,6 +90,7 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
     whiteboardCollectionOptions<PendingRow, Omit<PendingRow, 'room'>>({
       feed,
       room,
+      signal: closing.signal,
       table: 'canvasPending',
       ops: {
         list: () => whiteboard['canvasPending.list']({room}),
@@ -103,6 +108,7 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
     whiteboardCollectionOptions<ReplyRow, Omit<ReplyRow, 'room'>>({
       feed,
       room,
+      signal: closing.signal,
       table: 'canvasReplies',
       ops: {
         list: () => whiteboard['canvasReplies.list']({room}),
@@ -125,10 +131,10 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
     bulkDelete: (elementIds: string[]) => whiteboard['elements.bulkDelete']({room, scope, elementIds}),
   })
   const canvasElements = createCollection(
-    whiteboardElementOptions({feed, room, scope: 'live', log, ops: elementOps('live')}),
+    whiteboardElementOptions({feed, room, scope: 'live', log, signal: closing.signal, ops: elementOps('live')}),
   )
   const canvasDraftElements = createCollection(
-    whiteboardElementOptions({feed, room, scope: 'draft', log, ops: elementOps('draft')}),
+    whiteboardElementOptions({feed, room, scope: 'draft', log, signal: closing.signal, ops: elementOps('draft')}),
   )
 
   return {
@@ -146,6 +152,7 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
     accountId: (): string => account.value.id ?? fresh,
     room,
     dispose: () => {
+      closing.abort()
       canvasElements.utils.cleanupStrategy()
       canvasDraftElements.utils.cleanupStrategy()
     },
