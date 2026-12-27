@@ -84,7 +84,7 @@ const BODY = 'grid items-start min-w-0 w-full border border-base rounded-sm over
 const PANE = 'min-w-0 min-h-0 self-start'
 const PANE_OPEN = 'min-w-0 min-h-0 self-stretch'
 const BESIDE = 'border-t border-base @2xl:border-t-0 @2xl:border-s'
-const PANE_UNDER = `${PANE} border-t border-base @2xl:col-span-2`
+const PANE_UNDER = 'min-w-0 min-h-0 border-t border-base @2xl:col-span-2'
 const ANSWER_PANE = 'flex flex-col gap-1.5 min-w-0 pad-optical-1.5'
 
 function ConsoleLogs(props: {logs: string[]}): JSX.Element {

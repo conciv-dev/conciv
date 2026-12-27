@@ -4,8 +4,11 @@
 // #region Functions
 export function imageBlocks(_) {}
 export function imagesIn(_) {}
+export function isCompactionMetadata(_) {}
 export function isContentParts(_) {}
+export function isMetadataRecord(_) {}
 export function isOutsideCallMessageId(_) {}
+export function isOutsideCallMetadata(_) {}
 export function outsideCallMessageId(_) {}
 export function toModelMessages(_) {}
 export function withoutImages(_) {}
