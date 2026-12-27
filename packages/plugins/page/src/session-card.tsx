@@ -2,6 +2,7 @@ import {z} from 'zod'
 import {createMemo, Index, Match, Show, Switch, useContext, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
+import {readRunTranscript, type RunTranscript} from '@conciv/types/code-mode-rows'
 import {CodeFence, MorphLabel, ReasoningText, type GroupRenderProps} from '@conciv/ui-kit-chat'
 import {pageSessionCallParts, pageSessionThinkingParts} from './page-session.js'
 import {StatusDot, TruncatedText} from '@conciv/ui-kit-system'
@@ -21,6 +22,7 @@ import {
   clip,
   GENERIC_TOOL_ICON,
 } from '@conciv/ui-kit-chat/tools'
+import {CodeRunTranscript} from '@conciv/ui-kit-chat-tools'
 import {PAGE_ACT_TOOL_NAMES, PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './page-helpers.js'
 import {type ToolCaptureView} from './element-capture-types.js'
 import {cardErrorMessage, countLabel, mutatingBadge, pageStepView, pageVerbGerund, toolInput} from './shared.js'
@@ -132,6 +134,14 @@ function sessionScripts(parts: ReadonlyArray<ToolCallPart>): string[] {
     if (PAGE_ACT_TOOL_NAMES.includes(part.name) || part.name.startsWith(PAGE_TOOL_PREFIX)) return []
     const input = parseInput(ScriptInput, part)
     return input ? [input.typescriptCode] : []
+  })
+}
+
+function sessionTranscripts(parts: ReadonlyArray<ToolCallPart>): RunTranscript[] {
+  return parts.flatMap((part) => {
+    if (PAGE_ACT_TOOL_NAMES.includes(part.name) || part.name.startsWith(PAGE_TOOL_PREFIX)) return []
+    const transcript = readRunTranscript(part)
+    return transcript === null ? [] : [transcript]
   })
 }
 
@@ -324,6 +334,7 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
     return `${labels.ended} ${ended}`
   }
   const scripts = createMemo(() => sessionScripts(parts()))
+  const transcripts = createMemo(() => sessionTranscripts(parts()))
   return (
     <Show when={steps().length > 0 ? parts()[0] : undefined}>
       {(anchor) => (
@@ -359,6 +370,7 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
               </div>
             </CollapsibleSection>
           </Show>
+          <Index each={transcripts()}>{(transcript) => <CodeRunTranscript transcript={transcript()} />}</Index>
           <Index each={scripts()}>
             {(script) => <CodeFence language="ts" title="session.ts" code={script()} collapsed />}
           </Index>

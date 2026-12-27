@@ -149,20 +149,25 @@ function runLogText(output: ExecuteResult | null): string {
   return parts.join('\n')
 }
 
-function EmbeddedOutput(props: {
+type FullOutputProps = {
   output: ExecuteResult | null
   code: string
   failed: boolean
   result: ToolCardProps['result']
-}): JSX.Element {
+  transcript: RunTranscript | null
+}
+
+function EmbeddedOutput(props: FullOutputProps): JSX.Element {
   const text = () => runLogText(props.output)
+  const transcript = () => readShownTranscript(props.transcript)
   return (
     <>
       <Show
         when={props.output === null && props.failed}
         fallback={
           <>
-            <Show when={text()}>
+            <Show when={transcript()}>{(shown) => <CodeRunTranscript transcript={shown()} />}</Show>
+            <Show when={transcript() === null && text()}>
               {(value) => (
                 <CodeBlock
                   size="xs"
@@ -203,14 +208,6 @@ function RunScript(props: {code: string; folded: boolean}): JSX.Element {
       <CodeBlockContent file={{name: 'run.ts', lang: 'ts', contents: props.code}} />
     </CodeBlock>
   )
-}
-
-type FullOutputProps = {
-  output: ExecuteResult | null
-  code: string
-  failed: boolean
-  result: ToolCardProps['result']
-  transcript: RunTranscript | null
 }
 
 function FullOutput(props: FullOutputProps): JSX.Element {
@@ -279,7 +276,13 @@ export function CodeRunCard(props: ToolCardProps): JSX.Element {
           />
         }
       >
-        <EmbeddedOutput output={output()} code={code()} failed={failed()} result={props.result} />
+        <EmbeddedOutput
+          output={output()}
+          code={code()}
+          failed={failed()}
+          result={props.result}
+          transcript={transcript()}
+        />
       </Show>
     </ToolCard>
   )
@@ -287,6 +290,7 @@ export function CodeRunCard(props: ToolCardProps): JSX.Element {
 
 function codeRunHasOutput(part: ToolCallPart, result: ToolResultPart | undefined): boolean {
   const output = parseOutput(result)
+  if (readShownTranscript(readRunTranscript(part)) !== null) return true
   if (runLogText(output).length > 0) return true
   if (hasResult(output)) return true
   return output === null && toolStatus(part, result) === 'error'

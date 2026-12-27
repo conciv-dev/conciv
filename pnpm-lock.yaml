@@ -4885,6 +4885,9 @@ importers:
       '@conciv/ui-kit-chat':
         specifier: workspace:^
         version: link:../../ui-kit-chat
+      '@conciv/ui-kit-chat-tools':
+        specifier: workspace:^
+        version: link:../../ui-kit-chat-tools
       '@conciv/ui-kit-system':
         specifier: workspace:^
         version: link:../../ui-kit-system

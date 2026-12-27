@@ -6,6 +6,7 @@ export function ApplyPatchDiff(_) {}
 export function basename(_) {}
 export function BashCard(_) {}
 export function claudeBlockToUnifiedDiff(_) {}
+export function CodeRunTranscript(_) {}
 export function DiscoveredApisCard(_) {}
 export function FileEditCard(_) {}
 export function FileReadCard(_) {}
