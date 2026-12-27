@@ -233,14 +233,13 @@ function asJob(
 ): ChatTool {
   const execute = tool.execute
   if (!execute || job === null) return tool
-  const stopped = () => ({
-    success: false,
-    error: {message: aiErrors.TOOL_STOPPED({name: tool.name}).message},
-    logs: [],
-  })
   return {
     ...tool,
     execute: async (args: unknown, context?: ToolContext) => {
+      const stopped = () => {
+        context?.setResultMetadata?.({conciv: {stopped: true}})
+        return {success: false, error: {message: aiErrors.TOOL_STOPPED({name: tool.name}).message}, logs: []}
+      }
       const exit = await runtime.runUnitExit(
         'codemode.run',
         job.run({
@@ -410,7 +409,27 @@ function childOutcome(error: unknown): {outcome?: ToolResultOutcome} {
   return {}
 }
 
-function isStopped(error: unknown): boolean {
+export function stoppableTool(tool: ChatTool, signal: AbortSignal): ChatTool {
+  const execute = tool.execute
+  if (!execute) return tool
+  return {
+    ...tool,
+    execute: async (args: unknown, context?: ToolExecutionContext) => {
+      const abortSignal = context?.abortSignal ? AbortSignal.any([signal, context.abortSignal]) : signal
+      try {
+        if (abortSignal.aborted) throw aiErrors.TOOL_STOPPED({name: tool.name})
+        return await execute(args, {...context, abortSignal})
+      } catch (error) {
+        if (isStopped(error, abortSignal)) context?.setResultMetadata?.({conciv: {stopped: true}})
+        throw error
+      }
+    },
+  }
+}
+
+function isStopped(error: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted && (error === signal.reason || (error instanceof Error && error.name === 'AbortError')))
+    return true
   if (!(error instanceof Error)) return false
   if (EvlogError.isEvlogError(error) && error.code === aiErrors.TOOL_STOPPED.code) return true
   return isStopped(error.cause)
