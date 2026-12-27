@@ -141,7 +141,7 @@ const validateStandard = (schema: StandardSchemaV1, value: unknown): Effect.Effe
     }),
   )
 
-const inputJsonSchema = (schema: Tool.ValueSchema): JsonSchema.JsonSchema => {
+export const inputJsonSchema = (schema: Tool.ValueSchema): JsonSchema.JsonSchema => {
   if (schema === undefined || schema === null) return {}
   if (isStandardSchema(schema)) return standardJsonSchema(schema, 'input')
   if (!Schema.isSchema(schema)) return schema

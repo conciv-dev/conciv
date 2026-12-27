@@ -1,18 +1,22 @@
-import type {
-  Component,
-  ComponentCatalog,
-  ComponentMark,
-  ComponentProp,
-  ComponentRank,
-  ComponentRole,
-  ComponentTier,
-  Ranking,
-  Unresolved,
+import {
+  DEFAULT_EXPORT,
+  identityKey,
+  identityName,
+  type Component,
+  type ComponentCatalog,
+  type ComponentMark,
+  type ComponentProp,
+  type ComponentRank,
+  type ComponentRole,
+  type ComponentTier,
+  type Ranking,
+  type Unresolved,
 } from '../model/component.js'
-import {catalogSeeds, seededRoutes, type RouteReading} from './route-seeds.js'
+import type {RouteReading} from '../model/route.js'
+import {catalogSeeds, seededRoutes} from './route-seeds.js'
 import type {PropShape} from '../model/nodes.js'
-import {identityKey, identityName, pageComponents, rankComponents} from './ranking.js'
-import {DEFAULT_EXPORT, type ModuleComponents} from './read-module.js'
+import {pageComponents, rankComponents} from './ranking.js'
+import type {ModuleComponents} from './read-module.js'
 
 export const CATALOGUED = 200
 

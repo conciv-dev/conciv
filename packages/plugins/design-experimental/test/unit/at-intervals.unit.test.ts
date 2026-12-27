@@ -46,6 +46,7 @@ describe('the design is read at every interval the page established', () => {
     sizing: over.sizing ?? FIXED,
     constraints: null,
     variables: {},
+    ink: null,
     variants: {},
     clips: null,
     radius: null,

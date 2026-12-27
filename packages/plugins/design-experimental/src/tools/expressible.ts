@@ -1,17 +1,10 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
 import {z} from 'zod'
-import {HINT_KINDS, HintSchema, type Hint} from '../hints/hint.js'
-import {RefSchema} from '../model/ref.js'
+import {HintSchema, type Hint} from '../hints/hint.js'
+import type {Unexpressible} from './unexpressible.js'
 
-export const UnexpressibleSchema = z.strictObject({
-  kind: z.enum(HINT_KINDS),
-  target: RefSchema.nullable(),
-  design: RefSchema.nullable(),
-  reason: z.string().min(1),
-})
-
-export type Unexpressible = z.infer<typeof UnexpressibleSchema>
+export type {Unexpressible}
 
 export type Expressible = {
   readonly hints: readonly Hint[]

@@ -176,25 +176,47 @@ describe('a departure that says nothing says it in its own shape', () => {
       pictures: {pictured: 'unread', reason: expect.stringContaining('crop')},
     })
 
+    const CROPS = {
+      pictured: 'crops',
+      page: 'page-crop',
+      design: 'design-crop',
+      difference: 'difference-crop',
+      alike: false,
+    } as const
+
     const [clean] = read({
+      hints: [hint],
+      deltas: [scored],
+      pairs,
+      places: [],
+      pixels: {
+        ...LOOKED_AND_SAW_ONE,
+        differences: [],
+        pairs: LOOKED_AND_SAW_ONE.pairs.map((one) => ({...one, differing: 0})),
+      },
+    })
+    expect(
+      clean?.pixels,
+      'a departure the pass weighed pixels at and found not one differing pixel in says nothing, and never unread',
+    ).toEqual({saw: 'nothing', pictures: CROPS})
+
+    const [undistinguished] = read({
       hints: [hint],
       deltas: [scored],
       pairs,
       places: [],
       pixels: {...LOOKED_AND_SAW_ONE, differences: []},
     })
-    expect(clean?.pixels, 'a departure the pass looked at and found nothing in says nothing, and never unread').toEqual(
-      {
-        saw: 'nothing',
-        pictures: {
-          pictured: 'crops',
-          page: 'page-crop',
-          design: 'design-crop',
-          difference: 'difference-crop',
-          alike: false,
-        },
-      },
-    )
+    expect(
+      undistinguished?.pixels,
+      'a departure whose pair the pass weighed, whose pixels differ, and which no difference it reports names says so with both counts, rather than saying the pass looked and found nothing',
+    ).toEqual({
+      saw: 'undistinguished',
+      pixels: 800,
+      differing: 16,
+      reason: expect.stringContaining('neither reports a difference here nor rules one out'),
+      pictures: CROPS,
+    })
 
     const [seen] = read({hints: [hint], deltas: [scored], pairs, places: [], pixels: LOOKED_AND_SAW_ONE})
     expect(seen?.pixels.saw).toBe('differences')

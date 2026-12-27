@@ -2,7 +2,7 @@ export {define} from '@conciv/protocol/schema/rpc'
 export type {Definition, EventPayload, Failure} from '@conciv/protocol/schema/rpc'
 
 import type {RpcClient, RpcDomain, RpcHandlers} from '@conciv/backend-plugin-api/effect/rpc'
-import type * as Rpc from '@conciv/protocol/schema/rpc'
+import * as Rpc from '@conciv/protocol/schema/rpc'
 import * as Event from '@conciv/protocol/schema/event'
 import type * as Tool from '@conciv/protocol/schema/tool'
 import type {StandardSchemaV1} from '@standard-schema/spec'
@@ -12,6 +12,7 @@ import * as Bus from './bus.js'
 import {coreErrors} from '@conciv/errors'
 import * as Location from './location.js'
 import {optional, statics} from './schema.js'
+import {inputJsonSchema} from './tool/runtime.js'
 import {Log} from '@internal/log'
 
 export interface Interface {
@@ -35,9 +36,67 @@ const readDeclared = (error: unknown) =>
       )
     : Option.none()
 
+export interface BoundRoute extends Rpc.Route {
+  readonly rpcId: string
+  readonly name: string
+  readonly call: (input: unknown) => Effect.Effect<unknown, Rpc.Failure>
+}
+
+interface Registration {
+  readonly plugin: string
+  readonly definition: Rpc.Definition
+  readonly handlers: Readonly<Record<string, Function>>
+  readonly routes: readonly BoundRoute[]
+}
+
+function invalidRoute(issues: string) {
+  return coreErrors.RPC_INPUT_INVALID({issues})
+}
+
+const declaredRoutes = Effect.fn('Rpc.routes')(function* (definition: Rpc.Definition) {
+  const routes = []
+  for (const [name, method] of Object.entries(definition.methods)) {
+    if (method.route === undefined) continue
+    const parsed = Rpc.Route.safeParse(method.route)
+    const label = `${definition.id}.${name}`
+    if (!parsed.success) return yield* Effect.fail(invalidRoute(`${label}: ${parsed.error.message}`))
+    const rpcId = definition.id
+    if (!rpcId || rpcId === '.' || rpcId === '..' || !rpcId.isWellFormed())
+      return yield* Effect.fail(invalidRoute(`${label}: invalid RPC id`))
+    const {path} = parsed.data
+    const params = path.split('/').filter((part) => part.startsWith('{'))
+    if (params.length) {
+      const {properties} = yield* Effect.try({
+        try: () => inputJsonSchema(method.input),
+        catch: () => invalidRoute(`${label}: cannot read input properties for ${path}`),
+      })
+      for (const param of params) {
+        if (!properties || !Object.hasOwn(properties, param.slice(1, -1)))
+          return yield* Effect.fail(invalidRoute(`${label}: missing input property for ${param}`))
+      }
+    }
+    routes.push({method: parsed.data.method, path: Rpc.routePath(rpcId, path), rpcId, name})
+  }
+  return routes
+})
+
+function collision(routes: readonly BoundRoute[]) {
+  const seen = new Map<string, string>()
+  for (const route of routes) {
+    const address = route.path.replaceAll(/\{[^}]+\}/g, '{}')
+    const name = `${route.rpcId}.${route.name}`
+    const other = seen.get(address)
+    if (other) return invalidRoute(`Duplicate GET ${route.path}: ${other} and ${name}`)
+    seen.set(address, name)
+  }
+}
+
+export const PublishRoutes = Context.Service<(routes: readonly BoundRoute[]) => void>('@conciv/Rpc/PublishRoutes')
+
 export const layer = Layer.effect(
   Service,
   Effect.gen(function* () {
+    const publish = yield* PublishRoutes
     const bus = yield* Bus.Service
     const location = yield* Location.Service
     const ref = Location.Ref.make({directory: location.directory, workspaceId: location.workspaceId})
@@ -45,14 +104,8 @@ export const layer = Layer.effect(
     const callContext = {
       error: (type: string, message: string, data?: unknown) => makeDeclaredError(type, message, data),
     }
-    const registrations = new Map<
-      string,
-      Array<{
-        readonly plugin: string
-        readonly definition: Rpc.Definition
-        readonly handlers: Readonly<Record<string, Function>>
-      }>
-    >()
+    const registrations = new Map<string, Registration[]>()
+    const routes = () => Array.from(registrations.values()).flatMap((stack) => stack.at(-1)?.routes ?? [])
     const definitions = new WeakMap<
       Rpc.Definition,
       ReadonlyMap<string, {readonly event: Rpc.EventDefinition; readonly definition: Event.Definition}>
@@ -75,7 +128,16 @@ export const layer = Layer.effect(
         definition: D,
         handlers: RpcHandlers<NoInfer<D>>,
       ) {
-        const entry = {plugin, definition, handlers}
+        const declared = yield* declaredRoutes(definition)
+        const entry: Registration = {
+          plugin,
+          definition,
+          handlers,
+          routes: declared.map((route) => ({...route, call: (input) => invoke(entry, {name: route.name, input})})),
+        }
+        const publishRoutes = () => {
+          if (entry.routes.length) publish(routes())
+        }
         const dispose = Effect.sync(() => {
           const remaining = (registrations.get(definition.id) ?? []).filter((candidate) => candidate !== entry)
           if (remaining.length === 0) {
@@ -83,15 +145,20 @@ export const layer = Layer.effect(
             return
           }
           registrations.set(definition.id, remaining)
-        })
+        }).pipe(Effect.andThen(Effect.sync(publishRoutes)))
         yield* Effect.acquireRelease(
-          Effect.suspend(() => {
+          Effect.gen(function* () {
             const stack = registrations.get(definition.id) ?? []
             const owner = stack.at(-1)?.plugin
             if (owner !== undefined && owner !== plugin)
-              return Effect.fail(coreErrors.RPC_ALREADY_REGISTERED({id: definition.id, owner, plugin}))
+              return yield* Effect.fail(coreErrors.RPC_ALREADY_REGISTERED({id: definition.id, owner, plugin}))
+            if (entry.routes.length || stack.at(-1)?.routes.length) {
+              const error = collision([...routes(), ...entry.routes])
+              if (error) return yield* Effect.fail(error)
+              if (stack.length) return yield* Effect.fail(invalidRoute(`Duplicate routed RPC id: ${definition.id}`))
+            }
             registrations.set(definition.id, [...stack, entry])
-            return Effect.void
+            publishRoutes()
           }),
           () => dispose,
         )
@@ -116,12 +183,22 @@ export const layer = Layer.effect(
         }
       })
 
-    const call = Effect.fn('Rpc.call')(function* (rpcId: string, name: string, input: unknown) {
+    const call = (rpcId: string, name: string, input: unknown) =>
+      Effect.suspend(() => {
+        const entry = registrations.get(rpcId)?.at(-1)
+        return entry
+          ? invoke(entry, {name, input})
+          : Effect.fail(failure('rpc.unavailable', `RPC is unavailable: ${rpcId}`))
+      })
+
+    const invoke = Effect.fn('Rpc.call')(function* (
+      entry: Registration,
+      {name, input}: {name: string; input: unknown},
+    ) {
+      const rpcId = entry.definition.id
       yield* Effect.annotateCurrentSpan({'rpc.id': rpcId, 'rpc.method': name})
       if (yield* Deferred.isDone(closed))
         return yield* Effect.fail(failure('rpc.unavailable', `RPC is unavailable: ${rpcId}`))
-      const entry = registrations.get(rpcId)?.at(-1)
-      if (!entry) return yield* Effect.fail(failure('rpc.unavailable', `RPC is unavailable: ${rpcId}`))
       const method = entry.definition.methods[name]
       const handler = entry.handlers[name]
       if (!Object.hasOwn(entry.definition.methods, name) || !Object.hasOwn(entry.handlers, name) || !method || !handler)

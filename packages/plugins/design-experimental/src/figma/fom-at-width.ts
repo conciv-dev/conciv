@@ -1,7 +1,7 @@
 import {z} from 'zod'
 import type {Axis, Insets, InsetSide, Padding, Size} from '../model/geometry.js'
 import type {AutoLayout, FomGrowth, FomNode} from '../model/nodes.js'
-import type {Tree, Unread, UnreadFact} from '../model/tree.js'
+import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
 
 export const UnevaluableSchema = z.strictObject({key: z.string().min(1), reason: z.string().min(1)})
 
@@ -64,9 +64,12 @@ const translate = (node: FomNode, dx: number, dy: number): FomNode =>
         children: node.children.map((child) => translate(child, dx, dy)),
       }
 
+const A_BOX_THIS_EVALUATION_COMPUTED_CARRIES_NO_RENDER_BOX = null
+
 const keepDrawn = (node: FomNode, size: Size): FomNode => ({
   ...node,
   box: {x: NONE, y: NONE, w: size.w, h: size.h},
+  ink: A_BOX_THIS_EVALUATION_COMPUTED_CARRIES_NO_RENDER_BOX,
   children: node.children.map((child) =>
     translate(keepDrawn(child, {w: child.box.w, h: child.box.h}), child.box.x - node.box.x, child.box.y - node.box.y),
   ),
@@ -138,6 +141,23 @@ const statesNoGrowth = (node: FomNode): boolean =>
   node.sizing === null || (node.sizing.h === null && node.sizing.v === null)
 
 const GROWTH_FACT: UnreadFact = 'sizing'
+
+const INK_FACTS: readonly UnreadFact[] = ['ink']
+
+const EVALUATED_DOOR = 'the width evaluator'
+
+const EVALUATED_CALL = 'evaluateFomAtWidth'
+
+const NO_RENDER_BOX_IS_EVALUATED =
+  'this tree is a layout computed at a width, not one Figma drew, so the box every node carries here is the box the evaluation assigned it and no door states what ink a node would cover once laid out there: the extent a node of this tree would export at is unknown rather than equal to the box beside it'
+
+const evaluatedInk: Unread = {
+  facts: [...INK_FACTS],
+  how: 'uncarried',
+  door: EVALUATED_DOOR,
+  call: EVALUATED_CALL,
+  reason: NO_RENDER_BOX_IS_EVALUATED,
+}
 
 const growthUnreadBy = (tree: Tree<FomNode>): Unread | null =>
   tree.unread?.find((one) => one.facts.includes(GROWTH_FACT)) ?? null
@@ -284,7 +304,12 @@ const evaluateLaidOut = (input: {
     justify: layout.justify,
     align: layout.align,
   })
-  return {...node, box: {x: NONE, y: NONE, w: size.w, h: size.h}, children}
+  return {
+    ...node,
+    box: {x: NONE, y: NONE, w: size.w, h: size.h},
+    ink: A_BOX_THIS_EVALUATION_COMPUTED_CARRIES_NO_RENDER_BOX,
+    children,
+  }
 }
 
 const evaluate = (node: FomNode, assigned: Assigned, laidOut: boolean, found: Found): FomNode => {
@@ -320,5 +345,9 @@ export const evaluateFomAtWidth = (input: {readonly tree: Tree<FomNode>; readonl
   const byKey = Object.fromEntries(
     Object.entries(input.tree.byKey).map(([key, node]): [string, FomNode] => [key, placed.get(node.key) ?? node]),
   )
-  return {tree: {...input.tree, root, byKey}, width: input.width, unevaluable: firstReasons(found.reasons)}
+  return {
+    tree: keepUnread({...input.tree, root, byKey}, [evaluatedInk]),
+    width: input.width,
+    unevaluable: firstReasons(found.reasons),
+  }
 }

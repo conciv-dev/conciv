@@ -251,6 +251,7 @@ export function provideHarnessModels(harness: HarnessAdapter) {
 
 export type PluginRuntimeInput = {
   parent: Tracer.Span
+  updateRoutes: Context.Service.Shape<typeof Rpc.PublishRoutes>
   db: ConcivDb
   cwd: string
   home: string
@@ -336,7 +337,7 @@ function pluginHostLayer(input: PluginRuntimeInput) {
     Layer.provideMerge(Layer.mergeAll(PluginHooks.layer, ImageLayer.layer)),
     Layer.provideMerge(
       Layer.mergeAll(
-        Rpc.layer,
+        Rpc.layer.pipe(Layer.provide(Layer.succeed(Rpc.PublishRoutes, input.updateRoutes))),
         KV.layer,
         EventFeed.layer,
         FileSystem.layer.pipe(

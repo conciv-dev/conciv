@@ -481,5 +481,16 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1798140193000,
     "hash": "38067eaed01a2920bf3c1cc3e5ae994cbc0fa7a3af923438e43c4ebc163314e2",
     "name": "20261224192313_the_store_keeps_what_the_tool_concluded"
+  },
+  {
+    "sql": [
+      "CREATE TABLE `culled` (\n\t`seq` integer PRIMARY KEY AUTOINCREMENT,\n\t`target_id` integer NOT NULL,\n\t`revision` integer NOT NULL,\n\t`at` integer NOT NULL,\n\t`kind` text NOT NULL,\n\t`left_key` text NOT NULL,\n\t`candidate_key` text NOT NULL,\n\t`promise` real NOT NULL,\n\t`terms` text NOT NULL,\n\t`rank` integer NOT NULL,\n\t`cutoff` real NOT NULL,\n\t`kept` integer NOT NULL,\n\t`considered` integer NOT NULL,\n\t`dropped` integer NOT NULL,\n\tCONSTRAINT `fk_culled_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`),\n\tCONSTRAINT `fk_culled_revision_runs_run_id_fk` FOREIGN KEY (`revision`) REFERENCES `runs`(`run_id`)\n);\n",
+      "\nCREATE UNIQUE INDEX `culled_pair` ON `culled` (`target_id`,`revision`,`kind`,`left_key`,`candidate_key`);",
+      "\nCREATE INDEX `culled_revision` ON `culled` (`revision`);"
+    ],
+    "bps": true,
+    "folderMillis": 1798245274000,
+    "hash": "a18a8e7d214d25e87e471217ef9da700fe4c815e16cb469dfe53da591e385eab",
+    "name": "20261226003434_the_nearness_stage_says_what_it_dropped"
   }
 ]

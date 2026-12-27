@@ -1,24 +1,38 @@
 import {Environment, type ParseResult} from '@marcbachmann/cel-js'
 import {Context, Effect, Layer} from 'effect'
 import {designErrors, type DesignError} from '../errors/errors.js'
+import {NOTHING_UNEVALUABLE, type Unevaluable} from '../model/row.js'
 
 export type CelPart = 'where' | 'select'
 
 export type CelProgram = {readonly part: CelPart; readonly run: ParseResult}
+
+export type Evaluated = {readonly read: 'value'; readonly value: unknown} | {readonly read: 'absent'}
 
 export type Cel = {
   readonly compile: (part: CelPart, expression: string) => Effect.Effect<CelProgram, DesignError>
   readonly evaluate: (
     program: CelProgram,
     context: Readonly<Record<string, unknown>>,
-  ) => Effect.Effect<unknown, DesignError>
+  ) => Effect.Effect<Evaluated, DesignError>
 }
 
 export const Cel = Context.Service<Cel>('@conciv/plugin-design-experimental/store/Cel')
 
 const LIMITS = {maxAstNodes: 2000, maxDepth: 64, maxListElements: 500, maxMapEntries: 200, maxCallArguments: 16}
 
+const ABSENT_FROM_THE_ROW = 'unknown_variable'
+
+const ONE_ROW = 1
+
+const NO_ROWS = 0
+
 const detail = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
+
+const celCode = (cause: unknown): string | null =>
+  cause instanceof Error && 'code' in cause && typeof cause.code === 'string' ? cause.code : null
+
+const ABSENT: Evaluated = {read: 'absent'}
 
 export const celLayer = Layer.sync(Cel)(() => {
   const environment = new Environment({
@@ -35,8 +49,15 @@ export const celLayer = Layer.sync(Cel)(() => {
     evaluate: (program, context) =>
       Effect.try({
         try: (): unknown => program.run(context),
-        catch: (cause) => designErrors.CEL_EVAL({part: program.part, detail: detail(cause)}),
-      }),
+        catch: (cause: unknown) => cause,
+      }).pipe(
+        Effect.map((value): Evaluated => ({read: 'value', value})),
+        Effect.catch((cause) =>
+          celCode(cause) === ABSENT_FROM_THE_ROW
+            ? Effect.succeed(ABSENT)
+            : Effect.fail(designErrors.CEL_EVAL({part: program.part, detail: detail(cause)})),
+        ),
+      ),
   } satisfies Cel
 })
 
@@ -48,17 +69,57 @@ export const greps = (input: {
     ? true
     : JSON.stringify(input.row).toLowerCase().includes(input.text.toLowerCase())
 
-export const matchesRow = (
+type Judged =
+  | {readonly judged: 'matched'}
+  | {readonly judged: 'missed'}
+  | {readonly judged: 'unevaluable'; readonly failure: DesignError}
+
+const MATCHED: Judged = {judged: 'matched'}
+
+const MISSED: Judged = {judged: 'missed'}
+
+const judgedBy = (answer: Evaluated): Judged =>
+  answer.read === 'absent' ? MISSED : answer.value === true ? MATCHED : MISSED
+
+const judgeRow = (
   cel: Cel,
-  program: CelProgram | null,
+  program: CelProgram,
   row: Readonly<Record<string, unknown>>,
-): Effect.Effect<boolean, DesignError> =>
-  program === null
-    ? Effect.succeed(true)
-    : cel.evaluate(program, celContext(row)).pipe(
-        Effect.map((answer) => answer === true),
-        Effect.catch(() => Effect.succeed(false)),
-      )
+): Effect.Effect<Judged, never> =>
+  cel.evaluate(program, celContext(row)).pipe(
+    Effect.map(judgedBy),
+    Effect.catch((failure): Effect.Effect<Judged, never> => Effect.succeed({judged: 'unevaluable', failure})),
+  )
+
+export type Sifted<Row> = {readonly kept: readonly Row[]; readonly unevaluable: readonly Unevaluable[]}
+
+const countedByReason = (failures: readonly DesignError[]): readonly Unevaluable[] => {
+  const held = new Map<string, number>()
+  for (const failure of failures) held.set(failure.message, (held.get(failure.message) ?? NO_ROWS) + ONE_ROW)
+  return [...held].map(([reason, rows]) => ({reason, rows}))
+}
+
+export const sift = <Row extends Readonly<Record<string, unknown>>>(input: {
+  readonly cel: Cel
+  readonly program: CelProgram | null
+  readonly rows: readonly Row[]
+}): Effect.Effect<Sifted<Row>, DesignError> => {
+  const {program, rows} = input
+  if (program === null) return Effect.succeed({kept: rows, unevaluable: NOTHING_UNEVALUABLE})
+  return Effect.forEach(rows, (row) =>
+    judgeRow(input.cel, program, row).pipe(Effect.map((verdict) => ({row, verdict}))),
+  ).pipe(
+    Effect.flatMap((judged) => {
+      const failures = judged.flatMap((one) => (one.verdict.judged === 'unevaluable' ? [one.verdict.failure] : []))
+      const [first] = failures
+      if (first !== undefined && failures.length === judged.length) return Effect.fail(first)
+      return Effect.succeed({
+        kept: judged.flatMap((one) => (one.verdict.judged === 'matched' ? [one.row] : [])),
+        unevaluable: countedByReason(failures),
+      })
+    }),
+  )
+}
 
 const celValue = (value: unknown): unknown => {
   if (typeof value === 'number' && Number.isInteger(value)) return BigInt(value)
@@ -66,9 +127,9 @@ const celValue = (value: unknown): unknown => {
   return value
 }
 
+const carriedByTheRow = (value: unknown): boolean => value !== null && value !== undefined
+
 const celContext = (row: Readonly<Record<string, unknown>>): Record<string, unknown> =>
   Object.fromEntries(
-    Object.entries(row).flatMap(([key, value]) =>
-      value === null || value === undefined ? [] : [[key, celValue(value)]],
-    ),
+    Object.entries(row).flatMap(([key, value]) => (carriedByTheRow(value) ? [[key, celValue(value)]] : [])),
   )

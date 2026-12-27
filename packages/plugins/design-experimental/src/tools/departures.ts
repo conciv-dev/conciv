@@ -135,6 +135,9 @@ const UNPAIRED_IN_THE_COMPARISON =
 const sayAnotherDesignNodeWasWeighedThere = (design: readonly string[]): string =>
   `the comparison weighed the pixels this page node covers under ${design.join(', ')}, which the design pairs to the same page node, and read no pair at this design node, so the pixel channel weighed none of this node and this reading neither reports a difference here nor rules one out`
 
+const sayTheDifferenceWasNotToldFromChance = (pair: {readonly pixels: number; readonly differing: number}): string =>
+  `the comparison weighed ${String(pair.pixels)} pixels of this pair and ${String(pair.differing)} of them differ, and no difference it reports names this node: what it found here was not dense enough against the difference across the whole region it compared to be told from chance, so this reading neither reports a difference here nor rules one out`
+
 const sayNoPixelOfItWasWeighed = (excluded: number | null): string =>
   excluded === null
     ? 'the comparison read a pair at this node and weighed no pixel of it, and it could not read which pixels text covers, so it cannot say how many of them it left out: this reading neither reports a difference here nor rules one out'
@@ -165,7 +168,16 @@ const whatThePixelsSaw = (input: {
         : sayAnotherDesignNodeWasWeighedThere(weighed.map((one) => one.design.key))
     return {saw: 'unweighed', pixels: NOTHING, reason, pictures}
   }
-  if (pair.pixels > NOTHING) return {saw: 'nothing', pictures}
+  if (pair.pixels > NOTHING) {
+    if (pair.differing === NOTHING) return {saw: 'nothing', pictures}
+    return {
+      saw: 'undistinguished',
+      pixels: pair.pixels,
+      differing: pair.differing,
+      reason: sayTheDifferenceWasNotToldFromChance(pair),
+      pictures,
+    }
+  }
   const {excluded} = pair
   if (excluded === null || excluded === NOTHING)
     return {saw: 'unweighed', pixels: NOTHING, reason: sayNoPixelOfItWasWeighed(excluded), pictures}

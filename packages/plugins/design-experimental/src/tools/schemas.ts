@@ -8,13 +8,13 @@ import {PropShapeSchema} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
 import {ServedSchema, UnreachedSchema, UnreadSchema, UnservedSchema} from '../model/tree.js'
 import {WidthBandSchema, WidthRunSchema} from '../page/intervals.js'
-import {UnexpressibleSchema} from './expressible.js'
+import {UnexpressibleSchema} from './unexpressible.js'
 
 export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
 
 export type Region = z.infer<typeof RegionSchema>
 
-const VerdictSchema = z.enum(['broken', 'unsettled', 'not-yet', 'stalled', 'done'])
+const VerdictSchema = z.enum(['broken', 'unsettled', 'not-yet', 'done'])
 
 export type Verdict = z.infer<typeof VerdictSchema>
 
@@ -428,6 +428,13 @@ const PixelEvidenceSchema = z.discriminatedUnion('saw', [
     pictures: PicturedSchema,
   }),
   z.strictObject({saw: z.literal('nothing'), pictures: PicturedSchema}),
+  z.strictObject({
+    saw: z.literal('undistinguished'),
+    pixels: z.number().int().positive(),
+    differing: z.number().int().positive(),
+    reason: z.string().min(1),
+    pictures: PicturedSchema,
+  }),
   z.strictObject({
     saw: z.literal('unweighed'),
     pixels: z.literal(0),

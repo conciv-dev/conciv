@@ -13,6 +13,7 @@ const UnreadFactSchema = z.enum([
   'sizing',
   'constraints',
   'tokens',
+  'ink',
 ])
 
 export type UnreadFact = z.infer<typeof UnreadFactSchema>
@@ -85,8 +86,6 @@ export const keepUnread = <N>(tree: Tree<N>, said: readonly Unread[]): Tree<N> =
 
 export const keepUnreached = <N>(tree: Tree<N>, doors: readonly Unreached[]): Tree<N> =>
   doors.length === NO_DOORS ? tree : {...tree, unreached: [...(tree.unreached ?? []), ...doors]}
-
-export type Hashed = {readonly hash: string}
 
 declare const fingerprint: unique symbol
 

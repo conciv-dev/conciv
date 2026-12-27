@@ -1,36 +1,10 @@
 import {Context, type Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
+import type {AssetName, ImageRef} from '../model/image.js'
 import type {Revision} from '../model/mapping.js'
 import type {AssetRole} from '../model/row.js'
-import type {ImageRef} from '../store/images.js'
-import type {SweepStopped} from '../store/sweep-machine.js'
+import type {Swept} from '../model/sweep.js'
 import type {PicturesHeld} from '../tools/schemas.js'
-
-export type AssetName =
-  | {
-      readonly of: 'run'
-      readonly role: AssetRole
-      readonly run: Revision
-      readonly region: string
-      readonly picturedNode: string | null
-    }
-  | {
-      readonly of: 'export'
-      readonly role: AssetRole
-      readonly file: string
-      readonly node: string
-      readonly render: string
-      readonly scale: number
-    }
-
-export type Swept = {
-  readonly took: readonly string[]
-  readonly bytes: number
-  readonly held: number
-  readonly kept: number
-  readonly stopped: SweepStopped | 'a sweep was already running'
-  readonly plan: boolean
-}
 
 export type ImageStore = {
   readonly keep: (input: {

@@ -55,6 +55,7 @@
                 "strokes": [],
                 "strokeWeight": 1,
                 "strokeAlign": "INSIDE",
+                "cornerRadius": 8,
                 "effects": [],
                 "layoutMode": "HORIZONTAL",
                 "layoutWrap": "NO_WRAP",

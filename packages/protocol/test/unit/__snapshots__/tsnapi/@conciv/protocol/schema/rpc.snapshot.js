@@ -3,4 +3,9 @@
  */
 // #region Functions
 export function define(_) {}
+export function routePath(_, _) {}
+// #endregion
+
+// #region Variables
+export var Route /* const */
 // #endregion

@@ -4,10 +4,13 @@ import {join} from 'node:path'
 import {z} from 'zod'
 import {Effect, FileSystem} from 'effect'
 import {evlogLoggerLayer} from '@internal/log'
-import {engineErrors, causeFrom} from '@conciv/errors'
+import {engineErrors, engineRuntimeErrors, causeFrom} from '@conciv/errors'
+import {takeMigrationLock} from './migration-lock.js'
 import {ensureStateDirectory, savePrivateFile} from './state-dir.js'
 
 export const TRUSTED_BROWSERS_FILE = 'trusted-browsers.json'
+
+const TRUSTED_BROWSERS_LOCK_FILE = 'trusted-browsers.lock'
 
 const TrustedBrowserSchema = z.object({
   id: z.string().min(1),
@@ -15,6 +18,7 @@ const TrustedBrowserSchema = z.object({
   browser: z.string(),
   origin: z.string(),
   grantedAt: z.number(),
+  expiresAt: z.number().nullable().default(null),
 })
 
 const TrustFileSchema = z.object({browsers: z.array(TrustedBrowserSchema)})
@@ -23,12 +27,22 @@ export type TrustedBrowser = z.infer<typeof TrustedBrowserSchema>
 
 export type BrowserRequester = {browser: string; origin: string}
 
+export type BrowserGrant = {browser: string; origin: string; grantedAt: number; ttlMs?: number}
+
+export type GrantedBrowser = {token: string; id: string; expiresAt: number | null}
+
+type TrustChange<T> = {browsers: readonly TrustedBrowser[]; answer: T}
+
 function trustFile(stateDir: string): string {
   return join(stateDir, TRUSTED_BROWSERS_FILE)
 }
 
 export function tokenHash(token: string): string {
   return createHash('sha256').update(token).digest('hex')
+}
+
+export function browserId(token: string): string {
+  return tokenHash(token).slice(0, 8)
 }
 
 export function isMissingFile(error: unknown): boolean {
@@ -39,9 +53,21 @@ export function parseTrustedBrowsers(raw: string): TrustedBrowser[] {
   return TrustFileSchema.parse(JSON.parse(raw)).browsers
 }
 
+export function browserTrustLives(entry: TrustedBrowser, at: number): boolean {
+  return entry.expiresAt === null || at < entry.expiresAt
+}
+
+function liveBrowsers(entries: readonly TrustedBrowser[]): TrustedBrowser[] {
+  const at = Date.now()
+  return entries.filter((entry) => browserTrustLives(entry, at))
+}
+
 export function readTrustedBrowsers(stateDir: string): Promise<TrustedBrowser[]> {
   return Effect.runPromise(
-    trustedBrowserEntries(stateDir).pipe(Effect.provide([NodeFileSystem.layer, evlogLoggerLayer()])),
+    trustedBrowserEntries(stateDir).pipe(
+      Effect.map(liveBrowsers),
+      Effect.provide([NodeFileSystem.layer, evlogLoggerLayer()]),
+    ),
   )
 }
 
@@ -52,12 +78,6 @@ const persistBrowsers = Effect.fn('core.home.persistBrowsers')(function* (
   yield* ensureStateDirectory(stateDir)
   yield* savePrivateFile(trustFile(stateDir), JSON.stringify({browsers}, null, 2) + '\n')
 })
-
-export function writeTrustedBrowsers(stateDir: string, browsers: readonly TrustedBrowser[]): Promise<void> {
-  return Effect.runPromise(
-    persistBrowsers(stateDir, browsers).pipe(Effect.provide([NodeFileSystem.layer, evlogLoggerLayer()])),
-  )
-}
 
 export const trustedBrowserEntries = Effect.fn('core.home.trustedBrowserEntries')(function* (stateDir: string) {
   const fs = yield* FileSystem.FileSystem
@@ -84,19 +104,48 @@ export const trustedBrowserEntries = Effect.fn('core.home.trustedBrowserEntries'
   })
 })
 
-export const grantBrowser = Effect.fn('core.home.grantBrowser')(function* (
+const changeTrustedBrowsers = Effect.fnUntraced(function* <T>(
   stateDir: string,
-  {requester, grantedAt}: {requester: BrowserRequester; grantedAt: number},
+  change: (browsers: readonly TrustedBrowser[]) => TrustChange<T>,
 ) {
+  yield* ensureStateDirectory(stateDir)
+  const lockFile = join(stateDir, TRUSTED_BROWSERS_LOCK_FILE)
+  return yield* Effect.acquireUseRelease(
+    Effect.try({
+      try: () => takeMigrationLock(lockFile),
+      catch: (cause) => engineRuntimeErrors.MIGRATION_LOCK_HELD({lockFile, ...causeFrom(cause)}),
+    }),
+    () =>
+      Effect.gen(function* () {
+        const stored = yield* trustedBrowserEntries(stateDir)
+        const browsers = liveBrowsers(stored)
+        const changed = change(browsers)
+        if (changed.browsers !== browsers || changed.browsers.length !== stored.length)
+          yield* persistBrowsers(stateDir, changed.browsers)
+        return changed.answer
+      }),
+    (lock) => Effect.sync(() => lock.close()),
+  )
+}, Effect.withSpan('core.home.changeTrustedBrowsers'))
+
+export const grantBrowser = Effect.fn('core.home.grantBrowser')(function* (stateDir: string, grant: BrowserGrant) {
   const token = yield* Effect.try({
     try: () => randomBytes(32).toString('base64url'),
     catch: (cause) => engineErrors.BROWSER_GRANT_FAILED(causeFrom(cause)),
   })
-  const hash = tokenHash(token)
-  const browsers = yield* trustedBrowserEntries(stateDir)
-  browsers.push({id: hash.slice(0, 8), hash, browser: requester.browser, origin: requester.origin, grantedAt})
-  yield* persistBrowsers(stateDir, browsers)
-  return token
+  const expiresAt = grant.ttlMs === undefined ? null : grant.grantedAt + grant.ttlMs
+  const row = {
+    id: browserId(token),
+    hash: tokenHash(token),
+    browser: grant.browser,
+    origin: grant.origin,
+    grantedAt: grant.grantedAt,
+    expiresAt,
+  }
+  return yield* changeTrustedBrowsers(stateDir, (browsers) => ({
+    browsers: [...browsers, row],
+    answer: {token, id: row.id, expiresAt},
+  }))
 })
 
 export function isTrustedBrowser(stateDir: string, token: string): Promise<boolean> {
@@ -105,14 +154,11 @@ export function isTrustedBrowser(stateDir: string, token: string): Promise<boole
 }
 
 const revoke = Effect.fn('core.home.revokeBrowsers')(function* (stateDir: string, which: {id: string} | 'all') {
-  const browsers = yield* trustedBrowserEntries(stateDir)
-  const revoked = which === 'all' ? browsers : browsers.filter((entry) => entry.id === which.id)
-  if (revoked.length !== 0)
-    yield* persistBrowsers(
-      stateDir,
-      browsers.filter((entry) => !revoked.includes(entry)),
-    )
-  return revoked
+  return yield* changeTrustedBrowsers(stateDir, (browsers) => {
+    const revoked = which === 'all' ? [...browsers] : browsers.filter((entry) => entry.id === which.id)
+    if (revoked.length === 0) return {browsers, answer: revoked}
+    return {browsers: browsers.filter((entry) => !revoked.includes(entry)), answer: revoked}
+  })
 })
 
 export function revokeBrowsers(stateDir: string, which: {id: string} | 'all'): Promise<TrustedBrowser[]> {
