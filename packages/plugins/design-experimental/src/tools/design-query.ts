@@ -29,7 +29,7 @@ import type {Swept} from '../model/sweep.js'
 import {ImageStore} from '../services/images.js'
 import {MappingStore} from '../services/mapping-store.js'
 import type {SettleServices} from '../pairing/settle.js'
-import {toolFailure} from './tool-error.js'
+import {parsedAnswer, toolFailure} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import {AssetOpensSchema, type AssetOpens, type DesignRef, type PicturesHeld} from './schemas.js'
 import {Measurer} from '../services/measurer.js'
@@ -143,6 +143,11 @@ const sourced = (store: MappingStore, from: QueryInput['from'], target: MappingT
   return from === 'unexplained' ? store.unexplainedWhere(target) : store.observationsWhere(target)
 }
 
+const SWEPT_NO_REVISION =
+  'this call ran the asset sweep, which deletes bytes across every revision rather than writing one, so it names no revision'
+
+const sweptRevision = (sweep: QueryInput['sweep']): string | null => (sweep === null ? null : SWEPT_NO_REVISION)
+
 const designAsked = (input: {
   readonly store: MappingStore
   readonly route: string
@@ -227,12 +232,17 @@ export const designQueryTool = (input: {
         const read: ReadTokens = readTokensOfReading({measured: reading.value, unserved: reading.unserved})
         const rows = yield* selectedTokens({cel: yield* Cel, read, query: asQuery(args)})
         return {
-          output: QueryOutputSchema.parse({
-            results: rows.results,
-            total: rows.total,
-            next: rows.next,
-            unevaluable: rows.unevaluable,
-            unread: read.unread,
+          output: yield* parsedAnswer({
+            schema: QueryOutputSchema,
+            answer: {
+              results: rows.results,
+              total: rows.total,
+              next: rows.next,
+              unevaluable: rows.unevaluable,
+              unread: read.unread,
+            },
+            tool: 'design_query',
+            wrote: null,
           }),
         }
       }
@@ -247,13 +257,18 @@ export const designQueryTool = (input: {
       const page = yield* sourced(store, args.from, target)
       const held = yield* pictures.where
       return {
-        output: QueryOutputSchema.parse({
-          results: opensItsBytes({from: args.from, held, rows: page.results}),
-          total: page.total,
-          next: page.next,
-          unevaluable: page.unevaluable,
-          swept: taken,
-          reclaimed,
+        output: yield* parsedAnswer({
+          schema: QueryOutputSchema,
+          answer: {
+            results: opensItsBytes({from: args.from, held, rows: page.results}),
+            total: page.total,
+            next: page.next,
+            unevaluable: page.unevaluable,
+            swept: taken,
+            reclaimed,
+          },
+          tool: 'design_query',
+          wrote: sweptRevision(args.sweep),
         }),
       }
     }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure), Effect.withSpan('design.query')),

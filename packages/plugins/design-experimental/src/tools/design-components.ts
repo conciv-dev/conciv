@@ -3,7 +3,7 @@ import {Context, Effect} from 'effect'
 import {z} from 'zod'
 import {ProjectComponents} from '../services/components.js'
 import {ComponentCatalogSchema} from '../model/component.js'
-import {toolFailure} from './tool-error.js'
+import {parsedAnswer, toolFailure} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 
 const MAX_COMPONENTS = 200
@@ -47,6 +47,13 @@ export const designComponentsTool = (input: {
         show === null
           ? yield* components.listed({limit: args.limit ?? LISTED_BY_DEFAULT})
           : yield* components.shown(show)
-      return {output: ComponentsOutputSchema.parse(catalog)}
+      return {
+        output: yield* parsedAnswer({
+          schema: ComponentsOutputSchema,
+          answer: catalog,
+          tool: 'design_components',
+          wrote: null,
+        }),
+      }
     }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure), Effect.withSpan('design.components')),
 })
