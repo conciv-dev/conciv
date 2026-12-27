@@ -91,11 +91,13 @@ describe('the page plugin captures the page', () => {
       onTestFinished(() => floating.remove())
       const floatingRoot = floating.attachShadow({mode: 'open'})
       const entryStyle = new CSSStyleSheet()
-      const spot = 'position:fixed;inset-block:40px;width:160px'
+      const spot = 'position:fixed;inset-inline-start:0;width:160px;height:80px'
+      const middleOfThePanel = {x: 80, y: 80}
+      const middleOfTheEffect = {x: 80, y: 200}
       entryStyle.replaceSync(`
-        .panel { ${spot};inset-inline-end:0;background:rgb(0,120,220);opacity:1;transition:opacity 200ms linear }
+        .panel { ${spot};inset-block-start:40px;background:rgb(0,120,220);opacity:1;transition:opacity 200ms linear }
         @starting-style { .panel { opacity: 0 } }
-        .effect { ${spot};inset-inline-start:0;background:rgb(240,0,0) }
+        .effect { ${spot};inset-block-start:160px;background:rgb(240,0,0) }
       `)
       floatingRoot.adoptedStyleSheets = [entryStyle]
       const panel = document.createElement('div')
@@ -144,14 +146,9 @@ describe('the page plugin captures the page', () => {
       if (!paint) throw new Error('the test needs a 2d canvas')
       paint.drawImage(seen, 0, 0)
       const colour = (channels: readonly number[]) => channels.slice(0, 3).map((channel) => Math.round(channel / 8))
-      const drawnAt = (element: Element) => {
-        // oxlint-disable-next-line conciv/no-geometry-in-tests -- the screenshot tool is handed the region it must capture, so the region is the subject rather than a detail
-        const box = element.getBoundingClientRect()
-        const read = paint.getImageData(Math.round(box.x + box.width / 2), Math.round(box.y + box.height / 2), 1, 1)
-        return colour([...read.data])
-      }
-      expect(drawnAt(panel)).toEqual(colour([0, 120, 220]))
-      expect(drawnAt(effect)).not.toEqual(colour([240, 0, 0]))
+      const drawnAt = (at: {x: number; y: number}) => colour([...paint.getImageData(at.x, at.y, 1, 1).data])
+      expect(drawnAt(middleOfThePanel)).toEqual(colour([0, 120, 220]))
+      expect(drawnAt(middleOfTheEffect)).not.toEqual(colour([240, 0, 0]))
       const sharp = Screenshot.parse(JSON.parse(String((await toolAnswer(engine, 'c11'))?.content))).result
       expect([sharp.width, sharp.height, sharp.warnings]).toEqual([plain.width * 2, plain.height * 2, undefined])
       await page.viewport(375, 800)

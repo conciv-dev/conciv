@@ -5,6 +5,8 @@ const CLASS = 'conciv-vp'
 
 const LOCK = 'conciv-vp-lock'
 
+const SHOWN = 'data-conciv-viewport'
+
 export const WIDGET = '[data-conciv-root]'
 
 const TOP_LAYER = [
@@ -96,6 +98,7 @@ export function openFrame(size: Size, ledger: Ledger): FrameHandle {
   ledger.apply({kind: 'style', target: root, name: '--conciv-lift', next: `${flow.lift}px`})
   ledger.apply({kind: 'style', target: root, name: '--conciv-band', next: '0px'})
   ledger.apply({kind: 'class', target: root, name: CLASS, next: true})
+  ledger.apply({kind: 'attribute', target: root, name: SHOWN, next: shown(size)})
   const probe = probeFrame(size)
   ledger.apply({kind: 'node', parent: root, node: probe})
   const reserve = () => {
@@ -136,6 +139,7 @@ export function openFrame(size: Size, ledger: Ledger): FrameHandle {
       state.size = next
       for (const [name, value] of properties(next, canvasBackground()))
         ledger.apply({kind: 'style', target: root, name: name ?? '', next: value ?? ''})
+      ledger.apply({kind: 'attribute', target: root, name: SHOWN, next: shown(next)})
       probe.style.width = `${next.width}px`
       probe.style.height = `${next.height}px`
       void probe.offsetWidth
@@ -143,6 +147,10 @@ export function openFrame(size: Size, ledger: Ledger): FrameHandle {
     },
     scroller,
   }
+}
+
+function shown(size: Size): string {
+  return `${size.width}x${size.height}`
 }
 
 function hoistWidgets(hoisted: Set<HTMLElement>, ledger: Ledger): void {
