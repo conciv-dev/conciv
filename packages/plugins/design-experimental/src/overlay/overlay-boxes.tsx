@@ -80,22 +80,39 @@ const boxStyle = (box: Box) => ({
   height: `${String(Math.round(box.h))}px`,
 })
 
+const sameOrder = (one: readonly string[], other: readonly string[]): boolean =>
+  one.length === other.length && one.every((id, at) => id === other[at])
+
+function DesignBox(props: {
+  readonly drawn: () => DrawnBox | undefined
+  readonly named: (key: string) => string | null
+  readonly picked: (drawn: DrawnBox, at: HTMLElement) => void
+}): JSX.Element {
+  return (
+    <Show when={props.drawn()}>
+      {(drawn) => (
+        <button
+          type="button"
+          class={BOX_STYLE}
+          style={boxStyle(drawn().box)}
+          aria-label={sayBox({name: props.named(drawn().key), key: drawn().key})}
+          onClick={(event) => props.picked(drawn(), event.currentTarget)}
+        />
+      )}
+    </Show>
+  )
+}
+
 function DesignBoxes(props: {
   readonly boxes: () => readonly DrawnBox[]
   readonly named: (key: string) => string | null
   readonly picked: (drawn: DrawnBox, at: HTMLElement) => void
 }): JSX.Element {
+  const byId = createMemo(() => new Map(props.boxes().map((drawn) => [drawn.id, drawn])))
+  const ids = createMemo(() => props.boxes().map((drawn) => drawn.id), undefined, {equals: sameOrder})
   return (
-    <For each={props.boxes()}>
-      {(drawn) => (
-        <button
-          type="button"
-          class={BOX_STYLE}
-          style={boxStyle(drawn.box)}
-          aria-label={sayBox({name: props.named(drawn.key), key: drawn.key})}
-          onClick={(event) => props.picked(drawn, event.currentTarget)}
-        />
-      )}
+    <For each={ids()}>
+      {(id) => <DesignBox drawn={() => byId().get(id)} named={props.named} picked={props.picked} />}
     </For>
   )
 }
@@ -185,6 +202,11 @@ export const installDesignBoxes = (ctx: Context): void => {
 
   const named = (key: string): string | null => design().get(key)?.name ?? null
 
+  const stillDrawn = (): boolean => {
+    const node = held.picture.node
+    return node !== null && drawn().boxes.some((box) => box.key === node)
+  }
+
   const closed = (): void => {
     releasePicture(held.picture)
     write({picture: {status: 'idle', node: null}, at: null})
@@ -269,7 +291,7 @@ export const installDesignBoxes = (ctx: Context): void => {
     at: 'page.overlay',
     hides: false,
     render: () => (
-      <Show when={held.at !== null && held.picture.status !== 'idle'}>
+      <Show when={held.at !== null && held.picture.status !== 'idle' && stillDrawn()}>
         <ctx.ui.Popover
           anchor={() => held.at ?? undefined}
           open={held.picture.status !== 'idle'}
