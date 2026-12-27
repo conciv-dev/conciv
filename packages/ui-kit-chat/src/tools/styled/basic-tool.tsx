@@ -59,7 +59,8 @@ const ROW = `${TRACE_LINE} ${TRACE_HOVER_INDENT} ${FOLD_ROW}`
 const TITLE = 'text-cap-box flex-initial min-w-0 max-w-full truncate text-sm leading-none font-mono'
 const TITLE_TONE = 'color-base'
 const SUBTITLE = 'text-cap-box flex-initial min-w-0 truncate text-sm leading-none font-mono color-muted'
-const ARG = 'text-cap-box flex-initial min-w-0 truncate text-xs leading-none font-mono color-faint'
+const ARG = 'text-cap-box flex-initial min-w-0 truncate text-sm leading-none font-mono color-faint'
+const ARG_TEXT = 'text-xs'
 const ROOM_LEFT = 'flex items-center gap-2 min-w-0 basis-0 grow'
 const ARG_TRAIN = 'flex items-center gap-2 min-w-0 ms-auto'
 const DURATION = 'text-cap-box min-w-0 truncate text-xs leading-none font-mono color-faint'
@@ -76,7 +77,7 @@ function ArgumentBoxes(props: {args: string[]; class: string}): JSX.Element {
       <span class={ROOM_LEFT}>
         <span class={ARG_TRAIN}>
           <span class={`${ARG}  ${props.class}`} data-agent-hidden="">
-            {props.args[0]}
+            <span class={ARG_TEXT}>{props.args[0]}</span>
           </span>
           <ArgumentBoxes args={props.args.slice(1)} class={props.class} />
         </span>
