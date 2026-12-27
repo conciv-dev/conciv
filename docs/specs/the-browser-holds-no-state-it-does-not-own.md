@@ -61,11 +61,11 @@ awaited `feed.opened` inside it, so every incoming change queued behind a promis
 
 **The browser holds no state it does not own.** Three owners, and every piece of state belongs to exactly one:
 
-| owner | holds | reached by |
-| --- | --- | --- |
-| the engine | anything durable, and any number it can compute | an rpc that answers that question |
-| the machine | every fact a decision depends on | its state, through the driver's accessor |
-| the driver | handles to resources that must be released | a `let`, and nothing else |
+| owner       | holds                                           | reached by                               |
+| ----------- | ----------------------------------------------- | ---------------------------------------- |
+| the engine  | anything durable, and any number it can compute | an rpc that answers that question        |
+| the machine | every fact a decision depends on                | its state, through the driver's accessor |
+| the driver  | handles to resources that must be released      | a `let`, and nothing else                |
 
 A driver's `let` may hold only: a timer id or its clear function; an `AbortController` **passed to real async
 work**; an unsubscribe function returned by something outside our control; an instance of a third-party object
