@@ -101,17 +101,12 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
       }),
       (entry) => Effect.sync(entry.release),
     )
-    let response: Promise<string> | undefined
-    const drain = Effect.tryPromise({
-      try: () =>
-        (response ??= inUnit(logger, () =>
-          toServerSentEventsResponse(active.events, {
-            durability: {adapter: active.durability, batch: LIVE_BATCH},
-            debug,
-          }).text(),
-        )),
+    const options = {durability: {adapter: active.durability, batch: LIVE_BATCH}, debug}
+    const response = yield* Effect.try({
+      try: () => inUnit(logger, () => toServerSentEventsResponse(active.events, options).text()),
       catch: failed,
-    })
+    }).pipe(Effect.cached)
+    const drain = Effect.flatMap(response, (body) => Effect.tryPromise({try: () => body, catch: failed}))
     yield* Effect.addFinalizer((exit) => {
       if (Exit.isSuccess(exit)) return Effect.void
       controller.abort()

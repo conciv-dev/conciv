@@ -24,7 +24,7 @@ import {
   type ToolCall,
   type ToolResultOutcome,
 } from '@tanstack/ai'
-import {chat} from '@tanstack/ai-effect'
+import {AIError, chat} from '@tanstack/ai-effect'
 import {aborted} from '../engine/lib/aborted.js'
 import {defineLock, InMemoryLockStore, withLocks} from '@tanstack/ai/locks'
 import {otelMiddleware, type OtelSpanInfo} from '@tanstack/ai/middlewares/otel'
@@ -66,7 +66,7 @@ import {createDelivery, endsTheRun, type ChatDelivery, type Turn} from './delive
 import {guardedAdapter} from './run-guard.js'
 import {GROUP_EXIT_TIMEOUT_MS, localSandbox} from '@conciv/harness/local-sandbox'
 import {answeredAdapter, answeredMetadata, hookedRequest, type RequestHook} from './model-request.js'
-import {Deferred, Effect, Exit, Result, Scope, RcMap, Semaphore, Stream} from 'effect'
+import {Cause, Deferred, Effect, Exit, Ref, Result, Scope, RcMap, Semaphore, Stream} from 'effect'
 import type {EngineRuntime} from '../engine/lib/logging.js'
 import {cloneDeepWith, isPlainObject, keyBy, takeWhile} from 'es-toolkit'
 import {inSpan, streamInSpan, type SpanAttributes, type Tracer} from './spans.js'
@@ -363,6 +363,10 @@ function buildLifecycle(record: RunRecord): RunLifecycle {
     serverNow: Date.now(),
     error: record.error?.message ?? null,
   }
+}
+
+function originalFailure(error: Error) {
+  return error instanceof AIError ? error.cause : error
 }
 
 function failedPlan(error: unknown): TurnPlan {
@@ -901,6 +905,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     }
     const result = Deferred.makeUnsafe<void, unknown>()
     const events = admitted(turn, {messages, entry}).pipe(
+      Stream.mapError(originalFailure),
       Stream.onExit((exit) => Deferred.done(result, Exit.asVoid(exit))),
     )
     const stream = streamInSpan(
@@ -971,7 +976,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
     const seconds = (ms: number) => Math.round(ms / 1000)
     const failed = (message: string) => entry.ending.abort({type: EventType.RUN_ERROR, message, timestamp: Date.now()})
     const view: RunMessages = {full: []}
-    let recorded: RunRecord | undefined
+    const recorded = Ref.makeUnsafe<RunRecord | undefined>(undefined)
     const tracing: ChatMiddleware[] =
       tracer === undefined ? [] : [otelMiddleware({tracer, attributeEnricher: chatAttributes})]
     const stream = chat({
@@ -1030,14 +1035,13 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
           name: 'conciv-run-record',
           setup: (ctx) =>
             inSpan(tracer, 'ChatServer.recordRun', turnAttributes(turn), async () => {
-              recorded = await config.runtime.runInCurrentUnit(
-                stores.runs.beginRun({
-                  runId: turn.runId,
-                  threadId: turn.threadId,
-                  startedAt: Date.now(),
-                  ...(plan.launchFailed ? {} : {model: plan.adapter.model}),
-                }),
-              )
+              const begin = stores.runs.beginRun({
+                runId: turn.runId,
+                threadId: turn.threadId,
+                startedAt: Date.now(),
+                ...(plan.launchFailed ? {} : {model: plan.adapter.model}),
+              })
+              await config.runtime.runInCurrentUnit(Effect.flatMap(begin, (row) => Ref.set(recorded, row)))
               await getPendingTurn(ctx, {optional: true})?.snapshot()
             }),
         }),
@@ -1048,13 +1052,16 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       ],
     })
     const {runId, threadId} = turn
-    const startedAt = Date.now()
-    let terminal: ChatEvent | undefined
-    let outcome: RunLifecycle | undefined
-    const recover = Effect.fnUntraced(function* (streamCause: unknown) {
+    const preparedAt = Date.now()
+    const terminalChunk = Ref.makeUnsafe<ChatEvent | undefined>(undefined)
+    const outcome = Deferred.makeUnsafe<RunLifecycle>()
+    const recover = Effect.fn('ChatServer.recover')(function* (exit: Exit.Exit<unknown, Error>) {
+      yield* Effect.annotateCurrentSpan(turnAttributes(turn))
+      const streamCause = Exit.isFailure(exit) ? Cause.map(exit.cause, originalFailure) : new Error('Stream closed')
       yield* Log.error('[ai] the chat stream failed before settlement', {runId, cause: streamCause})
       const stored = yield* Effect.exit(recordLifecycle(runId))
       const finishedAt = Date.now()
+      const terminal = yield* Ref.get(terminalChunk)
       const error = {
         message: terminal?.type === EventType.RUN_ERROR ? terminal.message : 'The chat run could not finish',
       }
@@ -1068,18 +1075,18 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
           .updateRun(runId, {status: 'failed', finishedAt, error})
           .pipe(Effect.catchCause((cause) => Log.error('[ai] could not mark the run as failed', {runId, cause})))
       }
-      return buildLifecycle({
-        runId,
-        threadId,
-        startedAt: recorded?.startedAt ?? startedAt,
-        finishedAt,
-        status: 'failed',
-        error,
-      })
+      const startedAt = (yield* Ref.get(recorded))?.startedAt ?? preparedAt
+      return buildLifecycle({runId, threadId, startedAt, finishedAt, status: 'failed', error})
     })
-    function recordedEnding(lifecycle: RunLifecycle): ChatEvent[] {
+    const failedEnding = Effect.gen(function* () {
+      const lifecycle = yield* Deferred.await(outcome)
+      return lifecycle.phase === 'failed' && (yield* Ref.get(recorded)) ? [runLifecycleEvent.create(lifecycle)] : []
+    })
+    const recordedEnding = Effect.gen(function* (): Effect.fn.Return<ChatEvent[]> {
+      const lifecycle = yield* Deferred.await(outcome)
       const status = runLifecycleEvent.create(lifecycle)
       if (lifecycle.phase === 'aborted') return [status]
+      const terminal = yield* Ref.get(terminalChunk)
       if (terminal?.type === EventType.RUN_ERROR) return [status, terminal]
       if (lifecycle.phase === 'failed')
         return [status, {type: EventType.RUN_ERROR, message: lifecycle.error ?? 'The chat run failed'}]
@@ -1091,8 +1098,9 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         timestamp: Date.now(),
       }
       return [status, terminal ?? finish]
-    }
+    })
     const ending = Effect.gen(function* () {
+      const terminal = yield* Ref.get(terminalChunk)
       if (terminal?.type === EventType.RUN_ERROR && controller.signal.aborted) {
         yield* stores.runs.updateRun(runId, {
           status: 'failed',
@@ -1101,7 +1109,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         })
       }
       const lifecycle = yield* terminalLifecycle(runId)
-      outcome = lifecycle
+      yield* Deferred.succeed(outcome, lifecycle)
       if (lifecycle.phase !== 'aborted' && !controller.signal.aborted) return Stream.empty
       const results = interruptedChunks(entry.shown, {cancelled: lifecycle.phase === 'aborted', ids: config.ids})
       for (const result of results) followRun(entry.shown, result)
@@ -1117,25 +1125,22 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       return Stream.concat(Stream.fromIterable(results), Stream.fromEffectDrain(save))
     })
     return stream.pipe(
-      Stream.mapError(({cause}) => cause),
-      Stream.filter((chunk) => {
-        if (!endsTheRun(chunk)) return true
-        if (chunk.type === EventType.RUN_ERROR || (chunk.type === EventType.RUN_FINISHED && !terminal)) terminal = chunk
-        return false
+      Stream.mapError((error) => catalogError(error.cause) ?? error),
+      Stream.filterEffect((chunk) => {
+        if (!endsTheRun(chunk)) return Effect.succeed(true)
+        if (chunk.type === EventType.RUN_ERROR) return Effect.as(Ref.set(terminalChunk, chunk), false)
+        if (chunk.type !== EventType.RUN_FINISHED) return Effect.succeed(false)
+        return Effect.as(Ref.update(terminalChunk, (first) => first ?? chunk), false)
       }),
       Stream.concat(Stream.unwrap(ending)),
       Stream.onExit((exit) =>
         Effect.gen(function* () {
-          outcome ??= yield* recover(Exit.isFailure(exit) ? exit.cause : new Error('Stream closed'))
-          yield* settle(turn, {lifecycle: outcome})
+          yield* Deferred.complete(outcome, recover(exit))
+          yield* settle(turn, {lifecycle: yield* Deferred.await(outcome)})
         }),
       ),
-      Stream.catchCause((cause) =>
-        recorded && outcome?.phase === 'failed'
-          ? Stream.concat(Stream.make(runLifecycleEvent.create(outcome)), Stream.failCause(cause))
-          : Stream.failCause(cause),
-      ),
-      Stream.concat(Stream.suspend(() => Stream.fromIterable(outcome ? recordedEnding(outcome) : []))),
+      Stream.catchCause((cause) => Stream.concat(Stream.fromIterableEffect(failedEnding), Stream.failCause(cause))),
+      Stream.concat(Stream.fromIterableEffect(recordedEnding)),
     )
   }
 
