@@ -1,6 +1,6 @@
 import {createCollection, useLiveQuery, type Collection} from '@tanstack/solid-db'
 import type {Context} from '@conciv/frontend-plugin-api'
-import {DesignOverlay, type Revised} from './overlay-rpc.js'
+import {DesignOverlay, type Revised} from '../overlay-rpc.js'
 
 export type RevisedCollection = Collection<Revised, string>
 

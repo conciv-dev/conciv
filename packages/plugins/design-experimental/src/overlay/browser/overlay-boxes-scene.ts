@@ -1,6 +1,6 @@
 import type {Context} from '@conciv/frontend-plugin-api'
 import {readLiveRects, type LiveRects} from './live-page.js'
-import {DesignOverlay, type Scene} from './overlay-rpc.js'
+import {DesignOverlay, type Scene} from '../overlay-rpc.js'
 
 export type SceneHeld =
   | {readonly status: 'idle'}

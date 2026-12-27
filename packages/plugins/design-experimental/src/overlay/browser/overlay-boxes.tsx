@@ -3,7 +3,7 @@ import {createStore} from 'solid-js/store'
 import {render} from 'solid-js/web'
 import {createKeyed, Panel, Slot, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
 import {followLivePage, type LiveRects} from './live-page.js'
-import {overlayBoxes, saidAbout, type DrawnBox} from './overlay-boxes-machine.js'
+import {overlayBoxes, saidAbout, type DrawnBox} from '../overlay-boxes-machine.js'
 import {readBoxesScene, type SceneHeld} from './overlay-boxes-scene.js'
 import {
   pictureHeld,
@@ -13,7 +13,7 @@ import {
   type PictureTaken,
 } from './overlay-picture-held.js'
 import {revisedByRoute, revisionOnThisRoute} from './overlay-revised.js'
-import {type Box, type FomNodeView, type Scene} from './overlay-rpc.js'
+import {type Box, type FomNodeView, type Scene} from '../overlay-rpc.js'
 
 const BOXES_PANEL = 'design-boxes'
 

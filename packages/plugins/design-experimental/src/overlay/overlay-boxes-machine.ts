@@ -1,7 +1,7 @@
 import {COVER_ANCHOR} from '../model/edge.js'
 import {INSET_SIDES, type Padding} from '../model/geometry.js'
 import type {Machine} from '../model/machine.js'
-import type {LiveRects} from './live-page.js'
+import type {LiveRects} from './browser/live-page.js'
 import {readDesignNode, type Box, type FomNodeView, type OverlayNode, type Stated} from './overlay-rpc.js'
 
 export type BoxesInput = {

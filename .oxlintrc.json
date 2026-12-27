@@ -597,6 +597,28 @@
       }
     },
     {
+      "files": ["packages/plugins/design-experimental/src/overlay/browser/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "effect",
+                "message": "The browser half of the design overlay runs in the page: no effect here. Effect belongs to its engine half in src/overlay/ (overlay-register.ts, overlay-store.ts, overlay-picture.ts and the like); the browser half holds state in Solid, awaits a promise, and puts async work in createKeyed or useQuery from @conciv/client with ctx.signal. One import of effect here ships the whole runtime into the widget bundle."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["effect/**"],
+                "message": "The browser half of the design overlay runs in the page: no effect here. Effect belongs to its engine half in src/overlay/ (overlay-register.ts, overlay-store.ts, overlay-picture.ts and the like); the browser half holds state in Solid, awaits a promise, and puts async work in createKeyed or useQuery from @conciv/client with ctx.signal. One import of effect here ships the whole runtime into the widget bundle."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["packages/plugins/*/src/**/*.tsx"],
       "rules": {
         "conciv/plugin-view-reads-through-query": "error"
