@@ -355,9 +355,8 @@ function seededPair(turn: number): ChatMessage[] {
 const SEEDED = Array.from({length: SEEDED_PAIRS}, (_, index) => seededPair(index + 1)).flat()
 
 function FoldingThread(): JSX.Element {
-  const chat = createChat({threadId: 'title-bar-fold', connection: storyConnection()})
+  const chat = createChat({threadId: 'title-bar-fold', connection: storyConnection(), initialMessages: SEEDED})
   const slot = createChatScrollSlot()
-  onMount(() => chat.setMessages(SEEDED))
   const ShowThread = (): JSX.Element => {
     const viewport = useThreadViewport()
     onMount(() => slot.showChatScroll(threadScroll(viewport)))

@@ -1,7 +1,7 @@
 import {COVER_ANCHOR} from '../model/edge.js'
 import {INSET_SIDES, type Padding} from '../model/geometry.js'
 import type {Machine} from '../model/machine.js'
-import type {LiveRects} from './live-page.js'
+import type {LiveRects} from './browser/live-page.js'
 import {readDesignNode, type Box, type FomNodeView, type OverlayNode, type Stated} from './overlay-rpc.js'
 
 export type BoxesInput = {
@@ -11,6 +11,7 @@ export type BoxesInput = {
 
 export type DrawnBox = {
   readonly id: string
+  readonly key: string
   readonly box: Box
   readonly padding: Padding | null
 }
@@ -111,14 +112,21 @@ const handedDownTo = (input: {
 
 const coveredBy = (node: FomNodeView): string => (node.coverId === null ? `node:${node.key}` : `cover:${node.coverId}`)
 
+const spans = (box: Box): number => box.w * box.h
+
+const innermostLast = (one: DrawnBox, other: DrawnBox): number => spans(other.box) - spans(one.box)
+
 const anchorsItsCover = (node: FomNodeView): boolean => (node.coverLevel ?? COVER_ANCHOR) === COVER_ANCHOR
 
 const saysSomething = (node: FomNodeView): boolean => node.states !== STATES_NOTHING
 
-const carriedBy = (input: {readonly cover: readonly FomNodeView[]; readonly rects: LiveRects}): Box | null => {
+const carriedBy = (input: {
+  readonly cover: readonly FomNodeView[]
+  readonly rects: LiveRects
+}): {readonly box: Box; readonly stands: FomNodeView} | null => {
   for (const node of [...input.cover.filter(anchorsItsCover), ...input.cover]) {
     const box = node.drawnAt === null ? undefined : input.rects.get(node.drawnAt)
-    if (box !== undefined) return box
+    if (box !== undefined) return {box, stands: node}
   }
   return null
 }
@@ -152,11 +160,11 @@ export const overlayBoxes: Machine<BoxesInput, BoxesOutput> = (input) => {
   for (const [at, cover] of covers) {
     const padding = cover.map((node) => carries.get(node.key) ?? null).find((held) => held !== null) ?? null
     if (!cover.some(saysSomething) && padding === null) continue
-    const box = carriedBy({cover, rects: input.rects})
-    if (box === null) unpartnered += cover.length
-    else boxes.push({id: at, box, padding})
+    const carried = carriedBy({cover, rects: input.rects})
+    if (carried === null) unpartnered += cover.length
+    else boxes.push({id: at, key: carried.stands.key, box: carried.box, padding})
   }
-  return {boxes, unpartnered, handedDown}
+  return {boxes: boxes.toSorted(innermostLast), unpartnered, handedDown}
 }
 
 const counted = (input: {readonly many: number; readonly one: string; readonly more: string}): string =>

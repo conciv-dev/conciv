@@ -25,7 +25,7 @@ import {
 } from './schemas.js'
 import {readPlaces} from './source-place.js'
 import {readScored, readPins, readUnpaired} from './standings.js'
-import {toolFailure} from './tool-error.js'
+import {parsedAnswer, toolFailure} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import type {Targets} from './targets.js'
 
@@ -128,6 +128,13 @@ export const designGetTool = (input: {
         unread: [...(settled.design?.unread ?? NOTHING_UNREAD)],
         served: settled.design?.served ?? null,
       }
-      return {output: GetOutputSchema.parse(output)}
+      return {
+        output: yield* parsedAnswer({
+          schema: GetOutputSchema,
+          answer: output,
+          tool: 'design_get',
+          wrote: settled.value.revision,
+        }),
+      }
     }).pipe(Effect.provideContext(input.services), Effect.catch(toolFailure), Effect.withSpan('design.get')),
 })

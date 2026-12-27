@@ -1,4 +1,4 @@
-import {createMemo, ErrorBoundary, onCleanup, onMount, Show, type Accessor, type JSX} from 'solid-js'
+import {createMemo, createSignal, ErrorBoundary, onCleanup, onMount, Show, type Accessor, type JSX} from 'solid-js'
 import {Effect, Queue, Stream, SubscriptionRef} from 'effect'
 import {z} from 'zod'
 import DatabaseIcon from 'lucide-solid/icons/database'
@@ -180,14 +180,11 @@ function addDevtoolsPanel(ctx: Context, targets: FlightTargets, spec: DevtoolsSp
 }
 
 function watchFiber<T>(tree: Accessor<ReactTree | null>, match: (fiber: ReactFiber) => T | null): Accessor<T | null> {
-  const found = Effect.runSync(SubscriptionRef.make<T | null>(null))
-  createKeyed(
-    tree,
-    (current) =>
-      runInOwnerScope(current.watch(match).pipe(Stream.runForEach((value) => SubscriptionRef.set(found, value)))),
-    {otherwise: () => Effect.runSync(SubscriptionRef.set(found, null))},
-  )
-  return follow(found)
+  const [found, setFound] = createSignal<T | null>(null)
+  createKeyed(tree, (current) => onCleanup(current.watch(match, (value) => setFound(() => value))), {
+    otherwise: () => setFound(() => null),
+  })
+  return found
 }
 
 export function addDevtoolsPanels(

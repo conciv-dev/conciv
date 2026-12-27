@@ -37,6 +37,7 @@ describe('the tool schemas', () => {
         unattributed: [],
         pairs: [],
         sides: [],
+        unweighed: [],
         unread: [{level: 'shot', at: null, reason: 'the page was never measured'}],
       },
     }
@@ -246,6 +247,7 @@ describe('what an answer that finished the work it set out to do does and does n
       unattributed: [],
       pairs: [],
       sides: [],
+      unweighed: [],
       unread: [{level: 'shot', at: null, reason: 'the page was never measured'}],
     },
   }

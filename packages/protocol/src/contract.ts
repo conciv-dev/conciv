@@ -22,7 +22,7 @@ import {
 import {UiAnswerValueSchema} from '@conciv/types/ui-types'
 import {TtyServerControlSchema} from '@conciv/types/terminal-types'
 import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
-import {engineContractErrors, errorStatuses} from './errors.js'
+import {declareErrors, engineContractErrors, errorStatuses} from './errors.js'
 import {DraftRowSchema, MarkerRowSchema, SessionHitSchema, SessionMetaSchema} from './rows.js'
 import {
   BrowserTab,
@@ -48,7 +48,7 @@ import {
   LogsWriteInput,
 } from './schema/logs.js'
 import {RunsListInput, RunsListOutput} from './schema/runs.js'
-import {engineErrorEntries} from '@conciv/errors'
+import {clientErrors, engineErrorEntries} from '@conciv/errors'
 
 export {
   EventLevel,
@@ -183,6 +183,7 @@ const Ok = z.object({ok: z.literal(true)})
 export const ENGINE_ERROR_STATUS: Readonly<Record<string, number>> = {
   ...COMMON_ERROR_STATUS_MAP,
   ...errorStatuses(engineErrorEntries),
+  MESSAGE_WITHDRAWN: clientErrors.MESSAGE_WITHDRAWN.status,
 }
 
 const HubHarnessInput = z.object({harness: z.enum(INIT_HARNESS_IDS)})
@@ -480,6 +481,7 @@ export const contract = {
   chat: {
     events: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(ChatEventStreamSchema),
     send: oc
+      .errors(declareErrors({MESSAGE_WITHDRAWN: clientErrors.MESSAGE_WITHDRAWN}))
       .errors(
         engineContractErrors('APPROVAL_DENIED', 'DELETED', 'UNKNOWN_HARNESS', 'UNKNOWN_MODEL', 'UNSUPPORTED_EFFORT'),
       )

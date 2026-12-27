@@ -1,9 +1,9 @@
 import {z} from 'zod'
-import {defineChatMiddleware, RUN_CANCEL_REASON, withTanstackMetadata, type ModelMessage} from '@tanstack/ai'
-import {ChatEventType, codeModeErrorEvent, type ChatEvent} from '@conciv/types/chat-event-types'
+import {defineChatMiddleware, withTanstackMetadata, type ModelMessage} from '@tanstack/ai'
+import {ChatEventType, codeModeErrorEvent} from '@conciv/types/chat-event-types'
 import {isOutsideCallMessageId} from '@conciv/types/chat-message-types'
 
-const EXECUTE_TOOL_SUFFIX = 'execute_typescript'
+const StoppedSchema = z.object({conciv: z.object({stopped: z.literal(true)})})
 
 function hasContent(message: ModelMessage): boolean {
   return message.content !== null && message.content.length > 0
@@ -44,31 +44,22 @@ function failedRun(content: unknown): boolean {
 
 const ExecuteCallSchema = z.looseObject({toolCallId: z.string().min(1)})
 
-type Execution = {executes: string[]; denied: string[]}
-
-function resultOutcome(execution: Execution, chunk: ChatEvent, stopped: boolean): ChatEvent[] | undefined {
-  if (chunk.type !== ChatEventType.TOOL_CALL_RESULT) return undefined
-  const denied = execution.denied.includes(chunk.toolCallId) && failedRun(chunk.content)
-  const cancelled = stopped && execution.executes.includes(chunk.toolCallId)
-  if (!denied && !cancelled) return undefined
-  return [withTanstackMetadata(chunk, {toolResultOutcome: denied ? 'denied' : 'cancelled'})]
-}
-
 export function executeOutcomes() {
-  const execution: Execution = {executes: [], denied: []}
+  const denied = new Set<string>()
   return defineChatMiddleware({
     name: 'conciv-execute-outcomes',
-    onChunk: (ctx, chunk) => {
-      if (chunk.type === ChatEventType.TOOL_CALL_START && chunk.toolCallName.endsWith(EXECUTE_TOOL_SUFFIX)) {
-        execution.executes.push(chunk.toolCallId)
-      }
+    onChunk: (_ctx, chunk) => {
       const failed = codeModeErrorEvent.parse(chunk)
       if (failed !== null) {
         const parent = ExecuteCallSchema.safeParse(failed)
-        if (parent.success && failed.outcome === 'denied') execution.denied.push(parent.data.toolCallId)
+        if (parent.success && failed.outcome === 'denied') denied.add(parent.data.toolCallId)
         return []
       }
-      return resultOutcome(execution, chunk, ctx.signal?.reason === RUN_CANCEL_REASON)
+      if (chunk.type !== ChatEventType.TOOL_CALL_RESULT) return
+      if (denied.has(chunk.toolCallId) && failedRun(chunk.content))
+        return [withTanstackMetadata(chunk, {toolResultOutcome: 'denied'})]
+      if (StoppedSchema.safeParse(chunk.metadata).success)
+        return [withTanstackMetadata(chunk, {toolResultOutcome: 'cancelled'})]
     },
   })
 }

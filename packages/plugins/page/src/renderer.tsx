@@ -190,7 +190,7 @@ function makeReactTree(log: BaseContext['log']): ReactTree {
   const refs: Refs = {map: new Map(), n: 0}
   return {
     rootFibers: followRootFibers(log),
-    watch: (match) => watchFibers(log, match),
+    watch: (match, onValue) => watchFibers(log, match, onValue),
     dehydrate,
     describe,
     locate: (element) => locate(element, (found) => addRef(found, refs)),

@@ -194,6 +194,48 @@ const OverlayStandingSchema = z.discriminatedUnion('stands', [
 
 export type OverlayStanding = z.infer<typeof OverlayStandingSchema>
 
+const PictureScaleSchema = z.discriminatedUnion('read', [
+  z.object({read: z.literal('scale'), scale: z.number().positive()}),
+  z.object({read: z.literal('unread'), reason: z.string().min(1)}),
+])
+
+const picturesWhat = {
+  node: z.string().min(1),
+  revision: RevisionSchema,
+  region: z.string().min(1),
+}
+
+const PictureSchema = z.discriminatedUnion('pictured', [
+  z.object({
+    ...picturesWhat,
+    pictured: z.literal('held'),
+    picture: z.file(),
+    pageKey: z.string().min(1),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+    bytes: z.number().int().nonnegative(),
+    at: z.number().int(),
+    scale: PictureScaleSchema,
+  }),
+  z.object({...picturesWhat, pictured: z.literal('unpaired'), reason: z.string().min(1)}),
+  z.object({...picturesWhat, pictured: z.literal('unchecked'), reason: z.string().min(1)}),
+  z.object({...picturesWhat, pictured: z.literal('refused'), reason: z.string().min(1)}),
+  z.object({...picturesWhat, pictured: z.literal('reclaimed'), reason: z.string().min(1), at: z.number().int()}),
+  z.object({...picturesWhat, pictured: z.literal('unreadable'), reason: z.string().min(1)}),
+])
+
+export type NodePicture = z.infer<typeof PictureSchema>
+
+const RevisedSchema = z.object({
+  route: z.string().min(1),
+  design: DesignRefSchema,
+  revision: RevisionSchema,
+  wrote: z.enum(['pairing', 'check']),
+  at: z.number().int(),
+})
+
+export type Revised = z.infer<typeof RevisedSchema>
+
 const Failed = z.object({code: z.string(), fix: z.string()})
 
 const Refused = z.object({session: z.string()})
@@ -213,6 +255,16 @@ export const DesignOverlay = Rpc.define({
       output: SceneSchema,
       errors: failures,
     },
+    picture: {
+      input: z.object({
+        route: z.string().min(1),
+        design: DesignRefSchema,
+        revision: RevisionSchema,
+        node: z.string().min(1),
+      }),
+      output: PictureSchema,
+      errors: failures,
+    },
     standing: {
       input: z.object({
         session: z.string().min(1),
@@ -225,5 +277,7 @@ export const DesignOverlay = Rpc.define({
       errors: failures,
     },
   },
-  events: {},
+  events: {
+    revised: {schema: RevisedSchema},
+  },
 })
