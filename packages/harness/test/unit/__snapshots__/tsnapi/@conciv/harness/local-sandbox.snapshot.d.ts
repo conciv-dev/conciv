@@ -11,4 +11,5 @@ export declare function localSandbox({ dir, groupExitTimeoutMs }: {
 
 // #region Variables
 export declare const GROUP_EXIT_TIMEOUT_MS: number;
+export declare const NATIVE_FILE_WATCH: boolean;
 // #endregion

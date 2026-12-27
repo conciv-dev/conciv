@@ -8,4 +8,5 @@ export function localSandbox(_) {}
 
 // #region Variables
 export var GROUP_EXIT_TIMEOUT_MS /* const */
+export var NATIVE_FILE_WATCH /* const */
 // #endregion
