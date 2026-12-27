@@ -43,6 +43,8 @@ export { genericRowProjection }
 export { GenericTool }
 export { genericToolHeadline }
 export { GenericToolHeadline }
+export { HEADER_ROW }
+export { HEADER_TEXT_BOX }
 export { humanToolName }
 export { INERT_ADD_RESULT }
 export { INERT_TOOL_CTX }
@@ -73,6 +75,8 @@ export { shortToolLabel }
 export { StatusVisual }
 export { stripReadLineNumbers }
 export { SUNKEN_SURFACE }
+export { TITLE_ROW }
+export { TITLE_TRIGGER }
 export { ToolBodyPredicate }
 export { ToolCallCard }
 export { ToolCallCardProps }
