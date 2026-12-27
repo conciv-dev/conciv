@@ -34,17 +34,19 @@ const PANEL_STYLE = 'flex flex-col gap-2 p-3'
 
 const SAID_STYLE = 'text-xs color-muted'
 
-const SHOWN_STYLE = 'flex flex-col gap-2 w-[320px] max-w-[80vw] min-h-0 overflow-y-auto'
+const SHOWN_STYLE = 'flex flex-col gap-2 w-[320px] max-w-[80vw] min-h-0'
 
-const PICTURE_STYLE = 'w-full h-auto rounded-sm border border-base bg-sunken'
+const PICTURE_STYLE = 'w-full min-h-0 object-contain rounded-sm border border-base bg-sunken'
 
-const NODE_STYLE = 'text-xs color-base font-mono break-all'
+const NODE_STYLE = 'text-cap-box text-xs color-base font-mono break-all'
 
-const HEAD_STYLE = 'flex items-start justify-between gap-2'
+const HEAD_STYLE = 'flex shrink-0 items-center justify-between gap-2'
+
+const ACTIONS_STYLE = 'flex shrink-0 items-center icon-lg'
 
 const OPEN_IN = 'Open in'
 
-const FACTS_STYLE = 'flex flex-wrap gap-1'
+const FACTS_STYLE = 'flex shrink-0 flex-wrap gap-1'
 
 const READING = 'reading what the pairing knows about this route'
 
@@ -148,8 +150,8 @@ function OpenIn(props: {
   return (
     <props.ctx.ui.Menu
       label={OPEN_IN}
-      trigger="icon"
-      placement="bottom-end"
+      trigger="button"
+      placement="bottom-start"
       items={[...openInItems({ctx: props.ctx, figmaIcon: props.figmaIcon, places: props.places, route: props.route})]}
     />
   )
@@ -197,14 +199,16 @@ function PictureShown(props: {
                 alt={`the design of ${sayBox({name: shown().name, key: shown().read.node})}`}
               />
               <div class={HEAD_STYLE}>
-                <p class={NODE_STYLE}>{sayBox({name: shown().name, key: shown().read.node})}</p>
-                <Show when={openIn()}>
-                  {(places) => (
-                    <OpenIn ctx={props.ctx} figmaIcon={props.figmaIcon} places={places()} route={props.route} />
-                  )}
-                </Show>
+                <p class={NODE_STYLE}>{sayBox({name: shown().name, key: shown().node})}</p>
               </div>
               <PictureFacts ctx={props.ctx} read={shown().read} />
+              <Show when={openIn()}>
+                {(places) => (
+                  <div class={ACTIONS_STYLE}>
+                    <OpenIn ctx={props.ctx} figmaIcon={props.figmaIcon} places={places()} route={props.route} />
+                  </div>
+                )}
+              </Show>
             </>
           )}
         </Match>
@@ -270,7 +274,7 @@ export const installDesignBoxes = (ctx: Context, figmaIcon: IconName): void => {
       return holding({status: 'failed', node, name, reason: NO_REVISION}, at)
     const {design: ref, revision, route} = read
     holding({status: 'loading', node, name}, at)
-    void readNodePicture({ctx, design: ref, revision, node, route}).then((answered) => {
+    void readNodePicture({ctx, design: ref, revision, node, frames: box.frames, route}).then((answered) => {
       if (ctx.signal.aborted || held.picture.node !== node) return
       holding(pictureHeld({answered, node, name}), at)
     })

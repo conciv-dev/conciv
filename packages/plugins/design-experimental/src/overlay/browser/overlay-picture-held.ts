@@ -48,6 +48,7 @@ export const readNodePicture = async (input: {
   readonly design: DesignRef
   readonly revision: string
   readonly node: string
+  readonly frames: string
   readonly route: string
 }): Promise<PictureAnswer> => {
   const {ctx, node} = input
@@ -56,7 +57,7 @@ export const readNodePicture = async (input: {
       route: input.route,
       design: input.design,
       revision: input.revision,
-      node,
+      node: input.frames,
     })
     return read.pictured === 'held' ? {answer: 'taken', read} : {answer: 'none', read}
   } catch (error) {
