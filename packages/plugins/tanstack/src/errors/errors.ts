@@ -49,6 +49,11 @@ export const tanstackErrors = /* @__PURE__ */ defineErrorCatalog('tanstack', {
   HANDLER_FAILED: {
     message: ({detail}: {detail: string}) => detail,
   },
+  FLIGHT_MISSING: {
+    message: 'No TanStack devtools flight provider above this view',
+    why: "A view read the devtools buttons' state outside the page that provides it.",
+    fix: 'Render the view inside DevtoolsFlightProvider.',
+  },
 })
 
 export function causeFrom(

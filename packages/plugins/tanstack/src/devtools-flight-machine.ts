@@ -1,6 +1,27 @@
+import type {PanelState} from '@conciv/frontend-plugin-api'
+
 export const DEVTOOLS = ['router', 'query', 'unified'] as const
 
 export type Devtool = (typeof DEVTOOLS)[number]
+
+export type Tab = 'router' | 'query'
+
+export const TABS: Record<Devtool, readonly Tab[]> = {
+  router: ['router'],
+  query: ['query'],
+  unified: ['router', 'query'],
+}
+
+export type Tabs = Readonly<Record<Tab, PanelState>>
+
+function isShown(state: PanelState): boolean {
+  return state === 'open' || state === 'visible'
+}
+
+export function listedTabs(id: Devtool, tabs: Tabs): readonly Tab[] {
+  const listed = TABS[id].filter((tab) => isShown(tabs[tab]))
+  return listed.length > 0 ? listed : TABS[id]
+}
 
 export const SAVED = ['untouched', 'visible', 'hidden'] as const
 
@@ -14,10 +35,14 @@ export type State = {readonly buttons: Buttons<ButtonState>}
 
 export type Event =
   | {readonly type: 'loaded'; readonly buttons: Buttons<Saved>}
-  | {readonly type: 'ready'; readonly id: Devtool; readonly reduced: boolean}
-  | {readonly type: 'closed'; readonly id: Devtool}
-  | {readonly type: 'lost'; readonly id: Devtool}
+  | {
+      readonly type: 'observed'
+      readonly present: readonly Devtool[]
+      readonly tabs: Tabs
+      readonly reduced: boolean
+    }
   | {readonly type: 'landed'; readonly id: Devtool}
+  | {readonly type: 'flight.failed'; readonly id: Devtool}
   | {readonly type: 'show'; readonly id: Devtool}
   | {readonly type: 'hide'; readonly id: Devtool}
 
@@ -41,16 +66,45 @@ export function transitionFlight(state: State, event: Event): Step {
       state,
       effects: [],
     })
-  return ACTS_FROM[event.type](state.buttons[event.id]) ? moveButton(state, event) : idle(state)
+  if (event.type === 'observed') return observeButtons(state, event)
+  return moveOrIdle(state, event)
 }
 
-type ButtonEvent = Exclude<Event, {readonly type: 'loaded'}>
+type Observed = Extract<Event, {readonly type: 'observed'}>
+
+type ButtonEvent =
+  | {readonly type: 'ready'; readonly id: Devtool; readonly reduced: boolean}
+  | {readonly type: 'closed'; readonly id: Devtool}
+  | {readonly type: 'lost'; readonly id: Devtool}
+  | Extract<Event, {readonly id: Devtool}>
+
+function observeButtons(state: State, event: Observed): Step {
+  const answers = DEVTOOLS.filter((id) => event.present.includes(id) && state.buttons[id] !== 'animating').map<Action>(
+    (id) => ({type: isHiding(state.buttons[id]) ? 'hide' : 'show', id}),
+  )
+  return DEVTOOLS.reduce<Step>((step, id) => joinStep(step, moveOrIdle(step.state, seeButton(event, id))), {
+    state,
+    effects: answers,
+  })
+}
+
+function seeButton(event: Observed, id: Devtool): ButtonEvent {
+  if (!event.present.includes(id)) return {type: 'lost', id}
+  return TABS[id].some((tab) => isShown(event.tabs[tab]))
+    ? {type: 'ready', id, reduced: event.reduced}
+    : {type: 'closed', id}
+}
+
+function moveOrIdle(state: State, event: ButtonEvent): Step {
+  return ACTS_FROM[event.type](state.buttons[event.id]) ? moveButton(state, event) : idle(state)
+}
 
 const ACTS_FROM: Record<ButtonEvent['type'], (button: ButtonState) => boolean> = {
   ready: (button) => button === 'untouched',
   closed: (button) => button === 'animating',
   lost: (button) => button === 'animating',
   landed: (button) => button === 'animating',
+  'flight.failed': (button) => button === 'animating',
   show: (button) => button !== 'visible',
   hide: (button) => button !== 'hidden',
 }
@@ -64,6 +118,7 @@ function moveButton(state: State, event: ButtonEvent): Step {
     case 'lost':
       return loseFlight(state, event.id)
     case 'landed':
+    case 'flight.failed':
       return land(state, event.id)
     case 'show':
       return chooseButton(state, event.id, 'visible')
