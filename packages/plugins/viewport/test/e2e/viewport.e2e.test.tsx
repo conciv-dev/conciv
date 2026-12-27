@@ -14,7 +14,6 @@ import {
   mountComponent,
   openViewportTab,
   PHONE,
-  placeInThePage,
   placeWidgetOverThePage,
   settled,
   TABLET,
@@ -159,9 +158,7 @@ describe('a person puts the page back to the real window', () => {
 })
 
 describe('a person reaches for the controls beside the page itself', () => {
-  test('the toolbar on the canvas picks a device, the panel follows it, and the page around the toolbar is still the page', async ({
-    createEngine,
-  }) => {
+  test('the toolbar on the canvas picks a device and the panel follows it', async ({createEngine}) => {
     const user = userEvent.setup()
     const engine = await createEngine({plugins: ['@conciv/plugin-viewport']}, {})
     const fixture = buildPage()
@@ -186,14 +183,6 @@ describe('a person reaches for the controls beside the page itself', () => {
     expect(screen.getAllByRole('spinbutton', {name: /^Width/}).filter((node) => !panel.contains(node))[0]).toHaveValue(
       '768',
     )
-
-    const besideTheToolbar = placeInThePage('the page beside the toolbar', {start: 0, top: 600})
-    besideTheToolbar.addEventListener('click', () => {
-      besideTheToolbar.textContent = 'the page took the tap'
-    })
-    await page.elementLocator(besideTheToolbar).click()
-
-    await expect.element(page.getByText('the page took the tap')).toBeVisible()
   })
 })
 

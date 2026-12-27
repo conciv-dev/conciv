@@ -59,15 +59,6 @@ export function mountComponent() {
   return inner
 }
 
-export function placeInThePage(text: string, at: {start: number; top: number}) {
-  const element = document.createElement('div')
-  element.style.cssText = `position: absolute; inset-inline-start: ${at.start}px; inset-block-start: ${at.top}px; width: 120px; height: 44px`
-  element.textContent = text
-  document.body.append(element)
-  onTestFinished(() => element.remove())
-  return element
-}
-
 export function placeWidgetOverThePage() {
   const host = document.querySelector('[data-conciv-root]')
   if (!(host instanceof HTMLElement)) return
