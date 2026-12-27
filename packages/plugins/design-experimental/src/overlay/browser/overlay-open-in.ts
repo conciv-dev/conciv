@@ -2,8 +2,6 @@ import type {Context, IconName, UiMenuItem} from '@conciv/frontend-plugin-api'
 import {figmaEditorUrl, sayPlace} from '../../model/place.js'
 import type {NodePlaces} from '../overlay-place-machine.js'
 
-const FIGMA_ICON: IconName = 'link'
-
 const SOURCE_ICON: IconName = 'code'
 
 const AGENT_ICON: IconName = 'sparkles'
@@ -43,19 +41,20 @@ const refused = (label: string, icon: IconName, reason: string): UiMenuItem => (
 
 export const openInItems = (input: {
   readonly ctx: Context
+  readonly figmaIcon: IconName
   readonly places: NodePlaces
   readonly route: string
 }): readonly UiMenuItem[] => {
-  const {ctx, places} = input
+  const {ctx, figmaIcon, places} = input
   const design = places.inDesign
   const source = places.inSource
   const screen = ctx.screen.current()
   return [
     design === null
-      ? refused(FIGMA_LABEL, FIGMA_ICON, NO_DESIGN)
+      ? refused(FIGMA_LABEL, figmaIcon, NO_DESIGN)
       : {
           label: FIGMA_LABEL,
-          icon: FIGMA_ICON,
+          icon: figmaIcon,
           onSelect: () => ctx.system.openExternal(figmaEditorUrl({file: design.fileKey, node: design.nodeId})),
         },
     source === null

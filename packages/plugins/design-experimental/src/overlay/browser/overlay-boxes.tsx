@@ -1,7 +1,7 @@
 import {createMemo, For, Match, onCleanup, Show, Switch as Choose, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {render} from 'solid-js/web'
-import {createKeyed, Panel, Slot, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
+import {createKeyed, Panel, Slot, type Context, type IconName, type PanelTab} from '@conciv/frontend-plugin-api'
 import {followLivePage, type LiveRects} from './live-page.js'
 import {overlayBoxes, saidAbout, type DrawnBox} from '../overlay-boxes-machine.js'
 import {readBoxesScene, type SceneHeld} from './overlay-boxes-scene.js'
@@ -139,19 +139,25 @@ function PictureFacts(props: {readonly ctx: Context; readonly read: PictureTaken
   )
 }
 
-function OpenIn(props: {readonly ctx: Context; readonly places: NodePlaces; readonly route: string}): JSX.Element {
+function OpenIn(props: {
+  readonly ctx: Context
+  readonly figmaIcon: IconName
+  readonly places: NodePlaces
+  readonly route: string
+}): JSX.Element {
   return (
     <props.ctx.ui.Menu
       label={OPEN_IN}
       trigger="icon"
       placement="bottom-end"
-      items={[...openInItems({ctx: props.ctx, places: props.places, route: props.route})]}
+      items={[...openInItems({ctx: props.ctx, figmaIcon: props.figmaIcon, places: props.places, route: props.route})]}
     />
   )
 }
 
 function PictureShown(props: {
   readonly ctx: Context
+  readonly figmaIcon: IconName
   readonly held: PictureHeld
   readonly places: () => NodePlaces | null
   readonly route: string
@@ -193,7 +199,9 @@ function PictureShown(props: {
               <div class={HEAD_STYLE}>
                 <p class={NODE_STYLE}>{sayBox({name: shown().name, key: shown().read.node})}</p>
                 <Show when={openIn()}>
-                  {(places) => <OpenIn ctx={props.ctx} places={places()} route={props.route} />}
+                  {(places) => (
+                    <OpenIn ctx={props.ctx} figmaIcon={props.figmaIcon} places={places()} route={props.route} />
+                  )}
                 </Show>
               </div>
               <PictureFacts ctx={props.ctx} read={shown().read} />
@@ -205,7 +213,7 @@ function PictureShown(props: {
   )
 }
 
-export const installDesignBoxes = (ctx: Context): void => {
+export const installDesignBoxes = (ctx: Context, figmaIcon: IconName): void => {
   const [shown, showing] = ctx.storage.memory(BOXES_SHOWN, {initial: {on: true}})
   const [held, write] = createStore<BoxesHeld>({
     scene: {status: 'idle'},
@@ -335,7 +343,13 @@ export const installDesignBoxes = (ctx: Context): void => {
           }}
           label="The design behind this box"
         >
-          <PictureShown ctx={ctx} held={held.picture} places={placesShown} route={onThisRoute()} />
+          <PictureShown
+            ctx={ctx}
+            figmaIcon={figmaIcon}
+            held={held.picture}
+            places={placesShown}
+            route={onThisRoute()}
+          />
         </ctx.ui.Popover>
       </Show>
     ),
