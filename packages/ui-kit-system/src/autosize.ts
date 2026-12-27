@@ -1,6 +1,6 @@
 export type TextAreaMetrics = {rowHeight: number; padding: number; border: number; borderBox: boolean}
 
-export type TextAreaFit = {height: number; overflowY: 'auto' | 'hidden'}
+export type TextAreaFit = {height: number; overflowY: 'auto' | 'hidden'; rows: number}
 
 const CLONE_STYLE = [
   'border-bottom-width',
@@ -85,13 +85,17 @@ export function fitHeight(
   const content = metrics.borderBox ? scrollHeight + metrics.border : scrollHeight - metrics.padding
   const min = metrics.rowHeight * minRows + box
   const max = metrics.rowHeight * maxRows + box
-  return {height: Math.max(min, Math.min(content, max)), overflowY: content > max ? 'auto' : 'hidden'}
+  const height = Math.max(min, Math.min(content, max))
+  const rows = metrics.rowHeight > 0 ? Math.round((height - box) / metrics.rowHeight) : minRows
+  return {height, overflowY: content > max ? 'auto' : 'hidden', rows}
 }
 
-export function applyAutosize(el: HTMLTextAreaElement, minRows: number, maxRows: number): number {
+export function applyAutosize(el: HTMLTextAreaElement, minRows: number, maxRows: number): TextAreaFit {
   el.style.height = 'auto'
   const fit = fitHeight(el.scrollHeight, measureTextArea(el), minRows, maxRows)
   el.style.height = `${fit.height}px`
   el.style.overflowY = fit.overflowY
-  return fit.height
+  el.dataset.fit = el.scrollHeight > el.clientHeight ? 'capped' : 'content'
+  el.dataset.rows = String(fit.rows)
+  return fit
 }

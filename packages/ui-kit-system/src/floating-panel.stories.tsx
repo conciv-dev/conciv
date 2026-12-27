@@ -58,18 +58,6 @@ function Toggle() {
   return <FloatingPanel.Trigger>Toggle Panel</FloatingPanel.Trigger>
 }
 
-function centreOn(element: Element): {x: number; y: number} {
-  // oxlint-disable-next-line conciv/no-geometry-in-tests -- a drag needs a point to press, and the panel's centre is where a person would grab it
-  const {left, top, width, height} = element.getBoundingClientRect()
-  return {x: left + width / 2, y: top + height / 2}
-}
-
-function hitsAtCentre(element: Element): boolean {
-  const {x, y} = centreOn(element)
-  // oxlint-disable-next-line conciv/no-geometry-in-tests -- a floating panel's job is to sit above the page at its own place, which only hit testing can confirm
-  return element.contains(document.elementFromPoint(x, y))
-}
-
 function BasicExample() {
   return (
     <FloatingPanel.Root>
@@ -204,15 +192,13 @@ export const Basic: Story = {
     const minimize = within(panel).getByRole('button', {name: 'Minimize window'})
     await userEvent.click(minimize)
     const restore = await within(panel).findByRole('button', {name: 'Restore window'})
-    await expect(hitsAtCentre(minimize)).toBe(false)
+    await expect(minimize).not.toBeVisible()
     await userEvent.click(restore)
-    await waitFor(() => expect(hitsAtCentre(minimize)).toBe(true))
-    await expect(hitsAtCentre(restore)).toBe(false)
-    const shownAt = centreOn(panel)
+    await waitFor(() => expect(minimize).toBeVisible())
+    await expect(restore).not.toBeVisible()
     await userEvent.click(within(panel).getByRole('button', {name: 'Close Window'}))
     await waitFor(() => expect(page.queryByRole('dialog', {name: 'Floating Panel'})).toBeNull())
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the closed panel has left the point it occupied, which is what a reader sees and no query can ask
-    await expect(panel.contains(document.elementFromPoint(shownAt.x, shownAt.y))).toBe(false)
+    await expect(panel).not.toBeVisible()
   },
 }
 

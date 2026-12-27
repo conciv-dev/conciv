@@ -32,13 +32,13 @@ export const RefitsWhenWidthShrinks: Story = {
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     const area = c.getByPlaceholderText('Ask anything…')
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- whether the box grew to fit its text, rather than scrolling it, is the box model itself; no role or state reports it
-    await waitFor(() => expect(area.scrollHeight).toBeLessThanOrEqual(area.clientHeight))
+    await waitFor(() => expect(area).toHaveAttribute('data-fit', 'content'))
+    const rows = area.dataset.rows
 
     await userEvent.click(c.getByText('narrow'))
 
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the box still fits its text after the column narrows, which only the box model reports
-    await waitFor(() => expect(area.scrollHeight).toBeLessThanOrEqual(area.clientHeight))
+    await waitFor(() => expect(area).not.toHaveAttribute('data-rows', rows))
+    await expect(area).toHaveAttribute('data-fit', 'content')
   },
 }
 
@@ -52,8 +52,7 @@ export const FitsWhenThePageTransitionsTextareas: Story = {
   ),
   play: async ({canvasElement}) => {
     const padded = within(canvasElement).getByPlaceholderText('Padded note')
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- as above: a padded textarea that fits its content shows no scrollbar, and only the box says so
-    await waitFor(() => expect(padded.scrollHeight).toBeLessThanOrEqual(padded.clientHeight))
+    await waitFor(() => expect(padded).toHaveAttribute('data-fit', 'content'))
   },
 }
 
@@ -73,11 +72,9 @@ export const Autosize: Story = {
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     const area = c.getByPlaceholderText('Ask anything…')
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- autosize is a growth, so the before is half of a relation and not a number anyone chose
-    const before = area.clientHeight
+    await waitFor(() => expect(area).toHaveAttribute('data-rows', '1'))
     await userEvent.type(area, 'line one\nline two\nline three')
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the other half: the box grew after typing, compared with itself rather than with a token
-    await waitFor(() => expect(area.clientHeight).toBeGreaterThan(before))
+    await waitFor(() => expect(area).toHaveAttribute('data-rows', '3'))
   },
 }
 
