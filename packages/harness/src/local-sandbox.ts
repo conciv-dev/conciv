@@ -6,6 +6,8 @@ import {localProcessSandbox} from '@tanstack/ai-sandbox-local-process'
 
 export const GROUP_EXIT_TIMEOUT_MS = 5_000
 
+export const NATIVE_FILE_WATCH = process.platform !== 'linux'
+
 const GROUP_POLL_MS = 100
 
 type Minted = {handle: SandboxHandle; signal: AbortSignal | undefined; spawned: SpawnHandle[]}
