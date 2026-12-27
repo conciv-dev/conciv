@@ -168,6 +168,21 @@ const grownBy = (input: {readonly box: Box; readonly by: Insets; readonly scale:
   }
 }
 
+const INK_REACHES =
+  'the design renders this node past its own box, which is what Figma exports it at, so what its subtree paints outside the box is held too'
+
+const inkReaches = (node: FomNode): Insets | null => {
+  const {box, ink} = node
+  if (ink === null) return null
+  const reach = readInsetsBy((side) => {
+    if (side === 'top') return box.y - ink.y
+    if (side === 'left') return box.x - ink.x
+    if (side === 'bottom') return ink.y + ink.h - (box.y + box.h)
+    return ink.x + ink.w - (box.x + box.w)
+  })
+  return INSET_SIDES.some((side) => reach[side] > NOTHING) ? reach : null
+}
+
 export const paintedOutside = (node: FomNode): PaintedOutside => {
   const painting = [
     ...node.effects.map((effect) => ({...effectReaches(effect), said: saidEffect(effect)})),
@@ -175,6 +190,8 @@ export const paintedOutside = (node: FomNode): PaintedOutside => {
       ? []
       : [{reach: strokeReaches(node.stroke), unstated: REACH_WHOLLY_STATED, said: saidStroke(node.stroke)}]),
   ].filter((one) => reaches(one.reach) || one.unstated !== REACH_WHOLLY_STATED)
+  const ink = inkReaches(node)
+  if (ink !== null) painting.push({reach: ink, unstated: REACH_WHOLLY_STATED, said: INK_REACHES})
   if (painting.length === NOTHING) return {paints: 'inside', reason: NOTHING_PAINTS_OUTSIDE}
   const outside = furthest(painting.map((one) => one.reach))
   const unstated = painting.flatMap((one) => (one.unstated === REACH_WHOLLY_STATED ? [] : [one.unstated]))

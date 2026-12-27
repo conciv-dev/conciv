@@ -139,9 +139,9 @@ describe('the agent runs a program', () => {
     const failed = within(reply).getByRole('button', {name: /throw new Error\('The cart is empty'\)/})
     expect(within(failed).getByRole('img', {name: 'failed'})).toBeVisible()
     expect(within(failed).getByText('failed')).toBeVisible()
-    await expect.element(page.getByRole('group', {name: 'Output'}).getByText('counting the items')).toBeVisible()
+    await expect.element(page.getByRole('group', {name: 'console'}).getByText('counting the items')).toBeVisible()
     await expect.element(page.getByRole('group', {name: 'result.json'}).getByText('5')).toBeVisible()
-    await expect.element(page.getByRole('group', {name: 'Error output'}).getByText(/The cart is empty/)).toBeVisible()
+    await expect.element(page.getByText('The cart is empty')).toBeVisible()
   })
 })
 

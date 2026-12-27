@@ -129,6 +129,7 @@ function rpcFailure(error: ORPCError<string, unknown>, where: string | undefined
   const detail = ErrorDetailSchema.safeParse(error.data).data
   return cliErrors.RPC_REJECTED({
     message: error.message,
+    status: ENGINE_ERROR_STATUS[error.code] ?? 500,
     why: detail?.why,
     fix: detail?.fix,
     internal: {rpc: rpcFields(error), where} satisfies Rejection,

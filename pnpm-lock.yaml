@@ -4558,6 +4558,9 @@ importers:
       '@solid-primitives/resize-observer':
         specifier: 'catalog:'
         version: 2.2.0(solid-js@1.9.20)
+      '@tanstack/solid-db':
+        specifier: 'catalog:'
+        version: 1.0.0-rc.1.7(solid-js@1.9.20)(typescript@7.0.2)
       '@tanstack/solid-pacer':
         specifier: 'catalog:'
         version: 0.24.0(solid-js@1.9.20)
@@ -4891,6 +4894,9 @@ importers:
       '@conciv/ui-kit-chat':
         specifier: workspace:^
         version: link:../../ui-kit-chat
+      '@conciv/ui-kit-chat-tools':
+        specifier: workspace:^
+        version: link:../../ui-kit-chat-tools
       '@conciv/ui-kit-system':
         specifier: workspace:^
         version: link:../../ui-kit-system
@@ -6877,6 +6883,9 @@ importers:
       '@conciv/ui-kit-system':
         specifier: workspace:^
         version: link:../ui-kit-system
+      '@solid-primitives/keyed':
+        specifier: 'catalog:'
+        version: 1.5.3(solid-js@1.9.20)
       es-toolkit:
         specifier: 'catalog:'
         version: 1.53.0
@@ -6896,6 +6905,9 @@ importers:
       '@internal/vitest-config':
         specifier: workspace:*
         version: link:../vitest-config
+      '@solid-primitives/timer':
+        specifier: 1.4.4
+        version: 1.4.4(solid-js@1.9.20)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6

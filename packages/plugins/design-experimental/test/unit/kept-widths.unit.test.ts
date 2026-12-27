@@ -35,6 +35,7 @@ describe('a width a check read is a width the store keeps', () => {
     unattributed: [],
     pairs: [],
     sides: [],
+    unweighed: [],
     unread: [{level: 'shot', at: null, reason: 'this run compared no pictures'}],
   }
 

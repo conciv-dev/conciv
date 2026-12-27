@@ -72,9 +72,13 @@ envelope with a suggested fix.
   `CALL_FAILED` and never re-sent, since the block may already have acted on a page; a re-sent call that fails again is answered `CALL_RESENT_FAILED`.
 - `conciv mcp disconnect` revokes like the widget's: the disconnect it records in the home db voids every running
   engine's outside Allow (`mcp.ts`, `@conciv/harness/init/hub`).
-- Errors: oRPC-defined errors, 4xx responses and an `APPROVAL_DENIED` refusal become user failures with no stack or
-  bug hint; network failures read `No conciv dev server on <host>.`; any other error is 'unexpected' with a bug-report
-  hint (`request.ts`, `failure.ts`). Unknown commands and flags name the closest match (`arguments.ts`).
+- Errors: oRPC-defined errors, 4xx responses and an `APPROVAL_DENIED` refusal are taken as the engine's answer, and the
+  rejection carries that engine error's status. A cli catalog failure under status 500 becomes a `user` failure, one at
+  500 or above an `unexpected` one; either keeps its own message and its own `fix` as the hint, with no stack. The
+  bug-report hint is the fallback, never a replacement: an `unexpected` catalog failure that carries no `fix` of its own
+  takes it, and so does a failure that is no catalog error at all. Network failures read
+  `No conciv dev server on <host>.` (`request.ts`, `failure.ts`). Unknown commands and flags name the closest match
+  (`arguments.ts`).
 - Output: results print as one JSON envelope on stdout, except `logs`, `logs query` and `logs fields`, which in a
   terminal without `--json` print a table (rows: time, level by colour, service, message and the set columns and data
   as `key=value`, cut to the terminal width; groups: keys, bucket, count; fields: field or value with count;

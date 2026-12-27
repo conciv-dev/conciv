@@ -12,9 +12,11 @@ export type AttachmentDocumentPart = {
 };
 export type ChatMessage = UIMessage;
 export type ChatPart = MessagePart;
+export type CompactionMetadata = z.infer<typeof CompactionMetadataSchema>;
 export type ContentPart = ContentPart$1;
 export type ModelMessage = ModelMessage$1;
 export type NoteComment = z.infer<typeof NoteCommentSchema>;
+export type OutsideCallMetadata = z.infer<typeof OutsideCallMetadataSchema>;
 export type QueuedMessage = {
   id: string;
   content: string | SendContent;
@@ -38,8 +40,11 @@ export declare function imageBlocks(_: readonly ImagePart[]): {
   mimeType: string;
 }[];
 export declare function imagesIn(_: unknown): ImagePart[];
+export declare function isCompactionMetadata(_: unknown): value is CompactionMetadata;
 export declare function isContentParts(_: unknown): value is ContentPart[];
+export declare function isMetadataRecord(_: unknown): value is Record<string, unknown>;
 export declare function isOutsideCallMessageId(_: string | undefined): boolean;
+export declare function isOutsideCallMetadata(_: unknown): value is OutsideCallMetadata;
 export declare function outsideCallMessageId(_: string): string;
 export declare function toModelMessages(_: readonly ChatMessage[]): ModelMessage[];
 export declare function withoutImages(_: unknown): unknown;

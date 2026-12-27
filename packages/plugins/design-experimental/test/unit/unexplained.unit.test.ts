@@ -94,6 +94,7 @@ describe('a region that differs and no statement explains is a finding of its ow
     unattributed: [...(input.unattributed ?? [])],
     pairs: [...input.pairs],
     sides: [],
+    unweighed: [],
     unread: [],
   })
 
@@ -211,6 +212,7 @@ describe('a finding at a node that merely shifted names what moved it, and says 
     unattributed: [],
     pairs: [...pairs],
     sides: [],
+    unweighed: [],
     unread: [],
   })
 

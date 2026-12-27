@@ -2,6 +2,7 @@ import {Log} from '@conciv/backend-plugin-api/effect'
 import {type Duration, Effect, Layer, Ref} from 'effect'
 import type {BrowserContext, Page} from 'playwright'
 import {designErrors, type DesignError} from '../errors/errors.js'
+import {figmaEditorUrl} from '../model/place.js'
 import {FigmaBrowser} from '../services/figma-browser.js'
 import {FigmaNodesDocumentSchema, type FigmaNodesDocument} from './figma-schema.js'
 import {refName} from './figma-api.js'
@@ -30,9 +31,6 @@ const VIEWPORT = {width: 1440, height: 900}
 
 const unreachable = (ref: DesignRef, detail: string) =>
   designErrors.SOURCE_UNREACHABLE({ref: `${refName(ref)}: ${detail}`})
-
-const editorUrl = (ref: DesignRef): string =>
-  `https://www.figma.com/design/${encodeURIComponent(ref.file)}/x?node-id=${encodeURIComponent(ref.node.replaceAll(':', '-'))}`
 
 const apiReady = (page: Page): Promise<boolean> =>
   page.evaluate(() => {
@@ -148,7 +146,7 @@ export const figmaBrowserLayer = (options: FigmaBrowserOptions): Layer.Layer<Fig
             )
             yield* bounded(
               Effect.tryPromise({
-                try: () => page.goto(editorUrl(ref), {waitUntil: 'domcontentloaded'}),
+                try: () => page.goto(figmaEditorUrl(ref), {waitUntil: 'domcontentloaded'}),
                 catch: (cause) => unreachable(ref, String(cause)),
               }),
               OPEN_DEADLINE,

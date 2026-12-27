@@ -1,7 +1,13 @@
 import {EventType, StreamProcessor, type StreamChunk} from '@tanstack/ai'
 import {z} from 'zod'
 import {codeModeActivity, CodeModeProgramSchema, type CodeModeCall, type CodeModeProgram} from './chat-event-types.js'
-import {OutsideCallMetadataSchema, type ChatMessage, type ChatPart, type ToolCallPart} from './chat-message-types.js'
+import {
+  isMetadataRecord,
+  isOutsideCallMetadata,
+  type ChatMessage,
+  type ChatPart,
+  type ToolCallPart,
+} from './chat-message-types.js'
 
 const EXECUTE_TOOL_SUFFIX = 'execute_typescript'
 
@@ -19,7 +25,10 @@ function isExecuteCall(part: ChatPart): part is ToolCallPart {
   return part.type === 'tool-call' && part.name.endsWith(EXECUTE_TOOL_SUFFIX)
 }
 
-const NamedJobSchema = z.looseObject({job: z.string().min(1)})
+function namedJob(value: unknown): string | null {
+  if (!isMetadataRecord(value) || !('job' in value)) return null
+  return typeof value.job === 'string' && value.job.length > 0 ? value.job : null
+}
 
 function parsedJson(text: string): unknown {
   try {
@@ -30,8 +39,7 @@ function parsedJson(text: string): unknown {
 }
 
 function resultJob(output: unknown): string | null {
-  const value = typeof output === 'string' ? parsedJson(output) : output
-  return NamedJobSchema.safeParse(value).data?.job ?? null
+  return namedJob(typeof output === 'string' ? parsedJson(output) : output)
 }
 
 type Marker = Readonly<Record<string, unknown>>
@@ -39,7 +47,9 @@ type Marker = Readonly<Record<string, unknown>>
 type Call = {id: string; job: string | null; marker: Marker}
 
 function outsideMarker(part: ToolCallPart): Marker {
-  return OutsideCallMetadataSchema.safeParse(part.metadata).data ?? {}
+  if (!isOutsideCallMetadata(part.metadata)) return {}
+  const {origin, client, run} = part.metadata.conciv
+  return {conciv: {origin, client, ...(run === undefined ? {} : {run})}}
 }
 
 function executeCalls(messages: readonly ChatMessage[]): Call[] {
@@ -102,11 +112,47 @@ function childParts(program: CodeModeProgram, parent: Call): ChatPart[] {
   return processor.getMessages().flatMap((message) => message.parts)
 }
 
-function withChildren(message: ChatMessage, children: Readonly<Record<string, ChatPart[]>>): ChatMessage {
-  if (!message.parts.some((part) => part.type === 'tool-call' && children[part.id] !== undefined)) return message
+export const RunTranscriptSchema = z.object({
+  status: CodeModeProgramSchema.shape.status,
+  calls: CodeModeProgramSchema.shape.calls,
+  console: CodeModeProgramSchema.shape.console,
+})
+
+export type RunTranscript = z.infer<typeof RunTranscriptSchema>
+
+const RUN_STATUSES: readonly string[] = RunTranscriptSchema.shape.status.options
+
+function isRunTranscript(value: unknown): value is RunTranscript {
+  if (typeof value !== 'object' || value === null) return false
+  if (!('status' in value) || !('calls' in value) || !('console' in value)) return false
+  if (typeof value.status !== 'string' || !RUN_STATUSES.includes(value.status)) return false
+  return Array.isArray(value.calls) && Array.isArray(value.console)
+}
+
+export function readRunTranscript(part: ToolCallPart): RunTranscript | null {
+  const metadata = part.metadata
+  if (typeof metadata !== 'object' || metadata === null || !('transcript' in metadata)) return null
+  const transcript = metadata.transcript
+  return isRunTranscript(transcript) ? transcript : null
+}
+
+function withTranscript(part: ToolCallPart, program: CodeModeProgram): ToolCallPart {
+  const metadata = isMetadataRecord(part.metadata) ? part.metadata : {}
+  const transcript: RunTranscript = {status: program.status, calls: program.calls, console: program.console}
+  return {...part, metadata: {...metadata, transcript}}
+}
+
+type Fold = {program: CodeModeProgram; children: ChatPart[]}
+
+function withFold(message: ChatMessage, folds: Readonly<Record<string, Fold>>): ChatMessage {
+  if (!message.parts.some((part) => part.type === 'tool-call' && folds[part.id] !== undefined)) return message
   return {
     ...message,
-    parts: message.parts.flatMap((part) => (part.type === 'tool-call' ? [part, ...(children[part.id] ?? [])] : [part])),
+    parts: message.parts.flatMap((part) => {
+      if (part.type !== 'tool-call') return [part]
+      const fold = folds[part.id]
+      return fold === undefined ? [part] : [withTranscript(part, fold.program), ...fold.children]
+    }),
   }
 }
 
@@ -118,6 +164,8 @@ export function foldCodeModeRows(messages: readonly ChatMessage[]): ChatMessage[
   })
   if (links.length === 0) return [...messages]
   const linked = links.map(({row}) => row.id)
-  const children = Object.fromEntries(links.map(({row, parent}) => [parent.id, childParts(row.program, parent)]))
-  return messages.flatMap((message) => (linked.includes(message.id) ? [] : [withChildren(message, children)]))
+  const folds = Object.fromEntries(
+    links.map(({row, parent}) => [parent.id, {program: row.program, children: childParts(row.program, parent)}]),
+  )
+  return messages.flatMap((message) => (linked.includes(message.id) ? [] : [withFold(message, folds)]))
 }
