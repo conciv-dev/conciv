@@ -453,11 +453,12 @@ export function turnHooks(
     end: (turn, run, stage = 'started') =>
       Effect.gen(function* () {
         const sessionId = SessionId.parse(turn.threadId)
-        if (stage === 'started') {
-          yield* context.transcripts.settle(sessionId)
-          yield* recordContext(deps, sessionId)
-        }
-        yield* deps.sessions.onRunEnd(sessionId, run)
+        const notify = deps.sessions.onRunEnd(sessionId, run)
+        if (stage === 'preparing') return yield* notify
+        yield* context.transcripts.settle(sessionId).pipe(
+          Effect.andThen(recordContext(deps, sessionId)),
+          Effect.onExit(() => notify),
+        )
       }),
   }
 }

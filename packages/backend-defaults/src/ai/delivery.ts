@@ -18,7 +18,7 @@ import {EvlogLogger, inUnit, LogSettings, unit} from '@internal/log/server'
 import {Effect, Exit, Scope, RcMap, Semaphore} from 'effect'
 import {catalogError, causeFrom, clientErrors, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 import {contract, contractError} from '@conciv/protocol'
-import {EvlogError} from 'evlog'
+import type {EvlogError} from 'evlog'
 
 export type Turn =
   | {threadId: string; runId: string; kind: 'chat'; delivered: readonly string[]; browserTabId: BrowserTabId | null}
@@ -101,29 +101,23 @@ export const createDelivery = Effect.fn('ChatServer.delivery')(function* ({
       }),
       (entry) => Effect.sync(entry.release),
     )
-    const response = inUnit(logger, () =>
-      toServerSentEventsResponse(active.events, {
-        durability: {adapter: active.durability, batch: LIVE_BATCH},
-        debug,
-      }).text(),
-    )
-    const drain = Effect.tryPromise({try: () => response, catch: failed})
+    const options = {durability: {adapter: active.durability, batch: LIVE_BATCH}, debug}
+    const response = yield* Effect.try({
+      try: () => inUnit(logger, () => toServerSentEventsResponse(active.events, options).text()),
+      catch: failed,
+    }).pipe(Effect.cached)
+    const drain = Effect.flatMap(response, (body) => Effect.tryPromise({try: () => body, catch: failed}))
     yield* Effect.addFinalizer((exit) => {
-      if (!Exit.hasInterrupts(exit)) return Effect.void
+      if (Exit.isSuccess(exit)) return Effect.void
       controller.abort()
+      if (!Exit.hasInterrupts(exit)) return Effect.void
       return drain.pipe(
         Effect.asVoid,
         Effect.catch((cause) => Log.error('Draining the chat response failed', {runId: turn.runId, cause})),
       )
     })
     yield* drain
-    yield* active.result.pipe(
-      Effect.mapError((cause) =>
-        cause instanceof Error && 'code' in cause && typeof cause.code === 'string' && !EvlogError.isEvlogError(cause)
-          ? new EvlogError({message: cause.message, code: cause.code, cause})
-          : failed(cause),
-      ),
-    )
+    yield* active.result.pipe(Effect.mapError(failed))
   }, Effect.scoped)
   const drive = (turn: Turn, messages: Array<ChatMessage | ModelMessage>, root = false) =>
     driveTurn(turn, messages, root).pipe(

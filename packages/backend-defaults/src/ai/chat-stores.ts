@@ -262,7 +262,7 @@ export function drizzleChatStores(store: RowStore, opts: StoreOptions): ChatStor
       .onConflictDoNothing({target: chatRuns.runId})
       .pipe(Effect.mapError(writeFailed))
     const stored = yield* get(runId)
-    if (stored === null) return yield* Effect.fail(aiErrors.RUN_NOT_STORED({runId}))
+    if (stored === null) return yield* Effect.fail(writeFailed(aiErrors.RUN_NOT_STORED({runId})))
     return stored
   })
   const update = Effect.fn('ChatServer.update')(function* (runId: string, patch: RunPatch) {
