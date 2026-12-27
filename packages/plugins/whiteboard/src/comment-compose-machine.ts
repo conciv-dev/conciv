@@ -1,4 +1,3 @@
-import type {Deferred} from 'effect'
 import type {ElementRect} from '@conciv/frontend-plugin-api/grab'
 import type {ComposeTarget} from './comments-model.js'
 
@@ -11,7 +10,7 @@ export type ComposePhase =
       readonly status: 'composing'
       readonly target: ComposeTarget
       readonly anchor: ElementRect
-      readonly reply: Deferred.Deferred<string>
+      readonly token: string
     }
 
 type ComposeEvent =
@@ -20,7 +19,7 @@ type ComposeEvent =
       readonly type: 'picked'
       readonly target: ComposeTarget
       readonly anchor: ElementRect
-      readonly reply: Deferred.Deferred<string>
+      readonly token: string
     }
   | {readonly type: 'finished'}
 
@@ -30,9 +29,9 @@ export function transitionCompose(phase: ComposePhase, event: ComposeEvent): Com
   if (event.type === 'finished') return initialCompose
   if (event.type === 'started') return phase.status === 'idle' ? {status: 'picking'} : phase
   if (phase.status !== 'picking') return phase
-  return {status: 'composing', target: event.target, anchor: event.anchor, reply: event.reply}
+  return {status: 'composing', target: event.target, anchor: event.anchor, token: event.token}
 }
 
-export function selectReply(phase: ComposePhase): Deferred.Deferred<string> | undefined {
-  return phase.status === 'composing' ? phase.reply : undefined
+export function selectToken(phase: ComposePhase): string | undefined {
+  return phase.status === 'composing' ? phase.token : undefined
 }
