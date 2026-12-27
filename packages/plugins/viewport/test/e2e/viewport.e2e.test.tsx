@@ -14,6 +14,7 @@ import {
   mountComponent,
   openViewportTab,
   PHONE,
+  placeInThePage,
   placeWidgetOverThePage,
   settled,
   TABLET,
@@ -186,10 +187,11 @@ describe('a person reaches for the controls beside the page itself', () => {
       '768',
     )
 
-    fixture.card.addEventListener('click', () => {
-      fixture.card.textContent = 'the page took the tap'
+    const besideTheToolbar = placeInThePage('the page beside the toolbar', {start: 0, top: 600})
+    besideTheToolbar.addEventListener('click', () => {
+      besideTheToolbar.textContent = 'the page took the tap'
     })
-    await page.elementLocator(fixture.card).click()
+    await page.elementLocator(besideTheToolbar).click()
 
     await expect.element(page.getByText('the page took the tap')).toBeVisible()
   })
