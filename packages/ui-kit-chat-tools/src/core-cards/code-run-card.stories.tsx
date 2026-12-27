@@ -94,7 +94,9 @@ export const Failure: Story = {
     await userEvent.click(c.getByRole('button'))
     await waitFor(() => expect(c.getByText(/SyntaxError/)).toBeVisible())
     await expect(c.getByText(/line 2/)).toBeVisible()
-    await expect(c.queryByText('result')).toBeNull()
+    await expect(c.getByText('result')).toBeVisible()
+    await expect(c.queryByRole('group', {name: /^result\./})).toBeNull()
+    await expect(c.queryByRole('tree')).toBeNull()
     await expect(c.queryByText('console')).toBeNull()
     await expect(c.getByLabelText('error')).toBeInTheDocument()
   },
@@ -107,7 +109,9 @@ export const TransportFailure: Story = {
     const c = within(canvasElement)
     await userEvent.click(c.getByRole('button'))
     await waitFor(() => expect(c.getByText('sandbox process crashed')).toBeVisible())
-    await expect(c.queryByText('result')).toBeNull()
+    await expect(c.getByText('result')).toBeVisible()
+    await expect(c.queryByRole('group', {name: /^result\./})).toBeNull()
+    await expect(c.queryByRole('tree')).toBeNull()
     await expect(c.getByLabelText('error')).toBeInTheDocument()
   },
 }
@@ -196,7 +200,7 @@ export const EmbeddedVoidResult: Story = {
     await expect(c.getByText('exec')).toBeVisible()
     await expect(c.getByText('ok')).toBeVisible()
     await expect(c.getByRole('button', {name: /external_canvas_draw/})).toHaveAttribute('aria-expanded', 'false')
-    await expect(c.queryByRole('group', {name: 'Output'})).toBeNull()
+    await expect(c.queryByRole('group', {name: 'console'})).toBeNull()
     await expect(c.queryByText('result')).toBeNull()
   },
 }
@@ -206,7 +210,10 @@ export const EmbeddedFailure: Story = {
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     await expect(c.getByText('failed')).toBeVisible()
-    await waitFor(async () => expect(await codeText(canvasElement)).toContain('Unexpected token'))
+    await waitFor(() => expect(c.getByText(/Unexpected token/)).toBeVisible())
+    await expect(c.getByText('result')).toBeVisible()
+    await expect(c.queryByRole('group', {name: /^result\./})).toBeNull()
+    await expect(c.queryByRole('tree')).toBeNull()
   },
 }
 
