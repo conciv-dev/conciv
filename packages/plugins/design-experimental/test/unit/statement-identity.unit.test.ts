@@ -33,6 +33,7 @@ describe('a statement is named by what the design states and says where it could
     unattributed: [],
     pairs: [],
     sides: [],
+    unweighed: [],
     unread: [{level: 'shot', at: null, reason: 'the page door refused the shot'}],
   }
 

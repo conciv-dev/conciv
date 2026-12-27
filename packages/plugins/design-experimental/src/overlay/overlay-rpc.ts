@@ -224,7 +224,7 @@ const PictureSchema = z.discriminatedUnion('pictured', [
   z.object({...picturesWhat, pictured: z.literal('unreadable'), reason: z.string().min(1)}),
 ])
 
-export type Pictured = z.infer<typeof PictureSchema>
+export type NodePicture = z.infer<typeof PictureSchema>
 
 const RevisedSchema = z.object({
   route: z.string().min(1),

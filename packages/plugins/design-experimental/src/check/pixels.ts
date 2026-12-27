@@ -445,10 +445,10 @@ const sayNoCropWasCut = (input: {readonly at: Said; readonly frames: SideFrames}
     {discard: true},
   )
 
-const SHARES_ITS_ELEMENT =
-  'another design node paired to the same page element owns the pixels under it, so this pair was not weighed on its own; its two sides are still cut at its own boxes'
+const NOT_WEIGHED_ON_ITS_OWN =
+  'the comparison weighed the pixels this page node covers under another design node paired to it, so it read no pair here; the two sides are still cut at this node own boxes'
 
-const unweighedFrames = (input: {
+const framesTheComparisonLeft = (input: {
   readonly frames: SideFrames
   readonly readings: readonly PairReading[]
 }): SideFrames => {
@@ -529,9 +529,9 @@ const comparedLooked = (input: {
               (held) => ({reading, held}),
             ),
           )
-    const unweighed = unweighedFrames({frames: input.frames, readings: looking.readings})
-    const sides =
-      unweighed.frames.length === NOTHING
+    const left = framesTheComparisonLeft({frames: input.frames, readings: looking.readings})
+    const unweighed =
+      left.frames.length === NOTHING
         ? []
         : yield* keepSides({
             store,
@@ -539,8 +539,8 @@ const comparedLooked = (input: {
             region,
             revision,
             pictures: {page: pictures.page, design: pictures.design},
-            frames: unweighed,
-            reason: SHARES_ITS_ELEMENT,
+            frames: left,
+            reason: NOT_WEIGHED_ON_ITS_OWN,
             scales: {page: pageScale, design: designScale},
           })
     return {
@@ -558,7 +558,8 @@ const comparedLooked = (input: {
             },
       differences: looking.differences.filter((one) => one.target !== null).map((one) => ({...one})),
       unattributed: looking.differences.filter((one) => one.target === null).map((one) => ({...one})),
-      sides: [...sides],
+      sides: [],
+      unweighed: [...unweighed],
       pairs: cropped.map(({reading, held}) => ({
         level: reading.level,
         target: reading.target,
@@ -654,6 +655,7 @@ const cutApart = (input: {
       unattributed: [],
       pairs: [],
       sides: [...sides],
+      unweighed: [],
       unread: [{level: SHOT, at: input.target, reason: input.reason}],
     }
   })
@@ -666,6 +668,7 @@ export const nothingLooked = (input: {readonly reason: string; readonly at: Ref 
   unattributed: [],
   pairs: [],
   sides: [],
+  unweighed: [],
   unread: [{level: SHOT, at: input.at, reason: input.reason}],
 })
 

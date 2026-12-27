@@ -1,10 +1,10 @@
 import type {Context} from '@conciv/frontend-plugin-api'
 import type {DesignRef} from '../tools/schemas.js'
-import {DesignOverlay, type Pictured} from './overlay-rpc.js'
+import {DesignOverlay, type NodePicture} from './overlay-rpc.js'
 
-export type PictureTaken = Extract<Pictured, {readonly pictured: 'held'}>
+export type PictureTaken = Extract<NodePicture, {readonly pictured: 'held'}>
 
-export type PictureMissing = Exclude<Pictured, {readonly pictured: 'held'}>
+export type PictureMissing = Exclude<NodePicture, {readonly pictured: 'held'}>
 
 export type PictureAnswer =
   | {readonly answer: 'taken'; readonly read: PictureTaken}

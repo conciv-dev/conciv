@@ -123,7 +123,9 @@ const whatThePicturesHold = (input: {
     return cut?.pictures ?? {pictured: 'unread', reason: sayUncompared(input.looked.unread)}
   }
   const held = input.looked.pairs.find((one) => namesThePair(one, input))
-  return held?.pictures ?? {pictured: 'unread', reason: UNPICTURED}
+  if (held !== undefined) return held.pictures
+  const left = input.looked.unweighed.find((one) => namesThePair(one, input))
+  return left?.pictures ?? {pictured: 'unread', reason: UNPICTURED}
 }
 
 const sayNothingWasWeighedAtTheNode = (input: {readonly excluded: number; readonly text: LookedText}): string =>
@@ -211,7 +213,7 @@ const KEPT_BEFORE_THIS_CALL =
   'this call cut no crop at this design node, so every row this query answers was kept by an earlier run of the pairing this revision names, and the at of each row says when it was written'
 
 const picturedTheNode = (input: {readonly looked: Looked; readonly design: string}): boolean =>
-  [...input.looked.pairs, ...input.looked.sides].some(
+  [...input.looked.pairs, ...input.looked.sides, ...input.looked.unweighed].some(
     (one) => one.design.key === input.design && one.pictures.pictured !== 'unread',
   )
 

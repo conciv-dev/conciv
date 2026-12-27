@@ -5,7 +5,7 @@ import type {ImageStore} from '../services/images.js'
 import type {MappingStore} from '../services/mapping-store.js'
 import type {DesignRef} from '../tools/schemas.js'
 import {overlayPicture, type PictureChosen} from './overlay-picture-machine.js'
-import {OVERLAY_ROW_CEILING, type Pictured} from './overlay-rpc.js'
+import {OVERLAY_ROW_CEILING, type NodePicture} from './overlay-rpc.js'
 
 const PICTURE_TYPE = 'image/png'
 
@@ -30,7 +30,7 @@ export const readPicture = (input: {
   readonly design: DesignRef
   readonly revision: string
   readonly node: string
-}): Effect.Effect<Pictured, DesignError> =>
+}): Effect.Effect<NodePicture, DesignError> =>
   Effect.gen(function* () {
     const {design, images, node, revision, route, store} = input
     const target = {route, design}
@@ -60,12 +60,13 @@ export const readPicture = (input: {
       })
     const where = {node, revision, region}
     if (chosen.pictured === 'unpaired')
-      return {...where, pictured: 'unpaired', reason: chosen.reason} satisfies Pictured
+      return {...where, pictured: 'unpaired', reason: chosen.reason} satisfies NodePicture
     if (chosen.pictured === 'unchecked')
-      return {...where, pictured: 'unchecked', reason: chosen.reason} satisfies Pictured
-    if (chosen.pictured === 'refused') return {...where, pictured: 'refused', reason: chosen.reason} satisfies Pictured
+      return {...where, pictured: 'unchecked', reason: chosen.reason} satisfies NodePicture
+    if (chosen.pictured === 'refused')
+      return {...where, pictured: 'refused', reason: chosen.reason} satisfies NodePicture
     if (chosen.pictured === 'reclaimed')
-      return {...where, pictured: 'reclaimed', reason: chosen.reason, at: chosen.at} satisfies Pictured
+      return {...where, pictured: 'reclaimed', reason: chosen.reason, at: chosen.at} satisfies NodePicture
     const read = yield* images.bytes(chosen.digest)
     if (read.state === 'unread') {
       yield* Log.warn('the design overlay holds a row for a design picture whose bytes it could not read', {
@@ -78,8 +79,8 @@ export const readPicture = (input: {
         cause: read.why,
       })
       if (read.reclaimed !== null)
-        return {...where, pictured: 'reclaimed', at: read.reclaimed, reason: read.why} satisfies Pictured
-      return {...where, pictured: 'unreadable', reason: sayUnreadable({node, why: read.why})} satisfies Pictured
+        return {...where, pictured: 'reclaimed', at: read.reclaimed, reason: read.why} satisfies NodePicture
+      return {...where, pictured: 'unreadable', reason: sayUnreadable({node, why: read.why})} satisfies NodePicture
     }
     return {
       ...where,
@@ -91,5 +92,5 @@ export const readPicture = (input: {
       bytes: read.bytes.length,
       at: chosen.at,
       scale: chosen.scale,
-    } satisfies Pictured
+    } satisfies NodePicture
   }).pipe(Effect.withSpan('design.picture'))
