@@ -23,11 +23,16 @@ export type Rejection = {rpc: RpcFields; where?: string}
 
 const ThrownSchema = z.object({message: z.string(), stack: z.string().optional()})
 
+function catalogHint(error: EvlogError): string | undefined {
+  return error.fix ?? (error.status < 500 ? undefined : BUG_HINT)
+}
+
 function catalogEnvelope(error: EvlogError): EnvelopeError {
+  const hint = catalogHint(error)
   return {
     kind: error.status < 500 ? 'user' : 'unexpected',
     message: error.message,
-    ...(error.fix === undefined ? {} : {hint: error.fix}),
+    ...(hint === undefined ? {} : {hint}),
     ...(isRejected(error) ? error.internal.rpc : {}),
   }
 }
@@ -45,7 +50,11 @@ export function readableFailure(error: unknown): EvlogError {
     const {message, why, fix, link} = error
     return createError({code: error.internal.rpc.code, message, why, fix, link})
   }
-  if (isCliFailure(error)) return error
+  if (isCliFailure(error)) {
+    const fix = catalogHint(error)
+    if (fix === error.fix) return error
+    return createError({code: error.code, message: error.message, why: error.why, fix, link: error.link})
+  }
   return createError({message: readFailure(error).message, fix: BUG_HINT})
 }
 

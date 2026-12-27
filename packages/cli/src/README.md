@@ -74,9 +74,10 @@ envelope with a suggested fix.
   engine's outside Allow (`mcp.ts`, `@conciv/harness/init/hub`).
 - Errors: oRPC-defined errors, 4xx responses and an `APPROVAL_DENIED` refusal are taken as the engine's answer, and the
   rejection carries that engine error's status. A cli catalog failure under status 500 becomes a `user` failure, one at
-  500 or above an `unexpected` one; either keeps its own message and its `fix` as the hint, with no stack and no bug
-  hint. Network failures read `No conciv dev server on <host>.`; a failure that is no catalog error at all is
-  `unexpected` with a bug-report hint (`request.ts`, `failure.ts`). Unknown commands and flags name the closest match
+  500 or above an `unexpected` one; either keeps its own message and its own `fix` as the hint, with no stack. The
+  bug-report hint is the fallback, never a replacement: an `unexpected` catalog failure that carries no `fix` of its own
+  takes it, and so does a failure that is no catalog error at all. Network failures read
+  `No conciv dev server on <host>.` (`request.ts`, `failure.ts`). Unknown commands and flags name the closest match
   (`arguments.ts`).
 - Output: results print as one JSON envelope on stdout, except `logs`, `logs query` and `logs fields`, which in a
   terminal without `--json` print a table (rows: time, level by colour, service, message and the set columns and data
