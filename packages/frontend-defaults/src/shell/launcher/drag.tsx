@@ -115,6 +115,7 @@ export function DraggableLauncher(props: {
       }
       data-panel-at={panelAt()}
       data-launcher-at={footer() ? 'foot' : 'spot'}
+      data-morphing={placement.morphing() ? '' : undefined}
       class="contents"
     >
       <Show when={placement.api().hotCorner}>

@@ -128,6 +128,8 @@ export async function expectFloats(side?: string): Promise<void> {
   if (side) await expectGrows(side)
 }
 
+export const expectSettled = () => expect.element(launcherGroup()).not.toHaveAttribute('data-morphing')
+
 export const expectTabEdge = (edge: string) =>
   expect.element(page.getByRole('button', {name: 'Show conciv launcher'})).toHaveAttribute('data-edge', edge)
 
