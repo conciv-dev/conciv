@@ -93,5 +93,6 @@ export function whiteboardHandlers(store: Store): RpcHandlers<typeof Whiteboard>
       Effect.orDie(store.deleteElements(scope, room, elementIds)).pipe(Effect.map((deleted) => ({deleted}))),
     'cursor.move': ({room, cursor}) => store.cursor({...cursor, room}).pipe(Effect.map((): {ok: true} => ({ok: true}))),
     since: ({room, cursor}) => Effect.orDie(store.since(room, cursor)),
+    position: ({room}) => Effect.orDie(store.readSequence(room)).pipe(Effect.map((cursor) => ({cursor}))),
   }
 }

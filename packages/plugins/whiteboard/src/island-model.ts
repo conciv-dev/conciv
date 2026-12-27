@@ -194,7 +194,7 @@ export function createCanvasPending(db: WhiteboardDb, canvas: CanvasPort, input:
     signal.addEventListener('abort', skip, {once: true})
     if (signal.aborted) skip()
     try {
-      const drafts = await db.listElements('draft')
+      const drafts = await db.listElements('draft', signal)
       if (signal.aborted) return
       const steps = drafts.map((draft) => ({
         elementId: draft.elementId,

@@ -39,8 +39,8 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
       signal: closing.signal,
       table: 'comments',
       ops: {
-        list: () => whiteboard['comments.list']({room}),
-        get: (id) => whiteboard['comments.get']({room, id}),
+        list: (signal) => whiteboard['comments.list']({room}, {signal}),
+        get: (id, signal) => whiteboard['comments.get']({room, id}, {signal}),
         insert: (row) => whiteboard['comments.insert']({room, row}),
         update: (id, patch) => whiteboard['comments.update']({room, id, patch}),
         remove: (id) => whiteboard['comments.remove']({room, id}),
@@ -57,8 +57,8 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
       signal: closing.signal,
       table: 'pins',
       ops: {
-        list: () => whiteboard['pins.list']({room}),
-        get: (id) => whiteboard['pins.get']({room, id}),
+        list: (signal) => whiteboard['pins.list']({room}, {signal}),
+        get: (id, signal) => whiteboard['pins.get']({room, id}, {signal}),
         insert: (row) => whiteboard['pins.insert']({room, row}),
         update: (id, patch) => whiteboard['pins.update']({room, id, patch}),
         remove: (id) => whiteboard['pins.remove']({room, id}),
@@ -75,8 +75,8 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
       signal: closing.signal,
       table: 'reads',
       ops: {
-        list: () => whiteboard['reads.list']({room}),
-        get: (id) => whiteboard['reads.get']({room, id}),
+        list: (signal) => whiteboard['reads.list']({room}, {signal}),
+        get: (id, signal) => whiteboard['reads.get']({room, id}, {signal}),
         insert: (row) => whiteboard['reads.insert']({room, row}),
         update: (id, patch) => whiteboard['reads.update']({room, id, patch}),
         remove: (id) => whiteboard['reads.remove']({room, id}),
@@ -93,8 +93,8 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
       signal: closing.signal,
       table: 'canvasPending',
       ops: {
-        list: () => whiteboard['canvasPending.list']({room}),
-        get: (id) => whiteboard['canvasPending.get']({room, id}),
+        list: (signal) => whiteboard['canvasPending.list']({room}, {signal}),
+        get: (id, signal) => whiteboard['canvasPending.get']({room, id}, {signal}),
         insert: (row) => whiteboard['canvasPending.insert']({room, row}),
         update: (id, patch) => whiteboard['canvasPending.update']({room, id, patch}),
         remove: (id) => whiteboard['canvasPending.remove']({room, id}),
@@ -111,8 +111,8 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
       signal: closing.signal,
       table: 'canvasReplies',
       ops: {
-        list: () => whiteboard['canvasReplies.list']({room}),
-        get: (id) => whiteboard['canvasReplies.get']({room, id}),
+        list: (signal) => whiteboard['canvasReplies.list']({room}, {signal}),
+        get: (id, signal) => whiteboard['canvasReplies.get']({room, id}, {signal}),
         insert: (row) => whiteboard['canvasReplies.insert']({room, row}),
         update: (id, patch) => whiteboard['canvasReplies.update']({room, id, patch}),
         remove: (id) => whiteboard['canvasReplies.remove']({room, id}),
@@ -123,8 +123,8 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
     }),
   )
   const elementOps = (scope: 'live' | 'draft') => ({
-    list: () => whiteboard['elements.list']({room, scope}),
-    get: (elementId: string) => whiteboard['elements.get']({room, scope, elementId}),
+    list: (signal: AbortSignal) => whiteboard['elements.list']({room, scope}, {signal}),
+    get: (elementId: string, signal: AbortSignal) => whiteboard['elements.get']({room, scope, elementId}, {signal}),
     upsert: (row: ElementRow) => whiteboard['elements.upsert']({room, scope, row: elementRowToInsert(row)}),
     bulkUpsert: (rows: ElementRow[]) =>
       whiteboard['elements.bulkUpsert']({room, scope, rows: rows.map(elementRowToInsert)}),
@@ -147,7 +147,7 @@ export function createWhiteboardDb(client: Context['client'], room: string, catc
     canvasDraftElements,
     bulkUpsertElements: (scope: 'live' | 'draft', rows: ElementRow[]) => elementOps(scope).bulkUpsert(rows),
     claimPending: (id: string, signal: AbortSignal) => whiteboard['canvasPending.claim']({room, id}, {signal}),
-    listElements: (scope: 'live' | 'draft') => elementOps(scope).list(),
+    listElements: (scope: 'live' | 'draft', signal: AbortSignal) => elementOps(scope).list(signal),
     bulkDeleteElements: (scope: 'live' | 'draft', elementIds: string[]) => elementOps(scope).bulkDelete(elementIds),
     accountId: (): string => account.value.id ?? fresh,
     room,

@@ -1,5 +1,4 @@
 import {createSignal, onCleanup, untrack, type Accessor} from 'solid-js'
-import {withTimeout} from 'es-toolkit'
 import {EvlogError} from 'evlog'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 import type {ElementRect, Grab} from '@conciv/frontend-plugin-api/grab'
@@ -49,16 +48,14 @@ export function createCommentCompose(input: {
 }): CommentCompose {
   const [phase, setPhase] = createSignal(WhiteboardComposeMachine.initialCompose)
   const [cover, setCover] = createSignal<ChatCover | undefined>(undefined)
-  let answering:
-    | {readonly token: string; readonly room: string | undefined; readonly settle: (text: string) => void}
-    | undefined
-  let binding: {readonly room: string | undefined; readonly settle: (bound: ChatCover) => void} | undefined
+  let answering: ((text: string) => void) | undefined
+  let binding: ((bound: ChatCover) => void) | undefined
   const closing = new AbortController()
-  let running = false
-  let disposed = false
+
+  const composeRoom = (): string | undefined => WhiteboardComposeMachine.selectComposing(untrack(phase))?.room
 
   const dispatch = (event: Parameters<typeof WhiteboardComposeMachine.transitionCompose>[1]): void => {
-    if (disposed) return
+    if (closing.signal.aborted) return
     const previous = untrack(phase)
     const next = WhiteboardComposeMachine.transitionCompose(previous, event)
 
@@ -67,25 +64,26 @@ export function createCommentCompose(input: {
 
   const bind = (next: ChatCover | undefined): void => {
     setCover(() => next)
+    const room = composeRoom()
     const waiting = answering
 
-    if (waiting && leftRoom(next, waiting.room)) {
+    if (waiting && leftRoom(next, room)) {
       answering = undefined
-      waiting.settle('')
+      waiting('')
     }
 
     const binder = binding
 
-    if (binder && coversRoom(next, binder.room)) {
+    if (binder && coversRoom(next, room)) {
       binding = undefined
-      binder.settle(next)
+      binder(next)
     }
   }
 
-  const answerOrLeave = (token: string, room: string | undefined): Promise<string> => {
+  const answerOrLeave = (room: string | undefined): Promise<string> => {
     if (leftRoom(untrack(cover), room)) return Promise.resolve('')
     const waiting = Promise.withResolvers<string>()
-    answering = {token, room, settle: waiting.resolve}
+    answering = waiting.resolve
     return waiting.promise
   }
 
@@ -97,15 +95,15 @@ export function createCommentCompose(input: {
 
     if (signal.aborted) throw canvasErrors.COMMENTS_UNBOUND()
     const waiting = Promise.withResolvers<ChatCover>()
-    const stopWaiting = (): void => waiting.reject(canvasErrors.COMMENTS_UNBOUND())
-    signal.addEventListener('abort', stopWaiting, {once: true})
-    binding = {room, settle: waiting.resolve}
+    const giveUp = (): void => waiting.reject(canvasErrors.COMMENTS_UNBOUND())
+    const deadline = setTimeout(giveUp, input.bindDeadlineMs)
+    signal.addEventListener('abort', giveUp, {once: true})
+    binding = waiting.resolve
     try {
-      return await withTimeout(() => waiting.promise, input.bindDeadlineMs, {signal})
-    } catch {
-      throw canvasErrors.COMMENTS_UNBOUND()
+      return await waiting.promise
     } finally {
-      signal.removeEventListener('abort', stopWaiting)
+      clearTimeout(deadline)
+      signal.removeEventListener('abort', giveUp)
       binding = undefined
     }
   }
@@ -121,9 +119,8 @@ export function createCommentCompose(input: {
     if (!grab) return
     const anchor = grab.rect ?? FALLBACK_ANCHOR
     const target = readComposeTarget(anchor, grab)
-    const token = crypto.randomUUID()
-    dispatch({type: 'picked', target, anchor, token})
-    const text = (await answerOrLeave(token, room)).trim()
+    dispatch({type: 'picked', target, anchor, room})
+    const text = (await answerOrLeave(room)).trim()
 
     if (!text) return
     const bound = await boundCover(room)
@@ -133,11 +130,10 @@ export function createCommentCompose(input: {
   }
 
   const start = (steps: ComposeSteps): void => {
-    if (running || disposed) return
-    running = true
+    if (untrack(phase).status !== 'idle' || closing.signal.aborted) return
     void compose(steps)
       .catch((error: unknown) => {
-        if (disposed) return
+        if (closing.signal.aborted) return
         if (!unbound(error)) {
           input.log.error({message: 'the whiteboard comment was not added', action: 'whiteboard', error})
           return
@@ -150,7 +146,6 @@ export function createCommentCompose(input: {
         steps.unbound()
       })
       .finally(() => {
-        running = false
         answering = undefined
         binding = undefined
         dispatch({type: 'finished'})
@@ -160,16 +155,15 @@ export function createCommentCompose(input: {
   const answer = (text: string): void => {
     const waiting = answering
 
-    if (!waiting || WhiteboardComposeMachine.selectToken(untrack(phase)) !== waiting.token) return
+    if (!waiting || !WhiteboardComposeMachine.selectComposing(untrack(phase))) return
     answering = undefined
-    waiting.settle(text)
+    waiting(text)
   }
 
   onCleanup(() => {
-    disposed = true
-    answering?.settle('')
-    answering = undefined
     closing.abort()
+    answering?.('')
+    answering = undefined
   })
 
   return {phase, cover, bind, start, answer}

@@ -8,6 +8,7 @@ export const canvasErrors = /* @__PURE__ */ defineErrorCatalog('whiteboard.canva
   CONTAINER_DETACHED: {message: 'the canvas container never attached to the document'},
   REMOVE_FAILED: {message: ({id}: {id: string}) => `the pending row ${id} could not be removed`},
   SINCE_FAILED: {message: 'the change feed could not be read'},
+  POSITION_FAILED: {message: 'the change feed head could not be read'},
   EVENTS_STOPPED: {message: 'the change events stopped'},
   ROW_MISSING: {status: 404, message: 'the row is gone'},
   ROWS_UNREADABLE: {message: 'the rows could not be read'},

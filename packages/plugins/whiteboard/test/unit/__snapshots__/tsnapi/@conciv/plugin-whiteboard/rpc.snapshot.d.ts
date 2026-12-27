@@ -831,6 +831,14 @@ export declare const Whiteboard: {
         cursor: z.ZodNumber;
       }, z.core.$strip>;
     };
+    position: {
+      input: z.ZodObject<{
+        room: z.ZodString;
+      }, z.core.$strip>;
+      output: z.ZodObject<{
+        cursor: z.ZodNumber;
+      }, z.core.$strip>;
+    };
   };
   readonly events: {
     cursor: {

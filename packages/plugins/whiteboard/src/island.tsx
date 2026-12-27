@@ -124,6 +124,7 @@ export function Island(props: {
     sceneSubscription.unsubscribe()
     pendingSubscription.unsubscribe()
     unsubscribeScroll?.()
+    attached = undefined
   })
 
   const themes = observable(() => props.theme)

@@ -56,9 +56,9 @@ const buildSync = <Row extends object>(deps: {
   table: string
   log: BaseContext['log']
   signal: AbortSignal
-  loadRows: () => Promise<Row[]>
-  readRow: (key: string) => Promise<Row>
-  onReady: (params: SyncParams<Row>) => void
+  loadRows: (signal: AbortSignal) => Promise<Row[]>
+  readRow: (key: string, signal: AbortSignal) => Promise<Row>
+  onReady: (params: SyncParams<Row> | undefined) => void
 }): SyncConfig<Row, string> => {
   const {feed, table, log, loadRows, readRow, onReady} = deps
   return {
@@ -75,7 +75,7 @@ const buildSync = <Row extends object>(deps: {
         params.commit()
       }
       const load = async (replace: boolean): Promise<void> => {
-        const loaded = await readRows(loadRows)
+        const loaded = await readRows(() => loadRows(stopped))
         if (stopped.aborted) return
         params.begin()
         if (replace) params.truncate()
@@ -85,7 +85,7 @@ const buildSync = <Row extends object>(deps: {
       const apply = async (message: ChangeMessage): Promise<void> => {
         if (message.type === 'reload') return load(true)
         if (message.type === 'delete') return void write(message.key, undefined)
-        const row = await readRows(() => readRow(message.key)).catch((error: unknown) => {
+        const row = await readRows(() => readRow(message.key, stopped)).catch((error: unknown) => {
           if (missingRow(error)) return undefined
           throw error
         })
@@ -109,24 +109,29 @@ const buildSync = <Row extends object>(deps: {
         }
         if (!stopped.aborted) params.markReady()
       }
-      const unfollow = feed.follow(table, (message) => {
-        void inOrder(() => apply(message)).catch((error: unknown) => {
-          if (stopped.aborted) return
-          log.error({message: 'a whiteboard change could not be applied', action: 'whiteboard', table, error})
-        })
+      const opened = open().catch((error: unknown) => {
+        log.error({message: 'the whiteboard table could not be opened', action: 'whiteboard', table, error})
       })
-      void inOrder(open)
+      const unfollow = feed.follow(table, (message) => {
+        void opened
+          .then(() => inOrder(() => apply(message)))
+          .catch((error: unknown) => {
+            if (stopped.aborted) return
+            log.error({message: 'a whiteboard change could not be applied', action: 'whiteboard', table, error})
+          })
+      })
       return () => {
         closing.abort()
         unfollow()
+        onReady(undefined)
       }
     },
   }
 }
 
 type TableClient<Row extends {id: string}, Insert> = {
-  list: () => Promise<Row[]>
-  get: (id: string) => Promise<Row>
+  list: (signal: AbortSignal) => Promise<Row[]>
+  get: (id: string, signal: AbortSignal) => Promise<Row>
   insert: (row: Insert) => Promise<Row>
   update: (id: string, patch: Partial<Row>) => Promise<Row>
   remove: (id: string) => Promise<{deleted: boolean}>
@@ -188,8 +193,8 @@ export function whiteboardCollectionOptions<Row extends {id: string}, Insert>(de
 }
 
 type ElementClient = {
-  list: () => Promise<ElementRow[]>
-  get: (elementId: string) => Promise<ElementRow>
+  list: (signal: AbortSignal) => Promise<ElementRow[]>
+  get: (elementId: string, signal: AbortSignal) => Promise<ElementRow>
   upsert: (row: ElementRow) => Promise<ElementRow>
   bulkUpsert: (rows: ElementRow[]) => Promise<{rows: ElementRow[]}>
   bulkDelete: (elementIds: string[]) => Promise<{deleted: number}>

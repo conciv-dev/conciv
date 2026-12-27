@@ -8,7 +8,7 @@ import {Page} from '@conciv/frontend-plugin-api/page'
 import {OpaqueUi} from '@internal/frontend-app-api'
 import {whiteboardToolCards} from './cards.js'
 import {createCommentCompose} from './comment-compose.js'
-import type {ComposePhase} from './comment-compose-machine.js'
+import {WhiteboardComposeMachine} from './comment-compose-machine.js'
 import {WhiteboardCanvasMachine} from './canvas-machine.js'
 import {ComposePopover} from './compose-popover.js'
 import {WhiteboardCanvas, WhiteboardNotices} from './overlay.js'
@@ -60,10 +60,8 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
     })
     const phase = compose.phase
     const comments = compose.cover
-    const composing = (): Extract<ComposePhase, {status: 'composing'}> | undefined => {
-      const current = phase()
-      return current.status === 'composing' ? current : undefined
-    }
+    const composing = (): WhiteboardComposeMachine.Composing | undefined =>
+      WhiteboardComposeMachine.selectComposing(phase())
     const visible = (): boolean => canvas.open && phase().status === 'idle'
     const page = ctx.use(Page)
     const surface = useQuery(() => ({

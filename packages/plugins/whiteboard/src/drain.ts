@@ -1,5 +1,5 @@
 export * as WhiteboardDrain from './drain.js'
-import {createSignal, onCleanup, untrack, type Accessor} from 'solid-js'
+import {createSignal, onCleanup, untrack} from 'solid-js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 import type {PendingRow} from './rows.js'
 import {WhiteboardDrainMachine} from './drain-machine.js'
@@ -10,16 +10,12 @@ type PendingWork = {
   readonly remove: (row: PendingRow, signal: AbortSignal) => Promise<void>
 }
 
-export type PendingDrain = {
-  readonly state: Accessor<WhiteboardDrainMachine.DrainState>
-  readonly see: (rows: readonly PendingRow[]) => void
-}
+export type PendingDrain = {readonly see: (rows: readonly PendingRow[]) => void}
 
 export function createPendingDrain(work: PendingWork, input: {readonly log: BaseContext['log']}): PendingDrain {
   const start = WhiteboardDrainMachine.startDrain()
   const [state, setState] = createSignal(start.state)
   const jobs = new Map<string, AbortController>()
-  let disposed = false
 
   const settle = (id: string, controller: AbortController, event: WhiteboardDrainMachine.DrainEvent): void => {
     if (jobs.get(id) === controller) jobs.delete(id)
@@ -61,7 +57,6 @@ export function createPendingDrain(work: PendingWork, input: {readonly log: Base
   }
 
   const dispatch = (event: WhiteboardDrainMachine.DrainEvent): void => {
-    if (disposed) return
     const previous = untrack(state)
     const next = WhiteboardDrainMachine.transitionDrain(previous, event)
 
@@ -71,10 +66,9 @@ export function createPendingDrain(work: PendingWork, input: {readonly log: Base
 
   onCleanup(() => {
     dispatch({type: 'disposed'})
-    disposed = true
     jobs.forEach((controller) => controller.abort())
     jobs.clear()
   })
 
-  return {state, see: (rows: readonly PendingRow[]) => dispatch({type: 'seen', rows})}
+  return {see: (rows: readonly PendingRow[]) => dispatch({type: 'seen', rows})}
 }
