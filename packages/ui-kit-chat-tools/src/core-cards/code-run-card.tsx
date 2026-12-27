@@ -5,7 +5,6 @@ import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-type
 import {readRunTranscript, type RunTranscript} from '@conciv/types/code-mode-rows'
 import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import type {EmbeddedBody, ToolCardEntry} from '@conciv/ui-kit-chat/tools'
-import {CodeFence} from '@conciv/ui-kit-chat'
 import {
   clip,
   CodeBlock,
@@ -21,7 +20,6 @@ import {
   ShapedValue,
   ToolCard,
   toolStatus,
-  useEmbeddedCard,
   type ToolStatus,
 } from '@conciv/ui-kit-chat/tools'
 import {
@@ -76,12 +74,20 @@ function hasResult(output: ExecuteResult | null): boolean {
   return output?.success === true && output.result !== undefined
 }
 
+const FLAT = 'border-none rounded-none'
+const SHELL = '@container min-w-0 w-full'
+const BODY = 'grid min-w-0 w-full border border-base rounded-sm overflow-hidden @2xl:grid-cols-2'
+const PANE = 'min-w-0 min-h-0'
+const PANE_BESIDE = `${PANE} border-t border-base @2xl:border-t-0 @2xl:border-s`
+const PANE_UNDER = `${PANE} border-t border-base @2xl:col-span-2`
+const RESULT_PANE = 'flex flex-col gap-1.5 min-w-0 pad-optical-1.5'
+
 const SECTION_LABEL = 'text-xs color-faint leading-none tracking-chat-caps uppercase font-mono'
 
 function ConsoleLogs(props: {logs: string[]}): JSX.Element {
   const text = () => props.logs.join('\n')
   return (
-    <CodeBlock label="console" text={text()}>
+    <CodeBlock label="console" text={text()} class={FLAT}>
       <CodeBlockHeader>
         <CodeBlockTitle>console</CodeBlockTitle>
         <CodeBlockActions>
@@ -149,7 +155,7 @@ function runLogText(output: ExecuteResult | null): string {
   return parts.join('\n')
 }
 
-type FullOutputProps = {
+type RunView = {
   output: ExecuteResult | null
   code: string
   failed: boolean
@@ -157,48 +163,9 @@ type FullOutputProps = {
   transcript: RunTranscript | null
 }
 
-function EmbeddedOutput(props: FullOutputProps): JSX.Element {
-  const text = () => runLogText(props.output)
-  const transcript = () => readShownTranscript(props.transcript)
-  return (
-    <>
-      <Show
-        when={props.output === null && props.failed}
-        fallback={
-          <>
-            <Show when={transcript()}>{(shown) => <CodeRunTranscript transcript={shown()} />}</Show>
-            <Show when={transcript() === null && text()}>
-              {(value) => (
-                <CodeBlock
-                  size="xs"
-                  tone={props.failed ? 'error' : 'normal'}
-                  label={props.failed ? 'Error output' : 'Output'}
-                  text={value()}
-                >
-                  <CodeBlockHeader>
-                    <CodeBlockTitle>{props.failed ? 'Error' : 'Output'}</CodeBlockTitle>
-                    <CodeBlockActions>
-                      <CodeBlockCopyButton />
-                    </CodeBlockActions>
-                  </CodeBlockHeader>
-                  <CodeBlockContent file={{name: 'output.log', lang: 'ansi', contents: value()}} />
-                </CodeBlock>
-              )}
-            </Show>
-            <RunResult output={props.output} />
-          </>
-        }
-      >
-        <ErrorBlock label="Error" message={transportErrorText(props.result)} />
-      </Show>
-      <Show when={props.code}>{(code) => <CodeFence language="ts" title="script.ts" code={code()} collapsed />}</Show>
-    </>
-  )
-}
-
 function RunScript(props: {code: string; folded: boolean}): JSX.Element {
   return (
-    <CodeBlock size="xs" label="run.ts" text={props.code} collapsed={props.folded}>
+    <CodeBlock size="xs" label="run.ts" text={props.code} collapsed={props.folded} class={FLAT}>
       <CodeBlockHeader>
         <CodeBlockTitle>run.ts</CodeBlockTitle>
         <CodeBlockActions>
@@ -210,25 +177,22 @@ function RunScript(props: {code: string; folded: boolean}): JSX.Element {
   )
 }
 
-function FullOutput(props: FullOutputProps): JSX.Element {
-  const leadsWithOutput = (): boolean => {
-    if (readShownTranscript(props.transcript) !== null) return true
-    if (readLogs(props.output).length > 0) return true
-    if (hasResult(props.output)) return true
-    return readError(props.output) !== undefined || (props.output === null && props.failed)
-  }
+function hasAnswer(run: RunView): boolean {
+  if (hasResult(run.output)) return true
+  return readError(run.output) !== undefined || (run.output === null && run.failed)
+}
+
+function leadsWithOutput(run: RunView): boolean {
+  if (readShownTranscript(run.transcript) !== null) return true
+  if (readLogs(run.output).length > 0) return true
+  return hasAnswer(run)
+}
+
+type RunAnswerProps = {output: ExecuteResult | null; failed: boolean; result: ToolCardProps['result']}
+
+function RunAnswer(props: RunAnswerProps): JSX.Element {
   return (
-    <div class="flex flex-col gap-2 min-w-0">
-      <Show
-        when={readShownTranscript(props.transcript)}
-        fallback={
-          <Show when={readLogs(props.output).length > 0}>
-            <ConsoleLogs logs={readLogs(props.output)} />
-          </Show>
-        }
-      >
-        {(transcript) => <CodeRunTranscript transcript={transcript()} />}
-      </Show>
+    <div class={RESULT_PANE}>
       <RunResult output={props.output} />
       <Switch>
         <Match when={readError(props.output)}>{(error) => <ErrorBox error={error()} />}</Match>
@@ -236,7 +200,45 @@ function FullOutput(props: FullOutputProps): JSX.Element {
           <ErrorBlock label="Error" message={transportErrorText(props.result)} />
         </Match>
       </Switch>
-      <Show when={props.code}>{(code) => <RunScript code={code()} folded={leadsWithOutput()} />}</Show>
+    </div>
+  )
+}
+
+function RunSections(props: RunView): JSX.Element {
+  const feed = () => readShownTranscript(props.transcript)
+  const logs = () => readLogs(props.output)
+  return (
+    <div class={SHELL}>
+      <div class={BODY}>
+        <Show when={props.code}>
+          {(code) => (
+            <div class={PANE}>
+              <RunScript code={code()} folded={leadsWithOutput(props)} />
+            </div>
+          )}
+        </Show>
+        <Show
+          when={feed()}
+          fallback={
+            <Show when={logs().length > 0}>
+              <div class={props.code ? PANE_BESIDE : PANE}>
+                <ConsoleLogs logs={logs()} />
+              </div>
+            </Show>
+          }
+        >
+          {(transcript) => (
+            <div class={props.code ? PANE_BESIDE : PANE}>
+              <CodeRunTranscript transcript={transcript()} class={FLAT} />
+            </div>
+          )}
+        </Show>
+        <Show when={hasAnswer(props)}>
+          <div class={PANE_UNDER}>
+            <RunAnswer output={props.output} failed={props.failed} result={props.result} />
+          </div>
+        </Show>
+      </div>
     </div>
   )
 }
@@ -252,7 +254,6 @@ export function CodeRunCard(props: ToolCardProps): JSX.Element {
     const run = transcript()
     return run === null ? 0 : failedCallCount(run)
   }
-  const embedded = useEmbeddedCard()
   return (
     <ToolCard
       variant="terminal"
@@ -264,26 +265,7 @@ export function CodeRunCard(props: ToolCardProps): JSX.Element {
       meta={cardMeta(status(), {failed: failed(), failures: failures()})}
       defaultOpen={status() === 'running'}
     >
-      <Show
-        when={embedded()}
-        fallback={
-          <FullOutput
-            output={output()}
-            code={code()}
-            failed={failed()}
-            result={props.result}
-            transcript={transcript()}
-          />
-        }
-      >
-        <EmbeddedOutput
-          output={output()}
-          code={code()}
-          failed={failed()}
-          result={props.result}
-          transcript={transcript()}
-        />
-      </Show>
+      <RunSections output={output()} code={code()} failed={failed()} result={props.result} transcript={transcript()} />
     </ToolCard>
   )
 }

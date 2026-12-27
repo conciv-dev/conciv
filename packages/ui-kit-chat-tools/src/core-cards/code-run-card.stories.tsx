@@ -197,6 +197,7 @@ export const EmbeddedVoidResult: Story = {
     await expect(c.getByText('ok')).toBeVisible()
     await expect(c.getByRole('button', {name: /external_canvas_draw/})).toHaveAttribute('aria-expanded', 'false')
     await expect(c.queryByRole('group', {name: 'Output'})).toBeNull()
+    await expect(c.queryByText('result')).toBeNull()
   },
 }
 
@@ -229,8 +230,8 @@ export const EmbeddedOutsideFailure: Story = {
     await expect(within(row).getByRole('img', {name: 'failed'})).toBeVisible()
     await expect(within(row).getByText('failed')).toBeVisible()
     await expect(c.queryByText(/Tool execution failed/)).toBeNull()
-    await expect(c.getByRole('group', {name: 'Error output'})).toBeVisible()
-    await waitFor(async () => expect(await codeText(canvasElement)).toContain('[page.invalid-args] wait requires'))
+    await expect(c.getByText(/\[page\.invalid-args\] wait requires a selector/)).toBeVisible()
+    await expect(c.getByRole('group', {name: 'run.ts'})).toBeVisible()
   },
 }
 

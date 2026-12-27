@@ -177,8 +177,12 @@ function RowBody(props: {row: TranscriptRowModel}): JSX.Element {
   )
 }
 
-export function CodeRunTranscript(props: {transcript: RunTranscript; defaultOpen?: boolean}): JSX.Element {
-  const [local] = splitProps(props, ['transcript', 'defaultOpen'])
+export function CodeRunTranscript(props: {
+  transcript: RunTranscript
+  defaultOpen?: boolean
+  class?: string
+}): JSX.Element {
+  const [local] = splitProps(props, ['transcript', 'defaultOpen', 'class'])
   const live = () => local.transcript.status === 'running'
   const rows = createMemo(() => readRows(local.transcript, live()))
   const failed = () => failedCallCount(local.transcript)
@@ -186,7 +190,7 @@ export function CodeRunTranscript(props: {transcript: RunTranscript; defaultOpen
     `${countLabel(local.transcript.console.length, 'line', 'lines')} · ${countLabel(local.transcript.calls.length, 'call', 'calls')}`
   const spoken = () => rows().map(readSpokenLine).join('\n')
   return (
-    <Transcript label="Transcript" live={live()} defaultOpen={local.defaultOpen ?? live()}>
+    <Transcript label="Transcript" live={live()} defaultOpen={local.defaultOpen ?? live()} class={local.class}>
       <TranscriptHeader>
         <TranscriptTitle>
           <TranscriptCount>{counts()}</TranscriptCount>
