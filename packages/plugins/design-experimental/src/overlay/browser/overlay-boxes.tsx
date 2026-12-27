@@ -12,6 +12,8 @@ import {
   type PictureHeld,
   type PictureTaken,
 } from './overlay-picture-held.js'
+import {openInItems} from './overlay-open-in.js'
+import {overlayPlaces, type NodePlaces} from '../overlay-place-machine.js'
 import {revisedByRoute, revisionOnThisRoute} from './overlay-revised.js'
 import {type Box, type FomNodeView, type Scene} from '../overlay-rpc.js'
 
@@ -37,6 +39,10 @@ const SHOWN_STYLE = 'flex flex-col gap-2 w-[320px] max-w-[80vw] min-h-0 overflow
 const PICTURE_STYLE = 'w-full h-auto rounded-sm border border-base bg-sunken'
 
 const NODE_STYLE = 'text-xs color-base font-mono break-all'
+
+const HEAD_STYLE = 'flex items-start justify-between gap-2'
+
+const OPEN_IN = 'Open in'
 
 const FACTS_STYLE = 'flex flex-wrap gap-1'
 
@@ -133,7 +139,24 @@ function PictureFacts(props: {readonly ctx: Context; readonly read: PictureTaken
   )
 }
 
-function PictureShown(props: {readonly ctx: Context; readonly held: PictureHeld}): JSX.Element {
+function OpenIn(props: {readonly ctx: Context; readonly places: NodePlaces; readonly route: string}): JSX.Element {
+  return (
+    <props.ctx.ui.Menu
+      label={OPEN_IN}
+      trigger="icon"
+      placement="bottom-end"
+      items={[...openInItems({ctx: props.ctx, places: props.places, route: props.route})]}
+    />
+  )
+}
+
+function PictureShown(props: {
+  readonly ctx: Context
+  readonly held: PictureHeld
+  readonly places: () => NodePlaces | null
+  readonly route: string
+}): JSX.Element {
+  const openIn = (): NodePlaces | null => props.places()
   return (
     <div class={SHOWN_STYLE}>
       <Choose>
@@ -167,7 +190,12 @@ function PictureShown(props: {readonly ctx: Context; readonly held: PictureHeld}
                 height={shown().read.height}
                 alt={`the design of ${sayBox({name: shown().name, key: shown().read.node})}`}
               />
-              <p class={NODE_STYLE}>{sayBox({name: shown().name, key: shown().read.node})}</p>
+              <div class={HEAD_STYLE}>
+                <p class={NODE_STYLE}>{sayBox({name: shown().name, key: shown().read.node})}</p>
+                <Show when={openIn()}>
+                  {(places) => <OpenIn ctx={props.ctx} places={places()} route={props.route} />}
+                </Show>
+              </div>
               <PictureFacts ctx={props.ctx} read={shown().read} />
             </>
           )}
@@ -201,6 +229,13 @@ export const installDesignBoxes = (ctx: Context): void => {
   })
 
   const named = (key: string): string | null => design().get(key)?.name ?? null
+
+  const placesShown = (): NodePlaces | null => {
+    const node = held.picture.node
+    const read = scene()
+    if (node === null || read === null) return null
+    return overlayPlaces({node, design: read.design, nodes: read.nodes})
+  }
 
   const stillDrawn = (): boolean => {
     const node = held.picture.node
@@ -300,7 +335,7 @@ export const installDesignBoxes = (ctx: Context): void => {
           }}
           label="The design behind this box"
         >
-          <PictureShown ctx={ctx} held={held.picture} />
+          <PictureShown ctx={ctx} held={held.picture} places={placesShown} route={onThisRoute()} />
         </ctx.ui.Popover>
       </Show>
     ),
