@@ -7,6 +7,7 @@ export function toolPrefix(_) {}
 
 // #region Variables
 export var LocalConfig /* const */
+export var Name /* const */
 export var OAuthConfig /* const */
 export var Protocol /* const */
 export var RemoteConfig /* const */

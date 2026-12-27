@@ -10,6 +10,7 @@ export interface TimeoutConfig extends Schema.Schema.Type<typeof TimeoutConfig> 
 // #endregion
 
 // #region Types
+export type Name = typeof Name.Type;
 export type Protocol = typeof Protocol.Type;
 export type ServerConfig = typeof ServerConfig.Type;
 export type Status = typeof Status.Type;
@@ -39,6 +40,7 @@ export declare const LocalConfig: Schema.Struct<{
   readonly protocol: Schema.decodeTo<Schema.optional<Schema.toType<Schema.Literals<readonly ["legacy", "auto", "2026-07-28"]>>>, Schema.optionalKey<Schema.Literals<readonly ["legacy", "auto", "2026-07-28"]>>, never, never>;
   readonly pool: Schema.decodeTo<Schema.optional<Schema.toType<Schema.Boolean>>, Schema.optionalKey<Schema.Boolean>, never, never>;
 }>;
+export declare const Name: Schema.String;
 export declare const OAuthConfig: Schema.Struct<{
   readonly client_id: Schema.decodeTo<Schema.optional<Schema.toType<Schema.String>>, Schema.optionalKey<Schema.String>, never, never>;
   readonly client_secret: Schema.decodeTo<Schema.optional<Schema.toType<Schema.String>>, Schema.optionalKey<Schema.String>, never, never>;
