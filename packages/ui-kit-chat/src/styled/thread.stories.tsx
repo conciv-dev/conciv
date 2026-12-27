@@ -172,8 +172,11 @@ export const PreviousTurnActionsRevealOnHover: Story = {
     const older = await waitFor(() => c.getByText('First reply, older.'))
     const latest = await waitFor(() => c.getByText('Second reply, latest.'))
     const latestBar = within(findAssistantMessage(latest)).getByRole('toolbar', {name: 'Message actions'})
+    const olderBar = within(findAssistantMessage(older)).getByRole('toolbar', {name: 'Message actions'})
     await waitFor(() => expect(latestBar).not.toHaveAttribute('data-autohide'))
+    await waitFor(() => expect(olderBar).toHaveAttribute('data-autohide'))
     await restingOpacity(latestBar)
+    await restingOpacity(olderBar)
     const olderCopy = within(findAssistantMessage(older)).getByRole('button', {name: 'Copy'})
     const latestCopy = within(findAssistantMessage(latest)).getByRole('button', {name: 'Copy'})
 

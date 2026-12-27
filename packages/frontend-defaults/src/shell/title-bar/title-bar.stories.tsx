@@ -491,10 +491,12 @@ type ScrollKey = {key: string; scroll: (log: HTMLElement) => void; lands: (top: 
 async function movesBy(canvasElement: HTMLElement, {key, scroll, lands}: ScrollKey): Promise<void> {
   const log = within(canvasElement).getByRole('log')
   await userEvent.click(log)
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- a reader scrolling the thread with a key is the subject, and no stated fact tells a line from a page: the thread says only whether it reached its end, so where the keys land is what separates ArrowDown from PageDown from Home
   const before = log.scrollTop
   const ended = scrollEnded(log)
   await userEvent.keyboard(key)
   scroll(log)
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- a reader scrolling the thread with a key is the subject, and no stated fact tells a line from a page: the thread says only whether it reached its end, so where the keys land is what separates ArrowDown from PageDown from Home
   await waitFor(() => expect(lands(log.scrollTop, before), `the thread moves after ${key}`).toBe(true))
   await waitFor(() => expect(ended(), `the thread settles after ${key}`).toBe(true))
 }

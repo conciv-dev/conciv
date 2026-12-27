@@ -123,9 +123,11 @@ export const LongOutput: Story = {
     await expect(c.queryByRole('button', {name: /^\d+ more lines?$/})).not.toBeInTheDocument()
     await expect(c.queryByRole('button', {name: 'Show less'})).not.toBeInTheDocument()
     const viewport = c.getByRole('group', {name: 'Output code'})
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- a reader scrolling a capped log is the subject: the cap is a class on the viewport and nothing in the product measures this block, so the one honest proof that it really caps is that the log starts at its top and moves when a reader drags it past the last line
     await expect(viewport.scrollTop).toBe(0)
     await expect(viewport).toHaveAttribute('data-code-capped')
     viewport.scrollTop = PAST_THE_LAST_LINE
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- a reader scrolling a capped log is the subject: the cap is a class on the viewport and nothing in the product measures this block, so the one honest proof that it really caps is that the log starts at its top and moves when a reader drags it past the last line
     await expect(viewport.scrollTop).toBeGreaterThan(0)
   },
 }
