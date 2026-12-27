@@ -192,6 +192,7 @@ export function createCanvasPending(db: WhiteboardDb, canvas: CanvasPort, input:
     const skip = (): void => skipping.abort()
     const stopSkipping = canvas.skipOnPointer(skip)
     signal.addEventListener('abort', skip, {once: true})
+    if (signal.aborted) skip()
     try {
       const drafts = await db.listElements('draft')
       if (signal.aborted) return
