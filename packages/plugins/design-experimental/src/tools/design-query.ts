@@ -79,14 +79,8 @@ const openedBy = (input: {readonly held: PicturesHeld; readonly row: AssetFacts}
   return {opens: 'file', path: join(input.held.folder, `${input.row.digest}${input.held.suffix}`)}
 }
 
-const opensItsBytes = (input: {
-  readonly from: QueryInput['from']
-  readonly held: PicturesHeld
-  readonly rows: readonly unknown[]
-}): readonly unknown[] =>
-  input.from === 'assets'
-    ? input.rows.map((row) => ({...(row as AssetFacts), opens: openedBy({held: input.held, row: row as AssetFacts})}))
-    : input.rows
+const openedAssets = (input: {readonly held: PicturesHeld; readonly rows: readonly AssetFacts[]}) =>
+  input.rows.map((row) => ({...row, opens: openedBy({held: input.held, row})}))
 
 const SweptSchema = z.object({
   took: z.array(z.string().min(1)),
@@ -97,20 +91,22 @@ const SweptSchema = z.object({
   plan: z.boolean(),
 })
 
+const QueryRowSchema = z.union([
+  EdgeFactsSchema,
+  BallotFactsSchema,
+  CulledFactsSchema,
+  StoredRunSchema,
+  ObservationFactsSchema,
+  OpenedAssetSchema,
+  FindingFactsSchema,
+  UnexplainedFactsSchema,
+  TokenRowSchema,
+])
+
+type QueryRow = z.infer<typeof QueryRowSchema>
+
 export const QueryOutputSchema = z.object({
-  results: z.array(
-    z.union([
-      EdgeFactsSchema,
-      BallotFactsSchema,
-      CulledFactsSchema,
-      StoredRunSchema,
-      ObservationFactsSchema,
-      OpenedAssetSchema,
-      FindingFactsSchema,
-      UnexplainedFactsSchema,
-      TokenRowSchema,
-    ]),
-  ),
+  results: z.array(QueryRowSchema),
   total: z.number().int().nonnegative(),
   next: z.string().nullable(),
   unevaluable: z.array(UnevaluableSchema),
@@ -133,18 +129,30 @@ const readReclaimed = (input: {
   return input.store.reclaimedRows({revision, of: from})
 }
 
-const sourced = (store: MappingStore, from: QueryInput['from'], target: MappingTarget & Query) => {
-  if (from === 'edges') return store.edgesWhere(target)
-  if (from === 'ballots') return store.ballotsWhere(target)
-  if (from === 'culled') return store.culledWhere(target)
-  if (from === 'runs') return store.runsWhere(target)
-  if (from === 'assets') return store.assetsWhere(target)
-  if (from === 'findings') return store.findingsWhere(target)
-  return from === 'unexplained' ? store.unexplainedWhere(target) : store.observationsWhere(target)
+const sourced = (input: {
+  readonly store: MappingStore
+  readonly from: QueryInput['from']
+  readonly target: MappingTarget & Query
+  readonly held: PicturesHeld
+}): Effect.Effect<Page<QueryRow>, DesignError> => {
+  const {store, target} = input
+  if (input.from === 'edges') return store.edgesWhere(target)
+  if (input.from === 'ballots') return store.ballotsWhere(target)
+  if (input.from === 'culled') return store.culledWhere(target)
+  if (input.from === 'runs') return store.runsWhere(target)
+  if (input.from === 'assets')
+    return Effect.map(store.assetsWhere(target), (page) => ({
+      ...page,
+      results: openedAssets({held: input.held, rows: page.results}),
+    }))
+  if (input.from === 'findings') return store.findingsWhere(target)
+  return input.from === 'unexplained' ? store.unexplainedWhere(target) : store.observationsWhere(target)
 }
 
 const SWEPT_NO_REVISION =
   'this call ran the asset sweep, which deletes bytes across every revision rather than writing one, so it names no revision'
+
+const sweptAnswer = (swept: Swept | null) => (swept === null ? null : {...swept, took: [...swept.took]})
 
 const sweptRevision = (sweep: QueryInput['sweep']): string | null => (sweep === null ? null : SWEPT_NO_REVISION)
 
@@ -235,11 +243,11 @@ export const designQueryTool = (input: {
           output: yield* parsedAnswer({
             schema: QueryOutputSchema,
             answer: {
-              results: rows.results,
+              results: [...rows.results],
               total: rows.total,
               next: rows.next,
-              unevaluable: rows.unevaluable,
-              unread: read.unread,
+              unevaluable: [...rows.unevaluable],
+              unread: [...read.unread],
             },
             tool: 'design_query',
             wrote: null,
@@ -254,17 +262,17 @@ export const designQueryTool = (input: {
       const pictures = yield* ImageStore
       const taken = yield* swept({store: pictures, from: args.from, sweep: args.sweep})
       const reclaimed = yield* readReclaimed({store, from: args.from, revision: args.revision})
-      const page = yield* sourced(store, args.from, target)
       const held = yield* pictures.where
+      const page = yield* sourced({store, from: args.from, target, held})
       return {
         output: yield* parsedAnswer({
           schema: QueryOutputSchema,
           answer: {
-            results: opensItsBytes({from: args.from, held, rows: page.results}),
+            results: [...page.results],
             total: page.total,
             next: page.next,
-            unevaluable: page.unevaluable,
-            swept: taken,
+            unevaluable: [...page.unevaluable],
+            swept: sweptAnswer(taken),
             reclaimed,
           },
           tool: 'design_query',

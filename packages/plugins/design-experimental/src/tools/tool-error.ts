@@ -35,7 +35,7 @@ const sayWhatItWrote = (revision: string | null): string =>
 
 export const parsedAnswer = <Value>(input: {
   readonly schema: z.ZodType<Value>
-  readonly answer: unknown
+  readonly answer: Value
   readonly tool: string
   readonly wrote: string | null
 }): Effect.Effect<Value, DesignError> => {
