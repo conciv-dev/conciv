@@ -1,19 +1,18 @@
 import type {JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import type {Context} from '@conciv/frontend-plugin-api'
+import {usePlugin} from '@conciv/frontend-plugin-api'
 import type {ElementRect} from '@conciv/frontend-plugin-api/grab'
+import {useCommentCompose} from './comment-compose.js'
 
-export function ComposePopover(props: {
-  ui: Context['ui']
-  anchor: ElementRect
-  answer: (text: string) => void
-}): JSX.Element {
+export function ComposePopover(props: {anchor: ElementRect}): JSX.Element {
+  const ui = usePlugin().ui
+  const {answer} = useCommentCompose()
   const [state, setState] = createStore<{text: string; anchor: HTMLElement | undefined}>({
     text: '',
     anchor: undefined,
   })
-  const cancel = (): void => props.answer('')
-  const submit = (): void => props.answer(state.text)
+  const cancel = (): void => answer('')
+  const submit = (): void => answer(state.text)
   return (
     <>
       <div
@@ -26,14 +25,14 @@ export function ComposePopover(props: {
           height: `${props.anchor.height}px`,
         }}
       />
-      <props.ui.Popover
+      <ui.Popover
         anchor={() => state.anchor}
         open={state.anchor !== undefined}
         onOpenChange={(open) => open || cancel()}
         label="New comment"
       >
         <div class="flex flex-col gap-2 w-2xs pointer-events-auto">
-          <props.ui.TextInput
+          <ui.TextInput
             label="Comment"
             placeholder="Add a comment"
             autofocus
@@ -42,15 +41,15 @@ export function ComposePopover(props: {
             onSubmit={submit}
           />
           <div class="flex gap-2 justify-end">
-            <props.ui.Button variant="ghost" onClick={cancel}>
+            <ui.Button variant="ghost" onClick={cancel}>
               Cancel
-            </props.ui.Button>
-            <props.ui.Button variant="contrast" onClick={submit}>
+            </ui.Button>
+            <ui.Button variant="contrast" onClick={submit}>
               Add comment
-            </props.ui.Button>
+            </ui.Button>
           </div>
         </div>
-      </props.ui.Popover>
+      </ui.Popover>
     </>
   )
 }

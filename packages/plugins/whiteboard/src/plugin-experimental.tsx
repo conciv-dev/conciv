@@ -7,12 +7,12 @@ import {ComposerPill, Plugin, SettingsPage, Slot, Style, ToolRegistry, usePlugin
 import {Page} from '@conciv/frontend-plugin-api/page'
 import {OpaqueUi} from '@internal/frontend-app-api'
 import {whiteboardToolCards} from './cards.js'
-import {createCommentCompose} from './comment-compose.js'
+import {createCommentCompose, CommentComposeProvider} from './comment-compose.js'
 import {WhiteboardComposeMachine} from './comment-compose-machine.js'
 import {WhiteboardCanvasMachine} from './canvas-machine.js'
 import {ComposePopover} from './compose-popover.js'
 import {WhiteboardCanvas, WhiteboardNotices} from './overlay.js'
-import {readCanvasBackground, whiteboardStores, type CanvasBackground} from './stores.js'
+import {whiteboardStores} from './stores.js'
 import pluginCss from './.generated/css.js'
 
 const COMMENT_BIND_DEADLINE_MS = 5_000
@@ -77,7 +77,6 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
       next.effects.forEach(() => void surface.refetch())
     }
     const close = (): void => dispatchCanvas({type: 'closed'})
-    const background = (): CanvasBackground => readCanvasBackground(ctx.stores.canvas.value.transparent)
     const layer = document.createElement('div')
     const overlay: Slot = {
       at: 'page.overlay',
@@ -86,7 +85,7 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
       },
       render: () => (
         <Show when={visible()}>
-          <WhiteboardNotices ctx={ctx} surface={surface} layer={layer} />
+          <WhiteboardNotices surface={surface} layer={layer} />
         </Show>
       ),
     }
@@ -127,15 +126,9 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
     onCleanup(
       render(
         () => (
-          <WhiteboardCanvas
-            ctx={ctx}
-            surface={surface}
-            background={background()}
-            visible={visible()}
-            layer={layer}
-            close={close}
-            bindComments={compose.bind}
-          />
+          <CommentComposeProvider compose={compose}>
+            <WhiteboardCanvas surface={surface} visible={visible} layer={layer} close={close} />
+          </CommentComposeProvider>
         ),
         document.createDocumentFragment(),
         undefined,
@@ -167,7 +160,11 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
       },
       render: () => (
         <Show when={composing()} keyed>
-          {(current) => <ComposePopover ui={ctx.ui} anchor={current.anchor} answer={compose.answer} />}
+          {(current) => (
+            <CommentComposeProvider compose={compose}>
+              <ComposePopover anchor={current.anchor} />
+            </CommentComposeProvider>
+          )}
         </Show>
       ),
     })

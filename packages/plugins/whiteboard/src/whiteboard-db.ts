@@ -1,5 +1,5 @@
 import {createCollection} from '@tanstack/solid-db'
-import {usePlugin, type Context} from '@conciv/frontend-plugin-api'
+import {usePlugin} from '@conciv/frontend-plugin-api'
 import {Whiteboard} from './rpc.js'
 import {
   elementRowToInsert,
@@ -13,12 +13,14 @@ import {
 import {createChangeFeed, rpcChangeSource} from './change-feed.js'
 import {whiteboardStores} from './stores.js'
 import {whiteboardCollectionOptions, whiteboardElementOptions} from './whiteboard-collection.js'
+import {useWhiteboardRoom} from './room.js'
 
 const withoutRoom = <Row extends {room: string}>({room: _room, ...row}: Row): Omit<Row, 'room'> => row
 const withoutSession = <Row extends {sessionId: string}>({sessionId: _session, ...row}: Row): Omit<Row, 'sessionId'> =>
   row
 
-export function createWhiteboardDb(client: Context['client'], room: string, catchUpRetryMs: number) {
+export function createWhiteboardDb() {
+  const {client, room, catchUpRetryMs} = useWhiteboardRoom()
   const whiteboard = client.rpc(Whiteboard)
   const plugin = usePlugin<{stores: typeof whiteboardStores}>()
   const log = plugin.log

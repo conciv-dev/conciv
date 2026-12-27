@@ -5,6 +5,7 @@ import {usePlugin} from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type MentionFieldApi, type MentionItem} from '@internal/frontend-app-api'
 import type {CommentRow} from './rows.js'
 import {useComments} from './comments.js'
+import {useCanvas} from './canvas.js'
 
 const TextPart = z.object({type: z.literal('text'), text: z.string()})
 const MentionPart = z.object({type: z.literal('mention'), id: z.string(), label: z.string()})
@@ -201,9 +202,10 @@ function ThreadContent(props: {onReplyReady: (field: HTMLElement) => void}): JSX
   )
 }
 
-export function ThreadPopover(props: {visible: boolean}): JSX.Element {
+export function ThreadPopover(): JSX.Element {
   const ui = usePlugin().ui
   const model = useComments()
+  const canvas = useCanvas()
   const [reply, setReply] = createStore<{field: HTMLElement | undefined; missed: boolean}>({
     field: undefined,
     missed: false,
@@ -223,7 +225,7 @@ export function ThreadPopover(props: {visible: boolean}): JSX.Element {
     <ui.Popover
       anchor={model.openPinButton}
       initialFocus={readInitialFocus}
-      open={props.visible && model.openRoot() !== undefined}
+      open={canvas.visible() && model.openRoot() !== undefined}
       onOpenChange={(open) => open || model.closeThread()}
       label="Comment thread"
     >

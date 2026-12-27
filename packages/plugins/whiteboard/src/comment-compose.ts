@@ -1,6 +1,6 @@
 import {createSignal, onCleanup, untrack, type Accessor} from 'solid-js'
 import {EvlogError} from 'evlog'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
+import {createSimpleContext, type BaseContext} from '@conciv/frontend-plugin-api'
 import type {ElementRect, Grab} from '@conciv/frontend-plugin-api/grab'
 import type {ChatCover, ComposeTarget} from './comments-model.js'
 import {WhiteboardComposeMachine} from './comment-compose-machine.js'
@@ -166,3 +166,8 @@ export function createCommentCompose(input: {
 
   return {phase, cover, bind, start, answer}
 }
+
+export const {use: useCommentCompose, provider: CommentComposeProvider} = createSimpleContext({
+  name: 'CommentCompose',
+  init: (props: {compose: CommentCompose}): CommentCompose => untrack(() => props.compose),
+})

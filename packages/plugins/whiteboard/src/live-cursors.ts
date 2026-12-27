@@ -1,15 +1,16 @@
 import {createSignal, onCleanup, type Accessor} from 'solid-js'
 import {z} from 'zod'
-import type {BaseContext, Context} from '@conciv/frontend-plugin-api'
+import {createSimpleContext, usePlugin, type BaseContext, type Context} from '@conciv/frontend-plugin-api'
 import {Whiteboard} from './rpc.js'
 import {cursorEvent, type CursorEvent} from './rows.js'
+import {useWhiteboardRoom} from './room.js'
 
 const CURSOR_EVENT = 'rpc.whiteboard.cursor'
 const CURSOR_STALE_MS = 15_000
 const AGENT_COLOR = '#8a86e8'
 const CursorMoved = z.object({type: z.literal(CURSOR_EVENT), data: cursorEvent})
 
-export type LiveCursors = {
+type LiveCursors = {
   readonly cursors: Accessor<readonly CursorEvent[]>
   readonly drawAt: (point: {x: number; y: number}) => void
 }
@@ -19,7 +20,7 @@ const freshCursors = (cursors: readonly CursorEvent[], moved: CursorEvent): read
   moved,
 ]
 
-export function createLiveCursors(input: {
+function createLiveCursors(input: {
   readonly client: Context['client']
   readonly room: string
   readonly log: BaseContext['log']
@@ -77,3 +78,11 @@ export function createLiveCursors(input: {
 
   return {cursors, drawAt}
 }
+
+export const {use: useLiveCursors, provider: LiveCursorsProvider} = createSimpleContext({
+  name: 'LiveCursors',
+  init: (): LiveCursors => {
+    const {client, room} = useWhiteboardRoom()
+    return createLiveCursors({client, room, log: usePlugin().log})
+  },
+})

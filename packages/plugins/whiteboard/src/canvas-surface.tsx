@@ -1,17 +1,16 @@
-import {onMount, Show, untrack, type JSX} from 'solid-js'
+import {onMount, Show, type JSX} from 'solid-js'
 import {Portal} from 'solid-js/web'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import excalidrawCss from '@excalidraw/excalidraw/index.css?inline'
-import {usePlugin, type Context} from '@conciv/frontend-plugin-api'
+import {usePlugin} from '@conciv/frontend-plugin-api'
 import {Island} from './island.js'
-import {createLiveCursors, type LiveCursors} from './live-cursors.js'
+import {LiveCursorsProvider} from './live-cursors.js'
 import {WhiteboardDbProvider} from './db.js'
-import {CommentsProvider, useComments} from './comments.js'
+import {CommentsProvider} from './comments.js'
 import {PinsLayer} from './pins.js'
 import {Inbox, InboxToggle} from './inbox.js'
-import type {ChatCover} from './comments-model.js'
 import {ThreadPopover} from './thread.js'
-import type {CanvasBackground} from './stores.js'
+import {useCanvas} from './canvas.js'
 
 const CANVAS_STYLES = excalidrawCss
   .replaceAll(/:root\[dir=(ltr|rtl)\]/g, ':host(:dir($1))')
@@ -37,52 +36,31 @@ const escapeLeftToOthers = (event: KeyboardEvent, layers: readonly HTMLElement[]
   )
 }
 
-type SurfaceProps = {
-  client: Context['client']
-  room: string
-  catchUpRetryMs: number
-  background: CanvasBackground
-  visible: boolean
-  layer: HTMLElement
-  close: () => void
-  bindComments: (comments: ChatCover | undefined) => void
-}
-
-function CanvasView(
-  props: Pick<SurfaceProps, 'room' | 'background' | 'visible' | 'layer'> & {canvas: HTMLElement; cursors: LiveCursors},
-): JSX.Element {
-  const model = useComments()
-  const ctx = usePlugin()
+function CanvasView(props: {canvas: HTMLElement}): JSX.Element {
+  const view = useCanvas()
   return (
     <>
-      <Island
-        mount={props.canvas}
-        room={props.room}
-        theme={ctx.appearance.mode()}
-        background={props.background}
-        visible={props.visible}
-        onViewport={model.setViewport}
-        registerPan={model.registerPan}
-        cursors={props.cursors}
-      />
-      <Portal mount={props.layer}>
-        <Show when={props.visible}>
+      <LiveCursorsProvider>
+        <Island mount={props.canvas} />
+      </LiveCursorsProvider>
+      <Portal mount={view.layer}>
+        <Show when={view.visible()}>
           <PinsLayer />
           <div class={INBOX_CORNER}>
             <InboxToggle />
             <Inbox />
           </div>
         </Show>
-        <ThreadPopover visible={props.visible} />
+        <ThreadPopover />
       </Portal>
     </>
   )
 }
 
-export default function CanvasSurface(props: SurfaceProps): JSX.Element {
+export default function CanvasSurface(): JSX.Element {
   const ctx = usePlugin()
+  const view = useCanvas()
   const canvas = ctx.overlay({styles: [CANVAS_STYLES]})
-  const cursors = untrack(() => createLiveCursors({client: props.client, room: props.room, log: ctx.log}))
   const overlayRoot = canvas.element.getRootNode()
   if (overlayRoot instanceof ShadowRoot) overlayRoot.host.setAttribute(EXCALIDRAW_INSIDE_MARKER, '')
   onMount(() =>
@@ -90,25 +68,18 @@ export default function CanvasSurface(props: SurfaceProps): JSX.Element {
       window,
       'keydown',
       (event) => {
-        if (!props.visible || escapeLeftToOthers(event, [canvas.element, props.layer], ctx.dialogs.active())) return
+        if (!view.visible() || escapeLeftToOthers(event, [canvas.element, view.layer], ctx.dialogs.active())) return
         event.preventDefault()
         event.stopPropagation()
-        props.close()
+        view.close()
       },
       true,
     ),
   )
   return (
-    <WhiteboardDbProvider client={props.client} room={props.room} catchUpRetryMs={props.catchUpRetryMs}>
-      <CommentsProvider room={() => props.room} bindComments={props.bindComments}>
-        <CanvasView
-          room={props.room}
-          background={props.background}
-          visible={props.visible}
-          layer={props.layer}
-          canvas={canvas.element}
-          cursors={cursors}
-        />
+    <WhiteboardDbProvider>
+      <CommentsProvider>
+        <CanvasView canvas={canvas.element} />
       </CommentsProvider>
     </WhiteboardDbProvider>
   )

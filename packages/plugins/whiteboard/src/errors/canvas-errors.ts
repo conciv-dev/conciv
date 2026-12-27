@@ -16,8 +16,6 @@ export const canvasErrors = /* @__PURE__ */ defineErrorCatalog('whiteboard.canva
     message: 'the comments never bound, the comment was not added',
     fix: 'Open the chat for this page, then add the comment again.',
   },
-  DB_MISSING: {message: 'useWhiteboardDb must be used inside a WhiteboardDbProvider'},
-  COMMENTS_MISSING: {message: 'useComments must be used inside a CommentsProvider'},
 })
 
 declare module 'evlog' {

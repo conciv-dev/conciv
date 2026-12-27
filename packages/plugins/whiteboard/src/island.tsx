@@ -14,9 +14,8 @@ import type {
 import type {OrderedExcalidrawElement} from '@excalidraw/excalidraw/element/types'
 import type {CaptureUpdateActionType} from '@excalidraw/excalidraw/store'
 import {useWhiteboardDb} from './db.js'
-import type {LiveCursors} from './live-cursors.js'
+import {useLiveCursors} from './live-cursors.js'
 import type {CursorEvent} from './rows.js'
-import type {Viewport} from './coords.js'
 import {
   createCanvasPending,
   createSceneVersions,
@@ -25,9 +24,11 @@ import {
   type CanvasPort,
   type SceneElement,
 } from './island-model.js'
-import type {CanvasBackground} from './stores.js'
+import {readCanvasBackground, whiteboardStores, type CanvasBackground} from './stores.js'
 import {canvasErrors} from './errors/canvas-errors.js'
 import {createKeyed, usePlugin} from '@conciv/frontend-plugin-api'
+import {useCanvas} from './canvas.js'
+import {useComments} from './comments.js'
 
 const CAPTURE_NEVER: CaptureUpdateActionType = 'NEVER'
 const EXPORT_BACKGROUND = '#ffffff'
@@ -60,18 +61,15 @@ const collaboratorsFrom = (cursors: readonly CursorEvent[]): Map<SocketId, Colla
 const keptSidebar = (state: AppState): AppState['openSidebar'] =>
   state.defaultSidebarDockedPreference ? state.openSidebar : null
 
-export function Island(props: {
-  mount: HTMLElement
-  room: string
-  theme: Theme
-  background: CanvasBackground
-  visible: boolean
-  onViewport: (viewport: Viewport) => void
-  registerPan: (pan: (sceneX: number, sceneY: number) => void) => void
-  cursors: LiveCursors
-}): JSX.Element {
+export function Island(props: {mount: HTMLElement}): JSX.Element {
   const db = useWhiteboardDb()
-  const log = usePlugin().log
+  const ctx = usePlugin<{stores: typeof whiteboardStores}>()
+  const log = ctx.log
+  const view = useCanvas()
+  const comments = useComments()
+  const cursors = useLiveCursors()
+  const themeMode = (): Theme => ctx.appearance.mode()
+  const background = (): CanvasBackground => readCanvasBackground(ctx.stores.canvas.value.transparent)
   const reportMountError = (error: unknown): void =>
     log.error({message: 'the excalidraw canvas failed to mount', action: 'whiteboard', surface: 'canvas', error})
   let container: HTMLDivElement | undefined
@@ -92,7 +90,7 @@ export function Island(props: {
   const initialScene = () => {
     const rows = [...db.canvasElements.state.values()]
     scene.seed(rows)
-    return {elements: rowsToScene(rows), appState: {viewBackgroundColor: props.background}}
+    return {elements: rowsToScene(rows), appState: {viewBackgroundColor: background()}}
   }
 
   const skipOnPointer = (skip: () => void): (() => void) => {
@@ -110,7 +108,7 @@ export function Island(props: {
         appState: {exportBackground: true, viewBackgroundColor: EXPORT_BACKGROUND},
       }),
     skipOnPointer,
-    drawAt: (point) => props.cursors.drawAt(point),
+    drawAt: (point) => cursors.drawAt(point),
   }
 
   const sceneSubscription = db.canvasElements.subscribeChanges(applyRemote, {includeInitialState: true})
@@ -127,24 +125,23 @@ export function Island(props: {
     attached = undefined
   })
 
-  const themes = observable(() => props.theme)
+  const themes = observable(themeMode)
   const subscribeTheme = (onChange: () => void): (() => void) => {
     const subscription = themes.subscribe(() => onChange())
     return () => subscription.unsubscribe()
   }
-  const readTheme = (): Theme => untrack(() => props.theme)
+  const readTheme = (): Theme => untrack(themeMode)
   const ThemedExcalidraw = (canvasProps: ExcalidrawProps): ReactNode => {
     const theme = useSyncExternalStore(subscribeTheme, readTheme)
     return createElement(Excalidraw, {...canvasProps, theme: theme === 'dark' ? THEME.DARK : THEME.LIGHT})
   }
 
-  const pushCursors = (cursors: readonly CursorEvent[]): void =>
-    attached?.updateScene({collaborators: collaboratorsFrom(cursors), captureUpdate: CAPTURE_NEVER})
+  const pushCursors = (events: readonly CursorEvent[]): void =>
+    attached?.updateScene({collaborators: collaboratorsFrom(events), captureUpdate: CAPTURE_NEVER})
 
-  createKeyed(() => props.cursors.cursors(), pushCursors)
-  createKeyed(
-    () => props.background,
-    (viewBackgroundColor) => attached?.updateScene({appState: {viewBackgroundColor}, captureUpdate: CAPTURE_NEVER}),
+  createKeyed(() => cursors.cursors(), pushCursors)
+  createKeyed(background, (viewBackgroundColor) =>
+    attached?.updateScene({appState: {viewBackgroundColor}, captureUpdate: CAPTURE_NEVER}),
   )
 
   const closeLayersOnCanvasPointer = (): void => {
@@ -175,7 +172,7 @@ export function Island(props: {
             attached = instance
             const pushViewport = (): void => {
               const state = instance.getAppState()
-              props.onViewport({
+              comments.setViewport({
                 scrollX: state.scrollX,
                 scrollY: state.scrollY,
                 zoom: state.zoom,
@@ -186,8 +183,8 @@ export function Island(props: {
             pushViewport()
             unsubscribeScroll?.()
             unsubscribeScroll = instance.onScrollChange(pushViewport)
-            pushCursors(untrack(props.cursors.cursors))
-            props.registerPan((sceneX, sceneY) => {
+            pushCursors(untrack(cursors.cursors))
+            comments.registerPan((sceneX, sceneY) => {
               const state = instance.getAppState()
               instance.updateScene({
                 appState: {
@@ -213,8 +210,8 @@ export function Island(props: {
         ref={(element) => (container = element)}
         role="region"
         aria-label="Whiteboard canvas"
-        inert={!props.visible}
-        class={props.visible ? CANVAS : `${CANVAS} invisible content-visibility-hidden`}
+        inert={!view.visible()}
+        class={view.visible() ? CANVAS : `${CANVAS} invisible content-visibility-hidden`}
       />
     </Portal>
   )
