@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest'
+import {freshlyRead} from '../../src/model/tree.js'
 import {QueryOutputSchema} from '../../src/tools/design-query.js'
 import {readTokenRows, TokenRowSchema} from '../../src/tools/tokens.js'
 import {CheckInputSchema, CheckOutputSchema, RegionSchema} from '../../src/tools/schemas.js'
@@ -27,7 +28,7 @@ describe('the tool schemas', () => {
       unserved: [],
       unreached: [],
       unread: [],
-      served: {designSource: 'the Figma REST API', read: 'fresh', age: 0},
+      served: freshlyRead('the Figma REST API'),
       pictures: {held: 'unread', reason: 'this answer kept no picture, so it names no folder'},
       pixels: {
         page: null,
@@ -237,7 +238,7 @@ describe('what an answer that finished the work it set out to do does and does n
     unserved: [],
     unreached: [],
     unread: [THIN_DESIGN_SOURCE],
-    served: {designSource: 'the Figma desktop server', read: 'fresh', age: 0},
+    served: freshlyRead(THIN_DESIGN_SOURCE.designSource),
     pictures: {held: 'unread', reason: 'this answer kept no picture, so it names no folder'},
     pixels: {
       page: null,

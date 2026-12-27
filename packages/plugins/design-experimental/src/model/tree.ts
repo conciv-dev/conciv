@@ -56,15 +56,29 @@ export const NOTHING_UNREACHED: readonly Unreached[] = []
 
 export const NOTHING_UNREAD: readonly Unread[] = []
 
-export const ServedSchema = z.object({
+const DocumentReadSchema = z.object({
+  readerFormat: z.union([z.number().int().nonnegative(), z.literal('unknown')]),
+  readerStatus: z.enum(['current', 'older', 'newer', 'unknown']),
   designSource: z.string().min(1),
   read: z.enum(['fresh', 'stored']),
   age: z.number().int().nonnegative(),
 })
 
+export const ServedSchema = DocumentReadSchema.extend({supplement: DocumentReadSchema.optional()})
+
 export type Served = z.infer<typeof ServedSchema>
 
 export const JUST_READ = 0
+
+export const READER_FORMAT = 1
+
+export const freshlyRead = (designSource: string): Served => ({
+  designSource,
+  read: 'fresh',
+  age: JUST_READ,
+  readerFormat: READER_FORMAT,
+  readerStatus: 'current',
+})
 
 const NO_DESIGN_SOURCES = 0
 

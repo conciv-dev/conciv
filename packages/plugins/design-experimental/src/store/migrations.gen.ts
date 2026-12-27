@@ -492,5 +492,15 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1798245274000,
     "hash": "a18a8e7d214d25e87e471217ef9da700fe4c815e16cb469dfe53da591e385eab",
     "name": "20261226003434_the_nearness_stage_says_what_it_dropped"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `designs` ADD `designSource` text;",
+      "\nALTER TABLE `designs` ADD `reader_format` integer;"
+    ],
+    "bps": true,
+    "folderMillis": 1798372266000,
+    "hash": "0f730c9e623aa4a07bb510cfa67499cfed9376876e0dc813e0acb537f642ec1b",
+    "name": "20261227115106_document_reader"
   }
 ]

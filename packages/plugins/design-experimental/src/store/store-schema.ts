@@ -324,6 +324,8 @@ export const designs = sqliteTable(
     node: text('node').notNull(),
     version: text('version'),
     render: text('render'),
+    designSource: text('designSource'),
+    readerFormat: integer('reader_format'),
     document: text('document', {mode: 'json'}).$type<FigmaNodesDocument>(),
     reclaimed: integer('reclaimed'),
     at: integer('at').notNull(),

@@ -8,11 +8,10 @@ import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
 import {readPngSize, type Shot} from '../model/shot.js'
 import {
-  JUST_READ,
+  freshlyRead,
   keepServed,
   keepUnread,
   NOTHING_UNREAD,
-  type Served,
   type Tree,
   type Unread,
   type UnreadFact,
@@ -161,7 +160,7 @@ const readCode = (mcp: FigmaMcp, node: string): Effect.Effect<Coded> =>
       : {styles: null, unread: nothingItCouldRead(styled)}
   })
 
-const FRESHLY_READ: Served = {designSource: FIGMA_DESKTOP_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}
+const FRESHLY_READ = freshlyRead(FIGMA_DESKTOP_DESIGN_SOURCE)
 
 const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>, DesignError> =>
   Effect.gen(function* () {
