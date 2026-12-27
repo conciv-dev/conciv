@@ -13,7 +13,7 @@ import type {
 } from '@excalidraw/excalidraw/types'
 import type {OrderedExcalidrawElement} from '@excalidraw/excalidraw/element/types'
 import type {CaptureUpdateActionType} from '@excalidraw/excalidraw/store'
-import {Deferred, Effect, Exit, Ref, Scope, Stream, SubscriptionRef} from 'effect'
+import {Deferred, Effect, Exit, Ref, Scope} from 'effect'
 import {useWhiteboardDb} from './db.js'
 import type {LiveCursors} from './live-cursors.js'
 import type {CursorEvent} from './rows.js'
@@ -29,7 +29,7 @@ import {
 import type {CanvasBackground} from './stores.js'
 import {useWhiteboardRuntime} from './solid-runtime.js'
 import {canvasErrors} from './errors/canvas-errors.js'
-import {Log} from '@conciv/frontend-plugin-api'
+import {createKeyed, Log} from '@conciv/frontend-plugin-api'
 
 const CAPTURE_NEVER: CaptureUpdateActionType = 'NEVER'
 const PENDING_REMOVE_RETRY_MS = 100
@@ -118,7 +118,7 @@ export function Island(props: {
         appState: {exportBackground: true, viewBackgroundColor: EXPORT_BACKGROUND},
       }),
     skipOnPointer,
-    drawAt: (point) => void runtime.runFork(props.cursors.drawAt(point)),
+    drawAt: (point) => props.cursors.drawAt(point),
   }
 
   const sceneSubscription = db.canvasElements.subscribeChanges(applyRemote, {includeInitialState: true})
@@ -147,6 +147,11 @@ export function Island(props: {
     const theme = useSyncExternalStore(subscribeTheme, readTheme)
     return createElement(Excalidraw, {...canvasProps, theme: theme === 'dark' ? THEME.DARK : THEME.LIGHT})
   }
+
+  const pushCursors = (cursors: readonly CursorEvent[]): void =>
+    Ref.getUnsafe(attached)?.updateScene({collaborators: collaboratorsFrom(cursors), captureUpdate: CAPTURE_NEVER})
+
+  createKeyed(() => props.cursors.cursors(), pushCursors)
 
   const closeLayersOnCanvasPointer = (): void => {
     const api = Ref.getUnsafe(attached)
@@ -201,13 +206,7 @@ export function Island(props: {
             pushViewport()
             const unsubscribeScroll = instance.onScrollChange(pushViewport)
             runtime.runSync(Scope.addFinalizer(islandScope, Effect.sync(unsubscribeScroll)))
-            runtime.runFork(
-              Stream.runForEach(SubscriptionRef.changes(props.cursors.cursors), (cursors) =>
-                Effect.sync(() =>
-                  instance.updateScene({collaborators: collaboratorsFrom(cursors), captureUpdate: CAPTURE_NEVER}),
-                ),
-              ).pipe(Effect.forkIn(islandScope)),
-            )
+            pushCursors(untrack(props.cursors.cursors))
             props.registerPan((sceneX, sceneY) => {
               const state = instance.getAppState()
               instance.updateScene({

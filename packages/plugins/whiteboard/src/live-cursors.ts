@@ -1,19 +1,17 @@
-import {Effect, Schedule, Stream, SubscriptionRef} from 'effect'
-import type {Context} from '@conciv/frontend-plugin-api'
+import {createSignal, onCleanup, type Accessor} from 'solid-js'
 import {z} from 'zod'
+import type {BaseContext, Context} from '@conciv/frontend-plugin-api'
 import {Whiteboard} from './rpc.js'
 import {cursorEvent, type CursorEvent} from './rows.js'
-import {Log} from '@conciv/frontend-plugin-api'
 
 const CURSOR_EVENT = 'rpc.whiteboard.cursor'
 const CURSOR_STALE_MS = 15_000
 const AGENT_COLOR = '#8a86e8'
-const RESUBSCRIBE = Schedule.spaced('1 second')
 const CursorMoved = z.object({type: z.literal(CURSOR_EVENT), data: cursorEvent})
 
 export type LiveCursors = {
-  readonly cursors: SubscriptionRef.SubscriptionRef<readonly CursorEvent[]>
-  readonly drawAt: (point: {x: number; y: number}) => Effect.Effect<void>
+  readonly cursors: Accessor<readonly CursorEvent[]>
+  readonly drawAt: (point: {x: number; y: number}) => void
 }
 
 const freshCursors = (cursors: readonly CursorEvent[], moved: CursorEvent): readonly CursorEvent[] => [
@@ -21,55 +19,61 @@ const freshCursors = (cursors: readonly CursorEvent[], moved: CursorEvent): read
   moved,
 ]
 
-export const makeLiveCursors = (client: Context['client'], room: string) =>
-  Effect.gen(function* () {
-    const cursors = yield* SubscriptionRef.make<readonly CursorEvent[]>([])
-    const whiteboard = client.rpc(Whiteboard)
-    const closing = yield* Effect.acquireRelease(
-      Effect.sync(() => new AbortController()),
-      (controller) => Effect.sync(() => controller.abort()),
-    )
+export function createLiveCursors(input: {
+  readonly client: Context['client']
+  readonly room: string
+  readonly log: BaseContext['log']
+}): LiveCursors {
+  const [cursors, setCursors] = createSignal<readonly CursorEvent[]>([])
+  const whiteboard = input.client.rpc(Whiteboard)
+  const closing = new AbortController()
 
-    const received = (event: {type: string}) => {
-      if (event.type !== CURSOR_EVENT) return Effect.void
-      const parsed = CursorMoved.safeParse(event)
-      if (!parsed.success)
-        return Log.warn('[whiteboard] a cursor event did not match its schema', {cause: parsed.error})
-      if (parsed.data.data.room !== room) return Effect.void
-      return SubscriptionRef.update(cursors, (current) => freshCursors(current, parsed.data.data))
+  const received = (event: {type: string}): void => {
+    if (event.type !== CURSOR_EVENT) return
+    const parsed = CursorMoved.safeParse(event)
+
+    if (!parsed.success) {
+      input.log.warn({message: 'a cursor event did not match its schema', action: 'whiteboard', error: parsed.error})
+      return
     }
+    if (parsed.data.data.room !== input.room) return
+    setCursors((current) => freshCursors(current, parsed.data.data))
+  }
 
-    yield* Stream.suspend(() =>
-      Stream.fromAsyncIterable(
-        client.event.subscribe({types: [CURSOR_EVENT], signal: closing.signal}),
-        (error) => error,
-      ),
-    ).pipe(
-      Stream.runForEach(received),
-      Effect.tapError((error) => Log.warn('[whiteboard] the cursor events stopped; following again', {cause: error})),
-      Effect.retry({schedule: RESUBSCRIBE, while: () => !closing.signal.aborted}),
-      Effect.ignore,
-      Effect.forkScoped,
-    )
+  const follow = async (): Promise<void> => {
+    try {
+      for await (const event of input.client.event.subscribe({types: [CURSOR_EVENT], signal: closing.signal})) {
+        if (closing.signal.aborted) return
+        received(event)
+      }
+    } catch (error) {
+      if (!closing.signal.aborted) input.log.warn({message: 'the cursor events stopped', action: 'whiteboard', error})
+    }
+  }
 
-    const drawAt = (point: {x: number; y: number}) =>
-      Effect.tryPromise(() =>
-        whiteboard['cursor.move']({
-          room,
-          cursor: {
-            peerId: `agent:${room}`,
-            kind: 'agent',
-            name: 'drawing…',
-            color: AGENT_COLOR,
-            x: point.x,
-            y: point.y,
-            lastSeen: Date.now(),
-          },
-        }),
-      ).pipe(
-        Effect.tapError((error) => Log.warn('[whiteboard] the drawing cursor was not shared', {cause: error})),
-        Effect.ignore,
-      )
+  const drawAt = (point: {x: number; y: number}): void => {
+    void whiteboard['cursor.move'](
+      {
+        room: input.room,
+        cursor: {
+          peerId: `agent:${input.room}`,
+          kind: 'agent',
+          name: 'drawing…',
+          color: AGENT_COLOR,
+          x: point.x,
+          y: point.y,
+          lastSeen: Date.now(),
+        },
+      },
+      {signal: closing.signal},
+    ).catch((error: unknown) => {
+      if (!closing.signal.aborted)
+        input.log.warn({message: 'the drawing cursor was not shared', action: 'whiteboard', error})
+    })
+  }
 
-    return {cursors, drawAt} satisfies LiveCursors
-  })
+  onCleanup(() => closing.abort())
+  void follow()
+
+  return {cursors, drawAt}
+}
