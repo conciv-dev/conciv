@@ -850,6 +850,7 @@ describe('moving between places', () => {
     const length = side.away.x ? 800 : 1280
     const slidDepth = (rubberAt(Math.hypot(PULL, ALONG)) * PULL) / Math.hypot(PULL, ALONG)
     for (const grip of [side.header, side.foot]) {
+      expectHeld(await record(async () => undefined), 'panel', side.drawer)
       const pulled = pointAt(grip, side.away, PULL)
       await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pulled}])
       const holding = recordReadings(bandDepth, {ms: HOLD_MS})
