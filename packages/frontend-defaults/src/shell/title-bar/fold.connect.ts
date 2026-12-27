@@ -11,11 +11,18 @@ const FADED = `${TITLEBAR_FADE} pointer-events-none`
 const FADED_AT = 0.5
 const LINE = '[&_*]:pointer-events-none'
 
+function readRoom(room: {roomy: boolean; statusShown: boolean}): 'roomy' | 'snug' | 'tight' {
+  if (room.roomy) return 'roomy'
+  return room.statusShown ? 'snug' : 'tight'
+}
+
 function connect(service: FoldService, normalize: typeof normalizeProps): FoldApi {
-  const {context, prop, scope, send} = service
+  const {context, prop, scope, send, state} = service
   const fold = context.get('fold')
   const folded = fold >= 1
   const smooth = context.get('smooth')
+  const roomy = context.get('roomy')
+  const statusShown = context.get('statusShown')
 
   function crosses(event: {currentTarget: EventTarget | null; relatedTarget: EventTarget | null}): boolean {
     return !(event.currentTarget instanceof scope.getWin().Node && contains(event.currentTarget, event.relatedTarget))
@@ -28,8 +35,8 @@ function connect(service: FoldService, normalize: typeof normalizeProps): FoldAp
   return {
     fold,
     folded,
-    roomy: context.get('roomy'),
-    statusShown: context.get('statusShown'),
+    roomy,
+    statusShown,
     hold(source) {
       send({type: 'HOLD', source})
     },
@@ -50,6 +57,8 @@ function connect(service: FoldService, normalize: typeof normalizeProps): FoldAp
         id: dom.getBarId(scope),
         class: fold >= FADED_AT ? LINE : undefined,
         'data-folded': folded ? '' : undefined,
+        'data-state': state.get(),
+        'data-room': readRoom({roomy, statusShown}),
         'on:pointerover'(event: PointerEvent) {
           if (event.pointerType !== 'touch' && event.buttons === 0 && crosses(event)) send({type: 'POINTER_ENTER'})
         },

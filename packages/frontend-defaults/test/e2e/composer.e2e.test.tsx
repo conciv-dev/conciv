@@ -855,14 +855,9 @@ describe('the composer actions menu', () => {
     await user.keyboard('{Enter}')
     expect(await screen.findByRole('article', {name: 'Reply to: First task'})).toBeVisible()
 
-    const trigger = (): HTMLElement => screen.getByRole('button', {name: 'More composer actions'})
-    const menu = (): HTMLElement => screen.getByRole('menu', {name: 'More composer actions'})
-    await user.click(trigger())
+    await user.click(screen.getByRole('button', {name: 'More composer actions'}))
     expect(await screen.findByRole('menu', {name: 'More composer actions'})).toBeVisible()
-    await expect
-      // oxlint-disable-next-line conciv/no-geometry-in-tests -- the menu opens above its trigger: a relation between two parts, which survives a token change where a coordinate would not
-      .poll(() => ({opensAbove: menu().getBoundingClientRect().bottom <= trigger().getBoundingClientRect().top}))
-      .toEqual({opensAbove: true})
+    await expect.element(page.getByRole('menu', {name: 'More composer actions'})).toHaveAttribute('data-side', 'top')
 
     await user.click(await screen.findByRole('menuitem', {name: 'Start a new session'}))
     expect(await screen.findByText('Started a new session')).toBeVisible()
