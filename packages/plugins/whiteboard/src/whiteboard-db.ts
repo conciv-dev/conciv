@@ -1,5 +1,5 @@
 import {createCollection} from '@tanstack/solid-db'
-import {Log, usePlugin, type Context} from '@conciv/frontend-plugin-api'
+import {usePlugin, type Context} from '@conciv/frontend-plugin-api'
 import {Whiteboard} from './rpc.js'
 import {
   elementRowToInsert,
@@ -10,27 +10,22 @@ import {
   type ReadRow,
   type ReplyRow,
 } from './rows.js'
-import {makeChangeFeed, rpcChangeSource} from './change-feed.js'
+import {createChangeFeed, rpcChangeSource} from './change-feed.js'
 import {whiteboardStores} from './stores.js'
 import {whiteboardCollectionOptions, whiteboardElementOptions} from './whiteboard-collection.js'
-import {runInOwnerScope, type WhiteboardRuntime} from './solid-runtime.js'
 
 const withoutRoom = <Row extends {room: string}>({room: _room, ...row}: Row): Omit<Row, 'room'> => row
 const withoutSession = <Row extends {sessionId: string}>({sessionId: _session, ...row}: Row): Omit<Row, 'sessionId'> =>
   row
 
-export function createWhiteboardDb(
-  runtime: WhiteboardRuntime,
-  client: Context['client'],
-  room: string,
-  catchUpRetryMs: number,
-) {
+export function createWhiteboardDb(client: Context['client'], room: string, catchUpRetryMs: number) {
   const whiteboard = client.rpc(Whiteboard)
-  const feed = runInOwnerScope(runtime, makeChangeFeed(rpcChangeSource(client, room), {retryMs: catchUpRetryMs}))
   const plugin = usePlugin<{stores: typeof whiteboardStores}>()
+  const log = plugin.log
+  const feed = createChangeFeed(rpcChangeSource(client, room, log), {retryMs: catchUpRetryMs, log})
   const account = plugin.stores.account
   const onWriteFailed = (error: unknown): void => {
-    runtime.runFork(Log.error('a change could not be saved', {plugin: 'whiteboard', room, cause: error}))
+    log.error({message: 'a whiteboard change could not be saved', action: 'whiteboard', room, error})
     void plugin.toast.show({title: 'Could not save your whiteboard change. Try again.', variant: 'error'})
   }
   const fresh = account.value.id ?? crypto.randomUUID()
@@ -38,7 +33,6 @@ export function createWhiteboardDb(
 
   const comments = createCollection(
     whiteboardCollectionOptions<CommentRow, Omit<CommentRow, 'sessionId'>>({
-      runtime,
       feed,
       room,
       table: 'comments',
@@ -50,12 +44,12 @@ export function createWhiteboardDb(
         remove: (id) => whiteboard['comments.remove']({room, id}),
       },
       toInsert: withoutSession,
+      log,
       onWriteFailed,
     }),
   )
   const pins = createCollection(
     whiteboardCollectionOptions<PinRow, Omit<PinRow, 'room'>>({
-      runtime,
       feed,
       room,
       table: 'pins',
@@ -67,12 +61,12 @@ export function createWhiteboardDb(
         remove: (id) => whiteboard['pins.remove']({room, id}),
       },
       toInsert: withoutRoom,
+      log,
       onWriteFailed,
     }),
   )
   const reads = createCollection(
     whiteboardCollectionOptions<ReadRow, Omit<ReadRow, 'sessionId'>>({
-      runtime,
       feed,
       room,
       table: 'reads',
@@ -84,12 +78,12 @@ export function createWhiteboardDb(
         remove: (id) => whiteboard['reads.remove']({room, id}),
       },
       toInsert: withoutSession,
+      log,
       onWriteFailed,
     }),
   )
   const canvasPending = createCollection(
     whiteboardCollectionOptions<PendingRow, Omit<PendingRow, 'room'>>({
-      runtime,
       feed,
       room,
       table: 'canvasPending',
@@ -101,12 +95,12 @@ export function createWhiteboardDb(
         remove: (id) => whiteboard['canvasPending.remove']({room, id}),
       },
       toInsert: withoutRoom,
+      log,
       onWriteFailed,
     }),
   )
   const canvasReplies = createCollection(
     whiteboardCollectionOptions<ReplyRow, Omit<ReplyRow, 'room'>>({
-      runtime,
       feed,
       room,
       table: 'canvasReplies',
@@ -118,6 +112,7 @@ export function createWhiteboardDb(
         remove: (id) => whiteboard['canvasReplies.remove']({room, id}),
       },
       toInsert: withoutRoom,
+      log,
       onWriteFailed,
     }),
   )
@@ -130,10 +125,10 @@ export function createWhiteboardDb(
     bulkDelete: (elementIds: string[]) => whiteboard['elements.bulkDelete']({room, scope, elementIds}),
   })
   const canvasElements = createCollection(
-    whiteboardElementOptions({runtime, feed, room, scope: 'live', ops: elementOps('live')}),
+    whiteboardElementOptions({feed, room, scope: 'live', log, ops: elementOps('live')}),
   )
   const canvasDraftElements = createCollection(
-    whiteboardElementOptions({runtime, feed, room, scope: 'draft', ops: elementOps('draft')}),
+    whiteboardElementOptions({feed, room, scope: 'draft', log, ops: elementOps('draft')}),
   )
 
   return {
