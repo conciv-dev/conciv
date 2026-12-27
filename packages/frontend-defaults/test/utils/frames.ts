@@ -21,13 +21,13 @@ function sample(name: string): FrameSample | null {
     (node) => node.getAttribute('aria-label') === name,
   )
   if (!element) return null
-  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the perf gate samples where a part is frame by frame, which is the behaviour it measures
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: this samples the path the launcher and panel move along, the behaviour the motion journeys test, and it serves only them; the parts travel by inline left/top the place machine writes each frame, so they run no animation the Web Animations API can read and state no resting fact mid-flight
   const {left, top, width, height} = element.getBoundingClientRect()
   const box = {left, top, width, height}
   return {
     box,
     shown: element.checkVisibility({opacityProperty: true, visibilityProperty: true}),
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- hit testing proves the part is the one on screen at that point, which no role query sees
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, as above: checkVisibility above answers display, visibility and opacity, but nothing states that a part is the one painted on top at a point, and a part sliding under another layer is what these journeys watch for
     seen: probesIn(box).map((point) => element.contains(document.elementFromPoint(point.x, point.y))),
   }
 }

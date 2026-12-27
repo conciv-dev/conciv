@@ -189,12 +189,7 @@ describe('settings for this project and for all projects', () => {
 
     await user.tab()
     expect(screen.getByRole('switch', {name: 'Redact logs'})).toHaveFocus()
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the heading sits inside the panel rather than scrolled off its top edge: a relation between two parts, which survives a token change
-    const panel = screen.getByRole('dialog', {name: 'conciv chat agent'}).getBoundingClientRect()
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the other half of that relation; neither side is compared with a number
-    expect(screen.getByRole('heading', {name: 'Settings'}).getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      panel.top,
-    )
+    await expect.element(page.getByRole('heading', {name: 'Settings'})).toBeInViewport()
   })
 })
 
@@ -660,7 +655,7 @@ describe('recording keyboard shortcuts', () => {
       {coords: {x: 640, y: 400}},
       {keys: '[/MouseLeft]'},
     ])
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the launcher is the thing under the corner the drag left it in, which only hit testing can ask
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- magnet mode snapped the launcher to a corner, and the launcher states only data-edge, set when it is docked to an edge; a floating corner spot has no stated fact to assert, and the one that would fix it (data-corner on the launcher root) lives in src/shell/launcher/place/place.connect.ts, outside this change
     expect(document.elementFromPoint(42, 42)?.closest('button')).toBe(launcher)
   })
 

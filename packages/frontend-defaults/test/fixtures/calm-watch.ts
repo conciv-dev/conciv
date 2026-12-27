@@ -39,8 +39,7 @@ function textDrawn(viewport: HTMLElement, text: string): Promise<void> {
 }
 
 function atEnd(viewport: HTMLElement): boolean {
-  // oxlint-disable-next-line conciv/no-geometry-in-tests -- whether the thread is scrolled to its end is the scroll box itself; no role or state reports it
-  return viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 1
+  return viewport.hasAttribute('data-at-bottom')
 }
 
 function scrolledToEnd(viewport: HTMLElement): Promise<void> {
