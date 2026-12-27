@@ -23,21 +23,21 @@ export type Rejection = {rpc: RpcFields; where?: string}
 
 const ThrownSchema = z.object({message: z.string(), stack: z.string().optional()})
 
-function userEnvelope(error: EvlogError): EnvelopeError {
+function catalogEnvelope(error: EvlogError): EnvelopeError {
   return {
-    kind: 'user',
+    kind: error.status < 500 ? 'user' : 'unexpected',
     message: error.message,
     ...(error.fix === undefined ? {} : {hint: error.fix}),
     ...(isRejected(error) ? error.internal.rpc : {}),
   }
 }
 
-function isUserError(error: unknown): error is EvlogError {
-  return isCatalogError(cliErrors._prefix, error) && error.status < 500
+function isCliFailure(error: unknown): error is EvlogError {
+  return isCatalogError(cliErrors._prefix, error)
 }
 
 export function isRejected(error: unknown): error is EvlogError & {internal: Rejection} {
-  return isUserError(error) && error.code === cliErrors.RPC_REJECTED.code && error.internal !== undefined
+  return isCliFailure(error) && error.code === cliErrors.RPC_REJECTED.code && error.internal !== undefined
 }
 
 export function readableFailure(error: unknown): EvlogError {
@@ -45,12 +45,12 @@ export function readableFailure(error: unknown): EvlogError {
     const {message, why, fix, link} = error
     return createError({code: error.internal.rpc.code, message, why, fix, link})
   }
-  if (isUserError(error)) return error
+  if (isCliFailure(error)) return error
   return createError({message: readFailure(error).message, fix: BUG_HINT})
 }
 
 export function readFailure(error: unknown): EnvelopeError {
-  if (isUserError(error)) return userEnvelope(error)
+  if (isCliFailure(error)) return catalogEnvelope(error)
   const thrown = ThrownSchema.safeParse(error)
   if (!thrown.success) return {kind: 'unexpected', message: String(error), hint: BUG_HINT}
   return {kind: 'unexpected', message: thrown.data.message, hint: BUG_HINT, stack: thrown.data.stack}

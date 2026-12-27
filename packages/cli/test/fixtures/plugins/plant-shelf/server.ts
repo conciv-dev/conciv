@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {createError} from 'evlog'
 import {Plugin} from '@conciv/backend-plugin-api'
 import * as Rpc from '@conciv/protocol/schema/rpc'
 
@@ -95,6 +96,21 @@ export default Plugin.define({
             notice: async (info) => ({description: 'Watering finished', text: info.output ?? '', metadata: {}}),
           })
           return {output: {plant, watering: true}}
+        },
+      })
+      tools.add({
+        name: 'shelf_wilt',
+        description: 'Fail the way the shelf itself is broken',
+        input: Plant,
+        output: z.object({plant: z.string()}),
+        execute: () => {
+          throw createError({
+            code: 'shelf.WILTED',
+            status: 500,
+            message: 'the shelf wilted the plant',
+            why: 'the shelf broke its own invariant; no argument of the call can avoid it',
+            fix: 'Report this with the message above. Do not retry the call.',
+          })
         },
       })
       tools.add({
