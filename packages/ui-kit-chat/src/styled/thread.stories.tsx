@@ -161,12 +161,19 @@ function findAssistantMessage(node: HTMLElement): HTMLElement {
   return container
 }
 
+async function restingOpacity(element: HTMLElement): Promise<void> {
+  await Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => undefined)))
+}
+
 export const PreviousTurnActionsRevealOnHover: Story = {
   render: () => <ShiftApp />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     const older = await waitFor(() => c.getByText('First reply, older.'))
     const latest = await waitFor(() => c.getByText('Second reply, latest.'))
+    const latestBar = within(findAssistantMessage(latest)).getByRole('toolbar', {name: 'Message actions'})
+    await waitFor(() => expect(latestBar).not.toHaveAttribute('data-autohide'))
+    await restingOpacity(latestBar)
     const olderCopy = within(findAssistantMessage(older)).getByRole('button', {name: 'Copy'})
     const latestCopy = within(findAssistantMessage(latest)).getByRole('button', {name: 'Copy'})
 
