@@ -5,6 +5,7 @@
 export function bindPlugin(_) {}
 export function createKeyed(_, _, _) {}
 export function createScopedRuntime(_) {}
+export function createSimpleContext(_) {}
 export function createVisitState(_) {}
 export function listenForPortals(_, _, _) {}
 export function mountRender(_) {}

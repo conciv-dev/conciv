@@ -9,7 +9,7 @@ import {openBrowserDrafts, type DraftStore} from '../runtime/persistence/drafts.
 import {dropLeavingCopies} from '../runtime/persistence/leaving-copy.js'
 import {useEngine, useRpc} from './engine-provider.js'
 import {usePlatform} from './platform.js'
-import {createSimpleContext} from './simple-context.js'
+import {createSimpleContext} from '@conciv/frontend-plugin-api'
 
 type DraftSave = z.input<typeof DraftRowSchema>
 

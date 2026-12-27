@@ -8,7 +8,7 @@ import {useNotices} from '../shell/notice-context.js'
 import {useConnected, useRpc} from './engine-provider.js'
 import {usePageHost} from './page-host-provider.js'
 import {usePlatform} from './platform.js'
-import {createSimpleContext} from './simple-context.js'
+import {createSimpleContext} from '@conciv/frontend-plugin-api'
 
 function createPreferencesScope() {
   const notices = useNotices()

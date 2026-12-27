@@ -21,9 +21,8 @@ import {
 } from '../pane/draft-storage.js'
 import {useAnnounce, useNotices} from '../shell/notice-context.js'
 import {useRoutedSessions} from '../lib/routed-sessions.js'
-import {createSimpleContext} from './simple-context.js'
 import {widgetErrors} from '@conciv/errors'
-import type {SessionRun} from '@conciv/frontend-plugin-api'
+import {createSimpleContext, type SessionRun} from '@conciv/frontend-plugin-api'
 import {useWidgetAddress} from '../lib/navigate.js'
 
 type PaneActivity = 'unmounted' | 'idle' | 'running'

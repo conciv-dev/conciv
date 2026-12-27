@@ -1,5 +1,5 @@
 import type {EvlogError} from 'evlog'
-import {createSimpleContext} from './simple-context.js'
+import {createSimpleContext} from '@conciv/frontend-plugin-api'
 
 function createSetupErrors(): {
   readonly report: (error: EvlogError) => void

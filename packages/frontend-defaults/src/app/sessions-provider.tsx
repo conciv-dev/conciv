@@ -3,7 +3,7 @@ import {useQueryClient} from '@conciv/client'
 import {followEngineSessions} from '../data/forget-deleted-sessions.js'
 import {useDrafts} from './drafts-provider.js'
 import {useEngine, usePluginClient, useRpc} from './engine-provider.js'
-import {createSimpleContext} from './simple-context.js'
+import {createSimpleContext} from '@conciv/frontend-plugin-api'
 
 type SessionInput = {sessionId: string}
 

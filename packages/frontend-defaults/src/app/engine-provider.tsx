@@ -22,7 +22,7 @@ import {createBrowserEngine} from './browser-engine.js'
 import {createConnectionStatus} from './connection-status.js'
 import {usePlatform, type ConnectedEngine, type Platform} from './platform.js'
 import {useSetupErrors} from './setup-errors.js'
-import {createSimpleContext} from './simple-context.js'
+import {createSimpleContext} from '@conciv/frontend-plugin-api'
 
 type EngineContext = {
   readonly engine: Accessor<ConnectedEngine | undefined>
