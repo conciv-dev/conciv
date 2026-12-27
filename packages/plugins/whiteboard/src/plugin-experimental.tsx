@@ -1,7 +1,6 @@
 import {getOwner, onCleanup, Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {render} from 'solid-js/web'
-import {Layer, ManagedRuntime} from 'effect'
 import {z} from 'zod'
 import {useQuery} from '@conciv/client'
 import {ComposerPill, Plugin, SettingsPage, Slot, Style, ToolRegistry, usePlugin} from '@conciv/frontend-plugin-api'
@@ -52,8 +51,6 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
   stores: whiteboardStores,
   setup(ctx) {
     ctx.add(Style, pluginCss)
-    const runtime = ManagedRuntime.make(Layer.empty)
-    onCleanup(() => void runtime.dispose())
     const [canvas, setCanvas] = createStore<WhiteboardCanvasMachine.CanvasState>({
       ...WhiteboardCanvasMachine.initialCanvas,
     })
@@ -91,7 +88,7 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
       },
       render: () => (
         <Show when={visible()}>
-          <WhiteboardNotices ctx={ctx} runtime={runtime} surface={surface} layer={layer} />
+          <WhiteboardNotices ctx={ctx} surface={surface} layer={layer} />
         </Show>
       ),
     }
@@ -134,7 +131,6 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
         () => (
           <WhiteboardCanvas
             ctx={ctx}
-            runtime={runtime}
             surface={surface}
             background={background()}
             visible={visible()}

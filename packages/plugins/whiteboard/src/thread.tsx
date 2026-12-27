@@ -1,12 +1,10 @@
 import {For, Show, createMemo, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {Effect} from 'effect'
 import {z} from 'zod'
-import {Log, usePlugin} from '@conciv/frontend-plugin-api'
+import {usePlugin} from '@conciv/frontend-plugin-api'
 import {OpaqueUi, type MentionFieldApi, type MentionItem} from '@internal/frontend-app-api'
 import type {CommentRow} from './rows.js'
 import {useComments} from './comments.js'
-import {useWhiteboardRuntime} from './solid-runtime.js'
 
 const TextPart = z.object({type: z.literal('text'), text: z.string()})
 const MentionPart = z.object({type: z.literal('mention'), id: z.string(), label: z.string()})
@@ -103,24 +101,22 @@ function ThreadHeader(props: {root: CommentRow}): JSX.Element {
   const ctx = usePlugin()
   const ui = ctx.ui
   const model = useComments()
-  const runtime = useWhiteboardRuntime()
   const confirmDelete = (): void => {
     const root = props.root
-    runtime.runFork(
-      Effect.tryPromise(() =>
-        ctx.dialogs.confirm({
-          title: 'Delete this thread?',
-          description: 'This removes the comment, all its replies, and its pin.',
-          confirm: 'Delete',
-          danger: true,
-        }),
-      ).pipe(
-        Effect.map((confirmed) => confirmed && model.deleteThread(root)),
-        Effect.catchCause((cause) =>
-          Log.error('the delete confirm failed', {plugin: 'whiteboard', thread: root.id, cause}),
-        ),
-      ),
-    )
+    void ctx.dialogs
+      .confirm({
+        title: 'Delete this thread?',
+        description: 'This removes the comment, all its replies, and its pin.',
+        confirm: 'Delete',
+        danger: true,
+      })
+      .then(
+        (confirmed) => {
+          if (confirmed) model.deleteThread(root)
+        },
+        (error: unknown) =>
+          ctx.log.error({message: 'the delete confirm failed', action: 'whiteboard', thread: root.id, error}),
+      )
   }
   return (
     <header class="pb-1.5 border-b border-base flex gap-0.5 items-center">

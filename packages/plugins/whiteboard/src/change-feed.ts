@@ -32,6 +32,7 @@ const ChangedEvent = z.object({
 
 const LATEST = Number.MAX_SAFE_INTEGER
 const RETRY_MAX_WAIT_MS = 10_000
+const RETRY_JITTER = 0.2
 const SINCE_KEY = ['@conciv/plugin-whiteboard', 'change-feed']
 
 export function rpcChangeSource(client: Context['client'], room: string, log: BaseContext['log']): ChangeSource {
@@ -69,6 +70,8 @@ export function rpcChangeSource(client: Context['client'], room: string, log: Ba
   }
 }
 
+const jittered = (delayMs: number): number => delayMs * (1 - RETRY_JITTER + Math.random() * RETRY_JITTER * 2)
+
 function sinceQuery(
   source: ChangeSource,
   request: {readonly attempt: number; readonly cursor: number},
@@ -81,7 +84,7 @@ function sinceQuery(
     staleTime: 0,
     gcTime: 0,
     retry: () => true,
-    retryDelay: (failures: number) => Math.min(retryMs * 2 ** failures, RETRY_MAX_WAIT_MS),
+    retryDelay: (failures: number) => jittered(Math.min(retryMs * 2 ** failures, RETRY_MAX_WAIT_MS)),
   })
 }
 
