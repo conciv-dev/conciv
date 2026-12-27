@@ -313,5 +313,17 @@ describe('the actions under a reply', () => {
     await user.click(within(actions).getByRole('button', {name: 'Refresh'}))
     expect(await screen.findByText('The second answer')).toBeVisible()
     expect(screen.queryByText('The first answer')).not.toBeInTheDocument()
+
+    const streaming = engine.gate()
+    engine.reply(FakeLLM.text('The third answer'))
+    await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Keep going')
+    await user.click(screen.getByRole('button', {name: 'Send message'}))
+    await streaming.started
+
+    const settled = page.getByRole('article', {name: 'Reply to: Answer me'})
+    await browserInput.hover(settled)
+    await expect.element(settled.getByRole('toolbar', {name: 'Message actions'})).toBeVisible()
+    streaming.release()
+    expect(await screen.findByText('The third answer')).toBeVisible()
   })
 })

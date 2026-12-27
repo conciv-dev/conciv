@@ -66,7 +66,7 @@ function Root(props: RootProps): JSX.Element {
       setInteractionCount((count) => Math.max(0, count - 1))
     }
   }
-  const hidden = () => Boolean(local.hideWhenRunning) && thread.isRunning
+  const hidden = () => Boolean(local.hideWhenRunning) && thread.isRunning && message.isLast()
   const autohideEnabled = () => {
     const autohide = local.autohide ?? 'never'
     return autohide === 'always' || (autohide === 'not-last' && !message.isLast())
