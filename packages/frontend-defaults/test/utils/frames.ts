@@ -21,13 +21,13 @@ function sample(name: string): FrameSample | null {
     (node) => node.getAttribute('aria-label') === name,
   )
   if (!element) return null
-  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the perf gate samples where a part is frame by frame, which is the behaviour it measures
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the launcher and panel travel by `left`/`top` written inline per frame by the place machine, so there is no Animation for getAnimations() to report and no stated fact that distinguishes a part that slid to its place from one that jumped there; the sample is the only witness to the path
   const {left, top, width, height} = element.getBoundingClientRect()
   const box = {left, top, width, height}
   return {
     box,
     shown: element.checkVisibility({opacityProperty: true, visibilityProperty: true}),
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- hit testing proves the part is the one on screen at that point, which no role query sees
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- checkVisibility answers display, visibility and opacity but never occlusion, so only hit testing says the travelling part is the one actually on screen and not covered mid-path
     seen: probesIn(box).map((point) => element.contains(document.elementFromPoint(point.x, point.y))),
   }
 }

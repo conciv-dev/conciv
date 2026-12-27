@@ -4,7 +4,7 @@ import {z} from 'zod'
 import {useFloatingPanel, type FloatingPanelAxis} from '@conciv/ui-kit-system'
 import {clamp} from 'es-toolkit'
 import {PANEL} from '@internal/uno-preset/panel'
-import {GUTTER, isSideEdge, stackRoom, type TriggerEdge} from '../launcher/geometry.js'
+import {besideLauncher, GUTTER, isSideEdge, stackRoom, type TriggerEdge} from '../launcher/geometry.js'
 import {DOCK_MAX_FRACTION, type DockHost} from './dock.js'
 import type {Kept} from '../launcher/kept.js'
 import {remToPx, type LauncherLayout, type Size} from '../launcher/layout.js'
@@ -104,11 +104,7 @@ export function createPanelSize(options: {
   }
 
   const launcherIn = () => ({launcher: boxes().launcher.box, viewport: viewport()})
-  const besideLauncher = (): boolean => {
-    const panel = placed()
-    const {launcher} = launcherIn()
-    return panel.top < launcher.top + launcher.height && panel.top + panel.height > launcher.top
-  }
+  const beside = (): boolean => besideLauncher({launcher: launcherIn().launcher, panel: placed()})
 
   const floatingRoom = (): Size => {
     const panel = placed()
@@ -135,7 +131,7 @@ export function createPanelSize(options: {
     const limits = max()
     const float = panelMin()
     if (look === 'float') {
-      const shortest = besideLauncher() ? Math.max(float.height, stackRoom(launcherIn()) + HALF_PIXEL) : float.height
+      const shortest = beside() ? Math.max(float.height, stackRoom(launcherIn()) + HALF_PIXEL) : float.height
       return {width: Math.min(float.width, limits.width), height: Math.min(shortest, limits.height)}
     }
     if (look === 'sheet') return {width: limits.width, height: Math.min(float.height, limits.height)}

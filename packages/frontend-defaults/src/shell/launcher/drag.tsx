@@ -11,7 +11,7 @@ import {
   type EdgeLabelGrowth,
   type EdgeTabState,
 } from './edge-tab.js'
-import {isSideEdge, quadrantCorner, type TriggerCorner, type TriggerEdge} from './geometry.js'
+import {besideLauncher, isSideEdge, quadrantCorner, type TriggerCorner, type TriggerEdge} from './geometry.js'
 import type {Box, Size} from './layout.js'
 import {bandFilter} from '../panel/band.js'
 import {usePlacement} from '../placement.js'
@@ -93,6 +93,11 @@ export function DraggableLauncher(props: {
   const footer = (): boolean => placement.boxes().launcher.foot
   const tabState = (): EdgeTabState => ({locked: props.locked(), working: props.working(), waiting: props.waiting()})
   const tabId = untrack(() => placement.api().getTabProps().id)
+  const panelAt = (): 'beside' | 'stacked' | undefined => {
+    const {launcher, panel} = placement.boxes()
+    if (!panel.shown) return undefined
+    return besideLauncher({launcher: launcher.box, panel: panel.box}) ? 'beside' : 'stacked'
+  }
 
   return (
     <div
@@ -108,6 +113,7 @@ export function DraggableLauncher(props: {
           ? `${placement.boxes().panel.side.vertical}-${placement.boxes().panel.side.horizontal}`
           : undefined
       }
+      data-panel-at={panelAt()}
       class="contents"
     >
       <Show when={placement.api().hotCorner}>

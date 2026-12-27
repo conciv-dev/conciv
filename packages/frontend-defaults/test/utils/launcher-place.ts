@@ -28,17 +28,11 @@ export const BOTTOM_LEFT = {
   side: {vertical: 'above', horizontal: 'left'},
 }
 export const LEFT_TAB = {left: 0, top: 378, width: 18, height: 44}
-export const TOP_TAB = {left: 772, top: 0, width: 44, height: 18}
 
 function rectOn(element: Element) {
-  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the suite's one rect read: it gives a native drag the press point to start from, which no role query carries, and launcher-place.e2e.test.tsx, owned by another lane, still asserts boxes through boxOn and edgesOn
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the only rect read left in the suite, and it asserts nothing: a drag needs a point to press and the iframe needs its offset, neither of which any role, label or stated fact carries
   const {left, top, width, height} = element.getBoundingClientRect()
   return {left, top, width, height}
-}
-
-export function boxOn(element: Element) {
-  const {left, top, width, height} = rectOn(element)
-  return {left: Math.round(left), top: Math.round(top), width: Math.round(width), height: Math.round(height)}
 }
 
 function borderLength(border: string): string {
@@ -109,16 +103,6 @@ function hostPageLink(): HTMLAnchorElement {
   return link
 }
 
-export function edgesOn(element: Element) {
-  const {left, top, width, height} = rectOn(element)
-  return {
-    left: Math.round(left),
-    top: Math.round(top),
-    right: Math.round(left + width),
-    bottom: Math.round(top + height),
-  }
-}
-
 export function centreOn(element: Element): Point {
   const {left, top, width, height} = rectOn(element)
   return {x: Math.round(left + width / 2), y: Math.round(top + height / 2)}
@@ -128,37 +112,49 @@ export const button = (name: string) => screen.getByRole('button', {name})
 
 export const launcherGroup = () => page.getByRole('group', {name: 'conciv launcher'})
 
-const RULER_SETTLE_MS = 400
+export const widthAt = (now: number) => screen.findByRole('separator', {name: 'Resize chat width', value: {now}})
 
-export function rulersBy(panel: Element, handle: Element): (number | null)[] {
-  return [...(handle.getAttribute('data-axis') ?? '')].map((axis) => {
-    const ruler = panel.querySelector(`[data-part=ruler][data-axis=${axis}]`)
-    if (!ruler) return null
-    const {width, height} = boxOn(ruler)
-    return axis === 'n' || axis === 's' ? height : width
-  })
+export const heightAt = (now: number) => screen.findByRole('separator', {name: 'Resize chat height', value: {now}})
+
+export async function expectEdge(edge: string, length?: () => Promise<HTMLElement>): Promise<void> {
+  await expect.element(launcherGroup()).toHaveAttribute('data-edge', edge)
+  if (length) expect(await length()).toBeVisible()
 }
 
-export async function recordRulers(panel: Element, handle: Element, action: () => Promise<unknown>) {
-  const samples: ReturnType<typeof rulersBy>[] = []
-  const ended = {at: Number.POSITIVE_INFINITY}
-  const frame = {id: 0}
-  const sampled = new Promise<ReturnType<typeof rulersBy>[]>((resolve) => {
-    const read = (now: number) => {
-      samples.push(rulersBy(panel, handle))
-      if (now - ended.at >= RULER_SETTLE_MS) resolve(samples)
-      else frame.id = requestAnimationFrame(read)
+export const expectGrows = (side: string) => expect.element(launcherGroup()).toHaveAttribute('data-panel-side', side)
+
+export async function expectFloats(side?: string): Promise<void> {
+  await expect.element(launcherGroup()).not.toHaveAttribute('data-edge')
+  if (side) await expectGrows(side)
+}
+
+export const expectTabEdge = (edge: string) =>
+  expect.element(page.getByRole('button', {name: 'Show conciv launcher'})).toHaveAttribute('data-edge', edge)
+
+const RULER_MOTION_MS = 1_000
+
+export function rulerOn(panel: Element, handle: Element): HTMLElement {
+  const axis = handle.getAttribute('data-axis')?.at(0)
+  const ruler = axis ? panel.querySelector(`[data-part=ruler][data-axis=${axis}]`) : null
+  if (!(ruler instanceof HTMLElement)) throw new Error(`no ruler for the ${handle.getAttribute('aria-label')} handle`)
+  return ruler
+}
+
+export async function rulerMotion(ruler: Element, action: () => Promise<unknown>): Promise<Animation[]> {
+  const until = performance.now() + RULER_MOTION_MS
+  const seen: Animation[] = []
+  const watched = new Promise<Animation[]>((resolve) => {
+    const watch = () => {
+      seen.push(...ruler.getAnimations().filter((animation) => animation.playState === 'running'))
+      if (seen.length > 0 || performance.now() >= until) resolve(seen)
+      else requestAnimationFrame(watch)
     }
-    read(performance.now())
+    watch()
   })
-  try {
-    await action()
-  } catch (error) {
-    cancelAnimationFrame(frame.id)
-    throw error
-  }
-  ended.at = performance.now()
-  return sampled
+  await action()
+  const running = await watched
+  await Promise.all(running.map((animation) => animation.finished.catch(() => undefined)))
+  return running
 }
 
 export async function mountCornered(size: {width: number; height: number}): Promise<HTMLElement> {
