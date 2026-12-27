@@ -1,4 +1,4 @@
-import {onCleanup, untrack} from 'solid-js'
+import {onCleanup} from 'solid-js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import {z} from 'zod'
 import type {eventWithTime} from '@rrweb/types'
@@ -17,7 +17,6 @@ function detachEvents(events: RrwebEvent[]): RrwebEvent[] {
   return z.array(RrwebEventSchema).parse(JSON.parse(JSON.stringify(events)))
 }
 const metaSize = z.object({width: z.number(), height: z.number()})
-const controllerTime = z.object({payload: z.number()})
 
 const PHONE_PLAYER_CSS = `@container (max-width: ${PHONE_WIDTH}) {
   .rr-timeline {
@@ -63,6 +62,8 @@ function demoteInjectedStyles(scope: Document | ShadowRoot, known: readonly Elem
 }
 
 export type PlayerKit = {Player: typeof Player; css: string}
+
+export type PlayerControls = {readonly live: () => boolean; readonly goLive: () => void}
 
 export function loadPlayerKit(): Promise<PlayerKit> {
   return Promise.all([
@@ -128,6 +129,12 @@ const SCRUB_STEP_MS = 5000
 const scrubStep = z.union([z.literal('ArrowLeft'), z.literal('ArrowRight')])
 const SCRUB_DELTA_MS = {ArrowLeft: -SCRUB_STEP_MS, ArrowRight: SCRUB_STEP_MS}
 
+function readPlayback(player: Player | undefined): Playback {
+  const replayer = player?.getReplayer()
+  if (!replayer) return {playing: false, currentTime: 0}
+  return {playing: replayer.service.state.matches('playing'), currentTime: replayer.getCurrentTime()}
+}
+
 function enhanceControllerAccess(container: HTMLDivElement, player: Player): void {
   const buttons = container.querySelectorAll('.rr-controller__btns > button')
   buttons[0]?.setAttribute('aria-label', 'Toggle playback')
@@ -138,17 +145,12 @@ function enhanceControllerAccess(container: HTMLDivElement, player: Player): voi
   progress.setAttribute('aria-label', 'Timeline')
   progress.setAttribute('aria-valuemin', '0')
   progress.tabIndex = 0
-  let current = 0
   const announcePosition = (): void => {
     progress.setAttribute('aria-valuemax', String(Math.round(player.getMetaData().totalTime)))
-    progress.setAttribute('aria-valuenow', String(Math.round(current)))
+    progress.setAttribute('aria-valuenow', String(Math.round(readPlayback(player).currentTime)))
   }
   player.getReplayer().service.subscribe(announcePosition)
-  player.addEventListener('ui-update-current-time', (payload) => {
-    const parsed = controllerTime.safeParse(payload)
-    if (parsed.success) current = parsed.data.payload
-    announcePosition()
-  })
+  player.addEventListener('ui-update-current-time', announcePosition)
   createEventListener(
     container,
     'keydown',
@@ -159,16 +161,11 @@ function enhanceControllerAccess(container: HTMLDivElement, player: Player): voi
       event.preventDefault()
       event.stopPropagation()
       const total = player.getMetaData().totalTime
-      player.goto(Math.min(Math.max(current + SCRUB_DELTA_MS[key.data], 0), total))
+      const from = readPlayback(player).currentTime
+      player.goto(Math.min(Math.max(from + SCRUB_DELTA_MS[key.data], 0), total))
     },
     {capture: true},
   )
-}
-
-function readPlayback(player: Player | undefined): Playback {
-  const replayer = player?.getReplayer()
-  if (!replayer) return {playing: false, currentTime: 0}
-  return {playing: replayer.service.state.matches('playing'), currentTime: replayer.getCurrentTime()}
 }
 
 function buildPlayer(
@@ -198,9 +195,8 @@ export function streamPlayer(
   container: HTMLDivElement,
   initial: ReplaySource,
   hooks: {
-    readonly follow: (cursor: number, onFresh: (fresh: ReplaySource) => void, signal: AbortSignal) => void
-    readonly onLive: (live: boolean) => void
-    readonly setGoLive: (goLive: () => void) => void
+    readonly follow: (cursor: () => number, onFresh: (fresh: ReplaySource) => void) => void
+    readonly setPlayer: (controls: PlayerControls) => void
   },
 ): void {
   const buffer = detachEvents(initial.events)
@@ -229,7 +225,6 @@ export function streamPlayer(
     initial: RecorderPlayerMachine.initialPlayer(buffer, initial.cursor),
     transition: RecorderPlayerMachine.transitionPlayer,
     run: (command: RecorderPlayerMachine.PlayerEffect) => {
-      if (command.type === 'announce') return hooks.onLive(command.live)
       if (command.type === 'destroy') return view?.$destroy()
       if (command.type === 'seek') return view?.goto(command.offset, true)
       if (command.type === 'build') return build()
@@ -238,7 +233,7 @@ export function streamPlayer(
   })
 
   onCleanup(() => driver.dispatch({type: 'disposed'}))
-  hooks.setGoLive(() => driver.dispatch({type: 'go-live'}))
+  hooks.setPlayer({live: () => driver.state().live, goLive: () => driver.dispatch({type: 'go-live'})})
   followSizeInto(
     container,
     () => recordedAspect(buffer),
@@ -246,10 +241,8 @@ export function streamPlayer(
   )
   whenConnected(container, () => driver.dispatch({type: 'connected'}))
 
-  const following = new AbortController()
-  onCleanup(() => following.abort())
   hooks.follow(
-    untrack(() => driver.state().cursor),
+    () => driver.state().cursor,
     (fresh) =>
       driver.dispatch({
         type: 'arrived',
@@ -257,7 +250,6 @@ export function streamPlayer(
         cursor: fresh.cursor,
         playback: readPlayback(view),
       }),
-    following.signal,
   )
 }
 

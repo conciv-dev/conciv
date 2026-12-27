@@ -30,7 +30,6 @@ export type PlayerEffect =
   | {readonly type: 'build'}
   | {readonly type: 'seek'; readonly offset: number}
   | {readonly type: 'append'; readonly events: readonly RrwebEvent[]; readonly to: 'buffer' | 'edge' | 'player'}
-  | {readonly type: 'announce'; readonly live: boolean}
   | {readonly type: 'destroy'}
 
 type PlayerTransition = {readonly state: PlayerState; readonly effects: readonly PlayerEffect[]}
@@ -48,8 +47,8 @@ export function selectLive(state: PlayerState, playback: Playback): boolean {
   return playback.playing && playback.currentTime + LIVE_EDGE_MS >= tailOffset(state)
 }
 
-function announce(state: PlayerState, live: boolean): PlayerTransition {
-  return {state: {...state, live}, effects: [{type: 'announce', live}]}
+function settleLive(state: PlayerState, live: boolean): PlayerTransition {
+  return {state: state.live === live ? state : {...state, live}, effects: []}
 }
 
 function arrive(state: PlayerState, event: Extract<PlayerEvent, {type: 'arrived'}>): PlayerTransition {
@@ -63,13 +62,7 @@ function arrive(state: PlayerState, event: Extract<PlayerEvent, {type: 'arrived'
   }
   const to = state.status !== 'mounted' ? 'buffer' : atEdge ? 'edge' : 'player'
   const live = selectLive(next, event.playback)
-  return {
-    state: {...next, live},
-    effects: [
-      {type: 'append', events: event.events, to},
-      {type: 'announce', live},
-    ],
-  }
+  return {state: {...next, live}, effects: [{type: 'append', events: event.events, to}]}
 }
 
 export function transitionPlayer(state: PlayerState, event: PlayerEvent): PlayerTransition {
@@ -81,18 +74,12 @@ export function transitionPlayer(state: PlayerState, event: PlayerEvent): Player
     const mounted: PlayerState = {...state, status: 'mounted', live: true}
     return {
       state: mounted,
-      effects: [{type: 'build'}, {type: 'seek', offset: tailOffset(mounted) + 1}, {type: 'announce', live: true}],
+      effects: [{type: 'build'}, {type: 'seek', offset: tailOffset(mounted) + 1}],
     }
   }
   if (state.status !== 'mounted') return {state, effects: []}
   if (event.type === 'go-live') {
-    return {
-      state: {...state, live: true},
-      effects: [
-        {type: 'seek', offset: tailOffset(state) + 1},
-        {type: 'announce', live: true},
-      ],
-    }
+    return {state: {...state, live: true}, effects: [{type: 'seek', offset: tailOffset(state) + 1}]}
   }
-  return announce(state, selectLive(state, event.playback))
+  return settleLive(state, selectLive(state, event.playback))
 }

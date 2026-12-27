@@ -31,29 +31,24 @@ export function sinceQuery(input: {
 }
 
 export async function followRecording<Cue>(options: {
-  readonly cursor: number
+  readonly cursor: () => number
   readonly cues: AsyncIterable<Cue>
   readonly isCue: (event: Cue) => boolean
   readonly readSince: (cursor: number) => Promise<ReplaySource>
   readonly onFresh: (fresh: ReplaySource) => void
-  readonly signal: AbortSignal
   readonly log: BaseContext['log']
 }): Promise<void> {
-  let cursor = options.cursor
   try {
     for await (const event of options.cues) {
       if (!options.isCue(event)) continue
       try {
-        const fresh = await options.readSince(cursor)
-        cursor = fresh.cursor
-        options.onFresh(fresh)
+        options.onFresh(await options.readSince(options.cursor()))
       } catch (error) {
-        if (options.signal.aborted || isCancelledError(error)) return
+        if (isCancelledError(error)) return
         options.log.warn({message: 'the replay could not read new events', action: 'recorder', error})
       }
     }
   } catch (error) {
-    if (options.signal.aborted || isCancelledError(error)) return
     options.log.warn({message: 'the replay stopped following new events', action: 'recorder', error})
   }
 }

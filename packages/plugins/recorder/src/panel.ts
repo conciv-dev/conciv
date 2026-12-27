@@ -5,6 +5,7 @@ import {z} from 'zod'
 import type {BaseContext, Context} from '@conciv/frontend-plugin-api'
 import {makeMachineDriver} from './browser-driver.js'
 import {RecorderPanelMachine} from './panel-machine.js'
+import type {PlayerControls} from './player.js'
 import {Recorder} from './rpc.js'
 import {causeFrom, recorderErrors} from './errors/errors.js'
 
@@ -25,8 +26,7 @@ export type Panel = {
   readonly requestSend: () => void
   readonly requestReset: () => void
   readonly requestGoLive: () => void
-  readonly announceLive: (live: boolean) => void
-  readonly setGoLive: (goLive: () => void) => void
+  readonly setPlayer: (controls: PlayerControls) => void
 }
 
 function isSaveRefusal(error: unknown): error is EvlogError {
@@ -41,20 +41,12 @@ export function openPanel(options: {
   readonly report: (title: string) => void
   readonly log: BaseContext['log']
 }): Panel {
-  const [live, setLive] = createSignal(true)
-  const player: {goLive: (() => void) | undefined} = {goLive: undefined}
-  let running: AbortController | undefined
+  const [controls, setControls] = createSignal<PlayerControls>()
 
   const settle = (work: () => Promise<void>, attempt: number): void => {
-    running?.abort()
-    const controller = new AbortController()
-    running = controller
     void work().then(
-      () => {
-        if (!controller.signal.aborted) driver.dispatch({type: 'settled', attempt})
-      },
+      () => driver.dispatch({type: 'settled', attempt}),
       (error: unknown) => {
-        if (controller.signal.aborted) return
         if (isSaveRefusal(error)) {
           driver.dispatch({type: 'failed', attempt, refused: SaveRefusal.safeParse(error.internal).data?.reason})
           return
@@ -88,7 +80,6 @@ export function openPanel(options: {
 
   onCleanup(() => {
     driver.dispatch({type: 'disposed'})
-    running?.abort()
     renew(false)
   })
 
@@ -97,17 +88,14 @@ export function openPanel(options: {
 
   return {
     state: driver.state,
-    live,
+    live: () => controls()?.live() ?? true,
     requestExport: () => driver.dispatch({type: 'export.requested'}),
     requestSend: () => driver.dispatch({type: 'send.requested'}),
     requestReset: () => driver.dispatch({type: 'reset.requested'}),
-    requestGoLive: () => player.goLive?.(),
-    announceLive: (next) => void setLive(next),
-    setGoLive: (goLive) => {
-      player.goLive = goLive
-      onCleanup(() => {
-        if (player.goLive === goLive) player.goLive = undefined
-      })
+    requestGoLive: () => controls()?.goLive(),
+    setPlayer: (player) => {
+      setControls(() => player)
+      onCleanup(() => setControls((current) => (current === player ? undefined : current)))
     },
   }
 }

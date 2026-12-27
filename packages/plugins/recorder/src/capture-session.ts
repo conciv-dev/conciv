@@ -32,13 +32,16 @@ export function openCaptureSession(options: {
     const controller = new AbortController()
     reading = controller
     void options.reloadConfig(controller.signal).then(
-      (config) => {
-        if (!controller.signal.aborted) driver.dispatch({type: 'config.read', attempt, config})
-      },
-      (error: unknown) => {
-        if (!controller.signal.aborted) driver.dispatch({type: 'config.failed', attempt, error})
-      },
+      (config) => driver.dispatch({type: 'config.read', attempt, config}),
+      (error: unknown) => driver.dispatch({type: 'config.failed', attempt, error}),
     )
+  }
+
+  const detach = (): void => {
+    reading?.abort()
+    reading = undefined
+    options.flusher.setLive(false)
+    options.flusher.requestFlush()
   }
 
   const driver = makeMachineDriver({
@@ -53,19 +56,13 @@ export function openCaptureSession(options: {
       if (command.type === 'start-record') return startRecord(command.config)
       if (command.type === 'read-config') return readConfig(command.attempt)
       if (command.type === 'flush') return options.flusher.requestFlush()
-      if (command.type === 'report-failed') {
-        options.log.error({message: 'the page capture could not resume', action: 'recorder', error: command.error})
-        options.onFailed()
-      }
+      if (command.type === 'detach') return detach()
+      options.log.error({message: 'the page capture could not resume', action: 'recorder', error: command.error})
+      options.onFailed()
     },
   })
 
-  onCleanup(() => {
-    driver.dispatch({type: 'disposed'})
-    reading?.abort()
-    options.flusher.setLive(false)
-    options.flusher.requestFlush()
-  })
+  onCleanup(() => driver.dispatch({type: 'disposed'}))
 
   options.flusher.setLive(true)
   startRecord(options.config)

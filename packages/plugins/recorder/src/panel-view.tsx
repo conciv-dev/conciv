@@ -91,11 +91,7 @@ export function RecorderPanel(props: {
 
   const replayRef = (kit: PlayerKit, source: ReplaySource) => (container: HTMLDivElement) => {
     if (source.events.length < 2) return
-    streamPlayer(kit, container, source, {
-      follow: followFrom,
-      onLive: panel.announceLive,
-      setGoLive: panel.setGoLive,
-    })
+    streamPlayer(kit, container, source, {follow: followFrom, setPlayer: panel.setPlayer})
   }
 
   return (

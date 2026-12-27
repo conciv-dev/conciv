@@ -17,20 +17,17 @@ export function runBoot<Prepared>(options: {
   let endSession: (() => void) | undefined
 
   const prepare = (command: Extract<RecorderBootMachine.BootEffect<Prepared>, {readonly type: 'prepare'}>): void => {
-    preparing?.abort()
     const controller = new AbortController()
     preparing = controller
     void options.prepare(command.selector, controller.signal).then(
-      (prepared) => {
-        if (!controller.signal.aborted) driver.dispatch({type: 'prepared', attempt: command.attempt, prepared})
-      },
-      (error: unknown) => {
-        if (!controller.signal.aborted) driver.dispatch({type: 'start.failed', attempt: command.attempt, error})
-      },
+      (prepared) => driver.dispatch({type: 'prepared', attempt: command.attempt, prepared}),
+      (error: unknown) => driver.dispatch({type: 'start.failed', attempt: command.attempt, error}),
     )
   }
 
-  const finishSession = (): void => {
+  const endAttempt = (): void => {
+    preparing?.abort()
+    preparing = undefined
     endSession?.()
     endSession = undefined
   }
@@ -38,7 +35,6 @@ export function runBoot<Prepared>(options: {
   const openSession = (
     command: Extract<RecorderBootMachine.BootEffect<Prepared>, {readonly type: 'open-session'}>,
   ): void => {
-    finishSession()
     endSession = createRoot((dispose) => {
       options.open(command.prepared, () => driver.dispatch({type: 'session.failed', attempt: command.attempt}))
       return dispose
@@ -52,15 +48,12 @@ export function runBoot<Prepared>(options: {
     run: (command: RecorderBootMachine.BootEffect<Prepared>) => {
       if (command.type === 'prepare') return prepare(command)
       if (command.type === 'open-session') return openSession(command)
-      if (command.type === 'finish-session') return finishSession()
+      if (command.type === 'finish-session') return endAttempt()
       options.log.error({message: 'the page capture could not start', action: 'recorder', error: command.error})
     },
   })
 
-  onCleanup(() => {
-    driver.dispatch({type: 'disposed'})
-    preparing?.abort()
-  })
+  onCleanup(() => driver.dispatch({type: 'disposed'}))
 
   createKeyed(options.connected, () => {
     const controller = new AbortController()

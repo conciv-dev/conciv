@@ -1,4 +1,4 @@
-import {createMemo, type Accessor} from 'solid-js'
+import {createMemo, onCleanup, type Accessor} from 'solid-js'
 import {useQueryClient} from '@conciv/client'
 import {z} from 'zod'
 import type {Context} from '@conciv/frontend-plugin-api'
@@ -104,24 +104,26 @@ const AppendedHere = z.object({tabId: z.string()})
 export function followPage(
   ctx: Context,
   tabId: string,
-): (cursor: number, onFresh: (fresh: ReplaySource) => void, signal: AbortSignal) => void {
+): (cursor: () => number, onFresh: (fresh: ReplaySource) => void) => void {
   const recorder = ctx.client.rpc(Recorder)
   const queryClient = useQueryClient()
   const read = (cursor: number, signal: AbortSignal): Promise<ReplaySource> =>
     recorder.since({tabId, cursor}, {signal}).catch((cause: unknown) => {
+      if (signal.aborted) throw cause
       throw recorderErrors.FOLLOW_FAILED(causeFrom(cause))
     })
-  return (cursor, onFresh, signal) => {
-    signal.addEventListener('abort', () => void queryClient.cancelQueries({queryKey: followQueryKey(tabId)}), {
-      once: true,
+  return (cursor, onFresh) => {
+    const following = new AbortController()
+    onCleanup(() => {
+      following.abort()
+      void queryClient.cancelQueries({queryKey: followQueryKey(tabId)})
     })
     void followRecording({
       cursor,
-      cues: ctx.client.event.subscribe({types: [APPENDED_EVENT], signal}),
+      cues: ctx.client.event.subscribe({types: [APPENDED_EVENT], signal: following.signal}),
       isCue: (event) => event.type === 'server.connected' || AppendedHere.safeParse(event.data).data?.tabId === tabId,
       readSince: (from) => queryClient.fetchQuery(sinceQuery({tabId, cursor: from, read})),
       onFresh,
-      signal,
       log: ctx.log,
     })
   }
