@@ -312,11 +312,11 @@ describe('the agent shows the user a phone layout', () => {
 
     const reply = await screen.findByRole('article', {name: 'Reply to: Show me this on a phone'})
     expect(await within(reply).findByText('Here is the storefront at phone width')).toBeVisible()
-    const card = await within(await within(reply).findByRole('list', {name: 'Execution trace'})).findByRole('listitem')
-    const trigger = await within(card).findByRole('button', {name: 'succeeded Called viewport_set'})
+    const card = within(within(reply).getByRole('list', {name: 'Execution trace'})).getByRole('listitem')
+    const trigger = within(card).getByRole('button', {name: 'succeeded Called viewport_set'})
     expect(trigger).toBeVisible()
     await user.click(trigger)
-    expect(await within(card).findByText(/width: 390, height: 844/)).toBeVisible()
+    expect(within(card).getByText(/width: 390, height: 844/)).toBeVisible()
   })
 })
 

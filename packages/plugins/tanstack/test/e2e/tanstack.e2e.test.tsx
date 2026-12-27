@@ -164,7 +164,7 @@ describe("the app's own floating TanStack devtools", () => {
     await expect.element(ROUTER_BUTTON).not.toBeInTheDocument()
     await expect.element(QUERY_BUTTON).not.toBeInTheDocument()
 
-    await user.click(await within(routerToast).findByRole('button', {name: "Show TanStack's button"}))
+    await user.click(within(routerToast).getByRole('button', {name: "Show TanStack's button"}))
     await expect.element(ROUTER_BUTTON).toBeVisible()
 
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
@@ -214,7 +214,7 @@ describe("the app's own floating TanStack devtools", () => {
 
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     const toast = await screen.findByRole('status', {name: 'TanStack Devtools moved into conciv'})
-    await expect.element(await within(toast).findByText(/conciv's Router and Query tabs\./)).toBeVisible()
+    await expect.element(within(toast).getByText(/conciv's Router and Query tabs\./)).toBeVisible()
     expect(screen.getAllByText(/moved into conciv/)).toHaveLength(1)
     await expect.element(UNIFIED_BUTTON).not.toBeInTheDocument()
 

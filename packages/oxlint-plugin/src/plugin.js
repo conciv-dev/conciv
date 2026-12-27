@@ -22,7 +22,6 @@ import oneWayToLog from './one-way-to-log.js'
 import playwrightTestInE2e from './playwright-test-in-e2e.js'
 import pluginViewReadsThroughQuery from './plugin-view-reads-through-query.js'
 import routerIdioms from './router-idioms.js'
-import settledInnerQuery from './settled-inner-query.js'
 import testFileBudget from './test-file-budget.js'
 import testFileTopLevel from './test-file-top-level.js'
 import {noInlineTimeouts, noTimersInTests} from './test-time.js'
@@ -275,7 +274,6 @@ export default {
     'no-of-suffix': noOfSuffix,
     'no-predicate-waits': noPredicateWaits,
     'no-query-existence-assert': noQueryExistenceAssert,
-    'settled-inner-query': settledInnerQuery,
     'no-signal-ref': noSignalRef,
     'no-suppress-hydration-warning': noSuppressHydrationWarning,
     'no-teardown-hooks': noTeardownHooks,
