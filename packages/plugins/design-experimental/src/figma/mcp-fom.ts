@@ -4,7 +4,7 @@ import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree
 import type {McpStyles} from './mcp-context.js'
 import {readMcpFacts} from './mcp-facts.js'
 import type {McpShape} from './mcp-metadata.js'
-import {FIGMA_DESKTOP_DOOR, type McpTool} from './mcp-server.js'
+import {FIGMA_DESKTOP_DESIGN_SOURCE, type McpTool} from './mcp-server.js'
 
 export type McpAbsence = {
   readonly nodes: number
@@ -23,25 +23,25 @@ const DEFS_CALL: McpTool = 'get_variable_defs'
 const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['opacity', 'reflow', 'constraints', 'ink']
 
 const UNEXPRESSED =
-  'get_design_context states the open document as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this door reads none of the three, and it states no render box either, so a node of this design says which box it is laid out in and never which box its ink covers, which is the box Figma would export it at; the REST API and the Figma MCP read the opacity, the constraint anchor and the render box, and no Figma door states a reflow rule at all — that statement is conciv’s own and only a design document the project names carries it'
+  'get_design_context states the open document as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this design source reads none of the three, and it states no render box either, so a node of this design says which box it is laid out in and never which box its ink covers, which is the box Figma would export it at; the REST API and the Figma MCP read the opacity, the constraint anchor and the render box, and no Figma design source states a reflow rule at all — that statement is conciv’s own and only a design document the project names carries it'
 
 const UNNAMED_FACTS: readonly UnreadFact[] = ['tokens']
 
 const UNNAMED =
-  'this door names what the design binds, because get_design_context writes the variable into the class as var(--name,fallback) and get_variable_defs spells that name, but it names nothing else about it: the defs table is a flat name-to-value list for the whole region with no collection, no scope and no owning node, and a style is in that same table under its own name with no node to attach it to, so a node of this design states which variable names a property and never which collection it comes from, which scope it is for, or which style it was given; the Figma editor in a browser reads a variable collection, its scopes and its alias chain, and the REST API reads the style a node was given, as does the Figma MCP, which runs that same reader inside the file and follows the alias chain with it'
+  'this design source names what the design binds, because get_design_context writes the variable into the class as var(--name,fallback) and get_variable_defs spells that name, but it names nothing else about it: the defs table is a flat name-to-value list for the whole region with no collection, no scope and no owning node, and a style is in that same table under its own name with no node to attach it to, so a node of this design states which variable names a property and never which collection it comes from, which scope it is for, or which style it was given; the Figma editor in a browser reads a variable collection, its scopes and its alias chain, and the REST API reads the style a node was given, as does the Figma MCP, which runs that same reader inside the file and follows the alias chain with it'
 
-const uncarriedByTheDesktopDoor = (): readonly Unread[] => [
+const uncarriedByTheDesktopDesignSource = (): readonly Unread[] => [
   {
     facts: [...UNEXPRESSED_FACTS],
     how: 'uncarried',
-    door: FIGMA_DESKTOP_DOOR,
+    designSource: FIGMA_DESKTOP_DESIGN_SOURCE,
     call: CONTEXT_CALL,
     reason: UNEXPRESSED,
   },
   {
     facts: [...UNNAMED_FACTS],
     how: 'uncarried',
-    door: FIGMA_DESKTOP_DOOR,
+    designSource: FIGMA_DESKTOP_DESIGN_SOURCE,
     call: DEFS_CALL,
     reason: UNNAMED,
   },
@@ -55,7 +55,7 @@ const UNSIZED =
 const unspokenGrowth = (input: {readonly nodes: readonly string[]; readonly of: number}): Unread => ({
   facts: [...SIZING_FACTS],
   how: 'unspoken',
-  door: FIGMA_DESKTOP_DOOR,
+  designSource: FIGMA_DESKTOP_DESIGN_SOURCE,
   call: CONTEXT_CALL,
   nodes: [...input.nodes],
   reason: `${UNSIZED}; it wrote one for ${String(input.of - input.nodes.length)} of the ${String(input.of)} nodes of this design and none for the other ${String(input.nodes.length)}`,
@@ -63,10 +63,10 @@ const unspokenGrowth = (input: {readonly nodes: readonly string[]; readonly of: 
 
 const UNSPOKEN_FACTS: readonly UnreadFact[] = ['text']
 
-const unspokenByTheDesktopDoor = (input: {readonly nodes: readonly string[]; readonly of: number}): Unread => ({
+const unspokenByTheDesktopDesignSource = (input: {readonly nodes: readonly string[]; readonly of: number}): Unread => ({
   facts: [...UNSPOKEN_FACTS],
   how: 'unspoken',
-  door: FIGMA_DESKTOP_DOOR,
+  designSource: FIGMA_DESKTOP_DESIGN_SOURCE,
   call: CONTEXT_CALL,
   nodes: [...input.nodes],
   reason: `get_design_context wrote class names for ${String(input.of)} text nodes of this design and the words of ${String(input.nodes.length)} of them nowhere a reader of its code can see, so those nodes state what their type is and not what it says; the REST API reads the words of every one`,
@@ -78,7 +78,7 @@ const VARIANT = /^(?<name>[^=]+)=(?<value>.*)$/u
 
 const EMPTY: McpStyles = {classes: [], text: null}
 
-const A_NODE_THIS_DOOR_WROTE_NO_CODE_FOR = undefined
+const A_NODE_THIS_DESIGN_SOURCE_WROTE_NO_CODE_FOR = undefined
 
 const readVariants = (name: string): Readonly<Record<string, string>> => {
   const parts = name.split(',').map((part) => part.trim())
@@ -99,7 +99,7 @@ type Tally = {
   withoutSizing: string[]
 }
 
-const A_DOOR_THAT_WRITES_CODE_STATES_NO_RENDER_BOX = null
+const A_DESIGN_SOURCE_THAT_WRITES_CODE_STATES_NO_RENDER_BOX = null
 
 type Within = {readonly box: Box; readonly axis: Axis | null; readonly growth: Growth}
 
@@ -125,7 +125,7 @@ const grown = (shape: McpShape, within: Within): FomNode => {
   const stated: StatedFacts = {
     name: shape.name,
     kind: shape.kind,
-    clips: readClipping(shape.kind, held === undefined ? A_NODE_THIS_DOOR_WROTE_NO_CODE_FOR : facts.clips),
+    clips: readClipping(shape.kind, held === undefined ? A_NODE_THIS_DESIGN_SOURCE_WROTE_NO_CODE_FOR : facts.clips),
     radius: facts.radius,
     text: facts.text,
     fills: facts.fills,
@@ -144,7 +144,7 @@ const grown = (shape: McpShape, within: Within): FomNode => {
     fingerprint: mintFomIdentity(stated),
     ...stated,
     box: {x: absolute.x - growth.origin.x, y: absolute.y - growth.origin.y, w: absolute.w, h: absolute.h},
-    ink: A_DOOR_THAT_WRITES_CODE_STATES_NO_RENDER_BOX,
+    ink: A_DESIGN_SOURCE_THAT_WRITES_CODE_STATES_NO_RENDER_BOX,
     children: shape.children.map((child) =>
       grown(child, {box: absolute, axis: facts.autoLayout?.axis ?? null, growth}),
     ),
@@ -174,12 +174,12 @@ export const readMcpDesign = (
   const answered = Object.keys(styles).length > NONE
   const unspoken =
     answered && tally.textWithoutContent.length > NONE
-      ? [unspokenByTheDesktopDoor({nodes: tally.textWithoutContent, of: tally.textNodes})]
+      ? [unspokenByTheDesktopDesignSource({nodes: tally.textWithoutContent, of: tally.textNodes})]
       : []
   const unsized =
     answered && tally.withoutSizing.length > NONE ? [unspokenGrowth({nodes: tally.withoutSizing, of: tally.nodes})] : []
   return {
-    tree: keepUnread({root, byKey}, [...uncarriedByTheDesktopDoor(), ...unspoken, ...unsized]),
+    tree: keepUnread({root, byKey}, [...uncarriedByTheDesktopDesignSource(), ...unspoken, ...unsized]),
     absence: {
       ...tally,
       textWithoutContent: tally.textWithoutContent.length,

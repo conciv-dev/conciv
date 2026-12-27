@@ -33,13 +33,13 @@ const UNBOUNDED = null
 
 export const EVERY_WIDTH: WidthBand = {from: NO_WIDTHS, to: UNBOUNDED}
 
-const FRAME_WIDTH_DOOR = 'the design frame width'
+const FRAME_WIDTH_DESIGN_SOURCE = 'the design frame width'
 
 const WIDTHLESS =
   'the frame states no width a band could be built from, so it governs nothing while another frame of this target does'
 
 export const widthlessFrames = (frames: readonly DesignFrame[]): readonly Unreached[] =>
-  frames.map((frame) => ({door: `${FRAME_WIDTH_DOOR} of ${frame.design.node}`, reason: WIDTHLESS}))
+  frames.map((frame) => ({designSource: `${FRAME_WIDTH_DESIGN_SOURCE} of ${frame.design.node}`, reason: WIDTHLESS}))
 
 const frameWidth = (tree: Tree<FomNode>): number | null => {
   const width = Math.round(tree.root.box.w)

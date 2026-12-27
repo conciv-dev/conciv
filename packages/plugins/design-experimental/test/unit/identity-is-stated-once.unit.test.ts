@@ -82,7 +82,7 @@ describe('what a node states is hashed once, in one order, with no fact left out
     variants: {...STATED, variants: {size: 'large'}},
   }
 
-  it('prints alike however a door spells the shape, and differently for every fact the shape declares', () => {
+  it('prints alike however a design source spells the shape, and differently for every fact the shape declares', () => {
     expect(mintFomIdentity(SPELLED_THE_OTHER_WAY)).toBe(mintFomIdentity(STATED))
 
     for (const [fact, otherwise] of Object.entries(OTHERWISE))

@@ -256,7 +256,7 @@ describe('a padding is read from what the page states, side by side', () => {
     ).toMatchObject([{kind: 'pad', top: 'agreed', right: 'unread', bottom: 'agreed', left: 'none'}])
   })
 
-  it('says the measured zero out loud and names the side the door never stated as unstated rather than leaving it blank, so a frame read on two sides of four departs on one and says of the other three which silence each one is', () => {
+  it('says the measured zero out loud and names the side the design source never stated as unstated rather than leaving it blank, so a frame read on two sides of four departs on one and says of the other three which silence each one is', () => {
     expect(
       read({
         padding: SIDEWAYS,

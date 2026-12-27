@@ -53,9 +53,9 @@ const sayUngovernedWidth = (input: {readonly width: number; readonly frame: numb
   reason: `no frame this route is paired against is drawn at or below ${String(input.width)}px, so the narrowest one it states, at ${String(input.frame)}px, is the frame drawn here`,
 })
 
-const sayDesignUnread = (doors: readonly string[]): OverlayUnread => ({
+const sayDesignUnread = (designSources: readonly string[]): OverlayUnread => ({
   about: 'what each design node states of its own',
-  reason: `${doors.join('; ')}, so no design node could be read as painting or positioning anything, and every one of them is drawn rather than collapsed`,
+  reason: `${designSources.join('; ')}, so no design node could be read as painting or positioning anything, and every one of them is drawn rather than collapsed`,
 })
 
 const sayCeiling = (input: {readonly about: string; readonly total: number}): OverlayUnread => ({
@@ -101,13 +101,13 @@ const readStated = (input: {
 }): Effect.Effect<{
   readonly stated: ReadonlyMap<string, Stated> | null
   readonly positions: ReadonlyMap<string, Positions> | null
-  readonly doors: readonly string[]
+  readonly designSources: readonly string[]
 }> =>
   Effect.map(readDesignTree(input.source.read({ref: input.design})), (read) => ({
     stated: read.tree === null ? null : readStatedByKey(read.tree),
     positions: read.tree === null ? null : readPositionsByKey(read.tree),
-    doors: read.unreached.map(
-      (one) => `${one.door} answered nothing this call could read a design from: ${one.reason}`,
+    designSources: read.unreached.map(
+      (one) => `${one.designSource} answered nothing this call could read a design from: ${one.reason}`,
     ),
   }))
 
@@ -159,7 +159,7 @@ export const readScene = (input: {
     })
     const [first] = sighted.results
     const unread: OverlayUnread[] = []
-    if (read.stated === null) unread.push(sayDesignUnread(read.doors))
+    if (read.stated === null) unread.push(sayDesignUnread(read.designSources))
     if (!banded.covers) unread.push(sayAnotherBand({width, band: banded.band}))
     if (!framed.governs && framed.width !== null && input.design === null)
       unread.push(sayUngovernedWidth({width, frame: framed.width}))

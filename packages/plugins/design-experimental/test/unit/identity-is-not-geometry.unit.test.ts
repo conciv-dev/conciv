@@ -10,7 +10,7 @@ import type {DomNode, FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {readDom} from '../../src/page/dom-reader.js'
 
-describe('a node prints what it is, not where it sits or which door read it', () => {
+describe('a node prints what it is, not where it sits or which design source read it', () => {
   type Scroll = {readonly x: number; readonly y: number}
 
   type Said = {readonly tag: string; readonly text: string; readonly role: string; readonly label: string}
@@ -94,7 +94,7 @@ describe('a node prints what it is, not where it sits or which door read it', ()
     return read
   }
 
-  const readDoorNode = (shape: Partial<McpShape>, box: Box, classes: readonly string[]): FomNode =>
+  const readDesignSourceNode = (shape: Partial<McpShape>, box: Box, classes: readonly string[]): FomNode =>
     readMcpDesign(
       {id: '1:2', kind: 'frame', name: 'Card', box, children: [], ...shape},
       {'1:2': {classes, text: null}},
@@ -126,23 +126,23 @@ describe('a node prints what it is, not where it sits or which door read it', ()
     )
   })
 
-  it('prints a node the desktop door read as the REST API prints that same unchanged node', () => {
-    const atTheDoor = readDoorNode({}, CARD, [])
-    const redrawn = readDoorNode({}, REDRAWN, [])
+  it('prints a node the desktop design source read as the REST API prints that same unchanged node', () => {
+    const atTheDesignSource = readDesignSourceNode({}, CARD, [])
+    const redrawn = readDesignSourceNode({}, REDRAWN, [])
 
-    expect(redrawn.box).not.toEqual(atTheDoor.box)
-    expect(redrawn.fingerprint).toBe(atTheDoor.fingerprint)
-    expect(atTheDoor.fingerprint).toBe(readDesignTree({}, PLACED).root.fingerprint)
+    expect(redrawn.box).not.toEqual(atTheDesignSource.box)
+    expect(redrawn.fingerprint).toBe(atTheDesignSource.fingerprint)
+    expect(atTheDesignSource.fingerprint).toBe(readDesignTree({}, PLACED).root.fingerprint)
 
     const styled = readDesignTree({}, PLACED, STYLED).root
 
     expect(styled.styles).toEqual({text: BODY})
-    expect(atTheDoor.styles).toBeUndefined()
-    expect(styled.fingerprint).toBe(atTheDoor.fingerprint)
+    expect(atTheDesignSource.styles).toBeUndefined()
+    expect(styled.fingerprint).toBe(atTheDesignSource.fingerprint)
 
-    expect(readDoorNode({name: 'Cost'}, CARD, []).fingerprint).not.toBe(atTheDoor.fingerprint)
-    expect(readDoorNode({kind: 'group'}, CARD, []).fingerprint).not.toBe(atTheDoor.fingerprint)
-    expect(readDoorNode({}, CARD, ['overflow-hidden']).fingerprint).not.toBe(atTheDoor.fingerprint)
+    expect(readDesignSourceNode({name: 'Cost'}, CARD, []).fingerprint).not.toBe(atTheDesignSource.fingerprint)
+    expect(readDesignSourceNode({kind: 'group'}, CARD, []).fingerprint).not.toBe(atTheDesignSource.fingerprint)
+    expect(readDesignSourceNode({}, CARD, ['overflow-hidden']).fingerprint).not.toBe(atTheDesignSource.fingerprint)
   })
 
   it('still names the token the design states on the style rung, and says which rung that name came from', () => {

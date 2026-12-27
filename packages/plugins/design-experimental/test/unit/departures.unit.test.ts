@@ -66,7 +66,7 @@ describe('a departure that says nothing says it in its own shape', () => {
     pairs: [],
     sides: [],
     unweighed: [],
-    unread: [{level: 'shot', at: null, reason: 'the page door refused the shot'}],
+    unread: [{level: 'shot', at: null, reason: 'the page refused the shot'}],
   }
 
   const LOOKED_AND_SAW_ONE: Looked = {
@@ -174,7 +174,7 @@ describe('a departure that says nothing says it in its own shape', () => {
       'a departure the pass never looked at says unread, carrying the reason the pass stated',
     ).toEqual({
       saw: 'unread',
-      unread: [{level: 'shot', at: null, reason: 'the page door refused the shot'}],
+      unread: [{level: 'shot', at: null, reason: 'the page refused the shot'}],
       pictures: {pictured: 'unread', reason: expect.stringContaining('crop')},
     })
 

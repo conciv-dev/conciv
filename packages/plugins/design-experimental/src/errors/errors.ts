@@ -47,14 +47,14 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
   FIGMA_BOUNDED: {
     status: 504,
     message: ({call, ms}: {call: string; ms: number}) =>
-      `the Figma desktop server did not answer ${call} inside the ${String(ms)}ms this door bounds it to`,
+      `the Figma desktop server did not answer ${call} inside the ${String(ms)}ms this design source bounds it to`,
     why: 'The Dev Mode server reads the open document on demand, and a file it has not read since Figma started takes far longer than the bound a single call can carry.',
-    fix: 'Open the file in Figma and let it settle, then call design_get again; the answer says which door it came from and what that door could not read.',
+    fix: 'Open the file in Figma and let it settle, then call design_get again; the answer says which design source it came from and what that design source could not read.',
   },
   ANSWERED_NOTHING: {
     status: 502,
     message: ({call}: {call: string}) => `the ${call} answer carried no content at all`,
-    why: 'The door answered and the content list of its reply was empty, so there was nothing to read at all, which is a different miss from a reply that carried parts none of which could be read.',
+    why: 'The design source answered and the content list of its reply was empty, so there was nothing to read at all, which is a different miss from a reply that carried parts none of which could be read.',
     fix: 'Open the file in Figma and let it settle, then call design_get again; if the reply keeps coming back empty, read the design over the REST API instead.',
   },
   UNPARSED: {

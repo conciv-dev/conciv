@@ -154,9 +154,9 @@ const NOTHING_LEFT = 0
 
 const ASKED_KINDS: readonly EdgeKind[] = [SOLVED_KIND, 'dom-cssom', 'fom-src']
 
-const STYLE_DOOR = 'the style attribution'
+const STYLE_DESIGN_SOURCE = 'the style attribution'
 
-const SOURCE_DOOR = 'the source pairing'
+const SOURCE_PAIRING_DESIGN_SOURCE = 'the source pairing'
 
 const SPENT = 'the run spent its budget on the page solve and paired nothing of this kind'
 
@@ -165,10 +165,10 @@ const UNREAD = 'the page read nothing of this model beyond its root, so there wa
 const PARTLY = 'the solve left nodes of this kind unassigned, so what it paired of them is partial'
 
 const UNANSWERED =
-  'the pairing read back from the store holds nothing of this kind, and the store does not record whether the run that settled it reached this door, so this answer does not stand for one'
+  'the pairing read back from the store holds nothing of this kind, and the store does not record whether the run that settled it reached this design source, so this answer does not stand for one'
 
 const PARTLY_STORED =
-  'the pairing read back from the store holds a standing of this kind at some of the nodes this reading has and none at the rest, so the run that settled it answered this door for part of them and the rest are unanswered'
+  'the pairing read back from the store holds a standing of this kind at some of the nodes this reading has and none at the rest, so the run that settled it answered this design source for part of them and the rest are unanswered'
 
 const ONLY_ROOT = 1
 
@@ -180,25 +180,25 @@ const NOTHING_PAIRED = {edges: [], standings: []}
 
 const NO_PENDING: readonly Ref[] = []
 
-const spentAt = (door: string, left: Tree<AnyNode>): Joined => ({
+const spentAt = (designSource: string, left: Tree<AnyNode>): Joined => ({
   value: NOTHING_PAIRED,
   complete: false,
   pending: readSide(left).map((one) => one.ref),
-  unreached: [{door, reason: SPENT}],
+  unreached: [{designSource, reason: SPENT}],
 })
 
-const unreadAt = (door: string): Joined => ({
+const unreadAt = (designSource: string): Joined => ({
   value: NOTHING_PAIRED,
   complete: true,
   pending: NO_PENDING,
-  unreached: [{door, reason: UNREAD}],
+  unreached: [{designSource, reason: UNREAD}],
 })
 
-const unansweredAt = (door: string, left: Tree<AnyNode>): Joined => ({
+const unansweredAt = (designSource: string, left: Tree<AnyNode>): Joined => ({
   value: NOTHING_PAIRED,
   complete: false,
   pending: readSide(left).map((one) => one.ref),
-  unreached: [{door, reason: UNANSWERED}],
+  unreached: [{designSource, reason: UNANSWERED}],
 })
 
 const ANSWERED_BEFORE: Joined = {
@@ -208,11 +208,11 @@ const ANSWERED_BEFORE: Joined = {
   unreached: NOTHING_UNREACHED,
 }
 
-const partlyStored = (door: string, pending: readonly Ref[]): Joined => ({
+const partlyStored = (designSource: string, pending: readonly Ref[]): Joined => ({
   value: NOTHING_PAIRED,
   complete: false,
   pending,
-  unreached: [{door, reason: PARTLY_STORED}],
+  unreached: [{designSource, reason: PARTLY_STORED}],
 })
 
 const NOTHING_STOOD = 0
@@ -220,20 +220,20 @@ const NOTHING_STOOD = 0
 const standingsOfKind = (recorded: Mapping | null, kind: EdgeKind): ReadonlySet<string> =>
   new Set((recorded?.standings ?? []).flatMap((entry) => (entry.at.kind === kind ? [seenAt(entry.at.left)] : [])))
 
-const readStoredDoor = (input: {
+const readStoredDesignSource = (input: {
   readonly recorded: Mapping | null
   readonly kind: EdgeKind
-  readonly door: string
+  readonly designSource: string
   readonly left: Tree<AnyNode>
   readonly reachable: boolean
 }): Joined => {
-  if (!input.reachable) return unreadAt(input.door)
+  if (!input.reachable) return unreadAt(input.designSource)
   const stood = standingsOfKind(input.recorded, input.kind)
-  if (stood.size === NOTHING_STOOD) return unansweredAt(input.door, input.left)
+  if (stood.size === NOTHING_STOOD) return unansweredAt(input.designSource, input.left)
   const pending = readSide(input.left)
     .filter((one) => !stood.has(seenAt(one.ref)))
     .map((one) => one.ref)
-  return pending.length === NOTHING_LEFT ? ANSWERED_BEFORE : partlyStored(input.door, pending)
+  return pending.length === NOTHING_LEFT ? ANSWERED_BEFORE : partlyStored(input.designSource, pending)
 }
 
 const answeredEvery = (parts: readonly {readonly complete: boolean}[]): boolean => parts.every((part) => part.complete)
@@ -242,15 +242,15 @@ const alsoPaired = (input: {
   readonly kind: EdgeKind
   readonly left: Tree<AnyNode>
   readonly right: Tree<AnyNode>
-  readonly door: string
+  readonly designSource: string
   readonly recorded: Mapping | null
   readonly carried: Mapping | null
   readonly pairing: Pairing
   readonly ms: number
 }): Effect.Effect<Joined, DesignError> =>
   Effect.gen(function* alsoPair() {
-    if (input.ms === NOTHING_LEFT) return spentAt(input.door, input.left)
-    if (Object.keys(input.right.byKey).length <= ONLY_ROOT) return unreadAt(input.door)
+    if (input.ms === NOTHING_LEFT) return spentAt(input.designSource, input.left)
+    if (Object.keys(input.right.byKey).length <= ONLY_ROOT) return unreadAt(input.designSource)
     const answer = yield* runPairing({
       kind: input.kind,
       left: input.left,
@@ -267,12 +267,12 @@ const alsoPaired = (input: {
       keep: CANDIDATES_KEPT,
       revision: UNWRITTEN,
     }).pipe(Effect.timeoutOption(input.ms))
-    if (Option.isNone(answer)) return spentAt(input.door, input.left)
+    if (Option.isNone(answer)) return spentAt(input.designSource, input.left)
     return {
       value: {edges: answer.value.value.edges, standings: answer.value.value.standings},
       complete: answer.value.complete,
       pending: answer.value.pending,
-      unreached: answer.value.complete ? [] : [{door: input.door, reason: PARTLY}],
+      unreached: answer.value.complete ? [] : [{designSource: input.designSource, reason: PARTLY}],
     }
   })
 
@@ -286,7 +286,7 @@ const sayUnreached = (
     : Log.warn('design could not read the design, it measures the page and answers without it', {
         route: target.route,
         design: target.designs.map((ref) => ref.file),
-        unreached: unreached.map((one) => `${one.door}: ${one.reason}`),
+        unreached: unreached.map((one) => `${one.designSource}: ${one.reason}`),
       })
 
 const emptyMapping = (previous: Mapping | null): Mapping =>
@@ -482,18 +482,18 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
     moved,
   })
   if (serving.serves) {
-    const doors = [
-      readStoredDoor({
+    const designSources = [
+      readStoredDesignSource({
         recorded,
         kind: 'dom-cssom',
-        door: STYLE_DOOR,
+        designSource: STYLE_DESIGN_SOURCE,
         left: first.dom,
         reachable: Object.keys(first.cssom.byKey).length > ONLY_ROOT,
       }),
-      readStoredDoor({
+      readStoredDesignSource({
         recorded,
         kind: 'fom-src',
-        door: SOURCE_DOOR,
+        designSource: SOURCE_PAIRING_DESIGN_SOURCE,
         left,
         reachable: first.stamps.length > NOTHING_STAMPED,
       }),
@@ -502,9 +502,9 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
       ...input,
       answered,
       reading: first,
-      complete: input.measured.complete && answeredEvery(doors),
-      pending: [...input.measured.pending, ...doors.flatMap((door) => door.pending)],
-      unreached: doors.flatMap((door) => door.unreached),
+      complete: input.measured.complete && answeredEvery(designSources),
+      pending: [...input.measured.pending, ...designSources.flatMap((designSource) => designSource.pending)],
+      unreached: designSources.flatMap((designSource) => designSource.unreached),
     })
   }
   const paired = yield* runPairing({
@@ -569,7 +569,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
     kind: 'dom-cssom',
     left: first.dom,
     right: first.cssom,
-    door: STYLE_DOOR,
+    designSource: STYLE_DESIGN_SOURCE,
     recorded,
     carried: null,
     pairing: input.pairing,
@@ -579,7 +579,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
     kind: 'fom-src',
     left,
     right: src,
-    door: SOURCE_DOOR,
+    designSource: SOURCE_PAIRING_DESIGN_SOURCE,
     recorded,
     carried: reviveMapping({
       edges: [...concluded.edges, ...stampEdges(first.stamps)],
@@ -721,7 +721,7 @@ const joinedFrames = (input: {
   readonly settled: readonly SettledFrame[]
   readonly measured: Reading
   readonly ungoverned: readonly Unserved[]
-  readonly doors: readonly Unreached[]
+  readonly designSources: readonly Unreached[]
   readonly answered: Mapping | null
   readonly fallback: Measured
   readonly frames: readonly DesignFrame[]
@@ -734,7 +734,7 @@ const joinedFrames = (input: {
     pending: [...input.measured.pending, ...input.settled.flatMap((frame) => frame.pending)],
     paired: input.settled.some((frame) => frame.paired),
     unserved: [...input.measured.unserved, ...input.ungoverned],
-    unreached: [...input.doors, ...input.settled.flatMap((frame) => frame.unreached)],
+    unreached: [...input.designSources, ...input.settled.flatMap((frame) => frame.unreached)],
     frames: input.settled,
     design: held?.tree ?? input.frames[0]?.tree ?? null,
     page: held?.page ?? input.fallback.dom,
@@ -747,7 +747,7 @@ const joinedFrames = (input: {
 const measuredNothing = (input: {
   readonly measured: Reading
   readonly answered: Mapping | null
-  readonly doors: readonly Unreached[]
+  readonly designSources: readonly Unreached[]
   readonly frames: readonly DesignFrame[]
 }): SettleAnswer => ({
   value: keptMapping(input.answered),
@@ -755,7 +755,7 @@ const measuredNothing = (input: {
   pending: input.measured.pending,
   paired: false,
   unserved: input.measured.unserved,
-  unreached: input.doors,
+  unreached: input.designSources,
   frames: NO_FRAMES,
   design: input.frames[0]?.tree ?? null,
   page: null,
@@ -810,14 +810,14 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   const [firstReading] = measured.value
   if (frames.length === NOTHING_READ) return answeredWithoutDesign({answered, measured, unreached})
   const governing = governFrames({frames, readings: measured.value})
-  const doors = [...unreached, ...widthlessFrames(governing.widthless)]
+  const designSources = [...unreached, ...widthlessFrames(governing.widthless)]
   if (firstReading === undefined) {
     yield* Log.warn('design settled nothing because the page measured empty', {
       route: input.page.route,
       design: input.designs.map((ref) => ref.file),
       widths: input.widths.length,
     })
-    return measuredNothing({measured, answered, doors, frames})
+    return measuredNothing({measured, answered, designSources, frames})
   }
   const settled = yield* Effect.forEach(governing.governed, (governed) =>
     settleFrame({
@@ -840,7 +840,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     settled,
     measured,
     ungoverned: governing.ungoverned,
-    doors,
+    designSources,
     answered,
     fallback: firstReading,
     frames,

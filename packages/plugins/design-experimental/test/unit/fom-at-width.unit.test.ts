@@ -273,7 +273,7 @@ describe('a design is laid out at a width it was not drawn at', () => {
     ])
   })
 
-  it('says a growth the door never carried is unread rather than saying the design states none', () => {
+  it('says a growth the design source never carried is unread rather than saying the design states none', () => {
     const stated = readTree(
       node(
         'frame',
@@ -298,9 +298,9 @@ describe('a design is laid out at a width it was not drawn at', () => {
           {
             facts: ['sizing'],
             how: 'uncarried',
-            door: 'the Figma desktop server',
+            designSource: 'the Figma desktop server',
             call: 'get_design_context',
-            reason: 'this door writes a growth word it is not read for',
+            reason: 'this design source writes a growth word it is not read for',
           },
         ],
       },

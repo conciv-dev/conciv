@@ -14,7 +14,7 @@ import pricingDocument from '../fixtures/figma/pricing.json?raw'
 
 describe('the design tools are asked about a pricing page a browser renders', () => {
   const DESIGN_SOURCE = 'design/pricing.json'
-  const FIXTURE_DOOR = 'the design document on disk'
+  const FIXTURE_DESIGN_SOURCE = 'the design document on disk'
   const DESIGN_FILE = 'YEMLsU38sLNpNXfJbUQmmj'
   const DESIGN = `https://www.figma.com/design/${DESIGN_FILE}/Pricing-390?node-id=1-8`
   const FRAME = '1:8'
@@ -53,13 +53,13 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
   const GotSchema = z.looseObject({
     design: z.object({file: z.string().min(1), node: z.string().min(1)}),
-    served: z.looseObject({door: z.string().min(1), read: z.string().min(1)}).nullable(),
+    served: z.looseObject({designSource: z.string().min(1), read: z.string().min(1)}).nullable(),
     finished: z.boolean(),
     pending: z.array(z.string()),
     unpaired: z.array(z.string()),
     unserved: z.array(z.looseObject({width: z.number(), reason: z.string().min(1)})),
-    unreached: z.array(z.looseObject({door: z.string().min(1), reason: z.string().min(1)})),
-    unreadDoors: z.array(z.string().min(1)),
+    unreached: z.array(z.looseObject({designSource: z.string().min(1), reason: z.string().min(1)})),
+    unreadDesignSources: z.array(z.string().min(1)),
     radiusHints: z.number().int().nonnegative(),
     typeHints: z.array(
       z.looseObject({design: z.string().min(1), states: z.string().nullable(), asks: z.string().nullable()}),
@@ -183,7 +183,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       '  unpaired: got.unpaired.map((ref) => ref.key),',
       '  unserved: got.unserved,',
       '  unreached: got.unreached,',
-      '  unreadDoors: got.unread.map((one) => one.door),',
+      '  unreadDesignSources: got.unread.map((one) => one.designSource),',
       "  radiusHints: got.hints.filter((hint) => hint.kind === 'radius').length,",
       "  typeHints: got.hints.filter((hint) => hint.kind === 'type').map((hint) => ({",
       '    design: hint.design.key,',
@@ -289,20 +289,20 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   }
 
   describe('a pricing page that matches the design it was built from', () => {
-    test('every tool answers from the fixture door: the design is read, nothing is left pending, no departure is reported, and the store holds a paired edge for every design node the tools name', async ({
+    test('every tool answers from the fixture design source: the design is read, nothing is left pending, no departure is reported, and the store holds a paired edge for every design node the tools name', async ({
       createEngine,
     }) => {
       const journey = await openPricing({createEngine, build: buildCompletePricing})
 
       const got = await readGet(journey)
-      expect(got.served).toMatchObject({door: FIXTURE_DOOR, read: 'fresh'})
+      expect(got.served).toMatchObject({designSource: FIXTURE_DESIGN_SOURCE, read: 'fresh'})
       expect(got.design).toEqual({file: DESIGN_FILE, node: FRAME})
       expect(got.finished).toBe(true)
       expect(got.pending).toEqual([])
       expect(got.unpaired).toEqual([])
       expect(got.unserved).toEqual([])
-      expect(got.unreadDoors.filter((door) => door !== FIXTURE_DOOR)).toEqual([])
-      expect(got.unreached).toEqual([{door: SOURCE_PAIRING, reason: expect.any(String)}])
+      expect(got.unreadDesignSources.filter((designSource) => designSource !== FIXTURE_DESIGN_SOURCE)).toEqual([])
+      expect(got.unreached).toEqual([{designSource: SOURCE_PAIRING, reason: expect.any(String)}])
 
       const checked = await readCheck(journey)
       expect(checked.evaluated).toEqual([{width: DESIGN_WIDTH, unevaluable: []}])
@@ -336,7 +336,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const journey = await openPricing({createEngine, build: buildIncompletePricing})
 
       const got = await readGet(journey)
-      expect(got.served).toMatchObject({door: FIXTURE_DOOR})
+      expect(got.served).toMatchObject({designSource: FIXTURE_DESIGN_SOURCE})
       expect(got.unpaired).toContain(BADGE)
       expect(got.unpaired).toContain(BADGE_TEXT)
       expect(got.unpaired).not.toContain(HEADLINE)
@@ -363,7 +363,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const journey = await openPricing({createEngine, build: buildRadiusPricing})
 
       const got = await readGet(journey)
-      expect(got.served).toMatchObject({door: FIXTURE_DOOR})
+      expect(got.served).toMatchObject({designSource: FIXTURE_DESIGN_SOURCE})
       expect(got.unpaired).toEqual([])
       expect(got.radiusHints).toBe(NOTHING)
 
@@ -391,7 +391,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const journey = await openPricing({createEngine, build: buildCornerPricing})
 
       const got = await readGet(journey)
-      expect(got.served).toMatchObject({door: FIXTURE_DOOR})
+      expect(got.served).toMatchObject({designSource: FIXTURE_DESIGN_SOURCE})
       expect(got.unpaired).toEqual([])
       expect(got.radiusHints).toBe(ONE_CAUSE)
 
@@ -428,7 +428,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const journey = await openPricing({createEngine, build: buildTypePricing})
 
       const got = await readGet(journey)
-      expect(got.served).toMatchObject({door: FIXTURE_DOOR})
+      expect(got.served).toMatchObject({designSource: FIXTURE_DESIGN_SOURCE})
       expect(got.typeHints).toEqual([{design: HEADLINE, states: DESIGN_FACE, asks: PAGE_FACE}])
 
       const checked = await readCheck(journey)
@@ -459,7 +459,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const journey = await openPricing({createEngine, build: buildColourPricing})
 
       const got = await readGet(journey)
-      expect(got.served).toMatchObject({door: FIXTURE_DOOR})
+      expect(got.served).toMatchObject({designSource: FIXTURE_DESIGN_SOURCE})
       expect(got.places.filter((place) => place.source !== null)).toEqual([])
       expect(got.places.filter((place) => place.unread === null)).toEqual([])
       expect(got.painted).toHaveLength(1)

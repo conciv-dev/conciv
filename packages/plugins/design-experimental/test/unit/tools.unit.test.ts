@@ -27,7 +27,7 @@ describe('the tool schemas', () => {
       unserved: [],
       unreached: [],
       unread: [],
-      served: {door: 'the Figma REST API', read: 'fresh', age: 0},
+      served: {designSource: 'the Figma REST API', read: 'fresh', age: 0},
       pictures: {held: 'unread', reason: 'this answer kept no picture, so it names no folder'},
       pixels: {
         page: null,
@@ -211,15 +211,15 @@ describe('the tool schemas', () => {
 })
 
 describe('what an answer that finished the work it set out to do does and does not claim', () => {
-  const THIN_DOOR = {
+  const THIN_DESIGN_SOURCE = {
     how: 'uncarried',
     facts: ['text', 'fills', 'autoLayout'],
-    reason: 'this door does not carry them',
-    door: 'the Figma desktop server',
+    reason: 'this design source does not carry them',
+    designSource: 'the Figma desktop server',
     call: 'get_design_context',
   }
 
-  const finishedOverAThinDoor = {
+  const finishedOverAThinDesignSource = {
     region: {model: 'fom', key: '2547:18348'},
     verdict: 'done',
     pairing: {read: 'stored', revision: '3', age: 0},
@@ -236,8 +236,8 @@ describe('what an answer that finished the work it set out to do does and does n
     pending: [],
     unserved: [],
     unreached: [],
-    unread: [THIN_DOOR],
-    served: {door: 'the Figma desktop server', read: 'fresh', age: 0},
+    unread: [THIN_DESIGN_SOURCE],
+    served: {designSource: 'the Figma desktop server', read: 'fresh', age: 0},
     pictures: {held: 'unread', reason: 'this answer kept no picture, so it names no folder'},
     pixels: {
       page: null,
@@ -252,18 +252,19 @@ describe('what an answer that finished the work it set out to do does and does n
     },
   }
 
-  it('says it finished while naming the facts the door never carried, because finishing the measuring and naming what went unread are two answers and neither stands for the other', () => {
+  it('says it finished while naming the facts the design source never carried, because finishing the measuring and naming what went unread are two answers and neither stands for the other', () => {
     expect(
-      CheckOutputSchema.safeParse(finishedOverAThinDoor).success,
+      CheckOutputSchema.safeParse(finishedOverAThinDesignSource).success,
       'an answer may finish every width it measured and still name text, fills and autoLayout as unread',
     ).toBe(true)
     expect(
-      CheckOutputSchema.safeParse({...finishedOverAThinDoor, pending: [{model: 'fom', key: '2547:18349'}]}).success,
+      CheckOutputSchema.safeParse({...finishedOverAThinDesignSource, pending: [{model: 'fom', key: '2547:18349'}]})
+        .success,
       'what it does claim is that nothing is pending, and an answer that says it finished over pending work is refused',
     ).toBe(false)
     expect(
-      CheckOutputSchema.safeParse({...finishedOverAThinDoor, unread: []}).success,
-      'the same answer over a door that carried everything is the same shape with nothing unread, so a reader tells them apart by unread and never by this flag',
+      CheckOutputSchema.safeParse({...finishedOverAThinDesignSource, unread: []}).success,
+      'the same answer over a design source that carried everything is the same shape with nothing unread, so a reader tells them apart by unread and never by this flag',
     ).toBe(true)
   })
 })
@@ -311,7 +312,7 @@ describe('the rows design_query answers from tokens', () => {
 
   const UNREACHED = {
     facts: ['tokens'],
-    door: 'the page',
+    designSource: 'the page',
     call: 'design-experimental.measure',
     how: 'unreadable',
     reason: 'the page was not read, so it names nothing here: the tab is no longer open',
@@ -357,7 +358,7 @@ describe('the rows design_query answers from tokens', () => {
     ).toBe(true)
     expect(
       QueryOutputSchema.safeParse({results: [], total: 0, next: null, unevaluable: [], unread: [UNREACHED]}).success,
-      'a page that could not be read answers no rows and names the door that could not read it',
+      'a page that could not be read answers no rows and names the design source that could not read it',
     ).toBe(true)
     expect(
       QueryOutputSchema.safeParse({results: [], total: 0, next: null, unread: []}).success,

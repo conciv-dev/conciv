@@ -14,9 +14,9 @@ import {figmaReadScript, namesAFigmaNode, readScriptAnswer} from '../../src/figm
 import {readMcpShapes} from '../../src/figma/mcp-metadata.js'
 import {
   DEV_MODE_SERVER,
-  devModeDoorway,
+  devModeConnection,
   FIGMA_MCP_SERVER,
-  figmaMcpDoorway,
+  figmaMcpConnection,
   readCallBound,
 } from '../../src/figma/mcp-server.js'
 import {readWindowDocument, type WindowFigma, type WindowNode} from '../../src/figma/window-document.js'
@@ -397,19 +397,19 @@ describe('the payloads Figma itself answers with', () => {
 
       expect(
         design.absence.textNodes,
-        'every text node the metadata states is counted as one, because what the door could not read is said as a share of them',
+        'every text node the metadata states is counted as one, because what the design source could not read is said as a share of them',
       ).toBe(21)
 
       expect(
         design.tree.unread?.map((said) => said.how),
-        'this door states two facts it carries for no node at all and two it carries for some nodes and not for others, in that order',
+        'this design source states two facts it carries for no node at all and two it carries for some nodes and not for others, in that order',
       ).toEqual(['uncarried', 'uncarried', 'unspoken', 'unspoken'])
 
       const [unexpressed, unnamed, unspoken, unsized] = design.tree.unread ?? []
 
       expect(
         unexpressed?.facts,
-        'the facts this door writes no class for anywhere are stated once for the design, not once per node',
+        'the facts this design source writes no class for anywhere are stated once for the design, not once per node',
       ).toEqual(['opacity', 'reflow', 'constraints', 'ink'])
       expect({opacity: root.opacity, reflow: root.reflow, constraints: root.constraints, ink: root.ink}).toEqual({
         opacity: null,
@@ -419,7 +419,7 @@ describe('the payloads Figma itself answers with', () => {
       })
       expect(
         unnamed?.facts,
-        'the names this door reads are the one fact it states separately, because the defs table it reads them from names no owning node, so which style a node was given is unreadable here and the REST door reads it',
+        'the names this design source reads are the one fact it states separately, because the defs table it reads them from names no owning node, so which style a node was given is unreadable here and the REST design source reads it',
       ).toEqual(['tokens'])
       expect(unnamed?.reason).toContain('the REST API reads the style a node was given')
       expect(
@@ -434,7 +434,7 @@ describe('the payloads Figma itself answers with', () => {
       expect(unsized?.how === 'unspoken' && unsized.nodes.length).toBe(design.absence.withoutSizing)
     })
   })
-  describe('the node the Figma MCP door will carry into a script', () => {
+  describe('the node the Figma MCP design source will carry into a script', () => {
     const WRITES = [
       'figma.create',
       'appendChild',
@@ -471,7 +471,7 @@ describe('the payloads Figma itself answers with', () => {
       for (const write of WRITES)
         expect(
           code,
-          'every call this door makes is a read, so the script it sends names no write at all',
+          'every call this design source makes is a read, so the script it sends names no write at all',
         ).not.toContain(write)
     })
   })
@@ -527,7 +527,7 @@ describe('the payloads Figma itself answers with', () => {
 
       expect(
         'detail' in refused && refused.detail,
-        'an answer that is not a document names what came back, so a reader of the failure knows the door was refused and not that the design is empty',
+        'an answer that is not a document names what came back, so a reader of the failure knows the design source was refused and not that the design is empty',
       ).toContain('Rate limit exceeded')
       expect('detail' in readScriptAnswer([])).toBe(true)
 
@@ -537,22 +537,22 @@ describe('the payloads Figma itself answers with', () => {
 
       expect(
         tree.root.fills,
-        'the card tint is a fill at a tenth of its own opacity, which this door carries as an alpha and names with the variable the design bound it to',
+        'the card tint is a fill at a tenth of its own opacity, which this design source carries as an alpha and names with the variable the design bound it to',
       ).toEqual([{layer: 'solid', color: {r: 59, g: 130, b: 246, a: 0.1, token: 'Other colors/blue/blue-500-10'}}])
       expect(
         {opacity: tree.root.opacity, constraints: tree.root.constraints, sizing: tree.root.sizing},
-        'the three facts the desktop door states it cannot carry are all read here, straight off the node',
+        'the three facts the desktop design source states it cannot carry are all read here, straight off the node',
       ).toEqual({opacity: 1, constraints: {horizontal: 'min', vertical: 'min'}, sizing: {h: 'fill', v: 'hug'}})
       expect(
         tree.root.reflow,
-        'and a reflow rule is still null, because no Figma door reads one: it is conciv own statement and only a design document the project names carries it',
+        'and a reflow rule is still null, because no Figma design source reads one: it is conciv own statement and only a design document the project names carries it',
       ).toBeNull()
     })
   })
 
-  describe('the two doors one client opens', () => {
-    it('gives each door its own endpoint, its own tool list, its own name check and its own bound, and holds a token where no log line prints it', () => {
-      const desktop = devModeDoorway(DEV_MODE_SERVER)
+  describe('the two design sources one client opens', () => {
+    it('gives each design source its own endpoint, its own tool list, its own name check and its own bound, and holds a token where no log line prints it', () => {
+      const desktop = devModeConnection(DEV_MODE_SERVER)
 
       expect(desktop.server).toBe('http://127.0.0.1:3845/mcp')
       expect(desktop.serves).toEqual(['get_metadata', 'get_design_context', 'get_variable_defs', 'get_screenshot'])
@@ -563,26 +563,26 @@ describe('the payloads Figma itself answers with', () => {
       expect(desktop.token).toBeNull()
 
       const secret = 'an-access-token-no-line-may-print'
-      const cloud = figmaMcpDoorway({server: FIGMA_MCP_SERVER, token: Redacted.make(secret)})
+      const cloud = figmaMcpConnection({server: FIGMA_MCP_SERVER, token: Redacted.make(secret)})
 
       expect(cloud.server).toBe('https://mcp.figma.com/mcp')
       expect(
         cloud.serves,
-        'the cloud door is given one call and that call is a read, so a write tool is not reachable through it',
+        'the cloud design source is given one call and that call is a read, so a write tool is not reachable through it',
       ).toEqual(['use_figma'])
       expect(
         cloud.answersTo,
         'a public host reached over TLS is the server it names, so there is no port here for something else to be holding',
       ).toBeNull()
 
-      if (cloud.token === null) throw new Error('the doorway dropped the token it was handed')
+      if (cloud.token === null) throw new Error('the connection dropped the token it was handed')
 
       expect(Redacted.value(cloud.token)).toBe(secret)
       expect(
         String(cloud.token),
-        'the token prints as nothing, so a door written into a log line cannot leak it',
+        'the token prints as nothing, so a design source written into a log line cannot leak it',
       ).not.toContain(secret)
-      expect(JSON.stringify(cloud), 'and neither can a whole doorway recorded as data on an event').not.toContain(
+      expect(JSON.stringify(cloud), 'and neither can a whole connection recorded as data on an event').not.toContain(
         secret,
       )
       expect(

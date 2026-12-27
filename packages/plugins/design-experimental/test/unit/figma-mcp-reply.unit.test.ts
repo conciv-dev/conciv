@@ -41,7 +41,7 @@ describe('the reply a use_figma call answers inside', () => {
 
     expect(
       'detail' in nothing && nothing.detail,
-      'a reply whose content list is empty is a door that answered nothing, and it says so in those words',
+      'a reply whose content list is empty is a design source that answered nothing, and it says so in those words',
     ).toBe('it answered with no content at all')
 
     const unread = readScriptAnswer([advicePart])
@@ -56,7 +56,7 @@ describe('the reply a use_figma call answers inside', () => {
 
     expect(
       'detail' in unreadBeside && unreadBeside.detail,
-      'a reply whose parts hold no document at all quotes the part that reads as a sentence rather than the first part in the list, so what a reader is shown is the sentence the door spoke and not the raster beside it',
+      'a reply whose parts hold no document at all quotes the part that reads as a sentence rather than the first part in the list, so what a reader is shown is the sentence the design source spoke and not the raster beside it',
     ).toContain(advicePart)
     expect('detail' in unreadBeside && unreadBeside.detail).not.toContain(rasterPart.slice(0, 40))
   })

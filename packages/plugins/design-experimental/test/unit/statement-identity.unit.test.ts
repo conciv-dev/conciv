@@ -34,7 +34,7 @@ describe('a statement is named by what the design states and says where it could
     pairs: [],
     sides: [],
     unweighed: [],
-    unread: [{level: 'shot', at: null, reason: 'the page door refused the shot'}],
+    unread: [{level: 'shot', at: null, reason: 'the page refused the shot'}],
   }
 
   const pair: Edge = {

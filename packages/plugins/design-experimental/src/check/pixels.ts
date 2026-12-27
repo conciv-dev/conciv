@@ -67,7 +67,7 @@ const RED = 0
 
 const FLAT = 128
 
-const PAGE_DOOR = 'the page'
+const THE_PAGE = 'the page'
 
 const UNPAIRED = 'the region under check is not paired to a node this page renders'
 
@@ -218,12 +218,12 @@ const sayThePageIsAtAnotherWidth = (input: {
 }): string =>
   `the design frame states ${String(input.stated)} wide and the page is laid out ${String(Math.round(input.laidOut))} wide, so the two pictures are of two layouts rather than of one layout at two scales: nothing was compared, and the two sides are kept apart. ${input.put.put === 'stated' ? sayItWasPutThereAndLaidOutElsewhere({stated: input.stated, laidOut: input.laidOut}) : input.put.reason}`
 
-const sayTheDoorStatesAnotherScale = (input: {
+const sayTheDesignSourceStatesAnotherScale = (input: {
   readonly picture: Shot
   readonly stated: number
   readonly read: number
 }): string =>
-  `the page door states it took this picture at ${roughly(input.stated)}x and the picture is ${String(input.picture.width)} pixels wide, which over the box the reading states for this region is ${roughly(input.read)}x, so the picture’s own reading is what every page box here is scaled by`
+  `the page states it took this picture at ${roughly(input.stated)}x and the picture is ${String(input.picture.width)} pixels wide, which over the box the reading states for this region is ${roughly(input.read)}x, so the picture’s own reading is what every page box here is scaled by`
 
 const whyTheTwoPicturesAreOfTwoThings = (input: {
   readonly laidOut: number
@@ -597,7 +597,7 @@ const takeBothPictures = (input: {
       statedWidth: input.statedWidth,
       deadline: input.deadline,
     })
-    if ('unreached' in exported) return {refused: `${exported.unreached.door}: ${exported.unreached.reason}`}
+    if ('unreached' in exported) return {refused: `${exported.unreached.designSource}: ${exported.unreached.reason}`}
     const designScale = exported.shot.width / input.exportBox.box.w
     const taken = yield* Effect.result(
       shots.read({
@@ -609,7 +609,7 @@ const takeBothPictures = (input: {
       }),
     )
     return Result.isFailure(taken)
-      ? {refused: `${PAGE_DOOR}: ${taken.failure.message}`}
+      ? {refused: `${THE_PAGE}: ${taken.failure.message}`}
       : {page: taken.success, design: exported.shot, designScale}
   })
 
@@ -828,11 +828,11 @@ export const readPixels = Effect.fn('design.pixels')(function* (input: {
   const pageScale = page.width / node.box.w
   if (!atOneScale(pageScale, page.scale))
     yield* Log.info(
-      'design took a picture of the page region at another scale than the door it came through states, and the picture itself is what the boxes are scaled by',
+      'design took a picture of the page region at another scale than the design source it came through states, and the picture itself is what the boxes are scaled by',
       {
         ...at,
         node: target.key,
-        cause: sayTheDoorStatesAnotherScale({picture: page, stated: page.scale, read: pageScale}),
+        cause: sayTheDesignSourceStatesAnotherScale({picture: page, stated: page.scale, read: pageScale}),
       },
     )
   const uncomparable = whyTheTwoPicturesAreOfTwoThings({

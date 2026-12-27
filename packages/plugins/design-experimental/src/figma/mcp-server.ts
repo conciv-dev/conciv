@@ -9,9 +9,9 @@ const DEV_MODE_URL = 'http://127.0.0.1:3845/mcp'
 
 const FIGMA_MCP_URL = 'https://mcp.figma.com/mcp'
 
-export const FIGMA_DESKTOP_DOOR = 'the Figma desktop server'
+export const FIGMA_DESKTOP_DESIGN_SOURCE = 'the Figma desktop server'
 
-export const FIGMA_MCP_DOOR = 'the Figma MCP'
+export const FIGMA_MCP_DESIGN_SOURCE = 'the Figma MCP'
 
 const CLIENT = {name: 'conciv-design-experimental', version: '0.0.0'}
 
@@ -48,15 +48,17 @@ const FIGMA_MCP_TOOLS: readonly McpTool[] = ['use_figma']
 
 export type FigmaScript = {readonly file: string; readonly code: string; readonly says: string}
 
+type McpAnswer = Effect.Effect<readonly string[], DesignError>
+
 export type FigmaMcp = {
-  readonly door: string
+  readonly designSource: string
   readonly serves: readonly McpTool[]
-  readonly call: (tool: McpTool, node: string) => Effect.Effect<readonly string[], DesignError>
-  readonly run: (script: FigmaScript) => Effect.Effect<readonly string[], DesignError>
+  readonly call: (tool: McpTool, node: string) => McpAnswer
+  readonly run: (script: FigmaScript) => McpAnswer
 }
 
-export type FigmaDoorway = {
-  readonly door: string
+export type FigmaConnection = {
+  readonly designSource: string
   readonly server: string
   readonly serves: readonly McpTool[]
   readonly answersTo: string | null
@@ -69,8 +71,8 @@ export const DEV_MODE_SERVER = DEV_MODE_URL
 
 export const FIGMA_MCP_SERVER = FIGMA_MCP_URL
 
-export const devModeDoorway = (server: string): FigmaDoorway => ({
-  door: FIGMA_DESKTOP_DOOR,
+export const devModeConnection = (server: string): FigmaConnection => ({
+  designSource: FIGMA_DESKTOP_DESIGN_SOURCE,
   server,
   serves: DEV_MODE_TOOLS,
   answersTo: DEV_MODE_NAME,
@@ -79,11 +81,11 @@ export const devModeDoorway = (server: string): FigmaDoorway => ({
   handshake: NEARBY_DEADLINE,
 })
 
-export const figmaMcpDoorway = (input: {
+export const figmaMcpConnection = (input: {
   readonly server: string
   readonly token: Redacted.Redacted<string>
-}): FigmaDoorway => ({
-  door: FIGMA_MCP_DOOR,
+}): FigmaConnection => ({
+  designSource: FIGMA_MCP_DESIGN_SOURCE,
   server: input.server,
   serves: FIGMA_MCP_TOOLS,
   answersTo: null,
@@ -96,7 +98,8 @@ const SESSION_GONE = '-32002'
 
 const CONNECTION_CLOSED = '-32000'
 
-const unreachable = (door: string, detail: string) => designErrors.SOURCE_UNREACHABLE({ref: `${door}: ${detail}`})
+const unreachable = (designSource: string, detail: string) =>
+  designErrors.SOURCE_UNREACHABLE({ref: `${designSource}: ${detail}`})
 
 const spoken = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
 
@@ -111,12 +114,12 @@ const carried = (part: z.infer<typeof ReplySchema>['content'][number]): readonly
 
 const texts = (reply: z.infer<typeof ReplySchema>): readonly string[] => reply.content.flatMap(carried)
 
-const readReply = (door: string, tool: McpTool, raw: unknown): Effect.Effect<readonly string[], DesignError> => {
+const readReply = (designSource: string, tool: McpTool, raw: unknown): McpAnswer => {
   const parsed = ReplySchema.safeParse(raw)
   if (!parsed.success)
     return Effect.fail(designErrors.UNPARSED({file: `the ${tool} answer`, detail: z.prettifyError(parsed.error)}))
   if (parsed.data.isError === true)
-    return Effect.fail(unreachable(door, `${tool} refused: ${texts(parsed.data).join(' ')}`))
+    return Effect.fail(unreachable(designSource, `${tool} refused: ${texts(parsed.data).join(' ')}`))
   return Effect.succeed(texts(parsed.data))
 }
 
@@ -145,131 +148,125 @@ const closed = (client: Client) => Effect.promise(() => client.close()).pipe(Eff
 
 const LOST_SESSION_CODE = designErrors.FIGMA_SESSION_LOST().code
 
-type Door = {
-  readonly doorway: FigmaDoorway
+type Session = {
+  readonly connection: FigmaConnection
   readonly slot: Ref.Ref<Client>
   readonly alone: Semaphore.Semaphore
 }
 
-const replaced = (door: Door, used: Client): Effect.Effect<boolean> =>
-  Effect.map(Ref.get(door.slot), (held) => held !== used)
+const replaced = (session: Session, used: Client): Effect.Effect<boolean> =>
+  Effect.map(Ref.get(session.slot), (held) => held !== used)
 
-const refused = (door: Door, used: Client, tool: McpTool, cause: unknown): Effect.Effect<never, DesignError> =>
-  Effect.flatMap(replaced(door, used), (gone) =>
+const refused = (session: Session, used: Client, tool: McpTool, cause: unknown): Effect.Effect<never, DesignError> =>
+  Effect.flatMap(replaced(session, used), (gone) =>
     Effect.fail(
       lostSession(cause) || (gone && closedConnection(cause))
         ? designErrors.FIGMA_SESSION_LOST()
-        : unreachable(door.doorway.door, `${tool} failed: ${spoken(cause)}`),
+        : unreachable(session.connection.designSource, `${tool} failed: ${spoken(cause)}`),
     ),
   )
 
-const UNSERVED = 'this door does not serve that call, so it was not asked'
+const UNSERVED = 'this design source does not serve that call, so it was not asked'
 
-const served = (door: Door, tool: McpTool): Effect.Effect<void, DesignError> =>
-  door.doorway.serves.includes(tool) ? Effect.void : Effect.fail(unreachable(door.doorway.door, `${tool}: ${UNSERVED}`))
+const served = (session: Session, tool: McpTool): Effect.Effect<void, DesignError> =>
+  session.connection.serves.includes(tool)
+    ? Effect.void
+    : Effect.fail(unreachable(session.connection.designSource, `${tool}: ${UNSERVED}`))
 
-const called = (
-  door: Door,
-  client: Client,
-  tool: McpTool,
-  args: Readonly<Record<string, unknown>>,
-): Effect.Effect<readonly string[], DesignError> =>
-  Effect.flatMap(served(door, tool), () =>
+const called = (session: Session, client: Client, tool: McpTool, args: Readonly<Record<string, unknown>>): McpAnswer =>
+  Effect.flatMap(served(session, tool), () =>
     Effect.tryPromise({
       try: () => client.callTool({name: tool, arguments: args}),
       catch: (cause) => cause,
     }).pipe(
-      Effect.catch((cause) => refused(door, client, tool, cause)),
+      Effect.catch((cause) => refused(session, client, tool, cause)),
       Effect.timeoutOrElse({
         duration: readCallBound(tool),
         orElse: () => Effect.fail(designErrors.FIGMA_BOUNDED({call: tool, ms: readCallBound(tool)})),
       }),
-      Effect.flatMap((raw) => readReply(door.doorway.door, tool, raw)),
+      Effect.flatMap((raw) => readReply(session.connection.designSource, tool, raw)),
     ),
   )
 
-const reopened = (door: Door, stale: Client): Effect.Effect<Client, DesignError> =>
-  door.alone.withPermits(1)(
+const reopened = (session: Session, stale: Client): Effect.Effect<Client, DesignError> =>
+  session.alone.withPermits(1)(
     Effect.gen(function* () {
-      const held = yield* Ref.get(door.slot)
+      const held = yield* Ref.get(session.slot)
       if (held !== stale) return held
-      yield* Log.warn('a Figma MCP door dropped the session conciv held, it opens another and calls again', {
-        door: door.doorway.door,
-        server: door.doorway.server,
+      yield* Log.warn('a Figma MCP design source dropped the session conciv held, it opens another and calls again', {
+        designSource: session.connection.designSource,
+        server: session.connection.server,
       })
-      const fresh = yield* opened(door.doorway)
-      yield* Ref.set(door.slot, fresh)
+      const fresh = yield* opened(session.connection)
+      yield* Ref.set(session.slot, fresh)
       yield* closed(stale)
       return fresh
     }),
   )
 
-const asked = (
-  door: Door,
-  tool: McpTool,
-  args: Readonly<Record<string, unknown>>,
-): Effect.Effect<readonly string[], DesignError> =>
-  Effect.flatMap(Ref.get(door.slot), (client) =>
-    called(door, client, tool, args).pipe(
+const asked = (session: Session, tool: McpTool, args: Readonly<Record<string, unknown>>): McpAnswer =>
+  Effect.flatMap(Ref.get(session.slot), (client) =>
+    called(session, client, tool, args).pipe(
       Effect.catchIf(
         (error) => error.code === LOST_SESSION_CODE,
-        () => Effect.flatMap(reopened(door, client), (fresh) => called(door, fresh, tool, args)),
+        () => Effect.flatMap(reopened(session, client), (fresh) => called(session, fresh, tool, args)),
       ),
     ),
   )
 
-const figmaMcp = (door: Door): FigmaMcp => ({
-  door: door.doorway.door,
-  serves: door.doorway.serves,
-  call: (tool, node) => asked(door, tool, nodeArguments(tool, node)),
-  run: (script) => asked(door, 'use_figma', scriptArguments(script)),
+const figmaMcp = (session: Session): FigmaMcp => ({
+  designSource: session.connection.designSource,
+  serves: session.connection.serves,
+  call: (tool, node) => asked(session, tool, nodeArguments(tool, node)),
+  run: (script) => asked(session, 'use_figma', scriptArguments(script)),
 })
 
 const named = (client: Client): string => client.getServerVersion()?.name ?? 'a server that gave no name'
 
-const identified = (client: Client, doorway: FigmaDoorway): Effect.Effect<Client, DesignError> => {
+const identified = (client: Client, connection: FigmaConnection): Effect.Effect<Client, DesignError> => {
   const answered = named(client)
-  if (doorway.answersTo === null || answered.toLowerCase().includes(doorway.answersTo)) return Effect.succeed(client)
-  return Log.warn('a Figma door was answered by a server that does not name itself the one it names', {
-    door: doorway.door,
-    server: doorway.server,
+  if (connection.answersTo === null || answered.toLowerCase().includes(connection.answersTo))
+    return Effect.succeed(client)
+  return Log.warn('a Figma design source was answered by a server that does not name itself the one it names', {
+    designSource: connection.designSource,
+    server: connection.server,
     answered,
-  }).pipe(Effect.flatMap(() => Effect.fail(unreachable(doorway.door, `${answered} answered, not Figma`))))
+  }).pipe(Effect.flatMap(() => Effect.fail(unreachable(connection.designSource, `${answered} answered, not Figma`))))
 }
 
-const requestHeaders = (doorway: FigmaDoorway): Readonly<Record<string, string>> => ({
-  ...(doorway.bundle === null ? {} : {[BUNDLE_HEADER]: doorway.bundle}),
-  ...(doorway.token === null ? {} : {Authorization: `Bearer ${Redacted.value(doorway.token)}`}),
+const requestHeaders = (connection: FigmaConnection): Readonly<Record<string, string>> => ({
+  ...(connection.bundle === null ? {} : {[BUNDLE_HEADER]: connection.bundle}),
+  ...(connection.token === null ? {} : {Authorization: `Bearer ${Redacted.value(connection.token)}`}),
 })
 
-const connected = (doorway: FigmaDoorway) =>
+const connected = (connection: FigmaConnection) =>
   Effect.tryPromise({
     try: async () => {
       const client = new Client(CLIENT)
       await client.connect(
-        new StreamableHTTPClientTransport(new URL(doorway.server), {
-          requestInit: {headers: requestHeaders(doorway)},
+        new StreamableHTTPClientTransport(new URL(connection.server), {
+          requestInit: {headers: requestHeaders(connection)},
         }),
       )
       return client
     },
-    catch: (cause) => unreachable(doorway.door, spoken(cause)),
+    catch: (cause) => unreachable(connection.designSource, spoken(cause)),
   }).pipe(
     Effect.timeoutOrElse({
-      duration: doorway.handshake,
-      orElse: () => Effect.fail(unreachable(doorway.door, 'it did not answer the handshake')),
+      duration: connection.handshake,
+      orElse: () => Effect.fail(unreachable(connection.designSource, 'it did not answer the handshake')),
     }),
   )
 
-const opened = (doorway: FigmaDoorway): Effect.Effect<Client, DesignError> =>
-  Effect.flatMap(connected(doorway), (client) =>
-    identified(client, doorway).pipe(Effect.tapError(() => closed(client))),
+const opened = (connection: FigmaConnection): Effect.Effect<Client, DesignError> =>
+  Effect.flatMap(connected(connection), (client) =>
+    identified(client, connection).pipe(Effect.tapError(() => closed(client))),
   )
 
-export const connectFigmaMcp = (doorway: FigmaDoorway): Effect.Effect<FigmaMcp, DesignError, Scope.Scope> =>
+export const connectFigmaMcp = (connection: FigmaConnection): Effect.Effect<FigmaMcp, DesignError, Scope.Scope> =>
   Effect.gen(function* () {
-    const client = yield* opened(doorway)
-    const door: Door = {doorway, slot: yield* Ref.make(client), alone: yield* Semaphore.make(1)}
-    yield* Effect.addFinalizer(() => Effect.flatMap(Ref.get(door.slot), closed))
-    return figmaMcp(door)
+    const client = yield* opened(connection)
+    const session: Session = {connection, slot: yield* Ref.make(client), alone: yield* Semaphore.make(1)}
+    yield* Effect.addFinalizer(() => Effect.flatMap(Ref.get(session.slot), closed))
+    return figmaMcp(session)
   })
