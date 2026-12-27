@@ -12,7 +12,6 @@ import {Inbox, InboxToggle} from './inbox.js'
 import type {ChatCover} from './comments-model.js'
 import {ThreadPopover} from './thread.js'
 import type {CanvasBackground} from './stores.js'
-import {WhiteboardRuntimeProvider, type WhiteboardRuntime} from './solid-runtime.js'
 
 const CANVAS_STYLES = excalidrawCss
   .replaceAll(/:root\[dir=(ltr|rtl)\]/g, ':host(:dir($1))')
@@ -39,7 +38,6 @@ const escapeLeftToOthers = (event: KeyboardEvent, layers: readonly HTMLElement[]
 }
 
 type SurfaceProps = {
-  runtime: WhiteboardRuntime
   client: Context['client']
   room: string
   catchUpRetryMs: number
@@ -84,7 +82,6 @@ function CanvasView(
 export default function CanvasSurface(props: SurfaceProps): JSX.Element {
   const ctx = usePlugin()
   const canvas = ctx.overlay({styles: [CANVAS_STYLES]})
-  const runtime = untrack(() => props.runtime)
   const cursors = untrack(() => createLiveCursors({client: props.client, room: props.room, log: ctx.log}))
   const overlayRoot = canvas.element.getRootNode()
   if (overlayRoot instanceof ShadowRoot) overlayRoot.host.setAttribute(EXCALIDRAW_INSIDE_MARKER, '')
@@ -102,19 +99,17 @@ export default function CanvasSurface(props: SurfaceProps): JSX.Element {
     ),
   )
   return (
-    <WhiteboardRuntimeProvider runtime={runtime}>
-      <WhiteboardDbProvider client={props.client} room={props.room} catchUpRetryMs={props.catchUpRetryMs}>
-        <CommentsProvider room={() => props.room} bindComments={props.bindComments}>
-          <CanvasView
-            room={props.room}
-            background={props.background}
-            visible={props.visible}
-            layer={props.layer}
-            canvas={canvas.element}
-            cursors={cursors}
-          />
-        </CommentsProvider>
-      </WhiteboardDbProvider>
-    </WhiteboardRuntimeProvider>
+    <WhiteboardDbProvider client={props.client} room={props.room} catchUpRetryMs={props.catchUpRetryMs}>
+      <CommentsProvider room={() => props.room} bindComments={props.bindComments}>
+        <CanvasView
+          room={props.room}
+          background={props.background}
+          visible={props.visible}
+          layer={props.layer}
+          canvas={canvas.element}
+          cursors={cursors}
+        />
+      </CommentsProvider>
+    </WhiteboardDbProvider>
   )
 }
