@@ -279,7 +279,7 @@ export type TurnHooks = {
   admit: (turn: Turn) => Effect.Effect<void, EvlogError>
   plan: (turn: Turn, signal: AbortSignal) => Effect.Effect<TurnPlan, EvlogError>
   usage: (turn: Turn, usage: TokenUsage) => Effect.Effect<void, EvlogError>
-  end: (turn: Turn, run: RunLifecycle) => Effect.Effect<void, EvlogError>
+  end: (turn: Turn, run: RunLifecycle, stage?: 'preparing' | 'started') => Effect.Effect<void, EvlogError>
   started: (turn: Turn) => void
 }
 
@@ -915,6 +915,7 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
       Effect.map(() => {
         const record = buildLifecycle({...turn, startedAt, finishedAt: Date.now(), status: 'aborted'})
         const event = runLifecycleEvent.create(record)
+        if (entry.stop === 'cancel') return Stream.fromEffect(Effect.as(hooks.end(turn, record, 'preparing'), event))
         if (entry.stop === 'withdraw') withdrawals.add(event)
         return Stream.make(event)
       }),

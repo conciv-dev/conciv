@@ -450,11 +450,13 @@ export function turnHooks(
       }),
     started: (turn) =>
       deps.sessions.publish(SessionId.parse(turn.threadId), sessionRunEvent.create({runId: turn.runId})),
-    end: (turn, run) =>
+    end: (turn, run, stage = 'started') =>
       Effect.gen(function* () {
         const sessionId = SessionId.parse(turn.threadId)
-        yield* context.transcripts.settle(sessionId)
-        yield* recordContext(deps, sessionId)
+        if (stage === 'started') {
+          yield* context.transcripts.settle(sessionId)
+          yield* recordContext(deps, sessionId)
+        }
         yield* deps.sessions.onRunEnd(sessionId, run)
       }),
   }
