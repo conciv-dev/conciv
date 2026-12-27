@@ -105,7 +105,9 @@ export function createChangeFeed(
   const [state, setState] = createSignal(start.state)
   const followers = new Set<Follower>()
   const opened = Promise.withResolvers<void>()
+  const roomKey = [...SINCE_KEY, source.room]
   let reading: AbortController | undefined
+  let readingKey: readonly unknown[] | undefined
   let following: AbortController | undefined
   let disposed = false
 
@@ -115,18 +117,34 @@ export function createChangeFeed(
     }
   }
 
-  const read = (attempt: number, cursor: number, answer: (value: FeedSince) => void): void => {
+  const stopReading = (): void => {
     reading?.abort()
+    reading = undefined
+    if (readingKey) void queryClient.cancelQueries({queryKey: readingKey, exact: true})
+    readingKey = undefined
+  }
+
+  const read = (attempt: number, cursor: number, answer: (value: FeedSince) => void): void => {
+    stopReading()
+    const query = sinceQuery(source, {attempt, cursor}, input.retryMs)
     const controller = new AbortController()
     reading = controller
-    void queryClient.fetchQuery(sinceQuery(source, {attempt, cursor}, input.retryMs)).then(
+    readingKey = query.queryKey
+    const done = (): void => {
+      if (reading !== controller) return
+      reading = undefined
+      readingKey = undefined
+    }
+    void queryClient.fetchQuery(query).then(
       (value) => {
-        if (reading === controller) reading = undefined
-        if (!controller.signal.aborted) answer(value)
+        const mine = reading === controller
+        done()
+        if (mine && !controller.signal.aborted) answer(value)
       },
       (error: unknown) => {
-        if (reading === controller) reading = undefined
-        if (controller.signal.aborted || isCancelledError(error)) return
+        const mine = reading === controller
+        done()
+        if (!mine || controller.signal.aborted || isCancelledError(error)) return
         input.log.error({message: 'the change feed could not be read', action: 'whiteboard', error})
       },
     )
@@ -182,10 +200,10 @@ export function createChangeFeed(
   onCleanup(() => {
     dispatch({type: 'disposed'})
     disposed = true
-    reading?.abort()
+    stopReading()
     following?.abort()
     followers.clear()
-    queryClient.removeQueries({queryKey: [...SINCE_KEY, source.room]})
+    queryClient.removeQueries({queryKey: roomKey})
     opened.resolve()
   })
 

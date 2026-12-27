@@ -55,6 +55,7 @@ const buildSync = <Row extends object>(deps: {
   feed: ChangeFeed
   table: string
   log: BaseContext['log']
+  signal: AbortSignal
   loadRows: () => Promise<Row[]>
   readRow: (key: string) => Promise<Row>
   onReady: (params: SyncParams<Row>) => void
@@ -65,6 +66,7 @@ const buildSync = <Row extends object>(deps: {
     sync: (params) => {
       onReady(params)
       const closing = new AbortController()
+      const stopped = AbortSignal.any([deps.signal, closing.signal])
       const order = new Mutex()
       const write = (key: string, row: Row | undefined): void => {
         params.begin()
@@ -74,7 +76,7 @@ const buildSync = <Row extends object>(deps: {
       }
       const load = async (replace: boolean): Promise<void> => {
         const loaded = await readRows(loadRows)
-        if (closing.signal.aborted) return
+        if (stopped.aborted) return
         params.begin()
         if (replace) params.truncate()
         loaded.forEach((row) => params.write({type: 'insert', value: row}))
@@ -87,29 +89,29 @@ const buildSync = <Row extends object>(deps: {
           if (missingRow(error)) return undefined
           throw error
         })
-        if (!closing.signal.aborted) write(message.key, row)
+        if (!stopped.aborted) write(message.key, row)
       }
       const inOrder = async (step: () => Promise<void>): Promise<void> => {
         await order.acquire()
         try {
-          if (!closing.signal.aborted) await step()
+          if (!stopped.aborted) await step()
         } finally {
           order.release()
         }
       }
       const open = async (): Promise<void> => {
         await feed.opened
-        if (closing.signal.aborted) return
+        if (stopped.aborted) return
         try {
           await load(false)
         } catch (error) {
           log.error({message: 'the whiteboard rows could not be loaded', action: 'whiteboard', table, error})
         }
-        if (!closing.signal.aborted) params.markReady()
+        if (!stopped.aborted) params.markReady()
       }
       const unfollow = feed.follow(table, (message) => {
         void inOrder(() => apply(message)).catch((error: unknown) => {
-          if (closing.signal.aborted) return
+          if (stopped.aborted) return
           log.error({message: 'a whiteboard change could not be applied', action: 'whiteboard', table, error})
         })
       })
@@ -135,11 +137,12 @@ export function whiteboardCollectionOptions<Row extends {id: string}, Insert>(de
   room: string
   table: string
   log: BaseContext['log']
+  signal: AbortSignal
   ops: TableClient<Row, Insert>
   toInsert: (row: Row) => Insert
   onWriteFailed: (error: unknown) => void
 }) {
-  const {feed, room, table, log, ops, toInsert, onWriteFailed} = deps
+  const {feed, room, table, log, signal, ops, toInsert, onWriteFailed} = deps
   let params: SyncParams<Row> | undefined
   const reported = async <Mutation>(
     mutations: readonly Mutation[],
@@ -159,6 +162,7 @@ export function whiteboardCollectionOptions<Row extends {id: string}, Insert>(de
       feed,
       table,
       log,
+      signal,
       loadRows: ops.list,
       readRow: ops.get,
       onReady: (ready) => {
@@ -196,9 +200,10 @@ export function whiteboardElementOptions(deps: {
   room: string
   scope: 'live' | 'draft'
   log: BaseContext['log']
+  signal: AbortSignal
   ops: ElementClient
 }) {
-  const {feed, room, scope, log, ops} = deps
+  const {feed, room, scope, log, signal, ops} = deps
   const table = scope === 'draft' ? 'canvasDraftElements' : 'canvasElements'
   let params: SyncParams<ElementRow> | undefined
   const confirm = (rows: readonly ElementRow[]): void =>
@@ -243,6 +248,7 @@ export function whiteboardElementOptions(deps: {
       feed,
       table,
       log,
+      signal,
       loadRows: ops.list,
       readRow: ops.get,
       onReady: (ready) => {
