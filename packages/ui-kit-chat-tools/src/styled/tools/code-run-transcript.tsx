@@ -1,7 +1,7 @@
 import {createMemo, Match, Show, splitProps, Switch, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import {Key} from '@solid-primitives/keyed'
-import {sortBy} from 'es-toolkit'
+import {compact, sortBy} from 'es-toolkit'
 import ChevronRight from 'lucide-solid/icons/chevron-right'
 import CircleAlert from 'lucide-solid/icons/circle-alert'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
@@ -49,6 +49,15 @@ const LINE_ICON: Record<TranscriptTone, LucideIcon> = {
   error: CircleAlert,
 }
 
+const CALL_WORD: Record<ToolStatus, string> = {
+  running: 'running',
+  complete: 'succeeded',
+  error: 'failed',
+  approval: 'waiting for approval',
+  denied: 'denied',
+  cancelled: 'cancelled',
+}
+
 const MARK_TEXT: Record<TranscriptTone, string> = {
   normal: 'color-faint',
   quiet: 'color-faint',
@@ -58,7 +67,7 @@ const MARK_TEXT: Record<TranscriptTone, string> = {
 
 type LineRow = {key: string; at: number; kind: 'line'; tone: TranscriptTone; message: string}
 
-type CallRow = {key: string; at: number; kind: 'call'; name: string; status: ToolStatus; duration: string | undefined}
+type CallRow = {key: string; at: number; kind: 'call'; name: string; status: ToolStatus; meta: string}
 
 type TranscriptRowModel = LineRow | CallRow
 
@@ -72,19 +81,23 @@ function readCallStatus(call: CodeModeCall, live: boolean): ToolStatus {
   return call.outcome ?? 'error'
 }
 
-function readCallDuration(call: CodeModeCall): string | undefined {
-  return call.time.end === undefined ? undefined : formatDuration(call.time.end - call.time.start)
+function readCallMeta(call: CodeModeCall, status: ToolStatus): string {
+  const duration = call.time.end === undefined ? undefined : formatDuration(call.time.end - call.time.start)
+  return compact([CALL_WORD[status], duration]).join(' · ')
 }
 
 function readRows(transcript: RunTranscript, live: boolean): TranscriptRowModel[] {
-  const calls = transcript.calls.map<TranscriptRowModel>((call) => ({
-    key: `call:${call.id}`,
-    at: call.time.start,
-    kind: 'call',
-    name: call.name,
-    status: readCallStatus(call, live),
-    duration: readCallDuration(call),
-  }))
+  const calls = transcript.calls.map<TranscriptRowModel>((call) => {
+    const status = readCallStatus(call, live)
+    return {
+      key: `call:${call.id}`,
+      at: call.time.start,
+      kind: 'call',
+      name: call.name,
+      status,
+      meta: readCallMeta(call, status),
+    }
+  })
   const lines = transcript.console.map<TranscriptRowModel>((line, index) => ({
     key: `line:${index}`,
     at: line.at,
@@ -119,8 +132,7 @@ function WaitingRow(): JSX.Element {
 
 function readSpokenLine(row: TranscriptRowModel): string {
   if (row.kind === 'line') return `${readStamp(row.at)} ${row.message}`
-  const duration = row.duration === undefined ? '' : ` ${row.duration}`
-  return `${readStamp(row.at)} ${row.name} ${row.status}${duration}`
+  return `${readStamp(row.at)} ${row.name} ${row.meta}`
 }
 
 export function failedCallCount(transcript: RunTranscript): number {
@@ -151,7 +163,7 @@ function CallBody(props: {row: CallRow}): JSX.Element {
         <StatusVisual status={props.row.status} form="icon" />
       </TranscriptMark>
       <TranscriptText>{props.row.name}</TranscriptText>
-      <Show when={props.row.duration}>{(duration) => <TranscriptMeta>{duration()}</TranscriptMeta>}</Show>
+      <TranscriptMeta>{props.row.meta}</TranscriptMeta>
     </>
   )
 }

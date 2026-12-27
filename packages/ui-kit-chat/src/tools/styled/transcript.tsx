@@ -163,7 +163,11 @@ export function TranscriptStamp(props: {children: JSX.Element}): JSX.Element {
 }
 
 export function TranscriptMark(props: {children: JSX.Element}): JSX.Element {
-  return <span class={MARK}>{props.children}</span>
+  return (
+    <span class={MARK} aria-hidden="true">
+      {props.children}
+    </span>
+  )
 }
 
 export function TranscriptText(props: {tone?: TranscriptTone; children: JSX.Element}): JSX.Element {

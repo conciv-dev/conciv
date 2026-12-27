@@ -340,9 +340,10 @@ export const TranscriptRunning: Story = {
     await expect(transcript.getByText('reading the canvas')).toBeVisible()
     await expect(transcript.getByText('committed 3 elements')).toBeVisible()
     await expect(transcript.getByText('external_canvas_draw')).toBeVisible()
-    await expect(transcript.getAllByRole('img', {name: 'running'}).length).toBe(1)
+    await expect(transcript.queryAllByRole('img').length).toBe(0)
+    await expect(transcript.getAllByText('running').length).toBe(1)
+    await expect(transcript.getByText('succeeded · 1.0s')).toBeVisible()
     await expect(transcript.getAllByText(STAMP).length).toBe(4)
-    await expect(transcript.getByText('1.0s')).toBeVisible()
     await expect(transcript.getAllByRole('listitem').length).toBe(4)
     await expect(transcript.getAllByText('reading the canvas').length).toBe(1)
   },
@@ -355,7 +356,7 @@ export const TranscriptLinesOnly: Story = {
     const transcript = within(c.getByRole('group', {name: 'Transcript'}))
     await expect(c.getByRole('button', {name: /2 lines · 0 calls/})).toBeVisible()
     await expect(transcript.getByText('slow response')).toBeVisible()
-    await expect(transcript.queryByRole('img', {name: 'running'})).toBeNull()
+    await expect(transcript.queryByText('running')).toBeNull()
   },
 }
 
@@ -369,7 +370,7 @@ export const TranscriptCallOnly: Story = {
     const transcript = within(c.getByRole('group', {name: 'Transcript'}))
     await expect(c.getByRole('button', {name: /0 lines · 1 call/})).toBeVisible()
     await expect(transcript.getByText('external_page_wait')).toBeVisible()
-    await expect(transcript.getByRole('img', {name: 'running'})).toBeVisible()
+    await expect(transcript.getByText('running')).toBeVisible()
     await expect(transcript.queryByText('Waiting for output…')).toBeNull()
   },
 }
@@ -424,7 +425,7 @@ export const TranscriptCallFailure: Story = {
     const summary = c.getByRole('button', {name: /1 line · 2 calls/})
     await expect(within(summary).getByText('1 failed')).toBeVisible()
     const transcript = within(c.getByRole('group', {name: 'Transcript'}))
-    await expect(transcript.getByRole('img', {name: 'error'})).toBeVisible()
+    await expect(transcript.getByText('failed · 1.0s')).toBeVisible()
     await expect(transcript.getByText('external_canvas_draw')).toBeVisible()
   },
 }
@@ -448,8 +449,8 @@ export const TranscriptCancelled: Story = {
     await userEvent.click(c.getByRole('button', {name: /exec/}))
     await userEvent.click(c.getByRole('button', {name: /1 line · 1 call/}))
     const transcript = within(c.getByRole('group', {name: 'Transcript'}))
-    await expect(transcript.getByRole('img', {name: 'cancelled'})).toBeVisible()
-    await expect(transcript.queryByRole('img', {name: 'running'})).toBeNull()
+    await expect(transcript.getByText('cancelled')).toBeVisible()
+    await expect(transcript.queryByText('running')).toBeNull()
   },
 }
 
