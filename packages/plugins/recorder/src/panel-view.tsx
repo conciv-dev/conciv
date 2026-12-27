@@ -1,5 +1,4 @@
 import {Match, Show, Suspense, Switch, onCleanup, untrack, type JSX} from 'solid-js'
-import {Effect, SubscriptionRef} from 'effect'
 import {useMutation, useQuery, useQueryClient} from '@conciv/client'
 import {usePlugin, type PanelProps} from '@conciv/frontend-plugin-api'
 import {Page} from '@conciv/frontend-plugin-api/page'
@@ -11,7 +10,6 @@ import {openPanel, recorderPanelCalls} from './panel.js'
 import type {ReplaySource} from './player-follow.js'
 import {streamPlayer, type PlayerKit} from './player.js'
 import {PlayerKitSwitch, usePlayerKit} from './player-kit.js'
-import {runInOwnerScope, follow, type RecorderRuntime} from './solid-runtime.js'
 
 function recordingWithEnoughEvents(recording: ReplaySource | undefined): ReplaySource | undefined {
   if (!recording || recording.events.length < REPLAY_MIN_EVENTS) return undefined
@@ -20,16 +18,14 @@ function recordingWithEnoughEvents(recording: ReplaySource | undefined): ReplayS
 
 export function RecorderPanel(props: {
   tabId: string
-  runtime: RecorderRuntime
   captureFailed: () => boolean
-  flushNow: Effect.Effect<void>
+  flushNow: () => Promise<void>
   host: PanelProps
 }): JSX.Element {
   const ctx = usePlugin()
   const page = ctx.use(Page)
   const recorder = () => ctx.client.rpc(Recorder)
   const viewerId = crypto.randomUUID()
-  const runtime = untrack(() => props.runtime)
   const followedClientId = untrack(() => props.tabId)
   const flushNow = untrack(() => props.flushNow)
   const queryClient = useQueryClient()
@@ -39,40 +35,37 @@ export function RecorderPanel(props: {
   const reset = useMutation(() => recorder().reset.mutationOptions())
   const exportPiece = useMutation(() => recorder()['recordings.exportVideo'].mutationOptions())
 
-  const panel = runInOwnerScope(
-    runtime,
-    openPanel({
-      ...recorderPanelCalls({
-        client: () => ctx.client,
-        save: save.mutateAsync,
-        reset: () => reset.mutateAsync(undefined),
-        tabId: followedClientId,
-        viewerId,
-        refresh,
-        flush: flushNow,
-        readPiece: videoPieceReader(exportPiece.mutateAsync),
-        saveFile: (file) => Effect.sync(() => saveFileToDisk(file)),
-        noteSaved: ({recordingId, summary}) => {
-          props.host.screen.composer.attach({
-            type: 'note',
-            origin: ctx.id,
-            commentId: crypto.randomUUID(),
-            label: 'Screen recording',
-            subtitle: summary,
-            icon: 'clapperboard',
-            subject: `the screen recording ${recordingId} (Screen recording · ${summary})`,
-            href: recordingId,
-            comment: '',
-          })
-          ctx.layout.hide(`${ctx.id}:${props.host.tab.id}`, props.host.session)
-        },
-      }),
-      report: (title) => Effect.sync(() => void ctx.toast.show({title, variant: 'error'})),
+  const panel = openPanel({
+    ...recorderPanelCalls({
+      client: () => ctx.client,
+      save: save.mutateAsync,
+      reset: () => reset.mutateAsync(undefined),
+      tabId: followedClientId,
+      viewerId,
+      refresh,
+      flush: flushNow,
+      readPiece: videoPieceReader(exportPiece.mutateAsync),
+      saveFile: saveFileToDisk,
+      noteSaved: ({recordingId, summary}) => {
+        props.host.screen.composer.attach({
+          type: 'note',
+          origin: ctx.id,
+          commentId: crypto.randomUUID(),
+          label: 'Screen recording',
+          subtitle: summary,
+          icon: 'clapperboard',
+          subject: `the screen recording ${recordingId} (Screen recording · ${summary})`,
+          href: recordingId,
+          comment: '',
+        })
+        ctx.layout.hide(`${ctx.id}:${props.host.tab.id}`, props.host.session)
+      },
     }),
-  )
-  const panelState = follow(runtime, panel.state)
-  const live = follow(runtime, panel.live)
-  const run = (effect: Effect.Effect<void>): void => void runtime.runFork(effect)
+    report: (title) => void ctx.toast.show({title, variant: 'error'}),
+    log: ctx.log,
+  })
+  const panelState = panel.state
+  const live = panel.live
 
   const recording = useQuery(() => ({
     ...recorder().window.queryOptions({input: {tabId: props.tabId}}),
@@ -98,14 +91,7 @@ export function RecorderPanel(props: {
 
   const replayRef = (kit: PlayerKit, source: ReplaySource) => (container: HTMLDivElement) => {
     if (source.events.length < 2) return
-    runInOwnerScope(
-      runtime,
-      streamPlayer(kit, container, source, {
-        follow: followFrom,
-        goLiveRequests: panel.goLiveRequests,
-        onLive: (current) => runtime.runSync(SubscriptionRef.set(panel.live, current)),
-      }),
-    )
+    streamPlayer(kit, container, source, {follow: followFrom, setPlayer: panel.setPlayer})
   }
 
   return (
@@ -150,7 +136,7 @@ export function RecorderPanel(props: {
                     size="small"
                     disabled={panelState().status !== 'idle'}
                     busy={panelState().status === 'sending'}
-                    onClick={() => run(panel.requestSend)}
+                    onClick={() => panel.requestSend()}
                   >
                     Send to agent
                   </ctx.ui.Button>
@@ -159,7 +145,7 @@ export function RecorderPanel(props: {
                     size="small"
                     disabled={panelState().status !== 'idle'}
                     busy={panelState().status === 'resetting'}
-                    onClick={() => run(panel.requestReset)}
+                    onClick={() => panel.requestReset()}
                   >
                     New recording
                   </ctx.ui.Button>
@@ -168,7 +154,7 @@ export function RecorderPanel(props: {
                     size="small"
                     disabled={panelState().status !== 'idle'}
                     busy={panelState().status === 'exporting'}
-                    onClick={() => run(panel.requestExport)}
+                    onClick={() => panel.requestExport()}
                   >
                     {panelState().status === 'exporting' ? 'Exporting…' : 'Export video'}
                   </ctx.ui.Button>
@@ -176,7 +162,7 @@ export function RecorderPanel(props: {
                     <Show
                       when={live()}
                       fallback={
-                        <ctx.ui.Button variant="neutral" size="small" onClick={() => run(panel.requestGoLive)}>
+                        <ctx.ui.Button variant="neutral" size="small" onClick={() => panel.requestGoLive()}>
                           GO LIVE
                         </ctx.ui.Button>
                       }

@@ -1,86 +1,83 @@
-import {Effect, FiberHandle, FiberSet, Stream, type Scope, type SubscriptionRef} from 'effect'
-import type {EvlogError} from 'evlog'
+import {onCleanup} from 'solid-js'
+import {createEventListener} from '@solid-primitives/event-listener'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
 import type {RecorderConfig, RecorderControl} from './rpc.js'
 import {RecorderCaptureSessionMachine} from './capture-session-machine.js'
 import type {Flusher} from './flusher.js'
-import {makeMachineDriver} from './machine-driver.js'
+import {makeMachineDriver} from './browser-driver.js'
 import {runVisibilityPause} from './visibility-pause.js'
-import {Log} from '@conciv/frontend-plugin-api'
 
-export const openCaptureSession = Effect.fn('recorder.captureSession')(function* (options: {
+const WINDOW_FLUSH_CUES: (keyof WindowEventMap)[] = ['error', 'unhandledrejection', 'beforeunload']
+
+export function openCaptureSession(options: {
   readonly config: RecorderConfig
-  readonly record: (config: RecorderConfig) => Effect.Effect<void, never, Scope.Scope>
-  readonly takeSnapshot: Effect.Effect<void>
-  readonly reloadConfig: Effect.Effect<RecorderConfig, EvlogError>
+  readonly record: (config: RecorderConfig) => () => void
+  readonly takeSnapshot: () => void
+  readonly reloadConfig: (signal: AbortSignal) => Promise<RecorderConfig>
   readonly flusher: Flusher
-  readonly controls: Stream.Stream<RecorderControl>
-  readonly flushCues: Stream.Stream<unknown>
-  readonly hidden: Stream.Stream<boolean>
-  readonly onFailed: Effect.Effect<void>
-}): Effect.fn.Return<
-  SubscriptionRef.SubscriptionRef<RecorderCaptureSessionMachine.CaptureSessionState>,
-  never,
-  Scope.Scope
-> {
-  const recording = yield* FiberHandle.make()
-  const reading = yield* FiberSet.make()
-  const startRecord = (config: RecorderConfig) =>
-    Effect.asVoid(FiberHandle.run(recording, Effect.scoped(Effect.andThen(options.record(config), Effect.never))))
+  readonly onControl: (handle: (control: RecorderControl) => void) => () => void
+  readonly onFailed: () => void
+  readonly log: BaseContext['log']
+}): void {
+  let stop: (() => void) | undefined
+  let reading: AbortController | undefined
 
-  const driver = yield* makeMachineDriver({
+  const startRecord = (config: RecorderConfig): void => {
+    stop?.()
+    stop = options.record(config)
+  }
+
+  const readConfig = (attempt: number): void => {
+    reading?.abort()
+    const controller = new AbortController()
+    reading = controller
+    void options.reloadConfig(controller.signal).then(
+      (config) => driver.dispatch({type: 'config.read', attempt, config}),
+      (error: unknown) => driver.dispatch({type: 'config.failed', attempt, error}),
+    )
+  }
+
+  const detach = (): void => {
+    reading?.abort()
+    reading = undefined
+    options.flusher.setLive(false)
+    options.flusher.requestFlush()
+  }
+
+  const driver = makeMachineDriver({
     initial: RecorderCaptureSessionMachine.initialCaptureSession,
     transition: RecorderCaptureSessionMachine.transitionCaptureSession,
-    run: (command: RecorderCaptureSessionMachine.CaptureSessionEffect, current) => {
-      if (command.type === 'stop-record') return FiberHandle.clear(recording)
+    run: (command: RecorderCaptureSessionMachine.CaptureSessionEffect) => {
+      if (command.type === 'stop-record') {
+        stop?.()
+        stop = undefined
+        return
+      }
       if (command.type === 'start-record') return startRecord(command.config)
-      if (command.type === 'read-config')
-        return Effect.asVoid(
-          FiberSet.run(
-            reading,
-            options.reloadConfig.pipe(
-              Effect.matchEffect({
-                onSuccess: (config) => current.dispatch({type: 'config.read', attempt: command.attempt, config}),
-                onFailure: (error) => current.dispatch({type: 'config.failed', attempt: command.attempt, error}),
-              }),
-            ),
-            {startImmediately: false},
-          ),
-        )
-      if (command.type === 'flush') return options.flusher.requestFlush
-      if (command.type === 'report-failed')
-        return Effect.andThen(
-          Log.error('recorder: the page capture could not resume', {cause: command.error}),
-          options.onFailed,
-        )
-      return Effect.void
+      if (command.type === 'read-config') return readConfig(command.attempt)
+      if (command.type === 'flush') return options.flusher.requestFlush()
+      if (command.type === 'detach') return detach()
+      options.log.error({message: 'the page capture could not resume', action: 'recorder', error: command.error})
+      options.onFailed()
     },
   })
 
-  yield* options.flusher.setLive(true)
-  yield* startRecord(options.config)
-  yield* Effect.addFinalizer(() =>
-    Effect.andThen(
-      driver.dispatch({type: 'disposed'}),
-      Effect.andThen(options.flusher.setLive(false), options.flusher.requestFlush),
-    ),
-  )
-  yield* runVisibilityPause({
-    hidden: options.hidden,
-    pause: driver.dispatch({type: 'paused'}),
-    resume: driver.dispatch({type: 'resumed'}),
+  onCleanup(() => driver.dispatch({type: 'disposed'}))
+
+  options.flusher.setLive(true)
+  startRecord(options.config)
+
+  runVisibilityPause({
+    pause: () => driver.dispatch({type: 'paused'}),
+    resume: () => driver.dispatch({type: 'resumed'}),
   })
-  yield* options.flushCues.pipe(
-    Stream.runForEach(() => options.flusher.requestFlush),
-    Effect.forkScoped,
+
+  createEventListener(window, WINDOW_FLUSH_CUES, () => options.flusher.requestFlush())
+  createEventListener(document, 'visibilitychange', () => options.flusher.requestFlush())
+  onCleanup(
+    options.onControl((control) => {
+      if (control.snapshot) options.takeSnapshot()
+      if (control.flush) options.flusher.requestFlush()
+    }),
   )
-  yield* options.controls.pipe(
-    Stream.runForEach((control) =>
-      Effect.andThen(
-        control.snapshot ? options.takeSnapshot : Effect.void,
-        control.flush ? options.flusher.requestFlush : Effect.void,
-      ),
-    ),
-    Effect.forkScoped,
-  )
-  return driver.state
-})
+}

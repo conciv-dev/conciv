@@ -45,6 +45,10 @@
   },
   "dependencies": {
     "@conciv/protocol": "workspace:^",
+    "@solid-primitives/event-listener": "catalog:",
+    "@solid-primitives/lifecycle": "catalog:",
+    "@solid-primitives/resize-observer": "catalog:",
+    "@solid-primitives/timer": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:",
     "evlog": "catalog:",

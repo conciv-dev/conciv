@@ -1,26 +1,54 @@
-import {Effect, Ref, Schedule, Stream} from 'effect'
-import type {EvlogError} from 'evlog'
+import {isCancelledError, queryOptions} from '@conciv/client'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
 import type {RrwebEvent} from './rpc.js'
-import {Log} from '@conciv/frontend-plugin-api'
 
 export type ReplaySource = {readonly events: RrwebEvent[]; readonly cursor: number}
 
-const FOLLOW_BACKOFF = Schedule.min([Schedule.exponential('1 second'), Schedule.spaced('30 seconds')])
+const FOLLOW_KEY = ['@conciv/plugin-recorder', 'follow']
 
-export function followRecording(options: {
+const FOLLOW_BASE_MS = 1000
+
+const FOLLOW_CAP_MS = 30_000
+
+export function followQueryKey(tabId: string): readonly unknown[] {
+  return [...FOLLOW_KEY, tabId]
+}
+
+export function sinceQuery(input: {
+  readonly tabId: string
   readonly cursor: number
-  readonly cues: Stream.Stream<unknown, EvlogError>
-  readonly readSince: (cursor: number) => Effect.Effect<ReplaySource, EvlogError>
-}): Stream.Stream<ReplaySource> {
-  return Stream.unwrap(
-    Effect.map(Ref.make(options.cursor), (cursor) =>
-      options.cues.pipe(
-        Stream.mapEffect(() => Effect.flatMap(Ref.get(cursor), options.readSince)),
-        Stream.tap((fresh) => Ref.set(cursor, fresh.cursor)),
-        Stream.tapError((error) => Log.warn('recorder: the replay stopped following new events', {cause: error})),
-        Stream.retry(FOLLOW_BACKOFF),
-        Stream.catchCause(() => Stream.empty),
-      ),
-    ),
-  )
+  readonly read: (cursor: number, signal: AbortSignal) => Promise<ReplaySource>
+}) {
+  return queryOptions({
+    queryKey: [...followQueryKey(input.tabId), input.cursor],
+    queryFn: (context) => input.read(input.cursor, context.signal),
+    networkMode: 'always',
+    staleTime: 0,
+    gcTime: 0,
+    retry: true,
+    retryDelay: (failures: number) => Math.min(FOLLOW_BASE_MS * 2 ** failures, FOLLOW_CAP_MS),
+  })
+}
+
+export async function followRecording<Cue>(options: {
+  readonly cursor: () => number
+  readonly cues: AsyncIterable<Cue>
+  readonly isCue: (event: Cue) => boolean
+  readonly readSince: (cursor: number) => Promise<ReplaySource>
+  readonly onFresh: (fresh: ReplaySource) => void
+  readonly log: BaseContext['log']
+}): Promise<void> {
+  try {
+    for await (const event of options.cues) {
+      if (!options.isCue(event)) continue
+      try {
+        options.onFresh(await options.readSince(options.cursor()))
+      } catch (error) {
+        if (isCancelledError(error)) return
+        options.log.warn({message: 'the replay could not read new events', action: 'recorder', error})
+      }
+    }
+  } catch (error) {
+    options.log.warn({message: 'the replay stopped following new events', action: 'recorder', error})
+  }
 }

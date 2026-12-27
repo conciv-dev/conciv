@@ -5057,6 +5057,18 @@ importers:
       '@conciv/protocol':
         specifier: workspace:^
         version: link:../../protocol
+      '@solid-primitives/event-listener':
+        specifier: 'catalog:'
+        version: 2.4.6(solid-js@1.9.20)
+      '@solid-primitives/lifecycle':
+        specifier: 'catalog:'
+        version: 0.1.2(solid-js@1.9.20)
+      '@solid-primitives/resize-observer':
+        specifier: 'catalog:'
+        version: 2.2.0(solid-js@1.9.20)
+      '@solid-primitives/timer':
+        specifier: 1.4.4
+        version: 1.4.4(solid-js@1.9.20)
       effect:
         specifier: 'catalog:'
         version: 4.1.5
