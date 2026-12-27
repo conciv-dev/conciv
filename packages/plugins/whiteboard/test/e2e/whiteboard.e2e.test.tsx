@@ -73,7 +73,7 @@ describe('the agent draws on the open canvas', () => {
 
     await tidied.arrived
     expect(await screen.findByText('I removed the pay step and kept the rest')).toBeVisible()
-    const clear = within(tidy).getByRole('button', {name: /whiteboard_canvas_clear/})
+    const clear = within(tidy).getByRole('button', {name: /failed whiteboard_canvas_clear/})
     expect(within(clear).getByText('whiteboard_canvas_clear')).toBeVisible()
   })
 })
