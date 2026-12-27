@@ -327,6 +327,11 @@ describe('the chat agent hears what changed and what it ran', () => {
 })
 
 describe('the agent writes in the composer', () => {
+  const permissionAsk = () => page.getByRole('group', {name: 'Permission request'})
+  const answerPermission = async (answer: 'Allow once' | 'Deny'): Promise<void> => {
+    await permissionAsk().getByRole('button', {name: answer}).click()
+  }
+
   test('a change an MCP caller makes reaches the next turn as another agent change; the composer refuses a value that is not text; every step the agent takes on the composer during its own turn asks the person, a no to its submit comes back, a submit the composer cannot send fails, a submit the person allows shows its prompt row marked sent by the agent while their own send is not, even while a later step waits; an agent-sent first message titles a fresh session; a submit whose send fails after it started fails its step', async ({
     createEngine,
   }) => {
@@ -369,13 +374,14 @@ describe('the agent writes in the composer', () => {
         ],
       })
     const shelveAsk = await screen.findByRole('group', {name: 'Permission request'})
-    await userEvent.click(within(shelveAsk).getByRole('button', {name: 'Allow once'}))
+    await answerPermission('Allow once')
     await expect.element(shelveAsk).not.toBeInTheDocument()
     const shipAsk = await screen.findByRole('group', {name: 'Permission request'})
     expect(shipAsk).toMatchTextContent(shipSentence)
     await userEvent.click(page.getByRole('textbox', {name: 'Message the conciv agent'}).last())
     await userEvent.keyboard('{Enter}')
-    await userEvent.click(within(shipAsk).getByRole('button', {name: 'Deny'}))
+    await answerPermission('Deny')
+    await expect.element(shipAsk).not.toBeInTheDocument()
     expect(JSON.stringify(await typedThenShip)).toContain('said no')
     await expect.element(page.getByText('Shelved')).toBeVisible()
     expect(screen.getByRole('article', {name: 'You: Shelve the crates'})).toBeVisible()
@@ -384,9 +390,7 @@ describe('the agent writes in the composer', () => {
     const emptySubmit = engine.session
       .tool('agent_act')
       .call({tabId, steps: [{ref: 'Message the conciv agent', action: 'submit'}]})
-    await userEvent.click(
-      within(await screen.findByRole('group', {name: 'Permission request'})).getByRole('button', {name: 'Allow once'}),
-    )
+    await answerPermission('Allow once')
     expect(await emptySubmit).toEqual(
       expect.objectContaining({
         ok: false,
@@ -402,11 +406,12 @@ describe('the agent writes in the composer', () => {
     })
     const typeAsk = await screen.findByRole('group', {name: 'Permission request'})
     expect(typeAsk).toMatchTextContent(sendSentence)
-    await userEvent.click(within(typeAsk).getByRole('button', {name: 'Allow once'}))
+    await answerPermission('Allow once')
     await expect.element(typeAsk).not.toBeInTheDocument()
     const sendAsk = await screen.findByRole('group', {name: 'Permission request'})
     expect(sendAsk).toMatchTextContent(sendSentence)
-    await userEvent.click(within(sendAsk).getByRole('button', {name: 'Deny'}))
+    await answerPermission('Deny')
+    await expect.element(sendAsk).not.toBeInTheDocument()
     expect(await sending).toEqual(
       expect.objectContaining({
         ok: false,
@@ -422,7 +427,8 @@ describe('the agent writes in the composer', () => {
       .tool('agent_act')
       .call({tabId, steps: [{ref: 'Message the conciv agent', action: 'submit'}]})
     const submitAsk = await screen.findByRole('group', {name: 'Permission request'})
-    await userEvent.click(within(submitAsk).getByRole('button', {name: 'Allow once'}))
+    await answerPermission('Allow once')
+    await expect.element(submitAsk).not.toBeInTheDocument()
     expect(await submitting).toEqual(expect.objectContaining({ok: true}))
     await expect.element(page.getByText('Shipping')).toBeVisible()
     expect((await engine.requests())[beforeShelving]?.system.join('\n')).toMatch(/^Agent set Model to /m)
@@ -453,11 +459,9 @@ describe('the agent writes in the composer', () => {
       ],
     })
     const typeFirstAsk = await screen.findByRole('group', {name: 'Permission request'})
-    await userEvent.click(within(typeFirstAsk).getByRole('button', {name: 'Allow once'}))
+    await answerPermission('Allow once')
     await expect.element(typeFirstAsk).not.toBeInTheDocument()
-    await userEvent.click(
-      within(await screen.findByRole('group', {name: 'Permission request'})).getByRole('button', {name: 'Allow once'}),
-    )
+    await answerPermission('Allow once')
     expect(await firstSend).toEqual(expect.objectContaining({ok: true}))
     expect(await screen.findByText('Auditing')).toBeVisible()
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Audit the shelf'})).toBeVisible()
@@ -471,11 +475,9 @@ describe('the agent writes in the composer', () => {
       ],
     })
     const countAsk = await screen.findByRole('group', {name: 'Permission request'})
-    await userEvent.click(within(countAsk).getByRole('button', {name: 'Allow once'}))
+    await answerPermission('Allow once')
     await expect.element(countAsk).not.toBeInTheDocument()
-    await userEvent.click(
-      within(await screen.findByRole('group', {name: 'Permission request'})).getByRole('button', {name: 'Allow once'}),
-    )
+    await answerPermission('Allow once')
     expect(JSON.stringify(await failedSend)).toContain('failed: The message could not be sent')
   })
 })
