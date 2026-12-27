@@ -66,6 +66,9 @@ function describeFailures(failures: PageFailures): string {
   ].join('\n')
 }
 
+const STEP_TIMEOUT_MS = 4_000
+const BOOT_TIMEOUT_MS = 10_000
+
 const TRACE_SNAPSHOT_OF_SANDBOXED_PREVIEW =
   "Blocked script execution in 'about:srcdoc' because the document's frame is sandboxed and the 'allow-scripts' permission is not set. [about:]"
 
@@ -77,9 +80,13 @@ export async function expectWidgetBoots(page: Page, failures: PageFailures): Pro
     const detail = describeFailures(failures)
     throw detail === '' ? error : new Error(`widget did not boot\n${detail}`, {cause: error})
   }
-  if ((await launcher.getAttribute('aria-expanded')) !== 'true') await launcher.click()
-  await page.getByRole('tab', {name: 'Chat'}).click()
-  await expect(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+  await expect(async () => {
+    if ((await launcher.getAttribute('aria-expanded')) !== 'true') await launcher.click()
+    await page.getByRole('tab', {name: 'Chat'}).click({timeout: STEP_TIMEOUT_MS})
+    await expect(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible({
+      timeout: STEP_TIMEOUT_MS,
+    })
+  }).toPass({timeout: BOOT_TIMEOUT_MS})
   const transientOptimizerReload = /Failed to fetch dynamically imported module|504 \(Outdated Optimize Dep\)/
   const detail = describeFailures(failures)
   expect(failures.thirdPartyRequests, detail).toEqual([])

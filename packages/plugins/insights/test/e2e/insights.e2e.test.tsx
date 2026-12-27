@@ -253,7 +253,7 @@ describe('the Insights tab', () => {
     expect(within(filters).getByRole('combobox', {name: 'Time range'})).toHaveTextContent('Last 24 hours')
 
     await user.click(within(panel).getByRole('tab', {name: 'Overview'}))
-    await user.click(within(await within(panel).findByRole('group', {name: 'Errors'})).getByRole('button'))
+    await user.click(await within(await within(panel).findByRole('group', {name: 'Errors'})).findByRole('button'))
     expect(await within(panel).findByRole('tab', {name: 'Logs', selected: true})).toBeVisible()
     expect(within(panel).getByRole('button', {name: '2 levels'})).toBeVisible()
     await user.click(within(panel).getByRole('tab', {name: 'Overview'}))
