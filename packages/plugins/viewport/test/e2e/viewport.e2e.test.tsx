@@ -39,7 +39,9 @@ describe('a person looks at their page as a phone', () => {
     await user.click(within(panel).getByRole('radio', {name: 'Phone'}))
     await expect.poll(() => window.innerWidth).toBe(390)
 
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the plugin's whole job is making the page's own CSS resolve as if the window were the device, so what the page lays out from its own media query and its own 100vw is the subject here, not a detail behind it; the lengths are the fixture's stylesheet, not a design token
     expect(getComputedStyle(fixture.card).marginLeft).toBe('7px')
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the plugin's whole job is making the page's own CSS resolve as if the window were the device, so what the page lays out from its own media query and its own 100vw is the subject here, not a detail behind it; the lengths are the fixture's stylesheet, not a design token
     expect(getComputedStyle(fixture.wide).width).toBe('390px')
     expect(within(panel).getByRole('status')).toHaveTextContent('The page is at 390 × 844')
     await expect.poll(() => onTheCanvas()).toHaveLength(1)
@@ -54,7 +56,9 @@ describe('a person looks at their page as a phone', () => {
     await user.click(within(panel).getByRole('radio', {name: 'Off'}))
     await expect.poll(() => window.innerWidth).toBe(fixture.width)
 
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the plugin's whole job is making the page's own CSS resolve as if the window were the device, so what the page lays out from its own media query and its own 100vw is the subject here, not a detail behind it; the lengths are the fixture's stylesheet, not a design token
     expect(getComputedStyle(fixture.card).marginLeft).toBe('0px')
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the plugin's whole job is making the page's own CSS resolve as if the window were the device, so what the page lays out from its own media query and its own 100vw is the subject here, not a detail behind it; the lengths are the fixture's stylesheet, not a design token
     expect(getComputedStyle(fixture.wide).width).toBe(`${fixture.width}px`)
     expect(within(panel).getByRole('status')).toHaveTextContent('The page is at the real window size')
     expect(document.documentElement).not.toHaveAttribute('data-conciv-viewport')
@@ -253,28 +257,35 @@ describe('a page built from web components', () => {
     await renderInTestApp({engine, plugins: [{id: 'viewport', plugin: viewport}]})
     const panel = await openViewportTab(user)
 
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the plugin's whole job is making the page's own CSS resolve as if the window were the device, so what the page lays out from its own media query and its own 100vw is the subject here, not a detail behind it; the lengths are the fixture's stylesheet, not a design token
     expect(getComputedStyle(early).marginLeft).toBe('0px')
 
     await user.click(within(panel).getByRole('radio', {name: 'Phone'}))
     await expect.poll(() => window.innerWidth).toBe(390)
 
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the plugin's whole job is making the page's own CSS resolve as if the window were the device, so what the page lays out from its own media query and its own 100vw is the subject here, not a detail behind it; the lengths are the fixture's stylesheet, not a design token
     expect(getComputedStyle(early).marginLeft).toBe('5px')
 
     const late = mountComponent()
     await settled()
 
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the plugin's whole job is making the page's own CSS resolve as if the window were the device, so what the page lays out from its own media query and its own 100vw is the subject here, not a detail behind it; the lengths are the fixture's stylesheet, not a design token
     expect(getComputedStyle(late).marginLeft).toBe('5px')
 
     await user.click(within(panel).getByRole('radio', {name: 'Tablet'}))
     await expect.poll(() => window.innerWidth).toBe(768)
 
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the plugin's whole job is making the page's own CSS resolve as if the window were the device, so what the page lays out from its own media query and its own 100vw is the subject here, not a detail behind it; the lengths are the fixture's stylesheet, not a design token
     expect(getComputedStyle(early).marginLeft).toBe('0px')
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the plugin's whole job is making the page's own CSS resolve as if the window were the device, so what the page lays out from its own media query and its own 100vw is the subject here, not a detail behind it; the lengths are the fixture's stylesheet, not a design token
     expect(getComputedStyle(late).marginLeft).toBe('0px')
 
     await user.click(within(panel).getByRole('radio', {name: 'Off'}))
     await expect.poll(() => window.innerWidth).not.toBe(768)
 
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the plugin's whole job is making the page's own CSS resolve as if the window were the device, so what the page lays out from its own media query and its own 100vw is the subject here, not a detail behind it; the lengths are the fixture's stylesheet, not a design token
     expect(getComputedStyle(early).marginLeft).toBe('0px')
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the plugin's whole job is making the page's own CSS resolve as if the window were the device, so what the page lays out from its own media query and its own 100vw is the subject here, not a detail behind it; the lengths are the fixture's stylesheet, not a design token
     expect(getComputedStyle(late).marginLeft).toBe('0px')
   })
 })
@@ -410,7 +421,9 @@ describe('an emulated page is the same as a really-resized one', () => {
       await page.viewport(host.width, host.height)
     })
     const answers = () => ({
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- the plugin's whole job is making the page's own CSS resolve as if the window were the device, so what the page lays out from its own media query and its own 100vw is the subject here, not a detail behind it; the lengths are the fixture's stylesheet, not a design token
       card: getComputedStyle(fixture.card).marginLeft,
+      // oxlint-disable-next-line conciv/no-geometry-in-tests -- the plugin's whole job is making the page's own CSS resolve as if the window were the device, so what the page lays out from its own media query and its own 100vw is the subject here, not a detail behind it; the lengths are the fixture's stylesheet, not a design token
       wide: getComputedStyle(fixture.wide).width,
       innerWidth: window.innerWidth,
       innerHeight: window.innerHeight,
@@ -460,6 +473,7 @@ describe('the page sits in the middle of the window', () => {
     expect(framed?.y).toBe(0)
     expect(framed?.height).toBe(PHONE.height)
     expect(framed?.width).toBeLessThanOrEqual(PHONE.width)
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the plugin's whole job is making the page's own CSS resolve as if the window were the device, so what the page lays out from its own media query and its own 100vw is the subject here, not a detail behind it; the lengths are the fixture's stylesheet, not a design token
     expect(getComputedStyle(fixture.card).marginLeft).toBe('7px')
 
     runtime.set(null)

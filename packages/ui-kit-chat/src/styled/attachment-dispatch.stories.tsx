@@ -92,7 +92,7 @@ export const CardChipWithRemove: Story = {
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
 
-    await waitFor(() => expect(c.queryByRole('button', {name: 'Play'})).toBeVisible())
+    await waitFor(() => expect(c.getByRole('button', {name: 'Play'})).toBeVisible())
     const remove = c.getByRole('button', {name: 'Remove Screen recording'})
     await userEvent.tab()
     await userEvent.tab()
@@ -104,7 +104,7 @@ export const CardChipWithRemove: Story = {
     await expect(remove).toHaveAttribute('data-corner', 'top-end')
 
     await userEvent.click(c.getByRole('button', {name: 'Play'}))
-    await waitFor(() => expect(c.queryByRole('button', {name: 'Playing'})).toBeVisible())
+    await waitFor(() => expect(c.getByRole('button', {name: 'Playing'})).toBeVisible())
 
     await userEvent.click(c.getByRole('button', {name: 'Remove Screen recording'}))
     await waitFor(() => expect(c.queryByText('Screen recording · 8 actions')).toBeNull())

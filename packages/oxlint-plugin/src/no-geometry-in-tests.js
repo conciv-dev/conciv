@@ -8,6 +8,23 @@ const OVERFLOW_PROPERTIES = ['clientHeight', 'clientWidth', 'scrollHeight', 'scr
 
 const BOX_PROPERTIES = ['offsetTop', 'offsetLeft', 'offsetWidth', 'offsetHeight']
 
+const LAID_OUT_PROPERTIES = [
+  'width',
+  'height',
+  'top',
+  'left',
+  'right',
+  'bottom',
+  'marginLeft',
+  'marginTop',
+  'marginRight',
+  'marginBottom',
+  'paddingLeft',
+  'paddingTop',
+  'paddingRight',
+  'paddingBottom',
+]
+
 const PRESENCE_FIELDS = ['width', 'height']
 
 const LITERAL_MATCHERS = ['toBe', 'toEqual', 'toStrictEqual', 'toBeCloseTo']
@@ -73,6 +90,13 @@ function rectMessage(node) {
   return {messageId: 'rect'}
 }
 
+function readsComputedStyle(node) {
+  if (node?.type !== 'CallExpression') return false
+  const callee = node.callee
+  if (callee?.type === 'Identifier') return callee.name === 'getComputedStyle'
+  return memberPropertyName(callee) === 'getComputedStyle'
+}
+
 export default {
   meta: {
     type: 'problem',
@@ -88,6 +112,8 @@ export default {
         '{{read}} asserts what covers a coordinate. Assert the state instead: the covered element is inert or hidden (toBeDisabled, not.toBeVisible), or the covering one is on top by the state it reports.',
       overflow:
         '{{read}} asks whether a box scrolls. Assert what the reader sees — the row that should be reachable is visible, or the control that appears when content overflows is shown — rather than the box model behind it.',
+      resolved:
+        'getComputedStyle(...).{{read}} reads the length the browser laid out, which is a pixel by another name. Assert what the reader perceives, or a fact the component states about itself, unless the page resolving its own CSS is itself the subject.',
       box: '{{read}} is layout arithmetic. Use the rect-free assertion for what it stands for: toBeVisible() for presence, or a state the component reports.',
     },
     schema: [],
@@ -109,6 +135,8 @@ export default {
         if (read === undefined) return
         if (OVERFLOW_PROPERTIES.includes(read)) context.report({node, messageId: 'overflow', data: {read}})
         if (BOX_PROPERTIES.includes(read)) context.report({node, messageId: 'box', data: {read}})
+        if (LAID_OUT_PROPERTIES.includes(read) && readsComputedStyle(node.object))
+          context.report({node, messageId: 'resolved', data: {read}})
       },
     }
   },

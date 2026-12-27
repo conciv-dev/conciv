@@ -291,13 +291,13 @@ export const SiteCardRows: StoryObj<SiteCardArgs> = {
     const c = within(canvasElement)
     const page = within(canvasElement.ownerDocument.body)
     const narrow = within(await openCard(canvasElement))
-    await waitFor(() => expect(narrow.queryByRole('button', {name: UNAVAILABLE})).toBeVisible())
+    await waitFor(() => expect(narrow.getByRole('button', {name: UNAVAILABLE})).toBeVisible())
     await expect(narrow.getByRole('button', {name: OUTDATED})).toBeDisabled()
     await expect(narrow.getAllByRole('button').map((row) => row.textContent)).toEqual([UNAVAILABLE, OUTDATED])
     await userEvent.click(narrow.getByRole('button', {name: UNAVAILABLE}))
     await expect(args.retry).toHaveBeenCalledOnce()
     await waitFor(() => expect(page.queryByRole('dialog', {name: 'Connection'})).not.toBeInTheDocument())
-    await waitFor(() => expect(c.queryByRole('button', {name: 'Connection'})).toHaveFocus())
+    await waitFor(() => expect(c.getByRole('button', {name: 'Connection'})).toHaveFocus())
 
     c.getByRole('group', {name: 'Panel'}).style.width = ROOMY_PANEL
     const roomy = within(await openCard(canvasElement))
@@ -407,7 +407,7 @@ async function expectFolded(canvasElement: HTMLElement): Promise<void> {
 
 async function expectOpen(canvasElement: HTMLElement): Promise<void> {
   const c = within(canvasElement)
-  await waitFor(() => expect(c.queryByRole('button', {name: RELOAD})).toBeVisible())
+  await waitFor(() => expect(c.getByRole('button', {name: RELOAD})).toBeVisible())
   await settled(canvasElement)
   await expect(c.getByRole('button', {name: RELOAD})).toBeVisible()
   await expect(c.getByText(PAGE)).toBeVisible()
@@ -453,7 +453,7 @@ async function readerAnchor(canvasElement: HTMLElement): Promise<string> {
 
 async function expectSeen(canvasElement: HTMLElement, text: RegExp | string): Promise<void> {
   const c = within(canvasElement)
-  await waitFor(() => expect(c.queryByText(text)).toBeVisible())
+  await waitFor(() => expect(c.getByText(text)).toBeVisible())
   await waitFor(async () =>
     expect(await readable(canvasElement, c.getByText(text)), `the reader sees ${String(text).slice(0, 40)}`).toBe(true),
   )
@@ -523,7 +523,7 @@ export const FoldJourney: Story = {
     await expectAtEnd(canvasElement)
 
     await movesBy(canvasElement, HOME)
-    await waitFor(() => expect(c.queryByText('Question 1')).toBeVisible())
+    await waitFor(() => expect(c.getByText('Question 1')).toBeVisible())
     await expectOpen(canvasElement)
     await foldsBy(canvasElement)
     await movesBy(canvasElement, ARROW_UP)
@@ -537,10 +537,10 @@ export const FoldJourney: Story = {
     await expectOpen(canvasElement)
     const anchor = await readerAnchor(canvasElement)
     await userEvent.click(c.getByRole('button', {name: 'Expand the first reply'}))
-    await waitFor(() => expect(c.queryByText(GREW, {exact: false}), 'the first reply is longer').toBeInTheDocument())
+    await waitFor(() => expect(c.getByText(GREW, {exact: false}), 'the first reply is longer').toBeInTheDocument())
     await expectReaderStill(canvasElement, anchor)
     await userEvent.click(c.getByRole('button', {name: 'Load older messages'}))
-    await waitFor(() => expect(c.queryByText(OLDER_REPLY)).toBeInTheDocument())
+    await waitFor(() => expect(c.getByText(OLDER_REPLY)).toBeInTheDocument())
     await expectReaderStill(canvasElement, anchor)
 
     await movesBy(canvasElement, PAGE_DOWN)
@@ -585,7 +585,7 @@ export const FoldJourney: Story = {
     await expectOpen(canvasElement)
     await userEvent.click(c.getByRole('button', {name: 'Connection'}))
     await waitFor(() => expect(page.queryByRole('dialog', {name: 'Connection'})).not.toBeInTheDocument())
-    await waitFor(() => expect(c.queryByRole('button', {name: 'Connection'})).toHaveFocus())
+    await waitFor(() => expect(c.getByRole('button', {name: 'Connection'})).toHaveFocus())
     await userEvent.unhover(c.getByRole('banner'))
 
     await foldsBy(canvasElement)
@@ -593,7 +593,7 @@ export const FoldJourney: Story = {
     await movesBy(canvasElement, HOME)
     await expectOpen(canvasElement)
     await foldsBy(canvasElement)
-    await waitFor(() => expect(c.queryByRole('button', {name: LATEST})).toBeVisible())
+    await waitFor(() => expect(c.getByRole('button', {name: LATEST})).toBeVisible())
     await userEvent.click(c.getByRole('button', {name: LATEST}))
     await expectAtEnd(canvasElement)
   },

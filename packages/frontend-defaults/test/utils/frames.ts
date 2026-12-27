@@ -32,15 +32,6 @@ function sample(name: string): FrameSample | null {
   }
 }
 
-export async function settledMotion(names: string[]): Promise<void> {
-  await new Promise(requestAnimationFrame)
-  const labelled = [...document.querySelectorAll('[aria-label]')]
-  const parts = names.flatMap((name) => labelled.filter((node) => node.getAttribute('aria-label') === name))
-  await Promise.all(
-    parts.flatMap((part) => part.getAnimations().map((motion) => motion.finished.catch(() => undefined))),
-  )
-}
-
 function capture(names: string[]): Frame {
   return Object.fromEntries(names.map((name) => [name, sample(name)]))
 }
@@ -82,13 +73,6 @@ export function recordReadings(reading: () => number, timing: {ms: number; fromR
   })
 }
 
-function moving(names: string[]): boolean {
-  const labelled = [...document.querySelectorAll('[aria-label]')]
-  return names
-    .flatMap((name) => labelled.filter((node) => node.getAttribute('aria-label') === name))
-    .some((part) => part.getAnimations().some((motion) => motion.playState === 'running'))
-}
-
 type Settling = {settleMs: number; stillFrames: number; mostMs: number}
 
 export async function recordSettling(
@@ -116,4 +100,20 @@ export async function recordSettling(
     ended.at = performance.now()
   }
   return settled
+}
+
+export async function settledMotion(names: string[]): Promise<void> {
+  await new Promise(requestAnimationFrame)
+  const labelled = [...document.querySelectorAll('[aria-label]')]
+  const parts = names.flatMap((name) => labelled.filter((node) => node.getAttribute('aria-label') === name))
+  await Promise.all(
+    parts.flatMap((part) => part.getAnimations().map((motion) => motion.finished.catch(() => undefined))),
+  )
+}
+
+function moving(names: string[]): boolean {
+  const labelled = [...document.querySelectorAll('[aria-label]')]
+  return names
+    .flatMap((name) => labelled.filter((node) => node.getAttribute('aria-label') === name))
+    .some((part) => part.getAnimations().some((motion) => motion.playState === 'running'))
 }

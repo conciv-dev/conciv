@@ -107,7 +107,7 @@ export function DraggableLauncher(props: {
         size: placement.boxes().launcher.box,
         viewport: placement.layout.viewport(),
       })}
-      data-label={placement.boxes().launcher.labelLeft ? 'left' : 'right'}
+      data-label-grows={placement.boxes().launcher.labelLeft ? 'left' : 'right'}
       data-panel-side={
         placement.boxes().panel.shown
           ? `${placement.boxes().panel.side.vertical}-${placement.boxes().panel.side.horizontal}`

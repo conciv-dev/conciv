@@ -11,11 +11,6 @@ const FADED = `${TITLEBAR_FADE} pointer-events-none`
 const FADED_AT = 0.5
 const LINE = '[&_*]:pointer-events-none'
 
-function readRoom(room: {roomy: boolean; statusShown: boolean}): 'roomy' | 'snug' | 'tight' {
-  if (room.roomy) return 'roomy'
-  return room.statusShown ? 'snug' : 'tight'
-}
-
 function connect(service: FoldService, normalize: typeof normalizeProps): FoldApi {
   const {context, prop, scope, send, state} = service
   const fold = context.get('fold')
@@ -92,3 +87,8 @@ function connect(service: FoldService, normalize: typeof normalizeProps): FoldAp
 }
 
 export {connect}
+
+function readRoom(room: {roomy: boolean; statusShown: boolean}): 'roomy' | 'snug' | 'tight' {
+  if (room.roomy) return 'roomy'
+  return room.statusShown ? 'snug' : 'tight'
+}
