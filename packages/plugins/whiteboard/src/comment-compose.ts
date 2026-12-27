@@ -91,18 +91,16 @@ export function createCommentCompose(input: {
     const current = untrack(cover)
 
     if (coversRoom(current, room)) return current
-    const signal = closing.signal
+    const signal = AbortSignal.any([closing.signal, AbortSignal.timeout(input.bindDeadlineMs)])
 
     if (signal.aborted) throw canvasErrors.COMMENTS_UNBOUND()
     const waiting = Promise.withResolvers<ChatCover>()
     const giveUp = (): void => waiting.reject(canvasErrors.COMMENTS_UNBOUND())
-    const deadline = setTimeout(giveUp, input.bindDeadlineMs)
     signal.addEventListener('abort', giveUp, {once: true})
     binding = waiting.resolve
     try {
       return await waiting.promise
     } finally {
-      clearTimeout(deadline)
       signal.removeEventListener('abort', giveUp)
       binding = undefined
     }

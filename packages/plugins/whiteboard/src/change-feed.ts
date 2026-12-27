@@ -1,5 +1,6 @@
 import {createSignal, onCleanup, untrack} from 'solid-js'
-import {delay, noop} from 'es-toolkit'
+import {isEqual} from 'es-toolkit'
+import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client'
 import type {BaseContext, Context} from '@conciv/frontend-plugin-api'
 import {z} from 'zod'
 import {canvasErrors} from './errors/canvas-errors.js'
@@ -13,6 +14,7 @@ export type FeedEvent =
   | {readonly type: 'changed'; readonly change: WhiteboardChangeFeedMachine.FeedChange}
 
 type ChangeSource = {
+  readonly room: string
   readonly position: (signal: AbortSignal) => Promise<{readonly cursor: number}>
   readonly since: (
     cursor: number,
@@ -34,6 +36,7 @@ const ChangedEvent = z.object({
 
 const RETRY_MAX_WAIT_MS = 10_000
 const RETRY_JITTER = 0.2
+const SINCE_KEY = ['@conciv/plugin-whiteboard', 'change-feed']
 
 export function rpcChangeSource(client: Context['client'], room: string, log: BaseContext['log']): ChangeSource {
   const whiteboard = client.rpc(Whiteboard)
@@ -58,6 +61,7 @@ export function rpcChangeSource(client: Context['client'], room: string, log: Ba
     }
   }
   return {
+    room,
     position: async (signal) => {
       try {
         return await whiteboard.position({room}, {signal})
@@ -80,6 +84,22 @@ export function rpcChangeSource(client: Context['client'], room: string, log: Ba
 
 const jittered = (delayMs: number): number => delayMs * (1 - RETRY_JITTER + Math.random() * RETRY_JITTER * 2)
 
+const feedQuery = <Value>(
+  room: string,
+  question: readonly unknown[],
+  ask: (signal: AbortSignal) => Promise<Value>,
+  retryMs: number,
+) =>
+  queryOptions({
+    queryKey: [...SINCE_KEY, room, ...question],
+    queryFn: ({signal}) => ask(signal),
+    networkMode: 'always',
+    staleTime: 0,
+    gcTime: 0,
+    retry: () => true,
+    retryDelay: (failures: number) => jittered(Math.min(retryMs * 2 ** failures, RETRY_MAX_WAIT_MS)),
+  })
+
 type Follower = {readonly table: string; readonly apply: (message: ChangeMessage) => void}
 
 export type ChangeFeed = {
@@ -91,11 +111,13 @@ export function createChangeFeed(
   source: ChangeSource,
   input: {readonly retryMs: number; readonly log: BaseContext['log']},
 ): ChangeFeed {
+  const queryClient = useQueryClient()
   const start = WhiteboardChangeFeedMachine.startChangeFeed()
   const [state, setState] = createSignal(start.state)
   const followers = new Set<Follower>()
   const opened = Promise.withResolvers<void>()
-  let reading: AbortController | undefined
+  const roomKey = [...SINCE_KEY, source.room]
+  let readingKey: readonly unknown[] | undefined
   let following: AbortController | undefined
 
   const route = (table: string | undefined, message: ChangeMessage): void => {
@@ -104,40 +126,21 @@ export function createChangeFeed(
     }
   }
 
-  const attemptRead = async <Value>(
-    work: (signal: AbortSignal) => Promise<Value>,
-    signal: AbortSignal,
-    failures: number,
-  ): Promise<{readonly value: Value} | undefined> => {
-    try {
-      return {value: await work(signal)}
-    } catch (error) {
-      if (signal.aborted) return undefined
-      if (failures === 0)
-        input.log.warn({message: 'the change feed could not be read; retrying', action: 'whiteboard', error})
-      await delay(jittered(Math.min(input.retryMs * 2 ** failures, RETRY_MAX_WAIT_MS)), {signal}).catch(noop)
-      return undefined
-    }
+  const stopReading = (): void => {
+    if (readingKey) void queryClient.cancelQueries({queryKey: readingKey, exact: true})
+    readingKey = undefined
   }
 
-  const keepReading = async <Value>(
-    work: (signal: AbortSignal) => Promise<Value>,
-    answer: (value: Value) => void,
-    signal: AbortSignal,
-  ): Promise<void> => {
-    for (let failures = 0; !signal.aborted; failures += 1) {
-      const answered = await attemptRead(work, signal, failures)
-      if (answered) return answer(answered.value)
-    }
-  }
-
-  const read = <Value>(work: (signal: AbortSignal) => Promise<Value>, answer: (value: Value) => void): void => {
-    reading?.abort()
-    const controller = new AbortController()
-    reading = controller
-    void keepReading(work, answer, controller.signal).catch((error: unknown) => {
-      input.log.error({message: 'a change feed read could not be applied', action: 'whiteboard', error})
-    })
+  const read = <Value>(query: ReturnType<typeof feedQuery<Value>>, answer: (value: Value) => void): void => {
+    if (readingKey && !isEqual(readingKey, query.queryKey)) stopReading()
+    readingKey = query.queryKey
+    void queryClient
+      .fetchQuery({...query})
+      .then(answer)
+      .catch((error: unknown) => {
+        if (isCancelledError(error)) return
+        input.log.error({message: 'a change feed read could not be applied', action: 'whiteboard', error})
+      })
   }
 
   const consume = async (controller: AbortController): Promise<void> => {
@@ -162,10 +165,17 @@ export function createChangeFeed(
 
   const run = (effect: WhiteboardChangeFeedMachine.ChangeFeedEffect): void => {
     if (effect.type === 'readPosition')
-      return read(source.position, ({cursor}) => dispatch({type: 'positionRead', attempt: effect.attempt, cursor}))
+      return read(feedQuery(source.room, ['position'], source.position, input.retryMs), ({cursor}) =>
+        dispatch({type: 'positionRead', attempt: effect.attempt, cursor}),
+      )
     if (effect.type === 'readSince')
       return read(
-        (signal) => source.since(effect.cursor, signal),
+        feedQuery(
+          source.room,
+          ['since', effect.cursor],
+          (signal) => source.since(effect.cursor, signal),
+          input.retryMs,
+        ),
         ({changes}) => dispatch({type: 'sinceRead', attempt: effect.attempt, changes}),
       )
     if (effect.type === 'route') {
@@ -187,9 +197,10 @@ export function createChangeFeed(
 
   onCleanup(() => {
     dispatch({type: 'disposed'})
-    reading?.abort()
+    stopReading()
     following?.abort()
     followers.clear()
+    queryClient.removeQueries({queryKey: roomKey})
     opened.resolve()
   })
 
