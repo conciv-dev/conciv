@@ -1,5 +1,4 @@
-import {Layer, ManagedRuntime} from 'effect'
-import {For, Match, onCleanup, Show, Switch, type JSX} from 'solid-js'
+import {For, Match, Show, Switch, type JSX} from 'solid-js'
 import {z} from 'zod'
 import {Panel, Plugin, Style, ToolRegistry, type PanelTab, type ToolComponent} from '@conciv/frontend-plugin-api'
 import {NoteCard, OpaqueNoteCard, OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
@@ -152,8 +151,6 @@ const recorder: Plugin.Definition = Plugin.define({
         </>
       ),
     }
-    const runtime = ManagedRuntime.make(Layer.empty)
-    onCleanup(() => void runtime.dispose())
     const tabId = ctx.browserTab.id
     const capture = bootCapture(ctx, tabId)
     const captureFailed = () => capture.boot().status === 'failed'
@@ -162,18 +159,12 @@ const recorder: Plugin.Definition = Plugin.define({
       region: 'pane',
       list: () => [recorderTab],
       render: (host) => (
-        <RecorderPanel
-          tabId={tabId}
-          runtime={runtime}
-          captureFailed={captureFailed}
-          flushNow={capture.flushNow}
-          host={host}
-        />
+        <RecorderPanel tabId={tabId} captureFailed={captureFailed} flushNow={capture.flushNow} host={host} />
       ),
     })
     ctx.add(OpaqueNoteCard.toInternal(NoteCard), {
       origins: [ctx.id],
-      render: (props) => <RecordingCard note={props.note} session={props.session} runtime={runtime} />,
+      render: (props) => <RecordingCard note={props.note} session={props.session} />,
     })
     const render = recordingToolCard(OpaqueUi.toInternal(ctx.ui))
     RECORDING_TOOLS.forEach((name) => ctx.add(ToolRegistry, {name, render}))

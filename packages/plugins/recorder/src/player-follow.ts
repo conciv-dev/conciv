@@ -1,26 +1,32 @@
-import {Effect, Ref, Schedule, Stream} from 'effect'
-import type {EvlogError} from 'evlog'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
 import type {RrwebEvent} from './rpc.js'
-import {Log} from '@conciv/frontend-plugin-api'
 
 export type ReplaySource = {readonly events: RrwebEvent[]; readonly cursor: number}
 
-const FOLLOW_BACKOFF = Schedule.min([Schedule.exponential('1 second'), Schedule.spaced('30 seconds')])
-
-export function followRecording(options: {
+export async function followRecording<Cue>(options: {
   readonly cursor: number
-  readonly cues: Stream.Stream<unknown, EvlogError>
-  readonly readSince: (cursor: number) => Effect.Effect<ReplaySource, EvlogError>
-}): Stream.Stream<ReplaySource> {
-  return Stream.unwrap(
-    Effect.map(Ref.make(options.cursor), (cursor) =>
-      options.cues.pipe(
-        Stream.mapEffect(() => Effect.flatMap(Ref.get(cursor), options.readSince)),
-        Stream.tap((fresh) => Ref.set(cursor, fresh.cursor)),
-        Stream.tapError((error) => Log.warn('recorder: the replay stopped following new events', {cause: error})),
-        Stream.retry(FOLLOW_BACKOFF),
-        Stream.catchCause(() => Stream.empty),
-      ),
-    ),
-  )
+  readonly cues: AsyncIterable<Cue>
+  readonly isCue: (event: Cue) => boolean
+  readonly readSince: (cursor: number, signal: AbortSignal) => Promise<ReplaySource>
+  readonly onFresh: (fresh: ReplaySource) => void
+  readonly signal: AbortSignal
+  readonly log: BaseContext['log']
+}): Promise<void> {
+  let cursor = options.cursor
+  try {
+    for await (const event of options.cues) {
+      if (!options.isCue(event)) continue
+      try {
+        const fresh = await options.readSince(cursor, options.signal)
+        cursor = fresh.cursor
+        options.onFresh(fresh)
+      } catch (error) {
+        if (options.signal.aborted) return
+        options.log.warn({message: 'the replay could not read new events', action: 'recorder', error})
+      }
+    }
+  } catch (error) {
+    if (options.signal.aborted) return
+    options.log.warn({message: 'the replay stopped following new events', action: 'recorder', error})
+  }
 }

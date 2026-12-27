@@ -1,4 +1,3 @@
-import {Effect, Stream} from 'effect'
 import {createMemo, type Accessor} from 'solid-js'
 import {z} from 'zod'
 import type {Context} from '@conciv/frontend-plugin-api'
@@ -101,33 +100,23 @@ const APPENDED_EVENT = 'rpc.recorder.appended'
 
 const AppendedHere = z.object({tabId: z.string()})
 
-export function followPage(ctx: Context, tabId: string): (cursor: number) => Stream.Stream<ReplaySource> {
+export function followPage(
+  ctx: Context,
+  tabId: string,
+): (cursor: number, onFresh: (fresh: ReplaySource) => void, signal: AbortSignal) => void {
   const recorder = ctx.client.rpc(Recorder)
-  const cues = Stream.unwrap(
-    Effect.map(
-      Effect.acquireRelease(
-        Effect.sync(() => new AbortController()),
-        (subscription) => Effect.sync(() => subscription.abort()),
-      ),
-      (subscription) =>
-        Stream.fromAsyncIterable(
-          ctx.client.event.subscribe({types: [APPENDED_EVENT], signal: subscription.signal}),
-          (cause) => recorderErrors.FOLLOW_FAILED(causeFrom(cause)),
-        ),
-    ),
-  ).pipe(
-    Stream.filter(
-      (event) => event.type === 'server.connected' || AppendedHere.safeParse(event.data).data?.tabId === tabId,
-    ),
-  )
-  return (cursor) =>
-    followRecording({
+  return (cursor, onFresh, signal) => {
+    void followRecording({
       cursor,
-      cues,
-      readSince: (from) =>
-        Effect.tryPromise({
-          try: (signal) => recorder.since({tabId, cursor: from}, {signal}),
-          catch: (cause) => recorderErrors.FOLLOW_FAILED(causeFrom(cause)),
+      cues: ctx.client.event.subscribe({types: [APPENDED_EVENT], signal}),
+      isCue: (event) => event.type === 'server.connected' || AppendedHere.safeParse(event.data).data?.tabId === tabId,
+      readSince: (from, abort) =>
+        recorder.since({tabId, cursor: from}, {signal: abort}).catch((cause: unknown) => {
+          throw recorderErrors.FOLLOW_FAILED(causeFrom(cause))
         }),
+      onFresh,
+      signal,
+      log: ctx.log,
     })
+  }
 }

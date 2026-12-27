@@ -1,5 +1,3 @@
-import {Effect} from 'effect'
-import type {EvlogError} from 'evlog'
 import type {VideoPiece} from './panel.js'
 import {causeFrom, recorderErrors} from './errors/errors.js'
 
@@ -14,10 +12,9 @@ export function saveFileToDisk(file: File): void {
 
 export function videoPieceReader(
   exportVideo: (input: {id: string; offset: number}) => Promise<VideoPiece>,
-): (id: string, offset: number) => Effect.Effect<VideoPiece, EvlogError> {
+): (id: string, offset: number) => Promise<VideoPiece> {
   return (id, offset) =>
-    Effect.tryPromise({
-      try: () => exportVideo({id, offset}),
-      catch: (cause) => recorderErrors.EXPORT_FAILED(causeFrom(cause)),
+    exportVideo({id, offset}).catch((cause: unknown) => {
+      throw recorderErrors.EXPORT_FAILED(causeFrom(cause))
     })
 }
