@@ -1130,7 +1130,10 @@ export const createChatServer = Effect.fn('ChatServer.create')(function* (
         if (!endsTheRun(chunk)) return Effect.succeed(true)
         if (chunk.type === EventType.RUN_ERROR) return Effect.as(Ref.set(terminalChunk, chunk), false)
         if (chunk.type !== EventType.RUN_FINISHED) return Effect.succeed(false)
-        return Effect.as(Ref.update(terminalChunk, (first) => first ?? chunk), false)
+        return Effect.as(
+          Ref.update(terminalChunk, (first) => first ?? chunk),
+          false,
+        )
       }),
       Stream.concat(Stream.unwrap(ending)),
       Stream.onExit((exit) =>
