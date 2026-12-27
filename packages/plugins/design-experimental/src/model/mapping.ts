@@ -191,10 +191,10 @@ export const readPairedFingerprints = (sides: PaintedSides): Fingerprints | null
   return prints.some((print) => print === null) ? null : countPrints([...prints, ...printsPainted(sides)])
 }
 
-export const keysKnown = (sides: PairedSides): boolean =>
+const keysKnown = (sides: PairedSides): boolean =>
   sides.mapping.edges.every((edge) => sides.right.byKey[edge.right.key] !== undefined)
 
-export const contentMoved = (sides: PaintedSides): boolean => {
+const contentMoved = (sides: PaintedSides): boolean => {
   const was = sides.mapping.fingerprints
   if (was === null) return true
   const now = countPrints([
@@ -208,18 +208,7 @@ export type Seen = Readonly<Record<string, string>>
 
 export const seenAt = (ref: Ref): string => address(ref)
 
-export const printsMoved = (sides: PairedSides & {readonly seen: Seen}): boolean =>
-  sides.mapping.edges.some((edge) => {
-    const was = sides.seen[seenAt(edge.right)]
-    const now = sides.right.byKey[edge.right.key]?.fingerprint ?? null
-    return was !== undefined && now !== null && was !== now
-  })
-
-export const treeMoved = (side: {
-  readonly model: Model
-  readonly tree: Tree<Identified>
-  readonly seen: Seen
-}): boolean =>
+const treeMoved = (side: {readonly model: Model; readonly tree: Tree<Identified>; readonly seen: Seen}): boolean =>
   Object.entries(side.tree.byKey).some(([key, node]) => {
     const now = node.fingerprint
     return now !== null && side.seen[seenAt({model: side.model, key})] !== now
@@ -227,11 +216,11 @@ export const treeMoved = (side: {
 
 export type Moved = 'keys' | 'page' | 'design' | 'content'
 
-const DESIGN_MODEL = edgeModels(SOLVED_KIND)[0]
+const [DESIGN_MODEL, PAGE_MODEL] = edgeModels(SOLVED_KIND)
 
 export const pairingMoved = (sides: PaintedSides & {readonly seen: Seen}): Moved | null => {
   if (!keysKnown(sides)) return 'keys'
-  if (printsMoved(sides)) return 'page'
+  if (treeMoved({model: PAGE_MODEL, tree: sides.right, seen: sides.seen})) return 'page'
   if (treeMoved({model: DESIGN_MODEL, tree: sides.left, seen: sides.seen})) return 'design'
   return contentMoved(sides) ? 'content' : null
 }
