@@ -115,11 +115,12 @@ function readCode(part: ToolCardProps['part']): string {
 }
 
 function isSettledStatus(status: ToolStatus): boolean {
-  return status === 'complete' || status === 'error'
+  return status === 'complete' || status === 'error' || status === 'cancelled'
 }
 
-function codeStatusText(settled: boolean, failed: boolean): string | undefined {
-  if (!settled) return undefined
+function codeStatusText(status: ToolStatus, failed: boolean): string | undefined {
+  if (status === 'cancelled') return 'cancelled'
+  if (!isSettledStatus(status)) return undefined
   return failed ? 'failed' : 'ok'
 }
 
@@ -136,8 +137,8 @@ function readRunStatus(props: ToolCardProps, transcript: RunTranscript | null): 
   return PROGRAM_STATUS[transcript.status]
 }
 
-function cardMeta(settled: boolean, failed: boolean, failures: number): string | undefined {
-  const meta = compact([codeStatusText(settled, failed), failures > 0 ? `${failures} failed` : undefined])
+function cardMeta(status: ToolStatus, run: {failed: boolean; failures: number}): string | undefined {
+  const meta = compact([codeStatusText(status, run.failed), run.failures > 0 ? `${run.failures} failed` : undefined])
   return meta.length === 0 ? undefined : meta.join(' · ')
 }
 
@@ -250,7 +251,6 @@ export function CodeRunCard(props: ToolCardProps): JSX.Element {
   const reported = (): ToolStatus => readRunStatus(props, transcript())
   const failed = (): boolean => isFailed(output(), reported())
   const status = (): ToolStatus => (failed() ? 'error' : reported())
-  const settled = () => isSettledStatus(status())
   const failures = () => {
     const run = transcript()
     return run === null ? 0 : failedCallCount(run)
@@ -264,7 +264,7 @@ export function CodeRunCard(props: ToolCardProps): JSX.Element {
       part={props.part}
       result={props.result}
       status={status()}
-      meta={cardMeta(settled(), failed(), failures())}
+      meta={cardMeta(status(), {failed: failed(), failures: failures()})}
       defaultOpen={status() === 'running'}
     >
       <Show

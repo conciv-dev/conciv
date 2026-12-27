@@ -100,6 +100,24 @@ function readStamp(at: number): string {
   return STAMP_FORMAT.format(at)
 }
 
+const STAMP_WIDTH_SAMPLE = /* @__PURE__ */ readStamp(0)
+
+function WaitingRow(): JSX.Element {
+  return (
+    <TranscriptRow>
+      <TranscriptStamp>
+        <span class="invisible" aria-hidden="true">
+          {STAMP_WIDTH_SAMPLE}
+        </span>
+      </TranscriptStamp>
+      <TranscriptMark>
+        <ChevronRight class="invisible" aria-hidden="true" />
+      </TranscriptMark>
+      <TranscriptText tone="quiet">Waiting for output…</TranscriptText>
+    </TranscriptRow>
+  )
+}
+
 function readSpokenLine(row: TranscriptRowModel): string {
   if (row.kind === 'line') return `${readStamp(row.at)} ${row.message}`
   const duration = row.duration === undefined ? '' : ` ${row.duration}`
@@ -168,14 +186,7 @@ export function CodeRunTranscript(props: {transcript: RunTranscript; defaultOpen
       </TranscriptHeader>
       <TranscriptViewport>
         <TranscriptList>
-          <Show
-            when={rows().length > 0}
-            fallback={
-              <TranscriptRow>
-                <TranscriptText tone="quiet">Waiting for output…</TranscriptText>
-              </TranscriptRow>
-            }
-          >
+          <Show when={rows().length > 0} fallback={<WaitingRow />}>
             <Key each={rows()} by="key">
               {(row) => (
                 <TranscriptRow>

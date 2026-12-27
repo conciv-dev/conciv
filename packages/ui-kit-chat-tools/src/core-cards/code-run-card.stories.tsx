@@ -313,6 +313,8 @@ export const TranscriptEmpty: Story = {
     await expect(c.getByRole('group', {name: 'transcript'})).toBeVisible()
     await expect(c.getByRole('button', {name: /0 lines · 0 calls/})).toBeVisible()
     await expect(c.getByText('Waiting for output…')).toBeVisible()
+    const [reserved] = c.getAllByText(STAMP)
+    await expect(reserved).not.toBeVisible()
     await expect(c.getByLabelText('running')).toBeInTheDocument()
     await expect(c.queryByText(/failed/)).toBeNull()
   },
@@ -441,6 +443,7 @@ export const TranscriptCancelled: Story = {
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     await expect(c.getByLabelText('cancelled')).toBeInTheDocument()
+    await expect(within(c.getByRole('button', {name: /exec/})).getByText('cancelled')).toBeVisible()
     await expect(c.queryByLabelText('running')).toBeNull()
     await userEvent.click(c.getByRole('button', {name: /exec/}))
     await userEvent.click(c.getByRole('button', {name: /1 line · 1 call/}))
@@ -509,13 +512,8 @@ const STREAM_LINES = Array.from({length: 14}, (_, index) => logLine(index, `step
 
 function StreamingRun(): JSX.Element {
   const ticks = createIntervalCounter(150)
-  const shown = createMemo(() => Math.min(ticks() + 1, STREAM_LINES.length))
-  const run = createMemo(() =>
-    program({
-      console: STREAM_LINES.slice(0, shown()),
-      calls: [externalCall({id: 'k1', name: 'external_canvas_draw', start: 0, status: 'running'})],
-    }),
-  )
+  const shown = createMemo(() => Math.min(ticks(), STREAM_LINES.length))
+  const run = createMemo(() => program({console: STREAM_LINES.slice(0, shown())}))
   return frame(
     <CodeRunCard part={runPart(run())} result={undefined} ctx={INERT_TOOL_CTX} addResult={INERT_ADD_RESULT} />,
   )
@@ -525,6 +523,7 @@ export const TranscriptStreaming: Story = {
   render: () => <StreamingRun />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
+    await waitFor(() => expect(c.queryByText('Waiting for output…')).toBeNull())
     await waitFor(() => expect(c.getByText('step 3 of the stream')).toBeVisible())
     await expect(c.getByText('step 1 of the stream')).toBeVisible()
   },
