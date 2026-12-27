@@ -33,6 +33,7 @@ import {
 
 const NEAR_START_VIEWPORTS = 3
 const GLIDE_VIEWPORTS = 2
+const GLIDE_WHOLE_WAY_VIEWPORTS = 12
 
 export type ReaderScroll = {
   readonly travel: number
@@ -137,6 +138,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     const target = instance.getOffsetForIndex(config.count() - 1, 'end')
     if (!element?.isConnected || !target) return
     const end = element.scrollHeight - element.clientHeight
+    if (distanceFromEnd(element) <= element.clientHeight * GLIDE_WHOLE_WAY_VIEWPORTS) return
     const nearEnd = Math.min(target[0], end) - element.clientHeight * GLIDE_VIEWPORTS
     if (element.scrollTop >= nearEnd) return
     writeScroll(nearEnd, 'auto')
