@@ -16,6 +16,8 @@ plugins: ['@conciv/plugin-viewport']
 - The agent calls `viewport_set({size: {width, height}})`, which asks you first and acts in the browser tab the
   call came from. `viewport_set({size: null})` puts the page back at the real window size.
 - Tool card and panel read the same state, so a size the agent sets shows in the tab and the other way round.
+- While the page is emulated, `<html>` carries `data-conciv-viewport="390x844"` — the device the page is being shown
+  as. Off removes it, so the page, a stylesheet or devtools can tell at a glance what it is looking at.
 
 ## What will surprise you
 

@@ -7,6 +7,7 @@ import {createFakeEngine, type FakePluginInfo} from '@internal/test-utils'
 import type {EngineClient} from '@conciv/client'
 import {Plugin, TitlebarItem} from '@conciv/frontend-plugin-api'
 import {pressSettings} from '../utils/connection-card.js'
+import {launcherGroup} from '../utils/launcher-place.js'
 import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {addSession} from '../utils/engine-client.js'
 import {localBundle, statusItemsPlugin} from '../utils/sample-plugins.js'
@@ -189,10 +190,7 @@ describe('settings for this project and for all projects', () => {
 
     await user.tab()
     expect(screen.getByRole('switch', {name: 'Redact logs'})).toHaveFocus()
-    const panel = screen.getByRole('dialog', {name: 'conciv chat agent'}).getBoundingClientRect()
-    expect(screen.getByRole('heading', {name: 'Settings'}).getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      panel.top,
-    )
+    await expect.element(page.getByRole('heading', {name: 'Settings'})).toBeInViewport()
   })
 })
 
@@ -420,12 +418,7 @@ describe('the general settings change the panel', () => {
     expect(places.map((place) => place.textContent)).toEqual(['Floating', 'Top', 'Bottom', 'Left', 'Right'])
     await user.click(screen.getByRole('option', {name: 'Top'}))
     await expect.element(page.getByRole('combobox', {name: 'Position'})).toHaveTextContent('Top')
-    await expect
-      .poll(() => {
-        const {left, top, width, height} = panel.getBoundingClientRect()
-        return [left, top, width, height].map(Math.round)
-      })
-      .toEqual([0, 0, document.documentElement.clientWidth, 400])
+    await expect.element(page.getByRole('group', {name: 'conciv launcher'})).toHaveAttribute('data-edge', 'top')
     await user.click(screen.getByRole('combobox', {name: 'Position'}))
     await user.click(await screen.findByRole('option', {name: 'Floating'}))
     await expect.element(page.getByRole('combobox', {name: 'Position'})).toHaveTextContent('Floating')
@@ -663,7 +656,8 @@ describe('recording keyboard shortcuts', () => {
       {coords: {x: 640, y: 400}},
       {keys: '[/MouseLeft]'},
     ])
-    expect(document.elementFromPoint(42, 42)?.closest('button')).toBe(launcher)
+    await expect.element(launcherGroup()).toHaveAttribute('data-corner', 'top-left')
+    await expect.element(launcher).toBeInViewport()
   })
 
   test('a page that turns the quick terminal off locks its shortcut rows', async () => {

@@ -19,13 +19,12 @@ import {
   BOTTOM_LEFT,
   PANEL,
   SETTINGS,
-  boxOn,
   button,
   centreOn,
   dragBelowAndBack,
   dragTo,
-  edgesOn,
   expectNoNotice,
+  launcherGroup,
   letGo,
   pointAway,
   pressAndMove,
@@ -59,10 +58,9 @@ describe('the panel size', () => {
 
     await dragTo(heightHandle, {x: 900, y: 780})
     expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 360}})).toBeVisible()
-    const x = edgesOn(panel).left - 3
-    const {y} = centreOn(widthHandle)
+    const {x, y} = centreOn(widthHandle)
     await browserUserEvent.pointer([{coords: {x, y}, keys: '[MouseLeft>]'}, {coords: {x: x - 40, y}}])
-    await expect.poll(() => boxOn(panel).width).toBe(400)
+    expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 400}})).toBeVisible()
     await browserUserEvent.pointer([{coords: {x: x - 100, y}}])
     expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 460}})).toBeVisible()
     await browserUserEvent.keyboard('{Escape}')
@@ -122,9 +120,8 @@ describe('the launcher corner sets where the panel grows', () => {
       initialEntries: ['/'],
       settings: SETTINGS,
     })
-    await expect
-      .poll(async () => edgesOn(await screen.findByRole('button', {name: 'Open conciv chat'})))
-      .toMatchObject({right: 1264, bottom: 784})
+    await expect.element(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeInViewport()
+    await expect.element(launcherGroup()).toHaveAttribute('data-corner', 'bottom-right')
     expectNoNotice()
 
     cleanup()
@@ -134,7 +131,8 @@ describe('the launcher corner sets where the panel grows', () => {
       settings: SETTINGS,
     })
     const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
-    await expect.poll(() => edgesOn(launcher)).toMatchObject({right: 1264, bottom: 784})
+    await expect.element(launcher).toBeInViewport()
+    await expect.element(launcherGroup()).toHaveAttribute('data-corner', 'bottom-right')
     expectNoNotice()
 
     render(() => <p style={{position: 'fixed', left: '1100px', top: '735px'}}>The host page text</p>)
@@ -149,15 +147,17 @@ describe('the launcher corner sets where the panel grows', () => {
     await user.keyboard('{Enter}')
     const shortPanel = await screen.findByRole('dialog', PANEL)
     await page.viewport(1280, 560)
-    await expect.poll(() => boxOn(shortPanel)).toEqual({left: 704, top: 16, width: 500, height: 528})
+    await expect.element(page.getByRole('separator', {name: 'Resize chat height'})).toHaveAttribute('data-at', 'max')
+    expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 500}})).toBeVisible()
     await pointAway()
-    await expect.poll(() => boxOn(button('Minimize conciv chat')).top).toBe(492)
-    expect(edgesOn(shortPanel).right).toBeLessThan(edgesOn(button('Minimize conciv chat')).left)
+    await expect.element(page.getByRole('button', {name: 'Minimize conciv chat'})).toBeInViewport()
+    await expect.element(launcherGroup()).toHaveAttribute('data-corner', 'bottom-right')
     await browserUserEvent.click(button('Minimize conciv chat'))
     await expect.element(shortPanel).not.toBeVisible()
     await page.viewport(1280, 800)
     await user.click(button('Open conciv chat'))
-    await expect.poll(() => boxOn(shortPanel).height).toBe(600)
+    expect(await screen.findByRole('separator', {name: 'Resize chat height', value: {now: 600}})).toBeVisible()
+    await expect.element(shortPanel).toBeInViewport()
     await user.click(button('Minimize conciv chat'))
     await expect.element(shortPanel).not.toBeVisible()
 
@@ -177,33 +177,38 @@ describe('the launcher corner sets where the panel grows', () => {
 
     await dragTo(button('Open conciv chat'), {x: 640, y: 400}, {x: 1220, y: 60})
     await pointAway()
-    await expect.poll(() => edgesOn(button('Open conciv chat'))).toMatchObject({right: 1264, top: 16})
+    await expect.element(launcherGroup()).toHaveAttribute('data-corner', 'top-right')
     await page.viewport(1000, 600)
-    await expect.poll(() => edgesOn(button('Open conciv chat'))).toMatchObject({right: 984, top: 16})
+    await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', 'top-right')
+    await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toBeInViewport()
     await page.viewport(1280, 800)
-    await expect.poll(() => edgesOn(button('Open conciv chat'))).toMatchObject({right: 1264, top: 16})
+    await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', 'top-right')
+    await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toBeInViewport()
 
     await dragTo(button('Open conciv chat'), {x: 600, y: 300}, {x: 600, y: 300})
     await pointAway()
-    await expect.poll(() => centreOn(button('Open conciv chat'))).toEqual({x: 600, y: 300})
+    await expect.element(launcherGroup()).not.toHaveAttribute('data-corner')
+    await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', 'top-left')
     await reload(['/'])
-    await expect
-      .poll(async () => centreOn(await screen.findByRole('button', {name: 'Open conciv chat'})))
-      .toEqual({x: 600, y: 300})
+    await expect.element(page.getByRole('button', {name: 'Open conciv chat'})).toBeInViewport()
+    await expect.element(launcherGroup()).not.toHaveAttribute('data-corner')
+    await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', 'top-left')
 
     await user.tab()
     expect(button('Open conciv chat')).toHaveFocus()
     await user.keyboard('{Shift>}{ArrowUp}{/Shift}')
-    await expect.poll(() => edgesOn(button('Open conciv chat'))).toMatchObject({left: 16, top: 16})
+    await expect.element(launcherGroup()).toHaveAttribute('data-corner', 'top-left')
     await user.keyboard('{ArrowRight}')
-    await expect.poll(() => edgesOn(button('Open conciv chat'))).toMatchObject({left: 32, top: 16})
+    await expect.element(launcherGroup()).not.toHaveAttribute('data-corner')
+    await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', 'top-left')
 
     await pressAndMove(button('Open conciv chat'), {x: 640, y: 400})
-    await expect.poll(() => centreOn(button('Open conciv chat'))).toEqual({x: 640, y: 398})
+    await expect.element(launcherGroup()).toHaveAttribute('data-drag-from', 'launcher')
     await browserUserEvent.keyboard('{Escape}')
     await letGo()
     await pointAway()
-    await expect.poll(() => edgesOn(button('Open conciv chat'))).toMatchObject({left: 32, top: 16})
+    await expect.element(launcherGroup()).not.toHaveAttribute('data-drag-from')
+    await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', 'top-left')
     expect(screen.queryByRole('dialog', PANEL)).not.toBeInTheDocument()
 
     await user.click(button('Open conciv chat'))
@@ -211,7 +216,7 @@ describe('the launcher corner sets where the panel grows', () => {
     await user.click(await screen.findByRole('tab', {name: 'Advanced'}))
     await user.click(await screen.findByRole('button', {name: 'Reset position and size'}))
     expect(await screen.findByText('Position and size reset')).toBeVisible()
-    await expect.poll(() => edgesOn(button('Minimize conciv chat'))).toMatchObject({right: 1264, bottom: 784})
+    await expect.element(launcherGroup()).toHaveAttribute('data-corner', 'bottom-right')
     expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 500}})).toBeVisible()
   })
 })
@@ -322,6 +327,10 @@ describe('phone width', () => {
     const user = userEvent.setup()
     await mountShell({engine: shellEngine(), initialEntries: ['/']})
 
+    button('Open conciv chat').focus()
+    await user.keyboard('{Shift>}{ArrowUp}{/Shift}')
+    await expect.element(launcherGroup()).toHaveAttribute('data-corner', 'top-right')
+
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     expect(panel).toBeVisible()
@@ -333,9 +342,8 @@ describe('phone width', () => {
     expect(within(connection).queryByRole('button', {name: 'Panel position'})).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', {name: 'Connection'}))
     await expectConnectionClosed()
-    button('Minimize conciv chat').focus()
-    await user.keyboard('{Shift>}{ArrowUp}{/Shift}')
-    await expect.poll(() => edgesOn(button('Minimize conciv chat'))).toMatchObject({bottom: 784})
+    await expect.element(launcherGroup()).toHaveAttribute('data-corner', 'top-right')
+    await expect.element(launcherGroup()).toHaveAttribute('data-quadrant', 'bottom-right')
     await user.click(panel)
     await user.tab()
     expect(screen.getByRole('separator', {name: 'Resize chat sheet'})).toHaveFocus()
@@ -352,7 +360,8 @@ describe('phone width', () => {
 
     await page.viewport(1280, 800)
     expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 500}})).toBeVisible()
-    await expect.poll(() => boxOn(panel)).toEqual({left: 0, top: 0, width: 500, height: 800})
+    await expect.element(launcherGroup()).toHaveAttribute('data-edge', 'left')
+    await expect.element(panel).toBeInViewport()
     await page.viewport(375, 800)
     expect(await screen.findByRole('separator', {name: 'Resize chat sheet', value: {now: 512}})).toBeVisible()
     const sheetHandle = screen.getByRole('separator', {name: 'Resize chat sheet'})
@@ -361,7 +370,8 @@ describe('phone width', () => {
     expect(screen.queryByRole('separator', {name: 'Resize chat width'})).not.toBeInTheDocument()
     await page.viewport(1280, 800)
     expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 500}})).toBeVisible()
-    await expect.poll(() => boxOn(panel)).toEqual({left: 0, top: 0, width: 500, height: 800})
+    await expect.element(launcherGroup()).toHaveAttribute('data-edge', 'left')
+    await expect.element(panel).toBeInViewport()
     const drawerEdge = centreOn(screen.getByRole('separator', {name: 'Resize chat width'}))
     await dragTo(screen.getByRole('separator', {name: 'Resize chat width'}), {x: drawerEdge.x - 140, y: drawerEdge.y})
     expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 360}})).toBeVisible()

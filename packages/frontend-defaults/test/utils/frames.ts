@@ -21,11 +21,13 @@ function sample(name: string): FrameSample | null {
     (node) => node.getAttribute('aria-label') === name,
   )
   if (!element) return null
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- a morph is `element.animate`, which `data-morphing` states and a test can wait on, but the drag-follow these journeys sample writes `left`/`top` inline per frame with no Animation behind it, so nothing states where a dragged part was between its start and its end; the sample is the only witness to that path
   const {left, top, width, height} = element.getBoundingClientRect()
   const box = {left, top, width, height}
   return {
     box,
     shown: element.checkVisibility({opacityProperty: true, visibilityProperty: true}),
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- checkVisibility answers display, visibility and opacity but never occlusion, so only hit testing says the travelling part is the one actually on screen and not covered mid-path
     seen: probesIn(box).map((point) => element.contains(document.elementFromPoint(point.x, point.y))),
   }
 }
@@ -85,7 +87,7 @@ export async function recordSettling(
     const read = (now: number) => {
       frames.push(capture(names))
       const recent = frames.slice(-timing.stillFrames).map((frame) => JSON.stringify(frame))
-      const still = recent.length === timing.stillFrames && new Set(recent).size === 1
+      const still = recent.length === timing.stillFrames && new Set(recent).size === 1 && !moving(names)
       const late = now - begun >= LANDING_MS + timing.mostMs
       if ((still && now - ended.at >= timing.settleMs) || now - ended.at >= timing.mostMs || late) resolve(frames)
       else requestAnimationFrame(read)
@@ -98,4 +100,20 @@ export async function recordSettling(
     ended.at = performance.now()
   }
   return settled
+}
+
+export async function settledMotion(names: string[]): Promise<void> {
+  await new Promise(requestAnimationFrame)
+  const labelled = [...document.querySelectorAll('[aria-label]')]
+  const parts = names.flatMap((name) => labelled.filter((node) => node.getAttribute('aria-label') === name))
+  await Promise.all(
+    parts.flatMap((part) => part.getAnimations().map((motion) => motion.finished.catch(() => undefined))),
+  )
+}
+
+function moving(names: string[]): boolean {
+  const labelled = [...document.querySelectorAll('[aria-label]')]
+  return names
+    .flatMap((name) => labelled.filter((node) => node.getAttribute('aria-label') === name))
+    .some((part) => part.getAnimations().some((motion) => motion.playState === 'running'))
 }

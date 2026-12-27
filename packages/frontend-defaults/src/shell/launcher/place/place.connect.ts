@@ -125,6 +125,9 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
         id: dom.getRootId(scope),
         role: 'group',
         'aria-label': 'conciv launcher',
+        'data-edge': value.kind === 'docked' ? value.edge : undefined,
+        'data-corner': pinnedCorner(value),
+        'data-drag-from': active?.moved === true ? active.from : undefined,
       })
     },
     getLauncherProps() {
@@ -179,3 +182,8 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
 }
 
 export {connect}
+
+function pinnedCorner(place: Place): TriggerCorner | undefined {
+  if (place.kind !== 'floating' || place.spot.kind !== 'corner') return undefined
+  return place.spot.corner
+}

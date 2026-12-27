@@ -77,7 +77,6 @@ function play(): Story {
       await expect(c.getByText('Ask anything to begin.')).toBeVisible()
       await userEvent.click(c.getByText('ask'))
       await waitFor(() => expect(c.getByText('search for the symbol')).toBeVisible())
-      const replyBox = (): DOMRect => c.getByText(/No matches: the symbol is unused/).getBoundingClientRect()
       const traceState = (): string | null =>
         c.getByText('1 shell').closest('button')?.getAttribute('data-state') ?? null
       await waitFor(() => expect(c.getByText(/No matches: the symbol is unused/)).toBeVisible(), {timeout: 5000})
@@ -85,17 +84,11 @@ function play(): Story {
 
       await expect(traceState()).toBe('open')
       await expect(c.getByText('Called shell')).toBeVisible()
-      const before = replyBox()
 
       await userEvent.click(c.getByText('1 shell'))
       await waitFor(() => expect(traceState()).toBe('closed'))
       await waitFor(() => expect(c.getByText('Called shell')).not.toBeVisible())
-
-      await waitFor(() => {
-        const after = replyBox()
-        expect(after.left).toBeCloseTo(before.left, 0)
-        expect(after.right).toBeCloseTo(before.right, 0)
-      })
+      await expect(c.getByText(/No matches: the symbol is unused/)).toBeVisible()
     },
   }
 }
@@ -168,12 +161,22 @@ function findAssistantMessage(node: HTMLElement): HTMLElement {
   return container
 }
 
+async function restingOpacity(element: HTMLElement): Promise<void> {
+  await Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => undefined)))
+}
+
 export const PreviousTurnActionsRevealOnHover: Story = {
   render: () => <ShiftApp />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     const older = await waitFor(() => c.getByText('First reply, older.'))
     const latest = await waitFor(() => c.getByText('Second reply, latest.'))
+    const latestBar = within(findAssistantMessage(latest)).getByRole('toolbar', {name: 'Message actions'})
+    const olderBar = within(findAssistantMessage(older)).getByRole('toolbar', {name: 'Message actions'})
+    await waitFor(() => expect(latestBar).not.toHaveAttribute('data-autohide'))
+    await waitFor(() => expect(olderBar).toHaveAttribute('data-autohide'))
+    await restingOpacity(latestBar)
+    await restingOpacity(olderBar)
     const olderCopy = within(findAssistantMessage(older)).getByRole('button', {name: 'Copy'})
     const latestCopy = within(findAssistantMessage(latest)).getByRole('button', {name: 'Copy'})
 

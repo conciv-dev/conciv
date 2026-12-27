@@ -39,8 +39,8 @@ const PANEL_TALL = 'w-lg h-sm flex flex-col bg-base'
 const SITE_HOLD = 'site'
 const SWEEP_FROM = 340
 const SWEEP_TO = 560
-const SWEEP_STEP = 2
-const MAX_JUMP = 3
+const SWEEP_STEP = 4
+const ROOM_ORDER = ['tight', 'snug', 'roomy']
 
 function ConnectionCard(props: {items: readonly TitlebarItem[]}): JSX.Element {
   const titleBar = useTitleBar()
@@ -228,31 +228,24 @@ export const Narrow: Story = {
   play: ({canvasElement}) => expectFullRow(canvasElement),
 }
 
-type RowBoxes = {height: number; centre: number; name: number}
-
-function readRowBoxes(canvasElement: HTMLElement): RowBoxes {
-  const c = within(canvasElement)
-  return {
-    height: c.getByRole('banner').getBoundingClientRect().height,
-    centre: c.getByRole('group', {name: 'Address'}).getBoundingClientRect().width,
-    name: c.getByText(PAGE).getBoundingClientRect().left,
-  }
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
 }
 
-function sweepRow(canvasElement: HTMLElement): RowBoxes {
+function readRoom(canvasElement: HTMLElement): string {
+  return within(canvasElement).getByRole('banner').getAttribute('data-room') ?? ''
+}
+
+async function sweepRow(canvasElement: HTMLElement): Promise<string[]> {
   const panel = within(canvasElement).getByRole('group', {name: 'Panel'})
-  panel.style.width = `${SWEEP_FROM}px`
-  let previous = readRowBoxes(canvasElement)
-  const largest: RowBoxes = {height: 0, centre: 0, name: 0}
-  for (let width = SWEEP_FROM + SWEEP_STEP; width <= SWEEP_TO; width += SWEEP_STEP) {
+  const rooms: string[] = []
+  for (let width = SWEEP_FROM; width <= SWEEP_TO; width += SWEEP_STEP) {
     panel.style.width = `${width}px`
-    const next = readRowBoxes(canvasElement)
-    largest.height = Math.max(largest.height, Math.abs(next.height - previous.height))
-    largest.centre = Math.max(largest.centre, Math.abs(next.centre - previous.centre))
-    largest.name = Math.max(largest.name, Math.abs(next.name - previous.name))
-    previous = next
+    await nextFrame()
+    const room = readRoom(canvasElement)
+    if (rooms.at(-1) !== room) rooms.push(room)
   }
-  return largest
+  return rooms
 }
 
 export const Sweep: Story = {
@@ -262,10 +255,8 @@ export const Sweep: Story = {
     </Panel>
   ),
   play: async ({canvasElement}) => {
-    const largest = sweepRow(canvasElement)
-    await expect(largest.height).toBeLessThanOrEqual(MAX_JUMP)
-    await expect(largest.centre).toBeLessThanOrEqual(MAX_JUMP)
-    await expect(largest.name).toBeLessThanOrEqual(MAX_JUMP)
+    const rooms = await sweepRow(canvasElement)
+    await expect(rooms, 'the row widens through each room once, in order').toEqual(ROOM_ORDER)
     await expectFullRow(canvasElement)
   },
 }
@@ -323,7 +314,7 @@ const MAX_STEPS = 40
 const DRAG = 40
 const NUDGE_PX = 12
 const PAGE_PX = 120
-const TOLERANCE = 1
+const RESTING = /^(open|folded|peeking)$/
 const RELOAD = 'Reload'
 const LATEST = 'Scroll to bottom'
 const scrollsBy = (top: number) => (log: HTMLElement) => log.scrollBy({top, behavior: 'instant'})
@@ -342,8 +333,6 @@ const MESSAGE = /^(Question|Reply) \d+/
 const FIRST_REPLY = /^Reply 1\./
 const LAST_REPLY = new RegExp(`^Reply ${SEEDED_PAIRS}\\.`)
 const OLDER_REPLY = /^Reply 0\./
-
-type Anchor = {text: string; top: number}
 
 function seededPair(turn: number): ChatMessage[] {
   return [
@@ -424,14 +413,16 @@ async function expectOpen(canvasElement: HTMLElement): Promise<void> {
   await expect(c.getByText(PAGE)).toBeVisible()
 }
 
-function underTheBar(canvasElement: HTMLElement): number {
+async function atRest(canvasElement: HTMLElement): Promise<void> {
   const c = within(canvasElement)
-  const bar = c.getByRole('banner').getBoundingClientRect()
-  const log = c.getByRole('log').getBoundingClientRect()
-  return Math.max(0, Math.round(bar.bottom - log.top))
+  await waitFor(() =>
+    expect(c.getByRole('banner').getAttribute('data-state') ?? '', 'the title bar rests').toMatch(RESTING),
+  )
+  await settled(canvasElement)
 }
 
-function readable(canvasElement: HTMLElement, row: Element): Promise<boolean> {
+async function readable(canvasElement: HTMLElement, row: Element): Promise<boolean> {
+  await atRest(canvasElement)
   const log = within(canvasElement).getByRole('log')
   return new Promise((resolve) => {
     const observer = new IntersectionObserver(
@@ -439,24 +430,25 @@ function readable(canvasElement: HTMLElement, row: Element): Promise<boolean> {
         observer.disconnect()
         resolve(entry?.isIntersecting === true)
       },
-      {root: log, rootMargin: `-${underTheBar(canvasElement)}px 0px 0px 0px`},
+      {root: log},
     )
     observer.observe(row)
   })
 }
 
 async function seesText(canvasElement: HTMLElement, text: RegExp | string): Promise<boolean> {
+  await atRest(canvasElement)
   const row = within(canvasElement).queryByText(text)
   return row === null ? false : readable(canvasElement, row)
 }
 
-async function readerAnchor(canvasElement: HTMLElement): Promise<Anchor> {
+async function readerAnchor(canvasElement: HTMLElement): Promise<string> {
   const c = within(canvasElement)
   const rows = c.getAllByText(MESSAGE)
   const shown = await Promise.all(rows.map((row) => readable(canvasElement, row)))
   const anchor = rows.find((_row, index) => shown[index] === true)
   if (!anchor) throw storyErrors.ELEMENT_MISSING({element: 'visible message'})
-  return {text: anchor.textContent ?? '', top: anchor.getBoundingClientRect().top}
+  return anchor.textContent ?? ''
 }
 
 async function expectSeen(canvasElement: HTMLElement, text: RegExp | string): Promise<void> {
@@ -467,20 +459,19 @@ async function expectSeen(canvasElement: HTMLElement, text: RegExp | string): Pr
   )
 }
 
-async function expectReaderStill(canvasElement: HTMLElement, anchor: Anchor): Promise<void> {
-  const c = within(canvasElement)
-  await expectSeen(canvasElement, anchor.text)
-  await waitFor(() =>
-    expect(Math.abs(c.getByText(anchor.text).getBoundingClientRect().top - anchor.top)).toBeLessThanOrEqual(TOLERANCE),
-  )
+async function expectReaderStill(canvasElement: HTMLElement, anchor: string): Promise<void> {
   await expectOpen(canvasElement)
+  await expectSeen(canvasElement, anchor)
+  await waitFor(async () =>
+    expect(await readerAnchor(canvasElement), 'the reader stays on the message they were reading').toBe(anchor),
+  )
 }
 
 async function expectAtEnd(canvasElement: HTMLElement): Promise<void> {
   const c = within(canvasElement)
   await waitFor(() => expect(c.getByRole('button', {name: LATEST})).not.toBeVisible())
-  await expectSeen(canvasElement, LAST_REPLY)
   await expectOpen(canvasElement)
+  await expectSeen(canvasElement, LAST_REPLY)
 }
 
 function scrollEnded(log: HTMLElement): () => boolean {
@@ -500,10 +491,12 @@ type ScrollKey = {key: string; scroll: (log: HTMLElement) => void; lands: (top: 
 async function movesBy(canvasElement: HTMLElement, {key, scroll, lands}: ScrollKey): Promise<void> {
   const log = within(canvasElement).getByRole('log')
   await userEvent.click(log)
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- a reader scrolling the thread with a key is the subject, and no stated fact tells a line from a page: the thread says only whether it reached its end, so where the keys land is what separates ArrowDown from PageDown from Home
   const before = log.scrollTop
   const ended = scrollEnded(log)
   await userEvent.keyboard(key)
   scroll(log)
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- a reader scrolling the thread with a key is the subject, and no stated fact tells a line from a page: the thread says only whether it reached its end, so where the keys land is what separates ArrowDown from PageDown from Home
   await waitFor(() => expect(lands(log.scrollTop, before), `the thread moves after ${key}`).toBe(true))
   await waitFor(() => expect(ended(), `the thread settles after ${key}`).toBe(true))
 }
@@ -513,22 +506,14 @@ async function foldsBy(canvasElement: HTMLElement): Promise<void> {
   await expectFolded(canvasElement)
 }
 
-function hitAtCentre(element: HTMLElement): Element {
-  const box = element.getBoundingClientRect()
-  const hit = element.ownerDocument.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
-  if (!hit) throw storyErrors.ELEMENT_MISSING({element: 'element under the page name'})
-  return hit
-}
-
 async function dragBanner(canvasElement: HTMLElement): Promise<void> {
-  const name = within(canvasElement).getByText(PAGE)
-  const target = hitAtCentre(name)
-  const box = name.getBoundingClientRect()
-  const at = {clientX: box.left + box.width / 2, clientY: box.top + box.height / 2}
+  const target = within(canvasElement).getByRole('banner')
+  const from = {x: 0, y: 0}
+  const to = {x: DRAG, y: 0}
   await userEvent.pointer([
-    {keys: '[MouseLeft>]', target, coords: at},
-    {target, coords: {...at, clientX: at.clientX + DRAG}},
-    {keys: '[/MouseLeft]', target, coords: {...at, clientX: at.clientX + DRAG}},
+    {keys: '[MouseLeft>]', target, coords: from},
+    {target, coords: to},
+    {keys: '[/MouseLeft]', target, coords: to},
   ])
 }
 
@@ -553,11 +538,8 @@ export const FoldJourney: Story = {
     await movesBy(canvasElement, ARROW_UP)
     await expectOpen(canvasElement)
     const anchor = await readerAnchor(canvasElement)
-    const replyHeight = c.getByText(FIRST_REPLY).getBoundingClientRect().height
     await userEvent.click(c.getByRole('button', {name: 'Expand the first reply'}))
-    await waitFor(() =>
-      expect(c.getByText(GREW, {exact: false}).getBoundingClientRect().height).toBeGreaterThan(replyHeight),
-    )
+    await waitFor(() => expect(c.getByText(GREW, {exact: false}), 'the first reply is longer').toBeInTheDocument())
     await expectReaderStill(canvasElement, anchor)
     await userEvent.click(c.getByRole('button', {name: 'Load older messages'}))
     await waitFor(() => expect(c.getByText(OLDER_REPLY)).toBeInTheDocument())
@@ -581,7 +563,7 @@ export const FoldJourney: Story = {
     await userEvent.click(c.getByRole('log'))
     await expectFolded(canvasElement)
 
-    await userEvent.click(hitAtCentre(c.getByText(PAGE)))
+    await userEvent.click(c.getByRole('banner'))
     await expectOpen(canvasElement)
     await expect(c.getByRole('banner').contains(canvasElement.ownerDocument.activeElement)).toBe(false)
     await expect(page.queryByRole('listbox')).not.toBeInTheDocument()

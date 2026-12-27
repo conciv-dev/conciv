@@ -144,6 +144,10 @@ export async function mountShell(options: MountShellOptions): Promise<PanelProxy
   }
   const container = document.createElement('div')
   container.setAttribute('data-conciv-root', '')
+  if (typeof options.id === 'string') {
+    container.setAttribute('role', 'group')
+    container.setAttribute('aria-label', options.id)
+  }
   container.style.position = 'fixed'
   container.style.inset = '0'
   container.style.pointerEvents = 'none'

@@ -10,6 +10,19 @@ const meta: Meta = {title: 'ui-kit-system/Switch'}
 export default meta
 type Story = StoryObj
 
+const PAST_THE_FAR_END = 1000
+const NUDGE = 5
+
+async function dragAcross(options: {control: HTMLElement; travel: number}): Promise<void> {
+  const {control, travel} = options
+  await userEvent.pointer([
+    {keys: '[MouseLeft>]', target: control, coords: {clientX: 0, clientY: 0}},
+    {target: control, coords: {clientX: travel / 2, clientY: 0}},
+    {target: control, coords: {clientX: travel, clientY: 0}},
+    {keys: '[/MouseLeft]', target: control},
+  ])
+}
+
 export const Default: Story = {
   render: () => {
     const [on, setOn] = createSignal(false)
@@ -34,15 +47,7 @@ export const Default: Story = {
       if (!(found instanceof HTMLElement)) throw storyErrors.ELEMENT_MISSING({element: 'switch control'})
       return found
     }
-    const box = control().getBoundingClientRect()
-    const y = box.top + box.height / 2
-    const drag = (options: {from: number; to: number}) =>
-      userEvent.pointer([
-        {keys: '[MouseLeft>]', target: control(), coords: {clientX: box.left + options.from, clientY: y}},
-        {target: control(), coords: {clientX: box.left + (options.from + options.to) / 2, clientY: y}},
-        {target: control(), coords: {clientX: box.left + options.to, clientY: y}},
-        {keys: '[/MouseLeft]', target: control()},
-      ])
+    const drag = (travel: number) => dragAcross({control: control(), travel})
     await expect(c.getByText('State: off')).toBeVisible()
     await expect(toggle()).not.toBeChecked()
 
@@ -53,19 +58,15 @@ export const Default: Story = {
     await userEvent.click(control())
     await waitFor(() => expect(toggle()).not.toBeChecked())
 
-    await drag({from: 8, to: box.width - 2})
+    await drag(PAST_THE_FAR_END)
     await waitFor(() => expect(toggle()).toBeChecked())
     await expect(c.getByText('State: on')).toBeVisible()
 
-    await drag({from: box.width - 8, to: box.width - 13})
+    await drag(-NUDGE)
     await expect(toggle()).toBeChecked()
     await expect(c.getByText('State: on')).toBeVisible()
 
-    await userEvent.pointer([
-      {keys: '[MouseLeft>]', target: control(), coords: {clientX: box.left + box.width - 8, clientY: y}},
-      {target: control(), coords: {clientX: box.left + 3, clientY: y}},
-      {keys: '[/MouseLeft]', target: control()},
-    ])
+    await drag(-PAST_THE_FAR_END)
     await waitFor(() => expect(toggle()).not.toBeChecked())
     await expect(c.getByText('State: off')).toBeVisible()
   },
@@ -139,14 +140,7 @@ export const Keyboard: Story = {
     }
     await userEvent.click(canvas.getByText('Archived'))
     await expect(archived()).toBeChecked()
-    const box = archivedControl().getBoundingClientRect()
-    const y = box.top + box.height / 2
-    await userEvent.pointer([
-      {keys: '[MouseLeft>]', target: archivedControl(), coords: {clientX: box.right - 4, clientY: y}},
-      {target: archivedControl(), coords: {clientX: box.left + box.width / 2, clientY: y}},
-      {target: archivedControl(), coords: {clientX: box.left + 2, clientY: y}},
-      {keys: '[/MouseLeft]', target: archivedControl()},
-    ])
+    await dragAcross({control: archivedControl(), travel: -PAST_THE_FAR_END})
     await expect(archived()).toBeChecked()
   },
 }

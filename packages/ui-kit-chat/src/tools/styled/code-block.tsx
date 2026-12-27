@@ -102,6 +102,8 @@ type CodeBlockContextValue = {
   size: () => CodeSize
   cap: () => HeightCap
   collapsed: () => boolean
+  lines: () => number
+  overCap: () => boolean
 }
 
 const CodeBlockContext = createContext<CodeBlockContextValue>()
@@ -139,6 +141,11 @@ export function CodeBlock(props: CodeBlockProps): JSX.Element {
     'children',
   ])
   const cap = (): HeightCap => local.maxHeight ?? 'result'
+  const lines = () => local.text.replace(/\n$/, '').split('\n').length
+  const overCap = () => {
+    const limit = cap()
+    return limit !== 'none' && lines() > CAP_LINES[limit]
+  }
   const block: CodeBlockContextValue = {
     label: () => local.label,
     text: () => local.text,
@@ -146,6 +153,8 @@ export function CodeBlock(props: CodeBlockProps): JSX.Element {
     size: () => local.size ?? 'xs',
     cap,
     collapsed: () => local.collapsed === true,
+    lines,
+    overCap,
   }
   const boxClass = () =>
     cn(block.collapsed() ? BOX_FOLD : BOX, BOX_TONE[block.tone()], TEXT_SIZE[block.size()], local.class)
@@ -178,11 +187,6 @@ export function CodeBlockHeader(props: {children: JSX.Element}): JSX.Element {
 
 export function CodeBlockTitle(props: {icon?: JSX.Element; children: string}): JSX.Element {
   const block = useCodeBlock()
-  const lines = () => block.text().replace(/\n$/, '').split('\n').length
-  const overCap = () => {
-    const cap = block.cap()
-    return cap !== 'none' && lines() > CAP_LINES[cap]
-  }
   return (
     <Show
       when={block.collapsed()}
@@ -190,9 +194,9 @@ export function CodeBlockTitle(props: {icon?: JSX.Element; children: string}): J
         <span class={TITLE_ROW}>
           {props.icon}
           <TruncatedText class={HEADER_TEXT[block.tone()]} text={props.children} />
-          <Show when={overCap()}>
+          <Show when={block.overCap()}>
             <span class={LINE_COUNT}>
-              <span class="color-primary">{lines()}</span> lines
+              <span class="color-primary">{block.lines()}</span> lines
             </span>
           </Show>
         </span>
@@ -254,6 +258,7 @@ export function CodeBlockViewport(props: {headed?: boolean; live?: boolean; chil
           tabIndex={0}
           aria-label={`${block.label()} code`}
           data-code-viewport=""
+          data-code-capped={block.overCap() ? '' : undefined}
         >
           <div ref={(element) => (content = element)}>{props.children}</div>
         </div>
