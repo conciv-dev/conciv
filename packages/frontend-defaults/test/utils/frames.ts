@@ -21,7 +21,7 @@ function sample(name: string): FrameSample | null {
     (node) => node.getAttribute('aria-label') === name,
   )
   if (!element) return null
-  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the launcher and panel travel by `left`/`top` written inline per frame by the place machine, so there is no Animation for getAnimations() to report and no stated fact that distinguishes a part that slid to its place from one that jumped there; the sample is the only witness to the path
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- a morph is `element.animate`, which `data-morphing` states and a test can wait on, but the drag-follow these journeys sample writes `left`/`top` inline per frame with no Animation behind it, so nothing states where a dragged part was between its start and its end; the sample is the only witness to that path
   const {left, top, width, height} = element.getBoundingClientRect()
   const box = {left, top, width, height}
   return {

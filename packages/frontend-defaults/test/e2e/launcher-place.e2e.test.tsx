@@ -30,6 +30,7 @@ import {
   expectEdge,
   expectFloats,
   expectGrows,
+  expectSettled,
   expectTabEdge,
   heightAt,
   launcherGroup,
@@ -456,6 +457,7 @@ describe('docking on every edge and leaving the dock', () => {
     expect(await heightAt(690)).toBeVisible()
     const grip = centreOn(screen.getByLabelText('Resize chat corner'))
     const pulls = [20, 40, 60, 80, 100, 120, 140].map((by) => ({x: grip.x + by / 10, y: grip.y - by}))
+    await expectSettled()
     const growing = await recordResize(async () => {
       await pressAndMove(screen.getByLabelText('Resize chat corner'))
       for (const pointer of pulls) {
@@ -480,6 +482,7 @@ describe('docking on every edge and leaving the dock', () => {
     await expectGrows('above-left')
     expect(await widthAt(792)).toBeVisible()
     const away = centreOn(screen.getByRole('separator', {name: 'Resize chat height'}))
+    await expectSettled()
     const shrinking = await recordResize(() =>
       dragTo(screen.getByRole('separator', {name: 'Resize chat height'}), {...away, y: away.y + 100}),
     )
@@ -850,7 +853,7 @@ describe('moving between places', () => {
     const length = side.away.x ? 800 : 1280
     const slidDepth = (rubberAt(Math.hypot(PULL, ALONG)) * PULL) / Math.hypot(PULL, ALONG)
     for (const grip of [side.header, side.foot]) {
-      expectHeld(await record(async () => undefined), 'panel', side.drawer)
+      await expectSettled()
       const pulled = pointAt(grip, side.away, PULL)
       await browserUserEvent.pointer([{coords: grip, keys: '[MouseLeft>]'}, {coords: pulled}])
       const holding = recordReadings(bandDepth, {ms: HOLD_MS})

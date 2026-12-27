@@ -126,9 +126,13 @@ maintainer's yes.
   and a claim with no word yet earns one in the product rather than a rect in the test. Two reads survive, each under
   its own per-line reason and neither asserting anything: the press point a drag starts from and the iframe's offset
   (`test/utils/launcher-place.ts:rectOn`), and the per-frame sampling behind `test/utils/frames.ts`, which the launcher
-  and panel motion journeys use to prove a part travels along its path instead of jumping — motion the Web Animations
-  API cannot see, because the place machine writes `left`/`top` inline per frame. A thickness or colour that CSS
-  transitions does produce an `Animation`, so `getAnimations()` proves that motion and no sample is needed.
+  and panel motion journeys use to prove a dragged part travels along its path instead of jumping. Read a stated fact
+  at a stated rest, never a value the product has stored but not yet painted: `data-edge` and `aria-valuenow` are both
+  true from the first frame of a morph, so a recording started on them samples a part still in flight. The shell says
+  when it is morphing (`data-morphing` on the launcher group, from `placement.ts`'s `morphing`), and a test waits for
+  that to clear before it reads. A morph is `element.animate` and a CSS-transitioned thickness or colour is an
+  `Animation` too, so `getAnimations()` proves both; only the drag-follow, written as inline `left`/`top` per frame,
+  has nothing behind it to await.
 - Assert with the jest-dom matchers (`toBeVisible`, `toHaveAccessibleName`, `toBeDisabled`, ...), never
   `toBeDefined()` or `toBeTruthy()` on a Testing Library query. One visible match is `getByRole(...)` then
   `toBeVisible()`.
