@@ -47,7 +47,9 @@ type Marker = Readonly<Record<string, unknown>>
 type Call = {id: string; job: string | null; marker: Marker}
 
 function outsideMarker(part: ToolCallPart): Marker {
-  return isOutsideCallMetadata(part.metadata) ? part.metadata : {}
+  if (!isOutsideCallMetadata(part.metadata)) return {}
+  const {origin, client, run} = part.metadata.conciv
+  return {conciv: {origin, client, ...(run === undefined ? {} : {run})}}
 }
 
 function executeCalls(messages: readonly ChatMessage[]): Call[] {
