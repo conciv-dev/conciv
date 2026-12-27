@@ -125,13 +125,13 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
         id: dom.getRootId(scope),
         role: 'group',
         'aria-label': 'conciv launcher',
+        'data-edge': value.kind === 'docked' ? value.edge : undefined,
       })
     },
     getLauncherProps() {
       return normalize.element({
         ...parts.launcher.attrs,
         id: dom.getLauncherId(scope),
-        'data-edge': value.kind === 'docked' ? value.edge : undefined,
         onPointerDown(event) {
           press(event, event.currentTarget.hasAttribute('data-foot') ? 'foot' : 'launcher')
         },
