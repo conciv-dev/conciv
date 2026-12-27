@@ -6,6 +6,7 @@ export { Agent }
 export { Credential }
 export { Integration }
 export { Location }
+export { Mcp }
 export { Model }
 export { plugin_exports as Plugin }
 export { Rpc }

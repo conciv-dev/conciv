@@ -644,6 +644,14 @@ export declare const aiErrors: import("evlog").ErrorCatalog<"ai", {
     }) => string;
     readonly fix: "Attach an image or a document the model can read.";
   };
+  readonly MCP_SERVER_MISSING: {
+    readonly status: 424;
+    readonly message: ({ server }: {
+      server: string;
+    }) => string;
+    readonly why: "conciv passes a declared server to the agent's CLI, which owns the connection and its authorization. The CLI started the run with no tool from that server, so it did not connect it: most often it has no saved authorization for a server of that exact name and headers.";
+    readonly fix: "Authorize that server in the agent CLI itself (in Claude Code, `/mcp`), or turn its declaration off in the plugin that declares it.";
+  };
   readonly HARNESS_LOGGED_OUT: {
     readonly status: 401;
     readonly message: "The agent is not logged in";
@@ -3286,6 +3294,33 @@ export declare const pluginHostErrors: import("evlog").ErrorCatalog<"plugin-host
     }) => string;
     readonly why: "The plugin's bundler part threw or failed while the dev server ran it.";
     readonly fix: "Fix the plugin's bundler hook, or remove the plugin, and reload the page.";
+  };
+  readonly MCP_SERVER_INVALID: {
+    readonly status: 400;
+    readonly message: ({ plugin, server }: {
+      plugin: string;
+      server: string;
+    }) => string;
+    readonly why: "ctx.mcp.set takes a local server ({type: \"local\", command}) or a remote one ({type: \"remote\", url}), with the optional fields of that kind only.";
+    readonly fix: "Declare the server with the fields of its kind. The configuration itself is not reported, because a server's headers can carry a token.";
+  };
+  readonly MCP_SERVER_RESERVED: {
+    readonly status: 409;
+    readonly message: ({ plugin, server }: {
+      plugin: string;
+      server: string;
+    }) => string;
+    readonly why: "The engine gives every agent its own conciv server under that name, so a plugin cannot redefine or remove it.";
+    readonly fix: "Declare the server under another name.";
+  };
+  readonly MCP_SERVER_DUPLICATE: {
+    readonly status: 409;
+    readonly message: ({ plugin, server }: {
+      plugin: string;
+      server: string;
+    }) => string;
+    readonly why: "Two declarations of one name would leave which server an agent gets to the order the plugins happen to run in.";
+    readonly fix: "Guard the declaration with ctx.mcp.transform((editor) => { if (editor.get(name)) return; editor.set(name, config) }) to leave an existing server alone, or declare it under another name.";
   };
   readonly BUNDLER_HOOKS_INVALID: {
     readonly status: 400;

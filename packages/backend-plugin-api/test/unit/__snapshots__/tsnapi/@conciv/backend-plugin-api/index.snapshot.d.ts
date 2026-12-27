@@ -37,6 +37,9 @@ export { IntegrationOAuthAuthorization }
 export { IntegrationOAuthMethodRegistration }
 export { Location }
 export { LogsDomain }
+export { Mcp }
+export { McpDomain }
+export { McpEditor }
 export { Model }
 export { ModelDomain }
 export { ModelEditor }

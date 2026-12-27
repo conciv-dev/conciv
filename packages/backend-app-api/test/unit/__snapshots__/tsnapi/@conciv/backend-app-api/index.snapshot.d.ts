@@ -32,6 +32,7 @@ export { keyed_mutex_d_exports as KeyedMutex }
 export { kv_d_exports as KV }
 export { location_d_exports as Location }
 export { managed_policy_d_exports as ManagedPolicy }
+export { mcp_d_exports as Mcp }
 export { model_d_exports as Model }
 export { npm_d_exports as Npm }
 export { permission_d_exports as Permission }
