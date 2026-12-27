@@ -1,5 +1,4 @@
-import {createSignal, Match, Show, Switch, type JSX} from 'solid-js'
-import {createElementSize} from '@solid-primitives/resize-observer'
+import {Match, Show, Switch, type JSX} from 'solid-js'
 import {compact} from 'es-toolkit'
 import {z} from 'zod'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
@@ -85,7 +84,6 @@ const PANE = 'min-w-0 min-h-0'
 const PANE_BESIDE = `${PANE} border-t border-base @2xl:border-t-0 @2xl:border-s`
 const PANE_UNDER = `${PANE} border-t border-base @2xl:col-span-2`
 const ANSWER_PANE = 'flex flex-col gap-1.5 min-w-0 pad-optical-1.5'
-const WIDE_CONTAINER_PX = 672
 
 const SECTION_LABEL = 'text-xs color-faint leading-none tracking-chat-caps uppercase font-mono'
 
@@ -219,16 +217,13 @@ function RunAnswer(props: RunAnswerProps): JSX.Element {
 function RunSections(props: RunView): JSX.Element {
   const feed = () => readShownTranscript(props.transcript)
   const logs = () => readLogs(props.output)
-  const [shell, setShell] = createSignal<HTMLElement>()
-  const size = createElementSize(shell)
-  const wide = () => (size.width ?? 0) >= WIDE_CONTAINER_PX
   return (
-    <div class={SHELL} ref={setShell}>
+    <div class={SHELL}>
       <div class={BODY}>
         <Show when={props.code}>
           {(code) => (
             <div class={PANE}>
-              <RunScript code={code()} folded={!wide() && leadsWithOutput(props)} />
+              <RunScript code={code()} folded={leadsWithOutput(props)} />
             </div>
           )}
         </Show>
