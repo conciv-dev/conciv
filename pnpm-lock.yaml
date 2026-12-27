@@ -5105,6 +5105,9 @@ importers:
       '@conciv/types':
         specifier: workspace:^
         version: link:../../types
+      '@solid-primitives/event-listener':
+        specifier: 'catalog:'
+        version: 2.4.6(solid-js@1.9.20)
       effect:
         specifier: 'catalog:'
         version: 4.1.5
