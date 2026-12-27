@@ -92,8 +92,8 @@ describe('an agent reaches the page it names', () => {
       .call({tabId: ownTabId, steps: [{ref: 'Ship the release', action: 'press'}]})
     const ask = await screen.findByRole('group', {name: 'Permission request'})
     expect(ask).toMatchTextContent(shipSentence)
-    expect(within(ask).queryByRole('button', {name: 'Allow always'})).not.toBeInTheDocument()
-    await userEvent.click(within(ask).getByRole('button', {name: 'Deny'}))
+    expect(await within(ask).findByRole('button', {name: 'Allow always'})).not.toBeInTheDocument()
+    await userEvent.click(await within(ask).findByRole('button', {name: 'Deny'}))
 
     expect(await shipped).toEqual(
       expect.objectContaining({

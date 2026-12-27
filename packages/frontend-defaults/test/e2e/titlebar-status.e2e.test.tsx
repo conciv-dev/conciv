@@ -21,7 +21,7 @@ describe('status items in the address bar', () => {
     const outdated = await within(status).findByRole('button', {name: ENGINE_OUTDATED_MESSAGE})
     const recording = await within(status).findByRole('button', {name: 'Recording the page'})
     const tests = await within(status).findByRole('button', {name: 'Tests pass'})
-    expect(within(status).getAllByRole('button')).toEqual([outdated, recording, tests])
+    expect(await within(status).findAllByRole('button')).toEqual([outdated, recording, tests])
     await user.hover(recording)
     await expect.element(card).toHaveTextContent('Recording the page')
     await expect.element(card).toHaveTextContent('Stop recording')

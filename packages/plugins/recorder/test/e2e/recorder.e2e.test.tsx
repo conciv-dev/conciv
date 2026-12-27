@@ -97,8 +97,8 @@ describe('the user replays a screen recording note', () => {
 
     await user.click(screen.getByRole('button', {name: 'Play'}))
     const replay = await screen.findByRole('dialog', {name: 'Screen recording replay'})
-    expect(within(replay).getByText(/^\d+ actions? · \d+s$/)).toBeVisible()
-    await user.click(within(replay).getByRole('button', {name: 'Close'}))
+    expect(await within(replay).findByText(/^\d+ actions? · \d+s$/)).toBeVisible()
+    await user.click(await within(replay).findByRole('button', {name: 'Close'}))
 
     const [client] = z
       .object({clients: z.array(z.object({id: z.string()}))})
@@ -111,7 +111,7 @@ describe('the user replays a screen recording note', () => {
     expect(await screen.findByText('Recording not found: it is no longer saved in this project.')).toBeVisible()
     const gone = await screen.findByRole('dialog', {name: 'Screen recording replay'})
     expect(replay).not.toBeInTheDocument()
-    expect(within(gone).getByText('Recording not found: it is no longer saved in this project.')).toBeVisible()
+    expect(await within(gone).findByText('Recording not found: it is no longer saved in this project.')).toBeVisible()
   })
 })
 

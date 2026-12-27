@@ -55,14 +55,14 @@ describe('the engine goes away for a moment', () => {
     await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Read it again')
     await user.click(screen.getByRole('button', {name: 'Send message'}))
     const failed = await screen.findByRole('alert', {name: 'The model is unavailable'})
-    expect(within(failed).getByRole('button', {name: 'Retry'})).toBeVisible()
+    expect(await within(failed).findByRole('button', {name: 'Retry'})).toBeVisible()
 
     engine.drop()
     await expect.element(page.getByText('conciv lost connection to the engine.', {exact: true})).toBeVisible()
     await expect.element(page.getByRole('alert', {name: 'The model is unavailable'})).not.toBeInTheDocument()
     engine.recover()
     const back = await screen.findByRole('alert', {name: 'The model is unavailable'})
-    await user.click(within(back).getByRole('button', {name: 'Retry'}))
+    await user.click(await within(back).findByRole('button', {name: 'Retry'}))
 
     const reply = await screen.findByRole('article', {name: 'Reply to: Read it again'})
     expect(await within(reply).findByText('I am back')).toBeVisible()

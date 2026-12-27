@@ -31,7 +31,7 @@ describe('the Tests tab', () => {
     const panel = await screen.findByRole('tabpanel', {name: 'Tests'})
     expect(await within(panel).findByText('No test run yet')).toBeVisible()
     expect(
-      within(panel).getByText('Ask the agent to run the tests; the results show here as they come in.'),
+      await within(panel).findByText('Ask the agent to run the tests; the results show here as they come in.'),
     ).toBeVisible()
 
     const run = engine.rpc.call('test-runner', 'run', {})
@@ -40,17 +40,17 @@ describe('the Tests tab', () => {
     expect(await engine.rpc.call('test-runner', 'stop')).toEqual({ok: true})
     await run
     expect(await within(panel).findByText('Test run finished: 1 passed, 1 failed, 0 skipped')).toBeVisible()
-    expect(within(panel).queryByText(/^Running tests/)).not.toBeInTheDocument()
-    const failing = within(panel).getByRole('region', {name: '1 failing test'})
-    expect(within(failing).getByRole('heading', {name: '1 failing test'})).toBeVisible()
-    expect(within(failing).getByText('the pruned rose blooms')).toBeVisible()
-    expect(within(failing).getByText('expected 3 to be 4 // Object.is equality')).toBeVisible()
-    const files = within(panel).getByRole('region', {name: 'Files'})
-    expect(within(files).getByText('beds/seeds.test.js')).toMatchTextContent('Finished: beds/seeds.test.js')
-    expect(within(files).getByText('beds/pruning.test.js')).toMatchTextContent('Finished: beds/pruning.test.js')
-    expect(within(panel).queryByText('No test run yet')).not.toBeInTheDocument()
+    expect(await within(panel).findByText(/^Running tests/)).not.toBeInTheDocument()
+    const failing = await within(panel).findByRole('region', {name: '1 failing test'})
+    expect(await within(failing).findByRole('heading', {name: '1 failing test'})).toBeVisible()
+    expect(await within(failing).findByText('the pruned rose blooms')).toBeVisible()
+    expect(await within(failing).findByText('expected 3 to be 4 // Object.is equality')).toBeVisible()
+    const files = await within(panel).findByRole('region', {name: 'Files'})
+    expect(await within(files).findByText('beds/seeds.test.js')).toMatchTextContent('Finished: beds/seeds.test.js')
+    expect(await within(files).findByText('beds/pruning.test.js')).toMatchTextContent('Finished: beds/pruning.test.js')
+    expect(await within(panel).findByText('No test run yet')).not.toBeInTheDocument()
 
-    await user.click(within(panel).getByRole('button', {name: 'Fix this'}))
+    await user.click(await within(panel).findByRole('button', {name: 'Fix this'}))
     expect(app.composer.text()).toBe(
       'The test "the pruned rose blooms" in beds/pruning.test.js is failing:\nexpected 3 to be 4 // Object.is equality\nPlease look into it.',
     )
@@ -74,9 +74,9 @@ describe('the Tests tab', () => {
     expect(await engine.rpc.call('test-runner', 'stop')).toEqual({ok: true})
     await run
     expect(await within(panel).findByText('Test run finished: 1 passed, 1 failed, 0 skipped')).toBeVisible()
-    expect(within(panel).queryByText(/^Running tests/)).not.toBeInTheDocument()
-    const failing = within(panel).getByRole('region', {name: '1 failing test'})
-    expect(within(failing).getByText('the pruned rose blooms')).toBeVisible()
+    expect(await within(panel).findByText(/^Running tests/)).not.toBeInTheDocument()
+    const failing = await within(panel).findByRole('region', {name: '1 failing test'})
+    expect(await within(failing).findByText('the pruned rose blooms')).toBeVisible()
   })
 
   test('after the engine restarts and Retry connects again, the tab reads the status again, and a project with no vitest says the runner could not start and why', async ({
@@ -195,9 +195,9 @@ describe('the run in the thread', () => {
 
     const reply = await screen.findByRole('article', {name: 'Reply to: Run the tests'})
     expect(await within(reply).findByText('One test fails')).toBeVisible()
-    const [runCard, readCard] = within(within(reply).getByRole('list', {name: 'Execution trace'})).getAllByRole(
-      'listitem',
-    )
+    const [runCard, readCard] = await within(
+      await within(reply).findByRole('list', {name: 'Execution trace'}),
+    ).findAllByRole('listitem')
     assert(runCard !== undefined && readCard !== undefined)
     expect(within(runCard).getByRole('button', {name: /Ran the tests/})).toBeVisible()
     expect(within(runCard).getByRole('status')).toMatchTextContent('Test run finished: 1 passed, 1 failed, 0 skipped')
@@ -220,7 +220,7 @@ describe('the run in the thread', () => {
     await user.click(screen.getByRole('button', {name: 'Send message'}))
     const again = await screen.findByRole('article', {name: 'Reply to: Run them again'})
     expect(await within(again).findByText('Vitest is not installed')).toBeVisible()
-    await user.click(within(again).getByRole('button', {name: /Vitest unavailable/}))
+    await user.click(await within(again).findByRole('button', {name: /Vitest unavailable/}))
     expect(await within(again).findByText(/vitest unavailable: Cannot find module 'vitest\/node'/)).toBeVisible()
   })
 })

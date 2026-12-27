@@ -77,18 +77,19 @@ function play(): Story {
       await expect(c.getByText('Ask anything to begin.')).toBeVisible()
       await userEvent.click(c.getByText('ask'))
       await waitFor(() => expect(c.getByText('search for the symbol')).toBeVisible())
-      const reply = await waitFor(() => c.getByText(/No matches: the symbol is unused/), {timeout: 5000})
+      const replyRow = () => c.getByText(/No matches: the symbol is unused/)
+      await waitFor(() => expect(replyRow()).toBeVisible(), {timeout: 5000})
       const traceHeader = c.getByText('1 shell').closest('button')
       if (!traceHeader) throw storyErrors.ELEMENT_MISSING({element: 'trace header trigger'})
 
       await expect(traceHeader).toHaveAttribute('data-state', 'open')
       await expect(c.getByText('Called shell')).toBeVisible()
-      const before = reply.getBoundingClientRect()
+      const before = replyRow().getBoundingClientRect()
 
       await userEvent.click(c.getByText('1 shell'))
       await waitFor(() => expect(traceHeader).toHaveAttribute('data-state', 'closed'))
       await waitFor(() => expect(c.getByText('Called shell')).not.toBeVisible())
-      const after = reply.getBoundingClientRect()
+      const after = replyRow().getBoundingClientRect()
 
       expect(after.left).toBeCloseTo(before.left, 0)
       expect(after.right).toBeCloseTo(before.right, 0)
