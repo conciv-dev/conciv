@@ -12,7 +12,7 @@ import {createStore, reconcile} from 'solid-js/store'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {prefersReducedMotion, useEnvironmentContext} from '@conciv/ui-kit-system'
-import {createSharedMutationObserver, getAncestorElements} from '@zag-js/dom-query'
+import {createSharedMutationObserver, getAncestorElements, raf} from '@zag-js/dom-query'
 import {createReaderInput} from './create-reader-input.js'
 import {createReaderTravel, type ReaderScroll} from './reader-travel.js'
 import {SCROLL_END_THRESHOLD_PX} from './scroll-end.js'
@@ -127,8 +127,17 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     takeOver(element)
   }
 
+  const endWrite = {frame: undefined as VoidFunction | undefined}
+  const writeTheEndOnce = (): void => {
+    if (endWrite.frame) return
+    endWrite.frame = raf(() => {
+      endWrite.frame = undefined
+      writeTheEnd()
+    })
+  }
+
   const apply = (effect: ScrollEffect): void => {
-    if (effect.type === 'write-the-end') writeTheEnd()
+    if (effect.type === 'write-the-end') writeTheEndOnce()
     if (effect.type === 'glide-to-the-end') glide()
     if (effect.type === 'write-offset') writeOffset(effect.offset)
     if (effect.type === 'cancel-the-command') instance.cancelScroll()
