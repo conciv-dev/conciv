@@ -78,14 +78,14 @@ function hasResult(output: ExecuteResult | null): boolean {
 }
 
 const FLAT = 'border-none rounded-none'
+const FILL = `${FLAT} h-full`
 const SHELL = '@container min-w-0 w-full'
 const BODY = 'grid items-start min-w-0 w-full border border-base rounded-sm overflow-hidden @2xl:grid-cols-2'
 const PANE = 'min-w-0 min-h-0 self-start'
-const PANE_BESIDE = `${PANE} border-t border-base @2xl:border-t-0 @2xl:border-s`
+const PANE_OPEN = 'min-w-0 min-h-0 self-stretch'
+const BESIDE = 'border-t border-base @2xl:border-t-0 @2xl:border-s'
 const PANE_UNDER = `${PANE} border-t border-base @2xl:col-span-2`
 const ANSWER_PANE = 'flex flex-col gap-1.5 min-w-0 pad-optical-1.5'
-
-const SECTION_LABEL = 'text-xs color-faint leading-none tracking-chat-caps uppercase font-mono'
 
 function ConsoleLogs(props: {logs: string[]}): JSX.Element {
   const text = () => props.logs.join('\n')
@@ -105,7 +105,6 @@ function ConsoleLogs(props: {logs: string[]}): JSX.Element {
 function RunResult(props: {output: ExecuteResult | null}): JSX.Element {
   return (
     <Show when={hasResult(props.output)}>
-      <span class={SECTION_LABEL}>result</span>
       <ShapedValue name="result" value={props.output?.result} />
     </Show>
   )
@@ -168,7 +167,7 @@ type RunView = {
 
 function RunScript(props: {code: string; folded: boolean}): JSX.Element {
   return (
-    <CodeBlock size="xs" label="run.ts" text={props.code} collapsed={props.folded} class={FLAT}>
+    <CodeBlock size="xs" label="run.ts" text={props.code} collapsed={props.folded} class={props.folded ? FLAT : FILL}>
       <CodeBlockHeader>
         <CodeBlockTitle>run.ts</CodeBlockTitle>
         <CodeBlockActions>
@@ -224,7 +223,7 @@ function RunSections(props: RunView): JSX.Element {
       <div class={BODY}>
         <Show when={props.code}>
           {(code) => (
-            <div class={PANE}>
+            <div class={scriptFolded() ? PANE : PANE_OPEN}>
               <RunScript code={code()} folded={scriptFolded()} />
             </div>
           )}
@@ -233,15 +232,15 @@ function RunSections(props: RunView): JSX.Element {
           when={feed()}
           fallback={
             <Show when={logs().length > 0}>
-              <div class={props.code ? PANE_BESIDE : PANE}>
+              <div class={props.code ? `${PANE_OPEN} ${BESIDE}` : PANE_OPEN}>
                 <ConsoleLogs logs={logs()} />
               </div>
             </Show>
           }
         >
           {(transcript) => (
-            <div class={props.code ? PANE_BESIDE : PANE}>
-              <CodeRunTranscript transcript={transcript()} class={FLAT} />
+            <div class={props.code ? `${PANE_OPEN} ${BESIDE}` : PANE_OPEN}>
+              <CodeRunTranscript transcript={transcript()} class={FILL} />
             </div>
           )}
         </Show>
