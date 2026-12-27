@@ -1,7 +1,6 @@
 import {createMemo, Show, Suspense, type JSX} from 'solid-js'
 import {omit} from 'es-toolkit'
 import {useQuery} from '@conciv/client'
-import type {InternalUi} from '@internal/frontend-app-api'
 import {minDelay} from '@conciv/frontend-plugin-api'
 import {sessionOptions, type DetailsDeps, type KindProps, type Navigation} from './details-deps.js'
 import {DataList} from './data-list.js'
@@ -37,13 +36,8 @@ const SHOWN_KEYS: readonly string[] = [
   'transferSize',
   'status',
   'method',
-  'name',
-  'value',
-  'rating',
   'toolCallId',
 ]
-
-const RATING_TONE: Readonly<Record<string, Tone>> = {good: 'success', 'needs-improvement': 'warning', poor: 'danger'}
 
 const EXACT_TIME = new Intl.DateTimeFormat(undefined, {
   month: 'short',
@@ -56,14 +50,6 @@ const EXACT_TIME = new Intl.DateTimeFormat(undefined, {
 })
 
 const BYTES: Intl.NumberFormatOptions = {style: 'unit', unit: 'byte', notation: 'compact', unitDisplay: 'narrow'}
-
-function Vital(props: {ui: InternalUi; name: string | undefined; value: number}): JSX.Element {
-  return (
-    <Show when={props.name === 'CLS'} fallback={<Duration ui={props.ui} value={props.value} />}>
-      <props.ui.FormatNumber value={props.value} maximumFractionDigits={3} />
-    </Show>
-  )
-}
 
 function readData(row: LogRow): Readonly<Record<string, unknown>> {
   return row.data ?? {}
@@ -179,7 +165,7 @@ function RequestSection(props: {deps: DetailsDeps; row: LogRow}): JSX.Element {
         <Show when={url()}>
           {(value) => (
             <Fact label="URL">
-              <span class="font-chat-mono min-w-0 break-anywhere">{value()}</span>
+              <span class="font-mono min-w-0 break-anywhere">{value()}</span>
             </Fact>
           )}
         </Show>
@@ -207,39 +193,6 @@ function RequestSection(props: {deps: DetailsDeps; row: LogRow}): JSX.Element {
               <span class="tabular-nums">
                 <props.deps.ui.FormatNumber value={value()} {...BYTES} />
               </span>
-            </Fact>
-          )}
-        </Show>
-      </DataList.Root>
-    </DetailsSection>
-  )
-}
-
-function VitalSection(props: {deps: DetailsDeps; row: LogRow}): JSX.Element {
-  const data = () => readData(props.row)
-  return (
-    <DetailsSection title="Web vital">
-      <DataList.Root>
-        <Show when={readText(data(), 'name')}>{(value) => <Fact label="Metric">{value()}</Fact>}</Show>
-        <Show when={readNumber(data(), 'value') !== undefined}>
-          <Fact label="Value">
-            <span class="tabular-nums">
-              <Vital ui={props.deps.ui} name={readText(data(), 'name')} value={readNumber(data(), 'value') ?? 0} />
-            </span>
-          </Fact>
-        </Show>
-        <Show when={readText(data(), 'rating')}>
-          {(rating) => (
-            <Fact label="Rating">
-              <props.deps.ui.StatusDot tone={RATING_TONE[rating()] ?? 'neutral'} />
-              {rating()}
-            </Fact>
-          )}
-        </Show>
-        <Show when={readText(data(), 'url')}>
-          {(value) => (
-            <Fact label="Page">
-              <span class="font-chat-mono min-w-0 break-anywhere">{value()}</span>
             </Fact>
           )}
         </Show>
@@ -308,9 +261,6 @@ export function LogDetails(props: KindProps<'log'>): JSX.Element {
       <Show when={row().error}>{(error) => <ErrorSection deps={props.deps} error={error()} />}</Show>
       <Show when={isRequest()}>
         <RequestSection deps={props.deps} row={row()} />
-      </Show>
-      <Show when={kind() === 'vital'}>
-        <VitalSection deps={props.deps} row={row()} />
       </Show>
       <Show when={extra()}>
         {(value) => (

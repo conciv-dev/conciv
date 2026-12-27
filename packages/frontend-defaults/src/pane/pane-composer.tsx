@@ -1,4 +1,5 @@
 import {Show, createMemo, type Component, type JSX} from 'solid-js'
+import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import Ellipsis from 'lucide-solid/icons/ellipsis'
 import Plus from 'lucide-solid/icons/plus'
 import {
@@ -12,9 +13,10 @@ import {
   type AttachmentAdapter,
   type ComposerDraftWriter,
 } from '@conciv/ui-kit-chat'
-import {TooltipIconButtonSlot} from '@conciv/ui-kit-system'
+import {Tooltip} from '@conciv/ui-kit-system'
 import type {WebStorage} from '@internal/storage-history'
-import {useEngineReachability} from '../app/reachability.js'
+import {useEngineReachability} from '../app/engine-provider.js'
+import {usePreferences} from '../app/preferences-provider.js'
 import {
   ComposerInputAdapter,
   type ComposerInputHandle,
@@ -45,19 +47,19 @@ type PaneComposerProps = {
 }
 
 const GHOST =
-  'size-7 rounded-chat-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center text-chat-text-2 bg-transparent trans-color-bg enabled:hover:bg-chat-fill-strong enabled:hover:text-chat-text-hi disabled:opacity-40 disabled:cursor-default'
-const INPUT = 'font-chat text-chat-text-hi text-chat-md leading-chat placeholder:text-chat-text-3'
-const GUTTER = 'flex-none ps-1.5 select-none text-cap-box font-chat-mono text-chat-md leading-chat text-chat-accent'
+  'size-7 icon-lg rounded-sm border-none cursor-pointer shrink-0 inline-flex items-center justify-center color-muted bg-transparent trans-color-bg enabled:hover:bg-active enabled:hover:color-base disabled:opacity-40 disabled:cursor-default'
+const INPUT = 'font-sans color-base text-sm leading-chat placeholder:color-faint'
+const GUTTER = 'flex-none ps-1.5 select-none text-cap-box font-mono text-sm leading-chat color-primary'
 const TRAILING_BTN =
-  'flex-none inline-flex items-center justify-center select-none self-center pad-optical-1.75 rounded-chat-chip border-none cursor-pointer font-chat-mono text-chat-micro leading-inherit font-bold tracking-chat-caps uppercase trans-color-bg disabled:cursor-default'
-const TRAILING_SEND_ACTIVE = 'bg-chat-accent text-chat-on-accent hover:bg-chat-accent-hi'
-const TRAILING_SEND_IDLE = 'bg-chat-fill-strong text-chat-text-2 disabled:opacity-40'
-const TRAILING_STOP = 'bg-chat-fill-strong text-chat-text-hi hover:bg-chat-fill'
+  'flex-none inline-flex items-center justify-center select-none self-center pad-optical-1.75 rounded-xs border-none cursor-pointer font-mono text-xs leading-inherit font-bold tracking-chat-caps uppercase trans-color-bg disabled:cursor-default'
+const TRAILING_SEND_ACTIVE = 'bg-primary color-inverted hover:bg-primary-hover'
+const TRAILING_SEND_IDLE = 'bg-active color-muted disabled:opacity-40'
+const TRAILING_STOP = 'bg-active color-base hover:bg-hover'
 const CAP = 'block text-cap-box'
 const SEND_TEXT = 'hidden @narrow:block text-cap-box'
 const SEND_HIT_AREA =
   'relative after:content-empty after:absolute after:-inset-x-3 after:-inset-y-1.5 @narrow:after:hidden'
-const TRAILING_HINT = `${CAP} font-chat-mono text-chat-micro leading-inherit tracking-normal opacity-65`
+const TRAILING_HINT = `${CAP} font-mono text-xs leading-inherit tracking-normal opacity-65`
 
 const ENGINE_UNREACHABLE_LABEL = 'conciv lost connection to the engine'
 const LOCKED_PLACEHOLDER = 'Log in to continue'
@@ -69,10 +71,19 @@ const STOPPING_LABEL = 'Stopping the run'
 const MAX_INLINE_AUTO_ACTIONS = 0
 const REMOVE_FAILED = 'Could not remove the attachment.'
 
+function stopTurnHint(): () => string | undefined {
+  const preferences = usePreferences()
+  return () => {
+    const binding = preferences.shortcut('stopTurn').at(0)
+    return binding === undefined ? undefined : formatForDisplay(binding)
+  }
+}
+
 function ComposerSendControl(): JSX.Element {
   const composer = useComposer()
   const context = useComposerContext()
   const reachability = useEngineReachability()
+  const stopHint = stopTurnHint()
   const locked = () => lockedMessage(reachability.locked())
   const blocked = () => !reachability.online() || locked() !== null
   const empty = () => composer.isEmpty() && context.staged() === 0
@@ -104,10 +115,12 @@ function ComposerSendControl(): JSX.Element {
         aria-label={composer.isStopping() ? STOPPING_LABEL : STOP_LABEL}
       >
         <span class={CAP}>{composer.isStopping() ? 'Stopping…' : 'Stop'}</span>
-        <Show when={!composer.isStopping()}>
-          <span class={TRAILING_HINT} aria-hidden="true">
-            ^C
-          </span>
+        <Show when={composer.isStopping() ? undefined : stopHint()}>
+          {(hint) => (
+            <span class={TRAILING_HINT} aria-hidden="true">
+              {hint()}
+            </span>
+          )}
         </Show>
       </ComposerPrimitive.Cancel>
     </Show>
@@ -142,7 +155,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
       draftStorage={props.draftStorage}
       draftWriter={props.draftWriter}
       draftKey={props.draftKey}
-      class="flex flex-col relative shrink-0 bg-chat-rail-bg border-bs border-chat-line"
+      class="flex flex-col relative shrink-0 bg-base border-bs border-base"
     >
       <div class="flex flex-nowrap gap-2 overflow-x-auto scrollbar-hidden px-2 py-1.5 shrink-0 empty:hidden">
         {props.notes}
@@ -155,7 +168,7 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
           )}
         />
       </div>
-      <div class="flex items-center gap-2.5 min-h-9 pe-2 ps-3.5">
+      <div class="flex items-center gap-2.5 min-h-9 pe-2 ps-3">
         <Show
           when={props.prompt}
           fallback={
@@ -179,19 +192,27 @@ export function PaneComposer(props: PaneComposerProps): JSX.Element {
           onSubmitted={props.onSubmitted}
         />
         <div class="shrink-0">
-          <ComposerActionsHost maxInlineAuto={MAX_INLINE_AUTO_ACTIONS} onOverflowDismissed={() => inputHandle?.focus()}>
+          <ComposerActionsHost
+            maxInlineAuto={MAX_INLINE_AUTO_ACTIONS}
+            onOverflowDismissed={() => inputHandle?.focus()}
+            boundary={props.menuBoundary}
+          >
             <ComposerActions.Trigger>
-              <Ellipsis class="size-4 block" aria-hidden="true" />
+              <Ellipsis class="icon-lg block" aria-hidden="true" />
             </ComposerActions.Trigger>
             <ComposerActions.Leading>
               <Show when={props.attachmentAdapter}>
-                <TooltipIconButtonSlot tooltip={ATTACHMENT_LABEL}>
-                  {(triggerProps) => (
-                    <ComposerPrimitive.AddAttachment {...triggerProps()} class={GHOST} disabled={locked()}>
-                      <Plus size={16} aria-hidden="true" />
-                    </ComposerPrimitive.AddAttachment>
-                  )}
-                </TooltipIconButtonSlot>
+                <Tooltip.Root>
+                  <Tooltip.Trigger
+                    aria-label={ATTACHMENT_LABEL}
+                    asChild={(triggerProps) => (
+                      <ComposerPrimitive.AddAttachment {...triggerProps()} class={GHOST} disabled={locked()}>
+                        <Plus aria-hidden="true" />
+                      </ComposerPrimitive.AddAttachment>
+                    )}
+                  />
+                  <Tooltip.Content>{ATTACHMENT_LABEL}</Tooltip.Content>
+                </Tooltip.Root>
               </Show>
             </ComposerActions.Leading>
             <ComposerActions.Trailing>

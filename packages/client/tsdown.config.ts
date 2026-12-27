@@ -4,13 +4,14 @@ const shared = {
   platform: 'node',
   tsconfig: 'tsconfig.build.json',
   dts: true,
+  exports: true,
   fixedExtension: false,
 } as const
 
 export default defineConfig([
   {
     ...shared,
-    entry: ['src/client.ts'],
+    entry: ['src/index.ts'],
     deps: {
       alwaysBundle: [
         /^@tanstack\/ai(\/|$)/,

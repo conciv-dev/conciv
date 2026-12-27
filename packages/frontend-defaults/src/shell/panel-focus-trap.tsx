@@ -1,12 +1,12 @@
-import {FocusTrap} from '@conciv/ui-kit-system'
+import {FocusTrap, useEnvironmentContext} from '@conciv/ui-kit-system'
 import {createMemo, type JSX, type ParentProps} from 'solid-js'
 import {createActiveElement} from '@solid-primitives/active-element'
 import {PLUGIN_OVERLAY_ATTR} from '@conciv/types/ui-types'
-import {useEnvironment, useLayers} from '../app/context.js'
+import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {makePanelComposerFocus, PanelComposerFocusContext} from '../app/panel-focus.js'
 import type {ComposerInputHandle} from '../pane/composer-input-adapter.js'
 import {hostFocusTarget} from '../lib/host-focus.js'
-import {usePanelChrome} from '../app/panel-chrome.js'
+import {usePanel} from '../lib/panel.js'
 
 function focusedOverlay(): Element | null {
   return document.activeElement?.closest(`[${PLUGIN_OVERLAY_ATTR}]`) ?? null
@@ -19,17 +19,17 @@ function focusInPanel(rootNode: Node): boolean {
 
 export function PanelFocusTrap(props: ParentProps<{open: boolean; docked: boolean}>): JSX.Element {
   const layers = useLayers()
-  const environment = useEnvironment()
-  const panelChrome = usePanelChrome()
+  const rootNode = useEnvironmentContext()().getRootNode()
+  const panel = usePanel()
   const composerFocus = makePanelComposerFocus()
   const overlaysKeepFocus = [focusedOverlay]
   const activeElement = createActiveElement()
   const hostHoldsFocus = createMemo(() => {
-    const widget = panelChrome.widget()
+    const widget = panel.widget()
     return activeElement() !== null && widget !== undefined && hostFocusTarget(widget) !== null
   })
   const trapOff = (): boolean => props.docked || !props.open || layers.anyOpen() || hostHoldsFocus()
-  const focusStaysPut = (): boolean => focusInPanel(environment.rootNode) || hostHoldsFocus()
+  const focusStaysPut = (): boolean => focusInPanel(rootNode) || hostHoldsFocus()
   const focusComposerOnActivate = (handle: ComposerInputHandle | undefined) => (): false => {
     if (handle && !focusStaysPut()) handle.focus()
     return false

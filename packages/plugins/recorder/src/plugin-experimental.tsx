@@ -23,7 +23,7 @@ const SecondsInput = z.object({secondsBack: z.number()}).loose()
 
 const ACTION_LINE = /^\+(\d+(?:\.\d+)?)s \[(\w+)\] (.*)$/
 
-const QUIET_CLASS = 'text-chat-xs text-chat-text-3'
+const QUIET_CLASS = 'text-xs color-faint'
 
 const PLURAL_RULES = new Intl.PluralRules('en')
 
@@ -101,10 +101,10 @@ function ActionList(props: {ui: InternalUi; actions: RecordingAction[]}): JSX.El
       <div class="flex flex-col gap-0.5">
         <For each={props.actions}>
           {(action) => (
-            <div class="text-chat-xs leading-chat-gutter font-chat-mono flex gap-2 min-w-0 items-center">
-              <span class="text-cap-box text-chat-text-3 flex-none tabular-nums">{action.at}</span>
+            <div class="text-xs leading-chat-gutter font-mono flex gap-2 min-w-0 items-center">
+              <span class="text-cap-box color-faint flex-none tabular-nums">{action.at}</span>
               <props.ui.Chip value={action.kind} compact />
-              <props.ui.TruncatedText class="text-cap-box text-chat-text-2 flex-1 min-w-0" text={action.detail} />
+              <props.ui.TruncatedText class="text-cap-box color-muted flex-1 min-w-0" text={action.detail} />
             </div>
           )}
         </For>
@@ -130,7 +130,7 @@ function recordingToolCard(ui: InternalUi): ToolComponent {
             <span class={QUIET_CLASS}>recording…</span>
           </Match>
           <Match when={readCaptureId(recording())}>
-            {(captureId) => <span class={`${QUIET_CLASS} font-chat-mono`}>{captureId()}</span>}
+            {(captureId) => <span class={`${QUIET_CLASS} font-mono`}>{captureId()}</span>}
           </Match>
           <Match when={readActions(recording())}>{(actions) => <ActionList ui={ui} actions={actions()} />}</Match>
         </Switch>
@@ -148,15 +148,15 @@ const recorder: Plugin.Definition = Plugin.define({
       pinned: true,
       label: () => (
         <>
-          <ctx.ui.Icon name="clapperboard" size="small" />
+          <ctx.ui.Icon name="clapperboard" />
           Recorder
         </>
       ),
     }
     const runtime = ManagedRuntime.make(Layer.empty)
     onCleanup(() => void runtime.dispose())
-    const clientId = crypto.randomUUID()
-    const capture = runInOwnerScope(runtime, bootCapture(ctx, runtime, clientId))
+    const tabId = ctx.browserTab.id
+    const capture = runInOwnerScope(runtime, bootCapture(ctx, runtime, tabId))
     const boot = follow(runtime, capture.boot)
     const captureFailed = () => boot().status === 'failed'
     ctx.add(Panel, {
@@ -165,7 +165,7 @@ const recorder: Plugin.Definition = Plugin.define({
       list: () => [recorderTab],
       render: (host) => (
         <RecorderPanel
-          clientId={clientId}
+          tabId={tabId}
           runtime={runtime}
           captureFailed={captureFailed}
           flushNow={capture.flushNow}

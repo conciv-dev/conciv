@@ -8,8 +8,8 @@ const meta: Meta = {title: 'ui-kit-system/RadioCards'}
 export default meta
 type Story = StoryObj
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const NOTE = 'text-[0.75rem] text-chat-text-2'
+const STACK = 'flex flex-col gap-4 w-md max-w-full'
+const NOTE = 'text-[0.75rem] color-muted'
 const SHIPPING = [
   {value: 'standard', title: 'Standard', description: 'Arrives in 3 to 5 business days.'},
   {value: 'express', title: 'Express', description: 'Arrives the next business day.'},

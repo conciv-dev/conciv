@@ -11,12 +11,11 @@ import {
   untrack,
   type ParentProps,
 } from 'solid-js'
-import type {Entry} from '@conciv/frontend-plugin-api/host'
+import {useLog, type Entry} from '@conciv/frontend-plugin-api/host'
 import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {ConcivClient} from '@conciv/client'
-import {useRouteContext} from '@tanstack/solid-router'
-import {useApiBase, useAppData, useEnvironment} from '../../app/context'
+import {isShadowRoot, useEnvironmentContext} from '@conciv/ui-kit-system'
 import type {BuiltinPlugins} from './builtins'
 import {
   createBundleSource,
@@ -37,6 +36,9 @@ import {PluginStyles} from '@internal/frontend-app-api/plugin/render'
 import {createContext, useContext} from 'solid-js'
 import {widgetPluginErrors} from '@conciv/errors'
 import {UiAgentHost, UiAgentTab} from '../../agent/ui-agent'
+import {useSessions} from '../../app/sessions-provider.js'
+import {useEngine} from '../../app/engine-provider.js'
+import {useLogin} from '../../app/login-provider.js'
 
 const PluginsContext = createContext<{
   source: () => PluginExperimentalSource | undefined
@@ -90,36 +92,54 @@ export function usePluginsKnown() {
 
 export type ComposedPlugin = readonly [plugin: Entry, options: PluginOptions]
 
-export function reserveComposedPlugins(
-  composed: readonly ComposedPlugin[],
-  builtins: BuiltinPlugins,
-): readonly ComposedPlugin[] {
-  composed.reduce<readonly Entry[]>((taken, [plugin]) => {
-    if (!pluginIdAvailable(plugin.id, taken)) throw widgetPluginErrors.ID_TAKEN({id: plugin.id})
+type HostPlugins = {
+  readonly kept: readonly ComposedPlugin[]
+  readonly reserved: readonly string[]
+  readonly repeated: readonly string[]
+}
 
-    return [...taken, plugin]
-  }, builtins.entries)
+function splitHostPlugins(composed: readonly ComposedPlugin[], builtins: readonly Entry[]): HostPlugins {
+  return composed.reduce<HostPlugins>(
+    (split, entry) => {
+      const id = entry[0].id
 
-  return composed
+      if (!pluginIdAvailable(id, builtins)) return {...split, reserved: [...split.reserved, id]}
+
+      if (split.kept.some(([plugin]) => plugin.id === id)) return {...split, repeated: [...split.repeated, id]}
+
+      return {...split, kept: [...split.kept, entry]}
+    },
+    {kept: [], reserved: [], repeated: []},
+  )
 }
 
 export function PluginRoot(
   props: ParentProps<{composed: readonly ComposedPlugin[]; builtins: BuiltinPlugins; servers: boolean}>,
 ) {
   const apis = createHostApis()
-  const apiBase = useApiBase()
+  const {engine} = useEngine()
+  const apiBase = (): string => engine()?.apiBase ?? ''
+  const rootNode = useEnvironmentContext()().getRootNode()
   const bound = createMemo(() => !props.servers || apiBase() !== '')
-  const appData = useAppData()
-  const environment = useEnvironment()
-  const login = useRouteContext({strict: false, select: (context) => context.login})
-  const connection = useRouteContext({strict: false, select: (context) => context.connection})
-  const composed = untrack(() => props.composed)
+  const sessions = useSessions()
+  const login = useLogin()
   const builtins = untrack(() => props.builtins)
+  const hostPlugins = splitHostPlugins(
+    untrack(() => props.composed),
+    builtins.entries,
+  )
+  const composed = hostPlugins.kept
+  const log = useLog()
+  for (const id of hostPlugins.repeated)
+    log.error({
+      message: 'a plugin was not loaded: another plugin already uses its id',
+      action: 'plugin',
+      plugin: id,
+      error: widgetPluginErrors.ID_TAKEN({id}),
+    })
   const local = [...builtins.entries, ...composed.map(([plugin]) => plugin)]
   const trusted = createMemo(() => {
-    const engine = login()
-
-    return engine === undefined || engine.status() === 'trusted'
+    return login === undefined || login.status() === 'trusted'
   })
   const first = Promise.withResolvers<BundleSource>()
   const listeners = new Set<Parameters<InstalledSource['on']>[0]>()
@@ -137,19 +157,14 @@ export function PluginRoot(
         apiBase,
         builtins: local,
         serverBuiltins: builtins.serverBuiltins,
-        connection: () => untrack(connection)?.(),
+        connection: () => engine()?.connection,
       })
 
       first.resolve(created)
       onCleanup(created.manager.on((message) => listeners.forEach((listener) => listener(message))))
       onCleanup(created.on((message) => experimentalListeners.forEach((listener) => listener(message))))
       onCleanup(created.onPluginListChange(() => pluginListListeners.forEach((listener) => listener())))
-      onCleanup(
-        created.onSessionsChanged(
-          (sessionId) =>
-            void (sessionId === undefined ? appData.invalidateSessions() : appData.invalidateSession(sessionId)),
-        ),
-      )
+      onCleanup(created.onSessionsChanged((sessionId) => void sessions.refresh(sessionId)))
       onCleanup(created.dispose)
 
       return created
@@ -214,10 +229,10 @@ export function PluginRoot(
             return () => pluginListListeners.delete(listener)
           },
           set: (plugins, reserved) => setLoaded({settled: true, plugins, reserved}),
-          reserved: () => loaded().reserved,
+          reserved: () => [...hostPlugins.reserved, ...loaded().reserved],
           builtin: (id) => builtins.entries.some((definition) => definition.id === id),
           reported: () => {
-            if ((login()?.status() ?? 'trusted') !== 'trusted') return undefined
+            if ((login?.status() ?? 'trusted') !== 'trusted') return undefined
 
             return loaded().settled ? loaded().plugins.map((plugin) => plugin.definition.id) : undefined
           },
@@ -240,7 +255,7 @@ export function PluginRoot(
               unavailableClient={apis.unavailableClient}
               queryClient={apis.queryClient}
             >
-              <PluginStyles root={environment.rootNode} />
+              <PluginStyles root={isShadowRoot(rootNode) ? rootNode : document} />
               {PluginHotReload && (
                 <Suspense>
                   <PluginHotReload />

@@ -44,7 +44,10 @@ export interface Interface {
     EvlogError
   >
   readonly create: (input: CreateInput) => Effect.Effect<SessionInfo, EvlogError>
-  readonly get: (sessionId: SessionId) => Effect.Effect<SessionInfo, EvlogError>
+  readonly get: (
+    sessionId: SessionId,
+    options?: {readonly includeDeleted?: boolean},
+  ) => Effect.Effect<SessionInfo, EvlogError>
   readonly remove: (sessionId: SessionId) => Effect.Effect<void, EvlogError>
   readonly switchAgent: (input: {sessionId: SessionId; agent: string}) => Effect.Effect<void, EvlogError>
   readonly switchModel: (input: {sessionId: SessionId; model: Model.Ref}) => Effect.Effect<void, EvlogError>
@@ -54,7 +57,10 @@ export interface Interface {
   readonly compact: (input: CompactInput) => Effect.Effect<SessionInboxCompaction, EvlogError>
   readonly synthetic: (input: SyntheticInput) => Effect.Effect<SessionInbox.Synthetic, EvlogError>
   readonly wait: (id: SessionId) => Effect.Effect<void, EvlogError>
-  readonly interrupt: (sessionId: SessionId, options?: {readonly resume?: boolean}) => Effect.Effect<boolean>
+  readonly interrupt: (
+    sessionId: SessionId,
+    options?: {readonly resume?: boolean},
+  ) => Effect.Effect<boolean, EvlogError>
   readonly runs: {
     readonly list: (input: RunsListInput) => Effect.Effect<RunsListOutput, EvlogError>
   }

@@ -22,7 +22,7 @@ const DRAWER_HANDLE_REM = 0.375
 export type PartBox = {box: Box; shown: boolean}
 export type Boxes = {
   launcher: PartBox & {foot: boolean; labelLeft: boolean}
-  panel: PartBox & {side: Side; bend: Bend | null}
+  panel: PartBox & {frame: Box; side: Side; bend: Bend | null}
   tab: (PartBox & {edge: TriggerEdge}) | null
 }
 type BoxesInput = {
@@ -95,7 +95,13 @@ function dockedBoxes(input: BoxesInput, value: Docked): Boxes {
     const pulled = drag?.moved && drag.from === 'tab' ? drag.box : onEdge
     return {
       launcher: {box: pulled, shown: false, foot: false, labelLeft: false},
-      panel: {box: pulled, shown: false, side: home.side, bend: null},
+      panel: {
+        box: pulled,
+        frame: input.phone ? sheetBox(input) : drawerBox({edge, input}),
+        shown: false,
+        side: home.side,
+        bend: null,
+      },
       tab: {box: pulled, shown: true, edge},
     }
   }
@@ -105,7 +111,7 @@ function dockedBoxes(input: BoxesInput, value: Docked): Boxes {
     const mascot = mascotBox({spot: home.spot, viewport})
     return {
       launcher: {box: launcher, shown: true, foot: false, labelLeft: labelGrowsLeft({box: mascot, viewport})},
-      panel: {box: sheetBox(input), shown: true, side: home.side, bend: null},
+      panel: {box: sheetBox(input), frame: sheetBox(input), shown: true, side: home.side, bend: null},
       tab: hidden,
     }
   }
@@ -115,7 +121,7 @@ function dockedBoxes(input: BoxesInput, value: Docked): Boxes {
   const foot = footBox({drawer, edge, rem: input.rem})
   return {
     launcher: {box: foot, shown: true, foot: true, labelLeft: false},
-    panel: {box: drawer, shown: true, side: home.side, bend},
+    panel: {box: drawer, frame: drawer, shown: true, side: home.side, bend},
     tab: hidden,
   }
 }
@@ -161,7 +167,7 @@ export function layoutBoxes(input: BoxesInput): Boxes {
   const frame = floatingFrame({input, anchor, mascot, moving: moving === true})
   return {
     launcher: {box: anchor, shown: true, foot: false, labelLeft},
-    panel: {box: frame, shown: open, side: readShownSide({frame, anchor, side}), bend: null},
+    panel: {box: frame, frame, shown: open, side: readShownSide({frame, anchor, side}), bend: null},
     tab: null,
   }
 }

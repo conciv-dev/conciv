@@ -1,11 +1,12 @@
 import {Show, createEffect, onCleanup, onMount, type JSX} from 'solid-js'
+import {whenHostIsInPage} from './host-in-page.js'
 import {Editor, type CommandProps} from '@tiptap/core'
 import {focusEditor} from './focus-editor.js'
 import type {EditorView} from '@tiptap/pm/view'
 import {UndoRedo} from '@tiptap/extensions'
 import {EditorState, Selection, TextSelection} from '@tiptap/pm/state'
 import {Slice, type Schema} from '@tiptap/pm/model'
-import {ScrollArea} from '@conciv/ui-kit-system'
+import {cn, ScrollArea} from '@conciv/ui-kit-system'
 import {useEditorAgent} from './machines/editor/editor.agent.js'
 import {createEditorInput} from './editor-input.js'
 import {chipExtension, documentExtensions} from './field-schema.js'
@@ -34,10 +35,10 @@ export type RichTextFieldHandle = {
 }
 
 const VIEWPORT = 'w-full overflow-y-auto scrollbar-hidden'
-const EDITABLE = 'text-cap-box font-chat leading-chat whitespace-pre-wrap break-words outline-none'
-const CHIP = 'text-chat-accent-hi bg-chat-accent-08 rounded-chat-surface-sm px-0.5 whitespace-nowrap'
+const EDITABLE = 'text-cap-box font-sans leading-chat whitespace-pre-wrap break-words outline-none'
+const CHIP = 'color-base bg-primary-soft rounded-md px-0.5 whitespace-nowrap'
 const PLACEHOLDER =
-  'text-cap-box font-chat pointer-events-none absolute top-0 inset-x-0 leading-chat text-chat-md text-chat-text-3 select-none whitespace-nowrap overflow-hidden text-ellipsis'
+  'text-cap-box font-sans pointer-events-none absolute top-0 inset-x-0 leading-chat text-sm color-faint select-none whitespace-nowrap overflow-hidden text-ellipsis'
 
 function plainTextSlice(schema: Schema, text: string): Slice {
   return new Slice(paragraphFragment(schema, text), 1, 1)
@@ -229,10 +230,9 @@ export function RichTextField(props: {
     if (editorView) dismissTrigger(editorView, suggestions, char)
   }
 
-  onMount(() => {
-    if (!host) return
+  const startEditor = (element: HTMLDivElement): void => {
     const editor: Editor = new Editor({
-      element: host,
+      element,
       content: buildDocument(props.value),
       editorProps: {
         handleDOMEvents: input.handleDOMEvents,
@@ -324,6 +324,10 @@ export function RichTextField(props: {
         editor.chain().command(openingSelectionCommand(selection)).run()
       },
     })
+  }
+
+  onMount(() => {
+    if (host) whenHostIsInPage(host, startEditor)
   })
 
   const viewportClass = () => `${VIEWPORT}  ${props.viewportClass ?? ''}`
@@ -331,7 +335,11 @@ export function RichTextField(props: {
   const placeholderText = () => props.value === '' && props.placeholder
 
   return (
-    <div class={`w-full relative ${props.class ?? ''}`} data-disabled={props.disabled ? '' : undefined}>
+    <div
+      class={cn('w-full relative', props.class)}
+      data-disabled={props.disabled ? '' : undefined}
+      aria-disabled={props.disabled ? 'true' : undefined}
+    >
       <ScrollArea.Root>
         <ScrollArea.Viewport class={viewportClass()} style={capHeight()}>
           <ScrollArea.Content>

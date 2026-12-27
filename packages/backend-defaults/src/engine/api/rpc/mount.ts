@@ -4,11 +4,18 @@ import {middlewareGen, type EffectWrapOptions, type WithEffectContext} from '@or
 import {implement, type ORPCError, type Implementer} from '@orpc/server'
 import {answerCatalogErrors, contract, isCatalogError} from '@conciv/protocol'
 import {z} from 'zod'
-import {CONCIV_SESSION_HEADER, isSessionId, SessionId} from '@conciv/types/chat-types'
-import {rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
+import {
+  BrowserTabId,
+  CONCIV_HARNESS_SESSION_HEADER,
+  CONCIV_SESSION_HEADER,
+  isHarnessSessionId,
+  isSessionId,
+  SessionId,
+  type HarnessSessionId,
+} from '@conciv/types/chat-types'
+import {rpcHeader, type RpcContext, type RpcShownPage, type RpcSocketTrust} from '@conciv/types/rpc-types'
 import type {ChatTool} from '@conciv/types/chat-types'
-import type {EngineStaleness} from '@conciv/protocol'
-import type {ChatPlane} from '../../../backend-defaults.js'
+import type {ChatPlane} from '../../../index.js'
 import type {ConcivDb} from '../../../db/connection.js'
 import type {ConcivServerTool} from '../../../tools.js'
 import type {HarnessAdapter} from '@conciv/harness'
@@ -16,13 +23,14 @@ import type {CoreRuntime, SessionScope} from '../../runtime/scope-types.js'
 import type {RowScope} from '../../sessions/session-rows.js'
 import {hubOrigin} from '../call-trace.js'
 import type {AuthRouter} from '../../engine-login.js'
-import type {createSessionSearch} from '../../sessions/session-search.js'
+import type {SessionSearch} from '../../sessions/session-search.js'
 import type {createHubInstaller} from './hub.js'
-import type {createSettingsStorage} from '../../settings/settings-storage.js'
+import type * as Settings from '../../settings/settings-storage.js'
+import {resolveCaller} from '../call-session.js'
 import type {McpVars} from '../mcp.js'
 import type {ProjectDeps} from '../../lib/project.js'
 import {Context, Effect, Option, type ManagedRuntime} from 'effect'
-import type {AuditableLogger, EvlogError, RequestLogger} from 'evlog'
+import {EvlogError, type AuditableLogger, type RequestLogger} from 'evlog'
 import type * as Tab from '@conciv/backend-app-api/core/tab'
 import type * as Job from '@conciv/backend-app-api/core/job'
 import type * as History from '../../../core/history/history.js'
@@ -47,14 +55,13 @@ import type {
   Skill,
   Tool,
 } from '@conciv/backend-app-api'
-import type {FileSystem, SessionInbox, SkillInstructions} from '../../../backend-defaults.js'
-import type {PermissionAnswer} from '../../runtime/permission-cards.js'
+import type {FileSystem, SessionInbox, SkillInstructions} from '../../../index.js'
 import type * as EventFeed from '../../event-feed.js'
 import type {PersistentPtys} from '../../pty/persistent-ptys.js'
 import type {EngineRuntime} from '../../lib/logging.js'
 import {EvlogLogger, type EvlogLoggerContext, type LogSettings, type UnitRuntime} from '@internal/log/server'
 import type * as LogStore from '../../../util/observability/log-store.js'
-import {engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 
 export type EngineServices =
@@ -79,6 +86,7 @@ export type EngineServices =
   | SessionInbox.Interface
   | Session.Interface
   | Tab.Interface
+  | Tab.PageFacts
   | History.Interface
   | Job.Interface
   | LogSettings.Interface
@@ -90,14 +98,14 @@ export type EngineServices =
   | readonly ConfigPolicy.Info[]
 
 export type PluginHost = UnitRuntime<EngineServices> &
-  Pick<ManagedRuntime.ManagedRuntime<EngineServices, never>, 'context' | 'scope' | 'dispose'>
+  Pick<ManagedRuntime.ManagedRuntime<EngineServices, EvlogError>, 'context' | 'contextEffect' | 'scope' | 'dispose'>
 
 export type EngineRpcContext = RpcContext & EvlogLoggerContext & WithEffectContext<EngineServices>
 
 export type ChatContext = {
   defaultHarness: HarnessAdapter
   harnesses: readonly HarnessAdapter[]
-  harnessFor: (sessionId: SessionId) => Promise<HarnessAdapter>
+  harnessFor: (sessionId: SessionId) => Effect.Effect<HarnessAdapter, EvlogError>
   cwd: string
   agentToken: string
   db: ConcivDb
@@ -110,21 +118,22 @@ export type ChatContext = {
 
 export type RpcDeps = {
   chat: ChatContext
-  tools: (sessionId: SessionId) => Promise<ChatTool[]>
+  tools: (sessionId: SessionId) => Effect.Effect<ChatTool[], EvlogError>
   runtime: CoreRuntime
   allowedOrigins: ReadonlySet<string>
-  staleness: () => Promise<EngineStaleness>
   auth: AuthRouter
-  admitOutside: (scope: SessionScope, client: string | null, signal: AbortSignal) => Promise<string | null>
-  search: ReturnType<typeof createSessionSearch>
-  settings: ReturnType<typeof createSettingsStorage>
+  admitOutside: (
+    scope: SessionScope,
+    caller: {client: string | null; browserTabId: BrowserTabId | null},
+  ) => Effect.Effect<string | null, EvlogError>
+  search: SessionSearch
+  settings: Settings.Interface
   hub: ReturnType<typeof createHubInstaller>
   assist: (sessionId: SessionId) => readonly ConcivServerTool[]
   code: McpVars['mcp']
   project: ProjectDeps
   pluginHost: PluginHost
   eventHeartbeatIntervalMs?: number
-  answerPermission: PermissionAnswer
   ptys: PersistentPtys
 }
 
@@ -133,6 +142,8 @@ export const os: Implementer<typeof contract, EngineRpcContext> = implement(cont
 function catalogFailure(failure: unknown): unknown {
   if (isCatalogError(sessionErrors._prefix, failure) && failure.code === sessionErrors.NOT_FOUND.code)
     return engineErrors.NOT_FOUND({cause: failure})
+  if (isCatalogError(sessionErrors._prefix, failure) && failure.code === sessionErrors.DELETED.code)
+    return engineErrors.DELETED({cause: failure})
   if (isCatalogError(tabErrors._prefix, failure))
     return engineErrors.UNAVAILABLE({message: failure.message, cause: failure})
   return failure
@@ -181,38 +192,75 @@ function headerSessionId(context: RpcContext): Effect.Effect<SessionId | null, E
   )
 }
 
+function hasPageEffect(
+  settled: RpcSocketTrust['settled'],
+): settled is RpcSocketTrust['settled'] & {ready: Effect.Effect<RpcShownPage | null>} {
+  return 'ready' in settled && Effect.isEffect(settled.ready)
+}
+
+const callerShown = Effect.fn('core.rpc.callerShown')(function* ({socket}: RpcContext) {
+  if (!socket) return null
+  if (hasPageEffect(socket.settled)) return yield* socket.settled.ready
+  return yield* Effect.tryPromise({
+    try: () => socket.settled(),
+    catch: (cause: unknown) =>
+      EvlogError.isEvlogError(cause) && cause.code ? cause : engineErrors.TAB_REGISTRATION_FAILED(causeFrom(cause)),
+  })
+})
+
+export function callerPage(context: RpcContext) {
+  return callerShown(context).pipe(Effect.map((shown) => shown?.page ?? null))
+}
+
+export function callerHolder(context: RpcContext) {
+  return callerShown(context).pipe(Effect.map((shown) => shown?.holder ?? null))
+}
+
+export function headerNativeId(context: RpcContext): Effect.Effect<HarnessSessionId | null, EvlogError> {
+  const raw = rpcHeader(context, CONCIV_HARNESS_SESSION_HEADER)?.trim()
+  if (!raw) return Effect.succeed(null)
+  if (isHarnessSessionId(raw)) return Effect.succeed(raw)
+  return Effect.fail(
+    engineErrors.BAD_REQUEST({
+      message: `the ${CONCIV_HARNESS_SESSION_HEADER} header carries a malformed harness session id`,
+    }),
+  )
+}
+
 export function callerScope(deps: RpcDeps, context: RpcContext): Effect.Effect<SessionScope, EvlogError> {
   return headerSessionId(context).pipe(
-    Effect.flatMap((sessionId) =>
-      sessionId === null
-        ? Effect.fail(
-            engineErrors.BAD_REQUEST({
-              message: `this procedure acts on behalf of one session and the caller sent no ${CONCIV_SESSION_HEADER} header; resolve a session with sessions.resolve and send it on every call`,
-              fix: `resolve a session with sessions.resolve and send its id in the ${CONCIV_SESSION_HEADER} header`,
-            }),
-          )
-        : Effect.succeed(deps.runtime.forSession(sessionId)),
-    ),
+    Effect.flatMap((sessionId) => {
+      const hub = hubOrigin((header) => rpcHeader(context, header))
+      if (sessionId === null && hub === null)
+        return Effect.fail(
+          engineErrors.BAD_REQUEST({
+            message: `this procedure acts on behalf of one session and the caller sent no ${CONCIV_SESSION_HEADER} header; resolve a session with sessions.resolve and send it on every call`,
+            fix: `resolve a session with sessions.resolve and send its id in the ${CONCIV_SESSION_HEADER} header`,
+          }),
+        )
+      return headerNativeId(context).pipe(
+        Effect.flatMap((nativeId) => resolveCaller(deps.code, {session: sessionId, nativeId, hub})),
+        Effect.flatMap((caller) => caller.open),
+      )
+    }),
   )
 }
 
 const NamedSessionSchema = z.object({sessionId: SessionId})
 
-export function makeSessionOs(deps: RpcDeps): SessionOs {
-  return os.use(
-    middlewareGen(function* ({context, next}) {
-      const scope = yield* callerScope(deps, context)
-      yield* admitHubCaller(deps, context, scope)
-      return yield* next({context: {session: scope}})
-    }),
-  )
+const NamedPageSchema = z.object({tabId: BrowserTabId})
+
+function namedPage(input: unknown): BrowserTabId | null {
+  return NamedPageSchema.safeParse(input).data?.tabId ?? null
 }
 
 export function makeToolCallOs(deps: RpcDeps): SessionOs {
   return os.use(
-    middlewareGen(function* ({context, next}) {
+    middlewareGen(function* ({context, next}, input) {
       const scope = yield* callerScope(deps, context)
-      return yield* next({context: {session: scope}})
+      const named = namedPage(input)
+      const browserTabId = named ?? (yield* callerPage(context))
+      return yield* next({context: {session: scope, browserTabId}})
     }),
   )
 }
@@ -221,13 +269,11 @@ const ADMITTED_INSIDE_THE_TOOL: readonly string[] = ['registry.invoke']
 
 export function admitOutsideCall(
   deps: RpcDeps,
-  context: RpcContext,
-  scope: SessionScope,
-  procedure: string,
+  call: {context: RpcContext; session: SessionScope; procedure: string; browserTabId: BrowserTabId | null},
 ): Effect.Effect<void, EvlogError> {
-  const hub = hubOrigin((header) => rpcHeader(context, header))
+  const hub = hubOrigin((header) => rpcHeader(call.context, header))
   if (hub === null) return Effect.void
-  return refuseOutside(deps, hub.client, procedure).pipe(Effect.andThen(admitHubCaller(deps, context, scope)))
+  return refuseOutside(deps, hub.client, call.procedure).pipe(Effect.andThen(admitHubCaller(deps, call)))
 }
 
 const DECIDING_PROCEDURES: readonly string[] = ['chat.permissionDecision']
@@ -279,7 +325,12 @@ export function makeHubAdmission(deps: RpcDeps) {
     const procedure = path.join('.')
     if (hub !== null && !ADMITTED_INSIDE_THE_TOOL.includes(procedure)) yield* refuseOutside(deps, hub.client, procedure)
     const named = NamedSessionSchema.safeParse(input)
-    if (named.success) yield* admitHubCaller(deps, context, deps.runtime.forSession(named.data.sessionId))
+    if (named.success)
+      yield* admitHubCaller(deps, {
+        context,
+        session: deps.runtime.forSession(named.data.sessionId),
+        browserTabId: namedPage(input),
+      })
     return yield* next()
   })
 }
@@ -301,22 +352,25 @@ function outsideRefusal(procedure: string): string | null {
 
 function refuseOutside(deps: RpcDeps, client: string | null, procedure: string): Effect.Effect<void, EvlogError> {
   return Effect.gen(function* () {
-    const disconnected = yield* Effect.promise(() => deps.hub.refusal(client))
+    const disconnected = yield* deps.hub.refusal(client)
     if (disconnected !== null) return yield* approvalDenied(disconnected)
     const refused = outsideRefusal(procedure)
     if (refused !== null) return yield* approvalDenied(refused)
   })
 }
 
-function admitHubCaller(deps: RpcDeps, context: RpcContext, scope: SessionScope): Effect.Effect<void, EvlogError> {
-  const hub = hubOrigin((header) => rpcHeader(context, header))
+function admitHubCaller(
+  deps: RpcDeps,
+  call: {context: RpcContext; session: SessionScope; browserTabId: BrowserTabId | null},
+): Effect.Effect<void, EvlogError> {
+  const hub = hubOrigin((header) => rpcHeader(call.context, header))
   if (hub === null) return Effect.void
   return Effect.gen(function* () {
     const refusal =
-      (yield* Effect.promise((signal) => deps.admitOutside(scope, hub.client, signal))) ??
-      (yield* Effect.promise(() => deps.hub.refusal(hub.client)))
+      (yield* deps.admitOutside(call.session, {client: hub.client, browserTabId: call.browserTabId})) ??
+      (yield* deps.hub.refusal(hub.client))
     if (refusal !== null) return yield* approvalDenied(refusal)
   })
 }
 
-export type SessionOs = ReturnType<typeof os.use<{session: SessionScope}>>
+export type SessionOs = ReturnType<typeof os.use<{session: SessionScope; browserTabId: BrowserTabId | null}>>

@@ -35,13 +35,12 @@ export const renderRecording = Effect.fn('recorder.renderRecording')(function* (
 })
 
 export const pullWindow = Effect.fn('recorder.pullWindow')(function* (
-  fromTs: number,
-  toTs: number,
+  page: {readonly tabId: string; readonly fromTs: number; readonly toTs: number},
   keyframeCount: number,
 ) {
   const rings = yield* ClientRings
-  const clientId = (yield* rings.clients).at(-1)?.id
-  const events = clientId ? yield* rings.window({fromTs, toTs}, clientId) : []
+  const {tabId, fromTs, toTs} = page
+  const events = yield* rings.window({fromTs, toTs}, tabId)
   const log = distill(events).filter((entry) => entry.ts >= fromTs)
   const frames = yield* renderFrames(events, log, keyframeCount)
   return recordingParts(log, frames, keyframeCount > 0)

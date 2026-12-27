@@ -1,13 +1,13 @@
+import type {EvlogError} from 'evlog'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import * as Host from '@conciv/backend-plugin-api/host'
-import {ExperimentalBundle, type Source} from '@conciv/protocol/schema/plugin'
-import {createPluginSources} from '../../plugin/source.js'
+import {ExperimentalBundle, type Features, type Source} from '@conciv/protocol/schema/plugin'
+import {createPluginSources, loadModule} from '../../plugin/source.js'
 import {Hash} from '../../util/hash.js'
 import {causeFrom, pluginHostErrors} from '@conciv/errors'
 import * as Npm from '../../util/npm.js'
-import {Deferred, Duration, Effect, FiberSet, PubSub, RcMap, Schema, Stream} from 'effect'
+import {Deferred, Duration, Effect, FileSystem, FiberSet, Result, PubSub, RcMap, Schedule, Schema, Stream} from 'effect'
 import path from 'path'
-import {readFile, stat} from 'node:fs/promises'
 import {z} from 'zod'
 import {fileURLToPath, pathToFileURL} from 'url'
 import type * as ConfigPluginSource from '../config/plugin/source.js'
@@ -18,14 +18,15 @@ import * as Watcher from '../filesystem/watcher.js'
 import {Log} from '@internal/log'
 
 export const make = Effect.fn('PluginModule.make')(function* () {
+  const fs = yield* FileSystem.FileSystem
   const policies = yield* ManagedPolicy.ConfiguredPolicies
   const watcher = yield* Watcher.Service
-  const runPromise = yield* FiberSet.makeRuntimePromise()
-  const changes = yield* PubSub.unbounded<void>()
+  const run = yield* FiberSet.makeRuntime<FileSystem.FileSystem>()
+  const changes = yield* Effect.acquireRelease(PubSub.unbounded<void>(), PubSub.shutdown)
   const watches = yield* RcMap.make({
     lookup: Effect.fn('PluginModule.watch')(function* (file: string) {
       const ready = yield* Deferred.make<void>()
-      const target = yield* Effect.promise(() => watchTarget(file))
+      const target = yield* watchTarget(fs, file)
       const updates = yield* watcher.subscribe(target, Deferred.succeed(ready, undefined))
       yield* updates.pipe(
         Stream.runForEach(() => PubSub.publish(changes, undefined)),
@@ -37,12 +38,9 @@ export const make = Effect.fn('PluginModule.make')(function* () {
     idleTimeToLive: Duration.infinity,
   })
   const watch = (file: string) => Effect.scoped(RcMap.get(watches, file))
-  const sources = yield* Effect.acquireRelease(
-    Effect.sync(() => createPluginSources(runPromise, watch)),
-    (created) => Effect.sync(() => created.dispose()),
-  )
+  const sources = createPluginSources({run, scope: yield* Effect.scope}, watch)
   return {
-    load: (operation: Extract<ConfigPluginSource.Operation, {type: 'add'}>, options?: {readonly install?: boolean}) =>
+    load: (operation: Extract<ConfigPluginSource.Operation, {type: 'add'}>, options?: LoadOptions) =>
       Effect.gen(function* () {
         const version = operation.target.lastIndexOf('@')
         const target =
@@ -55,20 +53,29 @@ export const make = Effect.fn('PluginModule.make')(function* () {
   }
 })
 
+type LoadOptions = {readonly install?: boolean; readonly running?: Features}
+
 export function source(target: string, version?: string): Source {
   if (path.isAbsolute(target)) return {type: 'local', path: target}
   return {type: 'package', target, ...(version ? {version} : {})}
 }
 
-function watchTarget(file: string): Promise<Watcher.WatchInput> {
-  return stat(file).then(
-    (info) => ({path: file, type: info.isDirectory() ? 'directory' : 'file'}),
-    (cause) => {
-      if (path.dirname(file) === file) throw cause
-      return watchTarget(path.dirname(file))
-    },
-  )
-}
+const watchTarget = Effect.fn('PluginModule.watchTarget')(function* (fs: FileSystem.FileSystem, file: string) {
+  let target = file
+  while (true) {
+    const info = yield* Effect.result(fs.stat(target))
+    if (Result.isSuccess(info)) {
+      const input: Watcher.WatchInput = {path: target, type: info.success.type === 'Directory' ? 'directory' : 'file'}
+      return input
+    }
+    const parent = path.dirname(target)
+    if (parent === target)
+      return yield* Effect.fail(
+        pluginHostErrors.TARGET_READ_FAILED({target, ...causeFrom(info.failure.reason.cause ?? info.failure)}),
+      )
+    target = parent
+  }
+})
 
 const ExperimentalOptions = ExperimentalBundle.fields.options
 
@@ -89,11 +96,48 @@ const Module = Schema.Struct({
   ]),
 })
 
+const RebuildCode = z.object({code: z.enum(['ENOENT', 'ENOTDIR'])})
+
+const midRebuild = (cause: unknown) => RebuildCode.safeParse(cause).success
+
+const MissingModule = z.object({code: z.literal('ERR_MODULE_NOT_FOUND'), url: z.string()})
+
+const sameFile = (url: string, entrypoint: string) => new URL(url).pathname === new URL(entrypoint).pathname
+
+const importFailure = (target: string, entrypoint: string, cause: unknown) => {
+  if (midRebuild(cause)) return pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)})
+  const missing = MissingModule.safeParse(cause)
+  if (!missing.success) return pluginHostErrors.ENTRYPOINT_UNLOADABLE({entry: entrypoint, ...causeFrom(cause)})
+  return sameFile(missing.data.url, entrypoint)
+    ? pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)})
+    : pluginHostErrors.MODULE_FILE_MISSING({resolved: missing.data.url, ...causeFrom(cause)})
+}
+
+const rebuildAttempts = 20
+
+const rebuildDelay = Duration.millis(25)
+
+const rebuildable = [pluginHostErrors.TARGET_UNREADABLE, pluginHostErrors.ENTRYPOINT_NOT_FOUND]
+
+const diskFailure = (target: string, cause: unknown) =>
+  midRebuild(cause)
+    ? pluginHostErrors.TARGET_UNREADABLE({target, ...causeFrom(cause)})
+    : pluginHostErrors.TARGET_READ_FAILED({target, ...causeFrom(cause)})
+
+const whileRebuilding = <A, E, R>(operation: Effect.Effect<A, E, R>) =>
+  operation.pipe(
+    Effect.retry({
+      while: (failure: E) => rebuildable.some((error) => error.is(failure)),
+      times: rebuildAttempts,
+      schedule: Schedule.spaced(rebuildDelay),
+    }),
+  )
+
 const load = Effect.fn('PluginModule.load')(function* (
   operation: Extract<ConfigPluginSource.Operation, {type: 'add'}>,
   sources: ReturnType<typeof createPluginSources>,
-  watch: (file: string) => Effect.Effect<void>,
-  options?: {readonly install?: boolean},
+  watch: (file: string) => Effect.Effect<void, EvlogError>,
+  options?: LoadOptions,
 ) {
   const local = path.isAbsolute(operation.target)
   const npm = yield* Npm.Service
@@ -102,52 +146,69 @@ const load = Effect.fn('PluginModule.load')(function* (
     : options?.install === false
       ? yield* npm.resolve(operation.target)
       : yield* npm.add(operation.target)
-  const entrypoints: Host.Entrypoints =
-    local && (yield* Effect.promise(() => stat(operation.target))).isFile()
-      ? {server: pathToFileURL(operation.target).href}
-      : yield* Effect.promise(() => Host.resolve(installed ?? {directory: operation.target}))
-  const entrypoint = entrypoints.server
-  const found = entrypoint || entrypoints.experimental
-  if (!local && options?.install === false && !found) return {pending: true as const}
-  if (!found) return yield* Effect.fail(pluginHostErrors.ENTRYPOINT_NOT_FOUND({target: operation.target}))
-  yield* Log.info('loading plugin', {id: operation.target, entrypoint: found})
-  const server = entrypoint
-    ? yield* loadServer(entrypoint, local ? sources : undefined, installed?.revision)
-    : undefined
-  const plugin = server?.plugin ?? {
-    id: yield* Effect.promise(() => Host.packageId(installed ?? {directory: operation.target})),
-    effect: () => Effect.void,
-  }
-  const revision = JSON.stringify([operation, server ? server.version : installed?.revision])
-  const experimental = entrypoints.experimental
-    ? yield* loadExperimental(entrypoints.experimental, local ? watch : undefined, revision, operation.options)
+  const target = installed ?? {directory: operation.target}
+  const fs = yield* FileSystem.FileSystem
+  const discover = Effect.gen(function* () {
+    const entrypoints: Host.Entrypoints =
+      local &&
+      (yield* fs
+        .stat(operation.target)
+        .pipe(Effect.mapError((error) => diskFailure(operation.target, error.reason.cause ?? error)))).type === 'File'
+        ? {server: pathToFileURL(operation.target).href}
+        : yield* Host.resolveEntries(target)
+    const entrypoint = entrypoints.server
+    const found = entrypoint || entrypoints.experimental
+    if (!found && !local && options?.install === false) return {pending: true as const}
+    if (!found) return yield* Effect.fail(pluginHostErrors.ENTRYPOINT_NOT_FOUND({target: operation.target}))
+    if (!entrypoint && options?.running?.server)
+      return yield* Effect.fail(pluginHostErrors.TARGET_UNREADABLE({target: operation.target}))
+    yield* Log.info('loading plugin', {id: operation.target, entrypoint: found})
+    const server = entrypoint
+      ? yield* loadServer(operation.target, entrypoint, local ? sources : undefined, installed?.revision)
+      : undefined
+    const plugin = server?.plugin ?? {
+      id: yield* Host.packageId(target),
+      effect: () => Effect.void,
+    }
+    return {entrypoints, server, plugin}
+  })
+  const loaded = yield* local && options?.running !== undefined ? whileRebuilding(discover) : discover
+  if ('pending' in loaded) return {pending: true as const}
+  const entrypoint = loaded.entrypoints.server
+  const revision = JSON.stringify([operation, loaded.server ? loaded.server.version : installed?.revision])
+  const experimental = loaded.entrypoints.experimental
+    ? yield* loadExperimental(loaded.entrypoints.experimental, local ? watch : undefined, revision, operation.options)
     : undefined
   return {
-    id: plugin.id,
+    id: loaded.plugin.id,
     features: {
       ...(entrypoint ? {server: true as const} : {}),
-      ...(entrypoint && entrypoints.rpc ? {rpc: true as const} : {}),
-      ...(entrypoints.experimental ? {experimental: true as const} : {}),
+      ...(entrypoint && loaded.entrypoints.rpc ? {rpc: true as const} : {}),
+      ...(loaded.entrypoints.experimental ? {experimental: true as const} : {}),
     },
     experimental,
     revision,
     source: source(operation.target, installed?.version),
-    effect: (host) => plugin.effect({...host, options: operation.options}),
+    effect: (host) => loaded.plugin.effect({...host, options: operation.options}),
   } satisfies Generation
 })
 
 const loadExperimental = Effect.fn('PluginModule.loadExperimental')(function* (
   file: string,
-  watch: ((file: string) => Effect.Effect<void>) | undefined,
+  watch: ((file: string) => Effect.Effect<void, EvlogError>) | undefined,
   revision: string,
   options: unknown,
 ) {
   const entry = fileURLToPath(file)
   if (watch) yield* watch(entry)
-  const code = yield* Effect.tryPromise({
-    try: () => readFile(entry, 'utf8'),
-    catch: (cause) => pluginHostErrors.EXPERIMENTAL_UNREADABLE({entry, ...causeFrom(cause)}),
-  })
+  const fs = yield* FileSystem.FileSystem
+  const code = yield* fs
+    .readFileString(entry)
+    .pipe(
+      Effect.mapError((error) =>
+        pluginHostErrors.EXPERIMENTAL_UNREADABLE({entry, ...causeFrom(error.reason.cause ?? error)}),
+      ),
+    )
   return {
     file,
     code,
@@ -175,14 +236,14 @@ const readChunks = Effect.fn('PluginModule.readChunks')(function* (entry: string
   const manifest = `${entry}.manifest.json`
   const refusal = (problem: string, cause?: unknown) =>
     pluginHostErrors.CHUNK_MANIFEST_INVALID({entry, problem, ...causeFrom(cause)})
-  const text = yield* Effect.tryPromise({
-    try: () =>
-      readFile(manifest, 'utf8').catch((error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return undefined
-        throw error
-      }),
-    catch: (cause) => refusal("can't be read", cause),
-  })
+  const fs = yield* FileSystem.FileSystem
+  const text = yield* fs.readFileString(manifest).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === 'NotFound',
+      () => Effect.undefined,
+    ),
+    Effect.mapError((error) => refusal("can't be read", error.reason.cause ?? error)),
+  )
   if (text === undefined) return {start: [], files: new Map()} satisfies Chunks
   const records = new Map(
     Object.entries(
@@ -210,10 +271,10 @@ const readChunks = Effect.fn('PluginModule.readChunks')(function* (entry: string
     listed.filter((record) => !record.isEntry),
     (record) =>
       Effect.all({
-        sha256: Effect.tryPromise({
-          try: () => readFile(path.join(path.dirname(manifest), record.file)),
-          catch: (cause) => refusal(`lists ${record.file}, which can't be read`, cause),
-        }).pipe(Effect.map(Hash.sha256)),
+        sha256: fs.readFile(path.join(path.dirname(manifest), record.file)).pipe(
+          Effect.mapError((error) => refusal(`lists ${record.file}, which can't be read`, error.reason.cause ?? error)),
+          Effect.map((bytes) => Hash.sha256(Buffer.from(bytes))),
+        ),
         imports: imported(record.imports),
       }).pipe(Effect.map((chunk) => [record.file, chunk] as const)),
     {concurrency: 8},
@@ -222,13 +283,15 @@ const readChunks = Effect.fn('PluginModule.readChunks')(function* (entry: string
 })
 
 const loadServer = Effect.fn('PluginModule.loadServer')(function* (
+  target: string,
   entrypoint: string,
   sources: ReturnType<typeof createPluginSources> | undefined,
   revision: string | undefined,
 ) {
-  const loaded = yield* Effect.promise(() =>
-    sources ? sources.read(entrypoint) : Host.load(entrypoint).then((module) => ({module, version: revision})),
-  )
+  const failed = (cause: unknown) => importFailure(target, entrypoint, cause)
+  const loaded = sources
+    ? yield* sources.read(entrypoint, failed)
+    : {module: yield* loadModule(entrypoint, failed), version: revision}
   const value = (yield* Schema.decodeUnknownEffect(Module)(loaded.module).pipe(
     Effect.mapError((cause) => pluginHostErrors.DEFINITION_INVALID({cause})),
   )).default

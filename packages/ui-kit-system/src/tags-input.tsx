@@ -6,16 +6,18 @@ import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import X from 'lucide-solid/icons/x'
 import {INPUT_FRAME} from './input-frame.js'
-import {TooltipIconButton} from './tooltip-icon-button.js'
+import {Button} from './button.js'
+import {Tooltip} from './tooltip.js'
+import {cn} from './utils/cn.js'
 
 const Input = nativeFocusPart(Ark.Input, 'input')
 const ItemInput = nativeFocusPart(Ark.ItemInput, 'input')
 
-const CONTROL = `${INPUT_FRAME} flex-wrap items-center gap-1 py-0.75 px-1.5 data-readonly:!opacity-100 data-readonly:bg-chat-fill-soft data-readonly:text-chat-text-2`
+const CONTROL = `${INPUT_FRAME} flex-wrap items-center gap-1 py-0.5 px-1.5 data-readonly:has-[:is(input,textarea):disabled]:opacity-100 data-readonly:bg-hover data-readonly:color-muted`
 const ITEM_PREVIEW =
-  'inline-flex items-center leading-5 pad-optical-0.25 rounded-chat-chip bg-chat-fill-strong border border-chat-line-2 font-chat-mono text-chat-xs text-chat-text-hi data-highlighted:border-chat-accent data-highlighted:bg-chat-accent-20'
+  'inline-flex items-center leading-5 pad-optical-0.25 rounded-xs bg-active border border-strong font-mono text-xs color-base data-highlighted:border-primary-edge data-highlighted:bg-primary-soft'
 const INPUT =
-  'flex-1 min-w-24 py-0.5 bg-transparent border-none px-1 text-inherit text-chat-md focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default'
+  'flex-1 min-w-24 py-0.5 bg-transparent border-none px-1 text-inherit text-sm focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
 
 type TagsInputProps = {
   value: string[]
@@ -73,7 +75,7 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
   })
   const api = createMemo(() => tagsInput.connect(service, service.normalize))
   return (
-    <Ark.RootProvider value={api} class={`min-w-0 ${local.class ?? ''}`}>
+    <Ark.RootProvider value={api} class={cn('min-w-0', local.class)} aria-disabled={disabled() ? 'true' : undefined}>
       <Ark.Control class={CONTROL}>
         <For each={local.value}>
           {(tag, index) => (
@@ -82,10 +84,24 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
                 <Ark.ItemText class="text-cap-box">{tag}</Ark.ItemText>
                 <Show when={!readOnly() && !disabled()}>
                   <Ark.ItemDeleteTrigger
-                    asChild={(triggerProps) => (
-                      <TooltipIconButton {...triggerProps()} tooltip={`Remove ${tag}`} class="icon-line rounded-0.75">
-                        <X class="size-3" aria-hidden="true" />
-                      </TooltipIconButton>
+                    asChild={(deleteProps) => (
+                      <Tooltip.Root ids={{trigger: deleteProps().id}}>
+                        <Tooltip.Trigger
+                          {...deleteProps()}
+                          asChild={(triggerProps) => (
+                            <Button
+                              {...triggerProps()}
+                              variant="ghost"
+                              size="none"
+                              class="focus-ring rounded-0.75 size-1lh"
+                              aria-label={`Remove ${tag}`}
+                            >
+                              <X aria-hidden="true" />
+                            </Button>
+                          )}
+                        />
+                        <Tooltip.Content>Remove {tag}</Tooltip.Content>
+                      </Tooltip.Root>
                     )}
                   />
                 </Show>

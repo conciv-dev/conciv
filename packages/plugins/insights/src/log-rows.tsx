@@ -74,7 +74,7 @@ export function logColumns(ui: InternalUi): Column<LogEntry>[] {
         <>
           {readMessage(entry.row)}
           <Show when={entry.count > 1}>
-            <span class="text-chat-text-3" aria-hidden="true">
+            <span class="color-faint" aria-hidden="true">
               {' ×'}
               <Count ui={ui} value={entry.count} />
             </span>
@@ -88,7 +88,7 @@ export function logColumns(ui: InternalUi): Column<LogEntry>[] {
       header: 'Session',
       width: 120,
       shownFrom: 'xl',
-      cell: (entry) => <span class="font-chat-mono">{shortId(entry.row.sessionId)}</span>,
+      cell: (entry) => <span class="font-mono">{shortId(entry.row.sessionId)}</span>,
     },
   ]
 }

@@ -1,7 +1,7 @@
 export * as PageQueue from './queue.js'
 import {Clock, Deferred, Effect} from 'effect'
 import {z} from 'zod'
-import type {SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {PAGE_QUEUE_REFUSED, PAGE_QUEUE_STOPPED} from './page-types.js'
 import {
   type PageQueueHandle,
@@ -32,19 +32,20 @@ export type RequestSettlement =
 type Queueing = Extract<Action, {readonly type: 'queue' | 'queue_async'}>
 
 export type QueueStart = {
-  tabId: string
+  tabId: BrowserTabId
   agentId: string
   action: Queueing
   toolCallId: string
   origin: Tool.Origin
   client: string | null
   clientSession: string | null
+  browserTabId: BrowserTabId | null
 }
 
 type Play = (
   sessionId: SessionId,
   play: {
-    tabId: string
+    tabId: BrowserTabId
     action: Action
     agentId: string
     toolCallId: string

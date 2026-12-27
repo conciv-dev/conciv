@@ -8,12 +8,16 @@ import type {EngineRuntime} from '../../src/engine/lib/logging.js'
 
 const UNITS_OFF = effectiveLogs({env: {level: 'off'}, project: {}, global: {}, config: {}})
 
-export function linesRuntime(write: EvlogWrite = () => undefined): EngineRuntime {
+export function linesContext(write: EvlogWrite = () => undefined) {
   const lines = Layer.mergeAll(
     evlogLoggerLayer({}, write),
     LogSettings.layer(UNITS_OFF, {drain: () => undefined, service: 'conciv', environment: 'test'}),
   )
-  return contextUnitRuntime(Effect.runSync(Layer.build(lines).pipe(Effect.scoped)))
+  return Effect.runSync(Layer.build(lines).pipe(Effect.scoped))
+}
+
+export function linesRuntime(write: EvlogWrite = () => undefined): EngineRuntime {
+  return contextUnitRuntime(linesContext(write))
 }
 
 export type UnitsRuntime = {

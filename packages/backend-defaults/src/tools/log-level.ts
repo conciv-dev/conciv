@@ -1,3 +1,5 @@
+import {Effect} from 'effect'
+import {parseInput} from '../util/parse-input.js'
 import {z} from 'zod'
 import {LogLevelSchema, type LogLevel} from '@conciv/types/config-types'
 import {LogsQueryInput as QueryInput, LogWhere} from '@conciv/protocol'
@@ -24,7 +26,7 @@ export function setLogLevelTool(ctx: ConcivToolContext): ConcivServerTool {
     description:
       'Turn conciv logs on or off while you debug: saves the logLevel setting for all projects (the lowest level the engine and the widget keep) and answers the level and redaction now in force, with where each comes from (env, project, global, config or default); a level set in CONCIV_LOG_LEVEL or for this project wins over it. Logs keep errors by default. Raising it above warn asks the user first, since widget logs can carry page data.',
     inputSchema: SetLogLevelInput,
-    execute: async (input) => ctx.setLogLevel(SetLogLevelInput.parse(input)),
+    execute: (input) => parseInput(SetLogLevelInput, input).pipe(Effect.flatMap(ctx.setLogLevel)),
   }
 }
 
@@ -50,6 +52,6 @@ export function logsQueryTool(ctx: ConcivToolContext): ConcivServerTool {
     description:
       'Read the conciv engine and widget logs the engine stored, newest first. Answers the engine log level and the events; the history already stored is readable with logging off, but nothing new is stored until set_log_level raises the level.',
     inputSchema: LogsQueryInput,
-    execute: async (input) => ctx.queryLogs(input),
+    execute: ctx.queryLogs,
   }
 }

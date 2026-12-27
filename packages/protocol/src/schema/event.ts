@@ -1,8 +1,8 @@
 import {Schema, SchemaTransformation} from 'effect'
-import {optional} from './schema.js'
+import {optional} from '../schema.js'
 import type {Maker} from './identifier.js'
 import * as Location from './location.js'
-import {statics} from './schema.js'
+import {statics} from '../schema.js'
 import {engineErrors} from '@conciv/errors'
 
 export const Id = Schema.String.check(Schema.isStartingWith('evt_')).pipe(
@@ -86,7 +86,7 @@ export function durable<
   const Fields extends Readonly<Record<PropertyKey, Schema.Codec<unknown, unknown>>>,
 >(input: Input<Type, Fields> & {readonly durable: NonNullable<Input<Type, Fields>['durable']>}) {
   const data = Schema.Struct(input.schema)
-  const durable = Schema.Struct({
+  const envelope = Schema.Struct({
     aggregateID: DurableEnvelope.fields.aggregateID,
     seq: DurableEnvelope.fields.seq,
     version: Schema.Literal(input.durable.version).pipe(
@@ -104,7 +104,7 @@ export function durable<
     created: Schema.Finite,
     metadata: optional(Schema.Record(Schema.String, Schema.Unknown)),
     type: Schema.Literal(input.type),
-    durable,
+    durable: envelope,
     location: optional(Location.Ref),
     data,
   })

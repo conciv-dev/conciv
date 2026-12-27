@@ -1,4 +1,4 @@
-import {Effect, Layer} from 'effect'
+import {Effect, Layer, Scope} from 'effect'
 import {Image, State} from '@conciv/backend-app-api'
 import {causeFrom, imageErrors} from '@conciv/errors'
 
@@ -22,18 +22,22 @@ export const layer = Layer.effect(
         },
       }),
     })
+    const owner = yield* Effect.scope
     const loadAdapter = yield* Effect.cached(
       Effect.tryPromise({
         try: () => import('./photon.js'),
         catch: (cause) => imageErrors.RESIZER_UNAVAILABLE(causeFrom(cause)),
-      }).pipe(Effect.flatMap((adapter) => adapter.make)),
+      }).pipe(
+        Effect.flatMap((adapter) => adapter.make),
+        Scope.provide(owner),
+      ),
     )
     const normalize = Effect.fn('Image.normalize')(function* (
       resource: string,
       content: Image.Content & {readonly encoding: 'base64'},
     ) {
-      const normalize = yield* loadAdapter
-      return yield* normalize(resource, content, state.get())
+      const adapter = yield* loadAdapter
+      return yield* adapter(resource, content, state.get())
     })
     return Image.Service.of({transform: state.transform, reload: state.reload, normalize})
   }),

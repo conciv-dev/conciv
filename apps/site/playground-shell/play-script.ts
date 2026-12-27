@@ -1,7 +1,7 @@
 import {createORPCClient, type ClientLink} from '@orpc/client'
 import {z} from 'zod'
 import {WidgetDrive} from '@conciv/protocol/simulation'
-import type {EngineClient, EngineConnection, RpcClientContext} from '@conciv/client'
+import type {BrowserEngineConnection, EngineClient, PageSource, RpcClientContext} from '@conciv/client'
 import {
   createFakeEngine,
   FakeLLM,
@@ -52,7 +52,7 @@ type PlaygroundEngineOptions = {
 
 type PlaygroundEngine = {
   readonly apiBase: string
-  readonly connection: EngineConnection
+  readonly connect: (page: PageSource) => BrowserEngineConnection
   readonly ready: Promise<void>
   readonly play: () => Promise<void>
   readonly hold: () => void
@@ -357,14 +357,17 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       })
       .finally(run.done)
   }
-  const link: ClientLink<RpcClientContext> = {
-    call: async (path, input, callOptions) => {
-      const route = path.join('.')
-      const run = route === 'chat.send' ? begin(input) : undefined
-      const output = await engine.connection.link.call(path, input, callOptions)
-      if (run !== undefined) follow(run)
-      return route === 'event.subscribe' ? sharedEvents(input, output, sharedStream.resolve) : output
-    },
+  const scripted = (base: BrowserEngineConnection): BrowserEngineConnection => {
+    const link: ClientLink<RpcClientContext> = {
+      call: async (path, input, callOptions) => {
+        const route = path.join('.')
+        const run = route === 'chat.send' ? begin(input) : undefined
+        const output = await base.link.call(path, input, callOptions)
+        if (run !== undefined) follow(run)
+        return route === 'event.subscribe' ? sharedEvents(input, output, sharedStream.resolve) : output
+      },
+    }
+    return {...base, link}
   }
   const resumeAt = async (uiSteps: readonly UiStep[], index: number): Promise<number> => {
     const uiStep = uiSteps[index]
@@ -431,7 +434,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     })
   return {
     apiBase: engine.apiBase,
-    connection: {...engine.connection, link},
+    connect: (page) => scripted(engine.connect({page})),
     ready,
     play,
     hold: hold.hold,

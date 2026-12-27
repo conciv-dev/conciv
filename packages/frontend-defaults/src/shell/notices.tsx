@@ -1,4 +1,5 @@
-import {For, Show, type JSX} from 'solid-js'
+import {For, Show, type Component, type JSX} from 'solid-js'
+import {Dynamic} from 'solid-js/web'
 import X from 'lucide-solid/icons/x'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon} from '@conciv/ui-kit-chat'
@@ -9,7 +10,7 @@ import {
   Loader,
   Toast,
   ToastGroup,
-  TooltipIconButton,
+  Tooltip,
   buttonClass,
   createToaster,
 } from '@conciv/ui-kit-system'
@@ -19,9 +20,9 @@ export type NoticeTone = 'info' | 'success' | 'warn' | 'danger'
 
 type NoticeAction = {label: string; run: () => void}
 
-export type NoticeLinkAction = {label: string; link: LinkOptions; onClick?: (event: MouseEvent) => void}
+type NoticeLinkAction = {label: string; link: LinkOptions; onClick?: (event: MouseEvent) => void}
 
-type NoticeIcon = IconName
+type NoticeIcon = IconName | Component
 
 type NoticeOptions = {
   key?: string
@@ -46,27 +47,28 @@ export type NoticeStore = {
   Toaster: () => JSX.Element
 }
 
-type NoticeExtras = {icon?: NoticeIcon; actions: readonly NoticeAction[]; linkAction?: NoticeLinkAction}
+type NoticeExtras = {icon?: Component; actions: readonly NoticeAction[]; linkAction?: NoticeLinkAction}
 
 const FUSE_MS = 6_000
 
 const TOAST_TYPE: Record<NoticeTone, string> = {info: 'info', success: 'success', warn: 'warning', danger: 'error'}
 
 const NOTICE =
-  'w-full flex items-center text-chat-sm leading-snug font-medium font-chat pad-optical-2.5 border rounded-chat-surface-md shadow-chat-lg wrap-anywhere'
-const STACKED = 'w-full overflow-hidden rounded-chat-surface-md bg-chat-panel toast-stacked'
+  'w-full flex items-center text-sm leading-snug font-medium font-sans pad-optical-2.5 border rounded-lg shadow-lg wrap-anywhere'
+const STACKED =
+  'w-full overflow-hidden rounded-lg bg-base [translate:var(--x)_var(--y)] [scale:var(--scale)] [z-index:var(--z-index)] [height:var(--height)] [opacity:var(--opacity)] data-[overlap]:[opacity:calc(var(--opacity)*clamp(0,3_-_var(--index),1))] [transition:translate_400ms_var(--ease-out),scale_400ms_var(--ease-out),opacity_240ms_var(--ease-out),height_400ms_var(--ease-out)] motion-reduce:[transition:opacity_240ms_var(--ease-out)]'
 const ICON_SLOT = 'shrink-0 flex'
-const ICON = 'icon-line block'
-const DESCRIPTION = 'text-cap-box font-normal text-chat-text-3'
+const ICON = 'block'
+const DESCRIPTION = 'text-cap-box font-normal color-faint'
 const ACTION_ROW = 'flex flex-wrap gap-x-3 gap-y-1'
 const ACTION = 'shrink-0 font-semibold'
 const ACTION_LINK = buttonClass({variant: 'link', size: 'bare', class: ACTION})
-const DISMISS = 'shrink-0 size-5 rounded-chat-pill'
+const DISMISS = 'focus-ring shrink-0 size-5 icon-lg rounded-pill'
 
-const TONE_INFO = 'border-chat-line bg-chat-fill text-chat-text-2'
-const TONE_SUCCESS = 'border-chat-success-18 bg-chat-fill text-chat-text-2'
-const TONE_WARN = 'border-chat-warn-20 bg-chat-fill text-chat-warn'
-const TONE_DANGER = 'border-chat-danger-line bg-chat-danger-10 text-chat-danger'
+const TONE_INFO = 'border-base bg-hover color-muted'
+const TONE_SUCCESS = 'border-transparent bg-success-soft color-muted'
+const TONE_WARN = 'border-transparent bg-warning-soft color-warning'
+const TONE_DANGER = 'border-transparent bg-error-soft color-error'
 
 function toneClass(type: string | undefined): string {
   if (type === 'success') return TONE_SUCCESS
@@ -86,16 +88,20 @@ function noticeDuration(options: NoticeOptions, actions: readonly NoticeAction[]
   return actions.length > 0 || options.linkAction ? Number.POSITIVE_INFINITY : FUSE_MS
 }
 
-function NoticeIconSlot(props: {type: string | undefined; icon: NoticeIcon | undefined}): JSX.Element {
-  const icon = (): NoticeIcon | undefined => props.icon ?? (props.type === 'success' ? 'check' : undefined)
+function SuccessIcon(): JSX.Element {
+  return <Icon name="check" class={ICON} />
+}
+
+function NoticeIconSlot(props: {type: string | undefined; icon: Component | undefined}): JSX.Element {
+  const icon = (): Component | undefined => props.icon ?? (props.type === 'success' ? SuccessIcon : undefined)
   return (
     <Show
       when={props.type === 'loading'}
       fallback={
         <Show when={icon()}>
-          {(name) => (
+          {(art) => (
             <span class={ICON_SLOT} aria-hidden="true">
-              <Icon name={name()} class={ICON} />
+              <Dynamic component={art()} />
             </span>
           )}
         </Show>
@@ -110,13 +116,7 @@ function NoticeIconSlot(props: {type: string | undefined; icon: NoticeIcon | und
   )
 }
 
-export function StandingNotice(props: {
-  message: string
-  action?: NoticeAction
-  linkAction?: NoticeLinkAction
-  tone?: 'warn' | 'danger'
-  actionRef?: (element: HTMLElement) => void
-}): JSX.Element {
+export function StandingNotice(props: {message: string; action?: NoticeAction; tone?: 'warn' | 'danger'}): JSX.Element {
   const warn = (): boolean => props.tone === 'warn'
   return (
     <div class="p-2.5">
@@ -124,27 +124,9 @@ export function StandingNotice(props: {
         <p class="flex-1 min-w-0 text-cap-box">{props.message}</p>
         <Show when={props.action}>
           {(action) => (
-            <Button
-              variant="link"
-              size="bare"
-              class={ACTION}
-              ref={(button: HTMLButtonElement) => props.actionRef?.(button)}
-              onClick={() => action().run()}
-            >
+            <Button variant="link" size="bare" class={ACTION} onClick={() => action().run()}>
               {action().label}
             </Button>
-          )}
-        </Show>
-        <Show when={props.linkAction}>
-          {(action) => (
-            <Link
-              {...action().link}
-              class={ACTION_LINK}
-              ref={(element: HTMLAnchorElement) => props.actionRef?.(element)}
-              onClick={(event) => action().onClick?.(event)}
-            >
-              <ButtonLabel>{action().label}</ButtonLabel>
-            </Link>
           )}
         </Show>
       </div>
@@ -158,8 +140,9 @@ export function createNoticeStore(): NoticeStore {
   const notify: Notify = (message, options = {}) => {
     const actions = noticeActions(options)
     const single = actions.length === 1 ? actions[0] : undefined
+    const icon = options.icon
     const extras: NoticeExtras = {
-      icon: options.icon,
+      icon: typeof icon === 'string' ? () => <Icon name={icon} class={ICON} /> : icon,
       actions: actions.length > 1 ? actions : [],
       linkAction: options.linkAction,
     }
@@ -227,10 +210,18 @@ export function createNoticeStore(): NoticeStore {
                   )}
                 </Show>
                 <Toast.CloseTrigger
-                  asChild={(triggerProps) => (
-                    <TooltipIconButton tooltip="Dismiss" class={DISMISS} {...triggerProps()}>
-                      <X class="size-3.5 block" aria-hidden="true" />
-                    </TooltipIconButton>
+                  asChild={(closeProps) => (
+                    <Tooltip.Root ids={{trigger: closeProps().id}}>
+                      <Tooltip.Trigger
+                        {...closeProps()}
+                        asChild={(triggerProps) => (
+                          <Button {...triggerProps()} variant="ghost" size="none" class={DISMISS} aria-label="Dismiss">
+                            <X class="block" aria-hidden="true" />
+                          </Button>
+                        )}
+                      />
+                      <Tooltip.Content>Dismiss</Tooltip.Content>
+                    </Tooltip.Root>
                   )}
                 />
               </div>

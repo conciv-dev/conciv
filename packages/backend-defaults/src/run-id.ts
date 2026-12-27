@@ -1,6 +1,6 @@
 import {Schema} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
-import {statics} from '@conciv/protocol/schema/schema'
+import {statics} from '@conciv/protocol/schema'
 
 export const RunId = Schema.String.check(Schema.isStartingWith('run_')).pipe(
   Schema.brand('Run.ID'),

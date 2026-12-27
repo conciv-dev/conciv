@@ -78,7 +78,7 @@ test.describe('a reload', () => {
     const committed = historyWrites(await rpcSocket)
     const launcher = page.getByRole('button', {name: /conciv chat$/})
     if ((await launcher.getAttribute('aria-expanded')) !== 'true') await launcher.click()
-    await page.getByRole('button', {name: 'New session', exact: true}).click()
+    await page.getByRole('link', {name: 'New session', exact: true}).click()
     await expect(page.getByText('Started a new session')).toBeVisible()
     const composer = page.getByRole('textbox', {name: 'Message the conciv agent'})
     await composer.click()
@@ -95,7 +95,8 @@ test.describe('a reload', () => {
 
     await expectWidgetBoots(page, failures)
     await composer.fill('a draft that outlives the reload')
-    await page.getByRole('link', {name: 'Settings', exact: true}).click()
+    const settings = page.getByRole('link', {name: 'Settings', exact: true})
+    await settings.click()
     await page.getByRole('tab', {name: 'Shortcuts'}).click()
     await expect(page.getByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     await committed((href) => href.includes('/settings/shortcuts'))
@@ -106,8 +107,8 @@ test.describe('a reload', () => {
 
     await expect(page.getByRole('heading', {name: 'Settings'})).toBeVisible()
     await expect(page.getByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
-    await expect(page.getByRole('link', {name: 'Settings', exact: true})).toHaveAttribute('aria-current', 'page')
-    await page.getByRole('link', {name: 'Settings', exact: true}).click()
+    await expect(settings).toHaveAttribute('aria-current', 'page')
+    await settings.click()
     await expect(composer).toHaveText('a draft that outlives the reload')
     await composer.click()
     await expect(composer).toBeFocused()
@@ -139,7 +140,7 @@ test.describe('a reload', () => {
 test.describe('a draft typed in another browser', () => {
   test.use({signedIn: false})
 
-  test('the draft the engine saved from another browser replaces the copy this browser kept, after a reload', async ({
+  test('the draft the engine saved from another browser that opened the same session from the picker replaces the copy this browser kept, after a reload', async ({
     page,
     secondPage,
   }) => {
@@ -147,11 +148,19 @@ test.describe('a draft typed in another browser', () => {
     await loginWidget(page)
     await expectWidgetBoots(page, failures)
     const composer = page.getByRole('textbox', {name: 'Message the conciv agent'})
+    await composer.fill('Share this session')
+    await composer.press('Enter')
+    await expect(page.getByRole('button', {name: 'Session options', exact: true})).toHaveAccessibleDescription(
+      /^Share this session/,
+    )
     await composer.fill('the copy this browser kept')
 
     const otherFailures = collectFailures(secondPage)
     await loginWidget(secondPage)
     await expectWidgetBoots(secondPage, otherFailures)
+    await secondPage.getByRole('button', {name: 'Session options', exact: true}).click()
+    await secondPage.getByRole('button', {name: /^Session: /}).click()
+    await secondPage.getByRole('option', {name: /^Share this session, Edited /}).click()
     const otherComposer = secondPage.getByRole('textbox', {name: 'Message the conciv agent'})
     await expect(otherComposer).toHaveText('the copy this browser kept')
     await otherComposer.fill('the draft typed in the other browser')

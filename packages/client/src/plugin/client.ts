@@ -1,6 +1,5 @@
 import {z} from 'zod'
-import type {EngineClient} from '../connection/rpc-client.js'
-import {contract} from '@conciv/protocol'
+import {rpcGroups, type EngineClient} from '../connection/rpc-client.js'
 import * as SharedEvents from './shared-events.js'
 import type {ConcivEvent} from './events.js'
 import {makeRpc, type RpcApi} from './rpc.js'
@@ -26,30 +25,8 @@ export function make(
 } {
   const connection = makeConnection()
   const events = SharedEvents.make((signal, onActivity) => received(raw, signal, onActivity, connection.set))
-  const groups = {
-    auth: raw.auth,
-    sessions: raw.sessions,
-    tabs: raw.tabs,
-    settings: raw.settings,
-    drafts: raw.drafts,
-    markers: raw.markers,
-    chat: raw.chat,
-    registry: raw.registry,
-    meta: raw.meta,
-    skill: raw.skill,
-    agent: raw.agent,
-    fs: raw.fs,
-    plugin: raw.plugin,
-    credential: raw.credential,
-    integration: raw.integration,
-    experimental: raw.experimental,
-    event: raw.event,
-    logs: raw.logs,
-    history: raw.history,
-    runs: raw.runs,
-  } satisfies {readonly [Group in keyof typeof contract]: EngineClient[Group]}
   return {
-    ...groups,
+    ...rpcGroups(raw),
     rpc: Object.assign(makeRpc(raw, events, options.server), {call: raw.plugin.invoke}),
     event: events,
     connection: {status: connection.status, on: connection.on},

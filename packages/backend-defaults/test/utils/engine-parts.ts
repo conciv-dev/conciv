@@ -2,17 +2,24 @@ import {once} from 'node:events'
 import {createServer} from 'node:http'
 import {test as base, vi, type TestAPI} from 'vitest'
 import {createTtySessions, type TtySessions} from '../../src/engine/pty/pty-sessions.js'
-import {createSettingsStorage, type SettingsStorages} from '../../src/engine/settings/settings-storage.js'
+import {Context, Effect, Exit, Layer, Scope} from 'effect'
+import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
+import * as NodePath from '@effect/platform-node/NodePath'
+import * as Settings from '../../src/engine/settings/settings-storage.js'
 import {makeMaker} from '@conciv/protocol/schema/identifier'
-import {linesRuntime, unitsRuntime, type UnitsRuntime} from './runtime.js'
+import {linesContext, unitsRuntime, type UnitsRuntime} from './runtime.js'
 
-type SettingsStorage = ReturnType<typeof createSettingsStorage>
+type SettingsParts = {
+  readonly settings: Settings.Interface
+  readonly emit: (update: Watcher.Update) => Promise<void>
+  readonly close: () => Promise<void>
+}
 
 type EnginePartFixtures = {
   unitsRuntime: UnitsRuntime
   fakeTimers: (config: Parameters<typeof vi.useFakeTimers>[0]) => void
   ttySessions: (options: Omit<Parameters<typeof createTtySessions>[0], 'ids'>) => TtySessions
-  settingsStorage: (storages: SettingsStorages) => SettingsStorage
+  settingsStorage: (locations: Settings.SettingsLocations) => Promise<SettingsParts>
   otlpEndpoint: string
 }
 
@@ -39,14 +46,28 @@ export const test: TestAPI<EnginePartFixtures> = base.extend<EnginePartFixtures>
     for (const sessions of opened) sessions.shutdown()
   },
   settingsStorage: async ({task: _task}, use) => {
-    const opened: SettingsStorage[] = []
+    const opened: Scope.Closeable[] = []
+    const lines = linesContext()
     const ids = makeMaker()
-    await use((storages) => {
-      const storage = createSettingsStorage(storages, linesRuntime(), ids)
-      opened.push(storage)
-      return storage
+    await use(async (locations) => {
+      const lifetime = Scope.makeUnsafe()
+      opened.push(lifetime)
+      const context = await Effect.runPromise(
+        Layer.build(
+          Settings.layer(locations, ids).pipe(
+            Layer.provideMerge(Watcher.testLayer),
+            Layer.provide(Layer.mergeAll(NodePath.layer, Layer.succeedContext(lines))),
+          ),
+        ).pipe(Scope.provide(lifetime), Effect.orDie),
+      )
+      const watcher = Context.get(context, Watcher.Test)
+      return {
+        settings: Context.get(context, Settings.Service),
+        emit: (update) => Effect.runPromise(watcher.emit(update)),
+        close: () => Effect.runPromise(Scope.close(lifetime, Exit.void)),
+      }
     })
-    await Promise.all(opened.map((storage) => storage.close()))
+    for (const lifetime of opened) await Effect.runPromise(Scope.close(lifetime, Exit.void))
   },
   otlpEndpoint: async ({task: _task}, use) => {
     const server = createServer((_request, response) => {

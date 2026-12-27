@@ -1,7 +1,7 @@
-import {Effect} from 'effect'
+import {Effect, Result} from 'effect'
 import type {Maker} from '@conciv/protocol/schema/identifier'
-import {and, desc, eq, getTableColumns, inArray, isNull, lt, max, ne, notExists, or, sql} from 'drizzle-orm'
-import {filterAsync, keyBy, mapValues, uniqBy} from 'es-toolkit'
+import {and, desc, eq, getTableColumns, inArray, isNotNull, isNull, lt, max, or, sql} from 'drizzle-orm'
+import {keyBy, mapValues, omit, uniqBy} from 'es-toolkit'
 import {z} from 'zod'
 import type {SessionHit, SessionMeta} from '@conciv/protocol'
 import type {
@@ -17,7 +17,6 @@ import {
   HarnessSessionId as HarnessSessionIdSchema,
   isSessionId,
   PermissionRuleSchema,
-  SessionId as SessionIdSchema,
   SessionRecordSchema,
 } from '@conciv/types/chat-types'
 import type {
@@ -28,56 +27,84 @@ import type {
 } from '@conciv/types/harness-types'
 import {SessionId as SessionIdMaker} from '@conciv/protocol/schema/session-id'
 import {anchorKey, chatMetadata, chatRuns, TRANSCRIPT_NAMESPACE} from '../../db/run-schema.js'
-import {drafts, markers} from '../../db/schema.js'
+import {markers, sessionHarnesses} from '../../db/schema.js'
 import {MarkerId} from '../../marker-id.js'
 import type {UsageSnapshot} from '@conciv/types/usage-types'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import type {ConcivDb, RowStore} from '../../db/connection.js'
 import {realpathOrSelf, sameCwd} from '@conciv/harness/cwd'
 import {pageAfter} from '@conciv/harness/page'
-import type {EngineRuntime} from '../lib/logging.js'
-import {engineRuntimeErrors} from '@conciv/errors'
+import {causeFrom, engineErrors, engineRuntimeErrors} from '@conciv/errors'
+import type {EvlogError} from 'evlog'
 import {Log} from '@internal/log'
 
 export type RowScope = RowStore & {
   harnessKind: string
   cwd: string
-  publishCreated: (born: SessionRecord) => Promise<void>
+  publishCreated: (born: SessionRecord) => Effect.Effect<void>
   ids: Maker
 }
 
-const sessionColumns = {...getTableColumns(sessions), permissions: sql<string | null>`${sessions.permissions}`}
+const openHarnessSessionId = sql<HarnessSessionId | null>`(select ${sessionHarnesses.harnessSessionId} from ${sessionHarnesses} where ${sessionHarnesses.sessionId} = ${sessions.id} and ${sessionHarnesses.endedAt} is null)`
 
-type StoredSessionRow = {permissions: string | null}
+const sessionColumns = {
+  ...getTableColumns(sessions),
+  permissions: sql<string | null>`${sessions.permissions}`,
+  harnessSessionId: openHarnessSessionId,
+}
 
-type StoredRulesField = {permissions: PermissionRule[] | null}
+const nativeKeyTarget = [sessionHarnesses.harnessKind, sessionHarnesses.cwd, sessionHarnesses.harnessSessionId]
 
-export type StoredRules = {readable: true; rules: PermissionRule[] | null} | {readable: false}
+const storedRow = (record: SessionRecord) => omit(record, ['harnessSessionId'])
+
+const openHarnessRow = (record: SessionRecord, ref: NativeSessionRef) => ({
+  sessionId: record.id,
+  harnessKind: ref.harnessKind,
+  harnessSessionId: ref.nativeId,
+  cwd: ref.cwd,
+  createdAt: record.createdAt,
+  endedAt: null,
+})
+
+type StoredSessionRow = {id: string; permissions: string | null}
+
+export type StoredRules = {readable: true; rules: PermissionRule[] | null} | {readable: false; cause: unknown}
 
 const StoredRulesSchema = z.array(PermissionRuleSchema)
 
-function parsedJson(text: string): unknown {
+function decodeStoredRules(text: string | null): StoredRules {
+  if (text === null) return {readable: true, rules: null}
   try {
-    return JSON.parse(text)
-  } catch {
-    return undefined
+    return {readable: true, rules: StoredRulesSchema.parse(JSON.parse(text))}
+  } catch (cause) {
+    return {readable: false, cause}
   }
 }
 
-function decodeStoredRules(text: string | null): StoredRules {
-  if (text === null) return {readable: true, rules: null}
-  const rules = StoredRulesSchema.safeParse(parsedJson(text))
-  return rules.success ? {readable: true, rules: rules.data} : {readable: false}
+export function readableRules(sessionId: string, stored: StoredRules) {
+  if (stored.readable) return Effect.succeed(stored.rules)
+  const failure = engineErrors.SESSION_READ_FAILED({
+    step: 'decode session permission rules',
+    ...causeFrom(stored.cause),
+  })
+  return Log.error('The session permission rules are unreadable', {sessionId, cause: failure}).pipe(
+    Effect.andThen(Effect.fail(failure)),
+  )
 }
 
-function withReadablePermissions<Row extends StoredSessionRow>(row: Row): Omit<Row, 'permissions'> & StoredRulesField {
-  const stored = decodeStoredRules(row.permissions)
-  return {...row, permissions: stored.readable ? stored.rules : null}
-}
+const decodedRow = Effect.fnUntraced(function* (row: StoredSessionRow) {
+  const permissions = yield* readableRules(row.id, decodeStoredRules(row.permissions))
+  return SessionRecordSchema.safeParse({...row, permissions})
+})
 
-function sessionRecord(row: StoredSessionRow): SessionRecord {
-  return SessionRecordSchema.parse(withReadablePermissions(row))
-}
+const sessionRecord = Effect.fnUntraced(function* (row: StoredSessionRow) {
+  const parsed = yield* decodedRow(row)
+  if (!parsed.success)
+    return yield* Effect.fail(
+      engineErrors.SESSION_READ_FAILED({step: 'decode the session', ...causeFrom(parsed.error)}),
+    )
+  return parsed.data
+})
 
 export function storedSessionRules(db: ConcivDb, id: SessionId) {
   return db
@@ -88,31 +115,40 @@ export function storedSessionRules(db: ConcivDb, id: SessionId) {
     .pipe(Effect.map((row) => (row === undefined ? null : decodeStoredRules(row.permissions))))
 }
 
-export async function rowById(store: RowStore, id: SessionId): Promise<SessionRecord | null> {
-  const rows = await store.run(store.db.select(sessionColumns).from(sessions).where(eq(sessions.id, id)))
-  return rows[0] ? sessionRecord(rows[0]) : null
-}
+export const rowById = Effect.fn('core.sessions.rowById')(function* (store: RowStore, id: SessionId) {
+  const failed = (cause: unknown) => engineErrors.SESSION_READ_FAILED({step: 'read the session', ...causeFrom(cause)})
+  const row = yield* store.db
+    .select(sessionColumns)
+    .from(sessions)
+    .where(eq(sessions.id, id))
+    .get()
+    .pipe(Effect.mapError(failed))
+  if (row === undefined) return null
+  return yield* sessionRecord(row)
+})
 
-export async function currentRow(store: RowStore, id: SessionId): Promise<SessionRecord | null> {
-  const row = await store.run(store.db.select(sessionColumns).from(sessions).where(eq(sessions.id, id)).get())
-  return row === undefined ? null : sessionRecord(row)
-}
-
-export async function rowByNativeRef(store: RowStore, ref: NativeSessionRef): Promise<SessionRecord | null> {
-  const rows = await store.run(
-    store.db
-      .select(sessionColumns)
-      .from(sessions)
-      .where(
-        and(
-          eq(sessions.harnessKind, ref.harnessKind),
-          eq(sessions.cwd, ref.cwd),
-          eq(sessions.harnessSessionId, ref.nativeId),
-        ),
+export const rowByNativeRef = Effect.fn('core.sessions.rowByNativeRef')(function* (
+  store: RowStore,
+  ref: NativeSessionRef,
+) {
+  const failed = (cause: unknown) =>
+    engineErrors.SESSION_READ_FAILED({step: 'read the native session', ...causeFrom(cause)})
+  const rows = yield* store.db
+    .select(sessionColumns)
+    .from(sessions)
+    .innerJoin(sessionHarnesses, eq(sessionHarnesses.sessionId, sessions.id))
+    .where(
+      and(
+        eq(sessionHarnesses.harnessKind, ref.harnessKind),
+        eq(sessionHarnesses.cwd, ref.cwd),
+        eq(sessionHarnesses.harnessSessionId, ref.nativeId),
       ),
-  )
-  return rows[0] ? sessionRecord(rows[0]) : null
-}
+    )
+    .pipe(Effect.mapError(failed))
+  const row = rows[0]
+  if (!row) return null
+  return yield* sessionRecord(row)
+})
 
 export type FreshRowInput = Omit<SessionRecordInput, 'createdAt' | 'updatedAt'>
 
@@ -121,155 +157,306 @@ function freshRecord(input: FreshRowInput): SessionRecord {
   return SessionRecordSchema.parse({...input, createdAt: now, updatedAt: now})
 }
 
-async function insertBorn(scope: RowScope, record: SessionRecord): Promise<void> {
-  const born = await scope.run(
-    scope.db
-      .insert(sessions)
-      .values(record)
-      .onConflictDoNothing({target: [sessions.harnessKind, sessions.cwd, sessions.harnessSessionId]})
-      .returning({id: sessions.id}),
-  )
-  if (born.length > 0) await scope.publishCreated(record)
-}
-
-export async function createRow(scope: RowScope, input: FreshRowInput): Promise<SessionRecord> {
-  const record = freshRecord(input)
-  await insertBorn(scope, record)
+export const createRow = Effect.fn('core.sessions.createRow')(function* (scope: RowScope, input: FreshRowInput) {
+  const failed = (cause: unknown) =>
+    engineErrors.SESSION_CREATE_FAILED({step: 'create the session', ...causeFrom(cause)})
+  const record = yield* Effect.try({try: () => freshRecord(input), catch: failed})
+  yield* scope.db.insert(sessions).values(storedRow(record)).pipe(Effect.mapError(failed))
+  yield* scope.publishCreated(record)
   return record
-}
+}, Effect.uninterruptible)
 
-async function claimNativeRow(
-  scope: RowScope,
-  ref: NativeSessionRef,
-  origin: 'agent' | 'external',
-): Promise<SessionRecord> {
+type NativeClaim = {ref: NativeSessionRef; origin: 'agent' | 'external'}
+
+const claimNativeRow = Effect.fn('core.sessions.claimNativeRow')(function* (scope: RowScope, claim: NativeClaim) {
   const now = Date.now()
-  const record = SessionRecordSchema.parse({
-    id: SessionIdMaker.create(scope.ids),
-    harnessSessionId: ref.nativeId,
-    harnessKind: ref.harnessKind,
-    origin,
-    title: null,
-    model: null,
-    usage: null,
-    cwd: ref.cwd,
-    deletedAt: null,
-    createdAt: now,
-    updatedAt: now,
+  const failed = (cause: unknown) => engineErrors.NATIVE_CLAIM_FAILED(causeFrom(cause))
+  const record = yield* Effect.try({
+    try: () =>
+      SessionRecordSchema.parse({
+        id: SessionIdMaker.create(scope.ids),
+        harnessSessionId: claim.ref.nativeId,
+        harnessKind: claim.ref.harnessKind,
+        origin: claim.origin,
+        title: null,
+        model: null,
+        usage: null,
+        cwd: claim.ref.cwd,
+        deletedAt: null,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    catch: failed,
   })
-  await insertBorn(scope, record)
-  const settled = await rowByNativeRef(scope, ref)
-  if (settled === null) throw engineRuntimeErrors.NATIVE_ROW_VANISHED({nativeId: ref.nativeId})
-  return settled
-}
-
-export const nativeIdFor = async (store: RowStore, id: SessionId): Promise<HarnessSessionId | null> =>
-  (await rowById(store, id))?.harnessSessionId ?? null
-
-export async function recordNativeId(
-  store: RowStore,
-  id: SessionId,
-  harnessKind: string,
-  nativeId: HarnessSessionId,
-): Promise<void> {
-  await store.run(
-    store.db
-      .update(sessions)
-      .set({harnessSessionId: nativeId, updatedAt: Date.now()})
-      .where(and(eq(sessions.id, id), eq(sessions.harnessKind, harnessKind))),
+  const claimed = yield* Effect.result(
+    scope.db.transaction((tx) =>
+      Effect.gen(function* () {
+        yield* tx.insert(sessions).values(storedRow(record))
+        const held = yield* tx
+          .insert(sessionHarnesses)
+          .values(openHarnessRow(record, claim.ref))
+          .onConflictDoNothing({target: nativeKeyTarget})
+          .returning({sessionId: sessionHarnesses.sessionId})
+        if (held.length === 0) return yield* Effect.fail(engineRuntimeErrors.NATIVE_ROW_CLAIMED())
+      }),
+    ),
   )
-}
+  if (Result.isFailure(claimed) && !engineRuntimeErrors.NATIVE_ROW_CLAIMED.is(claimed.failure))
+    return yield* Effect.fail(failed(claimed.failure))
+  if (Result.isSuccess(claimed)) yield* scope.publishCreated(record)
+  else
+    yield* Log.info(
+      '[core] another session claimed this harness session first, answering with the session that holds it',
+      {
+        harnessKind: claim.ref.harnessKind,
+        nativeId: claim.ref.nativeId,
+      },
+    )
+  const settled = yield* rowByNativeRef(scope, claim.ref)
+  if (settled === null)
+    return yield* Effect.fail(engineRuntimeErrors.NATIVE_ROW_VANISHED({nativeId: claim.ref.nativeId}))
+  return settled
+}, Effect.uninterruptible)
 
-export async function ensureRow(scope: RowScope, id: SessionId): Promise<void> {
-  if (await rowById(scope, id)) return
-  await createRow(scope, {
-    id,
-    harnessSessionId: null,
-    harnessKind: scope.harnessKind,
-    origin: 'chat',
-    title: null,
-    model: null,
-    usage: null,
-    cwd: scope.cwd,
-    deletedAt: null,
+export const nativeIdFor = (store: RowStore, id: SessionId) =>
+  rowById(store, id).pipe(Effect.map((row) => row?.harnessSessionId ?? null))
+
+type NativeRecording = {sessionId: SessionId; harnessKind: string; nativeId: HarnessSessionId}
+
+export const recordNativeId = Effect.fn('core.sessions.recordNativeId')(function* (
+  store: RowStore,
+  recording: NativeRecording,
+) {
+  const now = Date.now()
+  const openRow = and(eq(sessionHarnesses.sessionId, recording.sessionId), isNull(sessionHarnesses.endedAt))
+  const landed = yield* store.db
+    .transaction((tx) =>
+      Effect.gen(function* () {
+        const row = yield* tx
+          .select({harnessKind: sessions.harnessKind, cwd: sessions.cwd})
+          .from(sessions)
+          .where(eq(sessions.id, recording.sessionId))
+          .get()
+        if (row === undefined || row.harnessKind !== recording.harnessKind) return 'notOnThisHarness' as const
+        const open = yield* tx
+          .select({harnessSessionId: sessionHarnesses.harnessSessionId})
+          .from(sessionHarnesses)
+          .where(openRow)
+          .get()
+        if (open?.harnessSessionId === recording.nativeId) return 'recorded' as const
+        const thread = and(
+          eq(sessionHarnesses.harnessKind, recording.harnessKind),
+          eq(sessionHarnesses.cwd, row.cwd),
+          eq(sessionHarnesses.harnessSessionId, recording.nativeId),
+        )
+        const held = yield* tx
+          .select({sessionId: sessionHarnesses.sessionId})
+          .from(sessionHarnesses)
+          .where(thread)
+          .get()
+        if (held !== undefined && held.sessionId !== recording.sessionId) return 'heldElsewhere' as const
+        if (open !== undefined) yield* tx.update(sessionHarnesses).set({endedAt: now}).where(openRow)
+        if (held === undefined)
+          yield* tx.insert(sessionHarnesses).values({
+            sessionId: recording.sessionId,
+            harnessKind: recording.harnessKind,
+            harnessSessionId: recording.nativeId,
+            cwd: row.cwd,
+            createdAt: now,
+            endedAt: null,
+          })
+        else yield* tx.update(sessionHarnesses).set({endedAt: null}).where(thread)
+        yield* tx.update(sessions).set({updatedAt: now}).where(eq(sessions.id, recording.sessionId))
+        return 'recorded' as const
+      }),
+    )
+    .pipe(Effect.mapError((cause) => engineErrors.NATIVE_CLAIM_FAILED(causeFrom(cause))))
+  if (landed === 'recorded') return
+  const told = {
+    sessionId: recording.sessionId,
+    harnessKind: recording.harnessKind,
+    nativeId: recording.nativeId,
+  }
+  yield* landed === 'notOnThisHarness'
+    ? Log.info('[core] a harness session arrived for a session that is not on that harness, dropping it', told)
+    : Log.warn('[core] a harness session another session already holds arrived, the session keeps none open', told)
+}, Effect.uninterruptible)
+
+export const ensureRow = Effect.fn('core.sessions.ensureRow')(function* (scope: RowScope, id: SessionId) {
+  const failed = (cause: unknown) =>
+    engineErrors.SESSION_CREATE_FAILED({step: 'ensure the session exists', ...causeFrom(cause)})
+  const record = yield* Effect.try({
+    try: () =>
+      freshRecord({
+        id,
+        harnessSessionId: null,
+        harnessKind: scope.harnessKind,
+        origin: 'chat',
+        title: null,
+        model: null,
+        usage: null,
+        cwd: scope.cwd,
+        deletedAt: null,
+      }),
+    catch: failed,
   })
-}
+  const born = yield* scope.db
+    .insert(sessions)
+    .values(storedRow(record))
+    .onConflictDoNothing({target: sessions.id})
+    .returning({id: sessions.id})
+    .pipe(Effect.mapError(failed))
+  if (born.length === 0) return
+  yield* scope.publishCreated(record)
+  yield* markNew(scope, id)
+}, Effect.uninterruptible)
 
 const LATEST_ROW_WINDOW = 50
 
 const cwdSpellings = (cwd: string): string[] => [...new Set([cwd, realpathOrSelf(cwd)])]
 
-async function latestRow(scope: RowScope): Promise<SessionRecord | null> {
-  const rows = await scope.run(
-    scope.db
-      .select(sessionColumns)
-      .from(sessions)
-      .where(
-        and(isNull(sessions.deletedAt), eq(sessions.origin, 'chat'), inArray(sessions.cwd, cwdSpellings(scope.cwd))),
-      )
-      .orderBy(desc(sessions.updatedAt))
-      .limit(LATEST_ROW_WINDOW),
+const latestRow = Effect.fn('core.sessions.latestRow')(function* (scope: RowScope) {
+  const failed = (cause: unknown) =>
+    engineErrors.SESSION_READ_FAILED({step: 'read the latest session', ...causeFrom(cause)})
+  const rows = yield* scope.db
+    .select(sessionColumns)
+    .from(sessions)
+    .where(and(isNull(sessions.deletedAt), eq(sessions.origin, 'chat'), inArray(sessions.cwd, cwdSpellings(scope.cwd))))
+    .orderBy(desc(sessions.updatedAt))
+    .limit(LATEST_ROW_WINDOW)
+    .pipe(Effect.mapError(failed))
+  const row = rows.find((item) => sameCwd(item.cwd, scope.cwd))
+  return row ? yield* sessionRecord(row) : null
+})
+
+type ThreadClaim = {harnessKind: string; session: SessionRecord}
+
+const claimsOnThread = Effect.fn('core.sessions.claimsOnThread')(function* (
+  store: RowStore,
+  thread: {cwd: string; nativeId: HarnessSessionId},
+): Effect.fn.Return<ThreadClaim[], EvlogError> {
+  const rows = yield* store.db
+    .select({...sessionColumns, claimedUnder: sessionHarnesses.harnessKind})
+    .from(sessions)
+    .innerJoin(sessionHarnesses, eq(sessionHarnesses.sessionId, sessions.id))
+    .where(and(eq(sessionHarnesses.cwd, thread.cwd), eq(sessionHarnesses.harnessSessionId, thread.nativeId)))
+    .orderBy(sessionHarnesses.harnessKind)
+    .pipe(Effect.mapError((cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause))))
+  return yield* Effect.forEach(rows, (row) =>
+    Effect.map(sessionRecord(row), (session) => ({harnessKind: row.claimedUnder, session})),
   )
-  const mine = rows.map(sessionRecord).find((row) => sameCwd(row.cwd, scope.cwd))
-  return mine ?? null
+})
+
+export type ResolveAsk = {id?: string; harnessKind?: string}
+
+type ResolvedSession = Effect.Effect<{sessionId: SessionId}, EvlogError>
+
+function openedSession(opened: {sessionId: SessionId} | null): ResolvedSession {
+  return opened === null ? Effect.fail(engineErrors.NOT_FOUND()) : Effect.succeed(opened)
 }
 
-export async function resolveRow(scope: RowScope, body: {id?: string}): Promise<{sessionId: SessionId} | null> {
-  if (body.id && isSessionId(body.id)) {
-    const existing = await rowById(scope, body.id)
-    if (existing) return existing.deletedAt === null ? {sessionId: existing.id} : null
-    await ensureRow(scope, body.id)
-    return {sessionId: body.id}
-  }
-  const nativeId = HarnessSessionIdSchema.safeParse(body.id)
-  if (nativeId.success) {
-    const ref: NativeSessionRef = {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId: nativeId.data}
-    const wrapped = await rowByNativeRef(scope, ref)
-    if (wrapped) return wrapped.deletedAt === null ? {sessionId: wrapped.id} : null
-    const claimed = await claimNativeRow(scope, ref, 'external')
-    return {sessionId: claimed.id}
-  }
-  const latest = await latestRow(scope)
-  if (latest) return {sessionId: latest.id}
-  const minted = SessionIdMaker.create(scope.ids)
-  await ensureRow(scope, minted)
-  return {sessionId: minted}
+function resolveThread(scope: RowScope, ask: {nativeId: HarnessSessionId; harnessKind?: string}): ResolvedSession {
+  return Effect.gen(function* () {
+    const {nativeId, harnessKind} = ask
+    if (harnessKind !== undefined)
+      return yield* openedSession(yield* openNativeRow(scope, {harnessKind, cwd: scope.cwd, nativeId}))
+    const claims = yield* claimsOnThread(scope, {cwd: scope.cwd, nativeId})
+    const claimingKinds = [...new Set(claims.map((claim) => claim.harnessKind))]
+    const claimingSessions = new Set(claims.map((claim) => claim.session.id))
+    if (claimingSessions.size > 1) {
+      yield* Log.info('[core] more than one session claims this harness session, refusing to guess which is meant', {
+        nativeId,
+        kinds: claimingKinds,
+        cwd: scope.cwd,
+      })
+      return yield* Effect.fail(engineErrors.HARNESS_SESSION_AMBIGUOUS({nativeId, kinds: claimingKinds}))
+    }
+    const onlyClaim = claims[0]
+    if (onlyClaim)
+      return yield* openedSession(onlyClaim.session.deletedAt === null ? {sessionId: onlyClaim.session.id} : null)
+    return yield* Effect.fail(engineErrors.NOT_FOUND())
+  })
 }
 
-export async function openNativeRow(scope: RowScope, ref: NativeSessionRef): Promise<{sessionId: SessionId} | null> {
-  const existing = await rowByNativeRef(scope, ref)
+export function resolveRow(scope: RowScope, body: ResolveAsk): ResolvedSession {
+  return Effect.gen(function* () {
+    const asked = body.id
+    if (asked !== undefined && asked !== '' && isSessionId(asked)) {
+      const existing = yield* rowById(scope, asked)
+      return yield* openedSession(existing?.deletedAt === null ? {sessionId: existing.id} : null)
+    }
+    const nativeId = HarnessSessionIdSchema.safeParse(asked)
+    if (nativeId.success) return yield* resolveThread(scope, {nativeId: nativeId.data, harnessKind: body.harnessKind})
+    if (asked !== undefined) return yield* Effect.fail(engineErrors.NOT_FOUND())
+    const latest = yield* latestRow(scope)
+    if (latest) return {sessionId: latest.id}
+    const minted = SessionIdMaker.create(scope.ids)
+    yield* ensureRow(scope, minted)
+    return {sessionId: minted}
+  })
+}
+
+export const openNativeRow = Effect.fn('core.sessions.openNativeRow')(function* (
+  scope: RowScope,
+  ref: NativeSessionRef,
+) {
+  const existing = yield* rowByNativeRef(scope, ref)
   if (existing) return existing.deletedAt === null ? {sessionId: existing.id} : null
-  const claimed = await claimNativeRow(scope, ref, 'external')
+  const claimed = yield* claimNativeRow(scope, {ref, origin: 'external'})
   return {sessionId: claimed.id}
-}
+})
 
-export async function tombstoneRow(store: RowStore, id: SessionId): Promise<void> {
-  await store.run(
-    store.db.update(sessions).set({deletedAt: Date.now(), updatedAt: Date.now()}).where(eq(sessions.id, id)),
-  )
-}
+export const tombstoneRow = Effect.fn('core.sessions.tombstoneRow')(function* (store: RowStore, id: SessionId) {
+  yield* store.db
+    .update(sessions)
+    .set({deletedAt: Date.now(), updatedAt: Date.now()})
+    .where(eq(sessions.id, id))
+    .pipe(Effect.mapError((cause) => engineErrors.SESSION_DELETE_FAILED(causeFrom(cause))))
+})
 
-export async function restoreRow(store: RowStore, id: SessionId): Promise<void> {
-  await store.run(store.db.update(sessions).set({deletedAt: null, updatedAt: Date.now()}).where(eq(sessions.id, id)))
-}
+export const restoreRow = Effect.fn('core.sessions.restoreRow')(function* (store: RowStore, id: SessionId) {
+  yield* store.db
+    .update(sessions)
+    .set({deletedAt: null, updatedAt: Date.now()})
+    .where(eq(sessions.id, id))
+    .pipe(Effect.mapError((cause: unknown) => engineErrors.SESSION_RESTORE_FAILED(causeFrom(cause))))
+})
 
-export async function setPermissions(store: RowStore, id: SessionId, rules: PermissionRule[]): Promise<void> {
-  await store.run(store.db.update(sessions).set({permissions: rules, updatedAt: Date.now()}).where(eq(sessions.id, id)))
-}
+export const setPermissions = Effect.fn('core.sessions.setPermissions')(function* (
+  store: RowStore,
+  id: SessionId,
+  rules: PermissionRule[],
+) {
+  yield* store.db
+    .update(sessions)
+    .set({permissions: rules, updatedAt: Date.now()})
+    .where(eq(sessions.id, id))
+    .pipe(Effect.mapError((cause: unknown) => engineErrors.SESSION_PERMISSIONS_FAILED(causeFrom(cause))))
+})
 
-export async function setMetadata(store: RowStore, id: SessionId, metadata: SessionMetadata): Promise<void> {
-  await store.run(store.db.update(sessions).set({metadata, updatedAt: Date.now()}).where(eq(sessions.id, id)))
-}
+export const setMetadata = Effect.fn('core.sessions.setMetadata')(function* (
+  store: RowStore,
+  id: SessionId,
+  metadata: SessionMetadata,
+) {
+  yield* store.db
+    .update(sessions)
+    .set({metadata, updatedAt: Date.now()})
+    .where(eq(sessions.id, id))
+    .pipe(Effect.mapError((cause: unknown) => engineErrors.SESSION_METADATA_FAILED(causeFrom(cause))))
+})
 
-export async function ensureAgentRow(scope: RowScope, nativeId: HarnessSessionId): Promise<SessionRecord> {
-  const ref: NativeSessionRef = {harnessKind: scope.harnessKind, cwd: scope.cwd, nativeId}
-  const existing = await rowByNativeRef(scope, ref)
+export const ensureAgentRow = Effect.fn('core.sessions.ensureAgentRow')(function* (
+  scope: RowScope,
+  ref: NativeSessionRef,
+) {
+  const existing = yield* rowByNativeRef(scope, ref)
   if (existing) return existing
-  return claimNativeRow(scope, ref, 'agent')
-}
+  return yield* claimNativeRow(scope, {ref, origin: 'agent'})
+})
 
-export async function mintExternalRow(scope: RowScope): Promise<SessionId> {
-  const created = await createRow(scope, {
+const mintExternalRow = Effect.fn('core.sessions.mintExternalRow')(function* (scope: RowScope) {
+  const created = yield* createRow(scope, {
     id: SessionIdMaker.create(scope.ids),
     harnessSessionId: null,
     harnessKind: scope.harnessKind,
@@ -281,114 +468,73 @@ export async function mintExternalRow(scope: RowScope): Promise<SessionId> {
     deletedAt: null,
   })
   return created.id
-}
+})
 
-export async function anonymousExternalRow(scope: RowScope): Promise<SessionId> {
-  const rows = await scope.run(
-    scope.db
-      .select(sessionColumns)
-      .from(sessions)
-      .where(
-        and(
-          eq(sessions.origin, 'external'),
-          eq(sessions.harnessKind, scope.harnessKind),
-          isNull(sessions.harnessSessionId),
-          isNull(sessions.deletedAt),
-          inArray(sessions.cwd, cwdSpellings(scope.cwd)),
-        ),
-      )
-      .orderBy(desc(sessions.createdAt))
-      .limit(1),
-  )
-  const existing = rows[0]
-  if (existing) return sessionRecord(existing).id
-  return mintExternalRow(scope)
-}
-
-export async function recordActivity(store: RowStore, sessionId: SessionId, title: string, at: number): Promise<void> {
-  await store.run(
-    store.db
-      .update(sessions)
-      .set({
-        updatedAt: sql`max(${sessions.updatedAt}, ${at})`,
-        title: sql`coalesce(${sessions.title}, iif(${sessions.origin} = 'chat', ${title === '' ? null : title}, null))`,
-      })
-      .where(and(eq(sessions.id, sessionId), isNull(sessions.deletedAt))),
-  )
-}
-
-export async function sweepEmptyRows(store: RowStore): Promise<void> {
-  await store.run(
-    store.db.delete(sessions).where(
+export const anonymousExternalRow = Effect.fn('core.sessions.anonymousExternalRow')(function* (scope: RowScope) {
+  const failed = (cause: unknown) => engineErrors.CALLER_SESSION_FAILED(causeFrom(cause))
+  const rows = yield* scope.db
+    .select(sessionColumns)
+    .from(sessions)
+    .where(
       and(
-        inArray(sessions.origin, ['chat', 'external']),
-        isNull(sessions.harnessSessionId),
-        isNull(sessions.title),
+        eq(sessions.origin, 'external'),
+        eq(sessions.harnessKind, scope.harnessKind),
+        isNull(openHarnessSessionId),
         isNull(sessions.deletedAt),
-        notExists(
-          store.db
-            .select({sessionId: drafts.sessionId})
-            .from(drafts)
-            .where(
-              and(
-                eq(drafts.sessionId, sessions.id),
-                or(
-                  ne(drafts.text, ''),
-                  sql`json_array_length(${drafts.attachments}) > 0`,
-                  sql`json_array_length(${drafts.items}) > 0`,
-                ),
-              ),
-            ),
-        ),
+        inArray(sessions.cwd, cwdSpellings(scope.cwd)),
       ),
-    ),
-  )
-}
+    )
+    .orderBy(desc(sessions.createdAt))
+    .limit(1)
+    .pipe(Effect.mapError(failed))
+  const existing = rows[0]
+  if (existing) return (yield* sessionRecord(existing)).id
+  return yield* mintExternalRow(scope)
+})
 
-const EARLIER_NATIVES_NAMESPACE = 'conciv.session.earlierNatives'
-
-const EarlierNativesSchema = z.array(z.object({harnessKind: z.string(), nativeId: HarnessSessionIdSchema})).catch([])
-
-export async function switchRowHarness(
+export const recordActivity = Effect.fn('core.sessions.recordActivity')(function* (
   store: RowStore,
-  id: SessionId,
-  harnessKind: string,
-  model: string | null,
-): Promise<void> {
-  await store.run(
-    store.db.transaction((tx) =>
+  sessionId: SessionId,
+  title: string,
+  at: number,
+) {
+  yield* store.db
+    .update(sessions)
+    .set({
+      updatedAt: sql`max(${sessions.updatedAt}, ${at})`,
+      title: sql`coalesce(${sessions.title}, iif(${sessions.origin} = 'chat', ${title === '' ? null : title}, null))`,
+    })
+    .where(and(eq(sessions.id, sessionId), isNull(sessions.deletedAt)))
+    .pipe(Effect.mapError((cause) => engineErrors.SESSION_METADATA_FAILED(causeFrom(cause))))
+})
+
+type HarnessSwitch = {sessionId: SessionId; harnessKind: string; model: string | null}
+
+export const switchRowHarness = Effect.fn('core.sessions.switchRowHarness')(function* (
+  store: RowStore,
+  target: HarnessSwitch,
+) {
+  const now = Date.now()
+  yield* store.db
+    .transaction((tx) =>
       Effect.gen(function* () {
-        const outgoing = yield* tx
-          .select({harnessKind: sessions.harnessKind, nativeId: sessions.harnessSessionId})
-          .from(sessions)
-          .where(eq(sessions.id, id))
-          .get()
-        if (outgoing?.nativeId) {
-          const stored = yield* tx
-            .select({valueJson: chatMetadata.valueJson})
-            .from(chatMetadata)
-            .where(and(eq(chatMetadata.namespace, EARLIER_NATIVES_NAMESPACE), eq(chatMetadata.key, id)))
-            .get()
-          const valueJson = [
-            ...EarlierNativesSchema.parse(stored?.valueJson),
-            {harnessKind: outgoing.harnessKind, nativeId: outgoing.nativeId},
-          ]
-          yield* tx
-            .insert(chatMetadata)
-            .values({namespace: EARLIER_NATIVES_NAMESPACE, key: id, valueJson})
-            .onConflictDoUpdate({target: [chatMetadata.namespace, chatMetadata.key], set: {valueJson}})
-        }
+        yield* tx
+          .update(sessionHarnesses)
+          .set({endedAt: now})
+          .where(and(eq(sessionHarnesses.sessionId, target.sessionId), isNull(sessionHarnesses.endedAt)))
         yield* tx
           .update(sessions)
-          .set({harnessKind, harnessSessionId: null, model, effort: null, updatedAt: Date.now()})
-          .where(eq(sessions.id, id))
+          .set({harnessKind: target.harnessKind, model: target.model, effort: null, updatedAt: now})
+          .where(eq(sessions.id, target.sessionId))
         yield* tx
           .delete(chatMetadata)
-          .where(and(eq(chatMetadata.namespace, TRANSCRIPT_NAMESPACE), eq(chatMetadata.key, anchorKey(id))))
+          .where(
+            and(eq(chatMetadata.namespace, TRANSCRIPT_NAMESPACE), eq(chatMetadata.key, anchorKey(target.sessionId))),
+          )
       }),
-    ),
-  )
-}
+    )
+    .pipe(Effect.mapError((cause: unknown) => engineErrors.SESSION_SWITCH_FAILED(causeFrom(cause))))
+})
 
 export type Found = Pick<SessionHit, 'excerpt' | 'matched'>
 
@@ -409,8 +555,7 @@ export type SessionListInput = MetaContext & {
   page: HarnessListPage
   includeHidden: boolean
   search: string | null
-  runtime: EngineRuntime
-  transcriptExists: (row: SessionRecord) => Promise<boolean>
+  transcriptExists: (row: SessionRecord) => Effect.Effect<boolean, EvlogError>
 }
 
 type NativeSession = {harnessKind: string; meta: HarnessSessionMeta; found: Found}
@@ -423,16 +568,16 @@ type ListedSession = {row: SessionRecord; native: HarnessSessionMeta | undefined
 
 type ListedHit = ListedSession & {found: Found; preview: NativeSessionRef | null}
 
-export async function listSessionMetas(
+export const listSessionMetas = Effect.fn('core.sessions.listSessionMetas')(function* (
   input: SessionListInput,
-): Promise<{sessions: Omit<SessionHit, 'resume'>[]; next: HarnessListCursor | null}> {
-  const rows = await concivOnlyEntries(input)
+): Effect.fn.Return<{sessions: Omit<SessionHit, 'resume'>[]; next: HarnessListCursor | null}, EvlogError> {
+  const rows = yield* concivOnlyEntries(input)
   const frontier = sourcesFrontier([...input.nativePages.map(({page}) => page.next), rows.next])
   const entries = [...nativeEntries(input.nativePages), ...rows.entries]
   const covered = frontier === null ? entries : entries.filter((entry) => !olderThan(entry.cursor, frontier))
   const merged = pageAfter(covered, input.page, (entry) => entry.cursor)
-  const listed = await listedSessions(merged.items, input)
-  const lastRuns = await lastRunStarts(
+  const listed = yield* listedSessions(merged.items, input)
+  const lastRuns = yield* lastRunStarts(
     input.store,
     listed.map((session) => session.row.id),
   )
@@ -445,28 +590,34 @@ export async function listSessionMetas(
     })),
     next: merged.next ?? frontier,
   }
-}
+})
 
-export async function buildSessionMeta(context: MetaContext, session: ListedSession): Promise<SessionMeta> {
-  const lastRuns = await lastRunStarts(context.store, [session.row.id])
+export const buildSessionMeta = Effect.fn('core.sessions.buildSessionMeta')(function* (
+  context: MetaContext,
+  session: ListedSession,
+) {
+  const lastRuns = yield* lastRunStarts(context.store, [session.row.id])
   return rowMeta(session, context, lastRuns[session.row.id] ?? null)
-}
+})
 
-async function lastRunStarts(store: RowStore, sessionIds: readonly string[]): Promise<Record<string, number>> {
-  if (sessionIds.length === 0) return {}
-  const newest = await store.run(
-    store.db
-      .select({threadId: chatRuns.threadId, startedAt: max(chatRuns.startedAt)})
-      .from(chatRuns)
-      .where(inArray(chatRuns.threadId, [...sessionIds]))
-      .groupBy(chatRuns.threadId),
-  )
+const lastRunStarts = Effect.fn('core.sessions.lastRunStarts')(function* (
+  store: RowStore,
+  sessionIds: readonly string[],
+) {
+  const empty: Record<string, number> = {}
+  if (sessionIds.length === 0) return empty
+  const newest = yield* store.db
+    .select({threadId: chatRuns.threadId, startedAt: max(chatRuns.startedAt)})
+    .from(chatRuns)
+    .where(inArray(chatRuns.threadId, [...sessionIds]))
+    .groupBy(chatRuns.threadId)
+    .pipe(Effect.mapError((cause: unknown) => engineErrors.SESSION_RUN_TIMES_FAILED(causeFrom(cause))))
   const started = newest.flatMap(({threadId, startedAt}) => (startedAt === null ? [] : [{threadId, startedAt}]))
   return mapValues(
     keyBy(started, (run) => run.threadId),
     (run) => run.startedAt,
   )
-}
+})
 
 function nativeEntries(pages: NativePage[]): PageEntry[] {
   return pages.flatMap(({harnessKind, page, found}) =>
@@ -478,74 +629,87 @@ function nativeEntries(pages: NativePage[]): PageEntry[] {
   )
 }
 
-async function concivOnlyEntries(
+const concivOnlyEntries = Effect.fn('core.sessions.concivOnlyEntries')(function* (
   input: SessionListInput,
-): Promise<{entries: PageEntry[]; next: HarnessListCursor | null}> {
+): Effect.fn.Return<{entries: PageEntry[]; next: HarnessListCursor | null}, EvlogError> {
   const after = input.page.after
-  const rows = await input.store.run(
-    input.store.db
-      .select(sessionColumns)
-      .from(sessions)
-      .where(
-        and(
-          inArray(sessions.cwd, cwdSpellings(input.cwd)),
-          input.includeHidden ? undefined : isNull(sessions.deletedAt),
-          input.search === null ? undefined : sql`${sessions.title} like ${likePattern(input.search)} escape '\\'`,
-          after === null
-            ? undefined
-            : or(
-                lt(sessions.updatedAt, after.updatedAt),
-                and(eq(sessions.updatedAt, after.updatedAt), lt(sessions.id, after.id)),
-              ),
-        ),
-      )
-      .orderBy(desc(sessions.updatedAt), desc(sessions.id))
-      .limit(input.page.limit + 1),
-  )
-  const read = rowsInCwd(rows, input.cwd, input.runtime)
-  const unlisted = await filterAsync(read, async (row) => !(await listedNatively(row, input)))
-  const last = read.at(-1)
+  const rows = yield* input.store.db
+    .select(sessionColumns)
+    .from(sessions)
+    .where(
+      and(
+        inArray(sessions.cwd, cwdSpellings(input.cwd)),
+        input.includeHidden ? undefined : isNull(sessions.deletedAt),
+        input.search === null ? undefined : sql`${sessions.title} like ${likePattern(input.search)} escape '\\'`,
+        after === null
+          ? undefined
+          : or(
+              lt(sessions.updatedAt, after.updatedAt),
+              and(eq(sessions.updatedAt, after.updatedAt), lt(sessions.id, after.id)),
+            ),
+      ),
+    )
+    .orderBy(desc(sessions.updatedAt), desc(sessions.id))
+    .limit(input.page.limit + 1)
+    .pipe(Effect.mapError((cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause))))
+  const read = (yield* validRows(rows)).filter((row) => sameCwd(row.cwd, input.cwd))
+  const unlisted = yield* Effect.filter(read, (row) => Effect.map(listedNatively(row, input), (listed) => !listed), {
+    concurrency: 8,
+  })
+  const last = rows.length > input.page.limit ? rows.at(-1) : undefined
+  let next: HarnessListCursor | null = null
+  if (last) {
+    if (!isSessionId(last.id)) return yield* Effect.fail(engineErrors.SESSIONS_NOT_LISTED({}))
+    next = {updatedAt: last.updatedAt, id: last.id}
+  }
   return {
     entries: unlisted.map((row) => ({kind: 'row', row, cursor: {updatedAt: row.updatedAt, id: row.id}})),
-    next: rows.length > input.page.limit && last !== undefined ? {updatedAt: last.updatedAt, id: last.id} : null,
+    next,
   }
-}
+})
 
-async function listedNatively(row: SessionRecord, input: SessionListInput): Promise<boolean> {
+const listedNatively = Effect.fn('core.sessions.listedNatively')(function* (
+  row: SessionRecord,
+  input: SessionListInput,
+): Effect.fn.Return<boolean, EvlogError> {
   const nativeId = row.harnessSessionId
   const page = input.nativePages.find(({harnessKind}) => harnessKind === row.harnessKind)?.page
   if (nativeId === null || page === undefined) return false
-  return page.sessions.some((meta) => meta.id === nativeId) || input.transcriptExists(row)
-}
+  return page.sessions.some((meta) => meta.id === nativeId) || (yield* input.transcriptExists(row))
+})
 
 function likePattern(search: string): string {
   return `%${search.replace(/[\\%_]/g, (character) => `\\${character}`)}%`
 }
 
-async function listedSessions(entries: PageEntry[], input: SessionListInput): Promise<ListedHit[]> {
+const listedSessions = Effect.fn('core.sessions.listedSessions')(function* (
+  entries: PageEntry[],
+  input: SessionListInput,
+): Effect.fn.Return<ListedHit[], EvlogError> {
   const natives = entries.filter((entry) => entry.kind === 'native').map((entry) => entry.native)
-  const current = await currentOwners(input, natives)
-  const earlier = await earlierOwners(
+  const current = yield* currentOwners(input, natives)
+  const earlier = yield* earlierOwners(
     input,
     natives.filter((native) => !current.has(buildNativeKey(native))),
   )
-  const listed = await Promise.all(
-    entries.map((entry) =>
+  const listed = yield* Effect.forEach(
+    entries,
+    (entry) =>
       entry.kind === 'row'
-        ? {row: entry.row, native: undefined, found: NOT_FOUND, preview: readNativeRef(entry.row)}
+        ? Effect.succeed({row: entry.row, native: undefined, found: NOT_FOUND, preview: readNativeRef(entry.row)})
         : listedNative(
             entry.native,
             input,
             current.get(buildNativeKey(entry.native)),
             earlier.get(buildNativeKey(entry.native)),
           ),
-    ),
+    {concurrency: 'unbounded'},
   )
   return uniqBy(
     listed.filter((session) => session !== null),
     (session) => session.row.id,
   )
-}
+})
 
 function sourcesFrontier(cursors: (HarnessListCursor | null)[]): HarnessListCursor | null {
   return cursors
@@ -561,62 +725,70 @@ function olderThan(cursor: HarnessListCursor, other: HarnessListCursor): boolean
   return cursor.id < other.id
 }
 
-async function currentOwners(input: SessionListInput, natives: NativeSession[]): Promise<Map<string, SessionRecord>> {
+const currentOwners = Effect.fn('core.sessions.currentOwners')(function* (
+  input: SessionListInput,
+  natives: NativeSession[],
+): Effect.fn.Return<Map<string, SessionRecord>, EvlogError> {
   if (natives.length === 0) return new Map()
   const homes = resolveHomes(natives, input)
-  const rows = await input.store.run(
-    input.store.db
-      .select(sessionColumns)
-      .from(sessions)
-      .where(
+  const rows = yield* input.store.db
+    .select(sessionColumns)
+    .from(sessions)
+    .innerJoin(sessionHarnesses, eq(sessionHarnesses.sessionId, sessions.id))
+    .where(
+      and(
+        isNull(sessionHarnesses.endedAt),
         inArray(
-          sessions.harnessSessionId,
+          sessionHarnesses.harnessSessionId,
           natives.map(({meta}) => meta.id),
         ),
       ),
-  )
+    )
+    .pipe(Effect.mapError((cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause))))
   return new Map(
-    validRows(SessionRecordSchema, rows.map(withReadablePermissions), 'a session row', input.runtime)
+    (yield* validRows(rows))
       .filter((row): row is SessionRecord & {harnessSessionId: HarnessSessionId} => row.harnessSessionId !== null)
       .map((row) => [nativeKey(row.harnessKind, row.harnessSessionId), row] as const)
       .filter(([key, row]) => sameCwd(row.cwd, homes[key] ?? input.cwd)),
   )
-}
-
-const EarlierOwnerSchema = z.object({
-  ownerId: SessionIdSchema,
-  harnessKind: z.string(),
-  nativeId: HarnessSessionIdSchema,
 })
 
-async function earlierOwners(input: SessionListInput, natives: NativeSession[]): Promise<Map<string, SessionRecord>> {
+const earlierOwners = Effect.fn('core.sessions.earlierOwners')(function* (
+  input: SessionListInput,
+  natives: NativeSession[],
+): Effect.fn.Return<Map<string, SessionRecord>, EvlogError> {
   if (natives.length === 0) return new Map()
   const wanted = new Set(natives.map(buildNativeKey))
-  const nativeId = sql`json_extract(earlier.value, '$.nativeId')`
-  const found = await input.store.run(
-    input.store.db.all(
-      sql`select ${chatMetadata.key} as ownerId, json_extract(earlier.value, '$.harnessKind') as harnessKind, ${nativeId} as nativeId from ${chatMetadata}, json_each(${chatMetadata.valueJson}) as earlier where ${eq(chatMetadata.namespace, EARLIER_NATIVES_NAMESPACE)} and ${inArray(
-        nativeId,
-        natives.map(({meta}) => meta.id),
-      )}`,
-    ),
-  )
-  const claims = validRows(EarlierOwnerSchema, found, 'an earlier native session claim', input.runtime).filter(
-    (claim) => wanted.has(nativeKey(claim.harnessKind, claim.nativeId)),
-  )
-  if (claims.length === 0) return new Map()
-  const ownerRows = await input.store.run(
-    input.store.db
-      .select(sessionColumns)
-      .from(sessions)
-      .where(
+  const found = yield* input.store.db
+    .select({
+      ownerId: sessionHarnesses.sessionId,
+      harnessKind: sessionHarnesses.harnessKind,
+      nativeId: sessionHarnesses.harnessSessionId,
+    })
+    .from(sessionHarnesses)
+    .where(
+      and(
+        isNotNull(sessionHarnesses.endedAt),
         inArray(
-          sessions.id,
-          claims.map(({ownerId}) => ownerId),
+          sessionHarnesses.harnessSessionId,
+          natives.map(({meta}) => meta.id),
         ),
       ),
-  )
-  const owners = validRows(SessionRecordSchema, ownerRows.map(withReadablePermissions), 'a session row', input.runtime)
+    )
+    .pipe(Effect.mapError((cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause))))
+  const claims = found.filter((claim) => wanted.has(nativeKey(claim.harnessKind, claim.nativeId)))
+  if (claims.length === 0) return new Map()
+  const ownerRows = yield* input.store.db
+    .select(sessionColumns)
+    .from(sessions)
+    .where(
+      inArray(
+        sessions.id,
+        claims.map(({ownerId}) => ownerId),
+      ),
+    )
+    .pipe(Effect.mapError((cause) => engineErrors.SESSIONS_NOT_LISTED(causeFrom(cause))))
+  const owners = yield* validRows(ownerRows)
   const homes = resolveHomes(natives, input)
   const ownerById = keyBy(owners, (owner) => owner.id)
   const owned = claims
@@ -626,29 +798,32 @@ async function earlierOwners(input: SessionListInput, natives: NativeSession[]):
         entry.owner !== undefined && sameCwd(entry.owner.cwd, homes[entry.key] ?? input.cwd),
     )
   return new Map(owned.map(({key, owner}) => [key, owner]))
-}
+})
 
-async function listedNative(
+const listedNative = Effect.fn('core.sessions.listedNative')(function* (
   native: NativeSession,
   input: SessionListInput,
   owner: SessionRecord | undefined,
   earlierOwner: SessionRecord | undefined,
-): Promise<ListedHit | null> {
+): Effect.fn.Return<ListedHit | null, EvlogError> {
   const preview = {harnessKind: native.harnessKind, cwd: resolveHome(native, input), nativeId: native.meta.id}
   if (owner) return isListed(owner, input) ? {row: owner, native: native.meta, found: native.found, preview} : null
   if (earlierOwner) {
     if (!isListed(earlierOwner, input) || input.search === null) return null
     return {row: earlierOwner, native: undefined, found: native.found, preview}
   }
-  const row = await materializedRow(native, input)
+  const row = yield* materializedRow(native, input)
   return row === null ? null : {row, native: native.meta, found: native.found, preview}
-}
+})
 
 function isListed(row: SessionRecord, input: SessionListInput): boolean {
   return row.deletedAt === null || input.includeHidden
 }
 
-async function materializedRow(native: NativeSession, input: SessionListInput): Promise<SessionRecord | null> {
+const materializedRow = Effect.fn('core.sessions.materializedRow')(function* (
+  native: NativeSession,
+  input: SessionListInput,
+): Effect.fn.Return<SessionRecord | null, EvlogError> {
   const cwd = resolveHome(native, input)
   const scope: RowScope = {
     ...input.store,
@@ -657,16 +832,16 @@ async function materializedRow(native: NativeSession, input: SessionListInput): 
     publishCreated: input.publishCreated,
     ids: input.ids,
   }
-  const opened = await openNativeRow(scope, {
+  const opened = yield* openNativeRow(scope, {
     harnessKind: native.harnessKind,
     cwd,
     nativeId: native.meta.id,
   })
   if (opened === null) return null
-  const row = await rowById(input.store, opened.sessionId)
-  if (row === null) throw engineRuntimeErrors.LISTED_ROW_VANISHED({sessionId: opened.sessionId})
+  const row = yield* rowById(input.store, opened.sessionId)
+  if (row === null) return yield* Effect.fail(engineRuntimeErrors.LISTED_ROW_VANISHED({sessionId: opened.sessionId}))
   return row
-}
+})
 
 function resolveHome(native: NativeSession, input: SessionListInput): string {
   return input.search !== null && !sameCwd(native.meta.cwd, input.cwd) ? native.meta.cwd : input.cwd
@@ -676,25 +851,14 @@ function resolveHomes(natives: NativeSession[], input: SessionListInput): Record
   return mapValues(keyBy(natives, buildNativeKey), (native) => resolveHome(native, input))
 }
 
-function rowsInCwd(rows: StoredSessionRow[], cwd: string, runtime: EngineRuntime): SessionRecord[] {
-  return validRows(SessionRecordSchema, rows.map(withReadablePermissions), 'a session row', runtime).filter((row) =>
-    sameCwd(row.cwd, cwd),
-  )
-}
-
-function validRows<T>(schema: z.ZodType<T>, rows: unknown[], what: string, runtime: EngineRuntime): T[] {
-  return rows
-    .map((row) => schema.safeParse(row))
-    .filter((parsed) => {
-      if (!parsed.success)
-        runtime.logInUnit(
-          'sessions.list',
-          Log.error('[core] a row failed its schema and is left out of the listing', {what, cause: parsed.error}),
-        )
-      return parsed.success
-    })
-    .map((parsed) => parsed.data)
-}
+const validRows = Effect.fnUntraced(function* (rows: StoredSessionRow[]) {
+  const parsed = yield* Effect.forEach(rows, decodedRow)
+  const failures = parsed.filter((item) => !item.success)
+  const first = failures[0]
+  if (first)
+    yield* Log.error('Invalid session rows were omitted from the listing', {count: failures.length, cause: first.error})
+  return parsed.flatMap((item) => (item.success ? [item.data] : []))
+})
 
 const buildNativeKey = (native: NativeSession): string => nativeKey(native.harnessKind, native.meta.id)
 
@@ -730,12 +894,21 @@ function readNativeRef(row: SessionRecord): NativeSessionRef | null {
   return {harnessKind: row.harnessKind, cwd: row.cwd, nativeId: row.harnessSessionId}
 }
 
-export async function markNew(scope: RowScope, sessionId: SessionId): Promise<void> {
-  await scope.run(
-    scope.db.insert(markers).values({id: MarkerId.create(scope.ids), sessionId, afterMessageId: null, kind: 'new'}),
-  )
-}
+export const markNew = Effect.fn('core.sessions.markNew')(function* (scope: RowScope, sessionId: SessionId) {
+  yield* scope.db
+    .insert(markers)
+    .values({id: MarkerId.create(scope.ids), sessionId, afterMessageId: null, kind: 'new'})
+    .pipe(Effect.mapError((cause: unknown) => engineErrors.SESSION_MARK_FAILED(causeFrom(cause))))
+})
 
-export async function recordSessionUsage(store: RowStore, sessionId: SessionId, usage: UsageSnapshot): Promise<void> {
-  await store.run(store.db.update(sessions).set({usage, updatedAt: Date.now()}).where(eq(sessions.id, sessionId)))
-}
+export const recordSessionUsage = Effect.fn('core.sessions.recordUsage')(function* (
+  store: RowStore,
+  sessionId: SessionId,
+  usage: UsageSnapshot,
+) {
+  yield* store.db
+    .update(sessions)
+    .set({usage, updatedAt: Date.now()})
+    .where(eq(sessions.id, sessionId))
+    .pipe(Effect.mapError((cause) => engineErrors.SESSION_USAGE_FAILED(causeFrom(cause))))
+})

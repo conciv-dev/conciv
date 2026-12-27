@@ -4,7 +4,7 @@ import solid from 'unplugin-solid/rolldown'
 export default defineConfig([
   {
     entry: [
-      'src/test-runner.ts',
+      'src/index.ts',
       'src/rpc.ts',
       'src/config.ts',
       'src/test-utils.ts',
@@ -16,6 +16,13 @@ export default defineConfig([
     platform: 'node',
     tsconfig: 'tsconfig.build.json',
     dts: true,
+    exports: {
+      exclude: ['vitest', 'vitest-child', 'playwright', 'playwright-child'],
+      customExports: (exports) => ({
+        ...exports,
+        './plugin-experimental': {types: './dist/plugin-experimental.d.cts', default: './dist/plugin-experimental.cjs'},
+      }),
+    },
     unbundle: true,
     fixedExtension: false,
   },

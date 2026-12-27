@@ -61,7 +61,8 @@ npx @conciv/cli tools page click --name SubmitButton
 - `--ref`: a ref from the last snapshot
 - `--name`: a React component name
 
-`--tab` with a session id acts on that one tab, on whichever dev server holds it.
+`--tab` with a browser tab id acts on that one page, whatever chat it shows, on whichever dev server holds it.
+`--session` with a session id runs the call in that session instead of your own.
 
 `tools --help` lists every tool the running engine serves.
 
@@ -94,7 +95,19 @@ Prints a one-time login link for a page served by the conciv dev server.
 npx @conciv/cli auth link http://localhost:5173/
 ```
 
-Open the link in the browser you want to log in. Learn more in [Logging in](/docs/usage/logging-in).
+Open the link in the browser you want to log in. `--open` opens it for you:
+
+```bash title="Terminal"
+npx @conciv/cli auth link http://localhost:5173/ --open
+```
+
+It prints the same JSON either way, so a script that logs its output still has the link. The link goes to your
+default browser, or to the browser `BROWSER` names when you set it, with `BROWSER_ARGS` as its arguments; a
+`BROWSER` ending in `.mjs`, `.js` or `.cjs` is run with node and the link, and `BROWSER=none` opens nothing. If no
+browser could be started, the command exits non-zero and says why on stderr, so `--open && next-step` stops instead
+of carrying on with nobody logged in. The link is still printed and still unused, so you can open it yourself.
+
+Learn more in [Logging in](/docs/usage/logging-in).
 
 ## auth revoke
 
@@ -150,7 +163,7 @@ fails (offline, no `npm`), `mcp connect` writes
 `npx --prefix <conciv home>/npx -y @conciv/cli@latest mcp serve --agent claude` instead.
 
 It offers four tools: `list_tabs`, `execute_typescript`, `discover_tools` and `wait_jobs`. It reads the running dev
-servers from the conciv home folder and passes each call to the dev server that holds the call's `tab`, as that dev
+servers from the conciv home folder and passes each call to the dev server that holds the call's `tab` (a page) or `session`, as that dev
 server's own MCP tools. So any version of it works with any dev server, and the agent's config needs no version.
 
 ## --version

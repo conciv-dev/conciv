@@ -1,10 +1,11 @@
+import type {EvlogError} from 'evlog'
 import {define} from '@conciv/backend-plugin-api/effect/plugin'
 import {FSUtil} from '@conciv/backend-app-api/util/fs-util'
 import * as Global from '@conciv/backend-app-api/util/global'
 import {Effect, FiberMap, Path, PubSub, Semaphore, Stream} from 'effect'
 import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
 import * as Location from '@conciv/backend-app-api/core/location'
-import {AbsolutePath} from '@conciv/protocol/schema/schema'
+import {AbsolutePath} from '@conciv/protocol/schema'
 import * as Skill from '@conciv/backend-app-api/core/skill'
 import * as SkillFile from './skill-file.js'
 import * as SkillScan from './skill-scan.js'
@@ -22,8 +23,8 @@ export const Plugin = define({
     const location = yield* Location.Service
     const watcher = yield* Watcher.Service
     const loaded: {skills: Skill.Info[]} = {skills: []}
+    const changes = yield* Effect.acquireRelease(PubSub.sliding<string>(1), PubSub.shutdown)
     const watches = yield* FiberMap.make<string>()
-    const changes = yield* PubSub.sliding<string>(1)
     const lock = Semaphore.makeUnsafe(1)
 
     const watch = Effect.fn('ConfigSkillPlugin.watch')(function* (directory: string, type: 'file' | 'directory') {
@@ -39,7 +40,7 @@ export const Plugin = define({
       )
     })
 
-    function firstMissing(target: string): Effect.Effect<string | undefined> {
+    function firstMissing(target: string): Effect.Effect<string | undefined, EvlogError> {
       const parent = path.dirname(target)
       if (parent === target) return Effect.undefined
       return fs.isDir(parent).pipe(Effect.flatMap((exists) => (exists ? Effect.succeed(target) : firstMissing(parent))))
@@ -55,7 +56,12 @@ export const Plugin = define({
         if (resolved !== target) yield* watch(target, 'file')
         return resolved === target ? [target] : [target, resolved]
       }
-      const missing = yield* firstMissing(target)
+      const lookup = yield* Effect.result(firstMissing(target))
+      if (lookup._tag === 'Failure') {
+        yield* Log.error('Could not locate the skill watch directory', {target, cause: lookup.failure})
+        return []
+      }
+      const missing = lookup.success
       if (missing) yield* watch(missing, 'file')
       if (
         yield* fs.realPath(directory).pipe(

@@ -21,7 +21,7 @@ function PluginSettings() {
     <div class="flex flex-col gap-2 items-start">
       <Dialog.Root open={state.open} onOpenChange={(details) => setState('open', details.open)}>
         <Dialog.Trigger asChild={(triggerProps) => <Button {...triggerProps()}>Open plugin settings</Button>} />
-        <span class="text-[0.75rem] text-chat-text-2">Saves: {state.saves}</span>
+        <span class="text-[0.75rem] color-muted">Saves: {state.saves}</span>
         <Dialog.Portal>
           <Dialog.Backdrop />
           <Dialog.Positioner>
@@ -31,7 +31,7 @@ function PluginSettings() {
                 <Dialog.CloseTrigger />
               </Dialog.Header>
               <Dialog.Body>
-                <Dialog.Description class="text-chat-text-2 m-0">
+                <Dialog.Description class="m-0 color-muted">
                   Choose what the plugin may read from this project.
                 </Dialog.Description>
               </Dialog.Body>
@@ -178,14 +178,14 @@ export const Parts: Story = {
     await waitFor(() => expect(close).toHaveFocus())
     await userEvent.click(close)
     await waitFor(() => expect(page.queryByRole('dialog')).toBeNull())
-    await expect(trigger).toHaveFocus()
+    await waitFor(() => expect(trigger).toHaveFocus())
 
     await userEvent.click(trigger)
     const again = await page.findByRole('dialog', {name: 'Plugin settings'})
     await waitFor(() => expect(within(again).getByRole('button', {name: 'Close'})).toHaveFocus())
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(page.queryByRole('dialog')).toBeNull())
-    await expect(trigger).toHaveFocus()
+    await waitFor(() => expect(trigger).toHaveFocus())
     await expect(canvas.getByText('Saves: 0')).toBeVisible()
   },
 }

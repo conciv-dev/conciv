@@ -49,6 +49,7 @@ export {
 export {createRunClock, formatElapsed, runClock, type RunClockSource, type RunClockState} from './store/run-clock.js'
 export {Activity as ActivityPrimitive, useActivity, type ActivityLabeler} from './primitives/activity/activity.js'
 export {Activity, type ActivityProps} from './styled/activity.js'
+export {HoverCard, type HoverCardProps} from './styled/hover-card.js'
 
 export {Primitive, type Slottable} from './primitives/util/primitive.js'
 export {
@@ -59,8 +60,9 @@ export {
 
 export {Thread as ThreadPrimitive, type MessagesComponents} from './primitives/thread/thread.js'
 export {ViewportProvider, useThreadViewport, type ViewportContextValue} from './primitives/thread/viewport-context.js'
+export type {ReaderScroll} from './behaviors/create-thread-virtualizer.js'
 export {VIRTUALIZE_THRESHOLD} from './primitives/thread/virtualize-threshold.js'
-export {SCROLL_END_THRESHOLD_PX} from './behaviors/create-thread-virtualizer.js'
+export {SCROLL_END_THRESHOLD_PX} from './behaviors/scroll-end.js'
 export {Message as MessagePrimitive, type PartsComponents} from './primitives/message/message.js'
 export {
   MessageProvider,

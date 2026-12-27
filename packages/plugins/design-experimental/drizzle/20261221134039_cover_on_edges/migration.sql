@@ -1,0 +1,39 @@
+ALTER TABLE `edges` ADD `cover_id` text;--> statement-breakpoint
+ALTER TABLE `edges` ADD `cover_level` integer;--> statement-breakpoint
+PRAGMA foreign_keys=OFF;--> statement-breakpoint
+CREATE TABLE `__new_edges` (
+	`seq` integer PRIMARY KEY AUTOINCREMENT,
+	`target_id` integer NOT NULL,
+	`revision` integer NOT NULL,
+	`at` integer NOT NULL,
+	`kind` text NOT NULL,
+	`left_object` text NOT NULL,
+	`right_object` text,
+	`left_key` text NOT NULL,
+	`right_key` text,
+	`state` text NOT NULL,
+	`runs` integer NOT NULL,
+	`missing` integer NOT NULL,
+	`relation` text,
+	`confidence` real,
+	`margin` real,
+	`pinned` integer,
+	`reason` text,
+	`reason_detail` text,
+	`moved_from` text,
+	`moved_why` text,
+	`cover_id` text,
+	`cover_level` integer,
+	CONSTRAINT `fk_edges_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`),
+	CONSTRAINT `fk_edges_revision_runs_run_id_fk` FOREIGN KEY (`revision`) REFERENCES `runs`(`run_id`),
+	CONSTRAINT `fk_edges_left_object_objects_object_id_fk` FOREIGN KEY (`left_object`) REFERENCES `objects`(`object_id`),
+	CONSTRAINT `fk_edges_right_object_objects_object_id_fk` FOREIGN KEY (`right_object`) REFERENCES `objects`(`object_id`),
+	CONSTRAINT "edges_cover" CHECK(("cover_id" is null) = ("cover_level" is null)),
+	CONSTRAINT "edges_shape" CHECK(("state" = 'orphan' and "right_key" is null and "right_object" is null and "relation" is null and "confidence" is null and "margin" is null and "pinned" is null and "reason" is null) or ("state" <> 'orphan' and "right_key" is not null and "right_object" is not null and "relation" is not null and "confidence" is not null and "margin" is not null and "pinned" is not null and "reason" is not null))
+);
+--> statement-breakpoint
+INSERT INTO `__new_edges`(`seq`, `target_id`, `revision`, `at`, `kind`, `left_object`, `right_object`, `left_key`, `right_key`, `state`, `runs`, `missing`, `relation`, `confidence`, `margin`, `pinned`, `reason`, `reason_detail`, `moved_from`, `moved_why`) SELECT `seq`, `target_id`, `revision`, `at`, `kind`, `left_object`, `right_object`, `left_key`, `right_key`, `state`, `runs`, `missing`, `relation`, `confidence`, `margin`, `pinned`, `reason`, `reason_detail`, `moved_from`, `moved_why` FROM `edges`;--> statement-breakpoint
+DROP TABLE `edges`;--> statement-breakpoint
+ALTER TABLE `__new_edges` RENAME TO `edges`;--> statement-breakpoint
+PRAGMA foreign_keys=ON;--> statement-breakpoint
+CREATE UNIQUE INDEX `edges_pair` ON `edges` (`target_id`,`revision`,`kind`,`left_key`,coalesce("right_key", ''));

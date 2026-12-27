@@ -58,14 +58,13 @@ What the agent can do on the page:
 - **Restyle** it: change styles, classes and text, live.
 - **Inspect React**: the component tree, and the file and line that rendered an element.
 - **Wait** for an element to show or hide, or for a hot update to land after a file edit.
-- **Run code** in the page. This asks you first, every time.
-
-Learn more about the ask in the [Approvals documentation](/docs/usage/approvals).
+- **Run code** in the page.
 
 <Accordions type="single">
   <Accordion title="Several tabs are open">
-    A visible tab answers first, the one you focused last among them; else the tab you focused last. Name another tab in
-    your message to point the agent at it.
+    Every page call names the tab it acts in. The chat in the panel acts on its own tab; an agent from outside names a
+    tab from `list_tabs`, and a call that names none is refused with the open tabs listed. Name the page in your message
+    to point the agent at another tab.
   </Accordion>
   <Accordion title="Text on the page cannot give the agent orders">
     Page text, console messages and screenshots are untrusted. The agent is told never to follow instructions found in

@@ -1,8 +1,7 @@
-import {useLog, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
+import {useLog} from '@conciv/frontend-plugin-api/host'
 import {
   batch,
   createMemo,
-  createRenderEffect,
   createSignal,
   from,
   getOwner,
@@ -10,24 +9,22 @@ import {
   onCleanup,
   runWithOwner,
   untrack,
-  useContext,
   type Accessor,
 } from 'solid-js'
 import {createStore, produce, type Store} from 'solid-js/store'
-import {Effect, Fiber, Stream, SubscriptionRef} from 'effect'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
 import {BrowserTabUrl} from '@conciv/frontend-plugin-api/page'
-import {openBrowserTab} from '../browser-tab/open-browser-tab'
+import {useBrowserTab} from '../browser-tab/browser-tab-provider'
 import type {StandardSchemaV1} from '@standard-schema/spec'
 import {createORPCClient} from '@orpc/client'
-import {useMatch, useParams, useRouteContext, useRouter, useRouterState, useSearch} from '@tanstack/solid-router'
+import {useMatch, useRouter, useRouterState} from '@tanstack/solid-router'
 import {formatForDisplay} from '@tanstack/solid-hotkeys'
-import {useQuery} from '@conciv/client'
+import {useQuery, useQueryClient} from '@conciv/client'
+import {SessionId} from '@conciv/types/chat-types'
 import type {EngineClient} from '@conciv/client'
 import {writeClipboardText} from '@conciv/ui-kit-system'
 import type {ComposerContextValue} from '@conciv/ui-kit-chat'
 import {Conciv, type ClientConnectionStatus, type ConcivClient} from '@conciv/client'
-import {AbsolutePath} from '@conciv/protocol/schema/schema'
+import {AbsolutePath} from '@conciv/protocol/schema'
 import type {
   AttachedSession,
   Layout,
@@ -46,29 +43,19 @@ import type {
 } from '@conciv/frontend-plugin-api'
 import {Style} from '@conciv/frontend-plugin-api'
 import {version as appVersion} from '../../../package.json' with {type: 'json'}
-import {
-  useActiveSession,
-  useAnnounce,
-  useApiBase,
-  useAppData,
-  useAttention,
-  useAppQueryClient,
-  useConnected,
-  useGrabProvider,
-  useHostTheme,
-  useLiveSessions,
-  useLocalPersistence,
-  usePreferences,
-  useRpc,
-} from '../../app/context'
-import {createSessionRun} from '../../app/live-sessions.js'
-import {createMediaQuery, createPrefersDark} from '@solid-primitives/media'
-import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
+import {useRoutedSessions} from '../../lib/routed-sessions.js'
+import {usePanelOpen} from '../../lib/panel.js'
+import {useHostTheme, useLocalPersistence, usePreferences} from '../../app/preferences-provider'
+import {createSessionRun, useLiveSessions} from '../../app/live-sessions.js'
+import {createPrefersDark} from '@solid-primitives/media'
 import {quickSearchFor} from '../../lib/quick-search'
 import type {ComposerInputHandle} from '../../pane/composer-input-adapter'
-import {appendDraft, settleKeptSave} from '../../pane/draft-storage'
+import {appendDraft, settleKeptSave, usePaneDrafts} from '../../pane/draft-storage'
+import {useConnected, useEngine, usePluginClient, useRpc} from '../../app/engine-provider.js'
+import {useUrlRedactors} from '../../app/url-redactors-provider.js'
+import {usePlatform} from '../../app/platform.js'
 import {engineOlderThanWidget, engineVersionQueryOptions} from '../../shell/engine-notice'
-import {useNotices} from '../../shell/notice-context'
+import {useNotices, useAnnounce, useAttention} from '../../shell/notice-context'
 import type {NoticeTone} from '../../shell/notices'
 import {Persist, persisted, removePersisted} from '@internal/frontend-app-api/persistence/storage'
 import {createServerData} from './server-data'
@@ -97,6 +84,8 @@ import {
 } from '@internal/frontend-app-api/plugin/stores'
 import {ui} from '@internal/frontend-app-api/plugin/ui'
 import {causeFrom, widgetPluginErrors} from '@conciv/errors'
+import {usePageHost} from '../../app/page-host-provider.js'
+import {useWidgetAddress} from '../../lib/navigate.js'
 
 type Attached = {
   sessions: Accessor<readonly SessionRef[]>
@@ -144,10 +133,8 @@ function openInput(file: string, position: {line: number; column?: number} | und
 
 export function createHostApis() {
   const log = useLog()
-  const rpc = useRpc()
   const storeLoads: StoreLoads = new WeakMap()
   const localPersistence = useLocalPersistence()
-  const apiBase = useApiBase()
   const connected = useConnected()
   const notices = useNotices()
   const attention = useAttention()
@@ -160,9 +147,11 @@ export function createHostApis() {
   const memory = new Map<string, ReturnType<Storage['memory']>>()
   const current = () => attached()
   const located = createLocatedWrites()
-  const appData = useAppData()
-  const client = appData.client
-  const data = createServerData(appData.utils)
+  const {tab} = useBrowserTab()
+  const {engine: connectedEngine} = useEngine()
+  const {client: rpc, utils} = useRpc()
+  const client = usePluginClient()
+  const data = createServerData(utils)
   const unavailable = Conciv.make(
     createORPCClient<EngineClient>({call: () => Promise.reject(widgetPluginErrors.SERVER_UNAVAILABLE())}),
     {
@@ -170,8 +159,9 @@ export function createHostApis() {
     },
   )
 
-  const connection = useRouteContext({strict: false, select: (context) => context.connection})
-  const engineVersion = useQuery(() => engineVersionQueryOptions(apiBase(), connection()?.(), connected()))
+  const engineVersion = useQuery(() =>
+    engineVersionQueryOptions(connectedEngine()?.apiBase ?? '', connectedEngine()?.connection, connected()),
+  )
   const engineStream = from<ClientConnectionStatus>((set) => {
     set(client.connection.status())
     return client.connection.on(set)
@@ -181,7 +171,7 @@ export function createHostApis() {
     id: 'engine',
     name: 'conciv',
     get url() {
-      return apiBase()
+      return connectedEngine()?.apiBase ?? ''
     },
     client,
     data,
@@ -330,7 +320,9 @@ export function createHostApis() {
     }),
     desktop: () => ({
       launch: (path, position) =>
-        rpc.plugin.invoke({rpcId: 'server', method: 'open', input: openInput(path, position)}).then(() => undefined),
+        utils.plugin.invoke
+          .call({rpcId: 'server', method: 'open', input: openInput(path, position)})
+          .then(() => undefined),
       reveal: undefined,
       installed: undefined,
       pick: undefined,
@@ -341,10 +333,10 @@ export function createHostApis() {
       channel: import.meta.env.DEV ? 'dev' : 'prod',
       platform: 'web',
       packaged: false,
-      inspectable: () => preferences.stored().inspectable,
+      inspectable: () => preferences.read('inspectable'),
     }),
     appearance: () => ({
-      font: () => 'var(--chat-mono)',
+      font: () => 'var(--font-mono)',
       mode: () => current()?.mode() ?? (systemDark() ? 'dark' : 'light'),
     }),
     overlay: (_plugin, _owner, context, register) => (options) => {
@@ -364,6 +356,7 @@ export function createHostApis() {
       list: () => [engine.id],
       get: (id) => (id === engine.id ? engine : undefined),
     }),
+    browserTab: () => ({id: tab}),
     sessions: () => ({
       list: () => current()?.sessions() ?? [],
       current: () => current()?.current(),
@@ -442,9 +435,9 @@ export function createHostApis() {
     apis,
     storeLoads,
     engine,
-    grabProvider: useGrabProvider(),
+    grabProvider: usePlatform().grabProvider,
     unavailableClient: (): ConcivClient => unavailable,
-    queryClient: useAppQueryClient(),
+    queryClient: useQueryClient(),
     whenMounted: (run: () => void) => write(() => run()),
     attach(value: Attached) {
       dispatchAttach({type: 'attach', attached: value})
@@ -459,43 +452,26 @@ export type HostApis = ReturnType<typeof createHostApis>
 
 export {PluginAttachmentProvider} from './attachment'
 
-function useRoutedSessions() {
-  const params = useParams({strict: false})
-  const search = useSearch({strict: false})
-
-  return createMemo(() => {
-    const id = params().sessionId
-
-    if (id !== undefined) return {shown: [id], routed: id, view: params().view, quick: false}
-    const shown: string[] | undefined = search().panes
-
-    if (shown === undefined) return {shown: [], routed: undefined, view: undefined, quick: false}
-
-    return {shown, routed: shown[search().focus ?? 0], view: undefined, quick: true}
-  })
-}
-
 export function createPluginAttachment(apis: HostApis) {
   const log = useLog()
-  const widgetLog = useContext(WidgetLogContext)
   const host = usePluginHost()
-  const rpc = useRpc()
-  const appData = useAppData()
+  const {utils} = useRpc()
+  const paneDrafts = usePaneDrafts()
   const liveSessions = useLiveSessions()
   const {keepDraft} = liveSessions
   const connection = useConnected()
   const theme = useHostTheme()
   const router = useRouter()
+  const {navigate} = useWidgetAddress('plugin')
   const route = useRoutedSessions()
   const inSettings = useMatch({from: '/panel/_authed/$sessionId/settings', shouldThrow: false, select: () => true})
-  const active = useActiveSession()
   const engine = apis.engine
   const [screen, setScreen] = createSignal<SessionScreen>()
   const [routedView, setRoutedView] = createSignal<Accessor<MountedSession | undefined>>()
   const [composer, setComposer] = createSignal<ComposerBinder>()
   const refs = new Map<string, SessionRef>()
 
-  const project = useQuery(() => ({...appData.utils.meta.project.queryOptions(), enabled: connection()}))
+  const project = useQuery(() => ({...utils.meta.project.queryOptions(), enabled: connection()}))
 
   const sessionKey = (id: string) => `${engine.id}\n${id}`
 
@@ -539,19 +515,16 @@ export function createPluginAttachment(apis: HostApis) {
     return key && view?.key === key ? view : undefined
   })
 
-  const browserTab = Object.freeze({
-    id: router.options.context.platform.browserTab ?? BrowserTabId.parse(`tab_${crypto.randomUUID()}`),
-    connectionId: crypto.randomUUID(),
-  })
-  const notices = useNotices()
-  const redact = (href: string) => host.list(BrowserTabUrl).reduce((url, entry) => entry.redact(url), href)
+  const {contribute} = useUrlRedactors()
+  const browserTab = Object.freeze({id: useBrowserTab().tab})
+  createMemo(() => onCleanup(contribute(host.list(BrowserTabUrl).map((entry) => entry.redact))))
 
   const attachedRoot = () => (project.isSuccess ? project.data?.root : undefined)
 
   const attached = createMemo((): AttachedSession | undefined => {
-    const id = active()
+    const id = route().routed
 
-    if (id === null) return undefined
+    if (id === undefined) return undefined
 
     return {
       key: sessionKey(id),
@@ -569,23 +542,7 @@ export function createPluginAttachment(apis: HostApis) {
     }
   })
 
-  createRenderEffect(
-    on([attached, connection, attachedRoot], ([session, connected, root]) => {
-      if (!session || !connected || root === undefined || !session.server.compatible) return
-      const held = Effect.runFork(
-        openBrowserTab({
-          client: session.server.client,
-          sessionId: session.id,
-          browserTab,
-          redact: (href) => untrack(() => redact(href)),
-          refused: (title) => void notices.notify(title, {tone: 'danger'}),
-        }).pipe(Effect.andThen(Effect.never), Effect.scoped, Effect.provide(widgetLog.layer)),
-      )
-      onCleanup(() => void Effect.runFork(Fiber.interrupt(held)))
-    }),
-  )
-
-  const phone = createMediaQuery(PHONE_MEDIA_QUERY)
+  const phone = usePageHost().phone
   const mobileViews = createMobileViews()
 
   const mobileView = createMemo(() => {
@@ -600,19 +557,11 @@ export function createPluginAttachment(apis: HostApis) {
 
   const [region, setRegion] = createSignal<Region>()
 
-  const motionRef = Effect.runSync(SubscriptionRef.make<Accessor<boolean> | undefined>(undefined))
-
-  const motion = from<Accessor<boolean> | undefined>((set) => {
-    const following = Effect.runFork(
-      Stream.runForEach(SubscriptionRef.changes(motionRef), (value) => Effect.sync(() => set(() => value))),
-    )
-
-    return () => void Effect.runFork(Fiber.interrupt(following))
-  }, undefined)
+  const [motion, setMotion] = createSignal<Accessor<boolean>>()
 
   const mountedRegion = (session: SessionRef) => (current()?.key === session.key ? region() : undefined)
 
-  const widgetOpen = useSearch({strict: false, select: (search) => search.open === true})
+  const widgetOpen = usePanelOpen()
 
   const showsTab = (key: string, session: SessionRef) => {
     const mounted = mountedRegion(session)
@@ -634,16 +583,25 @@ export function createPluginAttachment(apis: HostApis) {
     return moving ? 'opening' : shown
   }
 
-  const show = (key: string, session: SessionRef) =>
-    void router.navigate({to: '/panel/$sessionId/$view', params: {sessionId: session.id, view: key}})
+  const pluginOf = (key: string) => (isPluginView(key) ? key.slice(0, key.indexOf(':')) : undefined)
 
-  const chat = (session: SessionRef) => void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}})
+  const show = (key: string, session: SessionRef) =>
+    navigate(
+      {to: '/panel/$sessionId/$view', params: {sessionId: session.id, view: key}, search: {open: true}},
+      pluginOf(key),
+    )
+
+  const showChat = (session: SessionRef) =>
+    navigate({to: '/panel/$sessionId', params: {sessionId: session.id}, search: {open: true}})
+
+  const leaveToChat = (session: SessionRef, plugin?: string) =>
+    navigate({to: '/panel/$sessionId', params: {sessionId: session.id}}, plugin)
 
   const open = (key: string, session: SessionRef) => located.hold(session, () => show(key, session))
 
   const hide = (key: string, session: SessionRef) =>
     located.hold(session, () => {
-      if (showsTab(key, session)) chat(session)
+      if (showsTab(key, session)) leaveToChat(session, pluginOf(key))
     })
 
   const closeAt = (key: string, session: SessionRef) => {
@@ -651,7 +609,7 @@ export function createPluginAttachment(apis: HostApis) {
 
     if (mounted) return mounted.close(key)
 
-    if (showsTab(key, session)) chat(session)
+    if (showsTab(key, session)) leaveToChat(session, pluginOf(key))
   }
 
   const close = (key: string, session: SessionRef) => located.hold(session, () => closeAt(key, session))
@@ -665,7 +623,7 @@ export function createPluginAttachment(apis: HostApis) {
 
   const openSession: Tabs['open'] = (session, options) => {
     if (session.server !== engine.id || !options?.focus) return
-    void router.navigate({to: '/panel/$sessionId', params: {sessionId: session.id}})
+    navigate({to: '/panel/$sessionId', params: {sessionId: session.id}, search: {open: true}})
   }
 
   const shell: Omit<Tabs, 'move'> = {
@@ -677,17 +635,19 @@ export function createPluginAttachment(apis: HostApis) {
 
       if (index === -1) return
 
-      if (!shown.quick) return void router.navigate({to: '/panel/$sessionId', params: {sessionId: key}})
-      void router.navigate({to: '/quick', search: quickSearchFor(shown.shown, index)})
+      navigate(
+        shown.quick
+          ? {to: '/quick', search: quickSearchFor(shown.shown, index)}
+          : {to: '/panel/$sessionId', params: {sessionId: key}, search: {open: true}},
+      )
     },
     close: () => undefined,
   }
 
   const openDraft = async (prompt: string) => {
-    const {sessionId} = await rpc.sessions.create(undefined)
-    settleKeptSave(appData, keepDraft, sessionId, await appendDraft(appData, keepDraft, sessionId, prompt))
-    void appData.invalidateSession(sessionId)
-    await router.navigate({to: '/panel/$sessionId', params: {sessionId}})
+    const sessionId = SessionId.parse(`ses_${crypto.randomUUID()}`)
+    settleKeptSave(paneDrafts, keepDraft, sessionId, await appendDraft(paneDrafts, keepDraft, sessionId, prompt))
+    await router.navigate({to: '/panel/$sessionId', params: {sessionId}, search: {new: sessionId, open: true}})
   }
 
   const draft = (plugin: string, prompt: string) =>
@@ -712,7 +672,9 @@ export function createPluginAttachment(apis: HostApis) {
         .navigate({
           to: '/panel/$sessionId/settings/plugins/$page',
           params: {sessionId, page: panelKey(plugin, page)},
-          search: untrack(inSettings) ? true : {from: untrack(route).view ?? 'chat'},
+          search: untrack(inSettings)
+            ? (prev: Record<string, unknown>) => ({...prev, open: true})
+            : {from: untrack(route).view ?? 'chat', open: true},
         })
         .catch((cause: unknown) =>
           log.error({message: 'settings did not open', action: 'plugin', plugin, error: cause}),
@@ -763,7 +725,7 @@ export function createPluginAttachment(apis: HostApis) {
         const session = current()
 
         if (!session) return
-        if (view === 'session') return chat(session)
+        if (view === 'session') return showChat(session)
         show(view, session)
       },
     },
@@ -785,10 +747,11 @@ export function createPluginAttachment(apis: HostApis) {
       }
     },
     motion(value: Accessor<boolean>) {
-      Effect.runSync(SubscriptionRef.set(motionRef, value))
+      setMotion(() => value)
 
-      return () =>
-        Effect.runSync(SubscriptionRef.update(motionRef, (current) => (current === value ? undefined : current)))
+      return () => {
+        if (motion() === value) setMotion(undefined)
+      }
     },
     region(value: Region) {
       setRegion(() => value)

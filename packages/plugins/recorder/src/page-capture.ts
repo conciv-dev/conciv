@@ -27,7 +27,7 @@ type PageCapture = {
 export function bootCapture(
   ctx: Context,
   runtime: RecorderRuntime,
-  clientId: string,
+  tabId: string,
 ): Effect.Effect<PageCapture, never, Scope.Scope> {
   const recorder = ctx.client.rpc(Recorder)
   const page = ctx.use(Page)
@@ -58,7 +58,7 @@ export function bootCapture(
     const flusher = yield* makeFlusher({
       send: (events) =>
         Effect.tryPromise({
-          try: () => recorder.flush({clientId, events: [...events]}),
+          try: () => recorder.flush({tabId, events: [...events]}),
           catch: (cause) => recorderErrors.FLUSH_FAILED(causeFrom(cause)),
         }),
     })
@@ -100,9 +100,9 @@ export function bootCapture(
 
 const APPENDED_EVENT = 'rpc.recorder.appended'
 
-const AppendedHere = z.object({clientId: z.string()})
+const AppendedHere = z.object({tabId: z.string()})
 
-export function followClient(ctx: Context, clientId: string): (cursor: number) => Stream.Stream<ReplaySource> {
+export function followPage(ctx: Context, tabId: string): (cursor: number) => Stream.Stream<ReplaySource> {
   const recorder = ctx.client.rpc(Recorder)
   const cues = Stream.unwrap(
     Effect.map(
@@ -118,7 +118,7 @@ export function followClient(ctx: Context, clientId: string): (cursor: number) =
     ),
   ).pipe(
     Stream.filter(
-      (event) => event.type === 'server.connected' || AppendedHere.safeParse(event.data).data?.clientId === clientId,
+      (event) => event.type === 'server.connected' || AppendedHere.safeParse(event.data).data?.tabId === tabId,
     ),
   )
   return (cursor) =>
@@ -127,7 +127,7 @@ export function followClient(ctx: Context, clientId: string): (cursor: number) =
       cues,
       readSince: (from) =>
         Effect.tryPromise({
-          try: (signal) => recorder.since({clientId, cursor: from}, {signal}),
+          try: (signal) => recorder.since({tabId, cursor: from}, {signal}),
           catch: (cause) => recorderErrors.FOLLOW_FAILED(causeFrom(cause)),
         }),
     })

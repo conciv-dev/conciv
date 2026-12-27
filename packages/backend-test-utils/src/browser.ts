@@ -17,7 +17,10 @@ declare module 'vitest/browser' {
   interface BrowserCommands extends EngineCommands {}
 }
 
+export {browserClient} from '@internal/engine-kit/browser-client'
+
 export type {
+  BrowserClient,
   Engine,
   EngineAddress,
   EngineClock,
@@ -47,6 +50,7 @@ function crossing(reply: Reply): Reply | 'hang' {
 
 function crossingStart(options: EngineStart): EngineStart {
   if (options.harness !== undefined) throw testKitErrors.HARNESS_IN_BROWSER()
+  if (options.devServer !== undefined) throw testKitErrors.DEV_SERVER_IN_BROWSER()
   if (options.plugins?.some((plugin) => typeof plugin !== 'string')) {
     throw testKitErrors.PLUGIN_OBJECT_IN_BROWSER()
   }
@@ -91,6 +95,7 @@ function engineOn(handle: EngineHandle, options: EngineStart): Engine {
     requests: () => commands.concivRequests(id),
     opened: () => commands.concivOpened(id),
     loginCode: () => commands.concivLoginCode(id),
+    grantBrowser: (grant) => commands.concivGrantBrowser(id, grant),
     revokeBrowsers: () => commands.concivRevokeBrowsers(id),
     restart: () => commands.concivRestart(id),
     clock: clockOn(id, options.clock),
@@ -106,15 +111,15 @@ function engineOn(handle: EngineHandle, options: EngineStart): Engine {
     },
     outside: (agent = {}) => ({
       describe: () => commands.concivOutsideDescribe(id, agent),
-      discover: (toolNames, options) => commands.concivOutsideDiscover(id, agent, toolNames, options),
-      call: (name, input, options) => commands.concivOutsideCall(id, agent, name, input, options),
-      execute: (typescriptCode, options) => commands.concivOutsideExecute(id, agent, typescriptCode, options),
+      discover: (toolNames, callOptions) => commands.concivOutsideDiscover(id, agent, toolNames, callOptions),
+      call: (name, input, callOptions) => commands.concivOutsideCall(id, agent, name, input, callOptions),
+      execute: (typescriptCode, callOptions) => commands.concivOutsideExecute(id, agent, typescriptCode, callOptions),
       wait: (jobs) => commands.concivOutsideWait(id, agent, jobs),
+      tabs: () => commands.concivOutsideTabs(id, agent),
     }),
     reply: async (...replies) => {
       await commands.concivReply(id, replies.map(crossing))
     },
-    stale: (staleness) => commands.concivStale(id, staleness),
     version: (version) => commands.concivVersion(id, version),
     write: (path, content) => commands.concivWrite(id, path, content),
     commit: (message) => commands.concivCommit(id, message),

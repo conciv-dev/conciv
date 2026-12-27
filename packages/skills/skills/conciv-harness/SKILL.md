@@ -23,7 +23,7 @@ loses the sandbox's `dir`-scoped filesystem.
 
 ## The shape
 
-The codex adapter, `defineHarness` in `packages/harness/src/codex/codex.ts:89-113`:
+The codex adapter, `defineHarness` in `packages/harness/src/codex.ts:89-113`:
 
 ```ts
 export function codex(provider: ConfigProvider.ConfigProvider, logger: CodexLog) {
@@ -54,7 +54,7 @@ export function codex(provider: ConfigProvider.ConfigProvider, logger: CodexLog)
 }
 ```
 
-Register it in the adapter list of `harnessRegistry(provider, logger)` (`packages/harness/src/registry.ts:24-35`); an
+Register it in the adapter list of `harnessRegistry(provider, logger)` (`packages/harness/src/index.ts:24-35`); an
 adapter that logs takes the registry's `logger` (the engine hands in its own, never the plain `log`),
 add its init contribution to `packages/harness/src/init/registry.ts`, and add its entry to
 `apps/site/content/docs/harnesses.mdx`.
@@ -129,9 +129,9 @@ export type HarnessChatConfig = {
 
 `chatConfig` is async, `deps => Promise<HarnessChatConfig>`. It may read files (codex reads its
 default model from its config), but starts no process when it is called. Its `adapter` comes from a
-factory in `packages/harness/src/adapters/adapters.ts` (`claudeCode`, `codex`, `opencode`, `acp`: thin
+factory in `packages/harness/src/adapters.ts` (`claudeCode`, `codex`, `opencode`, `acp`: thin
 typed wrappers over the published `@tanstack/ai-*` adapters). When none fits your CLI, build one with
-`makeTextAdapter(name, stream)` from the same file (`packages/harness/src/adapters/adapters.ts:38`),
+`makeTextAdapter(name, stream)` from the same file (`packages/harness/src/adapters.ts:38`),
 where `stream` is your own `AsyncIterable<ChatEvent>` producer. Adapter code imports these factories,
 not `@tanstack/ai-*` directly.
 
@@ -141,8 +141,8 @@ Prefer **declaring** the launch command and letting the adapter run it, the way 
 `withSandbox`'s lifecycle. Reaching for `node:child_process` inside your `stream` steps outside the
 sandbox and its abort handling.
 
-Codex, which needs no message prep, from `packages/harness/src/codex/codex.ts:23-30` and
-`packages/harness/src/codex/codex.ts:56-59`:
+Codex, which needs no message prep, from `packages/harness/src/codex.ts:23-30` and
+`packages/harness/src/codex.ts:56-59`:
 
 ```ts
 export function codexRunAdapter(deps: HarnessChatDeps, model: string, toolCount: number): TextAdapter {
@@ -165,7 +165,7 @@ const codexChatConfig = async (deps: HarnessChatDeps): Promise<HarnessChatConfig
 The tools a turn offers can change between model steps, so `deps` carries no tool flag. A CLI that must
 know whether tools ride a step reads that step's `options.tools` inside `chatStream`, the way codex
 builds its run adapter per step and auto-approves its tanstack MCP server only when that step offers
-tools (`codexTurnAdapter`, `packages/harness/src/codex/codex.ts:46-54`).
+tools (`codexTurnAdapter`, `packages/harness/src/codex.ts:46-54`).
 
 `deps.env` is `Record<string, string | undefined>` (shaped like `process.env`). Most `@tanstack/ai-*`
 adapters want `Record<string, string>`, so pass it through `definedEntries`
@@ -221,7 +221,7 @@ sandbox root IS the cwd and adapters default to `/workspace`"). So `chatConfig`'
 pass `deps.cwd` back in as a `cwd`/`--cwd` value for the process it spawns through the sandbox: a
 host-absolute path on top of the root is resolved again, relative to the sandbox root, and nests a junk
 `/workspace/Users/you/project/...` tree. Codex's `chatConfig` passes no `cwd` at all
-(`packages/harness/src/codex/codex.ts:23-30`), and that is correct.
+(`packages/harness/src/codex.ts:23-30`), and that is correct.
 
 `deps.cwd` is still fine for anything that is not the process's working directory: claude's chat
 config passes it as `addDirs: [deps.cwd]` (`packages/harness/src/claude/chat.ts:116`), an extra
@@ -241,10 +241,10 @@ slash-command probe passes `cwd: ctx.cwd` into the Claude Agent SDK's `query()`
   (`packages/types/src/harness-types.ts:47-49`). The engine aborts `signal` when it stops: hand it to
   whatever lists the models (`execFile(..., {signal})`, a `fetch`) so a listing still running ends with
   the engine. Read it through `resolveHarnessModels(adapter, {signal})`
-  (`packages/harness/src/registry.ts:31-38`), never by branching on `typeof adapter.models` yourself.
+  (`packages/harness/src/index.ts:31-38`), never by branching on `typeof adapter.models` yourself.
 - **`login?: HarnessLogin`** with `login: 'probe'`: `({signal, refresh}) => Promise<HarnessLoginStatus>`
   (`packages/types/src/harness-types.ts:31`). Read it through `resolveHarnessLogin`
-  (`packages/harness/src/registry.ts:40-51`), which answers logged in when there is no probe or the
+  (`packages/harness/src/index.ts:40-51`), which answers logged in when there is no probe or the
   probe throws.
 - **`resume: HarnessResume`** (with `transcriptHistory: true`): `command({cwd, nativeId})` returns the
   `{bin, args}` that resumes a past session (`packages/types/src/harness-types.ts:143-145`).
@@ -313,14 +313,14 @@ project scoping by the recorded cwd).
 
 - `packages/types/src/harness-types.ts`
 - `packages/harness/src/_shared/contract.ts`
-- `packages/harness/src/registry.ts`
-- `packages/harness/src/codex/codex.ts`
+- `packages/harness/src/index.ts`
+- `packages/harness/src/codex.ts`
 - `packages/harness/src/codex/history.ts`
 - `packages/harness/src/init/registry.ts`
 - `packages/harness/src/claude/chat.ts`
 - `packages/harness/src/claude/sdk.ts`
-- `packages/harness/src/pi/pi.ts`
-- `packages/harness/src/adapters/adapters.ts`
+- `packages/harness/src/pi.ts`
+- `packages/harness/src/adapters.ts`
 - `packages/harness/src/local-sandbox.ts`
 - `packages/harness/src/_shared/env.ts`
 - `packages/harness/src/_shared/tail-lines.ts`

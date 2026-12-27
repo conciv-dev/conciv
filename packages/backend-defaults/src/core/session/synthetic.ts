@@ -13,7 +13,7 @@ export const make = (
   store: Store,
   inbox: SessionInbox.Interface,
   ids: Maker,
-  wake: (sessionID: SessionId) => EffectType.Effect<void>,
+  wake: (sessionID: SessionId) => EffectType.Effect<void, EvlogError>,
 ) =>
   Effect.fn('Session.synthetic')(function* (input: {
     sessionID: SessionId

@@ -9,8 +9,8 @@ const meta: Meta = {title: 'ui-kit-system/HotkeyRecorder'}
 export default meta
 type Story = StoryObj
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const NOTE = 'text-[0.75rem] text-chat-text-2'
+const STACK = 'flex flex-col gap-4 w-md max-w-full'
+const NOTE = 'text-[0.75rem] color-muted'
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? 'Meta' : 'Control'
 
 function HotkeyStates() {
@@ -54,17 +54,19 @@ export const Keyboard: Story = {
 
     await userEvent.click(change)
     await expect(canvas.getByText('Press a shortcut. Esc cancels.')).toBeVisible()
+    await waitFor(() => expect(change).not.toHaveFocus())
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(canvas.queryByText('Press a shortcut. Esc cancels.')).toBeNull())
-    await expect(change).toHaveFocus()
+    await waitFor(() => expect(change).toHaveFocus())
 
     await userEvent.keyboard('{Enter}')
     await userEvent.keyboard(`{${MOD}>}u{/${MOD}}`)
     await expect(canvas.getByRole('group', {name: 'Modifiers'})).toBeVisible()
+    await waitFor(() => expect(change).not.toHaveFocus())
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(canvas.queryByRole('group', {name: 'Modifiers'})).toBeNull())
     await expect(canvas.getByText(/^Search /)).toHaveTextContent('Search Mod+K')
-    await expect(change).toHaveFocus()
+    await waitFor(() => expect(change).toHaveFocus())
 
     await userEvent.keyboard('{Enter}')
     await expect(canvas.getByText('Press a shortcut. Esc cancels.')).toBeVisible()

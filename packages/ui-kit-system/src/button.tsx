@@ -4,12 +4,14 @@ import {useMachine} from './agent/use-machine.js'
 import {callHandler} from './call-handler.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 import * as zagButton from './machines/button/button.js'
+import {cn} from './utils/cn.js'
 
 export type ButtonVariant =
   | 'solid'
   | 'ghost'
   | 'outline'
   | 'danger'
+  | 'warn'
   | 'accent-soft'
   | 'outline-danger'
   | 'panel'
@@ -22,27 +24,28 @@ export const buttonClass = cva(
   {
     variants: {
       variant: {
-        solid: 'border-transparent bg-chat-accent text-chat-on-accent hover:bg-chat-accent-hi',
-        ghost: 'border-transparent bg-transparent text-chat-text-2 hover:text-chat-text hover:bg-chat-fill-strong',
-        outline: 'border-chat-line bg-chat-fill text-chat-text hover:bg-chat-fill-strong',
-        danger: 'border-transparent bg-chat-danger text-chat-on-accent hover:opacity-90',
-        'accent-soft': 'border-chat-accent-line bg-chat-accent-08 text-chat-text hover:bg-chat-accent-20',
+        solid: 'border-transparent bg-primary color-inverted hover:bg-primary-hover',
+        ghost: 'border-transparent bg-transparent color-muted hover:color-base hover:bg-active',
+        outline: 'border-base bg-hover color-base hover:bg-active',
+        danger: 'border-transparent bg-error color-inverted hover:bg-error-hover',
+        warn: 'border-transparent bg-warning color-inverted hover:bg-warning-hover',
+        'accent-soft': 'border-primary-edge bg-primary-soft color-base hover:border-primary',
         'outline-danger':
-          'border-chat-line-2 bg-transparent text-chat-text hover:border-chat-danger hover:text-chat-danger hover:bg-transparent',
-        panel: 'border-chat-line bg-chat-panel text-chat-text hover:bg-chat-fill-strong',
-        link: 'border-transparent bg-transparent text-chat-accent-link underline underline-offset-3 hover:text-chat-accent-hi',
+          'border-strong bg-transparent color-base hover:border-error hover:color-error hover:bg-transparent',
+        panel: 'border-base bg-base color-base hover:bg-active',
+        link: 'border-transparent bg-transparent color-primary underline underline-offset-3',
         plain: 'border-transparent bg-transparent',
       },
       size: {
-        xs: 'font-chat focus-ring text-chat-xs leading-4 rounded-chat-surface-sm pad-optical-1 svg:icon-line',
-        sm: 'font-chat focus-ring text-chat-sm leading-5 rounded-chat-surface-sm pad-optical-1 svg:icon-line',
-        md: 'font-chat focus-ring text-chat-md leading-5 rounded-chat-surface-md pad-optical-1.5 svg:icon-line',
-        lg: 'font-chat focus-ring text-chat-md leading-5 rounded-chat-surface-md pad-optical-2.25 svg:icon-line',
-        'icon-xs': 'font-chat focus-ring text-chat-xs leading-4 rounded-chat-surface-sm pad-optical-1 svg:icon-line',
-        'icon-sm': 'font-chat focus-ring text-chat-sm leading-5 rounded-chat-surface-sm pad-optical-1 svg:icon-line',
-        icon: 'font-chat focus-ring text-chat-md leading-5 rounded-chat-surface-md pad-optical-1.5 svg:icon-line',
-        'icon-lg': 'font-chat focus-ring text-chat-md leading-5 rounded-chat-surface-md pad-optical-2.25 svg:icon-line',
-        bare: 'font-chat focus-ring gap-1.5 text-chat-sm p-0',
+        xs: 'font-sans focus-ring text-xs leading-4 rounded-md pad-optical-1',
+        sm: 'font-sans focus-ring text-sm leading-5 rounded-md pad-optical-1',
+        md: 'font-sans focus-ring text-sm leading-5 rounded-lg pad-optical-1.5',
+        lg: 'font-sans focus-ring text-sm leading-5 rounded-lg pad-optical-2.25',
+        'icon-xs': 'size-6 focus-ring rounded-md icon-lg',
+        'icon-sm': 'size-7 focus-ring rounded-md icon-xl',
+        icon: 'size-8 focus-ring rounded-lg icon-xl',
+        'icon-lg': 'size-9 focus-ring rounded-lg icon-xl',
+        bare: 'font-sans focus-ring gap-1.5 text-sm p-0',
         none: 'gap-1.5',
       },
     },
@@ -76,7 +79,7 @@ export function Button(
   return (
     <button
       {...api().getRootProps()}
-      class={buttonClass({variant: local.variant, size: local.size, class: local.class})}
+      class={cn(buttonClass({variant: local.variant, size: local.size}), local.class)}
       {...rest}
     >
       <CapText>{local.children}</CapText>
@@ -86,5 +89,5 @@ export function Button(
 
 export function ButtonLabel(props: ComponentProps<'span'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <span {...rest} class={`${CAP_TEXT}  ${local.class ?? ''}`} />
+  return <span {...rest} class={cn(CAP_TEXT, local.class)} />
 }

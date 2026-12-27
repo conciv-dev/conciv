@@ -1,3 +1,4 @@
+import type {Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {
   makeBrowserEngineConnection,
@@ -5,11 +6,11 @@ import {
   type BrowserEngineConnection,
   type BrowserEngineConnectionOptions,
 } from '@conciv/client'
-import type {Platform, PlatformEngine} from './platform.js'
+import type {ConnectedEngine} from './platform.js'
 
-export type BrowserEngine = {
-  readonly engine: Platform['engine']
-  readonly connect: NonNullable<Platform['connect']>
+type BrowserEngine = {
+  readonly engine: Accessor<ConnectedEngine | undefined>
+  readonly connect: (apiBase: string, token: string | undefined) => void
   readonly dispose: () => void
 }
 
@@ -23,15 +24,20 @@ function enteredApiBase(apiBase: string): string {
 
 export function createBrowserEngine(options: BrowserEngineOptions): BrowserEngine {
   const held: {connection: BrowserEngineConnection | undefined} = {connection: undefined}
-  const open = (apiBase: string, token: string | undefined): PlatformEngine => {
+  const open = (apiBase: string, token: string | undefined): ConnectedEngine => {
     held.connection?.dispose()
     const tokenSource = token === undefined ? options.tokenSource : undefined
-    const connection = makeBrowserEngineConnection(apiBase, {token, tokenSource, timings: options.timings})
+    const connection = makeBrowserEngineConnection(apiBase, {
+      token,
+      tokenSource,
+      timings: options.timings,
+      page: options.page,
+    })
     held.connection = connection
-    return {kind: 'bound', apiBase, connection}
+    return {apiBase, connection}
   }
-  const current: {engine: PlatformEngine} = {
-    engine: options.apiBase === undefined ? {kind: 'servers'} : open(enteredApiBase(options.apiBase), undefined),
+  const current: {engine: ConnectedEngine | undefined} = {
+    engine: options.apiBase === undefined ? undefined : open(enteredApiBase(options.apiBase), undefined),
   }
   const [changes, setChanges] = createStore({count: 0})
   return {

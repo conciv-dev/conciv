@@ -37,9 +37,11 @@ import {
   LIST_PANEL_ITEM,
   Loader,
   Menu,
+  NumberInput,
   Popover,
   RelativeTime,
   FormatNumber,
+  SegmentGroup,
   Select,
   StatusDot,
   Switch,
@@ -56,7 +58,7 @@ import {ActionRow, Group, SettingsHeader} from './settings-layout'
 import {LoadingState} from './plugin-loader'
 import {useLayers} from '../lib/layers'
 
-const iconSize = {small: 'size-3.5', normal: 'size-4', large: 'size-5'}
+const loaderIndicatorSize = {small: 'size-3.5', normal: 'size-4', large: 'size-5'}
 
 const loaderSize: Record<'small' | 'normal' | 'large', LoaderSize> = {small: 'sm', normal: 'md', large: 'lg'}
 
@@ -66,7 +68,7 @@ const buttonVariant: Record<
 > = {
   neutral: {variant: 'outline', class: ''},
   contrast: {variant: 'solid', class: ''},
-  ghost: {variant: 'plain', class: 'text-chat-text hover:bg-chat-fill-strong'},
+  ghost: {variant: 'plain', class: 'color-base hover:bg-active'},
   'ghost-muted': {variant: 'ghost', class: ''},
   danger: {variant: 'danger', class: ''},
 }
@@ -79,7 +81,7 @@ const iconButtonSize: Record<'small' | 'normal' | 'large', ButtonSize> = {
   large: 'icon-lg',
 }
 
-const ICON_BUTTON_PRESSED = 'aria-pressed:bg-chat-fill-strong aria-pressed:text-chat-text'
+const ICON_BUTTON_PRESSED = 'aria-pressed:bg-active aria-pressed:color-base'
 
 const dialogSize: Record<'fit' | 'normal' | 'large' | 'x-large', 'md' | 'lg' | 'xl'> = {
   fit: 'md',
@@ -88,16 +90,21 @@ const dialogSize: Record<'fit' | 'normal' | 'large' | 'x-large', 'md' | 'lg' | '
   'x-large': 'xl',
 }
 
-const MENU_ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text data-disabled:opacity-50 data-disabled:cursor-not-allowed`
+const MENU_ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed`
 
-const MUTED_ICON = 'shrink-0 text-chat-text-3'
+const MUTED_ICON = 'shrink-0 color-faint'
 
 const MENU_CONTENT = 'w-max max-w-viewport-inset'
 
 const COLLAPSIBLE_TRIGGER =
-  'text-chat-sm leading-inherit text-chat-text-3 w-fit cursor-pointer focus-ring trans-color-bg hover:text-chat-text-2'
+  'text-sm leading-inherit color-faint w-fit cursor-pointer focus-ring trans-color-bg hover:color-muted'
 
-const subtitleTone = {default: '', muted: 'text-chat-text-3', warning: 'text-chat-warn', danger: 'text-chat-danger'}
+const subtitleTone = {
+  default: '',
+  muted: 'color-faint',
+  warning: 'color-warning',
+  danger: 'color-error',
+}
 
 const stillDot: Record<InternalStatusDotProps['tone'], StatusDotTone | undefined> = {
   neutral: 'idle',
@@ -120,14 +127,7 @@ const publicUi: Ui = {
       class={`${buttonVariant[props.variant ?? 'neutral'].class} ${props.class ?? ''}`}
       onClick={(event: MouseEvent) => props.onClick?.(event)}
     >
-      <Show
-        when={props.busy}
-        fallback={
-          <Show when={props.icon}>
-            {(icon) => <Icon name={icon()} size={props.size === 'small' ? 'small' : 'normal'} />}
-          </Show>
-        }
-      >
+      <Show when={props.busy} fallback={<Show when={props.icon}>{(icon) => <Icon name={icon()} />}</Show>}>
         <Busy />
       </Show>
       {props.children}
@@ -154,16 +154,14 @@ const publicUi: Ui = {
     <span class="contents">
       <Tooltip.Root positioning={{placement: props.placement ?? 'top'}}>
         <Tooltip.Trigger asChild={(triggerProps) => <span {...triggerProps()}>{props.children}</span>} />
-        <Tooltip.Positioner>
-          <Tooltip.Content>
-            <span class="flex items-center gap-2">
-              <span>{props.value}</span>
-              <Show when={props.keys?.length}>
-                <Keys keys={props.keys ?? []} />
-              </Show>
-            </span>
-          </Tooltip.Content>
-        </Tooltip.Positioner>
+        <Tooltip.Content>
+          <span class="flex items-center gap-2">
+            <span>{props.value}</span>
+            <Show when={props.keys?.length}>
+              <Keys keys={props.keys ?? []} />
+            </Show>
+          </span>
+        </Tooltip.Content>
       </Tooltip.Root>
     </span>
   ),
@@ -189,9 +187,18 @@ const publicUi: Ui = {
       >
         <Menu.Trigger
           asChild={(triggerProps) => (
-            <Button {...triggerProps()} variant="outline" size="md" disabled={props.disabled}>
+            <Button
+              {...triggerProps()}
+              variant={buttonVariant[props.variant ?? 'neutral'].variant}
+              class={buttonVariant[props.variant ?? 'neutral'].class}
+              size="md"
+              disabled={props.disabled}
+            >
               <Show when={props.icon}>{(icon) => <Icon name={icon()} />}</Show>
               {props.label}
+              <Show when={props.chevron}>
+                <Icon name="chevron-down" />
+              </Show>
             </Button>
           )}
         />
@@ -255,7 +262,7 @@ const publicUi: Ui = {
   ),
   Loader: (props) => (
     <Loader.Root size={loaderSize[props.size ?? 'normal']} bare class={props.class}>
-      <Loader.Indicator class={iconSize[props.size ?? 'normal']} />
+      <Loader.Indicator class={loaderIndicatorSize[props.size ?? 'normal']} />
     </Loader.Root>
   ),
   Dialog: (props) => {
@@ -267,7 +274,7 @@ const publicUi: Ui = {
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <Dialog.Title>{props.title}</Dialog.Title>
             <Show when={props.description}>
-              <Dialog.Description class="text-chat-xs text-chat-text-2">{props.description}</Dialog.Description>
+              <Dialog.Description class="text-xs color-muted">{props.description}</Dialog.Description>
             </Show>
           </div>
           <Show when={props.closable !== false}>
@@ -324,7 +331,7 @@ const publicUi: Ui = {
       <span class="flex min-w-0 flex-col gap-0.5">
         <Switch.Label class={props.hideLabel ? 'sr-only' : ''}>{props.label}</Switch.Label>
         <Show when={props.description}>
-          <span class="text-chat-xs text-chat-text-3">{props.description}</span>
+          <span class="text-xs color-faint">{props.description}</span>
         </Show>
       </span>
       <Switch.Control>
@@ -332,6 +339,29 @@ const publicUi: Ui = {
       </Switch.Control>
       <Switch.HiddenInput />
     </Switch.Root>
+  ),
+  SegmentGroup: (props) => (
+    <SegmentGroup.Root
+      value={props.value}
+      onValueChange={(details) => {
+        if (details.value !== null) props.onChange(details.value)
+      }}
+      disabled={props.disabled}
+      aria-label={props.label}
+    >
+      <SegmentGroup.Indicator />
+      <For each={props.items}>
+        {(item) => (
+          <SegmentGroup.Item value={item.value}>
+            <SegmentGroup.ItemText>
+              <Show when={item.icon}>{(icon) => <Icon name={icon()} />}</Show>
+              {item.label}
+            </SegmentGroup.ItemText>
+            <SegmentGroup.ItemHiddenInput />
+          </SegmentGroup.Item>
+        )}
+      </For>
+    </SegmentGroup.Root>
   ),
   TextInput: (props) => (
     <TextField
@@ -352,6 +382,21 @@ const publicUi: Ui = {
       }}
     />
   ),
+  NumberInput: (props) => (
+    <NumberInput
+      value={props.value}
+      onValueChange={(value) => props.onChange(value)}
+      onValueCommit={(value) => props.onCommit?.(value)}
+      min={props.min}
+      max={props.max}
+      step={props.step}
+      unit={props.unit}
+      aria-label={props.label}
+      disabled={props.disabled}
+      invalid={props.invalid}
+      class={props.class}
+    />
+  ),
   Select: (props) => (
     <Select.Root
       collection={createListCollection({items: [...props.options]})}
@@ -369,7 +414,7 @@ const publicUi: Ui = {
         <Select.Trigger aria-label={props.label}>
           <Select.ValueText placeholder={props.options.length === 0 ? 'No options' : props.placeholder} />
           <Select.Indicator>
-            <Icon name="chevron-down" size="small" class={MUTED_ICON} />
+            <Icon name="chevron-down" class={MUTED_ICON} />
           </Select.Indicator>
         </Select.Trigger>
       </Select.Control>
@@ -380,7 +425,7 @@ const publicUi: Ui = {
               <Select.Item item={option}>
                 <Select.ItemText>{option.label}</Select.ItemText>
                 <Select.ItemIndicator>
-                  <Icon name="check" size="small" />
+                  <Icon name="check" />
                 </Select.ItemIndicator>
               </Select.Item>
             )}
@@ -444,7 +489,7 @@ const publicUi: Ui = {
   SettingsLayout: (props) => (
     <>
       <SettingsHeader title={props.title} description={props.description} actions={props.actions} />
-      <div class="flex flex-col gap-3.5">{props.children}</div>
+      <div class="flex flex-col gap-3">{props.children}</div>
     </>
   ),
   SettingsSection: (props) => (
@@ -565,7 +610,7 @@ function treeable(value: unknown): object | undefined {
 }
 
 function Icon(props: UiIconProps): JSX.Element {
-  return <KitIcon name={props.name} size={props.size} class={`shrink-0 ${props.class ?? ''}`} />
+  return <KitIcon name={props.name} class={`shrink-0 ${props.class ?? ''}`} />
 }
 
 function initials(name: string): string {
@@ -587,7 +632,7 @@ function OpenLayer(): JSX.Element {
 function Busy(): JSX.Element {
   return (
     <Loader.Root size="sm" bare>
-      <Loader.Indicator class={iconSize.small} />
+      <Loader.Indicator class={loaderIndicatorSize.small} />
     </Loader.Root>
   )
 }
@@ -605,7 +650,7 @@ function MenuItem(props: UiMenuItem) {
 
   return (
     <Menu.Item value={value} valueText={props.label} disabled={props.disabled} onSelect={() => props.onSelect()}>
-      <Show when={props.icon}>{(icon) => <Icon name={icon()} size="small" class={MUTED_ICON} />}</Show>
+      <Show when={props.icon}>{(icon) => <Icon name={icon()} class={MUTED_ICON} />}</Show>
       <span class="min-w-0 truncate">{props.label}</span>
       <Show when={props.keys?.length}>
         <Keys keys={props.keys ?? []} class="ms-auto" />
@@ -626,9 +671,11 @@ function MenuRadioGroup(props: UiMenuRadioGroup): JSX.Element {
       <Show when={props.label}>{(label) => <Menu.ItemGroupLabel>{label()}</Menu.ItemGroupLabel>}</Show>
       <For each={props.items}>
         {(item) => (
-          <Menu.RadioItem value={scoped(item.value)} valueText={item.label} disabled={item.disabled} class={MENU_ITEM}>
-            <MenuItemCheck />
+          <Menu.RadioItem value={scoped(item.value)} valueText={item.label} disabled={item.disabled}>
             <Menu.ItemText class="min-w-0 truncate">{item.label}</Menu.ItemText>
+            <Menu.ItemIndicator>
+              <Icon name="check" />
+            </Menu.ItemIndicator>
           </Menu.RadioItem>
         )}
       </For>
@@ -647,30 +694,21 @@ function MenuCheckbox(props: UiMenuCheckbox): JSX.Element {
       disabled={props.disabled}
       closeOnSelect={props.closeOnSelect}
       onCheckedChange={(checked) => props.onCheckedChange(checked)}
-      class={MENU_ITEM}
     >
-      <MenuItemCheck />
       <Menu.ItemText class="min-w-0 truncate">{props.label}</Menu.ItemText>
-    </Menu.CheckboxItem>
-  )
-}
-
-function MenuItemCheck(): JSX.Element {
-  return (
-    <span class="flex size-4 shrink-0 items-center justify-center">
       <Menu.ItemIndicator>
-        <Icon name="check" size="small" />
+        <Icon name="check" />
       </Menu.ItemIndicator>
-    </span>
+    </Menu.CheckboxItem>
   )
 }
 
 function SubTriggerBody(props: Pick<UiMenuSubProps, 'icon' | 'label'>): JSX.Element {
   return (
     <>
-      <Show when={props.icon}>{(icon) => <Icon name={icon()} size="small" class={MUTED_ICON} />}</Show>
+      <Show when={props.icon}>{(icon) => <Icon name={icon()} class={MUTED_ICON} />}</Show>
       <span class="min-w-0 truncate">{props.label}</span>
-      <Icon name="chevron-right" size="small" class={`ms-auto ${MUTED_ICON}`} />
+      <Icon name="chevron-right" class={`ms-auto ${MUTED_ICON}`} />
     </>
   )
 }

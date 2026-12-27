@@ -4,8 +4,11 @@ Lint (`.oxlintrc.json`, the `conciv/*` rules), oxfmt and the commit hook enforce
 repeats only what they do not catch.
 
 - Functions, not classes. (Sole exception: `DelegatingTextAdapter` behind `makeTextAdapter`
-  in `packages/harness/src/adapters/adapters.ts`, which the library's typing forces.)
+  in `packages/harness/src/adapters.ts`, which the library's typing forces.)
 - No IIFEs unless explicitly required.
+- At most two parameters. A function that wants a third takes one call bundle instead, named for what the
+  bundle is rather than `Options` or `Args`: `ensureAgentRow(scope, {nativeId, harnessKind})`, not
+  `ensureAgentRow(scope, nativeId, harnessKind)`. Nothing lints this yet, so it is on the reader of a diff.
 - No identifier ending in "Of" (`conciv/no-of-suffix`): name a function with a verb first that says what its body does,
   e.g. `readApprovalAsk`, not `approvalAskOf`. The files in `packages/backend-app-api/src`,
   `packages/frontend-plugin-api/src`, `packages/frontend-defaults/src/runtime/{plugin,persistence}` and `packages/ui-kit-system/src/agent` keep the names they have.
@@ -17,7 +20,9 @@ repeats only what they do not catch.
 - Solid: no raw `createSignal`/`createEffect` in new code; use `createMemo`, `createResource`, solid-query,
   or `@solid-primitives/*`; if none fits, say why in the PR and get maintainer sign-off. React (`apps/site`): no `useEffect`/`useLayoutEffect`. Full review laws:
   `.github/skills/code-review/SKILL.md`.
-- Styling is UnoCSS classes only, from the preset's existing tokens: no new `.css` files or rules, no arbitrary
-  values where a token exists (breakpoints use the named container variants `@xs`/`@sm`/`@md`/`@lg`, never
-  `@[360px]`; motion uses the preset `anim-*` shortcuts).
+- Styling is UnoCSS classes. Colors come from tokens and a value the theme has is its class (breakpoints use the
+  named container variants `@xs`/`@sm`/`@md`/`@lg`, never `@[360px]`); a one-off value is fine as a bracket in its
+  component. Add to the preset only what two packages share. No new `.css` files or rules. Spacing and size numbers
+  come from the lists in `packages/uno-preset/README.md` (over 56 a size is named, never a number), an icon takes an
+  `icon-*` step and never a `size-*`, and no part is hand-sized to fit another.
 - oxfmt: no semicolons, single quotes, no bracket spacing, trailing commas, printWidth 120.

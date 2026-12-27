@@ -1,7 +1,9 @@
 import {randomUUID} from 'node:crypto'
 import {ChatEventType, codeModeActivity, CodeModeProgramSchema, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
+import type {ReasoningEffort} from '@conciv/types/chat-types'
 import type {EngineClient} from '@conciv/client'
+import {foldCodeModeRows, readRunTranscript, type RunTranscript} from '@conciv/types/code-mode-rows'
 import {permissionActivity, PermissionRowContentSchema} from '@conciv/types/permission-rows'
 
 function programRows(messages: readonly ChatMessage[]) {
@@ -24,11 +26,16 @@ export function streamedRows(events: readonly ChatEvent[]) {
   )
 }
 
-export async function sendTurn(rpc: EngineClient, sessionId: string, text: string): Promise<ChatEvent[]> {
+export async function sendTurn(
+  rpc: EngineClient,
+  sessionId: string,
+  text: string,
+  pick: {model?: string; effort?: ReasoningEffort | null} = {},
+): Promise<ChatEvent[]> {
   const runId = randomUUID()
   const messages = [{id: `${runId}-user`, role: 'user', content: text}]
   const events: ChatEvent[] = []
-  for await (const event of await rpc.chat.send({sessionId, runId, messages})) events.push(event)
+  for await (const event of await rpc.chat.send({sessionId, runId, messages, ...pick})) events.push(event)
   return events
 }
 
@@ -63,4 +70,16 @@ export function askedCallIds(events: readonly ChatEvent[]): string[] {
     const row = PermissionRowContentSchema.safeParse(event.content).data
     return row?.status === 'pending' && row.detail.toolCallId !== undefined ? [row.detail.toolCallId] : []
   })
+}
+
+export async function readFoldedRun(
+  rpc: EngineClient,
+  call: {sessionId: string; toolCallId: string},
+): Promise<{transcript: RunTranscript | null; programRows: number}> {
+  const {messages} = await rpc.chat.hydrate({sessionId: call.sessionId})
+  const folded = foldCodeModeRows(messages)
+  const [parent] = folded.flatMap((message) =>
+    message.parts.flatMap((part) => (part.type === 'tool-call' && part.id === call.toolCallId ? [part] : [])),
+  )
+  return {transcript: parent === undefined ? null : readRunTranscript(parent), programRows: programRows(folded).length}
 }

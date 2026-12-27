@@ -1,7 +1,11 @@
 import {describe} from 'vitest'
 import {z} from 'zod'
 import {test} from '../utils/engine-test.js'
+import {devServerBridge} from '../utils/bundler-bridge.js'
+import {pendingAsks} from '@conciv/types/permission-rows'
 import {aiErrors, toolErrors} from '@conciv/errors'
+import {createBrowserTabId, SessionId} from '@conciv/types/chat-types'
+import {browserClient} from '@internal/engine-kit'
 
 describe.concurrent('agent tools', () => {
   test('a capability answers, an oversized answer is truncated, a photo comes back as an image, and a direct tool is called by name', async ({
@@ -27,7 +31,7 @@ describe.concurrent('agent tools', () => {
     expect(await engine.session.tool('shelf_reset').call({})).toEqual({reset: true})
   })
 
-  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, lists every capability and discovers one, and a call with no tab fails with its declared code; a direct tool acts in the tab it names, and only an open one, and its input is checked against its schema; a tool whose definition is invalid is left out of the list, and discover_tools and a call by its name answer its declared error', async ({
+  test('the outside agent lists the tools of the engine without a session row being written, reads the tool description and catalog, lists every capability and discovers one, and a call that names neither tab nor session reaches a tool that needs no page; a direct tool acts in the tab it names, and only an open one, and its input is checked against its schema; a tool whose definition is invalid is left out of the list, and discover_tools and a call by its name answer its declared error', async ({
     createEngine,
     connect,
     openTab,
@@ -84,16 +88,10 @@ describe.concurrent('agent tools', () => {
     expect(namespaces.flatMap((namespace) => namespace.tools.map((tool) => tool.name))).not.toContain('shelf_reset')
     expect(described.discover).toContain('Pass an empty toolNames to list every capability')
 
-    const refused = await outside.call('shelf_count', {shelf: 'poetry'})
-    expect(refused.isError).toBe(true)
-    expect(refused.content).toContainEqual(
-      expect.objectContaining({type: 'text', text: expect.stringContaining(`"code":"${aiErrors.NO_TAB.code}"`)}),
-    )
-    expect(refused.content).toContainEqual(
-      expect.objectContaining({
-        type: 'text',
-        text: expect.stringContaining(`${aiErrors.NO_TAB.code}: ${aiErrors.NO_TAB.message}`),
-      }),
+    const pageless = await outside.call('shelf_count', {shelf: 'poetry'})
+    expect(pageless.isError).toBeUndefined()
+    expect(pageless.content).toContainEqual(
+      expect.objectContaining({type: 'text', text: expect.stringContaining('"count":3')}),
     )
 
     await openTab(engine)
@@ -102,7 +100,7 @@ describe.concurrent('agent tools', () => {
       `${toolErrors.DEFINITION_INVALID.code}: ${toolErrors.DEFINITION_INVALID({id: tool, reason: 'BigInt cannot be represented in JSON Schema'}).message}`
     const told = await hub.callTool({
       name: 'discover_tools',
-      arguments: {toolNames: ['shelf_count', 'shelf_stamp'], tab: engine.session.id},
+      arguments: {toolNames: ['shelf_count', 'shelf_stamp'], session: engine.session.id},
     })
     expect(told).toEqual({
       content: [
@@ -116,18 +114,20 @@ describe.concurrent('agent tools', () => {
     expect(JSON.parse(unavailablePart.text)).toEqual({
       unavailable: [{name: 'shelf_stamp', error: leftOut('shelf_stamp')}],
     })
-    expect(await hub.callTool({name: 'shelf_stamp_direct', arguments: {tab: engine.session.id, input: {}}})).toEqual({
+    expect(
+      await hub.callTool({name: 'shelf_stamp_direct', arguments: {session: engine.session.id, input: {}}}),
+    ).toEqual({
       content: [{type: 'text', text: leftOut('shelf_stamp_direct')}],
       isError: true,
     })
-    const stamped = await engine.outside({tab: engine.session.id}).call('shelf_stamp', {serial: 1})
+    const stamped = await engine.outside({session: SessionId.parse(engine.session.id)}).call('shelf_stamp', {serial: 1})
     expect(stamped).toMatchObject({isError: true})
     expect(JSON.stringify(stamped)).toContain(JSON.stringify(leftOut('shelf_stamp')).slice(1, -1))
-    expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: engine.session.id, input: {}}})).toEqual({
+    expect(await hub.callTool({name: 'shelf_reset', arguments: {session: engine.session.id, input: {}}})).toEqual({
       content: [{type: 'text', text: '{"reset":true}'}],
     })
     expect(
-      await hub.callTool({name: 'shelf_reset', arguments: {tab: engine.session.id, input: {shelf: 'poetry'}}}),
+      await hub.callTool({name: 'shelf_reset', arguments: {session: engine.session.id, input: {shelf: 'poetry'}}}),
     ).toEqual({
       content: [
         {
@@ -137,11 +137,70 @@ describe.concurrent('agent tools', () => {
       ],
       isError: true,
     })
-    const {sessionId: closed} = await widget.sessions.create()
+    const closed = createBrowserTabId()
     expect(await hub.callTool({name: 'shelf_reset', arguments: {tab: closed, input: {}}})).toEqual({
       content: [{type: 'text', text: `${aiErrors.TAB_NOT_OPEN.code}: ${aiErrors.TAB_NOT_OPEN({tab: closed}).message}`}],
       isError: true,
     })
+  })
+
+  test('a run that names neither tab nor session reaches a tool that needs no page, a tool that needs one refuses with the server and the address to open it at, and the listing names the server even with no page open', async ({
+    createEngine,
+    mcpAgent,
+    expect,
+  }) => {
+    const engine = await createEngine(
+      {plugins: ['./test/fixtures/plugins/toolbox'], hubAccess: 'open'},
+      {devServer: devServerBridge({local: ['http://localhost:3000/'], network: []})},
+    )
+    const outside = engine.outside()
+
+    expect(await outside.execute('return await external_measure({length: 2, unit: "cm"})')).toEqual(
+      expect.objectContaining({
+        content: [expect.objectContaining({type: 'text', text: expect.stringContaining('measured 2 cm')})],
+      }),
+    )
+
+    const refused = await outside.call('measure_in_tab', {length: 2})
+    expect(refused.isError).toBe(true)
+    const refusalText = refused.content.map((part) => (part.type === 'text' ? part.text : '')).join('')
+    expect(refusalText).toContain(engine.root)
+    expect(refusalText).toContain('http://localhost:3000/')
+    expect(refusalText).toContain('A tool that needs no page runs in this call already')
+
+    const listed = await (await mcpAgent(engine)).callTool({name: 'list_tabs', arguments: {}})
+    expect(listed.structuredContent).toEqual({
+      tabs: [],
+      server: {root: engine.root, address: 'http://localhost:3000/', pages: 0, unauthorized: 0},
+    })
+  })
+
+  test('a run that names neither tab nor session is consented like a named one: the act waits for the card the user answers, in the session that run acts in', async ({
+    createEngine,
+    expect,
+  }) => {
+    const engine = await createEngine({plugins: ['./test/fixtures/plugins/toolbox'], hubAccess: 'project'})
+    const asked = await engine.event('permission.asked')
+
+    const running = engine.outside().execute('return await external_measure({length: 3, unit: "cm"})')
+    const card = z.object({sessionId: SessionId}).parse((await asked.arrived).data)
+    expect(card.sessionId).not.toBe(engine.session.id)
+    const widget = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      session: () => card.sessionId,
+    })
+    const pending = pendingAsks((await widget.rpc.chat.hydrate({sessionId: card.sessionId})).messages)
+    expect(pending).toHaveLength(1)
+
+    for (const ask of pending)
+      await widget.rpc.chat.permissionDecision({sessionId: card.sessionId, approvalId: ask.approvalId, reply: 'once'})
+
+    expect(await running).toEqual(
+      expect.objectContaining({
+        content: [expect.objectContaining({type: 'text', text: expect.stringContaining('measured 3 cm')})],
+      }),
+    )
+    widget.close()
   })
 
   test('a malformed session header is refused', async ({createEngine, expect}) => {
@@ -149,10 +208,31 @@ describe.concurrent('agent tools', () => {
 
     const refused = await fetch(`${engine.address.apiBase}/api/mcp?conciv_auth_token=${engine.address.token}`, {
       method: 'POST',
-      headers: {'conciv-session-id': 'bad', 'content-type': 'application/json'},
+      headers: {'x-conciv-session-id': 'bad', 'content-type': 'application/json'},
       body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/list'}),
     })
     expect(refused.status).toBe(400)
     expect(await refused.json()).toEqual({message: 'invalid session id (must be ours)'})
+  })
+})
+
+describe('an outside call running when the engine stops', () => {
+  test('the call is answered with the engine-stopped error instead of waiting out its own timeout', async ({
+    createEngine,
+    expect,
+  }) => {
+    const engine = await createEngine({plugins: ['./test/fixtures/plugins/slow-tool'], hubAccess: 'open'})
+    const started = await engine.event('rpc.slow.started')
+    const held = engine.outside({session: SessionId.parse(engine.session.id)}).call('hold_in_code')
+    await started.arrived
+
+    await engine.restart()
+
+    const answered = await held
+    expect(answered.isError).toBe(true)
+    const text = answered.content.map((part) => (part.type === 'text' ? part.text : '')).join('')
+    expect(JSON.parse(text)).toEqual({
+      error: {message: aiErrors.ENGINE_STOPPED({name: 'execute_typescript'}).message},
+    })
   })
 })

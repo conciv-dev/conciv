@@ -1,24 +1,14 @@
 import {render} from '@solidjs/testing-library'
-import {createStore} from 'solid-js/store'
 import {onTestFinished} from 'vitest'
-import {Deferred, Effect} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
-import type {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import {createPanelProxy, type PanelProxy} from '@conciv/protocol/widget'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
-import {
-  ConcivApp,
-  createBrowserEngine,
-  createDraftStore,
-  WIDGET_LAYER,
-  type DraftStore,
-  type Platform,
-  type PlatformEngine,
-} from '../../src/frontend-defaults.js'
+import {ConcivApp, createDraftStore, WIDGET_LAYER, type DraftStore, type Platform} from '../../src/frontend-defaults.js'
 
 const TIMINGS: NonNullable<Platform['timings']> = {
   engine: {offlineGraceMs: 10},
@@ -72,65 +62,48 @@ export type ShellPlugin = {
 }
 
 type RealShellEngine = {
-  readonly address: {readonly apiBase: string; readonly token: string}
+  readonly address: {readonly apiBase: string; readonly token?: string}
   readonly timings?: Partial<EngineConnectionTimings>
 }
 
 type MountShellOptions = {
-  readonly engine: Pick<FakeEngine, 'apiBase' | 'connection'> | RealShellEngine
+  readonly engine: Pick<FakeEngine, 'apiBase' | 'connect'> | RealShellEngine
   readonly plugins?: readonly ShellPlugin[]
   readonly initialEntries?: readonly string[]
   readonly settings?: ConcivSettingsInit
   readonly history?: RouterHistory
-  readonly navigation?: {readonly widget: string | undefined; readonly persist?: boolean}
+  readonly id?: string | null
   readonly browserTab?: BrowserTabId
-  readonly rebinds?: readonly FakeEngine[]
-  readonly engineToken?: () => Promise<string>
-  readonly drafts?: DraftStore
+  readonly drafts?: DraftStore | 'browser'
   readonly loginCode?: string
 }
 
-function noEngineAt(apiBase: string): never {
-  throw new Error(`no fake engine answers at ${apiBase}`)
-}
-
-function shellBinding(options: MountShellOptions) {
+function shellEngineSource(options: MountShellOptions): Pick<Platform, 'engine' | 'timings'> {
   if ('address' in options.engine) {
     const {address, timings} = options.engine
-    const browser = createBrowserEngine({
-      apiBase: address.apiBase,
-      tokenSource: () => Promise.resolve(address.token),
-      timings: {...TIMINGS.engine, ...timings},
-    })
-    onTestFinished(browser.dispose)
-    return {engine: browser.engine, connect: browser.connect}
+    const {token} = address
+    return {
+      engine: {
+        kind: 'address',
+        apiBase: address.apiBase,
+        tokenSource: token === undefined ? undefined : () => Promise.resolve(token),
+      },
+      timings: {...TIMINGS, engine: {...TIMINGS.engine, ...timings}},
+    }
   }
-  const bound = options.engine
-  const current: {engine: PlatformEngine} = {
-    engine: {kind: 'bound', apiBase: bound.apiBase, connection: bound.connection},
+  const given = options.engine
+  return {
+    engine: {kind: 'given', connect: (page) => ({apiBase: given.apiBase, connection: given.connect({page})})},
+    timings: TIMINGS,
   }
-  const [changes, setChanges] = createStore({count: 0})
-  const connect = (apiBase: string, token: string | undefined): void => {
-    const engine = options.rebinds?.find((candidate) => candidate.apiBase === apiBase) ?? noEngineAt(apiBase)
-    const tokenSource = token === undefined ? options.engineToken : undefined
-    current.engine = {kind: 'bound', apiBase, connection: engine.connect({token, tokenSource})}
-    setChanges('count', (count) => count + 1)
-  }
-  const engine = (): PlatformEngine => {
-    void changes.count
-    return current.engine
-  }
-  return {engine, connect}
 }
 
 function shellNavigation(options: MountShellOptions): Platform['navigation'] {
-  const navigation = options.navigation
-  if (navigation === undefined)
-    return {
-      history:
-        options.history ?? createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel?open=true'])]}),
-    }
-  return {widget: navigation.widget, persist: navigation.persist ?? true}
+  if (options.id !== undefined && options.history === undefined && options.initialEntries === undefined) return 'stored'
+  return {
+    history:
+      options.history ?? createMemoryHistory({initialEntries: [...(options.initialEntries ?? ['/panel?open=true'])]}),
+  }
 }
 
 function shellEntry(plugin: ShellPlugin): Entry {
@@ -138,18 +111,25 @@ function shellEntry(plugin: ShellPlugin): Entry {
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: setup}))}
 }
 
-export async function mountShell(options: MountShellOptions): Promise<WidgetApi> {
+function seedBrowserTab(options: MountShellOptions): void {
+  if (typeof options.id !== 'string') return
+  const key = `conciv-tab-id:${options.id}`
+  onTestFinished(() => sessionStorage.removeItem(key))
+  if (options.browserTab !== undefined) sessionStorage.setItem(key, options.browserTab)
+}
+
+export async function mountShell(options: MountShellOptions): Promise<PanelProxy> {
   forgetPlace()
-  const widget = Deferred.makeUnsafe<WidgetApi>()
+  seedBrowserTab(options)
+  const panel = createPanelProxy()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
-  const binding = shellBinding(options)
   const platform: Platform = {
-    engine: binding.engine,
-    connect: binding.connect,
+    ...shellEngineSource(options),
+    id: options.id ?? 'conciv',
+    tab: typeof options.id === 'string' ? 'claim' : 'fresh',
     navigation: shellNavigation(options),
-    browserTab: options.browserTab,
-    root: document,
+    host: {kind: 'document'},
     settings: options.settings,
     plugins: plugins
       .filter((plugin) => plugin.builtin !== true)
@@ -158,10 +138,9 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
       entries: builtins.map(shellEntry),
       serverBuiltins: builtins.flatMap((plugin) => (plugin.server === true ? [plugin.id] : [])),
     },
-    timings: TIMINGS,
-    draftStore: () => options.drafts ?? memoryDrafts(),
+    drafts: options.drafts === 'browser' ? 'browser' : {kind: 'given', store: options.drafts ?? memoryDrafts()},
     loginCode: options.loginCode,
-    widget,
+    panel,
   }
   const container = document.createElement('div')
   container.setAttribute('data-conciv-root', '')
@@ -172,7 +151,8 @@ export async function mountShell(options: MountShellOptions): Promise<WidgetApi>
   document.body.append(container)
   onTestFinished(() => container.remove())
   render(() => <ConcivApp platform={platform} />, {container})
-  return Effect.runPromise(Deferred.await(widget))
+  await panel.ready
+  return panel
 }
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'

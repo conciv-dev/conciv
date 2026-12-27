@@ -78,7 +78,7 @@ describe('view tabs', () => {
 })
 
 describe('the terminal', () => {
-  test('the CLI starts on first open, is locked and interrupted while busy, restarts fresh, and replays after a reload', async ({
+  test('the CLI starts on first open, is locked and interrupted while busy by Escape from inside the terminal and from the tab outside it but never from an Escape a layer or a field of the widget already owns, restarts fresh, and replays after a reload', async ({
     createEngine,
   }) => {
     const user = userEvent.setup()
@@ -86,7 +86,7 @@ describe('the terminal', () => {
     await renderTestApp({
       engine,
       plugins: [{id: 'terminal', plugin: terminal, builtin: true}],
-      initialEntries: ['/panel?open=true'],
+      initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
 
     await user.click(await screen.findByRole('tab', {name: 'Terminal'}))
@@ -117,6 +117,24 @@ describe('the terminal', () => {
     const secondInput = screen.getByRole('textbox', {name: 'Terminal input'})
     await browserUserEvent.click(secondInput)
     expect(secondInput).toHaveFocus()
+
+    await browserUserEvent.keyboard("printf '\\e]9;4;1\\a'{Enter}")
+    await expect.element(newTerminal).toBeDisabled()
+    await browserUserEvent.keyboard("trap 'echo outside' INT; read -rsn1 k{Enter}")
+    const terminalTab = screen.getByRole('tab', {name: 'Terminal', selected: true})
+    await browserUserEvent.click(terminalTab)
+    await expect.element(terminalTab).toHaveFocus()
+    await expect.element(secondInput).not.toHaveFocus()
+    await browserUserEvent.keyboard('{Escape}')
+    expect((await screen.findAllByText('outside')).at(-1)).toBeVisible()
+    expect(screen.getByRole('tabpanel', {name: 'Terminal'})).toBeVisible()
+    await browserUserEvent.click(secondInput)
+    await expect.element(secondInput).toHaveFocus()
+    await browserUserEvent.keyboard('x')
+
+    await browserUserEvent.keyboard("printf '\\e]9;4;0\\a'{Enter}")
+    await expect.element(newTerminal).toBeEnabled()
+
     await browserUserEvent.keyboard('echo "mark:$MARK."; echo replay-me{Enter}')
     expect((await screen.findAllByText('mark:.')).at(-1)).toBeVisible()
     expect((await screen.findAllByText('replay-me')).at(-1)).toBeVisible()
@@ -125,11 +143,43 @@ describe('the terminal', () => {
     await renderTestApp({
       engine,
       plugins: [{id: 'terminal', plugin: terminal, builtin: true}],
-      initialEntries: ['/panel?open=true'],
+      initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
     await user.click(await screen.findByRole('tab', {name: 'Terminal'}))
     expect((await screen.findAllByText('replay-me')).at(-1)).toBeVisible()
     expect(screen.getAllByText('mark:.').at(-1)).toBeVisible()
+
+    const replayedTerminal = screen.getByRole('button', {name: 'New terminal'})
+    const replayedInput = await screen.findByRole('textbox', {name: 'Terminal input'})
+    await browserUserEvent.click(replayedInput)
+    await expect.element(replayedInput).toHaveFocus()
+    await browserUserEvent.keyboard("printf '\\e]9;4;1\\a'{Enter}")
+    await expect.element(replayedTerminal).toBeDisabled()
+    await browserUserEvent.keyboard(`trap 'echo quiet' INT; read -rsn1 k; echo "got:$k"{Enter}`)
+    await user.click(screen.getByRole('button', {name: 'Session options'}))
+    const card = await screen.findByRole('dialog', {name: 'Session options'})
+    await browserUserEvent.keyboard('{Escape}')
+    await expect.element(card).not.toBeVisible()
+
+    const address = screen.getByRole('combobox', {name: 'Widget URL'})
+    await browserUserEvent.click(address)
+    await expect.element(address).toHaveFocus()
+    await browserUserEvent.keyboard('{Escape}')
+    await expect.element(address).toHaveFocus()
+    await browserUserEvent.keyboard('{Escape}')
+    await expect.element(address).not.toHaveFocus()
+
+    await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
+    const launcher = await screen.findByRole('button', {name: 'Open conciv chat'})
+    await expect.element(launcher).toHaveFocus()
+    await browserUserEvent.keyboard('{Escape}')
+    await user.click(launcher)
+    const backInput = await screen.findByRole('textbox', {name: 'Terminal input'})
+    expect(screen.queryByText('quiet')).not.toBeInTheDocument()
+    await browserUserEvent.click(backInput)
+    await expect.element(backInput).toHaveFocus()
+    await browserUserEvent.keyboard('z')
+    expect((await screen.findAllByText('got:z')).at(-1)).toBeVisible()
   })
 
   test('a picked CLI model restarts the pty, is the default for the next session, and stays with the session it was picked in', async ({
@@ -202,13 +252,11 @@ describe('the terminal', () => {
   }) => {
     const user = userEvent.setup()
     const engine = await createEngine({}, {plugins: ['@internal/plugin-page']})
-    const served = await engine.event('rpc.experimental.page.permissions.synced', {
-      data: {sessionId: engine.session.id, allow: true},
-    })
+    const served = await engine.event('tab.opened')
     await renderTestApp({
       engine,
       plugins: [{id: 'terminal', plugin: terminal, builtin: true}, pageTestPlugin],
-      initialEntries: ['/panel?open=true'],
+      initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
     await served.arrived
     render(() => (
@@ -236,5 +284,116 @@ describe('the terminal', () => {
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
     expect(screen.getByRole('tab', {name: 'Chat', selected: true})).toBeVisible()
     expect(screen.queryByRole('list', {name: 'Notes'})).not.toBeInTheDocument()
+  })
+})
+
+describe('a disposed terminal', () => {
+  type Disposed = {
+    readonly outputAborted: Promise<void>
+    readonly removeAborted: Promise<void>
+    readonly calls: () => number
+  }
+
+  const it = test.extend<{disposed: Disposed}>({
+    disposed: async ({task: _task}, use) => {
+      const outputAborted = Promise.withResolvers<void>()
+      const removeAborted = Promise.withResolvers<void>()
+      const models: ChatModels = {
+        models: [{id: 'opus', name: 'Opus 5.5'}],
+        defaultModel: 'opus',
+        modelsFailed: false,
+        harness: {id: 'claude', name: 'Claude Code', imageInput: false, persistentPty: true},
+        login: {loggedIn: true},
+      }
+      let calls = 0
+      const engine = useFakeEngine(
+        createFakeEngine({
+          harnesses: [models],
+          handlers: {
+            experimental: {
+              persistentPty: {
+                create: ({sessionId, size}) => {
+                  calls += 1
+                  return {
+                    id: 'pty_0123456789ABCDEFGHJKMNPQRS',
+                    sessionId,
+                    size: size ?? {cols: 80, rows: 24},
+                    busy: false,
+                  }
+                },
+                output: async function* (_input, call) {
+                  calls += 1
+                  yield {type: 'meta', cursor: 0}
+                  const signal = call.signal
+                  if (signal === undefined) throw new Error('the pty output call carried no signal')
+                  await new Promise<void>((resolve) => {
+                    signal.addEventListener(
+                      'abort',
+                      () => {
+                        outputAborted.resolve()
+                        resolve()
+                      },
+                      {once: true},
+                    )
+                  })
+                },
+                resize: () => {
+                  calls += 1
+                  return {ok: true}
+                },
+                write: () => {
+                  calls += 1
+                  return {ok: true}
+                },
+                remove: async (_input, call) => {
+                  calls += 1
+                  const signal = call.signal
+                  if (signal === undefined) throw new Error('the pty removal call carried no signal')
+                  await new Promise<void>((resolve) => {
+                    signal.addEventListener(
+                      'abort',
+                      () => {
+                        removeAborted.resolve()
+                        resolve()
+                      },
+                      {once: true},
+                    )
+                  })
+                  return {ok: true}
+                },
+              },
+            },
+          },
+        }),
+      )
+      await renderTestApp({engine, plugins: [{id: 'terminal', plugin: terminal, builtin: true}]})
+      await use({
+        outputAborted: outputAborted.promise,
+        removeAborted: removeAborted.promise,
+        calls: () => calls,
+      })
+      cleanup()
+    },
+  })
+
+  it('a widget that goes away while a restart waits on the engine aborts both that removal and the pty output, and asks the engine for nothing more', async ({
+    disposed,
+  }) => {
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('tab', {name: 'Terminal'}))
+    const input = await screen.findByRole('textbox', {name: 'Terminal input'})
+    await expect.element(input).toHaveFocus()
+    const newTerminal = screen.getByRole('button', {name: 'New terminal'})
+    await user.click(newTerminal)
+    await expect.element(newTerminal).toBeDisabled()
+
+    const asked = disposed.calls()
+    cleanup()
+    await disposed.outputAborted
+    await disposed.removeAborted
+
+    expect(screen.queryByRole('textbox', {name: 'Terminal input'})).not.toBeInTheDocument()
+    expect(disposed.calls()).toBe(asked)
   })
 })

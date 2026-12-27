@@ -1,15 +1,20 @@
 import {Suspense, type JSX} from 'solid-js'
 import {useMutation, useQuery} from '@conciv/client'
+import type {SessionMeta} from '@conciv/protocol'
 import {HarnessModelSelector, type ModelMenu, type ModelSwitchTarget} from '@conciv/ui-kit-chat'
-import {useAnnounce, useAppData, useLayers} from '../app/context.js'
+import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {usePane} from '../app/pane-context.js'
-import {useRefetchSessionHarness, useSessionModels} from '../data/harness-meta.js'
-import {useNotices} from '../shell/notice-context.js'
-import {rpcErrorCode, SESSION_NOT_FOUND_MESSAGE} from '../shell/rpc-error-message.js'
+import {useSessionModels} from '../data/harness-meta.js'
+import {useNotices, useAnnounce} from '../shell/notice-context.js'
+import {rpcErrorCode, sessionGone, SESSION_NOT_FOUND_MESSAGE} from '../shell/rpc-error-message.js'
 import type {HarnessMenuEntry} from '@conciv/types/chat-types'
+import type {PaneDraftStorage} from '../pane/draft-storage.js'
+import {useRpc} from '../app/engine-provider.js'
 
 type SessionModelPromptProps = {
   sessionId: string
+  session: SessionMeta | undefined
+  draft: Pick<PaneDraftStorage, 'modelChoice' | 'setModelChoice'>
   menu: ModelMenu
   running: boolean
 }
@@ -31,7 +36,7 @@ function switchFailure(error: unknown, target: SwitchNames): string {
   if (code === 'SESSION_RUNNING') return `Wait for the reply to finish, then switch to ${target.harness}.`
   if (code === 'UNKNOWN_HARNESS') return `${target.harness} is no longer available.`
   if (code === 'UNKNOWN_MODEL') return `${target.label} is no longer available.`
-  if (code === 'NOT_FOUND') return SESSION_NOT_FOUND_MESSAGE
+  if (sessionGone(error)) return SESSION_NOT_FOUND_MESSAGE
   return `Couldn’t switch to ${target.label}.`
 }
 
@@ -40,36 +45,26 @@ function readStatus(read: {isPending: boolean; isError: boolean; data: unknown})
   return read.isError && read.data === undefined ? 'failed' : 'ready'
 }
 
-function pendingOr<Variables, Value>(
-  mutation: {isPending: boolean; variables: Variables | undefined},
-  pick: (variables: Variables) => Value,
-): Value | undefined {
-  return mutation.isPending && mutation.variables !== undefined ? pick(mutation.variables) : undefined
-}
-
-function useSessionChoices(sessionId: () => string, harnesses: () => readonly HarnessMenuEntry[]) {
-  const appData = useAppData()
+function useSessionChoices(
+  sessionId: () => string,
+  harnesses: () => readonly HarnessMenuEntry[],
+  clearModelChoice: () => void,
+) {
+  const {utils} = useRpc()
   const notices = useNotices()
   const pane = usePane()
-  const refetchSessionHarness = useRefetchSessionHarness()
-  const setModel = useMutation(() =>
-    appData.utils.sessions.model.mutationOptions({
-      onSettled: (_result, _error, input) => appData.invalidateSession(input.sessionId),
-    }),
-  )
-  const setEffort = useMutation(() =>
-    appData.utils.sessions.effort.mutationOptions({
-      onSettled: (_result, _error, input) => appData.invalidateSession(input.sessionId),
-    }),
-  )
   const switchHarness = useMutation(() =>
-    appData.utils.sessions.switchHarness.mutationOptions({
-      onSuccess: async () => {
-        const [, refreshed] = await Promise.allSettled([refetchSessionHarness(sessionId()), pane.chat().refresh()])
-        if (refreshed.status === 'rejected')
-          notices.notify('Couldn’t refresh the conversation. Refresh it to see which harness wrote each reply.', {
-            tone: 'warn',
-          })
+    utils.sessions.switchHarness.mutationOptions({
+      onSuccess: () => {
+        clearModelChoice()
+        return pane
+          .chat()
+          .refresh()
+          .catch(() =>
+            notices.notify('Couldn’t refresh the conversation. Refresh it to see which harness wrote each reply.', {
+              tone: 'warn',
+            }),
+          )
       },
       onError: (error: unknown, input) => {
         notices.notify(switchFailure(error, readSwitchNames(harnesses(), input)), {tone: 'warn'})
@@ -78,22 +73,25 @@ function useSessionChoices(sessionId: () => string, harnesses: () => readonly Ha
   )
   const switchTo = (target: ModelSwitchTarget) =>
     switchHarness.mutateAsync({sessionId: sessionId(), harnessId: target.harness.id, model: target.model.id})
-  return {setModel, setEffort, switchHarness, switchTo}
+  return {switchHarness, switchTo}
 }
 
 function SessionModelSelector(props: SessionModelPromptProps): JSX.Element {
-  const appData = useAppData()
+  const {utils} = useRpc()
   const announce = useAnnounce()
   const layers = useLayers()
   const pane = usePane()
   const own = useSessionModels(() => props.sessionId)
-  const catalog = useQuery(() => appData.utils.meta.harnesses.liveOptions())
-  const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
-  const {setModel, setEffort, switchHarness, switchTo} = useSessionChoices(
+  const catalog = useQuery(() => utils.meta.harnesses.liveOptions())
+  const {switchHarness, switchTo} = useSessionChoices(
     () => props.sessionId,
     () => catalog.data?.harnesses ?? [],
+    () => props.draft.setModelChoice({model: undefined, effort: undefined}),
   )
-  const row = () => (session.isPending ? undefined : session.data)
+  const chosenEffort = () => {
+    const picked = props.draft.modelChoice().effort
+    return picked === undefined ? (props.session?.effort ?? null) : picked
+  }
   return (
     <HarnessModelSelector
       appearance="prompt"
@@ -105,15 +103,15 @@ function SessionModelSelector(props: SessionModelPromptProps): JSX.Element {
         failed: catalog.isError,
         retry: () => void catalog.refetch(),
       }}
-      value={pendingOr(setModel, (variables) => variables.model) ?? row()?.model ?? null}
-      effort={setEffort.isPending ? pendingOr(setEffort, (variables) => variables.effort) : (row()?.effort ?? null)}
+      value={props.draft.modelChoice().model ?? props.session?.model ?? null}
+      effort={chosenEffort()}
       switchBlocked={props.running || switchHarness.isPending}
       history={pane.chat().messages()}
       announce={announce}
       registerLayer={layers.register}
       onRetry={() => void own.refetch()}
-      onModelChange={(model) => setModel.mutateAsync({sessionId: props.sessionId, model})}
-      onEffortChange={(effort) => setEffort.mutateAsync({sessionId: props.sessionId, effort})}
+      onModelChange={(model) => props.draft.setModelChoice({model, effort: undefined})}
+      onEffortChange={(effort) => Promise.resolve(props.draft.setModelChoice({effort}))}
       onSwitchHarness={switchTo}
     />
   )
@@ -122,7 +120,7 @@ function SessionModelSelector(props: SessionModelPromptProps): JSX.Element {
 export function SessionModelPrompt(props: SessionModelPromptProps): JSX.Element {
   return (
     <Suspense>
-      <SessionModelSelector sessionId={props.sessionId} menu={props.menu} running={props.running} />
+      <SessionModelSelector {...props} />
     </Suspense>
   )
 }

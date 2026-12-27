@@ -21,7 +21,7 @@ const REPLY: ChatMessage = {
 
 function AssistantMessage(): JSX.Element {
   return (
-    <Message.Root class="flex flex-col gap-1 [color:var(--chat-text)] self-start">
+    <Message.Root class="color-base flex flex-col gap-1 self-start">
       <Message.Parts />
       <AssistantActionBar />
     </Message.Root>
@@ -32,7 +32,7 @@ function Frame(): JSX.Element {
   const chat = createChat({threadId: 'action-bar', connection: storyConnection()})
   onMount(() => chat.setMessages([REPLY]))
   return (
-    <div class="p-3 w-96 [background:var(--chat-bg)]">
+    <div class="p-3 bg-secondary w-sm">
       <ChatProvider chat={chat}>
         <Thread.Root>
           <Thread.Viewport>
@@ -59,9 +59,12 @@ export const CopyAndExport: Story = {
     await waitFor(() => expect(c.getByRole('button', {name: 'Copy failed'})).toHaveAttribute('data-copy-failed'))
     await waitFor(() => expect(c.getByRole('status')).toHaveTextContent('Could not copy the message'))
 
+    await userEvent.unhover(c.getByRole('button', {name: 'Copy failed'}))
     const more = c.getByRole('button', {name: 'More message actions'})
     await userEvent.hover(more)
-    await waitFor(() => expect(c.getByRole('tooltip')).toHaveTextContent('More message actions'))
+    await waitFor(() =>
+      expect(within(canvasElement.ownerDocument.body).getByRole('tooltip')).toHaveTextContent('More message actions'),
+    )
 
     await userEvent.click(more)
     await waitFor(() => expect(c.getByText('Export as Markdown')).toBeVisible())

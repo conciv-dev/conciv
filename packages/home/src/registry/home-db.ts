@@ -1,4 +1,6 @@
-import {chmod, lstat, mkdir} from 'node:fs/promises'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {Effect, FileSystem, Option} from 'effect'
+import {Log} from '@internal/log'
 import {join} from 'node:path'
 import {and, eq, isNull, max, sql} from 'drizzle-orm'
 import type {drizzle} from 'drizzle-orm/node-sqlite'
@@ -6,7 +8,7 @@ import {migrateSync} from 'drizzle-orm/sqlite-core/async/session'
 import envPaths from 'env-paths'
 import {EvlogError} from 'evlog'
 import {z} from 'zod'
-import {homeErrors} from '@conciv/errors'
+import {homeErrors, catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import {homeMigrations} from './home-migrations.gen.js'
 import {openDatabase} from '../migration-lock.js'
 import {openMigratedDb} from './migrated-db.js'
@@ -41,18 +43,47 @@ const HOME_FILES = ['home.db', 'home.lock']
 const FILE_MODE = 0o600
 const FOLDER_MODE = 0o700
 
-export async function prepareHome(home: string): Promise<PreparedHome> {
-  await prepareFolder(home)
-  await Promise.all(HOME_FILES.map((name) => preparePrivateFile(join(home, name))))
+const registryFailed = (cause: unknown) => catalogError(cause) ?? engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))
+
+export const prepareRegistry = Effect.fn('core.home.prepare')(function* (home: string) {
+  const fs = yield* FileSystem.FileSystem
+  const stats = yield* fs.lstat(home).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === 'NotFound',
+      () => Effect.succeed(null),
+    ),
+    Effect.mapError(registryFailed),
+  )
+  if (stats === null) {
+    yield* fs.makeDirectory(home, {recursive: true, mode: FOLDER_MODE}).pipe(Effect.mapError(registryFailed))
+  } else {
+    if (stats.type === 'SymbolicLink') return yield* Effect.fail(homeFolderRefused(home, 'it is a symbolic link'))
+    if (stats.type !== 'Directory') return yield* Effect.fail(homeFolderRefused(home, 'it is not a directory'))
+    const uid = process.getuid?.()
+    const owner = Option.getOrUndefined(stats.uid)
+    if (uid !== undefined && owner !== uid)
+      return yield* Effect.fail(homeFolderRefused(home, `it is owned by uid ${owner}`))
+    yield* fs.chmod(home, FOLDER_MODE).pipe(Effect.mapError(registryFailed))
+  }
+  yield* Effect.forEach(
+    HOME_FILES,
+    (name) => {
+      const path = join(home, name)
+      return Effect.try({try: () => openDatabase(path).close(), catch: registryFailed}).pipe(
+        Effect.andThen(fs.chmod(path, FILE_MODE).pipe(Effect.mapError(registryFailed))),
+        Effect.uninterruptible,
+      )
+    },
+    {concurrency: 'unbounded', discard: true},
+  )
   return PreparedHomeSchema.parse(home)
+}, Effect.provide(NodeFileSystem.layer))
+
+export function prepareHome(home: string): Promise<PreparedHome> {
+  return Effect.runPromise(prepareRegistry(home))
 }
 
-async function preparePrivateFile(path: string): Promise<void> {
-  openDatabase(path).close()
-  await chmod(path, FILE_MODE)
-}
-
-export function openHomeDb(home: PreparedHome): HomeDb {
+function migrateHome(home: PreparedHome) {
   return openMigratedDb({
     file: join(home, 'home.db'),
     lock: join(home, 'home.lock'),
@@ -64,19 +95,40 @@ export function closeHomeDb(db: HomeDb): void {
   db.$client.close()
 }
 
-export function withHomeDb<T>(home: PreparedHome, run: (db: HomeDb) => T): T {
-  const db = openHomeDb(home)
-  try {
-    return run(db)
-  } finally {
-    closeHomeDb(db)
-  }
+export function openHomeDb(home: PreparedHome): HomeDb {
+  return Effect.runSync(migrateHome(home))
 }
 
-export async function readHomeDb<T>(home: string, run: (db: HomeDb) => T): Promise<T | null> {
-  if ((await lstatOrNull(join(home, 'home.db'))) === null) return null
-  return withHomeDb(await prepareHome(home), run)
+export function withHomeDb<T>(home: PreparedHome, run: (db: HomeDb) => T): T {
+  return Effect.runSync(Effect.scoped(acquireHomeDb(home).pipe(Effect.map(run))))
 }
+
+export const acquireHomeDb = Effect.fn('core.home.acquire')(function* (home: PreparedHome) {
+  return yield* Effect.acquireRelease(migrateHome(home), (db) =>
+    Effect.try({try: () => closeHomeDb(db), catch: registryFailed}).pipe(
+      Effect.catch((cause) => Log.error('The home registry could not close.', {home, cause})),
+    ),
+  )
+})
+
+export const openExistingHome = Effect.fn('core.home.openExisting')(function* (home: string) {
+  const fs = yield* FileSystem.FileSystem
+  const file = yield* fs.lstat(join(home, 'home.db')).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === 'NotFound',
+      () => Effect.succeed(null),
+    ),
+    Effect.mapError(registryFailed),
+  )
+  if (file === null) return null
+  return yield* acquireHomeDb(yield* prepareRegistry(home))
+}, Effect.provide(NodeFileSystem.layer))
+
+export const readHomeDb = Effect.fn('core.home.read')(function* <T>(home: string, read: (db: HomeDb) => T) {
+  const db = yield* openExistingHome(home)
+  if (db === null) return null
+  return yield* Effect.try({try: () => read(db), catch: registryFailed})
+}, Effect.scoped)
 
 export function registerEngine(db: HomeDb, row: EngineRow): void {
   db.insert(engines).values(row).onConflictDoUpdate({target: engines.id, set: row}).run()
@@ -162,28 +214,6 @@ export function hubConnections(db: HomeDb): Array<{harness: string; connectedAt:
 
 export function isHomeFolderRefused(error: unknown): error is EvlogError {
   return EvlogError.isEvlogError(error) && error.code === homeErrors.FOLDER_REFUSED.code
-}
-
-const MissingEntrySchema = z.object({code: z.literal('ENOENT')})
-
-function lstatOrNull(path: string) {
-  return lstat(path).catch((error: unknown) => {
-    if (MissingEntrySchema.safeParse(error).success) return null
-    throw error
-  })
-}
-
-async function prepareFolder(home: string): Promise<void> {
-  const stats = await lstatOrNull(home)
-  if (stats === null) {
-    await mkdir(home, {recursive: true, mode: FOLDER_MODE})
-    return
-  }
-  if (stats.isSymbolicLink()) throw homeFolderRefused(home, 'it is a symbolic link')
-  if (!stats.isDirectory()) throw homeFolderRefused(home, 'it is not a directory')
-  const uid = process.getuid?.()
-  if (uid !== undefined && stats.uid !== uid) throw homeFolderRefused(home, `it is owned by uid ${stats.uid}`)
-  await chmod(home, FOLDER_MODE)
 }
 
 function homeFolderRefused(home: string, reason: string): EvlogError {

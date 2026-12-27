@@ -6,7 +6,7 @@ import {argument, cli, command, description, multiple, name, option, schema, tog
 import {envelopeFlag, type CliOutcome} from './envelope.js'
 import {handler} from './router/handler.js'
 import type {CliTarget} from './request.js'
-import {tabFlag} from './tab-flag.js'
+import {sessionFlag, tabFlag} from './tab-flag.js'
 
 type WireToolSignature = {summary: string; positional?: string; inputSchema: unknown}
 
@@ -51,6 +51,7 @@ export function wireToolCommand(signature: WireToolSignature, options: ToolComma
   const positional = fields.some((field) => field.name === signature.positional) ? signature.positional : undefined
   const envelope: Element[] = fields.some((field) => field.name === 'json') ? [] : [envelopeFlag]
   const tab: Element[] = fields.some((field) => field.name === 'tab') ? [] : [tabFlag]
+  const session: Element[] = fields.some((field) => field.name === 'session') ? [] : [sessionFlag]
   return handler(
     command(
       name(options.name),
@@ -58,6 +59,7 @@ export function wireToolCommand(signature: WireToolSignature, options: ToolComma
       ...fields.map((field) => fieldElement(field, positional)),
       ...envelope,
       ...tab,
+      ...session,
     ),
     async (model, target) => options.run(await suppliedInput(fields, model), target),
   )

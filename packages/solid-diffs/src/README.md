@@ -2,13 +2,14 @@
 
 ## Overview
 
-Solid components that create `@pierre/diffs` `File` / `FileDiff` instances on a `<diffs-container>` element, hydrate them, and re-render them (throttled) when props change, and one that streams code into a `FileStream`. Every instance highlights with the Highlights backend on the page (`preferredHighlighter: 'highlights'`), with no worker. Storybook demos: `code-block.stories.tsx`, `file-diff.stories.tsx`.
+Solid components that create `@pierre/diffs` `File` / `FileDiff` instances on a `<diffs-container>` element, hydrate them, and re-render them (throttled) when props change, and one that streams code into a `FileStream`. Every instance highlights with the Highlights backend on the page (`preferredHighlighter: 'highlights'`), with no worker. Their Storybook demos live in `@conciv/ui-kit-chat` (`src/tools/styled/solid-code-block.stories.tsx`, `solid-file-diff.stories.tsx`), which renders them with the shipped code theme.
 
 ## Interface
 
 - `file-diff.tsx`, `code-block.tsx`, `patch-diff.tsx`: the three components (two files, one file, a patch parsed with `getSingularPatch`), each on `syncRender` (`render-sync.ts`).
 - `code-stream.tsx`: `SolidCodeStream` (`file`, `options` (`BaseCodeOptions`), `class`, `plainClass`, `style`), code that grows while it streams, through `FileStream` into a `<div>` it renders.
 - `highlighter.ts`: `withHighlights` (sets `preferredHighlighter: 'highlights'` on the options) and `preloadCodeHighlighter` (loads the Highlights backend with one theme, a rejection logged with `log.warn`).
+- `scrollable-code.ts`: `withScrollableCode` adds an `onPostRender` so a code column that scrolls gets `tabindex=0`, `role=group` and a name, and a keyboard can scroll it. It re-checks on each render and whenever a column or its content resizes.
 - `solid-diffs.tsx`: the entry; also re-exports `createCSSVariablesTheme`, `registerCustomTheme` and a few types from `@pierre/diffs`.
 - `jsx.d.ts`: declares the `diffs-container` intrinsic element.
 
@@ -16,7 +17,7 @@ Solid components that create `@pierre/diffs` `File` / `FileDiff` instances on a 
 
 - Payload re-renders are throttled to `RENDER_INTERVAL_MS` = 100 (leading and trailing) through `createThrottledValue` (`render-sync.ts`).
 - The first effect run only records options, since `hydrate` does the initial render (`primed`); later runs call `setOptions` and force a render only when the options reference changed.
-- Each component builds its options once per `props.options` change (`createMemo(() => withHighlights(props.options))`) and passes no worker manager to `File` / `FileDiff`.
+- Each component builds its options once per `props.options` change (`createMemo(() => withHighlights(withScrollableCode(props.options ?? {})))`) and passes no worker manager to `File` / `FileDiff`.
 - Each component calls `instance.cleanUp()` in `onCleanup`.
 - `SolidCodeStream` builds its options once, at mount, and owns one `FileStream` and one `ReadableStream` feed at a time: a new `file.contents` that starts with the text already sent enqueues only the rest; any other text closes the feed, cleans the `FileStream` up, replaces it with a new one (a fresh `diffs-container`, `pre` and `code`) and refetches the setup resource from the full text. On unmount it closes the feed, calls `cleanUp()` and drops the instance. The `lang` is `file.lang`, else the one `File` would read from `file.name`. FileStream renders no header.
 - `SolidCodeStream` puts `class` / `style` on its wrapper; `FileStream` appends its own `diffs-container` inside it, whose `:host` rule sets 13px / 20px. To match `SolidCodeBlock` (the class on its host), the caller's class makes the wrapper's child inherit its font (ui-kit-chat passes `*:font-inherit-all`).

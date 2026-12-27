@@ -1,5 +1,5 @@
 import {clamp} from 'es-toolkit'
-import {prefersReducedMotion} from '@conciv/ui-kit-system'
+import {prefersReducedMotion, springEasing, type Point} from '@conciv/ui-kit-system'
 import type {PartBox} from '../shell/launcher/boxes.js'
 import type {Box} from '../shell/launcher/layout.js'
 
@@ -14,17 +14,14 @@ export type MorphPart = {
   to: PartBox
 }
 type Travel = {from: Box; to: Box; layout: Box; reveal: boolean}
-type Point = {x: number; y: number}
 
 const MORPH_ID = 'conciv-morph'
-const DURATION_TOKEN = '--chat-duration-slow'
-const EASE_TOKEN = '--chat-ease'
-const REVEAL_EASE_TOKEN = '--chat-ease-in-out'
-const FALLBACK_MS = 300
+const EASE_TOKEN = '--ease-out'
+const REVEAL_EASE_TOKEN = '--ease-in-out'
+const DURATION_MS = 300
 const FALLBACK_EASE = 'ease-out'
 const DRIFT_BUDGET_PX = 0.25
-const SPRING_SAMPLES = 40
-const SPRING_SETTLE = 6.2
+const NO_BOUNCE = 0
 
 function sameBox(options: {a: Box; b: Box}): boolean {
   const {a, b} = options
@@ -39,27 +36,9 @@ function readToken(options: {element: HTMLElement; name: string}): string {
   return getComputedStyle(options.element).getPropertyValue(options.name).trim()
 }
 
-function readMs(element: HTMLElement): number {
-  const raw = readToken({element, name: DURATION_TOKEN})
-  const value = Number.parseFloat(raw)
-  if (!Number.isFinite(value)) return FALLBACK_MS
-  return raw.endsWith('ms') ? value : value * 1000
-}
-
-function springAt(progress: number): number {
-  if (progress >= 1) return 1
-  const elapsed = progress * SPRING_SETTLE
-  return 1 - (1 + elapsed) * Math.exp(-elapsed)
-}
-
-function springEasing(): string {
-  const points = Array.from({length: SPRING_SAMPLES + 1}, (_, index) => springAt(index / SPRING_SAMPLES))
-  return `linear(${points.map((point) => point.toFixed(4)).join(', ')})`
-}
-
 function readEasing(options: {element: HTMLElement; travel: Travel; motion: MorphMotion}): string {
   const {element, travel, motion} = options
-  if (motion === 'spring') return springEasing()
+  if (motion === 'spring') return springEasing(NO_BOUNCE)
   return readToken({element, name: travel.reveal ? REVEAL_EASE_TOKEN : EASE_TOKEN}) || FALLBACK_EASE
 }
 
@@ -192,7 +171,7 @@ function play(options: {part: MorphPart; travel: Travel; motion: MorphMotion}): 
   const {part, travel, motion} = options
   const effect = {
     id: MORPH_ID,
-    duration: readMs(part.element),
+    duration: DURATION_MS,
     easing: readEasing({element: part.element, travel, motion}),
   }
   const contents = part.contents.map((content) => ({content, box: contentBox({element: part.element, content})}))

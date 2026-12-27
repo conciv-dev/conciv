@@ -6,8 +6,9 @@ import Lock from 'lucide-solid/icons/lock'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import X from 'lucide-solid/icons/x'
 import type {SettingsScope} from '@conciv/protocol'
+import {TruncatedText} from '@conciv/ui-kit-system'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
-import {usePreferences} from '../app/context.js'
+import {usePreferences} from '../app/preferences-provider.js'
 import type {Preferences, ShortcutCommand} from './preferences-schema.js'
 import {LOCK, NOTE_TEXT} from './settings-ui.js'
 import {SettingNote} from './setting-note.js'
@@ -21,7 +22,14 @@ type ShortcutSection = {title: string; commands: ShortcutEntry[]; fixed: FixedSh
 const ARROW_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
 
 export const SHORTCUT_SECTIONS: ShortcutSection[] = [
-  {title: 'General', commands: [{command: 'togglePanel', label: 'Open or close conciv'}], fixed: []},
+  {
+    title: 'General',
+    commands: [
+      {command: 'togglePanel', label: 'Open or close conciv'},
+      {command: 'stopTurn', label: 'Stop the run'},
+    ],
+    fixed: [],
+  },
   {
     title: 'Quick terminal',
     commands: [
@@ -59,23 +67,22 @@ export const SHORTCUT_SECTIONS: ShortcutSection[] = [
 const SHORTCUT_COMMANDS: ShortcutEntry[] = SHORTCUT_SECTIONS.flatMap((section) => section.commands)
 
 const ROW =
-  'flex items-center gap-2.5 min-h-10.5 py-1.5 pe-2 ps-3 data-recording:bg-chat-accent-08 data-recording:shadow-chat-rule-left-accent'
+  'flex items-center gap-2.5 min-h-10 py-1.5 pe-2 ps-3 data-[recording]:bg-primary-soft data-[recording]:shadow-chat-rule-left-accent'
 const NAME =
-  'flex flex-auto shrink-0 flex-col items-start gap-0.5 p-0 bg-transparent border-none font-chat text-chat-md leading-inherit text-start text-chat-text-hi cursor-pointer focus-ring rounded-chat-chip disabled:cursor-default'
-const RECORDING = 'block text-cap-box font-chat-mono text-chat-xs leading-inherit text-chat-accent whitespace-nowrap'
-const KEYS = 'flex items-center gap-0.75'
+  'flex flex-auto shrink-0 flex-col items-start gap-0.5 p-0 bg-transparent border-none font-sans text-sm leading-inherit text-start color-base cursor-pointer focus-ring rounded-xs disabled:cursor-default'
+const RECORDING = 'block text-cap-box font-mono text-xs leading-inherit color-primary whitespace-nowrap'
+const KEYS = 'flex items-center gap-0.5'
 const KBD =
-  'inline-grid place-items-center min-w-4.5 pad-optical-0.5 rounded-chat-chip border border-chat-line-2 border-be-2 bg-chat-fill-soft font-chat-mono text-chat-2xs leading-inherit text-chat-text'
-const NONE = 'block text-cap-box text-chat-sm leading-inherit text-chat-dim whitespace-nowrap'
+  'inline-grid place-items-center min-w-4.5 pad-optical-0.5 rounded-xs border border-strong border-be-2 bg-hover font-mono text-xs leading-inherit color-base'
+const NONE = 'block text-cap-box text-sm leading-inherit color-faint whitespace-nowrap'
 const CLEAR =
-  'grid place-items-center size-5.5 shrink-0 rounded-chat-sm bg-transparent border-none text-chat-text-2 cursor-pointer focus-ring trans-bg hover:bg-chat-fill-strong hover:text-chat-text-hi'
-const ROW_NOTE = `min-w-0 truncate text-cap-box ${NOTE_TEXT}`
-const FIXED_NAME =
-  'flex min-w-0 flex-auto flex-col items-start gap-0.5 font-chat text-chat-md leading-inherit text-chat-text-hi'
+  'grid place-items-center size-5 leading-3 icon-xl shrink-0 rounded-sm bg-transparent border-none color-muted cursor-pointer focus-ring trans-bg hover:bg-active hover:color-base'
+const ROW_NOTE = `min-w-0 text-cap-box ${NOTE_TEXT}`
+const FIXED_NAME = 'flex min-w-0 flex-auto flex-col items-start gap-0.5 font-sans text-sm leading-inherit color-base'
 const FIXED_KEYS = `${KEYS} shrink-0`
-const WARN = 'flex items-start pad-optical-2.5 bg-chat-warn/7 text-chat-sm leading-snug text-chat-warn'
+const WARN = 'flex items-start pad-optical-2.5 bg-warning-soft text-sm leading-snug color-warning'
 const WARN_ACTION =
-  'p-0 bg-transparent border-none font-chat text-chat-sm leading-inherit text-chat-text-hi underline underline-offset-2 cursor-pointer focus-ring'
+  'p-0 bg-transparent border-none font-sans text-sm leading-inherit color-base underline underline-offset-2 cursor-pointer focus-ring'
 
 function Keys(props: {hotkey: string}): JSX.Element {
   return (
@@ -110,7 +117,7 @@ function ClearButton(props: {label: string; onClear: () => void}): JSX.Element {
   const api = createMemo(() => button.connect(service, service.normalize))
   return (
     <button {...api().getRootProps()} class={CLEAR} aria-label={`Clear ${props.label}`}>
-      <X class="size-3" aria-hidden="true" />
+      <X aria-hidden="true" />
     </button>
   )
 }
@@ -195,19 +202,13 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
           <Show when={lock()}>
             {(reason) => (
               <span class={LOCK}>
-                <Lock class="size-2.75 shrink-0" aria-hidden="true" />
+                <Lock class="shrink-0" aria-hidden="true" />
                 {reason()}
               </span>
             )}
           </Show>
         </button>
-        <Show when={note()}>
-          {(text) => (
-            <span class={ROW_NOTE} title={text()}>
-              {text()}
-            </span>
-          )}
-        </Show>
+        <Show when={note()}>{(text) => <TruncatedText class={ROW_NOTE} text={text()} />}</Show>
         <Show
           when={!recording()}
           fallback={
@@ -231,9 +232,9 @@ function ShortcutRow(props: ShortcutRowProps): JSX.Element {
       <Show when={clash()}>
         {(other) => (
           <div class={WARN} role="status" onKeyDown={onKeyDown}>
-            <TriangleAlert class="icon-line shrink-0" aria-hidden="true" />
+            <TriangleAlert class="shrink-0" aria-hidden="true" />
             <span class="flex-1">
-              {formatForDisplay(state.draft ?? '')} is also <b class="font-medium text-chat-text-hi">{other().label}</b>
+              {formatForDisplay(state.draft ?? '')} is also <b class="font-medium color-base">{other().label}</b>
               <Show
                 when={!preferences.shortcutLock(other().command)}
                 fallback=", set by this project, so it cannot move. Pick other keys."

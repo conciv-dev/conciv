@@ -6,14 +6,15 @@ import {partition} from 'es-toolkit'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {EvlogError} from 'evlog'
 import {approvalDenied, CodeFilesCapability, describeSchemas} from './ai.js'
-import {aiErrors, causeFrom} from '@conciv/errors'
+import {CodeFailureCapability} from './ai/code-mode.js'
+import {aiErrors, catalogError, causeFrom} from '@conciv/errors'
 import {cappedValue, failureText, safeStringify} from '@conciv/protocol'
 import {Agent, Permission, SessionSchema, Tool, ToolRuntime} from '@conciv/backend-app-api'
 import * as CodeMode from './codemode/codemode.js'
 import * as CodeModeCatalog from './core/codemode/catalog.js'
 import * as CodeModeToolRuntime from './codemode/tool-runtime.js'
 import {defineTool, type ChatTool} from '@conciv/types/chat-tool-types'
-import {CODE_MODE_EXTERNAL_PREFIX, type ChatContentPart} from '@conciv/types/chat-types'
+import {CODE_MODE_EXTERNAL_PREFIX, type BrowserTabId, type ChatContentPart} from '@conciv/types/chat-types'
 import type {ToolRequest} from '@conciv/types/tool-call-types'
 import type {ConcivServerTool} from './tools.js'
 
@@ -31,7 +32,7 @@ export type CodeCapability = {
   errors: {code: string; message: string}[]
   inputSchema: SchemaInput
   outputSchema?: SchemaInput
-  execute: (input: unknown, request: ToolRequest) => Promise<CapabilityResult>
+  execute: (input: unknown, request: ToolRequest) => Effect.Effect<CapabilityResult, EvlogError>
   unavailable?: EvlogError
 }
 
@@ -55,13 +56,13 @@ export function assistCapabilities(tools: ConcivServerTool[]): CodeCapability[] 
     description: tool.description,
     errors: [],
     inputSchema: tool.inputSchema,
-    execute: async (input) => ({value: await tool.execute(input), files: [], text: []}),
+    execute: (input) => tool.execute(input).pipe(Effect.map((value) => ({value, files: [], text: []}))),
   }))
 }
 
-type EffectRun<R> = <A, E>(effect: Effect.Effect<A, E, R>, signal: AbortSignal | undefined) => Promise<Exit.Exit<A, E>>
+type EffectRun<R> = <A, E>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E>
 
-type CurrentDomain<R> = Effect.Effect<ToolDomain, never, R>
+type CurrentDomain<R> = (browserTabId: BrowserTabId | null) => Effect.Effect<ToolDomain, EvlogError, R>
 
 function jsonSchemaOnly(schema: ReturnType<typeof ToolRuntime.definition>['inputSchema']): SchemaInput {
   return {...schema}
@@ -76,7 +77,7 @@ function waitForCancel(signal: AbortSignal): Effect.Effect<void> {
   })
 }
 
-function toolContext(request: ToolRequest, domain: ToolDomain): Tool.Context {
+function toolContext(request: ToolRequest, domain: ToolDomain): Tool.Call {
   const call = {
     sessionId: SessionSchema.Id.make(request.sessionId),
     agent: domain.agent,
@@ -88,6 +89,7 @@ function toolContext(request: ToolRequest, domain: ToolDomain): Tool.Context {
     origin: request.origin,
     client: request.client,
     clientSession: request.clientSession,
+    browserTabId: request.browserTabId,
     progress: () => Effect.void,
     permission: Permission.forCall(domain.permission, call),
     ...(request.signal === undefined ? {} : {cancel: waitForCancel(request.signal)}),
@@ -108,32 +110,43 @@ function toSessionError(error: unknown): SessionError {
   return {type: 'unknown', message: error instanceof Error ? error.message : String(error)}
 }
 
-function refusal(name: string, cause: Cause.Cause<Tool.Error>): unknown {
+function refusal(name: string, cause: Cause.Cause<Tool.Error | EvlogError>): unknown {
   if (Cause.hasInterruptsOnly(cause)) return aiErrors.TOOL_STOPPED({name})
   const defect = Cause.findDefect(cause)
   if (Result.isSuccess(defect)) return Permission.isDeclined(defect.success) ? approvalDenied(name) : defect.success
   const failure = Cause.findErrorOption(cause)
-  if (Option.isSome(failure) && Permission.isDeclined(failure.value.error)) return approvalDenied(name)
   if (Option.isSome(failure)) {
+    if (EvlogError.isEvlogError(failure.value)) return failure.value
+    if (Permission.isDeclined(failure.value.error)) return approvalDenied(name)
+    const known = catalogError(failure.value.error)
+    if (known) return known
     const {type, message} = toSessionError(failure.value)
     return aiErrors.TOOL_FAILED({message, internal: {type}})
   }
   return Cause.squash(cause)
 }
 
-async function runTool<R>(
+function runTool<R>(
   name: string,
   run: EffectRun<R>,
-  effect: Effect.Effect<Tool.NormalizedResult, Tool.Error, R>,
-  signal: AbortSignal | undefined,
-): Promise<CapabilityResult> {
-  const exit = await run(effect, signal)
-  if (Exit.isFailure(exit)) throw refusal(name, exit.cause)
-  return {
-    value: resultValue(exit.value),
-    files: outputFiles(exit.value.content),
-    text: outputNotes(exit.value),
-  }
+  effect: Effect.Effect<Tool.NormalizedResult, Tool.Error | EvlogError, R>,
+) {
+  return run(effect).pipe(
+    Effect.map((result) => ({
+      value: resultValue(result),
+      files: outputFiles(result.content),
+      text: outputNotes(result),
+    })),
+    Effect.catchCause((cause) => {
+      if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt
+      const error = refusal(name, cause)
+      return Effect.fail(
+        EvlogError.isEvlogError(error)
+          ? error
+          : aiErrors.TOOL_FAILED({message: failureText(error), ...causeFrom(error)}),
+      )
+    }),
+  )
 }
 
 function outputFiles(content: Tool.NormalizedResult['content']): ChatContentPart[] {
@@ -211,8 +224,7 @@ function codeModeCapabilities<R>(
         runTool(
           name,
           run,
-          Effect.flatMap(current, (domain) => currentExecute(domain, name, input, request)),
-          request.signal,
+          Effect.flatMap(current(request.browserTabId), (domain) => currentExecute(domain, name, input, request)),
         ),
     }
   })
@@ -238,10 +250,9 @@ function directCapabilities<R>(
       runTool(
         definition.name,
         run,
-        Effect.flatMap(current, (domain) =>
+        Effect.flatMap(current(request.browserTabId), (domain) =>
           domain.snapshot.execute(directCall(definition.name, input, toolContext(request, domain))),
         ),
-        request.signal,
       ),
   }))
 }
@@ -265,7 +276,7 @@ export function toolDomainCapabilities<R>(
   return [...offered, ...added.filter((capability) => !taken(capability))]
 }
 
-function directCall(name: string, input: unknown, context: Tool.Context): Parameters<Tool.Snapshot['execute']>[0] {
+function directCall(name: string, input: unknown, context: Tool.Call): Parameters<Tool.Snapshot['execute']>[0] {
   return {
     sessionId: context.sessionId,
     agent: context.agent,
@@ -274,6 +285,7 @@ function directCall(name: string, input: unknown, context: Tool.Context): Parame
     origin: context.origin,
     client: context.client,
     clientSession: context.clientSession,
+    browserTabId: context.browserTabId,
     permission: context.permission,
     ...(context.cancel === undefined ? {} : {cancel: context.cancel}),
   }
@@ -281,19 +293,34 @@ function directCall(name: string, input: unknown, context: Tool.Context): Parame
 
 const CARRIER_CODES: readonly string[] = [aiErrors.TOOL_FAILED.code, aiErrors.APPROVAL_DENIED.code]
 
-function readDeclaredCode(error: unknown): string | null {
-  if (!(error instanceof Error)) return null
+function readToolCode(error: Error): string | null {
   if (EvlogError.isEvlogError(error))
     return error.code === undefined || error.code === '' || CARRIER_CODES.includes(error.code) ? null : error.code
   if (!('code' in error) || typeof error.code !== 'string' || error.code === '') return null
   return error.code
 }
 
-function withDeclaredCode(error: unknown): Error {
-  const message = error instanceof Error ? error.message : String(error)
-  const code = readDeclaredCode(error)
-  if (code === null || message.startsWith(`${code}: `))
-    return error instanceof Error ? error : aiErrors.TOOL_FAILED({message, internal: {thrown: message}})
+function declaresCode(capability: CodeCapability, code: string) {
+  return capability.unavailable?.code === code || capability.errors.some((entry) => entry.code === code)
+}
+
+function withDeclaredCode(
+  error: unknown,
+  capability: CodeCapability,
+  report: ((code: string) => void) | undefined,
+): Error {
+  if (!(error instanceof Error)) {
+    const message = String(error)
+    return aiErrors.TOOL_FAILED({message, internal: {thrown: message}})
+  }
+  const code = readToolCode(error)
+  if (code === null) return error
+  if (report && EvlogError.isEvlogError(error) && !declaresCode(capability, code)) {
+    report(code)
+    return error
+  }
+  const {message} = error
+  if (message.startsWith(`${code}: `)) return error
   const bare = message.startsWith(`${code}:`) ? message.slice(code.length + 1).trimStart() : message
   return aiErrors.TOOL_FAILED({message: `${code}: ${bare}`, ...causeFrom(error)})
 }
@@ -375,7 +402,7 @@ function visibleTool(capability: CodeCapability): CodeModeToolRuntime.VisibleToo
 
 type SandboxSearch = (input: unknown) => Promise<unknown>
 
-type SearchRunner = Pick<UnitRuntime<never>, 'runUnit'>
+type SearchRunner = Pick<UnitRuntime<never>, 'runUnit' | 'runUnitExit'>
 
 function sandboxIndex(capabilities: readonly CodeCapability[]) {
   const searchIndex = CodeModeToolRuntime.prepare(capabilities.map(visibleTool))
@@ -412,7 +439,18 @@ export type ChatToolSet = {
   directed: CodeCapability[]
 }
 
-function chatTool(capability: CodeCapability, request: ToolRequest, lazy: boolean): ChatTool {
+function toolResult(
+  capability: CodeCapability,
+  exit: Exit.Exit<CapabilityResult, EvlogError>,
+  report: ((code: string) => void) | undefined,
+) {
+  if (Exit.isSuccess(exit)) return exit.value
+  if (Cause.hasInterruptsOnly(exit.cause))
+    throw withDeclaredCode(aiErrors.TOOL_STOPPED({name: capability.name}), capability, undefined)
+  throw withDeclaredCode(Cause.squash(exit.cause), capability, report)
+}
+
+function chatTool(capability: CodeCapability, request: ToolRequest, lazy: boolean, runner: SearchRunner): ChatTool {
   return defineTool({
     name: capability.name,
     description: capability.description,
@@ -420,24 +458,25 @@ function chatTool(capability: CodeCapability, request: ToolRequest, lazy: boolea
     outputSchema: z.unknown(),
     lazy,
   }).server(async (args, context) => {
-    try {
-      const toolCallId = context?.toolCallId
-      const signal = context?.abortSignal
-      const {value, files, text} = await capability.execute(args, {
+    const toolCallId = context?.toolCallId
+    const signal = context?.abortSignal
+    const exit = await runner.runUnitExit(
+      'tool.call',
+      capability.execute(args, {
         ...request,
         ...(toolCallId === undefined ? {} : {toolCallId}),
         ...(signal === undefined ? {} : {signal}),
-      })
-      if (!lazy) return cappedValue(directValue(value, files, text))
-      context?.getOptional?.(CodeFilesCapability)?.(files, text)
-      return value
-    } catch (error) {
-      throw withDeclaredCode(error)
-    }
+      }),
+      {signal},
+    )
+    const {value, files, text} = toolResult(capability, exit, context?.getOptional?.(CodeFailureCapability))
+    if (!lazy) return cappedValue(directValue(value, files, text))
+    context?.getOptional?.(CodeFilesCapability)?.(files, text)
+    return value
   })
 }
 
-function directValue(value: unknown, files: ChatContentPart[], text: string[]): unknown {
+export function directValue(value: unknown, files: ChatContentPart[], text: string[]): unknown {
   if (files.length === 0 && text.length === 0) return value
   return [...valueParts(value), ...text.map((content): ChatContentPart => ({type: 'text', content})), ...files]
 }
@@ -466,7 +505,7 @@ function partitionResults<T, A, E>(items: readonly T[], check: (item: T) => Resu
 function sandboxWrapper(name: string): Result.Result<string, EvlogError> {
   return Result.try({
     try: () => {
-      new Script(`async function ${CODE_MODE_EXTERNAL_PREFIX}${name}(input) {}`)
+      void new Script(`async function ${CODE_MODE_EXTERNAL_PREFIX}${name}(input) {}`)
       return name
     },
     catch: (cause) => aiErrors.TOOL_NOT_BINDABLE({tool: name, reason: failureText(cause)}),
@@ -501,7 +540,7 @@ function rejectedCapability({name, error}: UnavailableTool): CodeCapability {
     description: error.message,
     errors: [],
     inputSchema: {type: 'object', properties: {}},
-    execute: () => Promise.reject(error),
+    execute: () => Effect.fail(error),
     unavailable: error,
   }
 }
@@ -539,11 +578,11 @@ export function chatToolSet(
   return {
     unavailable,
     refusing: codeMode
-      ? bindableTools(unavailable).map((tool) => chatTool(rejectedCapability(tool), request, true))
+      ? bindableTools(unavailable).map((tool) => chatTool(rejectedCapability(tool), request, true, runner))
       : [],
     ...(codeMode ? sandboxDiscovery(sandboxed, runner) : {inventory: undefined, search: null}),
-    codeMode: sandboxed.map((capability) => chatTool(capability, request, true)),
-    direct: directed.map((capability) => chatTool(capability, request, false)),
+    codeMode: sandboxed.map((capability) => chatTool(capability, request, true, runner)),
+    direct: directed.map((capability) => chatTool(capability, request, false, runner)),
     directed,
   }
 }

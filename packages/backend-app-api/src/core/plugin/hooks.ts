@@ -1,3 +1,4 @@
+import type {EvlogError} from 'evlog'
 import type {SessionHooks} from '@conciv/backend-plugin-api/effect/session'
 import type {ToolFailures, ToolHooks} from '@conciv/backend-plugin-api/effect/tool'
 import type {PermissionHooks} from '@conciv/backend-plugin-api/effect/permission'
@@ -13,7 +14,7 @@ export interface Domains {
 type NoFailures<Spec> = {readonly [Name in keyof Spec]: never}
 
 interface Failures extends Record<keyof Domains, unknown> {
-  readonly session: NoFailures<SessionHooks>
+  readonly session: Record<keyof SessionHooks, EvlogError>
   readonly permission: NoFailures<PermissionHooks>
   readonly tool: ToolFailures
 }

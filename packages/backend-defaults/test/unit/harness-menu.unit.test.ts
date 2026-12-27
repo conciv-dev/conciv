@@ -54,7 +54,13 @@ test('the menu sends each harness as it settles, in the engine’s order, a fail
   })
   const broken = cli('broken', {models: fails, defaultModel: fails, login: fails})
   const listed = {id: 'listing', models: [{id: 'fast-1'}], defaultModel: 'fast-1', modelsFailed: false}
-  const degraded = {id: 'broken', models: [], modelsFailed: true, defaultModel: null, login: {loggedIn: true}}
+  const degraded = {
+    id: 'broken',
+    models: [],
+    modelsFailed: true,
+    defaultModel: null,
+    login: {loggedIn: false, message: 'The engine could not verify this harness login.'},
+  }
 
   const left = await openMenu([slow, listing, broken])
   await left.next()

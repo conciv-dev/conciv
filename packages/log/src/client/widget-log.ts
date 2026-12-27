@@ -16,10 +16,10 @@ const MAX_ATTEMPTS = 2
 
 const WRITE_TIMEOUT_MS = 5000
 
-function readEvents(batch: readonly DrainContext[]) {
+function readEvents(batch: readonly DrainContext[], stamp: WidgetLogStamp | undefined) {
   return batch.map(({event}) => {
     const {level, timestamp, service, ...fields} = event
-    return {level, timestamp, service, fields}
+    return {level, timestamp, service, fields: {...fields, ...stamp}}
   })
 }
 
@@ -37,9 +37,12 @@ export type WidgetLogWriter = {
   }
 }
 
+type WidgetLogStamp = {readonly browserTab: string; readonly widget: string}
+
 export type WidgetLogOptions = {
   readonly batchIntervalMs?: number | undefined
   readonly redact?: boolean | undefined
+  readonly stamp?: WidgetLogStamp | undefined
 }
 
 export type WidgetLog = {
@@ -54,7 +57,10 @@ export function startWidgetLog(rpc: WidgetLogWriter, signal: AbortSignal, option
     onDropped: (dropped) => dropped.forEach(printWidgetEvent),
   })(async (batch) => {
     await rpc.logs
-      .write({events: readEvents(batch)}, {signal: AbortSignal.any([signal, AbortSignal.timeout(WRITE_TIMEOUT_MS)])})
+      .write(
+        {events: readEvents(batch, options.stamp)},
+        {signal: AbortSignal.any([signal, AbortSignal.timeout(WRITE_TIMEOUT_MS)])},
+      )
       .catch((error: unknown) => {
         throw signal.aborted ? undeliverable(error) : error
       })

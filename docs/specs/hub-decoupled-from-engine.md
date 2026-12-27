@@ -35,7 +35,7 @@ Status: agreed with the maintainer 2026-11-30. To build.
 1. The home registry row each engine writes at start.
 2. MCP itself. The hub negotiates its own `initialize` with each engine and, separately, with the agent; it never
    passes the agent's handshake through.
-3. Two headers on forwarded calls: `conciv-origin: hub` and `conciv-client: <agent>`, so the engine asks the user for
+3. Two headers on forwarded calls: `x-conciv-origin: hub` and `x-conciv-client: <agent>`, so the engine asks the user for
    Allow as today.
 
 Nothing else. In particular the hub never builds a URL: the engine records its full MCP address, so the route, port or

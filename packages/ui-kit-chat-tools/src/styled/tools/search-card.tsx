@@ -5,13 +5,7 @@ import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
 import {TruncatedText} from '@conciv/ui-kit-system'
 import type {ToolStatus} from '@conciv/ui-kit-chat/tools'
 import {Search, useSearch} from '../../primitives/tools/search.js'
-import {
-  groupSearchMatches,
-  hiddenMatchSummary,
-  parseSearchMatches,
-  searchLineCount,
-  SearchMatches,
-} from './search-matches.js'
+import {groupSearchMatches, parseSearchMatches, SearchMatches} from './search-matches.js'
 import {
   CodeBlock,
   CodeBlockActions,
@@ -19,7 +13,6 @@ import {
   CodeBlockCopyButton,
   CodeBlockHeader,
   CodeBlockTitle,
-  countLabel,
   DANGER_TEXT_CLASS,
   ErrorBlock,
   formatDuration,
@@ -32,14 +25,14 @@ import {
   useToolCallDuration,
 } from '@conciv/ui-kit-chat/tools'
 
-const HEADER_ICON_CLASS = 'text-chat-text-3 inline-flex shrink-0 items-center'
-const HEADER_TITLE_CLASS = 'text-chat-text flex-1 min-w-0 truncate'
-const HEADER_PATTERN_CLASS = 'font-chat-mono'
+const HEADER_ICON_CLASS = 'color-faint inline-flex shrink-0 items-center'
+const HEADER_TITLE_CLASS = 'color-base flex-1 min-w-0 truncate'
+const HEADER_PATTERN_CLASS = 'font-mono'
 const HEADER_METRIC_CLASS =
-  'text-cap-box text-chat-text-3 text-chat-xs leading-4.5 flex-none min-w-0 max-w-35% truncate font-chat-mono tabular-nums'
+  'text-cap-box color-faint text-xs leading-4.5 flex-none min-w-0 max-w-35% truncate font-mono tabular-nums'
 
 function Icon(): JSX.Element {
-  return <SearchIcon size={14} />
+  return <SearchIcon />
 }
 
 function emptyLabel(status: ToolStatus): string {
@@ -86,13 +79,6 @@ function SearchHeader(): JSX.Element {
   )
 }
 
-function matchOverflowLabel(groups: ReturnType<typeof groupSearchMatches>): (hidden: number) => string {
-  return (hidden) => {
-    const summary = hiddenMatchSummary(groups, hidden)
-    return `${countLabel(summary.matches, 'more match', 'more matches')} in ${countLabel(summary.files, 'file', 'files')}`
-  }
-}
-
 function EmbeddedResults(props: {text: string; failed: boolean}): JSX.Element {
   const matches = () => (props.failed ? [] : parseSearchMatches(props.text))
   const groups = createMemo(() => groupSearchMatches(matches()))
@@ -116,12 +102,7 @@ function EmbeddedResults(props: {text: string; failed: boolean}): JSX.Element {
         </CodeBlock>
       }
     >
-      <TraceOutputBlock
-        text={props.text}
-        label="Matches"
-        lines={searchLineCount(groups())}
-        overflowLabel={matchOverflowLabel(groups())}
-      >
+      <TraceOutputBlock text={props.text} label="Matches">
         <SearchMatches groups={groups()} />
       </TraceOutputBlock>
     </Show>

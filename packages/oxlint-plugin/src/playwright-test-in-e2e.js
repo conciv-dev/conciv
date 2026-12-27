@@ -1,21 +1,10 @@
-import {existsSync} from 'node:fs'
-import {dirname, join, relative, sep} from 'node:path'
+import {repoPath} from './file-place.js'
 
 const PLAYWRIGHT_TEST = '@playwright/test'
-const WORKSPACE_MARKER = 'pnpm-workspace.yaml'
 const E2E_FOLDER = 'e2e'
 
-function findWorkspaceRoot(directory) {
-  if (existsSync(join(directory, WORKSPACE_MARKER))) return directory
-  const parent = dirname(directory)
-  if (parent === directory) return undefined
-  return findWorkspaceRoot(parent)
-}
-
-function isUnderE2e(filename) {
-  const root = findWorkspaceRoot(dirname(filename))
-  if (root === undefined) return false
-  return relative(root, filename).split(sep)[0] === E2E_FOLDER
+function isUnderE2e(context) {
+  return repoPath(context).split('/')[0] === E2E_FOLDER
 }
 
 function importsPlaywrightTest(node) {
@@ -25,7 +14,7 @@ function importsPlaywrightTest(node) {
 }
 
 function reportOutsideE2e(node, context) {
-  if (importsPlaywrightTest(node) && !isUnderE2e(context.filename)) context.report({node, messageId: 'outsideE2e'})
+  if (importsPlaywrightTest(node) && !isUnderE2e(context)) context.report({node, messageId: 'outsideE2e'})
 }
 
 export default {

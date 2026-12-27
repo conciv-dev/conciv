@@ -38,6 +38,7 @@ catalog:
   '@orpc/contract': 2.0.0-beta.53
   '@orpc/effect': 2.0.0-beta.53
   '@orpc/evlog': 2.0.0-beta.53
+  '@orpc/openapi': 2.0.0-beta.53
   '@orpc/opentelemetry': 2.0.0-beta.53
   '@orpc/server': 2.0.0-beta.53
   '@orpc/shared': 2.0.0-beta.53
@@ -52,6 +53,7 @@ catalog:
   '@tanstack/ai-client': 1.4.0
   '@tanstack/ai-persistence': 1.2.0
   '@tanstack/ai-code-mode': 1.2.0
+  '@tanstack/ai-effect': 0.1.2
   '@tanstack/ai-isolate-quickjs': 1.1.0
   '@tanstack/ai-solid': 1.3.0
   '@tanstack/ai-sandbox': 1.7.0
@@ -65,7 +67,9 @@ catalog:
   '@ark-ui/solid': '^5.40.0'
   '@blazediff/core': ^1.10.0
   '@bomb.sh/router': ^0.8.0
+  '@chenglou/pretext': 1.0.0
   '@clack/prompts': '^1.8.1'
+  '@csstools/media-query-list-parser': ^5.0.3
   '@effect/platform-node': 4.1.5
   '@effect/opentelemetry': 4.1.5
   '@opentelemetry/api': 1.9.1
@@ -80,6 +84,7 @@ catalog:
   '@opentelemetry/sdk-trace-node': 2.8.0
   '@excalidraw/excalidraw': '^0.18.1'
   '@excalidraw/mermaid-to-excalidraw': '3.0.0'
+  '@floating-ui/dom': '^1.8.0'
   '@hono/node-server': '^2.1.5'
   '@lydell/node-pty': ^1.1.0
   '@orama/orama': 3.1.18
@@ -93,6 +98,7 @@ catalog:
   '@parcel/watcher-win32-arm64': 2.5.1
   '@parcel/watcher-win32-x64': 2.5.1
   '@playwright/test': '^1.64.1'
+  '@radix-ui/react-slot': '^1.1.2'
   '@rrweb/rrweb-plugin-console-record': 2.2.0
   '@rrweb/types': '^2.2.0'
   '@rspack/core': 2.3.2
@@ -106,6 +112,7 @@ catalog:
   '@solid-primitives/map': '^0.7.4'
   '@solid-primitives/media': '^2.3.6'
   '@solid-primitives/memo': '^1.5.1'
+  '@solid-primitives/mutation-observer': '^1.2.4'
   '@solid-primitives/resize-observer': '^2.2.0'
   '@solid-primitives/scheduled': '^1.5.3'
   '@solid-primitives/spring': '^0.1.2'
@@ -166,6 +173,7 @@ catalog:
   '@zag-js/anatomy': 1.47.0
   '@zag-js/core': 1.47.0
   '@zag-js/dom-query': 1.47.0
+  '@zag-js/focus-visible': 1.47.0
   '@zag-js/highlight-word': '^1.47.0'
   '@zag-js/solid': 1.47.0
   '@zumer/snapdom': 3.3.3
@@ -174,9 +182,12 @@ catalog:
   bippy: 0.6.1
   button-sounds: 1.0.0
   color-blend: ^4.0.0
+  colorjs.io: ^0.7.1
   citty: '^0.2.2'
   class-variance-authority: '^0.7.1'
   cli-truncate: '^6.2.0'
+  clsx: '^2.1.1'
+  cn: '^0.5.2'
   culori: ^4.0.2
   defu: 6.1.7
   detect-libc: 1.0.3
@@ -222,8 +233,10 @@ catalog:
   playwright-core: '^1.64.1'
   postcss: '^8.5.32'
   postcss-selector-parser: '^7.1.7'
+  postcss-value-parser: ^4.2.0
   preact: '^11.1.0'
   publint: '^0.3.25'
+  radix-ui: '^1.8.1'
   react: '^19.3.1'
   react-dom: '^19.3.1'
   react-error-boundary: '^6.1.6'
@@ -245,9 +258,12 @@ catalog:
   storybook: '^10.6.5'
   storybook-solidjs-vite: '^10.7.4'
   string-width: '^8.3.0'
+  tailwind-merge: '^3.7.3'
   tailwindcss: '^4.3.3'
   tsdown: 0.23.7
+  tsnapi: '^1.6.1'
   tsx: '^4.23.15'
+  tw-animate-css: '^1.4.0'
   typedoc: '^0.28.20'
   typescript: '^7.0.2'
   unified: '^11.0.5'
@@ -257,7 +273,6 @@ catalog:
   vite-plugin-solid: '^2.11.14'
   vitefu: '^1.1.3'
   vitest: '^5.1.0'
-  web-vitals: '^6.2.3'
   webpack: 5.112.2
   which: 6.0.1
   ws: '^8.22.0'
@@ -335,20 +350,13 @@ allowBuilds:
 # enters the lockfile. CI runs --frozen-lockfile and never re-resolves, so there the
 # real controls are the reviewed lockfile + Socket Firewall, not this cooldown.
 minimumReleaseAge: 2880
-minimumReleaseAgeExclude:
-  # TanStack releases in lockstep trains (the @tanstack/ai family, router/start, virtual) that
-  # publish faster than the 48h window; the whole scope is exempt and reviewed on each bump.
-  - '@tanstack/*'
-  # Locked versions still inside the 48h window. Remove each once it has aged out.
-  - 'lucide-react'
-  - 'lucide-solid'
-  # remove after 2026-11-16, 2.0.3 aged out on 2026-11-14 18:15Z
-  - 'encodeurl@2.0.3'
-  # remove after 2026-12-02 08:06Z, when these age out (published 2026-11-30 08:04Z)
-  - 'fumadocs-core@16.19.8'
-  - 'fumadocs-ui@16.19.8'
-  - 'fumadocs-typescript@5.6.3'
 patchedDependencies:
+  # solid-form 1.33.5's createForm calls onMount(api.mount) and drops the cleanup FormApi.mount() returns, so
+  # every mounted form leaves three form-devtools window listeners (request-form-state/-reset/-force-submit)
+  # plus a store subscription behind, each holding its FormApi: the settings screen leaks one set per visit.
+  # Every sibling in the package (createField, createFieldGroup, createFormGroup) and the React adapter already
+  # release it, and solid-form v2 ships exactly this line. Drop it once a 1.x release registers the cleanup.
+  '@tanstack/solid-form@1.33.5': patches/@tanstack__solid-form@1.33.5.patch
   # TanStack/query#11230: cached data resolves the query resource synchronously so background refetches stop
   # re-suspending (focus loss in the composer and model search). The patch only reaches users because
   # @conciv/client bundles the one solid-query + query-core copy the widget and every plugin import; a

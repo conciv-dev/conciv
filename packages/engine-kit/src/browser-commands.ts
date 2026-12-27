@@ -38,6 +38,10 @@ export type EngineCommands = {
     input: unknown,
   ) => ReturnType<Engine['rpc']['failure']>
   concivLoginCode: (engineId: string) => Promise<string>
+  concivGrantBrowser: (
+    engineId: string,
+    grant: Parameters<Engine['grantBrowser']>[0],
+  ) => ReturnType<Engine['grantBrowser']>
   concivRevokeBrowsers: (engineId: string) => Promise<void>
   concivRestart: (engineId: string) => Promise<void>
   concivClockTick: (engineId: string) => Promise<void>
@@ -69,8 +73,8 @@ export type EngineCommands = {
     options?: OutsideCallOptions,
   ) => Promise<OutsideReply>
   concivOutsideWait: (engineId: string, agent: OutsideAgent, jobs: string[] | undefined) => Promise<OutsideReply>
+  concivOutsideTabs: (engineId: string, agent: OutsideAgent) => ReturnType<Outside['tabs']>
   concivReply: (engineId: string, replies: (Reply | 'hang')[]) => Promise<void>
-  concivStale: (engineId: string, staleness: Parameters<Engine['stale']>[0]) => Promise<void>
   concivVersion: (engineId: string, version: string) => Promise<void>
   concivCommit: (engineId: string, message: string) => Promise<void>
   concivWrite: (engineId: string, path: string, content: string) => Promise<void>
@@ -179,6 +183,7 @@ export function engineCommands(
       concivRpcFailure: (_context, engineId, rpcId, method, input) =>
         engine(engineId).rpc.failure(rpcId, method, input),
       concivLoginCode: (_context, engineId) => engine(engineId).loginCode(),
+      concivGrantBrowser: (_context, engineId, grant) => engine(engineId).grantBrowser(grant),
       concivRevokeBrowsers: (_context, engineId) => engine(engineId).revokeBrowsers(),
       concivRestart: (_context, engineId) => engine(engineId).restart(),
       concivClockTick: (_context, engineId) => engine(engineId).tick(),
@@ -199,9 +204,9 @@ export function engineCommands(
       concivOutsideExecute: (_context, engineId, agent, typescriptCode, options) =>
         engine(engineId).outside(agent).execute(typescriptCode, options),
       concivOutsideWait: (_context, engineId, agent, jobs) => engine(engineId).outside(agent).wait(jobs),
+      concivOutsideTabs: (_context, engineId, agent) => engine(engineId).outside(agent).tabs(),
       concivReply: (_context, engineId, replies) =>
         engine(engineId).reply(...replies.map((reply) => (reply === 'hang' ? hang() : reply))),
-      concivStale: (_context, engineId, staleness) => engine(engineId).stale(staleness),
       concivVersion: (_context, engineId, version) => engine(engineId).version(version),
       concivCommit: (_context, engineId, message) => engine(engineId).commit(message),
       concivWrite: (_context, engineId, path, content) => engine(engineId).write(path, content),

@@ -64,7 +64,7 @@ export function corsMiddleware(version?: () => string | undefined): MiddlewareHa
       credentials: true,
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowHeaders: ['content-type', CONCIV_SESSION_HEADER, CONCIV_VERSION_HEADER],
-      exposeHeaders: [CONCIV_VERSION_HEADER],
+      exposeHeaders: [CONCIV_VERSION_HEADER, 'content-disposition'],
     })
     return corsHandler(c, next)
   }

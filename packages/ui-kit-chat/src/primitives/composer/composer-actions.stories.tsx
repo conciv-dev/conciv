@@ -10,7 +10,7 @@ import Presentation from 'lucide-solid/icons/presentation'
 import RotateCw from 'lucide-solid/icons/rotate-cw'
 import SquarePen from 'lucide-solid/icons/square-pen'
 import SquareTerminal from 'lucide-solid/icons/square-terminal'
-import {Switch, TooltipIconButton} from '@conciv/ui-kit-system'
+import {Button, Switch, Tooltip} from '@conciv/ui-kit-system'
 import {ComposerActions, ComposerActionsHost} from './composer-actions.js'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/ComposerActions'}
@@ -43,7 +43,7 @@ function StoryToggle(props: {label: string; checked: boolean; onChange: (checked
 }
 
 function SlotPlaceholder(): JSX.Element {
-  return <span aria-hidden="true" class="rounded-chat-surface-sm bg-chat-fill shrink-0 size-8.5 block" />
+  return <span aria-hidden="true" class="rounded-md bg-hover shrink-0 size-8 block" />
 }
 
 function ActionsFrame(props: {
@@ -54,7 +54,7 @@ function ActionsFrame(props: {
 }): JSX.Element {
   return (
     <div
-      class="p-2 border border-chat-line rounded-chat-surface-md bg-chat-panel overflow-hidden"
+      class="p-2 border border-base rounded-lg bg-base overflow-hidden"
       style={
         props.resizable === true
           ? {width: `${props.width}px`, resize: 'horizontal', 'min-inline-size': '160px', 'max-inline-size': '720px'}
@@ -63,7 +63,7 @@ function ActionsFrame(props: {
     >
       <ComposerActionsHost maxInlineAuto={props.maxInlineAuto}>
         <ComposerActions.Trigger>
-          <Ellipsis class="size-5 block" aria-hidden="true" />
+          <Ellipsis class="block" aria-hidden="true" />
         </ComposerActions.Trigger>
         <ComposerActions.Leading>
           <SlotPlaceholder />
@@ -79,7 +79,7 @@ function ActionsFrame(props: {
 
 function ActionLog(props: {value: string}): JSX.Element {
   return (
-    <p aria-live="polite" class="text-[0.75rem] text-chat-text-2 min-h-4">
+    <p aria-live="polite" class="text-[0.75rem] color-muted min-h-4">
       <Show when={props.value !== ''} fallback="No action taken yet">
         {`Last action: ${props.value}`}
       </Show>
@@ -97,7 +97,7 @@ function GrabAction(props: {onAction: (label: string) => void; disabled?: () => 
       busy={props.busy}
       onClick={() => props.onAction(GRAB_LABEL)}
     >
-      <Crosshair class="size-5 block" aria-hidden="true" />
+      <Crosshair class="block" aria-hidden="true" />
     </ComposerActions.ActionButton>
   )
 }
@@ -110,7 +110,7 @@ function NewSessionAction(props: {onAction: (label: string) => void; pinned?: bo
       tooltip={NEW_SESSION_LABEL}
       onClick={() => props.onAction(NEW_SESSION_LABEL)}
     >
-      <SquarePen class="size-5 block" aria-hidden="true" />
+      <SquarePen class="block" aria-hidden="true" />
     </ComposerActions.ActionButton>
   )
 }
@@ -123,7 +123,7 @@ function CompactAction(props: {onAction: (label: string) => void; disabled?: () 
       tooltip={COMPACT_LABEL}
       onClick={() => props.onAction(COMPACT_LABEL)}
     >
-      <FoldVertical class="size-5 block" aria-hidden="true" />
+      <FoldVertical class="block" aria-hidden="true" />
     </ComposerActions.ActionButton>
   )
 }
@@ -136,7 +136,7 @@ function CanvasAction(props: {onAction: (label: string) => void; pinned?: boolea
       tooltip={CANVAS_LABEL}
       onClick={() => props.onAction(CANVAS_LABEL)}
     >
-      <Presentation class="size-5 block" aria-hidden="true" />
+      <Presentation class="block" aria-hidden="true" />
     </ComposerActions.ActionButton>
   )
 }
@@ -145,7 +145,7 @@ function CommentAction(props: {onAction: (label: string) => void}): JSX.Element 
   return (
     <ComposerActions.Action priority={5}>
       <ComposerActions.ActionMenuItem label={COMMENT_LABEL} onSelect={() => props.onAction(COMMENT_LABEL)}>
-        <MessageSquarePlus class="size-4 block" aria-hidden="true" />
+        <MessageSquarePlus class="block" aria-hidden="true" />
       </ComposerActions.ActionMenuItem>
     </ComposerActions.Action>
   )
@@ -155,25 +155,38 @@ function LaunchAction(props: {onAction: (label: string) => void; optionsUnavaila
   return (
     <ComposerActions.Action priority={10}>
       <ComposerActions.Inline>
-        <TooltipIconButton tooltip={LAUNCH_LABEL} class="size-8.5" onClick={() => props.onAction(LAUNCH_LABEL)}>
-          <SquareTerminal class="size-5 block" aria-hidden="true" />
-        </TooltipIconButton>
+        <Tooltip.Root>
+          <Tooltip.Trigger
+            asChild={(triggerProps) => (
+              <Button
+                {...triggerProps({onClick: () => props.onAction(LAUNCH_LABEL)})}
+                variant="ghost"
+                size="none"
+                class="icon-xl focus-ring rounded-lg size-8"
+                aria-label={LAUNCH_LABEL}
+              >
+                <SquareTerminal class="block" aria-hidden="true" />
+              </Button>
+            )}
+          />
+          <Tooltip.Content>{LAUNCH_LABEL}</Tooltip.Content>
+        </Tooltip.Root>
       </ComposerActions.Inline>
       <Show
         when={props.optionsUnavailable === true}
         fallback={
           <>
             <ComposerActions.ActionMenuItem label={OPEN_LABEL} onSelect={() => props.onAction(OPEN_LABEL)}>
-              <SquareTerminal class="size-4 block" aria-hidden="true" />
+              <SquareTerminal class="block" aria-hidden="true" />
             </ComposerActions.ActionMenuItem>
             <ComposerActions.ActionMenuItem label={COPY_LABEL} onSelect={() => props.onAction(COPY_LABEL)}>
-              <ClipboardCopy class="size-4 block" aria-hidden="true" />
+              <ClipboardCopy class="block" aria-hidden="true" />
             </ComposerActions.ActionMenuItem>
           </>
         }
       >
         <ComposerActions.ActionMenuItem label={RETRY_LABEL} onSelect={() => props.onAction(RETRY_LABEL)}>
-          <RotateCw class="size-4 block" aria-hidden="true" />
+          <RotateCw class="block" aria-hidden="true" />
         </ComposerActions.ActionMenuItem>
       </Show>
     </ComposerActions.Action>
@@ -244,7 +257,7 @@ export const CappedDefault: Story = {
     const [last, setLast] = createSignal('')
     return (
       <div class="flex flex-col gap-2">
-        <p class="text-[0.75rem] text-chat-text-2">
+        <p class="text-[0.75rem] color-muted">
           The app default: a wide row still keeps every auto action in the overflow menu, pinned actions aside.
         </p>
         <ActionsFrame width={560} maxInlineAuto={0}>
@@ -409,9 +422,7 @@ export const ResizablePlayground: Story = {
     const [last, setLast] = createSignal('')
     return (
       <div class="flex flex-col gap-2">
-        <p class="text-[0.75rem] text-chat-text-2">
-          Drag the bottom-right corner to watch actions collapse and expand.
-        </p>
+        <p class="text-[0.75rem] color-muted">Drag the bottom-right corner to watch actions collapse and expand.</p>
         <ActionsFrame width={420} resizable>
           <GrabAction onAction={setLast} />
           <NewSessionAction onAction={setLast} />

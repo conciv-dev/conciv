@@ -14,7 +14,7 @@ uses browser history.
 
 ## Interface
 
-- `exports` (`package.json`): `.` (`src/frontend-defaults.tsx`: `ConcivApp`, `Platform`, `createBrowserEngine` and
+- `exports` (`package.json`): `.` (`src/frontend-defaults.tsx`: `ConcivApp`, `Platform`, `EngineSource` and
   what a host needs to build one) and `./drive` (`src/drive/drive.ts`, drive mode).
 - scripts (`package.json`): `dev` (vite, port 3000), `generate-routes` (`tsr generate`), `build`, `typecheck`, `test`
   (vitest), `test:perf`

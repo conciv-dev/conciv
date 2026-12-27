@@ -1,5 +1,5 @@
 import {type JSX, splitProps, untrack} from 'solid-js'
-import {configureBinaryEffect} from '../core/effects/binary.js'
+import {configureBinaryEffect} from '../effects/binary.js'
 import type {CurveStyle, EmitterRect} from '../core/path.js'
 import {useMascotContext} from './mascot-context.js'
 import {EffectHost} from './mascot-effect.js'

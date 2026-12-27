@@ -1,9 +1,12 @@
 import {describe, expect} from 'vitest'
-import {test as it} from '@conciv/backend-test-utils'
+import {makeRpcClient} from '@conciv/client'
+import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
+import {browserClient, test as it} from '@conciv/backend-test-utils'
+import {createBrowserTabId} from '@conciv/types/chat-types'
 import {cli} from '../utils/cli.js'
 
 describe('tools', () => {
-  it("the plugin's group is listed, its verb runs with flags spelled from its schema, a mistyped verb gets a fix, a call from the session's own agent runs as that agent while one from outside runs as another agent, and a plugin rpc method runs through plugin call", async ({
+  it("the plugin's group is listed, its verb runs with flags spelled from its schema, a mistyped verb gets a fix, a call from the session's own agent runs as that agent while one from outside runs as another agent, one run inside Codex runs as Codex in its own session, a plugin rpc method runs through plugin call, and a call that names an open page with --tab runs in that page", async ({
     createEngine,
   }) => {
     const engine = await createEngine({plugins: ['./test/fixtures/plugins/plant-shelf']})
@@ -44,9 +47,33 @@ describe('tools', () => {
     const outside = await cli(['tools', 'shelf', 'caller'], {engine})
     expect(JSON.parse(outside.stdout)).toEqual({ok: true, data: {origin: 'mcp'}})
 
+    const codexThread = '019b2c3d-4e5f-7a6b-8c9d-0e1f2a3b4c5d'
+    withHomeDb(await prepareHome(engine.home), (db) => recordHubConnection(db, 'codex', Date.now()))
+    const inCodex = await cli(['tools', 'shelf', 'caller'], {engine, env: {CODEX_THREAD_ID: codexThread}})
+    expect(JSON.parse(inCodex.stdout)).toEqual({ok: true, data: {origin: 'hub'}})
+    const widget = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
+    expect((await widget.sessions.list({includeHidden: true})).sessions).toContainEqual(
+      expect.objectContaining({native: expect.objectContaining({nativeId: codexThread})}),
+    )
+
     const counted = await engine.rpc.call('plant-shelf', 'count', {plant: 'fern'})
     const called = await cli(['plugin', 'call', 'plant-shelf', 'count', '--data', '{"plant": "fern"}'], {engine})
     expect(called.exitCode).toBe(0)
     expect(JSON.parse(called.stdout)).toEqual({ok: true, data: counted})
+
+    const page = createBrowserTabId()
+    const changes = (await widget.tabs.changes())[Symbol.asyncIterator]()
+    await changes.next()
+    const socket = browserClient(engine.address.apiBase, {
+      token: engine.address.token,
+      page: () => ({id: page, url: 'http://localhost:5173/shelf', title: 'Plant shelf', focused: true, visible: true}),
+    })
+    await changes.next()
+    await changes.return?.()
+
+    const acted = await cli(['tools', 'shelf', 'caller', '--tab', page], {engine})
+
+    expect(JSON.parse(acted.stdout)).toEqual({ok: true, data: {origin: 'hub', tab: page}})
+    socket.close()
   })
 })

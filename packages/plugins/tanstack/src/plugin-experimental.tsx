@@ -1,5 +1,4 @@
-import {For, onCleanup, Show, splitProps, type JSX} from 'solid-js'
-import {ManagedRuntime} from 'effect'
+import {For, Show, splitProps, type JSX} from 'solid-js'
 import {isPlainObject, keyBy, mapKeys, sumBy} from 'es-toolkit'
 import {z} from 'zod'
 import {
@@ -19,7 +18,7 @@ import {createFlightTargets} from './devtools-flight-animation.js'
 import {addDevtoolsFlight} from './devtools-flight.js'
 import {addDevtoolsPanels} from './devtools-panel.js'
 import {addDevtoolsSettings} from './devtools-settings.js'
-import {errorRingLayer} from './error-ring.js'
+import {createErrorRing} from './error-ring.js'
 import {tanstackErrors} from './errors/errors.js'
 import {execute} from './operations.js'
 import {
@@ -42,8 +41,8 @@ const LABEL = 'TanStack inspector active'
 function InspectorChip(props: {readonly ui: Ui; readonly logo: IconName}): JSX.Element {
   return (
     <props.ui.Tooltip value={LABEL}>
-      <span role="status" aria-label={LABEL} class="inline-flex gap-1.25 whitespace-nowrap items-baseline">
-        <props.ui.Icon name={props.logo} size="small" class="block self-center" />
+      <span role="status" aria-label={LABEL} class="inline-flex gap-1 whitespace-nowrap items-baseline">
+        <props.ui.Icon name={props.logo} class="block self-center" />
         {LABEL}
       </span>
     </props.ui.Tooltip>
@@ -88,11 +87,11 @@ function CardRows(props: {children: JSX.Element}): JSX.Element {
 }
 
 function CardRow(props: {children: JSX.Element}): JSX.Element {
-  return <div class="text-chat-xs font-chat-mono flex gap-2 items-baseline">{props.children}</div>
+  return <div class="text-xs font-mono flex gap-2 items-baseline">{props.children}</div>
 }
 
 function CardNote(props: {children: JSX.Element}): JSX.Element {
-  return <div class="text-chat-xs text-chat-text-3">{props.children}</div>
+  return <div class="text-xs color-faint">{props.children}</div>
 }
 
 function isRunning(status: ToolProps['status']): boolean {
@@ -173,16 +172,16 @@ const routerStateCard: Card = (ui, logo) => (props) => {
           <CardRows>
             <CardRow>
               <ui.TruncatedText
-                class="text-chat-text-hi min-w-0"
+                class="color-base min-w-0"
                 text={`${value().location.pathname}${value().location.search}${value().location.hash}`}
               />
             </CardRow>
             <For each={value().matches}>
               {(match) => (
                 <CardRow>
-                  <ui.TruncatedText class="text-chat-text-2 min-w-0" text={match.routeId} />
+                  <ui.TruncatedText class="color-muted min-w-0" text={match.routeId} />
                   <Show when={match.path}>
-                    <span class="text-chat-text-3 shrink-0">{match.path}</span>
+                    <span class="color-faint shrink-0">{match.path}</span>
                   </Show>
                   <Show when={match.status}>
                     {(status) => (
@@ -219,11 +218,11 @@ function RouteBranch(props: {ui: InternalUi; node: RouteBranchNode; root: boolea
     <>
       <CardRow>
         <Show when={!props.root}>
-          <props.ui.Icon name="corner-down-right" size="small" class="text-chat-faint" />
+          <props.ui.Icon name="corner-down-right" class="color-faint self-center" />
         </Show>
-        <props.ui.TruncatedText class="text-chat-text-2 min-w-0" text={props.node.id} />
+        <props.ui.TruncatedText class="color-muted min-w-0" text={props.node.id} />
         <Show when={props.node.hasLoader}>
-          <span class="text-chat-text-3 tracking-wider shrink-0 uppercase">loader</span>
+          <span class="color-faint tracking-wider shrink-0 uppercase">loader</span>
         </Show>
       </CardRow>
       <Show when={props.node.children.length > 0}>
@@ -319,9 +318,9 @@ const loaderDataCard: Card = (ui, logo) => (props) => {
               {(entry) => (
                 <div class="flex flex-col gap-1">
                   <CardRow>
-                    <ui.TruncatedText class="text-chat-text-2 min-w-0" text={entry.key} />
+                    <ui.TruncatedText class="color-muted min-w-0" text={entry.key} />
                     <Show when={!opensAsTree(entry.value)}>
-                      <ui.TruncatedText class="text-chat-text-3 min-w-0" text={entry.preview} />
+                      <ui.TruncatedText class="color-faint min-w-0" text={entry.preview} />
                     </Show>
                   </CardRow>
                   <Show when={opensAsTree(entry.value)}>
@@ -354,14 +353,14 @@ function CacheEntryRow(props: {ui: InternalUi; entry: z.infer<typeof CacheEntryS
   return (
     <div class="flex flex-col gap-1">
       <CardRow>
-        <props.ui.TruncatedText class="text-chat-text-2 min-w-0" text={props.entry.key} />
+        <props.ui.TruncatedText class="color-muted min-w-0" text={props.entry.key} />
         <props.ui.Chip value={props.entry.state} tone={props.entry.state === 'error' ? 'danger' : undefined} />
         <Show when={props.entry.observers !== null}>
-          <span class="text-chat-text-3 shrink-0">{props.entry.observers} obs</span>
+          <span class="color-faint shrink-0">{props.entry.observers} obs</span>
         </Show>
         <Show when={props.entry.updatedAt}>
           {(updatedAt) => (
-            <span class="text-chat-text-3 ms-auto shrink-0">
+            <span class="color-faint ms-auto shrink-0">
               <props.ui.RelativeTime value={new Date(updatedAt())} />
             </span>
           )}
@@ -411,7 +410,7 @@ const queryCacheCard: Card = (ui, logo) => (props) => {
   )
 }
 
-const LOCATION_CLASS = 'text-chat-xs text-chat-text-2 leading-chat-gutter font-chat-mono min-w-0 block'
+const LOCATION_CLASS = 'text-xs color-muted leading-chat-gutter font-mono min-w-0 block'
 
 const AppErrorsSchema = z.array(AppError.pick({message: true, source: true}).partial({source: true}).loose())
 
@@ -468,11 +467,11 @@ const routeManifestCard: Card = (ui, logo) => (props) => {
             <For each={list()}>
               {(route) => (
                 <CardRow>
-                  <ui.TruncatedText class="text-chat-text-2 flex-1 min-w-0" text={route.path} />
-                  <span class="text-chat-accent tracking-wider shrink-0 w-16 uppercase">
+                  <ui.TruncatedText class="color-muted flex-1 min-w-0" text={route.path} />
+                  <span class="color-primary tracking-wider shrink-0 w-16 uppercase">
                     {route.dynamic ? 'dynamic' : ''}
                   </span>
-                  <span class="text-chat-xs text-chat-text-3 tracking-wider shrink-0 w-14 uppercase">{route.kind}</span>
+                  <span class="text-xs color-faint tracking-wider shrink-0 w-14 uppercase">{route.kind}</span>
                 </CardRow>
               )}
             </For>
@@ -516,11 +515,11 @@ const serverFnTraceCard: Card = (ui, logo) => (props) => {
             {(trace) => (
               <CardRow>
                 <ui.StatusDot tone={trace.status === 'error' ? 'danger' : 'success'} />
-                <ui.TruncatedText class="text-chat-text-2 min-w-0" text={trace.name} />
+                <ui.TruncatedText class="color-muted min-w-0" text={trace.name} />
                 <Show when={trace.file}>
-                  {(file) => <ui.TruncatedText class="text-chat-text-3 min-w-0" text={file()} />}
+                  {(file) => <ui.TruncatedText class="color-faint min-w-0" text={file()} />}
                 </Show>
-                <span class="text-chat-text-3 ms-auto shrink-0 tabular-nums">{trace.durationMs}ms</span>
+                <span class="color-faint ms-auto shrink-0 tabular-nums">{trace.durationMs}ms</span>
                 <ui.Chip value={trace.status} tone={trace.status === 'error' ? 'danger' : undefined} />
               </CardRow>
             )}
@@ -557,14 +556,12 @@ const tanstack: Plugin.Definition = Plugin.define({
   setup(ctx) {
     ctx.add(Style, pluginCss)
     const tree = ctx.use(ReactTree)
-    const runtime = ManagedRuntime.make(errorRingLayer)
-    runtime.runSync(runtime.contextEffect)
-    onCleanup(() => void runtime.dispose())
+    const errors = createErrorRing()
 
     Operations.forEach((operation) =>
       ctx.add(PageOperation, {
         name: `tanstack.${operation.name}`,
-        run: (input, signal) => runtime.runPromise(execute(operation.name, input, tree()), {signal}),
+        run: (input) => execute(operation.name, input, tree(), errors),
       }),
     )
 

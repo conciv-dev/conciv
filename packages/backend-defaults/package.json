@@ -22,8 +22,7 @@
   "sideEffects": [
     "./dist/ai/quickjs-worker.js",
     "./dist/core/image/photon-worker.js",
-    "./dist/engine/sessions/search-index-worker.js",
-    "./dist/engine/lib/engine-stamp.js"
+    "./dist/engine/sessions/search-index-worker.js"
   ],
   "imports": {
     "#fff": {
@@ -34,22 +33,11 @@
     }
   },
   "exports": {
-    ".": {
-      "types": "./dist/backend-defaults.d.ts",
-      "import": "./dist/backend-defaults.js"
-    },
-    "./backend": {
-      "types": "./dist/backend.d.ts",
-      "import": "./dist/backend.js"
-    },
-    "./ai": {
-      "types": "./dist/ai.d.ts",
-      "import": "./dist/ai.js"
-    },
-    "./tools": {
-      "types": "./dist/tools.d.ts",
-      "import": "./dist/tools.js"
-    }
+    ".": "./dist/index.js",
+    "./ai": "./dist/ai.js",
+    "./backend": "./dist/backend.js",
+    "./tools": "./dist/tools.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
@@ -94,17 +82,18 @@
     "@orpc/contract": "catalog:",
     "@orpc/effect": "catalog:",
     "@orpc/evlog": "catalog:",
+    "@orpc/openapi": "catalog:",
     "@orpc/opentelemetry": "catalog:",
     "@orpc/server": "catalog:",
     "@orpc/shared": "catalog:",
     "@silvia-odwyer/photon-node": "catalog:",
     "@tanstack/ai": "catalog:",
     "@tanstack/ai-code-mode": "catalog:",
+    "@tanstack/ai-effect": "catalog:",
     "@tanstack/ai-isolate-quickjs": "catalog:",
     "@tanstack/ai-mcp": "catalog:",
     "@tanstack/ai-persistence": "catalog:",
     "@tanstack/ai-sandbox": "catalog:",
-    "@tanstack/pacer": "catalog:",
     "devframe": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
@@ -130,6 +119,7 @@
     "@types/which": "catalog:",
     "drizzle-kit": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
@@ -138,6 +128,9 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 139
+    "testBudget": 153
+  },
+  "inlinedDependencies": {
+    "@hono/node-server": "2.1.5"
   }
 }

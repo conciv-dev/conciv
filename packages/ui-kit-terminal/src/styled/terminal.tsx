@@ -2,15 +2,16 @@ import {createMemo, Show, type JSX} from 'solid-js'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {TerminalPrimitive} from '../primitives/terminal.js'
 import type {TerminalModel} from '../model.js'
+import {cn} from '@conciv/ui-kit-system'
 
 const ROOT = 'relative flex flex-col flex-1 min-h-0'
-const SCREEN_WRAP = 'flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden transition-opacity duration-200 ease-chat'
-const SCREEN = 'flex-1 min-h-0 ps-3.5 py-3'
-const CONNECTING = 'absolute inset-0 flex items-center justify-center text-chat-sm leading-inherit text-chat-text-3'
+const SCREEN_WRAP = 'flex flex-col flex-1 min-h-0 min-w-0 overflow-hidden transition-opacity duration-200 ease-out'
+const SCREEN = 'flex-1 min-h-0 ps-3 py-3'
+const CONNECTING = 'absolute inset-0 flex items-center justify-center text-sm leading-inherit color-faint'
 const BANNER =
-  'pad-optical-3.5 flex items-center justify-between rounded-chat-lg text-chat-sm leading-inherit bg-chat-frame-bg border border-chat-line text-chat-frame-text'
+  'pad-optical-3.5 flex items-center justify-between rounded-xl text-sm leading-inherit bg-sunken border border-base color-muted'
 const BANNER_BUTTON =
-  'pad-optical-2 rounded-chat-sm border-0 text-chat-xs leading-inherit font-semibold cursor-pointer bg-chat-accent text-chat-on-accent'
+  'pad-optical-2 rounded-sm border-0 text-xs leading-inherit font-semibold cursor-pointer bg-primary color-inverted'
 const CAP = 'text-cap-box'
 
 function BackToChatButton(props: {onBackToChat: () => void}): JSX.Element {
@@ -26,7 +27,7 @@ function BackToChatButton(props: {onBackToChat: () => void}): JSX.Element {
 export function Terminal(props: {model: TerminalModel; onBackToChat?: () => void; class?: string}): JSX.Element {
   const settled = () => props.model.status() === 'exited' || props.model.status() === 'error'
   return (
-    <TerminalPrimitive.Root model={props.model} class={`${ROOT}  ${props.class ?? ''}`}>
+    <TerminalPrimitive.Root model={props.model} class={cn(ROOT, props.class)}>
       <div class="flex flex-1 flex-row min-h-0">
         <div class={SCREEN_WRAP} style={{opacity: settled() ? '0.45' : '1'}}>
           <TerminalPrimitive.Screen class={SCREEN} />

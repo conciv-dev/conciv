@@ -1,3 +1,4 @@
+import type {EvlogError} from 'evlog'
 import {asc, eq, or} from 'drizzle-orm'
 import {LogSettings, unit} from '@internal/log/server'
 import {Array, Cause, Clock, Deferred, Effect, Exit, Layer, Ref, Scope, SynchronizedRef} from 'effect'
@@ -34,7 +35,7 @@ type Active = {
   reported: boolean
   cancelledByCaller: boolean
   recovery?: Recovery
-  cancel?: Effect.Effect<void>
+  cancel?: Effect.Effect<void, EvlogError>
 }
 
 type State = {
@@ -46,7 +47,7 @@ type State = {
 type FinishResult = {
   info?: Info
   done?: Deferred.Deferred<Info>
-  cancel?: Effect.Effect<void>
+  cancel?: Effect.Effect<void, EvlogError>
   scope?: Scope.Closeable
   generation?: Scope.Closeable
 }
@@ -139,8 +140,8 @@ const make = Effect.gen(function* () {
       const next = new Map(jobs)
       next.delete(id)
       next.set(id, {...job, consumed: true})
-      const completed = [...next].filter(([, job]) => job.consumed && !job.info.notificationID)
-      for (const [id] of completed.slice(0, -COMPLETED_LIMIT)) next.delete(id)
+      const completed = [...next].filter(([, other]) => other.consumed && !other.info.notificationID)
+      for (const [completedId] of completed.slice(0, -COMPLETED_LIMIT)) next.delete(completedId)
       return next
     })
 
@@ -427,20 +428,25 @@ const make = Effect.gen(function* () {
         ]
       }),
     )
-    if (result.cancel) yield* result.cancel
-    if (result.info && result.done) yield* Deferred.succeed(result.done, result.info)
-    if (result.scope) yield* Scope.close(result.scope, Exit.void)
-    if (result.generation) yield* consume(id, result.generation)
+    yield* (result.cancel ?? Effect.void).pipe(
+      Effect.ensuring(
+        Effect.gen(function* () {
+          if (result.info && result.done) yield* Deferred.succeed(result.done, result.info)
+          if (result.scope) yield* Scope.close(result.scope, Exit.void)
+          if (result.generation) yield* consume(id, result.generation)
+        }),
+      ),
+    )
     return result.info
   })
 
   const cancel: Interface['cancel'] = Effect.fn('Job.cancel')((id) => cancelInternal(id, true))
 
   const cancelSession: Interface['cancelSession'] = Effect.fn('Job.cancelSession')(function* (sessionID) {
-    const ids = [...(yield* SynchronizedRef.get(state.jobs)).values()]
+    const running = [...(yield* SynchronizedRef.get(state.jobs)).values()]
       .filter((job) => job.info.status === 'running' && matchesSession(job, sessionID))
       .map((job) => job.info.id)
-    const cancelled = yield* Effect.forEach(ids, (id) => cancelInternal(id, false))
+    const cancelled = yield* Effect.forEach(running, (id) => cancelInternal(id, false))
     yield* db
       .delete(JobTable)
       .where(or(eq(JobTable.session_id, sessionID), eq(JobTable.child_session_id, sessionID)))

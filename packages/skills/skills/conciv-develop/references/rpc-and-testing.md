@@ -12,7 +12,7 @@ its own module so the engine part, the browser part and the terminal import the 
 `ctx.rpc.register(contract, handlers)` returns a registration with `dispose` and
 `events.emit(name, data)`. A handler gets the parsed input and a call context with
 `error(name, message, data)`, which builds one of the method's declared errors. In the Effect entry it
-returns an `Effect`. The test runner's `registerRpc`, from `packages/plugins/test-runner/src/test-runner.ts:38-60`:
+returns an `Effect`. The test runner's `registerRpc`, from `packages/plugins/test-runner/src/index.ts:38-60`:
 
 ```ts
 function registerRpc(rpc: Context['rpc'], manager: TestRunnerManager) {
@@ -57,7 +57,7 @@ ask is a tool.
 ## Testing with `@conciv/backend-test-utils`
 
 `test` from `@conciv/backend-test-utils` is vitest's `test` with a `createEngine` fixture
-(`packages/backend-test-utils/src/backend-test-utils.ts:23`). `createEngine(config, start)` starts the
+(`packages/backend-test-utils/src/index.ts:23`). `createEngine(config, start)` starts the
 real engine on a free port with a scripted model; only the model and the agent CLIs are faked.
 
 - `config` is the product's own conciv config (`{plugins: ['<your package>']}`, `permission`, ...).
@@ -104,11 +104,11 @@ when nothing matches; no test-ids or class selectors; no mocks and no sleeps; re
 
 - `packages/protocol/src/schema/rpc.ts`
 - `packages/plugins/test-runner/src/rpc.ts`
-- `packages/plugins/test-runner/src/test-runner.ts`
+- `packages/plugins/test-runner/src/index.ts`
 - `packages/plugins/test-runner/src/follow.ts`
 - `packages/plugins/test-runner/test/it/tools.it.test.ts`
 - `packages/plugins/tanstack/src/tools.ts`
-- `packages/backend-test-utils/src/backend-test-utils.ts`
+- `packages/backend-test-utils/src/index.ts`
 - `packages/engine-kit/src/harness-engine.ts`
 - `apps/site/content/docs/plugins/guides/testing.mdx`
 - `apps/site/content/docs/plugins/guides/terminal.mdx`

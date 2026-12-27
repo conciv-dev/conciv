@@ -5,7 +5,7 @@ import {Button} from '@conciv/ui-kit-system'
 import {RichTextField, type RichTextFieldHandle, type RichTextFieldSelection} from './rich-text-field.js'
 
 const FIELD_SKIN =
-  'bg-chat-sunken text-[0.8125rem] text-chat-text rounded-chat-surface-md [border:1px_solid_var(--chat-line)] focus-within:[border-color:var(--chat-accent-line)] [&[data-disabled]]:opacity-60'
+  'bg-sunken text-[0.8125rem] color-base rounded-lg border border-solid border-control focus-within:outline-focus outline-offset-2 [&[data-disabled]]:opacity-60'
 
 function Harness(props: {initialValue?: string; placeholder?: string; disabled?: boolean; consumeFilePaste?: boolean}) {
   const [value, setValue] = createSignal(props.initialValue ?? '')
@@ -14,7 +14,7 @@ function Harness(props: {initialValue?: string; placeholder?: string; disabled?:
   const [filesPasted, setFilesPasted] = createSignal(0)
   const [handle, setHandle] = createSignal<RichTextFieldHandle | null>(null)
   return (
-    <div class="p-4 flex flex-col gap-3 max-w-100">
+    <div class="p-4 flex flex-col gap-3 max-w-sm">
       <RichTextField
         class={FIELD_SKIN}
         value={value()}

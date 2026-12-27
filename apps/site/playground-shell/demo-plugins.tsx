@@ -19,7 +19,7 @@ export const projectVersion = Plugin.define({
         const manifest = () => readManifest(props.output)
         return (
           <p>
-            <ctx.ui.Icon name="box" size="small" />
+            <ctx.ui.Icon name="box" />
             {manifest() ? `${manifest()?.name} ${manifest()?.version}` : 'Reading package.json'}
           </p>
         )
@@ -36,7 +36,7 @@ export const shelf = Plugin.define({
       pinned: true,
       label: () => (
         <>
-          <ctx.ui.Icon name="box" size="small" />
+          <ctx.ui.Icon name="box" />
           Shelf
         </>
       ),

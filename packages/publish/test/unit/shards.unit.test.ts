@@ -31,6 +31,24 @@ describe('the CI shard plan', () => {
     expect(partsIn('@conciv/types').flat()).toEqual(['@conciv/types'])
   })
 
+  test('never splits a package into more parts than it has test files', () => {
+    const plan = planShards({
+      packages: [{name: '@conciv/plugin-viewport'}, {name: '@conciv/types'}],
+      timings: {'@conciv/plugin-viewport': 600_000, '@conciv/types': 10_000},
+      testFiles: {'@conciv/plugin-viewport': 4},
+    })
+
+    const parts = plan.flatMap((shard) =>
+      shard.packages.filter((entry) => readPackagePart(entry).name === '@conciv/plugin-viewport'),
+    )
+    expect(parts.toSorted()).toEqual([
+      '@conciv/plugin-viewport#1/4',
+      '@conciv/plugin-viewport#2/4',
+      '@conciv/plugin-viewport#3/4',
+      '@conciv/plugin-viewport#4/4',
+    ])
+  })
+
   test('splits a lone package into one part per shard', () => {
     const plan = planShards({
       packages: [{name: '@internal/frontend-defaults'}],

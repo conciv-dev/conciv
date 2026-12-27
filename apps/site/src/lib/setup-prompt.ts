@@ -2,7 +2,7 @@ export type FrameworkId = 'vite' | 'nextjs' | 'tanstack-start' | 'webpack' | 'rs
 
 export type HarnessId = 'claude' | 'codex' | 'gemini-cli' | 'opencode'
 
-export type PluginId = 'test-runner' | 'recorder' | 'tanstack' | 'whiteboard' | 'ios'
+export type PluginId = 'test-runner' | 'recorder' | 'tanstack' | 'viewport' | 'whiteboard' | 'ios'
 
 export type SetupChoice = {framework: FrameworkId; harness: HarnessId; plugins: readonly PluginId[]}
 
@@ -110,6 +110,7 @@ export const PLUGINS: readonly Plugin[] = [
   },
   {id: 'recorder', label: 'Recorder', entry: "'@conciv/plugin-recorder'"},
   {id: 'tanstack', label: 'TanStack', entry: "'@conciv/plugin-tanstack'"},
+  {id: 'viewport', label: 'Viewport', entry: "'@conciv/plugin-viewport'"},
   {id: 'whiteboard', label: 'Whiteboard', entry: "'@conciv/plugin-whiteboard'"},
   {
     id: 'ios',

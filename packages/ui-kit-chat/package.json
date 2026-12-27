@@ -61,7 +61,7 @@
   },
   "dependencies": {
     "@ark-ui/solid": "catalog:",
-    "@chenglou/pretext": "1.0.0",
+    "@chenglou/pretext": "catalog:",
     "@conciv/errors": "workspace:*",
     "@conciv/frontend-plugin-api": "workspace:^",
     "@conciv/solid-diffs": "workspace:^",
@@ -100,6 +100,7 @@
     "storybook": "catalog:",
     "storybook-solidjs-vite": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "unocss": "catalog:",
     "vite": "catalog:",
@@ -110,6 +111,6 @@
     "solid-js": "^1.9.13"
   },
   "conciv": {
-    "testBudget": 6
+    "testBudget": 12
   }
 }

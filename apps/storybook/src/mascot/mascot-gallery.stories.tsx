@@ -202,7 +202,7 @@ const captionStyle: JSX.CSSProperties = {
   'overflow-wrap': 'anywhere',
 }
 
-const subpathStyle: JSX.CSSProperties = {'font-family': 'ui-monospace, monospace', opacity: '0.75'}
+const subpathStyle: JSX.CSSProperties = {'font-family': 'ui-monospace, monospace'}
 
 const sectionStyle: JSX.CSSProperties = {display: 'flex', 'flex-direction': 'column', gap: '16px'}
 
@@ -212,14 +212,13 @@ const rowStyle: JSX.CSSProperties = {display: 'flex', 'flex-direction': 'column'
 
 const termStyle: JSX.CSSProperties = {'font-weight': '600', 'overflow-wrap': 'anywhere'}
 
-const summaryStyle: JSX.CSSProperties = {'font-size': '13px', 'line-height': '1.5', opacity: '0.8'}
+const summaryStyle: JSX.CSSProperties = {'font-size': '13px', 'line-height': '1.5'}
 
 const headingStyle: JSX.CSSProperties = {
   'font-size': '12px',
   'font-weight': '600',
   'text-transform': 'uppercase',
   'letter-spacing': '0.08em',
-  opacity: '0.6',
 }
 
 const titleStyle: JSX.CSSProperties = {'font-size': '18px', 'font-weight': '600'}
@@ -290,7 +289,9 @@ function GalleryFigure(props: GalleryProps): JSX.Element {
         />
       </Show>
       <figcaption style={captionStyle}>
-        <span style={subpathStyle}>{effectSubpath(props.effect)}</span>
+        <span class="color-faint" style={subpathStyle}>
+          {effectSubpath(props.effect)}
+        </span>
         <span>{EFFECTS[props.effect].summary}</span>
       </figcaption>
     </figure>
@@ -312,7 +313,9 @@ function CompoundFigure(): JSX.Element {
         </Mascot>
       </span>
       <figcaption style={captionStyle}>
-        <span style={subpathStyle}>{COMPOUND_USAGE}</span>
+        <span class="color-faint" style={subpathStyle}>
+          {COMPOUND_USAGE}
+        </span>
         <span>
           The compound component renders the three layers itself; the effect child replaces the default binary with
           whichever effect subpath it mounts.
@@ -327,46 +330,60 @@ function MascotIndex(): JSX.Element {
     <article style={{...sectionStyle, gap: '32px'}}>
       <div style={rowStyle}>
         <h1 style={titleStyle}>conciv mascot</h1>
-        <p style={summaryStyle}>
+        <p class="color-base" style={summaryStyle}>
           A rigged pixel robot: three layers a host renders, three controllers that drive them, and{' '}
           <strong>{effectCountLabel(EFFECT_NAMES.length)}</strong> that ride the antenna tip while work is in flight.
         </p>
       </div>
       <section style={sectionStyle}>
-        <h2 style={headingStyle}>Parts</h2>
+        <h2 class="color-faint" style={headingStyle}>
+          Parts
+        </h2>
         <dl style={listStyle}>
           <For each={PARTS}>
             {(part) => (
               <div style={rowStyle}>
                 <dt style={termStyle}>{part.name}</dt>
-                <dd style={summaryStyle}>{part.summary}</dd>
+                <dd class="color-base" style={summaryStyle}>
+                  {part.summary}
+                </dd>
               </div>
             )}
           </For>
         </dl>
       </section>
       <section style={sectionStyle}>
-        <h2 style={headingStyle}>Effects</h2>
-        <p style={summaryStyle}>Each effect is its own subpath entry, so a consumer bundles only the one it mounts.</p>
+        <h2 class="color-faint" style={headingStyle}>
+          Effects
+        </h2>
+        <p class="color-base" style={summaryStyle}>
+          Each effect is its own subpath entry, so a consumer bundles only the one it mounts.
+        </p>
         <dl style={listStyle}>
           <For each={EFFECT_NAMES}>
             {(name) => (
               <div style={rowStyle}>
                 <dt style={{...termStyle, ...subpathStyle}}>{effectSubpath(name)}</dt>
-                <dd style={summaryStyle}>{EFFECTS[name].summary}</dd>
+                <dd class="color-base" style={summaryStyle}>
+                  {EFFECTS[name].summary}
+                </dd>
               </div>
             )}
           </For>
         </dl>
       </section>
       <section style={sectionStyle}>
-        <h2 style={headingStyle}>Entries</h2>
+        <h2 class="color-faint" style={headingStyle}>
+          Entries
+        </h2>
         <dl style={listStyle}>
           <For each={WRAPPERS}>
             {(wrapper) => (
               <div style={rowStyle}>
                 <dt style={{...termStyle, ...subpathStyle}}>{wrapper.subpath}</dt>
-                <dd style={summaryStyle}>{wrapper.summary}</dd>
+                <dd class="color-base" style={summaryStyle}>
+                  {wrapper.summary}
+                </dd>
               </div>
             )}
           </For>

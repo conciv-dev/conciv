@@ -1,26 +1,30 @@
 import {useLog} from '@conciv/frontend-plugin-api/host'
 import {createMemo, createRoot, on, onCleanup, untrack, type Accessor} from 'solid-js'
 import {difference, partition, uniq} from 'es-toolkit'
-import {type QueryClient, useChatSession, type ChatSession} from '@conciv/client'
+import {useChatSession, useQueryClient, type ChatSession} from '@conciv/client'
 import {createStore, unwrap} from 'solid-js/store'
-import type {EngineConnection, EngineClient} from '@conciv/client'
+import {useRouter} from '@tanstack/solid-router'
+import type {EngineConnection} from '@conciv/client'
 import {isRunPhaseTerminal, type RunLifecycle} from '@conciv/types/chat-event-types'
 import type {ApprovalAsk} from '@conciv/types/permission-rows'
 import type {QueuedMessage} from '@conciv/types/chat-message-types'
-import type {AppData} from '../data/app-data.js'
+import {useEngine, useRpc} from './engine-provider.js'
+import {useSessions} from './sessions-provider.js'
 import {putBackInDraft, returnQueueToDraft, type DraftSink, type QueueOwner} from '../pane/pane-attachments.js'
 import {
   appendDraft,
   draftCacheSink,
   makeDraftWriteChain,
   prependDraft,
+  usePaneDrafts,
   type DraftWriteChain,
 } from '../pane/draft-storage.js'
-import {becameTrusted} from './engine-login.js'
-import type {Notify} from '../shell/notices.js'
-import type {ConcivTimings} from './platform.js'
+import {useAnnounce, useNotices} from '../shell/notice-context.js'
+import {useRoutedSessions} from '../lib/routed-sessions.js'
+import {createSimpleContext} from './simple-context.js'
 import {widgetErrors} from '@conciv/errors'
 import type {SessionRun} from '@conciv/frontend-plugin-api'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 type PaneActivity = 'unmounted' | 'idle' | 'running'
 
@@ -44,28 +48,16 @@ export function createSessionRun(
 export type PaneDraftSinks = {queue: DraftSink; steered: DraftSink}
 
 export type LiveSessions = {
-  activityIn: (sessionId: string | null) => PaneActivity
+  activityIn: (sessionId: string | undefined) => PaneActivity
   runLive: (sessionId: string) => boolean
   outsideLive: (sessionId: string) => boolean
-  asksIn: (sessionId: string | null) => readonly ApprovalAsk[]
+  asksIn: (sessionId: string | undefined) => readonly ApprovalAsk[]
   open: (sessionId: Accessor<string>) => Accessor<ChatSession>
   reopen: (sessionId: string) => void
   stop: (sessionId: string) => void
   receiveDraftReturns: (sessionId: string, sinks: PaneDraftSinks) => void
   returnSteered: (sessionId: string, owner: QueueOwner, item: QueuedMessage) => void
   keepDraft: DraftWriteChain
-}
-
-type LiveSessionsDeps = {
-  active: Accessor<string | null>
-  rpc: EngineClient
-  connection: Accessor<EngineConnection | undefined>
-  generation: Accessor<number>
-  appData: AppData
-  queryClient: QueryClient
-  announce: (message: string) => void
-  notify: Notify
-  timings?: ConcivTimings
 }
 
 const DRAFT_RETURN_FAILED = 'The queued message could not be put back in its draft.'
@@ -82,10 +74,21 @@ function clientWorking(chat: ChatSession): boolean {
   return status === 'ready' && untrack(chat.queue).length > 0
 }
 
-export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
+function makeLiveSessions(): LiveSessions {
   const log = useLog()
+  const {client: rpc, utils} = useRpc()
+  const {engine} = useEngine()
+  const connection = () => engine()?.connection
+  const queryClient = useQueryClient()
+  const announce = useAnnounce()
+  const notices = useNotices()
+  const route = useRoutedSessions()
+  const sessions = useSessions()
+  const paneDrafts = usePaneDrafts()
   const keepDraft = makeDraftWriteChain()
-  const notifyReturnFailed = () => deps.notify(DRAFT_RETURN_FAILED, {tone: 'danger'})
+  const notifyReturnFailed = () => notices.notify(DRAFT_RETURN_FAILED, {tone: 'danger'})
+  const router = useRouter()
+  const {navigate} = useWidgetAddress('sessions')
   const [state, setState] = createStore<{
     openers: Accessor<string>[]
     runs: Record<string, RunWatch>
@@ -102,13 +105,18 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
     Object.entries(state.runs).flatMap(([sessionId, run]) => (run.live === null ? [] : [sessionId])),
   )
   const wanted = createMemo(() => {
-    const active = deps.active()
-    return uniq([...opened(), ...watched(), ...(active === null ? [] : [active])])
+    const active = route().routed
+    return uniq([...opened(), ...watched(), ...(active === undefined ? [] : [active])])
   })
 
   const readRun = (sessionId: string): RunWatch => state.runs[sessionId] ?? IDLE_RUN
 
   const retire = (sessionId: string, chat: ChatSession): void => setState('retired', {[sessionId]: chat})
+
+  const leaveNewChat = (sessionId: string): void => {
+    if (router.state.location.search.new !== sessionId) return
+    navigate({to: '.', search: (prev) => ({...prev, new: undefined}), replace: true})
+  }
 
   const start = (sessionId: string, lifecycle: RunLifecycle) => {
     const run = readRun(sessionId)
@@ -120,9 +128,9 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
     const run = readRun(sessionId)
     if (lifecycle.runId === run.settled || !(lifecycle.runId === run.live || sentHere)) return
     setState('runs', sessionId, {live: null, settled: lifecycle.runId})
-    void deps.appData.invalidateSession(sessionId)
-    void deps.queryClient.invalidateQueries({queryKey: deps.appData.utils.markers.list.key({input: {sessionId}})})
-    if (lifecycle.phase === 'completed') deps.announce('conciv replied.')
+    void sessions.refresh(sessionId)
+    void queryClient.invalidateQueries({queryKey: utils.markers.list.key({input: {sessionId}})})
+    if (lifecycle.phase === 'completed') announce('conciv replied.')
   }
 
   const hydrated = (sessionId: string, lastRun: RunLifecycle | null) => {
@@ -135,42 +143,44 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
     returnQueueToDraft(
       session,
       state.paneDraftSinks[sessionId]?.queue ??
-        draftCacheSink(keepDraft, deps.appData, sessionId, appendDraft, notifyReturnFailed),
+        draftCacheSink(keepDraft, paneDrafts, sessionId, appendDraft, notifyReturnFailed),
     )
   }
 
   const liveChat = (sessionId: string, dispose: () => void): LiveChat => {
     const chat = createMemo(
-      on([deps.generation, deps.connection, () => state.retired[sessionId]], ([, connection, retired]) =>
-        openChat(sessionId, connection, retired !== undefined),
+      on([connection, () => state.retired[sessionId]], ([current, retired]) =>
+        openChat(sessionId, current, retired !== undefined),
       ),
     )
     return {sessionId, chat, dispose}
   }
 
-  const openChat = (sessionId: string, connection: EngineConnection | undefined, reopened: boolean): ChatSession => {
+  const openChat = (sessionId: string, current: EngineConnection | undefined, reopened: boolean): ChatSession => {
     const session = useChatSession({
-      rpc: deps.rpc,
+      rpc,
       sessionId,
       onError: () => {
-        if (reopened && session.loadFailed()) deps.announce('conciv could not load this conversation. Try again.')
+        if (reopened && session.loadFailed()) announce('conciv could not load this conversation. Try again.')
         returnLostQueue(sessionId, session)
       },
       connection: {
         onHydrated: (hydration) => hydrated(sessionId, hydration.lastRun),
-        onLifecycle: (lifecycle) =>
-          isRunPhaseTerminal(lifecycle.phase)
-            ? finish(
-                sessionId,
-                lifecycle,
-                untrack(() => clientWorking(session)),
-              )
-            : start(sessionId, lifecycle),
+        onLifecycle: (lifecycle) => {
+          leaveNewChat(sessionId)
+          if (isRunPhaseTerminal(lifecycle.phase))
+            finish(
+              sessionId,
+              lifecycle,
+              untrack(() => clientWorking(session)),
+            )
+          else start(sessionId, lifecycle)
+        },
       },
     })
     const stopTrust =
-      connection?.trust.subscribe((status, previous) => {
-        if (!becameTrusted(status, previous)) return
+      current?.trust.subscribe((status, previous) => {
+        if (status !== 'trusted' || previous === 'trusted') return
         if (session.loadFailed()) return retire(sessionId, session)
         session
           .refresh()
@@ -180,7 +190,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
       }) ?? (() => {})
     onCleanup(() => {
       stopTrust()
-      if (untrack(session.runInProgress)) void deps.appData.invalidateSession(sessionId)
+      if (untrack(session.runInProgress)) void sessions.refresh(sessionId)
     })
     return session
   }
@@ -188,7 +198,10 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
   const chats = createMemo<LiveChat[]>((previous) => {
     const ids = wanted()
     const [kept, dropped] = partition(previous, (entry) => ids.includes(entry.sessionId) || clientWorking(entry.chat()))
-    for (const entry of dropped) entry.dispose()
+    if (dropped.length > 0)
+      queueMicrotask(() => {
+        for (const entry of dropped) entry.dispose()
+      })
     const added = difference(
       ids,
       kept.map((entry) => entry.sessionId),
@@ -198,7 +211,7 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
   onCleanup(() => {
     for (const entry of untrack(chats)) entry.dispose()
   })
-  const findChat = (sessionId: string | null) => chats().find((entry) => entry.sessionId === sessionId)
+  const findChat = (sessionId: string | undefined) => chats().find((entry) => entry.sessionId === sessionId)
 
   return {
     keepDraft,
@@ -245,8 +258,17 @@ export function makeLiveSessions(deps: LiveSessionsDeps): LiveSessions {
       putBackInDraft(
         [item],
         state.paneDraftSinks[sessionId]?.steered ??
-          draftCacheSink(keepDraft, deps.appData, sessionId, prependDraft, notifyReturnFailed),
+          draftCacheSink(keepDraft, paneDrafts, sessionId, prependDraft, notifyReturnFailed),
       )
     },
   }
+}
+
+export const {use: useLiveSessions, provider: LiveSessionsProvider} = createSimpleContext({
+  name: 'LiveSessions',
+  init: makeLiveSessions,
+})
+
+export function usePaneChat(sessionId: Accessor<string>): Accessor<ChatSession> {
+  return useLiveSessions().open(sessionId)
 }

@@ -6,7 +6,7 @@ import {createStore} from 'solid-js/store'
 import {Panel, ToolRegistry, type PanelProps, type Plugin, type ToolProps} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {test, TestLLM} from '@conciv/backend-test-utils'
-import {ConcivWidget, reactRender} from '../../src/react.js'
+import {ConcivWidget, reactRender} from '../../src/index.js'
 
 describe('a React app draws plugin UI in React', () => {
   const Team = createContext('nobody')

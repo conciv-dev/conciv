@@ -1,11 +1,89 @@
 import {defineErrorCatalog} from 'evlog'
 
 export const pluginHostErrors = /* @__PURE__ */ defineErrorCatalog('plugin-host', {
+  CALL_STOPPED: {
+    status: 500,
+    message: 'The call was stopped',
+    why: 'The caller cancelled the plugin operation or the host stopped',
+    fix: 'Retry the operation while the plugin is active',
+  },
+  TOOL_AFTER_FAILED: {
+    status: 500,
+    message: 'A plugin failed after executing a tool',
+    why: 'The after-execution hook rejected its result',
+    fix: 'Check the plugin tool hook and its input',
+  },
+  SETUP_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'Plugin setup failed in ' + plugin,
+    why: 'The plugin rejected activation',
+    fix: 'Check the plugin options and startup dependencies',
+  },
+  CLEANUP_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'Plugin cleanup failed in ' + plugin,
+    why: 'The plugin rejected its shutdown callback',
+    fix: 'Check resources held by the plugin at shutdown',
+  },
+  SUBSCRIPTION_CLOSE_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'A plugin subscription could not close in ' + plugin,
+    why: 'An event iterator rejected its return request',
+    fix: 'Check the event source and its shutdown callback',
+  },
+  JOB_CANCEL_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'Plugin job cancellation failed in ' + plugin,
+    why: 'The plugin rejected its cancellation callback',
+    fix: 'Check the plugin logs for work still running after cancellation',
+  },
+  TOOL_PROGRESS_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'Plugin tool progress could not be delivered in ' + plugin,
+    why: 'The tool caller rejected an update',
+    fix: 'Check whether the caller disconnected or rejected the progress payload',
+  },
+  JOB_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'A plugin job failed in ' + plugin,
+    why: 'The registered job rejected its work request',
+    fix: 'Inspect the job input and plugin diagnostics',
+  },
+  JOB_NOTICE_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'A plugin job could not produce a notice in ' + plugin,
+    why: 'The notice callback rejected the completed job',
+    fix: 'Inspect the job output and notification formatter',
+  },
+  SESSION_HOOK_FAILED: {
+    status: 500,
+    message: ({plugin}: {plugin: string}) => 'A plugin session hook failed in ' + plugin,
+    why: 'The session callback rejected its event',
+    fix: 'Check the session hook and its input',
+  },
   ENTRYPOINT_NOT_FOUND: {
     status: 404,
     message: ({target}: {target: string}) => `Plugin entrypoint not found: ${target}`,
     why: 'The package has no server or ./plugin-experimental export.',
     fix: 'Check the plugin name in the config, and that the package exports a plugin entry.',
+  },
+  TARGET_UNREADABLE: {
+    status: 404,
+    message: ({target}: {target: string}) => `The plugin target ${target} can't be read`,
+    why: 'Its path was missing or unreadable while the plugin loaded.',
+    fix: 'Check the plugin path in the config, and that the build that writes it finished.',
+  },
+  TARGET_READ_FAILED: {
+    status: 500,
+    message: ({target}: {target: string}) => `Reading the plugin target ${target} failed`,
+    why: 'The filesystem refused the read: a permission, a device or an I/O error, not a missing path.',
+    fix: 'Check the permissions and the device of the plugin path, then load it again.',
+  },
+  ENTRYPOINT_UNLOADABLE: {
+    status: 500,
+    message: ({entry}: {entry: string}) => `The plugin entry ${entry} can't be imported`,
+    why: 'Importing it threw: its code failed to parse or run, or something it imports is missing.',
+    fix: 'Rebuild the plugin and fix the error its import threw, then load it again.',
   },
   EXPERIMENTAL_UNREADABLE: {
     message: ({entry}: {entry: string}) => `The ./plugin-experimental file ${entry} can't be read`,

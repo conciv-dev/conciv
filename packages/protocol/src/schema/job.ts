@@ -1,5 +1,5 @@
 import {Schema} from 'effect'
-import {optional} from './schema.js'
+import {optional} from '../schema.js'
 import {SessionId} from './session-id.js'
 
 export const Kind = Schema.Literals(['shell', 'subagent', 'image', 'codemode', 'page-queue']).annotate({

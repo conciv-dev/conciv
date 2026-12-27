@@ -13,7 +13,7 @@ export type RichTextFieldTriggerItem = {
   description?: string
   group?: string
   categoryId?: string
-  icon?: {component: Component<{class?: string}>; name: string; tone?: 'chat-agent'}
+  icon?: {component: Component<{class?: string}>; name: string; tone?: 'faint'}
   insert?: string
   run?: () => void
 }

@@ -1,14 +1,30 @@
-import type {Accessor} from 'solid-js'
+import {untrack, type Accessor} from 'solid-js'
 import type {RouterHistory} from '@tanstack/solid-router'
-import type {Deferred} from 'effect'
-import type {EngineConnection, EngineConnectionTimings} from '@conciv/client'
+import type {BrowserEngineConnection, EngineConnectionTimings, PageSource} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
-import type {WidgetApi} from '@conciv/protocol/widget'
-import type {BrowserTabId, WidgetId} from '@conciv/protocol/schema/browser-tab'
-import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import type {PanelProxy} from '@conciv/protocol/widget'
+import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
+import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
+import {DOCK_REVEAL_EVENT, type WidgetDockRevealDetail} from '@conciv/types/event-bus'
 import type {ComposedPlugin} from '../runtime/plugin/root.js'
 import type {BuiltinPlugins} from '../runtime/plugin/builtins.js'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
+import {createSimpleContext} from './simple-context.js'
+
+export function hostEvents(host: Platform['host']): EventTarget {
+  return host.kind === 'element' ? host.el : window
+}
+
+export function revealDock(platform: Platform): boolean {
+  return !hostEvents(platform.host).dispatchEvent(
+    new CustomEvent(DOCK_REVEAL_EVENT, {
+      detail: {widget: platform.id} satisfies WidgetDockRevealDetail,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    }),
+  )
+}
 
 export type ConcivTimings = {
   engine?: Partial<EngineConnectionTimings>
@@ -17,23 +33,41 @@ export type ConcivTimings = {
   logBatchMs?: number
 }
 
-export type EngineBinding = {readonly apiBase: string; readonly connection: EngineConnection}
+export type HostPage = Accessor<{
+  readonly url: string
+  readonly title: string
+  readonly focused: boolean
+  readonly visible: boolean
+}>
 
-export type PlatformEngine = ({readonly kind: 'bound'} & EngineBinding) | {readonly kind: 'servers'}
+export type ConnectedEngine = {readonly apiBase: string; readonly connection: BrowserEngineConnection}
+
+export type EngineSource =
+  | {readonly kind: 'address'; readonly apiBase: string | undefined; readonly tokenSource?: () => Promise<string>}
+  | {readonly kind: 'given'; readonly connect: (page: PageSource) => ConnectedEngine}
 
 export type Platform = {
-  engine: Accessor<PlatformEngine>
-  connect?: (apiBase: string, token: string | undefined) => void
-  navigation: 'browser' | {widget: WidgetId | undefined; persist: boolean} | {history: RouterHistory}
-  browserTab?: BrowserTabId
-  root: ShadowRoot | Document
+  engine: EngineSource
+  id: WidgetId
+  tab: 'claim' | 'fresh'
+  navigation: 'browser' | 'stored' | {history: RouterHistory}
+  host: {readonly page?: HostPage} & (
+    | {readonly kind: 'element'; readonly el: HTMLElement; readonly surface: ConcivSurface}
+    | {readonly kind: 'shadow'; readonly root: ShadowRoot}
+    | {readonly kind: 'document'}
+  )
   settings?: ConcivSettingsInit
   plugins?: readonly ComposedPlugin[]
   builtins?: BuiltinPlugins
   grabProvider?: GrabProvider
   loginCode?: string
   logRedact?: boolean
-  widget: Deferred.Deferred<WidgetApi>
+  panel: PanelProxy
   timings?: ConcivTimings
-  draftStore?: (writable: () => boolean) => DraftStore | undefined
+  drafts?: 'browser' | {readonly kind: 'given'; readonly store: DraftStore}
 }
+
+export const {use: usePlatform, provider: PlatformProvider} = createSimpleContext({
+  name: 'Platform',
+  init: (props: {value: Platform}) => untrack(() => props.value),
+})

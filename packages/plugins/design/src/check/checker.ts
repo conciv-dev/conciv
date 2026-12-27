@@ -15,7 +15,7 @@ import {ComponentRowsMachine} from '../catalog/component-rows-machine.js'
 import {CheckMachine} from './check-machine.js'
 import type {ImageMachine} from './image-machine.js'
 import {CompileMachine} from './compile-machine.js'
-import {DesignPage} from './page.js'
+import {DesignPage, type DesignTarget} from './page.js'
 import {Log} from '@conciv/backend-plugin-api/effect'
 
 type Driver = MachineDriver<DesignSessionMachine.State, DesignSessionMachine.Event, DesignSessionMachine.Effect>
@@ -23,7 +23,7 @@ type Driver = MachineDriver<DesignSessionMachine.State, DesignSessionMachine.Eve
 export type CheckOutcome = {readonly frames: readonly CheckMachine.FrameOutcome[]; readonly routed: boolean}
 
 export interface CheckerShape {
-  readonly check: (sessionId: Session.Id, frames: readonly string[]) => Effect.Effect<CheckOutcome, EvlogError>
+  readonly check: (target: DesignTarget, frames: readonly string[]) => Effect.Effect<CheckOutcome, EvlogError>
   readonly status: (sessionId: Session.Id, frames: readonly string[]) => Effect.Effect<CheckOutcome, EvlogError>
   readonly ended: (sessionId: Session.Id) => Effect.Effect<void>
 }
@@ -125,13 +125,13 @@ export const checkerLayer = (input: {
             )
 
       const performImage = (
-        sessionId: Session.Id,
+        target: DesignTarget,
         effect: ImageMachine.ImageEffect,
       ): Effect.Effect<ImageMachine.ImageEvent, EvlogError> => {
         switch (effect.type) {
           case 'pictures':
             return Effect.map(
-              page.pictures(sessionId, {pictures: effect.pictures}).pipe(
+              page.pictures(target, {pictures: effect.pictures}).pipe(
                 Effect.flatMap((answer) =>
                   Effect.forEach(effect.pictures, (picture, index) =>
                     Effect.map(
@@ -158,7 +158,7 @@ export const checkerLayer = (input: {
             )
           case 'shots':
             return Effect.map(
-              page.shots(sessionId, effect.input).pipe(
+              page.shots(target, effect.input).pipe(
                 Effect.flatMap((answer) =>
                   Effect.forEach(effect.input.nodes, (_node, index): Effect.Effect<ImageMachine.Taken> => {
                     const taken = answer.shots[index]
@@ -183,10 +183,11 @@ export const checkerLayer = (input: {
       }
 
       const perform = (
-        sessionId: Session.Id,
+        target: DesignTarget,
         setKey: string,
         effect: CheckMachine.CheckEffect,
       ): Effect.Effect<Result, EvlogError> => {
+        const {sessionId} = target
         switch (effect.type) {
           case 'load':
             return Effect.map(
@@ -220,7 +221,7 @@ export const checkerLayer = (input: {
               const before = (yield* SubscriptionRef.get(input.compile.state)).updates
               yield* untilQuiet({startedAt, quiet: effect.quiet, wait: effect.wait})
               const compile = yield* SubscriptionRef.get(input.compile.state)
-              if (compile.updates !== before) yield* page.settle(sessionId, effect.quiet)
+              if (compile.updates !== before) yield* page.settle(target, effect.quiet)
               return eventResult({
                 type: 'settled',
                 compile: compile.failed,
@@ -230,14 +231,14 @@ export const checkerLayer = (input: {
             })
           case 'measure':
             return Effect.map(
-              Effect.all([page.measure(sessionId, effect.input), sources, Clock.currentTimeMillis]),
+              Effect.all([page.measure(target, effect.input), sources, Clock.currentTimeMillis]),
               ([measured, found, at]) => eventResult({type: 'measured', measured, sources: found, at}),
             )
           case 'measure.widths':
             return Effect.map(
               Effect.all([
                 Effect.forEach(effect.inputs, (each) =>
-                  Effect.map(page.measure(sessionId, each), (measured) => ({width: each.width, measured})),
+                  Effect.map(page.measure(target, each), (measured) => ({width: each.width, measured})),
                 ),
                 sources,
               ]),
@@ -252,7 +253,7 @@ export const checkerLayer = (input: {
               eventResult({type: 'decoded', design, live}),
             )
           case 'image':
-            return Effect.map(performImage(sessionId, effect.effect), (event) => eventResult({type: 'image', event}))
+            return Effect.map(performImage(target, effect.effect), (event) => eventResult({type: 'image', event}))
           case 'compare':
             return Effect.map(
               Effect.all([
@@ -281,12 +282,12 @@ export const checkerLayer = (input: {
       }
 
       const runFrame = (
-        sessionId: Session.Id,
+        target: DesignTarget,
         setKey: string,
         step: CheckMachine.Step,
       ): Effect.Effect<CheckMachine.FrameOutcome, EvlogError> =>
         Effect.gen(function* () {
-          const results = yield* Effect.forEach(step.effects, (effect) => perform(sessionId, setKey, effect))
+          const results = yield* Effect.forEach(step.effects, (effect) => perform(target, setKey, effect))
           const next = CheckMachine.readResults(results)
           if (next.type === 'reply') return next.outcome
           if (next.type === 'stuck')
@@ -295,21 +296,22 @@ export const checkerLayer = (input: {
                 detail: `the check stopped without a reply at ${step.state.step} after ${step.effects.map((each) => each.type).join(', ') || 'no effect'}`,
               }),
             )
-          return yield* runFrame(sessionId, setKey, CheckMachine.checkTransition(step.state, next.event))
+          return yield* runFrame(target, setKey, CheckMachine.checkTransition(step.state, next.event))
         })
 
-      const check = (sessionId: Session.Id, frames: readonly string[]) =>
+      const check = (target: DesignTarget, frames: readonly string[]) =>
         Effect.gen(function* () {
-          const gate = yield* opened(sessionId, frames)
-          const lock = yield* Cache.get(locks, `${sessionId}/${gate.setKey}`)
-          return yield* checkSet(sessionId, gate).pipe(lock.withPermits(1))
+          const gate = yield* opened(target.sessionId, frames)
+          const lock = yield* Cache.get(locks, `${target.sessionId}/${gate.setKey}`)
+          return yield* checkSet(target, gate).pipe(lock.withPermits(1))
         })
 
       const checkSet = (
-        sessionId: Session.Id,
+        target: DesignTarget,
         gate: Extract<DesignSessionMachine.CheckGate, {readonly type: 'ready'}>,
       ) =>
         Effect.gen(function* () {
+          const {sessionId} = target
           yield* session.dispatch({type: 'set.opened', sessionId, setKey: gate.setKey, memory: gate.memory})
           const variants = CheckMachine.variantWidths(gate.frames)
           const outcomes = yield* Effect.forEach(gate.frames, (frame) =>
@@ -318,7 +320,7 @@ export const checkerLayer = (input: {
               const memory = DesignSessionMachine.frameCheck(state, sessionId, gate.setKey, frame.key)
               const at = yield* Clock.currentTimeMillis
               return yield* runFrame(
-                sessionId,
+                target,
                 gate.setKey,
                 CheckMachine.start({
                   setKey: gate.setKey,

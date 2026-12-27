@@ -25,7 +25,8 @@ Three entries. Code that runs in a browser imports only the first two.
   widget's `{log, layer}`: evlog's `Log` type and an Effect logger layer that both push into that widget's own drain
   (`createDrainPipeline`, batches of 25 every 2 s, 2 attempts, a flush when the page turns hidden and when `signal`
   aborts) around `logs.write` on its client, stamped `service: 'conciv-widget'`, masked in the browser when `redact` is
-  on. It sets no evlog page-wide config, so two widgets on a page each reach their own engine. The engine's
+  on. `options.stamp` (`{browserTab, widget}`) is added to every event's fields when its batch is sent, overwriting a
+  field of that name the line set itself. It sets no evlog page-wide config, so two widgets on a page each reach their own engine. The engine's
   `LogSettings.log` keeps each event at the engine's level. An event the engine cannot take is dropped with evlog's
   one-line count.
 - `@internal/log/server` (`src/server/`, Node):

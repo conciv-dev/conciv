@@ -1,0 +1,594 @@
+import {readFile} from 'node:fs/promises'
+import {Effect, Redacted, Result} from 'effect'
+import {parseSync} from 'oxc-parser'
+import {describe, expect, it} from 'vitest'
+import {z} from 'zod'
+import {designErrors} from '../../src/errors/errors.js'
+import {readNodesDocument} from '../../src/figma/figma-api.js'
+import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
+import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
+import {readMcpStyles} from '../../src/figma/mcp-context.js'
+import {variableKey} from '../../src/figma/mcp-facts.js'
+import {pickShape, readMcpDesign} from '../../src/figma/mcp-fom.js'
+import {figmaReadScript, namesAFigmaNode, readScriptAnswer} from '../../src/figma/figma-mcp-script.js'
+import {readMcpShapes} from '../../src/figma/mcp-metadata.js'
+import {
+  DEV_MODE_SERVER,
+  devModeConnection,
+  FIGMA_MCP_SERVER,
+  figmaMcpConnection,
+  readCallBound,
+} from '../../src/figma/mcp-server.js'
+import {readWindowDocument, type WindowFigma, type WindowNode} from '../../src/figma/window-document.js'
+
+describe('the payloads Figma itself answers with', () => {
+  const AnswerSchema = z.array(z.string())
+
+  const CallSchema = z.object({content: z.array(z.object({text: z.string()}))})
+
+  const RecordedCallsSchema = z.object({metadata: CallSchema, context: CallSchema, variables: CallSchema})
+
+  const VariableTableSchema = z.record(z.string(), z.string())
+
+  const readFixture = async (path: string): Promise<unknown> =>
+    JSON.parse(await readFile(new URL(`../fixtures/${path}`, import.meta.url), 'utf8'))
+
+  const readAnswer = async (path: string): Promise<readonly string[]> => AnswerSchema.parse(await readFixture(path))
+
+  const readCalls = async (path: string) => {
+    const held = RecordedCallsSchema.parse(await readFixture(path))
+    const spoken = (call: z.infer<typeof CallSchema>): readonly string[] => call.content.map((part) => part.text)
+    return {metadata: spoken(held.metadata), context: spoken(held.context), variables: spoken(held.variables)}
+  }
+
+  const spelledVariables = (defs: readonly string[]): Readonly<Record<string, string>> =>
+    Object.fromEntries(
+      Object.keys(VariableTableSchema.parse(JSON.parse(defs[0] ?? '{}'))).map(
+        (name) => [variableKey(name), name] as const,
+      ),
+    )
+
+  const styledByTheCode = (code: string) =>
+    readMcpStyles(parseSync('design-context.tsx', code, {sourceType: 'module', lang: 'tsx'}).program, code)
+
+  const grownFrom = (answers: {
+    readonly metadata: readonly string[]
+    readonly context: readonly string[]
+    readonly variables: readonly string[]
+    readonly node: string
+  }) => {
+    const shape = pickShape(readMcpShapes(answers.metadata.join('\n')), answers.node)
+    if (shape === null) throw new Error(`the recorded metadata holds no ${answers.node}`)
+    return readMcpDesign(shape, styledByTheCode(answers.context[0] ?? ''), spelledVariables(answers.variables))
+  }
+
+  describe('what the REST API answers is read as a document, and an answer of another shape is a failure that names it', () => {
+    const ref = {file: 'HBeYlIjwvMMmpWfNDXaOdS', node: '2547:18347'}
+
+    const read = (body: unknown) => Effect.runSync(Effect.result(readNodesDocument(body, ref)))
+
+    it('parses the node answer into the document the reader asks of it, and fails by name on an answer of another Figma call rather than serving a document with no nodes in it', async () => {
+      const parsed = read({
+        nodes: {
+          '2547:18347': {
+            document: {
+              id: '2547:18347',
+              name: 'Device=Mobile, Mode=Light',
+              type: 'FRAME',
+              absoluteBoundingBox: {x: 20, y: 20, width: 375, height: 1356},
+            },
+          },
+        },
+      })
+
+      expect(Result.isSuccess(parsed) && Object.keys(parsed.success.nodes)).toEqual(['2547:18347'])
+
+      const context = read(await readAnswer('playground/2547-18347.get_design_context.json'))
+
+      expect(
+        Result.isFailure(context),
+        'the design context answer is a list of code strings and no node document at all, so reading it is a failure rather than a document whose nodes are empty',
+      ).toBe(true)
+      expect(Result.isFailure(context) && context.failure.code).toBe(designErrors.UNPARSED.code)
+      expect(
+        Result.isFailure(context) && context.failure.message,
+        'the failure names the design it was reading, so a reader of the log knows which file and node the answer came from',
+      ).toContain(`the design at ${ref.file}/${ref.node}`)
+
+      const unnamed = read({nodes: {'2547:18347': {document: {name: 'Device=Mobile, Mode=Light', type: 'FRAME'}}}})
+
+      expect(
+        Result.isFailure(unnamed),
+        'a node the answer gives no id for is refused where it enters, because nothing downstream can key a node whose key is missing',
+      ).toBe(true)
+    })
+  })
+
+  describe('the frame a node document serves', () => {
+    const readDocument = (nodes: Record<string, unknown>) => FigmaNodesDocumentSchema.parse({nodes})
+
+    const frameAt = (id: string, over: Record<string, unknown> = {}) => ({
+      document: {
+        id,
+        name: id,
+        type: 'FRAME',
+        absoluteBoundingBox: {x: 100, y: 200, width: 300, height: 400},
+        ...over,
+      },
+    })
+
+    it('serves the frame whose id the call names rather than the first the answer holds, descends past a wrapper the answer gives no box for, and serves nothing for an answer that holds the node as null', () => {
+      const two = readDocument({'1:1': frameAt('1:1'), '2:2': frameAt('2:2')})
+
+      expect(pickFrame(two, '2:2')?.id, 'the node asked for is the node served, whatever order the answer holds').toBe(
+        '2:2',
+      )
+
+      const wrapped = readDocument({
+        '1:1': {document: {id: '1:1', name: 'Canvas', type: 'CANVAS', children: [frameAt('3:3').document]}},
+      })
+
+      expect(
+        pickFrame(wrapped, '1:1')?.id,
+        'a canvas states no bounding box, so the frame inside it is what a design is read from',
+      ).toBe('3:3')
+
+      expect(pickFrame(readDocument({'1:1': null}), '1:1')).toBeNull()
+
+      const nested = readDocument({
+        '1:1': frameAt('1:1', {
+          children: [
+            {
+              id: '4:4',
+              name: 'Unplaced group',
+              type: 'GROUP',
+              children: [
+                {
+                  id: '5:5',
+                  name: 'Label',
+                  type: 'TEXT',
+                  characters: 'Buy now',
+                  style: {fontSize: 16},
+                  absoluteBoundingBox: {x: 140, y: 220, width: 80, height: 20},
+                },
+              ],
+            },
+            {
+              id: '6:6',
+              name: 'Hidden',
+              type: 'FRAME',
+              visible: false,
+              absoluteBoundingBox: {x: 100, y: 200, width: 10, height: 10},
+            },
+          ],
+        }),
+      })
+      const frame = pickFrame(nested, '1:1')
+      if (frame === null) throw new Error('the document holds no frame')
+      const tree = readFomTree(frame)
+
+      expect(
+        Object.keys(tree.byKey),
+        'a group the answer gives no box for is no node of the design and its children still are, and a node drawn invisible is not read at all',
+      ).toEqual(['5:5', '1:1'])
+      expect(tree.root.box, 'the frame is its own origin').toEqual({x: 0, y: 0, w: 300, h: 400})
+      expect(tree.byKey['5:5']?.box, 'and every node under it is placed against that origin').toEqual({
+        x: 40,
+        y: 20,
+        w: 80,
+        h: 20,
+      })
+    })
+  })
+
+  describe('the structure the metadata XML carries', () => {
+    it('reads one shape tree out of the whole answer, drops the nodes Figma drew hidden, and finds a node the tree holds deep inside it', async () => {
+      const button = await readCalls('figma-mcp/button.json')
+      const [root] = readMcpShapes(button.metadata.join('\n'))
+
+      expect(
+        root?.id,
+        'the answer carries two sentences of advice beside its one tree, and neither sentence is a shape',
+      ).toBe('2423:2754')
+      expect(root?.kind, 'a <symbol> is the component Figma states a variant of').toBe('component')
+      expect(root?.box).toEqual({x: 419, y: 20, w: 122, h: 48})
+      expect(
+        root?.children.map((child) => [child.id, child.kind]),
+        'both arrow instances carry hidden="true", so the label is the only child this design has',
+      ).toEqual([['2423:2758', 'text']])
+
+      const pricing = await readAnswer('playground/2547-18347.get_metadata.json')
+      const shapes = readMcpShapes(pricing.join('\n'))
+
+      expect(shapes.map((shape) => shape.id)).toEqual(['2547:18347'])
+      expect(pickShape(shapes, '2785:1723')).toMatchObject({
+        kind: 'text',
+        name: 'Pick the plan that fits your start-up',
+        box: {x: 60, y: 0, w: 224, h: 72},
+      })
+    })
+  })
+
+  describe('every frame the recorded answers hold', () => {
+    const frames = [
+      {node: '2547:18347', device: 'Mobile', width: 375, height: 1356, nodes: 77},
+      {node: '2547:18348', device: 'Desktop', width: 1440, height: 668, nodes: 76},
+      {node: '2547:18354', device: 'Mobile', width: 375, height: 2044, nodes: 91},
+      {node: '2547:18355', device: 'Desktop', width: 1440, height: 924, nodes: 91},
+    ]
+
+    it('parses into a design of every shape its metadata states, at the size that metadata gives, whether the code answer names its nodes in a data attribute or in a conditional id', async () => {
+      for (const frame of frames) {
+        const named = frame.node.replace(':', '-')
+        const design = grownFrom({
+          metadata: await readAnswer(`playground/${named}.get_metadata.json`),
+          context: await readAnswer(`playground/${named}.get_design_context.json`),
+          variables: await readAnswer(`playground/${named}.get_variable_defs.json`),
+          node: frame.node,
+        })
+
+        expect(design.tree.root.key, `${frame.node} is the node its own answers describe`).toBe(frame.node)
+        expect(design.tree.root.box).toEqual({x: 0, y: 0, w: frame.width, h: frame.height})
+        expect(design.tree.root.variants).toEqual({Device: frame.device, Mode: 'Light'})
+        expect(
+          Object.keys(design.tree.byKey).length,
+          `every shape ${frame.node} states is a node of its design and none is dropped`,
+        ).toBe(frame.nodes)
+        expect(
+          design.tree.root.sizing,
+          'the width class of this frame sits in the branch its own id sits in, so the frame states the width it was drawn at',
+        ).toEqual({h: 'fixed', v: null})
+      }
+    })
+  })
+
+  describe('the design three answers grow for one component', () => {
+    it('states the variant whose id the code writes in the branch Figma rendered, with the auto-layout, the radius and the colours that branch writes, and gives every bound property the name the variable table spells it with', async () => {
+      const button = await readCalls('figma-mcp/button.json')
+      const design = grownFrom({...button, node: '2423:2754'})
+      const root = design.tree.root
+
+      expect(root.key).toBe('2423:2754')
+      expect(root.kind).toBe('component')
+      expect(root.box).toEqual({x: 0, y: 0, w: 122, h: 48})
+      expect(root.variants, 'the name Figma gives the variant states which variant it is').toEqual({
+        Style: 'Default',
+        Size: 'Extra Large',
+        State: 'Default',
+        Shape: 'Round',
+      })
+      expect(
+        root.autoLayout,
+        'the code writes this variant its own gap and padding inside a conditional, and the branch carrying this id is the branch its classes come from',
+      ).toEqual({
+        axis: 'row',
+        gap: 8,
+        padding: {top: 0, right: 24, bottom: 0, left: 24},
+        align: 'center',
+        justify: 'center',
+        wrap: false,
+        grow: false,
+      })
+      expect(root.clips).toBe(true)
+      expect(root.radius).toEqual({'top-left': 8, 'top-right': 8, 'bottom-right': 8, 'bottom-left': 8})
+      expect(root.fills).toEqual([{layer: 'solid', color: {r: 3, g: 7, b: 18, a: 1, token: 'default/background'}}])
+      expect(
+        root.sizing,
+        'the code writes a fixed height for this button and no width class at all, so one axis states a growth and the other stays unread rather than reading as a default',
+      ).toEqual({h: null, v: 'fixed'})
+      expect(
+        root.variables,
+        'the class writes the variable lowercased and dashed and the table Figma sent spells it with its capitals, so the design carries the name a reader can look up',
+      ).toEqual({
+        fills: 'Default/Background',
+        paddingTop: 'Padding/0px',
+        paddingBottom: 'Padding/0px',
+        paddingLeft: 'Padding/24px',
+        paddingRight: 'Padding/24px',
+        itemSpacing: 'Padding/8px',
+        cornerRadius: 'radius/radius-8',
+      })
+
+      const label = design.tree.byKey['2423:2758']
+
+      expect(label?.box).toEqual({x: 24, y: 14, w: 74, h: 20})
+      expect(label?.text).toEqual({
+        content: 'Button CTA',
+        case: 'original',
+        typography: {
+          family: 'Google Sans:Medium',
+          weight: null,
+          size: 14,
+          lineHeight: 20,
+          letterSpacing: 0,
+          capHeight: null,
+          baseline: null,
+        },
+      })
+      expect(
+        label?.variables,
+        'a table key written with a space and a capital is still the key the class names, because both sides are read the same way',
+      ).toEqual({
+        fills: 'Default/Content',
+        fontFamily: 'font/font Name/font name',
+        fontSize: 'font/size/sm',
+        fontWeight: 'font/weight/Medium',
+        lineHeight: 'font/lineheight/sm',
+        letterSpacing: 'font/letter spacing/small',
+      })
+      expect(design.absence).toEqual({
+        nodes: 2,
+        withoutStyles: 0,
+        textNodes: 1,
+        textWithoutContent: 0,
+        withoutSizing: 1,
+      })
+    })
+  })
+
+  describe('the design three answers grow for a whole page', () => {
+    it('places every node against the frame it was asked for, reads the words and the type a text node states, and names the nodes the design context left it nothing to read rather than leaving them silently bare', async () => {
+      const design = grownFrom({
+        metadata: await readAnswer('playground/2547-18347.get_metadata.json'),
+        context: await readAnswer('playground/2547-18347.get_design_context.json'),
+        variables: await readAnswer('playground/2547-18347.get_variable_defs.json'),
+        node: '2547:18347',
+      })
+      const root = design.tree.root
+
+      expect(root.key).toBe('2547:18347')
+      expect(root.box).toEqual({x: 0, y: 0, w: 375, h: 1356})
+      expect(root.variants).toEqual({Device: 'Mobile', Mode: 'Light'})
+      expect(root.autoLayout).toEqual({
+        axis: 'column',
+        gap: null,
+        padding: {top: 0, right: 0, bottom: 0, left: 0},
+        align: 'center',
+        justify: 'start',
+        wrap: false,
+        grow: false,
+      })
+      expect(root.sizing).toEqual({h: 'fixed', v: null})
+      expect(root.fills).toEqual([{layer: 'solid', color: {r: 255, g: 255, b: 255, a: 1, token: 'background'}}])
+      expect(
+        design.tree.byKey['2359:86']?.variables,
+        'every padding and gap of the banner is bound, and each one carries the name its own variable has rather than one name for the node',
+      ).toEqual({
+        itemSpacing: 'Padding/32px',
+        paddingTop: 'Padding/32px',
+        paddingBottom: 'Padding/32px',
+        paddingLeft: 'Padding/16px',
+        paddingRight: 'Padding/16px',
+      })
+
+      const feature = design.tree.byKey['2547:17690']
+
+      expect(feature?.text?.content).toBe('Design Updates')
+      expect(feature?.text?.typography).toEqual({
+        family: 'Google Sans:Regular',
+        weight: null,
+        size: 16,
+        lineHeight: 24,
+        letterSpacing: 0,
+        capHeight: null,
+        baseline: null,
+      })
+      expect(
+        feature?.sizing,
+        'the class that fills a row names no axis of its own, so the axis comes from the frame this node sits in',
+      ).toEqual({h: 'fill', v: null})
+
+      const headline = design.tree.byKey['2785:1723']
+
+      expect(headline?.box, 'a node is placed through every frame between it and the frame the call named').toEqual({
+        x: 76,
+        y: 76,
+        w: 224,
+        h: 72,
+      })
+      expect(
+        headline?.text?.content,
+        'the words of this headline sit in paragraphs the code nests inside the node, nowhere a reader of the node can see them',
+      ).toBeNull()
+      expect(
+        headline?.text?.typography.family,
+        'and the type it is set in is still stated, because the two are read from different places and one of them answered',
+      ).toBe('Google Sans:Medium')
+
+      expect(
+        design.absence.textNodes,
+        'every text node the metadata states is counted as one, because what the design source could not read is said as a share of them',
+      ).toBe(21)
+
+      expect(
+        design.tree.unread?.map((said) => said.how),
+        'this design source states two facts it carries for no node at all and two it carries for some nodes and not for others, in that order',
+      ).toEqual(['uncarried', 'uncarried', 'unspoken', 'unspoken'])
+
+      const [unexpressed, unnamed, unspoken, unsized] = design.tree.unread ?? []
+
+      expect(
+        unexpressed?.facts,
+        'the facts this design source writes no class for anywhere are stated once for the design, not once per node',
+      ).toEqual(['opacity', 'reflow', 'constraints', 'ink'])
+      expect({opacity: root.opacity, reflow: root.reflow, constraints: root.constraints, ink: root.ink}).toEqual({
+        opacity: null,
+        reflow: null,
+        constraints: null,
+        ink: null,
+      })
+      expect(
+        unnamed?.facts,
+        'the names this design source reads are the one fact it states separately, because the defs table it reads them from names no owning node, so which style a node was given is unreadable here and the REST design source reads it',
+      ).toEqual(['tokens'])
+      expect(unnamed?.reason).toContain('the REST API reads the style a node was given')
+      expect(
+        unspoken?.how === 'unspoken' && unspoken.nodes,
+        'the text nodes whose words it could not read are named, so a reader knows which ones state a type and no words',
+      ).toContain('2785:1723')
+      expect(unspoken?.reason).toContain('of this design and the words of')
+      expect(
+        unsized?.facts,
+        'the growth word it writes on some nodes and not on others is said of those nodes, so a node that states no growth is not read as one that grows at a fixed size',
+      ).toEqual(['sizing'])
+      expect(unsized?.how === 'unspoken' && unsized.nodes.length).toBe(design.absence.withoutSizing)
+    })
+  })
+  describe('the node the Figma MCP design source will carry into a script', () => {
+    const WRITES = [
+      'figma.create',
+      'appendChild',
+      'insertChild',
+      'detachInstance',
+      'setBoundVariable',
+      'setValueForMode',
+      'setCurrentPageAsync',
+      '.remove(',
+    ]
+
+    it.each([
+      {node: '2547:18348', carried: true, why: 'a frame id is numbers around a colon'},
+      {node: '0:0', carried: true, why: 'the document root is a node id like any other'},
+      {node: 'I2540:7864;2523:7363', carried: true, why: 'a node inside an instance spells the path to it'},
+      {
+        node: '2547:18348"); figma.createFrame(); //',
+        carried: false,
+        why: 'a quote would close the string the script holds the id in',
+      },
+      {node: '2547 18348', carried: false, why: 'a space is in no Figma node id'},
+      {node: '', carried: false, why: 'a design naming no node names nothing to read'},
+    ])('$why', ({node, carried}) => {
+      expect(namesAFigmaNode(node)).toBe(carried)
+      if (!carried) return
+
+      const code = figmaReadScript(node)
+
+      expect(code, 'the script names the node it was asked for and no other').toContain(JSON.stringify(node))
+      expect(
+        code,
+        'it asks the file for the node before it reads, because a page Figma has not loaded holds nothing to read yet',
+      ).toContain('getNodeByIdAsync')
+      for (const write of WRITES)
+        expect(
+          code,
+          'every call this design source makes is a read, so the script it sends names no write at all',
+        ).not.toContain(write)
+    })
+  })
+
+  describe('the design an answer from use_figma grows', () => {
+    const mixed = Symbol('mixed')
+    const tint: WindowNode = {
+      id: '2277:14561',
+      name: 'Frame 60',
+      type: 'FRAME',
+      visible: true,
+      clipsContent: false,
+      absoluteBoundingBox: {x: 5749, y: -180, width: 564, height: 320},
+      layoutMode: 'VERTICAL',
+      layoutSizingHorizontal: 'FILL',
+      layoutSizingVertical: 'HUG',
+      paddingTop: 40,
+      itemSpacing: 24,
+      cornerRadius: 12,
+      opacity: 1,
+      constraints: {horizontal: 'MIN', vertical: 'MIN'},
+      fills: [
+        {
+          type: 'SOLID',
+          visible: true,
+          opacity: 0.1,
+          color: {r: 0.23137255012989044, g: 0.5098039507865906, b: 0.9647058844566345},
+        },
+      ],
+      boundVariables: {fills: {id: 'VariableID:112:2254'}},
+      children: [],
+    }
+    const file: WindowFigma = {
+      mixed,
+      getNodeById: (id) => (id === tint.id ? tint : null),
+      variables: {getVariableById: () => ({name: 'Other colors/blue/blue-500-10'})},
+    }
+
+    it('reads the document the file answered however that answer is encoded, says what it could not read rather than serving a design with nothing in it, and carries a translucent fill through as the alpha the design states', () => {
+      const answered = JSON.stringify(readWindowDocument(file, '2277:14561'))
+      const read = readScriptAnswer([answered])
+
+      if (!('document' in read)) throw new Error(`the answer the reader itself wrote was refused: ${read.detail}`)
+
+      const wrapped = readScriptAnswer([JSON.stringify(answered)])
+
+      expect(
+        'document' in wrapped,
+        'a server that hands the answer back as a JSON string rather than JSON is read the same way',
+      ).toBe(true)
+
+      const refused = readScriptAnswer(['Rate limit exceeded, please try again tomorrow'])
+
+      expect(
+        'detail' in refused && refused.detail,
+        'an answer that is not a document names what came back, so a reader of the failure knows the design source was refused and not that the design is empty',
+      ).toContain('Rate limit exceeded')
+      expect('detail' in readScriptAnswer([])).toBe(true)
+
+      const frame = pickFrame(read.document, '2277:14561')
+      if (frame === null) throw new Error('the answered document holds no frame')
+      const tree = readFomTree(frame)
+
+      expect(
+        tree.root.fills,
+        'the card tint is a fill at a tenth of its own opacity, which this design source carries as an alpha and names with the variable the design bound it to',
+      ).toEqual([{layer: 'solid', color: {r: 59, g: 130, b: 246, a: 0.1, token: 'Other colors/blue/blue-500-10'}}])
+      expect(
+        {opacity: tree.root.opacity, constraints: tree.root.constraints, sizing: tree.root.sizing},
+        'the three facts the desktop design source states it cannot carry are all read here, straight off the node',
+      ).toEqual({opacity: 1, constraints: {horizontal: 'min', vertical: 'min'}, sizing: {h: 'fill', v: 'hug'}})
+      expect(
+        tree.root.reflow,
+        'and a reflow rule is still null, because no Figma design source reads one: it is conciv own statement and only a design document the project names carries it',
+      ).toBeNull()
+    })
+  })
+
+  describe('the two design sources one client opens', () => {
+    it('gives each design source its own endpoint, its own tool list, its own name check and its own bound, and holds a token where no log line prints it', () => {
+      const desktop = devModeConnection(DEV_MODE_SERVER)
+
+      expect(desktop.server).toBe('http://127.0.0.1:3845/mcp')
+      expect(desktop.serves).toEqual(['get_metadata', 'get_design_context', 'get_variable_defs', 'get_screenshot'])
+      expect(
+        desktop.answersTo,
+        'anything can hold a port on this machine, so the handshake must name Figma own Dev Mode server before a design is read from it',
+      ).toBe('figma dev mode')
+      expect(desktop.token).toBeNull()
+
+      const secret = 'an-access-token-no-line-may-print'
+      const cloud = figmaMcpConnection({server: FIGMA_MCP_SERVER, token: Redacted.make(secret)})
+
+      expect(cloud.server).toBe('https://mcp.figma.com/mcp')
+      expect(
+        cloud.serves,
+        'the cloud design source is given one call and that call is a read, so a write tool is not reachable through it',
+      ).toEqual(['use_figma'])
+      expect(
+        cloud.answersTo,
+        'a public host reached over TLS is the server it names, so there is no port here for something else to be holding',
+      ).toBeNull()
+
+      if (cloud.token === null) throw new Error('the connection dropped the token it was handed')
+
+      expect(Redacted.value(cloud.token)).toBe(secret)
+      expect(
+        String(cloud.token),
+        'the token prints as nothing, so a design source written into a log line cannot leak it',
+      ).not.toContain(secret)
+      expect(JSON.stringify(cloud), 'and neither can a whole connection recorded as data on an event').not.toContain(
+        secret,
+      )
+      expect(
+        readCallBound('use_figma'),
+        'a script that runs inside the file is given longer than a call that reads one node, because it reads a whole region in one go',
+      ).toBeGreaterThan(readCallBound('get_metadata'))
+    })
+  })
+})

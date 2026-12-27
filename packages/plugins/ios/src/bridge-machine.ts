@@ -13,11 +13,11 @@ import {
 } from './rpc.js'
 
 type NativeLink =
-  | {readonly status: 'announcing'; readonly acked: boolean; readonly apiBase: string}
-  | {readonly status: 'ready'; readonly version: number; readonly apiBase: string}
+  | {readonly status: 'announcing'; readonly acked: boolean}
+  | {readonly status: 'ready'; readonly version: number}
 
 type NativeStatus =
-  | {readonly status: 'idle'; readonly apiBase: string}
+  | {readonly status: 'idle'}
   | NativeLink
   | {
       readonly status: 'incompatible'
@@ -63,10 +63,7 @@ export type PickOutcome =
   | {readonly type: 'cancelled'}
   | {readonly type: 'failed'; readonly failure: PickFailure; readonly requestId: string}
 
-export type NativeSignal =
-  | {readonly type: 'open'}
-  | {readonly type: 'close'}
-  | {readonly type: 'rebind'; readonly apiBase: string}
+export type NativeSignal = {readonly type: 'open'} | {readonly type: 'close'}
 
 export type NativeEffect =
   | {readonly type: 'post'; readonly message: PageToNativeMessage}
@@ -78,10 +75,10 @@ export type NativeEffect =
 
 type NativeTransition = {readonly state: NativeState; readonly effects: readonly NativeEffect[]}
 
-export function createNativeState(options: {readonly clientId: string; readonly apiBase: string}): NativeState {
+export function createNativeState(options: {readonly clientId: string}): NativeState {
   return {
     clientId: options.clientId,
-    link: {status: 'idle', apiBase: options.apiBase},
+    link: {status: 'idle'},
     pick: {status: 'idle'},
     attempts: 0,
     grabbable: false,
@@ -110,10 +107,6 @@ function agreedVersion(link: NativeLink): number {
 
 function withLink(status: NativeStatus, link: NativeLink): NativeStatus {
   return status.status === 'incompatible' ? {...status, link} : link
-}
-
-function trimBase(base: string): string {
-  return base.endsWith('/') ? base.slice(0, -1) : base
 }
 
 function formatRect(rect: ElementRect): string {
@@ -232,11 +225,10 @@ function receiveHandshake(
       ],
     }
   }
-  const rebinds = trimBase(message.apiBase) !== trimBase(link.apiBase)
-  const ready: NativeLink = {status: 'ready', version: message.v, apiBase: rebinds ? message.apiBase : link.apiBase}
+  const ready: NativeLink = {status: 'ready', version: message.v}
   return {
     state: {...state, link: withLink(state.link, ready)},
-    effects: rebinds ? [{type: 'publish', signal: {type: 'rebind', apiBase: message.apiBase}}] : [],
+    effects: [],
   }
 }
 
@@ -302,7 +294,7 @@ export function transitionNative(state: NativeState, event: NativeEvent): Native
   if (state.link.status === 'idle') {
     if (event.type !== 'started') return unchanged(state)
     return {
-      state: {...state, link: {status: 'announcing', acked: false, apiBase: state.link.apiBase}},
+      state: {...state, link: {status: 'announcing', acked: false}},
       effects: [{type: 'schedule-tick'}],
     }
   }

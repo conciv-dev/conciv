@@ -1,6 +1,7 @@
 import {and, asc, count, eq, inArray, lt, max, sql} from 'drizzle-orm'
 import {Clock, Context, Effect, Layer} from 'effect'
 import type {Retention} from '@conciv/types/config-types'
+import {BrowserTabId} from '@conciv/types/chat-types'
 import {
   WidgetHistoryAppendOutcome,
   type WidgetHistoryAppend,
@@ -23,9 +24,11 @@ export interface Interface {
 
 export const Service = Context.Service<Interface>('@conciv/WidgetHistory')
 
-export function ancestorTabs(tab: string): string[] {
+export function ancestorTabs(tab: BrowserTabId): BrowserTabId[] {
   const segments = tab.split('.')
-  return segments.slice(1).map((_, depth) => segments.slice(0, segments.length - 1 - depth).join('.'))
+  return segments
+    .slice(1)
+    .map((_, depth) => BrowserTabId.parse(segments.slice(0, segments.length - 1 - depth).join('.')))
 }
 
 function rowKey(input: Pick<WidgetHistoryRead, 'widget' | 'tab'>) {
@@ -70,7 +73,7 @@ export function layer(retention: Retention) {
                       tx
                         .select({
                           widget: widgetHistoryCommand.widget,
-                          tab: sql<string>`${input.tab}`.as('copied_tab'),
+                          tab: sql<BrowserTabId>`${input.tab}`.as('copied_tab'),
                           seq: widgetHistoryCommand.seq,
                           command: widgetHistoryCommand.command,
                         })

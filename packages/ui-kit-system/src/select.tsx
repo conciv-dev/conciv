@@ -10,15 +10,16 @@ import * as select from '@zag-js/select'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
+import {POPUP_IN} from './popup-classes.js'
+import {cn} from './utils/cn.js'
 
 const TRIGGER =
-  'flex items-center justify-between w-full pad-optical-1.5 svg:icon-line rounded-chat-surface-md bg-chat-sunken text-chat-text-hi text-chat-md leading-5 font-chat border border-solid border-chat-line-2 cursor-pointer trans-border focus-ring data-open:border-chat-accent data-invalid:border-chat-danger data-invalid:ring-danger data-readonly:bg-chat-fill-soft data-readonly:text-chat-text-2 data-readonly:cursor-default data-disabled:opacity-50 data-disabled:cursor-not-allowed'
-const CONTENT =
-  'hidden data-open:flex data-open:anim-popup-in flex-col gap-0.5 z-2147483647 min-w-$reference-width max-h-60 overflow-y-auto rounded-chat-surface-md bg-chat-panel text-chat-text border border-chat-line shadow-chat-lg p-1 text-chat-md optical-inset-2 font-chat focus-visible:outline-none'
+  'flex items-center justify-between w-full pad-optical-1.5 rounded-lg bg-sunken color-base text-sm leading-5 font-sans border border-solid border-control cursor-pointer trans-border focus-ring data-open:border-primary-edge data-invalid:border-error data-invalid:ring-3 data-invalid:ring-error-soft data-readonly:bg-hover data-readonly:color-muted data-readonly:cursor-default data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+const CONTENT = `not-data-open:hidden data-open:flex ${POPUP_IN} flex-col gap-0.5 z-dropdown min-w-$reference-width max-h-56 overflow-y-auto rounded-lg bg-base color-base border border-base shadow-lg p-1 text-sm optical-inset-2 font-sans focus-visible:outline-none`
 const ITEM =
-  'flex items-center justify-between pad-optical-2 svg:icon-line rounded-chat-surface-sm text-chat-md text-chat-text-2 cursor-pointer select-none outline-none data-highlighted:bg-chat-fill-strong data-highlighted:text-chat-text data-checked:text-chat-accent data-disabled:opacity-50 data-disabled:cursor-not-allowed'
-const ITEM_GROUP_LABEL = 'py-1.5 px-optical-inset text-chat-xs font-chat text-chat-text-3 uppercase tracking-wide'
-const LABEL = 'text-chat-sm text-chat-text-2 font-chat'
+  'flex items-center justify-between pad-optical-2 rounded-md text-sm color-muted cursor-pointer select-none outline-none data-highlighted:bg-active data-highlighted:color-base data-checked:color-primary data-disabled:opacity-50 data-disabled:cursor-not-allowed'
+const ITEM_GROUP_LABEL = 'py-1.5 px-optical-inset text-xs font-sans color-faint uppercase tracking-wide'
+const LABEL = 'text-sm color-muted font-sans'
 
 type RootProps<Item extends CollectionItem> = SelectRootComponentProps<
   Item,
@@ -48,18 +49,18 @@ const NativeTrigger = nativeFocusPart(Ark.Trigger, 'button')
 
 function Trigger(props: ComponentProps<typeof Ark.Trigger>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <NativeTrigger {...rest} class={`${TRIGGER}  ${local.class ?? ''}`} />
+  return <NativeTrigger {...rest} class={cn(TRIGGER, local.class)} />
 }
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Content {...rest} class={`${CONTENT}  ${local.class ?? ''}`} />
+  return <Ark.Content {...rest} class={cn(CONTENT, local.class)} />
 }
 
 function Item(props: ComponentProps<typeof Ark.Item>) {
   const [local, rest] = splitProps(props, ['class', 'children'])
   return (
-    <Ark.Item {...rest} class={`${ITEM}  ${local.class ?? ''}`}>
+    <Ark.Item {...rest} class={cn(ITEM, local.class)}>
       <CapText>{local.children}</CapText>
     </Ark.Item>
   )
@@ -67,22 +68,22 @@ function Item(props: ComponentProps<typeof Ark.Item>) {
 
 function ItemText(props: ComponentProps<typeof Ark.ItemText>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ItemText {...rest} class={`${CAP_TEXT}  ${local.class ?? ''}`} />
+  return <Ark.ItemText {...rest} class={cn(CAP_TEXT, local.class)} />
 }
 
 function ValueText(props: ComponentProps<typeof Ark.ValueText>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ValueText {...rest} class={`${CAP_TEXT}  ${local.class ?? ''}`} />
+  return <Ark.ValueText {...rest} class={cn(CAP_TEXT, local.class)} />
 }
 
 function ItemGroupLabel(props: ComponentProps<typeof Ark.ItemGroupLabel>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.ItemGroupLabel {...rest} class={`${ITEM_GROUP_LABEL}  ${local.class ?? ''}`} />
+  return <Ark.ItemGroupLabel {...rest} class={cn(ITEM_GROUP_LABEL, local.class)} />
 }
 
 function Label(props: ComponentProps<typeof Ark.Label>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Label {...rest} class={`${LABEL}  ${local.class ?? ''}`} />
+  return <Ark.Label {...rest} class={cn(LABEL, local.class)} />
 }
 
 export const Select = {...Ark, Root, Trigger, ValueText, Content, Item, ItemText, ItemGroupLabel, Label}

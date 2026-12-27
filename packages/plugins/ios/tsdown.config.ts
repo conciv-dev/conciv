@@ -3,18 +3,20 @@ import solid from 'unplugin-solid/rolldown'
 
 export default defineConfig([
   {
-    entry: ['src/ios.ts', 'src/rpc.ts'],
+    entry: ['src/index.ts', 'src/rpc.ts'],
     platform: 'node',
     tsconfig: 'tsconfig.build.json',
     dts: true,
+    exports: true,
     unbundle: true,
     fixedExtension: false,
   },
   {
-    entry: {builtins: 'src/builtins.ts'},
+    entry: ['src/builtins.ts'],
     platform: 'browser',
     tsconfig: 'tsconfig.build.json',
     dts: true,
+    exports: true,
     clean: false,
     plugins: [solid()],
   },

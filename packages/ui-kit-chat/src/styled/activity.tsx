@@ -20,7 +20,7 @@ import type {ChatPart, ToolCallPart, ChatMessage} from '@conciv/types/chat-messa
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry, ToolCardView} from '../tools/primitives/define-toolkit.js'
 import {Key} from '@solid-primitives/keyed'
-import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
+import {cn, Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {INERT_TOOL_CTX} from '../store/tool-context.js'
 import {Activity as ActivityPrimitive, useActivity, type ActivityLabeler} from '../primitives/activity/activity.js'
 import {
@@ -90,9 +90,7 @@ function Root(props: ActivityProps): JSX.Element {
           groupEntries: () => props.groupEntries ?? parent.groupEntries(),
         }}
       >
-        <div class={`text-chat-text font-chat flex flex-col min-h-0 min-w-0 ${props.class ?? ''}`}>
-          {props.children}
-        </div>
+        <div class={cn('color-base font-sans flex flex-col min-h-0 min-w-0', props.class)}>{props.children}</div>
       </ActivityConfigContext.Provider>
     </ActivityPrimitive.Root>
   )
@@ -102,30 +100,30 @@ function stepGlyph(status: ToolStatus): JSX.Element {
   return (
     <Switch>
       <Match when={status === 'running'}>
-        <Loader size={12} class={SPIN} aria-hidden="true" />
+        <Loader class={SPIN} aria-hidden="true" />
       </Match>
       <Match when={status === 'error'}>
-        <X size={12} class={`${OUTCOME_TONE.error.text} shrink-0`} aria-hidden="true" />
+        <X class={`${OUTCOME_TONE.error.text} shrink-0`} aria-hidden="true" />
       </Match>
       <Match when={status === 'denied'}>
-        <Ban size={12} class={`${OUTCOME_TONE.denied.text} shrink-0`} aria-hidden="true" />
+        <Ban class={`${OUTCOME_TONE.denied.text} shrink-0`} aria-hidden="true" />
       </Match>
       <Match when={status === 'cancelled'}>
-        <Ban size={12} class={`${OUTCOME_TONE.cancelled.text} shrink-0`} aria-hidden="true" />
+        <Ban class={`${OUTCOME_TONE.cancelled.text} shrink-0`} aria-hidden="true" />
       </Match>
       <Match when={status === 'approval'}>
-        <ShieldQuestion size={12} class="text-chat-accent shrink-0" aria-hidden="true" />
+        <ShieldQuestion class="color-primary shrink-0" aria-hidden="true" />
       </Match>
       <Match when={status === 'complete'}>
-        <Check size={12} class="text-chat-success shrink-0" aria-hidden="true" />
+        <Check class="color-success shrink-0" aria-hidden="true" />
       </Match>
     </Switch>
   )
 }
 
-const STEP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-chat-sm text-chat-sm text-chat-text-2 cursor-pointer select-none hover:bg-chat-fill-strong ${FOCUS_INSET}`
+const STEP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-sm text-sm color-muted cursor-pointer select-none hover:bg-active ${FOCUS_INSET}`
 const STEP_CHEVRON =
-  'size-3 shrink-0 ml-auto opacity-0 group-hover:opacity-100 transition-transform duration-150 ease-chat group-data-open:opacity-100 group-data-closed:-rotate-90'
+  'shrink-0 ml-auto opacity-0 group-hover:opacity-100 transition-transform duration-150 ease-out group-data-open:opacity-100 group-data-closed:-rotate-90'
 
 function asThinking(part: ChatPart | undefined): Extract<ChatPart, {type: 'thinking'}> | null {
   return part?.type === 'thinking' && part.content.trim().length > 0 ? part : null
@@ -144,10 +142,10 @@ function StepShell(
       <Collapsible.Trigger class={STEP_TRIGGER}>
         {props.glyph}
         <TruncatedText class={`text-cap-box text-left flex-1 min-w-0 ${props.titleClass ?? ''}`} text={props.title} />
-        <ChevronDown size={12} class={STEP_CHEVRON} aria-hidden="true" />
+        <ChevronDown class={STEP_CHEVRON} aria-hidden="true" />
       </Collapsible.Trigger>
       <Collapsible.Content>
-        <div class="py-1 pl-6.5 pr-1 min-w-0">{props.children}</div>
+        <div class="py-1 pl-6 pr-1 min-w-0">{props.children}</div>
       </Collapsible.Content>
     </Collapsible.Root>
   )
@@ -191,7 +189,7 @@ function SubCallGroup(props: {parent: ToolCallPart; subCalls: ToolCallPart[]}): 
     <Show when={props.subCalls.length > 0}>
       <div class="pt-1.5">
         <Group.Root class={SUB_GROUP_ROOT} streaming={parentRunning()} open={open()} onOpenChange={setUserOpen}>
-          <Group.Trigger class={SUB_GROUP_TRIGGER} label="tool call" count={props.subCalls.length} iconSize={12} />
+          <Group.Trigger class={SUB_GROUP_TRIGGER} label="tool call" count={props.subCalls.length} />
           <Group.Content class={SUB_GROUP_BODY}>
             <Index each={props.subCalls}>{(call) => <ToolStep part={call()} />}</Index>
           </Group.Content>
@@ -204,18 +202,18 @@ function SubCallGroup(props: {parent: ToolCallPart; subCalls: ToolCallPart[]}): 
 function ThinkingStep(props: {part: Extract<ChatPart, {type: 'thinking'}>}): JSX.Element {
   return (
     <StepShell glyph={stepGlyph('complete')} title="Reasoning">
-      <div class="text-chat-sm text-chat-text-2 leading-chat whitespace-pre-wrap">{props.part.content}</div>
+      <div class="text-sm color-muted leading-chat whitespace-pre-wrap">{props.part.content}</div>
     </StepShell>
   )
 }
 
-const GROUP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-chat-md text-chat-sm text-chat-text-2 cursor-pointer select-none bg-chat-fill inset-ring-1 inset-ring-chat-line hover:bg-chat-fill-strong ${FOCUS_INSET}`
+const GROUP_TRIGGER = `group flex w-full items-center pad-optical-1.25 rounded-sm text-sm color-muted cursor-pointer select-none box-border bg-hover border border-solid border-base hover:bg-active ${FOCUS_INSET}`
 const GROUP_CHEVRON =
-  'size-3 shrink-0 ml-auto transition-transform duration-150 ease-chat group-data-closed:-rotate-90 group-data-open:rotate-0'
+  'shrink-0 ml-auto transition-transform duration-150 ease-out group-data-closed:-rotate-90 group-data-open:rotate-0'
 
-const SUB_GROUP_ROOT = 'w-full rounded-chat-md border border-chat-line bg-chat-fill overflow-hidden'
-const SUB_GROUP_TRIGGER = `group w-full flex items-center pad-optical-2.75 text-chat-sm text-chat-text-2 cursor-pointer select-none font-medium hover:bg-chat-fill-strong ${FOCUS_INSET}`
-const SUB_GROUP_BODY = 'flex flex-col gap-2 px-3 py-2.5 border-t border-chat-line'
+const SUB_GROUP_ROOT = 'w-full rounded-sm border border-base bg-hover overflow-hidden'
+const SUB_GROUP_TRIGGER = `group w-full flex items-center pad-optical-2.75 text-sm color-muted cursor-pointer select-none font-medium hover:bg-active ${FOCUS_INSET}`
+const SUB_GROUP_BODY = 'flex flex-col gap-2 px-3 py-2.5 border-t border-base'
 
 function stepIndices(turn: Turn, indices: readonly number[]): number[] {
   return indices.filter((index) => {
@@ -245,13 +243,13 @@ function StepGroup(props: {turn: Turn; node: GroupNodeGroup; liveSegment: boolea
     <Collapsible.Root open={open()} onOpenChange={(details) => setUserOpen(details.open)}>
       <Collapsible.Trigger class={GROUP_TRIGGER}>
         <Show when={props.liveSegment} fallback={<span class="shrink-0 size-3" aria-hidden="true" />}>
-          <Loader size={12} class={SPIN} aria-hidden="true" />
+          <Loader class={SPIN} aria-hidden="true" />
         </Show>
         <TruncatedText
           class={`text-cap-box font-medium text-left flex-1 min-w-0 ${props.liveSegment ? SHIMMER : ''}`}
           text={title()}
         />
-        <ChevronDown size={12} class={GROUP_CHEVRON} aria-hidden="true" />
+        <ChevronDown class={GROUP_CHEVRON} aria-hidden="true" />
       </Collapsible.Trigger>
       <Collapsible.Content>
         <div class="pt-1 flex flex-col gap-0.5 min-w-0">
@@ -378,7 +376,7 @@ function UserTurnView(props: {turn: Turn}): JSX.Element {
       {(text) => (
         <div
           data-conciv-msg
-          class="pad-optical-2 text-chat-sm text-chat-on-accent leading-chat rounded-chat-md bg-chat-accent max-w-85% wrap-anywhere self-end anim-msg"
+          class="pad-optical-2 text-sm color-inverted leading-chat rounded-sm bg-primary max-w-85% wrap-anywhere self-end anim-msg"
         >
           <span class="text-cap-box block">{text()}</span>
         </div>
@@ -393,7 +391,7 @@ function Timeline(props: {id?: string; 'aria-label'?: string; class?: string; ch
     <div
       id={props.id}
       aria-label={props['aria-label']}
-      class={`px-2.5 py-2.5 flex flex-1 flex-col-reverse min-h-0 min-w-0 overflow-y-auto ${props.class ?? ''}`}
+      class={cn('px-2.5 py-2.5 flex flex-1 flex-col-reverse min-h-0 min-w-0 overflow-y-auto', props.class)}
       role="log"
       aria-live="polite"
     >

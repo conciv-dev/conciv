@@ -8,7 +8,8 @@ import type {Plugin, Rolldown, ViteDevServer} from 'vite'
 import {crawlFrameworkPkgs} from 'vitefu'
 import {readPackageJSON} from 'pkg-types'
 import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
-import type {Engine} from '@conciv/backend/start'
+import type {Engine} from '@conciv/backend'
+import {browserGrantRequester} from '@conciv/protocol/schema/browser-grant'
 import type {ConcivConfig, ConcivSettingsInit} from '@conciv/types/config-types'
 import {installConcivBinShim} from './bin-shim.js'
 import {htmlTags, makeWidgetInject, type Middleware} from './widget-middleware.js'
@@ -21,7 +22,7 @@ import {
   resolveWidgetModule,
 } from './widget-module.js'
 import {makeOpenInEditor} from './open-editor.js'
-import {makeViteBridge} from './vite-bridge.js'
+import {makeViteBridge} from '../vite-bridge.js'
 import {createShutdownTracker, install as installShutdownDeadline, type ShutdownTracker} from './shutdown-deadline.js'
 import type {Builtins} from './boot.js'
 import {addSourceToJsx} from '@tanstack/devtools-bundler-core'
@@ -231,12 +232,12 @@ async function bootEngine(
   agentPath: string,
   widgetPageDir: string | undefined,
 ): Promise<Engine> {
-  const {start} = await import('@conciv/backend/start')
+  const {start} = await import('@conciv/backend')
   const engine = await start({
     options,
     root: server.config.root,
     port: options.port === undefined ? undefined : {preferred: options.port},
-    bridge: await makeViteBridge(server),
+    devServer: await makeViteBridge(server),
     launchEditor: makeOpenInEditor(server.config.root),
     allowedOrigins: devOrigins(server),
     widgetPageDir,
@@ -474,10 +475,14 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
           handler: async () => {
             const engine = await runningEngine()
             if (!engine || !booting) throw unpluginErrors.ENGINE_NOT_STARTED()
-            return engine.trustBrowser(
-              {browser: 'via Vite DevTools', origin: devOrigins(booting.server)[0] ?? 'Vite DevTools'},
-              Date.now(),
-            )
+            const granted = await engine.trustBrowser({
+              ...browserGrantRequester({
+                label: 'via Vite DevTools',
+                origin: devOrigins(booting.server)[0] ?? 'Vite DevTools',
+              }),
+              grantedAt: Date.now(),
+            })
+            return granted.token
           },
         })
       },

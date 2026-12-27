@@ -4,32 +4,36 @@ import CircleCheck from 'lucide-solid/icons/circle-check'
 import CircleX from 'lucide-solid/icons/circle-x'
 import Info from 'lucide-solid/icons/info'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
+import {cn} from './utils/cn.js'
 
 export type CalloutTone = 'info' | 'success' | 'warn' | 'danger'
 
-const ROOT =
-  'grid-icon-body gap-y-0.5 pad-optical-3.25 border rounded-chat-surface-md font-chat text-chat-sm text-chat-text wrap-anywhere'
-const ICON = 'col-start-1 row-start-1 flex svg:icon-line svg:block'
+const ROOT = 'grid-icon-body gap-y-0.5 pad-optical-3.25 border rounded-lg font-sans text-sm color-base wrap-anywhere'
+const ICON = 'col-start-1 row-start-1 flex svg:block'
 const TITLE = 'font-medium text-cap-box'
-const DESCRIPTION = 'text-chat-text-2'
+const DESCRIPTION = 'color-muted'
 
 type ToneStyle = {surface: string; icon: string; role: 'note' | 'status' | 'alert'; glyph: typeof Info}
 
 const TONE: Record<CalloutTone, ToneStyle> = {
-  info: {surface: 'border-chat-line bg-chat-fill', icon: 'text-chat-text-2', role: 'note', glyph: Info},
+  info: {surface: 'border-base bg-hover', icon: 'color-muted', role: 'note', glyph: Info},
   success: {
-    surface: 'border-chat-success-18 bg-chat-fill',
-    icon: 'text-chat-success',
+    surface: 'border-transparent bg-success-soft',
+    icon: 'color-success',
     role: 'note',
     glyph: CircleCheck,
   },
-  warn: {surface: 'border-chat-warn-20 bg-chat-fill', icon: 'text-chat-warn', role: 'status', glyph: TriangleAlert},
+  warn: {surface: 'border-transparent bg-warning-soft', icon: 'color-warning', role: 'status', glyph: TriangleAlert},
   danger: {
-    surface: 'border-chat-danger-line bg-chat-danger-10',
-    icon: 'text-chat-danger',
+    surface: 'border-transparent bg-error-soft',
+    icon: 'color-error',
     role: 'alert',
     glyph: CircleX,
   },
+}
+
+export function calloutIcon(tone: CalloutTone): Pick<ToneStyle, 'glyph' | 'icon'> {
+  return TONE[tone]
 }
 
 function defaultTone(): CalloutTone {
@@ -49,7 +53,7 @@ function Root(props: ComponentProps<'div'> & {tone?: CalloutTone}): JSX.Element 
         data-scope="callout"
         data-part="root"
         data-tone={tone()}
-        class={`${ROOT}  ${TONE[tone()].surface}  ${local.class ?? ''}`}
+        class={cn(ROOT, TONE[tone()].surface, local.class)}
       />
     </ToneContext.Provider>
   )
@@ -64,7 +68,7 @@ function Icon(props: ComponentProps<'span'>): JSX.Element {
       {...rest}
       data-scope="callout"
       data-part="icon"
-      class={`${ICON}  ${TONE[tone()].icon}  ${local.class ?? ''}`}
+      class={cn(ICON, TONE[tone()].icon, local.class)}
     >
       <Show when={local.children !== undefined} fallback={<Dynamic component={TONE[tone()].glyph} />}>
         {local.children}
@@ -75,12 +79,12 @@ function Icon(props: ComponentProps<'span'>): JSX.Element {
 
 function Title(props: ComponentProps<'p'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <p {...rest} data-scope="callout" data-part="title" class={`${TITLE}  ${local.class ?? ''}`} />
+  return <p {...rest} data-scope="callout" data-part="title" class={cn(TITLE, local.class)} />
 }
 
 function Description(props: ComponentProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <div {...rest} data-scope="callout" data-part="description" class={`${DESCRIPTION}  ${local.class ?? ''}`} />
+  return <div {...rest} data-scope="callout" data-part="description" class={cn(DESCRIPTION, local.class)} />
 }
 
 export const Callout = {Root, Icon, Title, Description}

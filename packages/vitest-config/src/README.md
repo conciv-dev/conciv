@@ -11,7 +11,7 @@ The one set of vitest defaults every package uses, through `concivTest()` in its
 - `ciReporters()` (`reporters.ts`, export `.`): `['default']` locally; on CI adds `github-actions` (jobSummary off) and `json` -> `test-results.json`.
 - `readTestKind(filename)` (`test-layout.ts`, export `./test-layout`): the kind a test file's name and folder agree on (`test/unit/x.unit.test.ts` is `unit`, `test/it/x.it.test.ts` is `it`, `test/e2e/x.e2e.test.tsx` and `x.perf.e2e.test.tsx` are `e2e`), else `undefined`.
 - `tempDir(prefix)` (`temp-dir.ts`, export `./temp-dir`): a folder inside one `conciv-test-*` folder per test file, removed once that file is done.
-- `isolatedEnv(source, home, temporary)` (`isolated-env.ts`, export `./isolated-env`): the env with provider keys, secrets, `CONCIV_*` and agent shell variables removed and HOME, XDG and TMPDIR pointed at the given folders.
+- `isolatedEnv(source, home, temporary)` (`isolated-env.ts`, export `./isolated-env`): the env with provider keys, secrets, every `CONCIV_*` variable but `CONCIV_LOG_LEVEL` and `CONCIV_LOG_REDACT`, and agent shell variables removed and HOME, XDG and TMPDIR pointed at the given folders.
 
 ## Side Effects
 

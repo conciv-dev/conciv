@@ -23,7 +23,7 @@ export default meta
 type Story = StoryObj
 
 function frame(child: JSX.Element): JSX.Element {
-  return <div class="p-4 w-[34rem] [background:var(--chat-bg)] [font-family:var(--chat-font)]">{child}</div>
+  return <div class="font-sans p-4 bg-secondary w-[34rem]">{child}</div>
 }
 
 async function diffsText(canvasElement: HTMLElement): Promise<string> {

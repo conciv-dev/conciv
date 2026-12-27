@@ -8,15 +8,19 @@ import {DemoFrame, DemoPane} from './demo-frame'
 
 const HEADING = 'A small starter with room to grow.'
 
+const TAB = 'tab_a1f66e90-cd99-46b1-a5af-a1b2fe44d54f'
+
 const CALLS: readonly ReactNode[] = [
   <span key="ask" className="text-foreground">
     {'> What does the main heading on my open tab say?'}
   </span>,
   <span key="tabs">
     <span className="text-primary">conciv</span> list_tabs
+    <span className="block ps-[2ch] break-all">{`${TAB} · localhost:3462`}</span>
   </span>,
   <span key="run">
     <span className="text-primary">conciv</span> execute_typescript
+    <span className="block ps-[2ch] break-all">{`tab: ${TAB}`}</span>
     <span className="block ps-[2ch] text-foreground">{"external_page_text({selector: 'h1'})"}</span>
   </span>,
 ]

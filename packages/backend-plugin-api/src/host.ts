@@ -1,4 +1,6 @@
-import {readFile} from 'node:fs/promises'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {Effect, FileSystem} from 'effect'
+import {causeFrom, pluginHostErrors} from '@conciv/errors'
 import path from 'node:path'
 import {z} from 'zod'
 import {importModule, resolveModule} from './util/runtime-import.js'
@@ -14,43 +16,46 @@ export interface Entrypoints {
   readonly experimental?: string
 }
 
-export async function resolve(input: Target): Promise<Entrypoints> {
-  const manifest = input.name ? undefined : await packageManifest(input.directory)
+export function resolve(input: Target): Promise<Entrypoints> {
+  return Effect.runPromise(resolveEntries(input).pipe(Effect.provide(NodeFileSystem.layer)))
+}
+
+export const resolveEntries = Effect.fn('PluginModule.resolve')(function* (input: Target) {
+  const manifest = input.name ? undefined : yield* packageManifest(input.directory)
   const target =
     typeof manifest?.name === 'string' && manifest.exports !== undefined ? {...input, name: manifest.name} : input
-  const entry = async (subpaths: readonly string[]) => {
+  const entry = Effect.fn('PluginModule.entry')(function* (subpaths: readonly string[]) {
     for (const subpath of subpaths) {
       const specifier = target.name
         ? [target.name, subpath].filter(Boolean).join('/')
         : path.resolve(target.directory, subpath || 'index')
-      try {
-        const resolved = await resolveModule(specifier, target.directory)
-        if (resolved) return resolved
-      } catch (error) {
-        if (!hasCode(error, resolutionMisses)) throw error
-      }
+      const resolved = yield* resolveModule(specifier, target.directory).pipe(
+        Effect.catchIf(
+          (error) => hasCode(error.cause, resolutionMisses),
+          () => Effect.succeed(undefined),
+        ),
+      )
+      if (resolved) return resolved
     }
     return undefined
-  }
-  const experimental = await (target.name
+  })
+  const experimental = yield* target.name
     ? entry(['plugin-experimental'])
-    : entry(['plugin-experimental.cjs', 'plugin-experimental.js']))
+    : entry(['plugin-experimental.cjs', 'plugin-experimental.js'])
   return {
-    server: await entry(['server', '']),
-    rpc: await entry(['rpc']),
+    server: yield* entry(['server', '']),
+    rpc: yield* entry(['rpc']),
     experimental: experimental && /\.c?js$/.test(experimental) ? experimental : undefined,
   }
-}
+})
 
-export function load(entrypoint: string): Promise<unknown> {
-  return importModule(entrypoint)
-}
+export {importModule as load}
 
-export async function packageId(target: Target) {
+export const packageId = Effect.fn('PluginModule.packageId')(function* (target: Target) {
   if (target.name) return target.name
-  const name = (await packageManifest(target.directory))?.name
+  const name = (yield* packageManifest(target.directory))?.name
   return typeof name === 'string' && name ? name : path.basename(target.directory)
-}
+})
 
 const resolutionMisses = [
   'ENOENT',
@@ -70,15 +75,23 @@ function hasCode(error: unknown, codes: readonly string[]) {
 
 const Manifest = z.object({name: z.unknown().optional(), exports: z.unknown().optional()})
 
-async function packageManifest(directory: string) {
-  const text = await readFile(path.join(directory, 'package.json'), 'utf8').catch((error: unknown) => {
-    if (hasCode(error, ['ENOENT'])) return undefined
-    throw error
-  })
+const packageManifest = Effect.fn('PluginModule.packageManifest')(function* (directory: string) {
+  const fs = yield* FileSystem.FileSystem
+  const text = yield* fs
+    .readFileString(path.join(directory, 'package.json'))
+    .pipe(
+      Effect.catch((error) =>
+        hasCode(error.reason.cause, ['ENOENT'])
+          ? Effect.succeed(undefined)
+          : Effect.fail(
+              pluginHostErrors.TARGET_READ_FAILED({target: directory, ...causeFrom(error.reason.cause ?? error)}),
+            ),
+      ),
+    )
   if (text === undefined) return undefined
   const parsed = Manifest.safeParse(parseJson(text))
   return parsed.success ? parsed.data : undefined
-}
+})
 
 function parseJson(text: string): unknown {
   try {

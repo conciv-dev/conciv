@@ -36,7 +36,7 @@ import {
   type ViewportContextValue,
 } from './viewport-context.js'
 import {ViewportInternalProvider, useViewportInternal, type ViewportInternalValue} from './viewport-internal.js'
-import {createThreadVirtualizer} from '../../behaviors/create-thread-virtualizer.js'
+import {createThreadVirtualizer, type ReaderScroll} from '../../behaviors/create-thread-virtualizer.js'
 import {useTurnEstimator, type TurnEstimate} from './turn-estimate.js'
 import {VIRTUALIZE_THRESHOLD} from './virtualize-threshold.js'
 
@@ -44,6 +44,7 @@ const ROW_ESTIMATE_PX = 72
 const EVICTING_OVERSCAN = 8
 const SPACER = 'relative w-full flex-none'
 const ROW = 'absolute top-0 start-0 w-full flex flex-col'
+const IDLE_READER: ReaderScroll = {travel: 0, direction: null, scrolling: false}
 
 type DivProps = JSX.HTMLAttributes<HTMLDivElement> & Slottable<JSX.HTMLAttributes<HTMLDivElement>>
 
@@ -58,6 +59,7 @@ function Root(props: RootProps): JSX.Element {
       value={{
         isAtBottom: () => scroller()?.atEnd() ?? true,
         isNearTop: () => scroller()?.nearStart() ?? false,
+        readerScroll: () => scroller()?.readerScroll() ?? IDLE_READER,
         scrollToBottom: () => scroller()?.glideToEnd(),
         onNearStart: () => local.onNearStart?.(),
         sendFromUser: (deliver) => {
@@ -193,6 +195,7 @@ function VirtualMessages(props: {
   }
   const virtualizer = createThreadVirtualizer({
     scrollElement: () => props.internal.element(),
+    rowList: () => spacer(),
     count: turnCount,
     keyAt: (index) => items()[index]?.key,
     estimateSizeAt: (index) => settledEstimate(index)?.height ?? ROW_ESTIMATE_PX,
@@ -205,6 +208,7 @@ function VirtualMessages(props: {
     props.viewport.setScroller({
       atEnd: virtualizer.atEnd,
       nearStart: virtualizer.nearStart,
+      readerScroll: virtualizer.readerScroll,
       landOnEnd: virtualizer.landOnEnd,
       glideToEnd: virtualizer.glideToEnd,
     })
@@ -247,12 +251,6 @@ function VirtualMessages(props: {
     if (viewport && list) {
       measureViewportMetrics()
       createResizeObserver(viewport, scheduleMetricsRefresh)
-      let lastWidth = list.clientWidth
-      createResizeObserver(list, ({width}) => {
-        if (width === lastWidth) return
-        lastWidth = width
-        scheduleEstimateRefresh()
-      })
       const siblings = new MutationObserver(scheduleMetricsRefresh)
       siblings.observe(list.parentElement ?? viewport, {childList: true})
       onCleanup(() => siblings.disconnect())

@@ -168,13 +168,7 @@ function workspaceConfig(key: string): unknown {
 export function releaseAgeYaml(): string[] {
   const minimumReleaseAge = workspaceConfig('minimumReleaseAge')
   if (typeof minimumReleaseAge !== 'number') throw new Error('minimumReleaseAge not set in root pnpm-workspace.yaml')
-  const exclude = workspaceConfig('minimumReleaseAgeExclude')
-  const excluded = Array.isArray(exclude) ? exclude.filter((name) => typeof name === 'string') : []
-  return [
-    `minimumReleaseAge: ${minimumReleaseAge}`,
-    'minimumReleaseAgeExclude:',
-    ...excluded.map((name) => `  - '${name}'`),
-  ]
+  return [`minimumReleaseAge: ${minimumReleaseAge}`]
 }
 
 export function firewalledPnpm(args: string[]): [string, string[]] {

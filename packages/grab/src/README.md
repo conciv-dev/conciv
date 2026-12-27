@@ -2,11 +2,11 @@
 
 ## Overview
 
-`grab.ts` re-exports the element-grab types from `@conciv/frontend-plugin-api/grab`, which owns them, and defines the picker shape (`GrabActions`, `GrabProvider`) and two label helpers.
+`index.ts` re-exports the element-grab types from `@conciv/frontend-plugin-api/grab`, which owns them, and defines the picker shape (`GrabActions`, `GrabProvider`) and two label helpers.
 
 ## Invariants
 
-- `sourceLabel` drops the location when `filePath === ''` (`whereLabel`, `grab.ts`).
+- `sourceLabel` drops the location when `filePath === ''` (`whereLabel`, `index.ts`).
 - `composeGrabText` answers `fallback` when the snippet or the source is missing.
 
 ## Side Effects

@@ -44,15 +44,15 @@ type Actions = {
 }
 
 const DOT_TONE: Record<TestRow['state'], string> = {
-  pass: 'bg-chat-success',
-  fail: 'bg-chat-danger',
-  skip: 'bg-chat-text-3',
+  pass: 'bg-success',
+  fail: 'bg-error',
+  skip: 'bg-current color-faint',
 }
 
 const SUMMARY =
-  'w-full py-1 flex gap-1.5 items-center text-start text-chat-sm text-chat-text-2 cursor-pointer select-none transition-colors duration-chat-fast ease-chat motion-reduce:transition-none hover:text-chat-text focus-ring details-marker-hidden'
+  'w-full py-1 flex gap-1.5 items-center text-start text-sm color-muted cursor-pointer select-none transition-colors duration-120 ease-out motion-reduce:transition-none hover:color-base focus-ring list-none [&::-webkit-details-marker]:hidden'
 const CHEVRON =
-  'text-chat-text-3 flex shrink-0 transition-transform duration-chat-fast ease-chat motion-reduce:transition-none -rotate-90'
+  'color-faint flex shrink-0 transition-transform duration-120 ease-out motion-reduce:transition-none -rotate-90'
 const LEVEL = {
   file: {details: 'group/file min-w-0 w-full', chevron: `${CHEVRON} group-open/file:rotate-0`},
   test: {details: 'group/test min-w-0 w-full', chevron: `${CHEVRON} group-open/test:rotate-0`},
@@ -77,10 +77,10 @@ function Disclosure(props: {
       <summary class={SUMMARY}>
         <span class="flex flex-1 gap-1.5 min-w-0 items-center">{props.header(labelId)}</span>
         <span class={LEVEL[props.level].chevron}>
-          <props.ui.Icon name="chevron-down" class="icon-line" />
+          <props.ui.Icon name="chevron-down" />
         </span>
       </summary>
-      <div class="text-chat-sm text-chat-text-2 py-1.25 ps-4">{props.children}</div>
+      <div class="text-sm color-muted py-1 ps-4">{props.children}</div>
     </details>
   )
 }
@@ -88,18 +88,13 @@ function Disclosure(props: {
 function TestLine(props: {test: TestRow; labelId?: string}): JSX.Element {
   return (
     <>
-      <span class={`rounded-chat-pill shrink-0 size-1.75 inline-block ${DOT_TONE[props.test.state]}`} />
+      <span class={`rounded-pill shrink-0 size-1.5 inline-block ${DOT_TONE[props.test.state]}`} />
       <span class="sr-only">{STATE_LABEL[props.test.state]}: </span>
-      <span
-        id={props.labelId}
-        class="text-cap-box text-chat-sm text-chat-text-2 font-chat-mono flex-1 min-w-0 truncate"
-      >
+      <span id={props.labelId} class="text-cap-box text-sm color-muted font-mono flex-1 min-w-0 truncate">
         {props.test.name}
       </span>
       <Show when={shortDuration(props.test.durationMs)}>
-        {(value) => (
-          <span class="text-cap-box text-chat-xs text-chat-text-3 font-chat-mono shrink-0 tabular-nums">{value()}</span>
-        )}
+        {(value) => <span class="text-cap-box text-xs color-faint font-mono shrink-0 tabular-nums">{value()}</span>}
       </Show>
     </>
   )
@@ -114,16 +109,14 @@ function Failure(props: Actions & {error: TestError}): JSX.Element {
   return (
     <div class="flex flex-col gap-2">
       <div class="flex flex-col gap-1.5 min-w-0">
-        <p class="text-cap-box text-chat-micro text-chat-danger leading-none tracking-widest font-chat-mono uppercase">
-          {location()}
-        </p>
-        <p class="text-chat-xs text-chat-danger leading-normal font-chat-mono whitespace-pre-wrap break-anywhere">
+        <p class="text-cap-box text-xs color-error leading-none tracking-widest font-mono uppercase">{location()}</p>
+        <p class="text-xs color-error leading-normal font-mono whitespace-pre-wrap break-anywhere">
           {props.error.message}
         </p>
       </div>
       <Show when={stack()}>
         {(trace) => (
-          <p class="text-chat-xs text-chat-text leading-normal font-chat-mono px-1.5 py-1 bg-chat-sunken max-h-80 whitespace-pre-wrap break-anywhere overflow-auto">
+          <p class="text-xs color-base leading-normal font-mono px-1.5 py-1 bg-sunken max-h-xs whitespace-pre-wrap break-anywhere overflow-auto">
             {trace()}
           </p>
         )}
@@ -156,10 +149,7 @@ function FileSection(props: Actions & {group: FileGroup; accordion: string}): JS
       open
       header={(labelId) => (
         <>
-          <span
-            id={labelId}
-            class="text-cap-box text-chat-sm text-chat-text font-chat-mono font-semibold min-w-0 truncate"
-          >
+          <span id={labelId} class="text-cap-box text-sm color-base font-mono font-semibold min-w-0 truncate">
             {pathTail(props.group.file)}
           </span>
           <Show when={failed() > 0}>
@@ -210,7 +200,7 @@ function RunCard(props: Actions & RunCardView): JSX.Element {
         <span class="sr-only">{sentence()}</span>
         <div class="flex flex-wrap gap-1.5 items-center" aria-hidden="true">
           <Show when={props.running}>
-            <span class="text-chat-xs text-chat-text-3 font-chat-mono inline-flex gap-1.25 items-center">
+            <span class="text-xs color-faint font-mono inline-flex gap-1.5 items-center">
               <props.ui.StatusDot tone="running" />
               running
             </span>
@@ -260,11 +250,11 @@ function LiveRunCard(props: Actions & {runtime: TestRunnerRuntime; client: () =>
       <Match when={unavailable()}>
         {(view) => (
           <div class="flex flex-col gap-1">
-            <p role="status" aria-live="polite" class="text-chat-sm text-chat-text-2">
+            <p role="status" aria-live="polite" class="text-sm color-muted">
               The test runner is unavailable
             </p>
-            <p class="text-chat-xs text-chat-text-2 font-chat-mono whitespace-pre-wrap break-words">{view().reason}</p>
-            <p class="text-chat-xs text-chat-text-2">{testRunnerErrors.RUNNER_UNAVAILABLE.fix}</p>
+            <p class="text-xs color-muted font-mono whitespace-pre-wrap break-words">{view().reason}</p>
+            <p class="text-xs color-muted">{testRunnerErrors.RUNNER_UNAVAILABLE.fix}</p>
           </div>
         )}
       </Match>
@@ -356,7 +346,7 @@ const runner: Plugin.Definition = Plugin.define({
       pinned: true,
       label: () => (
         <>
-          <ctx.ui.Icon name="flask-conical" size="small" />
+          <ctx.ui.Icon name="flask-conical" />
           Tests
         </>
       ),

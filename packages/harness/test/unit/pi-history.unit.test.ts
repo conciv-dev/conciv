@@ -4,7 +4,7 @@ import {ConfigProvider} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {HarnessSessionId} from '@conciv/types/chat-types'
-import {pi} from '../../src/pi/pi.js'
+import {pi} from '../../src/pi.js'
 
 describe('history', () => {
   it('a session folder lists its session by name, and opening it reads back only the active branch, tool calls and results included', async () => {

@@ -27,6 +27,11 @@ Detail lives in topic files; read one when the task matches its line.
 - `docs/agents/code-style.md`: the full code style, including what lint already enforces.
 - `docs/agents/toolchain.md`: before changing a build (tsdown, Vite, UnoCSS sheets), turbo config, the dev loop or
   hooks, or when a gate, cache or `intent list` misbehaves.
+- `docs/agents/dev-server.md`: before running a host to act in it, or driving one from a script or CI — the
+  commands that get a page from nothing to a logged-in widget `list_tabs` can see, by a one-time code or by a
+  granted token. Read it instead of reporting "blocked on widget authorization".
+- `packages/uno-preset/README.md`: before writing any class — the allowed spacing and size numbers, the named sizes
+  above 56, the icon steps, and every blocklist rule with the message it shows.
 - `docs/agents/releasing.md`: before a release, a changeset, or adding a published package.
 - `docs/agents/frameworks.md`: before TanStack Router work, or a zag/Ark component in Solid.
 - `docs/agents/fallow.md`: when fallow flags something, before deleting "unused" code, or for the fallow task map.
@@ -53,8 +58,14 @@ in a tool that does not.
 - Root `e2e/` suites load the prebuilt widget bundle: run `pnpm turbo run build --filter=@conciv/app` first.
 - If the commit hook aborts with a `next-index-*.lock.lock` error, run `pnpm format:fix`, then
   `git commit --no-verify`.
-- Stop a dev server with `kill $(lsof -ti tcp:PORT -sTCP:LISTEN)` or `pkill -f vite`. Without `-sTCP:LISTEN`, `lsof`
-  also matches the user's connected browser and kills their tab.
+- Kill only a process you started, by the pid you kept when you started it. Several conciv dev servers run at
+  once, one per worktree, each belonging to a different session. Never `pkill -f vite`, `pkill -f node`,
+  `killall node`, or any kill of a pid you did not start: broad enough to match yours, the pattern stops every
+  other worktree's server too, and narrow enough to be safe, it matches nothing and leaves the old server
+  serving (`docs/agents/toolchain.md`).
+- To free a port, first prove it is yours: `lsof -ti tcp:PORT -sTCP:LISTEN` must answer the pid you started.
+  If it answers anything else the server is another session's, so leave it and say so. Without `-sTCP:LISTEN`,
+  `lsof` also matches the user's connected browser and kills their tab.
 
 ## Rules
 
@@ -63,6 +74,10 @@ in a tool that does not.
 - A plugin's code lives only in its own package under `packages/plugins/`, engine and browser part together.
 - Add nothing to the `ui-kit-*` packages or the internal plugin ui without the maintainer's specific request; a plugin
   that misses a part builds it in its own package.
+- The design system has layers; put a component in its layer (`docs/agents/packages.md`, "The design system"):
+  `ui-kit-system` is compound parts wrapped around Ark UI, under Ark's own part and prop names; a composed component
+  with props lives in a `styled/` folder or in `ctx.ui`, never in the kit. Extend the existing part; never add a
+  sibling component next to it.
 - A harness runs turns through `chat()`; never spawn or decode a CLI yourself, and never special-case a CLI in core
   or the widget.
 - State is created by its owner and passed in; no module-level state, in product or test code.
@@ -75,16 +90,28 @@ in a tool that does not.
   changeset naming only `@conciv/*` packages (`@conciv/app` for frontend-defaults), or takes the `no-changeset`
   label. Check with `pnpm conciv-publish check-changesets --require-coverage --base origin/main`.
 - CI publishes to npm. Add a changeset and leave `pnpm release` and `release:version` to CI.
+- The color token set is closed. Use only the tokens in the token table
+  (`packages/ui-kit-system/src/tokens.css`). Do not add, rename, split or remove a token, or define a local
+  color (`--my-color`, `color-mix()` of your own, a hex value, a `/NN` transparency) without the maintainer's explicit
+  OK in the conversation. If no token fits, stop and ask; never invent one.
 
 ## Code style lint does not catch
 
-- Functions, not classes (sole exception: `DelegatingTextAdapter` in `packages/harness/src/adapters/adapters.ts`).
+- Functions, not classes (sole exception: `DelegatingTextAdapter` in `packages/harness/src/adapters.ts`).
   No IIFEs unless explicitly required.
 - Avoid `any`, `as` and `@ts-ignore`.
 - Solid: no raw `createSignal`/`createEffect` in new code; use `createMemo`, `createResource`, solid-query or
   `@solid-primitives/*`, and if none fits, say why in the PR and get maintainer sign-off. React (`apps/site`): no
   `useEffect`/`useLayoutEffect`.
-- Style with UnoCSS classes from the preset's tokens; no new `.css` files or rules.
+- Style with UnoCSS classes. Colors come from tokens and a value the theme has is its class; a one-off value is fine
+  as a bracket in its component. Add to the preset only what two packages share. No new `.css` files or rules.
+- Spacing and size numbers come from the two short lists in `packages/uno-preset/README.md`; the blocklist refuses the
+  rest, in the generator and in lint, stories included. Over 56 a size takes a named one (`sm`, `md`, `lg` …), never a
+  number.
+- An icon is as big as its text: it carries no `size-*`, and a control that wants another size sets a step
+  (`icon-xs` … `icon-xl`) on itself or on the icon.
+- Never hand-size one part to fit another: no number, bracket or `calc` that restates another element's size. A part
+  sits in a slot one line tall and the layout gives it its size.
 - Write no code comments (lint deletes them); name things so the code explains itself.
 
 ## Tests

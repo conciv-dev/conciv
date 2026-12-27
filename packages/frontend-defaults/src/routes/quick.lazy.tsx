@@ -1,38 +1,42 @@
-import {createLazyFileRoute, useRouter} from '@tanstack/solid-router'
-import {useQuery, useMutation} from '@conciv/client'
+import {createLazyFileRoute} from '@tanstack/solid-router'
+import {useQuery, useMutation, useQueryClient} from '@conciv/client'
+import type {SessionMeta} from '@conciv/protocol'
+import {SessionId} from '@conciv/types/chat-types'
 import {createHotkeys, formatForDisplay} from '@tanstack/solid-hotkeys'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import {For, Show, Suspense, createMemo, createUniqueId, on, onCleanup, onMount, type JSX} from 'solid-js'
-import {TooltipIconButton, TooltipIconButtonSlot, createResizable} from '@conciv/ui-kit-system'
+import {For, Show, Suspense, createUniqueId, onCleanup, onMount, untrack, type JSX} from 'solid-js'
+import {Button, buttonClass, createResizable, Kbd, Tooltip} from '@conciv/ui-kit-system'
 import ChevronUp from 'lucide-solid/icons/chevron-up'
 import Columns2 from 'lucide-solid/icons/columns-2'
 import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 import X from 'lucide-solid/icons/x'
-import {useAppData, useConnectionGeneration, usePreferences, useSuppressed} from '../app/context.js'
+import {usePreferences} from '../app/preferences-provider.js'
+import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {toRawHotkey} from '../lib/hotkey.js'
 import {PaneProvider} from '../app/pane-provider.js'
-import {useStartFailed} from '../app/start-session.js'
 import {ChatPane} from '../pane/chat-pane.js'
 import {RefreshButton} from '../shell/refresh-button.js'
 import {ContextTracker} from '../pane/context-tracker.js'
 import {SessionSelector} from '../composer/session-selector.js'
 import {SessionPillPending, UsagePending} from '../shell/pending.js'
 import {NoticeSurface} from '../shell/notice-context.js'
-import {EngineStaleNotice, EngineUnreachableNotice} from '../shell/engine-notice.js'
+import {EngineUnreachableNotice} from '../shell/engine-notice.js'
 import {quickExitOptions, quickSearchFor} from '../lib/quick-search.js'
+import {leaveOnEscape} from '../lib/escape.js'
 import {usePopOut} from '../shell/pop-out.js'
 import {Link} from '../lib/link.js'
 import {PluginSession} from '../shell/plugin-surfaces.js'
+import {useRpc} from '../app/engine-provider.js'
+import {useSessions} from '../app/sessions-provider.js'
+import {usePageHost} from '../app/page-host-provider.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
-const CLOSE =
-  'bg-transparent border-none text-chat-text-2 text-chat-xl leading-inherit cursor-pointer inline-flex items-center justify-center size-8 rounded-chat-surface-sm trans-color-bg hover:text-chat-text hover:bg-chat-fill-strong'
-
-const PANE_ACTION = 'text-chat-text-3 text-xs leading-3.5 pad-optical-1.75 svg:icon-line'
+const HEADER_LINK = buttonClass({variant: 'ghost', size: 'icon'})
 
 export const Route = createLazyFileRoute('/quick')({component: QuickLayer})
 
 function qtShellClass(): string {
-  return 'text-sm text-chat-text leading-chat font-normal font-chat border-b border-b-chat-line rounded-b-chat-surface-lg bg-chat-glass flex flex-col pointer-events-auto transition-transform duration-300 ease-chat-expo shadow-chat-lg left-0 right-0 top-0 fixed backdrop-blur-20 backdrop-saturate-140 after:accent-sweep after:opacity-55 after:h-px after:content-empty after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full'
+  return 'text-base color-base leading-chat font-normal font-sans border-b border-base rounded-b-xl bg-raised flex flex-col pointer-events-auto transition-transform duration-300 ease-expo shadow-lg left-0 right-0 top-0 fixed backdrop-blur-20 backdrop-saturate-140 after:bg-[linear-gradient(90deg,transparent,var(--chat-accent),transparent)] after:opacity-55 after:h-px after:content-empty after:inset-x-0 after:absolute after:-bottom-px translate-y-0 starting:-translate-y-full'
 }
 
 function resetPaneFlex(row: HTMLDivElement | undefined): void {
@@ -67,19 +71,6 @@ function createGutterDrag(): (e: PointerEvent) => void {
   }
 }
 
-function PopOutLink(props: {sessionId: string}): JSX.Element {
-  const popOut = usePopOut(() => props.sessionId)
-  return (
-    <TooltipIconButtonSlot tooltip="Pop out to a window" class={CLOSE}>
-      {(triggerProps) => (
-        <Link {...popOut.link()} {...triggerProps({onClick: popOut.click})}>
-          <PictureInPicture2 class="size-5 block" aria-hidden="true" />
-        </Link>
-      )}
-    </TooltipIconButtonSlot>
-  )
-}
-
 function QuickTerminalHeader(props: {
   splitShortcut: string | undefined
   focusedPane: string | undefined
@@ -87,115 +78,127 @@ function QuickTerminalHeader(props: {
   exit: ReturnType<typeof quickExitOptions>
 }): JSX.Element {
   return (
-    <header class="pad-optical-3.5 border-b border-b-chat-line-soft flex shrink-0 items-center">
+    <header class="pad-optical-3.5 border-b border-base flex shrink-0 items-center">
       <span class="tracking-chat-tight font-semibold flex gap-2 items-center">
-        <span class="text-base text-chat-accent" aria-hidden="true">
+        <span class="text-lg color-primary" aria-hidden="true">
           ✦
         </span>
         <span class="block text-cap-box">conciv</span>
       </span>
-      <span class="text-chat-xs text-chat-text-3 leading-4 tracking-widest font-medium font-chat-mono pad-optical-1 border border-chat-line-2 rounded-chat-pill uppercase">
+      <span class="text-xs color-faint leading-4 tracking-widest font-medium font-mono pad-optical-1 border border-strong rounded-pill uppercase">
         <span class="block text-cap-box">quick terminal</span>
       </span>
       <span class="flex-1" />
-      <Show when={props.focusedPane}>{(sessionId) => <PopOutLink sessionId={sessionId()} />}</Show>
-      <TooltipIconButton tooltip="Split pane" shortcut={props.splitShortcut} class={CLOSE} onClick={props.onSplit}>
-        <Columns2 class="size-5 block" aria-hidden="true" />
-      </TooltipIconButton>
-      <TooltipIconButtonSlot tooltip="Close quick terminal" class={CLOSE}>
-        {(triggerProps) => (
-          <Link {...props.exit} {...triggerProps()}>
-            <ChevronUp class="size-1em block" aria-hidden="true" />
-          </Link>
-        )}
-      </TooltipIconButtonSlot>
+      <Show when={props.focusedPane}>
+        {(sessionId) => {
+          const popOut = usePopOut(sessionId)
+          return (
+            <Tooltip.Root>
+              <Tooltip.Trigger
+                asChild={(triggerProps) => (
+                  <Link
+                    {...popOut.link()}
+                    {...triggerProps({onClick: popOut.click})}
+                    class={HEADER_LINK}
+                    aria-label="Pop out to a window"
+                  >
+                    <PictureInPicture2 class="block" aria-hidden="true" />
+                  </Link>
+                )}
+              />
+              <Tooltip.Content>Pop out to a window</Tooltip.Content>
+            </Tooltip.Root>
+          )
+        }}
+      </Show>
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          asChild={(triggerProps) => (
+            <Button {...triggerProps({onClick: props.onSplit})} variant="ghost" size="icon" aria-label="Split pane">
+              <Columns2 class="block" aria-hidden="true" />
+            </Button>
+          )}
+        />
+        <Tooltip.Content>
+          Split pane
+          <Show when={props.splitShortcut}>{(shortcut) => <Kbd>{shortcut()}</Kbd>}</Show>
+        </Tooltip.Content>
+      </Tooltip.Root>
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          asChild={(triggerProps) => (
+            <Link {...props.exit} {...triggerProps()} class={HEADER_LINK} aria-label="Close quick terminal">
+              <ChevronUp class="block" aria-hidden="true" />
+            </Link>
+          )}
+        />
+        <Tooltip.Content>Close quick terminal</Tooltip.Content>
+      </Tooltip.Root>
     </header>
   )
 }
 
-function PaneUsage(props: {sessionId: string}): JSX.Element {
-  const appData = useAppData()
-  const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
-  return <ContextTracker usage={session.data?.usage ?? null} />
+function PaneUsage(props: {session: SessionMeta | undefined}): JSX.Element {
+  return <ContextTracker usage={props.session?.usage ?? null} />
 }
 
 function QuickLayer(): JSX.Element {
-  const appData = useAppData()
-  const suppressed = useSuppressed()
+  const {utils} = useRpc()
+  const queryClient = useQueryClient()
+  const sessions = useSessions()
+  const layers = useLayers()
   const preferences = usePreferences()
-  const router = useRouter()
-  const generation = useConnectionGeneration()
+  const {navigate} = useWidgetAddress('quick')
   const search = Route.useSearch()
   const onGutterDown = createGutterDrag()
-  const paneIds = createMemo(
-    on(
-      () => search().panes,
-      () => search().panes.filter((sessionId) => !appData.sessionDeleted(sessionId)),
-    ),
-  )
+  const context = Route.useRouteContext()
+  const paneIds = () => context().panes
   const focusedIndex = () => Math.min(search().focus, Math.max(0, paneIds().length - 1))
 
   let rowEl: HTMLDivElement | undefined
 
   const exit = () => quickExitOptions(search().from)
-  const leave = () => void router.navigate(exit())
-  const navigateSearch = (ids: string[], focus: number) =>
-    router.navigate({to: '/quick', search: quickSearchFor(ids, focus)})
-  const setSearch = (ids: string[], focus: number) => void navigateSearch(ids, focus)
+  const leave = () => navigate(exit())
+  const navigateSearch = (ids: string[], focus: number) => navigate({to: '/quick', search: quickSearchFor(ids, focus)})
 
   const openPane = (sessionId: string): void => {
     const ids = [...paneIds(), sessionId]
-    setSearch(ids, ids.length - 1)
-    void appData.invalidateSession(sessionId)
+    navigateSearch(ids, ids.length - 1)
+    void sessions.refresh(sessionId)
     resetPaneFlex(rowEl)
   }
 
-  const startFailed = useStartFailed()
-  const createFreshPane = useMutation(() =>
-    appData.utils.sessions.create.mutationOptions({
-      scope: PANE_SESSIONS_SCOPE,
-      onSuccess: appData.sessionCreated,
-      onError: startFailed,
-    }),
-  )
+  const addFreshPane = (): void => openPane(SessionId.parse(`ses_${crypto.randomUUID()}`))
 
-  const addFreshPane = (): void => {
-    if (createFreshPane.isPending) return
-    createFreshPane.mutate(undefined, {onSuccess: ({sessionId}) => openPane(sessionId)})
-  }
-
-  const deletePaneSession = useMutation(() =>
-    appData.utils.sessions.delete.mutationOptions({
-      scope: PANE_SESSIONS_SCOPE,
-      onSettled: (_outcome, _error, input) => appData.invalidateSession(input.sessionId),
-    }),
-  )
+  const deletePaneSession = useMutation(() => utils.sessions.delete.mutationOptions({scope: PANE_SESSIONS_SCOPE}))
 
   const closePane = (index: number) => {
     const ids = paneIds()
     const closed = ids[index]
-    if (closed) deletePaneSession.mutate({sessionId: closed})
+    const made =
+      closed !== undefined && queryClient.getQueryData(utils.sessions.get.queryKey({input: {sessionId: closed}}))
+    if (made) deletePaneSession.mutate({sessionId: closed})
     const remaining = ids.filter((_, i) => i !== index)
     if (remaining.length === 0) {
       leave()
       return
     }
-    setSearch(remaining, Math.min(focusedIndex(), remaining.length - 1))
+    navigateSearch(remaining, Math.min(focusedIndex(), remaining.length - 1))
     resetPaneFlex(rowEl)
   }
 
   const focusPane = (index: number) => {
-    if (index !== search().focus) setSearch(paneIds(), index)
+    if (index !== search().focus) navigateSearch(paneIds(), index)
   }
 
-  const activatePane = (index: number, id: string) => {
+  const activatePane = async (index: number, id: string) => {
     const ids: string[] = [...paneIds()]
     ids[index] = id
-    return navigateSearch(ids, index)
+    await navigateSearch(ids, index)
   }
 
   const resize = createResizable({
-    initial: Math.round(window.innerHeight * 0.52),
+    initial: Math.round(untrack(() => usePageHost().height()) * 0.52),
     min: 200,
     collapseAt: 120,
     storageKey: 'conciv-qt-height',
@@ -214,6 +217,8 @@ function QuickLayer(): JSX.Element {
     return binding ? formatForDisplay(binding) : undefined
   }
 
+  const escape = leaveOnEscape(leave)
+
   let restoreFocus: HTMLElement | null = null
   onMount(() => {
     restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -224,14 +229,14 @@ function QuickLayer(): JSX.Element {
     <section
       class={qtShellClass()}
       data-conciv-qt
-      data-conciv-suppressed={suppressed()}
-      inert={suppressed() !== undefined}
-      aria-hidden={suppressed() === undefined ? undefined : true}
+      onKeyDown={escape}
+      data-conciv-suppressed={layers.anyHiding() ? '' : undefined}
+      inert={layers.anyHiding()}
+      aria-hidden={layers.anyHiding() || undefined}
       style={{height: `${resize.size()}px`}}
       role="dialog"
       aria-label="conciv quick terminal"
     >
-      <EngineStaleNotice />
       <EngineUnreachableNotice />
       <QuickTerminalHeader
         splitShortcut={splitBinding()}
@@ -249,17 +254,20 @@ function QuickLayer(): JSX.Element {
         <For each={paneIds()}>
           {(id, index) => {
             const sessionPillId = createUniqueId()
+            const session = useQuery(() => utils.sessions.get.queryOptions({input: {sessionId: id}}))
+            const row = () => (session.isSuccess || session.isRefetchError ? session.data : undefined)
             return (
               <>
                 <Show when={index() > 0}>
                   <div
-                    class="shrink-0 grow-0 basis-1.75 cursor-col-resize relative before:bg-chat-line before:content-empty before:transition-colors before:duration-120 before:ease-chat before:inset-x-0.75 before:inset-y-0 before:absolute hover:before:bg-chat-accent-line"
+                    class="shrink-0 grow-0 basis-1.75 cursor-col-resize relative before:bg-active before:content-empty before:transition-colors before:duration-120 before:ease-out before:inset-x-0.5 before:inset-y-0 before:absolute hover:before:bg-primary"
                     aria-hidden="true"
                     onPointerDown={onGutterDown}
                   />
                 </Show>
                 <PaneProvider
                   sessionId={id}
+                  session={row()}
                   onNewSession={addFreshPane}
                   onReplaceSession={(next) => activatePane(index(), next)}
                 >
@@ -270,40 +278,49 @@ function QuickLayer(): JSX.Element {
                     aria-labelledby={sessionPillId}
                     data-conciv-qt-pane
                     data-agent-hidden={focusedIndex() === index() ? undefined : ''}
-                    class={`flex flex-1 flex-col min-h-0 min-w-55 transition-opacity duration-160 ease-chat relative ${focusedIndex() === index() ? 'before:content-empty before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-chat-accent before:opacity-90' : 'opacity-62'}`}
+                    class={`flex flex-1 flex-col min-h-0 min-w-56 transition-opacity duration-160 ease-out relative ${focusedIndex() === index() ? 'before:content-empty before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-primary before:opacity-90' : 'opacity-62'}`}
                     onPointerDown={() => focusPane(index())}
                     on:focusin={() => {
                       if (focusedIndex() !== index()) focusPane(index())
                     }}
                   >
-                    <div class="text-xs text-chat-text-3 font-chat-mono pad-optical-2.25 border-b border-b-chat-line-soft flex shrink-0 items-center">
+                    <div class="text-sm color-faint font-mono pad-optical-2.25 border-b border-base flex shrink-0 items-center">
                       <Suspense fallback={<SessionPillPending />}>
                         <SessionSelector
                           activeId={() => id}
+                          session={row()}
                           onActivate={(next) => activatePane(index(), next)}
                           onNewSession={addFreshPane}
                           triggerId={sessionPillId}
                         />
                       </Suspense>
                       <Suspense fallback={<UsagePending />}>
-                        <PaneUsage sessionId={id} />
+                        <PaneUsage session={row()} />
                       </Suspense>
                       <span class="flex-1" />
-                      <RefreshButton class={PANE_ACTION} />
-                      <TooltipIconButton
-                        tooltip="Close pane"
-                        class={PANE_ACTION}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          closePane(index())
-                        }}
-                      >
-                        <X size={14} aria-hidden="true" />
-                      </TooltipIconButton>
+                      <RefreshButton size="icon-xs" />
+                      <Tooltip.Root>
+                        <Tooltip.Trigger
+                          asChild={(triggerProps) => (
+                            <Button
+                              {...triggerProps({
+                                onClick: (event: MouseEvent) => {
+                                  event.stopPropagation()
+                                  closePane(index())
+                                },
+                              })}
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label="Close pane"
+                            >
+                              <X aria-hidden="true" />
+                            </Button>
+                          )}
+                        />
+                        <Tooltip.Content>Close pane</Tooltip.Content>
+                      </Tooltip.Root>
                     </div>
-                    <Show when={{sessionId: id, generation: generation()}} keyed>
-                      {(paneKey) => <ChatPane sessionId={paneKey.sessionId} />}
-                    </Show>
+                    <ChatPane sessionId={id} session={row()} />
                   </section>
                 </PaneProvider>
               </>
@@ -312,7 +329,7 @@ function QuickLayer(): JSX.Element {
         </For>
       </div>
       <div
-        class="rounded-full bg-chat-line-2 h-2 w-11.5 cursor-ns-resize bottom-1.25 left-1/2 absolute z-2 focus-visible:outline-none focus-visible:bg-chat-accent hover:bg-chat-text-3 -translate-x-1/2"
+        class="rounded-full bg-active color-faint h-2 w-11 cursor-ns-resize bottom-1 left-1/2 absolute z-raised focus-visible:outline-none focus-visible:bg-primary hover:bg-current -translate-x-1/2"
         role="separator"
         aria-orientation="horizontal"
         aria-label="Resize quick terminal height"

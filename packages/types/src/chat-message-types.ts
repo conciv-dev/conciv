@@ -53,6 +53,28 @@ export const OutsideCallMetadataSchema = z.object({
 
 export const UiAgentOriginMetadataSchema = z.object({conciv: z.object({origin: z.literal('ui-agent')})})
 
+export type CompactionMetadata = z.infer<typeof CompactionMetadataSchema>
+
+export type OutsideCallMetadata = z.infer<typeof OutsideCallMetadataSchema>
+
+export function isMetadataRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function isCompactionMetadata(value: unknown): value is CompactionMetadata {
+  if (!isMetadataRecord(value) || !('conciv' in value) || !isMetadataRecord(value.conciv)) return false
+  return 'compaction' in value.conciv && value.conciv.compaction === true
+}
+
+export function isOutsideCallMetadata(value: unknown): value is OutsideCallMetadata {
+  if (!isMetadataRecord(value) || !('conciv' in value)) return false
+  const conciv = value.conciv
+  if (!isMetadataRecord(conciv)) return false
+  if (!('origin' in conciv) || conciv.origin !== 'hub') return false
+  if (!('client' in conciv) || (typeof conciv.client !== 'string' && conciv.client !== null)) return false
+  return !('run' in conciv) || typeof conciv.run === 'string' || conciv.run === undefined
+}
+
 const OUTSIDE_CALL_MESSAGE_PREFIX = 'call-'
 
 export function outsideCallMessageId(callId: string): string {

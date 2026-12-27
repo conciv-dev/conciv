@@ -1,8 +1,21 @@
-import {makeBrowserEngineConnection, makeEngineRpcClient, type EngineClient} from '@conciv/client'
+import {
+  makeBrowserEngineConnection,
+  makeEngineRpcClient,
+  type EngineClient,
+  type EngineTrust,
+  type PageSource,
+} from '@conciv/client'
 
-export type BrowserClient = {rpc: EngineClient; close: () => void}
+export type BrowserClient = {rpc: EngineClient; trust: EngineTrust; close: () => void}
 
-export function browserClient(apiBase: string, options: {token?: string; session?: () => string} = {}): BrowserClient {
-  const connection = makeBrowserEngineConnection(apiBase, {token: options.token})
-  return {rpc: makeEngineRpcClient(() => connection, options.session), close: connection.dispose}
+export function browserClient(
+  apiBase: string,
+  options: {token?: string; session?: () => string; page?: PageSource} = {},
+): BrowserClient {
+  const connection = makeBrowserEngineConnection(apiBase, {token: options.token, page: options.page})
+  return {
+    rpc: makeEngineRpcClient(() => connection, {session: options.session}),
+    trust: connection.trust,
+    close: connection.dispose,
+  }
 }

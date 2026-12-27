@@ -1,0 +1,388 @@
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {Effect} from 'effect'
+import {COVER_JOINED, type Ballot, type Edge} from '../model/edge.js'
+import type {Mapping, Standing} from '../model/mapping.js'
+import type {AnyNode, Tolerances} from '../model/nodes.js'
+import type {Matcher} from '../model/pairing.js'
+import type {Ref} from '../model/ref.js'
+import type {Seed} from '../model/seed.js'
+import type {Candidacy} from '../services/candidates.js'
+import type {Scorer, Settled} from '../services/scorer.js'
+import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
+import {carriableCosts, countUncarried, readCarriable, unbuiltLeftovers, type CoverInput} from './cover.js'
+import {NOTHING_SETTLED, readInverts, readLineage, readSettled} from './settled.js'
+import {address, readPlaced, type Sided} from './sides.js'
+import {explainedWrappers, keepExplained, readNesting} from './wrappers.js'
+
+const NO_EVIDENCE = 0
+
+const NOTHING_UNBUILT = 0
+
+const UNBUILT_SHOWN = 5
+
+const NOTHING_UNCARRIED = 0
+
+const NOTHING_INVERTED = 0
+
+const INVERTED_SHOWN = 5
+
+const NO_BALLOTS = 0
+
+const NOTHING_UNJOINED = 0
+
+const UNJOINED_SHOWN = 5
+
+const countStanding = (mapping: Mapping, state: Standing['state']) =>
+  mapping.standings.filter((entry) => entry.standing.state === state).length
+
+const countKept = (input: {readonly leftRefs: readonly Ref[]; readonly candidacy: Candidacy}) =>
+  input.leftRefs.reduce((total, left) => total + input.candidacy.of(left).length, 0)
+
+const scoreCandidates = (input: {
+  readonly leftRefs: readonly Ref[]
+  readonly candidacy: Candidacy
+  readonly scorer: Scorer
+  readonly nodes: ReadonlyMap<string, AnyNode>
+  readonly settled: Settled
+  readonly seeds: readonly Seed[]
+  readonly above: ReadonlyMap<string, Edge>
+  readonly claimed: ReadonlySet<string>
+}): CostMatrix['at'] => {
+  const scored = new Map<string, ReturnType<Scorer>>()
+  for (const left of input.leftRefs) {
+    const one = input.nodes.get(address(left))
+    if (one === undefined) continue
+    const parent = input.above.get(left.key) ?? null
+    for (const right of input.candidacy.of(left)) {
+      const other = input.nodes.get(address(right))
+      if (other === undefined) continue
+      scored.set(
+        `${address(left)}|${address(right)}`,
+        input.scorer({
+          left: one,
+          right: other,
+          context: {parent, settled: input.settled, seeds: input.seeds, claimed: input.claimed},
+        }),
+      )
+    }
+  }
+  return (left, right) => scored.get(`${address(left)}|${address(right)}`) ?? null
+}
+
+type Inverted = {readonly edge: Edge; readonly says: string}
+
+const castBallots = (reason: Edge['reason']): readonly Ballot[] =>
+  reason.by === 'vote' || reason.by === 'residue' ? reason.ballots : []
+
+const refusedPair = (edge: Edge): Refusal => ({
+  node: edge.left,
+  tried: castBallots(edge.reason).map((ballot) => ({...ballot, chosen: false})),
+  unseparated: null,
+})
+
+const readAbsorbs = (input: {
+  readonly dropped: ReadonlySet<string>
+  readonly parents: ReadonlyMap<string, string>
+  readonly edges: readonly Edge[]
+}): Absorbs => {
+  const partnered = new Map(input.edges.map((edge) => [edge.left.key, edge.right]))
+  return (node) => {
+    if (!input.dropped.has(node.key)) return null
+    const parent = input.parents.get(node.key)
+    return parent === undefined ? null : (partnered.get(parent) ?? null)
+  }
+}
+
+type Unjoined = {
+  readonly node: string
+  readonly price: number
+  readonly offered: number
+  readonly carriable: number
+  readonly seated: number
+  readonly best: {readonly key: string; readonly total: number} | null
+}
+
+const readUnjoined = (input: {
+  readonly refused: readonly Refusal[]
+  readonly costs: CostMatrix
+  readonly carried: CostMatrix
+  readonly refuse: RefusalPrice
+  readonly seats: ReadonlySet<string>
+}): readonly Unjoined[] =>
+  input.refused.map((refusal): Unjoined => {
+    const carriable = input.carried.of(refusal.node)
+    const seated = carriable.flatMap((partner) => {
+      const score = input.costs.at(refusal.node, partner)
+      return score === null || !input.seats.has(address(partner)) ? [] : [{key: partner.key, total: score.total}]
+    })
+    const [best] = seated.toSorted((one, other) => other.total - one.total)
+    return {
+      node: refusal.node.key,
+      price: input.refuse(refusal.node),
+      offered: input.costs.of(refusal.node).length,
+      carriable: carriable.length,
+      seated: seated.length,
+      best: best ?? null,
+    }
+  })
+
+const sayUnjoined = (one: Unjoined): string =>
+  one.best === null
+    ? `${one.node} has no candidate the cover could seat it on: ${one.offered} were offered to the solve, ${one.carriable} of those may be carried, and none of those holds a pair`
+    : `${one.node} would join ${one.best.key} at ${one.best.total}, which does not beat its refusal price of ${one.price}`
+
+const readAbove = (input: {
+  readonly parents: ReadonlyMap<string, string>
+  readonly edges: readonly Edge[]
+}): ReadonlyMap<string, Edge> => {
+  const byLeft = new Map(input.edges.map((edge) => [edge.left.key, edge]))
+  const above = new Map<string, Edge>()
+  for (const [key, parent] of input.parents) {
+    const edge = byLeft.get(parent)
+    if (edge !== undefined) above.set(key, edge)
+  }
+  return above
+}
+
+const NULL_PARTNERS = 64
+
+const everyStride = (against: readonly Sided[]): readonly Sided[] => {
+  const ordered = against.toSorted((one, other) => (address(one.ref) < address(other.ref) ? -1 : 1))
+  const stride = Math.max(1, Math.ceil(ordered.length / NULL_PARTNERS))
+  return ordered.filter((_, at) => at % stride === 0)
+}
+
+const meanAgainstAnyone = (input: {
+  readonly side: readonly Sided[]
+  readonly against: readonly Sided[]
+  readonly lenience: number
+  readonly score: (one: Sided, other: Sided) => number
+}): ReadonlyMap<string, number> => {
+  const partners = everyStride(input.against)
+  return new Map(
+    input.side.map((one): [string, number] => {
+      if (partners.length === 0) return [address(one.ref), NO_EVIDENCE]
+      let total = NO_EVIDENCE
+      for (const other of partners) total += input.score(one, other)
+      return [address(one.ref), total / partners.length / input.lenience]
+    }),
+  )
+}
+
+const measuredRefusal = (input: {
+  readonly left: readonly Sided[]
+  readonly right: readonly Sided[]
+  readonly scorer: Scorer
+  readonly rules: Tolerances
+}): RefusalPrice => {
+  const claimed = new Set<string>()
+  const total = (one: Sided, other: Sided) =>
+    input.scorer({
+      left: one.node,
+      right: other.node,
+      context: {parent: null, settled: NOTHING_SETTLED, seeds: [], claimed},
+    }).total
+  const prices = new Map([
+    ...meanAgainstAnyone({
+      side: input.left,
+      against: input.right,
+      lenience: input.rules.asymmetry.missingCost,
+      score: (one, other) => total(one, other),
+    }),
+    ...meanAgainstAnyone({
+      side: input.right,
+      against: input.left,
+      lenience: input.rules.asymmetry.extraCost,
+      score: (one, other) => total(other, one),
+    }),
+  ])
+  return (node) => prices.get(address(node)) ?? NO_EVIDENCE
+}
+
+export const measuredPairing: Matcher = (input) =>
+  Effect.gen(function* run() {
+    const left = readPlaced(input.left)
+    const right = readPlaced(input.right)
+    const nodes = new Map<string, AnyNode>([...left, ...right].map((sided) => [address(sided.ref), sided.node]))
+    const leftRefs = left.map((sided) => sided.ref)
+    const rightRefs = right.map((sided) => sided.ref)
+    const candidacy = yield* input.pairing.candidates({left: input.left, right: input.right, keep: input.keep})
+    const kept = countKept({leftRefs, candidacy})
+    yield* Log.debug('design pairing listed its candidates', {
+      kind: input.kind,
+      leftNodes: left.length,
+      rightNodes: right.length,
+      candidatesKept: kept,
+      candidatesDropped: candidacy.dropped,
+    })
+    const scorer = yield* input.pairing.scorer({
+      left: input.left,
+      right: input.right,
+      candidacy,
+      rules: input.rules,
+      dialect: input.dialect,
+      explained: input.explained === null ? [] : input.explained.edges,
+    })
+    yield* Log.debug('design pairing built its scorer', {scoredPairs: kept})
+    const refuse = measuredRefusal({left, right, scorer, rules: input.rules})
+    const lineage = {left: readLineage(input.left), right: readLineage(input.right)}
+    const matrix = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>): CostMatrix => ({
+      left: leftRefs,
+      right: rightRefs,
+      of: (node) => candidacy.of(node),
+      at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, seeds: input.seeds, above, claimed}),
+    })
+    const solve = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>) =>
+      input.pairing.solver({costs: matrix(settled, above, claimed), refuse, deadline: input.deadline})
+    const blind = yield* solve(NOTHING_SETTLED, new Map(), new Set())
+    const settled = readSettled({...lineage, edges: blind.value.edges})
+    yield* Log.debug('design pairing solved blind', {
+      blindEdges: blind.value.edges.length,
+      blindRefused: blind.value.refused.length,
+      blindComplete: blind.complete,
+    })
+    const above = readAbove({parents: lineage.left.parents, edges: blind.value.edges})
+    const claimed = new Set(blind.value.edges.map((edge) => edge.right.key))
+    const grounded = yield* solve(settled, above, claimed)
+    yield* Log.debug('design pairing solved against what settled', {
+      groundedEdges: grounded.value.edges.length,
+      groundedRefused: grounded.value.refused.length,
+      groundedComplete: grounded.complete,
+    })
+    const costs = matrix(settled, above, claimed)
+    const inverts = readInverts({...lineage, edges: grounded.value.edges})
+    const inverted = grounded.value.edges.flatMap((edge): readonly Inverted[] => {
+      const says = inverts({left: edge.left.key, right: edge.right.key})
+      return says === null ? [] : [{edge, says}]
+    })
+    const invertedAt = new Set(inverted.map((one) => address(one.edge.left)))
+    const assigned: Pairings = {
+      edges: grounded.value.edges.filter((edge) => !invertedAt.has(address(edge.left))),
+      refused: [...grounded.value.refused, ...inverted.map((one) => refusedPair(one.edge))],
+    }
+    if (inverted.length > NOTHING_INVERTED)
+      yield* Log.info(
+        'design left a pair out of its assignment because the design node would sit above its own parent partner',
+        {
+          kind: input.kind,
+          inverted: inverted.length,
+          assigned: grounded.value.edges.length,
+          withoutBallots: inverted.filter((one) => castBallots(one.edge.reason).length === NO_BALLOTS).length,
+          examples: inverted.slice(NOTHING_INVERTED, INVERTED_SHOWN).map((one) => one.says),
+        },
+      )
+    const unbuilt = unbuiltLeftovers({refused: assigned.refused, left: input.left, right: input.right})
+    const unbuiltAt = new Set(unbuilt.map((one) => address(one.node)))
+    const standsOut = (refusal: {readonly node: Ref}) => unbuiltAt.has(address(refusal.node))
+    if (unbuilt.length > NOTHING_UNBUILT)
+      yield* Log.info('design left a design node out of the edge cover because the page renders nothing it states', {
+        kind: input.kind,
+        unbuilt: unbuilt.length,
+        examples: unbuilt.slice(NOTHING_UNBUILT, UNBUILT_SHOWN).map((one) => `${one.node.key} states ${one.states}`),
+      })
+    const offered: Pairings = {
+      edges: assigned.edges,
+      refused: assigned.refused.filter((refusal) => !standsOut(refusal)),
+    }
+    const wrapping = readNesting({side: left, lineage: lineage.left})
+    const invertsSettled = readInverts({...lineage, edges: assigned.edges})
+    const carriableWith = (also: readonly Edge[]) =>
+      readCarriable({edges: [...assigned.edges, ...also], lineage, wrapping, inverts: invertsSettled})
+    const carriable = carriableWith([])
+    const seatedAt = new Set(assigned.edges.map((edge) => address(edge.right)))
+    const leftovers = [
+      ...offered.refused.map((refusal) => refusal.node),
+      ...rightRefs.filter((ref) => !seatedAt.has(address(ref))),
+    ]
+    const uncarried = countUncarried({leftovers, costs, carriable})
+    if (uncarried.count > NOTHING_UNCARRIED)
+      yield* Log.info('design would not carry a node onto a partner the tree it came from does not place it under', {
+        kind: input.kind,
+        uncarried: uncarried.count,
+        leftovers: leftovers.length,
+        examples: uncarried.examples,
+      })
+    const carried = carriableCosts({costs, carriable})
+    const absorbs = readAbsorbs({
+      dropped: new Set(inverted.map((one) => one.edge.left.key)),
+      parents: lineage.left.parents,
+      edges: assigned.edges,
+    })
+    const stage = (solved: Pairings): CoverInput => ({
+      solved,
+      costs: carried,
+      refuse,
+      carriable: carriableWith,
+      absorbs,
+    })
+    const joined = input.pairing.covers.reduce((solved, cover) => cover(stage(solved)), offered)
+    const covered: Pairings = {
+      edges: joined.edges,
+      refused: [...joined.refused, ...assigned.refused.filter(standsOut)],
+    }
+    if (covered.edges.length !== assigned.edges.length)
+      yield* Log.info('design pairing completed its assignment into an edge cover', {
+        kind: input.kind,
+        assigned: assigned.edges.length,
+        covered: covered.edges.length,
+        refusedBefore: assigned.refused.length,
+        refusedAfter: covered.refused.length,
+        invertedAbsorbed: covered.edges.filter(
+          (edge) => edge.cover?.level === COVER_JOINED && invertedAt.has(address(edge.left)),
+        ).length,
+      })
+    if (covered.refused.length > NOTHING_UNJOINED) {
+      const unjoined = readUnjoined({
+        refused: covered.refused,
+        costs,
+        carried,
+        refuse,
+        seats: new Set(joined.edges.map((edge) => address(edge.right))),
+      })
+      yield* Log.info(
+        'design left a design node out of the edge cover because no pair it could join beat its own refusal price',
+        {
+          kind: input.kind,
+          unjoined: unjoined.length,
+          withoutASeat: unjoined.filter((one) => one.best === null).length,
+          examples: unjoined.slice(NOTHING_UNJOINED, UNJOINED_SHOWN).map(sayUnjoined),
+        },
+      )
+    }
+    const settledMapping = yield* input.pairing.stabiliser({
+      kind: input.kind,
+      fresh: covered.edges,
+      refused: covered.refused,
+      previous: input.previous,
+      band: input.band,
+      revision: input.revision,
+      inverts: invertsSettled,
+    })
+    const wrappers = explainedWrappers({
+      kind: input.kind,
+      edges: settledMapping.edges,
+      above: lineage.left.parents,
+      nesting: readNesting({side: right, lineage: lineage.right}),
+    })
+    const explained = keepExplained({mapping: settledMapping, wrappers, explained: input.explained})
+    const mapping: Mapping = {...explained, culled: candidacy.culled}
+    const complete = blind.complete && grounded.complete
+    yield* Log.info('design pairing settled a page', {
+      kind: input.kind,
+      leftNodes: left.length,
+      rightNodes: right.length,
+      candidatesKept: kept,
+      candidatesDropped: candidacy.dropped,
+      candidatesCulledRecorded: candidacy.culled.length,
+      edges: mapping.edges.length,
+      revision: mapping.revision,
+      matched: countStanding(mapping, 'matched'),
+      tentative: countStanding(mapping, 'tentative'),
+      lost: countStanding(mapping, 'lost'),
+      orphan: countStanding(mapping, 'orphan'),
+      complete,
+      pending: grounded.pending.length,
+      wrappersExplained: wrappers.length,
+    })
+    return {value: mapping, complete, pending: grounded.pending}
+  })

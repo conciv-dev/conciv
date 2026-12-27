@@ -1,0 +1,472 @@
+import {describe, expect, it} from 'vitest'
+import {readDeltas} from '../../src/check/read-deltas.js'
+import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
+import {pickFrame, readFilledTree, readFomTree} from '../../src/figma/fom-reader.js'
+import {EffectSchema} from '../../src/hints/effect.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import {StrokeSchema} from '../../src/hints/stroke.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import type {CssomNode, DomNode, FomEffect, FomNode, FomShadow, FomStroke, Measured} from '../../src/model/nodes.js'
+import type {Color} from '../../src/model/paint.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import type {Region} from '../../src/tools/schemas.js'
+import {mappedTo, pairedTo} from '../utils/paired.js'
+
+describe('the stroke hint', () => {
+  it('takes its weight as a token, with a weight per drawing side', () => {
+    const weight = {token: 'border.width.thin', as: 'border'}
+    const hint = {
+      kind: 'stroke',
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
+      align: 'inside',
+      weight,
+      color: {token: 'border.subtle', as: 'border-subtle'},
+      sides: [{side: 'top', weight}],
+    }
+    expect(StrokeSchema.safeParse(hint).success).toBe(true)
+  })
+
+  it('refuses a weight in pixels, bare or in a bracket', () => {
+    const hint = {
+      kind: 'stroke',
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
+      align: 'inside',
+      weight: 1,
+      color: {token: 'border.subtle', as: 'border-subtle'},
+      sides: [],
+    }
+    expect(StrokeSchema.safeParse(hint).success).toBe(false)
+    const authored = {token: 'border.width.thin', as: 'border-[1px]'}
+    expect(StrokeSchema.safeParse({...hint, weight: authored}).success).toBe(false)
+  })
+
+  it('refuses a key it does not know', () => {
+    const hint = {
+      kind: 'stroke',
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
+      align: 'inside',
+      weight: {token: 'border.width.thin', as: 'border'},
+      color: {token: 'border.subtle', as: 'border-subtle'},
+      sides: [],
+      offset: '-1px',
+    }
+    expect(StrokeSchema.safeParse(hint).success).toBe(false)
+  })
+
+  it('refuses a side at zero, because a side that does not draw is absent', () => {
+    const hint = {
+      kind: 'stroke',
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
+      align: 'outside',
+      weight: {token: 'border.width.thin', as: 'border'},
+      color: {token: 'border.subtle', as: 'border-subtle'},
+      sides: [{side: 'end', weight: {token: 'border.width.none', as: '0'}}],
+    }
+    expect(StrokeSchema.safeParse(hint).success).toBe(false)
+  })
+})
+
+describe('the effect hint', () => {
+  it('keeps its layers in paint order', () => {
+    const hint = {
+      kind: 'effect',
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
+      layers: [
+        {layer: 'background-blur', radius: {token: 'blur.md', as: 'backdrop-blur-md'}},
+        {
+          layer: 'drop-shadow',
+          x: {token: 'space.0', as: 'x-0'},
+          y: {token: 'space.1', as: 'y-1'},
+          blur: {token: 'blur.sm', as: 'blur-sm'},
+          spread: {token: 'space.0', as: 'spread-0'},
+          color: {token: 'shadow.ambient', as: 'shadow-ambient'},
+        },
+      ],
+    }
+    const parsed = EffectSchema.safeParse(hint)
+    expect(parsed.success).toBe(true)
+    expect(parsed.data?.layers.map((layer) => layer.layer)).toEqual(['background-blur', 'drop-shadow'])
+  })
+
+  it('refuses a layer carrying a hex colour', () => {
+    const hint = {
+      kind: 'effect',
+      target: {model: 'dom', key: 'n1'},
+      design: {model: 'fom', key: 'n1'},
+      layers: [
+        {
+          layer: 'inner-shadow',
+          x: {token: 'space.0', as: 'x-0'},
+          y: {token: 'space.1', as: 'y-1'},
+          blur: {token: 'blur.sm', as: 'blur-sm'},
+          spread: {token: 'space.0', as: 'spread-0'},
+          color: '#0b0b0b',
+        },
+      ],
+    }
+    expect(EffectSchema.safeParse(hint).success).toBe(false)
+  })
+})
+
+describe('a border and a shadow the design states are read against the page', () => {
+  const REGION: Region = {model: 'fom', key: '0:1'}
+
+  const DIALECT: Dialect = {
+    tokens: [
+      {
+        name: '--border-subtle',
+        value: '#3366cc',
+        scheme: 'any',
+        condition: '',
+        roles: ['color'],
+        source: 'tokens.css',
+        from: 'parsed',
+      },
+    ],
+    utilities: [
+      {
+        className: 'border',
+        property: 'border-width',
+        value: '1px',
+        condition: '',
+        roles: ['spacing'],
+        px: 1,
+        source: 'utilities.css',
+      },
+    ],
+    scale: null,
+    authored: (token) => `var(${token})`,
+    containerQueries: false,
+  }
+
+  const BLUE: Color = {r: 51, g: 102, b: 204, a: 1, token: null}
+
+  const EDGE: FomStroke = {align: 'inside', weight: 1, sides: null, paints: [{layer: 'solid', color: BLUE}]}
+
+  const SHADOW: FomShadow = {layer: 'drop-shadow', x: 0, y: 2, blur: 8, spread: 0, color: BLUE}
+
+  const BLUE_A_NOTATION_OFF = 'rgb(66, 110, 194)'
+
+  const BOUND_BLUE: Color = {...BLUE, token: '--border-subtle'}
+
+  const BOUND_EDGE: FomStroke = {...EDGE, paints: [{layer: 'solid', color: BOUND_BLUE}]}
+
+  const BOUND_SHADOW: FomShadow = {...SHADOW, color: BOUND_BLUE}
+
+  const CAST_A_NOTATION_OFF = `${BLUE_A_NOTATION_OFF} 0px 2px 8px 0px`
+
+  const designed = (input: {readonly stroke: FomStroke | null; readonly effects: readonly FomEffect[]}) => {
+    const card: FomNode = {
+      key: 'card',
+      fingerprint: null,
+      name: 'Card',
+      kind: 'frame',
+      box: {x: 0, y: 0, w: 600, h: 72},
+      text: null,
+      fills: [],
+      stroke: input.stroke,
+      effects: input.effects,
+      opacity: null,
+      autoLayout: null,
+      reflow: null,
+      sizing: null,
+      constraints: null,
+      variables: {},
+      ink: null,
+      variants: {},
+      clips: null,
+      radius: null,
+      children: [],
+    }
+    return {root: card, byKey: {'0:1': card}}
+  }
+
+  const root: DomNode = {
+    key: '0',
+    fingerprint: null,
+    tag: 'div',
+    box: {x: 0, y: 0, w: 600, h: 72},
+    text: null,
+    textBoxes: null,
+    rendered: null,
+    marks: [],
+    role: null,
+    label: null,
+    children: [],
+  }
+
+  const page = {root, byKey: {'0': root}}
+
+  const drawnAs = (tag: string) => {
+    const node: DomNode = {...root, tag}
+    return {root: node, byKey: {'0': node}}
+  }
+
+  const vectored = (width: string, colour: string): Readonly<Record<string, string>> => ({
+    'stroke-width': width,
+    stroke: colour,
+    'border-top-width': '0px',
+    'border-right-width': '0px',
+    'border-bottom-width': '0px',
+    'border-left-width': '0px',
+  })
+
+  const bordered = (width: string, colour: string): Readonly<Record<string, string>> => ({
+    'border-top-width': width,
+    'border-right-width': width,
+    'border-bottom-width': width,
+    'border-left-width': width,
+    'border-top-color': colour,
+    'border-right-color': colour,
+    'border-bottom-color': colour,
+    'border-left-color': colour,
+  })
+
+  const read = (input: {
+    readonly stroke?: FomStroke | null
+    readonly effects?: readonly FomEffect[]
+    readonly properties: Readonly<Record<string, string>>
+    readonly dialect?: Dialect
+    readonly tag?: string
+  }) => {
+    const drawn = input.tag === undefined ? page : drawnAs(input.tag)
+    const edges = [pairedTo('0:1', '0')]
+    const mapping = mappedTo(edges)
+    const design = designed({stroke: input.stroke ?? null, effects: input.effects ?? []})
+    const style: CssomNode = {
+      key: '0',
+      fingerprint: null,
+      declarations: [],
+      properties: input.properties,
+      container: null,
+    }
+    const cssom = {root: style, byKey: {'0': style}}
+    const measured: Measured = {
+      width: 1280,
+      interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
+      taken: 'live',
+      dom: drawn,
+      cssom,
+      stamps: [],
+    }
+    const hints = readHints({
+      design,
+      page: drawn,
+      cssom,
+      mapping,
+      dialect: input.dialect ?? DIALECT,
+      resolver: ladderResolver,
+      unit: null,
+      region: REGION,
+    })
+    const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
+    return {hints, deltas}
+  }
+
+  it('asks for the stroke the design states where the page draws a wider border, naming the width utility and the colour token', () => {
+    const built = read({stroke: EDGE, properties: bordered('4px', 'rgb(51, 102, 204)')})
+
+    expect(built.hints).toMatchObject([
+      {
+        kind: 'stroke',
+        target: {model: 'dom', key: '0'},
+        design: {model: 'fom', key: '0:1'},
+        align: 'inside',
+        weight: {utility: 'border'},
+        color: {token: '--border-subtle', as: 'var(--border-subtle)'},
+        sides: [],
+      },
+    ])
+    expect(built.deltas.map((delta) => delta.hint.kind)).toEqual(['stroke'])
+  })
+
+  it('reports a border the page draws in another colour, at the node that carries it', () => {
+    const built = read({stroke: EDGE, properties: bordered('1px', 'rgb(220, 38, 38)')})
+
+    expect(built.hints).toMatchObject([{kind: 'stroke', design: {key: '0:1'}}])
+  })
+
+  it('says the stroke was unread where the page was never read for a border, rather than reporting an agreement', () => {
+    const built = read({stroke: EDGE, properties: {}})
+
+    expect(built.hints).toMatchObject([
+      {
+        kind: 'escape',
+        property: 'border-width',
+        states: {authored: 'nothing-nameable'},
+        why: 'the design states a stroke and the page was not read for border-width or border-color, so neither a departure nor an agreement is established here',
+      },
+    ])
+  })
+
+  it('lets a border and a shadow one notation of one token off pass where the design binds a variable, and reports both where it binds nothing', () => {
+    const edge = read({stroke: EDGE, properties: bordered('1px', BLUE_A_NOTATION_OFF)})
+
+    expect(edge.hints).toMatchObject([{kind: 'stroke', design: {key: '0:1'}}])
+
+    const boundEdge = read({stroke: BOUND_EDGE, properties: bordered('1px', BLUE_A_NOTATION_OFF)})
+
+    expect(boundEdge.hints).toEqual([])
+    expect(boundEdge.deltas).toEqual([])
+
+    const cast = read({effects: [SHADOW], properties: {'box-shadow': CAST_A_NOTATION_OFF}})
+
+    expect(cast.hints).toMatchObject([{kind: 'escape', property: 'box-shadow', design: {key: '0:1'}}])
+
+    const boundCast = read({effects: [BOUND_SHADOW], properties: {'box-shadow': CAST_A_NOTATION_OFF}})
+
+    expect(boundCast.hints).toEqual([])
+    expect(boundCast.deltas).toEqual([])
+  })
+
+  it('says nothing where the page draws the border the design states, in the width and the colour it states', () => {
+    const built = read({stroke: EDGE, properties: bordered('1px', 'rgb(51, 102, 204)')})
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+
+  it('says nothing where an icon draws the stroke the design states as a vector, not as a border', () => {
+    const built = read({stroke: EDGE, properties: vectored('1px', 'rgb(51, 102, 204)'), tag: 'path'})
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+
+  it('reports the stroke where an icon paints none, rather than reading the width it would draw at', () => {
+    const built = read({stroke: EDGE, properties: vectored('1px', 'none'), tag: 'path'})
+
+    expect(built.hints).toMatchObject([{kind: 'stroke', design: {key: '0:1'}}])
+    expect(built.deltas.map((delta) => delta.honoured)).toEqual(['violated'])
+  })
+
+  it('states the shadow in pixels where the project names no token a shadow can be written with', () => {
+    const built = read({effects: [SHADOW], properties: {'box-shadow': 'none'}})
+
+    expect(built.hints).toMatchObject([
+      {kind: 'escape', property: 'box-shadow', states: {authored: 'nothing-nameable'}, design: {key: '0:1'}},
+    ])
+  })
+
+  it('says the effect was unread where the page was never read for a shadow', () => {
+    const built = read({effects: [SHADOW], properties: {}})
+
+    expect(built.hints).toMatchObject([
+      {
+        kind: 'escape',
+        property: 'box-shadow',
+        why: 'the design states a drop-shadow and the page was not read for box-shadow, so neither a departure nor an agreement is established here',
+      },
+    ])
+  })
+
+  it('says nothing where the page casts the shadow the design states', () => {
+    const built = read({effects: [SHADOW], properties: {'box-shadow': 'rgb(51, 102, 204) 0px 2px 8px 0px'}})
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+
+  it('says nothing where a shadow Figma states as a filter and a shadow Tailwind layers behind four transparent ones are the same shadow', () => {
+    const TENTH_OF_BLACK: Color = {r: 0, g: 0, b: 0, a: 0.1, token: null}
+    const FILTERED: FomShadow = {layer: 'drop-shadow', x: 0, y: 10, blur: 15, spread: null, color: TENTH_OF_BLACK}
+    const LAYERED = [
+      'rgba(0, 0, 0, 0) 0px 0px 0px 0px',
+      'rgba(0, 0, 0, 0) 0px 0px 0px 0px',
+      'rgba(0, 0, 0, 0) 0px 0px 0px 0px',
+      'rgba(0, 0, 0, 0) 0px 0px 0px 0px',
+      'rgba(0, 0, 0, 0.1) 0px 10px 15px -3px',
+      'rgba(0, 0, 0, 0.1) 0px 4px 6px -4px',
+    ].join(', ')
+
+    const built = read({effects: [FILTERED], properties: {'box-shadow': LAYERED}})
+
+    expect(built.hints).toEqual([])
+    expect(built.deltas).toEqual([])
+  })
+})
+
+describe('a stroke and an effect the design carries are read from the Figma answer', () => {
+  const framed = (node: Record<string, unknown>) =>
+    FigmaNodesDocumentSchema.parse({
+      nodes: {
+        '1:2': {
+          document: {
+            id: '1:2',
+            name: 'Card',
+            type: 'FRAME',
+            absoluteBoundingBox: {x: 0, y: 0, width: 600, height: 72},
+            ...node,
+          },
+        },
+      },
+    })
+
+  const read = (node: Record<string, unknown>) => {
+    const frame = pickFrame(framed(node), '1:2')
+    if (frame === null) throw new Error('the fixture holds no frame')
+    return readFomTree(frame).root
+  }
+
+  it('reads a stroke with its weight, alignment, per-side weights and colour, the variables its paints are bound to, and the effects and opacity beside it', () => {
+    const built = read({
+      fills: [{type: 'SOLID', color: {r: 0.231, g: 0.51, b: 0.965, a: 1}}],
+      strokes: [{type: 'SOLID', color: {r: 0.2, g: 0.4, b: 0.8, a: 1}}],
+      strokeWeight: 1,
+      strokeAlign: 'OUTSIDE',
+      individualStrokeWeights: {top: 1, right: 1, bottom: 2, left: 1},
+      effects: [{type: 'DROP_SHADOW', color: {r: 0, g: 0, b: 0, a: 0.2}, offset: {x: 0, y: 2}, radius: 8, spread: 0}],
+      opacity: 0.5,
+      boundVariables: {
+        fills: [{id: 'VariableID:1:2', name: 'color/blue/500'}],
+        strokes: {id: 'VariableID:3:4', name: 'color/slate/200'},
+      },
+    })
+
+    expect(built.variables).toEqual({fills: 'color/blue/500', strokes: 'color/slate/200'})
+    expect(built.fills).toEqual([{layer: 'solid', color: {r: 59, g: 130, b: 246, a: 1, token: 'color/blue/500'}}])
+    expect(built.stroke).toEqual({
+      align: 'outside',
+      weight: 1,
+      sides: {top: 1, right: 1, bottom: 2, left: 1},
+      paints: [{layer: 'solid', color: {r: 51, g: 102, b: 204, a: 1, token: 'color/slate/200'}}],
+    })
+    expect(built.effects).toEqual([
+      {layer: 'drop-shadow', x: 0, y: 2, blur: 8, spread: 0, color: {r: 0, g: 0, b: 0, a: 0.2, token: null}},
+    ])
+    expect(built.opacity).toBe(0.5)
+  })
+
+  it('reads no stroke where the node paints none, whatever weight it carries, and no effect it draws invisibly', () => {
+    const built = read({
+      strokes: [],
+      strokeWeight: 4,
+      effects: [{type: 'LAYER_BLUR', radius: 4, visible: false}],
+    })
+
+    expect(built.stroke).toBeNull()
+    expect(built.effects).toEqual([])
+  })
+
+  it('completes a stroke from the stored design where the answer it read could not be read for paints', () => {
+    const live = read({})
+    const stored = read({
+      strokes: [{type: 'SOLID', color: {r: 0, g: 0, b: 0, a: 1}}],
+      strokeWeight: 1,
+      effects: [{type: 'LAYER_BLUR', radius: 4}],
+    })
+    const filled = readFilledTree({
+      live: {root: live, byKey: {'1:2': live}},
+      stored: {root: stored, byKey: {'1:2': stored}},
+      facts: ['fills'],
+    })
+
+    expect(filled.root.stroke).toEqual(stored.stroke)
+    expect(filled.root.effects).toEqual(stored.effects)
+  })
+})

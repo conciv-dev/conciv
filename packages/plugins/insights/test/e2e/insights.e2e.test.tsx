@@ -57,8 +57,8 @@ describe('the Insights tab', () => {
     })
     await rpc.settings.set({scope: 'global', namespace: 'conciv', key: 'logLevel', value: 'error'})
     await rpc.sessions.rename({sessionId: engine.session.id, title: 'Fix the checkout'})
-    await engine.newSession()
-    await renderTestApp({engine})
+    const untitled = await engine.newSession()
+    await renderTestApp({engine, initialEntries: [`/panel/${untitled.id}?open=true`]})
 
     await user.click(await screen.findByRole('tab', {name: 'Insights'}))
     const panel = await screen.findByRole('tabpanel', {name: 'Insights'})

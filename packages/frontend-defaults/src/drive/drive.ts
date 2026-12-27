@@ -1,8 +1,9 @@
 import {z} from 'zod'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import {WidgetDrive, WidgetRequestSchema, type WidgetOutcome, type WidgetRequest} from '@conciv/protocol/simulation'
-import {useAppData, useEnvironment} from '../app/context.js'
+import {isShadowRoot, useEnvironmentContext} from '@conciv/ui-kit-system'
 import {createWidgetDom, type WidgetDom} from './widget-dom.js'
+import {usePluginClient} from '../app/engine-provider.js'
 
 const CALL: `rpc.${typeof WidgetDrive.id}.call` = `rpc.${WidgetDrive.id}.call`
 
@@ -41,8 +42,9 @@ async function answer(dom: WidgetDom, request: WidgetRequest): Promise<WidgetOut
 }
 
 const drive: Plugin.Setup = (ctx) => {
-  const dom = createWidgetDom(useEnvironment().rootNode)
-  const client = useAppData().client
+  const root = useEnvironmentContext()().getRootNode()
+  const dom = createWidgetDom(isShadowRoot(root) ? root : document)
+  const client = usePluginClient()
   const result = client.rpc(WidgetDrive).result
   const serve = async (): Promise<void> => {
     for await (const event of client.event.subscribe({types: [CALL], signal: ctx.signal})) {

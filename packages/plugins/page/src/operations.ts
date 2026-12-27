@@ -50,7 +50,6 @@ import {isElement, isField, isHtml} from './elements.js'
 import {insidePage, resolvePage, rootFrameLoad, type Page} from './page-root.js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
-import {onCLS, onFCP, onINP, onLCP, onTTFB, type MetricType} from 'web-vitals'
 
 type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type'>
 
@@ -110,7 +109,7 @@ function waitFor(
       signal?.throwIfAborted()
       const el = selectDeep(page.scope, selector, hidden)[0]
       const visible = el !== undefined && isHtml(el) && el.offsetParent !== null
-      return state === 'visible' ? visible : !visible
+      return visible === (state === 'visible')
     },
     catch: (error) => error,
   })
@@ -231,9 +230,9 @@ function actionableTarget(call: Call, input: Locator): Element {
   return element
 }
 
-function buildOutcome<Result extends Record<string, unknown>>(outcome: Result | string): PageResult {
-  if (typeof outcome === 'string') badArgs(outcome)
-  return ok(outcome)
+function buildOutcome<Result extends Record<string, unknown>>(built: Result | string): PageResult {
+  if (typeof built === 'string') badArgs(built)
+  return ok(built)
 }
 
 async function setCheckedOn(input: Locator, call: Call, checked: boolean): Promise<PageResult> {
@@ -453,7 +452,10 @@ function perform(
         return ok({initiated: true})
       })
     case 'text':
-      return touching(call, () => ({text: (call.read(action).textContent ?? '').slice(0, DOM_CAP)}))
+      return touching(call, () => {
+        const root = hasLocator(action) ? call.read(action) : call.page.body
+        return {text: (root.textContent ?? '').slice(0, DOM_CAP)}
+      })
     case 'value':
       return touching(call, () => {
         const el = call.read(action)
@@ -868,11 +870,11 @@ export function makePageOperations(
     if (mode !== 'none') captures.take('after', slot.el, true)
     const capture = yield* Effect.promise(() => tryBuildCaptureBundle(captures.entries(), action.type, log))
     const value = yield* Effect.try({try: () => z.json().parse(record), catch: toPageFailure})
-    const outcome: Outcome = {
+    const success: Outcome = {
       type: 'success',
       result: capture === undefined ? {value, files: answer.files} : {value, files: answer.files, capture},
     }
-    return outcome
+    return success
   })
 
   function execute(command: PageCommand, signal?: AbortSignal): Promise<Outcome> {
@@ -937,9 +939,9 @@ function isStructurallySerializable(value: unknown, seen: Set<object>): boolean 
   const children = transmittedValues(value)
   if (!children) return false
   seen.add(value)
-  const ok = children.every((child) => isStructurallySerializable(child, seen))
+  const serializable = children.every((child) => isStructurallySerializable(child, seen))
   seen.delete(value)
-  return ok
+  return serializable
 }
 
 function transmittedValues(value: object): unknown[] | null {
@@ -1047,29 +1049,6 @@ function logRequest(capture: Capture, entry: PerformanceResourceTiming): void {
   capture.log[status !== undefined && status >= 400 ? 'warn' : 'info']({message: 'the page made a request', ...fields})
 }
 
-const vitalFormats = {
-  unitless: new Intl.NumberFormat('en', {maximumFractionDigits: 3}),
-  milliseconds: new Intl.NumberFormat('en', {style: 'unit', unit: 'millisecond', maximumFractionDigits: 0}),
-}
-
-function logVital(capture: Capture, metric: MetricType): void {
-  const format = metric.name === 'CLS' ? vitalFormats.unitless : vitalFormats.milliseconds
-  const fields = tagged(capture, performance.now(), {
-    action: 'page',
-    kind: 'vital',
-    name: metric.name,
-    value: metric.value,
-    rating: metric.rating,
-    navigationType: metric.navigationType,
-    url: redactedUrl(window.location.href),
-  })
-  capture.log[metric.rating === 'poor' ? 'warn' : 'info']({
-    message: 'the page measured a web vital',
-    ...fields,
-    formatted: format.format(metric.value),
-  })
-}
-
 const pageCapture = Effect.fnUntraced(function* (capture: Capture) {
   yield* Effect.acquireRelease(
     Effect.sync(() => {
@@ -1083,20 +1062,6 @@ const pageCapture = Effect.fnUntraced(function* (capture: Capture) {
     }),
     (observer) => Effect.sync(() => observer.disconnect()),
   )
-  const vitals = {open: true}
-  yield* Effect.addFinalizer(() =>
-    Effect.sync(() => {
-      vitals.open = false
-    }),
-  )
-  const report = (metric: MetricType): void => {
-    if (vitals.open) logVital(capture, metric)
-  }
-  onLCP(report)
-  onINP(report)
-  onCLS(report)
-  onFCP(report)
-  onTTFB(report)
 })
 
 function thrownText(thrown: unknown, fallback: string): string {

@@ -1,4 +1,4 @@
-# Each widget logs to its own engine (FIR-92), small version
+# Each widget logs to its own engine (CONCIV-92), small version
 
 Supersedes the closed #1484, which threaded a logger parameter through ~150 files.
 

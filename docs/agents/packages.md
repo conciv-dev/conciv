@@ -57,6 +57,20 @@ Rules that hold the layout:
   the `@effect/platform-node` layers; a browser provides memory layers. Engine-only services that are Node by nature
   (the native file watcher, the npm installer) stay Node and are provided by the assembly.
 
+## The design system
+
+- `@conciv/ui-kit-system` is compound components wrapped around Ark UI: `X.Root`, `X.Trigger`, `X.Content`, ... with
+  Ark's own part names and props (a hover card trigger's `value`, as Ark names it), the preset's classes, default
+  positioning and the motion. It holds no composed component that takes the parts as props (a `trigger` prop, a
+  `label` prop that builds the content).
+- A composed component with props (data in, callbacks out) lives in a `styled/` folder: `ui-kit-chat/src/styled/`,
+  `ui-kit-chat-tools/src/styled/`, `ui-kit-terminal/src/styled/`. For plugins it lives in `ctx.ui`
+  (`packages/frontend-app-api/src/plugin/ui.tsx`, e.g. its `Tooltip`, composed from the kit's `Tooltip` parts).
+- A kit part that needs more grows in place: several triggers for one hover card is the kit's `HoverCard` with
+  `Trigger value`, never a new `HoverCardGroup` beside it. Check what Ark and zag already do (multi-trigger
+  `value`, `triggerValue`) before designing an API.
+- The maintainer's specific request is still needed for any change to these packages (root `AGENTS.md`).
+
 ## Untrusted input
 
 - zod validates every untrusted input where it enters: rpc procedures declare `oc.input(...)` in

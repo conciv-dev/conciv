@@ -11,11 +11,11 @@ const RECORD = /^(.+?):(\d+):(.*)$/
 
 const MATCH_LINE = 'leading-chat-gutter'
 const FILE_ROW = 'flex items-baseline gap-2 min-w-0'
-const FILE_PATH = `min-w-0 truncate text-chat-xs ${MATCH_LINE} font-chat-mono text-chat-target`
-const FILE_COUNT = `flex-none text-chat-2xs leading-none font-chat-mono text-chat-dim`
+const FILE_PATH = `min-w-0 truncate text-xs ${MATCH_LINE} font-mono color-base`
+const FILE_COUNT = `flex-none text-xs leading-none font-mono color-faint`
 const MATCH_ROW = 'flex items-start gap-2 min-w-0'
-const LINE_NUMBER = `flex-none w-8 text-end tabular-nums text-chat-2xs ${MATCH_LINE} font-chat-mono text-chat-faint`
-const SNIPPET = `min-w-0 flex-1 overflow-hidden ${MATCH_LINE} diffs-line-4.5 mask-fade-right`
+const LINE_NUMBER = `flex-none w-8 text-end tabular-nums text-xs ${MATCH_LINE} font-mono color-faint`
+const SNIPPET = `min-w-0 flex-1 overflow-hidden ${MATCH_LINE} [--diffs-line-height:1.125rem] [mask-image:linear-gradient(to_right,#000_calc(100%_-_1.25rem),transparent)] [--diffs-overflow-override:clip]`
 const GROUPS = 'flex flex-col min-w-0'
 
 export function parseSearchMatches(text: string): SearchMatch[] {
@@ -34,35 +34,6 @@ export function parseSearchMatches(text: string): SearchMatch[] {
 export function groupSearchMatches(matches: readonly SearchMatch[]): SearchFileGroup[] {
   const byFile = groupBy(matches, (match) => match.file)
   return Object.entries(byFile).map(([file, entries]) => ({file, matches: entries}))
-}
-
-const HEADER_UNITS = 1
-const MATCH_UNITS = 1
-
-export function searchLineCount(groups: readonly SearchFileGroup[]): number {
-  return groups.reduce((total, group) => total + HEADER_UNITS + group.matches.length * MATCH_UNITS, 0)
-}
-
-export function hiddenMatchSummary(
-  groups: readonly SearchFileGroup[],
-  hiddenLines: number,
-): {matches: number; files: number} {
-  const visibleUnits = Math.max(0, searchLineCount(groups) - hiddenLines)
-  const seen = groups.reduce(
-    (state, group) => {
-      const headerUnits = Math.min(HEADER_UNITS, Math.max(0, visibleUnits - state.units))
-      const room = Math.max(0, visibleUnits - state.units - headerUnits)
-      const matchLines = Math.min(group.matches.length, Math.floor(room / MATCH_UNITS))
-      return {
-        units: state.units + HEADER_UNITS + group.matches.length * MATCH_UNITS,
-        matches: state.matches + matchLines,
-        files: state.files + (group.matches.length - matchLines > 0 ? 1 : 0),
-      }
-    },
-    {units: 0, matches: 0, files: 0},
-  )
-  const total = groups.reduce((count, group) => count + group.matches.length, 0)
-  return {matches: total - seen.matches, files: seen.files}
 }
 
 export function shortenPath(path: string): string {

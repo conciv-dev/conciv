@@ -11,7 +11,7 @@ Logging in conciv is spread over the whole repo and drifts:
 - About 110 bare `Effect.run*` calls in engine-process packages start work outside any unit of work. Their log lines are loose rows with no grouping.
 - The file watcher's error callbacks (`backend-app-api/src/core/filesystem/watcher.ts:237, 296, 299, 313`) run on Effect's default services. Their errors print through Effect's console logger and never reach evlog or the log store. This is a bug on main too.
 - `@conciv/errors` holds logging code (`effect-log`, `startLogger`, `startPageLog`, `printWidgetEvent`, `LOG_REDACTION`) next to the error catalogs.
-- Nothing stops new code from adding another logging path. FIR-75 needed 15 review rounds because each round found hand-written copies of things evlog ships.
+- Nothing stops new code from adding another logging path. CONCIV-75 needed 15 review rounds because each round found hand-written copies of things evlog ships.
 
 The full list of places is in `logging-one-way.inventory.md`.
 

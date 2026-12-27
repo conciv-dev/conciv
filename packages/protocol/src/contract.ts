@@ -7,6 +7,7 @@ import {
   ChatContentPartSchema,
   ChatHarnessesSchema,
   ChatHistorySchema,
+  BrowserTabId,
   ChatModelsSchema,
   HubAgentsSchema,
   ChatToolsSchema,
@@ -21,10 +22,11 @@ import {
 import {UiAnswerValueSchema} from '@conciv/types/ui-types'
 import {TtyServerControlSchema} from '@conciv/types/terminal-types'
 import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
-import {engineContractErrors, errorStatuses} from './errors.js'
+import {declareErrors, engineContractErrors, errorStatuses} from './errors.js'
 import {DraftRowSchema, MarkerRowSchema, SessionHitSchema, SessionMetaSchema} from './rows.js'
 import {
-  BrowserTabOpen,
+  BrowserTab,
+  BrowserTabActing,
   BrowserTabList,
   BrowserTabsChange,
   WidgetHistoryAppend,
@@ -32,6 +34,7 @@ import {
   WidgetHistoryLog,
   WidgetHistoryRead,
 } from './schema/browser-tab.js'
+import {BrowserGrantSchema} from './schema/browser-grant.js'
 import {credentialContract, integrationContract} from './integration-contract.js'
 import {
   LogEvent,
@@ -45,7 +48,7 @@ import {
   LogsWriteInput,
 } from './schema/logs.js'
 import {RunsListInput, RunsListOutput} from './schema/runs.js'
-import {engineErrorEntries} from '@conciv/errors'
+import {clientErrors, engineErrorEntries} from '@conciv/errors'
 
 export {
   EventLevel,
@@ -90,6 +93,8 @@ const RunIdSchema = z.string().min(1)
 const ChatSendInput = SessionIdInput.extend({
   runId: RunIdSchema,
   messages: z.array(z.looseObject({id: z.string().min(1), role: z.string()})),
+  model: z.string().optional(),
+  effort: ReasoningEffortSchema.nullable().optional(),
 })
 const ChatJoinInput = z.object({runId: RunIdSchema, lastEventId: z.string().min(1).optional()})
 const SessionListInput = z.object({
@@ -203,16 +208,6 @@ export const ToolCommandSignatureSchema = z.object({
 
 export type ToolCommandSignature = z.infer<typeof ToolCommandSignatureSchema>
 
-export const EngineStalenessSchema = z.object({
-  stale: z.boolean(),
-  changed: z.array(z.string()),
-  tracked: z.array(z.string()),
-  bootedAt: z.number(),
-  fingerprint: z.string(),
-})
-
-export type EngineStaleness = z.infer<typeof EngineStalenessSchema>
-
 export const ProjectSchema = z.object({
   name: z.string().nullable(),
   root: z.string(),
@@ -228,9 +223,9 @@ export const ExchangeRefusalSchema = z.enum(['mismatch', 'expired'])
 
 export type ExchangeRefusal = z.infer<typeof ExchangeRefusalSchema>
 
-export const ExchangeResultSchema = z.union([
-  z.object({token: z.string().min(1)}),
-  z.object({refused: ExchangeRefusalSchema}),
+export const ExchangeResultSchema = z.discriminatedUnion('type', [
+  z.object({type: z.literal('trusted'), token: z.string().min(1)}),
+  z.object({type: z.literal('refused'), reason: ExchangeRefusalSchema}),
 ])
 
 export type ExchangeResult = z.infer<typeof ExchangeResultSchema>
@@ -239,21 +234,10 @@ export const ENGINE_TOKEN_MAX_LENGTH = 512
 
 export const SOCKET_TRUST_FRAME = 'conciv:trust'
 
-export const SOCKET_PAGE_HREF_MAX_LENGTH = 2_048
-
-export const SOCKET_PAGE_TITLE_MAX_LENGTH = 256
-
-export const SocketPageSchema = z.object({
-  href: z.url({protocol: /^https?$/}).max(SOCKET_PAGE_HREF_MAX_LENGTH),
-  title: z.string().max(SOCKET_PAGE_TITLE_MAX_LENGTH),
-})
-
-export type SocketPage = z.infer<typeof SocketPageSchema>
-
 export const SocketTrustFrameSchema = z.object({
   type: z.literal(SOCKET_TRUST_FRAME),
-  token: z.string().max(ENGINE_TOKEN_MAX_LENGTH),
-  page: SocketPageSchema.optional().catch(undefined),
+  token: z.string().max(ENGINE_TOKEN_MAX_LENGTH).optional(),
+  page: BrowserTab.optional().catch(undefined),
 })
 
 export type SocketTrustFrame = z.infer<typeof SocketTrustFrameSchema>
@@ -408,13 +392,23 @@ const PTY_WRITE_MAX = 1024 * 1024
 export const contract = {
   auth: {
     trust: oc
-      .input(z.object({token: z.string().max(ENGINE_TOKEN_MAX_LENGTH)}))
+      .input(z.object({token: z.string().max(ENGINE_TOKEN_MAX_LENGTH).optional()}))
       .output(z.object({trusted: z.boolean()})),
     exchange: oc.input(z.object({code: z.string().regex(LOGIN_CODE_PATTERN)})).output(ExchangeResultSchema),
     requestCode: oc.input(z.object({reissue: z.boolean().optional()})).output(z.object({expiresAt: z.number()})),
     issueCode: oc
       .errors(engineContractErrors('FORBIDDEN'))
       .output(z.object({code: z.string().regex(LOGIN_CODE_PATTERN), expiresAt: z.number()})),
+    grantBrowser: oc
+      .errors(engineContractErrors('FORBIDDEN'))
+      .input(BrowserGrantSchema)
+      .output(
+        z.object({
+          token: z.string().max(ENGINE_TOKEN_MAX_LENGTH),
+          id: z.string().min(1),
+          expiresAt: z.number().nullable(),
+        }),
+      ),
   },
   sessions: {
     list: oc
@@ -429,8 +423,8 @@ export const contract = {
     preview: oc.errors(engineContractErrors('NOT_FOUND')).input(SessionPreviewInput).output(SessionPreviewSchema),
     create: oc.output(SessionIdInput.extend({session: SessionMetaSchema})),
     resolve: oc
-      .errors(engineContractErrors('NOT_FOUND'))
-      .input(z.object({id: z.string().optional()}))
+      .errors(engineContractErrors('NOT_FOUND', 'HARNESS_SESSION_AMBIGUOUS'))
+      .input(z.object({id: z.string().optional(), harnessKind: NativeSessionRefSchema.shape.harnessKind.optional()}))
       .output(SessionIdInput),
     open: oc.errors(engineContractErrors('NOT_FOUND')).input(NativeSessionRefSchema).output(SessionIdInput),
     restore: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(SessionIdInput),
@@ -438,16 +432,18 @@ export const contract = {
       .errors(engineContractErrors('NOT_FOUND', 'APPROVAL_DENIED'))
       .input(SessionIdInput.extend({title: z.string().min(1).max(120)}))
       .output(z.object({title: z.string()})),
-    delete: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(Ok),
+    delete: oc
+      .errors(engineContractErrors('APPROVAL_DENIED', 'SESSION_DELETE_FAILED', 'SESSION_CLEANUP_FAILED'))
+      .input(SessionIdInput)
+      .output(Ok),
     model: oc
-      .errors(engineContractErrors('NOT_FOUND', 'APPROVAL_DENIED', 'UNKNOWN_MODEL'))
+      .errors(engineContractErrors('DELETED', 'APPROVAL_DENIED', 'UNKNOWN_HARNESS', 'UNKNOWN_MODEL'))
       .input(SessionIdInput.extend({model: z.string()}))
       .output(z.object({model: z.string()})),
-    effort: oc
-      .errors(engineContractErrors('NOT_FOUND', 'APPROVAL_DENIED', 'UNSUPPORTED_EFFORT'))
-      .input(SessionIdInput.extend({effort: ReasoningEffortSchema.nullable()}))
-      .output(z.object({effort: ReasoningEffortSchema.nullable()})),
-    compact: oc.errors(engineContractErrors('NOT_FOUND', 'APPROVAL_DENIED')).input(SessionIdInput).output(Ok),
+    compact: oc
+      .errors(engineContractErrors('NOT_FOUND', 'DELETED', 'APPROVAL_DENIED', 'RUN_WRITE_FAILED', 'RUN_LOOKUP_FAILED'))
+      .input(SessionIdInput)
+      .output(Ok),
     switchHarness: oc
       .errors(
         engineContractErrors('NOT_FOUND', 'APPROVAL_DENIED', 'UNKNOWN_HARNESS', 'UNKNOWN_MODEL', 'SESSION_RUNNING'),
@@ -456,14 +452,13 @@ export const contract = {
       .output(z.object({harnessId: z.string()})),
   },
   tabs: {
-    open: oc
-      .errors(engineContractErrors('NOT_FOUND', 'UNAVAILABLE'))
-      .input(BrowserTabOpen)
-      .output(z.enum(['closed', 'replaced'])),
-    state: oc.errors(engineContractErrors('UNAVAILABLE')).input(BrowserTabOpen).output(Ok),
-    list: oc.input(SessionIdInput).output(BrowserTabList),
-    sessions: oc.output(z.array(SessionId)),
+    state: oc
+      .errors(engineContractErrors('UNAVAILABLE'))
+      .input(z.object({tab: BrowserTab}))
+      .output(Ok),
+    list: oc.input(z.object({tabId: BrowserTabId.optional()})).output(BrowserTabList),
     changes: oc.output(asyncIteratorObject(BrowserTabsChange)),
+    acting: oc.input(z.object({tabId: BrowserTabId})).output(asyncIteratorObject(z.array(BrowserTabActing))),
   },
   history: {
     read: oc.input(WidgetHistoryRead).output(WidgetHistoryLog),
@@ -484,7 +479,13 @@ export const contract = {
   },
   chat: {
     events: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(ChatEventStreamSchema),
-    send: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(ChatSendInput).output(ChatEventStreamSchema),
+    send: oc
+      .errors(declareErrors({MESSAGE_WITHDRAWN: clientErrors.MESSAGE_WITHDRAWN}))
+      .errors(
+        engineContractErrors('APPROVAL_DENIED', 'DELETED', 'UNKNOWN_HARNESS', 'UNKNOWN_MODEL', 'UNSUPPORTED_EFFORT'),
+      )
+      .input(ChatSendInput)
+      .output(ChatEventStreamSchema),
     join: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(ChatJoinInput).output(ChatEventStreamSchema),
     hydrate: oc
       .errors(engineContractErrors('APPROVAL_DENIED'))
@@ -492,11 +493,11 @@ export const contract = {
       .output(ChatHydrationSchema),
     stop: oc
       .errors(engineContractErrors('APPROVAL_DENIED'))
-      .input(SessionIdInput.extend({runIds: z.array(z.string().min(1))}))
+      .input(SessionIdInput.extend({runIds: z.array(z.string().min(1)).optional()}))
       .output(Ok),
     permissionDecision: oc
       .errors(engineContractErrors('APPROVAL_DENIED', 'UNKNOWN_REQUEST'))
-      .input(PermissionDecisionSchema)
+      .input(SessionIdInput.extend(PermissionDecisionSchema.shape))
       .output(Ok),
     uiReply: oc
       .errors(engineContractErrors('APPROVAL_DENIED', 'UNKNOWN_REQUEST'))
@@ -512,6 +513,7 @@ export const contract = {
           name: z.string().min(1),
           input: z.record(z.string(), z.unknown()),
           agentSession: SessionId.optional(),
+          tabId: BrowserTabId.optional(),
         }),
       )
       .output(z.unknown()),
@@ -521,7 +523,6 @@ export const contract = {
     harnesses: oc.output(asyncIteratorObject(ChatHarnessesSchema)),
     commands: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(SessionIdInput).output(ChatCommandsSchema),
     tools: oc.input(SessionIdInput).output(ChatToolsSchema),
-    engine: oc.output(EngineStalenessSchema),
     project: oc.output(ProjectSchema),
     hubAgents: oc.output(asyncIteratorObject(HubAgentsSchema)),
     connectHub: oc.errors(engineContractErrors('APPROVAL_DENIED')).input(HubHarnessInput).output(HubOutcome),

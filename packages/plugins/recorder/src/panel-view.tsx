@@ -6,7 +6,7 @@ import {Page} from '@conciv/frontend-plugin-api/page'
 import {REPLAY_MIN_EVENTS, Recorder} from './rpc.js'
 import {saveFileToDisk, videoPieceReader} from './download.js'
 import {RecorderErrorNotice} from './notices.js'
-import {followClient} from './page-capture.js'
+import {followPage} from './page-capture.js'
 import {openPanel, recorderPanelCalls} from './panel.js'
 import type {ReplaySource} from './player-follow.js'
 import {streamPlayer, type PlayerKit} from './player.js'
@@ -19,7 +19,7 @@ function recordingWithEnoughEvents(recording: ReplaySource | undefined): ReplayS
 }
 
 export function RecorderPanel(props: {
-  clientId: string
+  tabId: string
   runtime: RecorderRuntime
   captureFailed: () => boolean
   flushNow: Effect.Effect<void>
@@ -30,10 +30,10 @@ export function RecorderPanel(props: {
   const recorder = () => ctx.client.rpc(Recorder)
   const viewerId = crypto.randomUUID()
   const runtime = untrack(() => props.runtime)
-  const followedClientId = untrack(() => props.clientId)
+  const followedClientId = untrack(() => props.tabId)
   const flushNow = untrack(() => props.flushNow)
   const queryClient = useQueryClient()
-  const recordingKey = () => recorder().window.key({input: {clientId: props.clientId}})
+  const recordingKey = () => recorder().window.key({input: {tabId: props.tabId}})
   const refresh = (): Promise<void> => queryClient.invalidateQueries({queryKey: recordingKey()})
   const save = useMutation(() => recorder()['recordings.save'].mutationOptions())
   const reset = useMutation(() => recorder().reset.mutationOptions())
@@ -46,7 +46,7 @@ export function RecorderPanel(props: {
         client: () => ctx.client,
         save: save.mutateAsync,
         reset: () => reset.mutateAsync(undefined),
-        clientId: followedClientId,
+        tabId: followedClientId,
         viewerId,
         refresh,
         flush: flushNow,
@@ -75,7 +75,7 @@ export function RecorderPanel(props: {
   const run = (effect: Effect.Effect<void>): void => void runtime.runFork(effect)
 
   const recording = useQuery(() => ({
-    ...recorder().window.queryOptions({input: {clientId: props.clientId}}),
+    ...recorder().window.queryOptions({input: {tabId: props.tabId}}),
     retry: false,
     refetchOnWindowFocus: false,
   }))
@@ -85,7 +85,7 @@ export function RecorderPanel(props: {
     'appended',
     (event) =>
       untrack(() => {
-        if (event.data.clientId !== props.clientId || recordingWithEnoughEvents(recording.data)) return
+        if (event.data.tabId !== props.tabId || recordingWithEnoughEvents(recording.data)) return
         void refresh()
       }),
     {signal: ctx.signal},
@@ -94,7 +94,7 @@ export function RecorderPanel(props: {
 
   const playerKit = usePlayerKit()
 
-  const followFrom = followClient(ctx, followedClientId)
+  const followFrom = followPage(ctx, followedClientId)
 
   const replayRef = (kit: PlayerKit, source: ReplaySource) => (container: HTMLDivElement) => {
     if (source.events.length < 2) return
@@ -196,14 +196,16 @@ export function RecorderPanel(props: {
 
 function LiveBadge(): JSX.Element {
   return (
-    <div class="pad-optical-1.5 text-chat-xs border border-chat-line rounded-chat-pill bg-chat-fill flex select-none items-center">
-      <span class="icon-line grid place-items-center">
+    <div class="pad-optical-1.5 text-xs border border-base rounded-pill bg-hover flex select-none items-center">
+      <span class="grid size-1lh place-items-center">
         <span class="size-1.5 relative">
-          <span class="rounded-full bg-chat-danger inset-0 absolute anim-fab-ring" />
-          <span class="rounded-full bg-chat-danger inset-0 absolute" />
+          <span class="rounded-full bg-error inset-0 absolute anim-fab-ring" />
+          <span class="rounded-full bg-error inset-0 absolute" />
         </span>
       </span>
-      <span class="tracking-trim text-cap-box text-chat-text tracking-widest font-chat font-semibold">LIVE</span>
+      <span class="text-cap-box color-base tracking-widest font-sans font-semibold [margin-inline-end:calc(var(--unx-tracking,0em)*-1)]">
+        LIVE
+      </span>
     </div>
   )
 }

@@ -1,15 +1,17 @@
 import {createMemo} from 'solid-js'
 import {z} from 'zod'
+import {isEqual} from 'es-toolkit'
 import {EvlogError} from 'evlog'
 import {useMutation, type CreateMutationResult, type ChatSession} from '@conciv/client'
 import type {QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 import type {UiAnswerValue} from '@conciv/types/ui-types'
-import type {AppData} from '../data/app-data.js'
-import {useLiveSessions} from '../app/context.js'
+import {useLiveSessions} from '../app/live-sessions.js'
+import {useRpc} from '../app/engine-provider.js'
 import type {EngineNotices} from '../shell/notice-context.js'
+import type {PaneDraftStorage} from './draft-storage.js'
 import {checkSend, checkSendState, type SendState, type SendVerdict} from './send-checks.js'
 import {SESSION_DELETED_MESSAGE, sessionDeleted} from './run-error-row.js'
-import {errorFix, rpcErrorCode, SESSION_NOT_FOUND_MESSAGE} from '../shell/rpc-error-message.js'
+import {errorFix, sessionGone, SESSION_NOT_FOUND_MESSAGE} from '../shell/rpc-error-message.js'
 import {widgetErrors} from '@conciv/errors'
 
 const RefusalToneSchema = z.enum(['info', 'warn']).catch('warn')
@@ -27,7 +29,7 @@ function sendRefusal(failure: unknown): {message: string; tone: 'info' | 'warn'}
 }
 
 function compactFailureMessage(error: unknown): string {
-  if (rpcErrorCode(error) === 'NOT_FOUND') return SESSION_NOT_FOUND_MESSAGE
+  if (sessionGone(error)) return SESSION_NOT_FOUND_MESSAGE
   return 'Compaction failed. The session may be busy. Try again in a moment.'
 }
 
@@ -63,8 +65,8 @@ function recordedFailure(chat: ChatSession): RecordedFailure | undefined {
 
 type PaneMessagingDeps = {
   sessionId: string
+  draft: Pick<PaneDraftStorage, 'modelChoice' | 'setModelChoice'>
   chat: ChatSession
-  appData: AppData
   reachability: EngineNotices['reachability']
   notices: EngineNotices['notices']
   refetchMarkers: () => Promise<unknown>
@@ -84,8 +86,9 @@ type PaneMessaging = {
 }
 
 export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
+  const {utils} = useRpc()
   const uiReply = useMutation(() =>
-    deps.appData.utils.chat.uiReply.mutationOptions({
+    utils.chat.uiReply.mutationOptions({
       onError: () =>
         notifyUnlessOffline(deps.reachability.sustainedOffline(), () =>
           deps.notices.notify('That question is no longer waiting for an answer.'),
@@ -94,15 +97,14 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
   )
 
   const compact = useMutation(() =>
-    deps.appData.utils.sessions.compact.mutationOptions({
+    utils.sessions.compact.mutationOptions({
       onMutate: (): CompactContext => ({resolving: runError()}),
-      onError: (error) =>
+      onSuccess: () => void deps.refetchMarkers(),
+      onError: (error) => {
+        void deps.refetchMarkers()
         notifyUnlessOffline(deps.reachability.sustainedOffline(), () =>
           deps.notices.notify(compactFailureMessage(error)),
-        ),
-      onSettled: () => {
-        void deps.appData.invalidateSession(deps.sessionId)
-        void deps.refetchMarkers()
+        )
       },
     }),
   )
@@ -119,7 +121,7 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
 
   const visibleError = (): Error | undefined => {
     const error = deps.reachability.sustainedOffline() ? undefined : runError()
-    if (compact.isSuccess && compact.context?.resolving === error) return undefined
+    if (!compact.isError && compact.context?.resolving === error) return undefined
     return error
   }
 
@@ -134,9 +136,11 @@ export function usePaneMessaging(deps: PaneMessagingDeps): PaneMessaging {
   const onSend = async (content: string | SendContent): Promise<void> => {
     const verdict = checkSend(content, sendState())
     if (!verdict.ok) throw sendRejection(verdict)
-    await deps.chat.sendMessage(content).catch((error: unknown) => {
+    const sent = deps.draft.modelChoice()
+    await deps.chat.sendMessage(content, {body: sent}).catch((error: unknown) => {
       throw deps.chat.withdrawn() ? widgetErrors.SEND_SKIPPED() : error
     })
+    if (isEqual(deps.draft.modelChoice(), sent)) deps.draft.setModelChoice({model: undefined, effort: undefined})
   }
 
   const onAnswer = async (toolCallId: string, value: UiAnswerValue): Promise<void> => {

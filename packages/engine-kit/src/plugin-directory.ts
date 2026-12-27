@@ -28,7 +28,11 @@ export function pluginDirectory(target: string): string {
   return installedPlugin(target, process.cwd())
 }
 
-const ServerExportSchema = z.object({exports: z.object({'.': z.object({import: z.string()})})})
+const ServerExportSchema = z.object({
+  exports: z.object({
+    '.': z.union([z.string(), z.object({import: z.string()}).transform(({import: target}) => target)]),
+  }),
+})
 
 const ServerModuleSchema = z.object({
   default: z.custom<Plugin>((value) => z.object({id: z.string()}).safeParse(value).success),
@@ -37,6 +41,6 @@ const ServerModuleSchema = z.object({
 export async function serverPlugin(name: string): Promise<Plugin> {
   const directory = pluginDirectory(name)
   const manifest = ServerExportSchema.parse(JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')))
-  const loaded: unknown = await import(pathToFileURL(join(directory, manifest.exports['.'].import)).href)
+  const loaded: unknown = await import(pathToFileURL(join(directory, manifest.exports['.'])).href)
   return ServerModuleSchema.parse(loaded).default
 }

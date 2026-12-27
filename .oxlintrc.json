@@ -22,7 +22,7 @@
   ],
   "categories": {
     "correctness": "error",
-    "suspicious": "warn"
+    "suspicious": "error"
   },
   "rules": {
     "conciv/banned-vocabulary": "error",
@@ -53,8 +53,7 @@
           "packages/cli/src/run.ts",
           "packages/frontend-plugin-api/src/internal.ts",
           "packages/log/src/client/widget-log.ts",
-          "packages/skills/src/cli.ts",
-          "packages/ui-kit-system/src/scripts/**"
+          "packages/skills/src/cli.ts"
         ],
         "browserFiles": [
           "packages/client/**",
@@ -72,11 +71,34 @@
           "packages/plugins/whiteboard/src/svg-convert.ts"
         ],
         "outsideUnits": {
+          "packages/backend-defaults/src/core/image/photon-worker.ts#startWorker": "image worker thread entry point with its own module context and no engine runtime",
+          "packages/backend-defaults/src/engine/pty/pty-sessions.ts#createTtySessions": "standalone terminal sessions can be opened without an engine runtime. Persistent engine terminals yield launch directly",
+          "packages/harness/src/init/claude/state.ts#claudeConnectServesProject": "CLI installation status entry point before engine startup",
+          "packages/harness/src/_shared/contract.ts#modelQueries": "standalone HarnessAdapter callbacks for callers outside the engine. Engine units directly yield the query",
+          "packages/harness/src/_shared/contract.ts#loginProbe": "standalone HarnessAdapter callbacks for callers outside the engine. Engine units directly yield the query",
+          "packages/harness/src/_shared/contract.ts#commandList": "standalone HarnessAdapter callbacks for callers outside the engine. Engine units directly yield the query",
+          "packages/harness/src/local-sandbox.ts#localSandbox": "TanStack sandbox destroy callback when the CLI process group exits",
+          "packages/harness/src/_shared/contract.ts#defineChatConfig": "Standalone HarnessAdapter callbacks run without engine services. Engine turns yield configuration and message preparation directly",
+          "packages/harness/src/_shared/fold-jsonl-file.ts#foldJsonlFile": "Standalone JSONL readers have no engine runtime. Engine turns and native histories yield foldJsonlFileEffect",
+          "packages/harness/src/claude/chat.ts#imageRefs": "Standalone Claude attachment preparation has no engine runtime. Turn preparation yields writeImageRefs",
+          "packages/harness/src/_shared/history.ts#defineHistory": "public HarnessHistory methods called by standalone consumers without an engine runtime. The engine yields historyOperations directly",
+          "packages/harness/src/init/detect.ts#detectHarnesses": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/harness/src/init/hub.ts#createHubConnections": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/home/src/index.ts#checkEngines": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/home/src/registry/home-db.ts#openHomeDb": "Standalone synchronous registry handle for CLI callers before startup. Engine owners yield acquireHomeDb",
+          "packages/home/src/registry/home-db.ts#withHomeDb": "Synchronous callback API outside the engine. Database handles remain inside a scope",
+          "packages/home/src/registry/home-db.ts#prepareHome": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/home/src/state-dir.ts#createConcivStateDir": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/home/src/engine-trust.ts#revokeBrowsers": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/home/src/engine-trust.ts#writeTrustedBrowsers": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/home/src/engine-trust.ts#readTrustedBrowsers": "standalone CLI and tooling entry point before engine startup; the engine composes the underlying Effect",
+          "packages/backend-defaults/src/ai/quickjs-worker.ts#runQuickJS": "Piscina invokes this task in an isolated worker thread without the engine runtime",
+          "packages/backend-plugin-api/src/host.ts#resolve": "standalone plugin discovery runs before an engine runtime exists; engine callers yield resolveEntries",
           "packages/backend-defaults/src/engine/config.ts#resolveConfig": "reads the config before any engine runtime exists",
           "packages/backend-defaults/src/engine/lib/engine-env.ts#runWithProvider": "reads the process env and the conciv home before any engine runtime exists",
           "packages/backend-app-api/src/core/integration.ts#readEnv": "reads one env value through the ConfigProvider synchronously; it logs nothing",
           "packages/harness/src/_shared/optional-config.ts#readOptionalConfig": "reads one optional config value synchronously; it logs nothing",
-          "packages/harness/src/init/claude/init.ts#readClaudeConfigDir": "reads the Claude config dir from the env synchronously; it logs nothing",
+          "packages/harness/src/init/claude.ts#readClaudeConfigDir": "reads the Claude config dir from the env synchronously; it logs nothing",
           "packages/backend-defaults/src/util/observability/log-store.ts#layer": "the log store's own drain batching writes the stored rows: a unit there would log about logging"
         },
         "pluginFiles": ["packages/plugins/*/src/**", "packages/plugins/*/test/**"]
@@ -101,7 +123,7 @@
     "react/hooks": "off",
     "react/capitalized-calls": "off",
     "no-underscore-dangle": [
-      "warn",
+      "error",
       {
         "allow": [
           "__conciv",
@@ -128,25 +150,34 @@
           "_debugHookTypes",
           "_debugStack",
           "_context",
-          "_splat"
+          "_splat",
+          "_tag",
+          "_meta",
+          "_codes",
+          "_willUpdate",
+          "_didMount",
+          "__toolSide",
+          "__concivNative",
+          "__TANSTACK_EVENT_TARGET__"
         ]
       }
     ],
-    "unocss/order": "warn",
+    "unocss/order": "error",
     "unocss/blocklist": "error",
     "solid/jsx-no-duplicate-props": "error",
     "solid/jsx-no-undef": "error",
     "solid/jsx-uses-vars": "error",
     "solid/no-unknown-namespaces": "error",
-    "solid/no-innerhtml": "warn",
+    "solid/no-innerhtml": "error",
     "solid/jsx-no-script-url": "error",
-    "solid/components-return-once": "warn",
-    "solid/no-destructure": "warn",
-    "solid/prefer-for": "warn",
+    "solid/components-return-once": "error",
+    "solid/no-destructure": "error",
+    "solid/prefer-for": "error",
     "solid/reactivity": [
       "error",
       {
         "customReactiveFunctions": [
+          "add",
           "bindActiveSession",
           "keyArray",
           "makeBrowserRpcClient",
@@ -161,9 +192,9 @@
     ],
     "solid/event-handlers": "error",
     "solid/imports": "error",
-    "solid/style-prop": "warn",
+    "solid/style-prop": "error",
     "solid/no-react-deps": "error",
-    "solid/no-react-specific-props": "warn",
+    "solid/no-react-specific-props": "error",
     "solid/self-closing-comp": "error",
     "no-restricted-imports": [
       "error",
@@ -238,6 +269,33 @@
     "es2022": true
   },
   "overrides": [
+    {
+      "files": ["packages/backend-defaults/src/core/image/photon.ts"],
+      "rules": {"unicorn/require-post-message-target-origin": "off"}
+    },
+    {
+      "files": ["packages/test-utils/src/fakes/fake-channel.ts"],
+      "rules": {"no-unmodified-loop-condition": "off"}
+    },
+    {
+      "files": ["packages/plugins/page/test/e2e/page.e2e.test.tsx"],
+      "rules": {"react/iframe-missing-sandbox": "off"}
+    },
+    {
+      "files": ["packages/ui-kit-system/src/relative-time.tsx"],
+      "rules": {"solid/style-prop": "off"}
+    },
+    {
+      "files": ["packages/ui-kit-system/src/anchored-listbox.tsx"],
+      "rules": {"no-shadow": "off"}
+    },
+    {
+      "files": [
+        "packages/frontend-defaults/src/app/page-host-provider.tsx",
+        "packages/ui-kit-chat/src/primitives/composer/composer-actions.tsx"
+      ],
+      "rules": {"solid/components-return-once": "off"}
+    },
     {
       "files": ["apps/site/src/routes/__root.tsx"],
       "rules": {"conciv/no-suppress-hydration-warning": "off"}
@@ -401,7 +459,7 @@
         "packages/backend-defaults/src/ai.ts",
         "packages/backend-defaults/test/utils/ai-test.ts",
         "packages/backend-defaults/test/unit/run-guard.unit.test.ts",
-        "packages/harness/src/adapters/**",
+        "packages/harness/src/adapters.ts",
         "packages/harness/src/local-sandbox.ts",
         "packages/harness/test/it/gemini-acp.it.test.ts",
         "packages/harness/test/utils/fake-gemini.ts",
@@ -539,6 +597,28 @@
       }
     },
     {
+      "files": ["packages/plugins/design-experimental/src/overlay/browser/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "effect",
+                "message": "The browser half of the design overlay runs in the page: no effect here. Effect belongs to its engine half in src/overlay/ (overlay-register.ts, overlay-store.ts, overlay-picture.ts and the like); the browser half holds state in Solid, awaits a promise, and puts async work in createKeyed or useQuery from @conciv/client with ctx.signal. One import of effect here ships the whole runtime into the widget bundle."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["effect/**"],
+                "message": "The browser half of the design overlay runs in the page: no effect here. Effect belongs to its engine half in src/overlay/ (overlay-register.ts, overlay-store.ts, overlay-picture.ts and the like); the browser half holds state in Solid, awaits a promise, and puts async work in createKeyed or useQuery from @conciv/client with ctx.signal. One import of effect here ships the whole runtime into the widget bundle."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["packages/plugins/*/src/**/*.tsx"],
       "rules": {
         "conciv/plugin-view-reads-through-query": "error"
@@ -584,7 +664,10 @@
         "packages/react/**",
         "packages/preact/**",
         "packages/brand-react/**",
-        "apps/examples/tanstack-start/src/**"
+        "apps/examples/tanstack-start/src/**",
+        "apps/examples/shadcn-start/src/**",
+        "apps/examples/design-playground/src/**",
+        "apps/examples/nextjs-app/**"
       ],
       "rules": {
         "solid/jsx-no-duplicate-props": "off",
@@ -607,8 +690,8 @@
         "react/purity": "error",
         "react/globals": "error",
         "react/static-components": "error",
-        "react/hooks": "warn",
-        "react/capitalized-calls": "warn",
+        "react/hooks": "error",
+        "react/capitalized-calls": "off",
         "solid/self-closing-comp": "off"
       }
     },
@@ -681,7 +764,7 @@
         "packages/backend-defaults/src/ai/**",
         "packages/backend-defaults/src/ai.ts",
         "packages/backend-defaults/test/utils/ai-test.ts",
-        "packages/harness/src/adapters/**",
+        "packages/harness/src/adapters.ts",
         "packages/harness/src/local-sandbox.ts",
         "packages/client/src/chat.ts",
         "packages/client/src/chat/session.ts",
@@ -911,6 +994,107 @@
         ],
         "conciv/one-way-to-log": "off"
       }
+    },
+    {
+      "files": ["packages/**/src/**"],
+      "rules": {
+        "conciv/no-color-literal": [
+          "error",
+          {
+            "tokens": ["packages/ui-kit-system/src/tokens.css", "packages/ui-kit-chat/src/theme/tokens.css"],
+            "allow": [
+              {
+                "file": "packages/ui-kit-system/src/tokens.css",
+                "reason": "the token sources: they define the values the closed set names"
+              },
+              {
+                "file": "packages/plugins/page/src/cursor.tsx",
+                "reason": "draws on the host page, outside the widget and its skin"
+              },
+              {
+                "file": "packages/plugins/page/src/toast.ts",
+                "reason": "draws on the host page, outside the widget and its skin"
+              },
+              {
+                "file": "packages/plugins/page/src/simulator.ts",
+                "reason": "draws on the host page, outside the widget and its skin"
+              },
+              {
+                "file": "packages/plugins/page/src/screenshot.ts",
+                "reason": "draws on the host page, outside the widget and its skin"
+              },
+              {
+                "file": "packages/plugins/page/src/grab-card.tsx",
+                "reason": "draws on the host page, outside the widget and its skin"
+              },
+              {
+                "file": "packages/plugins/whiteboard/src/draft-svg.ts",
+                "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
+              },
+              {
+                "file": "packages/plugins/whiteboard/src/stores.ts",
+                "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
+              },
+              {
+                "file": "packages/plugins/whiteboard/src/svg-convert.ts",
+                "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
+              },
+              {
+                "file": "packages/plugins/whiteboard/src/preview.ts",
+                "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
+              },
+              {
+                "file": "packages/plugins/whiteboard/src/island.tsx",
+                "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
+              },
+              {
+                "file": "packages/plugins/whiteboard/src/agent-cursor.ts",
+                "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
+              },
+              {
+                "file": "packages/plugins/whiteboard/src/live-cursors.ts",
+                "reason": "draws on the Excalidraw canvas, whose colors are Excalidraw data"
+              },
+              {"file": "packages/mascot/src/**", "reason": "mascot art: its colors are the drawing"},
+              {"file": "packages/plugins/design/src/**", "reason": "reads and computes the host page's colors"},
+              {"file": "packages/plugins/tanstack/src/tanstack-logo.ts", "reason": "a logo keeps its brand colors"},
+              {"file": "packages/brand/**", "reason": "a logo keeps its brand colors"},
+              {"file": "packages/brand-react/**", "reason": "a logo keeps its brand colors"},
+              {
+                "file": "packages/frontend-defaults/src/lib/clawd/clawd.tsx",
+                "reason": "an illustration: its colors are the drawing"
+              },
+              {
+                "file": "packages/ui-kit-system/src/loader.tsx",
+                "reason": "the loader mixes currentColor, which follows its context"
+              },
+              {
+                "file": "packages/ui-kit-system/src/color-picker.stories.tsx",
+                "reason": "a color picker's sample values are arbitrary colors by nature"
+              },
+              {
+                "file": "packages/plugins/page/src/story.fixtures.tsx",
+                "reason": "a captured host page's own CSS, replayed as the user's page"
+              },
+              {
+                "file": "packages/frontend-defaults/src/shell/panel/bend.ts",
+                "reason": "a displacement map: its color channels encode offsets, not colors"
+              },
+              {
+                "file": "packages/frontend-defaults/src/shell/title-bar/title-bar.tsx",
+                "reason": "the title pill fades the hover token toward transparent as the bar folds (CONCIV-136)",
+                "text": "bg-[color-mix(in_srgb,var(--chat-fill)_calc((1_-_var(--fold,0))_*_100%),transparent)]"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["**/test/**", "**/*.test.*"],
+      "rules": {
+        "conciv/no-color-literal": "off"
+      }
     }
   ],
   "ignorePatterns": [
@@ -922,6 +1106,7 @@
     "**/*.gen.ts",
     "**/*.gen.tsx",
     "**/test-results",
+    "**/__snapshots__/**",
     "packages/oxlint-plugin/test/fixtures/test-file-budget",
     "e2e/solid-start/src",
     "e2e/svelte/src",

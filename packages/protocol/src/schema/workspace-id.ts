@@ -1,6 +1,6 @@
 import {Schema} from 'effect'
 import type {Maker} from './identifier.js'
-import {statics} from './schema.js'
+import {statics} from '../schema.js'
 
 export const WorkspaceId = Schema.String.check(Schema.isStartingWith('wrk')).pipe(
   Schema.brand('Workspace.ID'),

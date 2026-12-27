@@ -21,7 +21,7 @@
 :where(button, [role='button'], [role='tab']):focus-visible {
   outline: none;
   box-shadow:
-    0 0 0 2px var(--chat-panel),
+    0 0 0 2px var(--chat-surface),
     0 0 0 4px var(--chat-accent);
 }
 
@@ -55,7 +55,7 @@
 [data-conciv-qt][data-conciv-suppressed] {
   opacity: 0;
   pointer-events: none;
-  transition: opacity 140ms var(--chat-ease);
+  transition: opacity 140ms var(--ease-out);
 }
 
 /* Honor reduced-motion: flatten every animation + transition in the shadow tree. The widget's motion

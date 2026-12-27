@@ -80,12 +80,13 @@ describe('sessions', () => {
     expect(await engine.rpc.call('insights-reader', 'runs', {})).toEqual(runs)
   })
 
-  test.concurrent('a new session previews as an empty page, a rename reaches the event stream and get answers the title cleaned, and an unknown id is refused', async ({
+  test.concurrent('a new session previews as an empty page, a rename reaches the event stream and get answers the title cleaned, and an unknown id is refused until its first message makes it, readable before the reply ends', async ({
     createEngine,
     connect,
     expect,
   }) => {
-    const client = connect(await createEngine())
+    const engine = await createEngine()
+    const client = connect(engine)
     const {sessionId} = await client.sessions.create()
     await expect(client.sessions.preview({sessionId, before: null, limit: 10})).resolves.toEqual({
       messages: [],
@@ -108,6 +109,34 @@ describe('sessions', () => {
     await expect(
       client.sessions.preview({sessionId: 'ses_00000000-0000-4000-8000-000000000000', before: null, limit: 10}),
     ).rejects.toThrow(expect.objectContaining({code: 'NOT_FOUND'}))
+    await expect(client.sessions.resolve({id: 'ses_00000000-0000-4000-8000-000000000000'})).rejects.toThrow(
+      expect.objectContaining({code: 'NOT_FOUND'}),
+    )
+
+    const reply = await engine.gate()
+    await engine.reply(TestLLM.text('Hello Ada'))
+    const turn = await client.chat.send({
+      sessionId: 'ses_00000000-0000-4000-8000-000000000000',
+      runId: 'run-first-message',
+      messages: [{id: 'message-1', role: 'user', content: 'My name is Ada'}],
+    })
+    await expect(client.sessions.resolve({id: 'ses_00000000-0000-4000-8000-000000000000'})).resolves.toEqual({
+      sessionId: 'ses_00000000-0000-4000-8000-000000000000',
+    })
+    await expect(client.sessions.get({sessionId: 'ses_00000000-0000-4000-8000-000000000000'})).resolves.toMatchObject({
+      id: 'ses_00000000-0000-4000-8000-000000000000',
+    })
+    await reply.release()
+    const replied: ChatEvent[] = []
+    for await (const event of turn) replied.push(event)
+
+    expect(replied).toContainEqual(expect.objectContaining({type: 'RUN_FINISHED'}))
+    await expect(client.sessions.resolve({id: 'ses_00000000-0000-4000-8000-000000000000'})).resolves.toEqual({
+      sessionId: 'ses_00000000-0000-4000-8000-000000000000',
+    })
+    await expect(client.sessions.get({sessionId: 'ses_00000000-0000-4000-8000-000000000000'})).resolves.toMatchObject({
+      title: 'My name is Ada',
+    })
   })
 
   test.concurrent('a deleted session leaves the list and refuses a new turn and a compact, and restore brings it back', async ({
@@ -126,7 +155,11 @@ describe('sessions', () => {
     })
     const events: ChatEvent[] = []
     for await (const event of turn) events.push(event)
-    await expect(client.sessions.compact({sessionId})).rejects.toThrow(expect.objectContaining({code: 'NOT_FOUND'}))
+    await expect(client.sessions.model({sessionId, model: 'sonnet'})).rejects.toMatchObject({code: 'DELETED'})
+    await expect(client.sessions.compact({sessionId})).rejects.toMatchObject({code: 'DELETED'})
+    await expect(
+      client.sessions.compact({sessionId: 'ses_00000000-0000-4000-8000-000000000000'}),
+    ).rejects.toMatchObject({code: 'NOT_FOUND'})
     await client.sessions.restore({sessionId})
     const afterRestore = await client.sessions.list({})
 
@@ -134,36 +167,10 @@ describe('sessions', () => {
     expect(events).toContainEqual(expect.objectContaining({type: 'RUN_ERROR', code: 'session.DELETED'}))
     expect(afterRestore.sessions.map((session) => session.id)).toContain(sessionId)
   })
-
-  test.concurrent('an empty session is swept when the engine starts again, and a session with a typed draft keeps it', async ({
-    createEngine,
-    connect,
-    expect,
-  }) => {
-    const engine = await createEngine()
-    const first = connect(engine)
-    const empty = await first.sessions.create()
-    const drafted = await first.sessions.create()
-    await first.drafts.set({
-      sessionId: drafted.sessionId,
-      text: 'Plan the trip',
-      selectionStart: 13,
-      selectionEnd: 13,
-      updatedAt: 1_000,
-    })
-
-    await engine.restart()
-    const second = connect(engine)
-    const listed = (await second.sessions.list({})).sessions.map((session) => session.id)
-
-    expect(listed).not.toContain(empty.sessionId)
-    expect(listed).toContain(drafted.sessionId)
-    await expect(second.drafts.get({sessionId: drafted.sessionId})).resolves.toMatchObject({text: 'Plan the trip'})
-  })
 })
 
 describe.concurrent('native sessions', () => {
-  test('a past CLI session is found by what was said in it, with the command that resumes it, and a folder spelled through a symlink or by a gone path, opened before the first search everywhere, is one folder', async ({
+  test('a past CLI session is found by what was said in it, with the command that resumes it, and a folder spelled through a symlink or by a gone path, opened before the first search everywhere, is one folder, so a session of this project spelled through its link is found like any other of it', async ({
     createEngine,
     connect,
     expect,
@@ -235,6 +242,7 @@ describe.concurrent('native sessions', () => {
     expect(walrus.sessions.map((hit) => hit.title).toSorted()).toEqual([
       'Walrus from the second harness',
       'Walrus in an unrelated folder',
+      'Walrus through the project link',
     ])
 
     const found = await readFound()

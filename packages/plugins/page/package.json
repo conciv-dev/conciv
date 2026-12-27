@@ -51,6 +51,7 @@
     "@conciv/protocol": "workspace:^",
     "@conciv/types": "workspace:^",
     "@conciv/ui-kit-chat": "workspace:^",
+    "@conciv/ui-kit-chat-tools": "workspace:^",
     "@conciv/ui-kit-system": "workspace:^",
     "@jridgewell/trace-mapping": "catalog:",
     "@solid-primitives/event-listener": "catalog:",
@@ -68,7 +69,6 @@
     "lucide-solid": "catalog:",
     "react-grab": "catalog:",
     "rrweb-snapshot": "catalog:",
-    "web-vitals": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -114,6 +114,6 @@
   },
   "conciv": {
     "builtin": true,
-    "testBudget": 35
+    "testBudget": 34
   }
 }

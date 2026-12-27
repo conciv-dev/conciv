@@ -15,33 +15,33 @@ const STATUS_ICON: Record<TodoItemStatus, LucideIcon> = {
   completed: CircleCheckBig,
 }
 
-const ROW = 'flex items-start gap-1.75 py-0.5'
+const ROW = 'flex items-start gap-1.5 py-0.5'
 const ROW_STATUS: Record<TodoItemStatus, string> = {
-  pending: 'text-chat-text-2',
-  in_progress: 'text-chat-text-hi',
-  completed: 'text-chat-text-3 line-through',
+  pending: 'color-muted',
+  in_progress: 'color-base',
+  completed: 'color-faint line-through',
 }
 const DOT = 'flex-none inline-flex items-center h-1lh'
 const DOT_STATUS: Record<TodoItemStatus, string> = {
   pending: '',
-  in_progress: 'text-chat-accent',
-  completed: 'text-chat-success',
+  in_progress: 'color-primary',
+  completed: 'color-success',
 }
 
 function Icon(): JSX.Element {
-  return <ListTodo size={14} aria-hidden="true" />
+  return <ListTodo aria-hidden="true" />
 }
 
 function Body(): JSX.Element {
   const view = useTodo()
   return (
     <Show when={view.total()} fallback={<p class={QUIET_TEXT_CLASS}>no to-dos yet</p>}>
-      <ul class="text-chat-md p-0 list-none">
+      <ul class="text-sm p-0 list-none">
         <For each={view.todos()}>
           {(todo) => (
             <li class={`${ROW}  ${ROW_STATUS[todo.status]}`}>
               <span class={`${DOT}  ${DOT_STATUS[todo.status]}`} aria-hidden="true">
-                <Dynamic component={STATUS_ICON[todo.status]} size={13} />
+                <Dynamic component={STATUS_ICON[todo.status]} />
               </span>
               <span class="text-cap-box">
                 {todo.status === 'in_progress' ? (todo.activeForm ?? todo.content) : todo.content}

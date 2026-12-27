@@ -19,7 +19,6 @@ import {createStore} from 'solid-js/store'
 import {Key} from '@solid-primitives/keyed'
 import {isEqual, sumBy} from 'es-toolkit'
 import ArrowDown from 'lucide-solid/icons/arrow-down'
-import {TruncatedTextGroup} from '@conciv/ui-kit-system'
 import {
   PromptPresentationSchema,
   type ChatMessage,
@@ -55,7 +54,7 @@ import {summaryLine, turnRollup, type TurnRollup} from '../store/turn-rollup.js'
 import {resolveRowMark} from '../tools/primitives/tool-row.js'
 import {activeCallInParts} from '../store/active-call.js'
 import {nowTitle} from '../tools/primitives/now-title.js'
-import {GlideArea, RowGlide} from './row-glide.js'
+import {GLIDE_AREA, GlideArea, RowGlide} from './row-glide.js'
 import {useViewportInternal} from '../primitives/thread/viewport-internal.js'
 import {useThreadViewport} from '../primitives/thread/viewport-context.js'
 import {TurnEstimateProvider} from '../primitives/thread/turn-estimate.js'
@@ -84,7 +83,6 @@ import {AttachmentByMime, type AttachmentCardSlot} from './attachment-dispatch.j
 import {partIsModelOnly} from '../primitives/message-part/part-visibility.js'
 import {preloadCodeHighlighter} from '@conciv/solid-diffs'
 import {HighlightedText, Markdown, preloadMarkdownRenderer} from './markdown.js'
-import {PlainTextFallbackContext} from './markdown-context.js'
 import {preloadCodeViews} from '../tools/styled/code-block.js'
 import {codeTheme} from '../theme/code-theme.js'
 import {ToolPartRow, type ToolDisclosure, type ToolRender} from './tool-part-row.js'
@@ -95,6 +93,7 @@ import {TraceBodyFrame} from './trace/output-block.js'
 import {RAIL_CARD_ELBOW, RAIL_CARD_HEAD, RAIL_CARD_TEE} from './trace/rail.js'
 import {AssistantActionBar} from './action-bar.js'
 import {FOCUS} from './classes.js'
+import {cn} from '@conciv/ui-kit-system'
 
 export type ThreadComponents = {
   AssistantMessage?: Component
@@ -684,20 +683,20 @@ function ThreadRoot(props: ThreadRootProps): JSX.Element {
   onMount(warmCodeHighlighterWhenIdle)
   return (
     <ThreadPrimitive.Root
-      class={`text-chat-text font-chat flex flex-col h-full min-h-0 ${props.class ?? ''}`}
+      class={cn('color-base font-sans flex flex-col h-full min-h-0', props.class)}
       onNearStart={props.onNearStart}
     >
-      <PlainTextFallbackContext.Provider value={false}>{props.children}</PlainTextFallbackContext.Provider>
+      {props.children}
     </ThreadPrimitive.Root>
   )
 }
 
-const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN_CLASS} relative trace-glide-area flex grow shrink-0 flex-col gap-chat-turn`
+const THREAD_COLUMN_CONTENT = `${THREAD_COLUMN_CLASS} relative ${GLIDE_AREA} flex grow shrink-0 min-w-0 flex-col gap-[var(--chat-turn-gap)]`
 
 const LATEST_STRIP =
-  'absolute inset-inline-0 bottom-1.5 flex justify-center pointer-events-none opacity-0 translate-y-1 trans-tf-op motion-reduce:transition-none data-shown:opacity-100 data-shown:translate-y-0'
+  'absolute inset-inline-0 bottom-1.5 flex justify-center pointer-events-none opacity-0 translate-y-1 [transition:transform_200ms_var(--ease-out),opacity_120ms_var(--ease-out)] motion-reduce:transition-none data-[shown]:opacity-100 data-[shown]:translate-y-0'
 
-const LATEST_CHIP = `pointer-events-auto font-chat-mono text-chat-xs leading-none uppercase tracking-widest pad-optical-1.75 rounded-chat-chip inline-flex cursor-pointer bg-chat-rail-bg border border-chat-line-soft text-chat-text-2 trans-cbb motion-reduce:transition-none items-center hover:border-chat-line hover:text-chat-text-hi ${FOCUS}`
+const LATEST_CHIP = `pointer-events-auto font-mono text-xs leading-none uppercase tracking-widest pad-optical-1.75 rounded-xs inline-flex cursor-pointer bg-base border border-base color-muted trans-cbb motion-reduce:transition-none items-center hover:border-base hover:color-base ${FOCUS}`
 
 function LatestStrip(): JSX.Element {
   const viewport = useThreadViewport()
@@ -708,7 +707,7 @@ function LatestStrip(): JSX.Element {
       inert={viewport.isAtBottom() ? true : undefined}
     >
       <ThreadPrimitive.ScrollToBottom class={LATEST_CHIP}>
-        <ArrowDown class="icon-line" aria-hidden="true" />
+        <ArrowDown aria-hidden="true" />
         <span class="text-cap-box">Latest</span>
       </ThreadPrimitive.ScrollToBottom>
     </div>
@@ -720,7 +719,7 @@ function ThreadViewport(props: ParentProps<{ref?: (element: HTMLElement) => void
     <div class="flex flex-1 flex-col min-h-0 relative">
       <ThreadPrimitive.Viewport
         ref={props.ref}
-        class="py-3 flex flex-1 flex-col min-h-0 items-center relative overflow-y-auto"
+        class="py-3 flex flex-1 flex-col min-h-0 items-center relative overflow-x-clip overflow-y-auto"
         role="log"
         tabindex="-1"
         aria-live="off"
@@ -767,9 +766,7 @@ function ThreadMessages(props: ThreadMessagesProps): JSX.Element {
       }}
     >
       <TurnEstimateProvider value={estimator}>
-        <TruncatedTextGroup>
-          <ThreadPrimitive.Messages components={MESSAGES_COMPONENTS} />
-        </TruncatedTextGroup>
+        <ThreadPrimitive.Messages components={MESSAGES_COMPONENTS} />
       </TurnEstimateProvider>
     </ThreadConfigContext.Provider>
   )

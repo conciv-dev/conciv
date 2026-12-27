@@ -1,0 +1,5 @@
+---
+'@conciv/app': patch
+---
+
+`/panel` and New session open a new chat at a fresh session id; the first message makes the session, and nothing is created before it. A model or effort pick is kept in the session's local draft and travels with the next message. A pop-out restored while logged out asks for the login first. An address for a session the engine does not have shows "This session doesn't exist" with a New session link. The page opens its browser tab at load, before any chat shows, and gives it the session once one does. The quick terminal opens new panes the same way, and closing one that was never sent deletes nothing. The panel, the pop-out and each quick pane have their session in the query cache before they render (their route's loader) and read it through one query, so a rename made elsewhere shows in the header while the composer keeps its draft and focus, and the header shows the session's title after the first send. A session that fails to load shows "This session couldn't load" with the error, Retry and New session. A new chat popped out before its first send comes back inline as that new chat.

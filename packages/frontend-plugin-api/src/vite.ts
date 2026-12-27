@@ -42,6 +42,7 @@ export function experimental(options: ExperimentalOptions = {}): Plugin[] {
       configEnvironment: (name) => {
         if (name !== 'client') return
         return {
+          define: {'process.env.NODE_ENV': '"production"'},
           build: {
             outDir: path.dirname(outFile),
             emptyOutDir: false,

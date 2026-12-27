@@ -3,6 +3,7 @@ import {dirname, join} from 'node:path'
 import {z} from 'zod'
 import {defineHarness, type HarnessAdapter} from '@conciv/harness'
 import {pageAfter} from '@conciv/harness/page'
+import {sameCwd} from '@conciv/harness/cwd'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {HarnessSessionId, type ReasoningEffort} from '@conciv/types/chat-types'
 import type {
@@ -103,7 +104,7 @@ function storedSession(session: ScriptedSession, project: string): StoredSession
 }
 
 function inScope(meta: HarnessSessionMeta, scope: HarnessListScope): boolean {
-  return 'everywhere' in scope || meta.cwd === scope.cwd
+  return 'everywhere' in scope || sameCwd(meta.cwd, scope.cwd)
 }
 
 function pageBefore(messages: ChatMessage[], end: number, limit: number): TranscriptPage {
@@ -137,7 +138,7 @@ export async function writeContextTokens(cwd: string, sessionId: string, context
 
 function scriptedHistory(sessions: StoredSession[]): HarnessHistory {
   const found = (cwd: string, sessionId: string): StoredSession | undefined =>
-    sessions.find((session) => session.meta.id === sessionId && session.meta.cwd === cwd)
+    sessions.find((session) => session.meta.id === sessionId && sameCwd(session.meta.cwd, cwd))
   return {
     list: async (scope, page) => {
       const metas = sessions.map((session) => session.meta).filter((meta) => inScope(meta, scope))

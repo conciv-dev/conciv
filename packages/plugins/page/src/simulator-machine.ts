@@ -88,10 +88,10 @@ function acceptQueue(state: SimulatorState, queueId: string): SimulatorTransitio
 function finishQueue(state: SimulatorState, queueId: string): SimulatorTransition {
   if (!state.queues.some((queue) => queue.queueId === queueId)) return stay(state)
   const left = {...state, queues: state.queues.filter((queue) => queue.queueId !== queueId)}
-  const release: SimulatorEffect = {type: 'release-queue', queueId}
-  if (left.queues.length > 0 || taskHeld(left)) return {state: left, effects: [release]}
+  const releaseQueue: SimulatorEffect = {type: 'release-queue', queueId}
+  if (left.queues.length > 0 || taskHeld(left)) return {state: left, effects: [releaseQueue]}
   const ended = end(left)
-  return {state: ended.state, effects: [release, ...ended.effects]}
+  return {state: ended.state, effects: [releaseQueue, ...ended.effects]}
 }
 
 function clickMask(state: SimulatorState): SimulatorTransition {

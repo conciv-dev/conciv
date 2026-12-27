@@ -1,8 +1,10 @@
 import {describe, expect} from 'vitest'
+import {page} from 'vitest/browser'
 import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {z} from 'zod'
 import {test, TestLLM} from '@conciv/backend-test-utils'
+import {openTab} from '../utils/page-attachment.js'
 import {openPage} from '../utils/widget-page.js'
 
 describe('the agent inspects conciv itself', () => {
@@ -15,43 +17,39 @@ describe('the agent inspects conciv itself', () => {
     })
     const COMPOSER = {role: 'textbox', name: 'Message the conciv agent'}
     const READ_ONLY = {message: expect.stringContaining("conciv's own UI")}
-    const engine = await openPage(createEngine, {config: {permission: {page_eval: 'ask'}}})
-    await engine.reply(
-      TestLLM.toolCall('c1', 'execute_typescript', {
-        typescriptCode: `return await external_page_eval(${JSON.stringify({code: "document.querySelector('#price').textContent = 'free'"})})`,
-      }),
-      TestLLM.text('I left the price alone'),
-    )
+    const engine = await openPage(createEngine, {config: {permission: {skill: {conciv: 'ask'}}}})
+    const tabId = await openTab(engine)
+    await engine.reply(TestLLM.toolCall('c1', 'skill', {id: 'conciv'}), TestLLM.text('I did not load the conciv skill'))
     render(() => <p id="price">12 euros</p>)
     expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
 
-    const off = SnapshotSchema.parse(await engine.session.tool('page_snapshot').call({}))
+    const off = SnapshotSchema.parse(await engine.session.tool('page_snapshot').call({tabId}))
     expect(off.nodes).not.toContainEqual(expect.objectContaining(COMPOSER))
     expect(
-      await engine.session.tool('page_click').failure({selector: '[aria-label="Message the conciv agent"]'}),
+      await engine.session.tool('page_click').failure({tabId, selector: '[aria-label="Message the conciv agent"]'}),
     ).toMatchObject(READ_ONLY)
 
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
     await user.click(await screen.findByRole('tab', {name: 'Advanced'}))
     await user.click(await screen.findByRole('switch', {name: 'Let the agent inspect conciv'}))
-    expect(await screen.findByText('The agent can inspect conciv')).toBeVisible()
-    await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
+    expect(await screen.findByRole('button', {name: 'The agent can inspect conciv'})).toBeVisible()
+    await user.click(await screen.findByRole('link', {name: 'Settings', current: 'page'}))
+    await expect.element(page.getByRole('tab', {name: 'Advanced'})).not.toBeInTheDocument()
 
-    await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Change the price')
+    await user.type(screen.getByRole('textbox', {name: 'Message the conciv agent'}), 'Load the conciv skill')
     await user.click(await screen.findByRole('button', {name: 'Send message'}))
     const ask = await screen.findByRole('group', {name: 'Permission request'})
-    const on = SnapshotSchema.parse(await engine.session.tool('page_snapshot').call({}))
+    const on = SnapshotSchema.parse(await engine.session.tool('page_snapshot').call({tabId}))
     expect(on.nodes).toContainEqual(expect.objectContaining(COMPOSER))
     const deny = on.nodes.find((node) => node.role === 'button' && node.name === 'Deny')
     expect(deny).toMatchObject({ref: expect.any(String)})
-    expect(await engine.session.tool('page_click').failure({ref: deny?.ref})).toMatchObject(READ_ONLY)
+    expect(await engine.session.tool('page_click').failure({tabId, ref: deny?.ref})).toMatchObject(READ_ONLY)
     expect(
-      await engine.session.tool('page_click').failure({selector: '[aria-label="Message the conciv agent"]'}),
+      await engine.session.tool('page_click').failure({tabId, selector: '[aria-label="Message the conciv agent"]'}),
     ).toMatchObject(READ_ONLY)
 
     expect(within(ask).getByRole('button', {name: 'Deny'})).toBeVisible()
     await user.click(within(ask).getByRole('button', {name: 'Deny'}))
-    expect(await screen.findByText('I left the price alone')).toBeVisible()
-    expect(screen.getByText('12 euros')).toBeVisible()
+    expect(await screen.findByText('I did not load the conciv skill')).toBeVisible()
   })
 })

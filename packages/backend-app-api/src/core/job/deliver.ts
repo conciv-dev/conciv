@@ -10,7 +10,7 @@ export const UNREAD_HUB_JOB_KEEP = Duration.minutes(10)
 
 type Notice = {readonly description: string; readonly text: string; readonly metadata: Record<string, unknown>}
 
-const CHAT: Caller = {origin: 'chat', client: null, clientSession: null}
+const CHAT: Caller = {origin: 'chat', client: null, clientSession: null, browserTabId: null}
 
 function readOwner(recovery: Recovery): Caller {
   return (recovery.kind === 'codemode' || recovery.kind === 'page-queue') && recovery.caller !== undefined
@@ -34,7 +34,7 @@ const pendingRow = Effect.fn('Job.pendingRow')(function* (notificationID: string
 })
 
 export const deliver = Effect.fn('Job.deliver')(
-  function* (id: string, sessionID: SessionId, notice: (info: Job.Info) => Effect.Effect<Notice>) {
+  function* (id: string, sessionID: SessionId, notice: (info: Job.Info) => Effect.Effect<Notice, EvlogError>) {
     const jobs = yield* Job.Service
     const sessions = yield* Session.Service
     const {info} = yield* jobs.wait({id})

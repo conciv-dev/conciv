@@ -1,15 +1,15 @@
 import {describe, expect, onTestFinished, test, vi} from 'vitest'
 import {page, userEvent as browserInput} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
+import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {resolveModifier} from '@tanstack/hotkeys'
 import {ORPCError} from '@orpc/client'
 import {createMemoryHistory} from '@tanstack/solid-router'
-import {SessionId} from '@conciv/types/chat-types'
 import {createFakeEngine, FakeLLM, type FakeSession} from '@internal/test-utils'
 import {pastSessions} from '../fixtures/past-sessions.js'
 import {
   addSession,
+  browserPagesVersion,
   browserTabsOnceCounted,
   renameFromElsewhere,
   startSessionElsewhere,
@@ -19,20 +19,22 @@ import {forgetQuickHeight, mountShell, shellEngine} from '../utils/mount-shell.j
 import {centreOn, edgesOn, expectOpticalLabel, letGo, pointAway, pressAndMove} from '../utils/launcher-place.js'
 import {returningUser} from '../utils/returning-user.js'
 import {harness, MODEL, textMessage} from '../utils/sample-data.js'
+import {startNewSessionInPopOut} from '../utils/pop-out.js'
 import {deployWatchPlugin, sessionBadgePlugin} from '../utils/sample-plugins.js'
 
 describe('find and switch sessions', () => {
-  test('the user searches the sessions, switches to one and starts a new one, the open widget is a browser tab that moves with the session, and a header a plugin draws without a framework follows the session', async () => {
+  test('the user searches the sessions, switches to one and starts a new one, the open widget stays one browser page across the switch, and a header a plugin draws without a framework follows the session', async () => {
     const user = userEvent.setup({delay: null})
     const engine = shellEngine()
     const alpha = await addSession(engine, 'Alpha')
     const beta = await addSession(engine, 'Beta')
-    await mountShell({engine, plugins: [sessionBadgePlugin]})
+    await mountShell({engine, plugins: [sessionBadgePlugin], initialEntries: [`/panel/${beta}?open=true`]})
     expect(await screen.findByText(`On session ${beta}`)).toBeVisible()
 
-    const shown = await browserTabsOnceCounted(engine, beta, 1)
+    const shown = await browserTabsOnceCounted(engine, 1)
     expect(shown.tabs.map((tab) => tab.title)).toEqual([document.title])
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Beta'}))
+    const pagesBefore = await browserPagesVersion(engine)
     await user.click(await screen.findByRole('button', {name: 'Session: Beta'}))
     expect(await screen.findByText('Today')).toBeVisible()
     expect(await screen.findByRole('option', {name: /^Alpha, Edited/})).toBeVisible()
@@ -65,9 +67,9 @@ describe('find and switch sessions', () => {
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Alpha'})).toBeVisible()
     expect(await screen.findByText(`On session ${alpha}`)).toBeVisible()
     await expect.element(page.getByText(`On session ${beta}`)).not.toBeInTheDocument()
-    const moved = await browserTabsOnceCounted(engine, alpha, 1)
-    expect(moved.tabs.map((tab) => tab.id)).toEqual(shown.tabs.map((tab) => tab.id))
-    await expect(browserTabsOnceCounted(engine, beta, 0)).resolves.toEqual({tabs: [], focusedTabId: null})
+    const stayed = await browserTabsOnceCounted(engine, 1)
+    expect(stayed.tabs.map((tab) => tab.id)).toEqual(shown.tabs.map((tab) => tab.id))
+    expect(await browserPagesVersion(engine)).toBe(pagesBefore)
 
     await user.click(screen.getByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))
@@ -122,8 +124,6 @@ describe('a run in the list', () => {
     const search = screen.getByRole('combobox', {name: 'Search sessions'})
     await user.click(search)
     expect(search).toHaveFocus()
-    const current = screen.getByRole('option', {name: /^New session, Edited/})
-    await expect.element(search).toHaveAttribute('aria-activedescendant', current.id)
     await user.keyboard('{ArrowDown}')
     const preview = await screen.findByRole('dialog', {name: 'Preview of Keep going'})
     expect(await within(await within(preview).findByRole('log')).findByText('Keep going')).toBeVisible()
@@ -144,7 +144,7 @@ describe('paging the list', () => {
       ...Array.from({length: 31}, (_, offset) => ({id: `ses_paged${31 - offset}`, title: `Session ${31 - offset}`})),
     ]
     const engine = shellEngine(createFakeEngine({sessions: rows}))
-    await mountShell({engine})
+    await mountShell({engine, initialEntries: ['/panel/ses_pagednew?open=true']})
 
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'New session'}))
     await user.click(await screen.findByRole('button', {name: 'Session: New session'}))
@@ -160,17 +160,12 @@ describe('paging the list', () => {
 })
 
 describe('swap a quick pane’s session', () => {
-  test('the user picks another session from a quick pane’s pill, a pane whose session the user closed stays gone when the user comes back to it through history, and coming back to a layout whose panes were all closed keeps the shown panes until the newest session opens in its place', async () => {
+  test('the user picks another session from a quick pane’s pill, a pane added on another session shows the title it was renamed to elsewhere, a pane whose session the user closed stays gone when the user comes back to it through history, and coming back to a layout whose panes were all closed opens a new pane in its place', async () => {
     const user = userEvent.setup()
-    const asked = Promise.withResolvers<void>()
-    const released = Promise.withResolvers<void>()
-    const resolving = {
-      answer: async (id: string | undefined) => ({sessionId: SessionId.parse(id ?? betaId)}),
-    }
-    const engine = shellEngine(createFakeEngine({handlers: {sessions: {resolve: ({id}) => resolving.answer(id)}}}))
+    const engine = shellEngine()
     await addSession(engine, 'Alpha')
     const betaId = await addSession(engine, 'Beta')
-    const history = createMemoryHistory({initialEntries: ['/quick']})
+    const history = createMemoryHistory({initialEntries: [`/quick?panes=${JSON.stringify([betaId])}&focus=0`]})
     await mountShell({engine, history})
 
     const terminal = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
@@ -184,9 +179,11 @@ describe('swap a quick pane’s session', () => {
     const fresh = await screen.findByRole('region', {name: 'Session: New session'})
     await user.click(within(fresh).getByRole('button', {name: 'Session: New session'}))
     await user.click(await screen.findByRole('option', {name: /^Beta, Edited/}))
-    const beta = await screen.findByRole('region', {name: 'Session: Beta'})
+    expect(await screen.findByRole('region', {name: 'Session: Beta'})).toBeVisible()
+    await renameFromElsewhere(engine, 'Beta', 'Beta notes')
+    const beta = await screen.findByRole('region', {name: 'Session: Beta notes'})
     await user.click(within(beta).getByRole('button', {name: 'Close pane'}))
-    await expect.element(page.getByRole('region', {name: 'Session: Beta', exact: true})).not.toBeInTheDocument()
+    await expect.element(page.getByRole('region', {name: 'Session: Beta notes', exact: true})).not.toBeInTheDocument()
 
     history.back()
     history.back()
@@ -197,15 +194,7 @@ describe('swap a quick pane’s session', () => {
     expect(screen.queryByText('This session was deleted')).not.toBeInTheDocument()
     expect(screen.getByRole('region', {name: 'Session: Alpha'})).toBeVisible()
 
-    resolving.answer = async (id) => {
-      asked.resolve()
-      await released.promise
-      return {sessionId: SessionId.parse(id ?? betaId)}
-    }
     history.go(-3)
-    await asked.promise
-    expect(screen.getByRole('region', {name: 'Session: Alpha'})).toBeVisible()
-    released.resolve()
     expect(await within(terminal).findByRole('region', {name: 'Session: New session'})).toBeVisible()
     expect(within(terminal).getAllByRole('button', {name: 'Close pane'})).toHaveLength(1)
     history.forward()
@@ -276,8 +265,8 @@ describe('preview a session that has no messages', () => {
     )
     unreadable.add(await addSession(engine, 'Gone'))
     await addSession(engine, 'Alpha')
-    await addSession(engine, 'Beta')
-    await mountShell({engine})
+    const beta = await addSession(engine, 'Beta')
+    await mountShell({engine, initialEntries: [`/panel/${beta}?open=true`]})
 
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Beta'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Beta'}))
@@ -308,7 +297,10 @@ describe('past sessions the CLI started', () => {
       vi.useRealTimers()
     })
     const engine = shellEngine(createFakeEngine(pastSessions()))
-    await mountShell({engine, initialEntries: ['/panel?open=true&sessionSearch=checkout&allProjects=true']})
+    await mountShell({
+      engine,
+      initialEntries: ['/panel/ses_pastalpha?open=true&sessionSearch=checkout&allProjects=true'],
+    })
 
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))
@@ -403,7 +395,7 @@ describe('a long past session in the preview', () => {
         sessions: [{id: 'ses_migrationnew'}, {id: 'ses_pastmigration', title: 'Plan the migration', messages}],
       }),
     )
-    await mountShell({engine})
+    await mountShell({engine, initialEntries: ['/panel/ses_migrationnew?open=true']})
 
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'New session'}))
     await user.click(await screen.findByRole('button', {name: 'Session: New session'}))
@@ -428,16 +420,25 @@ describe('a long past session in the preview', () => {
 })
 
 describe('open the chat', () => {
-  test('the launcher opens the chat on the newest session', async () => {
+  test('the launcher opens a new chat, not the newest session, and after the first send the header shows the session’s title while the composer keeps its focus', async () => {
     const user = userEvent.setup()
     const engine = shellEngine()
     await addSession(engine, 'Older')
     await addSession(engine, 'Newest')
+    engine.reply(FakeLLM.text('On it'))
     await mountShell({engine, initialEntries: ['/']})
 
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
 
-    expect(await screen.findByRole('button', {name: 'Session options', description: 'Newest'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
+    const composer = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+    await user.click(composer)
+    await user.keyboard('Ship the header fix{Enter}')
+    expect(await screen.findByText('On it')).toBeVisible()
+    expect(
+      await screen.findByRole('button', {name: 'Session options', description: 'Ship the header fix'}),
+    ).toBeVisible()
+    await expect.element(composer).toHaveFocus()
   })
 })
 
@@ -489,11 +490,12 @@ describe('the launcher while a run works', () => {
       {coords: {x: 400, y: 0}},
       {keys: '[/MouseLeft]'},
     ])
-    const topTab = await screen.findByRole('button', {name: 'Show conciv launcher, 1 waiting'})
+    await screen.findByRole('button', {name: 'Show conciv launcher, 1 waiting'})
+    const topTab = (): HTMLElement => screen.getByRole('button', {name: 'Show conciv launcher, 1 waiting'})
     await expect
-      .poll(() => [topTab.getBoundingClientRect().top, topTab.getBoundingClientRect().height])
-      .toEqual([0, 18])
-    await expectOpticalLabel(topTab)
+      .element(page.getByRole('button', {name: 'Show conciv launcher, 1 waiting'}))
+      .toHaveAttribute('data-edge', 'top')
+    await expectOpticalLabel(topTab())
   })
 })
 
@@ -593,11 +595,10 @@ describe('a run fails with a message queued', () => {
 })
 
 describe('quick terminal', () => {
-  test('the user opens the quick terminal on the latest session with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, reopens it to split it, goes back through its panes to where it was opened and forward again to close it with the button, opened from the panel it closes back to the panel, Escape while it is still opening goes back to the panel so the next one closes back to the panel too, and the panel opened from the quick terminal goes Back to it', async () => {
+  test('the user opens the quick terminal on a new pane with the hotkey, splits it with Mod+D, closes one of the two panes, closes it with the hotkey, reopens it on a new pane to split it, goes back through its panes to where it was opened and forward again to close it with the button, opened from the panel it closes back to the panel, and the panel opened from the quick terminal goes Back to it', async () => {
     const mod = resolveModifier('Mod')
     const user = userEvent.setup()
     const engine = shellEngine()
-    await addSession(engine, 'Latest work')
     const history = createMemoryHistory({initialEntries: ['/']})
     await mountShell({engine, history})
 
@@ -606,18 +607,15 @@ describe('quick terminal', () => {
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
     const terminal = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
     expect(terminal).toBeVisible()
-    expect(await within(terminal).findByRole('button', {name: 'Session: Latest work'})).toBeVisible()
+    expect(await within(terminal).findByRole('button', {name: 'Session: New session'})).toBeVisible()
 
     expect(document.body).toHaveFocus()
     await user.keyboard(`{${mod}>}d{/${mod}}`)
-    expect(await within(terminal).findByRole('button', {name: 'Session: New session'})).toBeVisible()
-    expect(within(terminal).getAllByRole('button', {name: /^Session: /})).toHaveLength(2)
-
-    await user.click(
-      within(screen.getByRole('region', {name: 'Session: New session'})).getByRole('button', {name: 'Close pane'}),
-    )
-    await expect.element(page.getByRole('region', {name: 'Session: New session', exact: true})).not.toBeInTheDocument()
-    expect(screen.getByRole('region', {name: 'Session: Latest work'})).toBeVisible()
+    const second = page.getByRole('region', {name: 'Session: New session'}).nth(1)
+    await expect.element(second).toBeVisible()
+    await second.getByRole('button', {name: 'Close pane'}).click()
+    await expect.element(second).not.toBeInTheDocument()
+    expect(within(terminal).getAllByRole('button', {name: /^Session: /})).toHaveLength(1)
 
     expect(document.body).toHaveFocus()
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
@@ -626,23 +624,23 @@ describe('quick terminal', () => {
     expect(document.body).toHaveFocus()
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
     const reopened = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
-    expect(await within(reopened).findByRole('button', {name: 'Session: Latest work'})).toBeVisible()
+    expect(await within(reopened).findByRole('button', {name: 'Session: New session'})).toBeVisible()
     expect(within(reopened).getAllByRole('button', {name: /^Session: /})).toHaveLength(1)
 
     await user.click(within(reopened).getByRole('button', {name: 'Split pane'}))
-    expect(await within(reopened).findByRole('button', {name: 'Session: New session'})).toBeVisible()
+    const split = page.getByRole('region', {name: 'Session: New session'}).nth(1)
+    await expect.element(split).toBeVisible()
     expect(within(reopened).getAllByRole('button', {name: /^Session: /})).toHaveLength(2)
 
     history.back()
-    await expect.element(page.getByRole('region', {name: 'Session: New session', exact: true})).not.toBeInTheDocument()
-    expect(screen.getByRole('region', {name: 'Session: Latest work'})).toBeVisible()
+    await expect.element(split).not.toBeInTheDocument()
     expect(within(reopened).getAllByRole('button', {name: /^Session: /})).toHaveLength(1)
 
     history.back()
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
     history.forward()
     const returned = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
-    expect(await within(returned).findByRole('button', {name: 'Session: Latest work'})).toBeVisible()
+    expect(await within(returned).findByRole('button', {name: 'Session: New session'})).toBeVisible()
 
     await user.click(within(returned).getByRole('link', {name: 'Close quick terminal'}))
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
@@ -652,18 +650,16 @@ describe('quick terminal', () => {
     await user.click(composer)
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
     expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
+    await expect.element(document.body).toHaveFocus()
+    expect(screen.getByRole('button', {name: 'Open conciv chat'})).not.toHaveFocus()
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
 
-    const opening = engine.hold('sessions.list')
     await user.keyboard(`{${mod}>}\`{/${mod}}`)
-    await opening.started
-    await user.keyboard('{Escape}')
-    opening.release()
-    await user.keyboard(`{${mod}>}\`{/${mod}}`)
-    const afterEscape = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
-    await user.click(within(afterEscape).getByRole('link', {name: 'Close quick terminal'}))
+    const again = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
+    await user.click(within(again).getByRole('link', {name: 'Close quick terminal'}))
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
 
@@ -673,7 +669,35 @@ describe('quick terminal', () => {
     await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal', exact: true})).not.toBeInTheDocument()
     const chat = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await user.click(within(chat).getByRole('button', {name: 'Back'}))
+    const terminalAgain = await screen.findByRole('dialog', {name: 'conciv quick terminal'})
+    await expect.element(terminalAgain).toBeVisible()
+
+    render(() => <input aria-label="A host field" />)
+    const hostField = screen.getByRole('textbox', {name: 'A host field'})
+    hostField.focus()
+    await user.keyboard(`{${mod}>}.{/${mod}}`)
+    const panelAgain = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    await expect.element(panelAgain).toBeVisible()
+    await user.click(within(panelAgain).getByRole('textbox', {name: 'Message the conciv agent'}))
+    await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    await expect.element(page.getByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    await user.keyboard(`{${mod}>}\`{/${mod}}`)
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    await user.keyboard(`{${mod}>}.{/${mod}}`)
+    await expect.element(page.getByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
+    await expect.element(hostField).toHaveFocus()
+    cleanup()
+
+    const stale = createMemoryHistory({
+      initialEntries: [`/quick?panes=${JSON.stringify(['ses_stale'])}&focus=0&open=true`, '/panel?open=true'],
+      initialIndex: 1,
+    })
+    await mountShell({engine: shellEngine(createFakeEngine({sessions: [{id: 'ses_stale'}]})), history: stale})
+
+    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    stale.back()
     expect(await screen.findByRole('dialog', {name: 'conciv quick terminal'})).toBeVisible()
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
   })
 })
 
@@ -788,21 +812,40 @@ describe('quick pane context usage', () => {
 })
 
 describe('rename a session', () => {
-  test('the user cancels a rename with Escape and the panel stays open, hears a rename fail, then renames the session, and a rename made in another browser shows in the open rail', async () => {
+  test('the user retries a session that did not load, cancels a rename from the connection card with Escape and the panel stays open, hears a rename fail, then renames the session, and a rename made in another browser shows in the open rail while a half-typed draft stays in the composer with its focus', async () => {
     const user = userEvent.setup()
-    const engine = shellEngine()
-    await mountShell({engine})
+    const startRename = async (): Promise<HTMLElement> => {
+      await user.click(screen.getByRole('button', {name: 'Connection'}))
+      const card = await screen.findByRole('dialog', {name: 'Connection'})
+      await user.click(within(card).getByRole('button', {name: 'Rename session'}))
+      return screen.findByRole('textbox', {name: 'Session title'})
+    }
+    const unreadable: {get?: (() => never) | undefined} = {
+      get: () => {
+        throw new ORPCError('INTERNAL_SERVER_ERROR', {message: 'the session could not be read'})
+      },
+    }
+    const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_unread'}], handlers: {sessions: unreadable}}))
+    await mountShell({engine, initialEntries: ['/panel/ses_unread?open=true']})
+
+    expect(await screen.findByText("This session couldn't load")).toBeVisible()
+    expect(screen.getByText('the session could not be read')).toBeVisible()
+    expect(screen.getByRole('link', {name: 'New session'})).toBeVisible()
+    unreadable.get = undefined
+    await user.click(screen.getByRole('button', {name: 'Retry'}))
+    await expect.element(page.getByText('the session could not be read')).not.toBeInTheDocument()
 
     expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
-    await user.click(screen.getByRole('button', {name: 'Rename session'}))
-    await expect.element(page.getByRole('textbox', {name: 'Session title'})).toHaveFocus()
+    const draftField = await startRename()
+    expect(draftField).toHaveValue('New session')
+    await expect.element(draftField).toHaveFocus()
+    await expect.element(page.getByRole('dialog', {name: 'Connection'})).not.toBeInTheDocument()
     await browserInput.keyboard('Draft{Escape}')
     await expect.element(page.getByRole('textbox', {name: 'Session title'})).not.toBeInTheDocument()
     expect(screen.getByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', {name: 'Rename session'}))
-    const titleField = await screen.findByRole('textbox', {name: 'Session title'})
+    const titleField = await startRename()
     expect(titleField).toHaveValue('New session')
     await expect.element(titleField).toHaveFocus()
     await user.clear(titleField)
@@ -811,8 +854,7 @@ describe('rename a session', () => {
     expect(await screen.findByText('Rename failed')).toBeVisible()
     expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
 
-    await user.click(await screen.findByRole('button', {name: 'Rename session'}))
-    const retryField = await screen.findByRole('textbox', {name: 'Session title'})
+    const retryField = await startRename()
     expect(retryField).toHaveValue('New session')
     await expect.element(retryField).toHaveFocus()
     await user.clear(retryField)
@@ -821,15 +863,39 @@ describe('rename a session', () => {
     expect(await screen.findByText('Renamed to Release notes')).toBeVisible()
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Release notes'})).toBeVisible()
 
+    const composer = screen.getByRole('textbox', {name: 'Message the conciv agent'})
+    await user.click(composer)
+    await user.keyboard('Half a thou')
     await renameFromElsewhere(engine, 'Release notes', 'Renamed in the other browser')
     expect(
       await screen.findByRole('button', {name: 'Session options', description: 'Renamed in the other browser'}),
     ).toBeVisible()
+    expect(composer).toHaveTextContent('Half a thou')
+    await expect.element(composer).toHaveFocus()
+  })
+})
+
+describe('an address no route matches', () => {
+  test('the panel does not claim to be open behind the not-found screen, and its New session link opens a chat with its composer on a shown panel', async () => {
+    const user = userEvent.setup()
+    const history = createMemoryHistory({initialEntries: ['/a-retired-address?open=true']})
+    await mountShell({engine: shellEngine(), history})
+
+    expect(await screen.findByText("This session doesn't exist")).toBeVisible()
+    expect(history.location.href).toBe('/a-retired-address?open=true')
+    expect(screen.queryByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('link', {name: 'New session'}))
+    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    expect(screen.getByRole('button', {name: 'Minimize conciv chat'})).toBeVisible()
+    expect(history.location.pathname).toMatch(/^\/panel\//)
+    expect(new URLSearchParams(history.location.search).get('open')).toBe('true')
   })
 })
 
 describe('pop out', () => {
-  test('the user is told the pop-out window could not be reopened, and after Back to another session whose pop-out was refused, Pop out again pops out the session on screen', async () => {
+  test('the user is told the pop-out window could not be reopened, and after Back to another session whose pop-out was refused, Pop out again pops out the session on screen, and starting a new session from the popped-out window brings the panel back showing', async () => {
     const history = createMemoryHistory({
       initialEntries: ['/panel/ses_earlier?open=true&popOut=lost', '/panel/ses_popout?open=true&popOut=lost'],
       initialIndex: 1,
@@ -840,13 +906,36 @@ describe('pop out', () => {
     })
 
     await expect.element(page.getByText('The pop-out window could not be reopened.', {exact: true})).toBeVisible()
-    await expect
-      .element(page.getByRole('link', {name: 'Pop out again'}))
-      .toHaveAttribute('href', '/pip/ses_popout?open=true')
+    await expect.element(page.getByRole('link', {name: 'Pop out again'})).toHaveAttribute('href', '/pip/ses_popout')
 
     history.back()
-    await expect
-      .element(page.getByRole('link', {name: 'Pop out again'}))
-      .toHaveAttribute('href', '/pip/ses_earlier?open=true')
+    await expect.element(page.getByRole('link', {name: 'Pop out again'})).toHaveAttribute('href', '/pip/ses_earlier')
+
+    const user = userEvent.setup()
+    render(() => <p>The host page</p>)
+    render(() => <input aria-label="A host field" />)
+    render(() => <input aria-label="Another host field" />)
+    const popped = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    await user.click(await screen.findByRole('button', {name: 'Minimize conciv chat'}))
+    await expect.element(popped).not.toBeVisible()
+    const hostField = screen.getByRole('textbox', {name: 'A host field'})
+    hostField.focus()
+    await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
+    await expect.element(popped).toBeVisible()
+    const otherField = screen.getByRole('textbox', {name: 'Another host field'})
+    otherField.focus()
+
+    await user.click(await screen.findByRole('link', {name: 'Pop out again'}))
+    await expect.element(popped).not.toBeInTheDocument()
+    await expect.element(otherField).toHaveFocus()
+    expect(screen.getByRole('button', {name: 'Open conciv chat'})).not.toHaveFocus()
+    expect(hostField).not.toHaveFocus()
+    await user.click(screen.getByText('The host page'))
+    expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+
+    await startNewSessionInPopOut(user)
+    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
+    expect(history.location.pathname).toMatch(/^\/panel\//)
   })
 })

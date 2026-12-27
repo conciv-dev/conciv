@@ -17,10 +17,11 @@ const STAGES: readonly Stage[] = [
 ]
 
 const PROGRAM = [
+  'const [tab] = (await external_browser_tabs_list({})).tabs',
   'let refunds = 0',
   'for (let page = 1; page <= 6; page++) {',
-  "  if (page > 1) await external_page_click({selector: '.next'})",
-  "  refunds += (await external_page_query({selector: '.refund'})).count",
+  "  if (page > 1) await external_page_click({tabId: tab.id, selector: '.next'})",
+  "  refunds += (await external_page_query({tabId: tab.id, selector: '.refund'})).count",
   '}',
   'return refunds',
 ]

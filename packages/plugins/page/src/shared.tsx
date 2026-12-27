@@ -27,7 +27,7 @@ import {Operations, type Method} from '@conciv/protocol/page'
 import {PAGE_TOOL_PREFIX, pageVerbOfTool} from './page-helpers.js'
 
 type StepView = {
-  readonly icon: (props: {size: number}) => JSX.Element
+  readonly icon: (props: {class?: string}) => JSX.Element
   readonly label: {readonly running: string; readonly done: string}
 }
 
@@ -97,10 +97,10 @@ function pageToolMutating(tool: string): boolean {
 
 export const ELEMENT_TARGET_KEYS: readonly string[] = ['selector', 'ref', 'name']
 
-export const QUIET_TEXT_CLASS = 'text-chat-xs leading-inherit text-chat-text-3'
+export const QUIET_TEXT_CLASS = 'text-xs leading-inherit color-faint'
 
 export const LIST_ROW_CLASS =
-  'pad-optical-1.5 flex items-start leading-chat-gutter not-first:border-t not-first:border-chat-line-soft'
+  'pad-optical-1.5 flex items-start leading-chat-gutter not-first:border-t not-first:border-base'
 
 const COUNT_FORMAT = new Intl.NumberFormat()
 const COUNT_PLURAL = new Intl.PluralRules('en')

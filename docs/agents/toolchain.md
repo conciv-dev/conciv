@@ -23,6 +23,14 @@
   script. Externals are tsdown's defaults (`dependencies` and `peerDependencies` stay external); an exception goes
   through tsdown's `deps` (`alwaysBundle`, `neverBundle`, `onlyImport`), never a hand-written list. A library that
   bundles dependencies on purpose builds its JS bundled and its declarations in a second `dts: {dtsOnly: true}` config.
+- Entries follow antfu's layout: the `.` export is `src/index.ts`, and each subpath `./x` is `src/x.ts` (internals
+  live in folders). `exports: true` makes tsdown write `package.json` `exports` from the entries on every build, so
+  never edit a tsdown-built package's exports map by hand: change the entries and rebuild. An entry that is not an
+  export (a worker, a bin, a child process) goes in `exports.exclude`; what tsdown does not build goes in
+  `exports.customExports` (a `browser`, `edge-light` or `solid` condition, the Vite-built `./plugin-experimental`, CSS
+  served from `src`). The four packages whose JavaScript Vite builds (`@conciv/app`, `solid-diffs`, `ui-kit-chat`,
+  `ui-kit-terminal`) keep a hand-written map. Each export is a plain path to the `.js` file; its types are the `.d.ts`
+  beside it.
   A plugin's UnoCSS sheet is generated before tsdown, by its `build:css` script: `scripts/build-css.ts` is one line,
   `console.log(await buildPluginSheet(import.meta.url))` (`@internal/uno-preset/build-shadow-css`), which runs
   `pluginSheetConfig` over the plugin's `src` and
@@ -41,7 +49,7 @@
   nothing: the `unocss/order` rule reads the one root `uno.config.ts` (`.oxlintrc.json` `settings.unocss.configPath`),
   which loads the preset from its source, and the order the preset gives is the same in every package. A root task's inputs are every file in the repo, so any
   edit misses its cache; that is the guide's stated trade-off. A `--filter` run never selects a root task.
-- New package: `turbo gen package` (non-interactive: `turbo gen package --args <published|internal|plugin> <kebab-name> "<description>" <node|browser|both> <install|skip>`; `skip` leaves out `pnpm install`, to make several packages and install once). `published` makes `@conciv/<name>`, built with tsdown (`tsdown.config.ts`) and registered for release; `internal` makes `@internal/<name>`, private and source-only (exports point at `src`, no build script). Both live in `packages/<name>`. `plugin` makes `@conciv/plugin-<name>` in `packages/plugins/<name>`, registered for release like a published one: the runtime picks its parts (`node` the engine part `src/<name>.ts`, `browser` the browser part `src/plugin-experimental.tsx` built by `experimental()` in `vite.config.ts` with its `uno.config.ts` and `scripts/build-css.ts` sheet, `both` both), in the #1217 plugin shape. Each kind comes with the five test folders, and get a `test` script with their first test. The generator lives in `packages/publish/turbo/generators/`; its test is `packages/publish/test/it/package-generator.it.test.ts`.
+- New package: `turbo gen package` (non-interactive: `turbo gen package --args <published|internal|plugin> <kebab-name> "<description>" <node|browser|both> <install|skip>`; `skip` leaves out `pnpm install`, to make several packages and install once). `published` makes `@conciv/<name>`, built with tsdown (`tsdown.config.ts`) and registered for release; `internal` makes `@internal/<name>`, private and source-only (exports point at `src`, no build script). Both live in `packages/<name>`. `plugin` makes `@conciv/plugin-<name>` in `packages/plugins/<name>`, registered for release like a published one: the runtime picks its parts (`node` the engine part `src/<name>.ts`, `browser` the browser part `src/plugin-experimental.tsx` built by `experimental()` in `vite.config.ts` with its `uno.config.ts` and `scripts/build-css.ts` sheet, `both` both), in the #1217 plugin shape. Each kind comes with the five test folders; a published package and a plugin also get a `test` script with their first test, the public API snapshot `test/unit/api.unit.test.ts`. The generator lives in `packages/publish/turbo/generators/`; its test is `packages/publish/test/it/package-generator.it.test.ts`.
 - `pnpm test` builds first (`turbo run test` dependsOn `build`). Don't hand-rebuild `dist/`; use turbo.
   So a green `test` already proves the build: don't run a separate `build` gate unless the package has
   no `test` script (`@conciv/serve`, `@conciv/ui-kit-tap`, the `conciv-e2e-*` apps).
@@ -95,4 +103,13 @@
 - On large commits the prek hook can abort with a `next-index-*.lock.lock` error (file-lock race).
   Recover by running `pnpm format:fix` manually, then `git commit --no-verify`.
 - Never kill a dev server with `kill $(lsof -ti tcp:PORT)`. That also matches the user's connected
-  browser and kills their tab. Use `lsof -ti tcp:PORT -sTCP:LISTEN` (or `pkill -f vite`).
+  browser and kills their tab. Use `lsof -ti tcp:PORT -sTCP:LISTEN`.
+- Never `pkill -f` a bundler name either. `pkill -f vite`, `pkill -f "vite dev"` and `pkill -f vite.js`
+  are all machine-wide: sessions run in parallel worktrees with a server each, so one lane tidying up
+  stops every other lane's server mid-task, and that reaches them as a server that died on its own
+  with no reason in its log.
+- Narrowing the pattern does not rescue it. pnpm rewrites the script it runs, so a server started as
+  `dev:vite --port 24312` is really `vite dev --port 3000 --port 24312`, and a pattern written against
+  the name you passed matches nothing: the kill reports success, the old server keeps serving, and the
+  next measurement reads a process you believe you restarted. A pattern narrow enough to be safe is
+  narrow enough to miss, which leaves no width at which `pkill -f` is the right tool.

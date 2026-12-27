@@ -30,7 +30,7 @@ test.describe('the browser around the widget on a vite react page', () => {
     await expect(composer).toHaveText('Ship the header fix')
   })
 
-  test('the user pops the chat out to a window, the composer is there, and closing the window brings the chat back inline', async ({
+  test('the user pops the chat out to a window, the composer is there, a header button there shows its tooltip in that window and Escape there closes it, and closing the window brings the chat back inline', async ({
     page,
   }) => {
     await page.getByRole('button', {name: 'Session options', exact: true}).click()
@@ -39,6 +39,10 @@ test.describe('the browser around the widget on a vite react page', () => {
     const popup = await popupOpened
     await expect(popup.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
     await expect(page.getByRole('textbox', {name: 'Message the conciv agent'})).not.toBeVisible()
+    await popup.getByRole('button', {name: 'Refresh the conversation'}).hover()
+    await expect(popup.getByRole('tooltip')).toHaveText('Refresh the conversation')
+    await popup.keyboard.press('Escape')
+    await expect(popup.getByRole('tooltip')).toHaveCount(0)
 
     await popup.close()
     await expect(page.getByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()

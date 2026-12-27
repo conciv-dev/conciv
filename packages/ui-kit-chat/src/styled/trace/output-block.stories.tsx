@@ -24,11 +24,7 @@ const STDERR = [
 const DENIED = 'Denied by user'
 
 function frame(child: JSX.Element): JSX.Element {
-  return (
-    <div class="p-4 rounded-[var(--chat-radius-md)] flex flex-col gap-3 w-[34rem] [background:var(--chat-panel)] [border:1px_solid_var(--chat-line)] [font-family:var(--chat-font)]">
-      {child}
-    </div>
-  )
+  return <div class="font-sans p-4 border border-base rounded-sm bg-base flex flex-col gap-3 w-[34rem]">{child}</div>
 }
 
 export const Normal: Story = {

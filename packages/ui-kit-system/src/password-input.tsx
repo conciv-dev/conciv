@@ -4,13 +4,15 @@ import {PasswordInput as Ark} from '@ark-ui/solid/password-input'
 import Eye from 'lucide-solid/icons/eye'
 import EyeOff from 'lucide-solid/icons/eye-off'
 import {useMachine} from './agent/use-machine.js'
+import {Button} from './button.js'
 import * as passwordField from './machines/password-field/password-field.js'
 import {ClipboardCopyButton} from './clipboard-copy-button.js'
 import {INPUT_FRAME} from './input-frame.js'
-import {TooltipIconButton} from './tooltip-icon-button.js'
+import {Tooltip} from './tooltip.js'
+import {cn} from './utils/cn.js'
 
 const INPUT =
-  'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.75 text-inherit font-chat-mono text-chat-sm leading-5 focus-visible:outline-none placeholder:text-chat-text-3 read-only:cursor-default'
+  'flex-1 w-full min-w-0 bg-transparent border-none pad-optical-1.75 text-inherit font-mono text-sm leading-5 focus-visible:outline-none placeholder:color-faint read-only:cursor-default'
 const ACTIONS = 'flex items-center gap-0.5 shrink-0 px-0.5'
 
 type PasswordInputProps = {
@@ -72,7 +74,7 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
   })
   const api = createMemo(() => passwordField.connect(service, service.normalize))
   return (
-    <Ark.RootProvider value={api} class={`min-w-0 ${local.class ?? ''}`}>
+    <Ark.RootProvider value={api} class={cn('min-w-0', local.class)}>
       <Ark.Control class={INPUT_FRAME}>
         <Ark.Input
           class={INPUT}
@@ -84,18 +86,30 @@ export function PasswordInput(props: PasswordInputProps): JSX.Element {
           <Ark.Context>
             {(current) => (
               <Ark.VisibilityTrigger
-                asChild={(triggerProps) => (
-                  <TooltipIconButton
-                    {...triggerProps()}
-                    size="icon-sm"
-                    tooltip={current().visible ? 'Hide secret' : 'Show secret'}
-                    disabled={disabled()}
-                  >
-                    <Show when={current().visible} fallback={<Eye aria-hidden="true" />}>
-                      <EyeOff aria-hidden="true" />
-                    </Show>
-                  </TooltipIconButton>
-                )}
+                asChild={(visibilityProps) => {
+                  const label = () => (current().visible ? 'Hide secret' : 'Show secret')
+                  return (
+                    <Tooltip.Root>
+                      <Tooltip.Trigger
+                        {...visibilityProps()}
+                        asChild={(triggerProps) => (
+                          <Button
+                            {...triggerProps()}
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={label()}
+                            disabled={disabled()}
+                          >
+                            <Show when={current().visible} fallback={<Eye aria-hidden="true" />}>
+                              <EyeOff aria-hidden="true" />
+                            </Show>
+                          </Button>
+                        )}
+                      />
+                      <Tooltip.Content>{label()}</Tooltip.Content>
+                    </Tooltip.Root>
+                  )
+                }}
               />
             )}
           </Ark.Context>

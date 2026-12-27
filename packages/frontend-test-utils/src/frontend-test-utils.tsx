@@ -1,5 +1,5 @@
 import {IconRegistryProvider} from '@conciv/ui-kit-chat'
-import {BrowserTabId} from '@conciv/protocol/schema/browser-tab'
+import {createBrowserTabId} from '@conciv/types/chat-types'
 import {createMemo, For, mergeProps, onMount, Show, untrack, type JSX, type ParentProps} from 'solid-js'
 import {createStore, produce} from 'solid-js/store'
 import {render} from '@solidjs/testing-library'
@@ -17,7 +17,7 @@ import {
 } from '@conciv/client'
 import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import {Conciv, type ConcivClient} from '@conciv/client'
-import {AbsolutePath} from '@conciv/protocol/schema/schema'
+import {AbsolutePath} from '@conciv/protocol/schema'
 import {WidgetLogContext, type Entry} from '@conciv/frontend-plugin-api/host'
 import {startWidgetLog} from '@internal/log/client'
 import {
@@ -159,7 +159,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, utils: QueryUt
     key: `${server.id}\n${SESSION}`,
     id: SESSION,
     tab: SESSION,
-    browserTab: {id: BrowserTabId.parse(`tab_${crypto.randomUUID()}`), connectionId: crypto.randomUUID()},
+    browserTab: {id: createBrowserTabId()},
     server,
     pending: false,
     location: {directory: AbsolutePath.make(engine.directory)},
@@ -258,6 +258,7 @@ function createTestApp(engine: BoundEngine, client: ConcivClient, utils: QueryUt
     router: () => ({routing: () => false}),
     keybinds: () => ({keybind: () => [], keys: (bind) => (bind === 'none' ? [] : [bind]), matches: () => false}),
     servers: () => ({list: () => [server.id], get: (id) => (id === server.id ? server : undefined)}),
+    browserTab: () => ({id: session.browserTab.id}),
     sessions: () => ({list: () => [session], current: () => session, attached: () => session}),
     tabs: () => ({
       list: () => [{key: session.tab, session, active: true}],
@@ -442,7 +443,9 @@ async function renderPlugins(options: RenderInTestAppOptions & AppElement): Prom
   onTestFinished(() => container.remove())
   render(
     () => (
-      <WidgetLogContext.Provider value={startWidgetLog(rpc, logs.signal)}>
+      <WidgetLogContext.Provider
+        value={startWidgetLog(rpc, logs.signal, {stamp: {browserTab: app.session.browserTab.id, widget: 'conciv'}})}
+      >
         <QueryClientProvider client={queryClient}>
           <DialogProvider>
             <IconRegistryProvider>

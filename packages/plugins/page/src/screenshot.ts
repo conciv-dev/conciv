@@ -25,7 +25,7 @@ function readable(page: Page, selector: string): boolean {
 }
 
 export async function screenshot(
-  input: {exclude?: string[]},
+  input: {exclude?: string[]; dpr?: number},
   {snapdom}: typeof import('@zumer/snapdom'),
   page: Page,
   inspectable: boolean,
@@ -37,7 +37,7 @@ export async function screenshot(
   const shown = page.scope === page.document ? page.document.documentElement : page.body
   const capture = await snapdom(shown, {
     clip: 'viewport',
-    dpr: 1,
+    dpr: input.dpr ?? 1,
     exclude: [
       ...(inspectable ? [] : [CONCIV_UI_SELECTOR]),
       ...requested.filter((selector) => readable(page, selector)),
@@ -91,4 +91,20 @@ const keepOneLineText: SnapdomPlugin = {
   },
 }
 
-export const capturePlugins: SnapdomPlugin[] = [keepBodyMargins, keepOneLineText]
+const keepWhatTheEyeSees: SnapdomPlugin = {
+  name: 'keep-what-the-eye-sees',
+  afterClone: (context) => {
+    const sources = context.nodeMap
+    if (!(sources instanceof Map)) return
+    for (const [box, source] of sources) {
+      if (!isHtml(box) || !isElement(source)) continue
+      const shown = getComputedStyle(source)
+      box.style.setProperty('transition', 'none', 'important')
+      box.style.setProperty('animation', 'none', 'important')
+      box.style.setProperty('opacity', shown.opacity, 'important')
+      box.style.setProperty('visibility', shown.visibility, 'important')
+    }
+  },
+}
+
+export const capturePlugins: SnapdomPlugin[] = [keepBodyMargins, keepOneLineText, keepWhatTheEyeSees]

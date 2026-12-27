@@ -304,9 +304,9 @@ describe('reading the stored logs', () => {
             ],
           ],
         ] as const
-      ).map(async ([where, key, values]) => {
+      ).map(async ([where, key, expected]) => {
         const found = await rpc.logs.attributes({where, until: settled, key})
-        expect(found).toEqual({keys: [], values})
+        expect(found).toEqual({keys: [], values: expected})
       }),
     )
 

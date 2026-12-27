@@ -19,7 +19,7 @@ function Frame(): JSX.Element {
     next: () => setIndex((value) => Math.min(1, value + 1)),
   }
   return (
-    <div class="p-4 [background:var(--chat-bg)]">
+    <div class="p-4 bg-secondary">
       <BranchProvider value={branch}>
         <BranchPicker />
       </BranchProvider>
@@ -44,7 +44,7 @@ export const TwoBranches: Story = {
 
 export const HiddenWhenSingleBranch: Story = {
   render: () => (
-    <div class="p-4 [background:var(--chat-bg)]">
+    <div class="p-4 bg-secondary">
       <BranchPicker />
     </div>
   ),

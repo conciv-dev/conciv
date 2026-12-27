@@ -69,10 +69,15 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
     message: ({raw}: {raw: string}) => `CONCIV_SESSION_ID is not a conciv session id: "${raw}"`,
     fix: 'Unset it, or set it to the ses_… id the engine handed your terminal.',
   },
+  CONCIV_PORT_INVALID: {
+    status: 400,
+    message: ({raw}: {raw: string}) => `CONCIV_PORT is not a port number: "${raw}"`,
+    fix: 'Unset it, or set it to the port the conciv engine listens on, a whole number from 1 to 65535.',
+  },
   TAB_REPEATED: {
     status: 400,
-    message: '--tab was given more than once with different tab ids.',
-    fix: 'pass --tab once.',
+    message: '--tab or --session was given more than once with different ids.',
+    fix: 'pass --tab and --session once each.',
   },
   NO_ENGINE_STATE: {
     status: 404,
@@ -144,7 +149,9 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
   },
   HUB_TAB_NOT_OPEN: {
     status: 404,
-    message: ({tab}: {tab: string}) => `TAB_NOT_OPEN: tab ${tab} is not open; call list_tabs`,
+    message: ({tab, open}: {tab: string; open: string}) =>
+      `TAB_NOT_OPEN: tab ${tab} is not open; ${open.length > 0 ? `open now: ${open}` : 'no tab is open'}`,
+    fix: 'Call list_tabs and pass one of the tab ids it prints.',
   },
   NO_HANDLER: {status: 500, message: ({route}: {route: string}) => `the route ${route} has no handler`},
   EMPTY_CATALOG: {status: 500, message: 'the registry catalog returned no data'},
@@ -182,9 +189,9 @@ export const cliErrors = /* @__PURE__ */ defineErrorCatalog('cli', {
   },
   HUB_TAB_INVALID: {
     status: 400,
-    message: 'tab must be the id of a tab list_tabs listed',
-    why: 'The call passed a tab that is not a conciv tab id.',
-    fix: 'Call list_tabs and pass the tab of one of its rows.',
+    message: 'tab must be a tab id and session a session id that list_tabs listed',
+    why: 'The call passed a tab that is not a conciv tab id, or a session that is not a conciv session id.',
+    fix: 'Call list_tabs and pass the tab or the session of one of its rows.',
   },
   NO_MCP_URL: {
     status: 503,

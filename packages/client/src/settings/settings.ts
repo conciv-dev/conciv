@@ -4,6 +4,8 @@ import {Log} from '@internal/log'
 import {z} from 'zod'
 import type {EngineClient} from '../connection/rpc-client.js'
 import type {SettingsScope, SettingsSnapshot} from '@conciv/protocol'
+import {PREFERENCES} from '@conciv/types/preferences'
+import type {PreferenceKey, PreferenceValue, Preferences} from '@conciv/types/preferences'
 import {clientErrors} from '@conciv/errors'
 
 export type SettingsStore<T extends object = Record<string, unknown>> = {
@@ -55,6 +57,11 @@ export function mergeSettings(
   global: Record<string, unknown>,
 ): Record<string, unknown> {
   return projectOverGlobal(project, global)
+}
+
+export function latest<Key extends PreferenceKey>(layers: readonly Preferences[], key: Key): PreferenceValue<Key> {
+  const defined = layers.findLast((layer) => layer[key] !== undefined)?.[key]
+  return defined ?? PREFERENCES[key].fallback
 }
 
 export function createClientSettings<T extends object = Record<string, unknown>>(

@@ -2,6 +2,7 @@ import {z} from 'zod'
 import {createMemo, Index, Match, Show, Switch, useContext, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
+import {readRunTranscript, type RunTranscript} from '@conciv/types/code-mode-rows'
 import {CodeFence, MorphLabel, ReasoningText, type GroupRenderProps} from '@conciv/ui-kit-chat'
 import {pageSessionCallParts, pageSessionThinkingParts} from './page-session.js'
 import {StatusDot, TruncatedText} from '@conciv/ui-kit-system'
@@ -21,6 +22,7 @@ import {
   clip,
   GENERIC_TOOL_ICON,
 } from '@conciv/ui-kit-chat/tools'
+import {CodeRunTranscript} from '@conciv/ui-kit-chat-tools'
 import {PAGE_ACT_TOOL_NAMES, PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './page-helpers.js'
 import {type ToolCaptureView} from './element-capture-types.js'
 import {cardErrorMessage, countLabel, mutatingBadge, pageStepView, pageVerbGerund, toolInput} from './shared.js'
@@ -49,21 +51,20 @@ const SESSION_SUMMARY = 'the AI drove the live page'
 
 const HEAD = 'flex flex-1 items-center gap-2 min-w-0'
 const HEAD_DOTS = 'flex gap-2 flex-none'
-const HEAD_TITLE = 'flex-initial min-w-9ch text-chat-md text-chat-text leading-chat-gutter'
-const HEAD_COUNT = `hidden @sm:inline flex-none min-w-9ch text-end whitespace-nowrap font-chat-mono text-chat-xs text-chat-text-3 tabular-nums ${CARD_HEADLINE_TEXT}`
+const HEAD_TITLE = 'flex-initial min-w-9ch text-sm color-base leading-chat-gutter'
+const HEAD_COUNT = `hidden @sm:inline flex-none min-w-9ch text-end whitespace-nowrap font-mono text-xs color-faint tabular-nums ${CARD_HEADLINE_TEXT}`
 const HEAD_SPACER = 'flex-1 min-w-0 flex items-center max-h-1lh'
 const HEAD_URL = 'hidden @md:inline-flex anim-combo flex-1'
 const HEAD_STATE =
-  'hidden @xs:grid flex-none min-w-9ch justify-items-end whitespace-nowrap font-chat-mono text-chat-xs leading-inherit'
-const HEAD_STATE_LIVE = 'text-cap-box text-chat-accent'
-const HEAD_STATE_SETTLED = 'text-cap-box text-chat-text-3'
+  'hidden @xs:grid flex-none min-w-9ch justify-items-end whitespace-nowrap font-mono text-xs leading-inherit'
+const HEAD_STATE_LIVE = 'text-cap-box color-primary'
+const HEAD_STATE_SETTLED = 'text-cap-box color-faint'
 const ACTING_LABEL = 'acting'
 const RAIL_COLUMNS = {'grid-template-columns': 'auto minmax(5rem, max-content) 1fr minmax(0, max-content)'}
 
-const RAIL =
-  'p-0 list-none grid gap-x-2.5 w-full border border-chat-line rounded-chat-sm divide-y divide-chat-line overflow-hidden'
+const RAIL = 'p-0 list-none grid gap-x-2.5 w-full border border-base rounded-sm overflow-hidden'
 const ROW =
-  'group pad-optical-1.75 grid grid-cols-subgrid col-span-4 items-center min-w-0 transition-background-color duration-140 ease-chat hover:bg-chat-accent-08'
+  'group pad-optical-1.75 grid grid-cols-subgrid col-span-4 items-center min-w-0 border-solid border-base not-last:border-b transition-background-color duration-140 ease-out hover:bg-primary-soft'
 const ROW_ENTRANCE = 'in-data-open:anim-msg animate-fill-backwards'
 const ROW_DELAYS = [
   'animate-delay-0',
@@ -76,22 +77,22 @@ const ROW_DELAYS = [
   'animate-delay-175',
 ] as const
 const GLYPH_BOX =
-  'flex-none pad-optical-0.75 inline-flex items-center justify-center rounded-md border text-chat-xs leading-inherit font-chat-mono tabular-nums text-chat-text-3'
-const ROW_GLYPH = `${GLYPH_BOX} border-chat-line`
-const ROW_GLYPH_DONE = `${GLYPH_BOX} border-chat-success`
-const ROW_GLYPH_ERROR = `${GLYPH_BOX} border-chat-danger-line`
-const ROW_GLYPH_ACTIVE = `${GLYPH_BOX} border-chat-accent/50`
-const GLYPH_ICON = 'icon-line inline-flex items-center justify-center'
+  'flex-none pad-optical-0.75 inline-flex items-center justify-center rounded-md border text-xs leading-inherit font-mono tabular-nums color-faint'
+const ROW_GLYPH = `${GLYPH_BOX} border-base`
+const ROW_GLYPH_DONE = `${GLYPH_BOX} border-success`
+const ROW_GLYPH_ERROR = `${GLYPH_BOX} border-error`
+const ROW_GLYPH_ACTIVE = `${GLYPH_BOX} border-primary`
+const GLYPH_ICON = 'size-1lh inline-flex items-center justify-center'
 const ROW_VERB =
-  'inline-flex items-center gap-1 font-chat-mono text-chat-xs leading-inherit transition-color duration-140 ease-chat'
-const ROW_VERB_NEUTRAL = `${ROW_VERB} text-chat-text-3 group-hover:text-chat-text-2`
-const ROW_VERB_DONE = `${ROW_VERB} text-chat-success`
-const ROW_VERB_ERROR = `${ROW_VERB} text-chat-danger`
+  'inline-flex items-center gap-1 font-mono text-xs leading-inherit transition-color duration-140 ease-out'
+const ROW_VERB_NEUTRAL = `${ROW_VERB} color-faint group-hover:color-muted`
+const ROW_VERB_DONE = `${ROW_VERB} color-success`
+const ROW_VERB_ERROR = `${ROW_VERB} color-error`
 const ROW_VERB_LABEL = 'min-w-0 truncate whitespace-nowrap text-cap-box'
-const TARGET = 'flex-1 min-w-0 truncate text-cap-box text-chat-sm leading-inherit'
-const ROW_TARGET = `${TARGET} text-chat-text`
-const ROW_TARGET_ERROR = `${TARGET} text-chat-danger`
-const ROW_TARGET_ABORTED = `${TARGET} text-chat-text-3`
+const TARGET = 'flex-1 min-w-0 truncate text-cap-box text-sm leading-inherit'
+const ROW_TARGET = `${TARGET} color-base`
+const ROW_TARGET_ERROR = `${TARGET} color-error`
+const ROW_TARGET_ABORTED = `${TARGET} color-faint`
 const ROW_TARGET_ACTIVE = `${TARGET} ${SHIMMER}`
 const ROW_VALUE = 'hidden @sm:inline-flex anim-combo min-w-0 leading-none'
 
@@ -133,6 +134,14 @@ function sessionScripts(parts: ReadonlyArray<ToolCallPart>): string[] {
     if (PAGE_ACT_TOOL_NAMES.includes(part.name) || part.name.startsWith(PAGE_TOOL_PREFIX)) return []
     const input = parseInput(ScriptInput, part)
     return input ? [input.typescriptCode] : []
+  })
+}
+
+function sessionTranscripts(parts: ReadonlyArray<ToolCallPart>): RunTranscript[] {
+  return parts.flatMap((part) => {
+    if (PAGE_ACT_TOOL_NAMES.includes(part.name) || part.name.startsWith(PAGE_TOOL_PREFIX)) return []
+    const transcript = readRunTranscript(part)
+    return transcript === null ? [] : [transcript]
   })
 }
 
@@ -250,7 +259,7 @@ function StepRow(props: {step: PageSessionStep; index: number; streaming: boolea
       <StepGlyph step={props.step} ordinal={props.index + 1} streaming={props.streaming} />
       <span class={rowVerbClass(props.step.state, props.streaming)}>
         <span class="inline-flex shrink-0" aria-hidden="true">
-          <Dynamic component={view()?.icon ?? GENERIC_TOOL_ICON} size={12} />
+          <Dynamic component={view()?.icon ?? GENERIC_TOOL_ICON} />
         </span>
         <span class={ROW_VERB_LABEL}>{stepLabel(props.step, view())}</span>
       </span>
@@ -325,6 +334,7 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
     return `${labels.ended} ${ended}`
   }
   const scripts = createMemo(() => sessionScripts(parts()))
+  const transcripts = createMemo(() => sessionTranscripts(parts()))
   return (
     <Show when={steps().length > 0 ? parts()[0] : undefined}>
       {(anchor) => (
@@ -360,6 +370,7 @@ export function SessionCard(props: GroupRenderProps): JSX.Element {
               </div>
             </CollapsibleSection>
           </Show>
+          <Index each={transcripts()}>{(transcript) => <CodeRunTranscript transcript={transcript()} />}</Index>
           <Index each={scripts()}>
             {(script) => <CodeFence language="ts" title="session.ts" code={script()} collapsed />}
           </Index>

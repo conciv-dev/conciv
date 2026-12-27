@@ -5,6 +5,8 @@ import type {RpcClient} from '@conciv/backend-plugin-api/effect/rpc'
 import type * as Bundler from '@conciv/protocol/schema/bundler'
 import type {SystemError} from '@conciv/protocol/schema/rpc'
 import * as Tool from '@conciv/protocol/schema/tool'
+import {TabIdInput} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import {Definition as PageDefinition} from '@conciv/protocol/page'
 import {DiagnosticsService} from './diagnostics.js'
 import type {EvlogError} from 'evlog'
@@ -24,7 +26,7 @@ import {info} from './skill.js'
 
 const options = {namespace: 'tanstack', codemode: true}
 
-const pageOptions = {...options, permission: 'page', inTab: true} as const
+const pageOptions = {...options, permission: 'page'} as const
 
 const JsonObject = z.record(z.string(), z.json())
 
@@ -35,6 +37,8 @@ type PageError = Effect.Error<ReturnType<Page['operate']>>
 const UNTRUSTED = {type: 'text' as const, text: UNTRUSTED_NOTE}
 
 export type Options = {readonly bundlerWaitMs: number}
+
+type Call = {readonly input: {readonly tabId?: BrowserTabId}; readonly tool: Tool.Context}
 
 type Capabilities = Effect.Success<ReturnType<typeof capabilities>>
 
@@ -99,23 +103,21 @@ export const register = Effect.fn('TanstackTools.register')(function* (
   tanstack: Capabilities,
 ) {
   const page = ctx.rpc(PageDefinition)
-  const execute = Effect.fn('TanstackTools.execute')(function* (
-    operation: Operation,
-    input: unknown,
-    tool: Tool.TabContext,
-  ) {
+  const execute = Effect.fn('TanstackTools.execute')(function* (operation: Operation, call: Call) {
+    const {input, tool} = call
+    const tab = yield* tool.tab.get(input.tabId)
     const fields = yield* Effect.try({
       try: () => {
         const parsed = JsonObject.parse(input)
         Action.parse({...parsed, type: operation.name})
-        return parsed
+        return Object.fromEntries(Object.entries(parsed).filter(([field]) => field !== 'tabId'))
       },
       catch: (error) => Tool.toolError({message: `Invalid input for tanstack.${operation.name}.`, error}),
     })
     const value = yield* page
       .operate({
         sessionId: tool.sessionId,
-        tabId: tool.tab.id,
+        tabId: tab.id,
         name: `tanstack.${operation.name}`,
         input: fields,
         reading: !operation.mutating,
@@ -135,7 +137,8 @@ export const register = Effect.fn('TanstackTools.register')(function* (
   yield* ctx.tool.transform((editor) => {
     editor.namespace({
       name: 'tanstack',
-      description: "The running TanStack app's dev server: build errors, the route manifest and server-function calls.",
+      description:
+        'The running TanStack app: build_errors, route_manifest and server_fn_trace read its dev server with no page open; the rest read or drive the app in one browser tab of the session, which they take as tabId.',
     })
     editor.add({
       name: 'build_errors',
@@ -176,10 +179,10 @@ export const register = Effect.fn('TanstackTools.register')(function* (
       editor.add({
         name: operation.name,
         description: operation.description,
-        input: operation.input,
+        input: operation.input.extend({tabId: TabIdInput}),
         output: operation.output,
         options: pageOptions,
-        execute: (input, tool) => execute(operation, input, tool),
+        execute: (input, tool) => execute(operation, {input, tool}),
       })
     })
   })

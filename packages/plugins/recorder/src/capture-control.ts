@@ -9,19 +9,23 @@ import {recorderErrors} from './errors/errors.js'
 
 const CAPTURE_TICK = '5 seconds'
 
-type StartedCapture = {readonly captureId: string; readonly startTs: number; readonly appendCursor: number}
+type StartedCapture = {readonly captureId: string; readonly startTs: number; readonly streamed: number}
 
-type StoppedCapture = RecorderCaptureControlMachine.CaptureRange & {readonly appendCursor: number}
+type StoppedCapture = RecorderCaptureControlMachine.CaptureRange & {readonly streamed: number}
 
 type CaptureControlInterface = {
   readonly controls: Stream.Stream<RecorderControl>
   readonly emit: (control: RecorderControl) => Effect.Effect<number>
   readonly isLive: Effect.Effect<boolean>
-  readonly startCapture: Effect.Effect<StartedCapture>
+  readonly startCapture: (tabId: string) => Effect.Effect<StartedCapture>
   readonly stopCapture: (captureId: string) => Effect.Effect<StoppedCapture, EvlogError>
   readonly renewViewer: (viewerId: string) => Effect.Effect<void>
   readonly dropViewer: (viewerId: string) => Effect.Effect<void>
-  readonly awaitAppendAfter: (appendCursor: number, timeoutMs: number) => Effect.Effect<boolean>
+  readonly awaitStreamAfter: (
+    page: {readonly tabId: string; readonly streamed: number},
+    timeoutMs: number,
+  ) => Effect.Effect<boolean>
+  readonly awaitAnyStreamAfter: (cursor: number, timeoutMs: number) => Effect.Effect<boolean>
 }
 
 export const CaptureControl = Context.Service<CaptureControlInterface>('@conciv/plugin-recorder/CaptureControl')
@@ -61,7 +65,17 @@ export const captureControlLayer = Layer.effect(
     yield* tick.pipe(Effect.repeat(Schedule.spaced(CAPTURE_TICK)), Effect.forkScoped)
     yield* Effect.addFinalizer(() => dispatch(() => ({type: 'disposed'})))
 
-    const awaitAppendAfter = (cursor: number, timeoutMs: number) =>
+    const awaitStreamAfter = (page: {readonly tabId: string; readonly streamed: number}, timeoutMs: number) =>
+      rings.appendCursor.pipe(
+        SubscriptionRef.changes,
+        Stream.mapEffect(() => rings.head(page.tabId)),
+        Stream.filter((head) => head > page.streamed),
+        Stream.runHead,
+        Effect.timeoutOption(timeoutMs),
+        Effect.map(Option.isSome),
+      )
+
+    const awaitAnyStreamAfter = (cursor: number, timeoutMs: number) =>
       rings.appendCursor.pipe(
         SubscriptionRef.changes,
         Stream.filter((appended) => appended > cursor),
@@ -77,22 +91,22 @@ export const captureControlLayer = Layer.effect(
         Effect.andThen(tick, SubscriptionRef.get(driver.state)),
         RecorderCaptureControlMachine.isCaptureLive,
       ),
-      startCapture: Effect.gen(function* () {
+      startCapture: Effect.fn('recorder.capture.start')(function* (tabId: string) {
         const captureId = yield* Effect.sync(() => crypto.randomUUID())
-        const cursor = yield* appendCursor
-        const {now} = yield* dispatch((at) => ({type: 'capture.started', captureId, now: at}))
-        return {captureId, startTs: now, appendCursor: cursor}
+        const streamed = yield* rings.head(tabId)
+        const {now} = yield* dispatch((at) => ({type: 'capture.started', captureId, tabId, now: at}))
+        return {captureId, startTs: now, streamed}
       }),
       stopCapture: Effect.fn('recorder.capture.stop')(function* (captureId: string) {
-        const cursor = yield* appendCursor
         const {effects} = yield* dispatch((now) => ({type: 'capture.stopped', captureId, now}))
         const range = readStop(effects)
         if (!range) return yield* Effect.fail(recorderErrors.CAPTURE_NOT_FOUND({captureId}))
-        return {...range, appendCursor: cursor}
+        return {...range, streamed: yield* rings.head(range.tabId)}
       }),
       renewViewer: (viewerId) => Effect.asVoid(dispatch((now) => ({type: 'viewer.renewed', viewerId, now}))),
       dropViewer: (viewerId) => Effect.asVoid(dispatch((now) => ({type: 'viewer.dropped', viewerId, now}))),
-      awaitAppendAfter,
+      awaitStreamAfter,
+      awaitAnyStreamAfter,
     })
   }),
 )

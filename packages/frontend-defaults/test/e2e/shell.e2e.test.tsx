@@ -1,19 +1,20 @@
-import {describe, expect, test, it} from 'vitest'
-import {lazy, type Component} from 'solid-js'
+import {describe, expect, test, it, onTestFinished} from 'vitest'
+import {lazy, onCleanup, type Component} from 'solid-js'
 import {Panel, Plugin} from '@conciv/frontend-plugin-api'
 import {page, userEvent as browserUserEvent, userEvent as browserInput} from 'vitest/browser'
 import {cleanup, render, screen, within} from '@solidjs/testing-library'
 import {createMemoryHistory} from '@tanstack/solid-router'
 import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
-import {SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {memoryDrafts, mountShell, shellEngine} from '../utils/mount-shell.js'
 import {PLACED_SIZE as SIZE, returningUser} from '../utils/returning-user.js'
-import {browserTabsOnceAnyShown, browserTabsOnceCounted} from '../utils/engine-client.js'
+import {addSession, browserTabsOnceCounted, readSession} from '../utils/engine-client.js'
 import {createORPCClient} from '@orpc/client'
 import type {EngineClient} from '@conciv/client'
-import {BrowserTabId, type HistoryCommand} from '@conciv/protocol/schema/browser-tab'
+import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
 import {boardEngine} from '../utils/sample-engines.js'
+import {expectConnectionClosed, findSettingsRow, openConnection, pressSettings} from '../utils/connection-card.js'
 import {
   BOTTOM_LEFT,
   PANEL,
@@ -21,6 +22,7 @@ import {
   boxOn,
   button,
   centreOn,
+  dragBelowAndBack,
   dragTo,
   edgesOn,
   expectNoNotice,
@@ -205,7 +207,7 @@ describe('the launcher corner sets where the panel grows', () => {
     expect(screen.queryByRole('dialog', PANEL)).not.toBeInTheDocument()
 
     await user.click(button('Open conciv chat'))
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await pressSettings(user)
     await user.click(await screen.findByRole('tab', {name: 'Advanced'}))
     await user.click(await screen.findByRole('button', {name: 'Reset position and size'}))
     expect(await screen.findByText('Position and size reset')).toBeVisible()
@@ -218,51 +220,51 @@ describe('settings inside the session', () => {
   test('a Shift-click on the board tab leaves the chat on screen, settings keep the session header and the session tabs with the view they were opened from selected, Tab reaches it and Enter on it returns to that view, the pressed Settings button or Escape return to the board, and settings a plugin opens from the board return to the board too', async () => {
     const user = userEvent.setup()
     await mountShell({engine: boardEngine()})
-    expect(await screen.findByRole('link', {name: 'Settings', current: false})).toBeVisible()
+    expect(await findSettingsRow(false)).toBeVisible()
     await browserInput.keyboard('{Shift>}')
     await browserInput.click(await screen.findByRole('tab', {name: 'Board'}))
     await browserInput.keyboard('{/Shift}')
-    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await pressSettings(user)
     expect(await screen.findByRole('tab', {name: 'General', selected: true})).toBeVisible()
     await user.keyboard('{Escape}')
     expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
 
     await user.click(await screen.findByRole('tab', {name: 'Board'}))
-    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await pressSettings(user)
     const general = await screen.findByRole('tab', {name: 'General', selected: true})
     const views = screen.getByRole('tablist', {name: 'Session views'})
     expect(views).toBeVisible()
     expect(within(views).getByRole('tab', {name: 'Board'})).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('button', {name: 'Session options'})).toBeVisible()
-    expect(screen.getByRole('link', {name: 'Settings', current: 'page'})).toBeVisible()
+    expect(await findSettingsRow('page')).toBeVisible()
     await user.click(screen.getByRole('switch', {name: 'All projects'}))
     await user.click(screen.getByRole('switch', {name: 'All projects'}))
     await user.click(general)
     await user.keyboard('{Tab>10/}')
     expect(within(views).getByRole('tab', {name: 'Board', selected: true})).toHaveFocus()
     await user.keyboard('{Enter}')
-    expect(await screen.findByRole('link', {name: 'Settings', current: false})).toBeVisible()
+    expect(await findSettingsRow(false)).toBeVisible()
     expect(within(views).getByRole('tab', {name: 'Board', selected: true})).toBeVisible()
-    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await pressSettings(user)
     await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
     await user.keyboard('{Escape}')
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
-    await user.click(screen.getByRole('link', {name: 'Settings'}))
+    await pressSettings(user)
     await user.click(await screen.findByRole('tab', {name: 'Plugins'}))
-    await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
-    expect(await screen.findByRole('link', {name: 'Settings', current: false})).toBeVisible()
+    await pressSettings(user, 'page')
+    expect(await findSettingsRow(false)).toBeVisible()
     const board = await screen.findByRole('tabpanel', {name: 'Board'})
     expect(within(views).getByRole('tab', {name: 'Board', selected: true})).toBeVisible()
 
     await user.click(within(board).getByRole('button', {name: 'Open the deploy targets'}))
     expect(await screen.findByText('Ship to staging first')).toBeVisible()
-    await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
+    await pressSettings(user, 'page')
     expect(await screen.findByRole('tabpanel', {name: 'Board'})).toBeVisible()
   })
 })
 
 describe('a toolbar tooltip', () => {
-  test('a composer toolbar button shows its TooltipGroup label on hover and on Tab focus, and the label goes away when the member closes while the docked chat stays', async () => {
+  test('a composer toolbar button shows the tooltip on hover and on Tab focus, and the label goes away when the member closes while the docked chat stays, and pointing from it to New session in the header shows that tooltip at once and following that link starts a session', async () => {
     await mountShell({engine: shellEngine(), settings: {surface: 'dock'}, initialEntries: ['/panel']})
 
     const attach = await screen.findByRole('button', {name: 'Add an attachment'})
@@ -271,7 +273,6 @@ describe('a toolbar tooltip', () => {
     await browserUserEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument()
     expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-
     await browserUserEvent.unhover(attach)
     await browserUserEvent.click(screen.getByRole('textbox', {name: 'Message the conciv agent'}))
     await browserUserEvent.tab()
@@ -280,6 +281,13 @@ describe('a toolbar tooltip', () => {
     await browserUserEvent.keyboard('{Escape}')
     await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument()
     expect(attach).toHaveFocus()
+    await browserUserEvent.hover(attach)
+    await expect.element(page.getByRole('tooltip', {name: 'Add an attachment'})).toBeVisible()
+    const fresh = screen.getByRole('link', {name: 'New session'})
+    await browserUserEvent.hover(fresh)
+    expect(page.getByRole('tooltip', {name: 'New session'}).query()).toBeVisible()
+    await browserUserEvent.click(fresh)
+    await expect.element(page.getByText('Started a new session')).toBeVisible()
   })
 })
 
@@ -309,7 +317,7 @@ describe('notices', () => {
 })
 
 describe('phone width', () => {
-  test('the panel opens as a bottom sheet the grabber resizes from the keyboard, the launcher pinned to a top corner floats over its bottom, and the launcher dragged past an edge docks into a tab that opens the panel, which a wide window shows as the left drawer and a phone width as the sheet again, kept inside a window shorter than its minimum', async () => {
+  test('the panel opens as a bottom sheet the grabber resizes from the keyboard, the launcher pinned to a top corner floats over its bottom, and the launcher dragged past an edge docks into a tab that opens the panel, which a wide window shows as the left drawer and a phone width as the sheet again, kept inside a window shorter than its minimum, and the wide drawer cannot be dragged narrower than 360px', async () => {
     await page.viewport(375, 800)
     const user = userEvent.setup()
     await mountShell({engine: shellEngine(), initialEntries: ['/']})
@@ -320,7 +328,11 @@ describe('phone width', () => {
     expect(await screen.findByRole('separator', {name: 'Resize chat sheet', value: {now: 560}})).toBeVisible()
     expect(screen.queryByRole('separator', {name: 'Resize chat height'})).not.toBeInTheDocument()
     expect(screen.queryByRole('separator', {name: 'Resize chat width'})).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', {name: 'Panel position'})).not.toBeInTheDocument()
+    const connection = await openConnection(user)
+    expect(within(connection).getByRole('link', {name: 'Settings'})).toBeVisible()
+    expect(within(connection).queryByRole('button', {name: 'Panel position'})).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', {name: 'Connection'}))
+    await expectConnectionClosed()
     button('Minimize conciv chat').focus()
     await user.keyboard('{Shift>}{ArrowUp}{/Shift}')
     await expect.poll(() => edgesOn(button('Minimize conciv chat'))).toMatchObject({bottom: 784})
@@ -350,6 +362,11 @@ describe('phone width', () => {
     await page.viewport(1280, 800)
     expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 500}})).toBeVisible()
     await expect.poll(() => boxOn(panel)).toEqual({left: 0, top: 0, width: 500, height: 800})
+    const drawerEdge = centreOn(screen.getByRole('separator', {name: 'Resize chat width'}))
+    await dragTo(screen.getByRole('separator', {name: 'Resize chat width'}), {x: drawerEdge.x - 140, y: drawerEdge.y})
+    expect(await screen.findByRole('separator', {name: 'Resize chat width', value: {now: 360}})).toBeVisible()
+    await dragBelowAndBack({panel, border: 'Resize chat width', below: {x: -40, y: 0}, back: {x: 0, y: 0}})
+    expect(screen.getByRole('separator', {name: 'Resize chat width', value: {now: 360}})).toBeVisible()
     await page.viewport(375, 320)
     await expect.element(page.getByRole('button', {name: 'Close chat'})).toBeInViewport()
   })
@@ -368,10 +385,12 @@ describe('phone width', () => {
           })
       },
     })
+    const engine = boardEngine()
+    const phone = await addSession(engine, 'Phone')
     await mountShell({
-      engine: boardEngine(),
+      engine,
       plugins: [{id: 'shelf', plugin: shelf}],
-      initialEntries: ['/panel/ses_phone/shell-board:desk?open=true'],
+      initialEntries: [`/panel/${phone}/shell-board:desk?open=true`],
     })
 
     const desk = page.getByRole('tab', {name: 'Desk', exact: true})
@@ -437,7 +456,8 @@ describe('opening and closing the panel', () => {
     const engine = shellEngine()
     await mountShell({engine, initialEntries: ['/']})
 
-    expect((await browserTabsOnceAnyShown(engine)).tabs.map((tab) => tab.title)).toEqual([document.title])
+    expect((await browserTabsOnceCounted(engine, 1)).tabs.map((tab) => tab.title)).toEqual([document.title])
+    expect((await createORPCClient<EngineClient>(engine.connect().link).sessions.list({})).sessions).toEqual([])
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     const opened = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     expect(opened).toBeVisible()
@@ -445,7 +465,7 @@ describe('opening and closing the panel', () => {
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(opened).not.toBeVisible()
 
-    await expect.element(screen.getByRole('button', {name: 'Open conciv chat'})).toHaveFocus()
+    await expect.element(await screen.findByRole('button', {name: 'Open conciv chat'})).toHaveFocus()
     await browserUserEvent.keyboard('{ControlOrMeta>}.{/ControlOrMeta}')
     const toggled = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     expect(toggled).toBeVisible()
@@ -454,7 +474,7 @@ describe('opening and closing the panel', () => {
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(toggled).not.toBeVisible()
 
-    await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
+    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'New session'}))
     expect(await screen.findByRole('dialog', {name: 'Session options'})).toBeVisible()
     await expect.element(await screen.findByRole('button', {name: 'Session: New session'})).toHaveFocus()
@@ -469,7 +489,7 @@ describe('opening and closing the panel', () => {
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     await expect.element(layered).not.toBeVisible()
 
-    await user.click(screen.getByRole('button', {name: 'Open conciv chat'}))
+    await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     const closable = await screen.findByRole('dialog', {name: 'conciv chat agent'})
     await expect.element(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
     await user.click(closable)
@@ -488,66 +508,65 @@ describe('opening and closing the panel', () => {
 
 describe('where the app opens', () => {
   it.each(['/?open=true', '/panel?open=true'])(
-    'the address %s opens the newest session, and /panel opens a session started on the engine outside this widget',
+    'the address %s opens an empty new chat at a fresh session id the engine does not have, and its first message makes the session, leaves the new chat address while the reply is still coming with the composer, its focus and its draft kept, and titles the header',
     async (address) => {
+      const user = userEvent.setup()
       const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]}))
+      const gate = engine.gate()
+      engine.reply(FakeLLM.text('Here is the launch plan'))
       const history = createMemoryHistory({initialEntries: [address]})
       await mountShell({engine, history})
 
       expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-      expect(
-        await screen.findByRole('button', {name: 'Session options', description: 'Plan the release'}),
-      ).toBeVisible()
-
-      const {sessionId} = await createORPCClient<EngineClient>(engine.connect().link).sessions.create(undefined)
-      history.push('/panel?open=true')
       expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
+      const sessionId = SessionId.parse(history.location.pathname.replace('/panel/', ''))
+      expect(new URLSearchParams(history.location.search).get('new')).toBe(sessionId)
+      await expect(readSession(engine, sessionId)).rejects.toMatchObject({code: 'NOT_FOUND'})
+
+      const composer = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+      const sent = Promise.withResolvers<void>()
+      onTestFinished(history.subscribe(() => !history.location.search.includes('new=') && sent.resolve()))
+      await user.type(composer, 'Plan the launch{Enter}')
+      await gate.started
+      await user.type(composer, 'And the rollback')
+      await sent.promise
       expect(history.location.pathname).toBe(`/panel/${sessionId}`)
+      expect(screen.queryByText('Here is the launch plan')).not.toBeInTheDocument()
+      expect(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toBe(composer)
+      await expect.element(composer).toHaveFocus()
+      expect(composer).toHaveTextContent('And the rollback')
+      gate.release()
+      expect(await screen.findByText('Here is the launch plan')).toBeVisible()
+      expect(await screen.findByRole('button', {name: 'Session options', description: 'Plan the launch'})).toBeVisible()
+      await expect(readSession(engine, sessionId)).resolves.toMatchObject({title: 'Plan the launch'})
+      await expect.element(composer).toHaveFocus()
+      expect(composer).toHaveTextContent('And the rollback')
     },
   )
 
-  test('the address of a session this engine never saw opens that session empty, not the newest one, a rebind to another engine waits for its token and leaves for that engine’s session, and a widget unmounted as it mounts asks its engine for nothing', async () => {
+  test('the address of a session the engine does not have says it does not exist, its New session link opens a new chat, and a widget unmounted as it mounts asks its engine for nothing', async () => {
     const user = userEvent.setup()
     const left = shellEngine()
     void mountShell({engine: left})
     cleanup()
     const engine = shellEngine(createFakeEngine({sessions: [{id: 'ses_release', title: 'Plan the release'}]}))
-    const second = shellEngine(
-      createFakeEngine({
-        token: 'second-token',
-        sessions: [{id: 'ses_second', title: 'Work on the second engine'}, {id: 'ses_second_fresh'}],
-      }),
-    )
-    const asked = Promise.withResolvers<void>()
-    const secondToken = Promise.withResolvers<string>()
-    const widget = await mountShell({
-      engine,
-      rebinds: [second],
-      engineToken: () => {
-        asked.resolve()
-        return secondToken.promise
-      },
-      initialEntries: ['/panel/ses_shared-by-a-teammate?open=true'],
-    })
+    const history = createMemoryHistory({initialEntries: ['/panel/ses_shared-by-a-teammate?open=true']})
+    await mountShell({engine, history})
 
-    expect(await screen.findByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
+    const panel = await screen.findByRole('dialog', {name: 'conciv chat agent'})
+    expect(within(panel).getByText("This session doesn't exist")).toBeVisible()
+    expect(within(panel).getByText('The link may be wrong, or the session was deleted.')).toBeVisible()
+    const newSession = within(panel).getByRole('link', {name: 'New session'})
+    await expect.element(newSession).toHaveFocus()
+    expect(within(panel).queryByRole('button', {name: 'Session options'})).not.toBeInTheDocument()
+
+    await user.click(newSession)
     expect(await screen.findByRole('button', {name: 'Session options', description: 'New session'})).toBeVisible()
-    expect(
-      screen.queryByRole('button', {name: 'Session options', description: 'Plan the release'}),
-    ).not.toBeInTheDocument()
+    const sessionId = SessionId.parse(history.location.pathname.replace('/panel/', ''))
+    expect(sessionId).not.toBe('ses_shared-by-a-teammate')
+    expect(new URLSearchParams(history.location.search).get('new')).toBe(sessionId)
+    expect(screen.queryByText("This session doesn't exist")).not.toBeInTheDocument()
 
-    const rebinding = widget.engine.rebind({apiBase: second.apiBase})
-    expect(await Promise.race([rebinding.then(() => 'rebound'), asked.promise.then(() => 'asked for a token')])).toBe(
-      'asked for a token',
-    )
-    secondToken.resolve('second-token')
-    await rebinding
-    await user.click(
-      await screen.findByRole('button', {name: 'Session options', description: 'Work on the second engine'}),
-    )
-    await user.click(await screen.findByRole('button', {name: 'Session: Work on the second engine'}))
-    await expect.element(page.getByRole('option', {name: /^Work on the second engine, /})).toBeVisible()
-    expect(page.getByRole('option', {name: /^New session, /}).elements()).toHaveLength(1)
     expect((await createORPCClient<EngineClient>(left.connection.link).sessions.list()).sessions).toEqual([])
   })
 })
@@ -558,112 +577,31 @@ describe('a named widget across a remount', () => {
     {type: 'index', index: 0},
   ]
 
-  test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, a rebind starts over on the other engine, a rebind to an engine that kept this tab’s place opens there even when it answers while the rebind’s own move is still resolving, and the first engine still opens where the user left it, nothing shows until the engine answers and then it opens where it was and one click closes it, a draft this browser kept for a session deleted while it was away still moves when the widget reopens on its quick pane over a connection the host already trusted, and an unnamed one starts over', async () => {
+  test('a named widget comes back where it was with the way back, even when it opens on load, a tab opened from it starts there, nothing shows until the engine answers and then it opens where it was and one click closes it, a draft this browser kept for a session deleted while it was away still moves when the widget reopens on its quick pane over a connection the host already trusted, and an unnamed one starts over', async () => {
     const user = userEvent.setup()
     const engine = boardEngine()
     const browserTab = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
-    await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
+    await mountShell({engine, browserTab, id: 'docs'})
     await user.click(await screen.findByRole('button', {name: 'Open conciv chat'}))
     await user.click(await screen.findByRole('tab', {name: 'Board'}))
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
+    await pressSettings(user)
     await user.click(await screen.findByRole('tab', {name: 'Shortcuts'}))
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     cleanup()
 
     const opened = BrowserTabId.parse(`${browserTab}.00000000-0000-4000-8000-000000000002`)
-    await mountShell({engine, browserTab: opened, navigation: {widget: 'docs'}})
+    await mountShell({engine, browserTab: opened, id: 'docs'})
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
     cleanup()
 
-    const writtenToSecond = Promise.withResolvers<string>()
-    const second = shellEngine(
-      createFakeEngine({
-        token: 'second-token',
-        handlers: {
-          history: {
-            append: ({commands}) => {
-              writtenToSecond.resolve(JSON.stringify(commands))
-              return 'written'
-            },
-          },
-        },
-      }),
-    )
-    const latestAskedOfThird = Promise.withResolvers<void>()
-    const latestOnThird = Promise.withResolvers<void>()
-    const third = shellEngine(
-      createFakeEngine({
-        token: 'second-token',
-        sessions: [
-          {id: 'ses_newest', title: 'Newest on the third engine'},
-          {id: 'ses_saved', title: 'Left open on the third engine'},
-        ],
-        handlers: {
-          sessions: {
-            resolve: async ({id}) => {
-              if (id === 'ses_newest') {
-                latestAskedOfThird.resolve()
-                await latestOnThird.promise
-              }
-              return {sessionId: id ?? 'ses_newest'}
-            },
-          },
-        },
-      }),
-    )
-    const thirdHistory = createORPCClient<EngineClient>(third.connect({token: 'second-token'}).link).history
-    const seeded = {widget: 'docs', tab: browserTab, writer: crypto.randomUUID()}
-    await thirdHistory.read(seeded)
-    await thirdHistory.append({...seeded, commands: openedOn('/panel/ses_saved?open=true'), truncate: true})
-    const secondAsked = Promise.withResolvers<void>()
-    const secondToken = Promise.withResolvers<string>()
-    const widget = await mountShell({
-      engine,
-      browserTab,
-      navigation: {widget: 'docs'},
-      rebinds: [second, third],
-      engineToken: () => {
-        secondAsked.resolve()
-        return secondToken.promise
-      },
-      settings: {defaultOpen: true},
-    })
+    await mountShell({engine, browserTab, id: 'docs', settings: {defaultOpen: true}})
     expect(await screen.findByRole('tab', {name: 'Shortcuts', selected: true})).toBeVisible()
-    const {sessionId} = await createORPCClient<EngineClient>(engine.connect().link).sessions.resolve({})
-    expect((await browserTabsOnceCounted(engine, sessionId, 1)).tabs[0]?.id).toBe(browserTab)
-    await user.click(screen.getByRole('link', {name: 'Settings', current: 'page'}))
+    expect((await browserTabsOnceCounted(engine, 1)).tabs[0]).toMatchObject({id: browserTab, url: location.origin})
+    await pressSettings(user, 'page')
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
-    const rebinding = widget.engine.rebind({apiBase: second.apiBase})
-    expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-    await secondAsked.promise
-    expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-    secondToken.resolve('second-token')
-    await rebinding
-    expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-    await user.click(await screen.findByRole('link', {name: 'Settings'}))
-    await user.click(await screen.findByRole('link', {name: 'Settings', current: 'page'}))
-    expect(await screen.findByRole('textbox', {name: 'Message the conciv agent'})).toBeVisible()
-    expect(screen.queryByRole('tab', {name: 'Board', selected: true})).not.toBeInTheDocument()
-    expect(await writtenToSecond.promise).not.toContain(sessionId)
-    const secondSessions = await createORPCClient<EngineClient>(
-      second.connect({token: 'second-token'}).link,
-    ).sessions.list()
-    expect(secondSessions.sessions.map((session) => session.id)).not.toContain(sessionId)
-    const rebindingThird = widget.engine.rebind({apiBase: third.apiBase})
-    await latestAskedOfThird.promise
-    expect(
-      await screen.findByRole('button', {name: 'Session options', description: 'Left open on the third engine'}),
-    ).toBeVisible()
-    latestOnThird.resolve()
-    await rebindingThird
-    expect(
-      await screen.findByRole('button', {name: 'Session options', description: 'Left open on the third engine'}),
-    ).toBeVisible()
-    const savedOnThird = await thirdHistory.read({widget: 'docs', tab: browserTab, writer: crypto.randomUUID()})
-    expect(JSON.stringify(savedOnThird.commands)).toContain('ses_saved')
     cleanup()
 
-    await mountShell({engine, browserTab, navigation: {widget: 'docs'}})
+    await mountShell({engine, browserTab, id: 'docs'})
     expect(await screen.findByRole('tab', {name: 'Board', selected: true})).toBeVisible()
     cleanup()
 
@@ -683,14 +621,14 @@ describe('a named widget across a remount', () => {
         },
       }),
     )
-    const mounted = mountShell({engine: slow, browserTab, navigation: {widget: 'docs'}})
+    const mounted = mountShell({engine: slow, browserTab, id: 'docs'})
     await asked.promise
     expect(screen.queryByRole('button', {name: /conciv chat$/})).not.toBeInTheDocument()
     answer.resolve()
     await mounted
     expect(await screen.findByRole('button', {name: 'Session options', description: 'Plan the release'})).toBeVisible()
     expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
-    await user.click(screen.getByRole('button', {name: 'Minimize conciv chat'}))
+    await user.click(await screen.findByRole('button', {name: 'Minimize conciv chat'}))
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     expect(screen.queryByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
     cleanup()
@@ -714,14 +652,14 @@ describe('a named widget across a remount', () => {
     )
     await createORPCClient<EngineClient>(away.connect().link).sessions.delete({sessionId: 'ses_away'})
     await away.connection.trust.requestTrust()
-    await mountShell({engine: away, drafts, browserTab, navigation: {widget: 'docs'}})
+    await mountShell({engine: away, drafts, browserTab, id: 'docs'})
     expect(await screen.findByText('This session was deleted')).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'New session'}))
     const carried = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
     expect(await within(carried).findByText('Finish this later')).toBeVisible()
     cleanup()
 
-    await mountShell({engine, navigation: {widget: undefined}})
+    await mountShell({engine, id: null})
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
     expect(screen.queryByRole('tablist', {name: 'Settings sections'})).not.toBeInTheDocument()
   })
@@ -737,42 +675,24 @@ describe('a page that docks the chat', () => {
   })
 })
 
-describe('the engine asks for a restart or an update', () => {
-  const STALE =
-    'Engine is running outdated code: the server code on disk is newer than the running engine. Restart the dev server.'
-
-  test('an engine running code older than the disk asks the user to restart the dev server', async () => {
-    const engine = shellEngine()
-    engine.stale({
-      stale: true,
-      changed: ['src/app.ts'],
-      tracked: ['src/app.ts'],
-      bootedAt: 0,
-      fingerprint: 'disk-1',
-    })
-    await mountShell({engine})
-
-    await expect.element(page.getByText(STALE, {exact: true})).toBeVisible()
-    expect(screen.queryByText(/but the conciv engine is older/)).not.toBeInTheDocument()
-  })
-
+describe('the engine asks for an update', () => {
   test('an engine older than the widget asks the user to update the conciv packages', async () => {
     const engine = shellEngine()
     engine.version('0.0.1')
     await mountShell({engine})
 
-    expect(await screen.findByText(/but the conciv engine is older\. Update your @conciv packages/)).toBeVisible()
-    expect(screen.queryByText(STALE)).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', {name: /engine is older\. Update your @conciv packages/})).toBeVisible()
   })
 })
 
 describe('logging in', () => {
-  test('a sign-in link already spent opens the code entry and says so, a browser with no token logs in with the code the dev server prints, is told when the engine revokes it with the composer locked and focus on Log in, and logging in again gives the composer its focus back', async () => {
+  test('a user who opens the widget after a sign-in link already spent gets the code entry, which says so, a browser with no token logs in with the code the dev server prints, is told in the address bar when the engine revokes it, with the composer locked, and logging in again gives the composer its focus back', async () => {
     const user = userEvent.setup()
     const engine = shellEngine(createFakeEngine({loggedIn: false}))
     const history = createMemoryHistory({initialEntries: ['/']})
     await mountShell({engine, history, loginCode: '123456'})
 
+    await user.click(await screen.findByRole('button', {name: 'Unauthorized. Authorize conciv'}))
     const spent = await screen.findByRole('dialog', {name: 'Authorize conciv'})
     const spentNotice = 'That sign-in link was already used or has expired. Enter the code your terminal prints.'
     expect(await within(spent).findByText(spentNotice)).toBeVisible()
@@ -829,17 +749,17 @@ describe('logging in', () => {
     const session = history.location.pathname
     expect(session).toMatch(/^\/panel\/ses_[^/]+$/)
     engine.revokeBrowsers()
-    expect(await screen.findByText('This browser is no longer authorized to use conciv.')).toBeVisible()
-    expect(screen.getByRole('button', {name: 'This browser is no longer authorized to use conciv.'})).toBeDisabled()
-    const logIn = screen.getByRole('link', {name: 'Log in'})
-    expect(logIn).toBeVisible()
-    await expect.element(logIn).toHaveFocus()
+    const status = await screen.findByRole('group', {name: 'Status'})
+    const lockedItem = await within(status).findByRole('button', {name: /no longer authorized to use conciv/})
+    expect(screen.getAllByRole('button', {name: /no longer authorized/})[1]).toBeDisabled()
     const lockedComposer = screen.getByRole('textbox', {name: 'Message the conciv agent'})
     await user.type(lockedComposer, 'Ship it')
     expect(lockedComposer).toHaveTextContent('')
     expect(screen.queryByText('Ship it')).not.toBeInTheDocument()
 
-    await user.click(logIn)
+    await user.hover(lockedItem)
+    await expect.element(page.getByRole('group', {name: 'Status'}).getByRole('group')).toHaveTextContent('Log in')
+    await user.click(lockedItem)
     const again = await screen.findByRole('dialog', {name: 'Authorize conciv'})
     expect(history.location.pathname).toBe(`${session}/login`)
     await expect.poll(() => engine.loginCode()).toMatch(/^\d{6}$/)
@@ -847,12 +767,12 @@ describe('logging in', () => {
     await user.keyboard(engine.loginCode())
     await expect.element(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
     expect(history.location.pathname).toBe(session)
-    expect(screen.queryByRole('link', {name: 'Log in'})).not.toBeInTheDocument()
+    expect(lockedItem).not.toBeInTheDocument()
   })
 })
 
 describe('a plugin tab, its dialogs and its overlay', () => {
-  test('a lazy plugin tab shows the shell loader only after a short wait and until its chunk loads, and a failed chunk crashes it, a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page', async () => {
+  test('a lazy plugin tab shows the shell loader only after a short wait and until its chunk loads, and a failed chunk crashes it, a plugin tab that crashes says so and comes back on Retry, while the page plugin the config turns off stays off in the engine and the page, and a plugin tab whose cleanup throws still lets the widget unmount and close its browser tab on the engine', async () => {
     const user = userEvent.setup()
     const engine = boardEngine({crash: true})
     const shelfChunk = Promise.withResolvers<{default: Component}>()
@@ -875,7 +795,28 @@ describe('a plugin tab, its dialogs and its overlay', () => {
         })
       },
     })
-    await mountShell({engine, plugins: [{id: 'shelf', plugin: shelf}]})
+    const pantry = Plugin.define({
+      setup(ctx) {
+        ctx.add(Panel, {
+          id: 'pantry',
+          region: 'pane',
+          list: () => [{id: 'pantry', title: 'Pantry', pinned: true}],
+          render: () => {
+            onCleanup(() => {
+              throw new Error('the Pantry tab fails as it closes')
+            })
+            return <p>Two jars</p>
+          },
+        })
+      },
+    })
+    await mountShell({
+      engine,
+      plugins: [
+        {id: 'shelf', plugin: shelf},
+        {id: 'pantry', plugin: pantry},
+      ],
+    })
 
     await user.click(await screen.findByRole('tab', {name: 'Shelf'}))
     const shelfPanel = screen.getByRole('tabpanel', {name: 'Shelf'})
@@ -901,6 +842,12 @@ describe('a plugin tab, its dialogs and its overlay', () => {
     await user.keyboard('{Alt>}')
     expect(page.getByText('Inspecting · click to open source · Esc to exit', {exact: true}).query()).toBeNull()
     await user.keyboard('{/Alt}')
+
+    await user.click(screen.getByRole('tab', {name: 'Pantry'}))
+    expect(await within(screen.getByRole('tabpanel', {name: 'Pantry'})).findByText('Two jars')).toBeVisible()
+    await browserTabsOnceCounted(engine, 1)
+    cleanup()
+    expect((await browserTabsOnceCounted(engine, 0)).tabs).toEqual([])
   })
 
   it.each([
@@ -995,5 +942,43 @@ describe('a plugin opens local files from a reply', () => {
     expect(desk).toHaveFocus()
     await browserInput.keyboard('{Enter}')
     expect(await screen.findByText('Opened src/desk.ts')).toBeVisible()
+  })
+})
+
+describe('a code block in a streaming reply', () => {
+  function codeLine(index: number): string {
+    return `const step${String(index).padStart(2, '0')} = ${index}`
+  }
+
+  function codeLines(from: number, to: number): string {
+    return Array.from({length: to - from + 1}, (_, offset) => `${codeLine(from + offset)}\n`).join('')
+  }
+
+  test('the fence follows the newest line while the reply streams, and the closing fence leaves the reader at the end', async () => {
+    const user = userEvent.setup()
+    const engine = shellEngine(createFakeEngine())
+    engine.reply(FakeLLM.partialText(`Here is the code.\n\n\`\`\`ts\n${codeLines(1, 30)}`))
+    const lines = engine.gate()
+    engine.reply(FakeLLM.partialText(codeLines(31, 40)))
+    const closing = engine.gate()
+    engine.reply(FakeLLM.text('```\n\nThat is all.'))
+    await mountShell({engine})
+
+    await user.type(await screen.findByRole('textbox', {name: 'Message the conciv agent'}), 'Write the steps')
+    await user.click(screen.getByRole('button', {name: 'Send message'}))
+    await lines.started
+    const code = page.getByRole('article', {name: 'Reply to: Write the steps'}).getByRole('group', {name: 'ts code'})
+    await expect.element(code.getByText(codeLine(30))).toBeInViewport()
+    await expect.element(code.getByText(codeLine(1))).not.toBeInViewport()
+
+    lines.release()
+    await closing.started
+    await expect.element(code.getByText(codeLine(40))).toBeInViewport()
+
+    closing.release()
+    await expect.element(page.getByText('That is all.')).toBeVisible()
+    await expect.element(page.getByText('Responding…')).not.toBeInTheDocument()
+    await expect.element(code.getByText(codeLine(40))).toBeInViewport()
+    await expect.element(code.getByText(codeLine(1))).not.toBeInViewport()
   })
 })

@@ -212,7 +212,9 @@ describe.concurrent('asks', () => {
       detail: expect.objectContaining({ended: 'cancelled'}),
     })
     expect(await reloaded(openId)).toEqual(cancelled)
-    await expect(connect(engine).chat.permissionDecision({approvalId: openId, reply: 'once'})).rejects.toThrow()
+    await expect(
+      connect(engine).chat.permissionDecision({sessionId: engine.session.id, approvalId: openId, reply: 'once'}),
+    ).rejects.toThrow()
     expect(await reloaded(openId)).toEqual(cancelled)
   })
 })

@@ -1,13 +1,24 @@
-import {createContext, createMemo, Show, untrack, useContext, type Accessor, type JSX, type ParentProps} from 'solid-js'
+import {
+  batch,
+  createContext,
+  createMemo,
+  onCleanup,
+  Show,
+  untrack,
+  useContext,
+  type Accessor,
+  type JSX,
+  type ParentProps,
+} from 'solid-js'
 import {createStore, type SetStoreFunction} from 'solid-js/store'
 import {keyArray} from '@solid-primitives/keyed'
 import type {ChatMessage, QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 import {chatBusy, type ChatBusySource} from '@conciv/types/chat-busy'
 import {diffTurns, type Turn} from './grouping.js'
+import type {ComposerDraft} from '../primitives/composer/composer-context.js'
 import {chatKitErrors} from '@conciv/errors'
 
 export type ViewState = {
-  draft: string
   hovering: string | null
 }
 
@@ -31,20 +42,57 @@ export type ChatContextValue = Chat & {
   stopping: Accessor<boolean>
   turns: Accessor<readonly TurnItem[]>
   busy: Accessor<boolean>
+  draft: Accessor<ComposerDraft>
+  updateDraft: (change: (current: ComposerDraft) => ComposerDraft) => void
 }
+
+type DraftProps = {draft?: ComposerDraft; onDraftChange?: (draft: ComposerDraft) => void}
+
+type ControlledDraftProps =
+  | {draft: ComposerDraft; onDraftChange: (draft: ComposerDraft) => void}
+  | {draft?: undefined; onDraftChange?: undefined}
 
 const ChatContext = createContext<ChatContextValue>()
 
-export function ChatProvider(props: ParentProps<{chat: StoppableChat}>): JSX.Element {
+export function ChatProvider(props: ParentProps<{chat: StoppableChat} & ControlledDraftProps>): JSX.Element {
+  const liveChat = createMemo(() => props.chat)
   return (
-    <Show when={props.chat} keyed>
-      {(chat) => <ChatScope chat={chat}>{props.children}</ChatScope>}
+    <Show when={liveChat()} keyed>
+      {(chat) => (
+        <ChatScope chat={chat} liveChat={liveChat} draft={props.draft} onDraftChange={props.onDraftChange}>
+          {props.children}
+        </ChatScope>
+      )}
     </Show>
   )
 }
 
-function ChatScope(props: ParentProps<{chat: StoppableChat}>): JSX.Element {
-  const [view, setView] = createStore<ViewState>({draft: '', hovering: null})
+function ChatScope(
+  props: ParentProps<{chat: StoppableChat; liveChat: Accessor<StoppableChat>} & DraftProps>,
+): JSX.Element {
+  const [view, setView] = createStore<ViewState>({hovering: null})
+  const [ownDraft, setOwnDraft] = createStore<ComposerDraft>({draft: '', attachments: [], quote: null, items: []})
+  const draft = (): ComposerDraft => props.draft ?? ownDraft
+  const writeOwnDraft = (current: ComposerDraft, next: ComposerDraft) => {
+    batch(() => {
+      if (next.draft !== current.draft) setOwnDraft('draft', next.draft)
+      if (!sameElements(current.attachments, next.attachments)) setOwnDraft('attachments', next.attachments)
+      if (next.quote !== current.quote) setOwnDraft('quote', next.quote)
+      if (!sameElements(current.items, next.items)) setOwnDraft('items', next.items)
+    })
+  }
+  let disposed = false
+  onCleanup(() => {
+    disposed = true
+  })
+  const updateDraft = (change: (current: ComposerDraft) => ComposerDraft) => {
+    if (disposed || props.liveChat() !== props.chat) return
+    const shown = draft()
+    const next = change(copyDraft(shown))
+    if (sameDraft(shown, next)) return
+    if (props.draft) props.onDraftChange?.(copyDraft(next))
+    else writeOwnDraft(shown, next)
+  }
   const grouped = createMemo<{messages: ReadonlyArray<ChatMessage>; turns: Turn[]}>(
     (prev) => {
       const messages = props.chat.messages()
@@ -59,7 +107,7 @@ function ChatScope(props: ParentProps<{chat: StoppableChat}>): JSX.Element {
       (turn, index): TurnItem => untrack(() => ({key: turn().key, role: turn().role, turn, index})),
     ),
     [],
-    {equals: sameTurnItems},
+    {equals: sameElements},
   )
   const busy = createMemo(() => chatBusy(props.chat))
   const value: ChatContextValue = untrack(() =>
@@ -69,13 +117,28 @@ function ChatScope(props: ParentProps<{chat: StoppableChat}>): JSX.Element {
       stopping: props.chat.stopping ?? ((): boolean => false),
       turns,
       busy,
+      draft,
+      updateDraft,
     }),
   )
   return <ChatContext.Provider value={value}>{props.children}</ChatContext.Provider>
 }
 
-function sameTurnItems(previous: readonly TurnItem[], next: readonly TurnItem[]): boolean {
+function sameElements<T>(previous: readonly T[], next: readonly T[]): boolean {
   return previous.length === next.length && next.every((item, index) => item === previous[index])
+}
+
+function copyDraft(draft: ComposerDraft): ComposerDraft {
+  return {draft: draft.draft, attachments: [...draft.attachments], quote: draft.quote, items: [...draft.items]}
+}
+
+function sameDraft(current: ComposerDraft, next: ComposerDraft): boolean {
+  return (
+    current.draft === next.draft &&
+    current.quote === next.quote &&
+    sameElements(current.attachments, next.attachments) &&
+    sameElements(current.items, next.items)
+  )
 }
 
 export function useChatContext(): ChatContextValue {
@@ -126,21 +189,22 @@ export function useComposer(): {
 } {
   const chat = useChatContext()
   const isRunning = chat.busy
-  const text = () => chat.view.draft
-  const isEmpty = () => chat.view.draft.trim().length === 0
+  const text = () => chat.draft().draft
+  const setText = (value: string) => chat.updateDraft((current) => ({...current, draft: value}))
+  const isEmpty = () => text().trim().length === 0
   const isStopping = createMemo(() => chat.stopping())
   const canSend = () => !isEmpty() && !isStopping()
   const canCancel = () => isRunning() && !isStopping()
   const send = () => {
     if (!canSend()) return
-    const content = chat.view.draft.trim()
-    chat.setView('draft', '')
+    const content = text().trim()
+    setText('')
     void chat.sendMessage(content)
   }
   const cancel = () => chat.stop()
   return {
     text,
-    setText: (value) => chat.setView('draft', value),
+    setText,
     isEmpty,
     canSend,
     canCancel,

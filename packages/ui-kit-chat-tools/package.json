@@ -22,10 +22,8 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": {
-      "types": "./dist/ui-kit-chat-tools.d.ts",
-      "import": "./dist/ui-kit-chat-tools.js"
-    }
+    ".": "./dist/index.js",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public"
@@ -44,6 +42,7 @@
     "@conciv/types": "workspace:^",
     "@conciv/ui-kit-chat": "workspace:^",
     "@conciv/ui-kit-system": "workspace:^",
+    "@solid-primitives/keyed": "catalog:",
     "es-toolkit": "catalog:",
     "lucide-solid": "catalog:",
     "zod": "catalog:"
@@ -52,6 +51,7 @@
     "@internal/tsconfig": "workspace:*",
     "@internal/uno-preset": "workspace:*",
     "@internal/vitest-config": "workspace:*",
+    "@solid-primitives/timer": "catalog:",
     "@types/node": "catalog:",
     "@unocss/postcss": "catalog:",
     "postcss": "catalog:",
@@ -59,6 +59,7 @@
     "storybook": "catalog:",
     "storybook-solidjs-vite": "catalog:",
     "tsdown": "catalog:",
+    "tsnapi": "catalog:",
     "typescript": "catalog:",
     "unocss": "catalog:",
     "unplugin-solid": "catalog:",

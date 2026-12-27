@@ -4,7 +4,7 @@ import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import {hungClaudeOnPath, recordedClaudeOnPath} from '../utils/claude-sdk-env.js'
-import {claude, claudeTtyCommand} from '../../src/claude/claude.js'
+import {claude, claudeTtyCommand} from '../../src/claude.js'
 
 describe('claude', () => {
   it.each([
@@ -24,7 +24,7 @@ describe('claude', () => {
             conciv: {
               type: 'http',
               url: 'http://127.0.0.1:4100/api/mcp',
-              headers: {'conciv-session-id': 'ses_one'},
+              headers: {'x-conciv-session-id': 'ses_one'},
             },
           },
         }),

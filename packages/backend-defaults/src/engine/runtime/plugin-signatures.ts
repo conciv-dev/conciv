@@ -1,9 +1,12 @@
+import type {EvlogError} from 'evlog'
 import {Effect} from 'effect'
 import {z} from 'zod'
 import type {ToolCommandSignature} from '@conciv/protocol'
+import type {Caller} from '@conciv/protocol/schema/tool'
 import type * as Identifier from '@conciv/protocol/schema/identifier'
 import {Agent, Permission, Plugin, SessionSchema, Tool, ToolRuntime} from '@conciv/backend-app-api'
 import type {SessionId} from '@conciv/types/chat-types'
+import type * as Tab from '@conciv/backend-app-api/core/tab'
 import {currentToolDomain} from './permission-cards.js'
 
 const ObjectSchema = z.looseObject({
@@ -60,16 +63,17 @@ export function callPluginTool(
   sessionId: SessionId,
   name: string,
   input: unknown,
-  call: {id: string; widget: boolean; own: boolean},
+  call: {id: string; widget: boolean; caller: Caller},
 ): Effect.Effect<
   Tool.NormalizedResult,
-  Tool.Error,
+  Tool.Error | EvlogError,
   | Plugin.Interface
   | Tool.Interface
   | Agent.Interface
   | Permission.Interface
   | Permission.SessionsInterface
   | Identifier.Maker
+  | Tab.Interface
 > {
   const run = currentToolDomain(sessionId).pipe(
     Effect.flatMap(({snapshot, agent, permission}) => {
@@ -79,11 +83,9 @@ export function callPluginTool(
         messageId: undefined,
         id: Tool.CallId.make(call.id),
       }
-      const context: Tool.Context = {
+      const context: Tool.Call = {
         ...ids,
-        origin: call.widget || call.own ? 'chat' : 'mcp',
-        client: null,
-        clientSession: null,
+        ...call.caller,
         progress: () => Effect.void,
         permission: Permission.forCall(permission, ids),
       }

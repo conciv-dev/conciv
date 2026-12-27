@@ -1,8 +1,7 @@
 import {createComponent} from 'solid-js'
 import {render} from 'solid-js/web'
 import {createMemoryHistory} from '@tanstack/solid-router'
-import {Deferred, Effect} from 'effect'
-import type {WidgetApi} from '@conciv/protocol/widget'
+import {createPanelProxy} from '@conciv/protocol/widget'
 import {compose, type Entry} from '@conciv/frontend-plugin-api/host'
 import type {Plugin} from '@conciv/frontend-plugin-api'
 import {WidgetDrive} from '@conciv/protocol/simulation'
@@ -119,22 +118,18 @@ export const startPlayground: StartPlayground = (options) => {
     withFocus: options.withFocus ?? ((_signal, run) => run()),
   })
   const container = document.createElement('div')
-  root.append(container)
-  const binding: ReturnType<Platform['engine']> = {
-    kind: 'bound',
-    apiBase: engine.apiBase,
-    connection: engine.connection,
-  }
   const platform: Platform = {
-    engine: () => binding,
+    engine: {kind: 'given', connect: (page) => ({apiBase: engine.apiBase, connection: engine.connect(page)})},
+    id: 'conciv',
+    tab: 'fresh',
     navigation: {history: createMemoryHistory({initialEntries: [START[script.screen]]})},
-    root,
+    host: {kind: 'shadow', root},
     ...(script.screen === 'launcher' ? {} : {settings: DOCKED}),
     plugins: localPlugins(script),
     builtins,
-    widget: Deferred.makeUnsafe<WidgetApi>(),
+    panel: createPanelProxy(),
   }
-  Effect.runPromise(Deferred.await(platform.widget))
+  platform.panel.ready
     .then(() => engine.ready)
     .then(() => settled(root))
     .then(() => options.onReady?.())
@@ -146,7 +141,7 @@ export const startPlayground: StartPlayground = (options) => {
     stop: () => {
       engine.dispose()
       dispose()
-      container.remove()
+      root.replaceChildren()
       window.__TSR_ROUTER__ = hostRouter
     },
     hold: engine.hold,

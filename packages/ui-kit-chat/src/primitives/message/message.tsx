@@ -131,7 +131,11 @@ function DispatchPart(props: {
       </Show>
       <Show when={asImage()} keyed>
         {(image) =>
-          components().Image ? <Dynamic component={components().Image} part={image} /> : <MessagePart.Image />
+          components().Image ? (
+            <Dynamic component={components().Image} part={image} />
+          ) : (
+            <MessagePart.Image alt={attachmentName(image, 0)} />
+          )
         }
       </Show>
       <Show when={asStructured()} keyed>

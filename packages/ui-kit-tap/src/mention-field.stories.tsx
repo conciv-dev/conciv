@@ -17,7 +17,7 @@ function Harness(props: {placeholder?: string}) {
   return (
     <div class="flex flex-col gap-3">
       <MentionField items={filter} onSubmit={setSent} placeholder={props.placeholder} ariaLabel="Comment" />
-      <output aria-label="Sent" class="text-[0.6875rem] text-chat-text-3">
+      <output aria-label="Sent" class="text-[0.6875rem] color-faint">
         {JSON.stringify(sent())}
       </output>
     </div>
@@ -55,11 +55,11 @@ export const MentionScreenReaderSurface: Story = {
     const canvas = within(canvasElement)
     const editor = await waitFor(() => canvas.getByRole('textbox', {name: 'Comment'}))
     await userEvent.click(editor)
-    await expect(editor).toHaveAttribute('aria-expanded', 'false')
+    await expect(editor).not.toHaveAttribute('aria-controls')
     await userEvent.type(editor, '@')
     const listbox = await waitFor(() => canvas.getByRole('listbox', {name: 'Mention a participant'}))
     await expect(editor).toHaveAttribute('aria-haspopup', 'listbox')
-    await waitFor(() => expect(editor).toHaveAttribute('aria-expanded', 'true'))
+    await expect(editor).toHaveAttribute('aria-autocomplete', 'list')
     await expect(editor.getAttribute('aria-controls')).toBe(listbox.id)
     await waitFor(() =>
       expect(editor.getAttribute('aria-activedescendant')).toBe(canvas.getByRole('option', {name: 'You'}).id),
@@ -70,7 +70,7 @@ export const MentionScreenReaderSurface: Story = {
     )
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(canvas.queryByRole('listbox')).not.toBeInTheDocument())
-    await expect(editor).toHaveAttribute('aria-expanded', 'false')
+    await expect(editor).not.toHaveAttribute('aria-controls')
     await expect(editor).not.toHaveAttribute('aria-activedescendant')
   },
 }

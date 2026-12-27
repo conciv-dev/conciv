@@ -1,7 +1,8 @@
 import {createFileRoute, linkOptions, redirect} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import {Show, type JSX} from 'solid-js'
-import {EngineLoginDialog, loggedIn} from '../app/engine-login.js'
+import {LoginDialog} from '../app/login-dialog.js'
+import {loggedIn, useLogin} from '../app/login-provider.js'
 
 export const Route = createFileRoute('/panel/_authed/$sessionId/_chat/login')({
   beforeLoad: async ({context, params}) => {
@@ -11,13 +12,13 @@ export const Route = createFileRoute('/panel/_authed/$sessionId/_chat/login')({
 })
 
 function ChatLoginRoute(): JSX.Element {
-  const login = Route.useRouteContext({select: (context) => context.login})
+  const login = useLogin()
   const params = Route.useParams()
   return (
-    <Show when={login()}>
+    <Show when={login}>
       {(current) => (
-        <EngineLoginDialog
-          trust={current().trust()}
+        <LoginDialog
+          login={current()}
           close={linkOptions({to: '/panel/$sessionId', params: {sessionId: params().sessionId}})}
         />
       )}

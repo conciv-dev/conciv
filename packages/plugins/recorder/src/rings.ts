@@ -67,57 +67,57 @@ const CLIENT_RING_IDLE_MS = 30 * 60 * 1000
 const MAX_CLIENT_RINGS = 8
 const MAX_TOTAL_RING_BYTES = 64 * 1024 * 1024
 
-type ClientSummary = {id: string; lastSeen: number}
+type RingSummary = {id: string; lastSeen: number}
 
-type ClientRing = {readonly id: string; readonly touchedAt: number; readonly ring: RingWindow}
+type PageRing = {readonly id: string; readonly touchedAt: number; readonly ring: RingWindow}
 
-type RingsState = {readonly clients: readonly ClientRing[]; readonly seq: number}
+type RingsState = {readonly clients: readonly PageRing[]; readonly seq: number}
 
 type Range = {fromTs?: number; toTs?: number}
 
 export type ClientRingsInterface = {
-  readonly append: (clientId: string, events: readonly RrwebEvent[]) => Effect.Effect<number>
-  readonly clients: Effect.Effect<ClientSummary[]>
-  readonly window: (range: Range, clientId: string) => Effect.Effect<RrwebEvent[]>
-  readonly since: (cursor: number, clientId: string) => Effect.Effect<RrwebEvent[]>
-  readonly head: (clientId: string) => Effect.Effect<number>
+  readonly append: (tabId: string, events: readonly RrwebEvent[]) => Effect.Effect<number>
+  readonly clients: Effect.Effect<RingSummary[]>
+  readonly window: (range: Range, tabId: string) => Effect.Effect<RrwebEvent[]>
+  readonly since: (cursor: number, tabId: string) => Effect.Effect<RrwebEvent[]>
+  readonly head: (tabId: string) => Effect.Effect<number>
   readonly clear: Effect.Effect<void>
   readonly appendCursor: SubscriptionRef.SubscriptionRef<number>
 }
 
 export const ClientRings = Context.Service<ClientRingsInterface>('@conciv/plugin-recorder/ClientRings')
 
-function totalBytes(clients: readonly ClientRing[]): number {
+function totalBytes(clients: readonly PageRing[]): number {
   return clients.reduce((sum, client) => sum + client.ring.bytes, 0)
 }
 
-function withinBudget(clients: readonly ClientRing[]): readonly ClientRing[] {
+function withinBudget(clients: readonly PageRing[]): readonly PageRing[] {
   const overBudget = clients.length > MAX_CLIENT_RINGS || totalBytes(clients) > MAX_TOTAL_RING_BYTES
   if (!overBudget || clients.length <= 1) return clients
   return withinBudget(clients.slice(1))
 }
 
-function sweep(clients: readonly ClientRing[], now: number): readonly ClientRing[] {
+function sweep(clients: readonly PageRing[], now: number): readonly PageRing[] {
   const fresh = clients.filter((client) => client.touchedAt >= now - CLIENT_RING_IDLE_MS)
   return withinBudget(fresh.toSorted((a, b) => a.touchedAt - b.touchedAt))
 }
 
 function appendClient(
   state: RingsState,
-  clientId: string,
+  tabId: string,
   events: readonly RrwebEvent[],
   now: number,
   limits: RingLimits,
 ) {
-  const existing = state.clients.find((client) => client.id === clientId)
+  const existing = state.clients.find((client) => client.id === tabId)
   const ring = appendToRing(existing?.ring ?? emptyRing, events, state.seq + 1, limits)
-  const others = state.clients.filter((client) => client.id !== clientId)
-  const clients = sweep([...others, {id: clientId, touchedAt: now, ring}], now)
+  const others = state.clients.filter((client) => client.id !== tabId)
+  const clients = sweep([...others, {id: tabId, touchedAt: now, ring}], now)
   return {head: ring.head, state: {clients, seq: state.seq + events.length}}
 }
 
-function readClient(state: RingsState, clientId: string): RingWindow | undefined {
-  return state.clients.find((client) => client.id === clientId)?.ring
+function readClient(state: RingsState, tabId: string): RingWindow | undefined {
+  return state.clients.find((client) => client.id === tabId)?.ring
 }
 
 export function clientRingsLayer(options: {readonly windowMs: number}) {
@@ -129,10 +129,10 @@ export function clientRingsLayer(options: {readonly windowMs: number}) {
       const appendCursor = yield* SubscriptionRef.make(0)
       const read = <Value>(pick: (current: RingsState) => Value) => Effect.map(Ref.get(state), pick)
       return ClientRings.of({
-        append: Effect.fn('recorder.rings.append')(function* (clientId, events) {
+        append: Effect.fn('recorder.rings.append')(function* (tabId, events) {
           const now = yield* Clock.currentTimeMillis
           const head = yield* Ref.modify(state, (current) => {
-            const appended = appendClient(current, clientId, events, now, limits)
+            const appended = appendClient(current, tabId, events, now, limits)
             return [appended.head, appended.state]
           })
           yield* SubscriptionRef.update(appendCursor, (cursor) => Math.max(cursor, head))
@@ -143,11 +143,9 @@ export function clientRingsLayer(options: {readonly windowMs: number}) {
             .toSorted((a, b) => a.touchedAt - b.touchedAt)
             .map((client) => ({id: client.id, lastSeen: client.touchedAt})),
         ),
-        window: (range, clientId) =>
-          read((current) => readRingWindow(readClient(current, clientId) ?? emptyRing, range)),
-        since: (cursor, clientId) =>
-          read((current) => readRingSince(readClient(current, clientId) ?? emptyRing, cursor)),
-        head: (clientId) => read((current) => readClient(current, clientId)?.head ?? 0),
+        window: (range, tabId) => read((current) => readRingWindow(readClient(current, tabId) ?? emptyRing, range)),
+        since: (cursor, tabId) => read((current) => readRingSince(readClient(current, tabId) ?? emptyRing, cursor)),
+        head: (tabId) => read((current) => readClient(current, tabId)?.head ?? 0),
         clear: Ref.update(state, (current) => ({...current, clients: []})),
         appendCursor,
       })

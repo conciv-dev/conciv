@@ -3,16 +3,17 @@ import {RadioGroup as Ark, type RadioGroupRootProps, type RadioGroupValueChangeD
 import * as radioGroup from '@zag-js/radio-group'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
+import {cn} from './utils/cn.js'
 
 const ROOT = 'flex flex-col gap-1.5 min-w-0'
 const ITEM =
-  'relative flex items-start gap-2.5 text-chat-md leading-snug pad-optical-3 rounded-chat-surface-md border border-chat-line-2 cursor-pointer select-none trans-chip hover:bg-chat-fill data-checked:border-chat-accent data-checked:bg-chat-accent-08 data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-invalid:border-chat-danger data-disabled:opacity-50 data-disabled:cursor-not-allowed data-readonly:cursor-default data-readonly:hover:bg-transparent'
+  'relative flex items-start gap-2.5 text-sm leading-snug pad-optical-3 rounded-lg border border-strong cursor-pointer select-none trans-chip hover:bg-hover data-checked:border-primary-edge data-checked:bg-primary-soft data-focus-visible:outline-focus data-focus-visible:outline-offset-2 data-invalid:border-error data-disabled:opacity-50 data-disabled:cursor-not-allowed data-readonly:cursor-default data-readonly:hover:bg-transparent'
 const CONTROL =
-  'grid place-items-center shrink-0 size-4 rounded-chat-pill border border-chat-line-2 trans-border data-checked:border-chat-accent after:content-empty after:size-2 after:rounded-chat-pill after:bg-chat-accent after:scale-0 after:trans-tf-expo data-checked:after:scale-100 motion-reduce:after:transition-none'
+  'grid place-items-center shrink-0 size-4 rounded-pill border border-control trans-border data-checked:border-primary after:content-empty after:size-2 after:rounded-pill after:bg-primary after:scale-0 after:[transition:transform_120ms_var(--ease-expo)] data-checked:after:scale-100 motion-reduce:after:transition-none'
 const CONTROL_LINE = 'flex items-center shrink-0 h-1lh'
 const BODY = 'flex flex-col gap-0.5 min-w-0'
-const TITLE = 'text-chat-md leading-snug font-medium text-chat-text-hi'
-const DESCRIPTION = 'text-chat-sm leading-snug text-chat-text-2'
+const TITLE = 'text-sm leading-snug font-medium color-base'
+const DESCRIPTION = 'text-sm leading-snug color-muted'
 
 type RootProps = Omit<RadioGroupRootProps, 'onValueChange'> & {
   onValueChange?: (details: RadioGroupValueChangeDetails, change: ChangeDetails) => void
@@ -55,7 +56,7 @@ export function RadioCards(props: RadioCardsProps): JSX.Element {
   ])
   return (
     <RadioGroup.Root
-      class={`${ROOT}  ${local.class ?? ''}`}
+      class={cn(ROOT, local.class)}
       value={local.value ?? null}
       onValueChange={(details, change) => {
         if (details.value !== null) local.onValueChange?.(details.value, change)

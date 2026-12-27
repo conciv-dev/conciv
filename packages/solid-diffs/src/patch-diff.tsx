@@ -2,6 +2,7 @@ import {createMemo, onCleanup, untrack, type JSX} from 'solid-js'
 import {FileDiff, getSingularPatch, type FileDiffOptions} from '@pierre/diffs'
 import {syncRender} from './render-sync.js'
 import {withHighlights} from './highlighter.js'
+import {withScrollableCode} from './scrollable-code.js'
 
 export type SolidPatchDiffProps = {
   patch: string
@@ -13,7 +14,7 @@ export type SolidPatchDiffProps = {
 export function SolidPatchDiff(props: SolidPatchDiffProps): JSX.Element {
   let instance: FileDiff<undefined> | null = null
   const singularPatch = createMemo(() => getSingularPatch(props.patch))
-  const options = createMemo(() => withHighlights(props.options))
+  const options = createMemo(() => withHighlights(withScrollableCode(props.options ?? {})))
 
   const requestRender = syncRender({
     target: () => instance,

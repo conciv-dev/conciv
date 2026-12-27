@@ -1,5 +1,6 @@
 import {
   createMemo,
+  createRoot,
   ErrorBoundary,
   For,
   getOwner,
@@ -48,6 +49,21 @@ export function Contribution(props: {
   children: () => JSX.Element
 }) {
   const host = usePluginHost()
+  const ownRoot = (children: () => JSX.Element) => {
+    const owner = getOwner()
+    return createRoot((dispose) => {
+      runWithOwner(owner, () =>
+        onCleanup(() => {
+          try {
+            dispose()
+          } catch (error) {
+            host.fail(props.plugin, error)
+          }
+        }),
+      )
+      return children()
+    }, owner)
+  }
 
   return (
     <Show when={host.context(props.plugin)} keyed fallback={props.fallback?.()}>
@@ -63,9 +79,11 @@ export function Contribution(props: {
               return props.crashed?.(reset) ?? props.fallback?.() ?? null
             }}
           >
-            <PluginContext.Provider value={context}>
-              <Suspense fallback={<PluginLoader />}>{untrack(props.children)}</Suspense>
-            </PluginContext.Provider>
+            {ownRoot(() => (
+              <PluginContext.Provider value={context}>
+                <Suspense fallback={<PluginLoader />}>{untrack(props.children)}</Suspense>
+              </PluginContext.Provider>
+            ))}
           </ErrorBoundary>
         </PluginArea>
       )}

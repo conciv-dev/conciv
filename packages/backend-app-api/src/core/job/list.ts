@@ -1,3 +1,4 @@
+import {Log} from '@internal/log'
 import * as Job from '@conciv/protocol/schema/job'
 import {asc} from 'drizzle-orm'
 import {Effect, Schema, SynchronizedRef} from 'effect'
@@ -103,9 +104,13 @@ export function read<Entry extends Live>(
     ])
     const seen = new Set<string>()
     const items: Job.Info[] = []
+    let unreadable = 0
     for (const row of rows) {
       const recovery = decodeRecovery(row.recovery)
-      if (recovery._tag === 'None') continue
+      if (recovery._tag === 'None') {
+        unreadable++
+        continue
+      }
       seen.add(row.notification_id)
       const live = active.get(row.id)
       const sameGeneration = live?.info.notificationID === row.notification_id
@@ -126,6 +131,7 @@ export function read<Entry extends Live>(
         }),
       )
     }
+    if (unreadable > 0) yield* Log.error('Background jobs have unreadable recovery data', {count: unreadable})
     for (const live of active.values()) {
       if (live.consumed || live.settling) continue
       if (!live.isBackgrounded || !live.recovery) continue

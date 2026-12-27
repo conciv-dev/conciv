@@ -83,13 +83,22 @@ export default Plugin.define({
 
     createKeyed(
       () => {
-        const session = ctx.sessions.attached()
+        const server = ctx.servers
+          .list()
+          .flatMap((id) => ctx.servers.get(id) ?? [])
+          .find((listed) => listed.builtin)
 
-        return session?.server.compatible && session.server.connected ? session : undefined
+        return server?.compatible && server.connected ? server : undefined
       },
-      (session) => {
+      (server) => {
         const answering = Effect.runFork(
-          answerCommands({session, operations, registered: () => ctx.list(PageOperation), log: ctx.log}),
+          answerCommands({
+            client: server.client,
+            tabId: ctx.browserTab.id,
+            operations,
+            registered: () => ctx.list(PageOperation),
+            log: ctx.log,
+          }),
         )
 
         onCleanup(() => void Effect.runFork(Fiber.interrupt(answering)))
@@ -181,7 +190,7 @@ function makeReactTree(log: BaseContext['log']): ReactTree {
   const refs: Refs = {map: new Map(), n: 0}
   return {
     rootFibers: followRootFibers(log),
-    watch: (match) => watchFibers(log, match),
+    watch: (match, onValue) => watchFibers(log, match, onValue),
     dehydrate,
     describe,
     locate: (element) => locate(element, (found) => addRef(found, refs)),

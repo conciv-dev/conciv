@@ -255,7 +255,7 @@ const unpublished = defineCommand({
     const missing = await readUnpublished(cwd, published)
     if (missing.length > 0) {
       throw publishErrors.VERSIONS_UNPUBLISHED({
-        versions: missing.map(({name, version}) => `${name}@${version}`).join(', '),
+        versions: missing.map(({name, version: missingVersion}) => `${name}@${missingVersion}`).join(', '),
       })
     }
     console.log(`npm has this checkout's version of all ${published.length} published packages`)

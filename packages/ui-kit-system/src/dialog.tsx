@@ -5,22 +5,23 @@ import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
+import {cn} from './utils/cn.js'
 
-const TOP_LAYER = 'z-2147483647'
-const LAYER = `fixed ${TOP_LAYER}`
-const BACKDROP = 'fixed inset-0 z-2147483646 bg-chat-backdrop data-open:anim-backdrop-in data-closed:anim-backdrop-out'
-const POSITIONER = `fixed inset-0 ${TOP_LAYER} flex items-start justify-center p-4 overflow-y-auto`
+const LAYER = 'fixed z-modal'
+const BACKDROP =
+  'fixed inset-0 z-modal bg-backdrop data-open:animate-chat-backdrop-in data-open:motion-reduce:animate-none data-closed:animate-chat-backdrop-out data-closed:motion-reduce:animate-none'
+const POSITIONER = 'fixed inset-0 z-modal flex items-start justify-center p-4 overflow-y-auto'
 const CONTENT_BASE =
-  'my-auto max-w-viewport rounded-chat-surface-lg bg-chat-panel text-chat-text font-chat font-normal text-chat-body leading-chat border border-chat-line shadow-chat-lg overflow-hidden focus-visible:outline-none data-open:anim-presence-in data-closed:anim-presence-out'
-const SHELL = 'flex flex-col min-h-0 max-h-viewport'
+  'my-auto max-w-[calc(100vw-2rem)] rounded-xl bg-base color-base font-sans font-normal text-base leading-chat border border-base shadow-lg overflow-hidden focus-visible:outline-none data-open:anim-presence-in data-closed:anim-presence-out'
+const SHELL = 'flex flex-col min-h-0 max-h-[calc(100dvh-2rem)]'
 const HEADER = 'shrink-0 px-4 pt-4 flex items-center gap-2'
-const TITLE = 'text-chat-text-hi text-sm font-semibold margin-reset flex-1 min-w-0'
+const TITLE = 'color-base text-base font-semibold margin-reset flex-1 min-w-0'
 const BODY = 'flex-1 min-h-0 min-w-0 p-4 overflow-x-auto overflow-y-auto'
 const FOOTER = 'shrink-0 px-4 pb-4'
 const CONTENT_SIZE = {
-  md: 'w-90',
-  lg: 'w-dialog-lg',
-  xl: 'w-dialog-xl',
+  md: 'w-sm',
+  lg: 'w-[min(34rem,calc(100vw-2rem))]',
+  xl: 'w-[min(75rem,calc(100vw-2rem))]',
 }
 
 type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {
@@ -36,27 +37,23 @@ function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: n
 
 function Layer(props: ComponentProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <div {...rest} class={`${LAYER}  ${local.class ?? ''}`} />
+  return <div {...rest} class={cn(LAYER, local.class)} />
 }
 
 function Backdrop(props: ComponentProps<typeof Ark.Backdrop>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Backdrop {...rest} class={`${BACKDROP}  ${local.class ?? ''}`} />
+  return <Ark.Backdrop {...rest} class={cn(BACKDROP, local.class)} />
 }
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Positioner {...rest} class={`${POSITIONER}  ${local.class ?? ''}`} />
+  return <Ark.Positioner {...rest} class={cn(POSITIONER, local.class)} />
 }
 
 function Content(props: ComponentProps<typeof Ark.Content> & {size?: 'md' | 'lg' | 'xl'}): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'size', 'children'])
   return (
-    <Ark.Content
-      aria-modal="true"
-      {...rest}
-      class={`${CONTENT_SIZE[local.size ?? 'md']}  ${CONTENT_BASE}  ${local.class ?? ''}`}
-    >
+    <Ark.Content aria-modal="true" {...rest} class={cn(CONTENT_SIZE[local.size ?? 'md'], CONTENT_BASE, local.class)}>
       <div class={SHELL}>{local.children}</div>
     </Ark.Content>
   )
@@ -64,22 +61,22 @@ function Content(props: ComponentProps<typeof Ark.Content> & {size?: 'md' | 'lg'
 
 function Header(props: ComponentProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <div {...rest} class={`${HEADER}  ${local.class ?? ''}`} />
+  return <div {...rest} class={cn(HEADER, local.class)} />
 }
 
 function Title(props: ComponentProps<typeof Ark.Title>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Title {...rest} class={`${TITLE}  ${local.class ?? ''}`} />
+  return <Ark.Title {...rest} class={cn(TITLE, local.class)} />
 }
 
 function Body(props: ComponentProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <div {...rest} class={`${BODY}  ${local.class ?? ''}`} />
+  return <div {...rest} class={cn(BODY, local.class)} />
 }
 
 function Footer(props: ComponentProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <div {...rest} class={`${FOOTER}  ${local.class ?? ''}`} />
+  return <div {...rest} class={cn(FOOTER, local.class)} />
 }
 
 function CloseTrigger(props: Omit<ComponentProps<typeof Ark.CloseTrigger>, 'asChild' | 'children'>): JSX.Element {
@@ -89,8 +86,8 @@ function CloseTrigger(props: Omit<ComponentProps<typeof Ark.CloseTrigger>, 'asCh
       {...rest}
       aria-label={local['aria-label'] ?? 'Close'}
       asChild={(triggerProps) => (
-        <Button {...triggerProps()} variant="ghost" size="icon" class={`shrink-0 ${local.class ?? ''}`}>
-          <X size={16} aria-hidden="true" />
+        <Button {...triggerProps()} variant="ghost" size="icon" class={cn('shrink-0', local.class)}>
+          <X aria-hidden="true" />
         </Button>
       )}
     />

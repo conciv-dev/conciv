@@ -1,11 +1,8 @@
 import {z} from 'zod'
-import {SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 
 export const WidgetId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/u)
 export type WidgetId = z.infer<typeof WidgetId>
-
-export const BrowserTabId = z.string().regex(/^tab_[a-f0-9-]{36}(\.[a-f0-9-]{36}){0,7}$/u)
-export type BrowserTabId = z.infer<typeof BrowserTabId>
 
 export const WIDGET_HISTORY_MAX_BYTES = 256 * 1024
 
@@ -48,6 +45,12 @@ export type WidgetHistoryLog = z.infer<typeof WidgetHistoryLog>
 export const WidgetHistoryAppendOutcome = z.enum(['written', 'taken', 'gone', 'full'])
 export type WidgetHistoryAppendOutcome = z.infer<typeof WidgetHistoryAppendOutcome>
 
+const TAB_ID_INPUT_DESCRIPTION =
+  'the browser tab to act in, as browser_tabs.list reports it; leave it out only when this call comes from a page, which is then the tab it acts in'
+
+export const TabIdInput = BrowserTabId.describe(TAB_ID_INPUT_DESCRIPTION).optional()
+export type TabIdInput = z.infer<typeof TabIdInput>
+
 export const BrowserTab = z.object({
   id: BrowserTabId,
   url: z.string().max(16_384),
@@ -60,12 +63,28 @@ export type BrowserTab = z.infer<typeof BrowserTab>
 export const BrowserTabList = z.object({tabs: z.array(BrowserTab), focusedTabId: BrowserTabId.nullable()})
 export type BrowserTabList = z.infer<typeof BrowserTabList>
 
-export const BrowserTabOpen = z.object({
-  sessionId: SessionId,
-  connectionId: z.string().min(1).max(256),
-  tab: BrowserTab,
+export const TabServer = z.object({root: z.string().max(4_096), address: z.string().max(16_384).nullable()})
+export type TabServer = z.infer<typeof TabServer>
+
+export const ListedServer = TabServer.extend({
+  project: z.string().max(1_024).optional(),
+  branch: z.string().max(1_024).optional(),
+  pages: z.number().int().nonnegative(),
+  unauthorized: z.number().int().nonnegative(),
 })
-export type BrowserTabOpen = z.infer<typeof BrowserTabOpen>
+export type ListedServer = z.infer<typeof ListedServer>
+
+export const ListedBrowserTab = BrowserTab.extend({server: TabServer})
+export type ListedBrowserTab = z.infer<typeof ListedBrowserTab>
+
+export const BrowserTabsAnswer = BrowserTabList.extend({
+  tabs: z.array(ListedBrowserTab),
+  callerTabId: BrowserTabId.nullable(),
+})
+export type BrowserTabsAnswer = z.infer<typeof BrowserTabsAnswer>
 
 export const BrowserTabsChange = z.object({version: z.number().int().nonnegative()})
 export type BrowserTabsChange = z.infer<typeof BrowserTabsChange>
+
+export const BrowserTabActing = z.object({sessionId: SessionId, client: z.string().nullable()})
+export type BrowserTabActing = z.infer<typeof BrowserTabActing>

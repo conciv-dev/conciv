@@ -144,6 +144,7 @@ function mountRun(options: {root: ParentNode; cursors: Cursors; onClick: () => v
   const layer = div(MASK_CLASS)
   layer.setAttribute('role', 'status')
   layer.setAttribute('aria-label', 'Agent is using this page')
+  layer.dataset.capture = 'exclude'
   for (const type of BLOCKED_EVENTS) layer.addEventListener(type, block)
   layer.addEventListener('click', options.onClick)
   options.root.prepend(style, layer)

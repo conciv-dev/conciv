@@ -111,7 +111,7 @@ function Header(props: {
     >
       <span
         class="flex flex-1 gap-1 min-w-0 items-center"
-        classList={{'-translate-x-2.5': previousStep() !== undefined}}
+        classList={{'-translate-x-2.5 rtl:translate-x-2.5': previousStep() !== undefined}}
       >
         <Show when={previousStep()}>
           <props.deps.ui.Button
@@ -124,11 +124,11 @@ function Header(props: {
             <span class="sr-only">Back to </span>
             <span class="min-w-0 truncate">{backName()}</span>
           </props.deps.ui.Button>
-          <span aria-hidden="true" class="text-chat-text-3">
+          <span aria-hidden="true" class="color-faint">
             ›
           </span>
         </Show>
-        <span class="text-sm text-chat-text-hi font-semibold min-w-0 truncate">{props.name}</span>
+        <span class="text-base color-base font-semibold min-w-0 truncate">{props.name}</span>
       </span>
       <props.deps.ui.Tooltip value="Previous">
         <props.deps.ui.IconButton

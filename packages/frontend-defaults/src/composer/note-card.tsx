@@ -13,9 +13,9 @@ import {decodeNotes} from './note-schema'
 import {readPromptPresentation} from './comment-note'
 
 const FRAME =
-  'group relative flex flex-1 flex-col gap-0.5 min-w-0 p-3 rounded-chat-surface-sm border border-chat-line bg-chat-fill text-chat-sm text-chat-text-hi'
-const HEADING = 'block truncate text-chat-sm text-chat-text-hi'
-const META = 'flex items-center gap-1 min-w-0 text-chat-xs text-chat-text-3'
+  'group relative flex flex-1 flex-col gap-0.5 min-w-0 p-3 rounded-md border border-base bg-hover text-sm color-base'
+const HEADING = 'block truncate text-sm color-base'
+const META = 'flex items-center gap-1 min-w-0 text-xs color-faint'
 
 function isNoteIconName(name: string): name is IconName {
   return isIconName(name) || isRegisteredIconName(name)
@@ -34,7 +34,7 @@ function NoteChip(props: {note: NoteComment}): JSX.Element {
     <>
       <TruncatedText class={HEADING} text={noteHeading(props.note)} />
       <span class={META}>
-        <Icon name={props.note.icon} class="shrink-0 size-3" />
+        <Icon name={props.note.icon} class="shrink-0" />
         <TruncatedText class="block truncate" text={noteSubtitle(props.note)} />
       </span>
     </>
@@ -141,7 +141,7 @@ export function SentNotes(props: {
 
   return (
     <Show when={notes().length > 0}>
-      <ul aria-label="Notes on this message" class="flex flex-col gap-2 w-full max-w-80 list-none p-0">
+      <ul aria-label="Notes on this message" class="flex flex-col gap-2 w-full max-w-xs list-none p-0">
         <For each={notes()}>
           {(note) => (
             <li class="flex flex-col">

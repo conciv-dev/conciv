@@ -61,11 +61,11 @@ export function RecordingCard(props: NoteCardProps & {runtime: RecorderRuntime})
 
   return (
     <div class="flex gap-2 min-w-0 items-center">
-      <ctx.ui.Icon name="clapperboard" size="small" class="text-chat-text-3 shrink-0" />
+      <ctx.ui.Icon name="clapperboard" class="color-faint shrink-0" />
       <span class="flex flex-1 flex-col min-w-0">
-        <span class="text-chat-sm text-chat-text-hi font-chat truncate">{props.note.label}</span>
+        <span class="text-sm color-base font-sans truncate">{props.note.label}</span>
         <Show when={props.note.subtitle}>
-          {(subtitle) => <span class="text-chat-xs text-chat-text-3 font-chat truncate">{subtitle()}</span>}
+          {(subtitle) => <span class="text-xs color-faint font-sans truncate">{subtitle()}</span>}
         </Show>
       </span>
       <Show when={props.note.href}>
@@ -110,7 +110,7 @@ function RecordingReplay(props: {recording: RecordingNote; runtime: RecorderRunt
         />
       }
     >
-      <div class="flex flex-col gap-2 min-h-96 w-full">
+      <div class="flex flex-col gap-2 min-h-sm w-full">
         <Suspense fallback={<ctx.ui.Loading title="Loading recording…" />}>
           <Switch
             fallback={

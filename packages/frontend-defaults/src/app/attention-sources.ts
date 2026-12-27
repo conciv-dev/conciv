@@ -2,12 +2,12 @@ import {createMemo, onCleanup, untrack, type Accessor} from 'solid-js'
 import {createKeyed} from '@conciv/frontend-plugin-api'
 import type {ApprovalAsk} from '@conciv/types/permission-rows'
 import type {AttentionNotice} from './attention.js'
-import {useAttention} from './context.js'
+import {useAttention} from '../shell/notice-context.js'
 import type {LiveSessions} from './live-sessions.js'
 
 type CoreAttention = {
   readonly liveSessions: LiveSessions
-  readonly active: Accessor<string | null>
+  readonly active: Accessor<string | undefined>
   readonly panelOpen: Accessor<boolean>
   readonly working: Accessor<boolean>
 }
@@ -27,7 +27,7 @@ export function followCoreAttention(input: CoreAttention): Accessor<readonly Att
   const asks = createMemo(() => {
     const sessionId = input.active()
     const pending = input.liveSessions.asksIn(sessionId)
-    return pending.length > 0 ? {sessionId: sessionId ?? undefined, pending} : undefined
+    return pending.length > 0 ? {sessionId, pending} : undefined
   })
 
   createKeyed(
@@ -50,7 +50,7 @@ export function followCoreAttention(input: CoreAttention): Accessor<readonly Att
   )
 
   createKeyed(
-    () => (input.working() ? (input.active() ?? undefined) : undefined),
+    () => (input.working() ? input.active() : undefined),
     (sessionId) =>
       onCleanup(() => {
         if (untrack(input.panelOpen)) return

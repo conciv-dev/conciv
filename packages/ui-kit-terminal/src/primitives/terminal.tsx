@@ -2,6 +2,7 @@ import {createContext, onCleanup, onMount, Show, untrack, useContext, type JSX} 
 import type {TerminalModel} from '../model.js'
 import xtermCss from '@xterm/xterm/css/xterm.css?inline'
 import {terminalKitErrors} from '@conciv/errors'
+import {cn} from '@conciv/ui-kit-system'
 
 function injectXtermCss(root: Node): void {
   const target = root instanceof ShadowRoot ? root : document.head
@@ -25,7 +26,7 @@ export function useTerminal(): TerminalModel {
 function Root(props: {model: TerminalModel; class?: string; children: JSX.Element}): JSX.Element {
   return (
     <TerminalContext.Provider value={untrack(() => props.model)}>
-      <div class={`${ROOT_CLASS}  ${props.class ?? ''}`} data-terminal-root data-status={props.model.status()}>
+      <div class={cn(ROOT_CLASS, props.class)} data-terminal-root data-status={props.model.status()}>
         {props.children}
       </div>
     </TerminalContext.Provider>

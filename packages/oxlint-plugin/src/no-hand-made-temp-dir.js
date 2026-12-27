@@ -1,4 +1,5 @@
 import {isIdentifier, walk} from './ast-walk.js'
+import {repoPath} from './file-place.js'
 
 const SOURCE_EXTENSION = /\.[jt]sx?$/
 const TEST_SUFFIX = /\.(?:test|spec)\.[jt]sx?$/
@@ -237,8 +238,9 @@ export default {
   createOnce(context) {
     return {
       Program(node) {
-        const place = findFilePlace(context.filename)
-        if (place === undefined && !isConfigFile(context.filename)) return
+        const file = repoPath(context)
+        const place = findFilePlace(file)
+        if (place === undefined && !isConfigFile(file)) return
         walk(node, (child) => reportHandMade(child, context, place))
       },
     }

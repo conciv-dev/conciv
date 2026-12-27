@@ -13,9 +13,7 @@ export const OverflowMenu: Story = {
     return (
       <div>
         <ActionBarMore.Root>
-          <ActionBarMore.Trigger class="text-chat-text px-2 py-1 border border-chat-line rounded-chat-surface-sm">
-            ⋯
-          </ActionBarMore.Trigger>
+          <ActionBarMore.Trigger class="color-base px-2 py-1 border border-base rounded-md">⋯</ActionBarMore.Trigger>
           <ActionBarMore.Content>
             <ActionBarMore.Item value="copy" onSelect={() => setPicked('copy')}>
               Copy message

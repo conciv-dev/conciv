@@ -4,6 +4,7 @@ import {render, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {z} from 'zod'
 import {test, TestLLM} from '@conciv/backend-test-utils'
+import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import {distill} from '../../src/distill.js'
@@ -49,7 +50,8 @@ describe('the user records the page and sends it to the agent', () => {
 
     expect(await screen.findByText('Screen recording')).toBeVisible()
     expect(within(screen.getByRole('list', {name: 'Notes'})).getByText('Screen recording')).toBeVisible()
-    expect(await engine.session.tool('agent_query').call({closed: true})).toEqual(
+    const [tab] = BrowserTabList.parse(await engine.session.tool('browser_tabs_list').call({})).tabs
+    expect(await engine.session.tool('agent_query').call({tabId: tab?.id, closed: true})).toEqual(
       expect.arrayContaining([
         expect.objectContaining({label: 'Send to agent', offPage: true, section: expect.stringContaining('Recorder')}),
       ]),
@@ -102,7 +104,7 @@ describe('the user replays a screen recording note', () => {
       .object({clients: z.array(z.object({id: z.string()}))})
       .parse(await engine.rpc.call('recorder', 'clients', {})).clients
     const saves = await Promise.all(
-      Array.from({length: 50}, () => engine.rpc.call('recorder', 'recordings.save', {clientId: client?.id})),
+      Array.from({length: 50}, () => engine.rpc.call('recorder', 'recordings.save', {tabId: client?.id})),
     )
     expect(saves).toEqual(Array.from({length: 50}, () => expect.objectContaining({saved: true})))
     await user.click(screen.getByRole('button', {name: 'Play'}))
@@ -132,17 +134,22 @@ describe('the agent records during a reply', () => {
       }),
     )
     render(() => <button type="button">Pay now</button>)
-    const served = await engine.event('rpc.experimental.page.permissions.synced', {
-      data: {sessionId: engine.session.id, allow: true},
+    const served = await engine.event('tab.opened')
+    await renderTestApp({
+      engine,
+      plugins: [pageTestPlugin],
+      initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
-    await renderTestApp({engine, plugins: [pageTestPlugin]})
     await served.arrived
-    const capture = z.object({captureId: z.string()}).parse(await engine.session.tool('recording_start').call({}))
+    const [tab] = BrowserTabList.parse(await engine.session.tool('browser_tabs_list').call({})).tabs
+    const capture = z
+      .object({captureId: z.string()})
+      .parse(await engine.session.tool('recording_start').call({tabId: tab?.id}))
     await realInput.click(screen.getByRole('button', {name: 'Pay now'}))
     await engine.reply(
-      recordingCall('c1', 'start', {}),
+      recordingCall('c1', 'start', {tabId: tab?.id}),
       recordingCall('c2', 'stop', {captureId: capture.captureId, keyframes: 0}),
-      recordingCall('c3', 'pull', {secondsBack: 30, keyframes: 0}),
+      recordingCall('c3', 'pull', {tabId: tab?.id, secondsBack: 30, keyframes: 0}),
       recordingCall('c4', 'get', {recordingId: 'saved-checkout', keyframes: 0}),
       TestLLM.text('The page recorded nothing unusual'),
     )
@@ -156,12 +163,15 @@ describe('the agent records during a reply', () => {
     await finished.arrived
     expect(await screen.findByText('The page recorded nothing unusual')).toBeVisible()
     const reply = screen.getByRole('article', {name: 'Reply to: Record the checkout'})
-    expect(within(reply).getByText('recording_start')).toBeVisible()
-    expect(within(reply).getByText('capture started')).toBeVisible()
-    expect(within(reply).getByText('recording_stop')).toBeVisible()
-    expect(within(reply).getByText(/^\d+ actions? · 0 keyframes$/)).toBeVisible()
-    expect(within(reply).getByText('recording_pull')).toBeVisible()
-    expect(within(reply).getByText(/^last 30s · \d+ actions? · 0 keyframes$/)).toBeVisible()
+    const started = within(reply).getByRole('button', {name: /recording_start\s*capture started/})
+    expect(within(started).getByText('recording_start')).toBeVisible()
+    expect(within(started).getByText('capture started')).toBeVisible()
+    const stopped = within(reply).getByRole('button', {name: /recording_stop\s*\d+ actions? · 0 keyframes/})
+    expect(within(stopped).getByText('recording_stop')).toBeVisible()
+    expect(within(stopped).getByText(/^\d+ actions? · 0 keyframes$/)).toBeVisible()
+    const pulled = within(reply).getByRole('button', {name: /recording_pull\s*last 30s/})
+    expect(within(pulled).getByText('recording_pull')).toBeVisible()
+    expect(within(pulled).getByText(/^last 30s · \d+ actions? · 0 keyframes$/)).toBeVisible()
     expect(within(reply).getByText('Called recording_get')).toBeVisible()
   })
 })

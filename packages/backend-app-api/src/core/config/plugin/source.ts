@@ -2,7 +2,21 @@ import type {PluginOptions} from '@conciv/backend-plugin-api'
 import * as ConfigPlugin from '../../../schema/config/plugin.js'
 import {FSUtil} from '../../../util/fs-util.js'
 import * as Host from '@conciv/backend-plugin-api/host'
-import {Context, Effect, FiberMap, Layer, Option, Path, PubSub, Schedule, Scope, Semaphore, Stream} from 'effect'
+import {
+  Cause,
+  Context,
+  Effect,
+  FileSystem,
+  FiberMap,
+  Layer,
+  Option,
+  Path,
+  PubSub,
+  Schedule,
+  Scope,
+  Semaphore,
+  Stream,
+} from 'effect'
 import {fileURLToPath, pathToFileURL} from 'url'
 import * as Watcher from '../../filesystem/watcher.js'
 import * as Location from '../../location.js'
@@ -24,7 +38,7 @@ export type Operation =
     }
 
 export interface Interface {
-  readonly operations: () => Effect.Effect<readonly Operation[], never, Scope.Scope>
+  readonly operations: (running?: ReadonlySet<string>) => Effect.Effect<readonly Operation[], never, Scope.Scope>
   readonly changes: () => Stream.Stream<void>
 }
 
@@ -41,19 +55,28 @@ export const layer = Layer.effect(
     const fs = yield* FSUtil.Service
     const path = yield* Path.Path
     const location = yield* Location.Service
-    const configuredChanges = yield* PubSub.unbounded<void>()
+    const configuredChanges = yield* Effect.acquireRelease(PubSub.unbounded<void>(), PubSub.shutdown)
     const concivDirectory = path.join(location.directory, 'conciv')
-    const watchUpdates = yield* PubSub.unbounded<Watcher.Update>()
-    const reloads = yield* PubSub.sliding<void>(1)
+    const watchUpdates = yield* Effect.acquireRelease(PubSub.unbounded<Watcher.Update>(), PubSub.shutdown)
+    const reloads = yield* Effect.acquireRelease(PubSub.sliding<void>(1), PubSub.shutdown)
     const requestReload = PubSub.publish(reloads, undefined).pipe(Effect.asVoid)
     const reloadLock = Semaphore.makeUnsafe(1)
     const watches = yield* FiberMap.make<string>()
     const configuredWatches = yield* FiberMap.make<string>()
-    const announceWhenEnded = (announce: Effect.Effect<void>) =>
-      Effect.flatMap(Option.match({onNone: () => Effect.void, onSome: () => announce}))
+    const watchFailure = (line: Effect.Effect<void>) =>
+      line.pipe(unit('watcher.failed'), Effect.provideService(LogSettings.Service, logSettings))
+    const announceWhenEnded = (target: string, announce: Effect.Effect<void>) =>
+      Effect.flatMap(
+        Option.match({
+          onNone: () =>
+            Log.error('Plugin watch ended without delivering an update after retries', {target}).pipe(watchFailure),
+          onSome: () => announce,
+        }),
+      )
     const untilArmed = (watch: Effect.Effect<Option.Option<Watcher.Update>>) =>
       watch.pipe(Effect.repeat({schedule: Schedule.exponential('100 millis'), times: 4, until: Option.isSome}))
     const reconcile = Effect.fn('ConfigPluginSource.reconcileWatches')(function* () {
+      if (watcher.disabled) return
       const plan = watchPlan(path, location.directory, concivDirectory, yield* fs.isDir(concivDirectory))
       for (const key of Array.from(watches, ([existing]) => existing)) {
         if (!plan.has(key)) yield* FiberMap.remove(watches, key)
@@ -68,7 +91,7 @@ export const layer = Layer.effect(
             ),
           ),
           untilArmed,
-          announceWhenEnded(requestReload),
+          announceWhenEnded(target.path, requestReload),
           FiberMap.run(watches, key, {startImmediately: true}),
         )
       }
@@ -105,15 +128,19 @@ export const layer = Layer.effect(
     )
     const watchConfiguredSources = Effect.fn('ConfigPluginSource.watchConfiguredSources')(
       function* () {
+        if (watcher.disabled) return
         const targets = yield* configuredTargets
         const inputs = yield* Effect.forEach(
           targets,
           (target) =>
-            fs
-              .isDir(target)
-              .pipe(
-                Effect.map((directory): Watcher.WatchInput => ({path: target, type: directory ? 'directory' : 'file'})),
+            fs.isDir(target).pipe(
+              Effect.map((directory): Watcher.WatchInput => ({path: target, type: directory ? 'directory' : 'file'})),
+              Effect.catch((cause) =>
+                Log.warn('Could not inspect the plugin target, watching its parent', {target, code: cause.code}).pipe(
+                  Effect.as<Watcher.WatchInput>({path: path.dirname(target), type: 'directory'}),
+                ),
               ),
+            ),
           {concurrency: 8},
         )
         const plan = new Map(inputs.map((input) => [JSON.stringify(input), input]))
@@ -130,12 +157,11 @@ export const layer = Layer.effect(
               ),
             ),
             untilArmed,
-            Effect.catchCause((cause) =>
-              Log.error('configured plugin watch failed', {target: input.path, cause}).pipe(
-                Effect.as(Option.none<Watcher.Update>()),
-              ),
+            announceWhenEnded(input.path, configuredChanged),
+            Effect.catchCauseIf(
+              (cause) => !Cause.hasInterruptsOnly(cause),
+              (cause) => Log.error('configured plugin watch failed', {target: input.path, cause}).pipe(watchFailure),
             ),
-            announceWhenEnded(configuredChanged),
             FiberMap.run(configuredWatches, key, {startImmediately: true}),
           )
         }
@@ -143,11 +169,13 @@ export const layer = Layer.effect(
       (effect) => reloadLock.withPermit(effect),
     )
 
-    yield* reloadLock.withPermit(reconcile())
+    yield* reloadLock
+      .withPermit(reconcile())
+      .pipe(Effect.catch((cause) => Log.error('Could not start plugin directory watches', {cause})))
 
     return Service.of({
-      operations: Effect.fn('ConfigPluginSource.operations')(function* () {
-        const operations = yield* scan(fs, path, location, concivDirectory, plugins)
+      operations: Effect.fn('ConfigPluginSource.operations')(function* (running?: ReadonlySet<string>) {
+        const operations = yield* scan(fs, path, location, concivDirectory, plugins, running ?? new Set())
         yield* watchConfiguredSources()
         return operations
       }),
@@ -215,35 +243,31 @@ const scan = Effect.fn('ConfigPluginSource.scan')(function* (
   location: Location.Interface,
   concivDirectory: string,
   plugins: readonly ConfigPlugin.Plugin[],
+  running: ReadonlySet<string>,
 ) {
   const discovered = yield* PluginSourceDirectory.discover(fs, concivDirectory).pipe(
     Effect.map((targets) => targets.map((target): Operation => ({type: 'add', target, options: {}}))),
   )
   const configured = configuredOperations(path, location, plugins)
-  const resolved = yield* Effect.forEach(configured, (operation) =>
-    Effect.gen(function* () {
-      if (operation.type === 'remove' || !path.isAbsolute(operation.target)) return Option.some(operation)
-      if (yield* fs.isFile(operation.target)) {
-        yield* Log.warn('configured plugin path must be a directory', {target: operation.target})
-        return Option.none<Operation>()
-      }
-      return Option.some<Operation>(operation)
-    }),
-  ).pipe(Effect.map((operations) => operations.flatMap(Option.toArray)))
-  return yield* Effect.forEach([...discovered, ...resolved], (operation) =>
+  return yield* Effect.forEach([...discovered, ...configured], (operation, index) =>
     Effect.gen(function* () {
       if (operation.type === 'remove' || !path.isAbsolute(operation.target)) return [operation]
-      if (!(yield* fs.existsSafe(operation.target))) return [operation]
-      const directory = yield* fs.isDir(operation.target)
+      const target = operation.target
+      if (index >= discovered.length && (yield* fs.isFile(target))) {
+        yield* Log.error('Configured plugin path must be a directory', {target})
+        return []
+      }
+      if (!(yield* fs.exists(target))) return [operation]
+      const directory = yield* fs.isDir(target)
       const entrypoints: Host.Entrypoints = directory
-        ? yield* Effect.promise(() => Host.resolve({directory: operation.target}))
-        : {server: pathToFileURL(operation.target).href}
+        ? yield* Host.resolveEntries({directory: target}).pipe(Effect.provideService(FileSystem.FileSystem, fs))
+        : {server: pathToFileURL(target).href}
       const entrypoint = entrypoints.server ?? entrypoints.experimental
-      if (!entrypoint) return []
+      if (!entrypoint) return running.has(operation.target) ? [operation] : []
       if (directory) {
         const root = yield* fs.resolve(operation.target)
-        const resolved = yield* fs.resolve(fileURLToPath(entrypoint))
-        if (!FSUtil.contains(path, root, resolved)) return []
+        const entrypointPath = yield* fs.resolve(fileURLToPath(entrypoint))
+        if (!FSUtil.contains(path, root, entrypointPath)) return []
       }
       const times = yield* Effect.forEach(
         [
@@ -256,10 +280,20 @@ const scan = Effect.fn('ConfigPluginSource.scan')(function* (
         (entry) =>
           fs.stat(entry).pipe(
             Effect.map((info) => Option.getOrElse(info.mtime, () => new Date(0)).getTime()),
-            Effect.orElseSucceed(() => 0),
+            Effect.catchIf(
+              (error) => error.reason._tag === 'NotFound',
+              () => Effect.succeed(0),
+            ),
           ),
       )
       return [{...operation, mtime: Math.max(...times)}]
-    }),
+    }).pipe(
+      Effect.catch((cause) =>
+        Log.warn('The plugin scan failed, forwarding the target to the loader', {
+          target: operation.target,
+          reason: cause.name,
+        }).pipe(Effect.as([operation])),
+      ),
+    ),
   ).pipe(Effect.map((operations) => operations.flat()))
 })

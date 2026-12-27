@@ -2,118 +2,149 @@
 
 ## Overview
 
-Private shared UnoCSS preset reused by other packages' `uno.config.ts` files, built with tsdown into `dist`. The lint's `unocss/order` rule reads the repo-root `uno.config.ts` (`.oxlintrc.json` `settings.unocss.configPath`), which loads this preset from its source, so the lint needs no build of it. Source: [src/README.md](./src/README.md).
+Private UnoCSS preset that every `uno.config.ts` in the repo loads, built with tsdown into `dist`. It is presetWind4
+with the conciv theme and only the design two or more packages share. The lint's `unocss/*` rules read the repo-root
+`uno.config.ts` (`.oxlintrc.json` `settings.unocss.configPath`), which loads this preset from its source, so the lint
+needs no build. Source map: [src/README.md](./src/README.md).
 
-## The law: no arbitrary values, no margins
+## What goes where
 
-The preset is the only source of spacing, type and colour. No class holds `[...]`, with or without a variant, and no
-class sets a margin except the centring ones (`m-auto`, `mx-auto`, `my-auto`, `ms-auto`, `me-auto`, and the other
-`m*-auto`). Spacing is padding and the parent's `gap`; layout is flex and grid.
+- **Shared design lives here**: the theme on Wind4's own keys, the closed color set, the keyframes, and the few
+  shortcuts and rules more than one package uses.
+- **Single-use styling lives in its component**: a named const of plain classes in the file that uses it. A one-off
+  value is a bracket in that component (`duration-[500ms]`, `[transition:…]`). A value the theme has is never a
+  bracket: write the theme key (`text-sm`, `rounded-lg`, `ease-out`).
+- **Skins** are hand-written CSS variables in `packages/ui-kit-system/src/tokens.css`, switched by `data-theme`. The
+  theme here names those variables; its only own values are the type scale, `leading`, `tracking` and the keyframes.
+- **Icons** are sized by one variable, as Ariakit's slots are: a preflight sizes every svg with the class `lucide` to
+  `var(--icon-size, 1em)` square and gives it a block margin of `(1lh - var(--icon-size, 1em)) / 2`, so its box is one
+  line tall and the icon sits centered on its line (`:where(svg.lucide)`, so any class wins). The size is a step
+  relative to the text, set on the icon or on its control (the variable inherits): `icon-xs` (`1ex`), `icon-sm`
+  (`1cap`), `icon-md` (`1em`, the default), `icon-lg` (`0.875lh`), `icon-xl` (`1lh`). No icon carries a `size-*`;
+  a row whose texts set `leading-none` owns its line height, and so does a fixed control smaller than a line. Only a
+  picture (an empty state, an error screen, an attachment tile) keeps a `size-*`.
 
-- `blocklist` (`src/blocklist.ts`) holds both rules, and `presetConciv` carries it, so every config that uses the
-  preset generates nothing for a blocked class: the app, the shell, the kits and every plugin sheet. The repo-root
-  `uno.config.ts` is the preset alone, and the lint's generator reads it, so `unocss/blocklist` (`.oxlintrc.json`,
-  error) reports a bracket or margin class in a JSX `class` literal. Stories, tests, `apps/site`, `apps/examples`,
-  `apps/storybook` and this preset are outside the rule (one `overrides` entry in `.oxlintrc.json`). Storybook's
-  config passes `presetConciv({blocklist: false})`, so the stories' own bracket classes still generate there.
-- The rule sees only a literal `class="..."`. A class in a template literal, a constant or `cn(...)` is caught by
-  `pnpm conciv-publish check-uno-blocklist` (CI repo checks): it runs the root generator over every tracked `.ts`/`.tsx`
-  file, skips the files `.oxlintrc.json` exempts (one list), and fails on a blocked class with its `file:line`.
-- Shortcuts defined inside the preset may expand to bracket utilities (`trans-*`, `focus-ring`, `pad-safe`): UnoCSS
-  checks the blocklist on the class written in the source, never on a shortcut's expansion.
-- A value with no token is a design decision: map it to the nearest step and say so in the commit, or add a step here
-  and say why. Never keep the bracket. Bare numeric and unit values are not brackets and stay allowed where they are a
-  scale step (`gap-1.75`, `max-h-70vh`, `min-h-2lh`, `size-1em`, `duration-160`, `opacity-62`, `z-3`).
+## The theme
 
-## Vocabulary
+All on Wind4's keys, so the classes are Wind4's: `rounded-lg`, `font-mono`, `ease-out`, `shadow-lg`, `text-sm`.
 
-What to write instead of a bracket. presetWind4 already gives most of it; the preset adds the chat tokens.
+| Key         | Values                                                                                                                                                   |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `colors`    | the statuses `primary`, `error`, `success`, `warning` (each with `hover`, `soft`, `edge`, `focus`), plus `transparent`, `current`, `inherit`; no palette |
+| `radius`    | `xs`, `sm`, `md`, `lg`, `xl`, `pill` from `--radius-*`                                                                                                   |
+| `font`      | `sans`, `mono`, `display` from `--font-*`                                                                                                                |
+| `ease`      | `out`, `in-out`, `expo` from `--ease-*`; `animate-ease-<key>` reads the same                                                                             |
+| `shadow`    | `sm`, `lg` from `--shadow-*`                                                                                                                             |
+| `text`      | `xs` 11px, `sm` 12px, `base` 14px, `lg` 16px; every other size is Wind4's                                                                                |
+| `leading`   | `chat` (1.45), `chat-gutter` (`--chat-trace-gutter`)                                                                                                     |
+| `tracking`  | `chat-caps` (0.13em), `chat-tight` (-0.012em)                                                                                                            |
+| `data`      | `open`, `closed`, `checked`, `disabled`, `readonly`, `invalid`, `highlighted`, `selected`, `active`, `focus-visible` (`data-open:` …)                    |
+| `aria`      | `current` (`aria-current:`)                                                                                                                              |
+| `animation` | the `chat-*` keyframes with their durations, counts and fill modes                                                                                       |
 
-| Instead of                                                                                                                                         | Write                                                                                             | From                                                                  |
-| -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `[font-family:var(--chat-mono)]`, `var(--chat-font)`, `var(--chat-font-display)`                                                                   | `font-chat-mono`, `font-chat`, `font-chat-display`                                                | `fonts.ts`                                                            |
-| `[font-family:inherit]`, `[font:inherit]`                                                                                                          | `font-inherit`                                                                                    | wind4                                                                 |
-| `text-[length:var(--chat-text-*)]`                                                                                                                 | `text-chat-micro` / `-xs` / `-sm` / `-md` / `-body` / `-lg`                                       | `type-scale.ts`                                                       |
-| `text-[9.5px]`, `text-[0.59375rem]`                                                                                                                | `text-chat-micro` (9.5px)                                                                         | `type-scale.ts`                                                       |
-| `text-[10.5px]`, `text-[0.65625rem]`                                                                                                               | `text-chat-2xs` (10.5px, new step)                                                                | `type-scale.ts`                                                       |
-| `text-[11px]`, `text-[0.6875rem]`                                                                                                                  | `text-chat-xs`                                                                                    | `type-scale.ts`                                                       |
-| `text-[12px]`, `text-[0.75rem]`                                                                                                                    | `text-chat-sm`                                                                                    | `type-scale.ts`                                                       |
-| `text-[12.5px]`, `text-[0.78125rem]`                                                                                                               | `text-chat-base` (12.5px, new step)                                                               | `type-scale.ts`                                                       |
-| `text-[13px]`, `text-[0.8125rem]`                                                                                                                  | `text-chat-md`                                                                                    | `type-scale.ts`                                                       |
-| `text-[0.875rem]`                                                                                                                                  | `text-chat-body`                                                                                  | `type-scale.ts`                                                       |
-| `text-[1.125rem]`                                                                                                                                  | `text-lg`                                                                                         | wind4                                                                 |
-| `text-[1.375rem]`                                                                                                                                  | `text-chat-xl` (22px, new step)                                                                   | `type-scale.ts`                                                       |
-| `leading-[1.45]`                                                                                                                                   | `leading-chat`                                                                                    | `type-scale.ts`                                                       |
-| `leading-[var(--chat-trace-gutter)]`                                                                                                               | `leading-chat-gutter`                                                                             | `type-scale.ts`                                                       |
-| `leading-[1.5]`, `[line-height:inherit]`                                                                                                           | `leading-normal`, `leading-inherit`                                                               | wind4                                                                 |
-| `tracking-[0.12em..0.14em]`                                                                                                                        | `tracking-chat-caps` (0.13em)                                                                     | `type-scale.ts`                                                       |
-| `tracking-[-0.01em..-0.015em]`                                                                                                                     | `tracking-chat-tight` (-0.012em)                                                                  | `type-scale.ts`                                                       |
-| `[background:var(--chat-x)]`, `[color:var(--chat-x)]`, `[border-color:var(--chat-x)]`                                                              | `bg-chat-x`, `text-chat-x`, `border-chat-x`                                                       | `colors.ts` (now with `chat-bg`, `chat-backdrop`, `chat-perforation`) |
-| `[background:color-mix(in_oklch,var(--chat-x)_10%,transparent)]`                                                                                   | `bg-chat-x/10` (mixes in srgb)                                                                    | wind4                                                                 |
-| `[border:1px_solid_var(--chat-line)]`                                                                                                              | `border border-chat-line`                                                                         | wind4                                                                 |
-| `[border:none]`, `[border:0]`                                                                                                                      | `border-none`, `border-0`                                                                         | wind4                                                                 |
-| `[transition:none]`                                                                                                                                | `transition-none`                                                                                 | wind4                                                                 |
-| `[outline:none]`                                                                                                                                   | `outline-none`                                                                                    | wind4                                                                 |
-| `[outline:0.125rem_solid_var(--chat-accent)]`, `[outline:var(--chat-focus)]`                                                                       | `outline-focus` (+ `outline-offset-2` / `-outline-offset-2`)                                      | `shortcuts.ts`                                                        |
-| `rounded-[var(--chat-radius-md)]`, `-lg`, `-pill`, `-chip`                                                                                         | `rounded-chat-md`, `rounded-chat-lg`, `rounded-chat-pill`, `rounded-chat-chip`                    | `radius.ts`                                                           |
-| `[overflow-wrap:anywhere]`, `[word-break:break-all]`                                                                                               | `wrap-anywhere`, `break-all`                                                                      | wind4                                                                 |
-| `[scrollbar-width:none]` + `[&::-webkit-scrollbar]:hidden`                                                                                         | `scrollbar-hidden`                                                                                | `shortcuts.ts`                                                        |
-| `[text-wrap:pretty]`, `[font-variant-numeric:tabular-nums]`, `[text-transform:uppercase]`                                                          | `text-pretty`, `tabular-nums`, `uppercase`                                                        | wind4                                                                 |
-| `content-['']`, `content-[""]`                                                                                                                     | `content-empty`                                                                                   | wind4                                                                 |
-| `h-[1lh]`, `size-[1em]`, `max-w-[32ch]`, `max-h-[70vh]`, `max-w-[85%]`                                                                             | `h-1lh`, `size-1em`, `max-w-32ch`, `max-h-70vh`, `max-w-85%`                                      | wind4                                                                 |
-| `gap-[6px]`, `px-[5px]`                                                                                                                            | `gap-1.5`, `px-1.25` (the spacing scale, 4px a step)                                              | wind4                                                                 |
-| `z-[2]`, `z-[2147483647]`                                                                                                                          | `z-2`, `z-2147483647`                                                                             | wind4                                                                 |
-| `duration-[160ms]`, `animate-delay-[200ms]`                                                                                                        | `duration-160`, `animate-delay-200`                                                               | wind4                                                                 |
-| `[@media(hover:none)]:`                                                                                                                            | `touch:`                                                                                          | `variants.ts`                                                         |
-| `[@media(hover:hover)]:`                                                                                                                           | `can-hover:`                                                                                      | `variants.ts`                                                         |
-| `[@media(hover:hover)_and_(pointer:fine)]:`                                                                                                        | `pointer-fine:`                                                                                   | `variants.ts`                                                         |
-| `[&_svg]:`                                                                                                                                         | `svg:` (any svg inside)                                                                           | `variants.ts`                                                         |
-| `[&>*]:`                                                                                                                                           | `*:` (direct children)                                                                            | wind4                                                                 |
-| `[&_mark]:`, `[&>li]:`, `[&_pre]:`, `[&_button]:`                                                                                                  | the class goes on the child                                                                       |                                                                       |
-| `data-[state=open]:`, `group-data-[state=open]:`                                                                                                   | `data-open:`, `group-data-open:`                                                                  | `variants.ts` `dataStates`                                            |
-| `data-[state=closed / checked / on / active / pending]:`                                                                                           | `data-closed:`, `data-checked:`, `data-on:`, `data-current:`, `data-pending:`                     | `variants.ts`                                                         |
-| `data-[orientation=vertical / horizontal]:`                                                                                                        | `data-vertical:`, `data-horizontal:`                                                              | `variants.ts`                                                         |
-| `data-[swipe-direction=up / down / left / right]:`                                                                                                 | `data-swipe-up:` ... `data-swipe-right:`                                                          | `variants.ts`                                                         |
-| `data-[type=error / success]:`, `data-[floating=true]:`, `data-[autohide=true]:`, `data-[active=true]:`                                            | `data-type-error:`, `data-type-success:`, `data-floating:`, `data-autohide:`, `data-active-true:` | `variants.ts`                                                         |
-| `data-[disabled]:`, `data-[readonly]:`, `data-[highlighted]:`, ... (a bare data attribute)                                                         | `data-disabled:`, `data-readonly:`, `data-highlighted:`, ...                                      | `variants.ts`                                                         |
-| `aria-[invalid=true]:`, `has-[[aria-invalid=true]]:`, `[&[aria-disabled=true]]:`                                                                   | `aria-invalid:`, `has-aria-invalid:`, `aria-disabled:`                                            | `variants.ts`, wind4                                                  |
-| `[&:not(:first-child)]:`                                                                                                                           | `not-first:`                                                                                      | wind4                                                                 |
-| `motion-reduce:[transition:none]`                                                                                                                  | `motion-reduce:transition-none`                                                                   | wind4                                                                 |
-| `[margin:0]` on `p`, `h*`, `ul`, `hr`                                                                                                              | nothing: the widget's and Storybook's reset already zeroes every margin                           | `@unocss/reset`                                                       |
-| `[width:var(--width)]`, `[left:var(--left)]` (a component's own variable)                                                                          | `w-$width`, `left-$left`, `max-w-$available-width`, `gap-$optical-px`                             | wind4                                                                 |
-| `[grid-area:1/1]`, `[border-block-end-width:2px]`, `flex-[0_0_0.4375rem]`                                                                          | `col-start-1 row-start-1`, `border-be-2`, `shrink-0 grow-0 basis-1.75`                            | wind4                                                                 |
-| `max-w-[calc(100vw-2rem)]`, `[container-type:size]`                                                                                                | `max-w-viewport-inset`, `container-size`                                                          | `shortcuts.ts`                                                        |
-| `content-["·"]`, `[&[hidden]]:hidden`, `[font:inherit]`, `[&_[role=separator]]:hidden`                                                             | `content-middot`, `respect-hidden`, `inherit-font`, `hide-separators`                             | `shortcuts.ts`                                                        |
-| Ark's `[--size:..] [--thickness:..]` progress circle                                                                                               | `progress-circle-sm` (0.75rem), `progress-circle-md` (1.375rem)                                   | `shortcuts.ts`                                                        |
-| the `[&_mark]:` highlight set, the scroll-edge and bottom fade masks, the graduated rulers (ticks every 12 px, every 60 px twice as long)          | `highlight-marks`, `mask-scroll-fade-x`, `mask-fade-bottom`, `mask-perforation-x` / `-y`          | `shortcuts.ts`                                                        |
-| `[box-shadow:inset_0_1px_0_var(--chat-line-soft)]`, `0_0_0_1px_var(--chat-accent)`, `inset_2px_0_0_var(--chat-accent)`                             | `shadow-chat-hairline-top`, `shadow-chat-ring-accent`, `shadow-chat-rule-left-accent`             | `shadow.ts`                                                           |
-| Ark's tabs indicator `[--transition-duration:..]`, the toast stack's `[translate:var(--x)_var(--y)]`..., `[transform:translateY(8px)_scale(0.98)]` | `indicator-motion` / `indicator-motion-slow`, `toast-stacked`, `transform-pop-from`               | `motion.ts`                                                           |
-| the FAB's reveal (pointer-fine hover, focus-visible, touch)                                                                                        | `fab-lift`, `fab-press`, `fab-lock-*`, `fab-unauthorized-*`                                       | `fab.ts`                                                              |
-| `data-[pass-through]:`, `aria-[current=true]:`                                                                                                     | `data-pass-through:`, `aria-current:`                                                             | `variants.ts` `dataStates`, `ariaStates`                              |
-| `data-[topmost]:`, `data-[behind]:`, `data-[axis=n / s / e / w / ne / nw / se / sw]:` (a floating panel's parts)                                   | `data-topmost:`, `data-behind:`, `data-axis-n:` ... `data-axis-sw:`                               | `variants.ts` `dataStates`                                            |
-| `[&>[data-part=header]+*]:`, `[&>[data-part=grabber]]:` (a drawer's parts)                                                                         | `after-header:` on the later sibling, `child-grabber:` on the content                             | `controls.ts`                                                         |
-| `[padding-block-end:max(0px,var(--drawer-translate-y))]`                                                                                           | `pad-drawer-translate` (a bottom drawer's body ends at the sheet's visible edge during a drag)    | `controls.ts`                                                         |
-| `grid-cols-[auto_minmax(0,1fr)]`, `grid-rows-[auto_auto]`                                                                                          | `grid-cols-label-value`, `grid-rows-label-value`                                                  | `controls.ts`                                                         |
-| `leading-[1.2]`                                                                                                                                    | `leading-chat-tight` (1.2)                                                                        | `type-scale.ts`                                                       |
+The neutral colors are shortcuts over the skin's variables: `bg-base`, `bg-secondary`, `bg-raised`, `bg-sunken`,
+`bg-hover`, `bg-active`, `bg-backdrop`, `color-base`, `color-muted`, `color-faint`, `color-inverted`, `border-base`,
+`border-strong`, `border-control`, and the status text colors (`color-primary`, `text-primary` …).
 
-Code surfaces and sibling selectors (`code-surface.ts`, `variants.ts`):
+## Shortcuts, rules and variants
 
-- `[--shiki-background:transparent]`, `[--diffs-gap-block:0.5rem]`, `[--clamp-fade-from:var(--chat-x)]`: `shiki-paintless`,
-  `diffs-gap-2` / `diffs-gap-block-2`, `clamp-fade-from-chat-x`.
-- `[&>[data-code-header]~[data-code-viewport]]:`: `peer` on the first sibling, `peer-data-code-header:` on the later
-  one (`code-header` and `code-corner` are in `dataStates`).
-- `[transition:rotate_150ms_var(--chat-ease)]` (one property, one duration): `transition-transform duration-150 ease-chat`
-  (`transition-colors`, `transition-opacity`).
+- `motion.ts`: `anim-*` (each with its reduced-motion fallback) and `trans-*`.
+- `shortcuts.ts`: `prose-chat`, `scrollbar-hidden`, `outline-focus`, `focus-ring`, `max-w-viewport-inset`,
+  `margin-reset`, `font-inherit-all`, `press-scale`, `trans-press`, `grid-icon-body`, `shadow-tooltip`, and the
+  `shadow-chat-*` shadows and `layers`, the z ladder below; `children-over-inline-styles` puts `!important` on its
+  children's position, inset, size, transform, opacity, visibility, border, radius and shadow, to beat zag's inline
+  styles in the PiP window.
+- `rules.ts`: optical spacing (`pad-optical-<n>`, `optical-inset-<n>`, `px-optical-inset`,
+  `text-cap-box`), the icon steps (`icon-xs`, `icon-sm`, `icon-md`, `icon-lg`, `icon-xl`, each setting only
+  `--icon-size`), the panel inset (`px-chat-inset`, `ps-chat-inset`) and `ps-chat-gutter`. Each is made by
+  `defineRule` (`define-rule.ts`): its name once, its CSS (an object, or a function of the value and the escaped
+  selector), and `replaces`, the tailwind-merge group ids of the utilities it overrides.
+- `variants.ts`: `svg:`, any svg inside.
+
+## Merging a caller's class
+
+`mergeConfig` (`./merge`) is the tailwind-merge extension `cn` in `@conciv/ui-kit-system` is built from. It holds:
+
+- one class group per rule, conflicting with the groups its `replaces` names, from the same list as the UnoCSS rules;
+- the Wind4 names kit callers pass that tailwind-merge does not group: `color-*`, `leading-inherit|chat|chat-gutter`,
+  `tracking-chat-caps`, `rounded-pill|<n>`, `content-empty`, `h-<n><unit>`, `w-$…`, `max-h-<n><unit>`,
+  `max-w-<n><unit>|$…`, `min-w-$…`, `top-$…`, `left-$…`, `stroke-cap-round`, `border-s-solid`;
+- the `trans-*` shortcuts as one group, since a caller's `trans-color-bg` replaces Button's `trans-press`;
+- no `font-size` to `leading` conflict: a Wind4 `text-<size>` reads `--unx-leading`, so a `leading-*` always wins.
+
+A kit part merges with `cn(base, props.class)`, the caller last. tailwind-merge only removes whole classes, so a
+caller's longhand (`px-3`) over a kit's rule (`pad-optical-2`) keeps both, and the sheet order decides, as before.
+
+## The z ladder
+
+Every z-index is a named layer, one map in `shortcuts.ts`, ascending, named by purpose. Two elements on one layer
+tie, and a tie falls to DOM order: the later one paints on top. A popup sits above what opens it: a dropdown or
+tooltip inside a dialog or drawer shows on top.
+
+| Layer        | Value | For                                                               |
+| ------------ | ----- | ----------------------------------------------------------------- |
+| `z-under`    | -10   | behind the page or panel content: the whiteboard, the panel ruler |
+| `z-raised`   | 10    | above its siblings in place: a corner action, a strip, a handle   |
+| `z-nav`      | 20    | the title bar, a page banner                                      |
+| `z-floating` | 30    | a floating panel                                                  |
+| `z-toast`    | 40    | toasts                                                            |
+| `z-modal`    | 50    | a dialog, its backdrop first                                      |
+| `z-drawer`   | 60    | a drawer, its backdrop first                                      |
+| `z-dropdown` | 70    | menus, selects, popovers, hover cards                             |
+| `z-tooltip`  | 80    | tooltips                                                          |
+| `z-drag`     | 90    | drag marks and the launcher's edge tab                            |
+
+## The blocklist
+
+`blocklist.ts`, carried by `presetConciv`, so every config generates nothing for:
+
+- `!important` on any utility (`!p-2`, `p-2!`, `hover:!bg-hover`): a kit part merges your class over its own with
+  `cn`; beat an inline style with the `style` prop;
+- a plain z-index (`z-50`, `z-[70]`, `-z-1`, `z-0`, behind any variant): use a layer from the ladder; `z-auto` is
+  allowed, and a shortcut's expansion is never re-checked;
+- a margin, except `m*-auto`: space boxes with the parent's `gap` or padding;
+- an old chat color (`bg-chat-…`, `color-chat-…`, `border-chat-…`); the `shadow-chat-*` shortcuts are not colors;
+- on a color utility, a CSS variable shorthand (`bg-$chat-surface`), a one-off transparency (`bg-primary/10`) or a
+  Wind4 palette color (`bg-white`, `text-red-500`);
+- a spacing or size number that is not on its list (below), behind any variant, with or without a minus sign
+  (`p-2.75`, `-translate-x-0.75`, `hover:h-13`, `w-64`). The message names the nearest allowed numbers.
+
+### Spacing and sizes
+
+A number is a multiple of `--spacing` (4px in the conciv skin). The two lists live once, in `blocklist.ts`:
+
+| Utilities                                                                                                                                                         | Allowed numbers                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| spacing: `p*`, `m*`, `gap*`, `space-*`, `inset*`, `top`/`right`/`bottom`/`left`/`start`/`end`, `translate*`, `scroll-m*`/`scroll-p*`, `indent`, `border-spacing*` | `0`, `px`, `0.5`, `1`, `1.5`, `2`, `2.5`, `3`, `4`, `6`, `8`                                                                                         |
+| sizes: `w`, `h`, `size`, and their `min-` and `max-` forms                                                                                                        | `0`, `px`, `0.5`, `1`, `1.5`, `2`, `3`, `3.5`, `4`, `4.5`, `5`, `6`, `7`, `8`, `9`, `10`, `11`, `12`, `14`, `16`, `20`, `24`, `32`, `40`, `48`, `56` |
+
+Above `56` (224px) a size takes Wind4's name, never a number: `3xs` 256px, `2xs` 288px, `xs` 320px, `sm` 384px, `md`
+448px, `lg` 512px, `xl` 576px, `2xl` 672px, `3xl` 768px and up. Keywords (`full`, `auto`, `fit`, `screen` …),
+fractions (`w-1/2`), units (`max-h-11lh`), `$` variables and brackets are not checked: a bracket is for one-off
+geometry in its component (`calc`, `min`, `clamp`, `var`), never for a token value. A shortcut's own expansion is never
+re-checked.
+
+`unocss/blocklist` (`.oxlintrc.json`, error) reports a blocked class in a JSX `class` literal, and
+`pnpm conciv-publish check-uno-blocklist` (CI repo checks) one in a const, a template or `cn(...)`. Storybook's config
+passes `presetConciv({blocklist: false})`.
+
+## Options
+
+- `presetConciv({sheet: 'plugin'})`: utilities and Wind4's properties layer only, with no theme variables, no
+  `@property` preflight and no icon preflight, so a plugin's sheet adds nothing the app's sheet owns.
+  `pluginSheetConfig(packageUrl)` is a plugin's whole config, and `buildPluginSheet` (`./build-shadow-css`) writes its
+  `src/.generated/css.ts`.
+- `presetConciv({blocklist: false})`: no blocklist.
 
 ## Invariants
 
-- `exports` (`package.json`): `.` and `./build-shadow-css`, each `types` from `./src/<name>.ts`, `import` from `./dist/<name>.js`; private; peer `unocss`.
-
-## Side Effects
-
-- `build` script (`tsdown`, `tsdown.config.ts`): writes `dist/uno-preset.js` and `dist/build-shadow-css.js`, which plain `node` scripts and tsdown configs import (the
-  source's `./x.js` specifiers do not resolve to `.ts` without a bundler)
+- `exports` (`package.json`): `.`, `./build-shadow-css`, `./theme`, `./panel`, `./media` and `./merge`, each `types` from
+  `./src/<name>.ts` and `import` from `./dist/<name>.js`; private; peer `unocss`. `./panel` and `./media` have no
+  dependencies and are safe in the browser bundle; `./merge` imports only types from tailwind-merge and nothing from
+  unocss, so the kit's build inlines it.
+- Every rule is made by `defineRule`; `presetConciv` adds no rule of its own and no sub-preset but Wind4 and
+  typography.
 
 ## Verification
 
-- Typecheck: `pnpm exec turbo run typecheck --filter=@internal/uno-preset` from the repo root (the package has no `test` script)
+- `pnpm exec turbo run typecheck build test --filter=@internal/uno-preset` from the repo root.

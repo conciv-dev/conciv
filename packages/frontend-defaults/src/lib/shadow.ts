@@ -1,5 +1,5 @@
-import {CHAT_FONTS, type ChatFontFace} from '@conciv/ui-kit-chat/theme/fonts'
-import {widgetSheet, widgetStyles} from './widget-styles.js'
+import type {ChatFontFace} from '@conciv/ui-kit-chat/theme/fonts'
+import {widgetStyles} from './widget-styles.js'
 
 const PROPERTY_RULE = /@property\s+--[\w-]+\s*\{[^}]*\}/g
 
@@ -27,11 +27,4 @@ export function registerWind4Properties(doc: Document = document): void {
   style.setAttribute('data-conciv-properties', '')
   style.textContent = props.join('')
   doc.head.appendChild(style)
-}
-
-export function styleRoot(root: ShadowRoot | Document): void {
-  registerFonts(CHAT_FONTS)
-  if (!(root instanceof ShadowRoot)) return
-  registerWind4Properties()
-  root.adoptedStyleSheets = [widgetSheet()]
 }

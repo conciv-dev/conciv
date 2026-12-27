@@ -17,7 +17,7 @@ import {
 } from '@conciv/ui-kit-chat/tools'
 
 function Icon(): JSX.Element {
-  return <FileText size={14} aria-hidden="true" />
+  return <FileText aria-hidden="true" />
 }
 
 function lineCountMeta(contents: string): string | undefined {

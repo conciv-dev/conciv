@@ -1,12 +1,15 @@
 import {Effect, Exit, FiberMap, Semaphore, Stream} from 'effect'
 import {z} from 'zod'
-import type {AttachedSession, BaseContext} from '@conciv/frontend-plugin-api'
+import type {ConcivClient} from '@conciv/client'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import type {PageOperation} from '@conciv/frontend-plugin-api/page'
 import {Command, Control, Definition, Outcome} from '@conciv/protocol/page'
 import type {PageOperations} from './operations.js'
 
 export type Answering = {
-  readonly session: AttachedSession
+  readonly client: ConcivClient
+  readonly tabId: BrowserTabId
   readonly operations: PageOperations
   readonly registered: () => readonly PageOperation[]
   readonly log: BaseContext['log']
@@ -49,9 +52,9 @@ function dispatchCommand(answering: Pick<Answering, 'operations' | 'registered'>
 export function answerCommands(input: Answering): Effect.Effect<void> {
   return Effect.scoped(
     Effect.gen(function* () {
-      const client = input.session.server.client
+      const client = input.client
       const rpc = client.rpc(Definition)
-      const owner = {sessionId: input.session.id, tabId: input.session.browserTab.id}
+      const owner = {tabId: input.tabId}
       const execute = dispatchCommand(input)
       const ending = new AbortController()
       yield* Effect.addFinalizer(() => Effect.sync(() => ending.abort()))
@@ -73,7 +76,7 @@ export function answerCommands(input: Answering): Effect.Effect<void> {
               Effect.sync(
                 () =>
                   ended.aborted ||
-                  input.log.warn({message: 'page send failed', action: 'page', sessionId: owner.sessionId, cause}),
+                  input.log.warn({message: 'page send failed', action: 'page', tabId: owner.tabId, cause}),
               ),
             ),
             Effect.exit,
@@ -103,7 +106,7 @@ export function answerCommands(input: Answering): Effect.Effect<void> {
             Effect.sync(
               () =>
                 ended.aborted ||
-                input.log.warn({message: 'page command failed', action: 'page', sessionId: owner.sessionId, cause}),
+                input.log.warn({message: 'page command failed', action: 'page', tabId: owner.tabId, cause}),
             ),
           ),
         )
@@ -124,7 +127,7 @@ export function answerCommands(input: Answering): Effect.Effect<void> {
               input.log.warn({
                 message: 'page event subscription failed',
                 action: 'page',
-                sessionId: owner.sessionId,
+                tabId: owner.tabId,
                 cause,
               }),
           ),

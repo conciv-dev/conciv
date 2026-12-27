@@ -2,7 +2,7 @@ import {Match} from 'effect'
 
 export type TrustStatus = 'checking' | 'trusted' | 'untrusted' | 'revoked' | 'unreachable'
 
-export type SocketPhase = 'closed' | 'waiting' | 'connecting' | 'open' | 'disposed'
+export type SocketPhase = 'closed' | 'waiting' | 'probing' | 'connecting' | 'open' | 'disposed'
 
 export type EngineConnectionTimings = {
   readonly reconnectMinDelayMs: number
@@ -34,6 +34,7 @@ export type ConnectionState = {
   readonly socket: SocketPhase
   readonly attempt: number
   readonly retries: number
+  readonly healthFirst: boolean
   readonly trust: TrustStatus
   readonly token: string | undefined
   readonly timings: EngineConnectionTimings
@@ -44,16 +45,18 @@ export type ConnectionSignal =
   | {readonly type: 'status'; readonly status: TrustStatus; readonly previous: TrustStatus}
 
 export type ConnectionEvent =
-  | {readonly type: 'call-started'}
+  | {readonly type: 'socket-needed'}
   | {readonly type: 'reset-requested'}
   | {readonly type: 'stalled'}
   | {readonly type: 'stream-ended'}
   | {readonly type: 'retry-due'; readonly attempt: number}
+  | {readonly type: 'health-answered'; readonly attempt: number}
+  | {readonly type: 'health-unanswered'; readonly attempt: number}
   | {readonly type: 'socket-opened'; readonly attempt: number}
   | {readonly type: 'socket-closed'; readonly attempt: number; readonly code: number}
   | {readonly type: 'uptime-reached'; readonly attempt: number}
-  | {readonly type: 'trusted'; readonly token: string}
-  | {readonly type: 'trust-refused'; readonly token: string}
+  | {readonly type: 'trusted'; readonly token: string | undefined}
+  | {readonly type: 'trust-refused'; readonly token: string | undefined}
   | {readonly type: 'trust-unanswered'}
   | {readonly type: 'unauthorized'; readonly token: string | undefined}
   | {readonly type: 'token-stored'}
@@ -61,10 +64,11 @@ export type ConnectionEvent =
 
 export type ConnectionEffect =
   | {readonly type: 'schedule-retry'; readonly attempt: number; readonly delayMs: number}
+  | {readonly type: 'check-health'; readonly attempt: number}
   | {readonly type: 'open-socket'; readonly attempt: number}
   | {readonly type: 'close-socket'}
   | {readonly type: 'close-peer'}
-  | {readonly type: 'send-trust-frame'; readonly token: string}
+  | {readonly type: 'send-trust-frame'; readonly token: string | undefined}
   | {readonly type: 'schedule-uptime'; readonly attempt: number}
   | {readonly type: 'publish'; readonly signal: ConnectionSignal}
   | {readonly type: 'ask-trust'}
@@ -89,7 +93,7 @@ export function createConnectionState(
   token: string | undefined,
   timings: EngineConnectionTimings = defaultEngineConnectionTimings,
 ): ConnectionState {
-  return {socket: 'closed', attempt: 0, retries: -1, trust: 'checking', token, timings}
+  return {socket: 'closed', attempt: 0, retries: -1, healthFirst: false, trust: 'checking', token, timings}
 }
 
 function unchanged(state: ConnectionState): ConnectionTransition {
@@ -135,7 +139,7 @@ function dropAndReconnect(state: ConnectionState): ConnectionTransition {
 }
 
 function endAndReconnect(state: ConnectionState): ConnectionTransition {
-  const next = connect(state)
+  const next = connect({...state, healthFirst: true})
   return {
     state: next.state,
     effects: [
@@ -155,23 +159,25 @@ function distrust(state: ConnectionState, refused: string | undefined): Connecti
   return {state: next.state, effects: [...forget, ...next.effects]}
 }
 
-function refuse(state: ConnectionState, token: string): ConnectionTransition {
+function refuse(state: ConnectionState, token: string | undefined): ConnectionTransition {
   if (state.trust === 'trusted' && state.token !== token) return unchanged(state)
   const next = withTrust({...state, token: state.token === token ? undefined : state.token}, refusedStatus(token))
-  return {state: next.state, effects: [{type: 'forget-token', token}, ...next.effects]}
+  const forget: ConnectionEffect[] = token === undefined ? [] : [{type: 'forget-token', token}]
+  return {state: next.state, effects: [...forget, ...next.effects]}
 }
 
-function trustWith(state: ConnectionState, token: string): ConnectionTransition {
+function trustWith(state: ConnectionState, token: string | undefined): ConnectionTransition {
   const next = withTrust({...state, token}, 'trusted')
-  return {state: next.state, effects: [{type: 'store-token', token}, ...next.effects]}
+  const store: ConnectionEffect[] = token === undefined ? [] : [{type: 'store-token', token}]
+  return {state: next.state, effects: [...store, ...next.effects]}
 }
 
 function open(state: ConnectionState): ConnectionTransition {
   const ask: ConnectionEffect[] = state.trust === 'unreachable' ? [{type: 'ask-trust'}] : []
   return {
-    state: {...state, socket: 'open'},
+    state: {...state, socket: 'open', healthFirst: false},
     effects: [
-      {type: 'send-trust-frame', token: state.token ?? ''},
+      {type: 'send-trust-frame', token: state.token},
       {type: 'schedule-uptime', attempt: state.attempt},
       {type: 'publish', signal: {type: 'reachable', reachable: true}},
       ...ask,
@@ -181,10 +187,10 @@ function open(state: ConnectionState): ConnectionTransition {
 
 function close(state: ConnectionState, code: number): ConnectionTransition {
   if (code === REVOKED_SOCKET_CLOSE_CODE) {
-    const revoked = distrust({...state, socket: 'closed'}, state.token)
+    const revoked = distrust({...state, socket: 'closed', healthFirst: true}, state.token)
     return {state: revoked.state, effects: [...revoked.effects, {type: 'close-peer'}]}
   }
-  const next = connect(state)
+  const next = connect({...state, healthFirst: true})
   const retry = code === GOING_AWAY_SOCKET_CLOSE_CODE ? [] : next.effects
   return {
     state: next.state,
@@ -192,8 +198,14 @@ function close(state: ConnectionState, code: number): ConnectionTransition {
   }
 }
 
+function stopProbeAndReconnect(state: ConnectionState): ConnectionTransition {
+  const next = reconnect(state)
+  return {state: next.state, effects: [{type: 'close-socket'}, ...next.effects]}
+}
+
 function resetSocket(state: ConnectionState): ConnectionTransition {
   if (state.socket === 'waiting') return reconnect(state)
+  if (state.socket === 'probing') return stopProbeAndReconnect(state)
   if (state.socket === 'connecting') return dropAndReconnect(state)
   return unchanged(state)
 }
@@ -202,9 +214,14 @@ function current(state: ConnectionState, attempt: number, ...phases: SocketPhase
   return state.attempt === attempt && phases.includes(state.socket)
 }
 
+function openSocket(state: ConnectionState, attempt: number): ConnectionTransition {
+  return {state: {...state, socket: 'connecting'}, effects: [{type: 'open-socket', attempt}]}
+}
+
 function retryDue(state: ConnectionState, attempt: number): ConnectionTransition {
   if (!current(state, attempt, 'waiting')) return unchanged(state)
-  return {state: {...state, socket: 'connecting'}, effects: [{type: 'open-socket', attempt}]}
+  if (state.healthFirst) return {state: {...state, socket: 'probing'}, effects: [{type: 'check-health', attempt}]}
+  return openSocket(state, attempt)
 }
 
 function checkStoredToken(state: ConnectionState): ConnectionTransition {
@@ -213,18 +230,26 @@ function checkStoredToken(state: ConnectionState): ConnectionTransition {
 }
 
 function dispose(state: ConnectionState): ConnectionTransition {
-  return {state: {...state, socket: 'disposed'}, effects: [{type: 'close-socket'}, {type: 'close-peer'}]}
+  const gone = withTrust(state, 'unreachable')
+  return {
+    state: {...gone.state, socket: 'disposed'},
+    effects: [...gone.effects, {type: 'close-socket'}, {type: 'close-peer'}],
+  }
 }
 
 export function transitionConnection(state: ConnectionState, event: ConnectionEvent): ConnectionTransition {
   if (state.socket === 'disposed') return unchanged(state)
   return Match.value(event).pipe(
     Match.discriminatorsExhaustive('type')({
-      'call-started': () => (state.socket === 'closed' ? reconnect(state) : unchanged(state)),
+      'socket-needed': () => (state.socket === 'closed' ? reconnect(state) : unchanged(state)),
       'reset-requested': () => resetSocket(state),
-      stalled: () => (state.socket === 'open' ? dropAndReconnect(state) : unchanged(state)),
+      stalled: () => (state.socket === 'open' ? dropAndReconnect({...state, healthFirst: true}) : unchanged(state)),
       'stream-ended': () => (state.socket === 'open' ? endAndReconnect(state) : unchanged(state)),
       'retry-due': (due) => retryDue(state, due.attempt),
+      'health-answered': (answered) =>
+        current(state, answered.attempt, 'probing') ? openSocket(state, answered.attempt) : unchanged(state),
+      'health-unanswered': (unanswered) =>
+        current(state, unanswered.attempt, 'probing') ? connect(state) : unchanged(state),
       'socket-opened': (opened) => (current(state, opened.attempt, 'connecting') ? open(state) : unchanged(state)),
       'socket-closed': (closed) =>
         current(state, closed.attempt, 'connecting', 'open') ? close(state, closed.code) : unchanged(state),

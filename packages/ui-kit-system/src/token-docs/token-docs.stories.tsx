@@ -1,0 +1,74 @@
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import type {JSX} from 'solid-js'
+import {Colors, Easing, Fonts, FontSizes, Radius, Shadows, TokenTheme} from './token-blocks.js'
+
+const meta: Meta = {title: 'Foundations/Tokens', parameters: {layout: 'fullscreen'}}
+export default meta
+type Story = StoryObj
+
+function Section(props: {title: string; children: JSX.Element}) {
+  return (
+    <section class="flex flex-col gap-2">
+      <h2 class="text-lg color-base font-medium">{props.title}</h2>
+      {props.children}
+    </section>
+  )
+}
+
+function Code(props: {children: string}) {
+  return <code class="color-base font-mono">{props.children}</code>
+}
+
+const SENTENCE = 'text-base color-muted'
+
+export const Page: Story = {
+  decorators: [
+    (Story) => (
+      <TokenTheme>
+        <Story />
+      </TokenTheme>
+    ),
+  ],
+  render: () => (
+    <div class="flex flex-col gap-8">
+      <header class="flex flex-col gap-2">
+        <h1 class="text-xl color-base font-medium">Tokens</h1>
+        <p class={SENTENCE}>
+          Every value below is read from the uno preset and shown in the theme picked in the toolbar. Each sample names
+          the class you write; its copy button copies it.
+        </p>
+      </header>
+      <Section title="Colors">
+        <p class={SENTENCE}>
+          Colors come from the skin, so a class keeps its meaning in every theme: <Code>bg-</Code> classes fill a box,{' '}
+          <Code>color-</Code> classes color text, <Code>border-</Code> classes color an edge, and the status names also
+          work after <Code>border-</Code> and <Code>ring-</Code>.
+        </p>
+        <Colors />
+      </Section>
+      <Section title="Radius">
+        <p class={SENTENCE}>
+          Radius rounds the corners of a box: inline controls take the small steps, floating surfaces the{' '}
+          <Code>surface</Code> steps.
+        </p>
+        <Radius />
+      </Section>
+      <Section title="Shadows">
+        <p class={SENTENCE}>Shadows lift a box off the surface below it.</p>
+        <Shadows />
+      </Section>
+      <Section title="Fonts">
+        <p class={SENTENCE}>Fonts set the typeface of a block of text.</p>
+        <Fonts />
+      </Section>
+      <Section title="Font sizes">
+        <p class={SENTENCE}>Font sizes set the size and line height of text.</p>
+        <FontSizes />
+      </Section>
+      <Section title="Easing">
+        <p class={SENTENCE}>Easing sets the curve of a transition; hover a row to see it move.</p>
+        <Easing />
+      </Section>
+    </div>
+  ),
+}

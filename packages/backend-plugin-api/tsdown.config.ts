@@ -2,9 +2,9 @@ import {defineConfig} from 'tsdown'
 
 export default defineConfig({
   entry: [
-    'src/promise/promise.ts',
+    'src/index.ts',
     'src/host.ts',
-    'src/effect/effect.ts',
+    'src/effect.ts',
     'src/effect/permission.ts',
     'src/effect/plugin.ts',
     'src/effect/rpc.ts',
@@ -15,6 +15,7 @@ export default defineConfig({
   platform: 'node',
   tsconfig: 'tsconfig.build.json',
   dts: true,
+  exports: true,
   unbundle: true,
   fixedExtension: false,
 })

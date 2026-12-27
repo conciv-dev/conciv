@@ -9,14 +9,14 @@ import {rpcStream} from '@conciv/client/chat'
 import type {Plugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
 import {makeRpcClient, type EngineClient} from '@conciv/client'
 import {browserClient} from './browser-client.js'
-import {type EngineStaleness} from '@conciv/protocol'
 import type {HarnessAdapter} from '@conciv/harness'
+import type * as Bundler from '@conciv/protocol/schema/bundler'
 import {ChatEventType, runLifecycleEvent, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {pendingAsks} from '@conciv/types/permission-rows'
 import {ConcivConfigSchema, type ConcivConfig} from '@conciv/types/config-types'
 import {CONNECT_FIRST_PORT, CONNECT_LAST_PORT} from '@conciv/types/connect-ports'
-import {revokeBrowsers} from '@conciv/home/engine-trust'
+import {revokeBrowsers, type GrantedBrowser} from '@conciv/home/engine-trust'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {z} from 'zod'
 import {toolClients, type ToolClients} from './call-tool.js'
@@ -54,6 +54,7 @@ type EngineStart = {
   home?: string
   git?: boolean
   plugins?: readonly Plugin<Services>[]
+  devServer?: Bundler.BundlerBridge
   simulation?: true
 }
 
@@ -68,7 +69,6 @@ export type BackendStart = {
   uiAnswerWaitMs?: number
   eventHeartbeatIntervalMs?: number
   stopGraceMs?: number
-  staleness: () => EngineStaleness | undefined
   app: {version: () => string | undefined}
   homeDir: string
   devEndpointDir: string
@@ -78,6 +78,7 @@ export type BackendStart = {
   port?: {exact: number}
   accessToken?: string
   plugins: readonly Plugin<Services>[] | undefined
+  devServer: Bundler.BundlerBridge | undefined
   simulation: typeof startSimulation
 }
 
@@ -145,12 +146,12 @@ export type HarnessEngine = {
   event: (type: string, match?: HarnessEngineEventMatch) => Promise<HarnessEngineEventWait>
   rpc: HarnessEngineRpc
   loginCode: () => Promise<string>
+  grantBrowser: (grant: {label: string; origin: string; ttlMs?: number}) => Promise<GrantedBrowser>
   revokeBrowsers: () => Promise<void>
   restart: () => Promise<void>
   clock: HarnessEngineClock
   outside: (agent?: OutsideAgent) => Outside
   reply: (...replies: Reply[]) => Promise<void>
-  stale: (staleness: EngineStaleness) => Promise<void>
   version: (version: string) => Promise<void>
   write: (path: string, content: string) => Promise<void>
   commit: (message: string) => Promise<void>
@@ -176,7 +177,7 @@ type Started = StartedBackend
 
 type Running = {started: Started; close: () => void}
 
-type Live = {staleness: EngineStaleness | undefined; version: string | undefined}
+type Live = {version: string | undefined}
 
 type Boot = {
   createBackend: CreateBackend
@@ -295,7 +296,8 @@ function approvePending(engine: Engine, sessionId: string): Promise<void> {
       const pending = (): Promise<string[]> =>
         rpc.chat.hydrate({sessionId}).then(({messages}) => pendingAsks(messages).map((ask) => ask.approvalId))
       if ((await pending()).length === 0) await matching(asks, ASKED_EVENT, {data: {sessionId}})
-      for (const approvalId of await pending()) await rpc.chat.permissionDecision({approvalId, reply: 'once'})
+      for (const approvalId of await pending())
+        await rpc.chat.permissionDecision({sessionId, approvalId, reply: 'once'})
     } finally {
       abort.abort()
     }
@@ -427,8 +429,16 @@ function engineHome(root: string, options: HarnessEngineStart): string {
   return options.home ?? join(concivStateDir(root), 'home')
 }
 
+function logEnvTheConfigOverrules(config: ConcivConfig): Record<string, undefined> {
+  return {
+    ...(config.logLevel === undefined ? {} : {CONCIV_LOG_LEVEL: undefined}),
+    ...(config.logRedact === undefined ? {} : {CONCIV_LOG_REDACT: undefined}),
+  }
+}
+
 function isolatedProvider(
   root: string,
+  config: ConcivConfig,
   options: HarnessEngineStart,
   driveEnv: Record<string, string>,
 ): ConfigProvider.ConfigProvider {
@@ -437,6 +447,7 @@ function isolatedProvider(
   return ConfigProvider.fromEnvRecord(
     {
       ...isolatedEnv(process.env, engineHome(root, options), temporary),
+      ...logEnvTheConfigOverrules(config),
       ...options.env,
       ...driveEnv,
       ...(options.fs?.filewatcher === true ? {} : {CONCIV_DISABLE_FILEWATCHER: 'true'}),
@@ -559,7 +570,6 @@ function bootApp(
     harness,
     harnesses: others,
     ...options.timeouts,
-    staleness: () => live.staleness,
     app: {version: () => live.version},
     homeDir: home,
     devEndpointDir: join(home, 'dev-endpoint'),
@@ -570,6 +580,7 @@ function bootApp(
     },
     ...portRequest(config, options.token, previous?.started, connectPort),
     plugins: options.plugins,
+    devServer: options.devServer,
     simulation: startSimulation,
   })
 }
@@ -661,7 +672,7 @@ export async function createHarnessEngine(
   }
   const harnesses = engineHarnesses(options, script, project, config.harness, root)
   const opened: HarnessEngineOpened[] = []
-  const live: Live = {staleness: undefined, version: undefined}
+  const live: Live = {version: undefined}
   const removeRoot = (): Promise<void> => rm(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 50})
   const heldClock = options.clock === 'test' ? await holdTestClock() : undefined
   const closeClock = async (): Promise<void> => heldClock?.close()
@@ -675,6 +686,7 @@ export async function createHarnessEngine(
     options,
     configProvider: isolatedProvider(
       root,
+      config,
       options,
       driveManifest === undefined ? {} : {...driveManifest.env, CONCIV_SIMULATE: 'true'},
     ),
@@ -739,6 +751,7 @@ export async function createHarnessEngine(
     event: (type, match) => eventWait(engine, type, match, waits),
     rpc: pluginRpc(engine),
     loginCode: async () => (await makeRpcClient(apiBase, {token}).auth.issueCode()).code,
+    grantBrowser: (grant) => makeRpcClient(apiBase, {token}).auth.grantBrowser(grant),
     revokeBrowsers: async () => {
       await revokeBrowsers(concivStateDir(root), 'all')
     },
@@ -747,9 +760,6 @@ export async function createHarnessEngine(
     outside: (agent) => outsideAgent(apiBase, token, agent),
     reply: async (...replies) => {
       script.add(replies)
-    },
-    stale: async (staleness) => {
-      live.staleness = staleness
     },
     version: async (version) => {
       live.version = version

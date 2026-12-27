@@ -48,7 +48,7 @@ reading the whole file into memory.
 ## Project scoping
 
 `messages()` reads the rollout's own recorded cwd (`session_meta`) and returns `[]` unless it matches
-the requested `cwd` via `sameCwd` (`packages/harness/src/_shared/cwd.ts`). This is the mechanism that
+the requested `cwd` via `sameCwd` (`packages/harness/src/cwd.ts`). This is the mechanism that
 stops a stale/foreign session's transcript from being adopted into the wrong project's chat pane.
 
 ## `list()`: enumerate past sessions

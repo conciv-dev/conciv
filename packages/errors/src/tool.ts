@@ -16,12 +16,6 @@ export const toolErrors = /* @__PURE__ */ defineErrorCatalog('tool', {
     message: ({id}: {id: string}) => `Invalid tool definition ${id}: input must be a schema`,
     fix: 'Give the tool input a zod, Effect or JSON schema.',
   },
-  IN_TAB_INPUT_NOT_OBJECT: {
-    status: 400,
-    message: ({id}: {id: string}) =>
-      `Invalid tool definition ${id}: a tool that runs in a browser tab takes an object input`,
-    fix: 'Give the tool an object input schema, so the platform can add tabId to it.',
-  },
   DEFINITION_INVALID: {
     status: 400,
     message: ({id, reason}: {id: string; reason: string}) => `Invalid tool definition ${id}: ${reason}`,
@@ -59,9 +53,9 @@ export const toolErrors = /* @__PURE__ */ defineErrorCatalog('tool', {
   },
   WIDGET_LEFT: {
     status: 410,
-    message: 'The conciv widget showing this session closed before it answered.',
+    message: 'The conciv widget on that page closed before it answered.',
     why: 'The browser tab that took the call closed or navigated away before it sent its answer.',
-    fix: 'Open the conciv widget on this session again, then repeat the call.',
+    fix: 'Open the page with the conciv widget again, then repeat the call.',
   },
   HISTORY_SEEK_NOT_OWN: {
     status: 403,

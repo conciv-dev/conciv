@@ -1,5 +1,9 @@
 import {fileURLToPath} from 'url'
 import {Effect} from 'effect'
+import {causeFrom, filesystemErrors} from '@conciv/errors'
+import {z} from 'zod'
+
+const MissingConfig = z.object({code: z.literal('ENOENT')})
 
 export const load = (dir: string) =>
   Effect.tryPromise({
@@ -21,15 +25,18 @@ export const load = (dir: string) =>
         warn: false,
       })
       await config.load()
+      for (const {loadError} of config.data.values()) {
+        if (loadError && !MissingConfig.safeParse(loadError).success) throw loadError
+      }
       return config.flat
     },
-    catch: (cause) => cause,
-  }).pipe(Effect.orElseSucceed((): Record<string, unknown> => ({})))
+    catch: (cause) => filesystemErrors.NPM_CONFIG_FAILED(causeFrom(cause, {dir})),
+  })
 
 export const registry = (dir: string) =>
   load(dir).pipe(
     Effect.map((config) => {
-      const registry = typeof config.registry === 'string' ? config.registry : 'https://registry.npmjs.org'
-      return registry.endsWith('/') ? registry.slice(0, -1) : registry
+      const configured = typeof config.registry === 'string' ? config.registry : 'https://registry.npmjs.org'
+      return configured.endsWith('/') ? configured.slice(0, -1) : configured
     }),
   )

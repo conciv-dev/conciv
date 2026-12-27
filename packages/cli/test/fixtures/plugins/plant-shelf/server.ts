@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {createError} from 'evlog'
 import {Plugin} from '@conciv/backend-plugin-api'
 import * as Rpc from '@conciv/protocol/schema/rpc'
 
@@ -79,7 +80,12 @@ export default Plugin.define({
               kind: 'page-queue',
               sessionID: tool.sessionId,
               queueId: tool.id,
-              caller: {origin: tool.origin, client: tool.client, clientSession: tool.clientSession},
+              caller: {
+                origin: tool.origin,
+                client: tool.client,
+                clientSession: tool.clientSession,
+                browserTabId: tool.browserTabId,
+              },
             },
             metadata: {toolCallId: tool.id, origin: tool.origin},
             run: () => finished.promise,
@@ -93,11 +99,28 @@ export default Plugin.define({
         },
       })
       tools.add({
+        name: 'shelf_wilt',
+        description: 'Fail the way the shelf itself is broken',
+        input: Plant,
+        output: z.object({plant: z.string()}),
+        execute: () => {
+          throw createError({
+            code: 'shelf.WILTED',
+            status: 500,
+            message: 'the shelf wilted the plant',
+            why: 'the shelf broke its own invariant; no argument of the call can avoid it',
+            fix: 'Report this with the message above. Do not retry the call.',
+          })
+        },
+      })
+      tools.add({
         name: 'shelf_caller',
-        description: 'Say whose agent a call on the shelf runs as',
+        description: 'Say whose agent a call on the shelf runs as, and the page it acts in',
         input: z.object({}),
-        output: z.object({origin: z.string()}),
-        execute: async (_input, tool) => ({output: {origin: tool.origin}}),
+        output: z.object({origin: z.string(), tab: z.string().optional()}),
+        execute: async (_input, tool) => ({
+          output: {origin: tool.origin, ...(tool.browserTabId === null ? {} : {tab: tool.browserTabId})},
+        }),
       })
       tools.add({
         name: 'shelf_restock',

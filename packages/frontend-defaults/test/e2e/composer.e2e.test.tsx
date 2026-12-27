@@ -1,16 +1,18 @@
 import {describe, expect, it, test} from 'vitest'
 import {page, userEvent as browserInput} from 'vitest/browser'
-import {fireEvent, screen, within} from '@solidjs/testing-library'
+import {cleanup, fireEvent, screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
-import {makeRpcClient} from '@conciv/client'
+import {makeRpcClient, type EngineClient} from '@conciv/client'
+import {createORPCClient} from '@orpc/client'
 import {FakeLLM, type FakeEngine} from '@internal/test-utils'
 import {test as engineTest} from '@conciv/backend-test-utils'
 import drive from '../../src/drive/drive.js'
 import {readSession, sentJson, sentTexts} from '../utils/engine-client.js'
-import {mountShell} from '../utils/mount-shell.js'
+import {forgetPlace, mountShell} from '../utils/mount-shell.js'
 import {composerEngine} from '../utils/sample-engines.js'
 import {elsewhereSession, ENGINE_HARNESS, harness, mentionAgent} from '../utils/sample-data.js'
 import {reviewNotesPlugin} from '../utils/sample-plugins.js'
+import {PLACED_SIZE} from '../utils/returning-user.js'
 
 describe('the composer menus', () => {
   test('a pick from the slash list or the model menu, Escape and an outside click each close the menu and give the composer its focus back at once', async () => {
@@ -75,7 +77,7 @@ describe('sending with the keyboard', () => {
 })
 
 describe('stopping with Escape', () => {
-  test('Escape in the composer stops a reply that is still working, does nothing while it stops, closes an open slash list first, then closes the panel', async () => {
+  test('Escape in the composer stops a reply that is still working before the engine answers, closes an open slash list first, then closes the panel', async () => {
     const stopHeld = Promise.withResolvers<void>()
     const engine = composerEngine({
       handlers: {
@@ -101,12 +103,12 @@ describe('stopping with Escape', () => {
     expect(input).toHaveFocus()
     await browserInput.keyboard('{Escape}')
 
-    expect(await screen.findByRole('button', {name: 'Stopping the run'})).toBeVisible()
-    await browserInput.keyboard('{Escape}')
-    stopHeld.resolve()
-
     expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
     expect(screen.queryByRole('button', {name: 'Stopping the run'})).not.toBeInTheDocument()
+    expect(screen.queryByRole('status', {name: 'Agent activity'})).not.toBeInTheDocument()
+    expect(screen.getByRole('separator', {name: 'Stopped'})).toBeVisible()
+    stopHeld.resolve()
+
     expect(screen.getByRole('textbox', {name: 'Message the conciv agent'})).toHaveFocus()
     expect(screen.queryByRole('button', {name: 'Open conciv chat'})).not.toBeInTheDocument()
 
@@ -119,6 +121,35 @@ describe('stopping with Escape', () => {
 
     await browserInput.keyboard('{Escape}')
     expect(await screen.findByRole('button', {name: 'Open conciv chat'})).toBeVisible()
+  })
+})
+
+describe('stopping when the engine refuses the stop', () => {
+  test('the run comes back as running instead of leaving the panel reading stopped', async () => {
+    const user = userEvent.setup({delay: null})
+    const engine = composerEngine({
+      handlers: {
+        chat: {
+          stop: async () => {
+            throw new Error('the engine refused the stop')
+          },
+        },
+      },
+    })
+    const gate = engine.gate()
+    engine.reply(FakeLLM.text('Done anyway'))
+    await mountShell({engine})
+
+    const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+    await user.type(input, 'Take your time')
+    expect(input).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await gate.started
+    await user.click(await screen.findByRole('button', {name: 'Stop generating'}))
+
+    await expect.element(page.getByRole('toolbar', {name: 'Session status'}).getByText('RUNNING')).toBeVisible()
+    await expect.element(page.getByRole('status', {name: 'Agent activity'})).toBeVisible()
+    expect(screen.queryByRole('separator', {name: 'Stopped'})).not.toBeInTheDocument()
   })
 })
 
@@ -398,7 +429,7 @@ describe('the mention list', () => {
 })
 
 describe('picking a model and an effort', () => {
-  test('the prompt shows the picked model and effort, the agent runs on them, and a model with no efforts drops the effort', async () => {
+  test('on a new chat the prompt shows the picked model and effort at once, no session exists until the send, the agent runs on them, and a model with no efforts drops the effort', async () => {
     const user = userEvent.setup({delay: null})
     const engine = composerEngine()
     engine.reply(FakeLLM.text('On Sonnet'), FakeLLM.text('On Haiku'))
@@ -416,6 +447,7 @@ describe('picking a model and an effort', () => {
     expect(await screen.findByRole('button', {name: 'Model: Sonnet 5.5, effort High'})).toBeVisible()
     await user.click(screen.getByRole('button', {name: 'Model: Sonnet 5.5, effort High'}))
     await expect.element(page.getByRole('dialog', {name: 'Model', exact: true})).not.toBeInTheDocument()
+    expect((await createORPCClient<EngineClient>(engine.connect().link).sessions.list()).sessions).toEqual([])
 
     const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
     await user.type(input, 'Which model?')
@@ -426,7 +458,7 @@ describe('picking a model and an effort', () => {
     const sessionId = engine.sent()[0]?.sessionId ?? ''
     expect(await readSession(engine, sessionId)).toMatchObject({model: 'sonnet', effort: 'high'})
 
-    await user.click(screen.getByRole('button', {name: 'Model: Sonnet 5.5, effort High'}))
+    await user.click(await screen.findByRole('button', {name: 'Model: Sonnet 5.5, effort High'}))
     await user.click(await screen.findByRole('button', {name: 'Older versions'}))
     await user.click(await screen.findByRole('option', {name: 'Haiku 4.5'}))
     await user.click(await screen.findByRole('button', {name: 'Model: Haiku 4.5'}))
@@ -536,16 +568,18 @@ describe('a harness with no models', () => {
 })
 
 describe('a draft per session', () => {
-  test('each session keeps its own typed draft across switches in the session picker, and a sent draft does not come back', async () => {
+  test('each session keeps its own typed draft across switches in the session picker, a sent draft does not come back, and a draft typed in the tick the widget goes away comes back whole when it mounts again', async () => {
     const user = userEvent.setup()
+    const alpha = `ses_${crypto.randomUUID()}`
+    const beta = `ses_${crypto.randomUUID()}`
     const engine = composerEngine({
       sessions: [
-        {id: 'ses_alpha', title: 'Alpha'},
-        {id: 'ses_beta', title: 'Beta'},
+        {id: alpha, title: 'Alpha'},
+        {id: beta, title: 'Beta'},
       ],
     })
     engine.reply(FakeLLM.text('Shipped'))
-    await mountShell({engine, initialEntries: ['/panel/ses_alpha?open=true']})
+    await mountShell({engine, drafts: 'browser', initialEntries: [`/panel/${alpha}?open=true`]})
 
     const alphaInput = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
     await user.type(alphaInput, 'Half-written idea')
@@ -596,6 +630,14 @@ describe('a draft per session', () => {
     expect(await screen.findByText('Add an instruction…')).toBeVisible()
     const sentInAlpha = screen.getByRole('textbox', {name: 'Message the conciv agent'})
     expect(within(sentInAlpha).queryByText('Half-written idea')).not.toBeInTheDocument()
+
+    const inOneTick = userEvent.setup({delay: null})
+    await inOneTick.type(sentInAlpha, 'Last words')
+    cleanup()
+
+    await mountShell({engine, drafts: 'browser', initialEntries: [`/panel/${alpha}?open=true`]})
+    const afterTheRemount = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
+    expect(await within(afterTheRemount).findByText('Last words')).toBeVisible()
   })
 })
 
@@ -800,10 +842,11 @@ describe('plugin pills', () => {
 })
 
 describe('the composer actions menu', () => {
-  test('Start a new session opens an empty session, announced once it shows, and its model menu stays open while its models load', async () => {
+  test('the menu opens above the composer inside a panel smaller than the window, and Start a new session opens an empty session, announced once it shows, with its model menu open while its models load', async () => {
     const user = userEvent.setup({delay: null})
     const engine = composerEngine()
     engine.reply(FakeLLM.text('Done with it'))
+    forgetPlace({...PLACED_SIZE, 'launcher-spot': {triggerCorner: 'top-left'}})
     await mountShell({engine})
 
     const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
@@ -812,7 +855,14 @@ describe('the composer actions menu', () => {
     await user.keyboard('{Enter}')
     expect(await screen.findByRole('article', {name: 'Reply to: First task'})).toBeVisible()
 
-    await user.click(screen.getByRole('button', {name: 'More composer actions'}))
+    const trigger = (): HTMLElement => screen.getByRole('button', {name: 'More composer actions'})
+    const menu = (): HTMLElement => screen.getByRole('menu', {name: 'More composer actions'})
+    await user.click(trigger())
+    expect(await screen.findByRole('menu', {name: 'More composer actions'})).toBeVisible()
+    await expect
+      .poll(() => ({opensAbove: menu().getBoundingClientRect().bottom <= trigger().getBoundingClientRect().top}))
+      .toEqual({opensAbove: true})
+
     await user.click(await screen.findByRole('menuitem', {name: 'Start a new session'}))
     expect(await screen.findByText('Started a new session')).toBeVisible()
     expect(screen.queryByRole('article', {name: 'You: First task'})).not.toBeInTheDocument()
@@ -911,6 +961,7 @@ describe('drive mode', () => {
       await mountShell({
         engine: {address: engine.address, timings: {idleTimeoutMs: 4000}},
         plugins: [{id: 'conciv.simulation.ui', plugin: {setup: drive}, builtin: true, server: true}],
+        initialEntries: [`/panel/${engine.session.id}?open=true`],
       })
       const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
       const driver = await engine.drive()
@@ -931,15 +982,11 @@ describe('drive mode', () => {
       const reply = await screen.findByRole('article', {name: 'Reply to: Hello from the driver'})
       expect(await within(reply).findByText('Driven answer')).toBeVisible()
 
-      const closed = await engine.event('tab.closed')
-      const reopened = await engine.event('tab.opened')
-      await closed.arrived
-      await reopened.arrived
       expect((await driver.snapshot()).nodes).toContainEqual(
         expect.objectContaining({role: 'textbox', label: 'Message the conciv agent'}),
       )
       const outside = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
-      expect((await outside.tabs.list({sessionId: engine.session.id})).tabs).toHaveLength(1)
+      expect((await outside.tabs.list({})).tabs).toHaveLength(1)
     },
   )
 })

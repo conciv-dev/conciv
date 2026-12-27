@@ -15,7 +15,7 @@ import {Chip, QUIET_TEXT_CLASS, ToolCard, parseInput} from '@conciv/ui-kit-chat/
 const LookupInput = z.object({query: z.string().optional()})
 
 function Icon(): JSX.Element {
-  return <Wrench size={14} />
+  return <Wrench />
 }
 
 export function ToolLookupCard(props: ToolCardProps): JSX.Element {

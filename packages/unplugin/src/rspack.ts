@@ -1,6 +1,6 @@
 import type {UnpluginInstance} from 'unplugin'
 import type {ConcivConfig} from '@conciv/types/config-types'
-import {unplugin} from './unplugin.js'
+import {unplugin} from './index.js'
 
 const plugin: UnpluginInstance<ConcivConfig | undefined>['rspack'] = unplugin.rspack
 

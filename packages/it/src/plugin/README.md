@@ -10,7 +10,7 @@ One entry file per bundler subpath of `@conciv/it/plugin/*`. Each re-exports the
 
 ## Side Effects
 
-- `nextjs-widget.ts` - importing it runs the widget loader from `@conciv/unplugin/nextjs/widget`.
+- `nextjs/widget.ts` - importing it runs the widget loader from `@conciv/unplugin/nextjs/widget`.
 
 ## Verification
 

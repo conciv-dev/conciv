@@ -13,7 +13,6 @@ const config: StorybookConfig = {
     '../../../../packages/plugins/page/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/backend/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/ui-kit-tap/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
-    '../../../../packages/solid-diffs/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/solid-streamdown/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/frontend-defaults/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
     '../../../../packages/frontend-app-api/src/**/*.stories.@(js|jsx|mjs|ts|tsx)',
@@ -26,6 +25,7 @@ const config: StorybookConfig = {
     '@storybook/addon-themes',
   ],
   framework: process.env.VITEST ? {name: 'storybook-solidjs-vite', options: {docgen: false}} : 'storybook-solidjs-vite',
+  features: {highlight: !process.env.VITEST},
   async viteFinal(storybookViteConfig) {
     const {mergeConfig} = await import('vite')
     const {default: UnoCSS} = await import('unocss/vite')

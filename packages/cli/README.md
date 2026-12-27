@@ -22,13 +22,18 @@ pass `--force`. On a terminal it cannot ask in, it refuses unless you pass `--ye
 
 ```bash
 conciv auth link http://localhost:5173/
+conciv auth grant http://localhost:5173/ --label 'a CI run' --ttl 2h --out .conciv/ci-token
 conciv auth revoke
 conciv auth revoke <id>
 conciv auth revoke --all
 ```
 
-`auth link` prints a link that logs a browser in to the engine without typing the code. `auth revoke`
-with no id lists the logged-in browsers; with an id, or `--all`, it logs them out.
+`auth link` prints a link that logs a browser in to the engine without typing the code. `auth grant` prints a reusable
+browser token instead, with the `localStorage` key to place it under, for a scripted browser or a CI run that cannot
+read a code; the runbook is `docs/agents/dev-server.md`. The grant dies on its own after `--ttl` (`90s`, `30m`, `2h`,
+`7d`; one hour by default, thirty days at most), and `--out` writes the token to a file only its owner can read and
+keeps it out of the answer, so no log and no command line ever holds it. `auth revoke`
+with no id lists the logged-in browsers and when each grant expires; with an id, or `--all`, it logs them out.
 See [Logging in](https://conciv.dev/docs/usage/logging-in).
 
 ## Connect your agents
@@ -63,13 +68,13 @@ as soon as the server loads it; the CLI itself ships no plugin code.
 - `conciv plugin call server <method>` - inspect the dev server (`config`, `urls`, `resolve`, `graph`, `transform`) or open a file in the user's editor (`open`); pass the input with `--data '<json>'`
 - `conciv tools tabs` - list every open conciv tab on this machine, from any folder
 
-Add `--tab <id>` (an id from `conciv tools tabs`) to any command to act on that tab, on whichever dev
-server holds it.
+Add `--tab <id>` (a tab id from `conciv tools tabs`) to any command to act on that page, on whichever dev
+server holds it, whatever chat it shows; add `--session <id>` (a session id from the same list) to run in that
+session instead of your own.
 
 ## Who is asked
 
-Some tools ask first: running code in the page,
-clearing or deleting on the whiteboard, resolving or deleting comments, building or running the iOS app.
+Some tools ask first: clearing or deleting on the whiteboard, resolving or deleting comments, building or running the iOS app.
 Restarting the dev server is the agent's `server_restart` tool and it asks too; the terminal has no restart
 command, so restart your own dev server in your terminal. Who is asked depends on how the CLI found the dev
 server:
@@ -78,10 +83,10 @@ server:
   Unless a rule already covers the call, an asking tool shows the permission card in the tab and the
   command waits on it, with no timeout: Allow once runs it, Deny fails it with `APPROVAL_DENIED`, and
   leaving the command (Ctrl-C) stops the wait. Each call asks again.
-- With `--tab`, the CLI is an outside agent that named its tab; an asking tool waits on its permission card
-  the same way.
+- With `--tab` or `--session`, the CLI is an outside agent that named its page or its session; an asking tool
+  waits on its permission card the same way.
 - With no `.conciv/server.json` in this folder or a parent and no `CONCIV_PORT`, the CLI uses the most
-  recently started dev server on this machine and acts on that server's latest chat. It is an outside
+  recently started dev server on this machine and runs in its own session, never in the chat a page shows. It is an outside
   agent that named no tab, so an asking tool still shows the permission card in the tab, on the same
   terms as inside the project. A
   `.conciv/server.json` left over from a stopped server still counts: the CLI uses it and fails with
@@ -108,19 +113,19 @@ With nobody at the tab to answer a permission card, decide ahead of time in the 
 plugin in your bundler config:
 
 ```ts
-conciv({permission: {page_eval: 'allow'}})
+conciv({permission: {server_restart: 'allow'}})
 ```
 
 `permission` takes three short forms: one effect for every tool (`permission: 'allow'`), one effect
-per tool (`permission: {page_eval: 'deny'}`), or one effect per tool and resource
-(`permission: {page_eval: {'document.title': 'allow'}}`). `permissions` takes the full rules,
+per tool (`permission: {server_restart: 'deny'}`), or one effect per tool and resource
+(`permission: {server_restart: {vite: 'allow'}}`). `permissions` takes the full rules,
 `[{action, resource, effect}]`, with `allow`, `deny` or `ask` as the effect. The short forms come
 first and `permissions` after them; when two rules match, the later one wins.
 
 These rules are a project default for every agent. Approvals given in the tab come after them, and
 the page's own guard comes after both: a rule in these options never opens the page tools to a chat whose tab
 has not connected. A blanket allow (`permission: 'allow'`, or a rule whose action is `*`) does not
-switch a tool's own ask off: the rule must name the action, `permission: {page_eval: 'allow'}`.
+switch a tool's own ask off: the rule must name the action, `permission: {server_restart: 'allow'}`.
 
 ## Call a plugin method
 

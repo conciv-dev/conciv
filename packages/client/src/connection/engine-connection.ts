@@ -12,6 +12,7 @@ import {
   type StandardLinkPlugin,
   type StandardLinkTransport,
 } from '@orpc/client/standard'
+import {engineTarget, type RouteFetch} from './plugin-route.js'
 import {createEffectClient} from '@orpc/effect'
 import {RetryLinkPlugin, type RetryLinkPluginAttemptOptions, type RetryLinkPluginContext} from '@orpc/client/plugins'
 import {
@@ -47,10 +48,18 @@ import {
 } from 'effect'
 import {Socket} from 'effect/socket'
 import {focusManager} from '@tanstack/query-core'
-import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
+import {
+  CONCIV_HARNESS_SESSION_HEADER,
+  CONCIV_CLIENT_HEADER,
+  CONCIV_ORIGIN_HEADER,
+  CONCIV_SESSION_HEADER,
+  type HarnessSessionId,
+} from '@conciv/types/chat-types'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM, CONCIV_VERSION_HEADER, RPC_WS_PATH} from '@conciv/types/rpc-types'
-import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult, type SocketPage} from '@conciv/protocol'
+import {contract, contractCode, SOCKET_TRUST_FRAME, type ExchangeResult} from '@conciv/protocol'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {EvlogError} from 'evlog'
+import {z} from 'zod'
 import {
   createConnectionState,
   defaultEngineConnectionTimings,
@@ -66,7 +75,12 @@ import {
 import {clientErrors, engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 
-export type RpcClientContext = RetryLinkPluginContext & {concivSessionId?: string}
+export type RpcClientContext = RetryLinkPluginContext & {
+  concivSessionId?: string
+  concivOrigin?: 'hub'
+  concivClient?: string
+  concivHarnessSessionId?: HarnessSessionId
+}
 
 export type SessionAccessor = () => string | null
 
@@ -76,7 +90,14 @@ export type ReachabilityListener = (reachable: boolean) => void
 
 export type EngineTokenSource = () => Promise<string>
 
-export type PageSource = () => SocketPage | undefined
+export type PageSource = () => BrowserTab | undefined
+
+export type EngineConnectionSetup = {
+  readonly timings?: EngineConnectionTimings
+  readonly token?: string
+  readonly tokenSource?: EngineTokenSource
+  readonly page?: PageSource
+}
 
 export type EngineTrust = {
   isTrusted: () => boolean
@@ -90,6 +111,7 @@ export type EngineTrust = {
 
 export type EngineConnection = {
   readonly link: ClientLink<RpcClientContext>
+  readonly fetchRoute?: RouteFetch
   readonly trust: EngineTrust
   readonly reset: () => void
   readonly subscribeReachability: (listener: ReachabilityListener) => () => void
@@ -106,6 +128,9 @@ const EVENT_STREAM_ENDED_MESSAGE = 'The engine ended the event stream.'
 const EVENT_STREAM_PATH = 'event.subscribe'
 const RETRY_PLUGIN = '~retry'
 const TOKEN_STORAGE_PREFIX = 'conciv:engine-token:'
+const HEALTH_PATH = '/health'
+
+const EngineHealthSchema = z.object({ok: z.literal(true)})
 
 export type EngineUnreachable = EvlogError
 
@@ -135,21 +160,27 @@ function storageEffect<A>(io: () => A, fallback: A): Effect.Effect<A> {
   )
 }
 
-function tokenStorageKey(key: string): string {
-  return `${TOKEN_STORAGE_PREFIX}${key}`
+export function normalizeApiBase(apiBase: string): string {
+  const url = new URL(apiBase === '' ? '/' : apiBase, typeof location === 'undefined' ? undefined : location.href)
+  const path = url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : url.pathname
+  return `${url.origin}${path}`
+}
+
+export function engineTokenStorageKey(apiBase: string): string {
+  return `${TOKEN_STORAGE_PREFIX}${normalizeApiBase(apiBase)}`
 }
 
 function readStoredToken(key: string): Effect.Effect<string | undefined> {
-  return storageEffect(() => tokenStorage()?.getItem(tokenStorageKey(key)) ?? undefined, undefined)
+  return storageEffect(() => tokenStorage()?.getItem(engineTokenStorageKey(key)) ?? undefined, undefined)
 }
 
 function storeToken(key: string, token: string): Effect.Effect<void> {
-  return storageEffect(() => tokenStorage()?.setItem(tokenStorageKey(key), token), undefined)
+  return storageEffect(() => tokenStorage()?.setItem(engineTokenStorageKey(key), token), undefined)
 }
 
 function storedTokens(key: string): Stream.Stream<StorageEvent> {
   return Stream.fromEventListener<StorageEvent>(window, 'storage').pipe(
-    Stream.filter((event) => event.key === tokenStorageKey(key) && event.newValue !== null),
+    Stream.filter((event) => event.key === engineTokenStorageKey(key) && event.newValue !== null),
   )
 }
 
@@ -169,7 +200,9 @@ function focusChanges(): Stream.Stream<boolean> {
 function forgetToken(key: string, token: string): Effect.Effect<void> {
   return readStoredToken(key).pipe(
     Effect.flatMap((stored) =>
-      stored === token ? storageEffect(() => tokenStorage()?.removeItem(tokenStorageKey(key)), undefined) : Effect.void,
+      stored === token
+        ? storageEffect(() => tokenStorage()?.removeItem(engineTokenStorageKey(key)), undefined)
+        : Effect.void,
     ),
   )
 }
@@ -197,9 +230,14 @@ function closeCode(error: Socket.SocketError): number {
   return error.reason instanceof Socket.SocketCloseError ? error.reason.code : ABNORMAL_CLOSE_CODE
 }
 
-function sessionHeaders(options: ClientOptions<RpcClientContext>): Record<string, string> {
-  const id = options.context.concivSessionId
-  return id ? {[CONCIV_SESSION_HEADER]: id} : {}
+export function callHeaders(options: ClientOptions<RpcClientContext>): Record<string, string> {
+  const {concivSessionId, concivOrigin, concivClient, concivHarnessSessionId} = options.context
+  return {
+    ...(concivSessionId ? {[CONCIV_SESSION_HEADER]: concivSessionId} : {}),
+    ...(concivOrigin ? {[CONCIV_ORIGIN_HEADER]: concivOrigin} : {}),
+    ...(concivClient ? {[CONCIV_CLIENT_HEADER]: concivClient} : {}),
+    ...(concivHarnessSessionId ? {[CONCIV_HARNESS_SESSION_HEADER]: concivHarnessSessionId} : {}),
+  }
 }
 
 function isEventIterator(value: unknown): value is AsyncIteratorObject<unknown, unknown, void> {
@@ -262,11 +300,9 @@ function sourcedToken(source: EngineTokenSource): Effect.Effect<string | undefin
 
 export const makeEngineConnection = Effect.fn('EngineConnection.make')(function* (
   key: string,
-  timings: EngineConnectionTimings = defaultEngineConnectionTimings,
-  engineToken?: string,
-  engineTokenSource?: EngineTokenSource,
-  page?: PageSource,
+  setup: EngineConnectionSetup = {},
 ) {
+  const timings = setup.timings ?? defaultEngineConnectionTimings
   const services = yield* Effect.context<never>()
   const run = Effect.runPromiseWith(services)
   const runNow = Effect.runSyncWith(services)
@@ -275,8 +311,8 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const makeWebSocket = yield* Socket.WebSocketConstructor
   const live = yield* Ref.make(Option.none<Socket.WebSocketLike>())
   const connectToken = Effect.gen(function* () {
-    if (engineToken !== undefined) return engineToken
-    return engineTokenSource === undefined ? undefined : yield* sourcedToken(engineTokenSource)
+    if (setup.token !== undefined) return setup.token
+    return setup.tokenSource === undefined ? undefined : yield* sourcedToken(setup.tokenSource)
   })
   const socket = yield* Socket.fromWebSocket(
     Effect.acquireRelease(
@@ -292,6 +328,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const state = yield* SubscriptionRef.make(createConnectionState(yield* readStoredToken(key), timings))
   const signals = yield* PubSub.unbounded<ConnectionSignal>()
   const attempts = yield* FiberHandle.make<void, never>()
+  const healthChecks = yield* FiberHandle.make<void, never>()
   const retryTimer = yield* FiberHandle.make<void, never>()
   const uptimeTimer = yield* FiberHandle.make<void, never>()
   const asking = yield* Ref.make(Option.none<Deferred.Deferred<boolean, unknown>>())
@@ -326,7 +363,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const settled = (signal: AbortSignal | undefined): Effect.Effect<void> =>
     Effect.gen(function* () {
-      yield* dispatch({type: 'call-started'})
+      yield* dispatch({type: 'socket-needed'})
       const start = yield* SubscriptionRef.get(state)
       if (start.socket === 'open' || start.socket === 'disposed') return
       yield* SubscriptionRef.changes(state).pipe(
@@ -426,10 +463,29 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
       }).pipe(Effect.catch((error) => dispatch({type: 'socket-closed', attempt, code: closeCode(error)}))),
     )
 
-  const sendTrustFrame = (token: string) =>
-    writer
-      .write(JSON.stringify({type: SOCKET_TRUST_FRAME, token, page: page?.()}))
-      .pipe(Effect.catch((error) => Log.error('[conciv] the trust frame could not be sent', {cause: error})))
+  const checkHealth = (attempt: number): Effect.Effect<void> =>
+    Effect.tryPromise({
+      try: async (signal) => (await fetch(`${key}${HEALTH_PATH}`, {signal})).json(),
+      catch: (error) => error,
+    }).pipe(
+      Effect.map((health) => EngineHealthSchema.safeParse(health).success),
+      Effect.timeout(Duration.millis(timings.openTimeoutMs)),
+      Effect.catch(() => Effect.succeed(false)),
+      Effect.flatMap((answered) =>
+        dispatch(answered ? {type: 'health-answered', attempt} : {type: 'health-unanswered', attempt}),
+      ),
+    )
+
+  const sendTrustFrame = (token: string | undefined) =>
+    Effect.try(() => setup.page?.()).pipe(
+      Effect.catch((error) =>
+        Log.error('[conciv] the page could not be read for the trust frame', {cause: error}).pipe(
+          Effect.as<BrowserTab | undefined>(undefined),
+        ),
+      ),
+      Effect.flatMap((page) => writer.write(JSON.stringify({type: SOCKET_TRUST_FRAME, token, page}))),
+      Effect.catch((error) => Log.error('[conciv] the trust frame could not be sent', {cause: error})),
+    )
 
   const after = (delay: Duration.Duration, event: ConnectionEvent) =>
     Effect.andThen(Duration.isZero(delay) ? Effect.void : Effect.sleep(delay), dispatch(event))
@@ -443,9 +499,11 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
             after(Duration.millis(retry.delayMs), {type: 'retry-due', attempt: retry.attempt}),
             {startImmediately: true},
           ).pipe(Effect.asVoid),
+        'check-health': (checking) =>
+          FiberHandle.run(healthChecks, checkHealth(checking.attempt), {startImmediately: true}).pipe(Effect.asVoid),
         'open-socket': (opening) =>
           FiberHandle.run(attempts, connectAttempt(opening.attempt), {startImmediately: true}).pipe(Effect.asVoid),
-        'close-socket': () => FiberHandle.clear(attempts),
+        'close-socket': () => Effect.andThen(FiberHandle.clear(healthChecks), FiberHandle.clear(attempts)),
         'close-peer': () => closePeer(engineUnreachable(CONNECTION_CLOSED_MESSAGE)),
         'send-trust-frame': (trustFrame) => sendTrustFrame(trustFrame.token),
         'schedule-uptime': (uptime) =>
@@ -582,7 +640,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     }
   }
 
-  const rpc = new StandardLink<RpcClientContext>(new RPCLinkCodec({headers: sessionHeaders}), socketTransport, {
+  const rpc = new StandardLink<RpcClientContext>(new RPCLinkCodec({headers: callHeaders}), socketTransport, {
     plugins: [
       new RetryLinkPlugin<RpcClientContext>({
         default: {retry: Number.POSITIVE_INFINITY, retryDelay, shouldRetry: retriable},
@@ -594,7 +652,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const link: ClientLink<RpcClientContext> = {
     call: (path, input, options) => {
-      runDetached(dispatch({type: 'call-started'}))
+      runDetached(dispatch({type: 'socket-needed'}))
       if (isStreamingCall(path))
         return watchedWhileOpen(() =>
           rpc.call(path, input, {
@@ -624,7 +682,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
   const answered = <A>(call: Effect.Effect<A, unknown>): Effect.Effect<A, unknown> =>
     call.pipe(Effect.timeout(Duration.millis(timings.authTimeoutMs)))
 
-  const socketOpen = dispatch({type: 'call-started'}).pipe(
+  const socketOpen = dispatch({type: 'socket-needed'}).pipe(
     Effect.andThen(
       SubscriptionRef.changes(state).pipe(
         Stream.filter(
@@ -641,20 +699,20 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     ),
   )
 
-  const trustAnswer = (token: string): Effect.Effect<boolean, unknown> =>
+  const trustAnswer = (token: string | undefined): Effect.Effect<boolean, unknown> =>
     socketOpen.pipe(
       Effect.andThen(answered(auth.trust({token}, {context: {retry: 0}}))),
       Effect.map(({trusted}) => trusted),
       Effect.catchIf(unauthorized, () => Effect.succeed(false)),
     )
 
-  const settle = (token: string, trusted: boolean): Effect.Effect<boolean> =>
+  const settle = (token: string | undefined, trusted: boolean): Effect.Effect<boolean> =>
     dispatch(trusted ? {type: 'trusted', token} : {type: 'trust-refused', token}).pipe(Effect.as(trusted))
 
-  const askWithToken = (token: string): Effect.Effect<boolean, unknown> =>
+  const askWithToken = (token: string | undefined): Effect.Effect<boolean, unknown> =>
     trustAnswer(token).pipe(Effect.flatMap((trusted) => settle(token, trusted)))
 
-  const askHeldThenSource = (held: string, source: EngineTokenSource, storedOnly: boolean) =>
+  const askHeldThenSource = (held: string | undefined, source: EngineTokenSource, storedOnly: boolean) =>
     Effect.gen(function* () {
       if (yield* trustAnswer(held)) return yield* settle(held, true)
       if (storedOnly) return false
@@ -667,8 +725,8 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
 
   const ask = (storedOnly: boolean): Effect.Effect<boolean> =>
     Effect.gen(function* () {
-      const held = current().token ?? (yield* readStoredToken(key)) ?? ''
-      const source = engineTokenSource
+      const held = current().token ?? (yield* readStoredToken(key))
+      const source = setup.tokenSource
       if (source === undefined) return yield* askWithToken(held)
       return yield* askHeldThenSource(held, source, storedOnly)
     }).pipe(
@@ -713,7 +771,7 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     requestTrustWithCode: (code) =>
       run(
         answered(auth.exchange({code})).pipe(
-          Effect.tap((result) => ('token' in result ? dispatch({type: 'trusted', token: result.token}) : Effect.void)),
+          Effect.tap((result) => (result.type === 'trusted' ? dispatch(result) : Effect.void)),
         ),
       ),
     requestAuthCode: (options = {}) =>
@@ -731,17 +789,20 @@ export const makeEngineConnection = Effect.fn('EngineConnection.make')(function*
     Stream.runForEach((focused) => dispatch(pageFocus(focused))),
     Effect.forkIn(lifetime),
   )
+  if (setup.page !== undefined) yield* dispatch({type: 'socket-needed'})
 
   yield* Effect.addFinalizer(() => dispatch({type: 'disposed'}))
 
   const connection: EngineConnection = {
     link,
+    fetchRoute: async (path, init) =>
+      fetch(engineTarget(key, path, current().token ?? (await run(connectToken))), init),
     trust,
     reset: () => {
       runDetached(dispatch({type: 'reset-requested'}))
     },
     subscribeReachability: (listener) => follow(Effect.succeed(reachability), listener),
-    version: async () => (await fetch(`${key}/health`)).headers.get(CONCIV_VERSION_HEADER),
+    version: async () => (await fetch(`${key}${HEALTH_PATH}`)).headers.get(CONCIV_VERSION_HEADER),
   }
   return connection
 })

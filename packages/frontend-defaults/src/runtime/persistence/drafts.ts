@@ -56,6 +56,7 @@ export type DraftStore = AsyncStorage & {
   setDocument(key: string, document: unknown): Promise<void>
   keys(): Promise<string[]>
   clear(): Promise<void>
+  dispose(): void
   log: Log
 }
 const draftTextThreshold = 16 * 1024
@@ -151,10 +152,12 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
   dispatch({type: 'store.registered'})
   const loading = new Map<string, Promise<string | undefined>>()
 
-  const loadBlobUrl = (id: string) => {
+  const loadBlobUrl = (id: string): Promise<string | undefined> => {
     const existing = selectRetainedBlob(retention, id)
 
     if (existing) return Promise.resolve(existing.url)
+
+    if (retention.disposed) return Promise.resolve(undefined)
     const pending = loading.get(id)
 
     if (pending) return pending
@@ -179,6 +182,7 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
   }
 
   const putBlob = async (source: Blob) => {
+    if (retention.disposed) throw persistenceErrors.STORE_DISPOSED()
     const blob = await detach(source)
     const id = await driver.putBlob(blob)
 
@@ -198,10 +202,10 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
 
   const upload = (chunk: string) => {
     const id = driver.putBlob(new Blob([chunk])).then(
-      (id) => {
-        remember(chunks, id, chunk)
+      (stored) => {
+        remember(chunks, stored, chunk)
 
-        return id
+        return stored
       },
       (error: unknown) => {
         if (chunkIds.get(chunk) === id) chunkIds.delete(chunk)
@@ -433,6 +437,12 @@ export function createDraftStore(driver: Driver, options: {grace?: number} = {})
     },
     putBlob,
     resolveBlobUrl,
+    dispose: () => {
+      dispatch({type: 'store.disposed'})
+      chunks.clear()
+      chunkIds.clear()
+      loading.clear()
+    },
   }
 }
 function split(text: string) {
@@ -449,25 +459,24 @@ function split(text: string) {
   return pieces
 }
 
-export function openBrowserDraftStore(writable: () => boolean): DraftStore | undefined {
+export function openBrowserDrafts(writable: () => boolean): DraftStore | null {
   const log = useLog()
   try {
-    return createBrowserDraftStore(writable)
+    return createBrowserDrafts(writable)
   } catch (error) {
     log.error({message: 'drafts stay engine-only', action: 'persistence', error})
-    return undefined
+    return null
   }
 }
 
-function createBrowserDraftStore(writable: () => boolean): DraftStore {
-  const log = useLog()
+function openDraftDatabase(): Promise<IDBDatabase> {
   const request = indexedDB.open('conciv-drafts', 1)
   request.addEventListener('upgradeneeded', () => {
     request.result.createObjectStore('documents')
     request.result.createObjectStore('blobs')
   })
 
-  const db = new Promise<IDBDatabase>((resolve, reject) => {
+  return new Promise<IDBDatabase>((resolve, reject) => {
     request.addEventListener('success', () => {
       const database = request.result
       database.addEventListener('versionchange', () => database.close())
@@ -491,6 +500,11 @@ function createBrowserDraftStore(writable: () => boolean): DraftStore {
     })
     request.addEventListener('error', () => reject(request.error))
   })
+}
+
+function createBrowserDrafts(writable: () => boolean): DraftStore {
+  const log = useLog()
+  const db = openDraftDatabase()
   db.catch((error: unknown) => {
     log.error({message: 'the draft database did not open; drafts stay engine-only', action: 'persistence', error})
   })
@@ -568,10 +582,10 @@ function createBrowserDraftStore(writable: () => boolean): DraftStore {
       return committed(transaction)
     },
     keys: async () => {
-      const request = (await db).transaction('documents').objectStore('documents').getAllKeys()
+      const keysRequest = (await db).transaction('documents').objectStore('documents').getAllKeys()
       return new Promise<string[]>((resolve, reject) => {
-        request.addEventListener('success', () => resolve(request.result.map(String)))
-        request.addEventListener('error', () => reject(request.error))
+        keysRequest.addEventListener('success', () => resolve(keysRequest.result.map(String)))
+        keysRequest.addEventListener('error', () => reject(keysRequest.error))
       })
     },
     putBlob: async (blob) => {

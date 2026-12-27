@@ -4,20 +4,20 @@ import {Fieldset} from '@ark-ui/solid/fieldset'
 import CircleAlert from 'lucide-solid/icons/circle-alert'
 import {useMachine} from './agent/use-machine.js'
 import * as field from './machines/field/field.js'
+import {cn} from './utils/cn.js'
 
-const ROOT = 'flex min-w-0 margin-reset p-0 border-none font-chat'
+const ROOT = 'flex min-w-0 margin-reset p-0 border-none font-sans'
 const LAYOUT = {
   row: 'flex-row items-baseline justify-between gap-4',
   stack: 'flex-col gap-2',
 }
 const HEAD = 'flex flex-col gap-0.5 flex-1 min-w-0'
-const LABEL =
-  'inline-flex items-center gap-2 p-0 text-chat-md leading-snug font-medium text-chat-text-hi data-disabled:text-chat-text-2'
-const HELP = 'text-chat-sm leading-snug text-chat-text-2'
-const ERROR = 'flex items-start gap-1.5 text-chat-sm leading-snug text-chat-danger'
-const ICON = 'icon-line shrink-0'
+const LABEL = 'inline-flex items-center gap-2 p-0 text-sm leading-snug font-medium color-base data-disabled:color-muted'
+const HELP = 'text-sm leading-snug color-muted'
+const ERROR = 'flex items-start gap-1.5 text-sm leading-snug color-error'
+const ICON = 'shrink-0'
 const CONTROL = {
-  row: 'flex items-center shrink-0 justify-end baseline-centre',
+  row: String.raw`flex items-center shrink-0 justify-end before:content-['\200b'] before:w-0 before:self-center before:text-sm before:leading-snug`,
   stack: 'flex flex-col gap-1 min-w-0',
 }
 
@@ -92,7 +92,7 @@ export function FieldShell(props: FieldShellProps): JSX.Element {
     'children',
   ])
   const layout = () => local.layout ?? 'stack'
-  const rootClass = () => `${ROOT}  ${LAYOUT[layout()]}  ${local.class ?? ''}`
+  const rootClass = () => cn(ROOT, LAYOUT[layout()], local.class)
   const errorBody = (): JSX.Element => (
     <>
       <CircleAlert class={ICON} aria-hidden="true" />

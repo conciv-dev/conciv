@@ -1,7 +1,7 @@
 import type {SessionId as ConcivSessionId} from '@conciv/types/chat-types'
 import {Schema} from 'effect'
 import type {Maker} from './identifier.js'
-import {statics} from './schema.js'
+import {statics} from '../schema.js'
 
 const SESSION_ID_PATTERN = /^ses_[A-Za-z0-9_-]{1,128}$/
 

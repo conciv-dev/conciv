@@ -32,7 +32,7 @@ const definition: Plugin.Definition = Plugin.define({
       pinned: true,
       label: () => (
         <>
-          <ctx.ui.Icon name="list-filter" size="small" />
+          <ctx.ui.Icon name="list-filter" />
           Insights
         </>
       ),

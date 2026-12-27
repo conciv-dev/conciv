@@ -23,7 +23,8 @@ export const description = [
 
 export const toModelOutput = Skill.toModelOutput
 
-const unableToLoad = (name: string, error?: unknown) => Tool.makeError({message: `Unable to load skill ${name}`, error})
+const unableToLoad = (skillName: string, error?: unknown) =>
+  Tool.makeError({message: `Unable to load skill ${skillName}`, error})
 
 export const Plugin = {
   id: 'conciv.tool.skill',

@@ -3,7 +3,7 @@ import {UiAgent} from '@conciv/protocol/ui-agent'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 import {modelMessagesToUIMessages} from '@tanstack/ai-client'
 import manifest from '../../package.json' with {type: 'json'}
-import type {EngineConnection} from '@conciv/client'
+import type {BrowserEngineConnection} from '@conciv/client'
 import {aborted, channel} from './fake-channel.js'
 import {createChat} from './fake-chat.js'
 import {authHandlers, endLinks, fakeConnection, type Access} from './fake-connection.js'
@@ -15,13 +15,7 @@ import {createLogs} from './fake-logs.js'
 import {createTabs} from './fake-tabs.js'
 import {createHistory} from './fake-history.js'
 import {createUiAgent} from './fake-ui-agent.js'
-import type {
-  FakeConnectOptions,
-  FakeEngine,
-  FakeEngineHandlers,
-  FakeEngineOptions,
-  FakeEngineReading,
-} from './fake-types.js'
+import type {FakeConnectOptions, FakeEngine, FakeEngineHandlers, FakeEngineOptions} from './fake-types.js'
 
 function isWireRow(value: unknown): value is ModelMessage & {readonly content: unknown} {
   return typeof value === 'object' && value !== null && 'role' in value && typeof value.role === 'string'
@@ -58,7 +52,6 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     location: {directory: string}
   }>()
   const publish = (type: string, data: Record<string, unknown>): void => {
-    if (type === 'session.deleted') tabs.forget(String(data['sessionID']))
     events.push({id: crypto.randomUUID(), type, created: Date.now(), data, location})
   }
   const store = createSessions(
@@ -74,13 +67,15 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
       history: store.history,
       touch: store.touch,
       now: store.now,
+      ensure: store.ensure,
       setUsage: store.setUsage,
       addMarker: store.addCompactMarker,
+      place: (call) => tabs.place(call),
     },
     options,
     (messages) => modelMessagesToUIMessages(messages.flatMap(wireRow)),
   )
-  const tabs = createTabs({exists: (sessionId) => store.sessions.has(sessionId), now: store.now, publish})
+  const tabs = createTabs({now: store.now, publish, root: directory})
   const uiAgent = createUiAgent()
   const plugins = createPlugins(
     {...options, plugins: {[UiAgent.id]: uiAgent.handlers, ...options.plugins}},
@@ -96,6 +91,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
   const drafts = new Map<string, DraftRow>()
   const required = options.loggedIn === false ? (options.token ?? crypto.randomUUID()) : options.token
   const access: Access = {
+    pages: tabs,
     required,
     code: undefined,
     failures: 0,
@@ -104,8 +100,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     unanswered,
     up: undefined,
   }
-  const reading: {engine: FakeEngineReading; version: string | null} = {
-    engine: {stale: false, changed: [], tracked: [], bootedAt: 0, fingerprint: 'fake'},
+  const reading: {version: string | null} = {
     version: manifest.version,
   }
   const builtins: FakeEngineHandlers = {
@@ -128,7 +123,6 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
       ...store.meta,
       tools: () => ({tools: []}),
       project: () => ({name: null, root: directory, branch: null, instructions: null}),
-      engine: () => ({...reading.engine, changed: [...reading.engine.changed], tracked: [...reading.engine.tracked]}),
       hubAgents: async function* (_input, call) {
         yield {installs: [], connections: []}
         if (call.signal !== undefined) await aborted(call.signal)
@@ -156,12 +150,19 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     unanswered,
     holds,
   )
-  const connect = (connectOptions: FakeConnectOptions = {}): EngineConnection => {
-    const made = fakeConnection(router, access, () => reading.version, connectOptions)
+  const connect = (connectOptions: FakeConnectOptions = {}): BrowserEngineConnection => {
+    const token = options.loggedIn === false ? undefined : (required ?? '')
+    const made = fakeConnection(router, access, () => reading.version, {token, ...connectOptions})
     access.connections.add(made)
-    return made.connection
+    return {
+      ...made.connection,
+      dispose: () => {
+        access.connections.delete(made)
+        made.connection.dispose()
+      },
+    }
   }
-  const connection = connect({token: options.loggedIn === false ? undefined : (required ?? '')})
+  const connection = connect()
   const drop = (): void => {
     access.up ??= Promise.withResolvers<void>()
     access.connections.forEach((made) => made.reachable(false))
@@ -202,9 +203,6 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
       drop()
       recover()
     },
-    stale: (engine) => {
-      reading.engine = engine
-    },
     version: (version) => {
       reading.version = version
     },
@@ -223,6 +221,7 @@ export function createFakeEngine(options: FakeEngineOptions = {}): FakeEngine {
     dispose: () => {
       events.end()
       endLinks(access)
+      access.connections.forEach((made) => made.connection.dispose())
       access.connections.clear()
     },
   }

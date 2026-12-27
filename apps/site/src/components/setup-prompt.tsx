@@ -32,8 +32,8 @@ import {
 export function useSetupChoice(framework: FrameworkId = 'vite') {
   const [choice, setChoice] = useState<SetupChoice>({framework, harness: 'claude', plugins: []})
   const setFramework = (value: string) => {
-    const framework = FRAMEWORKS.find((entry) => entry.id === value)?.id
-    if (framework !== undefined) setChoice((current) => ({...current, framework}))
+    const selected = FRAMEWORKS.find((entry) => entry.id === value)?.id
+    if (selected !== undefined) setChoice((current) => ({...current, framework: selected}))
   }
   const setHarness = (value: string) => {
     const harness = HARNESSES.find((entry) => entry.id === value)?.id

@@ -45,7 +45,7 @@ export const FitsWhenThePageTransitionsTextareas: Story = {
     <div style={{width: '600px'}}>
       <style>{'textarea { transition: padding 60s linear !important }'}</style>
       <TextArea placeholder="Plain note" unstyled minRows={1} maxRows={12} value={WRAPPING_TEXT} />
-      <TextArea placeholder="Padded note" unstyled class="p-5" minRows={1} maxRows={12} value={WRAPPING_TEXT} />
+      <TextArea placeholder="Padded note" unstyled class="p-4" minRows={1} maxRows={12} value={WRAPPING_TEXT} />
     </div>
   ),
   play: async ({canvasElement}) => {
@@ -76,8 +76,8 @@ export const Autosize: Story = {
   },
 }
 
-const STACK = 'flex flex-col gap-5 w-120 max-w-full'
-const COUNTER = 'self-end font-chat-mono text-[0.6875rem] text-chat-text-3 tabular-nums'
+const STACK = 'flex flex-col gap-4 w-md max-w-full'
+const COUNTER = 'self-end font-mono text-[0.6875rem] color-faint tabular-nums'
 const NOTE_LIMIT = 80
 const COUNT_FORMAT = new Intl.NumberFormat()
 
@@ -102,9 +102,7 @@ function TextStates() {
           value={state.website}
           addonStart="https://"
           mono
-          action={
-            <ClipboardCopyButton text={`https://${state.website}`} tooltips={{idle: 'Copy link'}} class="size-8" />
-          }
+          action={<ClipboardCopyButton text={`https://${state.website}`} tooltips={{idle: 'Copy link'}} size="icon" />}
           onInput={(event) => setState('website', event.currentTarget.value)}
         />
       </FieldShell>
@@ -126,7 +124,7 @@ function TextStates() {
           onInput={(event) => setState('bio', event.currentTarget.value)}
         />
         <Show when={state.bio.length > 0}>
-          <span class={COUNTER} classList={{'text-chat-danger': state.bio.length > NOTE_LIMIT}}>
+          <span class={COUNTER} classList={{'color-error': state.bio.length > NOTE_LIMIT}}>
             {`${COUNT_FORMAT.format(state.bio.length)} / ${COUNT_FORMAT.format(NOTE_LIMIT)}`}
           </span>
         </Show>
@@ -153,14 +151,14 @@ export const Sizes: Story = {
           addonStart="https://"
           addonEnd="/"
           mono
-          action={<ClipboardCopyButton text="https://example.com/" tooltips={{idle: 'Copy link'}} class="size-8" />}
+          action={<ClipboardCopyButton text="https://example.com/" tooltips={{idle: 'Copy link'}} size="icon" />}
         />
       </FieldShell>
       <div class="flex gap-2 items-center">
         <TextField placeholder="Medium beside a medium button" aria-label="Medium beside a button" class="flex-1" />
         <Button>Save</Button>
         <Button variant="outline" size="icon" aria-label="Clear medium">
-          <X class="size-4" aria-hidden="true" />
+          <X aria-hidden="true" />
         </Button>
       </div>
       <div class="flex gap-2 items-center">
@@ -172,7 +170,7 @@ export const Sizes: Story = {
         />
         <Button size="lg">Save</Button>
         <Button variant="outline" size="icon-lg" aria-label="Clear large">
-          <X class="size-4" aria-hidden="true" />
+          <X aria-hidden="true" />
         </Button>
       </div>
     </div>

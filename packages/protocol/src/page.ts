@@ -1,7 +1,6 @@
 import {z} from 'zod'
-import {SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import * as Rpc from './schema/rpc.js'
-import {BrowserTabId} from './schema/browser-tab.js'
 import {SourceLocSchema} from './source-location.js'
 
 export const ELEMENT_CAPTURE_KINDS = ['before', 'after'] as const
@@ -309,7 +308,15 @@ export const Operations = [
         .array(z.string())
         .optional()
         .describe(
-          'CSS selectors for host-page elements to leave out of the image, such as a devtools button; conciv UI is always left out, and a selector the page cannot read is skipped with a warning',
+          "CSS selectors for host-page elements to leave out of the image, such as a devtools button; conciv's own UI is left out too unless the user turned on 'Let the agent inspect conciv', and a selector the page cannot read is skipped with a warning",
+        ),
+      dpr: z
+        .number()
+        .min(1)
+        .max(3)
+        .optional()
+        .describe(
+          "image pixels per CSS pixel; the default 1 makes the image's coordinates the page's own, and a higher value is for judging rendering detail such as a retina asset, a hairline border or small type, not layout",
         ),
     },
     z.object({
@@ -542,7 +549,7 @@ export const Operations = [
 export type Operation = (typeof Operations)[number]
 export type Method = Operation['name']
 const [firstOperation, ...otherOperations] = Operations
-export const Action = z.discriminatedUnion('type', [
+export const Action: z.ZodDiscriminatedUnion<Operation['action'][], 'type'> = z.discriminatedUnion('type', [
   firstOperation.action,
   ...otherOperations.map((entry) => entry.action),
 ])
@@ -582,7 +589,7 @@ export const Outcome = z.discriminatedUnion('type', [
   }),
 ])
 export type Outcome = z.infer<typeof Outcome>
-const request = {sessionId: SessionId, tabId: BrowserTabId, requestId: z.string()}
+const request = {sessionId: SessionId.optional(), tabId: BrowserTabId, requestId: z.string()}
 const errors = {unavailable: z.object({})}
 export const Control = z.discriminatedUnion('type', [
   z.object({type: z.literal('command'), tabId: BrowserTabId, requestId: z.string()}),
@@ -629,7 +636,6 @@ export const Definition = Rpc.define({
   events: {
     control: {schema: Control},
     'captures.saved': {schema: z.object({sessionId: SessionId})},
-    'permissions.synced': {schema: z.object({sessionId: SessionId, allow: z.boolean()})},
     'queue.finished': {
       schema: z.object({
         sessionId: SessionId,

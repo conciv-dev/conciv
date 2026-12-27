@@ -8,35 +8,37 @@ import {
   useRouter,
 } from '@tanstack/solid-router'
 import {Link} from '../lib/link.js'
+import {useQueryClient} from '@conciv/client'
 import {For, Show, createMemo, type JSX} from 'solid-js'
 import {Switch, TabsPrimitive as Tabs} from '@conciv/ui-kit-system'
 import {SettingsHeader} from '@internal/frontend-app-api/plugin/settings-layout'
 import {MICRO} from '../settings/settings-ui.js'
 import type {SettingsScope} from '@conciv/protocol'
-import {useAppData, useAppQueryClient} from '../app/context.js'
 import {usePluginListChange} from '../runtime/plugin/root.js'
 import {createSettingsPages} from '@internal/frontend-app-api/plugin/settings-pages'
 import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Route as SettingsRoute} from './panel._authed.$sessionId.settings'
+import {CHAT_INSET_END} from '../pane/inset-classes.js'
+import {useRpc} from '../app/engine-provider.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 const PAGE = 'flex flex-1 flex-col min-h-0'
 const SCOPE = 'min-h-11 px-1.5'
 const SPLIT = 'flex flex-1 min-h-0 flex-row'
 const RAIL =
-  'relative flex flex-col shrink-0 gap-0.5 w-37.5 py-2.5 ps-chat-inset pe-2 overflow-x-hidden overflow-y-auto scrollbar-none border-e border-chat-line-soft'
+  'relative flex flex-col shrink-0 gap-0.5 w-40 py-3 px-2 overflow-x-hidden overflow-y-auto scrollbar-none border-e border-base'
 const TAB =
-  'group relative z-1 flex shrink-0 items-center pad-optical-2.5 rounded-chat-sm bg-transparent border-none font-chat text-chat-base leading-inherit font-medium whitespace-nowrap text-start text-chat-text-2 cursor-pointer trans-color hover:text-chat-text-hi data-selected:text-chat-text-hi data-focus-visible:outline-focus data-focus-visible:-outline-offset-2'
-const TAB_ICON = 'icon-line shrink-0 group-data-selected:text-chat-accent'
+  'group relative flex shrink-0 items-center pad-optical-2.5 rounded-sm bg-transparent border-none font-sans text-sm leading-inherit font-medium whitespace-nowrap text-start color-muted cursor-pointer trans-color hover:color-base data-selected:color-base data-focus-visible:outline-focus data-focus-visible:-outline-offset-2'
+const TAB_ICON = 'shrink-0 group-data-selected:color-primary'
 const INDICATOR =
-  'rounded-chat-sm bg-chat-fill-strong left-$left top-$top w-$width h-$height indicator-motion-slow before:content-empty before:absolute before:start-0 before:top-1.25 before:bottom-1.25 before:w-0.5 before:rounded-chat-pill before:bg-chat-accent'
+  'rounded-sm bg-active left-$left top-$top w-$width h-$height [--transition-duration:300ms] [--transition-timing-function:var(--ease-expo)] motion-reduce:[--transition-duration:0ms] before:content-empty before:absolute before:start-0 before:top-1 before:bottom-1 before:w-0.5 before:rounded-pill before:bg-primary'
 const SPACER = 'flex-1 min-h-3'
-const BODY =
-  'flex flex-1 min-h-0 min-w-0 flex-col overflow-y-auto py-3.5 ps-3.5 pe-chat-inset focus-visible:outline-none'
-const TAB_PAGE = 'flex shrink-0 flex-col gap-3.5 anim-rise *:shrink-0'
-const FOOTER = 'flex shrink-0 items-center justify-between py-2.5 ps-chat-inset pe-3 border-bs border-chat-line-soft'
-const SAVED_DOT = 'inline-block size-1.5 rounded-chat-pill bg-chat-success'
+const BODY = `flex flex-1 min-h-0 min-w-0 flex-col overflow-y-auto py-3 ${CHAT_INSET_END} focus-visible:outline-none`
+const TAB_PAGE = 'flex shrink-0 flex-col gap-3 anim-rise *:shrink-0'
+const FOOTER = 'flex shrink-0 items-center justify-between py-2.5 ps-chat-inset pe-3 border-bs border-base'
+const SAVED_DOT = 'inline-block size-1.5 rounded-pill bg-success'
 
 type SettingsTab = {
   id: string
@@ -68,6 +70,7 @@ function TabTrigger(props: {tab: SettingsTab}): JSX.Element {
 function SettingsLayout(): JSX.Element {
   const params = Route.useParams()
   const router = useRouter()
+  const {navigate} = useWidgetAddress('settings')
   const openedPage = useMatch({
     from: '/panel/_authed/$sessionId/settings/plugins/$page',
     shouldThrow: false,
@@ -80,16 +83,16 @@ function SettingsLayout(): JSX.Element {
         const face = section.options.staticData?.settingsTab
         return face ? [{section, face}] : []
       })
-      .sort((a, b) => a.face.order - b.face.order)
+      .toSorted((a, b) => a.face.order - b.face.order)
       .map(({section, face}): SettingsTab => {
         const link = sectionLink(params().sessionId, section)
         const selected = useMatch({from: section.id, shouldThrow: false, select: () => true})
         return {id: section.path, ...face, link, selected}
       }),
   )
-  const appData = useAppData()
-  const queryClient = useAppQueryClient()
-  usePluginListChange(() => void queryClient.invalidateQueries({queryKey: appData.utils.plugin.list.key()}))
+  const {utils} = useRpc()
+  const queryClient = useQueryClient()
+  usePluginListChange(() => void queryClient.invalidateQueries({queryKey: utils.plugin.list.key()}))
   const settingsPages = createSettingsPages()
   const pageTabs = createMemo(() =>
     settingsPages.pages().map((item): SettingsTab => {
@@ -108,10 +111,9 @@ function SettingsLayout(): JSX.Element {
   const current = () => tabs().find((tab) => tab.selected())?.id ?? 'general'
   const select = (id: string) => {
     const tab = tabs().find((candidate) => candidate.id === id)
-    if (tab) void router.navigate(tab.link)
+    if (tab) navigate(tab.link)
   }
-  const changeScope = (scope: SettingsScope) =>
-    void router.navigate({to: '.', search: (previous) => ({...previous, scope})})
+  const changeScope = (scope: SettingsScope) => navigate({to: '.', search: (previous) => ({...previous, scope})})
   return (
     <div class={PAGE}>
       <SettingsHeader

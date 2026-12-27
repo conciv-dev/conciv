@@ -1,23 +1,23 @@
 .rr-player {
   float: none;
-  background: var(--chat-panel);
-  border: 1px solid var(--chat-line-soft);
-  border-radius: var(--chat-radius-surface-md);
+  background: var(--chat-surface);
+  border: 1px solid var(--chat-border);
+  border-radius: var(--radius-lg);
   box-shadow: none;
   overflow: hidden;
-  font-family: var(--chat-font);
+  font-family: var(--font-sans);
   container-type: inline-size;
 }
 
 .rr-player__frame {
-  background: var(--chat-panel-sunk);
+  background: var(--chat-surface);
 }
 
 .rr-controller {
-  background: var(--chat-panel);
-  border-top: 1px solid var(--chat-line-soft);
+  background: var(--chat-surface);
+  border-top: 1px solid var(--chat-border);
   border-radius: 0;
-  color: var(--chat-text-2);
+  color: var(--chat-text-secondary);
   height: 80px;
   gap: 2px;
 }
@@ -33,8 +33,8 @@
   width: auto;
   flex: none;
   white-space: nowrap;
-  color: var(--chat-text-3);
-  font-family: var(--chat-mono);
+  color: var(--chat-text-muted);
+  font-family: var(--font-mono);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
@@ -46,12 +46,12 @@
   border-top: solid 8px transparent;
   border-bottom: solid 8px transparent;
   background-clip: content-box;
-  border-radius: var(--chat-radius-pill);
+  border-radius: var(--radius-pill);
 }
 
 .rr-progress__step {
-  background: var(--chat-accent-20);
-  border-radius: var(--chat-radius-pill);
+  background: var(--chat-accent-soft);
+  border-radius: var(--radius-pill);
 }
 
 .rr-progress__handler {
@@ -59,8 +59,8 @@
   height: 12px;
   top: 3px;
   background: var(--chat-accent);
-  box-shadow: var(--chat-shadow-sm);
-  transition: transform 150ms var(--chat-ease);
+  box-shadow: var(--shadow-sm);
+  transition: transform 150ms var(--ease-out);
 }
 
 .rr-progress:hover .rr-progress__handler {
@@ -70,38 +70,38 @@
 .rr-controller__btns {
   font-size: 12px;
   gap: 2px;
-  color: var(--chat-text-2);
+  color: var(--chat-text-secondary);
   max-width: 100%;
   padding: 0 8px;
   box-sizing: border-box;
 }
 
 .rr-controller__btns button {
-  color: var(--chat-text-2);
+  color: var(--chat-text-secondary);
   transition:
-    background-color 150ms var(--chat-ease),
-    color 150ms var(--chat-ease),
-    transform 150ms var(--chat-ease);
+    background-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
 }
 
 .rr-controller__btns button:hover {
   background: var(--chat-fill-strong);
-  color: var(--chat-text-hi);
+  color: var(--chat-text);
 }
 
 .rr-controller__btns button:active {
-  background: var(--chat-accent-08);
+  background: var(--chat-accent-soft);
   transform: scale(0.94);
 }
 
 .rr-controller__btns button:focus-visible {
-  outline: 2px solid var(--chat-accent-line);
+  outline: 2px solid var(--chat-accent);
   outline-offset: 2px;
 }
 
 .rr-controller__btns button.active {
   background: var(--chat-accent);
-  color: var(--chat-on-accent);
+  color: var(--chat-on-color);
 }
 
 .rr-controller__btns button svg {

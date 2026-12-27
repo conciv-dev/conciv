@@ -119,6 +119,7 @@ export function e2ePackages(rootDir: string): PlannedPackage[] {
 type ShardRequest<Entry> = {
   packages: Entry[]
   timings: Record<string, number>
+  testFiles?: Record<string, number>
 }
 
 export function planE2eShards({
@@ -146,9 +147,13 @@ export function readPackagePart(entry: string): PackagePart {
 
 type WeightedEntry = PlannedEntry & {weightMs: number}
 
-function partCount(entry: WeightedEntry, {sizing, evenShareMs}: {sizing: ShardSizing; evenShareMs: number}): number {
+function partCount(
+  entry: WeightedEntry,
+  {sizing, evenShareMs, fileCount}: {sizing: ShardSizing; evenShareMs: number; fileCount: number},
+): number {
   if (!sizing.splitHeavy) return 1
-  return Math.max(Math.min(Math.ceil(entry.weightMs / evenShareMs), sizing.shardCount), 1)
+  const ceilings = fileCount > 0 ? [sizing.shardCount, fileCount] : [sizing.shardCount]
+  return Math.max(Math.min(Math.ceil(entry.weightMs / evenShareMs), ...ceilings), 1)
 }
 
 function splitHeavy(entry: WeightedEntry, count: number): WeightedEntry[] {
@@ -163,6 +168,7 @@ function splitHeavy(entry: WeightedEntry, count: number): WeightedEntry[] {
 export function planShards({
   packages,
   timings,
+  testFiles = {},
   sizing = PACKAGE_SHARD_SIZING,
 }: ShardRequest<PlannedEntry> & {sizing?: ShardSizing}): ShardPlan[] {
   if (packages.length === 0) return []
@@ -173,7 +179,9 @@ export function planShards({
   const totalMs = measured.reduce((sum, entry) => sum + entry.weightMs, 0)
   const evenShareMs = Math.max(totalMs / sizing.shardCount, 1)
   const weighted = measured
-    .flatMap((entry) => splitHeavy(entry, partCount(entry, {sizing, evenShareMs})))
+    .flatMap((entry) =>
+      splitHeavy(entry, partCount(entry, {sizing, evenShareMs, fileCount: testFiles[entry.name] ?? 0})),
+    )
     .toSorted((a, b) => b.weightMs - a.weightMs || a.name.localeCompare(b.name))
   const bins = Array.from({length: Math.min(sizing.shardCount, weighted.length)}, (_, index) => ({
     shard: `shard-${index + 1}`,

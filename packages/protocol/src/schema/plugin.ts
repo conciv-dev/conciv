@@ -1,6 +1,6 @@
 import {Schema} from 'effect'
 import {ephemeral, inventory} from './event.js'
-import {optional} from './schema.js'
+import {optional} from '../schema.js'
 
 export const Id = Schema.String.pipe(Schema.brand('Plugin.ID'), Schema.annotate({identifier: 'Plugin.ID'}))
 export type Id = typeof Id.Type

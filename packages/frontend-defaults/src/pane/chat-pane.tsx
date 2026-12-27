@@ -13,7 +13,6 @@ import {
 } from 'solid-js'
 import {useMutation, useQuery, type ChatSession, type CreateMutationResult, useMutationState} from '@conciv/client'
 import {z} from 'zod'
-import {useRouteContext} from '@tanstack/solid-router'
 import {compact, uniq} from 'es-toolkit'
 import {
   activeToolCall,
@@ -28,6 +27,7 @@ import {
   useModelMenu,
   useMessage,
   useThread,
+  useThreadViewport,
   type ComposerDraft,
   defaultGrouper,
   type GroupEntry,
@@ -44,7 +44,7 @@ import {concivToolCards} from '@conciv/ui-kit-chat-tools'
 import {coreToolCards} from '@conciv/ui-kit-chat-tools'
 import type {ToolCatalogView, ToolViewCtx} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
-import {type MarkerRow, DraftRowSchema} from '@conciv/protocol'
+import {type MarkerRow, type SessionMeta, DraftRowSchema} from '@conciv/protocol'
 import {
   SyntheticMetadataSchema,
   type ChatMessage,
@@ -52,11 +52,12 @@ import {
   UiAgentOriginMetadataSchema,
 } from '@conciv/types/chat-message-types'
 import {composerDraftSink, paneAttachments, returnQueueToDraft} from './pane-attachments.js'
-import {useAnnounce, useAppData, useConnected, useLiveSessions, useArrivedFromConnect} from '../app/context.js'
+import {useConnected, useEngine, useEngineReachability, useRpc} from '../app/engine-provider.js'
+import {usePlatform} from '../app/platform.js'
 import {useHarnesses, useSessionHarness} from '../data/harness-meta.js'
 import {usePanelComposerFocus} from '../app/panel-focus.js'
-import type {PaneDraftSinks} from '../app/live-sessions.js'
-import {usePane} from '../app/pane-context.js'
+import {useLiveSessions, type PaneDraftSinks} from '../app/live-sessions.js'
+import {threadScroll, usePane} from '../app/pane-context.js'
 import {useComposerTriggerSources} from './trigger-sources.js'
 import {CompactSpinner, ConversationSkeleton, Divider, Notice} from './indicators.js'
 import {ComposerActionsPending} from '../shell/pending.js'
@@ -65,8 +66,14 @@ import {promptWithNotes} from '../composer/comment-note.js'
 import {ComposerNotes, SentNotes} from '../composer/note-card.js'
 import {ConnectedAgents, type AgentActivity} from '../composer/connected-agents.js'
 import {SessionModelPrompt} from '../composer/session-model-prompt.js'
-import {useEngineNotices} from '../shell/notice-context.js'
-import {makeDraftStorage, type PaneDraftStorage, sameContent, type DraftContent} from './draft-storage.js'
+import {useEngineNotices, useAnnounce} from '../shell/notice-context.js'
+import {
+  makeDraftStorage,
+  usePaneDrafts,
+  type PaneDraftStorage,
+  sameContent,
+  type DraftContent,
+} from './draft-storage.js'
 import type {ComposerInputHandle} from './composer-input-adapter.js'
 import {PaneComposer} from './pane-composer.js'
 import {usePaneMessaging} from './use-pane-messaging.js'
@@ -88,22 +95,26 @@ import {
 import {createToolRender} from './tool-registry-render.js'
 import {Contribution} from '@internal/frontend-app-api/plugin/render'
 import type {DeclaredToolGroup} from '../runtime/plugin/builtins.js'
-import {useEngineReachability} from '../app/reachability.js'
 import {StandingNotice} from '../shell/notices.js'
 import {Button, Empty} from '@conciv/ui-kit-system'
+import {CHAT_INSET_END} from './inset-classes.js'
+
+const CHAT_DENSITY_NARROW =
+  '[@container_(max-width:theme(container.narrow))]:[--chat-inset-step:var(--chat-inset-step-narrow)] [@container_(max-width:theme(container.narrow))]:[--chat-trace-gutter:var(--chat-trace-gutter-narrow)]'
+const CHAT_DENSITY = `chat-density [--spacing:var(--chat-space,0.25rem)] [--optical-scale:tan(atan2(var(--chat-space,0.25rem),0.25rem))] ${CHAT_DENSITY_NARROW}`
 
 const STARTERS = ['Explain this page', 'Change the primary color', "Why doesn't this layout fit?"]
 const CONNECT_HEADLINE = 'Agent connected. It’s driving this page from your machine.'
 const DEFAULT_HEADLINE = 'How can I help you today?'
-const STARTER = 'rounded-chat-pill anim-rise'
+const STARTER = 'rounded-pill anim-rise'
 
 function EmptyState(props: {onStarter: (text: string) => void}): JSX.Element {
-  const arrivedFromConnect = useArrivedFromConnect()
+  const {servers, engine} = useEngine()
   const ownComposer = useOwnComposer()
   return (
     <Empty.Root>
       <Empty.Header>
-        <Empty.Title>{arrivedFromConnect() ? CONNECT_HEADLINE : DEFAULT_HEADLINE}</Empty.Title>
+        <Empty.Title>{servers && engine() !== undefined ? CONNECT_HEADLINE : DEFAULT_HEADLINE}</Empty.Title>
       </Empty.Header>
       <Empty.Content ref={(element) => ownComposer({element})} data-agent-confirm={SENDS_AS_YOU}>
         <div class="flex flex-col gap-2">
@@ -149,9 +160,9 @@ function makeToolViewCtx(deps: ToolViewCtxDeps): ToolViewCtx {
   }
 }
 
-const OVERLAY = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-chat-inset py-2.5 bg-chat-bg'
+const OVERLAY = 'absolute inset-inline-0 top-0 z-raised flex flex-col gap-2 px-chat-inset py-2.5 bg-secondary'
 const DEFERRED = 'anim-msg animate-delay-200 animate-fill-mode-backwards'
-const FAILED = 'flex items-center gap-2 text-chat-danger text-chat-sm leading-inherit'
+const FAILED = 'flex items-center gap-2 color-error text-sm leading-inherit'
 
 function createOlderMessages(sessionId: string, chat: ChatSession) {
   const load = useMutation(() => ({
@@ -197,11 +208,11 @@ function DraftUnsavedNotice(props: {
   retry: () => void
   keptHere: (draft: DraftContent) => boolean
 }): JSX.Element {
-  const appData = useAppData()
+  const {utils} = useRpc()
   const reachability = useEngineReachability()
   const saves = useMutationState(() => ({
     filters: {
-      mutationKey: appData.utils.drafts.set.mutationKey(),
+      mutationKey: utils.drafts.set.mutationKey(),
       predicate: (mutation) => DraftRowSchema.safeParse(mutation.state.variables).data?.sessionId === props.sessionId,
     },
     select: (mutation) => ({
@@ -317,22 +328,27 @@ function sentByAgent(content: string | SendContent): SendContent {
 
 const THREAD_COMPONENTS = {SystemMessage: SyntheticNotice}
 
-const ABOVE_COMPOSER =
-  'flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto pe-chat-inset ps-chat-inset gap-x-2 bg-chat-queue-bg shadow-chat-hairline-top text-chat-text-3 font-chat-mono text-chat-xs leading-snug'
+const ABOVE_COMPOSER = `flex flex-row flex-wrap items-center min-h-0 shrink max-h-40 overflow-y-auto ${CHAT_INSET_END} ps-chat-inset gap-x-2 bg-sunken shadow-chat-hairline-top color-faint font-mono text-xs leading-snug`
 const STATUS_TEXTS =
-  'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden *:not-first:before:content-middot *:not-first:before:px-1 *:not-first:before:text-chat-separator'
+  'flex flex-row flex-wrap items-center min-w-0 py-2 empty:hidden *:not-first:before:content-["·"] *:not-first:before:px-1 *:not-first:before:color-faint'
 const PILL_GROUP = 'flex flex-row flex-wrap items-center gap-1.5 min-w-0 py-2 empty:hidden'
 const NOW_ROW = 'shrink-0 self-stretch min-w-0'
-const HEADER_SLOT =
-  'flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 ps-chat-inset pe-chat-inset py-2 empty:hidden'
+const HEADER_SLOT = `flex flex-row flex-wrap items-center gap-x-2 shrink-0 min-w-0 ps-chat-inset ${CHAT_INSET_END} py-2 empty:hidden`
 const THINKING_TITLE = 'Thinking…'
 const RESPONDING_TITLE = 'Responding…'
-const HARNESS_LABEL = 'self-start ps-chat-gutter text-chat-micro leading-loose font-chat-mono text-chat-faint'
+const HARNESS_LABEL = 'self-start ps-chat-gutter text-xs leading-loose font-mono color-faint'
 const LOAD_FAILED = 'Couldn’t load this conversation'
 
 type ComposerApi = {
   addAttachment: (file: File) => Promise<string | null>
   addItem: (item: DraftItem) => void
+}
+
+function ChatThreadInPane(): JSX.Element {
+  const pane = usePane()
+  const viewport = useThreadViewport()
+  onMount(() => pane.showChatScroll(threadScroll(viewport)))
+  return <></>
 }
 
 function ComposerWiring(props: {onReady: (api: ComposerApi) => void}): JSX.Element {
@@ -416,11 +432,9 @@ function markersAfter(chat: ChatSession, rows: () => MarkerRow[]): (messageId: s
 
 type OpenedChat = {chat: ChatSession; reopened: boolean}
 
-export function ChatPane(props: {sessionId: string; viewTab?: string}): JSX.Element {
+export function ChatPane(props: {sessionId: string; session: SessionMeta | undefined; viewTab?: string}): JSX.Element {
   const pane = usePane()
-  const appData = useAppData()
-  const session = useQuery(() => appData.utils.sessions.get.queryOptions({input: {sessionId: props.sessionId}}))
-  const deleted = () => session.isSuccess && session.data.hidden
+  const deleted = () => props.session?.hidden === true
   const opened = createMemo<OpenedChat | undefined>(
     (previous) => ({chat: pane.chat(), reopened: previous !== undefined}),
     undefined,
@@ -429,14 +443,27 @@ export function ChatPane(props: {sessionId: string; viewTab?: string}): JSX.Elem
   return (
     <Show when={!deleted()} fallback={<DeletedSessionPanel sessionId={props.sessionId} />}>
       <Show when={opened()} keyed>
-        {(current) => <OpenedChatPane opened={current} sessionId={props.sessionId} viewTab={props.viewTab} />}
+        {(current) => (
+          <OpenedChatPane
+            opened={current}
+            sessionId={props.sessionId}
+            session={props.session}
+            viewTab={props.viewTab}
+          />
+        )}
       </Show>
     </Show>
   )
 }
 
-function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?: string}): JSX.Element {
-  const appData = useAppData()
+function OpenedChatPane(props: {
+  opened: OpenedChat
+  sessionId: string
+  session: SessionMeta | undefined
+  viewTab?: string
+}): JSX.Element {
+  const {utils} = useRpc()
+  const paneDrafts = usePaneDrafts()
   const announce = useAnnounce()
   const {reachability, notices} = useEngineNotices()
   const pane = usePane()
@@ -465,14 +492,13 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
   const restored = Promise.withResolvers<unknown>()
   restored.promise.catch(() => undefined)
 
-  const markers = useQuery(() => appData.utils.markers.list.queryOptions({input: {sessionId}}))
+  const markers = useQuery(() => utils.markers.list.queryOptions({input: {sessionId}}))
   const catalog = useToolCatalog()
-  const draftStorage = makeDraftStorage(appData, liveSessions.keepDraft, sessionId)
-
+  const draftStorage = makeDraftStorage(paneDrafts, liveSessions.keepDraft, sessionId)
   const messaging = usePaneMessaging({
     sessionId,
+    draft: draftStorage,
     chat,
-    appData,
     reachability,
     notices,
     refetchMarkers: () => markers.refetch(),
@@ -492,8 +518,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
 
   const toolRender = createToolRender()
   const tools = (): ToolCardEntry[] => [...concivToolCards, ...coreToolCards, ...builtinToolCards]
-  const builtinPlugins = useRouteContext({strict: false, select: (context) => context.builtins})
-  const toolGroups = createToolGroups(untrack(builtinPlugins)?.toolGroups ?? [])
+  const toolGroups = createToolGroups(usePlatform().builtins?.toolGroups ?? [])
   const grouping = (): Grouping => ({grouper: toolGroups.grouper, context: {toolEntries: tools()}})
 
   const compacting = messaging.compacting
@@ -524,7 +549,7 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
     inputHandle()?.focus()
   }
   const imageInput = () => harness()?.imageInput
-  const attachmentAdapter = createMemo(() => paneAttachments(imageInput(), appData.drafts))
+  const attachmentAdapter = createMemo(() => paneAttachments(imageInput(), paneDrafts.store))
 
   const renderDivider = (row: MarkerRow): JSX.Element => <Divider kind={row.kind} />
   const markerRowsAfter = markersAfter(chat, () => (markers.isPending ? [] : (markers.data ?? [])))
@@ -616,10 +641,11 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
         <div
           ref={(element) => (paneBody = element)}
           {...viewTabPanelAttributes(props.viewTab)}
-          class={`chat-density flex flex-1 flex-col min-h-0 ${pane.chatEntrance()}`}
+          class={`${CHAT_DENSITY} flex flex-1 flex-col min-h-0 ${pane.chatEntrance()}`}
         >
           <SessionLinks pane={pluginSession}>
             <Thread onNearStart={older.reachedStart}>
+              <ChatThreadInPane />
               <Thread.Viewport>
                 <Suspense fallback={<ConversationSkeleton />}>
                   <Show
@@ -706,7 +732,15 @@ function OpenedChatPane(props: {opened: OpenedChat; sessionId: string; viewTab?:
                     busy={compactingIndicator(compacting())}
                     triggers={commandSources.triggers}
                     menuBoundary={() => paneBody}
-                    prompt={<SessionModelPrompt sessionId={sessionId} menu={modelMenu} running={narrating()} />}
+                    prompt={
+                      <SessionModelPrompt
+                        sessionId={sessionId}
+                        session={props.session}
+                        draft={draftStorage}
+                        menu={modelMenu}
+                        running={narrating()}
+                      />
+                    }
                   >
                     <SessionComposerBinding
                       pane={pluginSession}
@@ -781,9 +815,9 @@ function ConversationLoading(props: {reopened: boolean; sessionId: string}): JSX
 }
 
 function useToolCatalog(): ToolCatalogView {
-  const appData = useAppData()
+  const {utils} = useRpc()
   const connected = useConnected()
-  const registryCatalog = useQuery(() => ({...appData.utils.registry.catalog.queryOptions(), enabled: connected()}))
+  const registryCatalog = useQuery(() => ({...utils.registry.catalog.queryOptions(), enabled: connected()}))
   return {
     loaded: () => registryCatalog.data !== undefined,
     meta: (name) => registryCatalog.data?.find((signature) => signature.name === name),

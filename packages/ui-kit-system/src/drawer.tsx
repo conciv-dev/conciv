@@ -27,35 +27,34 @@ import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
 import {LayerPortal} from './layer-portal.js'
+import {cn} from './utils/cn.js'
 
-const TOP_LAYER = 'z-2147483647'
+const DRAWER_EASE = 'ease-[cubic-bezier(0.32,0.72,0,1)]'
 const PLACE = {page: 'fixed', contained: 'absolute'}
 const BACKDROP =
-  'inset-0 z-2147483646 is-hidden:hidden bg-chat-backdrop data-open:anim-drawer-backdrop-in data-closed:anim-drawer-backdrop-out'
-const POSITIONER = `inset-0 ${TOP_LAYER} flex is-hidden:hidden pointer-events-none items-end justify-center data-swipe-up:items-start data-swipe-left:items-stretch data-swipe-left:justify-start data-swipe-right:items-stretch data-swipe-right:justify-end`
-const CONTENT =
-  'relative flex is-hidden:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-chat-panel text-chat-text font-chat font-normal text-chat-body leading-chat border-chat-line data-pass-through:border-chat-line-2 data-pass-through:isolate data-pass-through:before:content-empty data-pass-through:before:absolute data-pass-through:before:inset-0 data-pass-through:before:-z-1 data-pass-through:before:rounded-inherit data-pass-through:before:bg-chat-fill-soft data-pass-through:before:pointer-events-none shadow-chat-lg focus-visible:outline-none trans-drawer after:content-empty after:absolute after:bg-inherit after:pointer-events-none'
+  'inset-0 z-drawer [&[hidden]]:hidden bg-backdrop data-open:animate-chat-drawer-backdrop-in data-open:motion-reduce:animate-none data-closed:animate-chat-drawer-backdrop-out data-closed:motion-reduce:animate-none'
+const POSITIONER = `inset-0 z-drawer flex [&[hidden]]:hidden pointer-events-none items-end justify-center data-[swipe-direction=up]:items-start data-[swipe-direction=left]:items-stretch data-[swipe-direction=left]:justify-start data-[swipe-direction=right]:items-stretch data-[swipe-direction=right]:justify-end`
+const CONTENT = `relative flex [&[hidden]]:hidden pointer-events-auto flex-col min-h-0 min-w-0 bg-base color-base font-sans font-normal text-base leading-chat border-base data-[pass-through]:border-strong data-[pass-through]:[background-image:linear-gradient(var(--chat-fill),var(--chat-fill))] data-[pass-through]:bg-no-repeat shadow-lg focus-visible:outline-none transition-transform duration-[500ms] ${DRAWER_EASE} motion-reduce:transition-none after:content-empty after:absolute after:bg-inherit after:pointer-events-none data-[pass-through]:after:[background-image:linear-gradient(var(--chat-fill),var(--chat-fill))]`
 const BOTTOM =
-  'data-swipe-down:w-full data-swipe-down:h-full data-swipe-down:max-h-96% data-swipe-down:border-t data-swipe-down:pad-drawer-translate data-swipe-down:rounded-t-chat-surface-lg data-swipe-down:after:inset-x-0 data-swipe-down:after:top-full data-swipe-down:after:h-12 data-swipe-down:data-open:anim-drawer-in-bottom data-swipe-down:data-closed:anim-drawer-out-bottom'
+  'data-[swipe-direction=down]:w-full data-[swipe-direction=down]:h-full data-[swipe-direction=down]:max-h-96% data-[swipe-direction=down]:border-t data-[swipe-direction=down]:[padding-block-end:max(0px,var(--drawer-translate-y))] data-[swipe-direction=down]:rounded-t-xl data-[swipe-direction=down]:after:inset-x-0 data-[swipe-direction=down]:after:top-full data-[swipe-direction=down]:after:h-12 data-[swipe-direction=down]:data-open:animate-chat-drawer-in-bottom data-[swipe-direction=down]:data-open:motion-reduce:animate-none data-[swipe-direction=down]:data-closed:animate-chat-drawer-out-bottom data-[swipe-direction=down]:data-closed:motion-reduce:animate-none'
 const TOP =
-  'data-swipe-up:w-full data-swipe-up:h-full data-swipe-up:max-h-96% data-swipe-up:border-b data-swipe-up:rounded-b-chat-surface-lg data-swipe-up:after:inset-x-0 data-swipe-up:after:bottom-full data-swipe-up:after:h-12 data-swipe-up:data-open:anim-drawer-in-top data-swipe-up:data-closed:anim-drawer-out-top child-grabber:data-swipe-up:items-start'
+  'data-[swipe-direction=up]:w-full data-[swipe-direction=up]:h-full data-[swipe-direction=up]:max-h-96% data-[swipe-direction=up]:border-b data-[swipe-direction=up]:rounded-b-xl data-[swipe-direction=up]:after:inset-x-0 data-[swipe-direction=up]:after:bottom-full data-[swipe-direction=up]:after:h-12 data-[swipe-direction=up]:data-open:animate-chat-drawer-in-top data-[swipe-direction=up]:data-open:motion-reduce:animate-none data-[swipe-direction=up]:data-closed:animate-chat-drawer-out-top data-[swipe-direction=up]:data-closed:motion-reduce:animate-none [&>[data-part=grabber]]:data-[swipe-direction=up]:items-start'
 const LEFT =
-  'data-swipe-left:w-full data-swipe-left:max-w-100 data-swipe-left:border-r data-swipe-left:rounded-r-chat-surface-lg data-swipe-left:after:inset-y-0 data-swipe-left:after:right-full data-swipe-left:after:w-12 data-swipe-left:data-open:anim-drawer-in-left data-swipe-left:data-closed:anim-drawer-out-left'
+  'data-[swipe-direction=left]:w-full data-[swipe-direction=left]:max-w-sm data-[swipe-direction=left]:border-r data-[swipe-direction=left]:rounded-r-xl data-[swipe-direction=left]:after:inset-y-0 data-[swipe-direction=left]:after:right-full data-[swipe-direction=left]:after:w-12 data-[swipe-direction=left]:data-open:animate-chat-drawer-in-left data-[swipe-direction=left]:data-open:motion-reduce:animate-none data-[swipe-direction=left]:data-closed:animate-chat-drawer-out-left data-[swipe-direction=left]:data-closed:motion-reduce:animate-none'
 const RIGHT =
-  'data-swipe-right:w-full data-swipe-right:max-w-100 data-swipe-right:border-l data-swipe-right:rounded-l-chat-surface-lg data-swipe-right:after:inset-y-0 data-swipe-right:after:left-full data-swipe-right:after:w-12 data-swipe-right:data-open:anim-drawer-in-right data-swipe-right:data-closed:anim-drawer-out-right'
+  'data-[swipe-direction=right]:w-full data-[swipe-direction=right]:max-w-sm data-[swipe-direction=right]:border-l data-[swipe-direction=right]:rounded-l-xl data-[swipe-direction=right]:after:inset-y-0 data-[swipe-direction=right]:after:left-full data-[swipe-direction=right]:after:w-12 data-[swipe-direction=right]:data-open:animate-chat-drawer-in-right data-[swipe-direction=right]:data-open:motion-reduce:animate-none data-[swipe-direction=right]:data-closed:animate-chat-drawer-out-right data-[swipe-direction=right]:data-closed:motion-reduce:animate-none'
 const GRABBER =
   'group shrink-0 flex justify-center items-end h-3 cursor-grab active:cursor-grabbing touch-none select-none'
-const GRABBER_INDICATOR = 'w-10 h-1 rounded-chat-pill bg-chat-line-2 trans-bg group-hover:bg-chat-text-3'
+const GRABBER_INDICATOR = 'w-10 h-1 rounded-pill bg-active color-faint trans-bg group-hover:bg-current'
 const SWIPE_AREA =
-  'z-2147483646 data-swipe-up:inset-x-0 data-swipe-up:bottom-0 data-swipe-up:h-6 data-swipe-down:inset-x-0 data-swipe-down:top-0 data-swipe-down:h-6 data-swipe-left:inset-y-0 data-swipe-left:right-0 data-swipe-left:w-6 data-swipe-right:inset-y-0 data-swipe-right:left-0 data-swipe-right:w-6'
-const INDENT_BACKGROUND = 'absolute inset-0 bg-black'
-const INDENT =
-  'relative z-0 bg-chat-panel origin-top will-change-transform drawer-indent ease-chat-drawer motion-reduce:transition-none'
-const HEADER = 'shrink-0 px-4 pt-4 after-grabber:pt-2 flex items-center gap-2'
-const TITLE = 'text-chat-text-hi text-sm font-semibold margin-reset flex-1 min-w-0'
-const DESCRIPTION = 'text-chat-text-2 text-chat-xs margin-reset'
+  'z-drawer data-[swipe-direction=up]:inset-x-0 data-[swipe-direction=up]:bottom-0 data-[swipe-direction=up]:h-6 data-[swipe-direction=down]:inset-x-0 data-[swipe-direction=down]:top-0 data-[swipe-direction=down]:h-6 data-[swipe-direction=left]:inset-y-0 data-[swipe-direction=left]:right-0 data-[swipe-direction=left]:w-6 data-[swipe-direction=right]:inset-y-0 data-[swipe-direction=right]:left-0 data-[swipe-direction=right]:w-6'
+const INDENT_BACKGROUND = 'absolute inset-0 bg-backdrop'
+const INDENT = `relative isolate bg-base origin-top will-change-transform transition-[transform,border-radius] [transition-duration:calc(400ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1))),calc(250ms*(1-clamp(0,calc(var(--drawer-swipe-progress,0)*100000),1)))] data-[active]:[transform:scale(calc(0.97+(0.03*var(--drawer-swipe-progress,0))))_translateY(calc(0.5rem*(1-var(--drawer-swipe-progress,0))))] data-[active]:[border-start-start-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] data-[active]:[border-start-end-radius:calc(var(--radius-xl)*(1-var(--drawer-swipe-progress,0)))] ${DRAWER_EASE} motion-reduce:transition-none`
+const HEADER = 'shrink-0 px-4 pt-4 [[data-part=grabber]+&]:pt-2 flex items-center gap-2'
+const TITLE = 'color-base text-base font-semibold margin-reset flex-1 min-w-0'
+const DESCRIPTION = 'color-muted text-xs margin-reset'
 const BODY =
-  'flex-1 min-h-0 min-w-0 p-4 after-grabber:pt-2 after-header:pt-2 overflow-x-auto overflow-y-auto overscroll-contain'
+  'flex-1 min-h-0 min-w-0 p-4 [[data-part=grabber]+&]:pt-2 [[data-part=header]+&]:pt-2 overflow-x-auto overflow-y-auto overscroll-contain'
 const SWIPE_DIRECTION = {bottom: 'down', top: 'up', start: 'start', end: 'end'} as const
 
 type Placement = keyof typeof SWIPE_DIRECTION
@@ -136,79 +135,66 @@ function Indent(props: ComponentProps<'div'>): JSX.Element {
   const stack = useContext(StackContext)
   const [local, rest] = splitProps(props, ['class'])
   const merged = mergePartProps(() => stack?.api().getIndentProps() ?? {}, rest)
-  return <div {...merged} class={`${INDENT}  ${local.class ?? ''}`} />
+  return <div {...merged} class={cn(INDENT, local.class)} />
 }
 
 function IndentBackground(props: ComponentProps<'div'>): JSX.Element {
   const stack = useContext(StackContext)
   const [local, rest] = splitProps(props, ['class'])
   const merged = mergePartProps(() => stack?.api().getIndentBackgroundProps() ?? {}, rest)
-  return <div {...merged} class={`${INDENT_BACKGROUND}  ${local.class ?? ''}`} />
+  return <div {...merged} class={cn(INDENT_BACKGROUND, local.class)} />
 }
 
 function SwipeArea(props: ComponentProps<typeof Ark.SwipeArea> & {contained?: boolean}): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'contained'])
-  return (
-    <Ark.SwipeArea
-      {...rest}
-      class={`${local.contained ? PLACE.contained : PLACE.page}  ${SWIPE_AREA}  ${local.class ?? ''}`}
-    />
-  )
+  return <Ark.SwipeArea {...rest} class={cn(local.contained ? PLACE.contained : PLACE.page, SWIPE_AREA, local.class)} />
 }
 
 function Backdrop(props: ComponentProps<typeof Ark.Backdrop> & {contained?: boolean}): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'contained'])
-  return (
-    <Ark.Backdrop
-      {...rest}
-      class={`${local.contained ? PLACE.contained : PLACE.page}  ${BACKDROP}  ${local.class ?? ''}`}
-    />
-  )
+  return <Ark.Backdrop {...rest} class={cn(local.contained ? PLACE.contained : PLACE.page, BACKDROP, local.class)} />
 }
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner> & {contained?: boolean}): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'contained'])
   return (
-    <Ark.Positioner
-      {...rest}
-      class={`${local.contained ? PLACE.contained : PLACE.page}  ${POSITIONER}  ${local.class ?? ''}`}
-    />
+    <Ark.Positioner {...rest} class={cn(local.contained ? PLACE.contained : PLACE.page, POSITIONER, local.class)} />
   )
 }
 
 function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Content {...rest} class={`${CONTENT}  ${BOTTOM}  ${TOP}  ${LEFT}  ${RIGHT}  ${local.class ?? ''}`} />
+  return <Ark.Content {...rest} class={cn(CONTENT, BOTTOM, TOP, LEFT, RIGHT, local.class)} />
 }
 
 function Grabber(props: ComponentProps<typeof Ark.Grabber>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Grabber {...rest} class={`${GRABBER}  ${local.class ?? ''}`} />
+  return <Ark.Grabber {...rest} class={cn(GRABBER, local.class)} />
 }
 
 function GrabberIndicator(props: ComponentProps<typeof Ark.GrabberIndicator>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.GrabberIndicator {...rest} class={`${GRABBER_INDICATOR}  ${local.class ?? ''}`} />
+  return <Ark.GrabberIndicator {...rest} class={cn(GRABBER_INDICATOR, local.class)} />
 }
 
 function Header(props: ComponentProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <div data-part="header" {...rest} class={`${HEADER}  ${local.class ?? ''}`} />
+  return <div data-part="header" {...rest} class={cn(HEADER, local.class)} />
 }
 
 function Title(props: ComponentProps<typeof Ark.Title>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Title {...rest} class={`${TITLE}  ${local.class ?? ''}`} />
+  return <Ark.Title {...rest} class={cn(TITLE, local.class)} />
 }
 
 function Description(props: ComponentProps<typeof Ark.Description>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Description {...rest} class={`${DESCRIPTION}  ${local.class ?? ''}`} />
+  return <Ark.Description {...rest} class={cn(DESCRIPTION, local.class)} />
 }
 
 function Body(props: ComponentProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
-  return <div {...rest} class={`${BODY}  ${local.class ?? ''}`} />
+  return <div {...rest} class={cn(BODY, local.class)} />
 }
 
 function CloseTrigger(props: Omit<ComponentProps<typeof Ark.CloseTrigger>, 'asChild' | 'children'>): JSX.Element {
@@ -218,8 +204,8 @@ function CloseTrigger(props: Omit<ComponentProps<typeof Ark.CloseTrigger>, 'asCh
       {...rest}
       aria-label={local['aria-label'] ?? 'Close'}
       asChild={(triggerProps) => (
-        <Button {...triggerProps()} variant="ghost" size="icon" class={`shrink-0 ${local.class ?? ''}`}>
-          <X size={16} aria-hidden="true" />
+        <Button {...triggerProps()} variant="ghost" size="icon" class={cn('shrink-0', local.class)}>
+          <X aria-hidden="true" />
         </Button>
       )}
     />

@@ -5,8 +5,9 @@ import {useMutation} from '@conciv/client'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import RotateCcw from 'lucide-solid/icons/rotate-ccw'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
-import {useAnnounce, usePreferences} from '../app/context.js'
-import {usePanelChrome} from '../app/panel-chrome.js'
+import {useAnnounce} from '../shell/notice-context.js'
+import {usePreferences} from '../app/preferences-provider.js'
+import {usePlacement} from '../shell/placement.js'
 import type {PreferenceKey} from '../settings/preferences-schema.js'
 import {ActionRow, Group} from '@internal/frontend-app-api/plugin/settings-layout'
 import {BUTTON_DANGER_FILL, BUTTON_WARN} from '../settings/settings-ui.js'
@@ -24,7 +25,7 @@ function AdvancedSettings(): JSX.Element {
   const preferences = usePreferences()
   const announce = useAnnounce()
   const search = Route.useSearch()
-  const place = usePanelChrome().place
+  const place = usePlacement()
   const placeReset = useMachine({
     machine: button,
     props: {
@@ -42,7 +43,7 @@ function AdvancedSettings(): JSX.Element {
     onError: () => announce('Could not reset the settings', true),
   }))
   return (
-    <div class="flex flex-col gap-3.5">
+    <div class="flex flex-col gap-3">
       <PreferencesForm label="Agent">
         {(form) => (
           <Group title="Agent" description="What the agent may look at">
@@ -74,7 +75,7 @@ function AdvancedSettings(): JSX.Element {
             return (
               <ActionRow label={entry.label} hint={entry.hint}>
                 <button {...api().getRootProps()} class={BUTTON_WARN}>
-                  <RotateCcw class="icon-line" aria-hidden="true" />
+                  <RotateCcw aria-hidden="true" />
                   <span class="block text-cap-box">{entry.action}</span>
                 </button>
               </ActionRow>
@@ -86,7 +87,7 @@ function AdvancedSettings(): JSX.Element {
           hint="The launcher's spot, the panel's size and dock, back to the defaults."
         >
           <button {...placeResetApi().getRootProps()} class={BUTTON_WARN}>
-            <RotateCcw class="icon-line" aria-hidden="true" />
+            <RotateCcw aria-hidden="true" />
             <span class="block text-cap-box">Reset position and size</span>
           </button>
         </ActionRow>
@@ -95,7 +96,7 @@ function AdvancedSettings(): JSX.Element {
         danger
         title={
           <>
-            <TriangleAlert class="size-3.75" aria-hidden="true" />
+            <TriangleAlert aria-hidden="true" />
             Danger zone
           </>
         }

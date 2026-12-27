@@ -6,7 +6,7 @@ import {createStore} from 'solid-js/store'
 import {Panel, ToolRegistry, type PanelProps, type Plugin, type ToolProps} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {test, TestLLM} from '@conciv/backend-test-utils'
-import {ConcivWidget, preactRender} from '../../src/preact.js'
+import {ConcivWidget, preactRender} from '../../src/index.js'
 
 describe('a Preact app draws plugin UI in Preact', () => {
   const Team = createContext('nobody')

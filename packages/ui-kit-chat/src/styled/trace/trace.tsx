@@ -11,8 +11,8 @@ import {
   TRACE_LINE,
   TRACE_MICROLABEL,
 } from './trace-row.js'
-import {GlideArea, RowGlide, useInGlideArea} from '../row-glide.js'
-import {RAIL_ARM, RAIL_END, RAIL_JOIN_ABOVE, RAIL_JOIN_ROW, RAIL_ROWS, RAIL_SPINE, TraceRail} from './rail.js'
+import {GLIDE_AREA, GlideArea, RowGlide, useInGlideArea} from '../row-glide.js'
+import {RAIL_END, RAIL_JOIN_ABOVE, RAIL_JOIN_ROW, RAIL_ROWS, RAIL_SPINE, TraceRail} from './rail.js'
 
 export type TraceBranch = {readonly ring: boolean}
 
@@ -24,13 +24,14 @@ export type TraceItem = {key: string; live?: boolean; render: (branch: TraceBran
 
 const HEADER_ITEM = 'min-w-0 w-full'
 const HEADER_ROW = `${TRACE_LINE} ${TRACE_CONTENT_INDENT} ${FOLD_ROW}`
-const ARM = `absolute inset-y-0 start-0 box-content w-0 ps-chat-trace-content pointer-events-none ${RAIL_ARM}`
-const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} text-chat-microlabel`
-const SUMMARY = 'text-cap-box flex-1 min-w-0 truncate text-chat-md leading-none font-chat text-chat-summary'
-const COMPACT_LINE = 'text-cap-box flex-1 min-w-0 truncate text-chat-xs leading-none font-chat-mono text-chat-text-3'
+const ARM =
+  'absolute inset-y-0 start-0 box-content w-0 ps-[var(--chat-trace-content)] pointer-events-none before:content-empty before:absolute before:top-[calc(50%-0.5px)] before:start-[var(--chat-trace-gutter)] before:end-0 before:h-0 before:border-t before:border-solid before:border-strong'
+const HEADER_LABEL = `${TRACE_MICROLABEL} ${TRACE_LABEL_COLUMN} color-faint`
+const SUMMARY = 'text-cap-box flex-1 min-w-0 truncate text-sm leading-none font-sans color-base'
+const COMPACT_LINE = 'text-cap-box flex-1 min-w-0 truncate text-xs leading-none font-mono color-faint'
 const ROOT = `relative ${FOLD_STACK}`
-const AREA_ROOT = `${ROOT} trace-glide-area`
-const ROWS = `relative flex flex-col gap-trace-row min-w-0 p-0 list-none ${RAIL_ROWS}`
+const AREA_ROOT = `${ROOT} ${GLIDE_AREA}`
+const ROWS = `relative flex flex-col gap-1 min-w-0 p-0 list-none ${RAIL_ROWS}`
 
 export function Trace(props: {
   summary: string

@@ -4,7 +4,7 @@ import {mergeProps} from '@zag-js/solid'
 import type {PolymorphicProps} from '@ark-ui/solid/factory'
 
 type FocusHandler = JSX.FocusEventHandlerUnion<Element, FocusEvent> | undefined
-type FocusArgument = Parameters<JSX.FocusEventHandler<Element, FocusEvent>>[0]
+export type FocusArgument = Parameters<JSX.FocusEventHandler<Element, FocusEvent>>[0]
 type FocusProps = {onFocusIn?: FocusHandler; onFocusOut?: FocusHandler}
 type ElementName = keyof JSX.IntrinsicElements
 export type AdmitFocus = (event: FocusArgument) => boolean

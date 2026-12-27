@@ -8,8 +8,8 @@ solid-query, and keeps its section and filters in the plugin's own store.
 
 ## Invariants
 
-- `src/insights.ts` is the engine part (`Plugin.define` from `@conciv/backend-plugin-api/effect`), exported as `.` and
-  `./server`; `tsdown` (`tsdown.config.ts`) emits its JavaScript and declarations.
+- `src/index.ts` is the engine part (`Plugin.define` from `@conciv/backend-plugin-api/effect`), exported as `.`;
+  `tsdown` (`tsdown.config.ts`) emits its JavaScript and declarations and writes `exports`.
 - `src/plugin-experimental.tsx` is the browser part (`Plugin.define` from `@conciv/frontend-plugin-api`), exported as
   `./plugin-experimental`: `tsdown` emits its declarations and `vite build` (`vite.config.ts`, `experimental()`) the
   CommonJS bundle the app loads.

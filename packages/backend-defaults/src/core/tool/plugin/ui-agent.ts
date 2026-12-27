@@ -13,10 +13,13 @@ import {
   type AgentRequest,
   type ObservedChange,
 } from '@conciv/protocol/ui-agent'
-import type {SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId, type SessionId} from '@conciv/types/chat-types'
+import {TAB_ID_DESCRIPTION} from '@conciv/backend-app-api/core/tab'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import {z} from 'zod'
 import {agentErrors, permissionErrors, toolErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
-import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Option, Ref, Schema} from 'effect'
+import {Cause, Deferred, Duration, Effect, Fiber, FiberSet, Ref, Schema} from 'effect'
 import {Log} from '@internal/log'
 
 const ASK_TIMEOUT = Duration.minutes(5)
@@ -27,19 +30,29 @@ const STOPPED_LIMIT = 16
 
 const options: Tool.Options = {namespace: 'agent', codemode: true}
 
+const tabIdField = {
+  tabId: Schema.optional(Schema.String.annotate({description: TAB_ID_DESCRIPTION})),
+}
+
+const tabIdProperty = {tabId: {type: 'string', description: TAB_ID_DESCRIPTION}}
+
+const NamedTab = z.looseObject({tabId: BrowserTabId.optional()})
+
 const HistoryInput = Schema.Union([
-  Schema.Struct({op: Schema.optional(Schema.Literal('entries'))}),
+  Schema.Struct({op: Schema.optional(Schema.Literal('entries')), ...tabIdField}),
   Schema.Struct({
     op: Schema.Literal('seek'),
     to: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
       description: 'how many entries stay applied, counted from the first',
     }),
+    ...tabIdField,
   }),
   Schema.Struct({
     op: Schema.Literal('undoSource'),
     source: Schema.String.annotate({description: 'the source whose changes are undone, like "agent"'}),
+    ...tabIdField,
   }),
-  Schema.Struct({op: Schema.Literal('clear')}),
+  Schema.Struct({op: Schema.Literal('clear'), ...tabIdField}),
 ])
 
 type StandardInput = Extract<Tool.ValueSchema, {readonly '~standard': unknown}>
@@ -71,6 +84,11 @@ const toolFailure = (message: string) => Effect.fail(Tool.makeError({message}))
 
 const catalogFailure = (error: EvlogError) =>
   Effect.fail(Tool.makeError({message: error.message, error, metadata: {code: error.code, fix: error.fix}}))
+
+const withTabId = (inputSchema: Record<string, unknown>): Record<string, unknown> => {
+  const {properties} = inputSchema
+  return {...inputSchema, properties: {...(isFields(properties) ? properties : {}), ...tabIdProperty}}
+}
 
 const advertised = (inputSchema: Record<string, unknown>): StandardInput => {
   const standard = {
@@ -155,7 +173,7 @@ export const Plugin = {
     const calls = yield* Ref.make<readonly PendingCall[]>([])
     const ownCalls = yield* Ref.make<ReadonlyMap<string, readonly string[]>>(new Map())
     const notes = yield* Ref.make<ReadonlyMap<SessionId, Notes>>(new Map())
-    const tabs = yield* Ref.make<ReadonlyMap<string, SessionId>>(new Map())
+    const actors = yield* Ref.make<ReadonlyMap<string, ReadonlySet<SessionId>>>(new Map())
 
     const updateNotes = ({sessionId, update}: {sessionId: SessionId; update: (kept: Notes) => Notes}) =>
       Ref.update(notes, (all) => new Map(all).set(sessionId, update(all.get(sessionId) ?? noNotes)))
@@ -165,25 +183,8 @@ export const Plugin = {
 
     const dropCall = (call: PendingCall) => Ref.update(calls, (pending) => pending.filter((entry) => entry !== call))
 
-    const listedSession = (tabId: string) =>
-      ctx.browserTabs.sessions().pipe(
-        Effect.flatMap((sessions) =>
-          Effect.findFirst(sessions, (sessionId) =>
-            ctx.browserTabs.list(sessionId).pipe(Effect.map((listed) => listed.tabs.some((tab) => tab.id === tabId))),
-          ),
-        ),
-        Effect.tap((found) =>
-          Option.isSome(found) ? Ref.update(tabs, (known) => new Map(known).set(tabId, found.value)) : Effect.void,
-        ),
-      )
-
-    const sessionForTab = (tabId: string) =>
-      Ref.get(tabs).pipe(
-        Effect.flatMap((known) => {
-          const sessionId = known.get(tabId)
-          return sessionId === undefined ? listedSession(tabId) : Effect.succeed(Option.some(sessionId))
-        }),
-      )
+    const acted = ({tabId, sessionId}: {tabId: string; sessionId: SessionId}) =>
+      Ref.update(actors, (known) => new Map(known).set(tabId, new Set([...(known.get(tabId) ?? []), sessionId])))
 
     const assertAction = ({call, action}: {call: PendingCall; action: AgentAction}) =>
       call.permission
@@ -281,16 +282,18 @@ export const Plugin = {
           ),
         changed: ({tabId, change, callId}) =>
           Effect.gen(function* () {
-            const sessionId = yield* sessionForTab(tabId)
-            if (Option.isNone(sessionId)) return
-            const own =
-              callId !== undefined &&
-              (yield* Ref.get(ownCalls)).get(callerKey({sessionId: sessionId.value, origin: 'chat'}))?.includes(callId)
-            if (own) return
-            yield* updateNotes({
-              sessionId: sessionId.value,
-              update: (kept) => ({...kept, changes: withChange(kept.changes, change)}),
-            })
+            const heard = (yield* Ref.get(actors)).get(tabId) ?? new Set<SessionId>()
+            const owned = yield* Ref.get(ownCalls)
+            const told = [...heard].filter(
+              (sessionId) =>
+                callId === undefined || !owned.get(callerKey({sessionId, origin: 'chat'}))?.includes(callId),
+            )
+            yield* Effect.forEach(
+              told,
+              (sessionId) =>
+                updateNotes({sessionId, update: (kept) => ({...kept, changes: withChange(kept.changes, change)})}),
+              {discard: true},
+            )
           }),
       })
       .pipe(Effect.orDie)
@@ -333,9 +336,18 @@ export const Plugin = {
     const remember = ({caller, callId}: {caller: string; callId: string}) =>
       Ref.update(ownCalls, (all) => new Map(all).set(caller, [...(all.get(caller) ?? []), callId]))
 
-    const exchange = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.Context}) =>
+    const exchange = ({
+      tool,
+      request,
+      context,
+      tab,
+    }: {
+      tool: string
+      request: AgentRequest
+      context: Tool.Context
+      tab: BrowserTab
+    }) =>
       Effect.gen(function* () {
-        const tab = yield* ctx.browserTabs.resolve(context.sessionId).pipe(Effect.catch(catalogFailure))
         const call: PendingCall = {
           requestId: crypto.randomUUID(),
           tabId: tab.id,
@@ -349,7 +361,7 @@ export const Plugin = {
           asks: yield* FiberSet.make<AgentAllowAnswer>(),
         }
         yield* Ref.update(calls, (pending) => [...pending, call])
-        yield* Ref.update(tabs, (known) => new Map(known).set(tab.id, context.sessionId))
+        yield* acted({tabId: call.tabId, sessionId: call.sessionId})
         const outcome = yield* Effect.gen(function* () {
           yield* registration.events
             .emit('call', {requestId: call.requestId, tabId: call.tabId, request})
@@ -369,8 +381,18 @@ export const Plugin = {
         return {output: outcome.value, tabId: tab.id}
       }).pipe(Effect.scoped)
 
-    const run = ({tool, request, context}: {tool: string; request: AgentRequest; context: Tool.Context}) =>
-      exchange({tool, request, context}).pipe(
+    const run = ({
+      tool,
+      request,
+      context,
+      tab,
+    }: {
+      tool: string
+      request: AgentRequest
+      context: Tool.Context
+      tab: BrowserTab
+    }) =>
+      exchange({tool, request, context, tab}).pipe(
         Effect.timed,
         Effect.tap(([duration, answer]) =>
           Log.info('[agent] tool call', {
@@ -394,13 +416,17 @@ export const Plugin = {
 
     const call = ({tool, input, context}: {tool: string; input: unknown; context: Tool.Context}) =>
       Effect.gen(function* () {
-        const invalid = tool === 'act' ? malformed(input) : undefined
+        const named = NamedTab.safeParse(input ?? {})
+        if (!named.success) return yield* toolFailure(named.error.message)
+        const {tabId, ...asked} = named.data
+        const invalid = tool === 'act' ? malformed(asked) : undefined
         if (invalid !== undefined) return yield* catalogFailure(agentErrors.MALFORMED({explanation: invalid.message}))
+        const tab = yield* context.tab.get(tabId)
         const caller = callerKey(context)
         if (tool !== 'snapshot') yield* remember({caller, callId: context.id})
         const own = (yield* Ref.get(ownCalls)).get(caller) ?? []
-        const request = yield* readRequest({name: tool, input, callId: context.id, own})
-        return yield* run({tool, request, context})
+        const request = yield* readRequest({name: tool, input: asked, callId: context.id, own})
+        return yield* run({tool, request, context, tab})
       })
 
     yield* ctx.tool
@@ -414,7 +440,7 @@ export const Plugin = {
           editor.add({
             name: tool.name,
             description: tool.description,
-            input: advertised(tool.inputSchema),
+            input: advertised(withTabId(tool.inputSchema)),
             output: Schema.Json,
             options,
             execute: (input, context) => call({tool: tool.name, input, context}),
@@ -454,26 +480,26 @@ export const Plugin = {
         ),
       )
 
-    yield* ctx.event.on(['tab.opened', 'tab.closed'], (event) => {
-      if (event.type === 'tab.opened')
-        return Ref.update(tabs, (known) => new Map(known).set(event.data.tabId, event.data.sessionID)).pipe(
-          Effect.andThen(leave((entry) => entry.tabId === event.data.tabId)),
-        )
-      return Ref.update(tabs, (known) => {
-        if (known.get(event.data.tabId) !== event.data.sessionID) return known
-        const next = new Map(known)
-        next.delete(event.data.tabId)
-        return next
-      }).pipe(
-        Effect.andThen(leave((entry) => entry.tabId === event.data.tabId && entry.sessionId === event.data.sessionID)),
-      )
-    })
+    yield* ctx.event.on(['tab.opened', 'tab.closed'], (event) =>
+      Ref.update(actors, (known) => new Map([...known].filter(([tabId]) => tabId !== event.data.tabId))).pipe(
+        Effect.andThen(leave((entry) => entry.tabId === event.data.tabId)),
+      ),
+    )
 
     const forget = (sessionId: SessionId) =>
       Effect.all([
         Ref.update(notes, (all) => new Map([...all].filter(([key]) => key !== sessionId))),
         Ref.update(ownCalls, (all) => new Map([...all].filter(([key]) => !key.endsWith(` ${sessionId}`)))),
-        Ref.update(tabs, (all) => new Map([...all].filter(([, owner]) => owner !== sessionId))),
+        Ref.update(
+          actors,
+          (all) =>
+            new Map(
+              [...all].flatMap(([tabId, heard]): [string, ReadonlySet<SessionId>][] => {
+                const kept = new Set([...heard].filter((id) => id !== sessionId))
+                return kept.size === 0 ? [] : [[tabId, kept]]
+              }),
+            ),
+        ),
       ])
 
     yield* ctx.event.on(['session.deleted'], (event) => forget(event.data.sessionID))

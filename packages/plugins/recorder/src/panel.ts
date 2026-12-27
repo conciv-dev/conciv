@@ -148,9 +148,9 @@ export function exportRecording<Failure>(options: {
 
 export function recorderPanelCalls(options: {
   readonly client: () => Context['client']
-  readonly save: (input: {clientId: string}) => Promise<SaveOutput>
+  readonly save: (input: {tabId: string}) => Promise<SaveOutput>
   readonly reset: () => Promise<unknown>
-  readonly clientId: string
+  readonly tabId: string
   readonly viewerId: string
   readonly refresh: () => Promise<void>
   readonly flush: Effect.Effect<void>
@@ -163,7 +163,7 @@ export function recorderPanelCalls(options: {
     saveRecording({
       flush: options.flush,
       save: Effect.tryPromise({
-        try: () => options.save({clientId: options.clientId}),
+        try: () => options.save({tabId: options.tabId}),
         catch: failure,
       }),
     })

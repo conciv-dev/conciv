@@ -7,9 +7,10 @@ type Unread = {
   readonly latest: Stack | undefined
   readonly user: boolean
   readonly settled: boolean
+  readonly readAgain: boolean
 }
 
-type Held = {readonly base: Stack | undefined; readonly appends: number}
+type Held = {readonly base: Stack | undefined; readonly appends: number; readonly readAgain: boolean}
 
 type Sent = Held & {readonly sending: Stack}
 
@@ -54,35 +55,55 @@ type WritingState = Extract<HistoryPersistState, {type: 'writing'}>
 type ClosingState = Extract<HistoryPersistState, {type: 'closing'}>
 
 export function startHistoryPersist(): HistoryPersistTransition {
-  return {state: {type: 'waiting-trust', trusted: false, latest: undefined, user: false, settled: false}, effects: []}
+  return {
+    state: {type: 'waiting-trust', trusted: false, latest: undefined, user: false, settled: false, readAgain: false},
+    effects: [],
+  }
 }
 
 function read(from: Unread): HistoryPersistTransition {
   return {state: {type: 'reading', ...from}, effects: [{type: 'read'}]}
 }
 
-const rebuild: Held = {base: undefined, appends: 0}
+const rebuild: Held = {base: undefined, appends: 0, readAgain: false}
 
 function sentFrom(held: Held): Stack | undefined {
   return held.appends >= REBUILD_AFTER_APPENDS ? undefined : held.base
 }
 
 function acknowledged(sent: Sent): Held {
-  return {base: sent.sending, appends: sent.base === undefined ? 0 : sent.appends + 1}
+  return {base: sent.sending, appends: sent.base === undefined ? 0 : sent.appends + 1, readAgain: false}
 }
 
 function send(trusted: boolean, stack: Stack | undefined, held: Held): HistoryPersistTransition {
   if (stack === undefined || !trusted)
-    return {state: {type: 'idle', trusted, pending: stack, base: held.base, appends: held.appends}, effects: []}
+    return {
+      state: {type: 'idle', trusted, pending: stack, base: held.base, appends: held.appends, readAgain: held.readAgain},
+      effects: [],
+    }
   const base = sentFrom(held)
   return {
-    state: {type: 'writing', trusted, sending: stack, pending: undefined, base, appends: held.appends},
+    state: {
+      type: 'writing',
+      trusted,
+      sending: stack,
+      pending: undefined,
+      base,
+      appends: held.appends,
+      readAgain: held.readAgain,
+    },
     effects: [{type: 'write', stack, base}],
   }
 }
 
 function unread(state: UnreadState): Unread {
-  return {trusted: state.trusted, latest: state.latest, user: state.user, settled: state.settled}
+  return {
+    trusted: state.trusted,
+    latest: state.latest,
+    user: state.user,
+    settled: state.settled,
+    readAgain: state.readAgain,
+  }
 }
 
 function seen(state: UnreadState, event: Extract<HistoryPersistEvent, {type: 'changed'}>): Unread {
@@ -126,11 +147,11 @@ function afterReading(
     }
   if (event.type !== 'read-done') return {state, effects: []}
   if (state.user || state.settled || event.stack === undefined) {
-    const sent = send(state.trusted, state.latest, rebuild)
+    const sent = send(state.trusted, state.latest, {...rebuild, readAgain: state.readAgain})
     return {state: sent.state, effects: [...sent.effects, ...settling(state)]}
   }
   return {
-    state: {type: 'idle', trusted: state.trusted, pending: undefined, base: event.stack, appends: 0},
+    state: {type: 'idle', trusted: state.trusted, pending: undefined, base: event.stack, appends: 0, readAgain: false},
     effects: [{type: 'restore', stack: event.stack}, ...settling(state)],
   }
 }
@@ -145,9 +166,15 @@ function afterIdle(state: IdleState, event: HistoryPersistEvent): HistoryPersist
 
 function afterWritten(state: WritingState, outcome: WidgetHistoryAppendOutcome): HistoryPersistTransition {
   if (outcome === 'written') return send(state.trusted, state.pending, acknowledged(state))
-  if (outcome === 'taken') return {state: {type: 'stale'}, effects: []}
+  if (outcome === 'taken' || (outcome === 'gone' && state.readAgain)) return {state: {type: 'stale'}, effects: []}
   if (outcome === 'full') return send(state.trusted, state.pending ?? state.sending, rebuild)
-  const gone: Unread = {trusted: state.trusted, latest: state.pending ?? state.sending, user: false, settled: true}
+  const gone: Unread = {
+    trusted: state.trusted,
+    latest: state.pending ?? state.sending,
+    user: false,
+    settled: true,
+    readAgain: true,
+  }
   return gone.trusted ? read(gone) : {state: {type: 'waiting-trust', ...gone}, effects: []}
 }
 
@@ -177,6 +204,7 @@ function dispose(state: HistoryPersistState): HistoryPersistTransition {
         sending: state.sending,
         base: state.base,
         appends: state.appends,
+        readAgain: state.readAgain,
       },
       effects: [],
     }

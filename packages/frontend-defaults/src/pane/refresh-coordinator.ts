@@ -1,18 +1,17 @@
 import {createSignal, type Accessor} from 'solid-js'
-import type {QueryClient, QueryKey, ChatSession} from '@conciv/client'
-import type {AppData} from '../data/app-data.js'
+import type {QueryClient, QueryKey, ChatSession, QueryUtils} from '@conciv/client'
 import type {LiveSessions} from '../app/live-sessions.js'
 
-export type RefreshCoordinator = {
+type RefreshCoordinator = {
   refresh: () => void
   isRefreshing: Accessor<boolean>
 }
 
-export type RefreshCoordinatorDeps = {
+type RefreshCoordinatorDeps = {
   chat: Accessor<ChatSession>
   liveSessions: LiveSessions
   sessionId: Accessor<string>
-  appData: AppData
+  utils: QueryUtils
   queryClient: QueryClient
   announce: (message: string, assertive?: boolean) => void
 }
@@ -23,10 +22,10 @@ export function makeRefreshCoordinator(deps: RefreshCoordinatorDeps): RefreshCoo
   const [phase, setPhase] = createSignal<RefreshPhase>('idle')
 
   const sessionQueryKeys = (): QueryKey[] => [
-    deps.appData.utils.sessions.list.key(),
-    deps.appData.utils.sessions.search.key(),
-    deps.appData.utils.sessions.get.key({input: {sessionId: deps.sessionId()}}),
-    deps.appData.utils.markers.list.key({input: {sessionId: deps.sessionId()}}),
+    deps.utils.sessions.list.key(),
+    deps.utils.sessions.search.key(),
+    deps.utils.sessions.get.key({input: {sessionId: deps.sessionId()}}),
+    deps.utils.markers.list.key({input: {sessionId: deps.sessionId()}}),
   ]
 
   const run = async (): Promise<void> => {

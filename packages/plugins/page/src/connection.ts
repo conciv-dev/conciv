@@ -18,7 +18,7 @@ import {z} from 'zod'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
 import type {RpcRegistration} from '@conciv/backend-plugin-api/effect/rpc'
 import * as Tool from '@conciv/protocol/schema/tool'
-import type {SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {PAGE_QUEUE_REFUSED, PAGE_QUEUE_STOPPED, PAGE_QUEUE_SYNC_MS} from './page-types.js'
 import {
   PageRaisedErrorSchema,
@@ -34,12 +34,13 @@ import {
   type PageCaptureBundle,
   type SessionCaptures,
 } from '@conciv/protocol/page'
+import {TABS_LIST_TOOLS} from '@conciv/errors'
 import {PageChangeEntrySchema, type PageChangeEntry, queueNotice} from './page-helpers.js'
-import {ACCESS, disconnectedBeforeDispatch, reconcilePagePermissions} from './machine.js'
+import {ACCESS, disconnectedBeforeDispatch} from './machine.js'
 import {PageQueue} from './queue.js'
 import type {GrabStore} from './grabs.js'
 import type {Symbolicator} from './symbolicate.js'
-import {SESSION_NOT_FOUND_CODE, pageErrors} from './errors/errors.js'
+import {pageErrors} from './errors/errors.js'
 import {EvlogError} from 'evlog'
 import type {StorageEntry} from '@conciv/backend-plugin-api/effect'
 import {Log} from '@conciv/backend-plugin-api/effect'
@@ -51,7 +52,6 @@ const TAB_RETURN_POLL = Schedule.max([Schedule.exponential(Duration.millis(50), 
 const Windows = z.object({
   pageReplyTimeoutMs: z.number().int().positive().default(5000),
   queuedActionTimeoutMs: z.number().int().positive().default(7000),
-  permissionSyncTimeoutMs: z.number().int().positive().default(10_000),
 })
 
 const TRANSPORT_CODES = ['disconnected', 'timeout']
@@ -65,7 +65,7 @@ type PageError = Tool.Error | EvlogError
 const PageCall = Request.TaggedClass('PageCall')<
   {
     readonly sessionId: SessionId
-    readonly tabId: string
+    readonly tabId: BrowserTabId
     readonly requestId: string
     readonly command: Command
   },
@@ -75,11 +75,11 @@ const PageCall = Request.TaggedClass('PageCall')<
 
 type PageCall = InstanceType<typeof PageCall>
 
-type Target = {readonly sessionId: SessionId; readonly tabId: string}
+type Target = {readonly sessionId: SessionId; readonly tabId: BrowserTabId}
 
 export type Call = {
   readonly sessionId: SessionId
-  readonly tabId: string
+  readonly tabId: BrowserTabId
   readonly action: Work
   readonly reading: boolean
   readonly agentId: string
@@ -143,23 +143,18 @@ function workName(action: Work): string {
 
 function disconnectedAfterDispatch() {
   return Tool.toolError({
-    message:
-      '[page.disconnected] The page connection closed; the action may already have run. Call browser_tabs.list once the page is open again and inspect it with page.snapshot({}). Do not repeat clicks, fills or evaluations until their outcome is known.',
+    message: `[page.disconnected] The page connection closed; the action may already have run. List the tabs ${TABS_LIST_TOOLS} once the page is open again and inspect it with page.snapshot({}). Do not repeat clicks, fills or evaluations until their outcome is known.`,
   })
 }
 
 function dispatchFailed(action: Work, error: unknown) {
-  const message = `[page.not_dispatched] Could not dispatch page.${workName(action)}; it did not run. Check that the page is open and call browser_tabs.list before deciding whether to retry.`
+  const message = `[page.not_dispatched] Could not dispatch page.${workName(action)}; it did not run. Check that the page is open and list the tabs ${TABS_LIST_TOOLS} before deciding whether to retry.`
   return Tool.toolError({message, metadata: {code: 'not_dispatched', message}, error})
 }
 
 function timedOut(action: Work, timeoutMs: number) {
-  const message = `[page.timeout] page.${workName(action)} did not finish within ${timeoutMs / 1000} seconds; its outcome is unknown. Call browser_tabs.list and inspect the page before you repeat a changing action.`
+  const message = `[page.timeout] page.${workName(action)} did not finish within ${timeoutMs / 1000} seconds; its outcome is unknown. List the tabs ${TABS_LIST_TOOLS} and inspect the page before you repeat a changing action.`
   return Tool.toolError({message, metadata: {code: 'timeout', message}})
-}
-
-function sessionNotFound(error: unknown): boolean {
-  return EvlogError.isEvlogError(error) && error.code === SESSION_NOT_FOUND_CODE
 }
 
 function queueJobNotice(jobID: string, result: PageQueueResult) {
@@ -188,7 +183,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
   symbolicator: Symbolicator,
   grabs: GrabStore,
 ) {
-  const {pageReplyTimeoutMs, queuedActionTimeoutMs, permissionSyncTimeoutMs} = Windows.parse(ctx.options)
+  const {pageReplyTimeoutMs, queuedActionTimeoutMs} = Windows.parse(ctx.options)
   yield* ctx.agent.transform((editor) =>
     editor
       .list()
@@ -200,33 +195,8 @@ export const make = Effect.fn('PageConnection.make')(function* (
   const calls = yield* RcMap.make({
     lookup: (_call: PageCall) => Effect.all({reply: Deferred.make<Outcome>(), gone: Deferred.make<void>()}),
   }).pipe(Scope.provide(work))
-  const lanes = yield* RcMap.make({lookup: (_sessionId: SessionId) => Semaphore.make(1)}).pipe(Scope.provide(work))
-  const grants = yield* RcMap.make({lookup: (_sessionId: SessionId) => Semaphore.make(1)}).pipe(Scope.provide(work))
-
-  const syncPermissions = (sessionId: SessionId, allow?: boolean) =>
-    withLane(
-      grants,
-      sessionId,
-      Effect.gen(function* () {
-        const open = allow ?? (yield* ctx.browserTabs.list(sessionId)).tabs.length > 0
-        const session = yield* ctx.session.get({sessionId})
-        const permissions = reconcilePagePermissions(session.permissions, open)
-        if (permissions) yield* ctx.session.update({sessionId, permissions})
-        yield* registration.events.emit('permissions.synced', {sessionId, allow: open})
-      }),
-    ).pipe(
-      Effect.timeoutOption(Duration.millis(permissionSyncTimeoutMs)),
-      Effect.flatMap(
-        Option.match({
-          onNone: () => Log.warn('the page permission sync timed out', {sessionId}),
-          onSome: () => Effect.void,
-        }),
-      ),
-      Effect.catchIf(sessionNotFound, () => Effect.void),
-      Effect.catchCause((cause) => Log.warn('the page permission sync failed', {sessionId, cause})),
-    )
-
-  const emitCancel = (tabId: string, requestId: string) =>
+  const lanes = yield* RcMap.make({lookup: (_tabId: BrowserTabId) => Semaphore.make(1)}).pipe(Scope.provide(work))
+  const emitCancel = (tabId: BrowserTabId, requestId: string) =>
     registration.events
       .emit('control', {type: 'cancel', tabId, requestId})
       .pipe(Effect.catchCause((cause) => Log.warn('Cancelling a page request failed', {cause})))
@@ -234,7 +204,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
   const pendingCall = (requestId: string) =>
     RcMap.keys(calls).pipe(Effect.map((keys) => Arr.findFirst(keys, (call) => call.requestId === requestId)))
 
-  const ownedBy = (call: PageCall, owner: Target) => call.sessionId === owner.sessionId && call.tabId === owner.tabId
+  const ownedBy = (call: PageCall, owner: {readonly tabId: BrowserTabId}) => call.tabId === owner.tabId
 
   const ended = (gone: (call: PageCall) => boolean) =>
     RcMap.keys(calls).pipe(
@@ -259,8 +229,11 @@ export const make = Effect.fn('PageConnection.make')(function* (
   const exchange = (call: PageCall): Effect.Effect<Result, PageError> =>
     Effect.gen(function* () {
       const pending = yield* RcMap.get(calls, call)
-      const listed = yield* ctx.browserTabs.list(call.sessionId)
-      if (!listed.tabs.some((tab) => tab.id === call.tabId) || (yield* Deferred.isDone(pending.gone)))
+      const open = yield* ctx.browserTabs.byId(call.tabId).pipe(
+        Effect.as(true),
+        Effect.catch(() => Effect.succeed(false)),
+      )
+      if (!open || (yield* Deferred.isDone(pending.gone)))
         return yield* Effect.fail(pageErrors.TAB_GONE_BEFORE_DISPATCH())
       if (yield* Deferred.isDone(pending.reply)) return yield* Effect.interrupt
       yield* registration.events
@@ -306,15 +279,10 @@ export const make = Effect.fn('PageConnection.make')(function* (
   }
 
   const listed = (target: Target) =>
-    ctx.browserTabs
-      .list(target.sessionId)
-      .pipe(
-        Effect.flatMap((list) =>
-          list.tabs.some((tab) => tab.id === target.tabId)
-            ? Effect.succeed(target)
-            : Effect.fail(pageErrors.TAB_GONE_BEFORE_DISPATCH()),
-        ),
-      )
+    ctx.browserTabs.byId(target.tabId).pipe(
+      Effect.as(target),
+      Effect.mapError(() => pageErrors.TAB_GONE_BEFORE_DISPATCH()),
+    )
 
   const servingAgain = (target: Target, remainingMs: number) =>
     listed(target).pipe(
@@ -324,7 +292,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
       Effect.catch(() => Effect.succeed(undefined)),
     )
 
-  const serialized = <A, E>(sessionId: SessionId, effect: Effect.Effect<A, E>) => withLane(lanes, sessionId, effect)
+  const serialized = <A, E>(tabId: BrowserTabId, effect: Effect.Effect<A, E>) => withLane(lanes, tabId, effect)
 
   const resent = (call: Call, command: Command, deadline: number, first: PageError) =>
     Effect.gen(function* () {
@@ -345,14 +313,14 @@ export const make = Effect.fn('PageConnection.make')(function* (
       }
       const deadline = Date.now() + command.timeoutMs
       const sent = deliver(target, command)
-      if (!call.reading) return yield* serialized(call.sessionId, sent)
+      if (!call.reading) return yield* serialized(call.tabId, sent)
       return yield* sent.pipe(Effect.catchIf(goneAfterDispatch, (gone) => resent(call, command, deadline, gone)))
     })
 
   const playQueue = Effect.fn('PageConnection.playQueue')(function* (
     sessionId: SessionId,
     play: {
-      readonly tabId: string
+      readonly tabId: BrowserTabId
       readonly action: Action
       readonly agentId: string
       readonly toolCallId: string
@@ -392,7 +360,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
       )
     })
     yield* Effect.forkIn(
-      serialized(sessionId, playing).pipe(
+      serialized(play.tabId, playing).pipe(
         Effect.onExit((exit) => (Exit.isSuccess(exit) ? Effect.void : settleAll(stopped()))),
       ),
       work,
@@ -435,7 +403,12 @@ export const make = Effect.fn('PageConnection.make')(function* (
             kind: 'page-queue',
             sessionID: sessionId,
             queueId: started.queueId,
-            caller: {origin: given.origin, client: given.client, clientSession: given.clientSession},
+            caller: {
+              origin: given.origin,
+              client: given.client,
+              clientSession: given.clientSession,
+              browserTabId: given.browserTabId,
+            },
           },
           run: Deferred.await(started.done).pipe(Effect.map(queueNotice)),
         })
@@ -540,8 +513,6 @@ export const make = Effect.fn('PageConnection.make')(function* (
 
   const deleted = (sessionId: SessionId) =>
     Effect.gen(function* () {
-      yield* RcMap.invalidate(lanes, sessionId)
-      yield* RcMap.invalidate(grants, sessionId)
       yield* queues.cancelSession(sessionId)
       const owned = Arr.filter(yield* RcMap.keys(calls), (call) => call.sessionId === sessionId)
       yield* Effect.forEach(owned, ({tabId, requestId}) => emitCancel(tabId, requestId), {discard: true})
@@ -550,29 +521,7 @@ export const make = Effect.fn('PageConnection.make')(function* (
     })
 
   yield* ctx.event.on(['tab.opened', 'tab.closed', 'session.deleted'], (event) =>
-    event.type === 'session.deleted'
-      ? deleted(event.data.sessionID)
-      : ended((call) => call.tabId === event.data.tabId).pipe(
-          Effect.andThen(Effect.forkIn(syncPermissions(event.data.sessionID), work)),
-          Effect.asVoid,
-        ),
-  )
-  yield* ctx.browserTabs
-    .sessions()
-    .pipe(
-      Effect.flatMap((open) =>
-        Effect.forEach(open, (sessionId) => Effect.forkIn(syncPermissions(sessionId), work), {discard: true}),
-      ),
-    )
-  yield* Effect.addFinalizer(() =>
-    ctx.browserTabs.sessions().pipe(
-      Effect.flatMap((open) =>
-        Effect.forEach(open, (sessionId) => syncPermissions(sessionId, false), {
-          concurrency: 'unbounded',
-          discard: true,
-        }),
-      ),
-    ),
+    event.type === 'session.deleted' ? deleted(event.data.sessionID) : ended((call) => call.tabId === event.data.tabId),
   )
 
   return {

@@ -29,8 +29,8 @@ Log the browser in with the code your dev server prints. Learn how in [Logging i
 
 ### Open the conciv panel once
 
-Click the conciv button and let the panel open. Your tab joins a chat session the moment the panel opens. Before
-that, no agent can see it.
+Click the conciv button and let the panel open. Your tab joins a chat session the moment the panel opens. An agent
+sees the page before that too, by its browser tab id, as soon as the widget has loaded.
 
 </Step>
 <Step>
@@ -82,7 +82,8 @@ Run this from your project folder:
 npx @conciv/cli tools tabs
 ```
 
-Your tab is listed, with the page it shows. This output leaves out the project's folder, branch and last-active time:
+Your tab is listed, with the page it shows, next to `servers`: every dev server the command reached, with the address to
+open it at and the pages it holds. This output leaves out the project's folder, branch and last-active time:
 
 ```json title="Output"
 {
@@ -90,22 +91,21 @@ Your tab is listed, with the page it shows. This output leaves out the project's
   "data": {
     "tabs": [
       {
-        "tab": "ses_dde3add2effeorQX7E0tVdPN4s",
+        "tab": "tab_a1f66e90-cd99-46b1-a5af-a1b2fe44d54f",
         "project": "tanstack-start-example",
+        "root": "/Users/you/code/tanstack-start-example",
         "href": "http://localhost:3462/",
         "pageTitle": "TanStack Start Starter",
-        "state": "visible",
-        "sessionTitle": "New session",
-        "running": false,
-        "harness": "claude",
-        "browserTabs": [
-          {
-            "id": "tab_a1f66e90-cd99-46b1-a5af-a1b2fe44d54f",
-            "href": "http://localhost:3462/",
-            "pageTitle": "TanStack Start Starter",
-            "state": "visible"
-          }
-        ]
+        "state": "visible"
+      }
+    ],
+    "servers": [
+      {
+        "root": "/Users/you/code/tanstack-start-example",
+        "project": "tanstack-start-example",
+        "address": "http://localhost:3462/",
+        "pages": 1,
+        "unauthorized": 0
       }
     ],
     "unreachable": []
@@ -115,8 +115,8 @@ Your tab is listed, with the page it shows. This output leaves out the project's
 
 The agent sees the same list through its `list_tabs` tool: both ask each dev server's `list_tabs`. When your project
 gives conciv a system prompt, each row also carries `instructions`: the project's rules for that tab, which the agent
-follows on every call into it. A page whose widget still waits for its authorization code is listed too, with `state: "unauthorized"`, its
-`href` and `pageTitle`, and `authorize`: the agent asks you to enter the code your dev server printed, and acts in that
+follows on every call into it. Every open page is a row of its own, with its browser tab id as `tab` and no chat fields; a page carries no chat. A page whose widget still waits for its authorization code is listed too, with `state: "unauthorized"`, its
+`href` and `pageTitle`, and `authorize`, and no id: the agent asks you to enter the code your dev server printed, and acts in that
 page only once you do.
 
 </Step>
@@ -144,14 +144,14 @@ In the tab, the heading changes. Each page call the agent made shows in the pane
 **from claude**, so you can see what it read and did.
 
 A call that waits on you, for example on a card you have not answered yet, answers after 10 seconds with the job it
-started. The script keeps running. The agent reads its result with `wait_jobs`, passing the same tab:
+started. The script keeps running. The agent reads its result with `wait_jobs`, passing the session the reply names:
 
 ```json title="execute_typescript"
 {
   "result": {
     "job": "cm_23d0d0554001",
     "status": "running",
-    "wait": {"tool": "wait_jobs", "input": {"jobs": ["cm_23d0d0554001"], "tab": "ses_dde3add2effeorQX7E0tVdPN4s"}}
+    "wait": {"tool": "wait_jobs", "input": {"jobs": ["cm_23d0d0554001"], "session": "ses_dde3add2effeorQX7E0tVdPN4s"}}
   },
   "logs": []
 }
@@ -159,12 +159,15 @@ started. The script keeps running. The agent reads its result with `wait_jobs`, 
 
 ## Pick the tab
 
-A call with no tab named goes to a visible tab first, the one you focused last among them; else the tab you focused last. Two ids pick another one:
+Every page call names the tab it acts in. A call that names none is refused, with the open tabs listed so you can
+name one; with no page open at all the refusal names this dev server and the address to open your app at. Two ids
+name where a call goes:
 
-- `--tab` takes a `tab` id from `tools tabs`. That is a chat session, on whichever dev server holds it.
-- `--tab-id` takes a browser tab id inside that session. Every browser tab with the panel open joins the session.
+- `--tab` takes a browser tab id (`tab_...`) from `tools tabs`: a page row's `tab`. The call acts on that page, on
+  whichever dev server holds it.
+- `--session` takes a session id (`ses_...`) from `tools tabs`. The call runs in that chat instead of your own.
 
-List the browser tabs of a session, the one that answers first:
+List the open browser pages of the engine that answers first:
 
 ```bash title="Terminal"
 npx @conciv/cli tools browser tabs_list
@@ -198,7 +201,7 @@ npx @conciv/cli tools browser tabs_list
 Then point a call at the tab you want:
 
 ```bash title="Terminal"
-npx @conciv/cli tools page route --tab-id tab_a1f66e90-cd99-46b1-a5af-a1b2fe44d54f
+npx @conciv/cli tools page route --tab tab_a1f66e90-cd99-46b1-a5af-a1b2fe44d54f
 ```
 
 ```json title="Output"
@@ -254,16 +257,24 @@ By default an outside agent can use any open tab with no card. To make it ask fi
 
   </Accordion>
   <Accordion title="No tab, or a page tool is missing">
-    `tools tabs` prints an empty list when no tab has the panel open:
+    `tools tabs` prints no tabs when no tab has the panel open, and still names the dev server it reached, so a server
+    with no page open does not read like no server at all, and it still names the address to open your app at. The
+    answer also says what to do about it, in `guidance`:
 
     ```json title="Output"
-    {"ok":true,"data":{"tabs":[],"unreachable":[]}}
+    {"ok":true,"data":{"tabs":[],"servers":[{"root":"/Users/you/code/tanstack-start-example","address":"http://localhost:3462/","pages":0,"unauthorized":0}],"unreachable":[],"guidance":"Ask the user to open the app in a browser, …"}}
     ```
 
-    Page tools exist only while a tab is open, so a page call fails too:
+    A server shows `"address": null` when no bundler is attached to it, and an older dev server that answers no
+    server of its own is described from its open pages instead: upgrade its `@conciv` packages to see one with no
+    page open. When more than one server is listed, `guidance` also says that every call must name a tab or a
+    session, because conciv picks a server on its own only when exactly one is running.
+
+    A page tool is still there with no page open — your agent can read its signature — but a call that needs a page
+    is refused, naming the server and where to open the app:
 
     ```json title="Output"
-    {"ok":false,"error":{"kind":"user","message":"No tool named \"page_route\" is currently available. Please use a tool from the available tool list.","hint":"read the engine's logs for the tool's error","code":"HANDLER_ERROR"}}
+    {"ok":false,"error":{"kind":"user","message":"The conciv dev server of /Users/you/code/tanstack-start-example is running, and no browser page of it is open. Open the app at http://localhost:3462/.","hint":"Ask the user to open the app in a browser, …"}}
     ```
 
     Open your app and open the conciv panel once.

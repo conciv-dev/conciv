@@ -5,7 +5,7 @@ import rule from '../../src/no-hand-made-temp-dir.js'
 RuleTester.describe = describe
 RuleTester.it = it
 
-const tester = new RuleTester()
+const tester = new RuleTester({cwd: '/repo'})
 const testFile = '/repo/packages/backend/src/run.test.ts'
 const fsImports =
   "import {cp, mkdir, mkdtemp, readFile, writeFile} from 'node:fs/promises'\nimport {tmpdir} from 'node:os'\n"
@@ -100,6 +100,21 @@ tester.run('no-hand-made-temp-dir', rule, {
       code: "process.once('exit', clean)",
       filename: '/repo/packages/backend/vitest.browser.config.ts',
       errors: [{messageId: 'exitHook'}],
+    },
+  ],
+})
+
+const insideE2eCheckout = '/Users/someone/e2e/aidx'
+const checkoutTester = new RuleTester({cwd: insideE2eCheckout})
+
+checkoutTester.run('no-hand-made-temp-dir in a checkout under a folder named e2e', rule, {
+  valid: [],
+  invalid: [
+    {
+      name: 'a test the folder above must not read as an e2e helper',
+      code: `${fsImports}await mkdtemp(tmpdir())`,
+      filename: `${insideE2eCheckout}/packages/backend/src/run.test.ts`,
+      errors: handMade,
     },
   ],
 })

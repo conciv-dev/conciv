@@ -11,7 +11,7 @@ export default meta
 type Story = StoryObj<typeof VirtualJsonTree>
 
 const SHELL =
-  '[font-family:var(--chat-mono)] text-[length:var(--chat-text-xs)] max-h-[13.75rem] w-full bg-chat-sunken border border-chat-line-soft rounded-chat-sm overflow-auto p-1.5 text-chat-text-2'
+  'font-mono text-[length:var(--text-xs-fontSize)] max-h-[13.75rem] w-full bg-sunken border border-base rounded-sm overflow-auto p-1.5 color-muted'
 
 const ROLES = ['button', 'link', 'textbox', 'heading', 'listitem']
 
@@ -32,15 +32,15 @@ function snapshot(): unknown {
 
 function Demo() {
   return (
-    <div class="w-100">
+    <div class="w-sm">
       <VirtualJsonTree
         data={snapshot()}
         defaultExpandedDepth={1}
         collapseStringsAfterLength={60}
         maxPreviewItems={5}
         groupArraysAfterLength={20}
-        class={`json-tree ${SHELL}`}
-        arrow={<ChevronRight size={12} aria-hidden="true" />}
+        class={SHELL}
+        arrow={<ChevronRight aria-hidden="true" />}
       />
     </div>
   )

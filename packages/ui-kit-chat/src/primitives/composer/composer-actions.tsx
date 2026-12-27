@@ -12,7 +12,7 @@ import {
 } from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {makeResizeObserver} from '@solid-primitives/resize-observer'
-import {Menu, Tooltip, TooltipIconButton, TooltipIconButtonSlot} from '@conciv/ui-kit-system'
+import {Button, buttonClass, Menu, Tooltip} from '@conciv/ui-kit-system'
 import {
   createActionsCoordinator,
   type ActionMenuEntry,
@@ -31,8 +31,7 @@ type ActionPairing = {
 }
 
 const TRIGGER_TOOLTIP = 'More composer actions'
-const TRIGGER_CLASS = 'size-8 shrink-0'
-const ACTION_CLASS = 'size-8'
+const TRIGGER_CLASS = buttonClass({variant: 'ghost', size: 'icon', class: 'shrink-0'})
 const REGION_CLASS = 'empty:hidden flex gap-1 items-center shrink-0'
 const CHILDREN_CLASS = 'empty:hidden flex flex-wrap gap-1 items-center min-w-0 overflow-x-clip'
 
@@ -56,11 +55,12 @@ function usePlacement(source: ActionSource): () => boolean {
 export type ComposerActionsHostProps = {
   maxInlineAuto?: number
   onOverflowDismissed?: () => void
+  boundary?: () => Element | undefined
   children: JSX.Element
 }
 
 export function ComposerActionsHost(props: ComposerActionsHostProps): JSX.Element {
-  const [local] = splitProps(props, ['maxInlineAuto', 'onOverflowDismissed', 'children'])
+  const [local] = splitProps(props, ['maxInlineAuto', 'onOverflowDismissed', 'boundary', 'children'])
   const [widths, setWidths] = createStore<RegionWidths>({row: 0, leading: 0, trailing: 0})
   let rowElement: Element | undefined
   let leadingElement: Element | undefined
@@ -76,66 +76,72 @@ export function ComposerActionsHost(props: ComposerActionsHostProps): JSX.Elemen
 
   return (
     <CoordinatorContext.Provider value={coordinator}>
-      <Tooltip.Group>
+      <div
+        ref={(element) => {
+          rowElement = element
+          observe(element)
+        }}
+        class="flex gap-1 min-w-0 items-center"
+      >
         <div
           ref={(element) => {
-            rowElement = element
+            leadingElement = element
             observe(element)
           }}
-          class="flex gap-1 min-w-0 items-center"
+          class={REGION_CLASS}
         >
-          <div
-            ref={(element) => {
-              leadingElement = element
-              observe(element)
-            }}
-            class={REGION_CLASS}
+          {coordinator.slotRender('leading')?.()}
+        </div>
+        <div class={CHILDREN_CLASS}>{local.children}</div>
+        <Show
+          when={coordinator.anyCollapsed()}
+          fallback={<span aria-hidden="true" class="shrink-0 size-8 invisible" />}
+        >
+          <Menu.Root
+            ids={{trigger: triggerId}}
+            positioning={{boundary: () => local.boundary?.() ?? 'clippingAncestors'}}
           >
-            {coordinator.slotRender('leading')?.()}
-          </div>
-          <div class={CHILDREN_CLASS}>{local.children}</div>
-          <Show
-            when={coordinator.anyCollapsed()}
-            fallback={<span aria-hidden="true" class={`${ACTION_CLASS} shrink-0 invisible`} />}
-          >
-            <Menu.Root ids={{trigger: triggerId}}>
-              <TooltipIconButtonSlot id={triggerId} tooltip={TRIGGER_TOOLTIP} class={TRIGGER_CLASS}>
-                {(triggerProps) => (
+            <Tooltip.Root ids={{trigger: triggerId}}>
+              <Tooltip.Trigger
+                class={TRIGGER_CLASS}
+                aria-label={TRIGGER_TOOLTIP}
+                asChild={(triggerProps) => (
                   <Menu.Trigger
                     asChild={(menuProps) => (
                       <button {...triggerProps(menuProps())}>{coordinator.slotRender('trigger')?.()}</button>
                     )}
                   />
                 )}
-              </TooltipIconButtonSlot>
-              <Menu.Positioner>
-                <Menu.Content aria-label={TRIGGER_TOOLTIP}>
-                  <For each={coordinator.menuActions()}>{(action) => <OverflowGroup action={action} />}</For>
-                </Menu.Content>
-              </Menu.Positioner>
-              <Menu.Context>
-                {(api) => (
-                  <Show when={api().open}>
-                    <OverflowDismissal
-                      collapsed={coordinator.anyCollapsed}
-                      onDismissed={() => local.onOverflowDismissed?.()}
-                    />
-                  </Show>
-                )}
-              </Menu.Context>
-            </Menu.Root>
-          </Show>
-          <div
-            ref={(element) => {
-              trailingElement = element
-              observe(element)
-            }}
-            class={`ml-auto ps-2 border-s border-chat-line-soft ${REGION_CLASS}`}
-          >
-            {coordinator.slotRender('trailing')?.()}
-          </div>
+              />
+              <Tooltip.Content>{TRIGGER_TOOLTIP}</Tooltip.Content>
+            </Tooltip.Root>
+            <Menu.Positioner>
+              <Menu.Content aria-label={TRIGGER_TOOLTIP}>
+                <For each={coordinator.menuActions()}>{(action) => <OverflowGroup action={action} />}</For>
+              </Menu.Content>
+            </Menu.Positioner>
+            <Menu.Context>
+              {(api) => (
+                <Show when={api().open}>
+                  <OverflowDismissal
+                    collapsed={coordinator.anyCollapsed}
+                    onDismissed={() => local.onOverflowDismissed?.()}
+                  />
+                </Show>
+              )}
+            </Menu.Context>
+          </Menu.Root>
+        </Show>
+        <div
+          ref={(element) => {
+            trailingElement = element
+            observe(element)
+          }}
+          class={`ml-auto ps-2 border-s border-base ${REGION_CLASS}`}
+        >
+          {coordinator.slotRender('trailing')?.()}
         </div>
-      </Tooltip.Group>
+      </div>
     </CoordinatorContext.Provider>
   )
 }
@@ -222,41 +228,38 @@ export type ComposerActionsActionButtonProps = {
 }
 
 function ActionButton(props: ComposerActionsActionButtonProps): JSX.Element {
-  const [local] = splitProps(props, [
-    'priority',
-    'visible',
-    'tooltip',
-    'onClick',
-    'disabled',
-    'busy',
-    'class',
-    'variant',
-    'children',
-  ])
   const pairing = useContext(PairingContext)
-  const disabled = (): boolean => pairing?.disabled() === true || local.disabled?.() === true
+  const disabled = (): boolean => pairing?.disabled() === true || props.disabled?.() === true
   const entries: ActionMenuEntry[] = [
-    {key: createUniqueId(), label: () => local.tooltip, icon: () => local.children, onSelect: () => local.onClick()},
+    {key: createUniqueId(), label: () => props.tooltip, icon: () => props.children, onSelect: () => props.onClick()},
   ]
   const inline = usePlacement({
-    priority: () => local.priority ?? 0,
-    pinned: () => local.visible === 'always',
+    priority: () => props.priority ?? 0,
+    pinned: () => props.visible === 'always',
     disabled,
     inlineContent: () => true,
     menuContent: () => entries,
   })
   return (
     <Show when={inline()}>
-      <TooltipIconButton
-        tooltip={local.tooltip}
-        variant={local.variant}
-        class={local.class ?? ACTION_CLASS}
-        disabled={disabled()}
-        aria-busy={local.busy}
-        onClick={() => local.onClick()}
-      >
-        {local.children}
-      </TooltipIconButton>
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          asChild={(triggerProps) => (
+            <Button
+              {...triggerProps({onClick: () => props.onClick()})}
+              variant={props.variant ?? 'ghost'}
+              size="icon"
+              class={props.class}
+              aria-label={props.tooltip}
+              disabled={disabled()}
+              aria-busy={props.busy}
+            >
+              {props.children}
+            </Button>
+          )}
+        />
+        <Tooltip.Content>{props.tooltip}</Tooltip.Content>
+      </Tooltip.Root>
     </Show>
   )
 }

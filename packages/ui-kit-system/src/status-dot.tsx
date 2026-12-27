@@ -2,16 +2,16 @@ import {splitProps, type JSX} from 'solid-js'
 
 export type StatusDotTone = 'idle' | 'working' | 'accent' | 'success' | 'warn' | 'danger' | 'dim'
 
-const BASE = 'size-1.75 rounded-chat-pill shrink-0 inline-block'
+const BASE = 'size-1.5 rounded-pill shrink-0 inline-block'
 
 const TONE: Record<StatusDotTone, string> = {
-  idle: 'bg-chat-text-3',
-  working: 'bg-chat-success ring-3 ring-chat-success-18',
-  accent: 'bg-chat-accent',
-  success: 'bg-chat-success',
-  warn: 'bg-chat-warn',
-  danger: 'bg-chat-danger',
-  dim: 'bg-chat-dim',
+  idle: 'bg-current color-faint',
+  working: 'bg-success ring-3 ring-success-soft',
+  accent: 'bg-primary',
+  success: 'bg-success',
+  warn: 'bg-warning',
+  danger: 'bg-error',
+  dim: 'bg-current color-faint',
 }
 
 export function StatusDot(props: {tone: StatusDotTone; pulse?: boolean}): JSX.Element {

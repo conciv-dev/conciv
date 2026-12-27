@@ -125,29 +125,27 @@ export function adaptIntegration({host, run, register, adaptMethod}: Integration
   }
 }
 
-const attempt = <A>(run: () => Promise<A>) => promiseInUnit(run)
-
 function effectRegistration(input: IntegrationMethodRegistration): EffectRegistration {
   if (!('authorize' in input)) return input
   const refresh = input.refresh
   return {
     ...input,
     authorize: (answer) =>
-      attempt(() => input.authorize(answer)).pipe(
+      promiseInUnit(() => input.authorize(answer)).pipe(
         Effect.map((authorization) => {
           if (authorization.mode === 'code')
             return {
               ...authorization,
-              callback: (code: string) => attempt(() => authorization.callback(code)),
+              callback: (code: string) => promiseInUnit(() => authorization.callback(code)),
             }
           const submit = authorization.submit
           return {
             ...authorization,
-            callback: attempt(() => authorization.callback),
-            submit: submit ? (redirect: string) => attempt(() => submit(redirect)) : undefined,
+            callback: promiseInUnit(() => authorization.callback),
+            submit: submit ? (redirect: string) => promiseInUnit(() => submit(redirect)) : undefined,
           }
         }),
       ),
-    refresh: refresh === undefined ? undefined : (credential) => attempt(() => refresh(credential)),
+    refresh: refresh === undefined ? undefined : (credential) => promiseInUnit(() => refresh(credential)),
   }
 }

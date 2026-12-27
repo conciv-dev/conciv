@@ -41,10 +41,10 @@ const ICON: Record<ToolStatus, LucideIcon> = {
 const icon = cva('shrink-0', {
   variants: {
     status: {
-      running: 'text-chat-text-3 anim-tool-spin',
-      complete: 'text-chat-success',
+      running: 'color-faint anim-tool-spin',
+      complete: 'color-success',
       error: OUTCOME_TONE.error.text,
-      approval: 'text-chat-accent',
+      approval: 'color-primary',
       denied: OUTCOME_TONE.denied.text,
       cancelled: OUTCOME_TONE.cancelled.text,
     },
@@ -63,7 +63,6 @@ function IconVisual(props: {status: ToolStatus}): JSX.Element {
   return (
     <Dynamic
       component={ICON[props.status]}
-      size={16}
       role="img"
       aria-label={STATUS_LABEL[props.status]}
       class={icon({status: props.status})}

@@ -40,6 +40,12 @@ export const persistenceErrors = /* @__PURE__ */ defineErrorCatalog('persistence
     message: 'the draft store takes no writes while the engine does not trust this browser',
     fix: 'Trust this browser in the engine, then edit the draft again.',
   },
+  STORE_DISPOSED: {
+    status: 409,
+    message: 'the draft store takes no more writes: the widget that opened it has gone away',
+    why: 'A draft store belongs to the widget that opened it and keeps nothing once that widget is gone.',
+    fix: 'Open the widget again and make the change in the draft there.',
+  },
 })
 
 declare module 'evlog' {

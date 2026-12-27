@@ -89,22 +89,22 @@ const toolAnswer = <A>(answer: Effect.Effect<A, EvlogError>) =>
 const bundlerMessage = (failure: EvlogError) =>
   failure.cause instanceof Error ? failure.cause.message : failure.message
 
-const readAnswer = <A, E>(answer: Effect.Effect<A, EvlogError>, unavailable: (message: string) => E) =>
+const readAnswer = <A, E>(answer: Effect.Effect<A, EvlogError>, toUnavailable: (message: string) => E) =>
   answer.pipe(
     Effect.catch((failure) =>
-      isUnavailable(failure) ? Effect.fail(unavailable(failure.message)) : Effect.die(failure.cause ?? failure),
+      isUnavailable(failure) ? Effect.fail(toUnavailable(failure.message)) : Effect.die(failure.cause ?? failure),
     ),
   )
 
 const methodAnswer = <A, Unavailable, Failed>(
   answer: Effect.Effect<A, EvlogError>,
-  unavailable: (message: string) => Unavailable,
+  toUnavailable: (message: string) => Unavailable,
   failed: (message: string, bundler: string) => Failed,
 ): Effect.Effect<A, Unavailable | Failed> =>
   answer.pipe(
     Effect.catch((failure) =>
       Effect.fail(
-        isUnavailable(failure) ? unavailable(failure.message) : failed(failure.message, bundlerMessage(failure)),
+        isUnavailable(failure) ? toUnavailable(failure.message) : failed(failure.message, bundlerMessage(failure)),
       ),
     ),
   )
@@ -217,19 +217,19 @@ export const Plugin = {
           methodAnswer(
             resolve(input),
             (message) => error('BUNDLER_UNAVAILABLE', message, {}),
-            (message, bundler) => error('BUNDLER_FAILED', message, {message: bundler}),
+            (message, detail) => error('BUNDLER_FAILED', message, {message: detail}),
           ),
         graph: (input, {error}) =>
           methodAnswer(
             graph(input),
             (message) => error('BUNDLER_UNAVAILABLE', message, {}),
-            (message, bundler) => error('BUNDLER_FAILED', message, {message: bundler}),
+            (message, detail) => error('BUNDLER_FAILED', message, {message: detail}),
           ),
         transform: (input, {error}) =>
           methodAnswer(
             transform(input),
             (message) => error('BUNDLER_UNAVAILABLE', message, {}),
-            (message, bundler) => error('BUNDLER_FAILED', message, {message: bundler}),
+            (message, detail) => error('BUNDLER_FAILED', message, {message: detail}),
           ),
         open,
       })

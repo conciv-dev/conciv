@@ -99,7 +99,7 @@ new path, at most once per animation frame however often the value changes.
 
 ## Skin
 
-Every art-coupled value (the layer images, transform origins, origin and tip fractions, the awake
+Every art-coupled value (the layer images, transform origins, origin, tip and head fractions, the awake
 pose values, the emitter's reference antenna size) lives in one `MascotSkin`, defaulting to
 `robotSkin`. Controllers animate generic elements, so an alternate mascot is data, not code. Pass it
 once as `createMascot(config, skin)` or `<Mascot initialSkin={skin}>`; it is read when the service is
@@ -111,8 +111,8 @@ starts.
 ## Interface
 
 - `package.json:exports` - `.`, `./solid`, `./adapter`, and `./effects/<name>` for binary, matrix, thought-cloud, pixel-bubbles, signal-rings, speech-bubble, steam, spark, spark-burst, spark-fountain, satellite, led-cone, tick-ring, signal-bars, heart, notes.
-- `tsdown.config.ts` first build (the library) - `src/core/core.ts`, `src/core/style-merge.ts`, `src/core/adapter.ts`, `src/solid/solid.ts` and each `src/core/effects/<name>.ts` (one file per module, `unbundle: true`, ESM, `unplugin-solid/rolldown`).
-- `tsdown.config.ts` second build - `src/solid/solid.ts` to `dist/solid` with `.jsx` output (`jsx: 'preserve'`) (the `solid` export condition).
+- `tsdown.config.ts` first build (the library) - `src/index.ts`, `src/core/style-merge.ts`, `src/adapter.ts`, `src/solid.ts` and each `src/core/effects/<name>.ts` (one file per module, `unbundle: true`, ESM, `unplugin-solid/rolldown`).
+- `tsdown.config.ts` second build - `src/solid.ts` to `dist/solid` with `.jsx` output (`jsx: 'preserve'`) (the `solid` export condition).
 - Source: [src](./src/README.md).
 
 ## Invariants

@@ -71,6 +71,7 @@ describe('the SDK client keeps its event stream open over the engine socket', ()
       })
     })
     expect(await browserConnection.trust.requestTrustWithCode(await engine.loginCode())).toEqual({
+      type: 'trusted',
       token: expect.any(String),
     })
     const browser = Conciv.make(
@@ -84,6 +85,7 @@ describe('the SDK client keeps its event stream open over the engine socket', ()
     await engine.revokeBrowsers()
     await revoked
     expect(await browserConnection.trust.requestTrustWithCode(await engine.loginCode())).toEqual({
+      type: 'trusted',
       token: expect.any(String),
     })
     expect(trustSeen.filter((status) => status === 'revoked')).toEqual(['revoked'])

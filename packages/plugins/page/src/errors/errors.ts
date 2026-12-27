@@ -119,8 +119,6 @@ export const pageErrors = /* @__PURE__ */ defineErrorCatalog('page', {
   },
 })
 
-export const SESSION_NOT_FOUND_CODE = 'session.NOT_FOUND'
-
 export function causeFrom(
   thrown: unknown,
   internal?: Record<string, unknown>,

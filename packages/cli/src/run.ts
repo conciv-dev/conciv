@@ -1,7 +1,7 @@
 import {parse, printHelp, printVersion} from '@bomb.sh/router'
 import {z} from 'zod'
 import {ToolCommandSignatureSchema} from '@conciv/protocol'
-import {SessionId} from '@conciv/types/chat-types'
+import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {LogLevelSchema, type EffectiveLogs} from '@conciv/types/config-types'
 import {projectLogs} from '@conciv/home/log-settings'
 import {routeFailure} from './arguments.js'
@@ -16,6 +16,8 @@ const CatalogSchema = z.array(ToolCommandSignatureSchema)
 
 const TAB_FLAG = '--tab'
 
+const SESSION_FLAG = '--session'
+
 const LOG_LEVEL_FLAG = '--log-level'
 
 const LOG_REDACT_FLAG = '--log-redact'
@@ -24,9 +26,9 @@ const VERBOSE_FLAG = '--verbose'
 
 const JSON_FLAG = '--json'
 
-const TabModelSchema = z.object({tab: SessionId.optional()}).loose()
+const TargetModelSchema = z.object({tab: BrowserTabId.optional(), session: SessionId.optional()}).loose()
 
-const ModelsSchema = z.record(z.string(), TabModelSchema)
+const ModelsSchema = z.record(z.string(), TargetModelSchema)
 
 type Parsed = ReturnType<typeof parse<typeof main>>
 
@@ -34,8 +36,11 @@ export async function runCli(app: typeof main, argv: string[]): Promise<number> 
   try {
     const logs = flaggedLogs(argv, projectLogs({root: process.cwd(), env: process.env}))
     startStderrLog('conciv-cli', logs.level, logs.redact)
-    const tab = SessionId.safeParse(readFlag(argv, TAB_FLAG)).data ?? null
-    const result = await settle(parse(app, {argv}), {tab})
+    const target: CliTarget = {
+      tab: BrowserTabId.safeParse(readFlag(argv, TAB_FLAG)).data ?? null,
+      session: SessionId.safeParse(readFlag(argv, SESSION_FLAG)).data ?? null,
+    }
+    const result = await settle(parse(app, {argv}), target)
     if (!result.ok) throw await routeFailure(result)
     if (result.method === 'help') {
       console.log(printHelp(result))
@@ -47,14 +52,18 @@ export async function runCli(app: typeof main, argv: string[]): Promise<number> 
     }
     const run = readHandler(result.definition)
     if (run === null) throw cliErrors.NO_HANDLER({route: result.route})
-    const tabs = Object.values(ModelsSchema.parse(result.models)).flatMap((routeModel) => routeModel.tab ?? [])
-    if ((tabs[0] ?? null) !== tab || tabs.some((each) => each !== tab)) {
-      throw cliErrors.TAB_REPEATED()
-    }
-    return await writeOutcome(Promise.resolve().then(() => run(result.model, {tab})))
+    const models = Object.values(ModelsSchema.parse(result.models))
+    const tabs = models.flatMap((routeModel) => routeModel.tab ?? [])
+    const sessions = models.flatMap((routeModel) => routeModel.session ?? [])
+    if (repeated(tabs, target.tab) || repeated(sessions, target.session)) throw cliErrors.TAB_REPEATED()
+    return await writeOutcome(Promise.resolve().then(() => run(result.model, target)))
   } catch (error) {
     return writeFailure(error, readableFailures(argv))
   }
+}
+
+function repeated(flagged: string[], given: string | null): boolean {
+  return (flagged[0] ?? null) !== given || flagged.some((each) => each !== given)
 }
 
 async function settle(parsed: Parsed, target: CliTarget) {

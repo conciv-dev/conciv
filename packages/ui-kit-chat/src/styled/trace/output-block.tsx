@@ -1,5 +1,5 @@
 import {Show, splitProps, type JSX} from 'solid-js'
-import {TooltipIconButton} from '@conciv/ui-kit-system'
+import {Button, Tooltip} from '@conciv/ui-kit-system'
 import Maximize2 from 'lucide-solid/icons/maximize-2'
 import {TraceClamp, type TraceClampSize} from './clamp.js'
 import {
@@ -13,20 +13,20 @@ import {
 
 export type TraceOutputTone = 'normal' | 'error'
 
-const FRAME = 'relative min-w-0 rounded-chat-sm px-2.5 py-2 bg-chat-frame-bg'
+const FRAME = 'relative min-w-0 rounded-sm px-2.5 py-2 bg-sunken'
 const FRAME_TONE: Record<TraceOutputTone, string> = {
-  normal: 'border border-chat-frame-line text-chat-frame-text',
-  error: 'border border-chat-frame-line-error text-chat-frame-text-error',
+  normal: 'border border-base color-muted',
+  error: 'border border-transparent color-error',
 }
 const YIELD_TO_CODE =
-  'has-data-code-surface:border-transparent has-data-code-surface:bg-transparent has-data-code-surface:p-0'
+  'has-data-[code-surface]:border-transparent has-data-[code-surface]:bg-transparent has-data-[code-surface]:p-0'
 const CONTENT =
-  'min-w-0 overflow-x-auto whitespace-pre-wrap px-2.5 py-2 text-chat-xs leading-chat-gutter font-chat-mono text-chat-frame-text'
+  'min-w-0 overflow-x-auto whitespace-pre-wrap px-2.5 py-2 text-xs leading-chat-gutter font-mono color-muted'
 const ACTION_BUTTON = 'shrink-0'
 
 const TONE_NAME: Record<TraceOutputTone, string> = {normal: 'Output', error: 'Error output'}
 
-const BODY_CONTENT = 'min-w-0 flex flex-col gap-1.5 text-chat-sm'
+const BODY_CONTENT = 'min-w-0 flex flex-col gap-1.5 text-sm'
 
 const BARE_FRAME = 'relative min-w-0'
 
@@ -60,47 +60,37 @@ export function TraceOutputBlock(props: {
   tone?: TraceOutputTone
   label?: string
   openLabel?: string
-  lines?: number
-  overflowLabel?: (hiddenLines: number) => string
   onOpen?: () => void
   writeText?: (text: string) => Promise<void>
 }): JSX.Element {
-  const [local] = splitProps(props, [
-    'children',
-    'text',
-    'tone',
-    'label',
-    'openLabel',
-    'lines',
-    'overflowLabel',
-    'onOpen',
-    'writeText',
-  ])
+  const [local] = splitProps(props, ['children', 'text', 'tone', 'label', 'openLabel', 'onOpen', 'writeText'])
   const tone = (): TraceOutputTone => local.tone ?? 'normal'
   const label = () => local.label ?? TONE_NAME[tone()]
+  const openLabel = () => local.openLabel ?? 'Open'
   const openAction = (): JSX.Element => (
     <Show when={local.onOpen}>
       {(onOpen) => (
-        <TooltipIconButton
-          tooltip={local.openLabel ?? 'Open'}
-          size="icon-xs"
-          class={ACTION_BUTTON}
-          onClick={() => onOpen()()}
-        >
-          <Maximize2 class="size-3.5" aria-hidden="true" />
-        </TooltipIconButton>
+        <Tooltip.Root>
+          <Tooltip.Trigger
+            asChild={(triggerProps) => (
+              <Button
+                {...triggerProps({onClick: () => onOpen()()})}
+                variant="ghost"
+                size="icon-xs"
+                class={ACTION_BUTTON}
+                aria-label={openLabel()}
+              >
+                <Maximize2 aria-hidden="true" />
+              </Button>
+            )}
+          />
+          <Tooltip.Content>{openLabel()}</Tooltip.Content>
+        </Tooltip.Root>
       )}
     </Show>
   )
   return (
-    <CodeBlock
-      label={label()}
-      text={local.text}
-      lines={local.lines}
-      overflowLabel={local.overflowLabel}
-      maxHeight="result"
-      tone={tone()}
-    >
+    <CodeBlock label={label()} text={local.text} maxHeight="result" tone={tone()}>
       <CodeBlockHeader>
         <CodeBlockTitle>{label()}</CodeBlockTitle>
         <CodeBlockActions>

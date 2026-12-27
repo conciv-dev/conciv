@@ -1,18 +1,16 @@
-import {aiErrors} from '@conciv/errors'
+import {Effect} from 'effect'
+import {parseInput} from '../util/parse-input.js'
 import {UiInputSchema} from '@conciv/types/ui-types'
 import type {ConcivServerTool, ConcivToolContext} from './types.js'
 import {concivUiToolDef} from './ui.js'
 import {LOGS_QUERY, SET_LOG_LEVEL, logsQueryTool, setLogLevelTool} from './log-level.js'
 
 function concivUiServerTool(ctx: ConcivToolContext): ConcivServerTool {
-  const tool = concivUiToolDef.server(() => ctx.askUi())
-  const run = tool.execute
-  if (!run) throw aiErrors.UI_TOOL_UNAVAILABLE()
   return {
-    name: tool.name,
-    description: tool.description,
+    name: concivUiToolDef.name,
+    description: concivUiToolDef.description,
     inputSchema: UiInputSchema,
-    execute: async (input) => run(UiInputSchema.parse(input)),
+    execute: (input) => parseInput(UiInputSchema, input).pipe(Effect.flatMap(() => ctx.askUi())),
   }
 }
 

@@ -11,6 +11,7 @@ const VERSION_SOURCE = 'packages/it/package.json'
 const FALLOW_CONFIG = '.fallowrc.json'
 const REPOSITORY_URL = 'git+https://github.com/conciv-dev/conciv.git'
 const TEST_FOLDERS = ['unit', 'it', 'e2e', 'fixtures', 'utils']
+const API_TEST: [string, string] = ['test/unit/api.unit.test.ts', 'api.unit.test.ts']
 
 const Kind = Schema.Literals(['published', 'internal', 'plugin'])
 const Runtime = Schema.Literals(['node', 'browser', 'both'])
@@ -133,23 +134,23 @@ function publishedManifest(spec: Spec, version: string, node: string): object {
     repository: {type: 'git', url: REPOSITORY_URL, directory: directory(spec)},
     files: ['dist'],
     type: 'module',
-    exports: {'.': {types: `./dist/${spec.name}.d.ts`, import: `./dist/${spec.name}.js`}},
+    exports: {'.': './dist/index.js', './package.json': './package.json'},
     publishConfig: {access: 'public'},
     scripts: {
       build: 'tsdown',
       typecheck: 'tsc -p tsconfig.json --noEmit',
+      test: 'vitest run',
       publint: 'publint',
       attw: 'attw --pack . --profile esm-only',
     },
-    devDependencies: devDependencies(spec, {tsdown: 'catalog:'}),
+    devDependencies: devDependencies(spec, {tsdown: 'catalog:', tsnapi: 'catalog:'}),
     ...(spec.runtime === 'browser' ? {} : {engines: {node}}),
   }
 }
 
 function pluginExports(spec: Spec): object {
-  const engine = {types: `./dist/${spec.name}.d.ts`, import: `./dist/${spec.name}.js`}
   return {
-    ...(hasEngine(spec) ? {'.': engine, './server': engine} : {}),
+    ...(hasEngine(spec) ? {'.': './dist/index.js'} : {}),
     ...(hasBrowserPart(spec)
       ? {
           './plugin-experimental': {
@@ -200,11 +201,12 @@ function pluginManifest(spec: Spec, version: string, node: string): object {
     scripts: {
       ...pluginBuild(spec),
       typecheck: 'tsc -p tsconfig.json --noEmit',
+      test: 'vitest run',
       publint: 'publint',
       attw: 'attw --pack . --profile esm-only',
     },
     ...(hasEngine(spec) ? {dependencies: {effect: 'catalog:'}} : {}),
-    devDependencies: devDependencies(spec, {...pluginPeers(spec), ...browser, tsdown: 'catalog:'}),
+    devDependencies: devDependencies(spec, {...pluginPeers(spec), ...browser, tsdown: 'catalog:', tsnapi: 'catalog:'}),
     peerDependencies: pluginPeers(spec),
     engines: {node},
   }
@@ -223,7 +225,7 @@ function manifest(spec: Spec, version: string, node: string): object {
 
 function pluginFiles(spec: Spec): Array<[string, string]> {
   return [
-    ...(hasEngine(spec) ? [[`src/${spec.name}.ts`, 'plugin-engine.ts'] as [string, string]] : []),
+    ...(hasEngine(spec) ? [['src/index.ts', 'plugin-engine.ts'] as [string, string]] : []),
     ...(hasBrowserPart(spec)
       ? [
           ['src/plugin-experimental.tsx', 'plugin-browser.tsx'] as [string, string],
@@ -234,21 +236,21 @@ function pluginFiles(spec: Spec): Array<[string, string]> {
       : [['vitest.config.ts', 'vitest.config.ts'] as [string, string]]),
     ['tsdown.config.ts', 'plugin-tsdown.config.ts'],
     ['README.md', 'README.md'],
+    API_TEST,
   ]
 }
 
 function templatedFiles(spec: Spec): Array<[string, string]> {
   if (spec.kind === 'plugin') return pluginFiles(spec)
   const shared: Array<[string, string]> = [
-    [`src/${spec.name}.ts`, 'entry.ts'],
     ['vitest.config.ts', 'vitest.config.ts'],
     ['README.md', 'README.md'],
   ]
   switch (spec.kind) {
     case 'internal':
-      return shared
+      return [[`src/${spec.name}.ts`, 'entry.ts'], ...shared]
     case 'published':
-      return [...shared, ['tsdown.config.ts', 'tsdown.config.ts']]
+      return [['src/index.ts', 'entry.ts'], ...shared, ['tsdown.config.ts', 'tsdown.config.ts'], API_TEST]
   }
 }
 
@@ -337,7 +339,9 @@ const writePackage = Effect.fn('writePackage')(function* (context: GeneratorCont
   for (const [file, value] of jsonFiles(spec, version, engines.node)) {
     yield* writeFile(paths.join(folder, file), `${JSON.stringify(value, null, 2)}\n`)
   }
-  for (const testFolder of TEST_FOLDERS) {
+  const emptyFolders =
+    spec.kind === 'internal' ? TEST_FOLDERS : TEST_FOLDERS.filter((testFolder) => testFolder !== 'unit')
+  for (const testFolder of emptyFolders) {
     yield* writeFile(paths.join(folder, 'test', testFolder, '.gitkeep'), '')
   }
   return `${directory(spec)}: written`

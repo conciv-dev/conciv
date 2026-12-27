@@ -9,6 +9,7 @@ export type MascotSkin = {
   transformOrigins: SkinLayers
   originFractions: SkinFraction
   tipFractions: SkinFraction
+  headFractions: {top: number; bottom: number}
   awakeEyeRestScaleY: number
   awakeHeadYPercent: number
   awakeAntennaRotationDeg: number
@@ -26,6 +27,7 @@ export const robotSkin: MascotSkin = {
   },
   originFractions: ROBOT_ORIGIN_FRACTIONS,
   tipFractions: {x: 0.5, y: 0.15625},
+  headFractions: {top: 42 / 128, bottom: 115 / 128},
   awakeEyeRestScaleY: 1.06,
   awakeHeadYPercent: -2,
   awakeAntennaRotationDeg: -4,

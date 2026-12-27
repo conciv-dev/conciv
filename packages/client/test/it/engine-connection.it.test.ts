@@ -19,7 +19,12 @@ describe('the trust check on a socket that is slow to open', () => {
       const arrived: Upgrade[] = []
       const sockets: NetSocket[] = []
       const upgrades = new WebSocketServer({noServer: true})
-      const server = createServer()
+      const server = createServer((request, response) => {
+        if (request.method !== 'GET' || request.url !== '/health') return response.writeHead(404).end()
+        response
+          .writeHead(200, {'content-type': 'application/json'})
+          .end(JSON.stringify({ok: true, harness: 'claude', engine: {stale: false}, id: 'engine-stand-in'}))
+      })
       server.on('upgrade', (request: IncomingMessage, socket: NetSocket, head: Buffer) => {
         sockets.push(socket)
         const upgrade = {request, socket, head}
@@ -52,6 +57,7 @@ describe('the trust check on a socket that is slow to open', () => {
     ({server, sockets}) =>
       Effect.promise(async () => {
         for (const socket of sockets) socket.destroy()
+        server.closeAllConnections()
         server.close()
         await once(server, 'close')
       }),
@@ -63,7 +69,7 @@ describe('the trust check on a socket that is slow to open', () => {
       Effect.scoped(
         Effect.gen(function* () {
           const engine = yield* engineThatNeverAnswers
-          const connection = yield* makeEngineConnection(engine.origin, defaultEngineConnectionTimings).pipe(
+          const connection = yield* makeEngineConnection(engine.origin, {timings: defaultEngineConnectionTimings}).pipe(
             Effect.provide(Socket.layerWebSocketConstructorGlobal),
           )
           const asked = connection.trust.requestTrust()

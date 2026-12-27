@@ -1,4 +1,5 @@
 import {Show, createEffect, createSignal, onCleanup, onMount, type JSX} from 'solid-js'
+import {whenHostIsInPage} from './host-in-page.js'
 import {Editor} from '@tiptap/core'
 import {focusEditor} from './focus-editor.js'
 import {Document} from '@tiptap/extension-document'
@@ -6,7 +7,7 @@ import {Paragraph} from '@tiptap/extension-paragraph'
 import {Text} from '@tiptap/extension-text'
 import {HardBreak} from '@tiptap/extension-hard-break'
 import {Mention} from '@tiptap/extension-mention'
-import {AnchoredListbox, Avatar} from '@conciv/ui-kit-system'
+import {cn, AnchoredListbox, Avatar} from '@conciv/ui-kit-system'
 import {useEditorAgent} from './machines/editor/editor.agent.js'
 import {createEditorInput} from './editor-input.js'
 import {projectDocument} from './lowering.js'
@@ -25,9 +26,9 @@ export type MentionFieldApi = {focus: () => void; clear: () => void; submit: () 
 type JsonNode = {type?: string; text?: string; attrs?: Record<string, unknown>; content?: JsonNode[]}
 
 const EDITOR =
-  'min-h-7 max-h-32 overflow-auto bg-chat-sunken text-chat-md text-chat-text rounded-chat-surface-md border border-chat-line px-2 py-1.5 outline-none focus-within:border-chat-accent-line'
-const MENTION = 'text-chat-accent-hi bg-chat-accent-08 rounded-chat-surface-sm px-0.5'
-const PLACEHOLDER = 'pointer-events-none absolute left-2 top-1.5 text-chat-md text-chat-text-3 select-none'
+  'min-h-7 max-h-32 overflow-auto bg-sunken text-sm color-base rounded-lg border border-control px-2 py-1.5 outline-none focus-within:outline-focus outline-offset-2'
+const MENTION = 'color-base bg-primary-soft rounded-md px-0.5'
+const PLACEHOLDER = 'pointer-events-none absolute left-2 top-1.5 text-sm color-faint select-none'
 const OPTION_ROW = 'flex items-center gap-2 min-w-0'
 
 const avatarInitial = (label: string): string => label.trim().charAt(0).toUpperCase() || '?'
@@ -92,7 +93,7 @@ export function MentionField(props: {
   const editorMachine = useEditorAgent({props: {getEditor: () => editor, onSubmit: () => submit()}})
 
   const placeholderText = () => empty() && props.placeholder
-  const rootClass = () => `w-full relative ${props.class ?? ''}`
+  const rootClass = () => cn('w-full relative', props.class)
   const source = (): RichTextFieldTriggerSource => ({
     label: 'Mention a participant',
     items: (query) => props.items(query),
@@ -118,10 +119,9 @@ export function MentionField(props: {
     props.onEmptyChange?.(true)
   }
 
-  onMount(() => {
-    if (!host) return
+  const startEditor = (element: HTMLDivElement): void => {
     const instance = new Editor({
-      element: host,
+      element,
       editorProps: {
         attributes: editableAttributes(),
         handleDOMEvents: input.handleDOMEvents,
@@ -165,6 +165,10 @@ export function MentionField(props: {
       submit,
       element: instance.view.dom,
     })
+  }
+
+  onMount(() => {
+    if (host) whenHostIsInPage(host, startEditor)
   })
   onCleanup(() => editor?.destroy())
 

@@ -15,7 +15,7 @@ function DeleteProject() {
       <Button variant="outline-danger" onClick={() => setState('open', true)}>
         Delete project
       </Button>
-      <span class="text-[0.75rem] text-chat-text-2">Deletions: {state.deletions}</span>
+      <span class="text-[0.75rem] color-muted">Deletions: {state.deletions}</span>
       <ConfirmDialog
         open={state.open}
         onOpenChange={(open) => setState('open', open)}
@@ -42,7 +42,7 @@ export const Default: Story = {
     await waitFor(() => expect(cancel).toHaveFocus())
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(page.queryByRole('alertdialog')).toBeNull())
-    await expect(trigger).toHaveFocus()
+    await waitFor(() => expect(trigger).toHaveFocus())
     await expect(canvas.getByText('Deletions: 0')).toBeVisible()
 
     await userEvent.keyboard('{Enter}')
@@ -53,6 +53,6 @@ export const Default: Story = {
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(page.queryByRole('alertdialog')).toBeNull())
     await expect(canvas.getByText('Deletions: 1')).toBeVisible()
-    await expect(trigger).toHaveFocus()
+    await waitFor(() => expect(trigger).toHaveFocus())
   },
 }

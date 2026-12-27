@@ -9,13 +9,14 @@ import * as checkbox from '@zag-js/checkbox'
 import Check from 'lucide-solid/icons/check'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
+import {cn} from './utils/cn.js'
 
 const ROOT =
-  'inline-flex items-center gap-2 min-h-8 cursor-pointer select-none font-chat data-disabled:opacity-50 data-disabled:cursor-not-allowed data-readonly:cursor-default'
+  'inline-flex items-center gap-2 min-h-8 cursor-pointer select-none font-sans data-disabled:opacity-50 data-disabled:cursor-not-allowed data-readonly:cursor-default'
 const CONTROL =
-  'grid place-items-center shrink-0 size-4 rounded-sm border border-chat-line-2 text-chat-on-accent trans-cbb data-checked:bg-chat-accent data-checked:border-chat-accent data-invalid:border-chat-danger data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
-const INDICATOR = 'size-3 data-checked:anim-presence-in'
-const LABEL = 'block text-cap-box text-chat-md text-chat-text'
+  'grid place-items-center shrink-0 size-4 rounded-sm border border-control color-inverted trans-cbb data-checked:bg-primary data-checked:border-primary data-invalid:border-error data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
+const INDICATOR = 'size-3 leading-3 icon-xl data-checked:anim-presence-in'
+const LABEL = 'block text-cap-box text-sm color-base'
 
 const HiddenInput = nativeFocusPart(Ark.HiddenInput, 'input')
 
@@ -74,12 +75,12 @@ export function Checkbox(props: CheckboxProps): JSX.Element {
   return (
     <Root
       {...rest}
-      class={`${ROOT}  ${local.class ?? ''}`}
+      class={cn(ROOT, local.class)}
       onCheckedChange={(details, change) => local.onCheckedChange?.(details.checked === true, change)}
     >
       <Ark.Control class={CONTROL}>
         <Ark.Indicator class={INDICATOR}>
-          <Check class="size-3" stroke-width={3} aria-hidden="true" />
+          <Check stroke-width={3} aria-hidden="true" />
         </Ark.Indicator>
       </Ark.Control>
       <Ark.Label class={LABEL}>{local.label}</Ark.Label>

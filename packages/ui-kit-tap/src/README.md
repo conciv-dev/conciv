@@ -9,7 +9,7 @@ TipTap editors for SolidJS: `RichTextField`, a plain-text composer with slash an
 - `rich-text-field.tsx`, `mention-field.tsx`: the two fields; `RichTextField`'s handle focuses, clears, inserts, appends and selects.
 - `trigger-suggestions.ts`, `trigger-menu.tsx`: the slash and mention trigger sources (sync or async `items(query)`), the menu keys, and the suggestion popup. A picked chip shows and lowers to the item's `insert` when set.
 - `field-schema.ts`, `lowering.ts`: the ProseMirror schema (Document, Paragraph, Text, mention chip) and the map between plain text offsets and ProseMirror positions.
-- `ui-kit-tap.tsx`: the entry. `*.stories.tsx`: Storybook stories for the two fields.
+- `index.tsx`: the entry. `*.stories.tsx`: Storybook stories for the two fields.
 
 ## Invariants
 

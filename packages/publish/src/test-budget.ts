@@ -1,12 +1,10 @@
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {execa} from 'execa'
 import {parseSync, Visitor, type CallExpression, type Expression, type Super} from 'oxc-parser'
+import {trackedTestFiles} from './test-files.ts'
 import {findOwner, readWorkspacePackages, type WorkspacePackage} from './workspace.ts'
 import {publishErrors} from './errors/errors.ts'
 
-const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/
-const FIXTURE_SEGMENT = /(^|\/)fixtures\//
 const TEST_FUNCTIONS = ['test', 'it']
 const CASE_MODIFIERS = [
   'concurrent',
@@ -87,15 +85,11 @@ function countTestCases(filename: string, source: string): number {
   return count
 }
 
-async function trackedTestFiles(cwd: string): Promise<string[]> {
-  const {stdout} = await execa('git', ['ls-files', '-z'], {cwd})
-  return stdout.split('\0').filter((path) => TEST_FILE.test(path) && !FIXTURE_SEGMENT.test(path))
-}
-
 type PackageBudget = {name: string; manifest: string; cases: number; budget: number}
 
 async function readPackageBudgets(cwd: string): Promise<PackageBudget[]> {
-  const [packages, files] = await Promise.all([readWorkspacePackages(cwd), trackedTestFiles(cwd)])
+  const files = trackedTestFiles(cwd)
+  const packages = await readWorkspacePackages(cwd)
   const counts = new Map<WorkspacePackage, number>()
   for (const path of files) {
     const owner = findOwner(packages, path)

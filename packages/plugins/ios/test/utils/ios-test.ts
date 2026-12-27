@@ -33,7 +33,7 @@ function takeOfType(
   )
 }
 
-export const connectPeer = Effect.fn('ios.test.connectPeer')(function* (options: {clientId: string; apiBase: string}) {
+export const connectPeer = Effect.fn('ios.test.connectPeer')(function* (options: {clientId: string}) {
   const calls = yield* Queue.unbounded<unknown>()
   const posted = yield* Queue.unbounded<PageToNativeMessage>()
   const signals = yield* Queue.unbounded<IosBridgeMachine.NativeSignal>()

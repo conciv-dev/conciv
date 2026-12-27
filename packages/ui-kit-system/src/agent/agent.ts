@@ -1598,8 +1598,10 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const subscription = observable(pending).subscribe((busy) => {
       if (!busy) settled.resolve()
     })
-    AbortSignal.timeout(15000).addEventListener('abort', () => settled.resolve(), {once: true})
+    const done = new AbortController()
+    AbortSignal.timeout(15000).addEventListener('abort', () => settled.resolve(), {once: true, signal: done.signal})
     await settled.promise
+    done.abort()
     subscription.unsubscribe()
     return {pending: pending(), error: work().find((each) => each.error != null)?.error}
   }
@@ -1613,11 +1615,12 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     const signal = callerSignal()
     const callId = owner.state.caller?.callId
     const stop = AbortSignal.any([AbortSignal.timeout(wait), ...(signal ? [signal] : [])])
+    const done = new AbortController()
     const stopped = new Promise<'stopped'>((resolve) => {
       if (stop.aborted) {
         resolve('stopped')
       }
-      stop.addEventListener('abort', () => resolve('stopped'), {once: true})
+      stop.addEventListener('abort', () => resolve('stopped'), {once: true, signal: done.signal})
     })
     const answer = async () => {
       for (const check of checks) {
@@ -1630,7 +1633,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       }
       return true
     }
-    const ok = await Promise.race([answer(), stopped])
+    const ok = await Promise.race([answer(), stopped]).finally(() => done.abort())
     if (typeof ok === 'boolean') {
       return ok
     }

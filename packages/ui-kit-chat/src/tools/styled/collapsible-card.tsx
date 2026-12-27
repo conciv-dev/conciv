@@ -1,6 +1,6 @@
 import {Show, splitProps, type JSX, type Ref} from 'solid-js'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
-import {Collapsible, Tooltip} from '@conciv/ui-kit-system'
+import {cn, Collapsible, Tooltip} from '@conciv/ui-kit-system'
 import {useScrollLock} from '../../behaviors/use-scroll-lock.js'
 
 const ANIMATION_DURATION_MS = 200
@@ -17,20 +17,20 @@ export type CollapsibleCardProps = {
   class?: string
 }
 
-const CARD = 'w-full min-w-0 rounded-chat-md border border-chat-line bg-chat-fill overflow-hidden'
-const CARD_TERMINAL = 'w-full min-w-0 rounded-chat-sm border border-chat-frame-line bg-chat-frame-bg overflow-hidden'
+const CARD = 'w-full min-w-0 rounded-sm border border-base overflow-hidden'
+const CARD_TERMINAL = 'w-full min-w-0 rounded-sm border border-base overflow-hidden'
 const CARD_BY_VARIANT: Record<CardVariant, string> = {card: CARD, terminal: CARD_TERMINAL}
-const ROW = 'w-full flex items-center pad-optical-2.5 text-start text-chat-md leading-chat-gutter text-chat-text-2'
+const ROW = 'w-full flex items-center pad-optical-2.5 text-start text-sm leading-chat-gutter color-muted'
 const ROW_TERMINAL =
-  'w-full flex items-center pad-optical-2.5 text-start text-chat-md leading-chat-gutter text-chat-frame-text border-b border-chat-frame-line'
-const TRIGGER = `group ${ROW} cursor-pointer select-none transition-colors duration-140 ease-chat hover:bg-chat-fill-strong focus-visible:outline-focus -outline-offset-2`
-const TRIGGER_TERMINAL = `group ${ROW_TERMINAL} cursor-pointer select-none transition-colors duration-140 ease-chat hover:bg-chat-fill focus-visible:outline-focus -outline-offset-2`
-const TRIGGER_FLUSH = `group ${ROW} cursor-pointer select-none transition-colors duration-200 ease-chat hover:bg-chat-fill-strong focus-visible:outline-focus -outline-offset-2`
+  'w-full flex items-center pad-optical-2.5 text-start text-sm leading-chat-gutter color-muted border-b border-base'
+const TRIGGER = `group ${ROW} cursor-pointer select-none transition-colors duration-140 ease-out hover:bg-active focus-visible:outline-focus -outline-offset-2`
+const TRIGGER_TERMINAL = `group ${ROW_TERMINAL} cursor-pointer select-none transition-colors duration-140 ease-out hover:bg-hover focus-visible:outline-focus -outline-offset-2`
+const TRIGGER_FLUSH = `group ${ROW} cursor-pointer select-none transition-colors duration-200 ease-out hover:bg-active focus-visible:outline-focus -outline-offset-2`
 const CHEVRON =
-  'inline-flex shrink-0 text-chat-text-3 transition-transform duration-150 ease-chat data-closed:-rotate-90 data-open:rotate-0'
-const BODY = 'px-3 py-1.5 text-chat-md text-chat-text-2'
-const BODY_TERMINAL = 'px-3 py-2.5 text-chat-md text-chat-text-2'
-const BODY_FLUSH = 'flex flex-col gap-2.5 p-2.5 text-chat-md text-chat-text-2 border-t border-chat-line'
+  'inline-flex shrink-0 color-faint transition-transform duration-150 ease-out data-closed:-rotate-90 data-open:rotate-0'
+const BODY = 'px-3 py-1.5 text-sm color-muted'
+const BODY_TERMINAL = 'px-3 py-2.5 text-sm color-muted'
+const BODY_FLUSH = 'flex flex-col gap-2.5 p-2.5 text-sm color-muted border-t border-base'
 const HEADER_SLOT = 'flex flex-1 gap-2 min-w-0 items-center'
 
 function TriggerBody(props: {header: JSX.Element}): JSX.Element {
@@ -38,7 +38,7 @@ function TriggerBody(props: {header: JSX.Element}): JSX.Element {
     <>
       <span class={HEADER_SLOT}>{props.header}</span>
       <Collapsible.Indicator class={CHEVRON}>
-        <ChevronDown size={14} aria-hidden="true" />
+        <ChevronDown aria-hidden="true" />
       </Collapsible.Indicator>
     </>
   )
@@ -51,7 +51,7 @@ function CardFrame(props: {
   children: JSX.Element
 }): JSX.Element {
   return (
-    <div ref={props.ref} class={`${CARD_BY_VARIANT[props.variant]}  ${props.class ?? ''}`}>
+    <div ref={props.ref} class={cn(CARD_BY_VARIANT[props.variant], props.class)}>
       {props.children}
     </div>
   )
@@ -65,40 +65,6 @@ function pickBodyClass(variant: CardVariant, flush: boolean): string {
 function pickTriggerClass(variant: CardVariant, flush: boolean): string {
   if (variant === 'terminal') return TRIGGER_TERMINAL
   return flush ? TRIGGER_FLUSH : TRIGGER
-}
-
-function CardTrigger(props: {
-  tooltip: string | undefined
-  flush: boolean
-  variant: CardVariant
-  header: JSX.Element
-}): JSX.Element {
-  const triggerClass = () => pickTriggerClass(props.variant, props.flush)
-  return (
-    <Show
-      when={props.tooltip}
-      fallback={
-        <Collapsible.Trigger class={triggerClass()}>
-          <TriggerBody header={props.header} />
-        </Collapsible.Trigger>
-      }
-    >
-      {(tooltip) => (
-        <Tooltip.Root openDelay={400} unmountOnExit lazyMount>
-          <Collapsible.Trigger
-            asChild={(triggerProps) => (
-              <Tooltip.Trigger {...triggerProps()} class={triggerClass()}>
-                <TriggerBody header={props.header} />
-              </Tooltip.Trigger>
-            )}
-          />
-          <Tooltip.Positioner>
-            <Tooltip.Content>{tooltip()}</Tooltip.Content>
-          </Tooltip.Positioner>
-        </Tooltip.Root>
-      )}
-    </Show>
-  )
 }
 
 export function CollapsibleCard(
@@ -130,7 +96,27 @@ export function CollapsibleCard(
       onOpenChange={(details) => handleOpenChange(details.open)}
     >
       <CardFrame variant={variant()} class={local.class} ref={(el) => (cardEl = el)}>
-        <CardTrigger tooltip={local.tooltip} flush={flush()} variant={variant()} header={local.header} />
+        <Show
+          when={local.tooltip}
+          fallback={
+            <Collapsible.Trigger class={pickTriggerClass(variant(), flush())}>
+              <TriggerBody header={local.header} />
+            </Collapsible.Trigger>
+          }
+        >
+          {(tooltip) => (
+            <Tooltip.Root openDelay={400}>
+              <Collapsible.Trigger
+                asChild={(triggerProps) => (
+                  <Tooltip.Trigger {...triggerProps()} class={pickTriggerClass(variant(), flush())}>
+                    <TriggerBody header={local.header} />
+                  </Tooltip.Trigger>
+                )}
+              />
+              <Tooltip.Content>{tooltip()}</Tooltip.Content>
+            </Tooltip.Root>
+          )}
+        </Show>
         <Collapsible.Content>
           <div class={pickBodyClass(variant(), flush())}>{local.children}</div>
         </Collapsible.Content>

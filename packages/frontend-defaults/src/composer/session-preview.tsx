@@ -13,10 +13,12 @@ import {
 import {ChatProvider, Icon, MarkdownHighlightProvider, Thread, type Chat} from '@conciv/ui-kit-chat'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import type {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
-import {useAnnounce, useAppData} from '../app/context.js'
+import {useAnnounce} from '../shell/notice-context.js'
 import {ConversationSkeleton} from '../pane/indicators.js'
 import {createResumeCopy} from './resume-copy.js'
 import {widgetErrors} from '@conciv/errors'
+import {HIGHLIGHT_MARKS} from './highlight-classes.js'
+import {useRpc} from '../app/engine-provider.js'
 
 type PreviewTarget = {
   title: string
@@ -32,8 +34,8 @@ const BACK_TO_SEARCH = 'Alt+ArrowLeft'
 const CLOSE = 'Escape'
 const RESUME_TOOLTIPS = {idle: 'Copy resume command', copied: 'Copied', failed: 'Copy failed'}
 const FROM_THE_INPUT = {enableOnFormTags: true, preventDefault: true}
-const FAILED = 'flex items-center pad-optical-2 text-chat-danger text-chat-sm leading-inherit'
-const EARLIER = 'absolute inset-inline-0 top-0 z-1 flex flex-col gap-2 px-5 py-2.5 bg-chat-panel'
+const FAILED = 'flex items-center pad-optical-2 color-error text-sm leading-inherit'
+const EARLIER = 'absolute inset-inline-0 top-0 z-raised flex flex-col gap-2 px-4 py-2.5 bg-base'
 
 export function SessionPreview(props: {
   target: PreviewTarget | null
@@ -60,7 +62,7 @@ export function SessionPreview(props: {
       finalFocusEl={props.input}
     >
       <Popover.Positioner>
-        <Popover.Content class="w-104 max-w-viewport-inset overflow-hidden" aria-labelledby={titleId}>
+        <Popover.Content class="w-sm max-w-viewport-inset overflow-hidden" aria-labelledby={titleId}>
           <Show when={props.target} keyed>
             {(target) => <PreviewBody target={target} input={props.input} />}
           </Show>
@@ -71,12 +73,12 @@ export function SessionPreview(props: {
 }
 
 function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | null}): JSX.Element {
-  const appData = useAppData()
+  const {utils} = useRpc()
   const formatHotkey = useFormatHotkey()
   let viewport: HTMLElement | undefined
   const input = (before: string | null) => ({...props.target.read, before, limit: PAGE_LIMIT})
   const pages = useInfiniteQuery(() => ({
-    ...appData.utils.sessions.preview.infiniteOptions({
+    ...utils.sessions.preview.infiniteOptions({
       input,
       initialPageParam: null,
       getNextPageParam: (page) => page.earlier,
@@ -90,19 +92,16 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
     ],
   })
   return (
-    <div class="flex flex-col h-90 min-h-0 anim-combo">
-      <header class="text-chat-md leading-inherit pad-optical-2.5 border-b border-b-chat-line-soft flex min-w-0 items-center">
-        <Popover.Title class="text-cap-box text-chat-text-hi font-medium flex-1 min-w-0">
+    <div class="flex flex-col h-sm min-h-0 anim-combo">
+      <header class="text-sm leading-inherit pad-optical-2.5 border-b border-base flex min-w-0 items-center">
+        <Popover.Title class="text-cap-box color-base font-medium flex-1 min-w-0">
           <span class="sr-only">Preview of </span>
           <TruncatedText text={props.target.title} />
         </Popover.Title>
-        <TruncatedText
-          class="text-cap-box text-chat-xs leading-inherit text-chat-text-3 max-w-2/5"
-          text={props.target.project}
-        />
+        <TruncatedText class="text-cap-box text-xs leading-inherit color-faint max-w-2/5" text={props.target.project} />
         <Show when={props.target.resume}>{(command) => <ResumeCopyButton command={command()} />}</Show>
       </header>
-      <div class="flex flex-1 flex-col min-h-0 highlight-marks">
+      <div class={`flex flex-1 flex-col min-h-0 ${HIGHLIGHT_MARKS}`}>
         <Suspense fallback={<PreviewLoading />}>
           <Switch>
             <Match when={pages.isError && pages.data === undefined}>
@@ -137,7 +136,7 @@ function PreviewBody(props: {target: PreviewTarget; input: () => HTMLElement | n
           </Switch>
         </Suspense>
       </div>
-      <footer class="text-chat-xs leading-inherit text-chat-text-3 pad-optical-2.25 border-t border-t-chat-line-soft flex items-center">
+      <footer class="text-xs leading-inherit color-faint pad-optical-2.25 border-t border-base flex items-center">
         <span class="flex items-center gap-1">
           <Kbd>{formatHotkey(FOCUS_THREAD)}</Kbd>
           <span class="block text-cap-box">read</span>
@@ -162,7 +161,8 @@ function ResumeCopyButton(props: {command: string}): JSX.Element {
     <ClipboardCopyButton
       clipboard={resume}
       tooltips={RESUME_TOOLTIPS}
-      class="size-7 shrink-0 relative after:absolute after:-inset-2 after:content-empty"
+      size="icon-sm"
+      class="shrink-0 relative after:absolute after:-inset-2 after:content-empty"
     />
   )
 }
@@ -216,7 +216,7 @@ function PreviewThread(props: {
 
 function PreviewLoading(): JSX.Element {
   return (
-    <div class="px-5 pt-3">
+    <div class="px-4 pt-3">
       <ConversationSkeleton label="Loading session preview" />
     </div>
   )

@@ -19,6 +19,8 @@ Plugin rules are in `packages/plugins/AGENTS.md`; harness rules in `packages/har
   `.catch()` (zod v4, plain `.catch()`, no `zodValidator` adapter, no `fallback()`). Search schemas
   live in files named `*-schemas.ts` with `const <name>SearchSchema`, which is what the
   `conciv/router-idioms` lint rule matches on to check fields across files.
+- A session mutation's cache follow-up is a mutation default in the sessions provider
+  (`frontend-defaults/src/app/sessions-provider.tsx`) and owns `onSettled`; call sites never set `onSettled` on it.
 
 ## Solid & Ark landmines
 

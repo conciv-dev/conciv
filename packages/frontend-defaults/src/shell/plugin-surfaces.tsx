@@ -1,12 +1,11 @@
 import type {Log} from 'evlog'
 import {useLog} from '@conciv/frontend-plugin-api/host'
+import {usePanelOpen} from '../lib/panel.js'
 import {createMemo, For, onCleanup, Show, untrack, type Accessor} from 'solid-js'
-import {Navigate, getRouteApi, useRouter, useSearch} from '@tanstack/solid-router'
+import {Navigate, getRouteApi, useRouter} from '@tanstack/solid-router'
 import {Panel, Slot, type MountedSession, type SessionScreen} from '@conciv/frontend-plugin-api'
 import {FocusTrap} from '@conciv/ui-kit-system'
-import {useLayers} from '../app/context'
-import {createMediaQuery} from '@solid-primitives/media'
-import {PHONE_MEDIA_QUERY} from '@internal/frontend-app-api/lib/media-query'
+import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {usePluginAttachment} from '../runtime/plugin/attachment'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {createMobileViews, MobileViewContent, type MobileViews} from '../runtime/plugin/mobile'
@@ -17,6 +16,7 @@ import {createRegion, panelInput, RegionContent} from '@internal/frontend-app-ap
 import {PluginSlot} from '@internal/frontend-app-api/plugin/render'
 import {createTabCrash} from '../runtime/plugin/plugin-boundary'
 import {usePluginsKnown} from '../runtime/plugin/root'
+import {usePageHost} from '../app/page-host-provider.js'
 
 type RouteTabs = Parameters<typeof createRegion>[0]['tabs']
 
@@ -58,7 +58,7 @@ export function createPluginTabs(input: {view: Accessor<string | null>; open: (v
     },
   }
 
-  const phone = createMediaQuery(PHONE_MEDIA_QUERY)
+  const phone = usePageHost().phone
   const mobile = createMobileViews()
 
   const views = () => {
@@ -181,9 +181,9 @@ export function PluginPanelKeys() {
   const host = usePluginHost()
   const attachment = usePluginAttachment()
   const known = usePluginsKnown()
-  const panels = useRouter().options.context.pluginPanels
+  const panels = useRouter().options.context.conciv.pluginPanels
   const providers = createMemo(() => paneProviders(host))
-  const phone = createMediaQuery(PHONE_MEDIA_QUERY)
+  const phone = usePageHost().phone
   const mobile = createMobileViews()
   const log = useLog()
 
@@ -273,9 +273,9 @@ export function PluginTabContent() {
   const host = usePluginHost()
   const known = usePluginsKnown()
   const providers = createMemo(() => paneProviders(host))
-  const phone = createMediaQuery(PHONE_MEDIA_QUERY)
+  const phone = usePageHost().phone
   const mobile = createMobileViews()
-  const widgetOpen = useSearch({strict: false, select: (search) => search.open === true})
+  const widgetOpen = usePanelOpen()
   const log = useLog()
 
   return (

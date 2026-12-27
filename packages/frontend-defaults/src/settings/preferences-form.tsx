@@ -3,7 +3,8 @@ import {useMutation} from '@conciv/client'
 import {type AnyFieldApi, createFormHook} from '@tanstack/solid-form'
 import {getRouteApi} from '@tanstack/solid-router'
 import type {SettingsScope} from '@conciv/protocol'
-import {useAnnounce, usePreferences} from '../app/context.js'
+import {useAnnounce} from '../shell/notice-context.js'
+import {usePreferences} from '../app/preferences-provider.js'
 import {SettingsLoad} from './settings-ui.js'
 import {SettingNote} from './setting-note.js'
 import {PreferenceKeySchema, type Preferences} from './preferences-schema.js'
@@ -17,7 +18,7 @@ const {useAppForm} = createFormHook({
   formComponents: {},
 })
 
-const FORM = 'flex flex-col gap-3.5'
+const FORM = 'flex flex-col gap-3'
 
 const settingsRoute = getRouteApi('/panel/_authed/$sessionId/settings')
 
@@ -71,7 +72,18 @@ function createPreferencesForm(scope: SettingsScope) {
     )
   }
   return useAppForm(() => ({
-    defaultValues: preferences.shown(scope),
+    defaultValues: {
+      colorScheme: preferences.shown(scope, 'colorScheme'),
+      skin: preferences.shown(scope, 'skin'),
+      chatWidth: preferences.shown(scope, 'chatWidth'),
+      launcher: preferences.shown(scope, 'launcher'),
+      openOnLoad: preferences.shown(scope, 'openOnLoad'),
+      closeOnOutsideClick: preferences.shown(scope, 'closeOnOutsideClick'),
+      inspectable: preferences.shown(scope, 'inspectable'),
+      commandShortcuts: preferences.shown(scope, 'commandShortcuts'),
+      logLevel: preferences.shown(scope, 'logLevel'),
+      logRedact: preferences.shown(scope, 'logRedact'),
+    },
     listeners: {onChange: ({fieldApi}) => persist(fieldApi)},
   }))
 }

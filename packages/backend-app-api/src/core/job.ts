@@ -1,3 +1,4 @@
+import type {EvlogError} from 'evlog'
 import {Context, type Effect, Schema} from 'effect'
 import * as SessionMessage from '@conciv/protocol/schema/session-message'
 import type {SessionId} from '@conciv/protocol/schema/session-id'
@@ -64,7 +65,7 @@ export type StartInput = {
   notificationID?: SessionMessage.Id
   background?: boolean
   run: Effect.Effect<string, unknown>
-  cancel?: Effect.Effect<void>
+  cancel?: Effect.Effect<void, EvlogError>
 }
 
 export type WaitInput = {
@@ -96,8 +97,8 @@ export interface Interface {
   readonly block: (input: BlockInput) => Effect.Effect<BlockResult | undefined>
   readonly background: (id: string) => Effect.Effect<Info | undefined>
   readonly backgroundAll: (input: BackgroundAllInput) => Effect.Effect<Info[]>
-  readonly cancel: (id: string) => Effect.Effect<Info | undefined>
-  readonly cancelSession: (sessionID: SessionId) => Effect.Effect<Info[]>
+  readonly cancel: (id: string) => Effect.Effect<Info | undefined, EvlogError>
+  readonly cancelSession: (sessionID: SessionId) => Effect.Effect<Info[], EvlogError>
   readonly pendingBackground: Effect.Effect<readonly Background[]>
   readonly runningBackground: Effect.Effect<readonly Recovery[]>
   readonly backgroundJobs: Effect.Effect<readonly JobList.Item[]>

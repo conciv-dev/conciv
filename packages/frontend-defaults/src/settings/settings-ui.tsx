@@ -1,21 +1,21 @@
 import {Match, Show, Switch, splitProps, useContext, type JSX} from 'solid-js'
-import {Button, FieldPrimitive as Field, Loader} from '@conciv/ui-kit-system'
+import {Button, FieldPrimitive as Field, Loader, TruncatedText} from '@conciv/ui-kit-system'
 import Lock from 'lucide-solid/icons/lock'
 import {useFieldContext} from './form-context.js'
 import {SettingNote} from './setting-note.js'
 import {HEADLINE, HINT, LABEL, ROW, TEXT} from '@internal/frontend-app-api/plugin/settings-layout'
 
 export const MICRO =
-  'block text-cap-box font-chat-mono text-chat-micro leading-inherit font-normal uppercase tracking-chat-caps text-chat-dim whitespace-nowrap'
-const BUTTON =
-  'inline-flex shrink-0 items-center pad-optical-1.5 rounded-chat-sm bg-transparent border border-chat-line-2 font-chat text-chat-sm leading-inherit text-chat-text cursor-pointer focus-ring trans-bg hover:bg-chat-fill-strong disabled:opacity-50 disabled:cursor-not-allowed'
-export const BUTTON_WARN = `${BUTTON} border-chat-warn/42 !text-chat-warn hover:!bg-chat-warn/10`
-export const BUTTON_DANGER_FILL = `${BUTTON} !bg-chat-danger border-chat-danger !text-chat-on-accent`
+  'block text-cap-box font-mono text-xs leading-inherit font-normal uppercase tracking-chat-caps color-faint whitespace-nowrap'
+const BUTTON_SHAPE =
+  'inline-flex shrink-0 items-center pad-optical-1.5 rounded-sm border font-sans text-sm leading-inherit cursor-pointer focus-ring trans-bg disabled:opacity-50 disabled:cursor-not-allowed'
+export const BUTTON_WARN = `${BUTTON_SHAPE} bg-transparent border-warning-edge color-warning hover:bg-warning-soft`
+export const BUTTON_DANGER_FILL = `${BUTTON_SHAPE} bg-error border-error color-inverted hover:bg-error-hover`
 const STACK = 'flex flex-col gap-2.5 p-3'
-export const NOTE_TEXT = 'font-chat-mono text-chat-2xs leading-inherit text-chat-dim'
-export const LOCK = `inline-flex items-center gap-1.25 ${NOTE_TEXT}`
-const NOTE = `flex-1 min-w-0 truncate ${NOTE_TEXT}`
-const ERROR = 'text-chat-sm leading-snug text-chat-danger'
+export const NOTE_TEXT = 'font-mono text-xs leading-inherit color-faint'
+export const LOCK = `inline-flex items-center gap-1 ${NOTE_TEXT}`
+const NOTE = `flex-1 min-w-0 ${NOTE_TEXT}`
+const ERROR = 'text-sm leading-snug color-error'
 
 type RowTextProps = {label: JSX.Element; hint?: JSX.Element; lock?: string; note?: string; error?: string}
 
@@ -24,11 +24,7 @@ function RowText(props: RowTextProps): JSX.Element {
     <span class={TEXT}>
       <span class={HEADLINE}>
         <Field.Label class={LABEL}>{props.label}</Field.Label>
-        <Show when={props.note}>
-          <span class={NOTE} title={props.note}>
-            {props.note}
-          </span>
-        </Show>
+        <Show when={props.note}>{(note) => <TruncatedText class={NOTE} text={note()} />}</Show>
       </span>
       <Show when={props.hint}>
         <Field.HelperText class={HINT}>{props.hint}</Field.HelperText>
@@ -36,7 +32,7 @@ function RowText(props: RowTextProps): JSX.Element {
       <Show when={props.lock}>
         {(reason) => (
           <span class={LOCK}>
-            <Lock class="size-2.75 shrink-0" aria-hidden="true" />
+            <Lock class="shrink-0" aria-hidden="true" />
             {reason()}
           </span>
         )}
@@ -97,7 +93,7 @@ export function FieldRow(props: SettingRowProps): JSX.Element {
   )
 }
 
-const FAILED = 'flex flex-col items-start gap-2 text-chat-md leading-inherit text-chat-text-2'
+const FAILED = 'flex flex-col items-start gap-2 text-sm leading-inherit color-muted'
 
 type SettingsLoadProps = {status: 'pending' | 'error' | 'success'; retry: () => void; children: JSX.Element}
 
@@ -114,7 +110,7 @@ export function SettingsLoad(props: SettingsLoadProps): JSX.Element {
         </div>
       </Match>
       <Match when={props.status === 'pending'}>
-        <Loader.Root class="py-6 text-chat-text-2" translations={{value: () => 'Loading settings'}}>
+        <Loader.Root class="py-6 color-muted" translations={{value: () => 'Loading settings'}}>
           <Loader.Indicator />
           <Loader.Text>
             <Loader.Label>Loading settings…</Loader.Label>

@@ -541,7 +541,7 @@ Options B and C of the "Edge tab: busy and waiting signals" mock-ups, combined.
 - The count is a badge (Omri, 2026-12-08): a circle (`rounded-chat-pill`) sized by `pad-optical` around the
   number, in inverted colours on the accent tab (`bg-chat-panel text-chat-accent`, the lock badge's pairing), both
   on the resting tab and as the label's first item. The label reads "(1) needs you".
-- The label uses the optical padding (Omri, 2026-12-08): its signal is an `icon-line` cell (a `1lh` square) at the
+- The label uses the optical padding (Omri, 2026-12-08): its signal is a `size-1lh` cell (a `1lh` square) at the
   label's start, so it sits exactly where the resting tab shows it, and the text is `text-cap-box` with
   `pad-optical-0` on both sides: the space between the signal and the text equals the space after the text. No
   fixed glyph cells or end padding. The resting tab stays 44 × 18 with the signal centred.
@@ -648,11 +648,24 @@ screenshots in the PR.
 
 Ships in its own PR after #1458: that PR is frozen to bug fixes (Omri, 2026-12-07).
 
-- While docked and open, the robot is the panel's foot, inside the panel's box. So the panel is not an obstacle
-  for its digits. The digits drift right along the empty foot bar, about 60 to 80px, and fade before the bar's
-  controls. They never leave the panel.
+Revised by Omri on 2026-12-09, after #1495 kept the digits inside the foot bar and they lay sideways, crammed
+over the robot's head.
+
+- While docked and open, the digits take the route the planner already draws around the panel: a short hop out
+  through the panel's nearest side edge (about 30px from the robot), then a climb up the outside of that edge,
+  turning with the path. They follow the panel's outline; they never run across the host page.
+- The bug on main: the route is planned only when the panel box changes, which happens when the panel opens, while
+  the robot is still at its closed spot or moving to the foot. The plan keeps that stale start, about a panel's
+  width away, so the digits run that far sideways. Fix: before each cycle the emitter re-reads the room, and it
+  re-plans if the robot moved since the last plan. This lives inside `@conciv/mascot`, with no new prop.
 - Digits move at one constant speed everywhere: the speed of today's plain 54px rise in 2.2s, about 24.5px/s.
-  Each flight's duration = its path length / that speed.
-- The route planner (`@conciv/mascot` `path.ts`) ignores an obstacle that already contains the start point. It also
-  caps how long a detour may run, so a far lane is never picked for a sprint.
-- The stagger between digits keeps the digits apart at that speed. Reduced motion keeps today's behaviour.
+  Each flight's duration = its path length / that speed. The stagger between digits keeps them apart at that speed.
+- Reduced motion keeps today's behaviour. The panel stays an obstacle even though the robot sits inside it,
+  because that is what sends the digits out through the edge.
+- A lane more than one run (about 75px) from the robot never wins: the digits never crawl to a far edge.
+- No room (Omri, 2026-12-10): when no lane is open within one run, the digits take a short run (about 75px)
+  toward the side with more room. If that run would pass closer than the clearance under the obstacle's bottom
+  (the panel holds the robot when docked left, top or bottom or on the phone sheet, or the robot sits just under a
+  floating panel), it slopes down into the empty space beside the mascot: to halfway between the start and the
+  panel's bottom, and at least a third of a rise below the start. It never climbs into the panel's content, never
+  brushes the panel's edge, and never runs over the controls above the robot.

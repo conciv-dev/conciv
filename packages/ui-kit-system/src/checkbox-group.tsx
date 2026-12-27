@@ -3,6 +3,7 @@ import {Checkbox as Ark} from '@ark-ui/solid/checkbox'
 import {useMachine} from './agent/use-machine.js'
 import {Checkbox} from './checkbox.js'
 import * as checkboxGroup from './machines/checkbox-group/checkbox-group.js'
+import {cn} from './utils/cn.js'
 
 const ROOT = 'flex flex-wrap gap-x-6 gap-y-0.5 min-w-0'
 
@@ -58,7 +59,7 @@ export function CheckboxGroup(props: CheckboxGroupProps): JSX.Element {
     }),
   }))
   return (
-    <Ark.GroupProvider value={group} class={`${ROOT}  ${local.class ?? ''}`} {...api().getRootProps()}>
+    <Ark.GroupProvider value={group} class={cn(ROOT, local.class)} {...api().getRootProps()}>
       <For each={local.options}>
         {(option) => <Checkbox label={option.label} value={option.value} disabled={option.disabled} />}
       </For>

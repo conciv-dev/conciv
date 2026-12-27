@@ -14,9 +14,11 @@ attachment creates.
 ## Where calls come from
 
 The engine's `agent_snapshot`, `agent_act`, `agent_query` and `agent_history` tools (chat, MCP, the hub, the `conciv`
-CLI) send a `call` event of the `UiAgent` rpc (`@conciv/protocol/ui-agent`) over the widget's own engine socket. The
-event reaches every widget on the engine, so the host answers only a call whose `tabId` is its own browser tab (the
-one the shell registers for the session it shows) and replies with `result`. A `cancel` event aborts that call.
+CLI) are in-tab tools: the engine places each call as it places every in-tab tool (the `tabId` the call names, else
+the call's own browser tab, else the visible tab focused last, whatever session the page shows) and sends a `call`
+event of the `UiAgent` rpc (`@conciv/protocol/ui-agent`) over the widget's own engine socket. The event reaches every
+widget on the engine, so the host answers only a call whose `tabId` is its own browser tab and replies with `result`.
+A `cancel` event aborts that call.
 
 ## Invariants
 

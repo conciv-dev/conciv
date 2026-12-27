@@ -18,15 +18,24 @@ import * as zagSwitch from '@zag-js/switch'
 import {callHandler} from './call-handler.js'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
-import {clamp, createFrameLoop, prefersReducedMotion, springSettled, springStep, type Spring} from './motion.js'
+import {
+  clamp,
+  createFrameLoop,
+  isSpringSettled,
+  prefersReducedMotion,
+  springStep,
+  type FrameTick,
+  type Spring,
+} from './motion.js'
+import {cn} from './utils/cn.js'
 
 const ROOT =
   'inline-flex items-center gap-2 cursor-pointer select-none data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const CONTROL =
-  'relative inline-flex items-center w-8 h-4.5 rounded-chat-pill bg-chat-fill-strong border border-chat-line trans-switch touch-pan-y data-checked:bg-chat-accent data-checked:border-chat-accent data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
+  'relative inline-flex items-center w-8 h-4.5 rounded-pill bg-active border border-control [transition:background-color_320ms_ease,border-color_320ms_ease] motion-reduce:duration-1 touch-pan-y data-checked:bg-primary data-checked:border-primary data-focus-visible:outline-focus data-focus-visible:outline-offset-2'
 const THUMB =
-  'size-3.5 rounded-chat-pill bg-chat-text translate-x-0.5 trans-switch-thumb data-checked:translate-x-3.5 data-checked:bg-chat-on-accent'
-const LABEL = 'text-chat-md font-chat text-chat-text-2'
+  'size-3.5 rounded-pill bg-current color-base translate-x-0.5 [transition:background-color_320ms_ease] motion-reduce:duration-1 data-checked:translate-x-full data-checked:color-inverted'
+const LABEL = 'text-sm font-sans color-muted'
 
 const THUMB_INSET = 2
 const POSITION_SPRING = {stiffness: 170, damping: 21.5, mass: 0.9}
@@ -97,21 +106,21 @@ function createSwitchMotion(): SwitchMotion {
     element.style.transform = `translateX(${offset}px) scale(${stretch * swell}, ${swell / stretch})`
   }
 
-  const settle = (element: HTMLElement): boolean => {
+  const settle = (element: HTMLElement): FrameTick => {
     motion.previous = undefined
     motion.position = {value: rest(), velocity: 0}
     motion.flow = resting()
     motion.swell = {value: motion.swellTarget, velocity: 0}
     if (motion.swellTarget === 1) element.style.removeProperty('transform')
     if (motion.swellTarget !== 1) paint({element, offset: 0, stretch: 1, swell: motion.swellTarget})
-    return false
+    return 'done'
   }
 
   const still = (target: number): boolean =>
     motion.drag === undefined &&
-    springSettled({spring: motion.position, target, precision: 0.01}) &&
-    springSettled({spring: motion.flow, target: 0, precision: 1}) &&
-    springSettled({spring: motion.swell, target: motion.swellTarget})
+    isSpringSettled({spring: motion.position, target, precision: 0.01}) &&
+    isSpringSettled({spring: motion.flow, target: 0, precision: 1}) &&
+    isSpringSettled({spring: motion.swell, target: motion.swellTarget})
 
   const advance = (options: {target: number; seconds: number}): void => {
     const {target, seconds} = options
@@ -125,9 +134,9 @@ function createSwitchMotion(): SwitchMotion {
     motion.swell = springStep({spring: motion.swell, target: motion.swellTarget, config: SWELL_SPRING, seconds})
   }
 
-  const tick = (seconds: number): boolean => {
+  const tick = (seconds: number): FrameTick => {
     const element = thumb()
-    if (!element?.isConnected) return false
+    if (!element?.isConnected) return 'done'
     const target = motion.drag ?? rest()
     advance({target, seconds})
     if (still(target)) return settle(element)
@@ -135,7 +144,7 @@ function createSwitchMotion(): SwitchMotion {
     const threshold = STRETCH_SPEED * (Math.max(1, max - min) / REFERENCE_TRAVEL)
     const stretch = 1 + Math.min(MAX_STRETCH, Math.abs(motion.flow.value) / threshold) * STRETCH_GAIN
     paint({element, offset: motion.position.value - rest(), stretch, swell: motion.swell.value})
-    return true
+    return 'next-frame'
   }
 
   const loop = createFrameLoop(tick)
@@ -196,7 +205,7 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
   const api = createMemo(() => zagSwitch.connect(service, service.normalize))
   return (
     <SwitchMotionContext.Provider value={motion}>
-      <Ark.RootProvider value={api} {...rest} class={`${ROOT}  ${local.class ?? ''}`} />
+      <Ark.RootProvider value={api} {...rest} class={cn(ROOT, local.class)} />
     </SwitchMotionContext.Provider>
   )
 }
@@ -298,7 +307,7 @@ function Control(props: ComponentProps<typeof Ark.Control>) {
         motion?.setControl(element)
         if (typeof local.ref === 'function') local.ref(element)
       }}
-      class={`${CONTROL}  ${local.class ?? ''}`}
+      class={cn(CONTROL, local.class)}
       onPointerDown={(event) => {
         const prevented = event.defaultPrevented
         callHandler({handler: handlers.onPointerDown, event})
@@ -342,14 +351,14 @@ function Thumb(props: ComponentProps<typeof Ark.Thumb>) {
         motion?.setThumb(element)
         if (typeof local.ref === 'function') local.ref(element)
       }}
-      class={`${THUMB}  ${local.class ?? ''}`}
+      class={cn(THUMB, local.class)}
     />
   )
 }
 
 function Label(props: ComponentProps<typeof Ark.Label>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Label {...rest} class={`${LABEL}  ${local.class ?? ''}`} />
+  return <Ark.Label {...rest} class={cn(LABEL, local.class)} />
 }
 
 const NativeHiddenInput = nativeFocusPart(Ark.HiddenInput, 'input')

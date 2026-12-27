@@ -20,7 +20,6 @@ describe('http surface', () => {
     expect(await health.json()).toMatchObject({
       ok: true,
       harness: 'reviewer',
-      engine: {stale: false},
       id: expect.stringMatching(/^eng_[0-9A-Za-z]{26}$/),
     })
 
@@ -58,26 +57,5 @@ describe('http surface', () => {
       const reply = z.instanceof(IncomingMessage).parse(response)
       expect({status: reply.statusCode, body: await text(reply)}).toEqual({status: 403, body: 'forbidden host'})
     }
-  })
-})
-
-describe('staleness', () => {
-  test('a stale engine says so on health and at the top of the outside agent tool description', async ({
-    createEngine,
-  }) => {
-    const engine = await createEngine()
-    await engine.stale({
-      stale: true,
-      changed: ['src/routes/cart.ts'],
-      tracked: ['src/routes/cart.ts'],
-      bootedAt: 0,
-      fingerprint: 'rebuilt',
-    })
-
-    const health = await fetch(`${new URL(engine.address.apiBase).origin}/health`)
-    expect(await health.json()).toMatchObject({engine: {stale: true}})
-    const {execute} = await engine.outside().describe()
-    expect(execute).toMatch(/^WARNING: this engine is running outdated code\./)
-    expect(execute).toContain('src/routes/cart.ts')
   })
 })

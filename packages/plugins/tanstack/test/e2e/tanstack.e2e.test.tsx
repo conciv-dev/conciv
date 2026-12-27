@@ -45,28 +45,25 @@ describe('the TanStack cards', () => {
   })
 })
 
-describe('a TanStack page operation runs in the tab the platform picks', () => {
-  test('with no tab id the operation is sent to the first tab browser_tabs.list lists, the focused one, which answers that it has no TanStack router', async ({
+describe('a TanStack page operation runs in the tab the call names', () => {
+  test('the operation is sent to the tab the call names, which answers that it has no TanStack router', async ({
     createEngine,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-tanstack']}, {plugins: ['@internal/plugin-page']})
-    const served = await engine.event('rpc.experimental.page.permissions.synced', {
-      data: {sessionId: engine.session.id, allow: true},
-    })
-    const focusedTab = {data: {sessionID: engine.session.id, tab: {focused: true}}}
+    const focusedTab = {data: {tab: {focused: true}}}
     const openedFocused = await engine.event('tab.opened', focusedTab)
     const updatedFocused = await engine.event('tab.updated', focusedTab)
     await renderTestApp({
       engine,
       plugins: [pageTestPlugin],
+      initialEntries: [`/panel/${engine.session.id}?open=true`],
     })
-    await served.arrived
     await Promise.race([openedFocused.arrived, updatedFocused.arrived])
 
     const [first] = BrowserTabList.parse(await engine.session.tool('browser_tabs_list').call({})).tabs
     expect(first).toMatchObject({focused: true, visible: true})
     const sent = await engine.event('rpc.experimental.page.control', {data: {type: 'command', tabId: first?.id}})
-    const asked = engine.session.tool('tanstack_router_state').failure({})
+    const asked = engine.session.tool('tanstack_router_state').failure({tabId: first?.id})
     expect((await sent.arrived).data).toMatchObject({tabId: first?.id})
     expect(JSON.parse((await asked).message)).toEqual({
       error: {
@@ -257,6 +254,24 @@ describe("the app's own floating TanStack devtools", () => {
     cleanup()
     await expect.element(ROUTER_BUTTON).toBeVisible()
     await expect.element(QUERY_BUTTON).toBeVisible()
+  })
+
+  test('a Router devtools button that was already on the page before conciv mounted flies once when the widget opens', async () => {
+    const engine = devtoolsEngine()
+    const {
+      router: {TanStackRouterDevtools},
+    } = await importDevtools()
+    const shop = await startPlantShop()
+    shop.render((router) => createElement(TanStackRouterDevtools, {router, key: 'router'}))
+    await expect.element(ROUTER_BUTTON).not.toBeInTheDocument()
+
+    await renderTestApp({engine, plugins: [pageTestPlugin], initialEntries: ['/panel?open=true']})
+    expect(await screen.findByRole('tab', {name: 'Router'})).toBeVisible()
+
+    const toast = await screen.findByRole('status', {name: 'TanStack Router devtools moved into conciv'})
+    await expect.element(toast).toBeVisible()
+    await expect.element(ROUTER_BUTTON).not.toBeInTheDocument()
+    expect(screen.getAllByText(/moved into conciv/)).toHaveLength(1)
   })
 
   test('two Query devtools on the page and one leaves while the widget is minimized: opening the widget still hides the one left, with its toast', async () => {

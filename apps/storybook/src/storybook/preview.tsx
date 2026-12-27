@@ -1,15 +1,16 @@
 import type {Preview} from 'storybook-solidjs-vite'
-import {withThemeByClassName} from '@storybook/addon-themes'
+import {withThemeByClassName, withThemeByDataAttribute} from '@storybook/addon-themes'
 import {trackFocusVisible} from '@zag-js/focus-visible'
 import './storybook.css'
 import 'virtual:uno.css'
+import {EnvironmentProvider} from '@conciv/ui-kit-system'
 
 trackFocusVisible()
 
 const preview: Preview = {
   parameters: {
     controls: {matchers: {color: /(background|color)$/i, date: /Date$/i}},
-    a11y: {test: 'todo'},
+    a11y: {test: 'error'},
     backgrounds: {disable: true},
   },
   decorators: [
@@ -18,23 +19,36 @@ const preview: Preview = {
         light: 'light',
         dark: 'dark',
         system: '',
-        'light terminal': 'light chat-skin-terminal',
-        'dark terminal': 'dark chat-skin-terminal',
-        'system terminal': 'chat-skin-terminal',
+        'light terminal': 'light',
+        'dark terminal': 'dark',
+        'system terminal': '',
       },
       defaultTheme: 'dark',
     }),
-    (Story) => (
+    withThemeByDataAttribute({
+      themes: {
+        light: 'conciv',
+        dark: 'conciv',
+        system: 'conciv',
+        'light terminal': 'terminal',
+        'dark terminal': 'terminal',
+        'system terminal': 'terminal',
+      },
+      defaultTheme: 'dark',
+    }),
+    (Story, context) => (
       <div
         style={{
-          background: 'var(--chat-panel)',
+          background: 'var(--chat-surface)',
           color: 'var(--chat-text)',
-          'font-family': 'var(--chat-font)',
+          'font-family': 'var(--font-sans)',
           padding: '24px',
-          'max-width': '560px',
+          'max-width': context.parameters.layout === 'fullscreen' ? undefined : '560px',
         }}
       >
-        <Story />
+        <EnvironmentProvider value={() => document}>
+          <Story />
+        </EnvironmentProvider>
       </div>
     ),
   ],

@@ -1,5 +1,6 @@
 import {Effect, JsonSchema, Schema} from 'effect'
 import type {StandardSchemaV1} from '@standard-schema/spec'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import type * as Agent from './agent.js'
 import type * as Permission from './permission.js'
 import type {BrowserTab} from './browser-tab.js'
@@ -13,9 +14,14 @@ export type CallId = typeof CallId.Type
 
 export type Origin = 'hub' | 'mcp' | 'chat'
 
-export type Caller = {readonly origin: Origin; readonly client: string | null; readonly clientSession: string | null}
+export type Caller = {
+  readonly origin: Origin
+  readonly client: string | null
+  readonly clientSession: string | null
+  readonly browserTabId: BrowserTabId | null
+}
 
-export interface Context {
+export interface Call {
   readonly sessionId: Session.Id
   readonly agent: Agent.Id
   readonly messageId: SessionMessage.Id | undefined
@@ -23,19 +29,26 @@ export interface Context {
   readonly origin: Origin
   readonly client: string | null
   readonly clientSession: string | null
+  readonly browserTabId: BrowserTabId | null
   readonly progress: (update: Metadata) => Effect.Effect<void>
   readonly permission: CallPermission
   readonly cancel?: Effect.Effect<void>
-  /** @remarks The browser tab the call runs in, resolved by the platform; set only for a tool whose options declare `inTab`. */
-  readonly tab?: BrowserTab
 }
 
 export interface CallPermission {
   readonly assert: (input: Permission.Ask) => Effect.Effect<void, Error>
 }
 
-export interface TabContext extends Context {
-  readonly tab: BrowserTab
+export interface TabAccess {
+  /**
+   * @remarks The browser page this call acts in: the one `tabId` names, else the page the call came from. It marks
+   * the page as acted on, and fails when there is none, naming the dev server and the address to open the app at.
+   */
+  readonly get: (tabId?: BrowserTabId) => Effect.Effect<BrowserTab, Error>
+}
+
+export interface Context extends Call {
+  readonly tab: TabAccess
 }
 
 export interface Namespace {
@@ -46,12 +59,6 @@ export interface Namespace {
 interface BaseOptions {
   readonly namespace?: string
   readonly permission?: string
-  /**
-   * @remarks The tool runs in one of the session's browser tabs. The platform adds an optional `tabId` to the input the agent
-   * sees, picks the tab (the one named, else the first `browser_tabs.list` lists), fails the call when there is none, and calls
-   * `execute` with the input without `tabId` and the tab on `context.tab`.
-   */
-  readonly inTab?: boolean
 }
 
 export type Options = BaseOptions &
@@ -125,20 +132,14 @@ export interface Result<Output extends ValueSchema<any> | undefined = ValueSchem
   readonly metadata?: Metadata
 }
 
-export type ExecuteContext<InTab extends boolean> = [InTab] extends [true] ? TabContext : Context
-
 export type Info<
   Input extends ValueSchema<any> = ValueSchema<any>,
   Output extends ValueSchema<any> | undefined = ValueSchema<any> | undefined,
-  InTab extends boolean = boolean,
 > = {
   readonly name: string
   readonly input: Input
   readonly description: string
-  execute(input: InputValue<Input>, context: ExecuteContext<InTab>): Effect.Effect<Result<Output>, Error>
+  execute(input: InputValue<Input>, context: Context): Effect.Effect<Result<Output>, Error>
   readonly output?: Output
-} & Placement<InTab>
-
-export type Placement<InTab extends boolean> = [InTab] extends [true]
-  ? {readonly options: Options & {readonly inTab: true}}
-  : {readonly options?: Options & {readonly inTab?: InTab}}
+  readonly options?: Options
+}

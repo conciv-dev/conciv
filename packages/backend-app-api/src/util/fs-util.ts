@@ -1,14 +1,14 @@
 import {Context, Effect, FileSystem, Layer, Path} from 'effect'
 import type {PlatformError} from 'effect/PlatformError'
 import type {EvlogError} from 'evlog'
-import {filesystemErrors} from '@conciv/errors'
+import {causeFrom, filesystemErrors} from '@conciv/errors'
 
 export namespace FSUtil {
   export type Error = PlatformError | EvlogError
 
   export interface Interface extends FileSystem.FileSystem {
-    readonly isDir: (path: string) => Effect.Effect<boolean>
-    readonly isFile: (path: string) => Effect.Effect<boolean>
+    readonly isDir: (path: string) => Effect.Effect<boolean, EvlogError>
+    readonly isFile: (path: string) => Effect.Effect<boolean, EvlogError>
     readonly existsSafe: (path: string) => Effect.Effect<boolean>
     readonly readFileStringSafe: (path: string) => Effect.Effect<string | undefined, Error>
     readonly readJson: (path: string) => Effect.Effect<unknown, Error>
@@ -25,12 +25,12 @@ export namespace FSUtil {
       const path = yield* Path.Path
       const windows = path.sep === '\\'
 
-      const existsSafe = Effect.fn('FileSystem.existsSafe')(function* (path: string) {
-        return yield* fs.exists(path).pipe(Effect.orElseSucceed(() => false))
+      const existsSafe = Effect.fn('FileSystem.existsSafe')(function* (target: string) {
+        return yield* fs.exists(target).pipe(Effect.orElseSucceed(() => false))
       })
 
-      const readFileStringSafe = Effect.fn('FileSystem.readFileStringSafe')(function* (path: string) {
-        return yield* fs.readFileString(path).pipe(
+      const readFileStringSafe = Effect.fn('FileSystem.readFileStringSafe')(function* (target: string) {
+        return yield* fs.readFileString(target).pipe(
           Effect.catchIf(
             (error) => error.reason._tag === 'NotFound' || isAccessDenied(error),
             () => Effect.undefined,
@@ -38,15 +38,19 @@ export namespace FSUtil {
         )
       })
 
-      const isDir = Effect.fn('FileSystem.isDir')(function* (path: string) {
-        const info = yield* fs.stat(path).pipe(Effect.catch(() => Effect.void))
-        return info?.type === 'Directory'
-      })
-
-      const isFile = Effect.fn('FileSystem.isFile')(function* (path: string) {
-        const info = yield* fs.stat(path).pipe(Effect.catch(() => Effect.void))
-        return info?.type === 'File'
-      })
+      const checkType = (target: string, type: 'File' | 'Directory') =>
+        fs.stat(target).pipe(
+          Effect.map((info) => info.type === type),
+          Effect.catchIf(
+            (error) => error.reason._tag === 'NotFound',
+            () => Effect.succeed(false),
+          ),
+          Effect.mapError((cause) =>
+            filesystemErrors.FILESYSTEM_FAILED({method: 'stat', ...causeFrom(cause, {target})}),
+          ),
+        )
+      const isDir = Effect.fn('FileSystem.isDir')((target: string) => checkType(target, 'Directory'))
+      const isFile = Effect.fn('FileSystem.isFile')((target: string) => checkType(target, 'File'))
 
       const resolve = Effect.fnUntraced(function* (input: string) {
         const resolved = path.resolve(windows ? windowsPath(input) : input)
@@ -60,8 +64,8 @@ export namespace FSUtil {
         )
       })
 
-      const readJson = Effect.fn('FileSystem.readJson')(function* (path: string) {
-        const text = yield* fs.readFileString(path)
+      const readJson = Effect.fn('FileSystem.readJson')(function* (target: string) {
+        const text = yield* fs.readFileString(target)
         return yield* Effect.try({
           try: () => JSON.parse(text),
           catch: (cause) =>
@@ -72,11 +76,11 @@ export namespace FSUtil {
         })
       })
 
-      const ensureDir = Effect.fn('FileSystem.ensureDir')(function* (path: string) {
-        yield* fs.makeDirectory(path, {recursive: true}).pipe(
+      const ensureDir = Effect.fn('FileSystem.ensureDir')(function* (target: string) {
+        yield* fs.makeDirectory(target, {recursive: true}).pipe(
           Effect.catchIf(
             (error) => error.reason._tag === 'AlreadyExists',
-            (error) => isDir(path).pipe(Effect.flatMap((exists) => (exists ? Effect.void : Effect.fail(error)))),
+            (error) => isDir(target).pipe(Effect.flatMap((exists) => (exists ? Effect.void : Effect.fail(error)))),
           ),
         )
       })

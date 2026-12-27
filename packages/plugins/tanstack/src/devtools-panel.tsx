@@ -1,5 +1,5 @@
-import {createMemo, ErrorBoundary, onCleanup, onMount, Show, type Accessor, type JSX} from 'solid-js'
-import {Effect, Queue, Stream, SubscriptionRef} from 'effect'
+import {createMemo, createSignal, ErrorBoundary, onCleanup, onMount, Show, type Accessor, type JSX} from 'solid-js'
+import {createEventListener} from '@solid-primitives/event-listener'
 import {z} from 'zod'
 import DatabaseIcon from 'lucide-solid/icons/database'
 import RouteIcon from 'lucide-solid/icons/route'
@@ -11,7 +11,8 @@ import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import type {ReactFiber, ReactTree} from '@conciv/frontend-plugin-api/page'
 import {clientFromFiber} from './query-adapter.js'
 import {failureMessage, routerFromFiber} from './router-adapter.js'
-import type {FlightTargets, Tab} from './devtools-flight-animation.js'
+import type {FlightTargets} from './devtools-flight-animation.js'
+import type {Tab} from './devtools-flight-machine.js'
 import {
   DEVTOOLS_ASK_EVENT,
   DEVTOOLS_PANEL_EVENT,
@@ -19,7 +20,6 @@ import {
   type QueryPanel,
   type RouterPanel,
 } from './devtools-channel.js'
-import {follow, runInOwnerScope} from './solid-runtime.js'
 
 type Announced = {readonly router?: RouterPanel; readonly query?: QueryPanel}
 
@@ -42,36 +42,20 @@ const PanelAnnounce = z.discriminatedUnion('devtool', [
   }),
 ]) satisfies z.ZodType<DevtoolsPanel>
 
-function listenForPanels(): Stream.Stream<DevtoolsPanel> {
-  return Stream.callback<DevtoolsPanel>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        const announce = (event: Event) => {
-          const detail = PanelAnnounce.safeParse(event instanceof CustomEvent ? event.detail : undefined)
-          if (detail.success) Queue.offerUnsafe(queue, detail.data)
-        }
-        window.addEventListener(DEVTOOLS_PANEL_EVENT, announce)
-        window.dispatchEvent(new CustomEvent(DEVTOOLS_ASK_EVENT))
-        return () => window.removeEventListener(DEVTOOLS_PANEL_EVENT, announce)
-      }),
-      (stop) => Effect.sync(stop),
-    ),
-  )
-}
-
 function addPanel(current: Announced, panel: DevtoolsPanel): Announced {
   if (current[panel.devtool]?.Panel === panel.Panel) return current
   return panel.devtool === 'router' ? {...current, router: panel} : {...current, query: panel}
 }
 
 function followPanels(): Accessor<Announced> {
-  const announced = Effect.runSync(SubscriptionRef.make<Announced>({}))
-  runInOwnerScope(
-    listenForPanels().pipe(
-      Stream.runForEach((panel) => SubscriptionRef.update(announced, (current) => addPanel(current, panel))),
-    ),
-  )
-  return follow(announced)
+  const [announced, setAnnounced] = createSignal<Announced>({})
+
+  createEventListener<Record<string, Event>>(window, DEVTOOLS_PANEL_EVENT, (event) => {
+    const detail = PanelAnnounce.safeParse(event instanceof CustomEvent ? event.detail : undefined)
+    if (detail.success) setAnnounced((current) => addPanel(current, detail.data))
+  })
+  window.dispatchEvent(new CustomEvent(DEVTOOLS_ASK_EVENT))
+  return announced
 }
 
 function readShadowRoot(element: HTMLElement): ShadowRoot | undefined {
@@ -180,14 +164,11 @@ function addDevtoolsPanel(ctx: Context, targets: FlightTargets, spec: DevtoolsSp
 }
 
 function watchFiber<T>(tree: Accessor<ReactTree | null>, match: (fiber: ReactFiber) => T | null): Accessor<T | null> {
-  const found = Effect.runSync(SubscriptionRef.make<T | null>(null))
-  createKeyed(
-    tree,
-    (current) =>
-      runInOwnerScope(current.watch(match).pipe(Stream.runForEach((value) => SubscriptionRef.set(found, value)))),
-    {otherwise: () => Effect.runSync(SubscriptionRef.set(found, null))},
-  )
-  return follow(found)
+  const [found, setFound] = createSignal<T | null>(null)
+  createKeyed(tree, (current) => onCleanup(current.watch(match, (value) => setFound(() => value))), {
+    otherwise: () => setFound(() => null),
+  })
+  return found
 }
 
 export function addDevtoolsPanels(

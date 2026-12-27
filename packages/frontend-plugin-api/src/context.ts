@@ -1,4 +1,5 @@
 import type {Accessor} from 'solid-js'
+import type {BrowserTabId} from '@conciv/types/chat-types'
 import type {
   BaseContext,
   App,
@@ -243,6 +244,15 @@ export interface Context extends BaseContext {
    * ```
    */
   readonly servers: Servers
+  /**
+   * The browser tab this window is: the id the engine knows the page by, whether or not a chat is attached.
+   *
+   * @example
+   * ```ts
+   * const mine = (tabId: string) => tabId === ctx.browserTab.id
+   * ```
+   */
+  readonly browserTab: {readonly id: BrowserTabId}
 }
 
 type Handle<S> =
@@ -271,7 +281,7 @@ export interface SetupContext<D> extends Context {
    * @example
    * ```tsx
    * ctx.add(TitlebarItem, () => ({ id: "sync", label: ctx.t("sync"), icon: ctx.icons.logo, run: sync }))
-   * const mark = <ctx.ui.Icon name={ctx.icons.logo} size="small" />
+   * const mark = <ctx.ui.Icon name={ctx.icons.logo} />
    * ```
    */
   readonly icons: {readonly [K in keyof DeclaredIcons<D>]: PluginIconName}

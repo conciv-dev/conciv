@@ -1,7 +1,8 @@
 import {Outlet, createLazyFileRoute, useMatch} from '@tanstack/solid-router'
 import {Show, createMemo, type JSX} from 'solid-js'
 import {Key} from '@solid-primitives/keyed'
-import {useAnnounce} from '../app/context.js'
+import {useQuery} from '@conciv/client'
+import {useRpc} from '../app/engine-provider.js'
 import {PaneContext} from '../app/pane-context.js'
 import {createPaneSession} from '../app/pane-session.js'
 import {StatusBar, StatusBarTab, type StatusBarView} from '../pane/status-bar.js'
@@ -10,14 +11,23 @@ import {viewLinkOptions} from '../lib/view-link.js'
 import {createMountedSession} from '../runtime/plugin/mounted-session.js'
 import {createPluginTabs, PluginRegion, PluginWindowBottom} from '../shell/plugin-surfaces.js'
 import {SessionHeader} from '../shell/session-header.js'
-import {NoticeSurface} from '../shell/notice-context.js'
+import {NoticeSurface, useAnnounce} from '../shell/notice-context.js'
+import {TitleBar} from '../shell/title-bar/title-bar.js'
+import {useWidgetAddress} from '../lib/navigate.js'
 
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId')({component: PanelSession})
 
 function PanelSession(): JSX.Element {
   const params = Route.useParams()
-  const navigate = Route.useNavigate()
+  const search = Route.useSearch()
+  const {navigate} = useWidgetAddress('session-views')
   const announce = useAnnounce()
+  const {utils} = useRpc()
+  const newChat = () => search().new === params().sessionId
+  const session = useQuery(() =>
+    utils.sessions.get.queryOptions({input: {sessionId: params().sessionId}, enabled: !newChat()}),
+  )
+  const row = () => (session.isSuccess || session.isRefetchError ? session.data : undefined)
 
   const chatShown = useMatch({from: '/panel/_authed/$sessionId/_chat', shouldThrow: false, select: () => true})
   const routedView = useMatch({
@@ -40,10 +50,10 @@ function PanelSession(): JSX.Element {
   const viewLink = (view: string) => viewLinkOptions(params().sessionId, view)
   const openView = (view: string) => {
     announce(statusBarViews().find((entry) => entry.id === view)?.label ?? 'Chat')
-    void navigate(viewLink(view))
+    navigate(viewLink(view))
   }
 
-  const session = createPaneSession({sessionId: () => params().sessionId, activeView})
+  const pane = createPaneSession({sessionId: () => params().sessionId, session: row, activeView})
   const mounted = createMountedSession({id: () => params().sessionId})
   const pluginTabs = createPluginTabs({view: activeView, open: openView})
 
@@ -53,17 +63,21 @@ function PanelSession(): JSX.Element {
   ])
 
   return (
-    <PaneContext.Provider value={session.pane}>
-      <SessionHeader views={statusBarViews()} />
-      <NoticeSurface />
-      <Show when={mounted.view()}>
-        {(view) => <PluginRegion view={view} screen={mounted.screen} tabs={() => pluginTabs.tabs} />}
-      </Show>
-      <Outlet />
+    <PaneContext.Provider value={pane.pane}>
+      <TitleBar.Root scroll={pane.pane.chatScroll()}>
+        <SessionHeader views={statusBarViews()} session={row()} />
+        <TitleBar.Content>
+          <Show when={mounted.view()}>
+            {(view) => <PluginRegion view={view} screen={mounted.screen} tabs={() => pluginTabs.tabs} />}
+          </Show>
+          <Outlet />
+        </TitleBar.Content>
+        <NoticeSurface />
+      </TitleBar.Root>
       <StatusBar
-        status={session.status()}
-        elapsedLabel={session.elapsedLabel()}
-        diff={session.diff()}
+        status={pane.status()}
+        elapsedLabel={pane.elapsedLabel()}
+        diff={pane.diff()}
         activeView={selectedView()}
         onSelectView={openView}
       >

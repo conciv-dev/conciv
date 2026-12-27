@@ -100,6 +100,10 @@ export const testKitErrors = /* @__PURE__ */ defineErrorCatalog('test-kit', {
     message: 'a harness adapter cannot cross to the engine in browser mode',
     fix: 'Move the test to node to pass a harness adapter.',
   },
+  DEV_SERVER_IN_BROWSER: {
+    message: 'a dev server cannot cross to the engine in browser mode',
+    fix: 'Move the test to node to attach a dev server.',
+  },
   PLUGIN_OBJECT_IN_BROWSER: {
     message: 'in browser mode start.plugins names each plugin by its package name',
     fix: 'Pass the plugin package name instead of the plugin object.',

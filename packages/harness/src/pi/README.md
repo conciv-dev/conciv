@@ -2,7 +2,7 @@
 
 ## Overview
 
-Pi harness, published as `./pi` (`pi.ts`). Chat is unsupported (`unsupportedChatConfig`), and it has no models. The adapter can launch `pi` in a TTY and reads pi's per-cwd JSONL session transcripts under `$PI_CODING_AGENT_DIR/sessions` (default `~/.pi/agent` when unset or empty, the same rule pi follows), following the `parentId` chain along the active branch.
+Pi harness, published as `./pi` (`../pi.ts`). Chat is unsupported (`unsupportedChatConfig`), and it has no models. The adapter can launch `pi` in a TTY and reads pi's per-cwd JSONL session transcripts under `$PI_CODING_AGENT_DIR/sessions` (default `~/.pi/agent` when unset or empty, the same rule pi follows), following the `parentId` chain along the active branch.
 
 ## Invariants
 
@@ -17,7 +17,7 @@ Pi harness, published as `./pi` (`pi.ts`). Chat is unsupported (`unsupportedChat
 ## Side Effects
 
 - Reads `$PI_CODING_AGENT_DIR/sessions/<encoded cwd>/` and its JSONL files (`readdir`, `stat`, `open` and `createReadStream` in `history.ts`, none blocking).
-- `chatConfig` yields a `RUN_ERROR` "pi is not installed or not yet supported" (`pi.ts`).
+- `chatConfig` yields a `RUN_ERROR` "pi is not installed or not yet supported" (`../pi.ts`).
 
 ## Verification
 

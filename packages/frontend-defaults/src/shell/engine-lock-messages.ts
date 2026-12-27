@@ -1,4 +1,4 @@
-import type {EngineLock} from '../app/engine-login.js'
+import type {EngineLock} from '../app/reachability.js'
 
 const ENGINE_REVOKED_MESSAGE = 'This browser is no longer authorized to use conciv.'
 const ENGINE_LOGGED_OUT_MESSAGE = 'Log in to use conciv on this page.'

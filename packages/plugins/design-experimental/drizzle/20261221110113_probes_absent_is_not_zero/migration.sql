@@ -1,0 +1,57 @@
+PRAGMA foreign_keys=OFF;--> statement-breakpoint
+CREATE TABLE `__new_runs` (
+	`run_id` integer PRIMARY KEY AUTOINCREMENT,
+	`target_id` integer NOT NULL,
+	`observation` text NOT NULL,
+	`route` text NOT NULL,
+	`design_file` text NOT NULL,
+	`design_node` text NOT NULL,
+	`design_hash` text NOT NULL,
+	`page_hash` text NOT NULL,
+	`strategy_nearness` text NOT NULL,
+	`strategy_assignment` text NOT NULL,
+	`strategy_text` text NOT NULL,
+	`strategy_structure` text NOT NULL,
+	`channel_order` text NOT NULL,
+	`alignment_px` real NOT NULL,
+	`placement_percent_of_separation` text NOT NULL,
+	`length_px` real NOT NULL,
+	`angle_degrees` real NOT NULL,
+	`area_overlap_percent` text NOT NULL,
+	`flat_area_delta_e2000` real NOT NULL,
+	`provisional_text_and_edge_delta_e2000` real NOT NULL,
+	`grouping_wins_by_ratio` text NOT NULL,
+	`outranked_by` text NOT NULL,
+	`pairing_nearest_ratio` real NOT NULL,
+	`missing_cost` real NOT NULL,
+	`extra_cost` real NOT NULL,
+	`report_when_expected_by_chance_below` real NOT NULL,
+	`band_incumbent` real NOT NULL,
+	`band_margin` real NOT NULL,
+	`band_mint` integer NOT NULL,
+	`band_retire` integer NOT NULL,
+	`pairs_matched` integer DEFAULT 0 NOT NULL,
+	`pairs_tentative` integer DEFAULT 0 NOT NULL,
+	`pairs_lost` integer DEFAULT 0 NOT NULL,
+	`pairs_orphaned` integer DEFAULT 0 NOT NULL,
+	`deltas_reported` integer,
+	`deltas_honoured` integer,
+	`deltas_violated` integer,
+	`deltas_advisory` integer,
+	`scored_pins` integer,
+	`scored_unpaired` integer,
+	`design_ms` integer NOT NULL,
+	`measure_ms` integer NOT NULL,
+	`pair_ms` integer NOT NULL,
+	`total_ms` integer NOT NULL,
+	`trace_id` text,
+	`width_probes` integer,
+	`at` integer NOT NULL,
+	CONSTRAINT `fk_runs_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`)
+);
+--> statement-breakpoint
+INSERT INTO `__new_runs`(`run_id`, `target_id`, `observation`, `route`, `design_file`, `design_node`, `design_hash`, `page_hash`, `strategy_nearness`, `strategy_assignment`, `strategy_text`, `strategy_structure`, `channel_order`, `alignment_px`, `placement_percent_of_separation`, `length_px`, `angle_degrees`, `area_overlap_percent`, `flat_area_delta_e2000`, `provisional_text_and_edge_delta_e2000`, `grouping_wins_by_ratio`, `outranked_by`, `pairing_nearest_ratio`, `missing_cost`, `extra_cost`, `report_when_expected_by_chance_below`, `band_incumbent`, `band_margin`, `band_mint`, `band_retire`, `pairs_matched`, `pairs_tentative`, `pairs_lost`, `pairs_orphaned`, `deltas_reported`, `deltas_honoured`, `deltas_violated`, `deltas_advisory`, `scored_pins`, `scored_unpaired`, `design_ms`, `measure_ms`, `pair_ms`, `total_ms`, `trace_id`, `width_probes`, `at`) SELECT `run_id`, `target_id`, `observation`, `route`, `design_file`, `design_node`, `design_hash`, `page_hash`, `strategy_nearness`, `strategy_assignment`, `strategy_text`, `strategy_structure`, `channel_order`, `alignment_px`, `placement_percent_of_separation`, `length_px`, `angle_degrees`, `area_overlap_percent`, `flat_area_delta_e2000`, `provisional_text_and_edge_delta_e2000`, `grouping_wins_by_ratio`, `outranked_by`, `pairing_nearest_ratio`, `missing_cost`, `extra_cost`, `report_when_expected_by_chance_below`, `band_incumbent`, `band_margin`, `band_mint`, `band_retire`, `pairs_matched`, `pairs_tentative`, `pairs_lost`, `pairs_orphaned`, `deltas_reported`, `deltas_honoured`, `deltas_violated`, `deltas_advisory`, `scored_pins`, `scored_unpaired`, `design_ms`, `measure_ms`, `pair_ms`, `total_ms`, `trace_id`, `width_probes`, `at` FROM `runs`;--> statement-breakpoint
+DROP TABLE `runs`;--> statement-breakpoint
+ALTER TABLE `__new_runs` RENAME TO `runs`;--> statement-breakpoint
+PRAGMA foreign_keys=ON;--> statement-breakpoint
+UPDATE `runs` SET `width_probes` = NULL WHERE `width_probes` = 0;

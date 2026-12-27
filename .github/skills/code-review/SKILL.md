@@ -12,7 +12,7 @@ already enforced by a tool (formatting, lint autofix) is not review material.
 ## Code laws
 
 - Functions, not classes. Sole exception: the local `DelegatingTextAdapter` subclass behind
-  `makeTextAdapter` in `packages/harness/src/adapters/adapters.ts`, which the library's typing
+  `makeTextAdapter` in `packages/harness/src/adapters.ts`, which the library's typing
   forces (`BaseTextAdapter` is the imported base class it extends).
 - No IIFEs unless explicitly required.
 - ZERO code comments in TS/JS. The `conciv/no-comments` lint rule autofix-deletes them, so code must
@@ -106,8 +106,8 @@ already enforced by a tool (formatting, lint autofix) is not review material.
 - Views are presentation: cross-cutting state and side effects live in one context model
   (`createXModel` + `XProvider` + `useX`), not threaded through props.
 - Reach for Ark UI primitives before hand-rolling menus, popovers, listboxes, tooltips, collapsibles.
-  Icon-only buttons use `TooltipIconButton`, text buttons use `Button` (both from
-  `packages/ui-kit-system`). Do not override Ark's `[hidden]`/visibility contract with CSS.
+  Icon-only buttons are `Tooltip.Root` > `Tooltip.Trigger asChild` on `Button`, text buttons use `Button` (both
+  from `packages/ui-kit-system`). Do not override Ark's `[hidden]`/visibility contract with CSS.
 
 ## React (`apps/site` only)
 
