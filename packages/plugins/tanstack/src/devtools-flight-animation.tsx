@@ -7,13 +7,7 @@ import {tanstackLogo} from './tanstack-logo.js'
 
 type Devtool = FlightMachine.Devtool
 
-export type Tab = 'router' | 'query'
-
-export const TABS: Record<Devtool, readonly Tab[]> = {
-  router: ['router'],
-  query: ['query'],
-  unified: ['router', 'query'],
-}
+type Tab = FlightMachine.Tab
 
 export type FlightTargets = {
   readonly set: (id: Tab, element: HTMLElement | undefined) => void

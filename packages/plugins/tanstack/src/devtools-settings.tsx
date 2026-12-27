@@ -4,7 +4,6 @@ import LayersIcon from 'lucide-solid/icons/layers'
 import RouteIcon from 'lucide-solid/icons/route'
 import {SettingsPage, type Context, type IconName, type Ui} from '@conciv/frontend-plugin-api'
 import * as FlightMachine from './devtools-flight-machine.js'
-import {TABS, type Tab} from './devtools-flight-animation.js'
 import type {DevtoolsFlight} from './devtools-flight.js'
 import {findWrapper, type Announced} from './devtools-wrappers.js'
 
@@ -26,12 +25,12 @@ const SETTINGS_KEYWORDS = 'tanstack devtools button floating router query'
 
 function readRows(
   announced: Announced,
-  listed: Readonly<Record<Tab, Accessor<boolean>>>,
+  listed: Readonly<Record<FlightMachine.Tab, Accessor<boolean>>>,
   state: FlightMachine.State,
 ): readonly Devtool[] {
   return FlightMachine.DEVTOOLS.filter(
     (id) =>
-      (findWrapper(announced, id) !== undefined && TABS[id].some((tab) => listed[tab]())) ||
+      (findWrapper(announced, id) !== undefined && FlightMachine.TABS[id].some((tab) => listed[tab]())) ||
       state.buttons[id] !== 'untouched',
   )
 }
@@ -86,7 +85,7 @@ export function addDevtoolsSettings(
   ctx: Context,
   logo: IconName,
   flight: DevtoolsFlight,
-  listed: Readonly<Record<Tab, Accessor<boolean>>>,
+  listed: Readonly<Record<FlightMachine.Tab, Accessor<boolean>>>,
 ): void {
   ctx.add(SettingsPage, {
     id: 'tanstack',

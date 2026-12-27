@@ -11,7 +11,8 @@ import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import type {ReactFiber, ReactTree} from '@conciv/frontend-plugin-api/page'
 import {clientFromFiber} from './query-adapter.js'
 import {failureMessage, routerFromFiber} from './router-adapter.js'
-import type {FlightTargets, Tab} from './devtools-flight-animation.js'
+import type {FlightTargets} from './devtools-flight-animation.js'
+import type {Tab} from './devtools-flight-machine.js'
 import {
   DEVTOOLS_ASK_EVENT,
   DEVTOOLS_PANEL_EVENT,

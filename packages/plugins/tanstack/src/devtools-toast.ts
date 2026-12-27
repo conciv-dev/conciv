@@ -1,6 +1,6 @@
 import type {Context, IconName} from '@conciv/frontend-plugin-api'
 import type {Devtool} from './devtools-flight-machine.js'
-import type {Tab} from './devtools-flight-animation.js'
+import type {Tab} from './devtools-flight-machine.js'
 
 const NAMES: Record<Devtool, string> = {router: 'Router devtools', query: 'Query devtools', unified: 'Devtools'}
 

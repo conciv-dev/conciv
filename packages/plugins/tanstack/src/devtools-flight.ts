@@ -13,7 +13,7 @@ import {
   type DevtoolsShown,
 } from './devtools-channel.js'
 import * as FlightMachine from './devtools-flight-machine.js'
-import {addFliers, TABS, type FlightTargets, type Tab} from './devtools-flight-animation.js'
+import {addFliers, type FlightTargets} from './devtools-flight-animation.js'
 import {addWrapper, findWrapper, withoutWrapper, type Announced, type Wrapper} from './devtools-wrappers.js'
 import {showMovedToast} from './devtools-toast.js'
 
@@ -58,18 +58,6 @@ function readStartRect({corner, element}: Wrapper): DOMRect {
   return new DOMRect(left, top, BUTTON_SIZE, BUTTON_SIZE)
 }
 
-function isShown(state: PanelState): boolean {
-  return state === 'open' || state === 'visible'
-}
-
-function readPageEvents(present: Announced, tabs: Readonly<Record<Tab, PanelState>>): readonly FlightMachine.Event[] {
-  const reduced = window.matchMedia(REDUCED_MOTION_QUERY).matches
-  return FlightMachine.DEVTOOLS.map((id): FlightMachine.Event => {
-    if (findWrapper(present, id) === undefined) return {type: 'lost', id}
-    return TABS[id].some((tab) => isShown(tabs[tab])) ? {type: 'ready', id, reduced} : {type: 'closed', id}
-  })
-}
-
 export type DevtoolsFlight = {
   readonly state: Accessor<FlightMachine.State>
   readonly announced: Accessor<Announced>
@@ -82,14 +70,12 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
   const flights = new Map<Devtool, AbortController>()
   let disposed = false
 
-  const tabState = (tab: Tab): PanelState => {
+  const tabState = (tab: FlightMachine.Tab): PanelState => {
     const session = ctx.sessions.attached()
     return session === undefined ? 'closed' : ctx.layout.state(`${ctx.id}:${tab}-devtools`, session)
   }
-  const listedTabs = (id: Devtool): readonly Tab[] => {
-    const listed = TABS[id].filter((tab) => isShown(tabState(tab)))
-    return listed.length > 0 ? listed : TABS[id]
-  }
+  const readTabs = (): FlightMachine.Tabs => ({router: tabState('router'), query: tabState('query')})
+  const listedTabs = (id: Devtool): readonly FlightMachine.Tab[] => FlightMachine.listedTabs(id, readTabs())
   const fly = addFliers(ctx, targets)
   const saved = ctx.storage.store('devtools-buttons', {
     schema: SavedButtons,
@@ -101,14 +87,6 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
   listenForWrappers(DEVTOOLS_ANNOUNCE_EVENT, (wrapper) => setAnnounced((present) => addWrapper(present, wrapper)))
   listenForWrappers(DEVTOOLS_GONE_EVENT, (wrapper) => setAnnounced((present) => withoutWrapper(present, wrapper)))
   window.dispatchEvent(new CustomEvent(DEVTOOLS_ASK_EVENT))
-
-  const answerPresent = (): void => {
-    const current = untrack(state)
-    const present = untrack(announced)
-    FlightMachine.DEVTOOLS.filter(
-      (id) => findWrapper(present, id) !== undefined && current.buttons[id] !== 'animating',
-    ).forEach((id) => tellShown(id, !FlightMachine.isHiding(current.buttons[id])))
-  }
 
   const flyButton = (id: Devtool): void => {
     flights.get(id)?.abort()
@@ -162,19 +140,23 @@ export function addDevtoolsFlight(ctx: Context, targets: FlightTargets, logo: Ic
         ctx.log.error({message: 'a devtools flight action failed', action: 'tanstack', effect: action.type, error})
       }
     }
-    if (event.type === 'loaded') answerPresent()
   }
 
   const inputs = createMemo(() => {
     const buttons = storedButtons()
 
     if (buttons === undefined) return undefined
-    return {buttons, present: announced(), tabs: {router: tabState('router'), query: tabState('query')}}
+    return {buttons, present: announced(), tabs: readTabs()}
   })
 
   createKeyed(inputs, ({buttons, present, tabs}) => {
     dispatch({type: 'loaded', buttons})
-    for (const event of readPageEvents(present, tabs)) dispatch(event)
+    dispatch({
+      type: 'observed',
+      present: FlightMachine.DEVTOOLS.filter((id) => findWrapper(present, id) !== undefined),
+      tabs,
+      reduced: window.matchMedia(REDUCED_MOTION_QUERY).matches,
+    })
   })
 
   onCleanup(() => {
