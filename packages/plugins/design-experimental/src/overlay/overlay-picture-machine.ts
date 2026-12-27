@@ -8,7 +8,7 @@ export type KeptPicture = Pick<
 
 export type PairedToPage = Pick<EdgeFacts, 'kind' | 'leftKey' | 'rightKey'>
 
-export type CutNothing = Pick<FindingFacts, 'pageKey' | 'pictured'>
+export type CutNothing = Pick<FindingFacts, 'designKey' | 'pictured'>
 
 export type PictureAsked = {
   readonly node: string
@@ -64,10 +64,10 @@ const sayUnpaired = (node: string): string =>
   `no fom-dom row of this revision names ${node}, so the page built no element this design node was paired to and no crop of it was ever cut`
 
 const sayUnchecked = (input: {readonly node: string; readonly pageKey: string}): string =>
-  `this revision kept no design picture for ${input.node} at ${input.pageKey} and reports none it could not cut, so the check has not scored this node and no picture of it was ever made`
+  `this revision kept no design picture of ${input.node}, the design node this box stands for, and reports none it could not cut, so the check has not scored it and no picture of it was ever made; the page element it is paired to is ${input.pageKey}`
 
 const sayRefused = (input: {readonly node: string; readonly pageKey: string}): string =>
-  `the check scored ${input.node} at ${input.pageKey} this revision and cut no picture of the design side of it, so one was asked for and the design the run read could not produce it; the reason it gave was not kept beside the row`
+  `the check scored ${input.node} this revision, against the page element ${input.pageKey}, and cut no picture of the design side of it, so one was asked for and the design the run read could not produce it; the reason it gave was not kept beside the row`
 
 const sayReclaimed = (input: {readonly node: string; readonly at: number}): string =>
   `a design picture of ${input.node} was cut and the sweep reclaimed its bytes at ${String(input.at)}, so the row names a picture the store no longer holds`
@@ -85,9 +85,9 @@ export const overlayPicture: Machine<PictureAsked, PictureChosen> = (input) => {
     return {pictured: 'unpaired', node, reason: sayUnpaired(node)}
   const pageKey = paired.rightKey
   const design = input.assets.filter((asset) => asset.role === DESIGN_ROLE)
-  const held = design.find((asset) => asset.picturedNode === pageKey)
+  const held = design.find((asset) => asset.picturedNode === node)
   if (held === undefined) {
-    const asked = input.findings.some((finding) => finding.pageKey === pageKey && finding.pictured === CUT_NOTHING)
+    const asked = input.findings.some((finding) => finding.designKey === node && finding.pictured === CUT_NOTHING)
     return asked
       ? {pictured: 'refused', node, pageKey, reason: sayRefused({node, pageKey})}
       : {pictured: 'unchecked', node, pageKey, reason: sayUnchecked({node, pageKey})}

@@ -201,33 +201,34 @@ const ballotsBehind = (input: {
   where: `leftKey == ${JSON.stringify(input.design)}`,
 })
 
-const UNPAGED =
-  'a crop is kept under the page node it was cut at, and no pair names a page node for this finding, so this run kept no picture of it to ask for'
+const UNPAIRED =
+  'a crop is kept under the design node it was cut at, and no pair names a page node for this finding, so this run cut no crop at it and kept no picture of it to ask for'
 
 const CUT_BY_THIS_CALL =
-  'this call cut the crops of this page node and kept them under this revision and region, so the rows this query answers are the ones it wrote'
+  'this call cut the crops of this design node and kept them under this revision and region, so the rows this query answers are the ones it wrote'
 
 const KEPT_BEFORE_THIS_CALL =
-  'this call cut no crop at this page node, so every row this query answers was kept by an earlier run of the pairing this revision names, and the at of each row says when it was written'
+  'this call cut no crop at this design node, so every row this query answers was kept by an earlier run of the pairing this revision names, and the at of each row says when it was written'
 
-const picturedTheNode = (input: {readonly looked: Looked; readonly page: string}): boolean =>
+const picturedTheNode = (input: {readonly looked: Looked; readonly design: string}): boolean =>
   [...input.looked.pairs, ...input.looked.sides].some(
-    (one) => one.target.key === input.page && one.pictures.pictured !== 'unread',
+    (one) => one.design.key === input.design && one.pictures.pictured !== 'unread',
   )
 
 const picturesBehind = (input: {
   readonly at: {readonly route: string; readonly revision: Revision; readonly region: string}
-  readonly page: string | null
+  readonly design: string
+  readonly paired: boolean
   readonly looked: Looked
 }): PicturesBehind => {
-  if (input.page === null) return {kept: 'none', reason: UNPAGED}
-  const cut = picturedTheNode({looked: input.looked, page: input.page})
+  if (!input.paired) return {kept: 'none', reason: UNPAIRED}
+  const cut = picturedTheNode({looked: input.looked, design: input.design})
   return {
     kept: 'asked',
     from: 'assets',
     route: input.at.route,
     revision: String(input.at.revision),
-    where: `picturedNode == ${JSON.stringify(input.page)} && region == ${JSON.stringify(input.at.region)}`,
+    where: `picturedNode == ${JSON.stringify(input.design)} && region == ${JSON.stringify(input.at.region)}`,
     took: cut ? 'fresh' : 'stored',
     reason: cut ? CUT_BY_THIS_CALL : KEPT_BEFORE_THIS_CALL,
   }
@@ -317,7 +318,7 @@ const statedAt = (input: {
           says: saidAbsent({hint, paired}),
           pairing: pairingBehind({page: named === null ? undefined : paired.get(named), source}),
           pixels,
-          assets: picturesBehind({at: filed, page: null, looked: input.pixels}),
+          assets: picturesBehind({at: filed, design: design.key, paired: false, looked: input.pixels}),
         },
       ]
     }
@@ -336,7 +337,7 @@ const statedAt = (input: {
         says: saidBy(delta),
         pairing: pairingBehind({page: delta.pair, source}),
         pixels,
-        assets: picturesBehind({at: filed, page: delta.pair.right.key, looked: input.pixels}),
+        assets: picturesBehind({at: filed, design: design.key, paired: true, looked: input.pixels}),
       }
     })
   })

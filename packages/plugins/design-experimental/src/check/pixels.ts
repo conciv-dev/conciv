@@ -392,7 +392,7 @@ const keepCrops = (input: {
         role,
         run: input.revision,
         region: input.region.key,
-        picturedNode: reading.target.key,
+        picturedNode: reading.design.key,
       }) as const
     const held = yield* Effect.result(
       Effect.all({
@@ -409,7 +409,7 @@ const keepCrops = (input: {
     if (Result.isFailure(held)) {
       yield* Log.warn(
         'design cropped the two pictures at a pair it read and could not keep the crops, so the finding there carries no picture',
-        {...input.at, node: reading.target.key, cause: held.failure.message},
+        {...input.at, node: reading.design.key, page: reading.target.key, cause: held.failure.message},
       )
       return {pictures: {pictured: 'unread', reason: held.failure.message}, registered, cut: cutAt}
     }
@@ -418,7 +418,7 @@ const keepCrops = (input: {
       at: input.at,
       region: input.region,
       revision: input.revision,
-      picturedNode: reading.target.key,
+      picturedNode: reading.design.key,
       roles: BOTH_SIDES_AND_THE_DIFFERENCE,
     })
     return {
@@ -444,6 +444,20 @@ const sayNoCropWasCut = (input: {readonly at: Said; readonly frames: SideFrames}
       }),
     {discard: true},
   )
+
+const SHARES_ITS_ELEMENT =
+  'another design node paired to the same page element owns the pixels under it, so this pair was not weighed on its own; its two sides are still cut at its own boxes'
+
+const unweighedFrames = (input: {
+  readonly frames: SideFrames
+  readonly readings: readonly PairReading[]
+}): SideFrames => {
+  const weighed = new Set(input.readings.map((reading) => reading.design.key))
+  return {
+    unmeasured: input.frames.unmeasured,
+    frames: input.frames.frames.filter((frame) => !weighed.has(frame.design.key)),
+  }
+}
 
 const comparedLooked = (input: {
   readonly store: ImageStore
@@ -515,6 +529,20 @@ const comparedLooked = (input: {
               (held) => ({reading, held}),
             ),
           )
+    const unweighed = unweighedFrames({frames: input.frames, readings: looking.readings})
+    const sides =
+      unweighed.frames.length === NOTHING
+        ? []
+        : yield* keepSides({
+            store,
+            at,
+            region,
+            revision,
+            pictures: {page: pictures.page, design: pictures.design},
+            frames: unweighed,
+            reason: SHARES_ITS_ELEMENT,
+            scales: {page: pageScale, design: designScale},
+          })
     return {
       page: digests?.page.digest ?? null,
       design: digests?.design.digest ?? null,
@@ -530,7 +558,7 @@ const comparedLooked = (input: {
             },
       differences: looking.differences.filter((one) => one.target !== null).map((one) => ({...one})),
       unattributed: looking.differences.filter((one) => one.target === null).map((one) => ({...one})),
-      sides: [],
+      sides: [...sides],
       pairs: cropped.map(({reading, held}) => ({
         level: reading.level,
         target: reading.target,
@@ -680,7 +708,7 @@ const keepSides = (input: {
           role,
           run: input.revision,
           region: input.region.key,
-          picturedNode: frame.target.key,
+          picturedNode: frame.design.key,
         }) as const
       const held = yield* Effect.result(
         Effect.all({
@@ -696,7 +724,7 @@ const keepSides = (input: {
       if (Result.isFailure(held)) {
         yield* Log.warn(
           'design cut the two sides of a pair apart and could not keep them, so the finding there carries no picture',
-          {...input.at, node: frame.target.key, cause: held.failure.message},
+          {...input.at, node: frame.design.key, page: frame.target.key, cause: held.failure.message},
         )
         return {
           ...named,
@@ -709,7 +737,7 @@ const keepSides = (input: {
         at: input.at,
         region: input.region,
         revision: input.revision,
-        picturedNode: frame.target.key,
+        picturedNode: frame.design.key,
         roles: BOTH_SIDES,
       })
       return {

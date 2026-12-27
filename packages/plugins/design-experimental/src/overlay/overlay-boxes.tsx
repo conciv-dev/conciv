@@ -32,7 +32,7 @@ const PANEL_STYLE = 'flex flex-col gap-2 p-3'
 
 const SAID_STYLE = 'text-xs color-muted'
 
-const SHOWN_STYLE = 'flex flex-col gap-2 w-[320px] max-w-[80vw]'
+const SHOWN_STYLE = 'flex flex-col gap-2 w-[320px] max-w-[80vw] min-h-0 overflow-y-auto'
 
 const PICTURE_STYLE = 'w-full h-auto rounded-sm border border-base bg-sunken'
 
