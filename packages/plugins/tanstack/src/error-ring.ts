@@ -1,3 +1,4 @@
+import {createEventListener} from '@solid-primitives/event-listener'
 import type {AppError} from './rpc.js'
 
 const CAPACITY = 50
@@ -29,7 +30,7 @@ function readRuntimeErrors(stored: ReadonlyArray<AppError>, budget: number): {er
   return {errors: stored.filter((_, index) => (totals[index] ?? 0) <= budget)}
 }
 
-export function createErrorRing(): {readonly ring: ErrorRing; readonly stop: () => void} {
+export function createErrorRing(): ErrorRing {
   let stored: ReadonlyArray<AppError> = []
 
   function push(message: string, stack: string | null): void {
@@ -44,21 +45,10 @@ export function createErrorRing(): {readonly ring: ErrorRing; readonly stop: () 
     stored = [...stored, error].slice(-CAPACITY)
   }
 
-  function onError(event: ErrorEvent): void {
-    push(event.message, readStack(event.error))
-  }
+  createEventListener(window, 'error', (event) => push(event.message, readStack(event.error)))
+  createEventListener(window, 'unhandledrejection', (event) =>
+    push(readMessage(event.reason, 'Unhandled promise rejection'), readStack(event.reason)),
+  )
 
-  function onRejection(event: PromiseRejectionEvent): void {
-    push(readMessage(event.reason, 'Unhandled promise rejection'), readStack(event.reason))
-  }
-
-  window.addEventListener('error', onError)
-  window.addEventListener('unhandledrejection', onRejection)
-
-  function stop(): void {
-    window.removeEventListener('error', onError)
-    window.removeEventListener('unhandledrejection', onRejection)
-  }
-
-  return {ring: {read: (budget) => readRuntimeErrors(stored, budget)}, stop}
+  return {read: (budget) => readRuntimeErrors(stored, budget)}
 }

@@ -1,4 +1,4 @@
-import {For, onCleanup, Show, splitProps, type JSX} from 'solid-js'
+import {For, Show, splitProps, type JSX} from 'solid-js'
 import {isPlainObject, keyBy, mapKeys, sumBy} from 'es-toolkit'
 import {z} from 'zod'
 import {
@@ -557,12 +557,11 @@ const tanstack: Plugin.Definition = Plugin.define({
     ctx.add(Style, pluginCss)
     const tree = ctx.use(ReactTree)
     const errors = createErrorRing()
-    onCleanup(errors.stop)
 
     Operations.forEach((operation) =>
       ctx.add(PageOperation, {
         name: `tanstack.${operation.name}`,
-        run: (input) => execute(operation.name, input, tree(), errors.ring),
+        run: (input) => execute(operation.name, input, tree(), errors),
       }),
     )
 
