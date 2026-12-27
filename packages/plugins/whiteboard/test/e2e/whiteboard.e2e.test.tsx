@@ -73,7 +73,7 @@ describe('the agent draws on the open canvas', () => {
 
     await tidied.arrived
     expect(await screen.findByText('I removed the pay step and kept the rest')).toBeVisible()
-    expect(within(tidy).getByText('whiteboard_canvas_clear')).toBeVisible()
+    expect(await within(tidy).findByText('whiteboard_canvas_clear')).toBeVisible()
   })
 })
 
@@ -113,7 +113,7 @@ describe("the user works the agent's comments on the canvas", () => {
 
     await user.click(await screen.findByRole('button', {name: 'Open the whiteboard canvas'}))
     const toggle = await screen.findByRole('button', {name: /^Comments/})
-    expect(within(toggle).getByText('2')).toBeVisible()
+    expect(await within(toggle).findByText('2')).toBeVisible()
     expect(await screen.findAllByRole('button', {name: 'AI comment, open, unread'})).toHaveLength(2)
     expect(screen.getByText('hero.tsx:12')).toBeVisible()
     expect(screen.getByRole('dialog', {name: 'conciv chat agent'})).toBeVisible()
@@ -122,12 +122,12 @@ describe("the user works the agent's comments on the canvas", () => {
     const inbox = await screen.findByRole('complementary', {name: 'Comments inbox'})
     const inboxRows = page.getByRole('complementary', {name: 'Comments inbox'})
     expect(screen.queryByRole('dialog', {name: 'conciv chat agent'})).not.toBeInTheDocument()
-    const search = within(inbox).getByRole('searchbox', {name: 'Quick search'})
+    const search = await within(inbox).findByRole('searchbox', {name: 'Quick search'})
     await user.type(search, 'blurry')
     await expect
       .element(inboxRows.getByRole('button', {name: /The price wraps on small screens/}))
       .not.toBeInTheDocument()
-    expect(within(inbox).getByRole('button', {name: /The hero image is blurry/})).toBeVisible()
+    expect(await within(inbox).findByRole('button', {name: /The hero image is blurry/})).toBeVisible()
     await user.clear(search)
     expect(await within(inbox).findByRole('button', {name: /The price wraps on small screens/})).toBeVisible()
     await user.type(search, 'checkout')
@@ -142,26 +142,26 @@ describe("the user works the agent's comments on the canvas", () => {
     )
     expect(await screen.findByRole('button', {name: 'AI comment, open, unread'})).toBeVisible()
     expect(screen.getByRole('button', {name: 'AI comment, open'})).toBeVisible()
-    const byDate = within(inbox).getAllByRole('button', {
+    const byDate = await within(inbox).findAllByRole('button', {
       name: /The hero image is blurry|The price wraps on small screens/,
     })
     expect(byDate[0]).toHaveAccessibleName(/The hero image is blurry/)
-    expect(within(inbox).getByText('1 reply')).toBeVisible()
-    await user.click(within(inbox).getByRole('button', {name: 'Filter comments'}))
+    expect(await within(inbox).findByText('1 reply')).toBeVisible()
+    await user.click(await within(inbox).findByRole('button', {name: 'Filter comments'}))
     await user.click(await screen.findByRole('menuitemradio', {name: 'Sort by unread'}))
     await expect
       .element(
         inboxRows.getByRole('button', {name: /The hero image is blurry|The price wraps on small screens/}).first(),
       )
       .toHaveAccessibleName(/The price wraps on small screens/)
-    await user.click(within(inbox).getByRole('button', {name: 'Mark all as read'}))
+    await user.click(await within(inbox).findByRole('button', {name: 'Mark all as read'}))
     await expect.element(page.getByRole('button', {name: 'AI comment, open, unread'})).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', {name: 'AI comment, open'})).toHaveLength(2)
 
-    await user.click(within(inbox).getByRole('button', {name: /The hero image is blurry/}))
+    await user.click(await within(inbox).findByRole('button', {name: /The hero image is blurry/}))
     const thread = await screen.findByRole('dialog', {name: 'Comment thread'})
-    expect(within(thread).getByText('The hero image is blurry')).toBeVisible()
-    const reply = within(thread).getByRole('textbox', {name: 'Reply'})
+    expect(await within(thread).findByText('The hero image is blurry')).toBeVisible()
+    const reply = await within(thread).findByRole('textbox', {name: 'Reply'})
     await expect.element(reply).toHaveFocus()
     await user.type(reply, 'On it @Opus')
     expect(await screen.findByRole('option', {name: 'Opus 5.5'})).toBeVisible()
@@ -179,18 +179,18 @@ describe("the user works the agent's comments on the canvas", () => {
     expect(answer).toHaveTextContent('On it @Opus 5.5')
     expect(answer).toBeVisible()
 
-    await user.click(within(thread).getByRole('button', {name: 'Previous thread'}))
+    await user.click(await within(thread).findByRole('button', {name: 'Previous thread'}))
     expect(await within(thread).findByText('The price wraps on small screens')).toBeVisible()
-    await user.click(within(thread).getByRole('button', {name: 'Next thread'}))
+    await user.click(await within(thread).findByRole('button', {name: 'Next thread'}))
     expect(await within(thread).findByText('The hero image is blurry')).toBeVisible()
-    const heroReply = within(thread).getByRole('textbox', {name: 'Reply'})
+    const heroReply = await within(thread).findByRole('textbox', {name: 'Reply'})
     await user.click(heroReply)
     await expect.element(heroReply).toHaveFocus()
     await user.keyboard('{Escape}')
     await expect.element(page.getByRole('dialog', {name: 'Comment thread'})).not.toBeInTheDocument()
     expect(inbox).toBeVisible()
 
-    await user.click(within(inbox).getByRole('button', {name: /The hero image is blurry/}))
+    await user.click(await within(inbox).findByRole('button', {name: /The hero image is blurry/}))
     await user.click(
       await within(await screen.findByRole('dialog', {name: 'Comment thread'})).findByRole('button', {
         name: 'Resolve thread',
@@ -198,28 +198,28 @@ describe("the user works the agent's comments on the canvas", () => {
     )
     await expect.element(inboxRows.getByRole('button', {name: /The hero image is blurry/})).not.toBeInTheDocument()
     expect(await screen.findByRole('button', {name: 'AI comment, resolved'})).toBeVisible()
-    await user.click(within(inbox).getByRole('button', {name: 'Filter comments'}))
+    await user.click(await within(inbox).findByRole('button', {name: 'Filter comments'}))
     await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Show resolved comments'}))
     expect(await within(inbox).findByRole('button', {name: /The hero image is blurry/})).toBeVisible()
 
-    await user.click(within(inbox).getByRole('button', {name: /The price wraps on small screens/}))
+    await user.click(await within(inbox).findByRole('button', {name: /The price wraps on small screens/}))
     await user.click(
       await within(await screen.findByRole('dialog', {name: 'Comment thread'})).findByRole('button', {
         name: 'Delete thread',
       }),
     )
     const confirm = await screen.findByRole('dialog', {name: 'Delete this thread?'})
-    await user.click(within(confirm).getByRole('button', {name: 'Delete'}))
+    await user.click(await within(confirm).findByRole('button', {name: 'Delete'}))
     await expect
       .element(inboxRows.getByRole('button', {name: /The price wraps on small screens/}))
       .not.toBeInTheDocument()
     await expect.element(page.getByRole('button', {name: /^AI comment, open/})).not.toBeInTheDocument()
-    await user.click(within(inbox).getByRole('button', {name: 'Filter comments'}))
+    await user.click(await within(inbox).findByRole('button', {name: 'Filter comments'}))
     await user.click(await screen.findByRole('menuitemcheckbox', {name: 'Show resolved comments'}))
     expect(await within(inbox).findByText('No open comments')).toBeVisible()
-    await user.click(within(inbox).getByRole('button', {name: 'Show resolved'}))
+    await user.click(await within(inbox).findByRole('button', {name: 'Show resolved'}))
     expect(await within(inbox).findByRole('button', {name: /The hero image is blurry/})).toBeVisible()
-    await user.click(within(inbox).getByRole('button', {name: 'Close inbox'}))
+    await user.click(await within(inbox).findByRole('button', {name: 'Close inbox'}))
 
     const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
     await user.type(input, 'Did you see my reply, and what is left on the board?')
@@ -285,9 +285,9 @@ describe('the user drags pins on the canvas', () => {
       {keys: '[/MouseLeft]'},
     ])
     const drift = await screen.findByRole('dialog', {name: 'Pin drift'})
-    expect(within(drift).getByRole('heading', {name: 'cart.tsx:8'})).toBeVisible()
+    expect(await within(drift).findByRole('heading', {name: 'cart.tsx:8'})).toBeVisible()
     const kept = await nextWrite(engine, room, 'pins')
-    await user.click(within(drift).getByRole('button', {name: 'Keep link, accept drift'}))
+    await user.click(await within(drift).findByRole('button', {name: 'Keep link, accept drift'}))
     expect(await kept.row).toMatchObject({cid: 'cart', x: 540, y: 260, pinState: 'offset', anchorX: 500, anchorY: 200})
     expect(within(cart).getByText('cart.tsx:8')).toBeVisible()
 
@@ -322,9 +322,9 @@ describe('each session has its own board', () => {
     await user.click(await screen.findByRole('button', {name: 'Open the whiteboard canvas'}))
     await user.click(await screen.findByRole('button', {name: /^Comments/}))
     const alphaInbox = await screen.findByRole('complementary', {name: 'Comments inbox'})
-    expect(within(alphaInbox).getByText('Alpha checkout note')).toBeVisible()
+    expect(await within(alphaInbox).findByText('Alpha checkout note')).toBeVisible()
     expect(within(alphaInbox).queryByText('Beta header note')).not.toBeInTheDocument()
-    await user.click(within(alphaInbox).getByRole('button', {name: 'Close inbox'}))
+    await user.click(await within(alphaInbox).findByRole('button', {name: 'Close inbox'}))
 
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))
@@ -411,15 +411,15 @@ describe('the user comments on an element of the page', () => {
     // oxlint-disable-next-line conciv/no-forced-click -- the picker turns page pointer events off while it picks; approved by the maintainer
     await realInput.click(screen.getByRole('heading', {name: 'Plant shop'}), {force: true})
     const tagline = await screen.findByRole('dialog', {name: 'New comment'})
-    await user.type(within(tagline).getByRole('textbox', {name: 'Comment'}), 'The title needs a tagline')
+    await user.type(await within(tagline).findByRole('textbox', {name: 'Comment'}), 'The title needs a tagline')
     const added = await nextWrite(engine, room, 'comments')
-    await user.click(within(tagline).getByRole('button', {name: 'Add comment'}))
+    await user.click(await within(tagline).findByRole('button', {name: 'Add comment'}))
     expect(await screen.findByRole('button', {name: /^Human comment, open/})).toBeVisible()
     await added.row
     expect(screen.queryByText('Comment added to the whiteboard')).not.toBeInTheDocument()
     const thread = await screen.findByRole('dialog', {name: 'Comment thread'})
-    expect(within(thread).getByText('The title needs a tagline')).toBeVisible()
-    await user.click(within(thread).getByRole('button', {name: 'Close thread'}))
+    expect(await within(thread).findByText('The title needs a tagline')).toBeVisible()
+    await user.click(await within(thread).findByRole('button', {name: 'Close thread'}))
 
     await user.click(whiteboard)
     await expect.element(page.getByRole('button', {name: /^Comments/})).not.toBeInTheDocument()
@@ -427,10 +427,10 @@ describe('the user comments on an element of the page', () => {
     // oxlint-disable-next-line conciv/no-forced-click -- the picker turns page pointer events off while it picks; approved by the maintainer
     await realInput.click(screen.getByRole('button', {name: 'Buy the fern'}), {force: true})
     const compose = await screen.findByRole('dialog', {name: 'New comment'})
-    const comment = within(compose).getByRole('textbox', {name: 'Comment'})
+    const comment = await within(compose).findByRole('textbox', {name: 'Comment'})
     await expect.element(comment).toHaveFocus()
     await user.type(comment, 'Make this button green')
-    await user.click(within(compose).getByRole('button', {name: 'Add comment'}))
+    await user.click(await within(compose).findByRole('button', {name: 'Add comment'}))
 
     await expect.element(page.getByText('Comment added to the whiteboard')).toBeVisible()
     expect(screen.queryByRole('dialog', {name: 'New comment'})).not.toBeInTheDocument()

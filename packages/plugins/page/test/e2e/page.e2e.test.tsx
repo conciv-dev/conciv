@@ -126,12 +126,12 @@ describe('the page plugin in the widget', () => {
       const alerted = 'Open conciv chat, Claude Code is acting on this page'
       const first = agent.execute(waitOnPage)
       const notice = await screen.findByRole('status', {name: 'Claude Code is acting on this page'})
-      await user.click(within(notice).getByRole('button', {name: 'Stop'}))
+      await user.click(await within(notice).findByRole('button', {name: 'Stop'}))
       await first
       await expect.element(acting).not.toBeInTheDocument()
       const second = agent.execute(waitOnPage)
       const reraised = await screen.findByRole('status', {name: 'Claude Code is acting on this page'})
-      await user.click(within(reraised).getByRole('button', {name: 'Open'}))
+      await user.click(await within(reraised).findByRole('button', {name: 'Open'}))
       const agentSession = (await actingNow(engine, tab))[0]?.sessionId
       expect(agentSession).not.toBe(engine.session.id)
       await expect.element(acting).not.toBeInTheDocument()
@@ -535,8 +535,8 @@ describe('the page plugin in the widget', () => {
       // oxlint-disable-next-line conciv/no-forced-click -- the picker turns page pointer events off while it picks; approved by the maintainer
       await realInput.click(screen.getByRole('button', {name: 'Buy the fern'}), {force: true})
       const notes = await screen.findByRole('list', {name: 'Notes'})
-      expect(within(notes).getByText('Make this button green')).toBeVisible()
-      expect(within(notes).getByText('Page comment')).toBeVisible()
+      expect(await within(notes).findByText('Make this button green')).toBeVisible()
+      expect(await within(notes).findByText('Page comment')).toBeVisible()
       await expect.element(input).toHaveFocus()
 
       await user.keyboard('Do it')

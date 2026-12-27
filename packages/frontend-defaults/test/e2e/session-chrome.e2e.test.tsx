@@ -19,7 +19,7 @@ describe('refreshing the conversation', () => {
     await answer.started
     await user.click(await screen.findByRole('button', {name: 'Session options'}))
     const options = await screen.findByRole('dialog', {name: 'Session options'})
-    const refresh = within(options).getByRole('button', {name: 'Refresh the conversation'})
+    const refresh = await within(options).findByRole('button', {name: 'Refresh the conversation'})
     expect(refresh).toBeDisabled()
 
     answer.release()
@@ -27,7 +27,7 @@ describe('refreshing the conversation', () => {
     expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
     expect(refresh).toBeEnabled()
     expect(await within(options).findByText('Input')).toBeVisible()
-    expect(within(options).getByText('Output')).toBeVisible()
+    expect(await within(options).findByText('Output')).toBeVisible()
     await user.click(refresh)
 
     expect(await screen.findByText('Conversation refreshed.')).toBeVisible()
@@ -53,8 +53,10 @@ describe('how full the model context is', () => {
 
     const options = await screen.findByRole('dialog', {name: 'Session options'})
     expect(await within(options).findByText('12%')).toBeVisible()
-    expect(within(options).getByText('24K / 200K')).toBeVisible()
-    expect(within(options).getByRole('progressbar', {name: 'Model context usage', value: {now: 12}})).toBeVisible()
+    expect(await within(options).findByText('24K / 200K')).toBeVisible()
+    expect(
+      await within(options).findByRole('progressbar', {name: 'Model context usage', value: {now: 12}}),
+    ).toBeVisible()
   })
 })
 
@@ -72,7 +74,7 @@ describe('a conversation too long for the model', () => {
     const overflow = await screen.findByRole('alert', {
       name: 'This conversation is too long for the model. Compact it to keep going.',
     })
-    await user.click(within(overflow).getByRole('button', {name: 'Compact conversation'}))
+    await user.click(await within(overflow).findByRole('button', {name: 'Compact conversation'}))
     await compaction.started
 
     expect(await screen.findByRole('separator', {name: 'Compacting…'})).toBeVisible()
@@ -104,7 +106,7 @@ describe('the session status chip', () => {
 
     const bar = await screen.findByRole('toolbar', {name: 'Session status'})
     expect(within(bar).queryByRole('status')).not.toBeInTheDocument()
-    expect(within(bar).getByText('--')).toBeVisible()
+    expect(await within(bar).findByText('--')).toBeVisible()
 
     const input = await screen.findByRole('textbox', {name: 'Message the conciv agent'})
     await user.type(input, 'First task')
@@ -122,7 +124,7 @@ describe('the session status chip', () => {
     const second = await screen.findByRole('article', {name: 'Reply to: Second task'})
     expect(await within(second).findByText('Second answer')).toBeVisible()
     expect(await within(bar).findByText('DONE')).toBeVisible()
-    expect(within(bar).getByText(/^\d{2}:\d{2}$/)).toBeVisible()
+    expect(await within(bar).findByText(/^\d{2}:\d{2}$/)).toBeVisible()
     expect(within(bar).queryByText('--')).not.toBeInTheDocument()
 
     await user.type(input, 'Third task')
@@ -132,7 +134,7 @@ describe('the session status chip', () => {
     const failed = page.getByRole('toolbar', {name: 'Session status', exact: true}).getByRole('status')
     await expect.element(failed).toHaveTextContent('FAILED')
     await expect.element(failed).toHaveAccessibleDescription('The model is unavailable')
-    await user.hover(within(bar).getByRole('status'))
+    await user.hover(await within(bar).findByRole('status'))
     await expect.element(page.getByRole('tooltip')).toHaveTextContent('The model is unavailable')
   })
 

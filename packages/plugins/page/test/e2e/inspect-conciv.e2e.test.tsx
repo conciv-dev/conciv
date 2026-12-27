@@ -48,8 +48,8 @@ describe('the agent inspects conciv itself', () => {
       await engine.session.tool('page_click').failure({tabId, selector: '[aria-label="Message the conciv agent"]'}),
     ).toMatchObject(READ_ONLY)
 
-    expect(within(ask).getByRole('button', {name: 'Deny'})).toBeVisible()
-    await user.click(within(ask).getByRole('button', {name: 'Deny'}))
+    expect(await within(ask).findByRole('button', {name: 'Deny'})).toBeVisible()
+    await user.click(await within(ask).findByRole('button', {name: 'Deny'}))
     expect(await screen.findByText('I did not load the conciv skill')).toBeVisible()
   })
 })
