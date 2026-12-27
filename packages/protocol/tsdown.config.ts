@@ -26,6 +26,7 @@ export default defineConfig({
     'src/schema/event.ts',
     'src/schema/agent.ts',
     'src/schema/permission.ts',
+    'src/schema/mcp.ts',
     'src/schema/model.ts',
     'src/schema/location.ts',
     'src/schema/bundler.ts',

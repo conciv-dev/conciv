@@ -4,7 +4,7 @@ import {readOptionalConfig} from './_shared/optional-config.js'
 import {claudeInit} from './init/claude.js'
 import {claudeConfigDir} from './init/claude/state.js'
 import {defineHarness, modelQueries, commandList, loginProbe} from './_shared/contract.js'
-import {claudeSessionArgs, claudeConnectArgs} from './claude/args.js'
+import {claudeSessionArgs, claudeConnectCommand} from './claude/args.js'
 import {claudeChatConfig} from './claude/chat.js'
 import {claudeHistory} from './claude/history.js'
 import {claudeQueries, type ClaudeProbeEnv} from './claude/sdk.js'
@@ -15,11 +15,13 @@ import type {TtyCommand} from '@conciv/types/terminal-types'
 const NESTED_SESSION_MARKERS = ['CLAUDECODE', 'CLAUDE_CODE_', 'CLAUDE_EFFORT', 'AI_AGENT']
 
 export function claudeTtyCommand(ctx: HarnessConnectContext): TtyCommand {
+  const {args, files} = claudeConnectCommand(ctx)
   return {
     bin: 'claude',
-    args: claudeConnectArgs(ctx),
+    args,
     env: {TERM: 'xterm-256color', COLORTERM: 'truecolor'},
     unsetEnvPrefixes: NESTED_SESSION_MARKERS,
+    ...(files.length > 0 ? {files} : {}),
   }
 }
 

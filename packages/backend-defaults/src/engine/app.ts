@@ -101,6 +101,7 @@ import {makeSessionPrimitives} from './runtime/primitives.js'
 import {makeCoreRuntime} from './runtime/core-runtime.js'
 import {createPersistentPtys} from './pty/persistent-ptys.js'
 import {askForHarness, assertOutsideAgent, pluginInstructions, currentToolDomain} from './runtime/permission-cards.js'
+import {harnessMcpServers} from './runtime/mcp-servers.js'
 import {followPermissionRows} from './runtime/permission-rows.js'
 import {makePluginRuntime, type PluginRuntime} from './runtime/plugin-runtime.js'
 import {devServerAddress} from '../core/tab/dev-server.js'
@@ -963,6 +964,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     yield* Log.error('The permission ask failed.', {sessionId, cause: asked.cause})
     return {allowed: false, message: 'The engine could not check permission for this action.'}
   })
+  const declaredMcpServers = harnessMcpServers().pipe(unit('mcp.servers'), Effect.provide(pluginContext))
   const programsScope = Scope.forkUnsafe(pluginHost.scope, 'sequential')
   const programs = yield* makeCodeModePrograms(
     (sessionID, program) => planeRef.current?.saveProgram(sessionID, program) ?? Effect.void,
@@ -998,6 +1000,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
     context: plugins.context,
     pluginInstructions: (sessionId, reset, inventory) =>
       pluginInstructions(sessionId, reset, inventory).pipe(unit('session.instructions'), Effect.provide(pluginContext)),
+    mcpServers: declaredMcpServers,
     firstOutputTimeoutMs: opts.firstChunkTimeoutMs,
     firstStartTimeoutMs: opts.firstStartTimeoutMs,
     uiCallWaitMs: opts.uiCallWaitMs,
@@ -1125,6 +1128,7 @@ export const buildApp = Effect.fn('Engine.makeApp')(function* (opts: MakeAppOpts
   }
   const ptys = createPersistentPtys({
     harness: serverHarness,
+    mcpServers: declaredMcpServers,
     sessions: serverSessions,
     cwd: opts.cwd,
     stateDir,

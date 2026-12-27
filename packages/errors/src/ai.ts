@@ -140,6 +140,13 @@ export const aiErrors = /* @__PURE__ */ defineErrorCatalog('ai', {
     message: ({mimeType}: {mimeType: string}) => `Invalid attachment data: ${mimeType}`,
     fix: 'Attach an image or a document the model can read.',
   },
+  MCP_SERVER_MISSING: {
+    status: 424,
+    message: ({server}: {server: string}) =>
+      `The agent did not get the MCP server "${server}" that a plugin declared for it, so none of that server's tools reached this run.`,
+    why: "conciv passes a declared server to the agent's CLI, which owns the connection and its authorization. The CLI started the run with no tool from that server, so it did not connect it: most often it has no saved authorization for a server of that exact name and headers.",
+    fix: 'Authorize that server in the agent CLI itself (in Claude Code, `/mcp`), or turn its declaration off in the plugin that declares it.',
+  },
   HARNESS_LOGGED_OUT: {
     status: 401,
     message: 'The agent is not logged in',

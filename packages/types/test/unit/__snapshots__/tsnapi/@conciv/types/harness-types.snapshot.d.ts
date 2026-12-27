@@ -23,6 +23,7 @@ export type HarnessChatDeps = {
   effort?: ReasoningEffort;
   env: Record<string, string | undefined>;
   kind: 'chat' | 'compact';
+  mcpServers?: readonly HarnessMcpServer[];
 };
 export type HarnessCommand = {
   name: string;
@@ -43,6 +44,7 @@ export type HarnessConnectContext = {
   resume: boolean;
   model: string | null;
   mcpUrl: string | null;
+  mcpServers?: readonly HarnessMcpServer[];
 };
 export type HarnessConnectFile = {
   path: string;
@@ -115,6 +117,17 @@ export type HarnessLogin = (_: {
   signal: AbortSignal;
   refresh?: boolean;
 }) => Promise<HarnessLoginStatus>;
+export type HarnessMcpServer = {
+  readonly name: string;
+} & ({
+  readonly type: 'remote';
+  readonly url: string;
+  readonly headers?: Readonly<Record<string, string>>;
+} | {
+  readonly type: 'local';
+  readonly command: readonly string[];
+  readonly environment?: Readonly<Record<string, string>>;
+});
 export type HarnessModel = {
   id: string;
   name: string;

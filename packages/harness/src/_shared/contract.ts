@@ -20,6 +20,10 @@ import type {TtyCommand} from '@conciv/types/terminal-types'
 
 export type HarnessChatConfig = {
   adapter: TextAdapter
+
+  mcpServers?: readonly string[]
+
+  release?: Effect.Effect<void, EvlogError>
   modelOptions?: Record<string, unknown>
   prepare?: (messages: ModelMessage[]) => Effect.Effect<ModelMessage[], EvlogError>
   prepareMessages?: (messages: ModelMessage[]) => Promise<ModelMessage[]>

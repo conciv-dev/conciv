@@ -10,6 +10,7 @@ export { Log }
 export { LogFailure }
 export { LogFields }
 export { Interface as LogSettingsInterface }
+export { Mcp }
 export { Model }
 export { plugin_namespace_d_exports as Plugin }
 export { Provider }

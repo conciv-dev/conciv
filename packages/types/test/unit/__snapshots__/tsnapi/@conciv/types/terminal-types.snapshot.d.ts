@@ -8,6 +8,12 @@ export type TtyCommand = {
   args: string[];
   env: Record<string, string>;
   unsetEnvPrefixes?: string[];
+  files?: readonly TtyCommandFile[];
+};
+export type TtyCommandFile = {
+  path: string;
+  contents: string;
+  mode?: number;
 };
 export type TtyServerControl = z.infer<typeof TtyServerControlSchema>;
 // #endregion

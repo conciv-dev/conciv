@@ -8,6 +8,7 @@ export * as Agent from '@conciv/protocol/schema/agent'
 export * as Credential from '@conciv/protocol/schema/credential'
 export * as Integration from '@conciv/protocol/schema/integration'
 export * as Location from '@conciv/protocol/schema/location'
+export * as Mcp from '@conciv/protocol/schema/mcp'
 export * as Model from '@conciv/protocol/schema/model'
 export * as Rpc from '@conciv/protocol/schema/rpc'
 export * as Skill from '@conciv/protocol/schema/skill'
@@ -29,6 +30,7 @@ export type {
   IntegrationOAuthAuthorization,
   IntegrationOAuthMethodRegistration,
 } from './promise/integration.js'
+export type {McpDomain, McpEditor} from './promise/mcp.js'
 export type {ModelDomain, ModelEditor} from './promise/model.js'
 export type {PermissionDomain, PermissionEvaluation, PermissionHooks} from './promise/permission.js'
 export type {RpcCallContext, RpcDomain, RpcHandlers, RpcRegistration} from './promise/rpc.js'

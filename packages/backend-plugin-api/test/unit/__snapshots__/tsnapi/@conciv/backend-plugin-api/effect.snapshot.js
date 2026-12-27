@@ -7,6 +7,7 @@ export { Credential }
 export { Integration }
 export { Location }
 export { Log }
+export { Mcp }
 export { Model }
 export { plugin_namespace_exports as Plugin }
 export { Provider }

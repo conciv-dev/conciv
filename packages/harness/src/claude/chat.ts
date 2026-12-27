@@ -9,7 +9,7 @@ import {FILE_REF_PREFIX, type HarnessChatDeps, type HarnessImage} from '@conciv/
 import {defineChatConfig} from '../_shared/contract.js'
 import {definedEntries} from '../_shared/env.js'
 import {lastUserImages} from '../_shared/text-adapter.js'
-import {CLAUDE_BIN} from './args.js'
+import {CLAUDE_BIN, declaredMcpServers, mcpConfigFile, type McpServers} from './args.js'
 import {claudePluginDir} from './plugin-dir.js'
 import {tmpdir} from 'node:os'
 import {causeFrom, harnessErrors} from '@conciv/errors'
@@ -56,6 +56,23 @@ const claudeAskSettingsFile = Effect.fn('core.harness.claudeSettings')(function*
   return path
 }, Effect.provide(NodeFileSystem.layer))
 
+const removeFile = Effect.fn('core.harness.claudeMcpRelease')(function* (path: string) {
+  const fs = yield* FileSystem.FileSystem
+  yield* fs
+    .remove(path, {force: true})
+    .pipe(Effect.mapError((cause) => harnessErrors.CLAUDE_FILES_FAILED(causeFrom(cause))))
+}, Effect.provide(NodeFileSystem.layer))
+
+const claudeMcpConfigFile = Effect.fn('core.harness.claudeMcpConfig')(function* (servers: McpServers) {
+  if (Object.keys(servers).length === 0) return null
+  const fs = yield* FileSystem.FileSystem
+  const file = mcpConfigFile(tmpdir(), servers)
+  yield* fs
+    .writeFileString(file.path, file.contents, {mode: file.mode})
+    .pipe(Effect.mapError((cause) => harnessErrors.CLAUDE_FILES_FAILED(causeFrom(cause))))
+  return file.path
+}, Effect.provide(NodeFileSystem.layer))
+
 const MCP_TOOL_TIMEOUT_MS = 3_600_000
 
 const BRIDGED_CONCIV_TOOLS = ['mcp__tanstack']
@@ -97,8 +114,13 @@ function spaceFreePath(flag: string, path: string): string {
   return path
 }
 
-export function claudeExecutable(pluginDir: string | null, settingsFile: string | null = null): string {
+export function claudeExecutable(
+  pluginDir: string | null,
+  settingsFile: string | null = null,
+  configFile: string | null = null,
+): string {
   const flags = [CLAUDE_BIN, '--strict-mcp-config']
+  if (configFile) flags.push('--mcp-config', spaceFreePath('--mcp-config', configFile))
   if (pluginDir) flags.push('--plugin-dir', spaceFreePath('--plugin-dir', pluginDir))
   if (settingsFile) flags.push('--settings', spaceFreePath('--settings', settingsFile))
   return flags.join(' ')
@@ -130,10 +152,18 @@ export const claudeChatConfig = defineChatConfig(
       deps.kind === 'compact'
         ? Effect.succeed(withLastUserText(messages, '/compact'))
         : withImageRefs(messages, deps.cwd)
+    const servers = declaredMcpServers(deps.mcpServers ?? [])
+    const [pluginDir, settingsFile, configFile] = yield* Effect.all([
+      claudePluginDir(),
+      claudeAskSettingsFile(),
+      claudeMcpConfigFile(servers),
+    ])
     return {
+      mcpServers: Object.keys(servers),
+      ...(configFile === null ? {} : {release: removeFile(configFile)}),
       adapter: claudeCode(deps.model ?? 'opus', {
         addDirs: [deps.cwd],
-        claudeExecutable: claudeExecutable(...(yield* Effect.all([claudePluginDir(), claudeAskSettingsFile()]))),
+        claudeExecutable: claudeExecutable(pluginDir, settingsFile, configFile),
         systemPromptMode: 'append',
         emitDiff: false,
         allowedTools: BRIDGED_CONCIV_TOOLS,

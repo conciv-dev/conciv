@@ -131,6 +131,34 @@ export const pluginHostErrors = /* @__PURE__ */ defineErrorCatalog('plugin-host'
     why: "The plugin's bundler part threw or failed while the dev server ran it.",
     fix: "Fix the plugin's bundler hook, or remove the plugin, and reload the page.",
   },
+  MCP_SERVER_NAME_INVALID: {
+    status: 400,
+    message: ({plugin}: {plugin: string}) =>
+      `conciv: the plugin ${plugin} named an MCP server with something that is not a usable name`,
+    why: "A server's name must be a string of letters, digits, `_`, `-`, `:` or `.`, at most 128 of them: it keys the agent CLI's saved authorization, names the server in a log line, and is typed back into that CLI by hand.",
+    fix: 'Name the server with those characters. The name is not reported, because anything may have been passed in its place.',
+  },
+  MCP_SERVER_INVALID: {
+    status: 400,
+    message: ({plugin, server}: {plugin: string; server: string}) =>
+      `conciv: the plugin ${plugin} declared the MCP server "${server}" with a configuration conciv cannot read`,
+    why: 'ctx.mcp.set takes a local server ({type: "local", command}) or a remote one ({type: "remote", url}), with the optional fields of that kind only.',
+    fix: "Declare the server with the fields of its kind. The configuration itself is not reported, because a server's headers can carry a token.",
+  },
+  MCP_SERVER_RESERVED: {
+    status: 409,
+    message: ({plugin, server}: {plugin: string; server: string}) =>
+      `conciv: the plugin ${plugin} tried to declare the MCP server "${server}", which is conciv's own`,
+    why: 'The engine gives every agent its own conciv server under that name, so a plugin cannot redefine or remove it.',
+    fix: 'Declare the server under another name.',
+  },
+  MCP_SERVER_DUPLICATE: {
+    status: 409,
+    message: ({plugin, server}: {plugin: string; server: string}) =>
+      `conciv: the plugin ${plugin} declared the MCP server "${server}", which another plugin had already declared`,
+    why: 'Two declarations of one name would leave which server an agent gets to the order the plugins happen to run in.',
+    fix: 'Guard the declaration with ctx.mcp.transform((editor) => { if (editor.get(name)) return; editor.set(name, config) }) to leave an existing server alone, or declare it under another name.',
+  },
   BUNDLER_HOOKS_INVALID: {
     status: 400,
     message: ({plugin}: {plugin: string}) =>

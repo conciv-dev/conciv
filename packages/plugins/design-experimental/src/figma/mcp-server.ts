@@ -25,9 +25,9 @@ const CONTEXT_MS = 12_000
 
 const SCRIPT_MS = 60_000
 
-const BUNDLE_HEADER = 'X-Figma-Plugin-Bundle'
+export const BUNDLE_HEADER = 'X-Figma-Plugin-Bundle'
 
-const FIGMA_PLUGIN_BUNDLE = 'figma_prod@2_2_211'
+export const FIGMA_PLUGIN_BUNDLE = 'figma_prod@2_2_211'
 
 const DEV_MODE_NAME = 'figma dev mode'
 

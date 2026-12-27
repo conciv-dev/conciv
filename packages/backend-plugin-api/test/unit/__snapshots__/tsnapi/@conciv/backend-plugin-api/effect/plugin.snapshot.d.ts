@@ -18,6 +18,7 @@ export interface Context {
     readonly generate: undefined;
   };
   readonly integration: IntegrationDomain;
+  readonly mcp: McpDomain;
   readonly model: ModelDomain;
   readonly permission: PermissionDomain;
   readonly plugin: {
@@ -61,5 +62,7 @@ export { BundlerEditor }
 export { BundlerHooks }
 export { IntegrationMethodRegistration }
 export { LogsDomain }
+export { Registration }
 export { SourceMap }
+export { Transform }
 // #endregion

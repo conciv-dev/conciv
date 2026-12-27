@@ -12,6 +12,8 @@ import * as Agent from '../agent.js'
 import * as Bus from '../bus.js'
 import * as KV from '../kv.js'
 import * as Location from '../location.js'
+import * as Mcp from '../mcp.js'
+import * as McpSchema from '@conciv/protocol/schema/mcp'
 import * as Model from '../model.js'
 import * as Session from '../session.js'
 import * as Tab from '../tab.js'
@@ -54,6 +56,20 @@ const BundlerPart = Schema.Struct({
   load: hook<NonNullable<BundlerHooks['load']>>(),
 })
 
+function serverName(name: unknown, plugin: string): string {
+  return Option.getOrThrowWith(Schema.decodeUnknownOption(McpSchema.Name)(name), () =>
+    pluginHostErrors.MCP_SERVER_NAME_INVALID({plugin}),
+  )
+}
+
+function declaredServer(editor: Mcp.Editor, name: string, config: unknown, plugin: string): Mcp.ServerConfig {
+  if (name === Mcp.RESERVED_NAME) throw pluginHostErrors.MCP_SERVER_RESERVED({plugin, server: name})
+  if (editor.get(name)) throw pluginHostErrors.MCP_SERVER_DUPLICATE({plugin, server: name})
+  return Option.getOrThrowWith(Schema.decodeUnknownOption(McpSchema.ServerConfig)(config), () =>
+    pluginHostErrors.MCP_SERVER_INVALID({plugin, server: name}),
+  )
+}
+
 function decodeBundlerPart(part: unknown, plugin: string): typeof BundlerPart.Type {
   return Option.getOrThrowWith(Schema.decodeUnknownOption(BundlerPart)(part), () =>
     pluginHostErrors.BUNDLER_HOOKS_INVALID({plugin}),
@@ -85,6 +101,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
   yield* Effect.annotateCurrentSpan({plugin: pluginId})
   const app = yield* App.Service
   const agents = yield* Agent.Service
+  const mcp = yield* Mcp.Service
   const models = yield* Model.Service
   const bus = yield* Bus.Service
   const ids = yield* Identifier.Service
@@ -260,6 +277,23 @@ export const make = Effect.fn('PluginHost.make')(function* (
             },
           })
         }),
+    },
+    mcp: {
+      list: () => response(mcp.list()),
+      transform: (callback) =>
+        mcp.transform((editor) => {
+          callback({
+            list: editor.list,
+            get: (name) => editor.get(serverName(name, pluginId)),
+            set: (name, config) => {
+              const server = serverName(name, pluginId)
+              editor.set(server, declaredServer(editor, server, config, pluginId), pluginId)
+            },
+            update: (name, update) => editor.update(serverName(name, pluginId), update, pluginId),
+            remove: (name) => editor.remove(serverName(name, pluginId)),
+          })
+        }),
+      reload: mcp.reload,
     },
     model: {
       list: (input) => response(models.available(input?.types)),

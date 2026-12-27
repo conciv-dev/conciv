@@ -44,6 +44,7 @@
     "./schema/integration-id": "./dist/schema/integration-id.js",
     "./schema/job": "./dist/schema/job.js",
     "./schema/location": "./dist/schema/location.js",
+    "./schema/mcp": "./dist/schema/mcp.js",
     "./schema/model": "./dist/schema/model.js",
     "./schema/permission": "./dist/schema/permission.js",
     "./schema/plugin": "./dist/schema/plugin.js",
