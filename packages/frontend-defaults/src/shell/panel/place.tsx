@@ -183,7 +183,7 @@ export function PanelClip(props: ParentProps<{rulers: RulerAxis[]; lit: (axis: R
   )
 }
 
-type HandleProps = JSX.HTMLAttributes<HTMLDivElement>
+type HandleProps = JSX.HTMLAttributes<HTMLDivElement> & {'data-at'?: 'min' | 'max'}
 
 function handleProps({
   axis,
@@ -214,6 +214,12 @@ function handleProps({
     },
     get 'aria-valuenow'() {
       return Math.round(size.api().size[dimension])
+    },
+    get 'data-at'() {
+      const now = Math.round(size.api().size[dimension])
+      if (now <= Math.round(size.min()[dimension])) return 'min'
+      if (now >= Math.round(size.max()[dimension])) return 'max'
+      return undefined
     },
     tabIndex: 0,
     onKeyDown: (event) => size.resizeByKey({axis, event}),

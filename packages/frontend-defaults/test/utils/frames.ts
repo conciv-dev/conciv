@@ -21,13 +21,13 @@ function sample(name: string): FrameSample | null {
     (node) => node.getAttribute('aria-label') === name,
   )
   if (!element) return null
-  // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, docs/agents/testing.md: this samples the path the launcher and panel move along, the behaviour the motion journeys test, and it serves only them; the parts travel by inline left/top the place machine writes each frame, so they run no animation the Web Animations API can read and state no resting fact mid-flight
+  // oxlint-disable-next-line conciv/no-geometry-in-tests -- the launcher and panel travel by `left`/`top` written inline per frame by the place machine, so there is no Animation for getAnimations() to report and no stated fact that distinguishes a part that slid to its place from one that jumped there; the sample is the only witness to the path
   const {left, top, width, height} = element.getBoundingClientRect()
   const box = {left, top, width, height}
   return {
     box,
     shown: element.checkVisibility({opacityProperty: true, visibilityProperty: true}),
-    // oxlint-disable-next-line conciv/no-geometry-in-tests -- maintainer approval 2026-12-08, as above: checkVisibility above answers display, visibility and opacity, but nothing states that a part is the one painted on top at a point, and a part sliding under another layer is what these journeys watch for
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- checkVisibility answers display, visibility and opacity but never occlusion, so only hit testing says the travelling part is the one actually on screen and not covered mid-path
     seen: probesIn(box).map((point) => element.contains(document.elementFromPoint(point.x, point.y))),
   }
 }

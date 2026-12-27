@@ -28,6 +28,11 @@ import type {PlaceApi, PlaceService} from './place.types.js'
 const NO_DRAG = 'button, a, input, textarea, [role=button], [data-no-drag], [data-part=positioner]'
 const FULL_PERCENT = 100
 
+function pinnedCorner(place: Place): TriggerCorner | undefined {
+  if (place.kind !== 'floating' || place.spot.kind !== 'corner') return undefined
+  return place.spot.corner
+}
+
 function connect(service: PlaceService, normalize: typeof normalizeProps): PlaceApi {
   const {context, prop, scope, state, send} = service
   const value = context.get('value')
@@ -126,6 +131,8 @@ function connect(service: PlaceService, normalize: typeof normalizeProps): Place
         role: 'group',
         'aria-label': 'conciv launcher',
         'data-edge': value.kind === 'docked' ? value.edge : undefined,
+        'data-corner': pinnedCorner(value),
+        'data-drag-from': active?.moved === true ? active.from : undefined,
       })
     },
     getLauncherProps() {
