@@ -33,6 +33,7 @@ export declare function claudeBlockToUnifiedDiff(_: ApplyPatchBlock): string;
 export declare function CodeRunTranscript(_: {
   transcript: RunTranscript;
   defaultOpen?: boolean;
+  class?: string;
 }): JSX.Element;
 export declare function DiscoveredApisCard(_: ToolCardProps): JSX.Element;
 export declare function FileEditCard(_: ToolCardProps): JSX.Element;
