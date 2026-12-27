@@ -15,12 +15,12 @@ import {prefersReducedMotion} from '@conciv/ui-kit-system'
 import {createReaderInput} from './create-reader-input.js'
 import {SCROLL_END_THRESHOLD_PX} from './scroll-end.js'
 import {
-  threadRestsAtTheEnd,
-  transitionThreadScroll,
-  type ThreadScroll,
-  type ThreadScrollEffect,
-  type ThreadScrollEvent,
-} from './thread-scroll-machine.js'
+  restsAtTheEnd,
+  transitionScroll,
+  type ScrollEffect,
+  type ScrollEvent,
+  type ScrollPlace,
+} from './follow-the-end-machine.js'
 import {wheelReachesEnd} from './wheel-reach.js'
 import {
   Virtualizer,
@@ -100,8 +100,8 @@ export type ThreadVirtualizer = {
 }
 
 export function createThreadVirtualizer(config: ThreadVirtualizerConfig): ThreadVirtualizer {
-  const [scroll, setScroll] = createSignal<ThreadScroll>(threadRestsAtTheEnd)
-  const state = (): ThreadScroll => untrack(scroll)
+  const [scroll, setScroll] = createSignal<ScrollPlace>(restsAtTheEnd)
+  const state = (): ScrollPlace => untrack(scroll)
   let lastReaderTop = 0
   const [reader, setReader] = createStore<ReaderScroll>({travel: 0, direction: null, scrolling: false})
 
@@ -116,7 +116,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const followReader = (element: HTMLElement): void => {
     const step = element.scrollTop - lastReaderTop
     lastReaderTop = element.scrollTop
-    if (step === 0 || state().type !== 'holding') return
+    if (step === 0 || !state().type.startsWith('holding')) return
     setReader({travel: reader.travel + step, direction: step > 0 ? 'forward' : 'backward', scrolling: true})
   }
 
@@ -158,15 +158,15 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     instance.scrollOffset = element.scrollTop
   }
 
-  const apply = (effect: ThreadScrollEffect): void => {
+  const apply = (effect: ScrollEffect): void => {
     if (effect.type === 'write-the-end') writeTheEnd()
     if (effect.type === 'glide-to-the-end') glide()
     if (effect.type === 'write-offset') writeOffset(effect.offset)
     if (effect.type === 'cancel-the-command') instance.cancelScroll()
   }
 
-  const dispatch = (event: ThreadScrollEvent): void => {
-    const step = transitionThreadScroll(state(), event)
+  const dispatch = (event: ScrollEvent): void => {
+    const step = transitionScroll(state(), event)
     setScroll(step.state)
     for (const effect of step.effects) apply(effect)
     syncAtEnd()
@@ -275,7 +275,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     setEndGap(element ? distanceFromEnd(element) : 0)
   }
 
-  const atEnd = createMemo(() => scroll().type !== 'holding' || endGap() <= SCROLL_END_THRESHOLD_PX)
+  const atEnd = createMemo(() => !scroll().type.startsWith('holding') || endGap() <= SCROLL_END_THRESHOLD_PX)
 
   const reachStart = (): void => {
     const start = untrack(() => (liveNearStart() ? config.keyAt(0) : undefined))
@@ -305,7 +305,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     sync()
     if (nextCount <= previousCount) return nextCount
     update()
-    dispatch({type: 'rows-appended'})
+    dispatch({type: 'content-grew'})
     return nextCount
   }, 0)
 
@@ -371,7 +371,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     const sameThread = isSameThread(element, firstKey, lastKey)
     const prependedMidGlide = state().type === 'travelling' && landing.firstKey !== firstKey
     setLanding({element, firstKey, lastKey})
-    if (!sameThread || prependedMidGlide) dispatch({type: 'thread-replaced'})
+    if (!sameThread || prependedMidGlide) dispatch({type: 'content-replaced'})
     else dispatch({type: 'content-grew'})
   })
 
