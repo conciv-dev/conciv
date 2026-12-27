@@ -12,6 +12,7 @@ export type BoxesInput = {
 export type DrawnBox = {
   readonly id: string
   readonly key: string
+  readonly frames: string
   readonly box: Box
   readonly padding: Padding | null
 }
@@ -143,15 +144,18 @@ export const overlayBoxes: Machine<BoxesInput, BoxesOutput> = (input) => {
   const handedDown: HandedDown[] = []
   const covers = new Map<string, FomNodeView[]>()
   const carries = new Map<string, Padding | null>()
+  const framedBy = new Map<string, string>()
   for (const node of stated) {
     if (dropped.has(node.key)) continue
-    const held = handedDownTo({design, node, dropped}).reduce((carried, over) => {
-      const merged = inherited({own: carried, over: over.positions?.padding ?? null})
+    const over = handedDownTo({design, node, dropped})
+    const held = over.reduce((carried, wrapper) => {
+      const merged = inherited({own: carried, over: wrapper.positions?.padding ?? null})
       if (merged === carried || merged === null) return carried
-      handedDown.push({to: node.key, from: over.key, padding: merged})
+      handedDown.push({to: node.key, from: wrapper.key, padding: merged})
       return merged
     }, node.positions?.padding ?? null)
     carries.set(node.key, held)
+    framedBy.set(node.key, over[over.length - ONE]?.key ?? node.key)
     const at = coveredBy(node)
     covers.set(at, [...(covers.get(at) ?? []), node])
   }
@@ -162,7 +166,14 @@ export const overlayBoxes: Machine<BoxesInput, BoxesOutput> = (input) => {
     if (!cover.some(saysSomething) && padding === null) continue
     const carried = carriedBy({cover, rects: input.rects})
     if (carried === null) unpartnered += cover.length
-    else boxes.push({id: at, key: carried.stands.key, box: carried.box, padding})
+    else
+      boxes.push({
+        id: at,
+        key: carried.stands.key,
+        frames: framedBy.get(carried.stands.key) ?? carried.stands.key,
+        box: carried.box,
+        padding,
+      })
   }
   return {boxes: boxes.toSorted(innermostLast), unpartnered, handedDown}
 }

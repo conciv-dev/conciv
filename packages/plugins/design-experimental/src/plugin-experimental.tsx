@@ -1,6 +1,7 @@
 import {Plugin, SettingsPage, Style, ToolRegistry} from '@conciv/frontend-plugin-api'
 import {Page, PageOperation, type PageCapture} from '@conciv/frontend-plugin-api/page'
 import pluginCss from './.generated/css.js'
+import {figmaLogo} from './figma-logo.js'
 import {DESIGN_KEY_SETTINGS, DesignGetFailed, DesignKeySettings} from './identity/key-settings.js'
 import {installDesignBoxes} from './overlay/browser/overlay-boxes.js'
 import {MEASURE_OPERATION, MeasureInputSchema} from './page/measurement.js'
@@ -12,6 +13,7 @@ import {STAMPS_OPERATION, StampsInputSchema} from './page/stamps.js'
 const NO_CAPTURE: PageCapture = {exclude: '', plugins: []}
 
 const designExperimental: Plugin.Definition = Plugin.define({
+  icons: {figma: figmaLogo},
   setup(ctx) {
     const page = ctx.use(Page)
     const mirror = createMirrorSlot()
@@ -20,7 +22,7 @@ const designExperimental: Plugin.Definition = Plugin.define({
       return live.status === 'active' ? live.value.capture : NO_CAPTURE
     }
     ctx.add(Style, pluginCss)
-    installDesignBoxes(ctx)
+    installDesignBoxes(ctx, ctx.icons.figma)
     ctx.add(SettingsPage, {
       id: DESIGN_KEY_SETTINGS,
       title: 'Design',
