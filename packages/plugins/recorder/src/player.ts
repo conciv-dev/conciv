@@ -1,5 +1,7 @@
 import {onCleanup} from 'solid-js'
 import {createEventListener} from '@solid-primitives/event-listener'
+import {onElementConnect} from '@solid-primitives/lifecycle'
+import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {z} from 'zod'
 import type {eventWithTime} from '@rrweb/types'
 import themeCss from './assets/player-theme.css?inline'
@@ -81,19 +83,6 @@ function knownStyles(container: HTMLDivElement): {scope: Document | ShadowRoot; 
   return {scope, known: [...scope.querySelectorAll('style')]}
 }
 
-function whenConnected(container: HTMLDivElement, mounted: () => void): void {
-  let frame: number | undefined
-  const check = (): void => {
-    frame = undefined
-    if (container.isConnected) return mounted()
-    frame = requestAnimationFrame(check)
-  }
-  check()
-  onCleanup(() => {
-    if (frame !== undefined) cancelAnimationFrame(frame)
-  })
-}
-
 function followContainerSize(
   container: HTMLDivElement,
   aspect: () => number,
@@ -106,13 +95,11 @@ function followContainerSize(
     const size = playerSize(container, aspect())
     if (size.width >= MIN_PLAYER_WIDTH) resize(size)
   }
-  const observer = new ResizeObserver(() => {
+  createResizeObserver(container, () => {
     if (frame !== undefined) cancelAnimationFrame(frame)
     frame = requestAnimationFrame(measure)
   })
-  observer.observe(container)
   onCleanup(() => {
-    observer.disconnect()
     if (frame !== undefined) cancelAnimationFrame(frame)
   })
 }
@@ -239,7 +226,7 @@ export function streamPlayer(
     () => recordedAspect(buffer),
     () => view,
   )
-  whenConnected(container, () => driver.dispatch({type: 'connected'}))
+  onElementConnect(container, () => driver.dispatch({type: 'connected'}))
 
   hooks.follow(
     () => driver.state().cursor,
@@ -263,5 +250,5 @@ export function mountPlayer(kit: PlayerKit, container: HTMLDivElement, events: R
     () => recordedAspect(detached),
     () => view,
   )
-  whenConnected(container, () => void (view = buildPlayer(kit, container, detached, {liveMode: false})))
+  onElementConnect(container, () => void (view = buildPlayer(kit, container, detached, {liveMode: false})))
 }

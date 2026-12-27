@@ -7,9 +7,13 @@ runtime in the page. Boot, the capture session, the flusher, the hidden-page pau
 panel keep the state machines they had and take one plain driver beside them: a Solid signal holds the
 state, a dispatch runs the machine, and the effects the machine returns are performed under the Solid owner
 that created the driver, so every timer, listener and observer the recorder opens is released with the part of
-the panel that opened it. The engine half of the plugin still runs on Effect. The recorder records, replays,
-flushes, pauses on a hidden page and exports video as it did before, with one difference in how a refused
-flush is retried.
+the panel that opened it. Each of those comes from the Solid primitives the rest of the widget already uses,
+so the replay watches its container's size and waits to be put on the page through the same two primitives as
+every other part of the app rather than its own observer and frame loop; a replay whose panel is hidden when
+the recording arrives is now built when the panel is shown, at the size it will really have, instead of
+immediately at a fallback size. The engine half of the plugin still runs on Effect. The recorder records,
+replays, flushes, pauses on a hidden page and exports video as it did before, with one difference in how a
+refused flush is retried.
 
 Nothing in the page now keeps a second copy of something another part of it already answers. The panel holds
 the mounted replay player rather than a copy of whether the replay is live, and reads whether it is live from
