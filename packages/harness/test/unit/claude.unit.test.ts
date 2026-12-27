@@ -7,59 +7,72 @@ import {hungClaudeOnPath, recordedClaudeOnPath} from '../utils/claude-sdk-env.js
 import {claude, claudeTtyCommand} from '../../src/claude.js'
 
 describe('claude', () => {
+  const ID = '5b1c2d3e-0000-4000-8000-000000000001'
+
   it.each([
     {
-      terminal: 'a resumed terminal session carries the session, the model and the conciv tools',
+      terminal:
+        'a resumed terminal session carries the session, the model and the conciv tools, and the servers travel in a file so no header reaches the command line',
       resume: true,
       model: 'opus',
       mcpUrl: 'http://127.0.0.1:4100/api/mcp',
-      args: [
-        '--resume',
-        '5b1c2d3e-0000-4000-8000-000000000001',
-        '--model',
-        'opus',
-        '--mcp-config',
-        JSON.stringify({
-          mcpServers: {
-            conciv: {
-              type: 'http',
-              url: 'http://127.0.0.1:4100/api/mcp',
-              headers: {'x-conciv-session-id': 'ses_one'},
-            },
-          },
-        }),
-        '--strict-mcp-config',
-      ],
+      args: (path: string | null) => ['--resume', ID, '--model', 'opus', '--mcp-config', path, '--strict-mcp-config'],
     },
     {
-      terminal: 'a new terminal session starts with its id and without a model or tools',
+      terminal: 'a new terminal session starts with its id and without a model, tools or a file',
       resume: false,
       model: null,
       mcpUrl: null,
-      args: ['--session-id', '5b1c2d3e-0000-4000-8000-000000000001'],
+      args: () => ['--session-id', ID],
     },
   ])('the resume command carries the session, and $terminal', ({resume, model, mcpUrl, args}) => {
-    const nativeId = HarnessSessionId.parse('5b1c2d3e-0000-4000-8000-000000000001')
+    const nativeId = HarnessSessionId.parse(ID)
 
     expect(claude(ConfigProvider.fromEnvRecord({})).resume.command({cwd: '/workspace', nativeId})).toEqual({
       bin: 'claude',
       args: ['--resume', nativeId],
     })
-    expect(
-      claudeTtyCommand({
-        cwd: '/workspace',
-        stateDir: '/workspace/.conciv',
-        concivSessionId: SessionId.parse('ses_one'),
-        harnessSessionId: nativeId,
-        resume,
-        model,
-        mcpUrl,
-      }),
-    ).toEqual({
+
+    const command = claudeTtyCommand({
+      cwd: '/workspace',
+      stateDir: '/workspace/.conciv',
+      concivSessionId: SessionId.parse('ses_one'),
+      harnessSessionId: nativeId,
+      resume,
+      model,
+      mcpUrl,
+    })
+
+    const path = command.files?.[0]?.path ?? null
+    expect(path).toEqual(
+      mcpUrl === null
+        ? null
+        : expect.stringMatching(/conciv-mcp-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$/),
+    )
+    expect(command).toEqual({
       bin: 'claude',
-      args,
+      args: args(path),
       env: {TERM: 'xterm-256color', COLORTERM: 'truecolor'},
       unsetEnvPrefixes: ['CLAUDECODE', 'CLAUDE_CODE_', 'CLAUDE_EFFORT', 'AI_AGENT'],
+      ...(path === null
+        ? {}
+        : {
+            files: [
+              {
+                path,
+                contents: JSON.stringify({
+                  mcpServers: {
+                    conciv: {
+                      type: 'http',
+                      url: 'http://127.0.0.1:4100/api/mcp',
+                      headers: {'x-conciv-session-id': 'ses_one'},
+                    },
+                  },
+                }),
+                mode: 0o600,
+              },
+            ],
+          }),
     })
   })
 })

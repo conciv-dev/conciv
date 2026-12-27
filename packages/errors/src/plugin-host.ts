@@ -131,6 +131,13 @@ export const pluginHostErrors = /* @__PURE__ */ defineErrorCatalog('plugin-host'
     why: "The plugin's bundler part threw or failed while the dev server ran it.",
     fix: "Fix the plugin's bundler hook, or remove the plugin, and reload the page.",
   },
+  MCP_SERVER_NAME_INVALID: {
+    status: 400,
+    message: ({plugin}: {plugin: string}) =>
+      `conciv: the plugin ${plugin} named an MCP server with something that is not a usable name`,
+    why: "A server's name must be a string of letters, digits, `_`, `-`, `:` or `.`, at most 128 of them: it keys the agent CLI's saved authorization, names the server in a log line, and is typed back into that CLI by hand.",
+    fix: 'Name the server with those characters. The name is not reported, because anything may have been passed in its place.',
+  },
   MCP_SERVER_INVALID: {
     status: 400,
     message: ({plugin, server}: {plugin: string; server: string}) =>

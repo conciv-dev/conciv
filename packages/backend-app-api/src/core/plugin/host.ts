@@ -56,6 +56,12 @@ const BundlerPart = Schema.Struct({
   load: hook<NonNullable<BundlerHooks['load']>>(),
 })
 
+function serverName(name: unknown, plugin: string): string {
+  return Option.getOrThrowWith(Schema.decodeUnknownOption(McpSchema.Name)(name), () =>
+    pluginHostErrors.MCP_SERVER_NAME_INVALID({plugin}),
+  )
+}
+
 function declaredServer(editor: Mcp.Editor, name: string, config: unknown, plugin: string): Mcp.ServerConfig {
   if (name === Mcp.RESERVED_NAME) throw pluginHostErrors.MCP_SERVER_RESERVED({plugin, server: name})
   if (editor.get(name)) throw pluginHostErrors.MCP_SERVER_DUPLICATE({plugin, server: name})
@@ -278,10 +284,13 @@ export const make = Effect.fn('PluginHost.make')(function* (
         mcp.transform((editor) => {
           callback({
             list: editor.list,
-            get: editor.get,
-            set: (name, config) => editor.set(name, declaredServer(editor, name, config, pluginId), pluginId),
-            update: editor.update,
-            remove: editor.remove,
+            get: (name) => editor.get(serverName(name, pluginId)),
+            set: (name, config) => {
+              const server = serverName(name, pluginId)
+              editor.set(server, declaredServer(editor, server, config, pluginId), pluginId)
+            },
+            update: (name, update) => editor.update(serverName(name, pluginId), update, pluginId),
+            remove: (name) => editor.remove(serverName(name, pluginId)),
           })
         }),
       reload: mcp.reload,

@@ -4,6 +4,16 @@ import {IntegrationId} from './integration-id.js'
 
 export const RESERVED_NAME = 'conciv'
 
+/**
+ * @remarks What a plugin may call a declared server: letters, digits, `_`, `-`, `:` and `.`, up to 128 of them. An
+ * agent CLI accepts more, but a name with whitespace or a control character reads as two names in a log line and
+ * cannot be typed back into a CLI's own `/mcp`, so conciv refuses it where the plugin declares it.
+ */
+export const Name = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_.:-]{1,128}$/u)).annotate({
+  identifier: 'Mcp.Name',
+})
+export type Name = typeof Name.Type
+
 export interface TimeoutConfig extends Schema.Schema.Type<typeof TimeoutConfig> {}
 export const TimeoutConfig = Schema.Struct({
   startup: PositiveInt.pipe(optional).annotate({
@@ -110,10 +120,13 @@ export const Server = Schema.Struct({
 }).annotate({identifier: 'Mcp.Server'})
 
 /**
- * @remarks The prefix every tool of a server called `name` carries once an agent CLI has connected it: the CLI
- * replaces each character its tool names cannot hold. Reading an agent's tool list is the only way conciv learns
- * whether a declared server reached it, because the CLI, not conciv, holds the connection.
+ * @remarks The prefix every tool of a server called `name` carries once an agent CLI has connected it. A tool name
+ * holds letters, digits, `_` and `-`, so the CLI replaces every other character with `_`, and a hyphen survives;
+ * measured against a live tool list, and the same rule the agent CLI's own bundle carries. (The CLI also collapses
+ * and trims the underscores of a name that begins `claude.ai `, its own connectors; `Name` forbids the space, so no
+ * declared server is ever one.) Reading an agent's tool list is the only way conciv learns whether a declared server
+ * reached it, because the CLI, not conciv, holds the connection.
  */
 export function toolPrefix(name: string): string {
-  return `mcp__${name.replaceAll(/[^a-zA-Z0-9_]/g, '_')}__`
+  return `mcp__${name.replaceAll(/[^a-zA-Z0-9_-]/g, '_')}__`
 }

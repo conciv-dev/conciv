@@ -4,8 +4,8 @@ import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import type {Maker} from '@conciv/protocol/schema/identifier'
 import {statics} from '@conciv/protocol/schema'
-import type {TtyCommand, TtyServerControl} from '@conciv/types/terminal-types'
-import {constants} from 'node:fs'
+import type {TtyCommand, TtyCommandFile, TtyServerControl} from '@conciv/types/terminal-types'
+import {constants, mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import {z} from 'zod'
 import {access} from 'node:fs/promises'
 import {dirname, join} from 'node:path'
@@ -204,6 +204,7 @@ type Entry = {
   injector: FrameInjector
   idle: ReturnType<typeof setTimeout> | null
   lastInterruptAt: number
+  files: readonly string[]
 }
 
 function runningPty(entry: Entry | undefined): IPty | null {
@@ -237,12 +238,17 @@ export function createTtySessions(opts: {
   const idleEvictMs = opts.idleEvictMs ?? IDLE_EVICT_MS
   const entries = new Map<string, Entry>()
 
+  const removeFiles = (files: readonly string[]): void => {
+    for (const path of files) rmSync(path, {force: true})
+  }
+
   const drop = (sessionId: string): void => {
     const entry = entries.get(sessionId)
     if (!entry) return
     entries.delete(sessionId)
     if (entry.idle) clearTimeout(entry.idle)
     spawnedPty(entry.status)?.kill()
+    removeFiles(entry.files)
   }
 
   const armIdle = (sessionId: string, entry: Entry): void => {
@@ -275,8 +281,16 @@ export function createTtySessions(opts: {
     return {...Object.fromEntries(kept), ...command.env}
   }
 
+  const writeFiles = (files: readonly TtyCommandFile[]): void => {
+    for (const file of files) {
+      mkdirSync(dirname(file.path), {recursive: true})
+      writeFileSync(file.path, file.contents, {mode: file.mode ?? 0o600})
+    }
+  }
+
   const spawnPty = (spawn: Spawn, command: TtyCommand, cwd: string, size: PtySize | undefined): PtyStatus => {
     try {
+      writeFiles(command.files ?? [])
       const pty = spawn(command.bin, command.args, {
         name: 'xterm-256color',
         cols: size?.cols ?? DEFAULT_COLS,
@@ -300,6 +314,7 @@ export function createTtySessions(opts: {
     })
     pty.onExit(({exitCode}) => {
       entry.status = {kind: 'exited', code: exitCode}
+      removeFiles(entry.files)
       broadcast(entry, {type: 'exit', code: exitCode})
     })
   }
@@ -376,6 +391,7 @@ export function createTtySessions(opts: {
       }),
       idle: null,
       lastInterruptAt: 0,
+      files: (command.files ?? []).map((file) => file.path),
     }
     entry.tracker.onChange((busy) => broadcast(entry, {type: 'busy', busy}))
     entries.set(sessionId, entry)

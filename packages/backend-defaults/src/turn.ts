@@ -346,6 +346,15 @@ export function turnHooks(
   deps: TurnDeps,
   context: {ui: UiChannel; transcripts: TranscriptImporter; codeMode: boolean},
 ): TurnHooks {
+  const released = new Map<string, Effect.Effect<void, EvlogError>>()
+  const release = Effect.fnUntraced(function* (runId: string) {
+    const pending = released.get(runId)
+    if (!pending) return
+    released.delete(runId)
+    yield* pending.pipe(
+      Effect.catch((cause) => Log.error('[chat] releasing the MCP configuration of a run failed', {runId, cause})),
+    )
+  })
   return {
     admit: Effect.fn('ChatServer.admit')(function* (turn: Turn) {
       const sessionId = SessionId.parse(turn.threadId)
@@ -406,6 +415,7 @@ export function turnHooks(
         kind: turn.kind,
       })
       yield* reportDeclaredMcp(harness, declaredMcp, config.mcpServers)
+      if (config.release) released.set(turn.runId, config.release)
       return {
         adapter: config.adapter,
         modelOptions: config.modelOptions,
@@ -492,6 +502,7 @@ export function turnHooks(
       Effect.gen(function* () {
         const sessionId = SessionId.parse(turn.threadId)
         const notify = deps.sessions.onRunEnd(sessionId, run)
+        yield* release(turn.runId)
         if (stage === 'preparing') return yield* notify
         yield* context.transcripts.settle(sessionId).pipe(
           Effect.andThen(recordContext(deps, sessionId)),

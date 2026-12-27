@@ -1,6 +1,15 @@
 import {z} from 'zod'
 
-export type TtyCommand = {bin: string; args: string[]; env: Record<string, string>; unsetEnvPrefixes?: string[]}
+export type TtyCommandFile = {path: string; contents: string; mode?: number}
+
+export type TtyCommand = {
+  bin: string
+  args: string[]
+  env: Record<string, string>
+  unsetEnvPrefixes?: string[]
+
+  files?: readonly TtyCommandFile[]
+}
 
 export const TtyClientControlSchema = z.discriminatedUnion('type', [
   z.object({

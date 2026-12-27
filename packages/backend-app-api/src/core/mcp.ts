@@ -1,6 +1,7 @@
-import {Context, Effect, Layer, Types} from 'effect'
+import {Context, Effect, Layer, Option, Schema, Types} from 'effect'
 import * as Mcp from '@conciv/protocol/schema/mcp'
 import * as State from './state.js'
+import {pluginHostErrors} from '@conciv/errors'
 
 export const RESERVED_NAME = Mcp.RESERVED_NAME
 
@@ -17,7 +18,7 @@ export type Editor = {
   list: () => readonly [string, Types.DeepMutable<ServerConfig>][]
   get: (name: string) => Types.DeepMutable<ServerConfig> | undefined
   set: (name: string, config: ServerConfig, plugin: string) => void
-  update: (name: string, update: (config: Types.DeepMutable<ServerConfig>) => void) => void
+  update: (name: string, update: (config: Types.DeepMutable<ServerConfig>) => void, plugin: string) => void
   remove: (name: string) => void
 }
 
@@ -31,6 +32,11 @@ export const Service = Context.Service<Interface>('@conciv/Mcp')
 const status = (config: ServerConfig): Server['status'] =>
   config.disabled === true ? {status: 'disabled'} : {status: 'pending'}
 
+const decodeConfig = Schema.decodeUnknownOption(Mcp.ServerConfig)
+
+const held = (config: ServerConfig): Types.DeepMutable<ServerConfig> =>
+  structuredClone(config) as Types.DeepMutable<ServerConfig>
+
 export const layer = Layer.effect(
   Service,
   Effect.sync(() => {
@@ -41,16 +47,25 @@ export const layer = Layer.effect(
         list: () =>
           Array.from(editor.servers, ([name, entry]): [string, Types.DeepMutable<ServerConfig>] => [
             name,
-            entry.config,
+            held(entry.config),
           ]),
-        get: (name) => editor.servers.get(name)?.config,
-        set: (name, config, plugin) => {
-          editor.servers.set(name, {plugin, config: structuredClone(config) as Types.DeepMutable<ServerConfig>})
+        get: (name) => {
+          const current = editor.servers.get(name)
+          return current && held(current.config)
         },
-        update: (name, update) => {
+        set: (name, config, plugin) => {
+          editor.servers.set(name, {plugin, config: held(config)})
+        },
+        update: (name, update, plugin) => {
           const current = editor.servers.get(name)
           if (!current) return
-          update(current.config)
+          const draft = held(current.config)
+          update(draft)
+          current.config = held(
+            Option.getOrThrowWith(decodeConfig(draft), () =>
+              pluginHostErrors.MCP_SERVER_INVALID({plugin, server: name}),
+            ),
+          )
         },
         remove: (name) => {
           editor.servers.delete(name)

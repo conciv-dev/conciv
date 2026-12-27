@@ -5,16 +5,11 @@ import {join} from 'node:path'
 import type {ModelMessage} from '@conciv/types/chat-message-types'
 import {claudeCode} from '../adapters.js'
 import {concivStateDir, ensureStateDirectory} from '@conciv/home/state-dir'
-import {
-  FILE_REF_PREFIX,
-  type HarnessChatDeps,
-  type HarnessImage,
-  type HarnessMcpServer,
-} from '@conciv/types/harness-types'
+import {FILE_REF_PREFIX, type HarnessChatDeps, type HarnessImage} from '@conciv/types/harness-types'
 import {defineChatConfig} from '../_shared/contract.js'
 import {definedEntries} from '../_shared/env.js'
 import {lastUserImages} from '../_shared/text-adapter.js'
-import {CLAUDE_BIN, declaredMcpServers} from './args.js'
+import {CLAUDE_BIN, declaredMcpServers, mcpConfigFile, type McpServers} from './args.js'
 import {claudePluginDir} from './plugin-dir.js'
 import {tmpdir} from 'node:os'
 import {causeFrom, harnessErrors} from '@conciv/errors'
@@ -61,16 +56,21 @@ const claudeAskSettingsFile = Effect.fn('core.harness.claudeSettings')(function*
   return path
 }, Effect.provide(NodeFileSystem.layer))
 
-const claudeMcpConfigFile = Effect.fn('core.harness.claudeMcpConfig')(function* (servers: readonly HarnessMcpServer[]) {
-  if (servers.length === 0) return null
+const removeFile = Effect.fn('core.harness.claudeMcpRelease')(function* (path: string) {
   const fs = yield* FileSystem.FileSystem
-  const config = JSON.stringify({mcpServers: declaredMcpServers(servers)})
-  const digest = createHash('sha256').update(config).digest('hex').slice(0, 16)
-  const path = join(tmpdir(), `conciv-claude-mcp-${digest}.json`)
   yield* fs
-    .writeFileString(path, config, {mode: 0o600})
+    .remove(path, {force: true})
     .pipe(Effect.mapError((cause) => harnessErrors.CLAUDE_FILES_FAILED(causeFrom(cause))))
-  return path
+}, Effect.provide(NodeFileSystem.layer))
+
+const claudeMcpConfigFile = Effect.fn('core.harness.claudeMcpConfig')(function* (servers: McpServers) {
+  if (Object.keys(servers).length === 0) return null
+  const fs = yield* FileSystem.FileSystem
+  const file = mcpConfigFile(tmpdir(), servers)
+  yield* fs
+    .writeFileString(file.path, file.contents, {mode: file.mode})
+    .pipe(Effect.mapError((cause) => harnessErrors.CLAUDE_FILES_FAILED(causeFrom(cause))))
+  return file.path
 }, Effect.provide(NodeFileSystem.layer))
 
 const MCP_TOOL_TIMEOUT_MS = 3_600_000
@@ -117,10 +117,10 @@ function spaceFreePath(flag: string, path: string): string {
 export function claudeExecutable(
   pluginDir: string | null,
   settingsFile: string | null = null,
-  mcpConfigFile: string | null = null,
+  configFile: string | null = null,
 ): string {
   const flags = [CLAUDE_BIN, '--strict-mcp-config']
-  if (mcpConfigFile) flags.push('--mcp-config', spaceFreePath('--mcp-config', mcpConfigFile))
+  if (configFile) flags.push('--mcp-config', spaceFreePath('--mcp-config', configFile))
   if (pluginDir) flags.push('--plugin-dir', spaceFreePath('--plugin-dir', pluginDir))
   if (settingsFile) flags.push('--settings', spaceFreePath('--settings', settingsFile))
   return flags.join(' ')
@@ -152,14 +152,18 @@ export const claudeChatConfig = defineChatConfig(
       deps.kind === 'compact'
         ? Effect.succeed(withLastUserText(messages, '/compact'))
         : withImageRefs(messages, deps.cwd)
-    const declared = deps.mcpServers ?? []
+    const servers = declaredMcpServers(deps.mcpServers ?? [])
+    const [pluginDir, settingsFile, configFile] = yield* Effect.all([
+      claudePluginDir(),
+      claudeAskSettingsFile(),
+      claudeMcpConfigFile(servers),
+    ])
     return {
-      mcpServers: declared.map((server) => server.name),
+      mcpServers: Object.keys(servers),
+      ...(configFile === null ? {} : {release: removeFile(configFile)}),
       adapter: claudeCode(deps.model ?? 'opus', {
         addDirs: [deps.cwd],
-        claudeExecutable: claudeExecutable(
-          ...(yield* Effect.all([claudePluginDir(), claudeAskSettingsFile(), claudeMcpConfigFile(declared)])),
-        ),
+        claudeExecutable: claudeExecutable(pluginDir, settingsFile, configFile),
         systemPromptMode: 'append',
         emitDiff: false,
         allowedTools: BRIDGED_CONCIV_TOOLS,
