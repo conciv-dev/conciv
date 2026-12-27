@@ -32,7 +32,7 @@ export interface ReactFiber {
 }
 export interface ReactTree {
   rootFibers(): readonly ReactFiber[];
-  watch<T>(_: (_: ReactFiber) => T | null): Stream.Stream<T | null>;
+  watch<T>(_: (_: ReactFiber) => T | null, _: (_: T | null) => void): () => void;
   dehydrate(_: unknown, _?: DehydrateOptions): unknown;
   describe(_: Element): ReactComponentInfo;
   locate(_: Element): Promise<LocateResult | null>;
