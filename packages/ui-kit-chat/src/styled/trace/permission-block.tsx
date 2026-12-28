@@ -26,14 +26,18 @@ const REQUEST_ITEM = 'list-none min-w-0 relative'
 const DECIDED = `${BUTTON_SHAPE} bg-transparent border border-transparent`
 
 const DECISION_CHIP = {
-  approved: {label: 'Allowed', class: `${DECIDED} color-muted`},
-  denied: {label: 'Denied', class: `${DECIDED} ${OUTCOME_TONE.error.text}`},
+  approved: {label: 'Allowed', name: 'Permission allowed', class: `${DECIDED} color-muted`},
+  denied: {label: 'Denied', name: 'Permission denied', class: `${DECIDED} ${OUTCOME_TONE.error.text}`},
 } as const
 
 function Block(props: {target: string; explanation?: string}): JSX.Element {
   const [local] = splitProps(props, ['target', 'explanation'])
   const permission = usePermission()
   const decision = () => permission.decision()
+  const groupName = () => {
+    const settled = decision()
+    return settled === undefined ? 'Permission request' : DECISION_CHIP[settled].name
+  }
   const bindKeys = (element: HTMLDivElement) => {
     makeEventListener(element, 'keydown', (event) => {
       if (!permission.pending()) return
@@ -54,7 +58,7 @@ function Block(props: {target: string; explanation?: string}): JSX.Element {
         <div
           ref={bindKeys}
           role="group"
-          aria-label="Permission request"
+          aria-label={groupName()}
           tabindex={permission.pending() ? '0' : undefined}
           class={`${FRAME}  ${FOCUS}`}
         >
