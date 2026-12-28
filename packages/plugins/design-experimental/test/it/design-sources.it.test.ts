@@ -15,7 +15,7 @@ describe('the agent reads a design and the answer names the design source that s
   const KEY_REFUSED = 'the saved Figma key was refused'
   const NOT_A_SAVED_TOKEN = 'placeholder-for-a-token-no-server-will-be-shown'
   const JUST_READ = 0
-  const THE_VERSION_CALL_DID_NOT_ANSWER = 'the Figma version call did not answer'
+  const THE_VERSION_CALL_DID_NOT_ANSWER = 'the Figma version call /v1/files/:key/versions did not answer'
   const FRAME = {
     nodes: {
       '1:8': {

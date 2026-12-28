@@ -4,7 +4,6 @@ Every claim here was read off a live call against the playground on `/about-us`.
 
 ## The four `accounted` states
 
-
 `accounted` is what the page owes, read off the design alone and informative before a page exists. `state`
 is what is owed at that node and `identity` is what the matcher established; they are kept apart so that a
 picture discharging an obligation never erases the record of a failed match.
@@ -39,7 +38,6 @@ so a refused `reread` at least costs nothing.
 
 ## Yours to act on
 
-
 | field                     | what it says                                                                                                                                                                                 |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `unpaired`                | design nodes with no page partner. Build them, or find why the match failed.                                                                                                                 |
@@ -47,7 +45,6 @@ so a refused `reread` at least costs nothing.
 | `departures` (check only) | the hints the check answered violated. The field to count a page's faults in; a page that matches empties it.                                                                                |
 
 ## Facts about the instrument, not about your page
-
 
 | field                     | what it says                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -59,7 +56,6 @@ so a refused `reread` at least costs nothing.
 | `unexpressible`           | carried nothing in any call made while writing this, so it is not described here. Read its own entries if you get any.                                                                                                                                                                                                                                                                                                      |
 
 ## The three `served.read` states
-
 
 `served` says where the design itself came from, and `read` is the one field that says whether
 anything checked it.
@@ -89,7 +85,6 @@ without, and no version call is made of the design those facts are taken from.
 
 ## What `unread.how` says
 
-
 One entry of `unread` names the facts it covers and how the design source came to not carry them:
 
 - `bounded` when the call was cut short by the deadline it states.
@@ -108,7 +103,6 @@ One entry of `unread` names the facts it covers and how the design source came t
 
 ## What `declared` says
 
-
 `declared` is what the page itself says about which design node an element was built from, and whether the
 evidence agrees. Each entry says which of four it is.
 
@@ -120,7 +114,6 @@ evidence agrees. Each entry says which of four it is.
 An empty list means the page carried no claim and no settled pairing had written one, which is what every page answered before this existed. It names no version: the design a key names can have moved on since the pairing that earned it, and nothing here detects that.
 
 ## The width trap
-
 
 A single frame is evidence only at the width it was drawn at. Measured on a 1440 frame: every hint of
 the answer fell in the one interval covering 1440, and every other interval answered zero hints and one
@@ -136,7 +129,6 @@ Pass both frames in the `design` array. Each governs from its own width up to ju
 
 ## `finished` is not completeness
 
-
 `finished` says only that the call completed the work it set out to do — every width it asked for was
 measured, every pairing it started answered. It says nothing about how much the design source carried.
 Measured: an `external_design_get` against a design the page does not implement answered
@@ -144,7 +136,6 @@ Measured: an `external_design_get` against a design the page does not implement 
 answer is whole.
 
 ## `unexplained`
-
 
 The pixel pass's own finding: a region that differs with nothing in the vocabulary to account for it.
 It carries no verdict and names no hint, so it never closes or blocks a region on its own.
