@@ -65,13 +65,71 @@ One entry of `unread` names the facts it covers and how the design source came t
 - `unshaped` when it answered in a shape this design source does not read that fact from, naming that shape
   in `shape`.
 - `unparsed` when it answered code the parser refused, naming the first thing it refused in `detail`.
-- `unasked` when this design source did not make the call because the design names a node that call cannot
-  be asked about, which is the document root a Figma link that names no node resolves to.
+- `unasked` when this design source did not make the call: either the design names a node that call cannot
+  be asked about, which is the document root a Figma link that names no node resolves to, or the call is one
+  only the caller can make, which is what `instead` names.
 - `unspoken` when the call answered and carried that fact for some nodes of the design and not for others,
   naming those others in `nodes`.
 - `uncarried` when the call answered in full and its answer does not carry that fact at all, which is how
   the Figma desktop server reports the clip, stroke, effect, opacity, reflow, growth and constraint facts
   the REST API reads.
+
+Every entry names the design source it is about in `designSource` and the call in `call`, so a design
+assembled from more than one source says which one came up short at each fact. `served.designSource` names
+the one that answered the design itself.
+
+## `unread[].instead` — the call you can make
+
+An entry carries `instead` when a design source the **caller** holds reads what the one that answered
+cannot. It is an instruction, not a diagnosis:
+
+| field   | what it says                                                             |
+| ------- | ------------------------------------------------------------------------ |
+| `mcp`   | the MCP server to call, by the name it is registered under.              |
+| `calls` | the tools to call on it, all of them — a part of the set is not enough.  |
+| `file`  | the Figma file key to pass.                                              |
+| `node`  | the node id to pass.                                                     |
+| `pass`  | the field of the next `external_design_get` to hand the answers back in. |
+
+Measured today: a `design_get` on `2652:2628` answers
+`facts: ['tokens'], how: 'uncarried', designSource: 'the Figma REST API', call: '/v1/files/:key/variables/local'`,
+because Figma refuses that call with `403 Invalid scope(s)… requires the file_variables:read scope`, so all 35
+variables the 39 binding nodes of that design state are unnamed and the design is read as binding nothing at
+all. Its `instead` names `plugin:figma:figma`, the three calls, that file and node, and `document`.
+
+**Why all three calls and not just `get_variable_defs`.** The REST API states a binding on a node as a
+variable **id** (`boundVariables: {fills: {id: 'VariableID:…'}}`) and resolves it through a table keyed by
+that id. `get_variable_defs` answers names and values and **no ids at all**, so there is no key to join it
+onto a REST read — handing back the defs alone names nothing. The join lives in `get_design_context`, which
+writes the variable into the class as `var(--name,fallback)` on the node that binds it. So the payload is
+read as a design source of its own, not as a patch on the REST read.
+
+## Handing a Figma MCP payload back as `document`
+
+`document` takes the three answers, tagged, and the reader reads them into the same `FomNode` shape every
+other design source is read into. Nothing bypasses the model, and `served.designSource` answers
+`the Figma MCP the agent holds`.
+
+```ts
+const payload = {
+  figma: 'mcp',
+  file: '<file key>',
+  node: '<node id>',
+  metadata: '<the get_metadata answer>',
+  context: '<the get_design_context answer>',
+  variables: '<the get_variable_defs answer>',
+}
+const got = await external_design_get({design: '<the figma url>', page: null, region: null, document: payload})
+```
+
+- Hand the answers back **as you received them**. The server appends instruction prose after the payload
+  (`</symbol>IMPORTANT: After you call this tool…`, `}SUPER CRITICAL: The generated React+Tailwind code…`);
+  the reader cuts it and reads what came before, so there is nothing to strip.
+- `metadata` is required: it is the structure, and without it there is no tree. `context` and `variables` are
+  each optional, and leaving one out is answered with its own `unread` entry and its own `instead` rather
+  than with a silent gap — so a partial payload degrades the way an unread REST call does.
+- An untagged value in `document` is still read as a Figma REST nodes document, as before.
+- The payload carries no picture, so `external_design_check`'s pixel pass has nothing to export from it.
 
 ## What `declared` says
 

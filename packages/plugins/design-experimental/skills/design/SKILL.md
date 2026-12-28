@@ -28,6 +28,10 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
   a lone desktop frame states nothing at phone widths and says so in `intervals[].unevaluable`.
 - Read the answer in this order: `unreached` and `unread` (did the design arrive at all), `accounted`
   (what the page owes), `hints` (what the page does not honour), `places` (where in your source).
+- An entry of `unread` carrying `instead` names a call **you** can make that reads what the design source
+  could not — the MCP server, the tools, the file and node, and the field to hand the answers back in.
+  Make those calls and call again with the answers in `document`: that is the design source arriving,
+  not a way around these tools. `references/absences.md` has the payload and what each field means.
 
 ## Which am I doing
 

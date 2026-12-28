@@ -11,7 +11,7 @@ import {readMcpStyles} from '../../src/figma/mcp-context.js'
 import {variableKey} from '../../src/figma/mcp-facts.js'
 import {pickShape, readMcpDesign} from '../../src/figma/mcp-fom.js'
 import {readMcpShapes} from '../../src/figma/mcp-metadata.js'
-import {DEV_MODE_SERVER, devModeConnection} from '../../src/figma/mcp-server.js'
+import {DEV_MODE_SERVER, devModeConnection, FIGMA_DESKTOP_DESIGN_SOURCE} from '../../src/figma/mcp-server.js'
 import {readWindowDocument, type WindowFigma, type WindowNode} from '../../src/figma/window-document.js'
 
 describe('the payloads Figma itself answers with', () => {
@@ -52,7 +52,12 @@ describe('the payloads Figma itself answers with', () => {
   }) => {
     const shape = pickShape(readMcpShapes(answers.metadata.join('\n')), answers.node)
     if (shape === null) throw new Error(`the recorded metadata holds no ${answers.node}`)
-    return readMcpDesign(shape, styledByTheCode(answers.context[0] ?? ''), spelledVariables(answers.variables))
+    return readMcpDesign(
+      shape,
+      styledByTheCode(answers.context[0] ?? ''),
+      spelledVariables(answers.variables),
+      FIGMA_DESKTOP_DESIGN_SOURCE,
+    )
   }
 
   describe('what the REST API answers is read as a document, and an answer of another shape is a failure that names it', () => {

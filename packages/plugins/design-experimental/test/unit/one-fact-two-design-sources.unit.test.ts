@@ -7,6 +7,7 @@ import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
 import {readMcpStyles} from '../../src/figma/mcp-context.js'
 import {pickShape, readMcpDesign} from '../../src/figma/mcp-fom.js'
 import {readMcpShapes} from '../../src/figma/mcp-metadata.js'
+import {FIGMA_DESKTOP_DESIGN_SOURCE} from '../../src/figma/mcp-server.js'
 import {INSET_SIDES} from '../../src/model/geometry.js'
 import type {FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
@@ -35,7 +36,7 @@ describe('a fact means one thing whichever design source read it', () => {
   }): Tree<FomNode> => {
     const shape = pickShape(readMcpShapes(input.metadata), input.node)
     if (shape === null) throw new Error(`the metadata holds no ${input.node}`)
-    return readMcpDesign(shape, styledByTheCode(input.context), {}).tree
+    return readMcpDesign(shape, styledByTheCode(input.context), {}, FIGMA_DESKTOP_DESIGN_SOURCE).tree
   }
 
   const everyNode = (tree: Tree<FomNode>): readonly FomNode[] => Object.values(tree.byKey)

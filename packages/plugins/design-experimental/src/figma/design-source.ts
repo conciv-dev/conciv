@@ -9,7 +9,7 @@ import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
-import {freshlyRead, keepServed, keepUnreached, type Tree} from '../model/tree.js'
+import {freshlyRead, keepServed, keepUnreached, type Instead, type Tree} from '../model/tree.js'
 import {DesignSource, type Exported} from '../services/design-source.js'
 import {figmaShoot, unreachedShot} from '../shots/design-shots.js'
 import {paintedShoot} from '../shots/painted-shots.js'
@@ -28,7 +28,9 @@ import {declareFigmaKey, FigmaKey, findFigmaKey} from './figma-key.js'
 import {FigmaNodesDocumentSchema, NO_VARIABLE_NAMES, type FigmaNodesDocument} from './figma-schema.js'
 import {pickFrame, pickStyleNames, readFomTree, type BoundNames} from './fom-reader.js'
 import {mcpDesignSource} from './mcp-design-source.js'
+import {figmaMcpPayloadSource, readFigmaMcpPayload, PASTED_FIELD} from './mcp-payload.js'
 import {connectFigmaMcp, DEV_MODE_SERVER, devModeConnection, FIGMA_DESKTOP_DESIGN_SOURCE} from './mcp-server.js'
+import {FIGMA_AGENT_MCP_NAME} from './agent-mcp.js'
 import {readDesignThroughStore, readFilledDesign} from '../store/design-cache.js'
 import {StoreDb, type StoreDatabase} from '../store/database.js'
 import type {FigmaBrowser} from '../services/figma-browser.js'
@@ -52,11 +54,22 @@ const namesInTheFile = (designSource: string, call: string): BoundNames => ({
   refused: null,
 })
 
-const carriesNoVariablesTable = (designSource: string, call: string, why: string): BoundNames => ({
+const carriesNoVariablesTable = (designSource: string, call: string, why: string, instead?: Instead): BoundNames => ({
   names: NO_VARIABLE_NAMES,
   designSource,
   call,
   refused: why,
+  ...(instead === undefined ? {} : {instead}),
+})
+
+const THE_WHOLE_PAYLOAD: readonly string[] = ['get_metadata', 'get_design_context', 'get_variable_defs']
+
+const theAgentFetchesIt = (ref: DesignRef): Instead => ({
+  mcp: FIGMA_AGENT_MCP_NAME,
+  calls: [...THE_WHOLE_PAYLOAD],
+  file: ref.file,
+  node: ref.node,
+  pass: PASTED_FIELD,
 })
 
 const grow = (
@@ -142,7 +155,12 @@ const restBoundNames = (api: FigmaApi, ref: DesignRef): Effect.Effect<BoundNames
         'the Figma REST API would not spell the variables of this design file, so a bound variable it states by id is read as a binding this design source cannot name',
         {ref: refName(ref), call: FIGMA_VARIABLES_CALL, reason: read.failure.message},
       ),
-      carriesNoVariablesTable(FIGMA_REST_DESIGN_SOURCE, FIGMA_VARIABLES_CALL, `it answered ${read.failure.message}`),
+      carriesNoVariablesTable(
+        FIGMA_REST_DESIGN_SOURCE,
+        FIGMA_VARIABLES_CALL,
+        `it answered ${read.failure.message}`,
+        theAgentFetchesIt(ref),
+      ),
     )
   })
 
@@ -248,6 +266,15 @@ const localFirst = (local: DesignSource, rest: DesignSource, designSource: strin
             ),
           ),
         ),
+})
+
+const handedIn = (source: DesignSource): DesignSource => ({
+  shoot: source.shoot,
+  read: (input) => {
+    if (!('pasted' in input)) return source.read(input)
+    const payload = readFigmaMcpPayload(input.pasted)
+    return payload === null ? source.read(input) : figmaMcpPayloadSource(payload).read(input)
+  },
 })
 
 const filledFromStore = (source: DesignSource, db: StoreDatabase): DesignSource => ({
@@ -361,6 +388,6 @@ export const figmaDesignSourceLayer = (
           project: ctx.location.project.directory,
         }),
       )
-      return filledFromStore(chosen, db)
+      return handedIn(filledFromStore(chosen, db))
     }),
   )

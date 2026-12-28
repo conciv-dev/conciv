@@ -19,7 +19,7 @@ import {
 } from '../model/nodes.js'
 import {EFFECT_SLOT, FILL_SLOT, GRID_SLOT, STROKE_SLOT, TEXT_SLOT} from '../model/naming.js'
 import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop} from '../model/paint.js'
-import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
+import {keepUnread, type Instead, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
 import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
 import {
   boundAliases,
@@ -443,14 +443,23 @@ export type BoundNames = {
   readonly designSource: string
   readonly call: string
   readonly refused: string | null
+  readonly instead?: Instead
 }
 
 const NO_DESIGN_SOURCE_ASKED = null
 
 const UNNAMED_FACTS: readonly UnreadFact[] = ['tokens']
 
+const ANOTHER_DESIGN_SOURCE_NAMES_IT =
+  'instead names the MCP server it is behind, the calls to make, the file and node to make them on, and the field to hand the answers back in, which is read as a design source of its own and names the variable on the node that binds it'
+
 const AN_ID_IS_NOT_A_NAME =
   'a bound variable arrives on a node as a variable id and not as a name, so a design source that cannot spell that id reads which property the design binds and never what it binds it to, and no rung of the naming ladder can match it against a token the project names'
+
+const sayInstead = (instead: Instead | undefined): string =>
+  instead === undefined
+    ? ''
+    : `; a design source the caller holds reads what this one cannot, and ${ANOTHER_DESIGN_SOURCE_NAMES_IT}`
 
 const unnamedBindings = (bound: BoundNames, unnamed: Unnamed): readonly Unread[] => {
   if (unnamed.nodes.length === NOTHING) return []
@@ -458,13 +467,18 @@ const unnamedBindings = (bound: BoundNames, unnamed: Unnamed): readonly Unread[]
   const unspelled = unnamed.variables.length
   const nodes = unnamed.nodes.length
   const bindings = unnamed.spelled + unspelled
-  const said = {facts: [...UNNAMED_FACTS], designSource: bound.designSource, call: bound.call}
+  const said = {
+    facts: [...UNNAMED_FACTS],
+    designSource: bound.designSource,
+    call: bound.call,
+    ...(bound.instead === undefined ? {} : {instead: bound.instead}),
+  }
   if (bound.refused !== null)
     return [
       {
         ...said,
         how: 'uncarried',
-        reason: `${AN_ID_IS_NOT_A_NAME}; this read carried no variables table to spell them with, because ${bound.refused}, so all ${String(variables)} of the variables the ${String(nodes)} binding nodes of this design state are unnamed here and the design is read as binding nothing at all`,
+        reason: `${AN_ID_IS_NOT_A_NAME}; this read carried no variables table to spell them with, because ${bound.refused}, so all ${String(variables)} of the variables the ${String(nodes)} binding nodes of this design state are unnamed here and the design is read as binding nothing at all${sayInstead(bound.instead)}`,
       },
     ]
   return [
