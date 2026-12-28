@@ -212,14 +212,11 @@ const namesNoCall = (tool: string, runs: readonly string[]): boolean => runs.eve
 const A_HINT_NAMES_WHAT_TO_DO_NEXT =
   'a hint names what a reader can do next, and never the call that carried it, which reads the same answer back'
 
-const getHintsNameNoCallOfTheirOwn = (answer: {
-  hints: readonly Hint[]
-  intervals: readonly {readonly hints: readonly Hint[]}[]
-}) =>
-  namesNoCall(GET_TOOL, [
-    ...readHintRuns(answer.hints),
-    ...answer.intervals.flatMap((interval) => readHintRuns(interval.hints)),
-  ])
+const getHintsNameNoCallOfTheirOwn = (answer: {intervals: readonly {readonly hints: readonly Hint[]}[]}) =>
+  namesNoCall(
+    GET_TOOL,
+    answer.intervals.flatMap((interval) => readHintRuns(interval.hints)),
+  )
 
 const checkHintsNameNoCallOfTheirOwn = (answer: {
   departures: readonly Hint[]
@@ -240,7 +237,6 @@ const ReachedBySchema = z.enum(['findings', 'unexplained', 'limit', 'unreachable
 export type ReachedBy = z.infer<typeof ReachedBySchema>
 
 const ReadUnsentFieldSchema = z.enum([
-  'hints',
   'unexpressible',
   'intervals',
   'intervals.hints',
@@ -275,7 +271,6 @@ export const GetOutputSchema = z
     design: DesignRefSchema,
     regions: z.array(z.object({region: RegionSchema, verdict: VerdictSchema})),
     unsent: z.array(ReadUnsentSchema),
-    hints: z.array(HintSchema),
     unexpressible: z.array(UnexpressibleSchema),
     intervals: z.array(IntervalFindingsSchema),
     places: z.array(SourcedTargetSchema),

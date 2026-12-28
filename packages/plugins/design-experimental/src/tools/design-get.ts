@@ -48,9 +48,9 @@ const regionOfFrame = (input: {
     ? input.asked
     : {model: 'fom', key: input.frame.design.node}
 
-const DESCRIPTION = `Read a Figma region as hints.
+const DESCRIPTION = `Read a Figma region against the page it was built from.
 
-hints is what a check weighs and never a count of what the page gets wrong: one entry per property per paired node per width, some of them written with no comparison to the page at all. design_check weighs them and answers departures, which is the field to count a page's faults in and is the shorter list of the two on one region at one moment.
+intervals[].hints is what a check weighs at that width and never a fault count; design_check weighs them and answers departures, the field to count a page's faults in.
 
 The design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame.
 
@@ -155,7 +155,6 @@ export const designGetTool = (input: {
             }),
           ),
         })),
-        hints: [...hints],
         unexpressible: [...unexpressible],
         intervals: [...intervals],
         places: [...places],

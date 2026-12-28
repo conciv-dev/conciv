@@ -258,7 +258,6 @@ describe('the tool schemas', () => {
       design: {file: 'figma3-tagged-nodes', node: '0:1'},
       regions: [],
       unsent: [],
-      hints: [],
       unexpressible: [],
       intervals: [],
       places: [],
@@ -274,12 +273,23 @@ describe('the tool schemas', () => {
       unread: [],
       served: freshlyRead('the Figma REST API'),
     }
+    const readInterval = {
+      design: {file: 'figma3-tagged-nodes', node: '0:1'},
+      governs: {from: 360, to: 899},
+      interval: {from: 360, to: 899, fromEdge: 'range', toEdge: 'declared'},
+      width: 600,
+      unexpressible: [],
+      unevaluable: [],
+    }
     expect(
-      GetOutputSchema.safeParse({...readAnswer, hints: [unset]}).success,
+      GetOutputSchema.safeParse({...readAnswer, intervals: [{...readInterval, hints: [unset]}]}).success,
       'the reading answer carries the same hint on the same terms',
     ).toBe(true)
     expect(
-      GetOutputSchema.safeParse({...readAnswer, hints: [{...unset, run: 'design_get'}]}).success,
+      GetOutputSchema.safeParse({
+        ...readAnswer,
+        intervals: [{...readInterval, hints: [{...unset, run: 'design_get'}]}],
+      }).success,
       'a hint the reading answer carries names no reading of its own either, which is the loop a reader fell into',
     ).toBe(false)
 
@@ -351,7 +361,6 @@ describe('the tool schemas', () => {
     })
     const read = GetOutputSchema.parse({
       ...readAnswer,
-      hints: [unset, unset, unset, unset, unset, unset],
       unpaired: [
         {model: 'fom', key: '0:2'},
         {model: 'fom', key: '0:3'},
@@ -372,14 +381,11 @@ describe('the tool schemas', () => {
     expect(GetOutputSchema.safeParse(narrowed).success, 'a narrowed answer is still an answer this tool may give').toBe(
       true,
     )
-    expect(narrowed.hints.length, 'a list longer than a page comes back a page long').toBe(4)
+    expect(narrowed.accounted.length, 'a list longer than a page comes back a page long').toBe(4)
     expect(
       narrowed.unsent,
       'every list it cut says so, naming what it holds, what it left and that raising limit reaches the rest',
-    ).toEqual([
-      {field: 'hints', held: 4, left: 2, reach: 'limit'},
-      {field: 'accounted', held: 4, left: 2, reach: 'limit'},
-    ])
+    ).toEqual([{field: 'accounted', held: 4, left: 2, reach: 'limit'}])
     expect(
       narrowed.accounted[0]?.units,
       'the inventory is cut from the bottom, so the region keeps the total of what the page owes',

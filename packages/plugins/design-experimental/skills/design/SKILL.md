@@ -7,8 +7,8 @@ metadata:
 
 # Working from a design
 
-These tools pair a Figma region to a page by matching. Nothing is anchored by construction, so zero
-hints on a page you have not built means nothing paired — never that the design states nothing.
+These tools pair a Figma region to a page by matching. Nothing is anchored by construction, so an
+empty answer on a page you have not built means nothing paired — never that the design states nothing.
 
 ## No page to call in
 
@@ -47,17 +47,15 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
 - Pass every responsive frame in one array. A frame is evidence only at the width it was drawn at, so
   a lone desktop frame states nothing at phone widths and says so in `intervals[].unevaluable`.
 - Read the answer in this order: `unreached` and `unread` (did the design arrive at all), `accounted`
-  (what the page owes), `hints` (what to check, not what is wrong), `places` (where in your source).
-- `hints` is the candidate list and never a fault count. It holds one entry per property of every
-  design node the pairing paired, read off the design against the page's computed style at the width
-  of each interval and unioned over the intervals, so a property whose entry differs from width to
-  width is held once per width. Two kinds are written with no comparison to the page at all: a `flow`
-  for every paired auto-layout node and a `media` for every paired image node, plus one `unit`
-  declaration per region. Only `external_design_check` weighs a hint: its `departures` are the hints
-  its deltas answered `violated`, and a hint whose pair is not confidently matched, or whose reading
-  distinguishes nothing, comes back `advisory` and is no departure. So one region answering 43 `hints`
-  and 7 `departures` at the same moment is the ordinary case — 43 things worth checking, 7 the check
-  stood behind — and the number to count a page's faults in is `departures`.
+  (what the page owes), `unpaired` (what paired to nothing), `places` (where in your source).
+- `intervals[].hints` is the candidate list at one width and never a fault count. It holds one entry
+  per property of every design node the pairing paired, read off the design against the page's
+  computed style at that interval's width. Two kinds are written with no comparison to the page at
+  all: a `flow` for every paired auto-layout node and a `media` for every paired image node, plus one
+  `unit` declaration per region. Only `external_design_check` weighs a hint: its `departures` are the
+  hints its deltas answered `violated`, and a hint whose pair is not confidently matched, or whose
+  reading distinguishes nothing, comes back `advisory` and is no departure. The number to count a
+  page's faults in is `departures`.
 - An entry of `unread` carrying `instead` names a call **you** can make that reads what the design source
   could not — the MCP server, the tools, the file and node, and the field to hand the answers back in.
   Make every call it names and call again with the answers in `document`, each one verbatim and prose
@@ -139,14 +137,14 @@ does not implement measures every width it asked for with every node unpaired.
   changed and otherwise reads the stored pairing back, so calling it after you edit is right and
   calling it twice over on an unchanged page buys nothing: after an empty answer, build something.
   It measures the page at every width either way, so it is no cheaper the second time. Keep the answer
-  rather than calling again to page through its fields: `hints` and `accounted` are read at the moment of
-  the call and stored nowhere, so no `from` of `external_design_query` answers either. What a check
+  rather than calling again to page through its fields: `intervals[].hints` and `accounted` are read at
+  the moment of the call and stored nowhere, so no `from` of `external_design_query` answers either. What a check
   concluded is stored and is re-readable without calling it again — `from: 'findings'` with that
   `revision` answers one row per `readings[].seen` entry, and `from: 'unexplained'` one row per region.
 - Reading this plugin's source to learn what a field means. Every absence carries its reason in words.
-- Treating zero `hints` as a design that states nothing. Read `unpaired`.
-- Reading the `hints` count as a count of faults. It counts candidates, per paired node, per property,
-  per width; `external_design_check`'s `departures` counts faults.
+- Treating zero `intervals[].hints` as a design that states nothing. Read `unpaired`.
+- Reading the `intervals[].hints` count as a count of faults. It counts candidates, per paired node,
+  per property, at that width; `external_design_check`'s `departures` counts faults.
 - `external_design_check` before any `external_design_get` has run for that route. It reads a stored
   pairing back and makes none of its own, so there is nothing for it to answer about.
 - `external_design_check` without a `region`. It does not default to the node the design names the way
@@ -157,7 +155,7 @@ does not implement measures every width it asked for with every node unpaired.
 Read one when you have the thing in hand, never before:
 
 - `references/absences.md` — the four `accounted` states, the three `served.read` states, `unsent` and
-  what `unpaired`, `hints`, `departures`, `unread`, `unreached`, `unserved`, `pending` and
+  what `unpaired`, `intervals[].hints`, `departures`, `unread`, `unreached`, `unserved`, `pending` and
   `unevaluable` each mean, and which are yours to act on rather than facts about the instrument.
 - `references/querying.md` — `external_design_query` without drowning: revisions, the live-page `tokens` source,
   and what `where` can and cannot express.
