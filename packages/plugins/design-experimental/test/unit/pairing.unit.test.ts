@@ -15,6 +15,7 @@ import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {FLAT_ASSIGNMENT, testMatchers} from '../utils/matchers.js'
 import {element, framed} from '../utils/nodes.js'
+import {everyNodeApart} from '../utils/paired.js'
 import {composedPairing} from '../utils/pairing.js'
 
 describe('the pairing inputs', () => {
@@ -61,7 +62,7 @@ describe('the pairing inputs', () => {
     const REFUSED_PRICE = 10
     const solved = await Effect.runPromise(
       assignmentSolver({
-        costs: {left: [LEFT], right: [RIGHT], of: () => [RIGHT], at: () => SCORE},
+        costs: {left: [LEFT], right: [RIGHT], of: () => [RIGHT], at: () => SCORE, differs: everyNodeApart},
         refuse: () => REFUSED_PRICE,
         deadline: {ms: 30_000},
       }),

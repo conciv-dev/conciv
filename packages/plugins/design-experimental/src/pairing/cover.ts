@@ -3,7 +3,7 @@ import {seenAt} from '../model/mapping.js'
 import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
-import type {Absorbs, CostMatrix, Inverts, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
+import type {Absorbs, CostMatrix, Differs, Inverts, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {readChildren, readPlacement} from './placement.js'
 import {sitsUnder, type Lineage} from './settled.js'
 import {readConfidence, readEdgeKind, readMargin, readVoted} from './solver.js'
@@ -44,9 +44,13 @@ const readBest = (scored: readonly Scored[]): Scored | null => {
   return best ?? null
 }
 
-const readSecond = (scored: readonly Scored[], chosen: Ref): number => {
-  const [second = NOTHING] = scored
-    .filter((one) => seenAt(one.partner) !== seenAt(chosen))
+const readSecond = (input: {
+  readonly scored: readonly Scored[]
+  readonly chosen: Ref
+  readonly differs: Differs
+}): number => {
+  const [second = NOTHING] = input.scored
+    .filter((one) => input.differs(one.partner, input.chosen))
     .map((one) => one.score.total)
     .toSorted((one, other) => other - one)
   return second
@@ -59,6 +63,7 @@ const joinedEdge = (input: {
   readonly relation: EdgeRelation
   readonly carried: Ref
   readonly scored: readonly Scored[]
+  readonly differs: Differs
 }): Edge => ({
   kind: input.join.anchor.kind,
   left: input.left,
@@ -68,7 +73,7 @@ const joinedEdge = (input: {
   confidence: readConfidence(input.join.chosen.score.total),
   margin: readMargin({
     best: input.join.chosen.score.total,
-    second: readSecond(input.scored, input.join.chosen.partner),
+    second: readSecond({scored: input.scored, chosen: input.join.chosen.partner, differs: input.differs}),
   }),
   moved: null,
   cover: {id: input.join.id, level: COVER_JOINED},
@@ -126,7 +131,14 @@ const readMutual = (input: {
     ...ballot,
     chosen: seenAt(ballot.candidate) === seenAt(chosen.partner),
   }))
-  const voted = readVoted({kind, left: refusal.node, right: chosen.partner, total: chosen.score.total, ballots})
+  const voted = readVoted({
+    kind,
+    left: refusal.node,
+    right: chosen.partner,
+    total: chosen.score.total,
+    ballots,
+    differs: costs.differs,
+  })
   return {...voted, reason: {by: 'residue', ballots}}
 }
 
@@ -159,6 +171,7 @@ const coverJoin = (input: {
       relation: joins,
       carried: lefts ? join.anchor.right : join.anchor.left,
       scored,
+      differs: costs.differs,
     }),
   }
 }

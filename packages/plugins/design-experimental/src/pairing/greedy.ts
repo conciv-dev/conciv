@@ -2,7 +2,7 @@ import {Effect} from 'effect'
 import type {Ballot, Edge, EdgeKind} from '../model/edge.js'
 import type {Ref} from '../model/ref.js'
 import type {Answer} from '../model/tree.js'
-import type {CostMatrix, Pairings, Refusal, RefusalPrice, Solver} from '../services/solver.js'
+import type {CostMatrix, Differs, Pairings, Refusal, RefusalPrice, Solver} from '../services/solver.js'
 import {readEdgeKind, readVoted} from './solver.js'
 
 const address = (node: Ref) => `${node.model}:${node.key}`
@@ -57,6 +57,7 @@ const readEdge = (input: {
   readonly left: Ref
   readonly won: Offer
   readonly tried: readonly Ballot[]
+  readonly differs: Differs
 }): Edge =>
   readVoted({
     kind: input.kind,
@@ -67,6 +68,7 @@ const readEdge = (input: {
       ...ballot,
       chosen: address(ballot.candidate) === address(input.won.right),
     })),
+    differs: input.differs,
   })
 
 const readPairings = (input: {readonly costs: CostMatrix; readonly kind: EdgeKind; readonly refuse: RefusalPrice}) => {
@@ -78,7 +80,7 @@ const readPairings = (input: {readonly costs: CostMatrix; readonly kind: EdgeKin
     const tried = asked.ballots.get(address(left)) ?? []
     const won = chosen.get(address(left))
     if (won === undefined) refused.push({node: left, tried, unseparated: null})
-    else edges.push(readEdge({kind: input.kind, left, won, tried}))
+    else edges.push(readEdge({kind: input.kind, left, won, tried, differs: input.costs.differs}))
   }
   return {edges, refused} satisfies Pairings
 }
