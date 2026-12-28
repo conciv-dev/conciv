@@ -55,5 +55,11 @@ routes it says so in `seeds` — measured, `mode: 'uniform'`, `unseeded: "the ro
 name no component this catalog knows"` — and then `role` is `null` on every row, the list makes no
 page/part split, and its order is near-flat. Prefer `show: '<Name>'` over trusting the top of the list.
 
+A name the list does not hold may still be one the project can import: `show: '<Name>'` falls back to the
+exports of the packages `package.json` states as dependencies, and answers that one in `available` with
+`standing: 'available'`, the package and version it is exported from and the import line to write, carrying no
+`rank`, `renders`, `imports` or `props`, because nothing has rendered it. `from: 'drawn'` reads the same
+fallback per asset, where `local.names` is `export` rather than `component` and `local.renders` is `null`.
+
 Measured `obtain` on a shadcn project: `state: 'established'`, `shared.destination: 'src/components/ui'`,
 with the `components.json` evidence it read that from.

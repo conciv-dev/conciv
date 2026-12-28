@@ -135,7 +135,13 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
       stamperLayer({resolve}),
       Layer.mergeAll(
         store,
-        componentsCatalogLayer({root: ctx.location.project.directory, storage: ctx.storage, ranking, routes}),
+        componentsCatalogLayer({
+          root: ctx.location.project.directory,
+          storage: ctx.storage,
+          ranking,
+          routes,
+          resolve,
+        }),
         pairingLayer(composed),
         figmaDesignSourceLayer(ctx, browser).pipe(Layer.provideMerge(Layer.merge(store, figmaApi))),
         measure,
