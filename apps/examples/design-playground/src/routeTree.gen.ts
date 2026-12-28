@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutUsRouteImport } from './routes/about-us'
 import { Route as Pricing01RouteImport } from './routes/pricing-01'
 import { Route as Pricing02RouteImport } from './routes/pricing-02'
+import { Route as TeamRouteImport } from './routes/team'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +35,25 @@ const Pricing02Route = Pricing02RouteImport.update({
   path: '/pricing-02',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TeamRoute = TeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about-us': typeof AboutUsRoute
   '/pricing-01': typeof Pricing01Route
   '/pricing-02': typeof Pricing02Route
+  '/team': typeof TeamRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about-us': typeof AboutUsRoute
   '/pricing-01': typeof Pricing01Route
   '/pricing-02': typeof Pricing02Route
+  '/team': typeof TeamRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +61,14 @@ export interface FileRoutesById {
   '/about-us': typeof AboutUsRoute
   '/pricing-01': typeof Pricing01Route
   '/pricing-02': typeof Pricing02Route
+  '/team': typeof TeamRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/about-us' | '/pricing-01' | '/pricing-02'
+  fullPaths: '/' | '/about-us' | '/pricing-01' | '/pricing-02' | '/team'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about-us' | '/pricing-01' | '/pricing-02'
-  id: '__root__' | '/' | '/about-us' | '/pricing-01' | '/pricing-02'
+  to: '/' | '/about-us' | '/pricing-01' | '/pricing-02' | '/team'
+  id: '__root__' | '/' | '/about-us' | '/pricing-01' | '/pricing-02' | '/team'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +76,7 @@ export interface RootRouteChildren {
   AboutUsRoute: typeof AboutUsRoute
   Pricing01Route: typeof Pricing01Route
   Pricing02Route: typeof Pricing02Route
+  TeamRoute: typeof TeamRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +109,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Pricing02RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/team': {
+      id: '/team'
+      path: '/team'
+      fullPath: '/team'
+      preLoaderRoute: typeof TeamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +124,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutUsRoute: AboutUsRoute,
   Pricing01Route: Pricing01Route,
   Pricing02Route: Pricing02Route,
+  TeamRoute: TeamRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
