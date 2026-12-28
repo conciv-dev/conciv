@@ -7,8 +7,8 @@ metadata:
 
 # Working from a design
 
-These tools pair a Figma region to a page by matching. Nothing is anchored by construction, so zero
-hints on a page you have not built means nothing paired — never that the design states nothing.
+These tools pair a Figma region to a page by matching. Nothing is anchored by construction, so an
+empty answer on a page you have not built means nothing paired — never that the design states nothing.
 
 ## No page to call in
 
@@ -54,8 +54,8 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
   both ends, so a dimension read off a frame is a bug on the page even where it matches the screenshot,
   and the width a frame was drawn at is never a number to write down.
 - Read the answer in this order: `unreached` and `unread` (did the design arrive at all), `accounted`
-  (what the page owes), `hints` (what to check, not what is wrong), `places` (where in your source).
-- `hints` is the candidate list and never a fault count. It holds one entry per property of every
+  (what the page owes), `unpaired` (what paired to nothing), `places` (where in your source).
+- `intervals[].hints` is the candidate list at one width and never a fault count. It holds one entry per property of every
   design node the pairing paired, read off the design against the page's computed style at the width
   of each interval and unioned over the intervals, so a property whose entry differs from width to
   width is held once per width. Two kinds are written with no comparison to the page at all: a `flow`
@@ -68,7 +68,7 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
   the width that design was drawn at, so it reads `discriminates: false`, is answered `advisory`,
   and is no departure — the page keeps its rule and is never asked to write that length onto a child
   of a parent already that long. A design that states a rule where the page writes a number — a
-  `hug` the page answers with a fixed size — discriminates and stays a departure. So one region answering 43 `hints`
+  `hug` the page answers with a fixed size — discriminates and stays a departure. So one region answering 43 `intervals[].hints`
   and 7 `departures` at the same moment is the ordinary case — 43 things worth checking, 7 the check
   stood behind — and the number to count a page's faults in is `departures`.
 - An entry of `unread` carrying `instead` names a call **you** can make that reads what the design source
@@ -170,13 +170,13 @@ does not implement measures every width it asked for with every node unpaired.
   changed and otherwise reads the stored pairing back, so calling it after you edit is right and
   calling it twice over on an unchanged page buys nothing: after an empty answer, build something.
   It measures the page at every width either way, so it is no cheaper the second time. Keep the answer
-  rather than calling again to page through its fields: `hints` and `accounted` are read at the moment of
-  the call and stored nowhere, so no `from` of `external_design_query` answers either. What a check
+  rather than calling again to page through its fields: `intervals[].hints` and `accounted` are read at
+  the moment of the call and stored nowhere, so no `from` of `external_design_query` answers either. What a check
   concluded is stored and is re-readable without calling it again — `from: 'findings'` with that
   `revision` answers one row per `readings[].seen` entry, and `from: 'unexplained'` one row per region.
 - Reading this plugin's source to learn what a field means. Every absence carries its reason in words.
-- Treating zero `hints` as a design that states nothing. Read `unpaired`.
-- Reading the `hints` count as a count of faults. It counts candidates, per paired node, per property,
+- Treating zero `intervals[].hints` as a design that states nothing. Read `unpaired`.
+- Reading the `intervals[].hints` count as a count of faults. It counts candidates, per paired node, per property,
   per width; `external_design_check`'s `departures` counts faults.
 - `external_design_check` before any `external_design_get` has run for that route. It makes no first
   pairing of a route and design the store holds none for, so there is nothing for it to answer about and
@@ -198,7 +198,7 @@ does not implement measures every width it asked for with every node unpaired.
 Read one when you have the thing in hand, never before:
 
 - `references/absences.md` — the four `accounted` states, the three `served.read` states, `unsent` and
-  what `unpaired`, `hints`, `departures`, `unread`, `unreached`, `unserved`, `pending` and
+  what `unpaired`, `intervals[].hints`, `departures`, `unread`, `unreached`, `unserved`, `pending` and
   `unevaluable` each mean, and which are yours to act on rather than facts about the instrument, the width
   trap and its sibling frames, and why a `growth` departure's length is not a length to write.
 - `references/querying.md` — `external_design_query` without drowning: revisions, the live-page `tokens` source,
