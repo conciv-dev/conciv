@@ -47,6 +47,11 @@ export const publishErrors = /* @__PURE__ */ defineErrorCatalog('publish', {
     message: ({problems}: {problems: string[]}) => `changesets name private packages:\n${problems.join('\n')}`,
     fix: 'Name a published @conciv/* package instead; one entry releases them all.',
   },
+  CHANGESET_NOT_PATCH: {
+    message: ({problems}: {problems: string[]}) =>
+      `changesets declare a bump other than patch:\n${problems.join('\n')}`,
+    fix: 'conciv stays on patch releases while it is v0, so a changeset declares "patch". Delete this guard when the project goes 1.0.',
+  },
   CHANGESET_MISSING: {
     message: ({packages}: {packages: string}) => `no changeset covers changed published packages: ${packages}`,
     fix: 'Add a changeset naming any published @conciv package (fixed versioning releases the whole set together), or apply the "no-changeset" label if this PR intentionally ships no release.',

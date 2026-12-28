@@ -56,14 +56,14 @@ const unresolvedImports = (input: {
   return [...held.values()]
 }
 
-const componentName = (name: string): boolean => {
+export const componentName = (name: string): boolean => {
   const first = name.charAt(FIRST_CHARACTER)
   return first !== '' && first === first.toUpperCase() && first !== first.toLowerCase()
 }
 
 const rootTag = (tag: string): string => tag.split(MEMBER_MARK)[FIRST_CHARACTER] ?? tag
 
-const writtenName = (name: {readonly type: string}): string | null => {
+export const writtenName = (name: {readonly type: string}): string | null => {
   if (name.type === 'Identifier') return 'name' in name && typeof name.name === 'string' ? name.name : null
   return 'value' in name && typeof name.value === 'string' ? name.value : null
 }

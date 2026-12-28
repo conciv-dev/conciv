@@ -200,10 +200,13 @@ describe('running one page under two compositions and reading what each of them 
       lineHeight: 24,
       letterSpacing: 0,
       italic: null,
+      style: null,
+      postScript: null,
       capHeight: null,
       baseline: null,
     },
     case: 'original',
+    align: null,
   })
 
   const fom = (input: {

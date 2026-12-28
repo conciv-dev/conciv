@@ -27,6 +27,67 @@ env:
   TURBO_CONCURRENCY: '100%'
 
 jobs:
+  # What the npm-publish approval actually does, stated before it is clicked. The
+  # environment gate blocks the WHOLE release job, so nothing the release job prints
+  # can reach the approver in time; and the environment name cannot say it either,
+  # since the same job publishes on one run and only reopens the version PR on the
+  # next. So this job stands outside the gate: no environment, no needs, and nothing
+  # needs it, so it can never hold up or gate a release. It runs on push alongside
+  # test and packed, and its summary is on the run page long before the gate opens.
+  intent:
+    name: intent
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.7.0 # keep in sync with packageManager in package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: SocketDev/action@ba6de6cc0565af1f42295590380973573297e31f # v1.3.2
+        with:
+          mode: firewall-free
+          firewall-version: 1.16.0 # pinned: 'latest' does a GitHub Releases lookup that flakes CI
+      - run: sfw pnpm i --frozen-lockfile # Socket Firewall blocks known-malicious packages at install
+      # `unpublished` exits non-zero when npm lacks this checkout's version and also when
+      # the lookup itself failed, and the release job's catch-up step publishes in both
+      # cases; when npm has it, the catch-up step is a no-op and `changeset publish` would
+      # skip it too. So that one exit status answers "does approving publish?" but not why,
+      # which is why the line below states what approving runs instead of what npm holds.
+      # It is a condition of `if`, which errexit does not apply to, so exit 1 reports a
+      # fact here instead of failing.
+      # All @conciv/* share one version (.changeset/config.json fixes them together).
+      - name: Say what approving this run will do
+        run: |
+          version=$(node -p "require('./packages/cli/package.json').version")
+          pending=$(find .changeset -maxdepth 1 -name '*.md' ! -name 'README.md' | wc -l | tr -d ' ')
+          if pnpm conciv-publish unpublished; then
+            publishes=false
+          else
+            publishes=true
+          fi
+          {
+            echo "## What approving this run does"
+            echo
+            if [ "$publishes" = true ]; then
+              echo "**Approving runs the publish step for $version.** npm does not have that version, or could not be reached to confirm."
+            else
+              echo "**Approving publishes nothing to npm.** npm already has $version."
+            fi
+            echo
+            if [ "$pending" -gt 0 ]; then
+              echo "Changesets pending: $pending. The run also opens or updates the \`chore: version packages\` PR."
+            else
+              echo "No changesets pending. The run leaves the \`chore: version packages\` PR alone."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # A called workflow can never hold more than the caller grants, so this must
   # cover every permission ci.yml's own jobs ask for — actions: read is how the
   # planner and bundle-size read their baseline artifacts. Omitting it fails the

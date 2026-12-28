@@ -117,13 +117,13 @@ export async function assertBootstrappable(cwd: string, name: string): Promise<v
   }
 }
 
-function parseChangesetPackageNames(content: string, file: string): string[] {
+function parseChangesetReleases(content: string, file: string): ChangesetRelease[] {
   try {
     const releases = parseChangesetFile(content).releases
     if (releases.length === 0) {
       throw publishErrors.CHANGESET_EMPTY()
     }
-    return releases.map((release) => release.name)
+    return releases
   } catch (error: unknown) {
     if (error instanceof Error) throw publishErrors.CHANGESET_UNREADABLE({file, reason: error.message, cause: error})
     throw publishErrors.CHANGESET_UNREADABLE({file, reason: String(error)})
@@ -147,14 +147,18 @@ async function assertNotSymlink(filePath: string): Promise<void> {
   }
 }
 
-export type ChangesetNames = {file: string; names: string[]}
+type ChangesetRelease = {name: string; type: string}
+
+type ChangesetReleases = {file: string; releases: ChangesetRelease[]}
 
 export function findChangesetProblems(
-  changesets: ChangesetNames[],
+  changesets: ChangesetReleases[],
   packages: WorkspacePackage[],
-): {unknown: string[]; private: string[]} {
+): {unknown: string[]; private: string[]; notPatch: string[]} {
   const byName = new Map(packages.map((pkg) => [pkg.manifest.name, pkg.manifest]))
-  const named = changesets.flatMap(({file, names}) => names.map((name) => ({file, name, manifest: byName.get(name)})))
+  const named = changesets.flatMap(({file, releases}) =>
+    releases.map(({name, type}) => ({file, name, type, manifest: byName.get(name)})),
+  )
   return {
     unknown: named
       .filter(({manifest}) => manifest === undefined)
@@ -162,6 +166,7 @@ export function findChangesetProblems(
     private: named
       .filter(({manifest}) => manifest?.private === true)
       .map(({file, name}) => `${file}: package ${JSON.stringify(name)} is private, and changesets do not version it`),
+    notPatch: named.filter(({type}) => type !== 'patch').map(({file, name, type}) => `${file}: ${name} is ${type}`),
   }
 }
 
@@ -169,15 +174,16 @@ export async function assertChangesetsResolve(cwd: string): Promise<void> {
   const changesetDir = join(cwd, CHANGESET_DIR)
   const files = await listChangesetFiles(changesetDir)
   if (files.length === 0) return
-  const changesets: ChangesetNames[] = []
+  const changesets: ChangesetReleases[] = []
   for (const file of files) {
     const filePath = join(changesetDir, file)
     await assertNotSymlink(filePath)
-    changesets.push({file, names: parseChangesetPackageNames(await readFile(filePath, 'utf8'), file)})
+    changesets.push({file, releases: parseChangesetReleases(await readFile(filePath, 'utf8'), file)})
   }
   const problems = findChangesetProblems(changesets, await readWorkspacePackages(cwd))
   if (problems.unknown.length > 0) throw publishErrors.CHANGESET_UNKNOWN_PACKAGES({problems: problems.unknown})
   if (problems.private.length > 0) throw publishErrors.CHANGESET_PRIVATE_PACKAGES({problems: problems.private})
+  if (problems.notPatch.length > 0) throw publishErrors.CHANGESET_NOT_PATCH({problems: problems.notPatch})
 }
 
 type DiffEntry = {status: string; path: string}
@@ -209,7 +215,7 @@ async function addedChangesetPackageNames(cwd: string, entries: DiffEntry[]): Pr
       const filePath = join(cwd, path)
       await assertNotSymlink(filePath)
       const content = await readFile(filePath, 'utf8')
-      return parseChangesetPackageNames(content, path)
+      return parseChangesetReleases(content, path).map((release) => release.name)
     }),
   )
   return [...new Set(names.flat())]
@@ -327,7 +333,7 @@ function matchEntry(entry: string, files: ReadonlyMap<string, string>): string[]
   return [...files.keys()].filter((file) => pattern.test(file))
 }
 
-export type DeclarationGraph = {
+type DeclarationGraph = {
   entries: readonly string[]
   files: ReadonlyMap<string, string>
   privateNames: readonly string[]

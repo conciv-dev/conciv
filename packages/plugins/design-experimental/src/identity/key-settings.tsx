@@ -29,17 +29,6 @@ const FIGMA_REST: FigmaAccount = {
   noneDescription: 'Save a key above so design_get can read Figma frames.',
 }
 
-const FIGMA_MCP: FigmaAccount = {
-  id: 'figma-mcp',
-  label: 'Figma MCP access token',
-  placeholder: 'OAuth access token',
-  env: 'FIGMA_MCP_TOKEN',
-  envDescription:
-    'The engine reads a token from its FIGMA_MCP_TOKEN environment variable; a saved token is used before it.',
-  noneDescription:
-    'Save an OAuth access token for mcp.figma.com with the mcp:connect scope so design_get can read a saved document through the Figma MCP. A figd_ personal access token is refused by that server.',
-}
-
 const readFigmaKeyAsk = (error: string): string | undefined => (error.includes(KEY_REFUSED) ? KEY_ASKED : undefined)
 
 function createFigmaKey(client: ConcivClient, account: () => FigmaAccount) {
@@ -159,16 +148,6 @@ export function DesignKeySettings(): JSX.Element {
           <FigmaKeyForm account={FIGMA_REST} afterSave="Key saved." />
         </div>
         <FigmaKeys account={FIGMA_REST} />
-      </ui.SettingsSection>
-      <ui.SettingsSection title="Figma MCP">
-        <ui.SettingsRow
-          title="New access token"
-          description="An OAuth access token for mcp.figma.com, used only when the figmaMcp option is on."
-        />
-        <div class="p-3">
-          <FigmaKeyForm account={FIGMA_MCP} afterSave="Token saved." />
-        </div>
-        <FigmaKeys account={FIGMA_MCP} />
       </ui.SettingsSection>
     </ui.SettingsLayout>
   )

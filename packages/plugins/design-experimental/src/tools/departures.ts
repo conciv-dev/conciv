@@ -8,21 +8,23 @@ import type {Tree} from '../model/tree.js'
 import type {Ref} from '../model/ref.js'
 import type {WidthRun} from '../page/intervals.js'
 import type {
-  BallotsBehind,
+  Behind,
   Cause,
   Looked,
   LookedDifference,
+  LookedPair,
   LookedText,
   PairBehind,
   PairingBehind,
   Pictured,
-  PicturesBehind,
+  PicturesKept,
   PixelEvidence,
   PlacedAt,
   ReadingAt,
   ReadingGroup,
   Said,
   SourcedTarget,
+  Weighs,
 } from './schemas.js'
 
 const NOTHING = 0
@@ -192,48 +194,38 @@ const whatThePixelsSaw = (input: {
   }
 }
 
-const ballotsBehind = (input: {
+const THE_STATED_NODE = '<the stated design node of the reading>'
+
+export const behindTheReadings = (input: {
+  readonly held: {readonly mapping: {readonly revision: Revision}} | null
   readonly route: string
-  readonly revision: Revision
-  readonly design: string
-}): BallotsBehind => ({
-  from: 'ballots',
-  route: input.route,
-  revision: String(input.revision),
-  where: `leftKey == ${JSON.stringify(input.design)}`,
-})
-
-const UNPAIRED =
-  'a crop is kept under the design node it was cut at, and no pair names a page node for this finding, so this run cut no crop at it and kept no picture of it to ask for'
-
-const CUT_BY_THIS_CALL =
-  'this call cut the crops of this design node and kept them under this revision and region, so the rows this query answers are the ones it wrote'
-
-const KEPT_BEFORE_THIS_CALL =
-  'this call cut no crop at this design node, so every row this query answers was kept by an earlier run of the pairing this revision names, and the at of each row says when it was written'
+  readonly region: string
+}): Behind | null => {
+  const {held} = input
+  if (held === null) return null
+  const revision = String(held.mapping.revision)
+  const route = input.route
+  const inThisRegion = `region == ${JSON.stringify(input.region)}`
+  return {
+    ballots: {from: 'ballots', route, revision, where: `leftKey == ${THE_STATED_NODE}`},
+    assets: {from: 'assets', route, revision, where: `picturedNode == ${THE_STATED_NODE} && ${inThisRegion}`},
+    findings: {from: 'findings', route, revision, where: inThisRegion},
+    unexplained: {from: 'unexplained', route, revision, where: inThisRegion},
+  }
+}
 
 const picturedTheNode = (input: {readonly looked: Looked; readonly design: string}): boolean =>
   [...input.looked.pairs, ...input.looked.sides, ...input.looked.unweighed].some(
     (one) => one.design.key === input.design && one.pictures.pictured !== 'unread',
   )
 
-const picturesBehind = (input: {
-  readonly at: {readonly route: string; readonly revision: Revision; readonly region: string}
+const picturesKept = (input: {
   readonly design: string
   readonly paired: boolean
   readonly looked: Looked
-}): PicturesBehind => {
-  if (!input.paired) return {kept: 'none', reason: UNPAIRED}
-  const cut = picturedTheNode({looked: input.looked, design: input.design})
-  return {
-    kept: 'asked',
-    from: 'assets',
-    route: input.at.route,
-    revision: String(input.at.revision),
-    where: `picturedNode == ${JSON.stringify(input.design)} && region == ${JSON.stringify(input.at.region)}`,
-    took: cut ? 'fresh' : 'stored',
-    reason: cut ? CUT_BY_THIS_CALL : KEPT_BEFORE_THIS_CALL,
-  }
+}): PicturesKept => {
+  if (!input.paired) return {kept: 'none'}
+  return {kept: 'asked', took: picturedTheNode({looked: input.looked, design: input.design}) ? 'fresh' : 'stored'}
 }
 
 const saidBy = (delta: Delta): Said => {
@@ -287,9 +279,6 @@ const runsHeldOver = (read: readonly Read[]): readonly Over[] => {
 }
 
 const statedAt = (input: {
-  readonly route: string
-  readonly revision: Revision
-  readonly region: string
   readonly at: AtInterval
   readonly pairs: readonly Edge[]
   readonly paired: ReadonlyMap<string, Edge>
@@ -306,10 +295,8 @@ const statedAt = (input: {
     const design = 'design' in hint ? hint.design : null
     if (design === null) return []
     const place = placedAt({hint, places})
-    const ballots = ballotsBehind({route: input.route, revision: input.revision, design: design.key})
     const source = sources.get(design.key)
-    const common = {design, stated: design, displaced: null, hint, place, ballots}
-    const filed = {route: input.route, revision: input.revision, region: input.region}
+    const common = {design, stated: design, displaced: null, hint, place}
     const deltas = scored.get(hint)
     if (deltas === undefined) {
       const named = pairedAt(hint)
@@ -320,7 +307,7 @@ const statedAt = (input: {
           says: saidAbsent({hint, paired}),
           pairing: pairingBehind({page: named === null ? undefined : paired.get(named), source}),
           pixels,
-          assets: picturesBehind({at: filed, design: design.key, paired: false, looked: input.pixels}),
+          assets: picturesKept({design: design.key, paired: false, looked: input.pixels}),
         },
       ]
     }
@@ -339,16 +326,13 @@ const statedAt = (input: {
         says: saidBy(delta),
         pairing: pairingBehind({page: delta.pair, source}),
         pixels,
-        assets: picturesBehind({at: filed, design: design.key, paired: true, looked: input.pixels}),
+        assets: picturesKept({design: design.key, paired: true, looked: input.pixels}),
       }
     })
   })
 }
 
 export const readEveryReading = (input: {
-  readonly route: string
-  readonly revision: Revision
-  readonly region: string
   readonly intervals: readonly AtInterval[]
   readonly pairs: readonly Edge[]
   readonly named: readonly Edge[]
@@ -428,15 +412,109 @@ const readAnswer = (says: Said): Cause['answer'] =>
     ? {answered: 'absent', because: says.because}
     : {answered: 'scored', verdict: says.verdict, observed: says.observed}
 
-const readCause = (reading: ReadingAt): Cause => ({
+const readCause = (reading: {readonly hint: Hint; readonly says: Said}): Cause => ({
   kind: reading.hint.kind,
   states: statedBy(reading.hint),
   answer: readAnswer(reading.says),
 })
 
-export const groupedByCause = (readings: readonly ReadingAt[]): readonly ReadingGroup[] => {
+export const causeOfDelta = (delta: Delta): Cause => readCause({hint: delta.hint, says: saidBy(delta)})
+
+const WEIGHED_AT_THE_PAIR: readonly PixelEvidence['saw'][] = ['differences', 'nothing', 'undistinguished']
+
+const EXCLUDED_AT_THE_PAIR: readonly PixelEvidence['saw'][] = ['excluded']
+
+const NOTHING_WEIGHED =
+  'the pixel pass weighed no pixel at any pair this cause was read at and left no pixel of one out of itself either, so how much of the picture this cause covers is not established here and the order it sits in rests on nothing it saw'
+
+const WEIGHED_BY_WHAT_WAS_EXCLUDED =
+  'the pixel pass weighed no pixel at any pair this cause was read at because the boxes of text-bearing nodes covered every one of them, so this cause is weighed by the area the comparison left out of itself instead: excluded says how much of the picture the cause covers and never that a pixel of it was compared, and no difference here is either reported or ruled out'
+
+const pairsReadAt = (input: {
+  readonly seen: readonly ReadingAt[]
+  readonly pixels: Looked
+  readonly saw: readonly PixelEvidence['saw'][]
+}): ReadonlyMap<string, LookedPair> => {
+  const held = new Map<string, LookedPair>()
+  for (const reading of input.seen) {
+    if (reading.says.answered !== 'scored') continue
+    if (!input.saw.includes(reading.pixels.saw)) continue
+    const page = reading.says.page.key
+    const pair = input.pixels.pairs.find((one) => one.design.key === reading.stated.key && one.target.key === page)
+    if (pair !== undefined) held.set(`${reading.stated.key}${PAIRED}${page}`, pair)
+  }
+  return held
+}
+
+const weighedBy = (input: {readonly seen: readonly ReadingAt[]; readonly pixels: Looked}): Weighs => {
+  const weighed = [...pairsReadAt({...input, saw: WEIGHED_AT_THE_PAIR}).values()]
+  const pixels = weighed.reduce((sum, pair) => sum + pair.pixels, NOTHING)
+  if (pixels > NOTHING)
+    return {
+      weighed: 'pixels',
+      pairs: weighed.length,
+      pixels,
+      differing: weighed.reduce((sum, pair) => sum + pair.differing, NOTHING),
+    }
+  const left = [...pairsReadAt({...input, saw: EXCLUDED_AT_THE_PAIR}).values()]
+  const excluded = left.reduce((sum, pair) => sum + (pair.excluded ?? NOTHING), NOTHING)
+  if (excluded === NOTHING) return {weighed: 'none', reason: NOTHING_WEIGHED}
+  return {weighed: 'excluded', pairs: left.length, excluded, reason: WEIGHED_BY_WHAT_WAS_EXCLUDED}
+}
+
+const VIOLATED_FIRST = 0
+
+const ADVISORY_NEXT = 1
+
+const ABSENT_NEXT = 2
+
+const HONOURED_LAST = 3
+
+const SAME = 0
+
+const rankOfAnswer = (answer: Cause['answer']): number => {
+  if (answer.answered === 'absent') return ABSENT_NEXT
+  if (answer.verdict === 'violated') return VIOLATED_FIRST
+  return answer.verdict === 'advisory' ? ADVISORY_NEXT : HONOURED_LAST
+}
+
+const SAW_IT_DIFFER = 0
+
+const COVERS_WHAT_WAS_EXCLUDED = 1
+
+const SAW_NOTHING_DIFFER = 2
+
+const SAW_NOTHING_AT_ALL = 3
+
+const rankOfWeight = (weighs: Weighs): number => {
+  if (weighs.weighed === 'none') return SAW_NOTHING_AT_ALL
+  if (weighs.weighed === 'excluded') return COVERS_WHAT_WAS_EXCLUDED
+  return weighs.differing > NOTHING ? SAW_IT_DIFFER : SAW_NOTHING_DIFFER
+}
+
+const readDiffering = (weighs: Weighs): number => (weighs.weighed === 'pixels' ? weighs.differing : NOTHING)
+
+const readWeighed = (weighs: Weighs): number => (weighs.weighed === 'pixels' ? weighs.pixels : NOTHING)
+
+const readExcluded = (weighs: Weighs): number => (weighs.weighed === 'excluded' ? weighs.excluded : NOTHING)
+
+const firstToFix = (one: ReadingGroup, other: ReadingGroup): number => {
+  const byAnswer = rankOfAnswer(one.cause.answer) - rankOfAnswer(other.cause.answer)
+  if (byAnswer !== SAME) return byAnswer
+  const byWeight = rankOfWeight(one.weighs) - rankOfWeight(other.weighs)
+  if (byWeight !== SAME) return byWeight
+  const byDiffering = readDiffering(other.weighs) - readDiffering(one.weighs)
+  if (byDiffering !== SAME) return byDiffering
+  const byExcluded = readExcluded(other.weighs) - readExcluded(one.weighs)
+  return byExcluded === SAME ? readWeighed(other.weighs) - readWeighed(one.weighs) : byExcluded
+}
+
+export const groupedByCause = (input: {
+  readonly readings: readonly ReadingAt[]
+  readonly pixels: Looked
+}): readonly ReadingGroup[] => {
   const held = new Map<string, {readonly cause: Cause; readonly seen: ReadingAt[]}>()
-  for (const reading of readings) {
+  for (const reading of input.readings) {
     const cause = readCause(reading)
     const named = JSON.stringify(cause)
     const standing = held.get(named)
@@ -444,4 +522,6 @@ export const groupedByCause = (readings: readonly ReadingAt[]): readonly Reading
     else standing.seen.push(reading)
   }
   return [...held.values()]
+    .map((group) => ({...group, weighs: weighedBy({seen: group.seen, pixels: input.pixels})}))
+    .toSorted(firstToFix)
 }

@@ -6,6 +6,8 @@ export const SITE_ATTRIBUTE = 'data-conciv-site'
 
 export const LIST_ATTRIBUTE = 'data-conciv-list'
 
+export const FOM_ATTRIBUTE = 'data-conciv-fom'
+
 const SITE_POSITION = /^(?<file>.+):(?<line>\d+):(?<column>\d+)$/u
 
 export type SitePosition = {readonly file: string; readonly line: number; readonly column: number}
@@ -34,6 +36,10 @@ export const PageStampSchema = z.strictObject({
 })
 
 export type PageStamp = z.infer<typeof PageStampSchema>
+
+export const PageClaimSchema = z.strictObject({node: z.string().min(1), fom: z.string().min(1)})
+
+export type PageClaim = z.infer<typeof PageClaimSchema>
 
 const StampingSchema = z.strictObject({stamps: z.array(PageStampSchema)})
 

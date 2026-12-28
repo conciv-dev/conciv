@@ -20,15 +20,13 @@ playground on `/about-us`.
 
 ## How a predicate treats a missing column
 
-A row does not carry its null columns into the context the predicate runs against, and a predicate that
-reads a column the row does not carry does not match it. So a `where` over a nullable column answers the
-rows that carry it and says nothing about the rest.
+What `where` does with a column a row does not carry, and what `unevaluable` and `total` then establish,
+is stated in `external_design_query`'s own description, which every caller reads before the call.
 
-Rows the predicate could not be evaluated against are counted in `unevaluable` and never dropped, and
-`total` counts only the rows that matched — so an answer whose `unevaluable` is empty is the only one
-that establishes its own `total`.
+## Which source answers which question, and where its columns are stated
 
-## Which source answers which question
+The columns of each `from`, by name, are in `references/rows.md`, one section per `from`. What follows is
+which question each one answers and what it cost when it was measured.
 
 - `observations` — one row per node sighting: `name`, `parentKey`, the box in `boxX/boxY/boxW/boxH`,
   `text`, `unitKey`, and the width run it holds for. This is the **fallback** for turning a bare
@@ -54,6 +52,12 @@ imports and cuts the project's own components off the end. When the catalogue ca
 routes it says so in `seeds` — measured, `mode: 'uniform'`, `unseeded: "the routes this project states
 name no component this catalog knows"` — and then `role` is `null` on every row, the list makes no
 page/part split, and its order is near-flat. Prefer `show: '<Name>'` over trusting the top of the list.
+
+A name the list does not hold may still be one the project can import: `show: '<Name>'` falls back to the
+exports of the packages `package.json` states as dependencies, and answers that one in `available` with
+`standing: 'available'`, the package and version it is exported from and the import line to write, carrying no
+`rank`, `renders`, `imports` or `props`, because nothing has rendered it. `from: 'drawn'` reads the same
+fallback per asset, where `local.names` is `export` rather than `component` and `local.renders` is `null`.
 
 Measured `obtain` on a shadcn project: `state: 'established'`, `shared.destination: 'src/components/ui'`,
 with the `components.json` evidence it read that from.

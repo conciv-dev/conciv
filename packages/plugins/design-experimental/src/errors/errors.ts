@@ -7,6 +7,13 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The Figma REST call failed, or the attached design was not readable.',
     fix: 'Check the Figma link, then call design_get again, or pass the design as a parsed value.',
   },
+  PAYLOAD_UNHANDED: {
+    status: 400,
+    message: ({ref, missing, carried}: {ref: string; missing: string; carried: string}) =>
+      `the design at ${ref} was handed in as Figma MCP answers carrying ${carried}, and ${missing} was not among them`,
+    why: 'A design states where every node is laid out, and only get_metadata carries that, so answers handed in without it state names and classes with no node to put them on.',
+    fix: 'Call get_metadata on the same file and node, and pass its answer in document beside the ones already there; unread names every call still missing in instead.',
+  },
   LINK_UNREAD: {
     status: 400,
     message: ({design}: {design: string}) => `the design ${design} is a link no Figma node can be read from`,
@@ -56,12 +63,6 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
       `the Figma desktop server did not answer ${call} inside the ${String(ms)}ms this design source bounds it to`,
     why: 'The Dev Mode server reads the open document on demand, and a file it has not read since Figma started takes far longer than the bound a single call can carry.',
     fix: 'Open the file in Figma and let it settle, then call design_get again; the answer says which design source it came from and what that design source could not read.',
-  },
-  ANSWERED_NOTHING: {
-    status: 502,
-    message: ({call}: {call: string}) => `the ${call} answer carried no content at all`,
-    why: 'The design source answered and the content list of its reply was empty, so there was nothing to read at all, which is a different miss from a reply that carried parts none of which could be read.',
-    fix: 'Open the file in Figma and let it settle, then call design_get again; if the reply keeps coming back empty, read the design over the REST API instead.',
   },
   UNPARSED: {
     message: ({file, detail}: {file: string; detail: string}) => `${file} could not be parsed: ${detail}`,
