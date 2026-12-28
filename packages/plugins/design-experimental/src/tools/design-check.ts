@@ -37,7 +37,6 @@ import {
   CHECK_TOOL,
   CheckInputSchema,
   CheckOutputSchema,
-  ENTRIES_OF_A_PAGE,
   type Addressed,
   type CheckOutput,
   type Looked,
