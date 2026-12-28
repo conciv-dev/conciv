@@ -133,7 +133,7 @@ export const startPlayground: StartPlayground = (options) => {
     .then(() => engine.ready)
     .then(() => settled(root))
     .then(() => options.onReady?.())
-    .catch(reportError)
+    .catch((error: unknown) => options.onFailure?.(error))
   const hostRouter = window.__TSR_ROUTER__
   const dispose = render(() => createComponent(ConcivApp, {platform}), container)
   window.__TSR_ROUTER__ = hostRouter
@@ -149,7 +149,7 @@ export const startPlayground: StartPlayground = (options) => {
     setSpeed: engine.setSpeed,
     start: (speed) => {
       engine.setSpeed(speed)
-      engine.play().catch(reportError)
+      engine.play().catch((error: unknown) => options.onFailure?.(error))
     },
   }
 }
