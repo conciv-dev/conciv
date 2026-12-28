@@ -131,6 +131,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     if (endWrite.frame) return
     endWrite.frame = raf(() => {
       endWrite.frame = undefined
+      if (state().type !== 'following') return
       writeTheEnd()
     })
   }
