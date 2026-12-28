@@ -125,14 +125,15 @@ One entry of `unread` names the facts it covers and how the design source came t
 ## What `declared` says
 
 `declared` is what the page itself says about which design node an element was built from, and whether the
-evidence agrees. Each entry says which of four it is.
+evidence agrees. Each entry says which of five it is.
 
 - `corroborated` names the design node and the page node the pairing joined them at, with the confidence and margin of that pair, because a declaration that held is worth saying and not only a silence.
 - `contradicted` names the same two and does not substitute what the solve preferred for what the page claimed: paired is the design node the solve put on that element, elsewhere the page node it put that design node on, and either is null where the solve named none, which is the pair being refused rather than reassigned.
 - `absent` is a claim naming a key the design the call read holds no node under, which is an id that named nothing or no longer does.
 - `unrendered` is a design node a settled pairing named at a source place whose element carries no stamp on this page, so what was written there was swallowed before it reached the DOM, which is this plugin’s own bug and is reported rather than resolved by falling back to matching.
+- `unclaimed` is a design node a settled pairing paired onto an element and the stamp pass refused to claim, naming in `failed` the precondition it failed, in `place` the source opening the id would have been written on where one is known, and in `why` the step that would close it. Its values are `not-equivalent` (the pair joins the two as a containment rather than as an equivalence, so it names no one element), `below-floor` (the pair scores under the confidence a check verdict rests on), `tentative` (the standing has not held for a second run), `no-source-place` (no stamped component names a source place for that element), `place-shared` (one opening renders several elements, as a list or a map does, so one id written there would stand for every row) and `node-shared` (several design nodes name one place, so an id written there would silence the rest). A node that earned no claim is one of these rows rather than an absence, so a reader never has to read this plugin's source to tell why a node it expected is missing.
 
-An empty list means the page carried no claim and no settled pairing had written one, which is what every page answered before this existed. It names no version: the design a key names can have moved on since the pairing that earned it, and nothing here detects that.
+An empty list means the page carried no claim and no settled pairing had written one, which is what every page answered before this existed, and on a page that paired at all it also means no pairing was refused. `unclaimed` is as long as the pairing is wide, so `limit` cuts it like any other list and `unsent` says how many rows it held back. It names no version: the design a key names can have moved on since the pairing that earned it, and nothing here detects that.
 
 ## The width trap
 
