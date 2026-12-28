@@ -3,7 +3,13 @@ import {freshlyRead} from '../../src/model/tree.js'
 import {QueryOutputSchema} from '../../src/tools/design-query.js'
 import {readTokenRows, TokenRowSchema} from '../../src/tools/tokens.js'
 import {narrowedToAPage} from '../../src/tools/narrowed.js'
-import {CheckInputSchema, CheckOutputSchema, GetOutputSchema, RegionSchema} from '../../src/tools/schemas.js'
+import {
+  CheckInputSchema,
+  CheckOutputSchema,
+  GetOutputSchema,
+  MOST_ENTRIES,
+  RegionSchema,
+} from '../../src/tools/schemas.js'
 
 describe('the tool schemas', () => {
   it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that lists pending work although it measured a width and left none unserved, says which intervals it read even when it established none, states every hint its vocabulary could not express rather than dropping it, and refuses an answer whose hint names the call that carried it', () => {
@@ -310,9 +316,22 @@ describe('the tool schemas', () => {
       'every list it cut says so, with what it holds, what it left and which route reaches the rest',
     ).toEqual([
       {field: 'departures', held: 2, left: 1, reach: 'findings'},
-      {field: 'readings', held: 1, left: 1, reach: 'limit'},
+      {field: 'readings', held: 1, left: 1, reach: 'findings'},
       {field: 'readings.seen', held: 2, left: 4, reach: 'findings'},
     ])
+    expect(
+      narrowedToAPage({
+        answer: CheckOutputSchema.parse({
+          ...output,
+          addressed: Array.from({length: MOST_ENTRIES + 2}, () => ({
+            design: {model: 'fom', key: '0:3'},
+            address: {names: 'unread', node: {model: 'dom', key: '1'}},
+          })),
+        }),
+        limit: 2,
+      }).unsent,
+      'a list longer than the highest limit this call takes is one no limit carries whole, and it says that rather than promising a route that runs out at the cap',
+    ).toEqual([{field: 'addressed', held: 2, left: MOST_ENTRIES, reach: 'unreachable'}])
     expect(
       narrowedToAPage({answer: CheckOutputSchema.parse(output), limit: 2}).unsent,
       'an answer no list of which was cut names nothing unsent, so an empty unsent says it carries every list whole',

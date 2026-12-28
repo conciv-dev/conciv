@@ -511,7 +511,7 @@ export type Looked = z.infer<typeof LookedSchema>
 
 export const ENTRIES_OF_A_PAGE = 4
 
-const MOST_ENTRIES = 1000
+export const MOST_ENTRIES = 1000
 
 export const CheckInputSchema = z.object({
   region: RegionSchema,
@@ -652,21 +652,20 @@ export type Said = z.infer<typeof SaidSchema>
 
 export const AnsweredSchema = z.enum(SaidSchema.def.options.map((option) => option.shape.answered.value))
 
-const BallotsBehindSchema = z.strictObject({
-  from: z.literal('ballots'),
-  route: z.string().min(1),
-  revision: z.string().min(1),
-  where: z.string().min(1),
-})
+const readRowsFrom = <From extends string>(from: From) =>
+  z.strictObject({
+    from: z.literal(from),
+    route: z.string().min(1),
+    revision: z.string().min(1),
+    where: z.string().min(1),
+  })
 
-const AssetsBehindSchema = z.strictObject({
-  from: z.literal('assets'),
-  route: z.string().min(1),
-  revision: z.string().min(1),
-  where: z.string().min(1),
+const BehindSchema = z.strictObject({
+  ballots: readRowsFrom('ballots'),
+  assets: readRowsFrom('assets'),
+  findings: readRowsFrom('findings'),
+  unexplained: readRowsFrom('unexplained'),
 })
-
-const BehindSchema = z.strictObject({ballots: BallotsBehindSchema, assets: AssetsBehindSchema})
 
 export type Behind = z.infer<typeof BehindSchema>
 
@@ -798,7 +797,7 @@ const UnsentFieldSchema = z.enum([
 
 export type UnsentField = z.infer<typeof UnsentFieldSchema>
 
-const ReachedBySchema = z.enum(['findings', 'unexplained', 'limit'])
+const ReachedBySchema = z.enum(['findings', 'unexplained', 'limit', 'unreachable'])
 
 export type ReachedBy = z.infer<typeof ReachedBySchema>
 

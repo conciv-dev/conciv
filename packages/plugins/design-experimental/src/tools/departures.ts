@@ -194,7 +194,7 @@ const whatThePixelsSaw = (input: {
   }
 }
 
-const THE_DESIGN_NODE = '<the design node of the reading>'
+const THE_STATED_NODE = '<the stated design node of the reading>'
 
 export const behindTheReadings = (input: {
   readonly held: {readonly mapping: {readonly revision: Revision}} | null
@@ -204,14 +204,13 @@ export const behindTheReadings = (input: {
   const {held} = input
   if (held === null) return null
   const revision = String(held.mapping.revision)
+  const route = input.route
+  const inThisRegion = `region == ${JSON.stringify(input.region)}`
   return {
-    ballots: {from: 'ballots', route: input.route, revision, where: `leftKey == ${THE_DESIGN_NODE}`},
-    assets: {
-      from: 'assets',
-      route: input.route,
-      revision,
-      where: `picturedNode == ${THE_DESIGN_NODE} && region == ${JSON.stringify(input.region)}`,
-    },
+    ballots: {from: 'ballots', route, revision, where: `leftKey == ${THE_STATED_NODE}`},
+    assets: {from: 'assets', route, revision, where: `picturedNode == ${THE_STATED_NODE} && ${inThisRegion}`},
+    findings: {from: 'findings', route, revision, where: inThisRegion},
+    unexplained: {from: 'unexplained', route, revision, where: inThisRegion},
   }
 }
 

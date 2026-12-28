@@ -1,5 +1,6 @@
 import {
   ENTRIES_OF_A_PAGE,
+  MOST_ENTRIES,
   type CheckOutput,
   type IntervalFindings,
   type ReachedBy,
@@ -13,15 +14,15 @@ const NOTHING = 0
 const REACHED_BY: Readonly<Record<UnsentField, ReachedBy>> = {
   departures: 'findings',
   addressed: 'limit',
-  readings: 'limit',
+  readings: 'findings',
   'readings.seen': 'findings',
   unexplained: 'unexplained',
   intervals: 'limit',
   'intervals.hints': 'limit',
   'intervals.unexpressible': 'limit',
   'intervals.unevaluable': 'limit',
-  places: 'limit',
-  honoured: 'limit',
+  places: 'findings',
+  honoured: 'findings',
   'pixels.differences': 'limit',
   'pixels.unattributed': 'limit',
   'pixels.pairs': 'limit',
@@ -29,8 +30,23 @@ const REACHED_BY: Readonly<Record<UnsentField, ReachedBy>> = {
   'pixels.unweighed': 'limit',
 }
 
+const reachedBy = (input: {readonly field: UnsentField; readonly entries: number}): ReachedBy => {
+  const route = REACHED_BY[input.field]
+  if (route !== 'limit') return route
+  return input.entries > MOST_ENTRIES ? 'unreachable' : route
+}
+
 const unsentRow = (input: {readonly field: UnsentField; readonly held: number; readonly left: number}): Unsent[] =>
-  input.left > NOTHING ? [{field: input.field, held: input.held, left: input.left, reach: REACHED_BY[input.field]}] : []
+  input.left > NOTHING
+    ? [
+        {
+          field: input.field,
+          held: input.held,
+          left: input.left,
+          reach: reachedBy({field: input.field, entries: input.held + input.left}),
+        },
+      ]
+    : []
 
 type Narrowing = {readonly unsent: Unsent[]; readonly limit: number}
 

@@ -37,6 +37,8 @@ import {
   CHECK_TOOL,
   CheckInputSchema,
   CheckOutputSchema,
+  ENTRIES_OF_A_PAGE,
+  MOST_ENTRIES,
   type Addressed,
   type CheckOutput,
   type Looked,
@@ -67,6 +69,10 @@ Every field of that answer is stated field by field in references/check-answer.m
 - pictures: once for the whole answer, where the bytes every digest of it names are kept.
 - pixels.pairs: the crops the pass cut at each pair, and what the two of them say about one another.
 - unexplained: one entry per region that differs with nothing in the vocabulary to account for it.
+- behind: the design_query calls this answer rests on, stated once for the whole answer.
+- unsent: every list this answer carries a page of, with what it holds, what it left and which route reaches the rest.
+
+This answer is a page of itself. Whatever serves it holds one answer under a cap of its own, and a region of any size is read at more places than a cap of that order carries, so every list of this answer holds at most limit entries in that list's own order, readings holding whole causes in queue order until limit places are held between them, and unsent names every list that was cut, how many entries it holds, how many it left and which route reaches the rest. limit is ${String(ENTRIES_OF_A_PAGE)} where the call states none and ${String(MOST_ENTRIES)} at most; a list longer than that most is one no limit carries whole, and unsent says so in reach rather than leaving a reader to find it out at the cap. The rows design_query answers page under any cap by limit and cursor, which is why unsent names them and behind carries the calls that reach them. The verdict, finished and every tally this answer states are read off everything the check read and never off the page of it that came back, and the whole of what the check read is written to the store before this answer is narrowed, so the rows unsent names are the rows of this very run.
 
 The readings entries are ordered as a queue of what to edit next and not in the order the check read them: every cause the page was found to depart from first, then the ones a doubted pair left advisory, then the ones no verdict was reached on at all, then what the page honours, and within each of those by what weighs the cause, in three tiers: first the causes the pass saw differing pixels at, the ones that account for more of them before the ones that account for fewer, because a colour departure on a large surface explains more of the picture than one on a 4px divider and only the pixels know that; then the causes it weighed no pixel of because the boxes of text-bearing nodes covered every one of them, ordered by the area it left out there, so a font departure on a headline sits above one on a caption; then the causes it weighed pixels of and saw none of them differ, and last the ones it weighed and excluded nothing at. Measured evidence outranks the proxy and the proxy outranks a pass that saw nothing differ: a cause the pass watched differ is one the picture is known to show, a cause weighed only by excluded area is one the picture may show and the pass was in no position to look at, and a cause whose every weighed pixel agreed is one the picture does not show there at all.
 
