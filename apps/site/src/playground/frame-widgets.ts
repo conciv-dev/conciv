@@ -48,7 +48,7 @@ type FrameCommand = Exclude<z.infer<typeof PlaygroundCommand>, {command: 'reset'
 
 function follow(command: FrameCommand, playback: Playback, host: HTMLElement): void {
   if (command.command === 'speed') return playback.setSpeed(command.speed)
-  if (command.command === 'start') return playback.start(command.speed)
+  if (command.command === 'start') return playback.start(command.speed, command.from)
   playback[command.command]()
   freezeAnimations(host, command.command)
 }

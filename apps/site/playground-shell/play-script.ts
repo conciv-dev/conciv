@@ -53,7 +53,7 @@ type PlaygroundEngine = {
   readonly apiBase: string
   readonly connect: (page: PageSource) => BrowserEngineConnection
   readonly ready: Promise<void>
-  readonly play: () => Promise<void>
+  readonly play: (from: number) => Promise<void>
   readonly hold: () => void
   readonly resume: () => void
   readonly setSpeed: (speed: number) => void
@@ -71,6 +71,8 @@ type Step = {
 const HARNESS_ID = 'playground'
 
 const TOKENS_PER_SECOND = 25
+
+const CATCH_UP_SPEED = 16
 
 const GRABBED = 'Open grabbed element'
 
@@ -396,16 +398,33 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     if (turn.after !== undefined) await waitFor(finished[index]?.promise)
     await performSteps(index, 'after')
   }
-  const playTurns = async (): Promise<void> => {
+  const tempo = {requested: pace.speed(), catchingUp: false}
+  const setSpeed = (speed: number): void => {
+    tempo.requested = speed
+    if (!tempo.catchingUp) pace.setSpeed(speed)
+  }
+  const caughtUp = (index: number, from: number): void => {
+    if (!tempo.catchingUp || index < from) return
+    tempo.catchingUp = false
+    pace.setSpeed(tempo.requested)
+  }
+  const playTurns = async (from: number): Promise<void> => {
     report(0, start.step)
-    for (const [index, turn] of turns.entries()) await playTurn(turn, index)
+    for (const [index, turn] of turns.entries()) {
+      caughtUp(index, from)
+      await playTurn(turn, index)
+    }
     await waitFor(finished.at(-1)?.promise)
     if (!signal.aborted) report(turns.length - 1, scriptSteps.length - 1, true)
   }
-  const play = (): Promise<void> =>
-    playTurns().catch((error: unknown) => {
+  const play = (from: number): Promise<void> => {
+    const resumeAt = Math.min(Math.max(from, 0), turns.length - 1)
+    tempo.catchingUp = resumeAt > 0
+    if (tempo.catchingUp) pace.setSpeed(CATCH_UP_SPEED)
+    return playTurns(resumeAt).catch((error: unknown) => {
       if (!signal.aborted) throw error
     })
+  }
   return {
     apiBase: engine.apiBase,
     connect: (page) => scripted(engine.connect({page})),
@@ -413,7 +432,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     play,
     hold: hold.hold,
     resume: hold.resume,
-    setSpeed: pace.setSpeed,
+    setSpeed,
     dispose: () => {
       director.abort()
       engine.dispose()
