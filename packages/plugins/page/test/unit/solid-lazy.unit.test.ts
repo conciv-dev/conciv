@@ -17,7 +17,9 @@ describe('loading the Solid introspector only on a Solid page', () => {
       const source = await readFile(file, 'utf8').catch(() => null)
       if (source === null) continue
       reached.set(file, source)
-      for (const [, specifier] of source.matchAll(staticImport)) queue.push(resolve(dirname(file), specifier))
+      for (const [, specifier] of source.matchAll(staticImport)) {
+        if (specifier !== undefined) queue.push(resolve(dirname(file), specifier))
+      }
     }
     return reached
   }
