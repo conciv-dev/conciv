@@ -59,6 +59,7 @@ function Root(props: RootProps): JSX.Element {
       value={{
         isAtBottom: () => scroller()?.atEnd() ?? true,
         isNearTop: () => scroller()?.nearStart() ?? false,
+        reading: () => scroller()?.reading(),
         readerScroll: () => scroller()?.readerScroll() ?? IDLE_READER,
         scrollToBottom: () => scroller()?.glideToEnd(),
         onNearStart: () => local.onNearStart?.(),
@@ -93,6 +94,7 @@ function Viewport(props: ViewportProps): JSX.Element {
       <Primitive.div
         data-thread-viewport
         data-at-bottom={viewport.isAtBottom() ? '' : undefined}
+        data-reading={viewport.reading()}
         ref={assignRef}
         {...rest}
       />
@@ -208,6 +210,7 @@ function VirtualMessages(props: {
     props.viewport.setScroller({
       atEnd: virtualizer.atEnd,
       nearStart: virtualizer.nearStart,
+      reading: virtualizer.reading,
       readerScroll: virtualizer.readerScroll,
       landOnEnd: virtualizer.landOnEnd,
       glideToEnd: virtualizer.glideToEnd,

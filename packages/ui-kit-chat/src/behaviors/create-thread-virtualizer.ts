@@ -63,6 +63,7 @@ export type ThreadVirtualizer = {
   measured: Accessor<boolean>
   atEnd: Accessor<boolean>
   nearStart: Accessor<boolean>
+  reading: Accessor<string | undefined>
   readerScroll: Accessor<ReaderScroll>
   landOnEnd: () => void
   glideToEnd: () => void
@@ -239,6 +240,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const [measured, setMeasured] = createSignal(false)
   const [endGap, setEndGap] = createSignal(0)
   const [startKey, setStartKey] = createSignal<string | undefined>(undefined)
+  const [reading, setReading] = createSignal<string | undefined>(undefined)
 
   const liveNearStart = (): boolean => {
     const element = config.scrollElement()
@@ -259,9 +261,15 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     if (start !== undefined) untrack(config.onNearStart)
   }
 
+  const noteReading = (): string | undefined => {
+    const row = instance.getVirtualItemForOffset(instance.scrollOffset ?? 0)
+    return row === undefined ? undefined : String(row.key)
+  }
+
   const sync = () => {
     const virtualItems = instance.getVirtualItems()
     setItems(reconcile(virtualItems, {key: 'key'}))
+    setReading(noteReading())
     setTotalSize(instance.getTotalSize())
     setMeasured(
       virtualItems.every((item) => instance.itemSizeCache.has(item.key) || untrack(() => config.exactAt(item.index))),
@@ -365,6 +373,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     measured,
     atEnd,
     nearStart: () => startKey() !== undefined,
+    reading,
     readerScroll: travel.report,
     landOnEnd: askForTheEnd,
     glideToEnd: askForTheEnd,

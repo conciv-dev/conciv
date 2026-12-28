@@ -5,6 +5,7 @@ import type {ReaderScroll} from '../../behaviors/create-thread-virtualizer.js'
 export type ThreadScroller = {
   atEnd: Accessor<boolean>
   nearStart: Accessor<boolean>
+  reading: Accessor<string | undefined>
   readerScroll: Accessor<ReaderScroll>
   landOnEnd: () => void
   glideToEnd: () => void
@@ -13,6 +14,7 @@ export type ThreadScroller = {
 export type ViewportContextValue = {
   isAtBottom: Accessor<boolean>
   isNearTop: Accessor<boolean>
+  reading: Accessor<string | undefined>
   readerScroll: Accessor<ReaderScroll>
   scrollToBottom: () => void
   onNearStart: () => void
