@@ -50,10 +50,15 @@ so a refused `reread` at least costs nothing.
 
 ## The width trap
 
-A single frame is evidence only at the width it was drawn at. Measured on a 1440 frame: 88 hints at
-1440, and at 362, 435, 585, 844, 1034 and 1182 zero hints with one `unevaluable` each, reading _"states
-no reflow rule anywhere, so the design is evidence at the 1440px it was drawn at and states nothing at
-362px… where a design is responsive it says so in a second frame a re-layout cannot read"_.
+A single frame is evidence only at the width it was drawn at. Measured on a 1440 frame: every hint of
+the answer fell in the one interval covering 1440, and every other interval answered zero hints and one
+`unevaluable`, reading _"states no reflow rule anywhere, so the design is evidence at the 1440px it was
+drawn at and states nothing at 362px… where a design is responsive it says so in a second frame a
+re-layout cannot read"_.
+
+The intervals themselves come from the page's own declared breakpoints, so both their count and their
+widths move when the page's CSS does — two readings a day apart gave seven intervals and then six, at
+different widths. Read `intervals[].width`, never a list from a document.
 
 Pass both frames in the `design` array. Each governs from its own width up to just under the next.
 

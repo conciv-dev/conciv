@@ -20,8 +20,10 @@ const got = await external_design_get({design: '<the figma url>', page: null, re
 return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: got.unread}
 ```
 
-- `design` takes one URL or an array of them; its `node-id` is the region. Both nulls work: the page
-  is the tab you called from, the region is the node the URL names.
+- `design` takes one URL or an array of them; its `node-id` is the region. Both nulls work **in this
+  call**: `external_design_get` defaults the page to the tab you called from and the region to the node
+  the URL names. `external_design_query` defaults its page the same way. `external_design_check` does
+  **not** — see below, and do not carry this line over to it.
 - Pass every responsive frame in one array. A frame is evidence only at the width it was drawn at, so
   a lone desktop frame states nothing at phone widths and says so in `intervals[].unevaluable`.
 - Read the answer in this order: `unreached` and `unread` (did the design arrive at all), `accounted`
@@ -29,10 +31,23 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
 
 ## Which am I doing
 
-`external_design_get` reads a design and makes the pairing. `external_design_check` reads that pairing back and compares
-pixels: it takes no `design`, requires both `region` and `page`, and finds the design through the last
-`external_design_get` for that route. So call `external_design_get` on the design you mean, then `external_design_check`, in that
-order. Only `external_design_check` can answer `broken`.
+`external_design_get` reads a design and makes the pairing. `external_design_check` reads that pairing
+back and compares pixels: it takes no `design`, and it finds the design through the last
+`external_design_get` for that route. So call `external_design_get` on the design you mean, then
+`external_design_check`, in that order. Only `external_design_check` can answer `broken`.
+
+**`external_design_check` never reads the calling tab.** Both `region` and `page` are required, and
+`page: null` always fails with _"the call named no page and came from no tab"_ — the schema types
+`page` as nullable, and the runtime refuses the null anyway. Name the tab yourself:
+
+```ts
+const {callerTabId} = await external_browser_tabs_list({})
+const checked = await external_design_check({
+  page: {tab: callerTabId, route: '/about-us'},
+  region: {model: 'fom', key: '<the design node>'},
+})
+return {verdict: checked.verdict, departures: checked.departures.length}
+```
 
 ## A region that pairs to nothing
 
@@ -71,7 +86,8 @@ does not implement answers `finished: true` with every node unpaired.
   calling it twice over on an unchanged page buys nothing: after an empty answer, build something.
 - Reading this plugin's source to learn what a field means. Every absence carries its reason in words.
 - Treating zero `hints` as a design that states nothing. Read `unpaired`.
-- `external_design_check` with `page` left out, or before any `external_design_get` has run for that route.
+- `external_design_check` before any `external_design_get` has run for that route, or with `page` left
+  out — it is required there, however the first-call example reads.
 
 ## Reference, beside this file
 
