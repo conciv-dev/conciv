@@ -470,7 +470,7 @@ async function expectReaderStill(canvasElement: HTMLElement, anchor: string): Pr
 async function expectAtEnd(canvasElement: HTMLElement): Promise<void> {
   const c = within(canvasElement)
   await waitFor(() => expect(c.getByRole('button', {name: LATEST})).not.toBeVisible())
-  await expectOpen(canvasElement)
+  await atRest(canvasElement)
   await expectSeen(canvasElement, LAST_REPLY)
 }
 
@@ -531,6 +531,7 @@ export const FoldJourney: Story = {
     const c = within(canvasElement)
     const page = within(canvasElement.ownerDocument.body)
     await expectAtEnd(canvasElement)
+    await expectOpen(canvasElement)
 
     await movesBy(canvasElement, HOME)
     await waitFor(() => expect(c.getByText('Question 1')).toBeVisible())
@@ -607,5 +608,6 @@ export const FoldJourney: Story = {
     await waitFor(() => expect(c.getByRole('button', {name: LATEST})).toBeVisible())
     await userEvent.click(c.getByRole('button', {name: LATEST}))
     await expectAtEnd(canvasElement)
+    await expectFolded(canvasElement)
   },
 }
