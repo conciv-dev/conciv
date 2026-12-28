@@ -12,7 +12,7 @@ const PAIRED_ELSEWHERE =
   'the page declares this design node and the pairing this call settled does not join the two: the declaration is reported as it was made and the pair the solve preferred is named beside it, not in its place'
 
 const SWALLOWED =
-  'a settled pairing named this design node at this source place and the element that place renders carries no stamp on the page, so what was written there did not reach the DOM'
+  'a settled pairing named this design node at this source place, no element on the page claims it, and no element the page stamps names that place, so either a component swallowed what was written there before it reached the DOM or that place has moved since the pairing was settled'
 
 const solvedPairs = (mapping: Mapping): readonly Edge[] => mapping.edges.filter((edge) => edge.kind === SOLVED_KIND)
 
@@ -63,9 +63,10 @@ export const readDeclared = (input: {
   const atDesign = bySide(pairs, (edge) => edge.left.key)
   const stamped = new Set(input.stamps.map((stamp) => stamp.site))
   const claimed = input.claims.map((claim) => readClaim({claim, design: input.design, atPage, atDesign}))
+  const arrived = new Set(input.claims.map((claim) => claim.fom))
   const unrendered = [...input.planned].flatMap((entry): readonly Declared[] => {
     const [site, node] = entry
-    return stamped.has(site) ? [] : [{says: 'unrendered', design: node, site, reason: SWALLOWED}]
+    return stamped.has(site) || arrived.has(node) ? [] : [{says: 'unrendered', design: node, site, reason: SWALLOWED}]
   })
   return [...claimed, ...unrendered]
 }
