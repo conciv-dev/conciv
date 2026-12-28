@@ -77,8 +77,6 @@ const GRAPHIC = 'graphic'
 
 const IMAGE_LAYER = 'image'
 
-const FIRST = 0
-
 const NOTHING = 0
 
 const A_NODE_THE_RENDER_DID_NOT_PRODUCE =
@@ -173,7 +171,7 @@ const exported = (input: {
   return Effect.map(Effect.result(input.api.svg({file: input.design.file, node: input.node})), (read) => {
     if (Result.isFailure(read)) return {obtains: 'unobtained', reason: read.failure.message, ...spoken}
     if (read.success === null) return {obtains: 'unobtained', reason: A_NODE_THE_RENDER_DID_NOT_PRODUCE, ...spoken}
-    const bytes = read.success.length
+    const bytes = new TextEncoder().encode(read.success).length
     if (bytes === NOTHING) return {obtains: 'unobtained', reason: AN_EMPTY_EXPORT, ...spoken}
     return {obtains: 'svg', svg: read.success, bytes, ...spoken}
   })
@@ -209,7 +207,7 @@ export const readDrawnRows = (input: {
             boxH: one.node.box.h,
             obtains,
             local: localEquivalent({named, name: one.node.name}),
-            seq: seq + FIRST,
+            seq,
           }),
         ),
       {concurrency: 'unbounded'},
