@@ -71,11 +71,26 @@ const VIEW_HINT_DIGIT = `${CAP} font-mono text-xs leading-none`
 const VIEW_INDICATOR =
   'chat-view-indicator top-0 h-0.5 bg-primary w-$width left-$left [--transition-duration:200ms] [--transition-timing-function:var(--ease-expo)] motion-reduce:[--transition-duration:0ms]'
 
-const REVEAL: ScrollIntoViewOptions = {block: 'nearest', inline: 'nearest'}
+const STRIP = '[data-scope="scroll-area"][data-part="viewport"]'
+
+function scrollInset(value: string): number {
+  return parseFloat(value) || 0
+}
+
+function hiddenPastStripEdge(element: HTMLElement, strip: HTMLElement): number {
+  const inset = getComputedStyle(strip)
+  const tab = element.getBoundingClientRect()
+  const view = strip.getBoundingClientRect()
+  const left = view.left + scrollInset(inset.scrollPaddingLeft) - tab.left
+  const right = tab.right + scrollInset(inset.scrollPaddingRight) - view.right
+  return left > 0 ? -left : Math.max(right, 0)
+}
 
 function revealWhenShown(element: HTMLElement, shown: () => boolean): void {
   createEffect(() => {
-    if (shown()) element.scrollIntoView(REVEAL)
+    if (!shown()) return
+    const strip = element.closest<HTMLElement>(STRIP)
+    if (strip) strip.scrollBy({left: hiddenPastStripEdge(element, strip)})
   })
 }
 
