@@ -337,6 +337,7 @@ describe('the tool schemas', () => {
     expect(
       narrowedToAPage({answer: CheckOutputSchema.parse(output), limit: 2}).unsent,
       'an answer no list of which was cut names nothing unsent, so an empty unsent says it carries every list whole',
+    ).toEqual([])
     const owed = (key: string, units: number) => ({
       key,
       parent: key === '0:1' ? null : '0:1',
@@ -391,6 +392,16 @@ describe('the tool schemas', () => {
       narrowedReadToAPage({answer: read, limit: 6}).unsent,
       'a limit every list fits inside leaves nothing to say',
     ).toEqual([])
+    expect(
+      narrowedReadToAPage({
+        answer: GetOutputSchema.parse({
+          ...readAnswer,
+          unpaired: Array.from({length: MOST_ENTRIES + 2}, () => ({model: 'fom', key: '0:3'})),
+        }),
+        limit: 2,
+      }).unsent,
+      'a list no limit this call takes carries whole says so, the way the checking answer does, rather than promising a route that runs out at the cap',
+    ).toEqual([{field: 'unpaired', held: 2, left: MOST_ENTRIES, reach: 'unreachable'}])
   })
 })
 

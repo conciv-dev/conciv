@@ -1,22 +1,36 @@
 import {
   ENTRIES_OF_A_PAGE,
+  MOST_ENTRIES,
   type GetOutput,
   type IntervalFindings,
   type ReachedBy,
-  type Unsent,
-  type UnsentField,
+  type ReadUnsent,
+  type ReadUnsentField,
 } from './schemas.js'
 
 const NOTHING = 0
 
-const RAISE_THE_LIMIT: ReachedBy = 'limit'
+const reachedBy = (entries: number): ReachedBy => (entries > MOST_ENTRIES ? 'unreachable' : 'limit')
 
-const unsentRow = (input: {readonly field: UnsentField; readonly held: number; readonly left: number}): Unsent[] =>
-  input.left > NOTHING ? [{field: input.field, held: input.held, left: input.left, reach: RAISE_THE_LIMIT}] : []
+const unsentRow = (input: {
+  readonly field: ReadUnsentField
+  readonly held: number
+  readonly left: number
+}): ReadUnsent[] =>
+  input.left > NOTHING
+    ? [
+        {
+          field: input.field,
+          held: input.held,
+          left: input.left,
+          reach: reachedBy(input.held + input.left),
+        },
+      ]
+    : []
 
-type Narrowing = {readonly unsent: Unsent[]; readonly limit: number}
+type Narrowing = {readonly unsent: ReadUnsent[]; readonly limit: number}
 
-const narrowList = <Row>(at: Narrowing, field: UnsentField, rows: readonly Row[]): Row[] => {
+const narrowList = <Row>(at: Narrowing, field: ReadUnsentField, rows: readonly Row[]): Row[] => {
   const held = rows.slice(NOTHING, at.limit)
   at.unsent.push(...unsentRow({field, held: held.length, left: rows.length - held.length}))
   return held

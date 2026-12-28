@@ -223,11 +223,14 @@ const checkHintsNameNoCallOfTheirOwn = (answer: {
     ...readHintRuns(answer.readings.flatMap((group) => group.seen.map((seen) => seen.hint))),
   ])
 
+export type ReadUnsent = z.infer<typeof ReadUnsentSchema>
+
 export const ENTRIES_OF_A_PAGE = 4
+export const MOST_ENTRIES = 1000
+const ReachedBySchema = z.enum(['findings', 'unexplained', 'limit', 'unreachable'])
+export type ReachedBy = z.infer<typeof ReachedBySchema>
 
-const MOST_ENTRIES = 1000
-
-const UnsentFieldSchema = z.enum([
+const ReadUnsentFieldSchema = z.enum([
   'hints',
   'unexpressible',
   'intervals',
@@ -240,20 +243,14 @@ const UnsentFieldSchema = z.enum([
   'unpaired',
 ])
 
-export type UnsentField = z.infer<typeof UnsentFieldSchema>
+export type ReadUnsentField = z.infer<typeof ReadUnsentFieldSchema>
 
-const ReachedBySchema = z.enum(['limit'])
-
-export type ReachedBy = z.infer<typeof ReachedBySchema>
-
-const UnsentSchema = z.strictObject({
-  field: UnsentFieldSchema,
+const ReadUnsentSchema = z.strictObject({
+  field: ReadUnsentFieldSchema,
   held: z.number().int().nonnegative(),
   left: z.number().int().positive(),
   reach: ReachedBySchema,
 })
-
-export type Unsent = z.infer<typeof UnsentSchema>
 
 export const GetInputSchema = z.object({
   design: z.union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)]),
@@ -268,7 +265,7 @@ export const GetOutputSchema = z
   .object({
     design: DesignRefSchema,
     regions: z.array(z.object({region: RegionSchema, verdict: VerdictSchema})),
-    unsent: z.array(UnsentSchema),
+    unsent: z.array(ReadUnsentSchema),
     hints: z.array(HintSchema),
     unexpressible: z.array(UnexpressibleSchema),
     intervals: z.array(IntervalFindingsSchema),
@@ -542,10 +539,6 @@ const LookedSchema = z
   )
 
 export type Looked = z.infer<typeof LookedSchema>
-
-export const ENTRIES_OF_A_PAGE = 4
-
-export const MOST_ENTRIES = 1000
 
 export const CheckInputSchema = z.object({
   region: RegionSchema,
@@ -830,10 +823,6 @@ const UnsentFieldSchema = z.enum([
 ])
 
 export type UnsentField = z.infer<typeof UnsentFieldSchema>
-
-const ReachedBySchema = z.enum(['findings', 'unexplained', 'limit', 'unreachable'])
-
-export type ReachedBy = z.infer<typeof ReachedBySchema>
 
 const UnsentSchema = z.strictObject({
   field: UnsentFieldSchema,

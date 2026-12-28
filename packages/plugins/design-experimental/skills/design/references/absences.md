@@ -288,16 +288,20 @@ return states.results.flatMap((row) => row.fills.map((fill) => fill.variable))
 different question — whether the **project's** own token vocabulary expresses that colour — so it can still
 read `unnamed` against a project that declares no matching token, and that is a fact about the project and
 not about the design.
+
 ## `unsent`
 
 `unsent` is what the answer left out and how to reach it, one row per list it carries a page of:
 `field` names that list in the answer's own spelling, `held` how many entries the answer holds, `left`
 how many of its entries the answer does not carry, and `reach` which route reaches the rest, stated as
-the route rather than as a sentence per row because one route answers many lists. Every row of this
-answer reaches by `limit`, which is this call again with a higher one: no `external_design_query`
-source answers hints, places or the accounting an `accounted` row states, so there is no second route
-to name and a row that claimed one would be naming a query that answers something else. A list nothing
-was cut from carries no row, so an empty `unsent` says the answer carries every list of it whole.
+the route rather than as a sentence per row because one route answers many lists. A row of this answer
+reaches by `limit`, which is this call again with a higher one: no `external_design_query` source
+answers hints, places or the accounting an `accounted` row states, so there is no second route to name
+and a row that claimed one would be naming a query that answers something else. `unreachable` is the
+one other answer, and it means what it does in `external_design_check`: a list longer than the highest
+`limit` this call takes is one no `limit` carries whole, and the row says that rather than promising a
+route that runs out at the cap. A list nothing was cut from carries no row, so an empty `unsent` says
+the answer carries every list of it whole.
 
 The cap belongs to whatever serves the answer rather than to this tool, so a reader after one list in
 full raises `limit` until `unsent` names it no longer. `limit` governs every list at once, so a reader
