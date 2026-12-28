@@ -186,10 +186,10 @@ async function performStep(
     await drive.shown(step.role, step.label, signal)
     return withFocus(signal, () => drive.click(step.role, step.label, signal))
   }
-  drive.hover(step.role, step.label)
+  await drive.hover(step.role, step.label, signal)
   await pace.beat(signal)
   if (signal.aborted) return
-  await withFocus(signal, async () => drive.press(step.role, step.label))
+  await withFocus(signal, () => drive.press(step.role, step.label, signal))
   await drive.shown('button', GRABBED, signal)
 }
 
@@ -225,7 +225,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const pace = createPace(options.reducedMotion, hold)
   const sharedStream = Promise.withResolvers<void>()
   const ready = Promise.all([options.driveStarted, sharedStream.promise]).then(() => undefined)
-  const drive = createDrive((type, data) => engine.emit(type, data), options.widgetRoot, ready, signal)
+  const drive = createDrive((type, data) => engine.emit(type, data), options.widgetRoot, ready, signal, hold)
   const state: {steps: Step[]; current: Step | undefined; gated: boolean; run: AbortSignal} = {
     steps: [],
     current: undefined,
@@ -369,36 +369,15 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     }
     return {...base, link}
   }
-  const resumeAt = async (uiSteps: readonly UiStep[], index: number): Promise<number> => {
-    const uiStep = uiSteps[index]
-    if (index === 0 || uiStep?.kind !== 'click') return index
-    const shown = await drive.present(uiStep.role, uiStep.label, signal)
-    return shown ? index : resumeAt(uiSteps, index - 1)
-  }
-  const performSteps = async (turn: number, place: UiPlace, from = 0): Promise<void> => {
+  const performSteps = async (turn: number, place: UiPlace): Promise<void> => {
     const uiSteps = turns[turn]?.[place]
-    if (uiSteps === undefined || from >= uiSteps.length) return
-    const unit = new AbortController()
-    const interrupted = new AbortController()
-    window.addEventListener('blur', () => interrupted.abort(), {signal: unit.signal})
-    const run = AbortSignal.any([signal, interrupted.signal])
-    const at = {index: from}
-    try {
-      for (; at.index < uiSteps.length; at.index++) {
-        const uiStep = uiSteps[at.index]
-        report(turn, uiStepAt(turn, place, at.index))
-        await pace.beat(run)
-        if (run.aborted || uiStep === undefined) break
-        await performStep(drive, pace, options.withFocus, uiStep, run)
-      }
-    } catch (error) {
-      if (signal.aborted || !interrupted.signal.aborted) throw error
-    } finally {
-      unit.abort()
+    if (uiSteps === undefined) return
+    for (const [index, uiStep] of uiSteps.entries()) {
+      report(turn, uiStepAt(turn, place, index))
+      await pace.beat(signal)
+      if (signal.aborted) return
+      await performStep(drive, pace, options.withFocus, uiStep, signal)
     }
-    if (!interrupted.signal.aborted || signal.aborted || at.index >= uiSteps.length) return
-    await pace.beat(signal)
-    return performSteps(turn, place, await resumeAt(uiSteps, at.index))
   }
   const waitFor = (turnFinished: Promise<void> | undefined): Promise<void> =>
     turnFinished === undefined ? Promise.resolve() : Promise.race([turnFinished, aborted(signal)])

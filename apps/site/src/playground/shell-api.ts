@@ -9,6 +9,7 @@ type StartPlaygroundOptions = {
   readonly editPage: (edit: PageEdit) => void
   readonly onProgress?: (progress: PlaygroundProgress) => void
   readonly onReady?: () => void
+  readonly onFailure?: (error: unknown) => void
   readonly withFocus?: <Value>(signal: AbortSignal, run: () => Promise<Value>) => Promise<Value>
 }
 
@@ -187,7 +188,7 @@ async function loadPlayground(): Promise<StartPlayground> {
   return ShellModule.parse(loaded).startPlayground
 }
 
-type MountPlaygroundOptions = Omit<StartPlaygroundOptions, 'reducedMotion'> & {
+type MountPlaygroundOptions = Omit<StartPlaygroundOptions, 'reducedMotion' | 'onFailure'> & {
   readonly onFailure: (error: unknown) => void
   readonly hostInert?: boolean
 }
@@ -208,6 +209,9 @@ export function mountPlayground({onFailure, hostInert = false, ...options}: Moun
         const playback = startPlayground({
           ...options,
           reducedMotion,
+          onFailure: (error) => {
+            if (!state.closed) onFailure(error)
+          },
           onReady: () => {
             released()
             options.onReady?.()

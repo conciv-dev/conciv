@@ -5,9 +5,11 @@ import {
   type WidgetOutcome,
   type WidgetRequest,
 } from '@conciv/protocol/simulation'
-import {aborted} from './pace'
+import {aborted, type Hold} from './pace'
 
 export const COMPOSER = 'Message the conciv agent'
+
+const DRIVE_WAIT_MS = 15000
 
 const CALL = `rpc.${WidgetDrive.id}.call` as const
 
@@ -27,10 +29,17 @@ export type Drive = {
   readonly answer: (input: unknown) => void
   readonly click: (role: string, label: string, signal: AbortSignal) => Promise<void>
   readonly shown: (role: string, label: string, signal: AbortSignal) => Promise<void>
-  readonly present: (role: string, label: string, signal: AbortSignal) => Promise<boolean>
   readonly send: (text: string, signal: AbortSignal) => Promise<void>
-  readonly hover: (role: string, label: string) => void
-  readonly press: (role: string, label: string) => void
+  readonly hover: (role: string, label: string, signal: AbortSignal) => Promise<void>
+  readonly press: (role: string, label: string, signal: AbortSignal) => Promise<void>
+}
+
+type Wait = {
+  readonly root: Node
+  readonly where: string
+  readonly role: string
+  readonly label: string
+  readonly signal: AbortSignal
 }
 
 function stopped(signal: AbortSignal): never {
@@ -49,14 +58,10 @@ function pointerAt(element: Element): MouseEventInit {
   }
 }
 
-function pageElement(role: string, label: string): Element {
+function pageMatch(role: string, label: string): Element | undefined {
   const selector = PAGE_ROLES[role]
-  const found =
-    selector === undefined
-      ? undefined
-      : Array.from(document.querySelectorAll(selector)).find((element) => element.textContent.trim() === label)
-  if (found === undefined) throw new Error(`the page shows no ${role} named ${label}`)
-  return found
+  if (selector === undefined) return undefined
+  return Array.from(document.querySelectorAll(selector)).find((element) => element.textContent.trim() === label)
 }
 
 function pointer(type: string, at: MouseEventInit): PointerEvent {
@@ -80,7 +85,37 @@ function matchNode(nodes: readonly SemanticNode[], role: string, label: string):
   return nodes.find((node) => node.role === role && node.label === label && node.disabled !== true)
 }
 
-export function createDrive(emit: Emit, root: Node, listening: Promise<unknown>, stopping: AbortSignal): Drive {
+function missing(wait: Wait): Error {
+  return new Error(`the ${wait.where} showed no ${wait.role} named ${wait.label} within ${DRIVE_WAIT_MS}ms`)
+}
+
+async function waitFor<Found>(wait: Wait, hold: Hold, look: () => Promise<Found | undefined>): Promise<Found> {
+  const done = new AbortController()
+  const expired = new AbortController()
+  void hold.deadline(DRIVE_WAIT_MS, AbortSignal.any([wait.signal, done.signal])).then(() => expired.abort())
+  const changes = watchChanges(wait.root)
+  try {
+    for (;;) {
+      if (wait.signal.aborted) stopped(wait.signal)
+      if (expired.signal.aborted) throw missing(wait)
+      changes.reset()
+      const found = await look()
+      if (found !== undefined) return found
+      await Promise.race([changes.changed(wait.signal), aborted(expired.signal)])
+    }
+  } finally {
+    done.abort()
+    changes.stop()
+  }
+}
+
+export function createDrive(
+  emit: Emit,
+  root: Node,
+  listening: Promise<unknown>,
+  stopping: AbortSignal,
+  hold: Hold,
+): Drive {
   const pending = new Map<string, (outcome: WidgetOutcome) => void>()
   const ask = async (request: WidgetRequest, signal: AbortSignal, answering = signal): Promise<unknown> => {
     await Promise.race([listening, aborted(signal)])
@@ -95,21 +130,12 @@ export function createDrive(emit: Emit, root: Node, listening: Promise<unknown>,
     if (outcome.type === 'failure') throw new Error(outcome.message)
     return outcome.value
   }
-  const find = async (role: string, label: string, signal: AbortSignal): Promise<SemanticNode> => {
-    const changes = watchChanges(root)
-    try {
-      for (;;) {
-        changes.reset()
-        const snapshot = SemanticSnapshotSchema.parse(await ask({type: 'ui.snapshot'}, signal))
-        const found = matchNode(snapshot.nodes, role, label)
-        if (found !== undefined) return found
-        await changes.changed(signal)
-        if (signal.aborted) stopped(signal)
-      }
-    } finally {
-      changes.stop()
-    }
-  }
+  const find = (role: string, label: string, signal: AbortSignal): Promise<SemanticNode> =>
+    waitFor({root, where: 'widget', role, label, signal}, hold, async () =>
+      matchNode(SemanticSnapshotSchema.parse(await ask({type: 'ui.snapshot'}, signal)).nodes, role, label),
+    )
+  const pageElement = (role: string, label: string, signal: AbortSignal): Promise<Element> =>
+    waitFor({root: document, where: 'page', role, label, signal}, hold, () => Promise.resolve(pageMatch(role, label)))
   const click = async (role: string, label: string, signal: AbortSignal): Promise<void> => {
     const node = await find(role, label, signal)
     const semantic =
@@ -124,14 +150,14 @@ export function createDrive(emit: Emit, root: Node, listening: Promise<unknown>,
     await ask({type: 'ui.type', text}, signal)
     await ask({type: 'ui.enter'}, signal)
   }
-  const hover = (role: string, label: string): void => {
-    const element = pageElement(role, label)
+  const hover = async (role: string, label: string, signal: AbortSignal): Promise<void> => {
+    const element = await pageElement(role, label, signal)
     const at = pointerAt(element)
     element.dispatchEvent(pointer('pointermove', at))
     element.dispatchEvent(new MouseEvent('mousemove', at))
   }
-  const press = (role: string, label: string): void => {
-    const element = pageElement(role, label)
+  const press = async (role: string, label: string, signal: AbortSignal): Promise<void> => {
+    const element = await pageElement(role, label, signal)
     const at = pointerAt(element)
     element.dispatchEvent(pointer('pointerdown', at))
     element.dispatchEvent(new MouseEvent('mousedown', at))
@@ -147,10 +173,6 @@ export function createDrive(emit: Emit, root: Node, listening: Promise<unknown>,
     click,
     shown: async (role, label, signal) => {
       await find(role, label, signal)
-    },
-    present: async (role, label, signal) => {
-      const snapshot = SemanticSnapshotSchema.parse(await ask({type: 'ui.snapshot'}, signal))
-      return matchNode(snapshot.nodes, role, label) !== undefined
     },
     send,
     hover,

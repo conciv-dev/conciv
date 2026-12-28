@@ -9,7 +9,7 @@ import type {
 } from '@conciv/protocol/simulation'
 import {driveErrors} from '@conciv/errors'
 
-export type DriveRoot = ParentNode & DocumentOrShadowRoot
+type DriveRoot = ParentNode & DocumentOrShadowRoot
 
 export type WidgetDom = {
   readonly state: () => UiState
@@ -169,7 +169,7 @@ export function createWidgetDom(root: DriveRoot): WidgetDom {
     return active
   }
 
-  const element = (candidate: Element): UiElement => {
+  const element = (candidate: Element, active: Element | null): UiElement => {
     const rect = candidate.getBoundingClientRect()
     const num = numberElement(candidate)
     const role = readRole(candidate)
@@ -181,7 +181,7 @@ export function createWidgetDom(root: DriveRoot): WidgetDom {
       width: rect.width,
       height: rect.height,
       focusable: candidate.matches(FOCUSABLE),
-      focused: candidate === deepActive(root),
+      focused: candidate === active,
       clickable: role !== undefined && CLICKABLE_ROLES.includes(role),
       editor: editor(candidate),
     }
@@ -195,20 +195,24 @@ export function createWidgetDom(root: DriveRoot): WidgetDom {
         editor: active !== null && editor(active),
       },
       elements: shown()
-        .map(element)
+        .map((candidate) => element(candidate, active))
         .filter((item) => item.focusable || item.clickable || item.editor),
     }
   }
 
   const snapshot = (): SemanticSnapshot => {
-    const semantic = shown().filter((candidate) => readRole(candidate) !== undefined)
-    const semanticElements = new Set(semantic)
+    const active = deepActive(root)
+    const roles = new Map<Element, string>()
+    shown().forEach((candidate) => {
+      const role = readRole(candidate)
+      if (role !== undefined) roles.set(candidate, role)
+    })
     const findSemanticParent = (candidate: Element): Element | undefined => {
       const above = parentAcrossShadow(candidate)
       if (above === null) return undefined
-      return semanticElements.has(above) ? above : findSemanticParent(above)
+      return roles.has(above) ? above : findSemanticParent(above)
     }
-    const nodes = semantic.map((candidate): SemanticNode => {
+    const nodes = [...roles].map(([candidate, role]): SemanticNode => {
       const num = numberElement(candidate)
       const parent = findSemanticParent(candidate)
       const label = readLabel(candidate)
@@ -217,11 +221,11 @@ export function createWidgetDom(root: DriveRoot): WidgetDom {
       const disabled = candidate.matches(':disabled') || flag(candidate, 'aria-disabled') === true
       return {
         id: `node-${num}`,
-        role: readRole(candidate) ?? 'generic',
+        role,
         element: num,
         ...(label === undefined ? {} : {label}),
         ...(parent === undefined ? {} : {parent: `node-${numberElement(parent)}`}),
-        ...(candidate === deepActive(root) ? {focused: true} : {}),
+        ...(candidate === active ? {focused: true} : {}),
         ...(selected === undefined ? {} : {selected}),
         ...(expanded === undefined ? {} : {expanded}),
         ...(disabled ? {disabled} : {}),
