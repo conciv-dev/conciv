@@ -1,4 +1,12 @@
-import {readCornersBy, statesACorner, type Box, type Corner, type Corners, type Insets} from '../model/geometry.js'
+import {
+  drawnCorners,
+  readCornersBy,
+  statesACorner,
+  type Box,
+  type Corner,
+  type Corners,
+  type Insets,
+} from '../model/geometry.js'
 import {
   mintFomIdentity,
   readClipping,
@@ -397,12 +405,13 @@ const fomNodes = (node: FigmaNode, growing: Growing): readonly FomNode[] => {
     growing.unnamed.nodes.push(node.id)
     growing.unnamed.variables.push(...bindings.unnamed)
   }
+  const box = boxIn(bounds, growing.origin)
   const kind = readKind(node)
   const stated: StatedFacts = {
     name: node.name,
     kind,
     clips: readClipping(kind, node.clipsContent),
-    radius: readCorners(node),
+    radius: drawnCorners(readCorners(node), box),
     text: readTextRun(node),
     fills: readFills(node, bindings),
     stroke: readStroke(node, bindings),
@@ -420,7 +429,7 @@ const fomNodes = (node: FigmaNode, growing: Growing): readonly FomNode[] => {
     fingerprint: mintFomIdentity(stated),
     ...stated,
     ...statedStyles(readStyleNames(node, growing.spelled)),
-    box: boxIn(bounds, growing.origin),
+    box,
     ink: inkIn(node, growing.origin),
     children: fomChildren(node, growing),
   }
