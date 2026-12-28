@@ -8,7 +8,7 @@ import type {Tree} from '../model/tree.js'
 import type {Ref} from '../model/ref.js'
 import type {WidthRun} from '../page/intervals.js'
 import type {
-  BallotsBehind,
+  Behind,
   Cause,
   Looked,
   LookedDifference,
@@ -17,7 +17,7 @@ import type {
   PairBehind,
   PairingBehind,
   Pictured,
-  PicturesBehind,
+  PicturesKept,
   PixelEvidence,
   PlacedAt,
   ReadingAt,
@@ -194,48 +194,39 @@ const whatThePixelsSaw = (input: {
   }
 }
 
-const ballotsBehind = (input: {
+const THE_DESIGN_NODE = '<the design node of the reading>'
+
+export const behindTheReadings = (input: {
+  readonly held: {readonly mapping: {readonly revision: Revision}} | null
   readonly route: string
-  readonly revision: Revision
-  readonly design: string
-}): BallotsBehind => ({
-  from: 'ballots',
-  route: input.route,
-  revision: String(input.revision),
-  where: `leftKey == ${JSON.stringify(input.design)}`,
-})
-
-const UNPAIRED =
-  'a crop is kept under the design node it was cut at, and no pair names a page node for this finding, so this run cut no crop at it and kept no picture of it to ask for'
-
-const CUT_BY_THIS_CALL =
-  'this call cut the crops of this design node and kept them under this revision and region, so the rows this query answers are the ones it wrote'
-
-const KEPT_BEFORE_THIS_CALL =
-  'this call cut no crop at this design node, so every row this query answers was kept by an earlier run of the pairing this revision names, and the at of each row says when it was written'
+  readonly region: string
+}): Behind | null => {
+  const {held} = input
+  if (held === null) return null
+  const revision = String(held.mapping.revision)
+  return {
+    ballots: {from: 'ballots', route: input.route, revision, where: `leftKey == ${THE_DESIGN_NODE}`},
+    assets: {
+      from: 'assets',
+      route: input.route,
+      revision,
+      where: `picturedNode == ${THE_DESIGN_NODE} && region == ${JSON.stringify(input.region)}`,
+    },
+  }
+}
 
 const picturedTheNode = (input: {readonly looked: Looked; readonly design: string}): boolean =>
   [...input.looked.pairs, ...input.looked.sides, ...input.looked.unweighed].some(
     (one) => one.design.key === input.design && one.pictures.pictured !== 'unread',
   )
 
-const picturesBehind = (input: {
-  readonly at: {readonly route: string; readonly revision: Revision; readonly region: string}
+const picturesKept = (input: {
   readonly design: string
   readonly paired: boolean
   readonly looked: Looked
-}): PicturesBehind => {
-  if (!input.paired) return {kept: 'none', reason: UNPAIRED}
-  const cut = picturedTheNode({looked: input.looked, design: input.design})
-  return {
-    kept: 'asked',
-    from: 'assets',
-    route: input.at.route,
-    revision: String(input.at.revision),
-    where: `picturedNode == ${JSON.stringify(input.design)} && region == ${JSON.stringify(input.at.region)}`,
-    took: cut ? 'fresh' : 'stored',
-    reason: cut ? CUT_BY_THIS_CALL : KEPT_BEFORE_THIS_CALL,
-  }
+}): PicturesKept => {
+  if (!input.paired) return {kept: 'none'}
+  return {kept: 'asked', took: picturedTheNode({looked: input.looked, design: input.design}) ? 'fresh' : 'stored'}
 }
 
 const saidBy = (delta: Delta): Said => {
@@ -289,9 +280,6 @@ const runsHeldOver = (read: readonly Read[]): readonly Over[] => {
 }
 
 const statedAt = (input: {
-  readonly route: string
-  readonly revision: Revision
-  readonly region: string
   readonly at: AtInterval
   readonly pairs: readonly Edge[]
   readonly paired: ReadonlyMap<string, Edge>
@@ -308,10 +296,8 @@ const statedAt = (input: {
     const design = 'design' in hint ? hint.design : null
     if (design === null) return []
     const place = placedAt({hint, places})
-    const ballots = ballotsBehind({route: input.route, revision: input.revision, design: design.key})
     const source = sources.get(design.key)
-    const common = {design, stated: design, displaced: null, hint, place, ballots}
-    const filed = {route: input.route, revision: input.revision, region: input.region}
+    const common = {design, stated: design, displaced: null, hint, place}
     const deltas = scored.get(hint)
     if (deltas === undefined) {
       const named = pairedAt(hint)
@@ -322,7 +308,7 @@ const statedAt = (input: {
           says: saidAbsent({hint, paired}),
           pairing: pairingBehind({page: named === null ? undefined : paired.get(named), source}),
           pixels,
-          assets: picturesBehind({at: filed, design: design.key, paired: false, looked: input.pixels}),
+          assets: picturesKept({design: design.key, paired: false, looked: input.pixels}),
         },
       ]
     }
@@ -341,16 +327,13 @@ const statedAt = (input: {
         says: saidBy(delta),
         pairing: pairingBehind({page: delta.pair, source}),
         pixels,
-        assets: picturesBehind({at: filed, design: design.key, paired: true, looked: input.pixels}),
+        assets: picturesKept({design: design.key, paired: true, looked: input.pixels}),
       }
     })
   })
 }
 
 export const readEveryReading = (input: {
-  readonly route: string
-  readonly revision: Revision
-  readonly region: string
   readonly intervals: readonly AtInterval[]
   readonly pairs: readonly Edge[]
   readonly named: readonly Edge[]

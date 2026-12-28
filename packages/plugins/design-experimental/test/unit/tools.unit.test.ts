@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {freshlyRead} from '../../src/model/tree.js'
 import {QueryOutputSchema} from '../../src/tools/design-query.js'
 import {readTokenRows, TokenRowSchema} from '../../src/tools/tokens.js'
+import {narrowedToAPage} from '../../src/tools/narrowed.js'
 import {CheckInputSchema, CheckOutputSchema, GetOutputSchema, RegionSchema} from '../../src/tools/schemas.js'
 
 describe('the tool schemas', () => {
@@ -14,6 +15,8 @@ describe('the tool schemas', () => {
       region: {model: 'fom', key: '100-1110'},
       verdict: 'not-yet',
       pairing: {read: 'unpaired', reason: 'no pairing names this region yet'},
+      behind: null,
+      unsent: [],
       departures: [],
       addressed: [],
       readings: [],
@@ -266,6 +269,49 @@ describe('the tool schemas', () => {
       GetOutputSchema.safeParse({...readAnswer, hints: [{...unset, run: 'design_get'}]}).success,
       'a hint the reading answer carries names no reading of its own either, which is the loop a reader fell into',
     ).toBe(false)
+
+    const readAt = {
+      design: {model: 'fom', key: '0:3'},
+      stated: {model: 'fom', key: '0:3'},
+      displaced: null,
+      interval: {from: 360, to: 899, fromEdge: 'range', toEdge: 'declared'},
+      widths: [600],
+      hint: unset,
+      says: {answered: 'absent', because: 'untargeted'},
+      place: {placed: 'untargeted', reason: 'this finding names no page node at all'},
+      pixels: {saw: 'nothing', pictures: {pictured: 'unread', reason: 'this run cut no crop at this node'}},
+      pairing: {page: null, source: null},
+      assets: {kept: 'none'},
+    }
+    const cause = {
+      cause: {kind: 'setup', states: {}, answer: {answered: 'absent', because: 'untargeted'}},
+      weighs: {weighed: 'none', reason: 'the pixel pass weighed no pixel at any pair this cause was read at'},
+      seen: [readAt, readAt, readAt],
+    }
+    const page = narrowedToAPage({
+      answer: CheckOutputSchema.parse({...output, departures: [unset, unset, unset], readings: [cause, cause]}),
+      limit: 2,
+    })
+    expect(
+      {
+        departures: page.departures.length,
+        causes: page.readings.length,
+        places: page.readings.map((held) => held.seen.length),
+      },
+      'a page of an answer holds limit entries of each list, and the queue is cut by whole causes in its own order rather than by taking a cause apart',
+    ).toEqual({departures: 2, causes: 1, places: [2]})
+    expect(
+      page.unsent,
+      'every list it cut says so, with what it holds, what it left and which route reaches the rest',
+    ).toEqual([
+      {field: 'departures', held: 2, left: 1, reach: 'findings'},
+      {field: 'readings', held: 1, left: 1, reach: 'limit'},
+      {field: 'readings.seen', held: 2, left: 4, reach: 'findings'},
+    ])
+    expect(
+      narrowedToAPage({answer: CheckOutputSchema.parse(output), limit: 2}).unsent,
+      'an answer no list of which was cut names nothing unsent, so an empty unsent says it carries every list whole',
+    ).toEqual([])
   })
 })
 
@@ -282,6 +328,8 @@ describe('what an answer that finished the work it set out to do does and does n
     region: {model: 'fom', key: '2547:18348'},
     verdict: 'done',
     pairing: {read: 'stored', revision: '3', age: 0},
+    behind: null,
+    unsent: [],
     departures: [],
     addressed: [],
     readings: [],

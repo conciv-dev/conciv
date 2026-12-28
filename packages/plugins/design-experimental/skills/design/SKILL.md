@@ -42,13 +42,17 @@ when you mean a page other than the one you are in:
 
 ```ts
 const checked = await external_design_check({
-  design: '<the figma url>',
   page: null,
   region: {model: 'fom', key: '<the design node>'},
-  document: null,
+  limit: null,
 })
-return {verdict: checked.verdict, departures: checked.departures.length}
+return {verdict: checked.verdict, departures: checked.departures.length, unsent: checked.unsent}
 ```
+
+The answer is a page of itself: every list of it carries at most `limit` entries, `readings` holding whole
+causes in the queue order, and `unsent` names each list that was cut with the call that reaches the rest.
+Raise `limit` to carry more of one answer, and follow `reach` for a list you want in full — whatever serves
+the answer holds it under a cap, and `external_design_query` pages under any cap where this answer cannot.
 
 To check a page you are not in, name it: `page: {tab: '<tab id>', route: '/about-us'}`, with the id
 from `external_browser_tabs_list({})`.
@@ -107,4 +111,5 @@ Read one when you have the thing in hand, never before:
 - `references/rows.md` — the columns `external_design_query` answers, one section per `from`: what one row is and
   what each of its columns states. Read the section of the `from` you asked for.
 - `references/check-answer.md` — what `external_design_check`'s answer states, one section per field: `pairing`,
-  `readings` with its `cause`, `seen` and `weighs`, `pictures`, `pixels.pairs`, `displaced` and `unexplained`.
+  `readings` with its `cause`, `seen` and `weighs`, `behind`, `unsent`, `pictures`, `pixels.pairs`, `displaced` and
+  `unexplained`.

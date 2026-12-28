@@ -2,18 +2,11 @@ import {describe, expect, it} from 'vitest'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Delta} from '../../src/model/check.js'
 import type {Edge} from '../../src/model/edge.js'
-import type {Revision} from '../../src/model/mapping.js'
 import type {WidthRun} from '../../src/page/intervals.js'
 import {groupedByCause, readEveryReading} from '../../src/tools/departures.js'
 import type {Looked} from '../../src/tools/schemas.js'
 
 describe('the answer counts causes, and a cause carries every place it was seen', () => {
-  const ROUTE = '/pricing-01'
-
-  const REVISION = '3' as Revision
-
-  const REGION = '2547:18348'
-
   const INTERVAL: WidthRun = {from: 360, to: 1920, fromEdge: 'range', toEdge: 'range'}
 
   const WIDTH = 1440
@@ -75,9 +68,6 @@ describe('the answer counts causes, and a cause carries every place it was seen'
     groupedByCause({
       pixels: TOOK_NO_SHOT,
       readings: readEveryReading({
-        route: ROUTE,
-        revision: REVISION,
-        region: REGION,
         intervals: [{interval: INTERVAL, width: WIDTH, hints: deltas.map((one) => one.hint), deltas}],
         pairs: deltas.map((one) => one.pair),
         named: [],
@@ -152,9 +142,6 @@ describe('the answer counts causes, and a cause carries every place it was seen'
     read: readonly {readonly interval: WidthRun; readonly width: number; readonly deltas: readonly Delta[]}[],
   ) =>
     readEveryReading({
-      route: ROUTE,
-      revision: REVISION,
-      region: REGION,
       intervals: read.map((one) => ({
         interval: one.interval,
         width: one.width,
@@ -224,9 +211,6 @@ describe('the answer counts causes, and a cause carries every place it was seen'
       'every place the node-by-node answer reported is still reported, once, so grouping joins and never reduces',
     ).toEqual(
       readEveryReading({
-        route: ROUTE,
-        revision: REVISION,
-        region: REGION,
         intervals: [{interval: INTERVAL, width: WIDTH, hints: apart.map((one) => one.hint), deltas: apart}],
         pairs: apart.map((one) => one.pair),
         named: [],
@@ -306,9 +290,6 @@ describe('the answer counts causes, and a cause carries every place it was seen'
     const ordered = groupedByCause({
       pixels,
       readings: readEveryReading({
-        route: ROUTE,
-        revision: REVISION,
-        region: REGION,
         intervals: [{interval: INTERVAL, width: WIDTH, hints: read.map((one) => one.hint), deltas: read}],
         pairs: read.map((one) => one.pair),
         named: [],

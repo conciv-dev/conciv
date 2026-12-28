@@ -6,7 +6,7 @@ import type {Tree} from '../../src/model/tree.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {Revision} from '../../src/model/mapping.js'
 import type {WidthRun} from '../../src/page/intervals.js'
-import {readEveryReading} from '../../src/tools/departures.js'
+import {behindTheReadings, readEveryReading} from '../../src/tools/departures.js'
 import type {Looked, SourcedTarget} from '../../src/tools/schemas.js'
 
 describe('a departure that says nothing says it in its own shape', () => {
@@ -151,9 +151,6 @@ describe('a departure that says nothing says it in its own shape', () => {
     readonly dom?: Tree<DomNode> | null
   }) =>
     readEveryReading({
-      route: ROUTE,
-      revision: REVISION,
-      region: REGION,
       intervals: [{interval: INTERVAL, width: WIDTH, hints: input.hints, deltas: input.deltas}],
       pairs: input.pairs,
       named: input.named ?? [],
@@ -281,12 +278,25 @@ describe('a departure that says nothing says it in its own shape', () => {
       'a hint whose pair the answer does state and whose verdict it does not says unscored, which is not unpaired',
     ).toEqual({answered: 'absent', because: 'unscored'})
 
-    expect(unpaired?.ballots, 'an absent entry still reaches the ballots behind the design node it names').toEqual({
+    expect(
+      unpaired?.assets,
+      'an absent entry no pair names a page node for kept no crop of its own, and says that rather than naming a query that would match nothing',
+    ).toEqual({kept: 'none'})
+
+    expect(
+      behindTheReadings({held: {mapping: {revision: REVISION}}, route: ROUTE, region: REGION})?.ballots,
+      'the ballots query is one fact about the whole answer, so it is stated once over the design node of whichever reading a caller holds',
+    ).toEqual({
       from: 'ballots',
       route: ROUTE,
       revision: '7',
-      where: `leftKey == "${DESIGN}"`,
+      where: 'leftKey == <the design node of the reading>',
     })
+
+    expect(
+      behindTheReadings({held: null, route: ROUTE, region: REGION}),
+      'an answer that read no pairing back has no reading to ask about, so it names no query that would match nothing',
+    ).toBe(null)
   })
 
   it('says how sure the pairing behind a departure was, never presents a carried confidence as a scored one, and invents no number where no pair names the design node', () => {
