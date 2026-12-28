@@ -130,13 +130,16 @@ function SlotsApp(): JSX.Element {
   )
 }
 
+const OLDER_REPLY = 'First reply, older.'
+const LATEST_REPLY = 'Second reply, latest.'
+
 function ShiftApp(): JSX.Element {
   const chat = createChat({threadId: 'thread', connection: storyConnection()})
   onMount(() =>
     chat.setMessages([
-      {id: 'a1', role: 'assistant', parts: [{type: 'text', content: 'First reply, older.'}]},
+      {id: 'a1', role: 'assistant', parts: [{type: 'text', content: OLDER_REPLY}]},
       {id: 'u1', role: 'user', parts: [{type: 'text', content: 'and again'}]},
-      {id: 'a2', role: 'assistant', parts: [{type: 'text', content: 'Second reply, latest.'}]},
+      {id: 'a2', role: 'assistant', parts: [{type: 'text', content: LATEST_REPLY}]},
     ]),
   )
   return (
@@ -169,28 +172,27 @@ export const PreviousTurnActionsRevealOnHover: Story = {
   render: () => <ShiftApp />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
-    const older = await waitFor(() => c.getByText('First reply, older.'))
-    const latest = await waitFor(() => c.getByText('Second reply, latest.'))
-    const latestBar = within(findAssistantMessage(latest)).getByRole('toolbar', {name: 'Message actions'})
-    const olderBar = within(findAssistantMessage(older)).getByRole('toolbar', {name: 'Message actions'})
-    await waitFor(() => expect(latestBar).not.toHaveAttribute('data-autohide'))
-    await waitFor(() => expect(olderBar).toHaveAttribute('data-autohide'))
-    await restingOpacity(latestBar)
-    await restingOpacity(olderBar)
-    const olderCopy = within(findAssistantMessage(older)).getByRole('button', {name: 'Copy'})
-    const latestCopy = within(findAssistantMessage(latest)).getByRole('button', {name: 'Copy'})
+    const assistantMessage = (text: string): HTMLElement => findAssistantMessage(c.getByText(text))
+    const actionBar = (text: string): HTMLElement =>
+      within(assistantMessage(text)).getByRole('toolbar', {name: 'Message actions'})
+    const copyAction = (text: string): HTMLElement => within(assistantMessage(text)).getByRole('button', {name: 'Copy'})
 
-    await userEvent.unhover(older)
-    await waitFor(() => expect(olderCopy).not.toBeVisible())
-    await expect(latestCopy).toBeVisible()
+    await waitFor(() => expect(actionBar(LATEST_REPLY)).not.toHaveAttribute('data-autohide'))
+    await waitFor(() => expect(actionBar(OLDER_REPLY)).toHaveAttribute('data-autohide'))
+    await restingOpacity(actionBar(LATEST_REPLY))
+    await restingOpacity(actionBar(OLDER_REPLY))
 
-    await userEvent.hover(older)
-    await waitFor(() => expect(olderCopy).toBeVisible())
-    await expect(latestCopy).toBeVisible()
+    await userEvent.unhover(assistantMessage(OLDER_REPLY))
+    await waitFor(() => expect(copyAction(OLDER_REPLY)).not.toBeVisible())
+    await expect(copyAction(LATEST_REPLY)).toBeVisible()
 
-    await userEvent.unhover(older)
-    await waitFor(() => expect(olderCopy).not.toBeVisible())
-    await expect(latestCopy).toBeVisible()
+    await userEvent.hover(assistantMessage(OLDER_REPLY))
+    await waitFor(() => expect(copyAction(OLDER_REPLY)).toBeVisible())
+    await expect(copyAction(LATEST_REPLY)).toBeVisible()
+
+    await userEvent.unhover(assistantMessage(OLDER_REPLY))
+    await waitFor(() => expect(copyAction(OLDER_REPLY)).not.toBeVisible())
+    await expect(copyAction(LATEST_REPLY)).toBeVisible()
   },
 }
 
