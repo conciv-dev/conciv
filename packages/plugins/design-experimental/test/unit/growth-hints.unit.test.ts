@@ -54,12 +54,12 @@ describe('a column whose width the page fixes where the design fills, and the si
     children: [],
   })
 
-  const holding = (child: FomNode): FomNode => ({
+  const holding = (input: {readonly child: FomNode; readonly width: number}): FomNode => ({
     ...drawn(null),
     key: 'holder',
     name: 'Row',
-    box: {x: 0, y: 0, w: 1440, h: 240},
-    children: [child],
+    box: {x: 0, y: 0, w: input.width, h: 240},
+    children: [input.child],
   })
 
   const laidOut = (): DomNode => ({
@@ -91,11 +91,12 @@ describe('a column whose width the page fixes where the design fills, and the si
     readonly sizing: FomSizing | null
     readonly declarations: readonly Declaration[]
     readonly alone?: boolean
+    readonly held?: number
   }) => {
     const edges = [pairedTo('0:1', '0')]
     const mapping = mappedTo(edges)
     const column = drawn(input.sizing)
-    const holder = input.alone === true ? null : holding(column)
+    const holder = input.alone === true ? null : holding({child: column, width: input.held ?? 1440})
     const design: Tree<FomNode> =
       holder === null ? {root: column, byKey: {'0:1': column}} : {root: holder, byKey: {'0:0': holder, '0:1': column}}
     const root = laidOut()
@@ -148,6 +149,7 @@ describe('a column whose width the page fixes where the design fills, and the si
         axis: 'width',
         states: 'fill',
         builds: 'fixed',
+        discriminates: true,
         authored: {authored: 'utility', utility: 'lg:w-[368px]'},
         why: 'the design states a width that fills what its parent leaves it and the page states a width that is a length fixed at the node itself, so the two arrive at that width differently and a length compared at one width would not say so',
       },
@@ -188,6 +190,38 @@ describe('a column whose width the page fixes where the design fills, and the si
       hugs.hints,
       'a page that fixes a width where the design hugs its contents departs the same way',
     ).toMatchObject([{states: 'hug', builds: 'fixed'}])
+  })
+
+  it('answers advisory where the length the design fixes is the one its parent leaves a width that fills, and keeps the departure where the design states a rule instead', () => {
+    const snug = read({sizing: FIXES, declarations: [declaring('100%')], held: COLUMN.w})
+    expect(
+      snug.hints,
+      'the reading is reported and never dropped, and says in discriminates that it tells the two sides apart nowhere',
+    ).toMatchObject([{axis: 'width', states: 'fixed', builds: 'fill', discriminates: false}])
+    expect(
+      snug.hints.flatMap((hint) => (hint.kind === 'growth' ? [hint.why] : [])),
+      'the reading says why it discriminates nothing, so a reader is never sent to write the length onto a child of a parent already that long',
+    ).toEqual([
+      "the design states a width that is a length fixed at the node itself and the page states a width that fills what its parent leaves it, so the two arrive at that width differently and a length compared at one width would not say so; the length the design fixes is the length its parent's layout leaves a width that fills what its parent leaves it, so at the width this design was drawn at the two state the same pixels and this reading tells them apart nowhere: it is reported and is no departure, and nothing here asks a page to transcribe that length onto a child of a parent already that long",
+    ])
+    expect(
+      snug.deltas,
+      'a reading that discriminates nothing is advisory, so it is no departure and no region stays unfinished on it',
+    ).toMatchObject([{honoured: 'advisory', observed: 'a width that fills what its parent leaves it'}])
+
+    const hugs = read({sizing: {h: 'hug', v: null}, declarations: [declaring('368px')], held: COLUMN.w})
+    expect(
+      hugs.hints,
+      'a design that states a rule where the page writes a number discriminates whatever the parent is as long as',
+    ).toMatchObject([{states: 'hug', builds: 'fixed', discriminates: true}])
+    expect(hugs.deltas).toMatchObject([{honoured: 'violated'}])
+
+    const shared = read({sizing: FIXES, declarations: [declaring('100%')], held: COLUMN.w * 2})
+    expect(
+      shared.hints,
+      'a fixed length that is not what the parent leaves a filling width states other pixels than the rule does, so it discriminates',
+    ).toMatchObject([{states: 'fixed', builds: 'fill', discriminates: true}])
+    expect(shared.deltas).toMatchObject([{honoured: 'violated'}])
   })
 
   it('says nothing where either side states nothing, because an unread growth and an unauthored width establish neither a departure nor an agreement', () => {
