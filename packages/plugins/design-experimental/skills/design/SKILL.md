@@ -44,8 +44,15 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
   page to the tab you called from, so `page: null` is the ordinary case and you name a page only to
   reach one you are not in. `external_design_get` also defaults the region to the node the URL names;
   `external_design_check` does not, and wants an explicit `region`.
-- Pass every responsive frame in one array. A frame is evidence only at the width it was drawn at, so
-  a lone desktop frame states nothing at phone widths and says so in `intervals[].unevaluable`.
+- Pass every responsive frame in one array. A section is drawn once per device, the frames side by side
+  on the same Figma page: a URL names one of them and `get_metadata` on their parent lists the rest by
+  name. A frame is evidence only at the width it was drawn at, so one frame short is a band of widths
+  whose every interval answers `unevaluable` — that absence is the frame you did not pass and not a
+  limit of the tool.
+- What the frames state together is behaviour: what fills, what hugs, what the gap is, which way the
+  children stack — at a narrow size and at a wide one. The page runs continuously between them and past
+  both ends, so a dimension read off a frame is a bug on the page even where it matches the screenshot,
+  and the width a frame was drawn at is never a number to write down.
 - Read the answer in this order: `unreached` and `unread` (did the design arrive at all), `accounted`
   (what the page owes), `hints` (what to check, not what is wrong), `places` (where in your source).
 - `hints` is the candidate list and never a fault count. It holds one entry per property of every
@@ -151,6 +158,11 @@ does not implement measures every width it asked for with every node unpaired.
   pairing back and makes none of its own, so there is nothing for it to answer about.
 - `external_design_check` without a `region`. It does not default to the node the design names the way
   `external_design_get` does.
+- Closing a `growth` departure by pinning the page. A length the design fixes at the node, against a page
+  that fills or hugs, is often the page being right: the reading says in so many words that it hands over
+  no instruction to fix the length. Change the padding, the gap or the children that length is a sum of,
+  or take it to the design; writing the number onto the page is the hand-sizing the root `AGENTS.md`
+  forbids. `references/absences.md` has the case in full.
 
 ## Reference, beside this file
 
@@ -158,7 +170,8 @@ Read one when you have the thing in hand, never before:
 
 - `references/absences.md` — the four `accounted` states, the three `served.read` states, `unsent` and
   what `unpaired`, `hints`, `departures`, `unread`, `unreached`, `unserved`, `pending` and
-  `unevaluable` each mean, and which are yours to act on rather than facts about the instrument.
+  `unevaluable` each mean, and which are yours to act on rather than facts about the instrument, the width
+  trap and its sibling frames, and why a `growth` departure's length is not a length to write.
 - `references/querying.md` — `external_design_query` without drowning: revisions, the live-page `tokens` source,
   and what `where` can and cannot express.
 - `references/rows.md` — the columns `external_design_query` answers, one section per `from`: what one row is and
