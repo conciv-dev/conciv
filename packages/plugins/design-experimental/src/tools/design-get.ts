@@ -16,6 +16,7 @@ import {sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {readAccounted} from './inventory.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {
+  GET_TOOL,
   GetInputSchema,
   GetOutputSchema,
   RegionSchema,
@@ -145,7 +146,7 @@ export const designGetTool = (input: {
         output: yield* parsedAnswer({
           schema: GetOutputSchema,
           answer: output,
-          tool: 'design_get',
+          tool: GET_TOOL,
           wrote: settled.value.revision,
         }),
       }

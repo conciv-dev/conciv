@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {UnevaluableSchema} from '../figma/fom-at-width.js'
-import {HintKindSchema, HintSchema} from '../hints/hint.js'
+import {HintKindSchema, HintSchema, type Hint} from '../hints/hint.js'
 import {StandsSchema} from '../model/check.js'
 import {ComponentRankSchema} from '../model/component.js'
 import {EdgeRelationSchema} from '../model/edge.js'
@@ -137,6 +137,38 @@ const nothingPendingWhenFinished = (answer: {finished: boolean; pending: readonl
 
 const FINISHED_MEANS_NOTHING_PENDING = 'an answer that finished the work it set out to do lists nothing pending'
 
+export const GET_TOOL = 'design_get'
+
+export const CHECK_TOOL = 'design_check'
+
+const readHintRuns = (hints: readonly Hint[]): readonly string[] =>
+  hints.flatMap((hint) => (hint.kind === 'setup' ? [hint.run] : []))
+
+const namesNoCall = (tool: string, runs: readonly string[]): boolean => runs.every((run) => !run.includes(tool))
+
+const A_HINT_NAMES_WHAT_TO_DO_NEXT =
+  'a hint names what a reader can do next, and never the call that carried it, which reads the same answer back'
+
+const getHintsNameNoCallOfTheirOwn = (answer: {
+  hints: readonly Hint[]
+  intervals: readonly {readonly hints: readonly Hint[]}[]
+}) =>
+  namesNoCall(GET_TOOL, [
+    ...readHintRuns(answer.hints),
+    ...answer.intervals.flatMap((interval) => readHintRuns(interval.hints)),
+  ])
+
+const checkHintsNameNoCallOfTheirOwn = (answer: {
+  departures: readonly Hint[]
+  intervals: readonly {readonly hints: readonly Hint[]}[]
+  readings: readonly {readonly seen: readonly {readonly hint: Hint}[]}[]
+}) =>
+  namesNoCall(CHECK_TOOL, [
+    ...readHintRuns(answer.departures),
+    ...answer.intervals.flatMap((interval) => readHintRuns(interval.hints)),
+    ...readHintRuns(answer.readings.flatMap((group) => group.seen.map((seen) => seen.hint))),
+  ])
+
 export const GetInputSchema = z.object({
   design: z.union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)]),
   page: PageRefSchema.nullable(),
@@ -164,6 +196,7 @@ export const GetOutputSchema = z
     served: ServedSchema.nullable(),
   })
   .refine(nothingPendingWhenFinished, FINISHED_MEANS_NOTHING_PENDING)
+  .refine(getHintsNameNoCallOfTheirOwn, A_HINT_NAMES_WHAT_TO_DO_NEXT)
 
 export type GetOutput = z.infer<typeof GetOutputSchema>
 
@@ -669,5 +702,6 @@ export const CheckOutputSchema = z
     served: ServedSchema.nullable(),
   })
   .refine(nothingPendingWhenFinished, FINISHED_MEANS_NOTHING_PENDING)
+  .refine(checkHintsNameNoCallOfTheirOwn, A_HINT_NAMES_WHAT_TO_DO_NEXT)
 
 export type CheckOutput = z.infer<typeof CheckOutputSchema>
