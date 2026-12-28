@@ -1,6 +1,6 @@
 import type {Declaration} from '../model/declaration.js'
 import type {CssomNode} from '../model/nodes.js'
-import type {CssHarvest, Declared, Use, Utility} from './css-harvest.js'
+import type {CssHarvest, DeclaredToken, Use, Utility} from './css-harvest.js'
 
 const CUSTOM_PROPERTY = '--'
 
@@ -26,8 +26,8 @@ const READ_FROM_THE_PAGE = 'cssom' as const
 
 const resolvedAt = (key: string): string => `resolved at ${key}`
 
-const declaredIn = (nodes: readonly CssomNode[]): readonly Declared[] => {
-  const held = new Map<string, Declared>()
+const declaredIn = (nodes: readonly CssomNode[]): readonly DeclaredToken[] => {
+  const held = new Map<string, DeclaredToken>()
   for (const node of nodes)
     for (const [name, value] of Object.entries(node.variables ?? {})) {
       const key = `${name}${SEPARATOR}${value}`
