@@ -34,12 +34,15 @@ type Hold = {
 
 const SLOT_ATTRIBUTE = 'data-playground-slot'
 
-const SLOT_LEFT_VIEW = 'conciv-playground-slot-left-view'
+const SLOT_RANKED = 'conciv-playground-slot-ranked'
+
+const STEAL_MARGIN = 0.25
 
 type SlotAsk = {readonly signal: AbortSignal; readonly steal?: string; readonly onLost: () => void}
 
 function takeFrameSlot({signal, steal, onLost}: SlotAsk): Promise<string> {
   const granted = Promise.withResolvers<string>()
+  signal.addEventListener('abort', () => granted.reject(signal.reason), {once: true})
   const names = steal === undefined ? FRAME_SLOTS.map((slot) => pageLock(slot, window)) : [steal]
   const asks = names.map((name) => ({name, controller: new AbortController()}))
   const taken: {slot: string | undefined} = {slot: undefined}
@@ -60,18 +63,27 @@ function takeFrameSlot({signal, steal, onLost}: SlotAsk): Promise<string> {
   return granted.promise
 }
 
-function shownShare(element: Element): number {
+function shownShare(element: Element | undefined): number {
+  if (element === undefined) return 0
   const rect = element.getBoundingClientRect()
   const shown = Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0)
   return rect.height > 0 ? Math.max(shown, 0) / rect.height : 0
 }
 
-async function findPreloadedSlot(): Promise<string | undefined> {
+function slotHolders(): Element[] {
+  return [...document.querySelectorAll(`[${SLOT_ATTRIBUTE}]`)]
+}
+
+async function findStealableSlot(asker: Element | undefined): Promise<string | undefined> {
   const {held = []} = await navigator.locks.query()
   const ours = FRAME_SLOTS.map((slot) => pageLock(slot, window))
   if (ours.some((name) => !held.some((lock) => lock.name === name))) return undefined
-  const preloaded = [...document.querySelectorAll(`[${SLOT_ATTRIBUTE}]`)].find((holder) => shownShare(holder) < IN_VIEW)
-  return preloaded?.getAttribute(SLOT_ATTRIBUTE) ?? undefined
+  const victim = slotHolders()
+    .map((holder) => ({name: holder.getAttribute(SLOT_ATTRIBUTE) ?? '', share: shownShare(holder)}))
+    .filter((holder) => holder.name !== '')
+    .toSorted((left, right) => left.share - right.share)[0]
+  if (victim === undefined || shownShare(asker) < victim.share + STEAL_MARGIN) return undefined
+  return victim.name
 }
 
 export function createPlaygroundRuns(script: PlaygroundScript) {
@@ -182,11 +194,17 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   const ask = (steal?: string): void => {
     const asking = new AbortController()
     slot.asking = asking
-    void takeFrameSlot({signal: asking.signal, steal, onLost: lost}).then((name) => {
-      if (asking.signal.aborted) return
-      slot.holder?.setAttribute(SLOT_ATTRIBUTE, name)
-      mountFrame()
-    })
+    void takeFrameSlot({signal: asking.signal, steal, onLost: lost}).then(
+      (name) => {
+        if (asking.signal.aborted) return
+        slotHolders().forEach(
+          (other) => other.getAttribute(SLOT_ATTRIBUTE) === name && other.removeAttribute(SLOT_ATTRIBUTE),
+        )
+        slot.holder?.setAttribute(SLOT_ATTRIBUTE, name)
+        mountFrame()
+      },
+      () => undefined,
+    )
   }
   const mount = (): void => {
     slot.dwell = undefined
@@ -197,7 +215,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   const claim = (): void => {
     const waiting = slot.asking
     if (!visible || waiting === undefined || state.frame !== undefined) return
-    void findPreloadedSlot().then((name) => {
+    void findStealableSlot(slot.holder).then((name) => {
       if (name === undefined || slot.asking !== waiting || state.frame !== undefined || !visible) return
       waiting.abort()
       ask(name)
@@ -219,6 +237,9 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   }
   const shown = (id: number): void => {
     if (state.frame?.id === id) set({frame: {id, ready: true}})
+  }
+  const failed = (id: number): void => {
+    if (state.frame?.id === id) unmount()
   }
   const ready = (id: number): void => {
     if (state.frame?.id !== id) return
@@ -252,7 +273,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
       )
       const stop = followPlayground(element, {
         onReady: () => ready(id),
-        onFailed: () => shown(id),
+        onFailed: () => failed(id),
         onProgress: (progress) => progressed(id, progress),
       })
       return () => {
@@ -338,13 +359,10 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
       {signal: watching.signal},
     )
     const inView = new IntersectionObserver(
-      ([entry]) => {
-        const onScreen = entry !== undefined && entry.isIntersecting && entry.intersectionRatio >= IN_VIEW
-        const stealable = visible && !onScreen && state.frame !== undefined
-        visible = onScreen
+      () => {
+        visible = shownShare(element) >= IN_VIEW
         followHold()
-        claim()
-        if (stealable) window.dispatchEvent(new Event(SLOT_LEFT_VIEW))
+        window.dispatchEvent(new Event(SLOT_RANKED))
       },
       {threshold: [0, IN_VIEW]},
     )
@@ -356,7 +374,8 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
       },
       {rootMargin: NEAR_VIEW},
     )
-    window.addEventListener(SLOT_LEFT_VIEW, () => claim(), {signal: watching.signal})
+    window.addEventListener(SLOT_RANKED, () => claim(), {signal: watching.signal})
+    doc.addEventListener('scrollend', () => claim(), {capture: true, signal: watching.signal})
     inView.observe(element)
     nearView.observe(element)
     return () => {
