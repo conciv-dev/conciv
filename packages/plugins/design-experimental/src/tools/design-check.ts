@@ -399,7 +399,7 @@ export const designCheckTool = (input: {
   output: CheckOutputSchema,
   execute: (args, context) =>
     Effect.gen(function* () {
-      const page = yield* readPageRef({page: args.page, tabId: null, tabs: input.tabs})
+      const page = yield* readPageRef({page: args.page, tabId: context.browserTabId, tabs: input.tabs})
       const framed = yield* input.targets.recall(page.route)
       const source = yield* DesignSource
       const measurer = yield* Measurer
