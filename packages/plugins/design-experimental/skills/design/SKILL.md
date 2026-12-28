@@ -10,6 +10,26 @@ metadata:
 These tools pair a Figma region to a page by matching. Nothing is anchored by construction, so zero
 hints on a page you have not built means nothing paired — never that the design states nothing.
 
+## No page to call in
+
+Every `external_design_*` call runs in a conciv tab, so with none, `list_tabs` is the first call: an
+`unauthorized` row carries an `authorize` string naming the command that fixes it, and that row is the
+instruction.
+
+- A tab whose `root` is your worktree is yours to call in, whoever opened it: it serves your files and your
+  HMR. Read `root` and `branch` before you start anything of your own.
+- No server on your worktree, or no page on it: `docs/agents/dev-server.md` has the server, the build that
+  blocks it, the headless script that holds a page and how to kill a port. A port another session started
+  is not yours.
+- Mint the login from the host's own directory: `node node_modules/@conciv/cli/dist/bin.js auth link
+  http://localhost:<port>/ --json`. From the repo root it answers `no conciv engine state found here or in
+  any parent directory`, and a fresh worktree links no `conciv` bin, so `pnpm exec conciv` answers
+  `Command "conciv" not found`.
+- The link is the page URL with `#conciv_otp=<code>`, so opening it is the login, and it expires in about
+  five minutes: mint one per attempt.
+- The page is listed only while the browser holding it lives, so the script that opened it waits instead of
+  exiting, and is deleted when you are done.
+
 ## Call this first, always
 
 Every design tool is a Code Mode capability, so you call it as an `external_design_*` function inside a
