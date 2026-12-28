@@ -22,16 +22,21 @@ describe('the solid the widget runs on', () => {
     return realpathSync(dir)
   }
 
-  function writeWidgetBundle(parent: string, solidVersion: string): {entry: string; solid: string} {
+  function writeWidgetBundle(parent: string, solidVersion: string): {entry: string; chunk: string; solid: string} {
     const bundle = join(parent, 'widget')
     const dist = join(bundle, 'dist')
     mkdirSync(dist, {recursive: true})
     writeFileSync(
       join(dist, 'mount.js'),
-      "import {render} from 'solid-js/web'\nexport const mountConciv = () => render\n",
+      "import {render} from 'solid-js/web'\nimport('./mount-impl-CxlN_Ayc.js')\nexport const mountConciv = () => render\n",
+    )
+    writeFileSync(
+      join(dist, 'mount-impl-CxlN_Ayc.js'),
+      "import {getListener} from 'solid-js'\nexport const listening = getListener\n",
     )
     return {
       entry: join(realpathSync(dist), 'mount.js'),
+      chunk: join(realpathSync(dist), 'mount-impl-CxlN_Ayc.js'),
       solid: writeSolid(join(bundle, 'node_modules', 'solid-js'), solidVersion),
     }
   }
@@ -53,7 +58,7 @@ describe('the solid the widget runs on', () => {
     return async (id, importer) => (await server.environments.client.pluginContainer.resolveId(id, importer))?.id
   }
 
-  test("is the copy beside the widget's own bundle when the host's solid-js is not on the 1.x line, for the bundle, for that copy's own files and for a widget file the host prebundled, while the host's own files keep the host's solid, and is the host's own copy throughout on a 1.x host", async ({
+  test("is the copy beside the widget's own bundle when the host's solid-js is not on the 1.x line, for the bundle's entry and for a chunk it loads, for that copy's own files and for a widget file the host prebundled, while the host's own files keep the host's solid, and is the host's own copy throughout on a 1.x host", async ({
     project,
     serve,
     expect,
@@ -71,6 +76,7 @@ describe('the solid the widget runs on', () => {
     )
 
     expect(await onTwo('solid-js/web', widget.entry)).toBe(join(widget.solid, 'web.js'))
+    expect(await onTwo('solid-js', widget.chunk)).toBe(join(widget.solid, 'index.js'))
     expect(await onTwo('solid-js', join(widget.solid, 'web.js'))).toBe(join(widget.solid, 'index.js'))
     expect(await onTwo('solid-js/web', mismatchedChunk)).toBe(join(widget.solid, 'web.js'))
     expect(await onTwo('solid-js/store', mismatchedChunk)).toBe(join(widget.solid, 'store.js'))
@@ -89,6 +95,7 @@ describe('the solid the widget runs on', () => {
     )
 
     expect(await onOne('solid-js/web', sharedWidget.entry)).toBe(join(sharedHost, 'web.js'))
+    expect(await onOne('solid-js', sharedWidget.chunk)).toBe(join(sharedHost, 'index.js'))
     expect(await onOne('solid-js/web', sharedChunk)).toBe(join(sharedHost, 'web.js'))
     expect(await onOne('solid-js', sharedFile)).toBe(join(sharedHost, 'index.js'))
   })
