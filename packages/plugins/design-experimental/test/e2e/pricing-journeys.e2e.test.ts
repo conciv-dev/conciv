@@ -182,6 +182,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     const asked = {design: DESIGN, page: journey.page, region: {model: 'fom', key: FRAME}, document: null}
     const program = [
       `const got = await external_design_get(${JSON.stringify(asked)})`,
+      'const read = got.intervals.flatMap((one) => one.hints)',
       'return {',
       '  design: got.design,',
       '  served: got.served,',
@@ -192,13 +193,13 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       '  unserved: got.unserved,',
       '  unreached: got.unreached,',
       '  unreadDesignSources: got.unread.map((one) => one.designSource),',
-      "  radiusHints: got.hints.filter((hint) => hint.kind === 'radius').length,",
-      "  typeHints: got.hints.filter((hint) => hint.kind === 'type').map((hint) => ({",
+      "  radiusHints: read.filter((hint) => hint.kind === 'radius').length,",
+      "  typeHints: read.filter((hint) => hint.kind === 'type').map((hint) => ({",
       '    design: hint.design.key,',
       '    states: hint.typeface === null ? null : hint.typeface.states.family,',
       '    asks: hint.typeface === null ? null : hint.typeface.asks.family,',
       '  })),',
-      '  painted: got.hints',
+      '  painted: read',
       "    .filter((hint) => hint.property === 'background-color')",
       '    .map((hint) => ({design: hint.design.key, target: hint.target.key, why: hint.why})),',
       '  places: got.places.map((place) => ({source: place.source, unread: place.unread})),',
@@ -607,6 +608,66 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
       const catalog = await readComponents(journey)
       expect(catalog.total).toBe(NOTHING)
+    })
+  })
+
+  describe('a page that loses a node the pairing it is checked through named', () => {
+    const PairingSchema = z.looseObject({
+      read: z.string().min(1),
+      revision: z.string().min(1).optional(),
+      from: z.string().min(1).optional(),
+      moved: z.string().min(1).optional(),
+      reason: z.string().min(1).optional(),
+    })
+
+    const RepairedSchema = z.looseObject({
+      pairing: PairingSchema,
+      departures: z.number().int().nonnegative(),
+    })
+
+    async function readPairingBack(input: {readonly journey: Journey; readonly pin: boolean}) {
+      const asked = {
+        region: {model: 'fom', key: FRAME},
+        page: input.journey.page,
+        limit: EVERY_ROW,
+        pin: input.pin,
+      }
+      const program = [
+        `const checked = await external_design_check(${JSON.stringify(asked)})`,
+        'return {pairing: checked.pairing, departures: checked.departures.length}',
+      ].join('\n')
+      return RepairedSchema.parse(await runProgram({journey: input.journey, program}))
+    }
+
+    function dropFromThePage(selector: string): void {
+      const element = document.querySelector(selector)
+      if (element === null) throw new Error(`the page renders no ${selector} to drop`)
+      element.remove()
+    }
+
+    test('the check repairs the pairing it finds stale and says so, naming the revision it replaced and what had moved, and a pinned call refuses instead and leaves that pairing standing for the next call to repair', async ({
+      createEngine,
+    }) => {
+      const journey = await openPricing({createEngine, build: buildCompletePricing})
+      expect((await readGet(journey)).unpaired).not.toContain(BADGE)
+
+      const before = await readPairingBack({journey, pin: false})
+      expect(['stored', 'unvouched']).toContain(before.pairing.read)
+      const settled = z.string().parse(before.pairing.revision)
+
+      dropFromThePage('.dx-badge')
+      const repaired = await readPairingBack({journey, pin: false})
+      expect(repaired.pairing).toMatchObject({read: 'repaired', from: settled, moved: 'keys'})
+      expect(repaired.pairing.revision).not.toBe(settled)
+      const remade = z.string().parse(repaired.pairing.revision)
+
+      dropFromThePage('.dx-headline')
+      const pinned = await readPairingBack({journey, pin: true})
+      expect(pinned.pairing).toMatchObject({read: 'unpaired'})
+      expect(z.string().parse(pinned.pairing.reason)).toContain('pin')
+
+      const after = await readPairingBack({journey, pin: false})
+      expect(after.pairing).toMatchObject({read: 'repaired', from: remade})
     })
   })
 })
