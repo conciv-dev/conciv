@@ -96,15 +96,15 @@ export const readRenderedFamily = (value: string | null | undefined): RenderedFa
     : {renders: 'family', family: first}
 }
 
-export const stackNames = (value: string, family: string): boolean =>
+const stackNames = (value: string, family: string): boolean =>
   stackFamilies(value)
     .map((name) => name.toLowerCase())
     .includes(spelled(family).toLowerCase())
 
-export const namesTheSameTypeface = (stated: StatedTypeface, rendered: string): boolean =>
+const namesTheSameTypeface = (stated: StatedTypeface, rendered: string): boolean =>
   stated.family.toLowerCase() === spelled(rendered).toLowerCase()
 
-export const statedFaceIsAbsent = (input: {readonly stated: StatedTypeface; readonly drawn: Drawn}): boolean =>
+const statedFaceIsAbsent = (input: {readonly stated: StatedTypeface; readonly drawn: Drawn}): boolean =>
   'absent' in input.drawn && input.drawn.absent.some((name) => namesTheSameTypeface(input.stated, name))
 
 const drewInstead = (drawn: Drawn): string => {
@@ -114,5 +114,43 @@ const drewInstead = (drawn: Drawn): string => {
   return drawn.why
 }
 
-export const sayAbsentFace = (input: {readonly stated: StatedTypeface; readonly drawn: Drawn}): string =>
-  `the page asks for ${input.stated.family} and this browser could not supply it, so ${drewInstead(input.drawn)} drew instead: every reading taken from these glyphs is taken against a face the design does not state, so whether the page honours the typeface is not established here`
+const sayAbsentFace = (input: {readonly stated: StatedTypeface; readonly drawn: Drawn}): string =>
+  `the page names ${input.stated.family} and this document supplies no face for it, so ${drewInstead(input.drawn)} drew these glyphs instead: the probe asked this browser for that family and measured the fallback, so the face the design states is established not to be drawn here, and the page naming it is not the page shipping it`
+
+export type FaceRead = 'drew' | 'drew-another' | 'unestablished'
+
+export type FaceReading = {readonly reads: FaceRead; readonly says: string}
+
+const sayNeverAsked = (stack: string): string =>
+  `the page asks the system for a face instead of naming this one: it writes ${stack}, so whichever face that resolves to on one machine, the page never asks for the one the design states`
+
+const sayBehindTheSystem = (input: {
+  readonly stated: StatedTypeface
+  readonly to: string
+  readonly stack: string
+}): string =>
+  `the page writes ${input.stack}, which names ${input.stated.family} only after ${input.to}: the system answers ${input.to} with a face of its own for every glyph it can, so the face the design states is named and never reached, and which face drew here is not established`
+
+const sayDrewAnother = (input: {readonly stated: StatedTypeface; readonly drew: string}): string =>
+  `the page names ${input.stated.family} and this browser drew ${input.drew} here instead, which is the face it supplied for these glyphs, so what the page draws is not the face the design states`
+
+export const readFace = (input: {
+  readonly stated: StatedTypeface
+  readonly stack: string
+  readonly asks: RenderedFamily
+  readonly drawn: Drawn
+}): FaceReading => {
+  const {stated, asks, drawn} = input
+  const stack = spelled(input.stack)
+  if (!stackNames(stack, stated.family))
+    return {reads: 'drew-another', says: asks.renders === 'deferred' ? sayNeverAsked(stack) : asks.family}
+  if (drawn.drew === 'unread') return {reads: 'unestablished', says: drawn.why}
+  if (drawn.drew === 'family')
+    return namesTheSameTypeface(stated, drawn.family)
+      ? {reads: 'drew', says: drawn.family}
+      : {reads: 'drew-another', says: sayDrewAnother({stated, drew: drawn.family})}
+  if (statedFaceIsAbsent({stated, drawn})) return {reads: 'drew-another', says: sayAbsentFace({stated, drawn})}
+  if (drawn.drew === 'deferred')
+    return {reads: 'unestablished', says: sayBehindTheSystem({stated, to: drawn.to, stack})}
+  return {reads: 'drew-another', says: sayAbsentFace({stated, drawn})}
+}
