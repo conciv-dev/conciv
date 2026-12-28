@@ -1,5 +1,5 @@
 import {mkdirSync, realpathSync, writeFileSync} from 'node:fs'
-import {join} from 'node:path'
+import {dirname, join} from 'node:path'
 import {describe} from 'vitest'
 import type {ViteDevServer} from 'vite'
 import conciv from '../../src/vite.js'
@@ -22,19 +22,15 @@ describe('the solid the widget runs on', () => {
     return realpathSync(dir)
   }
 
-  function writeWidgetApp(root: string, solidVersion: string): {dist: string; solid: string} {
-    const app = join(root, 'node_modules', '@conciv', 'app')
-    const dist = join(app, 'dist')
+  function writeWidgetBundle(parent: string, solidVersion: string): {dist: string; solid: string} {
+    const bundle = join(parent, 'widget')
+    const dist = join(bundle, 'dist')
     mkdirSync(dist, {recursive: true})
-    writeFileSync(
-      join(app, 'package.json'),
-      JSON.stringify({name: '@conciv/app', version: '0.0.0', type: 'module', exports: {'.': './dist/mount.js'}}),
-    )
     writeFileSync(
       join(dist, 'mount.js'),
       "import {render} from 'solid-js/web'\nexport const mountConciv = () => render\n",
     )
-    return {dist, solid: writeSolid(join(app, 'node_modules', 'solid-js'), solidVersion)}
+    return {dist: realpathSync(dist), solid: writeSolid(join(bundle, 'node_modules', 'solid-js'), solidVersion)}
   }
 
   function writeHostFile(root: string): string {
@@ -54,7 +50,7 @@ describe('the solid the widget runs on', () => {
   }) => {
     const root = realpathSync(project('app'))
     const host = writeSolid(join(root, 'node_modules', 'solid-js'), '2.0.6')
-    const widget = writeWidgetApp(root, '1.9.20')
+    const widget = writeWidgetBundle(dirname(root), '1.9.20')
     const hostFile = writeHostFile(root)
     const server = await serve({root, plugins: [conciv({homeDir: join(root, 'home'), widget: false})]})
     const resolve = resolver(server)
@@ -70,7 +66,7 @@ describe('the solid the widget runs on', () => {
   }) => {
     const root = realpathSync(project('app'))
     const host = writeSolid(join(root, 'node_modules', 'solid-js'), '1.9.20')
-    const widget = writeWidgetApp(root, '1.9.20')
+    const widget = writeWidgetBundle(dirname(root), '1.9.20')
     const hostFile = writeHostFile(root)
     const server = await serve({root, plugins: [conciv({homeDir: join(root, 'home'), widget: false})]})
     const resolve = resolver(server)
