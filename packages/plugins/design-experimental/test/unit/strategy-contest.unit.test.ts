@@ -79,6 +79,7 @@ describe('asking one design and one page through two strategies', () => {
         kind: 'fom-dom',
         left: designTree(),
         right: pageTree(),
+        seeds: [],
         previous: null,
         explained: null,
         carried: null,

@@ -18,6 +18,7 @@ const pairPage = (input: {readonly page: LabelledPage; readonly pairing: Pairing
     kind: input.page.kind,
     left: input.page.left,
     right: input.page.right,
+    seeds: [],
     previous: null,
     explained: null,
     carried: null,

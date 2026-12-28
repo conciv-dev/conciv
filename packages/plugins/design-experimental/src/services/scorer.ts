@@ -4,6 +4,7 @@ import type {Dialect} from '../model/dialect.js'
 import type {Edge, Score} from '../model/edge.js'
 import type {AnyNode, Tolerances} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
+import type {Seed} from '../model/seed.js'
 import type {Tree} from '../model/tree.js'
 import type {Candidacy} from './candidates.js'
 
@@ -14,6 +15,7 @@ export type Settled = {
 export type ScoreContext = {
   readonly parent: Edge | null
   readonly settled: Settled
+  readonly seeds: readonly Seed[]
   readonly claimed: ReadonlySet<string>
 }
 

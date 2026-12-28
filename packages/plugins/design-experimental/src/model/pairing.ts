@@ -8,6 +8,7 @@ import type {Dialect} from './dialect.js'
 import type {EdgeKind} from './edge.js'
 import type {Band, Mapping, Revision} from './mapping.js'
 import type {AnyNode, Tolerances} from './nodes.js'
+import type {Seed} from './seed.js'
 import type {Answer, Deadline, Tree} from './tree.js'
 
 export type NamedMatcher = {readonly named: string; readonly use: Matcher}
@@ -27,6 +28,7 @@ export type PairInput = {
   readonly kind: EdgeKind
   readonly left: Tree<AnyNode>
   readonly right: Tree<AnyNode>
+  readonly seeds: readonly Seed[]
   readonly previous: Mapping | null
   readonly explained: Mapping | null
   readonly carried: Mapping | null

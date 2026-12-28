@@ -149,6 +149,7 @@ describe('pairing a design layer with the component a page has not built yet', (
           kind: 'fom-src',
           left: input.left,
           right: input.right,
+          seeds: [],
           previous: input.previous ?? null,
           explained: null,
           carried: input.carried ?? null,

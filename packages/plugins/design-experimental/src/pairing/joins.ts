@@ -170,6 +170,33 @@ export const namePairing: Matcher = (input) =>
     return yield* settle({pairs: input, edges, refused})
   })
 
+export const carriedPairing: Matcher = (input) =>
+  Effect.gen(function* carry() {
+    const [leftModel, rightModel] = edgeModels(input.kind)
+    const spine = input.seeds.filter(
+      (seed) =>
+        seed.left.model === leftModel &&
+        seed.right.model === rightModel &&
+        (seed.why.by === 'stamp' || seed.why.by === 'cascade'),
+    )
+    if (spine.length === 0)
+      return yield* undecided(input, 'the identity spine carried no stamped edge of this kind into pairing')
+    const edges = spine.map((seed) =>
+      certainEdge({
+        kind: input.kind,
+        left: seed.left,
+        right: seed.right,
+        relation: input.kind === 'com-src' ? 'related' : 'equivalent',
+        reason: seed.why,
+      }),
+    )
+    yield* Log.debug('design pairing carried the identity spine instead of scoring it', {
+      kind: input.kind,
+      carried: edges.length,
+    })
+    return yield* settle({pairs: input, edges, refused: []})
+  })
+
 const readStem = (site: string): string => {
   const parts = site.replace(AT_POSITION, '').split('/')
   const file = (parts.at(-1) ?? '').replace(EXTENSION, '')
