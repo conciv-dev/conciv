@@ -72,8 +72,9 @@ describe('the answer counts causes, and a cause carries every place it was seen'
   })
 
   const grouped = (deltas: readonly Delta[]) =>
-    groupedByCause(
-      readEveryReading({
+    groupedByCause({
+      pixels: TOOK_NO_SHOT,
+      readings: readEveryReading({
         route: ROUTE,
         revision: REVISION,
         region: REGION,
@@ -84,7 +85,55 @@ describe('the answer counts causes, and a cause carries every place it was seen'
         pixels: TOOK_NO_SHOT,
         dom: null,
       }),
-    )
+    })
+
+  const honours = (input: {
+    readonly design: string
+    readonly page: string
+    readonly axis: Extract<Hint, {kind: 'flow'}>['axis']
+  }): Delta => ({
+    ...departs({...input, observed: input.axis}),
+    honoured: 'honoured',
+    observed: input.axis,
+  })
+
+  const BOX = {x: 0, y: 0, w: 10, h: 10}
+
+  const weighedPair = (input: {
+    readonly design: string
+    readonly page: string
+    readonly pixels: number
+    readonly differing: number
+  }): Looked['pairs'][number] => ({
+    level: 'asset',
+    target: {model: 'dom', key: input.page},
+    design: {model: 'fom', key: input.design},
+    box: BOX,
+    cut: {sides: 'page', inPage: BOX, reason: 'the design side states no reach of its own'},
+    pixels: input.pixels,
+    differing: input.differing,
+    excluded: 0,
+    pictures: {pictured: 'unread', reason: 'this run kept no crop of the pair'},
+    registered: {put: 'unread', reason: 'the two crops carry no edge to register'},
+  })
+
+  const weighed = (pairs: readonly Looked['pairs'][number][]): Looked => ({
+    page: 'page',
+    design: 'design',
+    compared: {
+      region: {x: 0, y: 0, w: 100, h: 100},
+      outside: {page: 0, design: 0},
+      scale: 1,
+      differing: 10000,
+      text: {left: 'out', pixels: 0, differing: 0, reason: 'the glyph boxes were left out of the comparison'},
+    },
+    differences: [],
+    unattributed: [],
+    pairs: [...pairs],
+    sides: [],
+    unweighed: [],
+    unread: [],
+  })
 
   const NOTHING = 0
 
@@ -223,8 +272,51 @@ describe('the answer counts causes, and a cause carries every place it was seen'
     ])
 
     expect(
-      groupedByCause(held).map((one) => one.seen.length),
+      groupedByCause({readings: held, pixels: TOOK_NO_SHOT}).map((one) => one.seen.length),
       'joining the readings of one statement leaves the cause it belongs to exactly where it was',
     ).toEqual([1])
+  })
+  it('weighs each cause by the pixels of the pairs it was read at, puts the departure that accounts for most of them first, and says when the pass weighed none', () => {
+    const read = [
+      departs({design: 'wide-1', page: 'w1', axis: 'row', observed: 'column'}),
+      departs({design: 'wide-2', page: 'w2', axis: 'row', observed: 'column'}),
+      departs({design: 'narrow', page: 'n', axis: 'column', observed: 'row'}),
+      departs({design: 'unseen', page: 'u', axis: 'layered', observed: 'row'}),
+      honours({design: 'busiest', page: 'b', axis: 'row'}),
+    ]
+    const pixels = weighed([
+      weighedPair({design: 'wide-1', page: 'w1', pixels: 600, differing: 300}),
+      weighedPair({design: 'wide-2', page: 'w2', pixels: 400, differing: 200}),
+      weighedPair({design: 'narrow', page: 'n', pixels: 900, differing: 100}),
+      weighedPair({design: 'busiest', page: 'b', pixels: 5000, differing: 4000}),
+    ])
+    const ordered = groupedByCause({
+      pixels,
+      readings: readEveryReading({
+        route: ROUTE,
+        revision: REVISION,
+        region: REGION,
+        intervals: [{interval: INTERVAL, width: WIDTH, hints: read.map((one) => one.hint), deltas: read}],
+        pairs: read.map((one) => one.pair),
+        named: [],
+        places: [],
+        pixels,
+        dom: null,
+      }),
+    })
+
+    expect(
+      ordered.map((one) => [one.seen.map((seen) => seen.design.key).join(','), one.weighs]),
+      'a cause weighs the pixels of every pair it was read at, the departure accounting for most of the differing ones comes first, a departure the pass weighed nothing at says so rather than reading as weighing zero, and what the page honours sits below every departure however much of the picture it covers',
+    ).toEqual([
+      ['wide-1,wide-2', {weighed: 'pixels', pairs: 2, pixels: 1000, differing: 500}],
+      ['narrow', {weighed: 'pixels', pairs: 1, pixels: 900, differing: 100}],
+      ['unseen', {weighed: 'none', reason: expect.any(String)}],
+      ['busiest', {weighed: 'pixels', pairs: 1, pixels: 5000, differing: 4000}],
+    ])
+    expect(
+      ordered.every((one) => one.seen.length > NOTHING),
+      'ordering the causes drops none of them',
+    ).toBe(true)
   })
 })

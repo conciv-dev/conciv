@@ -12,6 +12,7 @@ import type {
   Cause,
   Looked,
   LookedDifference,
+  LookedPair,
   LookedText,
   PairBehind,
   PairingBehind,
@@ -23,6 +24,7 @@ import type {
   ReadingGroup,
   Said,
   SourcedTarget,
+  Weighs,
 } from './schemas.js'
 
 const NOTHING = 0
@@ -434,9 +436,71 @@ const readCause = (reading: ReadingAt): Cause => ({
   answer: readAnswer(reading.says),
 })
 
-export const groupedByCause = (readings: readonly ReadingAt[]): readonly ReadingGroup[] => {
+const WEIGHED_AT_THE_PAIR: readonly PixelEvidence['saw'][] = ['differences', 'nothing', 'undistinguished']
+
+const NOTHING_WEIGHED =
+  'the pixel pass weighed no pixel at any pair this cause was read at, so how much of the picture this cause covers is not established here and the order it sits in rests on nothing it saw'
+
+const pairsWeighedAt = (input: {
+  readonly seen: readonly ReadingAt[]
+  readonly pixels: Looked
+}): ReadonlyMap<string, LookedPair> => {
+  const held = new Map<string, LookedPair>()
+  for (const reading of input.seen) {
+    if (reading.says.answered !== 'scored') continue
+    if (!WEIGHED_AT_THE_PAIR.includes(reading.pixels.saw)) continue
+    const page = reading.says.page.key
+    const pair = input.pixels.pairs.find((one) => one.design.key === reading.stated.key && one.target.key === page)
+    if (pair !== undefined) held.set(`${reading.stated.key}${PAIRED}${page}`, pair)
+  }
+  return held
+}
+
+const weighedBy = (input: {readonly seen: readonly ReadingAt[]; readonly pixels: Looked}): Weighs => {
+  const weighed = [...pairsWeighedAt(input).values()]
+  const pixels = weighed.reduce((sum, pair) => sum + pair.pixels, NOTHING)
+  if (pixels === NOTHING) return {weighed: 'none', reason: NOTHING_WEIGHED}
+  return {
+    weighed: 'pixels',
+    pairs: weighed.length,
+    pixels,
+    differing: weighed.reduce((sum, pair) => sum + pair.differing, NOTHING),
+  }
+}
+
+const VIOLATED_FIRST = 0
+
+const ADVISORY_NEXT = 1
+
+const ABSENT_NEXT = 2
+
+const HONOURED_LAST = 3
+
+const SAME = 0
+
+const rankOfAnswer = (answer: Cause['answer']): number => {
+  if (answer.answered === 'absent') return ABSENT_NEXT
+  if (answer.verdict === 'violated') return VIOLATED_FIRST
+  return answer.verdict === 'advisory' ? ADVISORY_NEXT : HONOURED_LAST
+}
+
+const readDiffering = (weighs: Weighs): number => (weighs.weighed === 'none' ? NOTHING : weighs.differing)
+
+const readWeighed = (weighs: Weighs): number => (weighs.weighed === 'none' ? NOTHING : weighs.pixels)
+
+const firstToFix = (one: ReadingGroup, other: ReadingGroup): number => {
+  const byAnswer = rankOfAnswer(one.cause.answer) - rankOfAnswer(other.cause.answer)
+  if (byAnswer !== SAME) return byAnswer
+  const byDiffering = readDiffering(other.weighs) - readDiffering(one.weighs)
+  return byDiffering === SAME ? readWeighed(other.weighs) - readWeighed(one.weighs) : byDiffering
+}
+
+export const groupedByCause = (input: {
+  readonly readings: readonly ReadingAt[]
+  readonly pixels: Looked
+}): readonly ReadingGroup[] => {
   const held = new Map<string, {readonly cause: Cause; readonly seen: ReadingAt[]}>()
-  for (const reading of readings) {
+  for (const reading of input.readings) {
     const cause = readCause(reading)
     const named = JSON.stringify(cause)
     const standing = held.get(named)
@@ -444,4 +508,6 @@ export const groupedByCause = (readings: readonly ReadingAt[]): readonly Reading
     else standing.seen.push(reading)
   }
   return [...held.values()]
+    .map((group) => ({...group, weighs: weighedBy({seen: group.seen, pixels: input.pixels})}))
+    .toSorted(firstToFix)
 }
