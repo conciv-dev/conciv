@@ -12,6 +12,8 @@ const NEAR_VIEW = '-12% 0px 50% 0px'
 
 const MOUNT_DWELL = 600
 
+const LEAVE_DWELL = 4000
+
 const FRAME_SLOTS = ['conciv-playground-frame-1', 'conciv-playground-frame-2']
 
 type Frame = {readonly id: number; readonly ready: boolean}
@@ -107,8 +109,9 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   const slot: {
     asking: AbortController | undefined
     dwell: ReturnType<typeof setTimeout> | undefined
+    leave: ReturnType<typeof setTimeout> | undefined
     holder: HTMLElement | undefined
-  } = {asking: undefined, dwell: undefined, holder: undefined}
+  } = {asking: undefined, dwell: undefined, leave: undefined, holder: undefined}
   const clicked = {inside: false}
   const hold: Hold = {timer: undefined, remaining: TAIL_HOLD, since: 0, armed: false}
   const clock: {total: number; since: number | undefined; timer: ReturnType<typeof setInterval> | undefined} = {
@@ -224,6 +227,8 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   const unmount = (): void => {
     clearTimeout(slot.dwell)
     slot.dwell = undefined
+    clearTimeout(slot.leave)
+    slot.leave = undefined
     slot.asking?.abort()
     slot.asking = undefined
     slot.holder?.removeAttribute(SLOT_ATTRIBUTE)
@@ -369,8 +374,14 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     const nearView = new IntersectionObserver(
       ([entry]) => {
         near = entry !== undefined && entry.isIntersecting
-        if (near && slot.dwell === undefined) slot.dwell = setTimeout(mount, MOUNT_DWELL)
-        if (!near) unmount()
+        if (!near) {
+          if (state.frame === undefined) return unmount()
+          slot.leave ??= setTimeout(unmount, LEAVE_DWELL)
+          return
+        }
+        clearTimeout(slot.leave)
+        slot.leave = undefined
+        if (slot.dwell === undefined) slot.dwell = setTimeout(mount, MOUNT_DWELL)
       },
       {rootMargin: NEAR_VIEW},
     )
