@@ -69,6 +69,32 @@ const STYLE_WEIGHTS: Readonly<Record<string, number>> = {
   heavy: 900,
 }
 
+export type Slant = 'italic' | 'upright'
+
+export const FONT_STYLE = 'font-style'
+
+const namesASlant = (style: string): boolean =>
+  style
+    .toLowerCase()
+    .split(APART_FROM_LETTERS)
+    .some((word) => SLANTS.includes(word))
+
+export const readStatedSlant = (input: {
+  readonly italic: boolean | null
+  readonly style: string | null
+}): Slant | null => {
+  if (input.italic !== null) return input.italic ? 'italic' : 'upright'
+  if (input.style === null) return null
+  return namesASlant(input.style) ? 'italic' : null
+}
+
+export const readRenderedSlant = (value: string | null | undefined): Slant | null => {
+  const written = (value ?? '').trim().toLowerCase()
+  if (written === '') return null
+  if (written === NORMAL) return 'upright'
+  return namesASlant(written) ? 'italic' : null
+}
+
 export const readStyleWeight = (style: string | null | undefined): number | null => {
   const named = (style ?? '')
     .toLowerCase()

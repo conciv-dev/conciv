@@ -80,20 +80,16 @@ import {
 } from './stroke.js'
 import {readDifference, type Text} from './text.js'
 import type {Paint, Type, Typeface} from './type.js'
-import {
-  FONT_FAMILY,
-  namesTheSameTypeface,
-  readDrawn,
-  readRenderedFamily,
-  readStatedTypeface,
-  stackNames,
-  statedFaceIsAbsent,
-} from './typeface.js'
+import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, readStatedTypeface} from './typeface.js'
 import {
   FONT_SIZE,
+  FONT_STYLE,
   FONT_WEIGHT,
   LETTER_SPACING,
   LINE_HEIGHT,
+  readRenderedSlant,
+  readStatedSlant,
+  type Slant,
   readRenderedWeight,
   readStyleWeight,
   readTypeLength,
@@ -700,17 +696,27 @@ const readAlign = (input: {
 const readTypefaceDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): Typeface | null => {
   const states = readStatedTypeface(input.node.text?.typography.family, input.node.text?.typography.style)
   if (states === null) return null
-  const asks = readRenderedFamily(input.style?.properties[FONT_FAMILY])
-  if (asks === null) return null
+  const stack = input.style?.properties[FONT_FAMILY]
+  const asks = readRenderedFamily(stack)
+  if (asks === null || stack === undefined) return null
   const draws = readDrawn(input.style?.face)
   const read: Typeface = {states, asks, draws}
-  if (statedFaceIsAbsent({stated: states, drawn: draws})) return read
-  if (draws.drew === 'family') return namesTheSameTypeface(states, draws.family) ? null : read
-  if (asks.renders === 'deferred') return stackNames(asks.stack, states.family) ? null : read
-  return namesTheSameTypeface(states, asks.family) ? null : read
+  return readFace({stated: states, stack, asks, drawn: draws}).reads === 'drew' ? null : read
 }
 
-type StatedType = {readonly typeface: Typeface | null; readonly weight: string | null}
+type StatedType = {readonly typeface: Typeface | null; readonly slant: Slant | null; readonly weight: string | null}
+
+const readSlantDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): Slant | null => {
+  const typography = input.node.text?.typography
+  if (typography === undefined) return null
+  const states = readStatedSlant({
+    italic: typography.italic,
+    style: readStatedTypeface(typography.family)?.style ?? null,
+  })
+  const asks = readRenderedSlant(input.style?.properties[FONT_STYLE])
+  if (states === null || asks === states) return null
+  return states
+}
 
 const readWeightDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): string | null => {
   const typography = input.node.text?.typography
@@ -781,6 +787,7 @@ const statesType = (type: Type): boolean =>
   type.leading !== null ||
   type.tracking !== null ||
   type.typeface !== null ||
+  type.slant !== null ||
   type.weight !== null
 
 const readType = (input: {
@@ -792,6 +799,7 @@ const readType = (input: {
 }): readonly Hint[] => {
   const faced: StatedType = {
     typeface: readTypefaceDeparture({node: input.node, style: input.style}),
+    slant: readSlantDeparture({node: input.node, style: input.style}),
     weight: readWeightDeparture({node: input.node, style: input.style}),
   }
   const amounts = departingLengths({node: input.node, style: input.style}).map((length) =>
@@ -814,6 +822,7 @@ const readType = (input: {
     leading: tokenAt(LINE_HEIGHT),
     tracking: tokenAt(LETTER_SPACING),
     typeface: faced.typeface,
+    slant: faced.slant,
     weight: faced.weight,
     measure: null,
     lines: null,
@@ -858,6 +867,7 @@ const readRounded = (input: {
         unit: input.reading.unit,
         element: input.style,
         named: namedByTheDesign(input.node, property),
+        box: input.node.box,
       }),
       value: {property, px},
       target: input.target,
