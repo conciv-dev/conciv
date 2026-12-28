@@ -55,7 +55,7 @@ const FAB_LOCK_CHROME = `absolute inset-0 rounded-pill border border-base bg-bas
 const FAB_LOCK_ICON = 'relative scale-75'
 const FAB_UNAUTHORIZED_TRACK = `grid grid-cols-[0fr] transition-[grid-template-columns] duration-240 ease-expo ${REVEAL_DELAY} group-data-[revealed]:grid-cols-[1fr]`
 const FAB_UNAUTHORIZED =
-  'min-w-0 overflow-hidden invisible [transition:visibility_0s_linear_120ms] group-data-[revealed]:visible group-data-[revealed]:[transition:visibility_0s]'
+  'min-w-0 overflow-hidden invisible [transition:visibility_0s_linear_120ms] group-data-[revealed]:[visibility:inherit] group-data-[revealed]:[transition:visibility_0s]'
 const FAB_LABEL_FADE =
   'opacity-0 [transition:opacity_120ms_var(--ease-out)] group-data-[revealed]:opacity-100 group-data-[revealed]:[transition:opacity_200ms_var(--ease-out)_120ms]'
 const FAB_LABEL_ICON_FADE =
