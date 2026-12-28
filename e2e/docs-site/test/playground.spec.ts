@@ -9,9 +9,10 @@ test.describe('the docs playground follows the reader', () => {
   const TESTS = 'Run the tests live'
   const AWAY = 'Ask the dev server about a build error'
   const SECOND_TURN = 'Turn 2 / 2'
-  const STATUS = /^(?:Waiting|Ready|Resuming|Playing|Paused|Done)$/
+  const STATUS = /^(?:Waiting|Ready|Playing|Paused|Done)$/
   const CLOCK = /^\d\d:\d\d$/
   const MIDWAY = /^00:0[5-9]$/
+  const RUNNING = /^(?:Playing|Done)$/
 
   const demo = (page: Page, title: string): Locator => page.getByRole('figure', {name: title, exact: true})
 
@@ -19,17 +20,19 @@ test.describe('the docs playground follows the reader', () => {
 
   const clock = (figure: Locator): Locator => figure.getByText(CLOCK)
 
+  const panel = (figure: Locator): Locator => figure.locator('iframe')
+
   const speed = (figure: Locator, showing: string): Locator =>
     figure.getByRole('button', {name: `Playback speed, ${showing}x`})
 
   const control = (figure: Locator, name: string): Locator => figure.getByRole('button', {name})
 
-  const tookASlot = (figure: Locator): Promise<void> => expect(status(figure)).not.toHaveText('Waiting')
-
   const reads = (figure: Locator, word: string): Promise<void> => expect(status(figure)).toHaveText(word)
 
+  const mounted = (figure: Locator): Promise<void> => expect(status(figure)).not.toHaveText('Waiting')
+
   const plays = async (figure: Locator): Promise<void> => {
-    await tookASlot(figure)
+    await mounted(figure)
     await reads(figure, 'Playing')
   }
 
@@ -38,41 +41,59 @@ test.describe('the docs playground follows the reader', () => {
     await plays(figure)
   }
 
-  test('a demo the reader comes back to resumes at the turn they left', async ({page}) => {
-    await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
-    const watched = demo(page, WATCHED)
-    await onScreen(watched)
-    await expect(clock(watched)).toHaveText(MIDWAY)
-    await expect(watched.getByText(SECOND_TURN)).toBeVisible()
-    await speed(watched, '1').click()
-    await speed(watched, '2').click()
-    await demo(page, AWAY).scrollIntoViewIfNeeded()
-    await reads(watched, 'Waiting')
-    await watched.scrollIntoViewIfNeeded()
-    await reads(watched, 'Resuming')
-    await expect(watched.getByText(SECOND_TURN)).toBeVisible()
-    await reads(watched, 'Playing')
+  test.describe('a reader who lets the demos play', () => {
+    test.use({reducedMotion: 'no-preference'})
+
+    test('a demo the reader comes back to is the one they left', async ({page}) => {
+      await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
+      const watched = demo(page, WATCHED)
+      await onScreen(watched)
+      await expect(clock(watched)).toHaveText(MIDWAY)
+      await expect(watched.getByText(SECOND_TURN)).toBeVisible()
+      await speed(watched, '1').click()
+      await demo(page, AWAY).scrollIntoViewIfNeeded()
+      await expect(panel(watched)).toBeAttached()
+      await watched.scrollIntoViewIfNeeded()
+      await expect(panel(watched)).toBeAttached()
+      await expect(watched.getByText(SECOND_TURN)).toBeVisible()
+      await expect(status(watched)).toHaveText(RUNNING)
+      await expect(speed(watched, '2')).toBeVisible()
+    })
+
+    test('a paused demo the reader scrolls away from is still paused and still theirs', async ({page}) => {
+      await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
+      const watched = demo(page, WATCHED)
+      await onScreen(watched)
+      await control(watched, 'Pause animation').click()
+      await reads(watched, 'Paused')
+      await demo(page, AWAY).scrollIntoViewIfNeeded()
+      await watched.scrollIntoViewIfNeeded()
+      await reads(watched, 'Paused')
+      await expect(panel(watched)).toBeAttached()
+      await control(watched, 'Play animation').click()
+      await plays(watched)
+      await expect(control(watched, 'Restart animation')).toBeEnabled()
+    })
+
+    test('every demo the reader settles on plays', async ({page}) => {
+      await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
+      await onScreen(demo(page, QUEUE))
+      await onScreen(demo(page, POINT))
+      await onScreen(demo(page, ALLOW))
+      await onScreen(demo(page, TESTS))
+    })
   })
 
-  test('a paused demo the reader scrolls away from comes back alive', async ({page}) => {
-    await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
-    const watched = demo(page, WATCHED)
-    await onScreen(watched)
-    await control(watched, 'Pause animation').click()
-    await reads(watched, 'Paused')
-    await demo(page, AWAY).scrollIntoViewIfNeeded()
-    await reads(watched, 'Waiting')
-    await watched.scrollIntoViewIfNeeded()
-    await plays(watched)
-    await expect(control(watched, 'Pause animation')).toBeEnabled()
-    await expect(control(watched, 'Restart animation')).toBeEnabled()
-  })
+  test.describe('a reader who asks for no motion', () => {
+    test.use({reducedMotion: 'reduce'})
 
-  test('every demo the reader settles on takes a frame slot', async ({page}) => {
-    await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
-    await onScreen(demo(page, QUEUE))
-    await onScreen(demo(page, POINT))
-    await onScreen(demo(page, ALLOW))
-    await onScreen(demo(page, TESTS))
+    test('gets a demo on its last frame instead of a performance', async ({page}) => {
+      await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
+      const watched = demo(page, WATCHED)
+      await watched.scrollIntoViewIfNeeded()
+      await reads(watched, 'Done')
+      await expect(watched.getByText(SECOND_TURN)).toBeVisible()
+      await expect(panel(watched)).toBeAttached()
+    })
   })
 })

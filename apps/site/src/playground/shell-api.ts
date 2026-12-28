@@ -130,7 +130,7 @@ function frameInView(frame: Element, signal: AbortSignal): Promise<void> {
   })
 }
 
-export function pageLock(name: string, page: Window): string {
+function pageLock(name: string, page: Window): string {
   return `${name}:${page.performance.timeOrigin}`
 }
 

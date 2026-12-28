@@ -25,9 +25,8 @@ function readPlayground(page: string, script: string): {page: PlaygroundPage; sc
   return {page, script}
 }
 
-function describeProgress({frame, paused, progress, resuming, started}: RunsState): string {
+function describeProgress({frame, paused, progress, started}: RunsState): string {
   if (frame === undefined) return 'Waiting'
-  if (resuming) return 'Resuming'
   if (!started) return 'Ready'
   if (progress.ended) return 'Done'
   return paused ? 'Paused' : 'Playing'
@@ -46,8 +45,6 @@ function readFrame(script: PlaygroundScriptId, state: RunsState) {
 }
 
 const PANEL_WAIT = 'flex h-full items-center justify-center font-mono text-[11px] text-muted-foreground'
-
-const PANEL_TURN = 'Waiting for its turn…'
 
 const PANEL_START = 'Starting the panel…'
 
@@ -79,7 +76,7 @@ export function Playground(props: {page: string; script: string}) {
               page={page}
               script={script}
               app={<App page={INITIAL_PAGE} onCount={ignoreCount} />}
-              panel={<p className={PANEL_WAIT}>{state.frame === undefined ? PANEL_TURN : PANEL_START}</p>}
+              panel={<p className={PANEL_WAIT}>{PANEL_START}</p>}
             />
           </div>
           <ClientOnly>
