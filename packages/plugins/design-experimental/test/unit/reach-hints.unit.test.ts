@@ -92,6 +92,7 @@ describe('a length the design fixes is answered with the padding step that comes
     size: 16,
     lineHeight: 20,
     letterSpacing: 0,
+    italic: null,
     capHeight: 12,
     baseline: null,
   }

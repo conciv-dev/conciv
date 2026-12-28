@@ -40,6 +40,7 @@ describe('the words a design states are read against the words the page renders'
                 size: 14,
                 lineHeight: 14,
                 letterSpacing: 0,
+                italic: null,
                 capHeight: 0,
                 baseline: 0,
               },

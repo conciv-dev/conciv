@@ -54,6 +54,7 @@ describe('the inventory a design read states', () => {
     letterSpacing: null,
     capHeight: null,
     baseline: null,
+    italic: null,
   }
 
   const icon = node({key: 'icon', kind: 'image'})

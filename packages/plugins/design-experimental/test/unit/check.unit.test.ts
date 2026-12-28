@@ -577,6 +577,7 @@ describe('the check reads a built region against the design it came from', () =>
         size: 14,
         lineHeight: null,
         letterSpacing: null,
+        italic: null,
         capHeight: null,
         baseline: null,
       },

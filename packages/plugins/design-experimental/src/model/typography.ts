@@ -6,6 +6,7 @@ export type Typography = {
   readonly size: number | null
   readonly lineHeight: number | null
   readonly letterSpacing: number | null
+  readonly italic: boolean | null
   readonly capHeight: number | null
   readonly baseline: number | null
 }

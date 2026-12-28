@@ -109,6 +109,20 @@ const namesColour = (input: {readonly value: ColorValue; readonly dialect: Diale
   return authored === null ? null : {token: nearest.entry.name, authored}
 }
 
+export type NearestColour = {readonly token: string; readonly authored: AuthoredForm; readonly deltaE: number}
+
+export const nearestColourToken = (input: {
+  readonly value: ColorValue
+  readonly dialect: Dialect
+}): NearestColour | null => {
+  const lab = readLab(input.value)
+  if (lab === null) return null
+  const nearest = nearestColour({lab, dialect: input.dialect})
+  if (nearest === null) return null
+  const authored = input.dialect.authored(nearest.entry.name)
+  return authored === null ? null : {token: nearest.entry.name, authored, deltaE: nearest.off}
+}
+
 const CUSTOM_PROPERTY = '--'
 
 const customProperty = (variable: string): string =>
@@ -242,12 +256,13 @@ const resolveColour = (input: {
   const stated = namesColour({value: input.color, dialect: input.dialect})
   if (stated !== null) return {tier: 'token', token: stated.token, authored: stated.authored}
   const written = writtenColor(input.color)
+  const needed = whatItWouldTake({written, dialect: input.dialect})
   if (renders === null)
     return colourEscape({
       variable,
       read: NOTHING_READ,
       departure: null,
-      why: `${unread}the design states ${written} for ${property} and the page was not read for ${property}, so neither a departure nor an agreement is established here`,
+      why: `${unread}the design states ${written} for ${property} and the page was not read for ${property}, so neither a departure nor an agreement is established here; ${needed}`,
     })
   const read = declaredAt({element: input.element, property})
   const sides = `${transparencyAside({color: input.color, renders})}the design states ${written} for ${property} and the page renders ${renders}`
@@ -259,7 +274,6 @@ const resolveColour = (input: {
       departure: null,
       why: `${shared}${sides}, and ${unreadSide({color: input.color, renders})}, so neither a departure nor an agreement is established here${builtFrom(read)}`,
     })
-  const needed = whatItWouldTake({written, dialect: input.dialect})
   if (weighed.agreement === 'agrees')
     return colourEscape({
       variable,

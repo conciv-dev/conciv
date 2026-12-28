@@ -304,12 +304,20 @@ const readFamily = (styled: readonly Styled[]): string | null => {
   return named === NAMES_NOTHING ? UNREAD : named
 }
 
+const SLANTED: readonly string[] = ['italic', 'oblique']
+
+const readSlant = (styled: readonly Styled[]): boolean | null => {
+  const stated = valued(styled, 'fontStyle')
+  return stated === null ? UNREAD : SLANTED.includes(stated.trim().toLowerCase())
+}
+
 const readTypography = (styled: readonly Styled[]): Typography => ({
   family: readFamily(styled),
   weight: readLength(styled, 'fontWeight'),
   size: readLength(styled, 'fontSize'),
   lineHeight: readLength(styled, 'lineHeight'),
   letterSpacing: readLength(styled, 'letterSpacing'),
+  italic: readSlant(styled),
   capHeight: UNREAD,
   baseline: UNREAD,
 })
@@ -319,7 +327,8 @@ const statesTypography = (typography: Typography): boolean =>
   typography.weight !== UNREAD ||
   typography.size !== UNREAD ||
   typography.lineHeight !== UNREAD ||
-  typography.letterSpacing !== UNREAD
+  typography.letterSpacing !== UNREAD ||
+  typography.italic !== UNREAD
 
 const readText = (styles: McpStyles, styled: readonly Styled[]): TextRun | null => {
   const typography = readTypography(styled)

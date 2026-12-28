@@ -52,6 +52,7 @@ const FigmaStyleSchema = z.object({
   lineHeightUnit: z.string().optional(),
   letterSpacing: Finite.optional(),
   textCase: z.string().optional(),
+  italic: z.boolean().optional(),
 })
 
 export type FigmaStyle = z.infer<typeof FigmaStyleSchema>
