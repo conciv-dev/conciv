@@ -501,6 +501,14 @@ async function movesBy(canvasElement: HTMLElement, {key, scroll, lands}: ScrollK
   await waitFor(() => expect(ended(), `the thread settles after ${key}`).toBe(true))
 }
 
+async function pagesPast(canvasElement: HTMLElement, text: RegExp | string): Promise<boolean> {
+  for (let page = 0; page < MAX_STEPS; page += 1) {
+    await movesBy(canvasElement, PAGE_DOWN)
+    if (!(await seesText(canvasElement, text))) return true
+  }
+  return false
+}
+
 async function foldsBy(canvasElement: HTMLElement): Promise<void> {
   await movesBy(canvasElement, ARROW_DOWN)
   await expectFolded(canvasElement)
@@ -531,10 +539,11 @@ export const FoldJourney: Story = {
     await movesBy(canvasElement, ARROW_UP)
     await expectOpen(canvasElement)
 
-    for (let step = 0; step < MAX_STEPS && (await seesText(canvasElement, FIRST_REPLY)); step += 1) {
-      await movesBy(canvasElement, PAGE_DOWN)
-    }
-    await expect(await seesText(canvasElement, FIRST_REPLY)).toBe(false)
+    await expectSeen(canvasElement, FIRST_REPLY)
+    await expect(
+      await pagesPast(canvasElement, FIRST_REPLY),
+      `the reader pages past the first reply within ${MAX_STEPS} pages, and still reads it after the last one`,
+    ).toBe(true)
     await movesBy(canvasElement, ARROW_UP)
     await expectOpen(canvasElement)
     const anchor = await readerAnchor(canvasElement)
