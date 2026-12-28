@@ -84,6 +84,21 @@ back and compares pixels: it takes no `design`, and it finds the design through 
 `external_design_get` for that route. So call `external_design_get` on the design you mean, then
 `external_design_check`, in that order. Only `external_design_check` can answer `broken` or `disputed`.
 
+`external_design_check` makes no _first_ pairing — a route and design the store holds none for comes back
+`pairing.read: 'unpaired'`, which is why `external_design_get` is still the call that comes first. It does
+re-make one it already holds: a pairing it finds stale, because the page or the design has moved since that
+pairing was settled, it pairs again itself rather than refusing, and answers `pairing.read: 'repaired'` with
+the `revision` it made, the `from` it replaced and what had `moved`. So you edit the page and check again,
+without a second `external_design_get` between them. What that costs and what it resets:
+
+- A repair measures the page and pairs it again, so that call costs what an `external_design_get` of the
+  region costs. An unchanged page reads its pairing back as before and costs nothing extra.
+- Everything the answer says rests on the revision it names. A departure you are holding from an earlier
+  revision is a departure of a pairing no call reads any more — re-read it from the answer in hand.
+- Pass `pin: true` to refuse instead: it answers `unpaired`, says it was pinned, and leaves the stored
+  pairing standing. Pass it when the question is whether your edit closed a departure _at a revision you
+  name_, and a fresh pairing would answer a different question than the one you asked.
+
 `region` is required on `external_design_check` — it never defaults to the node the design names, the
 way `external_design_get` does. `page` defaults to the calling tab as the others do, so pass it only
 when you mean a page other than the one you are in:
@@ -154,8 +169,13 @@ does not implement measures every width it asked for with every node unpaired.
 - Treating zero `hints` as a design that states nothing. Read `unpaired`.
 - Reading the `hints` count as a count of faults. It counts candidates, per paired node, per property,
   per width; `external_design_check`'s `departures` counts faults.
-- `external_design_check` before any `external_design_get` has run for that route. It reads a stored
-  pairing back and makes none of its own, so there is nothing for it to answer about.
+- `external_design_check` before any `external_design_get` has run for that route. It makes no first
+  pairing of a route and design the store holds none for, so there is nothing for it to answer about and
+  it says `pairing.read: 'unpaired'`. A route it does hold a pairing for needs no second
+  `external_design_get` after an edit: the check repairs a pairing it finds stale itself and answers
+  `repaired`.
+- Reading `pairing.read: 'repaired'` as a fault. It is this call pairing the page as it now stands,
+  which is what an edited page needs; what it costs and what it resets is above, and `pin: true` refuses it.
 - `external_design_check` without a `region`. It does not default to the node the design names the way
   `external_design_get` does.
 - Closing a `growth` departure by pinning the page. A length the design fixes at the node, against a page
