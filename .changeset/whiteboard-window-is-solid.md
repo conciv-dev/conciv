@@ -13,11 +13,17 @@ calling `since` with `Number.MAX_SAFE_INTEGER` as the cursor, so the engine scan
 could follow and returned the head alongside an empty list. `since` now only ever answers "what changed after this
 cursor", and its cursor input is always a real cursor.
 
-Two hand-written retry loops are gone, because the engine connection already retries and resumes an rpc: the cursor
-feed and the change feed each sat on top of that with a second loop of their own. The change feed's catch-up read keeps
-a retry, TanStack Query's, with the same jittered backoff as before. One consequence is worth knowing: a structured
-error raised by the engine itself, as opposed to a lost connection, is no longer retried once a second forever. The
-cursor feed stops following until the canvas is reopened, and the log says so.
+The change feed's hand-written retry loop is gone, because the engine connection already retries and resumes an rpc,
+and its catch-up read keeps a retry of its own, TanStack Query's, with the same jittered backoff as before. One
+consequence is worth knowing: a structured error raised by the engine itself, as opposed to a lost connection, is no
+longer retried once a second forever.
+
+The cursor feed keeps a loop, because there is one thing the connection cannot undo: a subscriber that falls more than
+its event capacity behind is dropped on its own, while the socket stays up. A whiteboard that fell that far behind used
+to stop showing cursors until the canvas was reopened. It now follows again a second after its subscriber ends, and the
+log names an overflow drop as what it is rather than as a generic stop. Any event that arrives clears the count, and
+ten attempts in a row that deliver none end the following with one error in the log. Closing the canvas still ends it
+at once.
 
 A cancelled catch-up read is no longer reported as a failed one. Closing the canvas cancels the read in flight and the
 rpc's own cancellation is left intact; only a genuine read failure is wrapped with its cause. Each read is now cached

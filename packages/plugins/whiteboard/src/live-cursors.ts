@@ -1,5 +1,8 @@
 import {createSignal, onCleanup, type Accessor} from 'solid-js'
+import {delay, noop} from 'es-toolkit'
+import {EvlogError} from 'evlog'
 import {z} from 'zod'
+import {clientErrors} from '@conciv/errors'
 import {createSimpleContext, usePlugin, type BaseContext, type Context} from '@conciv/frontend-plugin-api'
 import {Whiteboard} from './rpc.js'
 import {cursorEvent, type CursorEvent} from './rows.js'
@@ -7,6 +10,8 @@ import {useWhiteboardRoom} from './room.js'
 
 const CURSOR_EVENT = 'rpc.whiteboard.cursor'
 const CURSOR_STALE_MS = 15_000
+const CURSOR_FOLLOW_AGAIN_MS = 1_000
+const CURSOR_SILENT_ATTEMPTS = 10
 const AGENT_COLOR = '#8a86e8'
 const CursorMoved = z.object({type: z.literal(CURSOR_EVENT), data: cursorEvent})
 
@@ -14,6 +19,9 @@ type LiveCursors = {
   readonly cursors: Accessor<readonly CursorEvent[]>
   readonly drawAt: (point: {x: number; y: number}) => void
 }
+
+const overflowed = (error: unknown): boolean =>
+  EvlogError.isEvlogError(error) && error.code === clientErrors.SUBSCRIBER_OVERFLOW.code
 
 const freshCursors = (cursors: readonly CursorEvent[], moved: CursorEvent): readonly CursorEvent[] => [
   ...cursors.filter((cursor) => cursor.peerId !== moved.peerId && moved.lastSeen - cursor.lastSeen < CURSOR_STALE_MS),
@@ -41,14 +49,44 @@ function createLiveCursors(input: {
     setCursors((current) => freshCursors(current, parsed.data.data))
   }
 
-  const follow = async (): Promise<void> => {
+  const reportStop = (error: unknown): void => {
+    if (overflowed(error))
+      return input.log.warn({
+        message: 'the cursor events outran this page, so its subscriber was dropped; following again',
+        action: 'whiteboard',
+        error,
+      })
+    input.log.warn({message: 'the cursor events stopped; following again', action: 'whiteboard', error})
+  }
+
+  const followOnce = async (): Promise<boolean> => {
+    let delivered = false
     try {
       for await (const event of input.client.event.subscribe({types: [CURSOR_EVENT], signal: closing.signal})) {
-        if (closing.signal.aborted) return
+        if (closing.signal.aborted) return delivered
+        delivered = true
         received(event)
       }
     } catch (error) {
-      if (!closing.signal.aborted) input.log.warn({message: 'the cursor events stopped', action: 'whiteboard', error})
+      if (closing.signal.aborted) return delivered
+      reportStop(error)
+    }
+    return delivered
+  }
+
+  const follow = async (): Promise<void> => {
+    let silent = 0
+
+    while (!closing.signal.aborted) {
+      silent = (await followOnce()) ? 0 : silent + 1
+
+      if (silent === CURSOR_SILENT_ATTEMPTS)
+        return input.log.error({
+          message: 'the cursor events never came back, so this canvas stops following them',
+          action: 'whiteboard',
+          attempts: silent,
+        })
+      await delay(CURSOR_FOLLOW_AGAIN_MS, {signal: closing.signal}).catch(noop)
     }
   }
 

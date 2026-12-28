@@ -5718,6 +5718,9 @@ importers:
       '@conciv/client':
         specifier: workspace:^
         version: link:../../client
+      '@conciv/errors':
+        specifier: workspace:^
+        version: link:../../errors
       '@conciv/frontend-plugin-api':
         specifier: workspace:^
         version: link:../../frontend-plugin-api
