@@ -83,6 +83,55 @@ const IntervalFindingsSchema = z.strictObject({
 
 export type IntervalFindings = z.infer<typeof IntervalFindingsSchema>
 
+const AccountedRoleSchema = z.enum(['text', 'graphic', 'surface', 'group'])
+
+export type AccountedRole = z.infer<typeof AccountedRoleSchema>
+
+const AccountedStateSchema = z.enum(['on-page', 'covered', 'unmatched', 'unchecked'])
+
+export type AccountedState = z.infer<typeof AccountedStateSchema>
+
+const AccountedIdentitySchema = z.enum(['paired', 'unmatched', 'unchecked'])
+
+export type AccountedIdentity = z.infer<typeof AccountedIdentitySchema>
+
+const CoversSchema = z.strictObject({
+  units: z.number().int().nonnegative(),
+  interval: WidthRunSchema,
+  width: z.number().int().nonnegative(),
+})
+
+export type Covers = z.infer<typeof CoversSchema>
+
+const whatWasNeverCheckedNamesNoWidth = (row: {state: AccountedState; at: readonly number[]}) =>
+  row.state !== 'unchecked' || row.at.length === 0
+
+const UNCHECKED_NAMES_NO_WIDTH =
+  'a row that says nothing was established about it names no width it was established at, because a width beside an unchecked state reads as a claim it does not make'
+
+const whatDischargedNothingCoversNothing = (row: {state: AccountedState; covers: Covers | null}) =>
+  row.covers === null || row.state !== 'unchecked'
+
+const COVERS_STANDS_ON_A_PICTURE =
+  'a row whose picture discharged the units beneath it was itself pictured, so it does not also say that nothing was established about it'
+
+const AccountedSchema = z
+  .strictObject({
+    key: z.string().min(1),
+    parent: z.string().min(1).nullable(),
+    name: z.string(),
+    role: AccountedRoleSchema,
+    units: z.number().int().positive(),
+    state: AccountedStateSchema,
+    identity: AccountedIdentitySchema,
+    at: z.array(z.number().int().nonnegative()),
+    covers: CoversSchema.nullable(),
+  })
+  .refine(whatWasNeverCheckedNamesNoWidth, UNCHECKED_NAMES_NO_WIDTH)
+  .refine(whatDischargedNothingCoversNothing, COVERS_STANDS_ON_A_PICTURE)
+
+export type Accounted = z.infer<typeof AccountedSchema>
+
 const nothingPendingWhenFinished = (answer: {finished: boolean; pending: readonly unknown[]}) =>
   !answer.finished || answer.pending.length === 0
 
@@ -104,6 +153,7 @@ export const GetOutputSchema = z
     unexpressible: z.array(UnexpressibleSchema),
     intervals: z.array(IntervalFindingsSchema),
     places: z.array(SourcedTargetSchema),
+    accounted: z.array(AccountedSchema),
     unpaired: z.array(RefSchema),
     pins: z.number().int().nonnegative(),
     finished: z.boolean(),
