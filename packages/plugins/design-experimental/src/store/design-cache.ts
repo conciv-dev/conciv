@@ -2,7 +2,7 @@ import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Result} from 'effect'
 import {and, desc, eq, isNotNull, isNull} from 'drizzle-orm'
 import type {DesignError} from '../errors/errors.js'
-import {FIGMA_REST_DESIGN_SOURCE, FIGMA_VERSIONS_CALL, type FigmaApi} from '../figma/figma-api.js'
+import {FIGMA_META_CALL, FIGMA_REST_DESIGN_SOURCE, type FigmaApi} from '../figma/figma-api.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
 import {FACTS_THE_STORE_SUPPLIES, pickFrame, pickStyleNames, readFilledTree, readFomTree} from '../figma/fom-reader.js'
 import type {FomNode} from '../model/nodes.js'
@@ -51,9 +51,9 @@ const stillShort = (input: {
   return ['nodes' in said ? {...said, nodes: short} : said]
 }
 
-const UNVERSIONED = `${VERSION_DESIGN_SOURCE} ${FIGMA_VERSIONS_CALL} did not answer, so the design the store already held was served without a version check rather than read again; pass reread to drop the held design and read the design source again`
+const UNVERSIONED = `${VERSION_DESIGN_SOURCE} ${FIGMA_META_CALL} did not answer, so the design the store already held was served without a version check rather than read again; pass reread to drop the held design and read the design source again`
 
-const UNNAMED = `${VERSION_DESIGN_SOURCE} ${FIGMA_VERSIONS_CALL} answered and named no version, so the design the store already held was served without a version check rather than read again; pass reread to drop the held design and read the design source again`
+const UNNAMED = `${VERSION_DESIGN_SOURCE} ${FIGMA_META_CALL} answered and named no version, so the design the store already held was served without a version check rather than read again; pass reread to drop the held design and read the design source again`
 
 const UNSUPPLEMENTED =
   'the facts the read came back without were taken from the design the store already held, and no version call was made of that one'

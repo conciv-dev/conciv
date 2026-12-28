@@ -208,7 +208,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   }
 
   async function readCheck(journey: Journey) {
-    const asked = {region: {model: 'fom', key: FRAME}, page: journey.page}
+    const asked = {region: {model: 'fom', key: FRAME}, page: journey.page, limit: EVERY_ROW}
     const program = [
       `const checked = await external_design_check(${JSON.stringify(asked)})`,
       `const cards = ${JSON.stringify(CARDS)}`,
@@ -305,7 +305,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     })
 
     async function inspectCheck(journey: Journey) {
-      const asked = {region: {model: 'fom', key: FRAME}, page: journey.page}
+      const asked = {region: {model: 'fom', key: FRAME}, page: journey.page, limit: EVERY_ROW}
       const query = {from: 'assets', route: journey.page.route, limit: EVERY_ROW}
       const program = [
         `const checked = await external_design_check(${JSON.stringify(asked)})`,
