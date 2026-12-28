@@ -1,6 +1,6 @@
 # external_design_query without drowning
 
-`external_design_query` reads what the pairing concluded, as rows. Every number here was measured against the
+`external_design_query` reads what the pairing concluded, as rows, which every answer carries in `results`. Every number here was measured against the
 playground on `/about-us`.
 
 ## Three things that will cost you a context window
