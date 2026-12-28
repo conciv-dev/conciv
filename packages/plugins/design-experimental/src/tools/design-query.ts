@@ -178,7 +178,7 @@ from names which rows one answer holds, one row per:
 - observations: a node sighting.
 - tokens: a custom property the open page declares or uses, measured at the moment of the call and kept nowhere.
 - stated: a node of a design frame, read from the design source at the moment of the call and kept nowhere. It also takes document, the way design_get does, so the answers an unread entry's instead names are handed to this call too and the design states what they carry; a document is preferred over the design the store holds for that frame and served says which of the two answered. Pass none and the call reads the design source exactly as it always did, which answers what that source can read and no more.
-- drawn: an asset the design draws under a region, with the svg or the url to obtain it.
+- drawn: an asset the design draws under a region, with the svg, the file it was written to or the url to obtain it.
 
 The columns of each from, by name and by what each one states, are in references/rows.md of this plugin's design skill, one section per from. Read the section of the from you are asking for; this description states what is true of every from and nothing of any one of them.
 
@@ -351,7 +351,7 @@ const EVERY_COMPONENT_THE_PROJECT_HAS = 100_000
 const whatTheDesignDraws = (input: {
   readonly args: QueryInput
   readonly targets: Targets
-}): Effect.Effect<Answered, DesignError, DesignSource | ProjectComponents | FigmaApi | Cel> =>
+}): Effect.Effect<Answered, DesignError, DesignSource | ProjectComponents | FigmaApi | ImageStore | Cel> =>
   Effect.gen(function* () {
     const {args} = input
     const asked = yield* designOfTheCall({targets: input.targets, route: args.route, design: args.design})
@@ -362,6 +362,7 @@ const whatTheDesignDraws = (input: {
       tree,
       design: asked,
       api: yield* FigmaApi,
+      pictures: yield* ImageStore,
       catalog,
       available: components.available,
     })
