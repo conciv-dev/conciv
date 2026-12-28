@@ -14,10 +14,15 @@ test.describe('reading a Solid 2 host through the page tools', () => {
     const located = await locateThroughPageTool(page, '[data-testid="row-b"]')
     expect(located.component).toBe('<Row>')
     expect(located.exact).toBe(true)
-    expect(located.file).toMatch(/App\.tsx:\d+/)
+    expect(located.source).toMatchObject({file: expect.stringMatching(/App\.tsx$/)})
+    expect(located.source?.line ?? 0).toBeGreaterThan(0)
 
     const tree = await treeThroughPageTool(page)
     expect(tree.map((node) => node.component)).toEqual(expect.arrayContaining(['<App>', '<Panel>', '<Row>']))
     expect(tree.some((node) => /conciv/i.test(node.component))).toBe(false)
+
+    const panel = await treeThroughPageTool(page, '[data-testid="panel"]')
+    expect(panel.map((node) => node.component)).toEqual(expect.arrayContaining(['<Panel>', '<Row>']))
+    expect(panel.map((node) => node.component)).not.toContain('<Banner>')
   })
 })

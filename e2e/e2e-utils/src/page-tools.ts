@@ -14,10 +14,12 @@ export type PageTreeNode = z.infer<typeof TreeNodeSchema>
 
 const TreeSchema = z.looseObject({nodes: z.array(TreeNodeSchema).default([])})
 
+const SourceSchema = z.looseObject({file: z.string(), line: z.number(), column: z.number().optional()})
+
 const LocatedSchema = z.looseObject({
   component: z.string().nullable().optional(),
   exact: z.boolean().optional(),
-  file: z.string().nullable().optional(),
+  source: SourceSchema.optional(),
 })
 
 export type LocatedComponent = z.infer<typeof LocatedSchema>

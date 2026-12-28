@@ -12,49 +12,115 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isOwnerHook = (value: unknown): value is (owner: unknown) => void => typeof value === 'function'
 
+const isDisposedReader = (value: unknown): value is (owner: Record<string, unknown>) => unknown =>
+  typeof value === 'function'
+
+type OwnerGone = (owner: unknown) => boolean
+
+type OwnerBuffer = {readonly owners: unknown[]; readonly dispose: () => void}
+
 function readDev(mod: unknown): Record<string, unknown> | null {
   if (!isRecord(mod)) return null
   const dev = mod.DEV
   return isRecord(dev) ? dev : null
 }
 
-function bufferOwners(hooks: Record<string, unknown>, hook: 'afterCreateOwner' | 'onOwner'): unknown[] {
-  const owners: unknown[] = []
-  const previous = hooks[hook]
-  hooks[hook] = (owner: unknown) => {
-    owners.push(owner)
-    if (owners.length > OWNER_BUFFER_CAP) owners.shift()
-    if (isOwnerHook(previous)) previous(owner)
-  }
-  return owners
+const entryCount = (owner: Record<string, unknown>, key: string): number => {
+  const held = owner[key]
+  return Array.isArray(held) ? held.length : 0
 }
 
-export type SolidConnection = {readonly introspector: SolidIntrospector; readonly major: 1 | 2}
+const linkedByParent = (owner: Record<string, unknown>): boolean => {
+  const parent = owner['owner']
+  if (!isRecord(parent)) return false
+  const owned = parent['owned']
+  return Array.isArray(owned) && owned.includes(owner)
+}
 
-export async function connectSolid(host: SolidHost): Promise<SolidConnection> {
+const goneOnV1: OwnerGone = (owner) => {
+  if (!isRecord(owner)) return true
+  if (linkedByParent(owner)) return false
+  return entryCount(owner, 'owned') === 0 && entryCount(owner, 'tOwned') === 0 && entryCount(owner, 'cleanups') === 0
+}
+
+function goneOnV2(mod: unknown): OwnerGone | null {
+  const reader = isRecord(mod) ? mod['isDisposed'] : undefined
+  if (!isDisposedReader(reader)) return null
+  return (owner) => !isRecord(owner) || reader(owner) === true
+}
+
+const keptForever: OwnerGone = () => false
+
+const NO_DISPOSAL_SIGNAL =
+  'this Solid 2 build exposes no isDisposed, so every owner the page plugin captures is kept for the life of the page'
+
+function bufferOwners(
+  hooks: Record<string, unknown>,
+  hook: 'afterCreateOwner' | 'onOwner',
+  gone: OwnerGone,
+): OwnerBuffer {
+  const owners: unknown[] = []
+  const held = {buffering: true, sweepAt: OWNER_BUFFER_CAP}
+  const previous = hooks[hook]
+  const wrapper = (owner: unknown) => {
+    if (held.buffering) {
+      owners.push(owner)
+      if (owners.length > held.sweepAt) {
+        const live = owners.filter((candidate) => !gone(candidate))
+        owners.splice(0, owners.length, ...live)
+        held.sweepAt = Math.max(OWNER_BUFFER_CAP, live.length * 2)
+      }
+    }
+    if (isOwnerHook(previous)) previous(owner)
+  }
+  hooks[hook] = wrapper
+  return {
+    owners,
+    dispose: () => {
+      held.buffering = false
+      owners.length = 0
+      if (hooks[hook] === wrapper) hooks[hook] = previous
+    },
+  }
+}
+
+export type SolidConnection = {
+  readonly introspector: SolidIntrospector
+  readonly major: 1 | 2
+  readonly dispose: () => void
+}
+
+export async function connectSolid(host: SolidHost, log: BaseContext['log']): Promise<SolidConnection> {
   const mod: unknown = await import(host.url)
   const dev = readDev(mod)
   const hooks = dev === null ? null : dev.hooks
   if (dev === null || !isRecord(hooks)) throw pageErrors.SOLID_DEV_UNAVAILABLE()
   if (typeof dev.getChildren === 'function') {
-    return {introspector: makeV2Introspector(mod, bufferOwners(hooks, 'onOwner')), major: 2}
+    const gone = goneOnV2(mod)
+    if (gone === null) log.warn({message: NO_DISPOSAL_SIGNAL, url: host.url})
+    const buffer = bufferOwners(hooks, 'onOwner', gone ?? keptForever)
+    return {introspector: makeV2Introspector(mod, buffer.owners), major: 2, dispose: buffer.dispose}
   }
   if (typeof dev.writeSignal !== 'function') throw pageErrors.SOLID_READ_UNAVAILABLE()
-  return {introspector: makeV1Introspector(mod, bufferOwners(hooks, 'afterCreateOwner')), major: 1}
+  const buffer = bufferOwners(hooks, 'afterCreateOwner', goneOnV1)
+  return {introspector: makeV1Introspector(mod, buffer.owners), major: 1, dispose: buffer.dispose}
 }
 
-export async function connectDetectedSolid(
-  log: BaseContext['log'],
-): Promise<
-  | {readonly kind: 'connected'; readonly introspector: SolidIntrospector; readonly major: 1 | 2}
+export async function connectDetectedSolid(log: BaseContext['log']): Promise<
+  | {
+      readonly kind: 'connected'
+      readonly introspector: SolidIntrospector
+      readonly major: 1 | 2
+      readonly dispose: () => void
+    }
   | {readonly kind: 'no-solid'}
   | {readonly kind: 'no-dev'}
 > {
   const detected = detectSolidHost()
   if (detected.kind === 'no-solid') return {kind: 'no-solid'}
   try {
-    const {introspector, major} = await connectSolid(detected.host)
-    return {kind: 'connected', introspector, major}
+    const {introspector, major, dispose} = await connectSolid(detected.host, log)
+    return {kind: 'connected', introspector, major, dispose}
   } catch (error) {
     log.warn({message: 'a Solid module was served but it exposes no dev surface', url: detected.host.url, cause: error})
     return {kind: 'no-dev'}

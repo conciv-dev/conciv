@@ -1,6 +1,7 @@
+import {log} from 'evlog'
 import {describe, expect, it} from 'vitest'
 import {page} from 'vitest/browser'
-import {screen} from '@solidjs/testing-library'
+import {screen, within} from '@solidjs/testing-library'
 import type {TreeNode} from '../../src/page-introspect-types.js'
 import {connectSolid} from '../../src/solid/connect.js'
 import {detectSolidHost} from '../../src/solid/detect.js'
@@ -25,6 +26,9 @@ describe('reading a Solid 1 host', () => {
     }
   }
 
+  const componentNames = (nodes: readonly TreeNode[]): string[] =>
+    nodes.flatMap((node) => [node.component, ...componentNames(node.children)])
+
   const hostContainer = (): HTMLElement => {
     const container = document.createElement('div')
     document.body.append(container)
@@ -32,11 +36,9 @@ describe('reading a Solid 1 host', () => {
   }
 
   it('names the components, maps an element and writes a signal', async () => {
-    const componentNames = (nodes: readonly TreeNode[]): string[] =>
-      nodes.flatMap((node) => [node.component, ...componentNames(node.children)])
     const addRef = refAdder()
     const container = hostContainer()
-    const {introspector} = await connectSolid(solidHost())
+    const {introspector} = await connectSolid(solidHost(), log)
     mountSolidHost(container)
 
     const tree = await introspector.tree(container, addRef)
@@ -72,12 +74,37 @@ describe('reading a Solid 1 host', () => {
   it('answers an empty tree, with a reason, before any owner has been created', async () => {
     const container = hostContainer()
     mountSolidHost(container)
-    const {introspector} = await connectSolid(solidHost())
+    const {introspector} = await connectSolid(solidHost(), log)
 
     expect(await introspector.tree(container, refAdder())).toEqual({
       nodes: [],
       truncated: 0,
       reason: 'no owners seen yet',
     })
+  })
+
+  it('stops reading the page once its connection is disposed, and leaves another connection reading', async () => {
+    const container = hostContainer()
+    const abandoned = await connectSolid(solidHost(), log)
+    const kept = await connectSolid(solidHost(), log)
+    abandoned.dispose()
+    mountSolidHost(container)
+
+    expect(await abandoned.introspector.tree(container, refAdder())).toEqual({
+      nodes: [],
+      truncated: 0,
+      reason: 'no owners seen yet',
+    })
+    expect(componentNames((await kept.introspector.tree(container, refAdder())).nodes)).toContain('App')
+  })
+
+  it('still names the first row of a list longer than the owner buffer', async () => {
+    const labels = Array.from({length: 3_000}, (_, at) => `row ${at + 1}`)
+    const container = hostContainer()
+    const {introspector} = await connectSolid(solidHost(), log)
+    mountSolidHost(container, labels)
+
+    const first = await introspector.locate(within(container).getByText('row 1'), refAdder())
+    expect(first).toMatchObject({component: 'Row'})
   })
 })

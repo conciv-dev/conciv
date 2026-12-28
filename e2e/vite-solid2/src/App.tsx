@@ -1,4 +1,4 @@
-import {createSignal, createStore, For} from 'solid-js'
+import {createSignal, createStore, For, Show} from 'solid-js'
 
 type PanelRow = {id: string; label: string}
 
@@ -11,6 +11,14 @@ function RowList(props: {rows: readonly PanelRow[]}) {
     <ul>
       <For each={props.rows}>{(row) => <Row row={row} />}</For>
     </ul>
+  )
+}
+
+function Banner(props: {announcing: boolean}) {
+  return (
+    <Show when={props.announcing}>
+      <p>a row was added</p>
+    </Show>
   )
 }
 
@@ -30,7 +38,7 @@ function Panel() {
     })
 
   return (
-    <section>
+    <section data-testid="panel">
       <h1 data-testid="title">{title()}</h1>
       <button type="button" data-testid="add" onClick={addRow}>
         Add a row
@@ -49,6 +57,7 @@ function App() {
         Count is {count()}
       </button>
       <Panel />
+      <Banner announcing={false} />
     </main>
   )
 }

@@ -14,7 +14,7 @@ function RowList(props: {labels: readonly string[]}) {
   )
 }
 
-function Panel() {
+function Panel(props: {labels: readonly string[]}) {
   const [count, setCount] = createSignal(0)
   const [heading] = createStore({text: 'Panel'})
   return (
@@ -23,7 +23,7 @@ function Panel() {
       <button type="button" onClick={() => setCount(count() + 1)}>
         Count is {count()}
       </button>
-      <RowList labels={['alpha', 'beta']} />
+      <RowList labels={props.labels} />
     </section>
   )
 }
@@ -36,16 +36,16 @@ function Note(props: {text: string}) {
   )
 }
 
-function App() {
+function App(props: {labels: readonly string[]}) {
   return (
     <section>
-      <Panel />
+      <Panel labels={props.labels} />
       <Note text="a note beside the panel" />
       <footer>rendered by App itself</footer>
     </section>
   )
 }
 
-export function mountSolidHost(el: HTMLElement): () => void {
-  return render(() => <App />, {container: el}).unmount
+export function mountSolidHost(el: HTMLElement, labels: readonly string[] = ['alpha', 'beta']): () => void {
+  return render(() => <App labels={labels} />, {container: el}).unmount
 }

@@ -182,6 +182,28 @@ function elementUnder(dev: DevSurface, owner: SolidOwner): Element | null {
 const readElement = (dev: DevSurface, owner: SolidOwner): Element | null =>
   ownerElement(owner) ?? elementUnder(dev, owner)
 
+function holdsElementIn(dev: DevSurface, owner: SolidOwner, root: Element): boolean {
+  const queue: SolidOwner[] = [owner]
+  for (let seen = 0; seen < MAX_DESCENT; seen++) {
+    const next = queue.shift()
+    if (next === undefined) return false
+    const element = ownerElement(next)
+    if (element !== null && root.contains(element)) return true
+    queue.push(...childOwners(dev, next))
+  }
+  return false
+}
+
+function nearestLoc(dev: DevSurface, owner: SolidOwner): SourceLoc | null {
+  let node: SolidOwner | null = owner
+  for (let hops = 0; node !== null && hops < MAX_CLIMB; hops++) {
+    const loc = parseLoc(node['_loc'])
+    if (loc !== null) return loc
+    node = parentOwner(dev, node)
+  }
+  return null
+}
+
 function componentTrail(dev: DevSurface, owner: SolidOwner, addRef: RefAdder): OwnerRef[] {
   const trail: OwnerRef[] = []
   let node: SolidOwner | null = owner
@@ -253,7 +275,8 @@ function walkOwners(walk: TreeWalk, owner: SolidOwner, parent: TreeNode | null, 
     return
   }
   const element = readElement(walk.dev, owner)
-  if (element !== null && !walk.root.contains(element)) return descend(parent, depth)
+  const inside = element === null ? holdsElementIn(walk.dev, owner, walk.root) : walk.root.contains(element)
+  if (!inside) return descend(parent, depth)
   walk.counters.count++
   const node: TreeNode = {
     component: ownerName(owner) ?? '?',
@@ -296,7 +319,7 @@ export function makeV2Introspector(mod: unknown, owners: readonly unknown[]): So
     const owner = ownerAt(element)
     if (owner === null) return null
     const component = componentFor(dev, owner)
-    const source = parseLoc(owner['_loc'])
+    const source = nearestLoc(dev, owner)
     return {
       component: component === null ? null : ownerName(component),
       stack: ownerStack(dev, owner),
