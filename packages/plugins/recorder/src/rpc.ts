@@ -23,11 +23,11 @@ export function jsonByteLength(value: unknown): number {
   return encoder.encode(JSON.stringify(value)).length
 }
 
-const RecorderControlSchema = z.object({
-  live: z.boolean().optional(),
-  flush: z.boolean().optional(),
-  snapshot: z.boolean().optional(),
-})
+const RecorderControlSchema = z.discriminatedUnion('type', [
+  z.object({type: z.literal('live'), live: z.boolean()}),
+  z.object({type: z.literal('flush')}),
+  z.object({type: z.literal('snapshot')}),
+])
 
 export type RecorderControl = z.infer<typeof RecorderControlSchema>
 

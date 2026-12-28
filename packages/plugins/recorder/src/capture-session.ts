@@ -1,7 +1,7 @@
 import {onCleanup} from 'solid-js'
 import {createEventListener} from '@solid-primitives/event-listener'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
-import type {RecorderConfig, RecorderControl} from './rpc.js'
+import type {RecorderConfig} from './rpc.js'
 import {RecorderCaptureSessionMachine} from './capture-session-machine.js'
 import type {Flusher} from './flusher.js'
 import {makeMachineDriver} from './browser-driver.js'
@@ -12,10 +12,8 @@ const WINDOW_FLUSH_CUES: (keyof WindowEventMap)[] = ['error', 'unhandledrejectio
 export function openCaptureSession(options: {
   readonly config: RecorderConfig
   readonly record: (config: RecorderConfig) => () => void
-  readonly takeSnapshot: () => void
   readonly reloadConfig: (signal: AbortSignal) => Promise<RecorderConfig>
   readonly flusher: Flusher
-  readonly onControl: (handle: (control: RecorderControl) => void) => () => void
   readonly onFailed: () => void
   readonly log: BaseContext['log']
 }): void {
@@ -74,10 +72,4 @@ export function openCaptureSession(options: {
 
   createEventListener(window, WINDOW_FLUSH_CUES, () => options.flusher.requestFlush())
   createEventListener(document, 'visibilitychange', () => options.flusher.requestFlush())
-  onCleanup(
-    options.onControl((control) => {
-      if (control.snapshot) options.takeSnapshot()
-      if (control.flush) options.flusher.requestFlush()
-    }),
-  )
 }

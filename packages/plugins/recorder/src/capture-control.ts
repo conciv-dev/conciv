@@ -15,7 +15,7 @@ type StoppedCapture = RecorderCaptureControlMachine.CaptureRange & {readonly str
 
 type CaptureControlInterface = {
   readonly controls: Stream.Stream<RecorderControl>
-  readonly emit: (control: RecorderControl) => Effect.Effect<number>
+  readonly emit: (commands: readonly RecorderControl[]) => Effect.Effect<number>
   readonly isLive: Effect.Effect<boolean>
   readonly startCapture: (tabId: string) => Effect.Effect<StartedCapture>
   readonly stopCapture: (captureId: string) => Effect.Effect<StoppedCapture, EvlogError>
@@ -49,8 +49,8 @@ export const captureControlLayer = Layer.effect(
     })
     const appendCursor = SubscriptionRef.get(rings.appendCursor)
 
-    const emit = (control: RecorderControl) =>
-      Effect.flatMap(appendCursor, (cursor) => Effect.as(PubSub.publish(controls, control), cursor))
+    const emit = (commands: readonly RecorderControl[]) =>
+      Effect.flatMap(appendCursor, (cursor) => Effect.as(PubSub.publishAll(controls, commands), cursor))
 
     const dispatch = Effect.fn('recorder.capture.dispatch')(function* (
       event: (now: number) => RecorderCaptureControlMachine.CaptureControlEvent,
