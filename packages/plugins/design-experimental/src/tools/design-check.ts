@@ -1,5 +1,5 @@
 import * as Tool from '@conciv/protocol/schema/tool'
-import {Clock, Context, Effect} from 'effect'
+import {Clock, Context, Effect, Result} from 'effect'
 import {comparedAt, comparedWidths, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {nothingLooked, readPixels} from '../check/pixels.js'
 import {picturedAtTheWidthTheDesignStates, type Picture, type Picturing} from '../check/picture-width.js'
@@ -27,8 +27,9 @@ import type {Concluded, MappingTarget} from '../model/row.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Measurer} from '../services/measurer.js'
 import {Resolver} from '../services/resolver.js'
+import type {CallerSession} from '../services/session.js'
 import {Vocabulary} from '../services/vocabulary.js'
-import type {SettleServices} from '../pairing/settle.js'
+import {settleTarget, type SettleServices} from '../pairing/settle.js'
 import {behindTheReadings, groupedByCause, placedAtTheNode, readEveryReading} from './departures.js'
 import {readExpressible, sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {readPageRef, type OpenTabs} from './page.js'
@@ -43,6 +44,7 @@ import {
   type CheckOutput,
   type Looked,
   type DesignRef,
+  type PageRef,
   type ReadingAt,
   type PairingRead,
   type IntervalFindings,
@@ -62,7 +64,7 @@ const DESCRIPTION = `Check one region of the page against the design it was buil
 The stored pairing is read back, the page is measured again, and the answer says what is honoured, what is still unpaired, and whether the region is done.
 
 Every field of that answer is stated field by field in references/check-answer.md of this plugin's design skill, one section per field. Read the section of the field you are holding; this description states what is true of the answer as a whole and nothing of any one field. The fields it states there:
-- pairing: which stored pairing this call read back, and on what terms it was served.
+- pairing: which stored pairing this call read back, and on what terms it was served, repair among them.
 - departures: what the page departs from and nothing else.
 - readings: one entry per cause the check read, an agreement as much as a departure, with its cause, the places it was read at in seen, and the weighs its place in the order rests on.
 - addressed: every finding whose page address is not the node the pairing happened to pick.
@@ -80,7 +82,9 @@ The order is the whole of what this answer says about one cause explaining anoth
 
 measured names the widths a measurement came back at, and unserved names each width no measurement came back for, the widths left ungoverned among them; between the two a reader sees what the page was read at and concludes for itself whether the work is done, which rests on the departures, the unpaired and the unexplained and on an intent this tool cannot see. Neither says anything about how much the design source carried, so a region whose text, fills and autoLayout were never read is measured all the same, with those facts named in unread.
 
-Call design_get first; a region outside a pairing it made comes back unpaired.`
+Call design_get first; a region outside a pairing it made comes back unpaired, because this call makes no first pairing of a route and a design the store holds none for.
+
+A pairing this call does hold and finds stale — the page or the design has moved under the one the store named, which is what moved states — is one it re-pairs itself rather than refusing, and pairing answers repaired with the revision it made, the revision that made way for it in from, what had moved, and why. That repair measures the page again and runs the pairing again, so it costs what a design_get of this region costs, and everything this answer says rests on the revision it names and not on the one it replaced: the deltas of that older revision are reset by it, and a reader holding a departure at a named revision is holding one of a pairing this call no longer reads. Pass pin to refuse instead, which is what to pass when the question is whether an edit closed a departure at a revision the caller names rather than what the page does now; a pinned call answers unpaired, says it was pinned, and leaves the stored pairing as it stands.`
 
 const revisionWritten = (mapping: Mapping | null): string | null => mapping?.revision ?? null
 
@@ -121,6 +125,61 @@ const readStoredSide = (input: Reading & {readonly region: ReadonlySet<string>})
   return {moved, mapping, held: mapping === null ? null : {mapping, built, tree}}
 }
 
+type ReadSide = {
+  readonly built: Tree<DomNode> | null
+  readonly styles: Tree<CssomNode> | null
+  readonly tree: Tree<FomNode> | null
+  readonly region: ReadonlySet<string>
+}
+
+type StoredSide = HeldSide & {readonly related: Mapping | null; readonly stored: Mapping | null}
+
+const readStoredPairing = (input: {
+  readonly store: MappingStore
+  readonly target: MappingTarget
+  readonly side: ReadSide
+}): Effect.Effect<StoredSide, DesignError> =>
+  Effect.gen(function* readStored() {
+    const related = yield* input.store.read(input.target)
+    const seen = yield* input.store.seen(input.target)
+    const stored = mappingOfKind(related, SOLVED_KIND)
+    return {related, stored, ...readStoredSide({...input.side, stored, seen})}
+  })
+
+const readPairedSide = (input: {
+  readonly store: MappingStore
+  readonly target: MappingTarget
+  readonly sides: ReadSide
+  readonly pin: boolean
+  readonly settle: {
+    readonly session: CallerSession
+    readonly page: PageRef
+    readonly region: Region
+    readonly boundaries: readonly number[]
+  }
+}): Effect.Effect<{readonly side: StoredSide; readonly repair: Repaired | null}, DesignError, SettleServices> =>
+  Effect.gen(function* readPaired() {
+    const read = {store: input.store, target: input.target, side: input.sides}
+    const stale = yield* readStoredPairing(read)
+    const {moved, stored} = stale
+    if (moved === null || stored === null || input.pin) return {side: stale, repair: null}
+    const settled = yield* Effect.result(
+      settleTarget({
+        session: input.settle.session,
+        designs: [input.target.design],
+        document: null,
+        page: input.settle.page,
+        region: input.settle.region,
+        widths: PAGE_WIDTHS,
+        boundaries: input.settle.boundaries,
+        deadline: CHECK_DEADLINE,
+      }),
+    )
+    const why = Result.isFailure(settled) ? settled.failure.message : null
+    const side = why === null ? yield* readStoredPairing(read) : stale
+    return {side, repair: {from: stored.revision, moved, why}}
+  })
+
 const ONE_RUN = 1
 
 const NOTHING_STATED = 0
@@ -157,36 +216,58 @@ const MOVED_REASONS: Readonly<Record<Moved, string>> = {
   content: CONTENT_MOVED,
 }
 
+const sayPinned = (why: string): string =>
+  `${why}; this call was made with pin, which refuses to re-pair rather than repairing the pairing it finds stale, so the stored pairing stands as it was and a call without pin is the one that repairs it`
+
+const sayItWasRepaired = (moved: Moved): string =>
+  `the pairing the store held was settled against a page or a design that has moved since, which moved names, so this call paired this region again and read everything in this answer back through the pairing it made; the revision in from is the one it replaced and nothing here rests on it, so a departure held at that revision is a departure of a pairing no call reads any more. ${MOVED_REASONS[moved]}`
+
+const sayRepairDidNotTake = (input: {readonly moved: Moved; readonly why: string}): string =>
+  `${MOVED_REASONS[input.moved]}; this call paired the region again rather than refusing it and that repair answered no pairing of this region either, so there was none to read back: ${input.why}`
+
 const sayNoRunNamesIt = (revision: Revision): string =>
   `the store answered the pairing at revision ${revision} and no run row of this route and this design names that revision, so how old the pairing is could not be read`
 
-const whyUnpaired = (input: {
+type Repaired = {readonly from: Revision; readonly moved: Moved; readonly why: string | null}
+
+type WhyUnpaired = {
   readonly stored: Mapping | null
   readonly tree: Tree<FomNode> | null
   readonly built: Tree<DomNode> | null
   readonly moved: Moved | null
-}): string => {
+  readonly pin: boolean
+  readonly repair: Repaired | null
+}
+
+const MOVED_WITHOUT_SAYING: Moved = 'keys'
+
+const whyUnpaired = (input: WhyUnpaired): string => {
   if (input.stored === null) return NOTHING_STORED
   if (input.tree === null) return DESIGN_UNREAD
   if (input.built === null) return PAGE_UNREAD
-  return input.moved === null ? KEYS_MOVED : MOVED_REASONS[input.moved]
+  const moved = input.moved ?? MOVED_WITHOUT_SAYING
+  if (input.repair !== null)
+    return sayRepairDidNotTake({moved: input.repair.moved, why: input.repair.why ?? MOVED_REASONS[moved]})
+  return input.pin ? sayPinned(MOVED_REASONS[moved]) : MOVED_REASONS[moved]
 }
 
 const readPairing = (input: {
   readonly store: MappingStore
   readonly target: MappingTarget
-  readonly read: {
-    readonly mapping: Mapping | null
-    readonly stored: Mapping | null
-    readonly tree: Tree<FomNode> | null
-    readonly built: Tree<DomNode> | null
-    readonly moved: Moved | null
-  }
+  readonly read: WhyUnpaired & {readonly mapping: Mapping | null}
 }): Effect.Effect<PairingRead, DesignError> =>
   Effect.gen(function* readWhichPairing() {
-    const {mapping} = input.read
+    const {mapping, repair} = input.read
     if (mapping === null) return {read: 'unpaired', reason: whyUnpaired(input.read)} as const
     const {revision} = mapping
+    if (repair !== null && repair.from !== revision)
+      return {
+        read: 'repaired',
+        revision,
+        from: repair.from,
+        moved: repair.moved,
+        why: sayItWasRepaired(repair.moved),
+      } as const
     const found = yield* input.store.runsWhere({...input.target, revision, limit: ONE_RUN})
     const [run] = found.results
     if (run === undefined) return {read: 'unaged', revision, reason: sayNoRunNamesIt(revision)} as const
@@ -454,16 +535,27 @@ export const designCheckTool = (input: {
         region: args.region,
         deadline: CHECK_DEADLINE,
       })
-      const related = yield* store.read({route: page.route, design})
-      const seen = yield* store.seen({route: page.route, design})
-      const correspondence = related?.edges ?? NO_EDGES
-      const stored = mappingOfKind(related, SOLVED_KIND)
       const complete = measured.complete && measured.value.length > 0
       const [first] = measured.value
       const built = first?.dom ?? null
       const styles = first?.cssom ?? null
       const regionKeys = tree === null ? new Set<string>() : readRegionKeys(tree, args.region)
-      const {moved, mapping, held} = readStoredSide({stored, built, styles, tree, seen, region: regionKeys})
+      const target = {route: page.route, design}
+      const pin = args.pin === true
+      const {side, repair} = yield* readPairedSide({
+        store,
+        target,
+        sides: {built, styles, tree, region: regionKeys},
+        pin,
+        settle: {
+          session: context.sessionId,
+          page,
+          region: args.region,
+          boundaries: declared.viewport.map((boundary) => boundary.px),
+        },
+      })
+      const {related, stored, moved, mapping, held} = side
+      const correspondence = related?.edges ?? NO_EDGES
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
       const dialect = yield* (yield* Vocabulary).spokenAt({nodes: readCssomOfPage(measured.value)})
@@ -569,7 +661,7 @@ export const designCheckTool = (input: {
       const regions = whatNothingExplains({pixels, at: pictured.at, intervals: atThatWidth, places, route: page.route})
       const scored = yield* scoreRun({
         store,
-        target: {route: page.route, design},
+        target,
         region: args.region.key,
         regionKeys,
         mapping,
@@ -580,8 +672,8 @@ export const designCheckTool = (input: {
       })
       const pairing = yield* readPairing({
         store,
-        target: {route: page.route, design},
-        read: {mapping, stored, tree, built, moved},
+        target,
+        read: {mapping, stored, tree, built, moved, pin, repair},
       })
       const output: CheckOutput = {
         region: args.region,
