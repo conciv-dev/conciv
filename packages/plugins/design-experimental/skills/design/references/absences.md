@@ -74,3 +74,12 @@ answer is whole.
 
 The pixel pass's own finding: a region that differs with nothing in the vocabulary to account for it.
 It carries no verdict and names no hint, so it never closes or blocks a region on its own.
+
+`says: 'honoured'` is the one of the four to read first: every statement the vocabulary makes about
+that node was honoured and the pixels differ anyway. That combination is not a departure and scores
+nothing worse — it says the channels are blind at that node, not that the page is wrong there.
+Measured: a pill row 750px wide against the design's 674px, with the type channel answering
+`honoured` because the page's font stack names the face it never drew. `contradicts` names those
+honoured statements, in the same `cause` shape `readings` groups by, so the claim the pixels
+contradict is in the entry and the places it was read at are one lookup away in `readings`. The other
+three `says` carry an empty `contradicts`, and a node with no region over it says nothing at all.
