@@ -438,17 +438,23 @@ const readCause = (reading: ReadingAt): Cause => ({
 
 const WEIGHED_AT_THE_PAIR: readonly PixelEvidence['saw'][] = ['differences', 'nothing', 'undistinguished']
 
-const NOTHING_WEIGHED =
-  'the pixel pass weighed no pixel at any pair this cause was read at, so how much of the picture this cause covers is not established here and the order it sits in rests on nothing it saw'
+const EXCLUDED_AT_THE_PAIR: readonly PixelEvidence['saw'][] = ['excluded']
 
-const pairsWeighedAt = (input: {
+const NOTHING_WEIGHED =
+  'the pixel pass weighed no pixel at any pair this cause was read at and left no pixel of one out of itself either, so how much of the picture this cause covers is not established here and the order it sits in rests on nothing it saw'
+
+const WEIGHED_BY_WHAT_WAS_EXCLUDED =
+  'the pixel pass weighed no pixel at any pair this cause was read at because the boxes of text-bearing nodes covered every one of them, so this cause is weighed by the area the comparison left out of itself instead: excluded says how much of the picture the cause covers and never that a pixel of it was compared, and no difference here is either reported or ruled out'
+
+const pairsReadAt = (input: {
   readonly seen: readonly ReadingAt[]
   readonly pixels: Looked
+  readonly saw: readonly PixelEvidence['saw'][]
 }): ReadonlyMap<string, LookedPair> => {
   const held = new Map<string, LookedPair>()
   for (const reading of input.seen) {
     if (reading.says.answered !== 'scored') continue
-    if (!WEIGHED_AT_THE_PAIR.includes(reading.pixels.saw)) continue
+    if (!input.saw.includes(reading.pixels.saw)) continue
     const page = reading.says.page.key
     const pair = input.pixels.pairs.find((one) => one.design.key === reading.stated.key && one.target.key === page)
     if (pair !== undefined) held.set(`${reading.stated.key}${PAIRED}${page}`, pair)
@@ -457,15 +463,19 @@ const pairsWeighedAt = (input: {
 }
 
 const weighedBy = (input: {readonly seen: readonly ReadingAt[]; readonly pixels: Looked}): Weighs => {
-  const weighed = [...pairsWeighedAt(input).values()]
+  const weighed = [...pairsReadAt({...input, saw: WEIGHED_AT_THE_PAIR}).values()]
   const pixels = weighed.reduce((sum, pair) => sum + pair.pixels, NOTHING)
-  if (pixels === NOTHING) return {weighed: 'none', reason: NOTHING_WEIGHED}
-  return {
-    weighed: 'pixels',
-    pairs: weighed.length,
-    pixels,
-    differing: weighed.reduce((sum, pair) => sum + pair.differing, NOTHING),
-  }
+  if (pixels > NOTHING)
+    return {
+      weighed: 'pixels',
+      pairs: weighed.length,
+      pixels,
+      differing: weighed.reduce((sum, pair) => sum + pair.differing, NOTHING),
+    }
+  const left = [...pairsReadAt({...input, saw: EXCLUDED_AT_THE_PAIR}).values()]
+  const excluded = left.reduce((sum, pair) => sum + (pair.excluded ?? NOTHING), NOTHING)
+  if (excluded === NOTHING) return {weighed: 'none', reason: NOTHING_WEIGHED}
+  return {weighed: 'excluded', pairs: left.length, excluded, reason: WEIGHED_BY_WHAT_WAS_EXCLUDED}
 }
 
 const VIOLATED_FIRST = 0
@@ -484,15 +494,35 @@ const rankOfAnswer = (answer: Cause['answer']): number => {
   return answer.verdict === 'advisory' ? ADVISORY_NEXT : HONOURED_LAST
 }
 
-const readDiffering = (weighs: Weighs): number => (weighs.weighed === 'none' ? NOTHING : weighs.differing)
+const SAW_IT_DIFFER = 0
 
-const readWeighed = (weighs: Weighs): number => (weighs.weighed === 'none' ? NOTHING : weighs.pixels)
+const COVERS_WHAT_WAS_EXCLUDED = 1
+
+const SAW_NOTHING_DIFFER = 2
+
+const SAW_NOTHING_AT_ALL = 3
+
+const rankOfWeight = (weighs: Weighs): number => {
+  if (weighs.weighed === 'none') return SAW_NOTHING_AT_ALL
+  if (weighs.weighed === 'excluded') return COVERS_WHAT_WAS_EXCLUDED
+  return weighs.differing > NOTHING ? SAW_IT_DIFFER : SAW_NOTHING_DIFFER
+}
+
+const readDiffering = (weighs: Weighs): number => (weighs.weighed === 'pixels' ? weighs.differing : NOTHING)
+
+const readWeighed = (weighs: Weighs): number => (weighs.weighed === 'pixels' ? weighs.pixels : NOTHING)
+
+const readExcluded = (weighs: Weighs): number => (weighs.weighed === 'excluded' ? weighs.excluded : NOTHING)
 
 const firstToFix = (one: ReadingGroup, other: ReadingGroup): number => {
   const byAnswer = rankOfAnswer(one.cause.answer) - rankOfAnswer(other.cause.answer)
   if (byAnswer !== SAME) return byAnswer
+  const byWeight = rankOfWeight(one.weighs) - rankOfWeight(other.weighs)
+  if (byWeight !== SAME) return byWeight
   const byDiffering = readDiffering(other.weighs) - readDiffering(one.weighs)
-  return byDiffering === SAME ? readWeighed(other.weighs) - readWeighed(one.weighs) : byDiffering
+  if (byDiffering !== SAME) return byDiffering
+  const byExcluded = readExcluded(other.weighs) - readExcluded(one.weighs)
+  return byExcluded === SAME ? readWeighed(other.weighs) - readWeighed(one.weighs) : byExcluded
 }
 
 export const groupedByCause = (input: {
