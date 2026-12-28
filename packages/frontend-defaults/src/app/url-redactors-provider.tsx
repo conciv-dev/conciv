@@ -1,5 +1,5 @@
 import {createSignal} from 'solid-js'
-import {createSimpleContext} from './simple-context.js'
+import {createSimpleContext} from '@conciv/frontend-plugin-api'
 
 export type RedactUrl = (href: string) => string
 

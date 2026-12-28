@@ -9,7 +9,7 @@ import {DOCK_REVEAL_EVENT, type WidgetDockRevealDetail} from '@conciv/types/even
 import type {ComposedPlugin} from '../runtime/plugin/root.js'
 import type {BuiltinPlugins} from '../runtime/plugin/builtins.js'
 import type {DraftStore} from '../runtime/persistence/drafts.js'
-import {createSimpleContext} from './simple-context.js'
+import {createSimpleContext} from '@conciv/frontend-plugin-api'
 
 export function hostEvents(host: Platform['host']): EventTarget {
   return host.kind === 'element' ? host.el : window

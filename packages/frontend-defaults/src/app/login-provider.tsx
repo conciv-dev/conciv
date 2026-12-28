@@ -8,7 +8,7 @@ import type {ConcivRouterContext} from '../router.js'
 import {useEngine, useRpc} from './engine-provider.js'
 import {usePlatform} from './platform.js'
 import {engineLock} from './reachability.js'
-import {createSimpleContext} from './simple-context.js'
+import {createSimpleContext} from '@conciv/frontend-plugin-api'
 
 const loginContext = createSimpleContext({
   name: 'Login',

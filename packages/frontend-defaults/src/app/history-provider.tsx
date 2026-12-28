@@ -11,7 +11,7 @@ import {useLog} from '@conciv/frontend-plugin-api/host'
 import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
 import {useEngine} from './engine-provider.js'
 import {usePlatform} from './platform.js'
-import {createSimpleContext} from './simple-context.js'
+import {createSimpleContext} from '@conciv/frontend-plugin-api'
 
 type Navigation = {
   readonly history: RouterHistory

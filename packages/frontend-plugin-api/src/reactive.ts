@@ -1,4 +1,6 @@
 import {
+  createComponent,
+  createContext,
   createMemo,
   createRenderEffect,
   createRoot,
@@ -7,11 +9,15 @@ import {
   on,
   onCleanup,
   runWithOwner,
+  Show,
   untrack,
   useContext,
   type Accessor,
+  type JSX,
+  type ParentProps,
 } from 'solid-js'
 import {Exit, Layer, ManagedRuntime, Scope} from 'effect'
+import {widgetErrors} from '@conciv/errors'
 import type {Live} from './core.js'
 import {isLiveAccessor, LifetimeContext, useLog, WidgetLogContext} from './internal.js'
 import {usePlugin} from './solid.js'
@@ -100,6 +106,73 @@ export function createVisitState<T>(initial: T) {
   const set = (next: T) => void setState({visit: untrack(visit), value: next})
 
   return [value, set] as const
+}
+
+/**
+ * A context with its provider and its `use` hook, so a plugin does not hand-roll `createContext`, `useContext` and a
+ * throw. `init` runs once per provider, with the provider's own props, under the provider's owner: call the other
+ * hooks it needs there and register its `onCleanup`. `use` throws `use<name> called outside <name>` anywhere the
+ * provider is not above the caller.
+ *
+ * Gated (the default), the provider renders its children only while the value's `ready` accessor is true, so a
+ * consumer never reads a half-made value; pass `gate: false` for a value that is ready as soon as it is made.
+ *
+ * @param input - The provider's `name`, used in the error and the hook's message, its `init`, and the `gate`.
+ * @returns `{context, provider, use}`: the Solid context, the provider component, and the hook.
+ *
+ * @example
+ * ```ts
+ * export const {use: useBoard, provider: BoardProvider} = createSimpleContext({
+ *   name: "Board",
+ *   gate: false,
+ *   init: (props: {room: string}) => createBoard(props.room),
+ * })
+ * ```
+ */
+export function createSimpleContext<T, Props extends Record<string, any>>(
+  input: {
+    name: string
+    init: ((input: Props) => T) | (() => T)
+  } & (T extends {ready: unknown} ? {gate: boolean} : {gate?: boolean}),
+) {
+  const ctx = createContext<T>()
+
+  return {
+    context: ctx,
+    provider: (props: ParentProps<Props>) => {
+      const init = input.init(props)
+      const gate = input.gate ?? true
+
+      const isReady = createMemo(() => {
+        if (!gate) return true
+
+        const ready = (init as {ready?: Accessor<boolean> | boolean}).ready
+
+        return ready === undefined || (typeof ready === 'function' ? ready() : ready)
+      })
+
+      return createComponent<{when: boolean; keyed?: false; children: JSX.Element}>(Show, {
+        get when() {
+          return isReady()
+        },
+        get children() {
+          return createComponent(ctx.Provider, {
+            value: init,
+            get children() {
+              return props.children
+            },
+          })
+        },
+      })
+    },
+    use() {
+      const value = useContext(ctx)
+
+      if (!value) throw widgetErrors.OUTSIDE_PROVIDER({hook: `use${input.name}`, provider: input.name})
+
+      return value
+    },
+  }
 }
 
 function keyed(read: KeyedSource, callbacks: KeyedCallbacks) {
