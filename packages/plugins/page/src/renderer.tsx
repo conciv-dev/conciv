@@ -5,7 +5,7 @@ import {useQueryClient} from '@conciv/client'
 import {
   createScopedRuntime,
   createKeyed,
-  type Plugin,
+  Plugin,
   Slot,
   Style,
   ToolRegistry,
@@ -27,7 +27,7 @@ import {makeSimulator} from './simulator.js'
 import {CONCIV_UI_SELECTOR} from './conciv-ui.js'
 import {addRef, type Refs} from './snapshot.js'
 import {dehydrate} from './dehydrate.js'
-import {describe, followRootFibers, locate, makeTracker, reactBridge, watchFibers} from './react.js'
+import {describe, followRootFibers, installReactBridge, locate, makeTracker, reactBridge, watchFibers} from './react.js'
 import {createReactGrab} from './grab.js'
 import {makeGrabNotePicker} from './grab-note.js'
 import {capturePlugins} from './screenshot.js'
@@ -38,151 +38,153 @@ const PageOptionsSchema = z
   .object({taskTimeoutMs: z.number().int().positive().optional(), root: z.string().min(1).optional()})
   .catch({})
 
-const setup: Plugin.Setup = (ctx) => {
-  ctx.add(Style, pluginCss)
-  const routed = () => ctx.sessions.current()
-  const attached = () => ctx.sessions.attached()
+export default Plugin.define({
+  enforce: 'pre',
+  beforeRegister: installReactBridge,
+  setup(ctx) {
+    ctx.add(Style, pluginCss)
+    const routed = () => ctx.sessions.current()
+    const attached = () => ctx.sessions.attached()
 
-  const queryClient = useQueryClient()
-  const symbolicate = symbolicateInSession(routed, queryClient)
+    const queryClient = useQueryClient()
+    const symbolicate = symbolicateInSession(routed, queryClient)
 
-  const root = () => PageOptionsSchema.parse(ctx.options).root
-  const highlight = makeHighlight({
-    opener: {symbolicate, desktop: ctx.desktop},
-    toast: (title, variant) => void ctx.toast.show({title, variant}),
-    root,
-  })
-  const {runtime, scope} = createScopedRuntime(Layer.empty)
-  const simulator = runtime.runSync(
-    makeSimulator({
-      session: () => attached()?.id ?? null,
-      taskTimeoutMs: () => PageOptionsSchema.parse(ctx.options).taskTimeoutMs,
-      log: ctx.log,
-      onStop: (sessionId) => {
+    const root = () => PageOptionsSchema.parse(ctx.options).root
+    const highlight = makeHighlight({
+      opener: {symbolicate, desktop: ctx.desktop},
+      toast: (title, variant) => void ctx.toast.show({title, variant}),
+      root,
+    })
+    const {runtime, scope} = createScopedRuntime(Layer.empty)
+    const simulator = runtime.runSync(
+      makeSimulator({
+        session: () => attached()?.id ?? null,
+        taskTimeoutMs: () => PageOptionsSchema.parse(ctx.options).taskTimeoutMs,
+        log: ctx.log,
+        onStop: (sessionId) => {
+          const session = attached()
+
+          if (session?.id === sessionId) void session.run.interrupt()
+        },
+      }).pipe(Scope.provide(scope)),
+    )
+    const tracker = makeTracker(ctx.log)
+    onCleanup(tracker.dispose)
+    const operations = makePageOperations(
+      [highlight.effect],
+      simulator,
+      tracker,
+      (title) => void ctx.toast.show({title, variant: 'error'}),
+      ctx.log,
+      root,
+      () => ctx.servers.list().flatMap((id) => ctx.servers.get(id)?.url ?? []),
+      () => ctx.app.inspectable(),
+    )
+
+    createKeyed(
+      () => {
+        const server = ctx.servers
+          .list()
+          .flatMap((id) => ctx.servers.get(id) ?? [])
+          .find((listed) => listed.builtin)
+
+        return server?.compatible && server.connected ? server : undefined
+      },
+      (server) => {
+        const answering = Effect.runFork(
+          answerCommands({
+            client: server.client,
+            tabId: ctx.browserTab.id,
+            operations,
+            registered: () => ctx.list(PageOperation),
+            log: ctx.log,
+          }),
+        )
+
+        onCleanup(() => void Effect.runFork(Fiber.interrupt(answering)))
+      },
+    )
+
+    ctx.add(Slot, {
+      at: 'page.overlay',
+      hides: false,
+      render: () => <div ref={(element) => onCleanup(simulator.mount(element))} />,
+    })
+
+    createKeyed(
+      () => {
         const session = attached()
 
-        if (session?.id === sessionId) void session.run.interrupt()
+        const going = session?.run.status() === 'running' || session?.run.outside() === 'running'
+
+        return session?.server.connected && going ? session : undefined
       },
-    }).pipe(Scope.provide(scope)),
-  )
-  const tracker = makeTracker(ctx.log)
-  onCleanup(tracker.dispose)
-  const operations = makePageOperations(
-    [highlight.effect],
-    simulator,
-    tracker,
-    (title) => void ctx.toast.show({title, variant: 'error'}),
-    ctx.log,
-    root,
-    () => ctx.servers.list().flatMap((id) => ctx.servers.get(id)?.url ?? []),
-    () => ctx.app.inspectable(),
-  )
+      (session) => {
+        const holding = runtime.runFork(Effect.scoped(simulator.hold(session.id).pipe(Effect.andThen(Effect.never))))
 
-  createKeyed(
-    () => {
-      const server = ctx.servers
-        .list()
-        .flatMap((id) => ctx.servers.get(id) ?? [])
-        .find((listed) => listed.builtin)
+        onCleanup(() => void runtime.runFork(Fiber.interrupt(holding)))
+      },
+    )
 
-      return server?.compatible && server.connected ? server : undefined
-    },
-    (server) => {
-      const answering = Effect.runFork(
-        answerCommands({
-          client: server.client,
-          tabId: ctx.browserTab.id,
-          operations,
-          registered: () => ctx.list(PageOperation),
-          log: ctx.log,
-        }),
-      )
+    createKeyed(
+      () => routed()?.server.client,
+      (client) => {
+        const page = client.rpc(Definition)
+        onCleanup(
+          page.events.on('captures.saved', (event) =>
+            queryClient.invalidateQueries({queryKey: page['captures.list'].key({input: event.data})}),
+          ),
+        )
+      },
+    )
 
-      onCleanup(() => void Effect.runFork(Fiber.interrupt(answering)))
-    },
-  )
+    onCleanup(highlight.mount(ctx.overlay().element))
 
-  ctx.add(Slot, {
-    at: 'page.overlay',
-    hides: false,
-    render: () => <div ref={(element) => onCleanup(simulator.mount(element))} />,
-  })
-
-  createKeyed(
-    () => {
-      const session = attached()
-
-      const going = session?.run.status() === 'running' || session?.run.outside() === 'running'
-
-      return session?.server.connected && going ? session : undefined
-    },
-    (session) => {
-      const holding = runtime.runFork(Effect.scoped(simulator.hold(session.id).pipe(Effect.andThen(Effect.never))))
-
-      onCleanup(() => void runtime.runFork(Fiber.interrupt(holding)))
-    },
-  )
-
-  createKeyed(
-    () => routed()?.server.client,
-    (client) => {
-      const page = client.rpc(Definition)
-      onCleanup(
-        page.events.on('captures.saved', (event) =>
-          queryClient.invalidateQueries({queryKey: page['captures.list'].key({input: event.data})}),
+    Operations.forEach((operation) =>
+      ctx.add(ToolRegistry, {
+        name: `${PAGE_TOOL_PREFIX}${operation.name}`,
+        render: (props) => (
+          <SessionCaptures sessionID={props.sessionID}>
+            <PageToolCard {...props} />
+          </SessionCaptures>
         ),
-      )
-    },
-  )
-
-  onCleanup(highlight.mount(ctx.overlay().element))
-
-  Operations.forEach((operation) =>
-    ctx.add(ToolRegistry, {
-      name: `${PAGE_TOOL_PREFIX}${operation.name}`,
-      render: (props) => (
-        <SessionCaptures sessionID={props.sessionID}>
-          <PageToolCard {...props} />
-        </SessionCaptures>
-      ),
-      errorComponent: PageFailedTool,
-    }),
-  )
-  const grab = createReactGrab(ctx.log)
-  ctx.add(
-    GrabPicker,
-    makeGrabNotePicker(grab.api, {
-      session: routed,
-      screen: ctx.screen,
-      symbolicate: (input) => symbolicate(input.frames),
-    }),
-  )
-  ctx.add(OpaqueNoteCard.toInternal(NoteCard), {
-    origins: [GRAB_NOTE_ORIGIN],
-    render: (props) => <GrabNoteCard {...props} />,
-  })
-  ctx.provide(Page, {
-    toast: (message, tone) =>
-      void ctx.toast.show({title: message, variant: tone === 'error' || tone === 'success' ? tone : 'default'}),
-    capture: {
-      get exclude() {
-        return ctx.app.inspectable() ? '' : CONCIV_UI_SELECTOR
+        errorComponent: PageFailedTool,
+      }),
+    )
+    const grab = createReactGrab(ctx.log)
+    ctx.add(
+      GrabPicker,
+      makeGrabNotePicker(grab.api, {
+        session: routed,
+        screen: ctx.screen,
+        symbolicate: (input) => symbolicate(input.frames),
+      }),
+    )
+    ctx.add(OpaqueNoteCard.toInternal(NoteCard), {
+      origins: [GRAB_NOTE_ORIGIN],
+      render: (props) => <GrabNoteCard {...props} />,
+    })
+    ctx.provide(Page, {
+      toast: (message, tone) =>
+        void ctx.toast.show({title: message, variant: tone === 'error' || tone === 'success' ? tone : 'default'}),
+      capture: {
+        get exclude() {
+          return ctx.app.inspectable() ? '' : CONCIV_UI_SELECTOR
+        },
+        plugins: capturePlugins,
       },
-      plugins: capturePlugins,
-    },
-    pick: () => grab.api.comment(),
-    symbolicate: (input) => symbolicate(input.frames),
-  })
-  ctx.provide(ReactTree, makeReactTree(ctx.log))
-  ctx.add(BrowserTabUrl, {redact: redactedUrl})
+      pick: () => grab.api.comment(),
+      symbolicate: (input) => symbolicate(input.frames),
+    })
+    ctx.provide(ReactTree, makeReactTree(ctx.log))
+    ctx.add(BrowserTabUrl, {redact: redactedUrl})
 
-  return () => {
-    operations.dispose()
-    grab.dispose()
-  }
-}
-
-export default setup
+    return () => {
+      operations.dispose()
+      grab.dispose()
+    }
+  },
+})
 
 function makeReactTree(log: BaseContext['log']): ReactTree {
   const refs: Refs = {map: new Map(), n: 0}
