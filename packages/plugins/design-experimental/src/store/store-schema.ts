@@ -4,6 +4,7 @@ import type {EdgeKind, EdgeRelation, EdgeReason, Score} from '../model/edge.js'
 import type {BandTest, Culled, Standing} from '../model/mapping.js'
 import type {KeyedOpening} from '../model/opening.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
+import type {IntervalEdge} from '../page/intervals.js'
 import type {StatedInterval} from '../page/measurement.js'
 import type {CheckoutState} from '../model/checkout.js'
 import type {Model, Ref} from '../model/ref.js'
@@ -61,8 +62,8 @@ export const observations = sqliteTable(
     width: integer('width').notNull(),
     widthFrom: integer('width_from').notNull(),
     widthTo: integer('width_to').notNull(),
-    widthFromEdge: text('width_from_edge').notNull().default('range'),
-    widthToEdge: text('width_to_edge').notNull().default('range'),
+    widthFromEdge: text('width_from_edge').$type<IntervalEdge>().notNull().default('range'),
+    widthToEdge: text('width_to_edge').$type<IntervalEdge>().notNull().default('range'),
     parentKey: text('parent_key'),
     name: text('name'),
     boxX: real('box_x'),
