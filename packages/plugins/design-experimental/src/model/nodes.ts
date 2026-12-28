@@ -8,7 +8,7 @@ import type {Axis, Box, Corners, Insets, Padding, Size} from './geometry.js'
 import type {Color, FomPaint} from './paint.js'
 import type {Model} from './ref.js'
 import type {WidthRun} from '../page/intervals.js'
-import type {PageStamp} from '../page/stamps.js'
+import type {PageClaim, PageStamp} from '../page/stamps.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
 import type {TextRun} from './typography.js'
 
@@ -304,6 +304,7 @@ export type Measured = {
   readonly dom: Tree<DomNode>
   readonly cssom: Tree<CssomNode>
   readonly stamps: readonly PageStamp[]
+  readonly claims?: readonly PageClaim[]
 }
 
 export type SeenNode = {

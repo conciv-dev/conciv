@@ -3,7 +3,7 @@ import {DrawnSchema} from '../hints/typeface.js'
 import {readFingerprint, UnservedSchema} from '../model/tree.js'
 import type {CssomNode, DomNode} from '../model/nodes.js'
 import {WidthRunSchema, type WidthRun} from './intervals.js'
-import {PageStampSchema, type PageStamp} from './stamps.js'
+import {PageClaimSchema, PageStampSchema, type PageClaim, type PageStamp} from './stamps.js'
 
 export const MEASURE_OPERATION = 'design-experimental.measure'
 
@@ -103,6 +103,7 @@ const StatedIntervalSchema = z.strictObject({
   cssom: z.array(StatedCssomSchema).readonly(),
   gone: z.array(z.string().min(1)).readonly(),
   stamps: z.array(PageStampSchema).readonly().optional(),
+  claims: z.array(PageClaimSchema).readonly().optional(),
 })
 
 export type StatedInterval = z.infer<typeof StatedIntervalSchema>
@@ -124,4 +125,5 @@ export type WholeReading = {
   readonly dom: DomNode
   readonly cssom: readonly CssomNode[]
   readonly stamps: readonly PageStamp[]
+  readonly claims: readonly PageClaim[]
 }

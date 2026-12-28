@@ -1,11 +1,15 @@
 import {readKeyedElements, type KeyedElement} from './keys.js'
-import type {PageStamp} from './stamps.js'
+import type {PageClaim, PageStamp} from './stamps.js'
 
-export type StampReader = (input: {readonly root: HTMLElement}) => readonly PageStamp[]
+export type PageStamping = {readonly stamps: readonly PageStamp[]; readonly claims: readonly PageClaim[]}
 
-const collectStamps = (keyed: KeyedElement, into: PageStamp[]): void => {
+export type StampReader = (input: {readonly root: HTMLElement}) => PageStamping
+
+type Collected = {readonly stamps: PageStamp[]; readonly claims: PageClaim[]}
+
+const collectStamps = (keyed: KeyedElement, into: Collected): void => {
   if (keyed.stamp !== null)
-    into.push({
+    into.stamps.push({
       node: keyed.key,
       key: keyed.stamp.opening,
       site: keyed.stamp.site,
@@ -13,11 +17,12 @@ const collectStamps = (keyed: KeyedElement, into: PageStamp[]): void => {
       tag: keyed.element.tagName.toLowerCase(),
       parent: keyed.parent,
     })
+  if (keyed.fom !== null) into.claims.push({node: keyed.key, fom: keyed.fom})
   for (const child of keyed.children) collectStamps(child, into)
 }
 
 export const readStamps: StampReader = (input) => {
-  const found: PageStamp[] = []
+  const found: Collected = {stamps: [], claims: []}
   collectStamps(readKeyedElements(input.root), found)
   return found
 }
