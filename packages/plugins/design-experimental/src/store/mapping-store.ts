@@ -32,7 +32,7 @@ import {findingFacts, findingWrites, unexplainedFacts, unexplainedWrites} from '
 import type {CheckoutTree, ComparabilityOutput, MeasuredAgainst} from '../model/checkout.js'
 import type {SettledBy} from '../model/code.js'
 import type {ChosenStrategies as Chosen, RunFacts, RunPairs, RunScored} from '../model/run.js'
-import {IntervalEdgeSchema, type WidthInterval} from '../page/intervals.js'
+import type {WidthInterval} from '../page/intervals.js'
 import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETENTION} from '../pairing/retention.js'
 import {ChosenStrategies} from '../services/chosen.js'
 import {MappingStore} from '../services/mapping-store.js'
@@ -329,8 +329,8 @@ const observationFacts = (input: {
   width: input.row.width,
   widthFrom: input.row.widthFrom,
   widthTo: input.row.widthTo,
-  widthFromEdge: IntervalEdgeSchema.parse(input.row.widthFromEdge),
-  widthToEdge: IntervalEdgeSchema.parse(input.row.widthToEdge),
+  widthFromEdge: input.row.widthFromEdge,
+  widthToEdge: input.row.widthToEdge,
   parentKey: input.row.parentKey,
   name: input.row.name,
   boxX: input.row.boxX,
@@ -879,8 +879,8 @@ export const mappingStoreLayer = (project: string) =>
             width: row.width,
             from: row.from,
             to: row.to,
-            fromEdge: IntervalEdgeSchema.parse(row.fromEdge),
-            toEdge: IntervalEdgeSchema.parse(row.toEdge),
+            fromEdge: row.fromEdge,
+            toEdge: row.toEdge,
           }))
         })
 

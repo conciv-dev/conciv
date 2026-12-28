@@ -21,7 +21,6 @@ import {
   GET_TOOL,
   GetInputSchema,
   GetOutputSchema,
-  RegionSchema,
   type DesignRef,
   type GetOutput,
   type IntervalFindings,
@@ -46,7 +45,7 @@ const regionOfFrame = (input: {
 }): Region =>
   input.asked !== null && input.asked.key in input.frame.tree.byKey
     ? input.asked
-    : RegionSchema.parse({model: 'fom', key: input.frame.design.node})
+    : {model: 'fom', key: input.frame.design.node}
 
 const DESCRIPTION = `Read a Figma region as hints.
 
