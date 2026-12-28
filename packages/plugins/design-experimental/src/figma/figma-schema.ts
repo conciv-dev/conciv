@@ -46,12 +46,17 @@ export type FigmaBounds = z.infer<typeof FigmaBoundsSchema>
 
 const FigmaStyleSchema = z.object({
   fontFamily: z.string().optional(),
+  fontStyle: z.string().optional(),
+  fontPostScriptName: z.string().nullish(),
   fontSize: Finite.optional(),
   fontWeight: Finite.optional(),
   lineHeightPx: Finite.optional(),
   lineHeightUnit: z.string().optional(),
   letterSpacing: Finite.optional(),
   textCase: z.string().optional(),
+  textAlignHorizontal: z.string().optional(),
+  textAlignVertical: z.string().optional(),
+  italic: z.boolean().optional(),
 })
 
 export type FigmaStyle = z.infer<typeof FigmaStyleSchema>
@@ -134,7 +139,7 @@ export type FigmaNodesDocument = z.infer<typeof FigmaNodesDocumentSchema>
 
 export const FigmaFailureSchema = z.object({err: z.string().optional(), message: z.string().optional()})
 
-export const FigmaVersionSchema = z.object({version: z.string().optional()})
+export const FigmaMetaSchema = z.object({file: z.object({version: z.string().min(1)})})
 
 export const FigmaImagesSchema = z.object({
   err: z
@@ -142,6 +147,10 @@ export const FigmaImagesSchema = z.object({
     .nullish()
     .transform((said) => said ?? null),
   images: z.record(z.string(), z.string().nullable()),
+})
+
+export const FigmaImageFillsSchema = z.object({
+  meta: z.object({images: z.record(z.string(), z.string())}),
 })
 
 const FigmaVariableSchema = z.object({id: z.string().min(1).optional(), name: z.string().min(1)})

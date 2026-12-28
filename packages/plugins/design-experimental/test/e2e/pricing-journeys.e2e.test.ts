@@ -55,7 +55,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   const GotSchema = z.looseObject({
     design: z.object({file: z.string().min(1), node: z.string().min(1)}),
     served: z.looseObject({designSource: z.string().min(1), read: z.string().min(1)}).nullable(),
-    finished: z.boolean(),
+    measured: z.array(z.number().int().positive()),
+    unanswered: z.array(z.looseObject({design: z.looseObject({node: z.string().min(1)}), reason: z.string().min(1)})),
     pending: z.array(z.string()),
     unpaired: z.array(z.string()),
     unserved: z.array(z.looseObject({width: z.number(), reason: z.string().min(1)})),
@@ -152,7 +153,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       },
       {
         plugins: [PAGE_PLUGIN],
-        env: input.figma === undefined ? {} : {FIGMA_API_KEY: 'fixture', FIGMA_MCP_TOKEN: 'fixture'},
+        env: input.figma === undefined ? {} : {FIGMA_API_KEY: 'fixture'},
       },
     )
     if (input.figma === undefined) await engine.write(DESIGN_SOURCE, pricingDocument)
@@ -184,7 +185,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       'return {',
       '  design: got.design,',
       '  served: got.served,',
-      '  finished: got.finished,',
+      '  measured: got.measured,',
+      '  unanswered: got.unanswered,',
       '  pending: got.pending.map((ref) => ref.key),',
       '  unpaired: got.unpaired.map((ref) => ref.key),',
       '  unserved: got.unserved,',
@@ -206,7 +208,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   }
 
   async function readCheck(journey: Journey) {
-    const asked = {region: {model: 'fom', key: FRAME}, page: journey.page}
+    const asked = {region: {model: 'fom', key: FRAME}, page: journey.page, limit: EVERY_ROW}
     const program = [
       `const checked = await external_design_check(${JSON.stringify(asked)})`,
       `const cards = ${JSON.stringify(CARDS)}`,
@@ -303,7 +305,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     })
 
     async function inspectCheck(journey: Journey) {
-      const asked = {region: {model: 'fom', key: FRAME}, page: journey.page}
+      const asked = {region: {model: 'fom', key: FRAME}, page: journey.page, limit: EVERY_ROW}
       const query = {from: 'assets', route: journey.page.route, limit: EVERY_ROW}
       const program = [
         `const checked = await external_design_check(${JSON.stringify(asked)})`,
@@ -344,7 +346,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       }
     })
 
-    test('MCP reads while REST and desktop replace the same crop with identical and changed bytes', async ({
+    test('the REST API reads while it and the desktop server replace the same crop with identical and changed bytes', async ({
       createEngine,
     }) => {
       const origin = await commands.openFigmaDesignSources()
@@ -354,16 +356,14 @@ describe('the design tools are asked about a pricing page a browser renders', ()
           build: buildCompletePricing,
           figma: {
             figmaApiUrl: origin,
-            figmaMcp: true,
             figmaDesktopServer: true,
-            figmaMcpUrl: origin + '/mcp',
             figmaDesktopServerUrl: origin + '/desktop',
           },
         })
         await readGet(journey)
         const rest = await inspectCheck(journey)
         const rendered = {kind: 'rendered', designSource: 'the Figma REST API'}
-        expect(rest.served).toMatchObject({designSource: 'the Figma MCP'})
+        expect(rest.served).toMatchObject({designSource: 'the Figma REST API'})
         expect(rest.crop.producer).toEqual(rendered)
         expect(rest.region.producer).toEqual(rendered)
         await commands.changeFigmaDesignSource({origin, mode: 'white'})
@@ -392,7 +392,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const got = await readGet(journey)
       expect(got.served).toMatchObject({designSource: FIXTURE_DESIGN_SOURCE, read: 'fresh'})
       expect(got.design).toEqual({file: DESIGN_FILE, node: FRAME})
-      expect(got.finished).toBe(true)
+      expect(got.measured).not.toEqual([])
+      expect(got.unanswered).toEqual([])
       expect(got.pending).toEqual([])
       expect(got.unpaired).toEqual([])
       expect(got.unserved).toEqual([])

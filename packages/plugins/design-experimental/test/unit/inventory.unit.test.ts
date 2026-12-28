@@ -32,7 +32,7 @@ describe('the inventory a design read states', () => {
     ink: BOX,
     clips: null,
     radius: null,
-    text: input.text === undefined ? null : {content: input.text, typography: UNTYPED, case: 'original'},
+    text: input.text === undefined ? null : {content: input.text, typography: UNTYPED, case: 'original', align: null},
     fills: input.paints === true ? [PAINTED] : [],
     stroke: null,
     effects: [],
@@ -52,8 +52,11 @@ describe('the inventory a design read states', () => {
     size: null,
     lineHeight: null,
     letterSpacing: null,
+    style: null,
+    postScript: null,
     capHeight: null,
     baseline: null,
+    italic: null,
   }
 
   const icon = node({key: 'icon', kind: 'image'})
@@ -87,7 +90,6 @@ describe('the inventory a design read states', () => {
       relation: 'equivalent',
       confidence: 1,
       margin: 1,
-      pinned: false,
       moved: null,
       reason: {by: 'declared'},
     }

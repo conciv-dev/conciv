@@ -2,17 +2,12 @@ import {describe, expect, it} from 'vitest'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Delta} from '../../src/model/check.js'
 import type {Edge} from '../../src/model/edge.js'
-import type {Revision} from '../../src/model/mapping.js'
 import type {WidthRun} from '../../src/page/intervals.js'
 import {findingWrites} from '../../src/store/findings.js'
 import {groupedByCause, readEveryReading} from '../../src/tools/departures.js'
 import type {Looked} from '../../src/tools/schemas.js'
 
 describe('a width a check read is a width the store keeps', () => {
-  const ROUTE = '/pricing'
-
-  const REVISION: Revision = '9'
-
   const REGION = '2547:18348'
 
   const DESIGN = '408:1243'
@@ -47,7 +42,6 @@ describe('a width a check read is a width the store keeps', () => {
     reason: {by: 'vote', ballots: []},
     confidence: 0.9,
     margin: 0.5,
-    pinned: false,
     moved: null,
   }
 
@@ -74,11 +68,9 @@ describe('a width a check read is a width the store keeps', () => {
   const writtenAt = (widths: readonly number[]) =>
     findingWrites({
       filed: FILED,
-      readings: groupedByCause(
-        readEveryReading({
-          route: ROUTE,
-          revision: REVISION,
-          region: REGION,
+      readings: groupedByCause({
+        pixels: TOOK_NO_SHOT,
+        readings: readEveryReading({
           intervals: widths.map((width) => ({interval: INTERVAL, width, hints: [hint], deltas: [departs]})),
           pairs: [pair],
           named: [],
@@ -86,7 +78,7 @@ describe('a width a check read is a width the store keeps', () => {
           pixels: TOOK_NO_SHOT,
           dom: null,
         }),
-      ),
+      }),
     })
 
   it('keeps both widths of a statement read twice inside one structural interval, and reports nothing dropped', () => {

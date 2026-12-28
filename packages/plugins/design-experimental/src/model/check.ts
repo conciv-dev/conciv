@@ -31,7 +31,6 @@ export type Coverage = {
 export type Counts = {
   readonly much: number
   readonly noticeably: number
-  readonly pins: number
   readonly other: number
 }
 

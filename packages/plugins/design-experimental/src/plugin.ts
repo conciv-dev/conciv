@@ -14,6 +14,7 @@ import {
 } from './figma/design-source.js'
 import {declareFigmaAgentMcp, FIGMA_AGENT_MCP_NAME} from './figma/agent-mcp.js'
 import {playwrightFigmaBrowser} from './figma/playwright-browser.js'
+import {FigmaApi} from './figma/figma-api.js'
 import {FigmaBrowser} from './services/figma-browser.js'
 import {stamperLayer} from './identity/stamper.js'
 import {browserMeasurerLayer} from './measure/browser-measurer.js'
@@ -53,6 +54,7 @@ import {designGetTool} from './tools/design-get.js'
 import {designQueryTool} from './tools/design-query.js'
 import {announcingStore, type Announced} from './overlay/overlay-announced.js'
 import {registerOverlay} from './overlay/overlay-register.js'
+import {contributeSkill} from './skill.js'
 import type {Revised} from './overlay/overlay-rpc.js'
 import {makeTargets} from './tools/targets.js'
 import {DESIGN_NAMESPACE, DESIGN_NAMESPACE_DESCRIPTION} from './tools/tool-options.js'
@@ -127,14 +129,21 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
     | PageWidths
     | ImageStore
     | Cel
+    | FigmaApi
   > = yield* Layer.build(
     Layer.provideMerge(
       stamperLayer({resolve}),
       Layer.mergeAll(
         store,
-        componentsCatalogLayer({root: ctx.location.project.directory, storage: ctx.storage, ranking, routes}),
+        componentsCatalogLayer({
+          root: ctx.location.project.directory,
+          storage: ctx.storage,
+          ranking,
+          routes,
+          resolve,
+        }),
         pairingLayer(composed),
-        figmaDesignSourceLayer(ctx, browser).pipe(Layer.provide(Layer.merge(store, figmaApi))),
+        figmaDesignSourceLayer(ctx, browser).pipe(Layer.provideMerge(Layer.merge(store, figmaApi))),
         measure,
         pageShotsLayer(ctx),
         pageWidthsLayer(ctx),
@@ -176,6 +185,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   )
   yield* registerOverlay({ctx, services: announcing, targets, announced}).pipe(Effect.orDie)
   const tabs = {byId: ctx.browserTabs.byId}
+  yield* contributeSkill(ctx)
   yield* ctx.tool.transform((editor) => {
     editor.namespace({name: DESIGN_NAMESPACE, description: DESIGN_NAMESPACE_DESCRIPTION})
     editor.add(designGetTool({services: announcing, tabs, targets}))

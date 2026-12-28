@@ -113,7 +113,6 @@ describe('what an inserted wrapper costs', () => {
         reason: {by: 'declared'},
         confidence: 1,
         margin: 1,
-        pinned: false,
         moved: null,
       },
       ...COVERED.map((key, at): Edge => ({
@@ -124,7 +123,6 @@ describe('what an inserted wrapper costs', () => {
         reason: {by: 'declared'},
         confidence: 1,
         margin: 1,
-        pinned: false,
         moved: null,
       })),
     ]

@@ -72,7 +72,6 @@ describe('the source layer draws on the element the page built from it', () => {
     relation: input.kind === 'com-dom' ? 'equivalent' : 'related',
     confidence: 1,
     margin: 1,
-    pinned: false,
     reason: 'stamp',
     reasonDetail: null,
     movedFrom: null,

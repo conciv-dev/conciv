@@ -63,7 +63,6 @@ const certainEdge = (input: {
   reason: input.reason,
   confidence: CERTAIN,
   margin: CERTAIN,
-  pinned: false,
   moved: null,
 })
 
@@ -457,7 +456,6 @@ const projectedEdge = (one: Projected): Edge => ({
   reason: {by: 'carried', from: one.through},
   confidence: one.confidence,
   margin: one.margin,
-  pinned: false,
   moved: null,
 })
 

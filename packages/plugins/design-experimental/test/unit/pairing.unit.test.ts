@@ -37,8 +37,14 @@ describe('the pairing inputs', () => {
   it('weighs a seed in range, counts a band in whole runs, names its terms, and keeps what a refusal beat', async () => {
     const seed = {left: {model: 'fom', key: 'n1'}, right: {model: 'dom', key: 'e1'}, why: {by: 'stamp'}}
     expect(SeedSchema.safeParse({...seed, weight: 4}).success).toBe(true)
-    expect(SeedSchema.safeParse({...seed, weight: 0}).success).toBe(false)
-    expect(SeedSchema.safeParse({...seed, weight: -4}).success).toBe(false)
+    expect(
+      SeedSchema.safeParse({...seed, weight: 0}).success,
+      'a seed carrying no weight is a declaration about which two things to compare rather than evidence about them, and the candidacy keeps an asserted partner on the declaration alone, so weighting it would only inflate the confidence and the margin the band reads to catch a wrong anchor',
+    ).toBe(true)
+    expect(
+      SeedSchema.safeParse({...seed, weight: -4}).success,
+      'nothing is the floor all the same: a seed that argues against its own pair is not a weight the scorer has a meaning for',
+    ).toBe(false)
     expect(SeedSchema.safeParse({...seed, weight: Number.POSITIVE_INFINITY}).success).toBe(false)
 
     const band = {incumbent: 0.05, margin: 0.1, confidence: 0.5, scored: 0.77, retire: 3}
@@ -90,7 +96,6 @@ describe('the pairing inputs', () => {
       reason: {by: 'vote', ballots: []},
       confidence: 1,
       margin: 1,
-      pinned: false,
       moved: null,
     }
     const challenger: Edge = {...incumbent, right: RIGHT, margin: 0}
@@ -316,6 +321,41 @@ describe('the pairing inputs', () => {
   })
 })
 
+describe('a seeded pair the nearness stage would have culled', () => {
+  it('survives the cull when the geometry no longer agrees, because a seed is evidence and not a constraint the stage may overrule', async () => {
+    const HERE = {x: 0, y: 0, w: 120, h: 40}
+    const FAR = {x: 900, y: 600, w: 40, h: 12}
+
+    const moved = framed({key: 'moved', kind: 'frame', box: HERE, text: null, children: []})
+    const left: Tree<FomNode> = {root: moved, byKey: {moved}}
+
+    const near = element({key: 'near', tag: 'div', box: HERE, text: null, children: []})
+    const far = element({key: 'far', tag: 'div', box: FAR, text: null, children: []})
+    const page = element({key: 'page', tag: 'main', box: HERE, text: null, children: [near, far]})
+    const right: Tree<DomNode> = {root: page, byKey: {page, near, far}}
+
+    const ONE_CANDIDATE = 1
+    const asserted = {
+      left: {model: 'fom', key: 'moved'},
+      right: {model: 'dom', key: 'far'},
+      weight: 4,
+      why: {by: 'stamp'},
+    } as const
+
+    const unseeded = await Effect.runPromise(nearestCandidates({left, right, seeds: [], keep: ONE_CANDIDATE}))
+    expect(
+      unseeded.of({model: 'fom', key: 'moved'}),
+      'without a seed the stage keeps the node that sits where the design sits and drops the one that moved',
+    ).not.toContainEqual({model: 'dom', key: 'far'})
+
+    const seeded = await Effect.runPromise(nearestCandidates({left, right, seeds: [asserted], keep: ONE_CANDIDATE}))
+    expect(
+      seeded.of({model: 'fom', key: 'moved'}),
+      'the asserted partner reaches the solver however far it moved, which is the only case an anchor exists for',
+    ).toContainEqual({model: 'dom', key: 'far'})
+  })
+})
+
 describe('the candidate shortlist of a design node the design served as a leaf', () => {
   it('keeps the page node that sits where it sits, because a childless instance states nothing about what it holds', async () => {
     const ROW = {x: 0, y: 0, w: 300, h: 32}
@@ -333,7 +373,7 @@ describe('the candidate shortlist of a design node the design served as a leaf',
     const right: Tree<DomNode> = {root: wrapper, byKey: {wrapper, heading, span}}
 
     const ONE_CANDIDATE = 1
-    const candidacy = await Effect.runPromise(nearestCandidates({left, right, keep: ONE_CANDIDATE}))
+    const candidacy = await Effect.runPromise(nearestCandidates({left, right, seeds: [], keep: ONE_CANDIDATE}))
 
     expect(
       candidacy.of({model: 'fom', key: 'badge'}),
@@ -398,7 +438,7 @@ describe('what the nearness stage dropped', () => {
     const right: Tree<DomNode> = {root: page, byKey: {page, near, button, row}}
 
     const KEEP = 1
-    const candidacy = await Effect.runPromise(nearestCandidates({left, right, keep: KEEP}))
+    const candidacy = await Effect.runPromise(nearestCandidates({left, right, seeds: [], keep: KEEP}))
     const kept = candidacy.of({model: 'fom', key: 'buttons'})
     const dropped = candidacy.culled.filter((one) => one.left.key === 'buttons')
 

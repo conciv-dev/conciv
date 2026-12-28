@@ -25,14 +25,13 @@ describe('an edge', () => {
       reason: {by: 'stamp'},
       confidence: 1,
       margin: 1,
-      pinned: true,
       moved: null,
     }
     expect(EdgeSchema.safeParse(edge).success).toBe(false)
     expect(EdgeSchema.safeParse({...edge, left: {model: 'fom', key: 'a'}}).success).toBe(true)
   })
 
-  it('refuses an exact kind that is neither certain nor stamped, and a pin that still carries a move', () => {
+  it('refuses an exact kind that is neither certain nor stamped', () => {
     const edge = {
       kind: 'dom-cssom',
       left: {model: 'dom', key: 'a'},
@@ -41,15 +40,12 @@ describe('an edge', () => {
       reason: {by: 'cascade'},
       confidence: 1,
       margin: 1,
-      pinned: false,
       moved: {from: {model: 'cssom', key: 'c'}, why: {by: 'cascade'}},
     }
     expect(EdgeSchema.safeParse(edge).success).toBe(true)
     expect(EdgeSchema.safeParse({...edge, confidence: 0.9}).success).toBe(false)
     expect(EdgeSchema.safeParse({...edge, margin: 0.4}).success).toBe(false)
     expect(EdgeSchema.safeParse({...edge, reason: {by: 'name', term: 'logo'}}).success).toBe(false)
-    expect(EdgeSchema.safeParse({...edge, pinned: true}).success).toBe(false)
-    expect(EdgeSchema.safeParse({...edge, pinned: true, moved: null}).success).toBe(true)
   })
 
   it('refuses a cover that calls itself an equivalence, a row that names half of one, and a refusal that names no test or holds half its reading', () => {
@@ -61,7 +57,6 @@ describe('an edge', () => {
       reason: {by: 'declared'},
       confidence: 1,
       margin: 1,
-      pinned: false,
       moved: null,
       cover: {id: 'dom:span1', level: 1},
     }
@@ -83,7 +78,6 @@ describe('an edge', () => {
       relation: 'part-of',
       confidence: 1,
       margin: 1,
-      pinned: false,
       reason: 'declared',
       reasonDetail: null,
       movedFrom: null,
@@ -112,7 +106,6 @@ describe('an edge', () => {
       relation: null,
       confidence: null,
       margin: null,
-      pinned: null,
       reason: null,
       reasonDetail: null,
       movedFrom: null,

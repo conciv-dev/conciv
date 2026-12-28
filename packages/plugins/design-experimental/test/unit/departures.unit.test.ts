@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest'
+import {element} from '../utils/nodes.js'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Delta} from '../../src/model/check.js'
 import type {DomNode} from '../../src/model/nodes.js'
@@ -6,7 +7,7 @@ import type {Tree} from '../../src/model/tree.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {Revision} from '../../src/model/mapping.js'
 import type {WidthRun} from '../../src/page/intervals.js'
-import {readEveryReading} from '../../src/tools/departures.js'
+import {behindTheReadings, readEveryReading} from '../../src/tools/departures.js'
 import type {Looked, SourcedTarget} from '../../src/tools/schemas.js'
 
 describe('a departure that says nothing says it in its own shape', () => {
@@ -42,7 +43,6 @@ describe('a departure that says nothing says it in its own shape', () => {
     reason: {by: 'vote', ballots: []},
     confidence: 0.9,
     margin: 0.5,
-    pinned: false,
     moved: null,
   })
 
@@ -135,6 +135,52 @@ describe('a departure that says nothing says it in its own shape', () => {
 
   const NO_STAMPS_READ = 'this run read no stamp anywhere on the page'
 
+  const BOX = {x: 0, y: 0, w: 40, h: 20}
+
+  const PAGE_ELEMENT = element({key: PAGE, tag: 'div', box: BOX, text: null, children: []})
+
+  const holding = (key: string): Tree<DomNode> => {
+    const root = element({key, tag: 'section', box: BOX, text: null, children: [PAGE_ELEMENT]})
+    return {root, byKey: {[key]: root, [PAGE]: PAGE_ELEMENT}}
+  }
+
+  const pairedPixels = (input: {
+    readonly page: string
+    readonly design: string
+    readonly by: {readonly dx: number; readonly dy: number}
+    readonly agreesBetterOff: boolean
+  }) => ({
+    level: 'shot' as const,
+    target: {model: 'dom' as const, key: input.page},
+    design: {model: 'fom' as const, key: input.design},
+    box: BOX,
+    cut: {
+      sides: 'both' as const,
+      inPage: BOX,
+      inDesign: BOX,
+      grew: {
+        grew: 'nothing' as const,
+        reason: 'the design states nothing at this node that paints outside its own box',
+      },
+    },
+    pixels: 800,
+    differing: 0,
+    excluded: 0,
+    pictures: {
+      pictured: 'crops' as const,
+      page: `${input.page}-page`,
+      design: `${input.design}-design`,
+      difference: `${input.page}-difference`,
+      alike: false,
+    },
+    registered: {
+      put: 'measured' as const,
+      ...input.by,
+      atZero: input.agreesBetterOff ? 10 : 40,
+      atOffset: 40,
+    },
+  })
+
   const UNREAD: SourcedTarget = {
     target: {model: 'dom', key: PAGE},
     source: null,
@@ -152,9 +198,6 @@ describe('a departure that says nothing says it in its own shape', () => {
     readonly dom?: Tree<DomNode> | null
   }) =>
     readEveryReading({
-      route: ROUTE,
-      revision: REVISION,
-      region: REGION,
       intervals: [{interval: INTERVAL, width: WIDTH, hints: input.hints, deltas: input.deltas}],
       pairs: input.pairs,
       named: input.named ?? [],
@@ -282,12 +325,61 @@ describe('a departure that says nothing says it in its own shape', () => {
       'a hint whose pair the answer does state and whose verdict it does not says unscored, which is not unpaired',
     ).toEqual({answered: 'absent', because: 'unscored'})
 
-    expect(unpaired?.ballots, 'an absent entry still reaches the ballots behind the design node it names').toEqual({
-      from: 'ballots',
-      route: ROUTE,
-      revision: '7',
-      where: `leftKey == "${DESIGN}"`,
+    expect(
+      unpaired?.assets,
+      'an absent entry no pair names a page node for kept no crop of its own, and says that rather than naming a query that would match nothing',
+    ).toEqual({kept: 'none'})
+
+    expect(
+      behindTheReadings({held: {mapping: {revision: REVISION}}, route: ROUTE, region: REGION}),
+      'the queries behind the readings are facts about the whole answer, so each is stated once: the evidence of a reading over the node the design states it at, which a displaced reading keeps in stated while reporting at the mover in design, and the rows of a run over the region in hand, because a route and a revision retain the rows of every region ever checked under them',
+    ).toEqual({
+      ballots: {
+        from: 'ballots',
+        route: ROUTE,
+        revision: '7',
+        where: 'leftKey == <the stated design node of the reading>',
+      },
+      assets: {
+        from: 'assets',
+        route: ROUTE,
+        revision: '7',
+        where: `picturedNode == <the stated design node of the reading> && region == "${REGION}"`,
+      },
+      findings: {from: 'findings', route: ROUTE, revision: '7', where: `region == "${REGION}"`},
+      unexplained: {from: 'unexplained', route: ROUTE, revision: '7', where: `region == "${REGION}"`},
     })
+
+    expect(
+      behindTheReadings({held: null, route: ROUTE, region: REGION}),
+      'an answer that read no pairing back has no reading to ask about, so it names no query that would match nothing',
+    ).toBe(null)
+
+    const HOLDER = '17'
+    const MOVER = '408:1200'
+    const shifted = pairedPixels({page: PAGE, design: DESIGN, by: {dx: 6, dy: 0}, agreesBetterOff: true})
+    const stillAbove = pairedPixels({page: HOLDER, design: MOVER, by: {dx: 0, dy: 0}, agreesBetterOff: false})
+    const honoured: Delta = {...delta(hint, DESIGN, PAGE), honoured: 'honoured', observed: 'row'}
+    const [moved] = read({
+      hints: [hint],
+      deltas: [honoured],
+      pairs: [pair(DESIGN, PAGE), pair(MOVER, HOLDER)],
+      places: [SOURCED],
+      pixels: {...LOOKED_AND_SAW_ONE, differences: [], pairs: [shifted, stillAbove]},
+      dom: holding(HOLDER),
+    })
+    expect(
+      {design: moved?.design.key, stated: moved?.stated.key, moved: moved?.displaced?.moved},
+      'a reading whose node drew what the design states and sat elsewhere is reported at whatever moved it, and still names the node the design stated it at',
+    ).toEqual({design: MOVER, stated: DESIGN, moved: 'by'})
+    expect(
+      moved?.assets,
+      'its crops stay at the stated node the pass cut them at and not at the mover, which is why the one query behind every reading is spelled over stated',
+    ).toEqual({kept: 'asked', took: 'fresh'})
+    expect(
+      {page: moved?.pairing.page?.read, saw: moved?.pixels.saw},
+      'so do the pair the verdict was read through and the pixels weighed under it, none of which the mover was ever measured against',
+    ).toEqual({page: 'scored', saw: 'nothing'})
   })
 
   it('says how sure the pairing behind a departure was, never presents a carried confidence as a scored one, and invents no number where no pair names the design node', () => {
@@ -302,7 +394,6 @@ describe('a departure that says nothing says it in its own shape', () => {
       reason: {by: 'carried', from: {model: 'dom', key: PAGE}},
       confidence: 0.31,
       margin: 0.04,
-      pinned: false,
       moved: null,
     }
 

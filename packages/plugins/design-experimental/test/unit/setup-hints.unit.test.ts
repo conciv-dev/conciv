@@ -61,7 +61,6 @@ describe('a region the check could not set up', () => {
     reason: {by: 'vote', ballots: []},
     confidence: 0.9,
     margin: 0.5,
-    pinned: false,
     moved: null,
   })
 

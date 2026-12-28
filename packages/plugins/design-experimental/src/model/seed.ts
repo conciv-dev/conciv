@@ -5,7 +5,7 @@ import {RefSchema} from './ref.js'
 export const SeedSchema = z.strictObject({
   left: RefSchema,
   right: RefSchema,
-  weight: z.number().finite().positive(),
+  weight: z.number().finite().nonnegative(),
   why: EdgeReasonSchema,
 })
 

@@ -2,6 +2,7 @@ import {Effect} from 'effect'
 import type {FomKind} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Culled} from '../model/mapping.js'
+import type {Seed} from '../model/seed.js'
 import type {Candidacy, Candidates} from '../services/candidates.js'
 import {measureSpread, readDelta} from './geometry.js'
 import {readChildren, readPlacement, type Placement} from './placement.js'
@@ -68,6 +69,17 @@ type Promised = {readonly other: Sided; readonly terms: Culled['terms']; readonl
 
 type Weighed = {readonly kept: readonly Ref[]; readonly culled: readonly Culled[]}
 
+const assertedPartners = (seeds: readonly Seed[]): ReadonlyMap<string, ReadonlySet<string>> => {
+  const held = new Map<string, Set<string>>()
+  for (const seed of seeds) {
+    const at = address(seed.left)
+    const partners = held.get(at) ?? new Set<string>()
+    partners.add(address(seed.right))
+    held.set(at, partners)
+  }
+  return held
+}
+
 const bestFirst =
   (read: (one: Promised) => number) =>
   (first: Promised, second: Promised): number =>
@@ -82,6 +94,7 @@ const readDice = (one: Promised): number => one.terms.dice
 const keepBest = (input: {
   readonly from: Sided
   readonly against: readonly Sided[]
+  readonly asserted: ReadonlyMap<string, ReadonlySet<string>>
   readonly keep: number
   readonly scale: number
 }): Weighed => {
@@ -95,6 +108,9 @@ const keepBest = (input: {
   for (const one of ranked.slice(FIRST, input.keep)) kept.set(address(one.other.ref), one.other.ref)
   for (const one of scored.toSorted(bestFirst(readNear)).slice(FIRST, NEAREST_KEPT))
     kept.set(address(one.other.ref), one.other.ref)
+  const asserted = input.asserted.get(address(input.from.ref))
+  for (const one of scored)
+    if (asserted?.has(address(one.other.ref)) === true) kept.set(address(one.other.ref), one.other.ref)
   const dropped = ranked.filter((one) => !kept.has(address(one.other.ref)))
   const cutoff = ranked[Math.min(input.keep, ranked.length) - FIRST_RANK]?.promise ?? NO_CUTOFF
   const recorded = new Map<string, Promised>()
@@ -120,8 +136,9 @@ export const nearestCandidates: Candidates = (input) =>
     const left = readPlaced(input.left)
     const right = readPlaced(input.right)
     const scale = measureSpread([...left, ...right].map((sided) => sided.placement.box))
+    const asserted = assertedPartners(input.seeds)
     const weighed = new Map(
-      left.map((from) => [address(from.ref), keepBest({from, against: right, keep: input.keep, scale})]),
+      left.map((from) => [address(from.ref), keepBest({from, against: right, asserted, keep: input.keep, scale})]),
     )
     const forwards = new Map([...weighed].map(([from, one]) => [from, one.kept]))
     const backwards = new Map<string, string[]>()

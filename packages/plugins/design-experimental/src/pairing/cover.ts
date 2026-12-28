@@ -70,7 +70,6 @@ const joinedEdge = (input: {
     best: input.join.chosen.score.total,
     second: readSecond(input.scored, input.join.chosen.partner),
   }),
-  pinned: false,
   moved: null,
   cover: {id: input.join.id, level: COVER_JOINED},
 })
@@ -187,7 +186,6 @@ const absorbedInto = (input: {
       reason: {by: 'carried', from: anchor.left},
       confidence: anchor.confidence,
       margin: NOTHING,
-      pinned: false,
       moved: null,
       cover: {id, level: COVER_JOINED},
     },

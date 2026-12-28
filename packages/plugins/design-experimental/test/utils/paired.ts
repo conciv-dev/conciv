@@ -9,7 +9,6 @@ export const pairedTo = (fom: string, dom: string): Edge => ({
   reason: {by: 'vote', ballots: []},
   confidence: 0.9,
   margin: 0.5,
-  pinned: false,
   moved: null,
 })
 

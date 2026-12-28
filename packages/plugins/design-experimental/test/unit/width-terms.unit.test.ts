@@ -42,6 +42,9 @@ describe('a length the design states is taken apart into the terms it is a sum o
     size: 16,
     lineHeight: 20,
     letterSpacing: 0,
+    italic: null,
+    style: null,
+    postScript: null,
     capHeight: 12,
     baseline: null,
   }
@@ -52,7 +55,7 @@ describe('a length the design states is taken apart into the terms it is a sum o
     name,
     kind: 'text',
     box,
-    text: {content: name, typography: TYPE, case: 'original'},
+    text: {content: name, typography: TYPE, case: 'original', align: null},
     fills: [],
     stroke: null,
     effects: [],

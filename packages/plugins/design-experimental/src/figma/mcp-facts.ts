@@ -2,7 +2,7 @@ import type {Flow} from '../hints/flow.js'
 import {readCornersBy, readInsetsBy, type Axis, type Corners, type Insets, type InsetSide} from '../model/geometry.js'
 import type {AutoLayout, FomEffect, FomGrowth, FomShadow, FomSizing, FomStroke} from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
-import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
+import {namesASlant, readTextCase, type TextAlign, type TextRun, type Typography} from '../model/typography.js'
 import type {McpStyles} from './mcp-context.js'
 
 export type McpFacts = {
@@ -190,16 +190,22 @@ const hexColor = (text: string, token: string | null): Color | null => {
   return Number.isFinite(color.r + color.g + color.b) ? color : null
 }
 
-const readColor = (styled: readonly Styled[], property: string): Color | null => {
+type Spelling = Readonly<Record<string, string>>
+
+const asTheFileNamesIt = (token: string | null, names: Spelling): string | null =>
+  token === null ? null : (names[variableKey(token)] ?? token)
+
+const readColor = (styled: readonly Styled[], property: string, names: Spelling): Color | null => {
   const painted = styled.find((one) => one.property === property)
   if (painted === undefined || painted.value === UNREAD) return null
-  if (painted.value.startsWith('#')) return hexColor(painted.value, painted.token)
+  const token = asTheFileNamesIt(painted.token, names)
+  if (painted.value.startsWith('#')) return hexColor(painted.value, token)
   const keyword = KEYWORDS[painted.value]
-  return keyword === undefined ? null : {...keyword, token: painted.token}
+  return keyword === undefined ? null : {...keyword, token}
 }
 
-const readPaints = (styled: readonly Styled[], property: string): readonly FomPaint[] => {
-  const color = readColor(styled, property)
+const readPaints = (styled: readonly Styled[], property: string, names: Spelling): readonly FomPaint[] => {
+  const color = readColor(styled, property, names)
   return color === null ? [] : [{layer: 'solid', color}]
 }
 
@@ -289,10 +295,10 @@ const readStrokeWeight = (classes: readonly string[]): number | null => {
   return classes.includes('border') ? DRAWN_BY_THE_WORD : null
 }
 
-const readStroke = (classes: readonly string[], styled: readonly Styled[]): FomStroke | null => {
+const readStroke = (classes: readonly string[], styled: readonly Styled[], names: Spelling): FomStroke | null => {
   const weight = readStrokeWeight(classes)
   if (weight === null) return null
-  return {align: INSIDE, weight, sides: null, paints: readPaints(styled, 'strokes')}
+  return {align: INSIDE, weight, sides: null, paints: readPaints(styled, 'strokes', names)}
 }
 
 const NAMES_NOTHING = ''
@@ -304,37 +310,64 @@ const readFamily = (styled: readonly Styled[]): string | null => {
   return named === NAMES_NOTHING ? UNREAD : named
 }
 
+const readSlant = (styled: readonly Styled[]): boolean | null => {
+  const stated = valued(styled, 'fontStyle')
+  return stated === null ? UNREAD : namesASlant(stated)
+}
+
+const TEXT_ALIGNS: Readonly<Record<string, TextAlign['horizontal']>> = {
+  'text-left': 'left',
+  'text-right': 'right',
+  'text-center': 'center',
+  'text-justify': 'justified',
+}
+
+const NO_VERTICAL_TEXT_ALIGN_IS_WRITTEN_AS_A_CLASS = null
+
+const readTextAlign = (classes: readonly string[]): TextAlign | null => {
+  const horizontal = classes.flatMap((word) => TEXT_ALIGNS[word] ?? [])[0] ?? UNREAD
+  return horizontal === null ? null : {horizontal, vertical: NO_VERTICAL_TEXT_ALIGN_IS_WRITTEN_AS_A_CLASS}
+}
+
 const readTypography = (styled: readonly Styled[]): Typography => ({
   family: readFamily(styled),
+  style: valued(styled, 'fontStyle'),
+  postScript: UNREAD,
   weight: readLength(styled, 'fontWeight'),
   size: readLength(styled, 'fontSize'),
   lineHeight: readLength(styled, 'lineHeight'),
   letterSpacing: readLength(styled, 'letterSpacing'),
+  italic: readSlant(styled),
   capHeight: UNREAD,
   baseline: UNREAD,
 })
 
 const statesTypography = (typography: Typography): boolean =>
   typography.family !== UNREAD ||
+  typography.style !== UNREAD ||
   typography.weight !== UNREAD ||
   typography.size !== UNREAD ||
   typography.lineHeight !== UNREAD ||
-  typography.letterSpacing !== UNREAD
+  typography.letterSpacing !== UNREAD ||
+  typography.italic !== UNREAD
 
 const readText = (styles: McpStyles, styled: readonly Styled[]): TextRun | null => {
   const typography = readTypography(styled)
   if (styles.text === null && !statesTypography(typography)) return null
-  return {content: styles.text, case: readTextCase(valued(styled, 'textTransform')), typography}
+  return {
+    content: styles.text,
+    case: readTextCase(valued(styled, 'textTransform')),
+    align: readTextAlign(styles.classes),
+    typography,
+  }
 }
 
-const readVariables = (
-  styled: readonly Styled[],
-  names: Readonly<Record<string, string>>,
-): Readonly<Record<string, string>> =>
+const readVariables = (styled: readonly Styled[], names: Spelling): Spelling =>
   Object.fromEntries(
-    styled.flatMap((one) =>
-      one.token === null ? [] : [[one.property, names[variableKey(one.token)] ?? one.token] as const],
-    ),
+    styled.flatMap((one) => {
+      const spelled = asTheFileNamesIt(one.token, names)
+      return spelled === null ? [] : [[one.property, spelled] as const]
+    }),
   )
 
 type SizingAxis = keyof FomSizing
@@ -420,12 +453,12 @@ export const readMcpFacts = (input: {
   const styled = styledWords(input.styles.classes)
   return {
     clips: readClips(input.styles.classes),
-    stroke: readStroke(input.styles.classes, styled),
+    stroke: readStroke(input.styles.classes, styled, input.names),
     effects: readEffects(styled),
     autoLayout: readAutoLayout(input.styles.classes, styled),
     sizing: readSizing(input.styles.classes, input.within),
     radius: readCorners(styled),
-    fills: readPaints(styled, 'fills'),
+    fills: readPaints(styled, 'fills', input.names),
     text: readText(input.styles, styled),
     variables: readVariables(styled, input.names),
   }

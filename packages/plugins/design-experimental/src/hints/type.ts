@@ -3,7 +3,8 @@ import {RefSchema} from '../model/ref.js'
 import {ChSchema, PercentSchema, TokenSchema} from './amount.js'
 import {DrawnSchema, RendersSchema, StatedTypefaceSchema} from './typeface.js'
 
-const TYPE_SAYS_SOMETHING = 'a type hint states a step, a leading, a tracking, a typeface, a weight, or any of them'
+const TYPE_SAYS_SOMETHING =
+  'a type hint states a step, a leading, a tracking, a typeface, a slant, a weight, or any of them'
 
 const AngleSchema = z.string().regex(/^-?\d+(\.\d+)?deg$/, 'an angle in degrees, such as 135deg')
 
@@ -31,6 +32,7 @@ export const TypeSchema = z
     leading: TokenSchema.nullable(),
     tracking: TokenSchema.nullable(),
     typeface: TypefaceSchema.nullable(),
+    slant: z.enum(['italic', 'upright']).nullable(),
     weight: WeightSchema.nullable(),
     measure: ChSchema.nullable(),
     lines: LinesAtWidthSchema.nullable(),
@@ -42,6 +44,7 @@ export const TypeSchema = z
       type.leading !== null ||
       type.tracking !== null ||
       type.typeface !== null ||
+      type.slant !== null ||
       type.weight !== null,
     TYPE_SAYS_SOMETHING,
   )

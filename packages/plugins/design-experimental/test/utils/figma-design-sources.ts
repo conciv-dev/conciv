@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {once} from 'node:events'
 import {globSync, readFileSync} from 'node:fs'
 import {createServer, type IncomingMessage, type ServerResponse} from 'node:http'
@@ -25,18 +26,14 @@ const picture = (fill: number) => {
   return PNG.sync.write(png)
 }
 
-async function answerMcp(
-  request: {req: IncomingMessage; res: ServerResponse},
-  fixture: {document: string; screenshot: Buffer | null},
-) {
+async function answerMcp(request: {req: IncomingMessage; res: ServerResponse}, fixture: {screenshot: Buffer | null}) {
   const {req, res} = request
   if (req.method !== 'POST') {
     res.writeHead(405).end()
     return
   }
   const mcp = new McpServer({name: 'Figma Dev Mode', version: '1.0.0'})
-  const {document, screenshot} = fixture
-  mcp.registerTool('use_figma', {}, async () => ({content: [{type: 'text', text: document}]}))
+  const {screenshot} = fixture
   if (screenshot !== null)
     mcp.registerTool('get_screenshot', {}, async () => ({
       content: [{type: 'image', mimeType: 'image/png', data: screenshot.toString('base64')}],
@@ -50,7 +47,9 @@ function restReply(path: string, input: {origin: string; document: string}) {
   if (path.startsWith('/images/')) return JSON.stringify({images: {'1:8': input.origin + '/png'}})
   if (path.includes('/nodes?')) return input.document
   if (path.includes('/variables/')) return JSON.stringify({meta: {variables: {}}})
-  return JSON.stringify({version: 'same'})
+  if (path.endsWith('/meta'))
+    return JSON.stringify({file: {version: createHash('sha256').update(input.document).digest('hex')}})
+  return JSON.stringify({})
 }
 
 async function openDesignSources() {
@@ -59,8 +58,8 @@ async function openDesignSources() {
   let screenshot: Buffer | null = null
   const server = createServer((req, res) => {
     const {url = ''} = req
-    if (url === '/mcp' || url === '/desktop') {
-      void answerMcp({req, res}, {document, screenshot}).catch(() => res.destroy())
+    if (url === '/desktop') {
+      void answerMcp({req, res}, {screenshot}).catch(() => res.destroy())
       return
     }
     if (url === '/png') {

@@ -278,7 +278,6 @@ describe('what the cover will carry a leftover onto', () => {
       reason: {by: 'vote', ballots: []},
       confidence: 1,
       margin: 1,
-      pinned: false,
       moved: null,
     }
     const lineage = {left: readLineage(design), right: readLineage(page)}

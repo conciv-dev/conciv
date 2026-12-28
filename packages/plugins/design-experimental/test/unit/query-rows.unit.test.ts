@@ -139,7 +139,6 @@ describe('paging twice over the row kinds that carry no seq', () => {
     deltasHonoured: null,
     deltasViolated: null,
     deltasAdvisory: null,
-    scoredPins: null,
     scoredUnpaired: null,
     designMs: 1,
     measureMs: 1,

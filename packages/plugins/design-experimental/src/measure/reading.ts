@@ -67,6 +67,7 @@ const readMeasured = (readings: readonly WholeReading[]): readonly Measured[] | 
           dom: readDomTree(one.dom),
           cssom,
           stamps: one.stamps,
+          claims: one.claims,
         }
   })
   return measured.includes(null) ? null : measured.filter((one) => one !== null)

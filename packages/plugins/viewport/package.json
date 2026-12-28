@@ -1,6 +1,6 @@
 {
   "name": "@conciv/plugin-viewport",
-  "version": "0.0.25",
+  "version": "0.0.26",
   "description": "The conciv viewport plugin: shows the page at another viewport size — 390×844, 768×1024, anything — in the user's own browser tab, with no iframe and no reload.",
   "keywords": [
     "conciv",

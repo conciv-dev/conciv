@@ -19,8 +19,8 @@ import {
 } from '../model/nodes.js'
 import {EFFECT_SLOT, FILL_SLOT, GRID_SLOT, STROKE_SLOT, TEXT_SLOT} from '../model/naming.js'
 import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop} from '../model/paint.js'
-import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
-import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
+import {keepUnread, type Instead, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
+import {readTextCase, type TextAlign, type TextRun, type Typography} from '../model/typography.js'
 import {
   boundAliases,
   NO_VARIABLE_NAMES,
@@ -35,6 +35,7 @@ import {
 } from './figma-schema.js'
 
 const UNREAD = null
+
 const AN_OMITTED_PADDING_IS_THE_ZERO_FIGMA_DEFAULTS_IT_TO = 0
 const AN_UNSPECIFIED_SPREAD_IS_THE_ZERO_FIGMA_DEFAULTS_IT_TO = 0
 const PERCENT = 100
@@ -243,12 +244,34 @@ const readEffect = (effect: FigmaEffect): readonly FomEffect[] => {
 
 const readEffects = (node: FigmaNode): readonly FomEffect[] => (node.effects ?? []).filter(seen).flatMap(readEffect)
 
+const HORIZONTAL_TEXT_ALIGNS: Readonly<Record<string, TextAlign['horizontal']>> = {
+  LEFT: 'left',
+  RIGHT: 'right',
+  CENTER: 'center',
+  JUSTIFIED: 'justified',
+}
+
+const VERTICAL_TEXT_ALIGNS: Readonly<Record<string, TextAlign['vertical']>> = {
+  TOP: 'top',
+  CENTER: 'center',
+  BOTTOM: 'bottom',
+}
+
+const readTextAlign = (style: FigmaStyle): TextAlign | null => {
+  const horizontal = HORIZONTAL_TEXT_ALIGNS[style.textAlignHorizontal ?? ''] ?? UNREAD
+  const vertical = VERTICAL_TEXT_ALIGNS[style.textAlignVertical ?? ''] ?? UNREAD
+  return horizontal === null && vertical === null ? null : {horizontal, vertical}
+}
+
 const readTypography = (style: FigmaStyle, size: number | null): Typography => ({
   family: style.fontFamily ?? UNREAD,
+  style: style.fontStyle ?? UNREAD,
+  postScript: style.fontPostScriptName ?? UNREAD,
   weight: style.fontWeight ?? UNREAD,
   size,
   lineHeight: style.lineHeightPx ?? UNREAD,
   letterSpacing: style.letterSpacing ?? UNREAD,
+  italic: style.italic ?? UNREAD,
   capHeight: UNREAD,
   baseline: UNREAD,
 })
@@ -259,6 +282,7 @@ const readTextRun = (node: FigmaNode): TextRun | null => {
   return {
     content: node.characters ?? '',
     case: readTextCase(style.textCase),
+    align: readTextAlign(style),
     typography: readTypography(style, style.fontSize ?? UNREAD),
   }
 }
@@ -441,14 +465,23 @@ export type BoundNames = {
   readonly designSource: string
   readonly call: string
   readonly refused: string | null
+  readonly instead?: Instead
 }
 
 const NO_DESIGN_SOURCE_ASKED = null
 
 const UNNAMED_FACTS: readonly UnreadFact[] = ['tokens']
 
+const ANOTHER_DESIGN_SOURCE_NAMES_IT =
+  'instead names the MCP server it is behind, the calls to make, the file and node to make them on, the field to hand the answers back in and every tool of this plugin that takes that field, so the answers can be handed to the call that reads what a design states and not only to the one that pairs it; they are read as a design source of its own, which names the variable on the node that binds it'
+
 const AN_ID_IS_NOT_A_NAME =
   'a bound variable arrives on a node as a variable id and not as a name, so a design source that cannot spell that id reads which property the design binds and never what it binds it to, and no rung of the naming ladder can match it against a token the project names'
+
+const sayInstead = (instead: Instead | undefined): string =>
+  instead === undefined
+    ? ''
+    : `; a design source the caller holds reads what this one cannot, and ${ANOTHER_DESIGN_SOURCE_NAMES_IT}`
 
 const unnamedBindings = (bound: BoundNames, unnamed: Unnamed): readonly Unread[] => {
   if (unnamed.nodes.length === NOTHING) return []
@@ -456,13 +489,18 @@ const unnamedBindings = (bound: BoundNames, unnamed: Unnamed): readonly Unread[]
   const unspelled = unnamed.variables.length
   const nodes = unnamed.nodes.length
   const bindings = unnamed.spelled + unspelled
-  const said = {facts: [...UNNAMED_FACTS], designSource: bound.designSource, call: bound.call}
+  const said = {
+    facts: [...UNNAMED_FACTS],
+    designSource: bound.designSource,
+    call: bound.call,
+    ...(bound.instead === undefined ? {} : {instead: bound.instead}),
+  }
   if (bound.refused !== null)
     return [
       {
         ...said,
         how: 'uncarried',
-        reason: `${AN_ID_IS_NOT_A_NAME}; this read carried no variables table to spell them with, because ${bound.refused}, so all ${String(variables)} of the variables the ${String(nodes)} binding nodes of this design state are unnamed here and the design is read as binding nothing at all`,
+        reason: `${AN_ID_IS_NOT_A_NAME}; this read carried no variables table to spell them with, because ${bound.refused}, so all ${String(variables)} of the variables the ${String(nodes)} binding nodes of this design state are unnamed here and the design is read as binding nothing at all${sayInstead(bound.instead)}`,
       },
     ]
   return [

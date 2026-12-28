@@ -2,10 +2,13 @@ import {readLengthPx} from './length.js'
 
 export type Typography = {
   readonly family: string | null
+  readonly style: string | null
+  readonly postScript: string | null
   readonly weight: number | null
   readonly size: number | null
   readonly lineHeight: number | null
   readonly letterSpacing: number | null
+  readonly italic: boolean | null
   readonly capHeight: number | null
   readonly baseline: number | null
 }
@@ -66,6 +69,32 @@ const STYLE_WEIGHTS: Readonly<Record<string, number>> = {
   heavy: 900,
 }
 
+export type Slant = 'italic' | 'upright'
+
+export const FONT_STYLE = 'font-style'
+
+export const namesASlant = (style: string): boolean =>
+  style
+    .toLowerCase()
+    .split(APART_FROM_LETTERS)
+    .some((word) => SLANTS.includes(word))
+
+export const readStatedSlant = (input: {
+  readonly italic: boolean | null
+  readonly style: string | null
+}): Slant | null => {
+  if (input.italic !== null) return input.italic ? 'italic' : 'upright'
+  if (input.style === null) return null
+  return namesASlant(input.style) ? 'italic' : null
+}
+
+export const readRenderedSlant = (value: string | null | undefined): Slant | null => {
+  const written = (value ?? '').trim().toLowerCase()
+  if (written === '') return null
+  if (written === NORMAL) return 'upright'
+  return namesASlant(written) ? 'italic' : null
+}
+
 export const readStyleWeight = (style: string | null | undefined): number | null => {
   const named = (style ?? '')
     .toLowerCase()
@@ -104,4 +133,14 @@ const TEXT_CASES: Readonly<Record<string, TextCase>> = {
 export const readTextCase = (word: string | null | undefined): TextCase =>
   TEXT_CASES[(word ?? '').trim().toLowerCase()] ?? 'original'
 
-export type TextRun = {readonly content: string | null; readonly typography: Typography; readonly case: TextCase}
+export type TextAlign = {
+  readonly horizontal: 'left' | 'right' | 'center' | 'justified' | null
+  readonly vertical: 'top' | 'center' | 'bottom' | null
+}
+
+export type TextRun = {
+  readonly content: string | null
+  readonly typography: Typography
+  readonly case: TextCase
+  readonly align: TextAlign | null
+}

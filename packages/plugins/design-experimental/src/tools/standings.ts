@@ -19,8 +19,6 @@ export const readUnpaired = (mapping: Mapping): readonly Ref[] => {
   )
 }
 
-export const readPins = (mapping: Mapping): number => mapping.edges.filter((edge) => edge.pinned).length
-
 const counted = (deltas: readonly Delta[], honoured: Delta['honoured']): number =>
   deltas.filter((delta) => delta.honoured === honoured).length
 
@@ -40,7 +38,6 @@ export const readScored = (input: {
     counts: {
       much: counted(input.deltas, 'violated'),
       noticeably: counted(input.deltas, 'advisory'),
-      pins: readPins(input.mapping),
       other: unpaired.length,
     },
   }
@@ -51,6 +48,5 @@ export const readRunScored = (scored: Scored): RunScored => ({
   deltasHonoured: counted(scored.deltas, 'honoured'),
   deltasViolated: scored.counts.much,
   deltasAdvisory: scored.counts.noticeably,
-  pins: scored.counts.pins,
   unpaired: scored.counts.other,
 })
