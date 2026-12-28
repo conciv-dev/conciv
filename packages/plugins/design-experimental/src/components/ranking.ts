@@ -11,7 +11,7 @@ const ONE = 1
 
 const ROUNDING = 1000000
 
-const RankingOptionsSchema = z.looseObject({ranking: RankingSchema.optional()})
+const RankingOptionsSchema = z.looseObject({ranking: RankingSchema.prefault({})})
 
 type Graph = {
   readonly nodes: readonly string[]
@@ -25,8 +25,7 @@ const readDetail = (cause: unknown): string => (cause instanceof Error ? cause.m
 
 const byName = (one: string, other: string): number => one.localeCompare(other)
 
-export const readRanking = (options: unknown): Ranking =>
-  RankingSchema.parse(RankingOptionsSchema.parse(options ?? {}).ranking ?? {})
+export const readRanking = (options: unknown): Ranking => RankingOptionsSchema.parse(options ?? {}).ranking
 
 export const rankingOptions = (options: unknown): Effect.Effect<Ranking, DesignError> =>
   Effect.try({
