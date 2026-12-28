@@ -49,7 +49,7 @@ import {
   type PadSide,
   type PadSideWord,
 } from './flow.js'
-import {readStatedGrowth, sayGrowth, saysGrowth, statesAGrowthWord, type Growth} from './growth.js'
+import {readStatedGrowth, sayGrowth, saysGrowth, statesAGrowthWord, type Growth, type GrowthWord} from './growth.js'
 import type {Hint} from './hint.js'
 import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
 import {UNSTATED_SPREAD, type Effect, type Unstated} from './effect.js'
@@ -57,6 +57,7 @@ import type {Media} from './media.js'
 import type {CornerRadius, Radius} from './radius.js'
 import {
   FIXED_AXES,
+  fillsTheSameLength,
   fixesTheAxis,
   readPaddingProperties,
   readPaddingThatReaches,
@@ -66,6 +67,7 @@ import {
   sayReach,
   statesASquare,
   statesTheAmount,
+  type FixedAxis,
   type Reach,
   type SizeAxis,
   type Square,
@@ -1060,6 +1062,23 @@ const readFixed = (input: {
   })
 }
 
+const A_LENGTH_THE_DESIGNER_MAY_NEVER_HAVE_CHOSEN: GrowthWord = 'fixed'
+
+const THE_RULE_A_RESPONSIVE_PAGE_STATES_INSTEAD: GrowthWord = 'fill'
+
+const discriminatesTheGrowth = (input: {
+  readonly node: FomNode
+  readonly parent: FomNode | null
+  readonly axis: FixedAxis
+  readonly states: GrowthWord
+  readonly builds: GrowthWord
+}): boolean =>
+  !(
+    input.states === A_LENGTH_THE_DESIGNER_MAY_NEVER_HAVE_CHOSEN &&
+    input.builds === THE_RULE_A_RESPONSIVE_PAGE_STATES_INSTEAD &&
+    fillsTheSameLength({node: input.node, parent: input.parent, axis: input.axis})
+  )
+
 const readGrowth = (input: {
   readonly target: Ref
   readonly design: Ref
@@ -1083,6 +1102,13 @@ const readGrowth = (input: {
         }),
       ]
     if (built.growth === states) return []
+    const discriminates = discriminatesTheGrowth({
+      node: input.node,
+      parent: input.parent,
+      axis: one,
+      states,
+      builds: built.growth,
+    })
     const growth: Growth = {
       kind: 'growth',
       target: input.target,
@@ -1090,8 +1116,9 @@ const readGrowth = (input: {
       axis: one.axis,
       states,
       builds: built.growth,
+      discriminates,
       authored: built.authored,
-      why: sayGrowth({axis: one.axis, states, builds: built.growth}),
+      why: sayGrowth({axis: one.axis, states, builds: built.growth, discriminates}),
     }
     return [growth]
   })
