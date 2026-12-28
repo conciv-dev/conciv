@@ -105,3 +105,7 @@ Read one when you have the thing in hand, never before:
   on rather than facts about the instrument.
 - `references/querying.md` — `external_design_query` without drowning: revisions, the live-page `tokens` source,
   and what `where` can and cannot express.
+- `references/rows.md` — the columns `external_design_query` answers, one section per `from`: what one row is and
+  what each of its columns states. Read the section of the `from` you asked for.
+- `references/check-answer.md` — what `external_design_check`'s answer states, one section per field: `pairing`,
+  `readings` with its `cause`, `seen` and `weighs`, `pictures`, `pixels.pairs`, `displaced` and `unexplained`.
