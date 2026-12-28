@@ -55,13 +55,19 @@ describe.concurrent('the agent records what the user does on the page', () => {
     const otherShown = await engine.event('tab.opened', {data: {tabId: other.id}})
     browserClient(engine.address.apiBase, {token: engine.address.token, page: () => other})
     await otherShown.arrived
-    const turnedLive = await engine.event('rpc.recorder.control', {data: {type: 'live'}})
-    const snapshotAsked = await engine.event('rpc.recorder.control', {data: {type: 'snapshot'}})
-    const flushAsked = await engine.event('rpc.recorder.control', {data: {type: 'flush'}})
+    const watcher = browserClient(engine.address.apiBase, {token: engine.address.token})
+    const events = (await watcher.rpc.event.subscribe({types: ['rpc.recorder.control']}))[Symbol.asyncIterator]()
+    await events.next()
+    const controls = async (): Promise<unknown> => {
+      const step = await events.next()
+      if (step.done) return undefined
+      if (step.value.type === 'rpc.recorder.control') return step.value.data
+      return controls()
+    }
     const started = engine.session.tool('recording_start').call({tabId: tab.id})
-    expect((await turnedLive.arrived).data).toEqual({type: 'live', live: true})
-    expect((await snapshotAsked.arrived).data).toEqual({type: 'snapshot'})
-    expect((await flushAsked.arrived).data).toEqual({type: 'flush'})
+    expect(await controls()).toEqual({type: 'live', live: true})
+    expect(await controls()).toEqual({type: 'snapshot'})
+    expect(await controls()).toEqual({type: 'flush'})
     const at = Date.now()
     expect(
       await engine.rpc.call('recorder', 'flush', {
@@ -109,11 +115,9 @@ describe.concurrent('the agent records what the user does on the page', () => {
     ).toEqual({ok: true})
     const {captureId} = z.object({captureId: z.string(), startedAt: z.number()}).parse(await started)
 
-    const stopFlushAsked = await engine.event('rpc.recorder.control', {data: {type: 'flush'}})
-    const turnedIdle = await engine.event('rpc.recorder.control', {data: {type: 'live'}})
     const stopped = engine.session.tool('recording_stop').call({captureId, keyframes: 0})
-    expect((await stopFlushAsked.arrived).data).toEqual({type: 'flush'})
-    expect((await turnedIdle.arrived).data).toEqual({type: 'live', live: false})
+    expect(await controls()).toEqual({type: 'flush'})
+    expect(await controls()).toEqual({type: 'live', live: false})
     await engine.rpc.call('recorder', 'flush', {
       tabId: tab.id,
       events: [{type: 3, data: {source: 2, type: 2, id: 4, x: 10, y: 10}, timestamp: at}],
@@ -352,11 +356,18 @@ describe.concurrent('the page streams its events', () => {
       ],
     })
 
-    const snapshotAsked = await engine.event('rpc.recorder.control', {data: {type: 'snapshot'}})
-    const flushAsked = await engine.event('rpc.recorder.control', {data: {type: 'flush'}})
+    const watcher = browserClient(engine.address.apiBase, {token: engine.address.token})
+    const events = (await watcher.rpc.event.subscribe({types: ['rpc.recorder.control']}))[Symbol.asyncIterator]()
+    await events.next()
+    const controls = async (): Promise<unknown> => {
+      const step = await events.next()
+      if (step.done) return undefined
+      if (step.value.type === 'rpc.recorder.control') return step.value.data
+      return controls()
+    }
     const reset = engine.rpc.call('recorder', 'reset')
-    expect((await snapshotAsked.arrived).data).toEqual({type: 'snapshot'})
-    expect((await flushAsked.arrived).data).toEqual({type: 'flush'})
+    expect(await controls()).toEqual({type: 'snapshot'})
+    expect(await controls()).toEqual({type: 'flush'})
     await engine.rpc.call('recorder', 'flush', {
       tabId,
       events: [
