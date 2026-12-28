@@ -21,7 +21,7 @@ export function aborted(signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => signal.addEventListener('abort', () => resolve(), {once: true}))
 }
 
-export type Hold = {
+type Hold = {
   readonly hold: () => void
   readonly resume: () => void
   readonly wait: (signal: AbortSignal) => Promise<void>
@@ -50,8 +50,7 @@ export type Pace = {
 
 const BEAT_MS = 1100
 
-export function createPace(reducedMotion: boolean, hold: Hold): Pace {
-  if (reducedMotion) return {beat: hold.wait, speed: () => 1, setSpeed: () => undefined}
+export function createPace(hold: Hold): Pace {
   const state = {speed: 1}
   return {
     beat: async (signal) => {
