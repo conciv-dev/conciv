@@ -473,7 +473,7 @@ const NO_DESIGN_SOURCE_ASKED = null
 const UNNAMED_FACTS: readonly UnreadFact[] = ['tokens']
 
 const ANOTHER_DESIGN_SOURCE_NAMES_IT =
-  'instead names the MCP server it is behind, the calls to make, the file and node to make them on, and the field to hand the answers back in, which is read as a design source of its own and names the variable on the node that binds it'
+  'instead names the MCP server it is behind, the calls to make, the file and node to make them on, the field to hand the answers back in and every tool of this plugin that takes that field, so the answers can be handed to the call that reads what a design states and not only to the one that pairs it; they are read as a design source of its own, which names the variable on the node that binds it'
 
 const AN_ID_IS_NOT_A_NAME =
   'a bound variable arrives on a node as a variable id and not as a name, so a design source that cannot spell that id reads which property the design binds and never what it binds it to, and no rung of the naming ladder can match it against a token the project names'

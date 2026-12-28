@@ -175,12 +175,31 @@ cannot. It is an instruction, not a diagnosis:
 | `pass`  | the field to hand the answers back in.                                                  |
 | `tools` | every call that takes that field, so the instruction names a call and not only a field. |
 
+Every design source that reads a Figma nodes document and cannot name the variables carries one — the REST
+key refused the scope, a nodes document pasted in holds no variables table, a design document on disk holds
+none either, the editor in a browser names what the file defines and not what a library it subscribes to
+does. The fact and the reason are the same in each, so the answer is too. It is **not** carried where no call
+of the caller's would help: a design read from a Figma MCP already has the defs table, and its tokens entry
+says that table names no collection, scope or owning node, which no further call changes.
+
 `tools` is what makes this actionable for the two things an agent does with a design. `design_get` pairs a
 design to a page and answers hints; `design_query` with `from: 'stated'` answers what the design **states**,
 which is what a caller building a page reads. Both take `document`, so the answers are handed to whichever
 one you are calling. They are handed per call and kept nowhere: nothing is stored under the design ref, so a
 later call without them reads the design source again and says so in `served`. That is deliberate — an answer
 handed in carries no Figma version, so a stored copy could never be told that the file had moved on.
+
+**When both a payload and a stored design exist for the same frame, the payload wins**, and `served` says which
+was read: `designSource: 'the Figma MCP the agent holds'` with `read: 'fresh'` for the answers, against the
+design source's own name with `read: 'stored'` or `'unchecked'` for the store. The payload wins because a
+caller that hands answers to a call meant them to be read, and because preferring the store would reinstate
+the very gap these answers close. A call that hands nothing in is unchanged: it reads the design source
+exactly as it did before any of this existed, so `document` is never required of a caller that has no payload.
+
+The store does **not** supplement a handed-in read, on purpose. It holds REST documents, and the facts it can
+supply — `text`, `fills`, `autoLayout` — would then arrive from one source while the structure arrived from
+another, at two ages, with the alpha of one fill possibly older than the node it paints. If a payload is thin,
+`unread` names the call that would thicken it rather than a stored row filling it in quietly.
 
 Measured today: a `design_get` on `2652:2628` answers
 `facts: ['tokens'], how: 'uncarried', designSource: 'the Figma REST API', call: '/v1/files/:key/variables/local'`,

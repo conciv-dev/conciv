@@ -60,12 +60,11 @@ const namesInTheFile = (designSource: string, call: string): BoundNames => ({
   refused: null,
 })
 
-const carriesNoVariablesTable = (designSource: string, call: string, why: string, instead?: Instead): BoundNames => ({
+const carriesNoVariablesTable = (designSource: string, call: string, why: string): BoundNames => ({
   names: NO_VARIABLE_NAMES,
   designSource,
   call,
   refused: why,
-  ...(instead === undefined ? {} : {instead}),
 })
 
 const theAgentFetchesIt = (ref: DesignRef): Instead => ({
@@ -85,9 +84,10 @@ const grow = (
 ): Effect.Effect<Tree<FomNode>, DesignError> => {
   const frame = pickFrame(document, ref.node)
   if (frame === null) return Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: refName(ref)}))
+  const named = {...bound, instead: theAgentFetchesIt(ref)}
   return Effect.tap(
     Effect.try({
-      try: () => readFomTree(frame, pickStyleNames(document, ref.node), bound),
+      try: () => readFomTree(frame, pickStyleNames(document, ref.node), named),
       catch: (cause) => designErrors.UNPARSED({file, detail: readDetail(cause)}),
     }),
     (tree) => {
@@ -158,12 +158,7 @@ const restBoundNames = (api: FigmaApi, ref: DesignRef): Effect.Effect<BoundNames
         'the Figma REST API would not spell the variables of this design file, so a bound variable it states by id is read as a binding this design source cannot name',
         {ref: refName(ref), call: FIGMA_VARIABLES_CALL, reason: read.failure.message},
       ),
-      carriesNoVariablesTable(
-        FIGMA_REST_DESIGN_SOURCE,
-        FIGMA_VARIABLES_CALL,
-        `it answered ${read.failure.message}`,
-        theAgentFetchesIt(ref),
-      ),
+      carriesNoVariablesTable(FIGMA_REST_DESIGN_SOURCE, FIGMA_VARIABLES_CALL, `it answered ${read.failure.message}`),
     )
   })
 
