@@ -16,6 +16,7 @@ import {readDeclared} from './declared.js'
 import {readDesignRefs} from './design-link.js'
 import {sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {readAccounted} from './inventory.js'
+import {narrowedReadToAPage} from './narrowed-read.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {
   GET_TOOL,
@@ -58,6 +59,8 @@ unread says what the design source that answered could not read, one entry per r
 What each entry of unread says in how, and what each column of an accounted row states, are in references/absences.md of this plugin's design skill, with the four states a reader acts on and the ones that are facts about this tool rather than about the page.
 
 declared is what the page itself says about which design node an element was built from, and whether the evidence agrees. The plugin writes that claim: once a pairing settles a design node onto an element whose source place is unambiguous, confident at or above the floor a check verdict rests on, and matched rather than tentative, the next stamp pass writes data-conciv-fom onto that element’s own JSX opening beside data-conciv-site, so the id is earned from a pairing that was made rather than asserted by hand and is rewritten after a refactor instead of rotting. A claim is never a thumb on the scale: it is fed back into the next pairing as a seed of no weight, which guarantees the pair is kept as a candidate and scored on its merits however far the element has moved, and nothing more, so the solve is free to disagree. Each entry says which of four it is, and references/absences.md states those four, what an empty list means and what a claim does not name.
+
+limit is how many entries of each list this answer carries, four by default, and unsent is one row per list it cut, naming it in field, what it holds in held, what it left out in left, and in reach that raising limit reaches the rest. What each row states, which lists are cut and which are never cut, are in references/absences.md.
 
 measured names the widths a measurement came back at, unserved each width no measurement came back for, and unanswered each design frame whose pairing did not answer, with the band it governs and the reason; between them a reader sees what was read and what was not, and concludes for itself rather than being told the work is done. None of them says anything about how much the design source carried: a region whose text, fills and autoLayout were never read is measured all the same, with those facts named in unread. Read the two together; neither one on its own says the answer is whole.`
 
@@ -136,6 +139,7 @@ export const designGetTool = (input: {
       })
       const output: GetOutput = {
         design: primary,
+        unsent: [],
         regions: settled.frames.map((frame, at) => ({
           region: framed[at]?.region ?? regionOfFrame({asked: args.region, frame}),
           verdict: scorer.verdict(
@@ -165,7 +169,7 @@ export const designGetTool = (input: {
       return {
         output: yield* parsedAnswer({
           schema: GetOutputSchema,
-          answer: output,
+          answer: narrowedReadToAPage({answer: output, limit: args.limit}),
           tool: GET_TOOL,
           wrote: settled.value.revision,
         }),
