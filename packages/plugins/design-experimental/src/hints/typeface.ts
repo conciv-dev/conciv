@@ -136,7 +136,8 @@ export const readFace = (input: {
   readonly asks: RenderedFamily
   readonly drawn: Drawn
 }): FaceReading => {
-  const {stated, stack, asks, drawn} = input
+  const {stated, asks, drawn} = input
+  const stack = spelled(input.stack)
   if (!stackNames(stack, stated.family))
     return {reads: 'drew-another', says: asks.renders === 'deferred' ? sayNeverAsked(stack) : asks.family}
   if (drawn.drew === 'unread') return {reads: 'unestablished', says: drawn.why}

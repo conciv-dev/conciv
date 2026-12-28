@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {readDeltas} from '../../src/check/read-deltas.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import type {Dialect} from '../../src/model/dialect.js'
+import {defersToTheSystem, type Drawn} from '../../src/hints/typeface.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
@@ -139,9 +140,33 @@ describe('a typography the design states is read against the type the page rende
 
   const page = {root, byKey: {'0': root, '1': child}}
 
-  const styled = (properties: Readonly<Record<string, string>>) => {
+  const INSTALLED: readonly string[] = ['Inter', 'Satoshi', 'Georgia']
+
+  const drawnBy = (stack: string | undefined): Drawn => {
+    if (stack === undefined)
+      return {drew: 'unread', why: 'the page names no font-family here, so which face drew here was never read'}
+    const named = stack.split(',').map((family) => family.replaceAll(/["']/gu, '').trim())
+    const absent = named.filter((family) => !defersToTheSystem(family) && !INSTALLED.includes(family))
+    for (const family of named) {
+      if (defersToTheSystem(family)) return {drew: 'deferred', to: family, absent}
+      if (!absent.includes(family)) return {drew: 'family', family, absent}
+    }
+    return {drew: 'default', absent}
+  }
+
+  const AS_A_BROWSER_COMPUTES_IT: Readonly<Record<string, string>> = {'font-style': 'normal'}
+
+  const styled = (stated: Readonly<Record<string, string>>) => {
+    const properties = {...AS_A_BROWSER_COMPUTES_IT, ...stated}
     const bare: CssomNode = {key: '0', fingerprint: null, declarations: [], properties: {}, container: null}
-    const span: CssomNode = {key: '1', fingerprint: null, declarations: [], properties, container: null}
+    const span: CssomNode = {
+      key: '1',
+      fingerprint: null,
+      declarations: [],
+      properties,
+      container: null,
+      face: drawnBy(stated['font-family']),
+    }
     return {root: bare, byKey: {'0': bare, '1': span}}
   }
 
@@ -328,8 +353,8 @@ describe('a typography the design states is read against the type the page rende
 
     expect(
       read({size: 14, family: 'Inter:Italic', weight: null, properties: PAGE}).hints,
-      'a slant is no weight, so a family baked with one states nothing for this channel to compare',
-    ).toEqual([])
+      'a slant is no weight, so a family baked with one states no weight to compare, and the slant it does state is read as a slant: the page draws these glyphs upright where the design states italic',
+    ).toMatchObject([{kind: 'type', typeface: null, weight: null, slant: 'italic'}])
 
     expect(
       read({
