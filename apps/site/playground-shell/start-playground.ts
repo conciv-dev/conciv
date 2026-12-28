@@ -20,6 +20,7 @@ import {builtinBundle, createPageRpc, createTestRunnerRpc, testRunnerBundle} fro
 type Builtin = {
   readonly id: string
   readonly plugin: Plugin.Definition
+  readonly windowEntry?: Entry['windowEntry']
   readonly server?: boolean
   readonly toolGroup?: NonNullable<BuiltinPlugins['toolGroups']>[number]
 }
@@ -41,8 +42,8 @@ const LOCAL: Partial<Record<PlaygroundPluginId, LocalPlugin>> = {
   shelf: {id: 'shelf', plugin: shelf},
 }
 
-function staticEntry({id, plugin: {setup, ...declarations}}: Builtin): Entry {
-  return {...declarations, id, windowEntry: setup && (() => Promise.resolve({default: setup}))}
+function staticEntry({id, plugin: {setup, ...declarations}, windowEntry}: Builtin): Entry {
+  return {...declarations, id, windowEntry: windowEntry ?? (setup && (() => Promise.resolve({default: setup})))}
 }
 
 async function loadDrive(onStarted: () => void): Promise<{default: Plugin.Setup}> {
