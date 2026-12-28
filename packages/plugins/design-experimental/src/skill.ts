@@ -3,61 +3,45 @@ import {Log, Skill} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 import {AbsolutePath} from '@conciv/protocol/schema'
 import {Effect, FileSystem, Result} from 'effect'
+import {load} from 'js-yaml'
+import {z} from 'zod'
 
 const SKILL_ID = 'design'
 
 const SKILL_FILE = fileURLToPath(new URL('../skills/design/SKILL.md', import.meta.url))
 
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/
+const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---[^\S\r\n]*(?:\r?\n|$)/
 
-const stated = (frontmatter: string, key: string): string | null =>
-  new RegExp(`^${key}:[ \\t]+(.+?)[ \\t]*$`, 'm').exec(frontmatter)?.[1] ?? null
+const StatedSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().min(1),
+  metadata: z.object({'conciv/autoinvoke': z.boolean()}),
+})
 
-const UNPARSED = 'it carries no name and description frontmatter block, so the agent would be offered an unnamed skill'
-
-const readSkill = (markdown: string): Skill.Info | string => {
-  const parsed = FRONTMATTER.exec(markdown)
-  if (parsed === null) return UNPARSED
-  const [, frontmatter = '', content = ''] = parsed
-  const name = stated(frontmatter, 'name')
-  const description = stated(frontmatter, 'description')
-  if (name === null || description === null) return UNPARSED
+const readSkill = Effect.fn('design-experimental.skill.read')(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const markdown = yield* fs.readFileString(SKILL_FILE)
+  const [matched = '', frontmatter = ''] = FRONTMATTER.exec(markdown) ?? []
+  const stated = yield* Effect.try(() => StatedSchema.parse(load(frontmatter)))
   return {
     id: Skill.Id.make(SKILL_ID),
-    name: Skill.Name.make(name),
-    description,
+    name: Skill.Name.make(stated.name),
+    description: stated.description,
+    autoinvoke: stated.metadata['conciv/autoinvoke'],
     path: AbsolutePath.make(SKILL_FILE),
-    content: content.trim(),
-  }
-}
+    content: markdown.slice(matched.length).trim(),
+  } satisfies Skill.Info
+})
 
 export const contributeSkill = Effect.fn('design-experimental.skill')(function* (ctx: PluginContext) {
-  const fs = yield* FileSystem.FileSystem
-  const read = yield* Effect.result(fs.readFileString(SKILL_FILE))
-  if (Result.isFailure(read)) {
-    yield* Log.warn('design could not read its own skill file, so it contributes no skill and starts anyway', {
+  const read = yield* Effect.result(readSkill())
+  if (Result.isFailure(read))
+    return yield* Log.warn('design could not read the skill it ships, so it contributes none and starts without it', {
       file: SKILL_FILE,
       cause: read.failure.message,
     })
-    return
-  }
-  const skill = readSkill(read.success)
-  if (typeof skill === 'string') {
-    yield* Log.warn('design read its own skill file and did not add it, so it contributes no skill', {
-      file: SKILL_FILE,
-      reason: skill,
-    })
-    return
-  }
-  let held = false
+  const skill = read.success
   yield* ctx.skill.transform((editor) => {
-    held = editor.get(skill.id) !== undefined
-    if (!held) editor.add(skill)
+    if (editor.get(skill.id) === undefined) editor.add(skill)
   })
-  yield* Log.info(
-    held
-      ? 'design left the skill already registered under its id alone, so a skill someone wrote is never overwritten'
-      : 'design contributed its skill, so an agent is told how to use these tools before it calls one',
-    {id: skill.id, name: skill.name, file: SKILL_FILE, held},
-  )
 })

@@ -1,6 +1,8 @@
 ---
 name: Design
 description: Build a page from a Figma design, or check one against the design it was built from, with design_get, design_check, design_query and design_components. Load it before your first design_get call. It gives the first call and its arguments, how to act on a region that pairs to nothing, and when a region is done.
+metadata:
+  conciv/autoinvoke: true
 ---
 
 # Working from a design
