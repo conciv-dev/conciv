@@ -11,6 +11,8 @@ test.describe('the docs playground follows the reader', () => {
   const SECOND_TURN = 'Turn 2 / 2'
   const STATUS = /^(?:Waiting|Ready|Resuming|Playing|Paused|Done)$/
   const CLOCK = /^\d\d:\d\d$/
+  const ZERO = '00:00'
+  const MIDWAY = /^00:0[5-9]$/
   const HALFWAY = /^00:0[6-9]$/
   const TWELVE_SECONDS = /^00:1[2-9]$/
   const HELD_SLACK = 3
@@ -56,8 +58,9 @@ test.describe('the docs playground follows the reader', () => {
     await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
     const watched = demo(page, WATCHED)
     await onScreen(watched)
-    await speed(watched, '1').click()
+    await expect(clock(watched)).toHaveText(MIDWAY)
     await expect(watched.getByText(SECOND_TURN)).toBeVisible()
+    await speed(watched, '1').click()
     await speed(watched, '2').click()
     await demo(page, AWAY).scrollIntoViewIfNeeded()
     await reads(watched, 'Waiting')
@@ -99,13 +102,12 @@ test.describe('the docs playground follows the reader', () => {
     await front.goto(page.url(), {waitUntil: 'domcontentloaded'})
     const counting = demo(front, WATCHED)
     await counting.scrollIntoViewIfNeeded()
-    await tookASlot(counting)
+    await plays(counting)
     await speed(counting, '1').click()
     await speed(counting, '2').click()
-    await reads(counting, 'Playing')
+    await expect(clock(counting)).not.toHaveText(ZERO)
     await expect(clock(counting)).toHaveText(HALFWAY)
     await expect(clock(counting)).toHaveText(TWELVE_SECONDS)
-    await page.bringToFront()
     await stillAt(watched, left)
     await front.close()
   })
