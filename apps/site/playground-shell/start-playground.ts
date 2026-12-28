@@ -139,9 +139,9 @@ export const startPlayground: StartPlayground = (options) => {
   window.__TSR_ROUTER__ = hostRouter
   return {
     stop: () => {
-      engine.dispose()
       dispose()
       root.replaceChildren()
+      engine.dispose()
       window.__TSR_ROUTER__ = hostRouter
     },
     hold: engine.hold,

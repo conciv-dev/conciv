@@ -28,8 +28,10 @@ function report(update: Parameters<typeof playgroundReport>[0]): void {
   window.parent.postMessage(playgroundReport(update), location.origin)
 }
 
+const RETIRE_DEADLINE = 1000
+
 function freezeAnimations(host: HTMLElement, command: 'hold' | 'resume'): void {
-  const animations = [...document.getAnimations(), ...(host.shadowRoot?.getAnimations() ?? [])]
+  const animations = [...host.getAnimations({subtree: true}), ...(host.shadowRoot?.getAnimations() ?? [])]
   animations
     .filter((animation) => animation.playState === (command === 'hold' ? 'running' : 'paused'))
     .forEach((animation) => (command === 'hold' ? animation.pause() : animation.play()))
@@ -93,6 +95,20 @@ export function createFrameWidgets(options: FrameWidgetsOptions): () => void {
     widget?.mounted.stop()
     widget?.host.remove()
   }
+  const retiring = new Set<Widget>()
+  const drain = (): void => {
+    const dying = [...retiring]
+    retiring.clear()
+    dying.forEach(dispose)
+  }
+  const retire = (widget: Widget | undefined): void => {
+    if (widget === undefined) return
+    showHost(widget.host, false)
+    widget.mounted.playback()?.hold()
+    retiring.add(widget)
+    requestAnimationFrame(() => setTimeout(drain))
+    setTimeout(drain, RETIRE_DEADLINE)
+  }
   const bootSpare = (): void => {
     if (slots.spare === undefined && !listening.signal.aborted) slots.spare = boot()
   }
@@ -109,8 +125,8 @@ export function createFrameWidgets(options: FrameWidgetsOptions): () => void {
     const previous = slots.current
     slots.current = next
     slots.spare = undefined
-    dispose(previous)
     report({ready: true})
+    retire(previous)
   }
   const first = boot()
   slots.current = first
@@ -138,6 +154,7 @@ export function createFrameWidgets(options: FrameWidgetsOptions): () => void {
   )
   return () => {
     listening.abort()
+    drain()
     dispose(slots.current)
     dispose(slots.spare)
   }
