@@ -91,7 +91,7 @@ export type SolidConnection = {
 }
 
 export async function connectSolid(host: SolidHost, log: BaseContext['log']): Promise<SolidConnection> {
-  const mod: unknown = await import(host.url)
+  const mod: unknown = await import(/* webpackIgnore: true */ /* @vite-ignore */ host.url)
   const dev = readDev(mod)
   const hooks = dev === null ? null : dev.hooks
   if (dev === null || !isRecord(hooks)) throw pageErrors.SOLID_DEV_UNAVAILABLE()
