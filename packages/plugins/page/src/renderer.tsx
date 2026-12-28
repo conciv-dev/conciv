@@ -18,7 +18,7 @@ import {answerCommands} from './attachment.js'
 import {makeHighlight} from './highlight.js'
 import {symbolicateInSession} from './open-source.js'
 import {makePageOperations} from './operations.js'
-import {makePageIntrospector, type PageFramework, type SolidPage} from './framework.js'
+import {makePageIntrospector, type PageFramework, type PageIntrospector, type SolidPage} from './framework.js'
 import {GrabNoteCard} from './grab-card.js'
 import {PageFailedTool, PageToolCard} from './cards.js'
 import {SessionCaptures} from './captures.js'
@@ -71,10 +71,19 @@ export default Plugin.define({
     )
     const tracker = makeTracker(ctx.log)
     onCleanup(tracker.dispose)
-    const pageIntrospector = makePageIntrospector(ctx.log)
+    const resolveFramework = makePageIntrospector(ctx.log)
+    const published: {set: ((resolved: PageFramework | null) => void) | null} = {set: null}
+    const pageIntrospector: PageIntrospector = async () => {
+      const resolved = await resolveFramework()
+      if (resolved !== null) published.set?.(resolved)
+      return resolved
+    }
     const framework = from<PageFramework | null>((set) => {
-      void pageIntrospector().then((resolved) => set(resolved))
-      return () => {}
+      published.set = set
+      void pageIntrospector()
+      return () => {
+        published.set = null
+      }
     })
     const operations = makePageOperations(
       [highlight.effect],
@@ -93,7 +102,10 @@ export default Plugin.define({
         const read = framework()
         return read?.kind === 'solid' ? read : undefined
       },
-      (solid) => void ctx.provide(SolidTree, makeSolidTree(solid)),
+      (solid) => {
+        onCleanup(ctx.provide(SolidTree, makeSolidTree(solid)))
+        onCleanup(solid.dispose)
+      },
     )
 
     createKeyed(

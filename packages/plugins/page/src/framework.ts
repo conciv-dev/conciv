@@ -4,7 +4,12 @@ import type {SolidIntrospector} from './solid/types.js'
 
 export type ReactPage = {readonly kind: 'react'; readonly introspector: SolidIntrospector}
 
-export type SolidPage = {readonly kind: 'solid'; readonly introspector: SolidIntrospector; readonly major: 1 | 2}
+export type SolidPage = {
+  readonly kind: 'solid'
+  readonly introspector: SolidIntrospector
+  readonly major: 1 | 2
+  readonly dispose: () => void
+}
 
 export type PageFramework = ReactPage | SolidPage
 
@@ -21,7 +26,7 @@ export function makePageIntrospector(log: BaseContext['log']): PageIntrospector 
       const {connectDetectedSolid} = await import('./solid/index.js')
       const connected = await connectDetectedSolid(log)
       if (connected.kind !== 'connected') return null
-      return {kind: 'solid', introspector: connected.introspector, major: connected.major}
+      return {kind: 'solid', introspector: connected.introspector, major: connected.major, dispose: connected.dispose}
     } catch (error) {
       if (!held.warned) log.warn({message: SOLID_UNLOADABLE, action: 'page', cause: error})
       held.warned = true
