@@ -84,6 +84,7 @@ describe('a long saved session', () => {
       )
       await sendFromElsewhere(engine, `Question ${index}`)
     }
+    engine.reply(FakeLLM.text('A reply that lands below the reader.'))
     const slowPass = Promise.withResolvers<string>()
     engine.reply(
       ...Array.from({length: 10}, (_, step) =>
@@ -117,6 +118,13 @@ describe('a long saved session', () => {
     expect(rows[1]).toHaveAccessibleName('Reply to: Question 1')
     expect(rows[2]).toHaveAccessibleName('You: Question 2')
     expect(rows[3]).toHaveAccessibleName('Reply to: Question 2')
+
+    const thread = screen.getByRole('log')
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- a reader who does not move is the subject
+    const restingAt = thread.scrollTop
+    await sendFromElsewhere(engine, 'A question from elsewhere')
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the arriving row is below the window
+    expect(thread.scrollTop, 'a reply below the reader leaves them where they were').toBe(restingAt)
 
     await latest.click()
     expect(await screen.findByText('Answer 26')).toBeVisible()
