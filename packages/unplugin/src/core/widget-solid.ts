@@ -31,11 +31,6 @@ function readMajor(version: string | undefined): number | undefined {
   return Number.isNaN(major) ? undefined : major
 }
 
-async function readWidgetSolidPackage(root: string): Promise<SolidPackage | null> {
-  const manifest = await findPackageManifest('@conciv/app', root)
-  return manifest === null ? null : readSolidPackage(join(dirname(manifest), 'dist'))
-}
-
 export type WidgetSolidResolver = {
   resolveId: (environment: Environment, id: string, importer: string | undefined) => Promise<string | null>
 }
@@ -53,29 +48,38 @@ export async function makeWidgetSolidResolver(config: ResolvedConfig): Promise<W
     return null
   }
   if (hostMajor === 1) return null
-  const widget = await readWidgetSolidPackage(config.root)
-  if (widget === null || widget.dir === host.dir) {
-    log.warn({
-      message:
-        "the host's solid-js is on another major line and the widget has no copy of its own beside its bundle, so the widget loads the host's solid and may not mount",
-      action: 'unplugin',
-      hostSolid: host.version,
-    })
-    return null
-  }
-  log.info({
-    message:
-      "the host's solid-js is on another major line, so the widget's own files resolve solid to the copy beside its bundle instead of sharing the host's",
-    action: 'unplugin',
-    hostSolid: host.version,
-    widgetSolid: widget.version,
-  })
   const resolveWithoutDedupe = createIdResolver(config, {dedupe: []})
+  const announced = new Set<string>()
+  const solidless = new Set<string>()
   return {
     async resolveId(environment, id, importer) {
       if (importer === undefined || !WIDGET_SOLID_IDS.includes(id)) return null
-      const importerSolid = await readSolidPackage(dirname(importer))
-      if (importerSolid === null || importerSolid.dir !== widget.dir) return null
+      const from = dirname(importer)
+      const importerSolid = await readSolidPackage(from)
+      if (importerSolid === null) {
+        if (!solidless.has(from)) {
+          solidless.add(from)
+          log.warn({
+            message:
+              "the host's solid-js is on another major line and this importer has no solid of its own, so it loads the host's solid and may not mount",
+            action: 'unplugin',
+            importer,
+            hostSolid: host.version,
+          })
+        }
+        return null
+      }
+      if (readMajor(importerSolid.version) !== 1) return null
+      if (!announced.has(importerSolid.dir)) {
+        announced.add(importerSolid.dir)
+        log.info({
+          message:
+            "the host's solid-js is on another major line, so the widget's own files resolve solid to the copy beside them instead of sharing the host's",
+          action: 'unplugin',
+          hostSolid: host.version,
+          widgetSolid: importerSolid.version,
+        })
+      }
       return (await resolveWithoutDedupe(environment, id, importer)) ?? null
     },
   }
