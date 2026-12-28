@@ -52,7 +52,10 @@ describe('reading a Solid 1 host', () => {
     expect(row).toMatchObject({component: 'Row'})
 
     const note = await introspector.locate(screen.getByText('a note beside the panel'), addRef)
-    expect(note).toMatchObject({component: 'App', exact: false})
+    expect(note).toMatchObject({component: 'Show', exact: true})
+
+    const ownOutput = await introspector.locate(screen.getByText('rendered by App itself'), addRef)
+    expect(ownOutput).toMatchObject({component: 'App', exact: false})
 
     const button = screen.getByRole('button', {name: 'Count is 0'})
     const inspected = await introspector.inspect(button)

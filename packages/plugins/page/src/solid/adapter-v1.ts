@@ -17,11 +17,12 @@ type Owner = Record<string, unknown>
 
 type SignalEntry = {name: string | null; value: unknown; editable: boolean}
 
+type Attribution = {node: Node | null; element: Element | null; coarse: boolean}
+
 type Graph = {
   components: readonly Owner[]
   ownerOfNode: ReadonlyMap<Node, Owner>
-  nodeOfOwner: ReadonlyMap<Owner, Node>
-  elementOfOwner: ReadonlyMap<Owner, Element>
+  attributed: ReadonlyMap<Owner, Attribution>
   hiddenAt: ReadonlySet<Node>
   seen: number
 }
@@ -127,38 +128,58 @@ function claimNode(ownerOfNode: Map<Node, Owner>, node: Node, owner: Owner): voi
   if (held === undefined || ownerDepth(held) < ownerDepth(owner)) ownerOfNode.set(node, owner)
 }
 
-function indexOwner(owner: Owner, maps: GraphMaps): boolean {
+function indexOwner(owner: Owner, maps: GraphMaps): void {
   const found = valueNodes(owner.value)
   const first = found.nodes[0]
   if (first !== undefined) maps.nodeOfOwner.set(owner, first)
   const element = found.nodes.find(isElement)
   if (element !== undefined) maps.elementOfOwner.set(owner, element)
   for (const node of found.nodes) claimNode(maps.ownerOfNode, node, owner)
-  return found.deferred && found.nodes.length === 0 && isComponent(owner)
 }
 
-function hiddenNodes(deferred: readonly Owner[], nodeOfOwner: ReadonlyMap<Owner, Node>): Set<Node> {
-  const hidden = new Set<Node>()
-  for (const owner of deferred) {
-    const node = nearestFrom(owner, nodeOfOwner)
-    if (node !== null) hidden.add(node)
+function scopeOwners(component: Owner): Owner[] {
+  const scope = [component]
+  const queue = readOwned(component)
+  while (queue.length > 0) {
+    const owner = queue.shift()
+    if (owner === undefined || isComponent(owner)) continue
+    scope.push(owner)
+    queue.push(...readOwned(owner))
   }
+  return scope
+}
+
+function firstInScope<T>(scope: readonly Owner[], map: ReadonlyMap<Owner, T>): T | null {
+  for (const owner of scope) {
+    const found = map.get(owner)
+    if (found !== undefined) return found
+  }
+  return null
+}
+
+function attribute(component: Owner, maps: GraphMaps): Attribution {
+  const scope = scopeOwners(component)
+  const node = firstInScope(scope, maps.nodeOfOwner)
+  if (node !== null) return {node, element: firstInScope(scope, maps.elementOfOwner), coarse: false}
+  const up = component.owner
+  if (!isOwner(up)) return {node: null, element: null, coarse: true}
+  return {node: nearestFrom(up, maps.nodeOfOwner), element: nearestFrom(up, maps.elementOfOwner), coarse: true}
+}
+
+function hiddenNodes(attributed: ReadonlyMap<Owner, Attribution>): Set<Node> {
+  const hidden = new Set<Node>()
+  for (const found of attributed.values()) if (found.coarse && found.node !== null) hidden.add(found.node)
   return hidden
 }
 
 function buildGraph(buffer: readonly unknown[]): Graph {
   const owners = collectOwners(buffer)
   const maps: GraphMaps = {ownerOfNode: new Map(), nodeOfOwner: new Map(), elementOfOwner: new Map()}
-  const deferred: Owner[] = []
-  for (const owner of owners) if (indexOwner(owner, maps)) deferred.push(owner)
-  return {
-    components: owners.filter(isComponent),
-    ownerOfNode: maps.ownerOfNode,
-    nodeOfOwner: maps.nodeOfOwner,
-    elementOfOwner: maps.elementOfOwner,
-    hiddenAt: hiddenNodes(deferred, maps.nodeOfOwner),
-    seen: owners.length,
-  }
+  for (const owner of owners) indexOwner(owner, maps)
+  const components = owners.filter(isComponent)
+  const attributed = new Map<Owner, Attribution>()
+  for (const component of components) attributed.set(component, attribute(component, maps))
+  return {components, ownerOfNode: maps.ownerOfNode, attributed, hiddenAt: hiddenNodes(attributed), seen: owners.length}
 }
 
 function placeElement(graph: Graph, el: Element): Placed | null {
@@ -172,8 +193,11 @@ function placeElement(graph: Graph, el: Element): Placed | null {
 const isExact = (graph: Graph, placed: Placed, el: Element): boolean =>
   placed.node === el || !graph.hiddenAt.has(placed.node)
 
-function addOwnerRef(graph: Graph, owner: Owner, addRef: RefAdder): string {
-  const element = nearestFrom(owner, graph.elementOfOwner)
+const attributedElement = (graph: Graph, component: Owner): Element | null =>
+  graph.attributed.get(component)?.element ?? null
+
+function addOwnerRef(graph: Graph, component: Owner, addRef: RefAdder): string {
+  const element = attributedElement(graph, component)
   return element === null ? '' : addRef(element)
 }
 
@@ -183,10 +207,15 @@ function measure(element: Element | null): Rect | null {
   return {x: rect.x, y: rect.y, w: rect.width, h: rect.height}
 }
 
-function readSignals(owner: Owner): SignalEntry[] {
-  const source = owner.sourceMap
-  if (!Array.isArray(source)) return []
-  return source.filter(isOwner).map((entry) => ({
+function scopeEntries(component: Owner): Owner[] {
+  return scopeOwners(component).flatMap((owner) => {
+    const source = owner.sourceMap
+    return Array.isArray(source) ? source.filter(isOwner) : []
+  })
+}
+
+function readSignals(component: Owner): SignalEntry[] {
+  return scopeEntries(component).map((entry) => ({
     name: typeof entry.name === 'string' ? entry.name : null,
     value: entry.value,
     editable: 'observers' in entry,
@@ -240,10 +269,21 @@ function buildNode(
 }
 
 function keptComponents(graph: Graph, root: Element): Owner[] {
-  return graph.components.filter((owner) => {
-    const element = nearestFrom(owner, graph.elementOfOwner)
-    return element !== null && root.contains(element)
-  })
+  const kept = new Set<Owner>()
+  for (const component of graph.components) {
+    const element = attributedElement(graph, component)
+    if (element !== null && root.contains(element)) kept.add(component)
+  }
+  for (const ancestor of elementlessAncestors(graph, kept)) kept.add(ancestor)
+  return graph.components.filter((component) => kept.has(component))
+}
+
+function elementlessAncestors(graph: Graph, kept: ReadonlySet<Owner>): Owner[] {
+  return Array.from(kept).flatMap((component) =>
+    componentTrail(component)
+      .slice(1)
+      .filter((ancestor) => attributedElement(graph, ancestor) === null),
+  )
 }
 
 function childrenByParent(kept: readonly Owner[]): {children: Map<Owner, Owner[]>; roots: Owner[]} {
@@ -271,8 +311,7 @@ function overrideSignal(
   path: readonly (string | number)[],
   value: unknown,
 ): SolidOverrideResult {
-  const source = owner.sourceMap
-  const entries = Array.isArray(source) ? source.filter(isOwner) : []
+  const entries = scopeEntries(owner)
   const [head, ...rest] = path
   const index = typeof head === 'number' ? head : Number(head)
   if (!Number.isInteger(index)) return {error: 'a state override starts its path with the index inspect gave the value'}
@@ -305,7 +344,7 @@ export function makeV1Introspector(mod: unknown, owners: readonly unknown[]): So
   const matching = (graph: Graph, name: string, accepts: (el: Element) => boolean): Element[] =>
     graph.components
       .filter((owner) => componentName(owner) === name)
-      .map((owner) => nearestFrom(owner, graph.elementOfOwner))
+      .map((owner) => attributedElement(graph, owner))
       .filter((element) => element !== null)
       .filter(accepts)
 
@@ -333,7 +372,7 @@ export function makeV1Introspector(mod: unknown, owners: readonly unknown[]): So
         props: readProps(placed.component),
         state: readSignals(placed.component),
         hooks: [],
-        rect: measure(nearestFrom(placed.component, graph.elementOfOwner)),
+        rect: measure(attributedElement(graph, placed.component)),
       }
       return result
     },

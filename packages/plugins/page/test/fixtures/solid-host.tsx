@@ -41,6 +41,7 @@ function App() {
     <section>
       <Panel />
       <Note text="a note beside the panel" />
+      <footer>rendered by App itself</footer>
     </section>
   )
 }
