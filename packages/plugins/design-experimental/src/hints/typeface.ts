@@ -111,7 +111,7 @@ const drewInstead = (drawn: Drawn): string => {
 }
 
 const sayAbsentFace = (input: {readonly stated: StatedTypeface; readonly drawn: Drawn}): string =>
-  `the page asks for ${input.stated.family} and this browser could not supply it, so ${drewInstead(input.drawn)} drew instead: every reading taken from these glyphs is taken against a face the design does not state, so whether the page honours the typeface is not established here`
+  `the page names ${input.stated.family} and this document supplies no face for it, so ${drewInstead(input.drawn)} drew these glyphs instead: the probe asked this browser for that family and measured the fallback, so the face the design states is established not to be drawn here, and the page naming it is not the page shipping it`
 
 export type FaceRead = 'drew' | 'drew-another' | 'unestablished'
 
@@ -144,8 +144,8 @@ export const readFace = (input: {
     return namesTheSameTypeface(stated, drawn.family)
       ? {reads: 'drew', says: drawn.family}
       : {reads: 'drew-another', says: sayDrewAnother({stated, drew: drawn.family})}
-  if (statedFaceIsAbsent({stated, drawn})) return {reads: 'unestablished', says: sayAbsentFace({stated, drawn})}
+  if (statedFaceIsAbsent({stated, drawn})) return {reads: 'drew-another', says: sayAbsentFace({stated, drawn})}
   if (drawn.drew === 'deferred')
     return {reads: 'unestablished', says: sayBehindTheSystem({stated, to: drawn.to, stack})}
-  return {reads: 'unestablished', says: sayAbsentFace({stated, drawn})}
+  return {reads: 'drew-another', says: sayAbsentFace({stated, drawn})}
 }
