@@ -1052,6 +1052,10 @@
     {
       "file": "packages/simulation/src/**",
       "exports": ["Interface", "LogEntry", "Run", "ResolveError"]
+    },
+    {
+      "file": "packages/plugins/page/src/solid/types.ts",
+      "exports": ["SolidIntrospector"]
     }
   ],
   "entry": [
