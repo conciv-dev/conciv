@@ -429,6 +429,7 @@ describe('a width the project states as a count of its own spacing token', () =>
         axis: 'width',
         states: 'hug',
         builds: 'fixed',
+        discriminates: true,
         authored: {authored: 'utility', utility: 'size-4'},
         why: 'the design states a width that is as big as what it holds and the page states a width that is a length fixed at the node itself, so the two arrive at that width differently and a length compared at one width would not say so',
       },
