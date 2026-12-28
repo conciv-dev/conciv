@@ -46,7 +46,7 @@ function restReply(path: string, input: {origin: string; document: string}) {
   if (path.startsWith('/images/')) return JSON.stringify({images: {'1:8': input.origin + '/png'}})
   if (path.includes('/nodes?')) return input.document
   if (path.includes('/variables/')) return JSON.stringify({meta: {variables: {}}})
-  return JSON.stringify({version: 'same'})
+  return JSON.stringify({versions: [{id: 'same'}]})
 }
 
 async function openDesignSources() {

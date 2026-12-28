@@ -13,7 +13,7 @@ import {
 import {readLengthPx} from '../model/length.js'
 import {readLab, statedAlpha} from '../model/paint.js'
 
-export type Declared = {
+export type DeclaredToken = {
   readonly name: string
   readonly value: string
   readonly scheme: TokenScheme
@@ -46,7 +46,7 @@ export type Unharvested = {
 }
 
 export type CssHarvest = {
-  readonly declared: readonly Declared[]
+  readonly declared: readonly DeclaredToken[]
   readonly utilities: readonly Utility[]
   readonly uses: readonly Use[]
   readonly conditions: readonly Conditioned[]
@@ -163,7 +163,7 @@ type At = {readonly conditions: readonly string[]; readonly source: string; read
 
 const joined = (parts: readonly string[]): string => parts.filter((part) => part !== '').join(AND)
 
-const declaredBy = (rule: Rule, at: At): readonly Declared[] => {
+const declaredBy = (rule: Rule, at: At): readonly DeclaredToken[] => {
   const selector = rootCondition(rule)
   if (selector === null) return []
   const condition = joined([...at.conditions, selector])
@@ -216,11 +216,11 @@ const readUtility = (rule: Rule, at: At): readonly Utility[] => {
   ]
 }
 
-type Scoped = {readonly declared: readonly Declared[]; readonly utilities: readonly Utility[]}
+type Scoped = {readonly declared: readonly DeclaredToken[]; readonly utilities: readonly Utility[]}
 
 const NO_SCOPED: Scoped = {declared: [], utilities: []}
 
-const declaredWithoutSelector = (node: ChildNode, at: At): readonly Declared[] => {
+const declaredWithoutSelector = (node: ChildNode, at: At): readonly DeclaredToken[] => {
   if (node.type !== 'decl' || !node.prop.startsWith(CUSTOM_PROPERTY)) return []
   const condition = joined(at.conditions)
   const fromCondition = schemeOfCondition(condition)
@@ -421,7 +421,7 @@ const sameRoles = (left: readonly TokenRole[], right: readonly TokenRole[]): boo
 const MIXED_FAMILY: readonly TokenRole[] | null = null
 
 const rolesByFamily = (input: {
-  readonly declared: readonly Declared[]
+  readonly declared: readonly DeclaredToken[]
   readonly used: ReadonlyMap<string, readonly TokenRole[]>
 }): ReadonlyMap<string, readonly TokenRole[]> => {
   const held = new Map<string, readonly TokenRole[] | null>()
@@ -444,7 +444,7 @@ const rolesOfToken = (input: {readonly value: string; readonly used: readonly To
   readLab(input.value) === null || input.used.includes(PAINTS) ? input.used : [...input.used, PAINTS]
 
 const rolesOfDeclared = (input: {
-  readonly entry: Declared
+  readonly entry: DeclaredToken
   readonly used: ReadonlyMap<string, readonly TokenRole[]>
   readonly byFamily: ReadonlyMap<string, readonly TokenRole[]>
 }): readonly TokenRole[] => {

@@ -1,5 +1,36 @@
 # @conciv/skills
 
+## 0.0.26
+
+### Patch Changes
+
+- [#1353](https://github.com/conciv-dev/conciv/pull/1353) [`8e83a4d`](https://github.com/conciv-dev/conciv/commit/8e83a4db884df9b7a522db926d9fbe0ef26bff01) Thanks [@omridevk](https://github.com/omridevk)! - An outside agent's call is admitted once: a hub call with a tab needs that tab open and asks the user's Allow to act in it; with no tab it runs in the agent's own session when its session id came with it, else outside any tab. A background job is delivered by its owner: one a hub agent started is returned to that agent's `wait_jobs` and never posted in the chat (`ctx.job.deliver`); the owner is the agent in its own session when it forwards a session id (two Claude Code sessions in one tab each read only their own jobs; `Tool.Context.clientSession`, `caller.clientSession`). The agent still reads its jobs with `wait_jobs` after the user closed the tab (`list_tabs` with that tab answers it with `state: 'closed'`; acts there are still refused as not open), and a finished job its agent leaves unread is dropped after 10 minutes. One tool that cannot be offered (an invalid definition, an unreadable schema, a name the sandbox cannot bind) is left out of the tool list on its own, told to the agent by `discover_tools` and by a call of its name, and logged once with its declared error; every other tool still lists and runs. The in-chat `execute_typescript` refuses a `tab` other than its own session with `ai.TAB_NOT_YOURS` instead of ignoring it. Direct tools over MCP take `{tab?, input}`. The test utilities' `Outside` takes `{waitJob: true}` to follow a handed-off job to its result. The guide `conciv init` writes and the conciv skill name the `conciv` MCP tools first and keep the CLI as the fallback.
+
+- [#1473](https://github.com/conciv-dev/conciv/pull/1473) [`81f9f52`](https://github.com/conciv-dev/conciv/commit/81f9f52386317beb6eddc6a9c2172c3ccfc06a4a) Thanks [@omridevk](https://github.com/omridevk)! - A line the engine logs from a callback no longer turns into an unhandled rejection once the engine has stopped: it is printed by the host's logger instead, with the work it belonged to. A streamed rpc call is judged at the engine's log level when its stream ends, so a warning its body logs after it answered is kept at `warn`. `harnessRegistry(provider, logger)` takes the logger its harnesses log with; the engine hands in its own, so the codex harness's warning about an unparsable `config.toml` keeps the engine's level and redaction and lands on the work that read it. A promise plugin's integration `authorize` and `refresh` run in the unit of the call that asked for them, so a line their `ctx.log` writes is an entry of it. An outside agent's tool call runs in an `outside.call` unit, not `codemode.run`.
+
+- [#1586](https://github.com/conciv-dev/conciv/pull/1586) [`d041978`](https://github.com/conciv-dev/conciv/commit/d041978c739497ba6920756bb7be466b6bd07589) Thanks [@omridevk](https://github.com/omridevk)! - A browser tab is a page and carries no chat. `tabs.open` names no session and `tabs.list` lists every open page;
+  `tabs.sessions` is gone, and so is the `session_id` column of the `tabs` table. Page tools are offered to every chat
+  and to an outside agent while any page is open, with no ask, and a deny the user set on a chat still wins. Deleting a
+  chat leaves the page open, and switching chats in the widget no longer re-registers the page.
+
+- [#1447](https://github.com/conciv-dev/conciv/pull/1447) [`2c12a2b`](https://github.com/conciv-dev/conciv/commit/2c12a2bdd69de74e98108b0b585ef9825326437e) Thanks [@omridevk](https://github.com/omridevk)! - Every permission ask is saved in the thread as TanStack's `sandbox.approval` row, and the chat reads asks and answers from those rows: a reload shows what is still waiting and how each call was answered, and an allowed call reads `allowed` or `allowed always`. A plugin tool asks through its own call (`tool.permission.assert`), and a CLI's ask names the tool call it is for, so the answer lands on that call. An ask that ends unanswered (its run stopped, or the engine restarted) reads cancelled. Claude Code now waits past 5 minutes for an answer. The `approval-requested` and `approval-settled` chat events and hydrate's `pendingApprovals` are gone.
+
+- [#1249](https://github.com/conciv-dev/conciv/pull/1249) [`a309177`](https://github.com/conciv-dev/conciv/commit/a3091775af2f9b58660b51ae0baaa4cfdd8f66e0) Thanks [@omridevk](https://github.com/omridevk)! - Every package declares `sideEffects`: `false`, or the narrowest list of files that run something at load (CSS, worker and CLI entries, the Next.js widget start, the mascot's GSAP plugin registration, the page plugin's hot-update listener, the engine's module digest probe), so bundlers drop the modules a host does not use. Error catalogs and pure factories carry `@__PURE__` / `@__NO_SIDE_EFFECTS__` annotations.
+
+- [#1566](https://github.com/conciv-dev/conciv/pull/1566) [`55f3e87`](https://github.com/conciv-dev/conciv/commit/55f3e87ee8894853ad352363bcbe6e80c3666c33) Thanks [@omridevk](https://github.com/omridevk)! - A tool that runs in a browser tab finds its page by tab id: the tab its input names, else the tab the call came from (`context.browserTabId`), whatever session that page shows; with neither, the open tab the user focused last. `Tab.Interface` gains `byId(tabId)` (fails `tab.UNKNOWN`, which names the tab id) and `latest()` (fails `tab.NONE_OPEN`), and the plugin API's `ctx.browserTabs` gains `byId`. `tab.UNKNOWN` reads `The browser tab <id> is not open.`
+
+- [#1666](https://github.com/conciv-dev/conciv/pull/1666) [`5aa3098`](https://github.com/conciv-dev/conciv/commit/5aa3098491a01099dfd5590b4af23a0b698a03bd) Thanks [@omridevk](https://github.com/omridevk)! - Run serveHono in an Effect scope that closes the server on exit. Return Effects from the npm package helpers. Report rejected engine operations through the Effect error channel with their original cause and the failed step.
+
+  Use typed failures for plugin setup, session hooks, jobs and event subscription cleanup. Serialize browser grants and revocations, and return Effects from harness model and login lookups.
+
+  Compose Drizzle queries, chat turns, plugin resolution and native harness histories in Effect. Engine shutdown releases workers, sockets and watchers, including resources acquired during a failed start. WebSocket routes now take the engine runtime that owns their streams.
+
+  Update the debugging guide to show when chat event subscriptions start and how they release their listeners.
+
+  The `sessions.delete` RPC declares `SESSION_DELETE_FAILED` when the engine cannot mark the session as deleted and `SESSION_CLEANUP_FAILED` when deletion succeeded but cleanup was incomplete. The latter names the failed cleanup steps.
+
+  Record the bundled Effect platform dependencies in the CLI and backend test utilities, and the bundled evlog version in the backend test utilities.
+
 ## 0.0.25
 
 ### Patch Changes
