@@ -1,6 +1,0 @@
----
-'@conciv/backend-defaults': patch
-'@conciv/harness': patch
----
-
-The engine logs the files an agent touches. The run's sandbox watcher is on, and a run-scoped `sandbox.onFile` hook writes one `[ai] a workspace file changed during the run` line per create, change and delete, carrying the run id, the thread id, the kind of change, the workspace path and the time the watcher saw it. The line says a workspace file changed and not that the agent changed it, because the watcher cannot tell: with the local sandbox the workspace root is the project directory, so the adapter's own argv and bridge files, conciv's database and a person's editor all show up under the run id too. The line is the whole record: the hook never calls `before()`, `after()` or `diff()`, so a `.env` or a credentials file the agent writes leaves its path in the log and nothing of its contents, and the `sandbox.file` chunks the AI SDK queues for the same events are dropped, so no path goes out over the session stream. The watcher runs only where the local-process sandbox offers a native `fs.watch` (everywhere but Linux, which would fall back to a `find` poll of the whole working tree every 700 ms beside the one the dev server already runs for HMR). Nothing about what an agent may do changes.
