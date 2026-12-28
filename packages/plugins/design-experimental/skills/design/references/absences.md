@@ -135,6 +135,20 @@ evidence agrees. Each entry says which of five it is.
 
 An empty list means the page carried no claim and no settled pairing had written one, which is what every page answered before this existed, and on a page that paired at all it also means no pairing was refused. `unclaimed` is as long as the pairing is wide, so `limit` cuts it like any other list and `unsent` says how many rows it held back. It names no version: the design a key names can have moved on since the pairing that earned it, and nothing here detects that.
 
+## What a null in the component catalog says
+
+| field                       | what it says                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `exported` and `importLine` | both null on a component a route file declares inside itself. A file route names its page in the same file and never exports it, so the catalog lists it to know it, and there is no export name to write and no import line that would work. `why` carries the file it is declared in and the step that would make it importable. They are null together or not at all; nine such rows measured on the playground. |
+| `why`                       | null on every row that is importable, so a reader checks one field rather than joining two.                                                                                                                                                                                                                                                                                                                         |
+| `unresolved`                | the specifier an import could not be placed as a package or as a path, null where it was placed. A row carrying one also carries a null `tier`.                                                                                                                                                                                                                                                                     |
+| `seeds.unseeded`            | why no route seeded the order, and null wherever `seeds.routes` holds any. It is one of two silences and says which: no plugin declared the routes and no page was measured, or the routes were stated and named no component the catalog knows.                                                                                                                                                                    |
+| `rank.routes`               | null wherever the routes were never known, and a count otherwise — `0` meaning no route reaches that component, which is a different answer from never having looked.                                                                                                                                                                                                                                               |
+
+Measured with `@conciv/plugin-tanstack` loaded: `seeds` `{mode: 'personalized', source: 'declared',
+routes: ['/about-us', '/pricing-01', '/pricing-02', '/team'], unseeded: null}` over 27 components,
+`role` `page` on four and `part` on 23.
+
 ## The width trap
 
 A single frame is evidence only at the width it was drawn at. Measured on a 1440 frame: every hint of

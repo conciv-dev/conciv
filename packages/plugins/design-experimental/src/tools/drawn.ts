@@ -23,8 +23,8 @@ const LocalEquivalentSchema = z.strictObject({
   pkg: z.string().nullable(),
   version: z.string().nullable(),
   file: z.string().nullable(),
-  exported: z.string().min(1),
-  importLine: z.string().min(1),
+  exported: z.string().min(1).nullable(),
+  importLine: z.string().min(1).nullable(),
   renders: z.number().int().nonnegative().nullable(),
 })
 

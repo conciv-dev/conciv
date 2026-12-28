@@ -41,9 +41,9 @@ export const PlacedComponentSchema = z.discriminatedUnion('state', [
   z.strictObject({
     state: z.literal('named'),
     name: z.string().trim().min(1),
-    importLine: z.string().trim().min(1),
+    importLine: z.string().trim().min(1).nullable(),
     specifier: z.string().trim().min(1),
-    exported: z.string().trim().min(1),
+    exported: z.string().trim().min(1).nullable(),
     relation: EdgeRelationSchema,
     confidence: z.number(),
     rank: ComponentRankSchema,
