@@ -2,6 +2,33 @@
 
 Every claim here was read off a live call against the playground on `/about-us`.
 
+## The four `accounted` states
+
+`accounted` is what the page owes, read off the design alone. `state` is what is owed at that node and
+`identity` is what the matcher established; they are kept apart so that a picture discharging an
+obligation never erases the record of a failed match.
+
+| state       | what it says                                                                                                                                                                                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `on-page`   | a stored pairing names the node.                                                                                                                                                                                                                                                                                    |
+| `covered`   | an ancestor's page crop and design crop are the same bytes, which discharges every unit beneath it that is not itself `on-page`. Those appear as a count in `covers` on the ancestor's row rather than as rows of their own. A covered unit still counts in `units`, so deleting work never improves a number here. |
+| `unmatched` | the matcher found no counterpart. That is what it says — not that the thing is missing from the page. This is the only state that is work.                                                                                                                                                                          |
+| `unchecked` | nothing was established at all. It claims nothing whatever: an inventory full of `unchecked` is a statement about this tool and never evidence that a page is empty. Its `at` is empty, because a width beside it would read as a claim it does not make.                                                           |
+
+`at` names the widths the state was established at, and `covers` the units a picture discharged with the
+width run that discharge governs — so a card that matches at one width claims nothing at another.
+
+Measured on `/about-us`: 44 rows over 22 units, `role` spread `group` 22, `text` 10, `graphic` 8,
+`surface` 4, and the `unmatched` keys equal to `unpaired` exactly. Rows outnumber units because a node
+that merely holds a unit gets a row too.
+
+**`accounted` can be empty.** Measured against a design this page does not implement, served from a
+stored read 58 hours old with `served.designSource: 'unknown'`: zero rows, beside 60 entries in
+`unpaired`. So an empty inventory is not a page that owes nothing — check `served` first, and fall back
+to `unpaired`. Whether a successful `reread` repopulates it is **not established**: the re-read this was
+tested with was refused by Figma with a 429, and the answer said _"nothing the store held was dropped"_,
+so a refused `reread` at least costs nothing.
+
 ## Yours to act on
 
 | field                     | what it says                                                                                                                                                                                 |

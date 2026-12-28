@@ -28,9 +28,11 @@ that establishes its own `total`.
 ## Which source answers which question
 
 - `observations` — one row per node sighting: `name`, `parentKey`, the box in `boxX/boxY/boxW/boxH`,
-  `text`, `unitKey`, and the width run it holds for. This is how a bare `unpaired` ref becomes something
-  you can build. Measured: `2594:13070` → `Line 15`, box `520, 370, 0, 160`, a hairline rule, which is
-  why nothing on the page matched it.
+  `text`, `unitKey`, and the width run it holds for. This is the **fallback** for turning a bare
+  `unpaired` ref into something you can build; `design_get`'s own `accounted` answers the same question
+  in one call and adds the role and the unit count, so reach for this only when `accounted` is empty.
+  Measured: `2594:13070` → `Line 15`, box `520, 370, 0, 160`, a hairline rule, which is why nothing on
+  the page matched it. Note the box alone does not say it is a rule; `accounted` calls it `graphic`.
 - `edges` — where a failed match explains itself. `state` is `matched`, `tentative`, `orphan` or `lost`,
   with `confidence`, `margin` and `refusedTests` naming which band test refused the pair the assignment
   chose.

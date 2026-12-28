@@ -18,8 +18,8 @@ design_get({design: '<the figma url>', page: null, region: null, document: null}
   is the tab you called from, the region is the node the URL names.
 - Pass every responsive frame in one array. A frame is evidence only at the width it was drawn at, so
   a lone desktop frame states nothing at phone widths and says so in `intervals[].unevaluable`.
-- Read the answer in this order: `unreached` and `unread` (did the design arrive at all), `unpaired`
-  (what has no counterpart), `hints` (what the page does not honour), `places` (where in your source).
+- Read the answer in this order: `unreached` and `unread` (did the design arrive at all), `accounted`
+  (what the page owes), `hints` (what the page does not honour), `places` (where in your source).
 
 ## Which am I doing
 
@@ -30,15 +30,25 @@ order. Only `design_check` can answer `broken`.
 
 ## A region that pairs to nothing
 
-The normal state of a page you have not built yet. Do not call `design_get` again, and do not read this
-plugin's source: neither adds a fact.
+The normal state of a page you have not built yet. Do not read this plugin's source: it adds no fact
+the answer does not already carry.
 
-1. `unpaired` lists design nodes as bare refs, `{model: 'fom', key}`.
-2. `design_query({from: 'observations', route: '<route>', where: 'model == "fom" && key == "<key>"'})`
-   gives each one its layer name, parent, box and text — enough to build it.
+1. `accounted` is the inventory of what the page owes. It is read off the design alone, so it answers
+   on an empty page. One row per design node that is an accounting unit or holds one, naming the `key`
+   to pass back as `region`, the `parent`, the layer `name`, the `role` (`text`, `graphic`, `surface`
+   or `group`), `units` — those at or under it, so the root row carries the total — and `state`.
+2. Build the `unmatched` rows: of the four states (`on-page`, `covered`, `unmatched`, `unchecked`) that
+   is the only one that is work. Measured, a row reads
+   `{key: '2594:13070', name: 'Line 15', role: 'graphic', units: 1, state: 'unmatched'}` — a hairline
+   rule, which is why nothing on the page matched it.
 3. `design_components({limit: 30})` before writing any component, `design_components({show: '<Name>'})`
    for one in full. `obtain` says where a genuinely missing component belongs. The `kit` tier lists
    before the `app` tier, so a small `limit` hides the project's own components.
+
+If `accounted` is empty, read `served` before believing the page owes nothing: a design answered from
+an old stored read can carry no rows at all — measured, `designSource: 'unknown'` at 58 hours old, zero
+rows beside 60 in `unpaired`. Fall back to `unpaired`, whose keys `accounted` otherwise matches exactly,
+and to `references/querying.md` for turning those bare refs into something you can build.
 
 ## When you are finished
 
@@ -50,8 +60,9 @@ does not implement answers `finished: true` with every node unpaired.
 
 ## Red flags
 
-- A second `design_get` on one region. It is idempotent on an unchanged page; after an empty answer the
-  next call is `design_query`, not another `design_get`.
+- Repeating `design_get` without having touched the page. It pairs again when the page's own tree has
+  changed and otherwise reads the stored pairing back, so calling it after you edit is right and
+  calling it twice over on an unchanged page buys nothing: after an empty answer, build something.
 - Reading this plugin's source to learn what a field means. Every absence carries its reason in words.
 - Treating zero `hints` as a design that states nothing. Read `unpaired`.
 - `design_check` with `page` left out, or before any `design_get` has run for that route.
@@ -60,8 +71,8 @@ does not implement answers `finished: true` with every node unpaired.
 
 Read one when you have the thing in hand, never before:
 
-- `references/absences.md` — what `unpaired`, `hints`, `departures`, `unread`, `unreached`, `unserved`,
-  `pending` and `unevaluable` each mean, and which are yours to act on rather than facts about the
-  instrument.
+- `references/absences.md` — the four `accounted` states, and what `unpaired`, `hints`, `departures`,
+  `unread`, `unreached`, `unserved`, `pending` and `unevaluable` each mean, and which are yours to act
+  on rather than facts about the instrument.
 - `references/querying.md` — `design_query` without drowning: revisions, the live-page `tokens` source,
   and what `where` can and cannot express.
