@@ -22,6 +22,7 @@ import {
   resolveWidgetModule,
 } from './widget-module.js'
 import {makeOpenInEditor} from './open-editor.js'
+import {findPackageManifest, makeWidgetSolidResolver, type WidgetSolidResolver} from './widget-solid.js'
 import {makeViteBridge} from '../vite-bridge.js'
 import {createShutdownTracker, install as installShutdownDeadline, type ShutdownTracker} from './shutdown-deadline.js'
 import type {Builtins} from './boot.js'
@@ -45,14 +46,7 @@ function readPackageName(id: string): string {
 }
 
 async function resolvableFrom(id: string, dir: string): Promise<boolean> {
-  const found = await access(join(dir, 'node_modules', readPackageName(id), 'package.json')).then(
-    () => true,
-    () => false,
-  )
-  if (found) return true
-  const parent = dirname(dir)
-  if (parent === dir) return false
-  return resolvableFrom(id, parent)
+  return (await findPackageManifest(readPackageName(id), dir)) !== null
 }
 
 async function concivSolidConfig(opts: {root?: string; warmupFiles?: readonly string[]} = {}) {
@@ -444,6 +438,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
   let docked = false
   let testing = false
   let solidOptimizeDeps: Promise<SolidOptimizeDeps> | undefined
+  let widgetSolid: Promise<WidgetSolidResolver | null> | undefined
   const serverGate: Plugin = {
     name: 'conciv:server-gate',
     apply: 'serve',
@@ -532,6 +527,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
     async configResolved(config) {
       testing = config.mode === 'test'
       if (testing) return
+      widgetSolid ??= makeWidgetSolidResolver(config)
       const {resolveConfig} = await import('@conciv/backend-defaults/backend')
       docked =
         options.widget !== false &&
@@ -541,8 +537,10 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
     async buildStart() {
       await runningEngine()
     },
-    resolveId(id) {
-      return resolveWidgetModule(id)
+    async resolveId(id, importer) {
+      const widget = resolveWidgetModule(id)
+      if (widget !== null) return widget
+      return (await widgetSolid)?.resolveId(this.environment, id, importer) ?? null
     },
     async load(id) {
       if (!isWidgetModule(id)) return null
