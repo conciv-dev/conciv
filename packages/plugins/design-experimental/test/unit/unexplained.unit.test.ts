@@ -129,6 +129,10 @@ describe('a region that differs and no statement explains is a finding of its ow
       'each says in words what it is, because a reader of one finding is owed more than a word of jargon',
     ).toEqual([true, true, true])
     expect(
+      found.map((one) => one.contradicts.map((cause) => [cause.kind, cause.answer])),
+      'the region whose every statement held names them, as the cause readings groups by, so a reader of it sees the claim its own pixels contradict, and the other two name none, there being no statement over them to contradict',
+    ).toEqual([[], [['radius', {answered: 'scored', verdict: 'honoured', observed: '4px'}]], []])
+    expect(
       found.map((one) => one.differing),
       'and carries the count the comparison weighed at that node, so the reader can tell a region that differs everywhere from one that differs in a corner',
     ).toEqual([120, 120, NONE])
