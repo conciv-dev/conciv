@@ -147,6 +147,8 @@ export const QueryOutputSchema = z.object({
 
 const DESCRIPTION = `Query what the pairing concluded, as rows, and what the design itself states.
 
+Every row of every from comes back in results; total counts the rows that matched, which is the rows of this answer only where no limit and no cursor paged them.
+
 from names which rows one answer holds, one row per:
 - edges: a design node, with the pair the assignment chose, its state, and which band test refused it.
 - ballots: a candidate the solve considered.

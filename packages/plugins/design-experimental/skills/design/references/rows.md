@@ -1,7 +1,8 @@
 # The columns external_design_query answers, by `from`
 
 One section per `from`, naming what one row is and what each of its columns states. Read the section of
-the `from` you asked for; this file is not read end to end.
+the `from` you asked for; this file is not read end to end. Whichever `from` an answer is of, its rows are
+in `results`.
 
 What is true of every `from` is stated in the tool's own description and not repeated here: what `where`
 does with a column a row does not carry, what `unevaluable` and `total` then establish, the total order

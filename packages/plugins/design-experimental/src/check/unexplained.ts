@@ -1,9 +1,9 @@
 import type {Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
 import type {Ref} from '../model/ref.js'
-import type {Cause, Looked, LookedDifference, LookedPair, Unexplained} from '../tools/schemas.js'
+import type {Cause, Looked, LookedDifference, LookedPair, Registered, Unexplained} from '../tools/schemas.js'
 import {causeOfDelta} from '../tools/departures.js'
-import {readShift} from './displaced.js'
+import {NO_PAIR_READ, readShift} from './displaced.js'
 
 const NOTHING = 0
 
@@ -32,6 +32,14 @@ const sayItMoved = (input: {readonly dx: number; readonly dy: number}): string =
   `the two crops of this node agree better ${String(Math.abs(input.dx))} across and ${String(Math.abs(input.dy))} down than where each sits, so what it draws is intact and displaced rather than wrong: the fault is in whatever moved it, and this node is not reported as a finding of its own`
 
 const NO_CAUSE: readonly Cause[] = []
+
+const NOTHING_REGISTERED: Registered = {put: 'unread', reason: NO_PAIR_READ}
+
+const countedAt = (pair: LookedPair | undefined): Pick<Found, 'pixels' | 'differing' | 'registered'> => ({
+  pixels: pair?.pixels ?? NOTHING,
+  differing: pair?.differing ?? NOTHING,
+  registered: pair?.registered ?? NOTHING_REGISTERED,
+})
 
 type Named = {readonly design: string | null; readonly target: string | null}
 
@@ -96,7 +104,7 @@ const unexplainedBy = (input: {
     expectedByChance: difference.expectedByChance,
   }
   const pair = input.pairs.find((one) => theSameNode(named(one), at))
-  const counted = {pixels: pair?.pixels ?? NOTHING, differing: pair?.differing ?? NOTHING}
+  const counted = countedAt(pair)
   if (at.design === null) return [{...stands, ...counted, says: 'unnamed', why: UNNAMED, contradicts: []}]
   const shift = readShift(pair)
   if (shift.read === 'shifted')
