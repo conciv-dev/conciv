@@ -43,7 +43,7 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
 `external_design_get` reads a design and makes the pairing. `external_design_check` reads that pairing
 back and compares pixels: it takes no `design`, and it finds the design through the last
 `external_design_get` for that route. So call `external_design_get` on the design you mean, then
-`external_design_check`, in that order. Only `external_design_check` can answer `broken`.
+`external_design_check`, in that order. Only `external_design_check` can answer `broken` or `disputed`.
 
 `region` is required on `external_design_check` — it never defaults to the node the design names, the
 way `external_design_get` does. `page` defaults to the calling tab as the others do, so pass it only
@@ -87,8 +87,12 @@ and to `references/querying.md` for turning those bare refs into something you c
 ## When you are finished
 
 A region is done when `external_design_check` answers `done`, `departures` is empty and `unpaired` is empty.
-`verdict` is `not-yet` (nothing read, or nothing paired), `broken` (something stated is violated),
-`unsettled` (something unrendered, or a pair still tentative) or `done`. No other field claims the work
+`verdict` is `not-yet` (nothing read, or nothing paired), `broken` (something stated is violated and at
+least one of those departures is one the page is the suspect side of), `disputed` (every departure that
+stands names the design as the side more likely wrong, so the page is not the side to edit and the
+disagreement is still real), `unsettled` (something unrendered, or a pair still tentative) or `done`. A
+`disputed` region is not done and is not the page's fault to fix: take its `departures` to the design,
+and read each one's `departure.suspect` for the side the check suspects. No other field claims the work
 is over: `measured` says which widths a measurement came back at, `unserved` which it did not, and
 `unanswered` (get only) which design frame's pairing never answered — a get against a design the page
 does not implement measures every width it asked for with every node unpaired.
