@@ -1,0 +1,53 @@
+{
+  "file": "OeGlUQ32uOTCQS1uxqMzTL",
+  "node": "2652:2628",
+  "coded": "2652:2496",
+  "metadata": "<symbol id=\"2652:2628\" name=\"Device=Desktop, Mode=Light\" x=\"445\" y=\"20\" width=\"1440\" height=\"668\">\n  <frame id=\"2594:13005\" name=\"banner\" x=\"0\" y=\"0\" width=\"1440\" height=\"668\">\n    <frame id=\"2594:13006\" name=\"Frame 2087328196\" x=\"80\" y=\"96\" width=\"1280\" height=\"168\">\n      <frame id=\"2594:13040\" name=\"Frame 261\" x=\"64\" y=\"0\" width=\"1152\" height=\"168\">\n        <text id=\"2594:13057\" name=\"Crafting exceptional, well experienced &amp; technology driven strategies to drive impactful results with\" x=\"0\" y=\"0\" width=\"1152\" height=\"96\" />\n        <frame id=\"2594:13041\" name=\"Frame 282\" x=\"0\" y=\"112\" width=\"1152\" height=\"56\">\n          <frame id=\"2609:1157\" name=\"Frame 2087328197\" x=\"239\" y=\"0\" width=\"674\" height=\"56\">\n            <frame id=\"2652:2496\" name=\"Frame 279\" x=\"0\" y=\"0\" width=\"221\" height=\"56\">\n              <instance id=\"2652:2497\" name=\"wand-sparkles\" x=\"24\" y=\"8\" width=\"40\" height=\"40\" />\n              <text id=\"2652:2498\" name=\"Creativity\" x=\"76\" y=\"10\" width=\"121\" height=\"36\" />\n            </frame>\n            <frame id=\"2652:2501\" name=\"Frame 280\" x=\"229\" y=\"0\" width=\"238\" height=\"56\">\n              <instance id=\"2652:2502\" name=\"zap\" x=\"24\" y=\"8\" width=\"40\" height=\"40\" />\n              <text id=\"2652:2503\" name=\"Innovation\" x=\"76\" y=\"10\" width=\"138\" height=\"36\" />\n            </frame>\n            <frame id=\"2652:2506\" name=\"Frame 281\" x=\"475\" y=\"0\" width=\"199\" height=\"56\">\n              <instance id=\"2652:2507\" name=\"vector-square\" x=\"24\" y=\"8\" width=\"40\" height=\"40\" />\n              <text id=\"2652:2508\" name=\"Strategy\" x=\"76\" y=\"10\" width=\"99\" height=\"36\" />\n            </frame>\n          </frame>\n        </frame>\n      </frame>\n    </frame>\n  </frame>\n</symbol>IMPORTANT: After you call this tool, you MUST call get_design_context if trying to implement the design, since this tool only returns metadata. If you do not call get_design_context, the agent will not be able to implement the design.",
+  "context": "const assetPathPrefix = \"https://www.figma.com/api/mcp/asset/626e35f8-94fd-4931-b38a-14a885edf125\";\nconst imgWandSparkles = `${assetPathPrefix}/95787fceaef121a5.svg`;\n\nexport default function Frame() {\n  return (\n    <div className=\"bg-[var(--other-colors\\/blue\\/blue-500-10,#3b82f61a)] content-stretch flex gap-[12px] items-center justify-center px-[var(--padding\\/24px,24px)] py-[var(--padding\\/8px,8px)] relative rounded-[var(--radius\\/radius-999,999px)] size-full\" data-node-id=\"2652:2496\">\n      <div className=\"relative shrink-0 size-[40px]\" data-node-id=\"2652:2497\" data-name=\"wand-sparkles\">\n        <img alt=\"\" className=\"absolute block inset-0 max-w-none size-full\" src={imgWandSparkles} />\n      </div>\n      <p className=\"[word-break:break-word] font-[family-name:var(--font\\/font-name\\/font-name-2,'Instrument_Serif:Italic')] italic leading-[var(--font\\/lineheight\\/3xl,36px)] relative shrink-0 text-[36px] text-[color:var(--other-colors\\/blue\\/blue-500-100,#3b82f6)] text-center tracking-[var(--font\\/letter-spacing\\/regular,-1px)] whitespace-nowrap\" data-node-id=\"2652:2498\">\n        Creativity\n      </p>\n    </div>\n  );\n}SUPER CRITICAL: The generated React+Tailwind code MUST be converted to match the target project's technology stack and styling system.\n1. Analyze the target codebase to identify: technology stack, styling approach, component patterns, and design tokens\n2. Convert React syntax to the target framework/library\n3. Transform all Tailwind classes to the target styling system while preserving exact visual design\n4. Follow the project's existing patterns and conventions\nDO NOT install any Tailwind as a dependency unless the user instructs you to do so.\nNode ids have been added to the code as data attributes, e.g. `data-node-id=\"1:2\"`.These styles are contained in the design: Extra/4xl: Font(family: \"font/font Name/font name 2\", style: Italic, size: 36, weight: 400, lineHeight: font/lineheight/3xl, letterSpacing: font/letter spacing/regular).The generated code contains image and SVG URL constants, e.g. const image = `${assetPathPrefix}/<asset file name>`, where assetPathPrefix is declared once at the top of the code and every asset URL interpolates it. These URLs are temporary download sources and expire after 7 days. Download each asset into the project with curl -L, then replace its URL in the generated code with a reference to the downloaded asset. Never use the temporary URLs as runtime image sources.",
+  "variables": "{\"foreground\": \"#030712\", \"font/letter spacing/regular\": \"-1\", \"font/size/5xl\": \"48\", \"font/weight/Medium\": \"Medium\", \"font/font Name/font name\": \"Google Sans\", \"font/lineheight/5xl\": \"48\", \"5xl/medium\": \"Font(family: \\\"font/font Name/font name\\\", style: font/weight/Medium, size: font/size/5xl, weight: 500, lineHeight: font/lineheight/5xl, letterSpacing: font/letter spacing/regular)\", \"Other colors/blue/blue-500-100\": \"#3b82f6\", \"font/lineheight/3xl\": \"36\", \"font/font Name/font name 2\": \"Instrument Serif\", \"Extra/4xl\": \"Font(family: \\\"font/font Name/font name 2\\\", style: Italic, size: 36, weight: 400, lineHeight: font/lineheight/3xl, letterSpacing: font/letter spacing/regular)\", \"Padding/24px\": \"24\", \"Padding/8px\": \"8\", \"radius/radius-999\": \"999\", \"Other colors/blue/blue-500-10\": \"#3b82f61a\", \"Other colors/Teal/teal-400-100\": \"#2dd4bf\", \"Other colors/Teal/teal-400-10\": \"#2dd4bf1a\", \"Other colors/Orange/orange-400-100\": \"#fb923c\", \"Other colors/Orange/orange-400-10\": \"#fb923c1a\", \"Padding/16px\": \"16\", \"Padding/0px\": \"0\", \"Padding/64px\": \"64\", \"font/letter spacing/large\": \"-1.5\", \"font/size/9xl\": \"128\", \"font/lineheight/9xl\": \"128\", \"9xl/medium\": \"Font(family: \\\"font/font Name/font name\\\", style: font/weight/Medium, size: font/size/9xl, weight: 500, lineHeight: font/lineheight/9xl, letterSpacing: font/letter spacing/large)\", \"muted-foreground\": \"#4b5563\", \"font/letter spacing/small\": \"0\", \"font/size/base\": \"16\", \"font/weight/regular\": \"Regular\", \"font/lineheight/base\": \"24\", \"base/regular\": \"Font(family: \\\"font/font Name/font name\\\", style: font/weight/regular, size: font/size/base, weight: 400, lineHeight: font/lineheight/base, letterSpacing: font/letter spacing/small)\", \"Padding/12px\": \"12\", \"Padding/4px\": \"4\", \"Padding/40px\": \"40\", \"border\": \"#e5e7eb\", \"Padding/80px\": \"80\", \"Padding/96px\": \"96\", \"background\": \"#ffffff\"}",
+  "rested": {
+    "nodes": {
+      "2652:2496": {
+        "document": {
+          "id": "2652:2496",
+          "name": "Frame 279",
+          "type": "FRAME",
+          "absoluteBoundingBox": {
+            "x": 0,
+            "y": 0,
+            "width": 221,
+            "height": 56
+          },
+          "layoutMode": "HORIZONTAL",
+          "itemSpacing": 12,
+          "paddingLeft": 24,
+          "paddingRight": 24,
+          "paddingTop": 8,
+          "paddingBottom": 8,
+          "cornerRadius": 999,
+          "fills": [
+            {
+              "type": "SOLID",
+              "color": {
+                "r": 0.2314,
+                "g": 0.5098,
+                "b": 0.9647,
+                "a": 1
+              },
+              "opacity": 0.1
+            }
+          ],
+          "boundVariables": {
+            "fills": [
+              {
+                "type": "VARIABLE_ALIAS",
+                "id": "VariableID:2594:11853"
+              }
+            ]
+          },
+          "children": []
+        }
+      }
+    }
+  }
+}

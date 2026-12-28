@@ -3,6 +3,7 @@ import {describe, expect, it} from 'vitest'
 import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
 import {pickFrame, pickStyleNames, readFomTree} from '../../src/figma/fom-reader.js'
 import {readMcpDesign} from '../../src/figma/mcp-fom.js'
+import {FIGMA_DESKTOP_DESIGN_SOURCE} from '../../src/figma/mcp-server.js'
 import type {McpShape} from '../../src/figma/mcp-metadata.js'
 import type {Box} from '../../src/model/geometry.js'
 import {countRungs, namedByTheDesign, sayRung} from '../../src/model/naming.js'
@@ -99,6 +100,7 @@ describe('a node prints what it is, not where it sits or which design source rea
       {id: '1:2', kind: 'frame', name: 'Card', box, children: [], ...shape},
       {'1:2': {classes, text: null}},
       {},
+      FIGMA_DESKTOP_DESIGN_SOURCE,
     ).tree.root
 
   it('prints the same for a reflowed element on both sides, and differently for changed content', () => {

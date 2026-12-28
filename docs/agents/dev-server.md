@@ -15,6 +15,9 @@ The login itself is one command — mint a link and open it. The rest below is j
 pnpm exec conciv auth link http://localhost:<port>/ --open
 ```
 
+Run it from the host's own directory. It walks up from the cwd for the `.conciv/server.json` the dev server
+wrote there, so from the repo root it answers `no conciv engine state found here or in any parent directory`.
+
 The link carries a credential, and `--open` does not hide it: the opener hands the URL to a child process as an
 argument, so it is in `ps` for any process on this machine, exactly as `open "$(… auth link …)"` would be. The
 URL fragment only keeps the code out of the server's log and out of the `Referer` of every request the page makes
@@ -26,26 +29,27 @@ token is neither — it is reusable for its whole lifetime — so the trade does
 ## The whole thing
 
 ```bash
-# 1. the widget bundle, once, and after any ui-kit or app change
-TURBO_CONCURRENCY=70% pnpm exec turbo run build --filter=@conciv/app
+# 1. the host's dev server, through turbo, which builds the widget bundle and every other package
+#    the host depends on first — its vite config imports @conciv/it, so `pnpm dev` inside the host
+#    directory fails on a fresh checkout with `Cannot find module …/@conciv/it/dist/plugin/vite.js`
+TURBO_CONCURRENCY=70% pnpm exec turbo run dev --filter=<host-package>
+#    <host-package> is the name in the host's package.json (design-playground-example), not the
+#    directory; note the port it prints
 
-# 2. the host's dev server, from the host's own directory
+# 2. log the widget in, from the host's own directory: mint a one-time link and open it
 cd apps/examples/<host>
-pnpm dev                       # note the port it prints
-
-# 3. log the widget in: mint a one-time link and open it
 pnpm exec conciv auth link http://localhost:<port>/ --open
 # the link is the page URL with #conciv_otp=<code>; opening it IS the login
 # it prints the link too, and exits non-zero if no browser could be started
 
-# 4. confirm
+# 3. confirm
 #    list_tabs now shows the page with a tab id and state "visible"
 ```
 
 `--open` logs in whichever browser the OS opens, which is what a person wants. An agent driving its
 own page opens the link in _that_ browser instead: drop `--open` and read `.data.link` from the JSON
 (or point `BROWSER` at a `.mjs` script, which is run with the link), and hand it to a browser with a
-persistent profile, so the trust survives and step 3 is not needed next time:
+persistent profile, so the trust survives and step 2 is not needed next time:
 
 ```js
 import pkg from '<repo>/node_modules/.pnpm/playwright@<version>/node_modules/playwright/index.js'
