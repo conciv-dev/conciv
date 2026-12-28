@@ -1,5 +1,5 @@
 import {COVER_ANCHOR, COVER_JOINED, type Edge, type EdgeRelation, type Score} from '../model/edge.js'
-import {seenAt} from '../model/mapping.js'
+import {seenAt, type Band} from '../model/mapping.js'
 import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
@@ -29,6 +29,7 @@ export type CoverInput = {
   readonly refuse: RefusalPrice
   readonly carriable?: CarriableWith
   readonly absorbs?: Absorbs
+  readonly band?: Band
 }
 
 const NOTHING = 0
@@ -120,6 +121,7 @@ const readMutual = (input: {
   readonly costs: CostMatrix
   readonly refuse: RefusalPrice
   readonly leftover: Leftover
+  readonly band: Band | undefined
 }): Edge | null => {
   const {refusal, costs, refuse, leftover} = input
   const chosen = readBest(scoredAgainst({node: refusal.node, lefts: false, among: leftover.right, costs}))
@@ -139,6 +141,7 @@ const readMutual = (input: {
     ballots,
     differs: costs.differs,
   })
+  if (input.band !== undefined && voted.margin < input.band.margin) return null
   return {...voted, reason: {by: 'residue', ballots}}
 }
 
@@ -224,7 +227,7 @@ const mutualResidue = (input: CoverInput & {readonly byRight: ReadonlyMap<string
     right: (node) => !input.byRight.has(seenAt(node)),
   }
   return input.solved.refused.flatMap((refusal): readonly Edge[] => {
-    const edge = readMutual({refusal, costs: input.costs, refuse: input.refuse, leftover})
+    const edge = readMutual({refusal, costs: input.costs, refuse: input.refuse, leftover, band: input.band})
     return edge === null ? [] : [edge]
   })
 }
@@ -361,8 +364,8 @@ export const carriableCosts = (input: {readonly costs: CostMatrix; readonly carr
 
 export const edgeCoverStage = {
   name: 'minimum-weight-edge-cover',
-  does: 'completes the optimal one-to-one assignment into an edge cover: two nodes the assignment left over pair with each other when each is the other best remaining candidate and the score beats both refusal prices, and a node still left over joins the pair its best candidate already decided instead of going unpaired, saying per row whether it contains that partner or is part of it; a design node the assignment refused for inverting ancestry and whose best candidate no longer reaches a pair is absorbed onto the partner its own parent settled on, which is a structural answer and carries the confidence of the pair it was carried by and a margin of nothing, because no candidate separated it',
+  does: 'completes the optimal one-to-one assignment into an edge cover: two nodes the assignment left over pair with each other when each is the other best remaining candidate, the score beats both refusal prices and the pair separates from the nearest candidate on another page object, since a last remaining candidate is separated no better than it was before its rivals were taken, and a node still left over joins the pair its best candidate already decided instead of going unpaired, saying per row whether it contains that partner or is part of it; a design node the assignment refused for inverting ancestry and whose best candidate no longer reaches a pair is absorbed onto the partner its own parent settled on, which is a structural answer and carries the confidence of the pair it was carried by and a margin of nothing, because no candidate separated it',
   cites:
-    'Padó and Lapata, Optimal Constituent Alignment with Edge Covers for Semantic Projection, ACL 2006:1161-1168; DeNero and Klein, The Complexity of Phrase Alignment Problems, ACL 2008:25-28',
+    'Padó and Lapata, Optimal Constituent Alignment with Edge Covers for Semantic Projection, ACL 2006:1161-1168; DeNero and Klein, The Complexity of Phrase Alignment Problems, ACL 2008:25-28; Molnar, A Heuristic Process for GUI Widget Matching, arXiv:1702.06968 (2017), the singleton heuristic counting matched widgets when it establishes uniqueness',
   use: coverResidue,
 }

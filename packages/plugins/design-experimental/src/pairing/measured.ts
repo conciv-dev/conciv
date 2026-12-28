@@ -376,6 +376,7 @@ export const measuredPairing: Matcher = (input) =>
       refuse,
       carriable: carriableWith,
       absorbs,
+      band: input.band,
     })
     const joined = input.pairing.covers.reduce((solved, cover) => cover(stage(solved)), offered)
     const covered: Pairings = {
