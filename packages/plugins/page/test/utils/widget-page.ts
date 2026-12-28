@@ -11,21 +11,6 @@ type OpenPage = {
 }
 
 function onceSetUp(plugin: TestPlugin, ready: () => void): TestPlugin {
-  const load = plugin.windowEntry
-  if (load)
-    return {
-      ...plugin,
-      windowEntry: async () => {
-        const {default: setup} = await load()
-        return {
-          default: (ctx) => {
-            const started = setup(ctx)
-            ready()
-            return started
-          },
-        }
-      },
-    }
   const {setup} = plugin.plugin
   return {
     ...plugin,
