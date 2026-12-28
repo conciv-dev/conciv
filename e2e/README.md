@@ -73,6 +73,19 @@ prerendered). It takes no engine and no widget login, so it writes its own `play
 calling `e2eConfig`, and it leaves `reducedMotion: 'reduce'` on: the playground's pacing comes from its own beat,
 not from CSS.
 
+Two things about it that cost measuring to learn, so that nobody pays for them twice:
+
+- **Its second tab opens on the first page's context** (`page.context().newPage()`, read as
+  `newTabInTheSameWindow`), not `browser.newPage()` and not the `secondPage` fixture. A fresh context is a
+  separate window, and separate windows do not hide one another: both tabs stay `visible`, so
+  `document.visibilityState` never changes and a test about a hidden tab measures nothing. The fixture's fresh
+  context is right when a suite wants an isolated engine and storage state, and wrong here, where the whole
+  point is two tabs that can hide each other. Do not "fix" it back.
+- **A playground demo reading `Playing` is not necessarily counting.** The status word is `Playing` whenever the
+  run is started, unpaused and unfinished, while a hold for visibility stops the clock behind it and leaves
+  `paused` false — so a frozen demo in a background window still announces itself as playing. A test that needs
+  the demo to be _running_ waits for its clock to leave `00:00`, never for the word.
+
 `vite-react-packed` installs conciv the way an npm user does, using the packing helpers in
 `e2e/e2e-utils/src/pack.ts` (`@internal/e2e-utils/pack`, shared with `nextjs/packed`). Its `test:packed` runs `test/test-packed.ts`:
 it builds and `pnpm pack`s `@conciv/it`'s workspace dependency closure, copies `index.html`, `src/` and

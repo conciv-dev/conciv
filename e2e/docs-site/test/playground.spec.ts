@@ -28,6 +28,8 @@ test.describe('the docs playground follows the reader', () => {
 
   const control = (figure: Locator, name: string): Locator => figure.getByRole('button', {name})
 
+  const newTabInTheSameWindow = (page: Page): Promise<Page> => page.context().newPage()
+
   const tookASlot = (figure: Locator): Promise<void> => expect(status(figure)).not.toHaveText('Waiting')
 
   const reads = (figure: Locator, word: string): Promise<void> => expect(status(figure)).toHaveText(word)
@@ -92,12 +94,12 @@ test.describe('the docs playground follows the reader', () => {
     await onScreen(demo(page, TESTS))
   })
 
-  test('a hidden tab holds the demo where the reader left it', async ({page, browser}) => {
+  test('a hidden tab holds the demo where the reader left it', async ({page}) => {
     await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
     const watched = demo(page, WATCHED)
     await onScreen(watched)
     const left = await readSeconds(watched)
-    const front = await browser.newPage()
+    const front = await newTabInTheSameWindow(page)
     await front.bringToFront()
     await front.goto(page.url(), {waitUntil: 'domcontentloaded'})
     const counting = demo(front, WATCHED)
