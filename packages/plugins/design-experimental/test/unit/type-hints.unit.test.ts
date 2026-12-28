@@ -18,7 +18,16 @@ describe('a typography the design states is read against the type the page rende
         value: '0.875rem',
         scheme: 'any',
         condition: '',
-        roles: ['type'],
+        roles: ['font-size'],
+        source: 'tokens.css',
+        from: 'parsed',
+      },
+      {
+        name: '--leading-tight',
+        value: '14px',
+        scheme: 'any',
+        condition: '',
+        roles: ['line-height'],
         source: 'tokens.css',
         from: 'parsed',
       },
@@ -354,8 +363,10 @@ describe('a typography the design states is read against the type the page rende
 
     expect(
       departing.hints,
-      'the leading departs where the size does not, so the hint names the step the project has for the leading alone',
-    ).toMatchObject([{kind: 'type', token: null, leading: {token: '--text-sm', as: 'var(--text-sm)'}, tracking: null}])
+      'the leading departs where the size does not, so the hint names the step the project has for the leading alone, which is a leading token and never the font-size token that happens to state the same number',
+    ).toMatchObject([
+      {kind: 'type', token: null, leading: {token: '--leading-tight', as: 'var(--leading-tight)'}, tracking: null},
+    ])
     expect(departing.deltas).toMatchObject([{honoured: 'violated', observed: '24px', pair: {left: {key: '0:2'}}}])
 
     expect(
@@ -383,7 +394,7 @@ describe('a typography the design states is read against the type the page rende
         properties: {'font-size': '0.875rem', 'font-family': 'Inter', 'line-height': '0'},
       }).hints,
       'a bare zero is zero in every unit, so a reset leading is read and compared rather than passed over',
-    ).toMatchObject([{leading: {token: '--text-sm', as: 'var(--text-sm)'}}])
+    ).toMatchObject([{leading: {token: '--leading-tight', as: 'var(--leading-tight)'}}])
 
     expect(
       read({
