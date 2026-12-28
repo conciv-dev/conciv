@@ -1,5 +1,5 @@
 ---
-'@conciv/frontend-plugin-api': minor
+'@conciv/frontend-plugin-api': patch
 '@conciv/protocol': patch
 '@conciv/app': patch
 '@conciv/backend': patch

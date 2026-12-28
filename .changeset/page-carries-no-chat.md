@@ -1,12 +1,12 @@
 ---
-'@conciv/protocol': minor
-'@conciv/errors': minor
-'@conciv/backend-app-api': minor
-'@conciv/backend-plugin-api': minor
-'@conciv/backend-defaults': minor
-'@conciv/cli': minor
-'@conciv/plugin-design': minor
-'@conciv/app': minor
+'@conciv/protocol': patch
+'@conciv/errors': patch
+'@conciv/backend-app-api': patch
+'@conciv/backend-plugin-api': patch
+'@conciv/backend-defaults': patch
+'@conciv/cli': patch
+'@conciv/plugin-design': patch
+'@conciv/app': patch
 '@conciv/plugin-tanstack': patch
 '@conciv/skills': patch
 ---
