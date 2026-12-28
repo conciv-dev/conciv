@@ -151,9 +151,20 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   }
 
   const readerInput = createReaderInput(config.scrollElement, {
-    onInput: () => {
+    onInput: (event) => {
       const element = config.scrollElement()
-      dispatch({type: 'reader-took-it', offset: element?.scrollTop ?? 0})
+      const offset = element?.scrollTop ?? 0
+      if (element?.isConnected === true && event instanceof KeyboardEvent) {
+        dispatch({
+          type: 'key-pressed',
+          key: event.key,
+          shift: event.shiftKey,
+          offset,
+          distanceFromEnd: distanceFromEnd(element),
+        })
+        return
+      }
+      dispatch({type: 'reader-took-it', offset})
     },
     onWheel: (event, element) => {
       if (wheelReachesEnd(event, element)) dispatch({type: 'wheel-reached-the-end'})
