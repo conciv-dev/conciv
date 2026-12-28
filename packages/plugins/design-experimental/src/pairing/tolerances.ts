@@ -17,6 +17,10 @@ export const MEASURED_TOLERANCES: Tolerances = {
   reportWhenExpectedByChanceBelow: 1,
 }
 
+const PAIR_ENDS = 2
+
+export const beyondChance = (cost: number): number => PAIR_ENDS * Math.log(cost)
+
 const AUTHORED_FLOOR = {lengthPx: 0.5}
 
 export const lengthFloor = (read: Read): number =>
