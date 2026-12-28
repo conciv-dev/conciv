@@ -62,7 +62,13 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
   for every paired auto-layout node and a `media` for every paired image node, plus one `unit`
   declaration per region. Only `external_design_check` weighs a hint: its `departures` are the hints
   its deltas answered `violated`, and a hint whose pair is not confidently matched, or whose reading
-  distinguishes nothing, comes back `advisory` and is no departure. So one region answering 43 `hints`
+  distinguishes nothing, comes back `advisory` and is no departure. A `growth` says in
+  `discriminates` whether it tells the two sides apart at all: a design that fixes a length its
+  parent's layout would leave a child that fills states the same pixels as the page's rule does at
+  the width that design was drawn at, so it reads `discriminates: false`, is answered `advisory`,
+  and is no departure — the page keeps its rule and is never asked to write that length onto a child
+  of a parent already that long. A design that states a rule where the page writes a number — a
+  `hug` the page answers with a fixed size — discriminates and stays a departure. So one region answering 43 `hints`
   and 7 `departures` at the same moment is the ordinary case — 43 things worth checking, 7 the check
   stood behind — and the number to count a page's faults in is `departures`.
 - An entry of `unread` carrying `instead` names a call **you** can make that reads what the design source
@@ -145,6 +151,9 @@ and to `references/querying.md` for turning those bare refs into something you c
 ## When you are finished
 
 A region is done when `external_design_check` answers `done`, `departures` is empty and `unpaired` is empty.
+`departures` holds only the readings that discriminate: a reading answered `advisory` — a doubted pair, a
+reading that distinguishes nothing, a `growth` whose `discriminates` is `false` — is reported in `readings`
+and is not a departure, so it neither counts as a fault nor keeps a region from being done.
 `verdict` is `not-yet` (nothing read, or nothing paired), `broken` (something stated is violated and at
 least one of those departures is one the page is the suspect side of), `disputed` (every departure that
 stands names the design as the side more likely wrong, so the page is not the side to edit and the
