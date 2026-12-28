@@ -55,7 +55,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   const GotSchema = z.looseObject({
     design: z.object({file: z.string().min(1), node: z.string().min(1)}),
     served: z.looseObject({designSource: z.string().min(1), read: z.string().min(1)}).nullable(),
-    finished: z.boolean(),
+    measured: z.array(z.number().int().positive()),
+    unanswered: z.array(z.looseObject({design: z.looseObject({node: z.string().min(1)}), reason: z.string().min(1)})),
     pending: z.array(z.string()),
     unpaired: z.array(z.string()),
     unserved: z.array(z.looseObject({width: z.number(), reason: z.string().min(1)})),
@@ -184,7 +185,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       'return {',
       '  design: got.design,',
       '  served: got.served,',
-      '  finished: got.finished,',
+      '  measured: got.measured,',
+      '  unanswered: got.unanswered,',
       '  pending: got.pending.map((ref) => ref.key),',
       '  unpaired: got.unpaired.map((ref) => ref.key),',
       '  unserved: got.unserved,',
@@ -390,7 +392,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const got = await readGet(journey)
       expect(got.served).toMatchObject({designSource: FIXTURE_DESIGN_SOURCE, read: 'fresh'})
       expect(got.design).toEqual({file: DESIGN_FILE, node: FRAME})
-      expect(got.finished).toBe(true)
+      expect(got.measured).not.toEqual([])
+      expect(got.unanswered).toEqual([])
       expect(got.pending).toEqual([])
       expect(got.unpaired).toEqual([])
       expect(got.unserved).toEqual([])
