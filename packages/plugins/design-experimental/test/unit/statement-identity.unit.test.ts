@@ -2,17 +2,12 @@ import {describe, expect, it} from 'vitest'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Delta} from '../../src/model/check.js'
 import type {Edge} from '../../src/model/edge.js'
-import type {Revision} from '../../src/model/mapping.js'
 import type {WidthRun} from '../../src/page/intervals.js'
 import {findingWrites} from '../../src/store/findings.js'
 import {groupedByCause, placedAtTheNode, readEveryReading} from '../../src/tools/departures.js'
 import type {Looked, SourcedTarget} from '../../src/tools/schemas.js'
 
 describe('a statement is named by what the design states and says where it could not be placed', () => {
-  const ROUTE = '/pricing'
-
-  const REVISION: Revision = '9'
-
   const REGION = '2547:18348'
 
   const DESIGN = '408:1243'
@@ -70,9 +65,6 @@ describe('a statement is named by what the design states and says where it could
 
   const readNames = (hint: Hint, observed: string): {readonly statement: string; readonly cause: string} => {
     const readings = readEveryReading({
-      route: ROUTE,
-      revision: REVISION,
-      region: REGION,
       intervals: [{interval: INTERVAL, width: WIDTH, hints: [hint], deltas: [scored(hint, observed)]}],
       pairs: [pair],
       named: [],
