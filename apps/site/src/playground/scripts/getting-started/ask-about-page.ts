@@ -2,9 +2,12 @@ import type {PlaygroundScript} from '../../script'
 
 export default {
   title: 'Ask about the page',
-  notes: {app: 'the agent reads the button, the page does not change', panel: 'it names the file: src/App.tsx line 7'},
+  notes: {
+    app: 'the agent reads the button, the page does not change',
+    panel: 'it names the file: src/App.tsx line 21',
+  },
   screen: 'panel',
-  stats: ['step', 'tools', 'pageChanges', 'time'],
+  stats: ['step', 'tools', 'turn', 'time'],
   plugins: [],
   turns: [
     {
@@ -19,10 +22,10 @@ export default {
         },
         {
           kind: 'tool',
-          name: 'page_find',
+          name: 'page_locate',
           step: 'Finds the component',
-          input: {name: 'App'},
-          result: {matches: [{name: 'App', file: 'src/App.tsx', line: 7}]},
+          input: {selector: 'button'},
+          result: {component: 'App', stack: ['App'], source: {file: 'src/App.tsx', line: 21, column: 9}},
         },
         {
           kind: 'text',

@@ -65,20 +65,19 @@ A test run streams into the Tests tab, then lands as a card in the thread.
 
 ### Quick terminal
 
-The hotkey opens the quick terminal, and a command runs in your project.
+A command runs in your project from the quick terminal.
 
 <Playground page="vite-react" script="quick-terminal/command" />
 
 ### Build errors
 
-The agent reads the dev server's build errors and fixes the source.
+The agent reads the console error, then asks the dev server which import resolves.
 
 <Playground page="vite-react" script="dev-server/build-errors" />
 
 ### Your first plugin's card
 
-A tool call shows the generic card first, then the card your plugin draws. From
-[Build your first plugin](/docs/plugins/first-plugin).
+A tool call answers in the card your plugin draws. From [Build your first plugin](/docs/plugins/first-plugin).
 
 <Playground page="vite-react" script="plugins/first-plugin-card" />
 
@@ -142,6 +141,7 @@ export default {
         {
           kind: 'tool',
           name: 'page_settext',
+          step: 'Changes the heading', // <- the label the step row shows
           input: {selector: 'h1', text: 'Hello'},
           result: {ok: true},
           page: {heading: 'Hello'},

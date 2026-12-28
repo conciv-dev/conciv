@@ -10,16 +10,16 @@ const FILE = '/workspace/src/App.test.tsx'
 
 const failure = {
   file: FILE,
-  name: 'the counter starts at zero',
-  message: 'expected "Count is 5" to be "Count is 0"',
-  stack: 'expected "Count is 5" to be "Count is 0"',
+  name: 'the counter starts at five',
+  message: 'expected "Count is 0" to be "Count is 5"',
+  stack: 'expected "Count is 0" to be "Count is 5"',
   line: 14,
 }
 
 const tests: TestRow[] = [
   {id: 't1', file: FILE, name: 'renders the heading', state: 'pass', durationMs: 12},
   {id: 't2', file: FILE, name: 'the counter goes up on click', state: 'pass', durationMs: 31},
-  {id: 't3', file: FILE, name: 'the counter starts at zero', state: 'fail', durationMs: 9, error: failure},
+  {id: 't3', file: FILE, name: 'the counter starts at five', state: 'fail', durationMs: 9, error: failure},
 ]
 
 const result: RunResult = {
@@ -53,7 +53,7 @@ export default {
         },
         {
           kind: 'text',
-          text: 'Two tests pass and one fails: **the counter starts at zero** expects 0 but the page starts at 5. Open the **Tests** tab to see the run.',
+          text: 'Two tests pass and one fails: **the counter starts at five** expects 5 but the page starts at 0. Open the **Tests** tab to see the run.',
         },
       ],
       after: [{kind: 'click', role: 'tab', label: 'Tests', step: 'Opens the Tests tab'}],
