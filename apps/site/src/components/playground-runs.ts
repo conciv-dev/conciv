@@ -110,9 +110,6 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     set({frame: {id: lastId, ready: false}})
   }
   const restartRun = (): void => {
-    clear()
-    rewind()
-    set({paused: false})
     followHold()
     tell({command: 'reset'})
   }
@@ -127,6 +124,12 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   }
   const ready = (id: number): void => {
     if (state.frame?.id !== id) return
+    if (state.started) {
+      clear()
+      rewind()
+      set({paused: false})
+      followHold()
+    }
     shown(id)
     start(id)
   }
