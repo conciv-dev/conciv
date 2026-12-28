@@ -112,7 +112,7 @@ does not implement measures every width it asked for with every node unpaired.
   rather than calling again to page through its fields: `hints` and `accounted` are read at the moment of
   the call and stored nowhere, so no `from` of `external_design_query` answers either. What a check
   concluded is stored and is re-readable without calling it again — `from: 'findings'` with that
-  `revision` answers one row per `departures[].seen` entry, and `from: 'unexplained'` one row per region.
+  `revision` answers one row per `readings[].seen` entry, and `from: 'unexplained'` one row per region.
 - Reading this plugin's source to learn what a field means. Every absence carries its reason in words.
 - Treating zero `hints` as a design that states nothing. Read `unpaired`.
 - `external_design_check` before any `external_design_get` has run for that route. It reads a stored
