@@ -41,9 +41,9 @@ export const PlacedComponentSchema = z.discriminatedUnion('state', [
   z.strictObject({
     state: z.literal('named'),
     name: z.string().trim().min(1),
-    importLine: z.string().trim().min(1),
+    importLine: z.string().trim().min(1).nullable(),
     specifier: z.string().trim().min(1),
-    exported: z.string().trim().min(1),
+    exported: z.string().trim().min(1).nullable(),
     relation: EdgeRelationSchema,
     confidence: z.number(),
     rank: ComponentRankSchema,
@@ -550,6 +550,7 @@ export const CheckInputSchema = z.object({
   region: RegionSchema,
   page: PageRefSchema.nullable(),
   limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),
+  pin: z.boolean().nullish(),
 })
 
 const AddressSchema = z.discriminatedUnion('names', [
@@ -793,11 +794,20 @@ const ReadingGroupSchema = z.strictObject({
 
 export type ReadingGroup = z.infer<typeof ReadingGroupSchema>
 
+const MovedSchema = z.enum(['keys', 'page', 'design', 'content'])
+
 const PairingReadSchema = z.discriminatedUnion('read', [
   z.strictObject({
     read: z.literal('stored'),
     revision: z.string().min(1),
     age: z.number().int().nonnegative(),
+  }),
+  z.strictObject({
+    read: z.literal('repaired'),
+    revision: z.string().min(1),
+    from: z.string().min(1),
+    moved: MovedSchema,
+    why: z.string().min(1),
   }),
   z.strictObject({read: z.literal('unaged'), revision: z.string().min(1), reason: z.string().min(1)}),
   z.strictObject({

@@ -74,9 +74,9 @@ export const packageName = (specifier: string): string | null => {
   return first.length > SCOPE_MARK_ALONE && second !== undefined && second !== '' ? `${first}/${second}` : null
 }
 
-const importedName = (name: JSXElementName): string | null => {
+export const elementName = (name: JSXElementName): string | null => {
   if (name.type === 'JSXIdentifier') return name.name
-  return name.type === 'JSXMemberExpression' ? importedName(name.object) : null
+  return name.type === 'JSXMemberExpression' ? elementName(name.object) : null
 }
 
 const readSource = (input: {
@@ -85,7 +85,7 @@ const readSource = (input: {
   readonly version: (pkg: string) => string | null
 }): Source | null => {
   if (hostElement(input.name)) return null
-  const local = importedName(input.name)
+  const local = elementName(input.name)
   const specifier = local === null ? undefined : input.imports[local]
   if (specifier === undefined) return null
   const pkg = packageName(specifier)

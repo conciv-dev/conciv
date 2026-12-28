@@ -22,6 +22,7 @@ describe('a design frame is related to the component the code renders', () => {
     exported: name,
     unresolved: null,
     importLine: `import {${name}} from '@acme/ui'`,
+    why: null,
     props: [...(over.props ?? [])],
     imports: 2,
     renders: 4,

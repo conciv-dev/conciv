@@ -52,7 +52,7 @@ so a refused `reread` at least costs nothing.
 | `unread`                  | the design source answered and does not carry a fact, one entry per reason, each naming the facts it covers. Measured: `facts: ['tokens'], how: 'uncarried'`, because Figma refused `/v1/files/:key/variables/local` with a 403 missing-scope error, so every bound variable in that design reads as unnamed. An empty list means it carried everything it is asked for — silence and agreement are different answers here. |
 | `unserved`                | a width no measurement came back for. Empty in every call made while writing this.                                                                                                                                                                                                                                                                                                                                          |
 | `pending`                 | page nodes still outstanding. Empty wherever `measured` names a width, `unserved` is empty and `unanswered` is empty.                                                                                                                                                                                                                                                                                                       |
-| `intervals[].unevaluable` | the design states nothing at that width.                                                                                                                                                                                                                                                                                                                                                                                    |
+| `intervals[].unevaluable` | the design states nothing at that width — a frame drawn at that size would; see the width trap.                                                                                                                                                                                                                                                                                                                             |
 | `unexpressible`           | carried nothing in any call made while writing this, so it is not described here. Read its own entries if you get any.                                                                                                                                                                                                                                                                                                      |
 
 ## The three `served.read` states
@@ -135,6 +135,20 @@ evidence agrees. Each entry says which of five it is.
 
 An empty list means the page carried no claim and no settled pairing had written one, which is what every page answered before this existed, and on a page that paired at all it also means no pairing was refused. `unclaimed` is as long as the pairing is wide, so `limit` cuts it like any other list and `unsent` says how many rows it held back. It names no version: the design a key names can have moved on since the pairing that earned it, and nothing here detects that.
 
+## What a null in the component catalog says
+
+| field                       | what it says                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `exported` and `importLine` | both null on a component a route file declares inside itself. A file route names its page in the same file and never exports it, so the catalog lists it to know it, and there is no export name to write and no import line that would work. `why` carries the file it is declared in and the step that would make it importable. They are null together or not at all; nine such rows measured on the playground. |
+| `why`                       | null on every row that is importable, so a reader checks one field rather than joining two.                                                                                                                                                                                                                                                                                                                         |
+| `unresolved`                | the specifier an import could not be placed as a package or as a path, null where it was placed. A row carrying one also carries a null `tier`.                                                                                                                                                                                                                                                                     |
+| `seeds.unseeded`            | why no route seeded the order, and null wherever `seeds.routes` holds any. It is one of two silences and says which: no plugin declared the routes and no page was measured, or the routes were stated and named no component the catalog knows.                                                                                                                                                                    |
+| `rank.routes`               | null wherever the routes were never known, and a count otherwise — `0` meaning no route reaches that component, which is a different answer from never having looked.                                                                                                                                                                                                                                               |
+
+Measured with `@conciv/plugin-tanstack` loaded: `seeds` `{mode: 'personalized', source: 'declared',
+routes: ['/about-us', '/pricing-01', '/pricing-02', '/team'], unseeded: null}` over 27 components,
+`role` `page` on four and `part` on 23.
+
 ## The width trap
 
 A single frame is evidence only at the width it was drawn at. Measured on a 1440 frame: every hint of
@@ -147,7 +161,28 @@ The intervals themselves come from the page's own declared breakpoints, so both 
 widths move when the page's CSS does — two readings a day apart gave seven intervals and then six, at
 different widths. Read `intervals[].width`, never a list from a document.
 
-Pass both frames in the `design` array. Each governs from its own width up to just under the next.
+The other frames are in the file. A section is drawn once per device, the frames side by side on the same
+Figma page: measured, Team Section is `2683:1097` (Desktop) beside `2683:1096` (Mobile), and About Us and
+Contact are drawn the same way. `get_metadata` on their parent lists them by name, so a URL naming one frame
+is a question about which siblings it has and never evidence that it has none. Three runs in a row read a
+lone desktop frame and answered ten intervals, all ten `unevaluable`; nothing was wrong with the tool.
+
+Pass every frame in the `design` array. Each governs from its own width up to just under the next.
+
+## A length the design states is not a length to write
+
+Frames state behaviour, not size: what fills, what hugs, what the gap is and which way the children stack, at
+a narrow size and at a wide one. The page runs continuously between them and past both ends, so the width a
+frame was drawn at belongs to the frame.
+
+That is why a `growth` departure is often the page being right. The design states `fixed` — a length pinned
+at the node — where the page fills what its parent leaves it, and the reading says itself that it hands over
+no instruction to fix the length. What closes it is the padding, the gap or the children that length is a sum
+of, each of which has a reading of its own beside this one, or the design's own side of the disagreement.
+Never the number: a page told to carry its design's length is hand-sizing one part to fit another, which the
+root `AGENTS.md` forbids, and the number itself is one the spacing and size lists of
+`packages/uno-preset/README.md` need not hold. A departure that can be closed no other way is one to
+report, not one to pin.
 
 ## No field says the answer is whole
 

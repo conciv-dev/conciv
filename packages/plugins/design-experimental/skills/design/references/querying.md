@@ -48,10 +48,24 @@ which question each one answers and what it cost when it was measured.
 ## external_design_components
 
 The `kit` tier lists before the `app` tier, so a small `limit` returns `react` and `lucide-react`
-imports and cuts the project's own components off the end. When the catalogue cannot tie components to
-routes it says so in `seeds` — measured, `mode: 'uniform'`, `unseeded: "the routes this project states
-name no component this catalog knows"` — and then `role` is `null` on every row, the list makes no
-page/part split, and its order is near-flat. Prefer `show: '<Name>'` over trusting the top of the list.
+imports and cuts the project's own components off the end.
+
+`seeds` says whether the order is personalized toward the routes. Measured on the playground with
+`@conciv/plugin-tanstack` loaded: `mode: 'personalized'`, `source: 'declared'`, `routes:
+['/about-us', '/pricing-01', '/pricing-02', '/team']`, `unseeded: null`, 27 components, `role` `page`
+on the four the routes render at the top and `part` on the other 23. `/` is a redirect that declares
+no component, so it seeds nothing and is not in `routes` — `routes` names the routes that seeded the
+order, never every route the manifest holds. Where nothing ties components to routes, `seeds` says so
+instead — `mode: 'uniform'`, `source: null`, `routes: []` and `unseeded` naming which of the two
+silences it is — and then `role` is `null` on every row, the list makes no page/part split, and its
+order is flat, measured at `0.055556` on each of 18 rows, which is `1/18`. Prefer `show: '<Name>'`
+over trusting the top of a flat list.
+
+A row the project declares inside a route file carries `exported: null` and `importLine: null`, with
+`why` naming the file and the step that would make it importable. Measured: nine such rows, four of
+them the route components themselves. They are in the catalog because `seeds` needs the component to
+be **known**, not importable; an import line for one would not work, so there is none rather than a
+wrong one.
 
 A name the list does not hold may still be one the project can import: `show: '<Name>'` falls back to the
 exports of the packages `package.json` states as dependencies, and answers that one in `available` with

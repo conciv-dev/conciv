@@ -12,8 +12,11 @@ import {accountedNodes} from '../model/inventory.js'
 import {canonicalName, type AvailableComponent, type Component, type RankedCatalog} from '../model/component.js'
 import type {FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
-import type {DesignRef} from './schemas.js'
+import type {ImageStore} from '../services/images.js'
+import {AssetOpensSchema, type AssetOpens, type DesignRef} from './schemas.js'
 import {StatedRowSchema} from './stated.js'
+
+const AN_INLINE_SVG_CEILING = 4096
 
 const LocalEquivalentSchema = z.strictObject({
   names: z.enum(['component', 'export']),
@@ -23,16 +26,24 @@ const LocalEquivalentSchema = z.strictObject({
   pkg: z.string().nullable(),
   version: z.string().nullable(),
   file: z.string().nullable(),
-  exported: z.string().min(1),
-  importLine: z.string().min(1),
+  exported: z.string().min(1).nullable(),
+  importLine: z.string().min(1).nullable(),
   renders: z.number().int().nonnegative().nullable(),
 })
 
 const ObtainsSchema = z.discriminatedUnion('obtains', [
   z.strictObject({
     obtains: z.literal('svg'),
-    svg: z.string().min(1),
+    svg: z.string().min(1).max(AN_INLINE_SVG_CEILING),
+    bytes: z.number().int().positive().max(AN_INLINE_SVG_CEILING),
+    designSource: z.string().min(1),
+    call: z.string().min(1),
+  }),
+  z.strictObject({
+    obtains: z.literal('file'),
+    opens: AssetOpensSchema,
     bytes: z.number().int().positive(),
+    reason: z.string().min(1),
     designSource: z.string().min(1),
     call: z.string().min(1),
   }),
@@ -90,6 +101,12 @@ const NO_SUCH_IMAGE_FILL =
   'the design states an image fill at this node and the image fills of this file name no such reference, so Figma serves no original image for it'
 
 const AN_EMPTY_EXPORT = 'Figma answered an export with no bytes in it'
+
+const AN_EXPORT_PAST_THE_CEILING = `this export is longer than the ${String(AN_INLINE_SVG_CEILING)} bytes a row inlines, which an export carrying a photograph is, so the bytes are kept in the store the check keeps its pictures in and the row names the file they are in rather than a string every boundary between here and the caller is free to cut`
+
+const A_DRAWING_IS_SVG = 'svg' as const
+
+const DRAWN_BY_FIGMA = {kind: 'rendered', designSource: FIGMA_REST_DESIGN_SOURCE} as const
 
 const byCanonicalName = (catalog: RankedCatalog): ReadonlyMap<string, Component> => {
   const held = new Map<string, Component>()
@@ -183,15 +200,30 @@ const imageFills = (input: {
 const exported = (input: {
   readonly api: FigmaApi
   readonly design: DesignRef
-  readonly node: string
+  readonly pictures: ImageStore
+  readonly node: FomNode
 }): Effect.Effect<Obtains> => {
   const spoken = {designSource: FIGMA_REST_DESIGN_SOURCE, call: FIGMA_IMAGES_CALL}
-  return Effect.map(Effect.result(input.api.svg({file: input.design.file, node: input.node})), (read) => {
+  return Effect.gen(function* obtainWhatTheDesignDraws() {
+    const read = yield* Effect.result(input.api.svg({file: input.design.file, node: input.node.key}))
     if (Result.isFailure(read)) return {obtains: 'unobtained', reason: read.failure.message, ...spoken}
     if (read.success === null) return {obtains: 'unobtained', reason: A_NODE_THE_RENDER_DID_NOT_PRODUCE, ...spoken}
-    const bytes = new TextEncoder().encode(read.success).length
+    const drawing = new TextEncoder().encode(read.success)
+    const bytes = drawing.length
     if (bytes === NOTHING) return {obtains: 'unobtained', reason: AN_EMPTY_EXPORT, ...spoken}
-    return {obtains: 'svg', svg: read.success, bytes, ...spoken}
+    if (bytes <= AN_INLINE_SVG_CEILING) return {obtains: 'svg', svg: read.success, bytes, ...spoken}
+    const kept = yield* Effect.result(
+      input.pictures.keepDrawing({
+        design: {file: input.design.file, node: input.node.key},
+        bytes: drawing,
+        format: A_DRAWING_IS_SVG,
+        width: Math.ceil(input.node.box.w),
+        height: Math.ceil(input.node.box.h),
+        producer: DRAWN_BY_FIGMA,
+      }),
+    )
+    const opens: AssetOpens = Result.isFailure(kept) ? {opens: 'unread', reason: kept.failure.message} : kept.success
+    return {obtains: 'file', opens, bytes, reason: AN_EXPORT_PAST_THE_CEILING, ...spoken}
   })
 }
 
@@ -199,6 +231,7 @@ export const readDrawnRows = (input: {
   readonly tree: Tree<FomNode>
   readonly design: DesignRef
   readonly api: FigmaApi
+  readonly pictures: ImageStore
   readonly catalog: RankedCatalog
   readonly available: (names: readonly string[]) => Effect.Effect<readonly AvailableComponent[]>
 }): Effect.Effect<readonly DrawnRow[], DesignError> =>
@@ -214,7 +247,7 @@ export const readDrawnRows = (input: {
       (one, seq) =>
         Effect.map(
           one.imageRef === null
-            ? exported({api: input.api, design: input.design, node: one.node.key})
+            ? exported({api: input.api, design: input.design, pictures: input.pictures, node: one.node})
             : Effect.succeed(fills(one.imageRef)),
           (obtains): DrawnRow => ({
             source: READ_FROM_THE_DESIGN,
