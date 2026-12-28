@@ -83,9 +83,13 @@ import type {Paint, Type, Typeface} from './type.js'
 import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, readStatedTypeface} from './typeface.js'
 import {
   FONT_SIZE,
+  FONT_STYLE,
   FONT_WEIGHT,
   LETTER_SPACING,
   LINE_HEIGHT,
+  readRenderedSlant,
+  readStatedSlant,
+  type Slant,
   readRenderedWeight,
   readStyleWeight,
   readTypeLength,
@@ -700,7 +704,19 @@ const readTypefaceDeparture = (input: {readonly node: FomNode; readonly style: C
   return readFace({stated: states, stack, asks, drawn: draws}).reads === 'drew' ? null : read
 }
 
-type StatedType = {readonly typeface: Typeface | null; readonly weight: string | null}
+type StatedType = {readonly typeface: Typeface | null; readonly slant: Slant | null; readonly weight: string | null}
+
+const readSlantDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): Slant | null => {
+  const typography = input.node.text?.typography
+  if (typography === undefined) return null
+  const states = readStatedSlant({
+    italic: typography.italic,
+    style: readStatedTypeface(typography.family)?.style ?? null,
+  })
+  const asks = readRenderedSlant(input.style?.properties[FONT_STYLE])
+  if (states === null || asks === states) return null
+  return states
+}
 
 const readWeightDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): string | null => {
   const typography = input.node.text?.typography
@@ -771,6 +787,7 @@ const statesType = (type: Type): boolean =>
   type.leading !== null ||
   type.tracking !== null ||
   type.typeface !== null ||
+  type.slant !== null ||
   type.weight !== null
 
 const readType = (input: {
@@ -782,6 +799,7 @@ const readType = (input: {
 }): readonly Hint[] => {
   const faced: StatedType = {
     typeface: readTypefaceDeparture({node: input.node, style: input.style}),
+    slant: readSlantDeparture({node: input.node, style: input.style}),
     weight: readWeightDeparture({node: input.node, style: input.style}),
   }
   const amounts = departingLengths({node: input.node, style: input.style}).map((length) =>
@@ -804,6 +822,7 @@ const readType = (input: {
     leading: tokenAt(LINE_HEIGHT),
     tracking: tokenAt(LETTER_SPACING),
     typeface: faced.typeface,
+    slant: faced.slant,
     weight: faced.weight,
     measure: null,
     lines: null,

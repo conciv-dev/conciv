@@ -21,7 +21,15 @@ import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
 import {drawsItsEdgeAsAVector, STROKE_PAINT, STROKE_WIDTH} from '../hints/stroke.js'
 import type {Type} from '../hints/type.js'
 import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, type FaceRead} from '../hints/typeface.js'
-import {FONT_SIZE, FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, readRenderedWeight} from '../model/typography.js'
+import {
+  FONT_SIZE,
+  FONT_STYLE,
+  FONT_WEIGHT,
+  LETTER_SPACING,
+  LINE_HEIGHT,
+  readRenderedSlant,
+  readRenderedWeight,
+} from '../model/typography.js'
 import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
 import type {Media} from '../hints/media.js'
@@ -429,6 +437,8 @@ const TYPEFACE_PROPERTIES: readonly string[] = [FONT_FAMILY, FONT_SHORTHAND]
 
 const WEIGHT_PROPERTIES: readonly string[] = [FONT_WEIGHT, FONT_SHORTHAND]
 
+const SLANT_PROPERTIES: readonly string[] = [FONT_STYLE, FONT_SHORTHAND]
+
 const WEIGHT_STEPS = 9
 
 const PAINT_PROPERTIES: readonly string[] = [BACKGROUND_COLOR, TEXT_COLOR]
@@ -566,6 +576,21 @@ const typefaced = (input: {
     : {verdict: 'advisory', observed: apart, alternatives: ONE}
 }
 
+const NEVER_READ_THE_SLANT =
+  'the page reply carries no font-style for this node, so whether the page draws the slant the design states was never read here'
+
+const slanted = (input: {readonly hint: Type; readonly style: CssomNode}): Outcome => {
+  const {slant} = input.hint
+  if (slant === null) return unscored(input.style, SLANT_PROPERTIES)
+  const asks = readRenderedSlant(input.style.properties[FONT_STYLE])
+  if (asks === null) return {verdict: 'advisory', observed: NEVER_READ_THE_SLANT, alternatives: ONE}
+  return {
+    verdict: asks === slant ? 'honoured' : 'violated',
+    observed: observedIn(input.style, SLANT_PROPERTIES),
+    alternatives: SAME_WORDS_OR_NOT,
+  }
+}
+
 const weighted = (input: {readonly hint: Type; readonly style: CssomNode}): Outcome => {
   const {weight} = input.hint
   const asks = readRenderedWeight(input.style.properties[FONT_WEIGHT])
@@ -604,8 +629,9 @@ const scoredType = (input: {
         ],
   )
   const face = hint.typeface === null ? [] : [typefaced({hint, style: input.style, node: input.node, dom: input.dom})]
+  const lean = hint.slant === null ? [] : [slanted({hint, style: input.style})]
   const heft = hint.weight === null ? [] : [weighted({hint, style: input.style})]
-  const scored = [...steps, ...face, ...heft]
+  const scored = [...steps, ...face, ...lean, ...heft]
   return scored.length === NOTHING ? unscored(input.style, TYPE_PROPERTIES) : worst(scored)
 }
 
