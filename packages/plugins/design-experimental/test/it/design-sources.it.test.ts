@@ -36,10 +36,11 @@ describe('the agent reads a design and the answer names the design source that s
   test('a cached document keeps the reader that wrote it until a successful reread', async ({createEngine, expect}) => {
     let refused = false
     let unversioned = false
+    let version = 'unchanged'
     const server = createServer((request, response) => {
       const nodes = request.url?.includes('/nodes?')
       if ((nodes && refused) || (!nodes && unversioned)) response.statusCode = 503
-      response.end(JSON.stringify(nodes ? FRAME : {versions: [{id: 'unchanged'}]}))
+      response.end(JSON.stringify(nodes ? FRAME : {file: {version}}))
     })
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
@@ -68,6 +69,9 @@ describe('the agent reads a design and the answer names the design source that s
         served: {designSource: 'unknown', read: 'stored', readerFormat: 'unknown', readerStatus: 'unknown'},
       })
       expect(await read(true)).toMatchObject({served: {...fresh, read: 'fresh'}})
+      expect(await read()).toMatchObject({served: {...fresh, read: 'stored'}})
+      version = 'the file was edited and no version was named'
+      expect(await read()).toMatchObject({served: {...fresh, read: 'fresh'}})
       expect(await read()).toMatchObject({served: {...fresh, read: 'stored'}})
       unversioned = true
       expect(await read()).toMatchObject({

@@ -71,17 +71,35 @@ is made to handle this one rather than finding it by joining `read: 'stored'` to
 `unreached` by hand. The fact has exactly one home for the same reason: `unreached` no longer names
 the version call, because `read` and `why` say the whole of it.
 
-The check is `/v1/files/:key/versions`, which answers one id, and not `/v1/files/:key`, which answers
-a whole document to read one field off it. That matters because the two are refused separately.
-Measured on a starter plan: `/v1/files/:key` and `/v1/files/:key/nodes` both answer
-`429 {"err": "Rate limit exceeded"}` with `retry-after: 346394` (96 hours), `x-figma-plan-tier:
-starter` and `x-figma-rate-limit-type: low` — a plan quota, not a missing scope — while
-`/v1/files/:key/versions` answers 200 through the same refusal. So a design can be confirmed current
-while it cannot be read again: expect `read: 'stored'` beside a `reread` that is refused and costs
-nothing. `unchecked` is what is left when even that one call does not answer, or answers without naming a
-version. Either way the held design is served: a version this call could not establish never forces a
-reread, because one dead call would otherwise re-read every design on every call for as long as it
-stays dead, and the measured refusal lasts 96 hours.
+The check is `/v1/files/:key/meta`, which answers the file's own `version`. The Figma OpenAPI spec
+documents that field as _"The version number of the file. This number is incremented when a file is
+modified and can be used to check if the file has changed between requests"_, which is this question
+exactly. It is deliberately not `/v1/files/:key/versions`, which the same spec describes as fetching
+_"the version history of a file, allowing you to see the progression of a file over time"_: a history
+lists the versions someone named, so a file edited without naming one can keep answering the same id
+there, and a check that cannot see that edit would report `stored` for a design that has moved on. It
+is also not `/v1/files/:key`, which answers a whole document to read the same one field off it.
+
+What each call costs, measured against one live file: `/v1/files/:key/meta` answers 1,076 bytes and
+carries `version`; `/v1/files/:key/versions?page_size=1` answers 1,407 bytes; `/v1/files/:key?depth=1`
+answers 971 bytes on a file holding one page and grows with every page a file holds, and there is no
+smaller shape of it — `depth=0` is refused with `400 {"err": "The 'depth' parameter must be a number
+and greater than 0"}`. So size is not what separates them. The quota is: Figma's rate-limit
+documentation puts `GET file` and `GET file nodes` in Tier 1, version history in Tier 2 and `GET file
+metadata` in Tier 3, and the type a 429 names is the seat and not the endpoint — `low` for Collab and
+Viewer seats, `high` for Full and Dev seats. On a starter plan a Dev or Full seat is allowed 10/min of
+Tier 1, 25/min of Tier 2 and 50/min of Tier 3; a View or Collab seat is allowed 20 a month of Tier 1,
+5/min of Tier 2 and 10/min of Tier 3. That is what the refusal measured earlier was: `429 {"err": "Rate
+limit exceeded"}` with `retry-after: 346394` (96 hours), `x-figma-plan-tier: starter` and
+`x-figma-rate-limit-type: low` is a Tier 1 monthly allowance spent on a View seat, not a call made too
+often. The check runs on every read and rests on the most generous tier of the three, while the read it
+guards does not, so a design can be confirmed current while it cannot be read again: expect
+`read: 'stored'` beside a `reread` that is refused and costs nothing.
+
+`unchecked` is what is left when that one call does not answer, or answers without naming a version.
+Either way the held design is served: a version this call could not establish never forces a reread,
+because one dead call would otherwise re-read every design on every call for as long as it stays dead,
+and the measured refusal lasts 96 hours.
 
 `supplement` always reads `unchecked`: it is the store filling in facts a fresh read came back
 without, and no version call is made of the design those facts are taken from.
