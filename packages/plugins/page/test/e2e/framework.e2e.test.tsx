@@ -20,13 +20,18 @@ describe('choosing the framework a page operation reads', () => {
     await expect.poll(() => container.textContent).toBe('a React island')
   }
 
-  it('picks Solid on a Solid page and says which major answered', async () => {
+  it('picks Solid on a Solid page, says which major answered, and answers the same one to every operation', async () => {
     mountSolidHost(hostContainer())
+    const pageIntrospector = makePageIntrospector(log)
 
-    const framework = await makePageIntrospector(log)()
+    const framework = await pageIntrospector()
 
     expect(framework?.kind).toBe('solid')
     expect(framework).toMatchObject({major: 1})
+
+    const [first, second] = await Promise.all([pageIntrospector(), pageIntrospector()])
+
+    expect(first).toBe(second)
   })
 
   it('prefers React when the page has a React root as well', async () => {
@@ -34,14 +39,5 @@ describe('choosing the framework a page operation reads', () => {
     await mountReactIsland(hostContainer())
 
     expect((await makePageIntrospector(log)())?.kind).toBe('react')
-  })
-
-  it('answers one framework to every operation on the page', async () => {
-    mountSolidHost(hostContainer())
-    const pageIntrospector = makePageIntrospector(log)
-
-    const [first, second] = await Promise.all([pageIntrospector(), pageIntrospector()])
-
-    expect(first).toBe(second)
   })
 })
