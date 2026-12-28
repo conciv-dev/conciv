@@ -4,9 +4,15 @@ Every claim here was read off a live call against the playground on `/about-us`.
 
 ## The four `accounted` states
 
-`accounted` is what the page owes, read off the design alone. `state` is what is owed at that node and
-`identity` is what the matcher established; they are kept apart so that a picture discharging an
-obligation never erases the record of a failed match.
+`accounted` is what the page owes, read off the design alone and informative before a page exists. `state`
+is what is owed at that node and `identity` is what the matcher established; they are kept apart so that a
+picture discharging an obligation never erases the record of a failed match.
+
+One row per design node that is an accounting unit or holds one, naming the FOM node key to pass back as
+`region`, the parent, the layer name, the role — `text`, `graphic` for an image or a drawing counted as one
+however many paths it holds, `surface` for a node that paints of its own, `group` for one that paints
+nothing and only holds — and `units`, the accounting units at or under that node including itself, so the
+region root carries the total.
 
 | state       | what it says                                                                                                                                                                                                                                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -16,7 +22,8 @@ obligation never erases the record of a failed match.
 | `unchecked` | nothing was established at all. It claims nothing whatever: an inventory full of `unchecked` is a statement about this tool and never evidence that a page is empty. Its `at` is empty, because a width beside it would read as a claim it does not make.                                                           |
 
 `at` names the widths the state was established at, and `covers` the units a picture discharged with the
-width run that discharge governs — so a card that matches at one width claims nothing at another.
+width run that discharge governs and the width the picture was taken at — so a card that matches at one
+width claims nothing at another.
 
 Measured on `/about-us`: 44 rows over 22 units, `role` spread `group` 22, `text` 10, `graphic` 8,
 `surface` 4, and the `unmatched` keys equal to `unpaired` exactly. Rows outnumber units because a node
@@ -47,6 +54,24 @@ so a refused `reread` at least costs nothing.
 | `pending`                 | page nodes still outstanding. One entry is enough to make `finished` false.                                                                                                                                                                                                                                                                                                                                                 |
 | `intervals[].unevaluable` | the design states nothing at that width.                                                                                                                                                                                                                                                                                                                                                                                    |
 | `unexpressible`           | carried nothing in any call made while writing this, so it is not described here. Read its own entries if you get any.                                                                                                                                                                                                                                                                                                      |
+
+## What `unread.how` says
+
+One entry of `unread` names the facts it covers and how the design source came to not carry them:
+
+- `bounded` when the call was cut short by the deadline it states.
+- `refused` when the design source said no.
+- `unreadable` when it answered with no content at all.
+- `unshaped` when it answered in a shape this design source does not read that fact from, naming that shape
+  in `shape`.
+- `unparsed` when it answered code the parser refused, naming the first thing it refused in `detail`.
+- `unasked` when this design source did not make the call because the design names a node that call cannot
+  be asked about, which is the document root a Figma link that names no node resolves to.
+- `unspoken` when the call answered and carried that fact for some nodes of the design and not for others,
+  naming those others in `nodes`.
+- `uncarried` when the call answered in full and its answer does not carry that fact at all, which is how
+  the Figma desktop server reports the clip, stroke, effect, opacity, reflow, growth and constraint facts
+  the REST API reads.
 
 ## The width trap
 
