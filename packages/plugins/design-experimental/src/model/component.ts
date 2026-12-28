@@ -5,8 +5,8 @@ export const DEFAULT_EXPORT = 'default'
 
 const KEY_MARK = '#'
 
-export const identityName = (each: {readonly name: string; readonly exported: string}): string =>
-  each.exported === DEFAULT_EXPORT ? each.name : each.exported
+export const identityName = (each: {readonly name: string; readonly exported: string | null}): string =>
+  each.exported === DEFAULT_EXPORT || each.exported === null ? each.name : each.exported
 
 export const identityKey = (input: {readonly name: string; readonly pkg: string | null}): string =>
   `${input.pkg ?? ''}${KEY_MARK}${input.name}`
@@ -61,9 +61,10 @@ const ComponentSchema = z.strictObject({
   pkg: z.string().nullable(),
   version: z.string().nullable(),
   file: z.string().nullable(),
-  exported: z.string().min(1),
+  exported: z.string().min(1).nullable(),
   unresolved: z.string().nullable(),
-  importLine: z.string().min(1),
+  importLine: z.string().min(1).nullable(),
+  why: z.string().min(1).nullable(),
   props: z.array(ComponentPropSchema),
   imports: z.number().int().nonnegative(),
   renders: z.number().int().nonnegative(),

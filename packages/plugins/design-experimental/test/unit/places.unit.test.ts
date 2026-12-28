@@ -45,6 +45,7 @@ describe('a place names the component a finding sits in', () => {
     exported: 'Button',
     unresolved: null,
     importLine: "import {Button} from '@/components/ui/button'",
+    why: null,
     props: [{name: 'tone', kind: 'enum', uses: 3}],
     imports: 4,
     renders: 9,

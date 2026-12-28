@@ -28,7 +28,7 @@ const CODE_KEY_MARK = '#'
 const STANDS_FOR_A_COMPONENT: readonly FomKind[] = ['frame', 'group', 'instance', 'component']
 
 export const codeComponentKey = (component: Component): string =>
-  `${component.specifier}${CODE_KEY_MARK}${component.exported}`
+  `${component.specifier}${CODE_KEY_MARK}${component.exported ?? component.name}`
 
 const saidWords = (text: string): readonly string[] =>
   normaliseText(text)
