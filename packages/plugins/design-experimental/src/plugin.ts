@@ -14,6 +14,7 @@ import {
 } from './figma/design-source.js'
 import {declareFigmaAgentMcp, FIGMA_AGENT_MCP_NAME} from './figma/agent-mcp.js'
 import {playwrightFigmaBrowser} from './figma/playwright-browser.js'
+import {FigmaApi} from './figma/figma-api.js'
 import {FigmaBrowser} from './services/figma-browser.js'
 import {stamperLayer} from './identity/stamper.js'
 import {browserMeasurerLayer} from './measure/browser-measurer.js'
@@ -127,6 +128,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
     | PageWidths
     | ImageStore
     | Cel
+    | FigmaApi
   > = yield* Layer.build(
     Layer.provideMerge(
       stamperLayer({resolve}),
@@ -134,7 +136,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
         store,
         componentsCatalogLayer({root: ctx.location.project.directory, storage: ctx.storage, ranking, routes}),
         pairingLayer(composed),
-        figmaDesignSourceLayer(ctx, browser).pipe(Layer.provide(Layer.merge(store, figmaApi))),
+        figmaDesignSourceLayer(ctx, browser).pipe(Layer.provideMerge(Layer.merge(store, figmaApi))),
         measure,
         pageShotsLayer(ctx),
         pageWidthsLayer(ctx),
