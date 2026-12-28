@@ -184,6 +184,16 @@ maintainer's yes.
   above: the flakes found so far were all visible in the source once someone looked. Only then run it
   again, and only to confirm a cause you already have. Counting failures across fifteen runs of a package
   established nothing that reading two assertions did not give in a minute.
+- **Amplify an intermittent failure to deterministic before you measure a fix.** A candidate tested
+  against a 2-in-16 signal needs sixteen runs to say anything and still mostly measures the machine: a
+  day spent that way produced "6/16 against 3/14, so it is harmful" and "5/6 against 4/6, so nothing can
+  be claimed", neither of which was about the code. Find the knob that makes it fail every time — repeat
+  the action within one run, add load, widen the window the failure needs — and the arithmetic stops
+  mattering. Two experiments on a 5-in-6 repro found a cause that thirty throttled runs had not: forty
+  eight arrivals with no pause gave no failure at all, and the same test with a 250ms pause failed almost
+  every run, always on the first arrival, which says asynchronous and one-shot and names the handler. An
+  amplifier that changes which code path runs is not one: seeding past `VIRTUALIZE_THRESHOLD` evicted the
+  rows the assertions read, breaking the test rather than the bug.
 - **A reference that is authoritative on a contract is not a list of suspects.** Reading a dependency's
   source tells you what it promises and where this repo deviates; it does not tell you which deviation
   causes the failure in front of you, and the two feel like one thought. A virtual-core audit of the
