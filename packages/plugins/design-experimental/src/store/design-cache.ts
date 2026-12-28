@@ -53,6 +53,8 @@ const stillShort = (input: {
 
 const UNVERSIONED = `${VERSION_DESIGN_SOURCE} ${FIGMA_VERSIONS_CALL} did not answer, so the design the store already held was served without a version check rather than read again; pass reread to drop the held design and read the design source again`
 
+const UNNAMED = `${VERSION_DESIGN_SOURCE} ${FIGMA_VERSIONS_CALL} answered and named no version, so the design the store already held was served without a version check rather than read again; pass reread to drop the held design and read the design source again`
+
 const UNSUPPLEMENTED =
   'the facts the read came back without were taken from the design the store already held, and no version call was made of that one'
 
@@ -82,8 +84,10 @@ const readerStatus = (format: number | null): Served['readerStatus'] => {
   return format < READER_FORMAT ? 'older' : 'newer'
 }
 
-const whyUnchecked = (asked: Result.Result<string | null, DesignError>): string | null =>
-  Result.isFailure(asked) ? `${UNVERSIONED}: ${asked.failure.message}` : null
+const whyUnchecked = (asked: Result.Result<string | null, DesignError>): string | null => {
+  if (Result.isFailure(asked)) return `${UNVERSIONED}: ${asked.failure.message}`
+  return asked.success === null ? UNNAMED : null
+}
 
 const agedBy = (held: HeldDesign, now: number, unchecked: string | null): Served => ({
   designSource: held.designSource ?? 'unknown',
@@ -211,13 +215,13 @@ export const readDesignThroughStore = (input: {
       const now = yield* Clock.currentTimeMillis
       return {document: held.document, unreached: NOTHING_UNREACHED, served: agedBy(held, now, null)}
     }
-    if (held !== null && Result.isFailure(asked)) {
+    if (held !== null && unchecked !== null) {
       const now = yield* Clock.currentTimeMillis
       yield* Log.warn('the design store served a design whose version could not be read', {
         file: ref.file,
         node: ref.node,
         age: now - held.at,
-        cause: asked.failure,
+        why: unchecked,
       })
       return {document: held.document, unreached: NOTHING_UNREACHED, served: agedBy(held, now, unchecked)}
     }

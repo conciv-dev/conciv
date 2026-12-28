@@ -15,7 +15,7 @@ describe('the agent reads a design and the answer names the design source that s
   const KEY_REFUSED = 'the saved Figma key was refused'
   const NOT_A_SAVED_TOKEN = 'placeholder-for-a-token-no-server-will-be-shown'
   const JUST_READ = 0
-  const THE_VERSION_CALL_DID_NOT_ANSWER = 'the Figma version call /v1/files/:key/versions did not answer'
+  const NO_VERSION_CHECK = 'did not answer, so the design the store already held was served without a version check'
   const FRAME = {
     nodes: {
       '1:8': {
@@ -71,7 +71,7 @@ describe('the agent reads a design and the answer names the design source that s
       expect(await read()).toMatchObject({served: {...fresh, read: 'stored'}})
       unversioned = true
       expect(await read()).toMatchObject({
-        served: {...fresh, read: 'unchecked', why: expect.stringContaining(THE_VERSION_CALL_DID_NOT_ANSWER)},
+        served: {...fresh, read: 'unchecked', why: expect.stringContaining(NO_VERSION_CHECK)},
       })
     } finally {
       server.close()

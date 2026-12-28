@@ -60,11 +60,11 @@ so a refused `reread` at least costs nothing.
 `served` says where the design itself came from, and `read` is the one field that says whether
 anything checked it.
 
-| read        | what it says                                                                                                                                                                                                                                                                                                                                             |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fresh`     | the design source was read on this call, and `age` is 0.                                                                                                                                                                                                                                                                                                 |
-| `stored`    | the design came from the store and the version call confirmed the store holds the version the file stands at. `age` is how old that read is and not how stale it is: a checked stored read is as current as a fresh one.                                                                                                                                 |
-| `unchecked` | the design came from the store and nothing confirmed it. `why` says what stopped the check and quotes what answered. The design may have moved on by anything at all, and `age` is still worth reading, because 14 hours unchecked and 20 seconds unchecked are different facts. Pass `reread` to drop the held design and read the design source again. |
+| read        | what it says                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fresh`     | the design source was read on this call, and `age` is 0.                                                                                                                                                                                                                                                                                                                                                                             |
+| `stored`    | the design came from the store and the version call confirmed the store holds the version the file stands at. `age` is how old that read is and not how stale it is: a checked stored read is as current as a fresh one.                                                                                                                                                                                                             |
+| `unchecked` | the design came from the store and nothing confirmed it, either because the version call did not answer or because it answered and named no version. `why` says which, and quotes what answered. The design may have moved on by anything at all, and `age` is still worth reading, because 14 hours unchecked and 20 seconds unchecked are different facts. Pass `reread` to drop the held design and read the design source again. |
 
 A read nothing verified is never shaped like one that was verified, so a reader that handles `served`
 is made to handle this one rather than finding it by joining `read: 'stored'` to an entry of
@@ -78,7 +78,10 @@ Measured on a starter plan: `/v1/files/:key` and `/v1/files/:key/nodes` both ans
 starter` and `x-figma-rate-limit-type: low` — a plan quota, not a missing scope — while
 `/v1/files/:key/versions` answers 200 through the same refusal. So a design can be confirmed current
 while it cannot be read again: expect `read: 'stored'` beside a `reread` that is refused and costs
-nothing. `unchecked` is what is left when even that one call does not answer.
+nothing. `unchecked` is what is left when even that one call does not answer, or answers without naming a
+version. Either way the held design is served: a version this call could not establish never forces a
+reread, because one dead call would otherwise re-read every design on every call for as long as it
+stays dead, and the measured refusal lasts 96 hours.
 
 `supplement` always reads `unchecked`: it is the store filling in facts a fresh read came back
 without, and no version call is made of the design those facts are taken from.
