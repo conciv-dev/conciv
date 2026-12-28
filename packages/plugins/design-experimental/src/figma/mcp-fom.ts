@@ -1,4 +1,4 @@
-import type {Axis, Box} from '../model/geometry.js'
+import {drawnCorners, type Axis, type Box} from '../model/geometry.js'
 import {mintFomIdentity, readClipping, type FomNode, type StatedFacts} from '../model/nodes.js'
 import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
 import {CONTEXT_CALL, DEFS_CALL} from './mcp-code.js'
@@ -118,7 +118,7 @@ const grown = (shape: McpShape, within: Within): FomNode => {
     name: shape.name,
     kind: shape.kind,
     clips: readClipping(shape.kind, held === undefined ? A_NODE_THIS_DESIGN_SOURCE_WROTE_NO_CODE_FOR : facts.clips),
-    radius: facts.radius,
+    radius: drawnCorners(facts.radius, absolute),
     text: facts.text,
     fills: facts.fills,
     stroke: facts.stroke,

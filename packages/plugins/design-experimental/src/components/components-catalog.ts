@@ -12,6 +12,7 @@ import {ProjectComponents} from '../services/components.js'
 import type {ModuleResolve} from '../identity/stamper.js'
 import {availableExports} from './available.js'
 import {readObtain} from './obtain.js'
+import {projectModules} from './project-modules.js'
 import {listedCatalog, shownComponent, readUnresolved, type ComponentMarks} from './rank.js'
 import type {ModuleComponents} from './read-module.js'
 import type {RouteReader} from './route-sources.js'
@@ -79,8 +80,15 @@ export const componentsCatalogLayer = (input: {
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
       const walked = yield* Ref.make<ReadonlyMap<string, ModuleComponents>>(new Map())
+      const written = yield* Effect.cached(projectModules({fs, root: input.root, resolve: input.resolve}))
       const modules = (): Effect.Effect<readonly ModuleComponents[]> =>
-        Ref.get(walked).pipe(Effect.map((held) => [...held.values()]))
+        Effect.all([written, Ref.get(walked)]).pipe(
+          Effect.map(([read, held]) => {
+            const found = new Map(read.map((one) => [one.file, one] as const))
+            for (const [file, one] of held) found.set(file, one)
+            return [...found.values()]
+          }),
+        )
       const surface = yield* Effect.cached(availableExports({fs, root: input.root, resolve: input.resolve}))
       const available = (names: readonly string[]): Effect.Effect<readonly AvailableComponent[]> =>
         names.length === NONE

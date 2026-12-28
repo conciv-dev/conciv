@@ -35,3 +35,17 @@ export const readCornersBy = (read: (corner: Corner) => number | null): Corners 
 })
 
 export const statesACorner = (corners: Corners): boolean => CORNERS.some((corner) => corners[corner] !== null)
+
+const HALF_A_SIDE = 2
+
+const NO_SIDE = 0
+
+export const drawnCorners = (corners: Corners | null, box: Size): Corners | null => {
+  if (corners === null) return null
+  const most = Math.min(box.w, box.h) / HALF_A_SIDE
+  if (most <= NO_SIDE) return corners
+  return readCornersBy((corner) => {
+    const px = corners[corner]
+    return px === null ? null : Math.min(px, most)
+  })
+}

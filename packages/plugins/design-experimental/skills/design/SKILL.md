@@ -47,7 +47,17 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
 - Pass every responsive frame in one array. A frame is evidence only at the width it was drawn at, so
   a lone desktop frame states nothing at phone widths and says so in `intervals[].unevaluable`.
 - Read the answer in this order: `unreached` and `unread` (did the design arrive at all), `accounted`
-  (what the page owes), `hints` (what the page does not honour), `places` (where in your source).
+  (what the page owes), `hints` (what to check, not what is wrong), `places` (where in your source).
+- `hints` is the candidate list and never a fault count. It holds one entry per property of every
+  design node the pairing paired, read off the design against the page's computed style at the width
+  of each interval and unioned over the intervals, so a property whose entry differs from width to
+  width is held once per width. Two kinds are written with no comparison to the page at all: a `flow`
+  for every paired auto-layout node and a `media` for every paired image node, plus one `unit`
+  declaration per region. Only `external_design_check` weighs a hint: its `departures` are the hints
+  its deltas answered `violated`, and a hint whose pair is not confidently matched, or whose reading
+  distinguishes nothing, comes back `advisory` and is no departure. So one region answering 43 `hints`
+  and 7 `departures` at the same moment is the ordinary case — 43 things worth checking, 7 the check
+  stood behind — and the number to count a page's faults in is `departures`.
 - An entry of `unread` carrying `instead` names a call **you** can make that reads what the design source
   could not — the MCP server, the tools, the file and node, and the field to hand the answers back in.
   Make every call it names and call again with the answers in `document`, each one verbatim and prose
@@ -135,6 +145,8 @@ does not implement measures every width it asked for with every node unpaired.
   `revision` answers one row per `readings[].seen` entry, and `from: 'unexplained'` one row per region.
 - Reading this plugin's source to learn what a field means. Every absence carries its reason in words.
 - Treating zero `hints` as a design that states nothing. Read `unpaired`.
+- Reading the `hints` count as a count of faults. It counts candidates, per paired node, per property,
+  per width; `external_design_check`'s `departures` counts faults.
 - `external_design_check` before any `external_design_get` has run for that route. It reads a stored
   pairing back and makes none of its own, so there is nothing for it to answer about.
 - `external_design_check` without a `region`. It does not default to the node the design names the way
