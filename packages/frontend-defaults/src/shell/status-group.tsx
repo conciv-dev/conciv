@@ -1,5 +1,6 @@
 import {createMemo, For, onCleanup, Show, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
+import {makeTimer} from '@solid-primitives/timer'
 import {createEventListener} from '@solid-primitives/event-listener'
 import type {ComposerPillTone, TitlebarItem} from '@conciv/frontend-plugin-api'
 import {useLog} from '@conciv/frontend-plugin-api/host'
@@ -153,8 +154,8 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
   let group: HTMLDivElement | undefined
   let backdrop: HTMLSpanElement | undefined
   let badge: HTMLSpanElement | undefined
-  const fold: {timer: ReturnType<typeof setTimeout> | undefined} = {timer: undefined}
-  const cancelFold = () => clearTimeout(fold.timer)
+  const fold: {cancel: () => void} = {cancel: () => {}}
+  const cancelFold = () => fold.cancel()
   onCleanup(cancelFold)
 
   const moves = (spread: boolean): readonly Move[] => {
@@ -180,7 +181,7 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
 
   const scheduleFold = () => {
     cancelFold()
-    fold.timer = setTimeout(() => turn(false), FOLD_DELAY_MS)
+    fold.cancel = makeTimer(() => turn(false), FOLD_DELAY_MS, setTimeout)
   }
 
   const show = (item: TitlebarItem) => setCard({open: true, value: item.id})

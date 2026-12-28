@@ -4,7 +4,6 @@ import {
   createEffect,
   createMemo,
   createRenderEffect,
-  createResource,
   createRoot,
   createSignal,
   getOwner,
@@ -113,7 +112,14 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
 
   const createSlot = (sessionId: string): ComposerSlot => {
     const draft = Promise.withResolvers<unknown>()
-    const [loaded] = createResource(() => draft.promise)
+    const settled = {draft: false}
+
+    void draft.promise.then(
+      () => {
+        settled.draft = true
+      },
+      () => undefined,
+    )
 
     return {
       target: {
@@ -132,13 +138,9 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
         removeItem: (key) => shownFor(sessionId).composer.removeItem(key),
       },
       draft,
-      ready: () => loaded.state === 'ready',
+      ready: () => settled.draft,
     }
   }
-
-  const slotRoot: ObjectRoot = {}
-
-  onCleanup(() => slotRoot.dispose?.())
 
   const composer = createMemo(
     on([session.id, bound], ([sessionId, isBound], _, previous?: ComposerSlot) => {
@@ -146,12 +148,7 @@ export function createMountedSession(session: {readonly id: Accessor<string>}) {
 
       previous?.draft.resolve(undefined)
 
-      return createRoot((dispose) => {
-        slotRoot.dispose?.()
-        slotRoot.dispose = dispose
-
-        return createSlot(sessionId)
-      }, owner)
+      return createSlot(sessionId)
     }),
   )
 
