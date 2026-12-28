@@ -145,6 +145,10 @@ export const FigmaImagesSchema = z.object({
   images: z.record(z.string(), z.string().nullable()),
 })
 
+export const FigmaImageFillsSchema = z.object({
+  meta: z.object({images: z.record(z.string(), z.string())}),
+})
+
 const FigmaVariableSchema = z.object({id: z.string().min(1).optional(), name: z.string().min(1)})
 
 const FigmaVariablesSchema = z.object({

@@ -688,7 +688,23 @@ const CauseSchema = z.strictObject({
 
 export type Cause = z.infer<typeof CauseSchema>
 
-const ReadingGroupSchema = z.strictObject({cause: CauseSchema, seen: z.array(ReadingAtSchema).min(1)})
+const WeighsSchema = z.discriminatedUnion('weighed', [
+  z.strictObject({
+    weighed: z.literal('pixels'),
+    pairs: z.number().int().positive(),
+    pixels: z.number().int().positive(),
+    differing: z.number().int().nonnegative(),
+  }),
+  z.strictObject({weighed: z.literal('none'), reason: z.string().min(1)}),
+])
+
+export type Weighs = z.infer<typeof WeighsSchema>
+
+const ReadingGroupSchema = z.strictObject({
+  cause: CauseSchema,
+  weighs: WeighsSchema,
+  seen: z.array(ReadingAtSchema).min(1),
+})
 
 export type ReadingGroup = z.infer<typeof ReadingGroupSchema>
 
