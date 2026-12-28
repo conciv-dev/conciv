@@ -11,6 +11,8 @@ import {MappingStore} from '../services/mapping-store.js'
 import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import {settleTarget, type SettledFrame, type SettleServices} from '../pairing/settle.js'
+import {fomsBySite} from '../identity/fom-sites.js'
+import {readDeclared} from './declared.js'
 import {readDesignRefs} from './design-link.js'
 import {sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {readAccounted} from './inventory.js'
@@ -55,6 +57,8 @@ served.readerFormat names the document reader revision and readerStatus compares
 unread says what the design source that answered could not read, one entry per reason and each naming the facts it covers, so a reader can tell a design that states nothing from a design source that states nothing about it. accounted is what the page owes, read off the design alone and informative before a page exists, one row per design node that is an accounting unit or holds one, with the key to pass back as region and what is owed there in state.
 
 What each entry of unread says in how, and what each column of an accounted row states, are in references/absences.md of this plugin's design skill, with the four states a reader acts on and the ones that are facts about this tool rather than about the page.
+
+declared is what the page itself says about which design node an element was built from, and whether the evidence agrees. The plugin writes that claim: once a pairing settles a design node onto an element whose source place is unambiguous, confident at or above the floor a check verdict rests on, and matched rather than tentative, the next stamp pass writes data-conciv-fom onto that element’s own JSX opening beside data-conciv-site, so the id is earned from a pairing that was made rather than asserted by hand and is rewritten after a refactor instead of rotting. A claim is never a thumb on the scale: it is fed back into the next pairing as a seed of no weight, which guarantees the pair is kept as a candidate and scored on its merits however far the element has moved, and nothing more, so the solve is free to disagree. Each entry says which of four it is, and references/absences.md states those four, what an empty list means and what a claim does not name.
 
 finished says that this call finished the work it set out to do — every width it asked for was measured, every pairing it started answered, and no width was left ungoverned — and it says nothing whatever about how much the design source carried: a region whose text, fills and autoLayout were never read still finishes, with those facts named in unread. Read the two together; neither one on its own says the answer is whole.`
 
@@ -124,6 +128,13 @@ export const designGetTool = (input: {
           readings: frame.readings,
         }),
       )
+      const claimed = readDeclared({
+        claims: settled.claims,
+        design: settled.design,
+        mapping: settled.value,
+        planned: fomsBySite([related]),
+        stamps: settled.stamps,
+      })
       const output: GetOutput = {
         design: primary,
         regions: settled.frames.map((frame, at) => ({
@@ -142,6 +153,7 @@ export const designGetTool = (input: {
         intervals: [...intervals],
         places: [...places],
         accounted: accounted.flat(),
+        declared: [...claimed],
         unpaired: [...readUnpaired(settled.value)],
         finished: settled.complete,
         pending: [...settled.pending],

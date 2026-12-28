@@ -73,6 +73,18 @@ One entry of `unread` names the facts it covers and how the design source came t
   the Figma desktop server reports the clip, stroke, effect, opacity, reflow, growth and constraint facts
   the REST API reads.
 
+## What `declared` says
+
+`declared` is what the page itself says about which design node an element was built from, and whether the
+evidence agrees. Each entry says which of four it is.
+
+- `corroborated` names the design node and the page node the pairing joined them at, with the confidence and margin of that pair, because a declaration that held is worth saying and not only a silence.
+- `contradicted` names the same two and does not substitute what the solve preferred for what the page claimed: paired is the design node the solve put on that element, elsewhere the page node it put that design node on, and either is null where the solve named none, which is the pair being refused rather than reassigned.
+- `absent` is a claim naming a key the design the call read holds no node under, which is an id that named nothing or no longer does.
+- `unrendered` is a design node a settled pairing named at a source place whose element carries no stamp on this page, so what was written there was swallowed before it reached the DOM, which is this plugin’s own bug and is reported rather than resolved by falling back to matching.
+
+An empty list means the page carried no claim and no settled pairing had written one, which is what every page answered before this existed. It names no version: the design a key names can have moved on since the pairing that earned it, and nothing here detects that.
+
 ## The width trap
 
 A single frame is evidence only at the width it was drawn at. Measured on a 1440 frame: every hint of

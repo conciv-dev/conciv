@@ -29,9 +29,10 @@ import type {AnyNode, CssomNode, DomNode, FomNode, Measured, SeenNode, SrcNode} 
 import type {Ref} from '../model/ref.js'
 import type {ChosenStrategies as Chosen, RunFacts} from '../model/run.js'
 import type {WidthBand} from '../page/intervals.js'
-import type {PageStamp} from '../page/stamps.js'
+import type {PageClaim, PageStamp} from '../page/stamps.js'
 import {NOTHING_UNREACHED, type Answer, type Deadline, type Tree, type Unreached, type Unserved} from '../model/tree.js'
 import {absorbedUnits, designUnits, pageUnits, unitKeys} from './canonical.js'
+import {readClaims, declaredSeeds} from './declared.js'
 import {frameWidths, governFrames, widthlessFrames, type DesignFrame} from './governs.js'
 import {CANDIDATES_KEPT, runPairing} from './pair.js'
 import {readSide} from './sides.js'
@@ -73,6 +74,7 @@ export type SettledFrame = Answer<Mapping> & {
   readonly page: Tree<DomNode> | null
   readonly cssom: Tree<CssomNode> | null
   readonly stamps: readonly PageStamp[]
+  readonly claims: readonly PageClaim[]
   readonly unreached: readonly Unreached[]
 }
 
@@ -85,6 +87,7 @@ type SettleAnswer = Answer<Mapping> & {
   readonly page: Tree<DomNode> | null
   readonly cssom: Tree<CssomNode> | null
   readonly stamps: readonly PageStamp[]
+  readonly claims: readonly PageClaim[]
   readonly readings: readonly Measured[]
 }
 
@@ -320,6 +323,7 @@ const answeredWithoutDesign = (input: {
     page: first?.dom ?? null,
     cssom: first?.cssom ?? null,
     stamps: first?.stamps ?? NO_STAMPS,
+    claims: readClaims(first ?? null),
     readings: input.measured.value,
   }
 }
@@ -389,6 +393,7 @@ const keptFrame = (input: {
   page: input.reading?.dom ?? null,
   cssom: input.reading?.cssom ?? null,
   stamps: input.reading?.stamps ?? NO_STAMPS,
+  claims: readClaims(input.reading),
   unreached: input.unreached,
 })
 
@@ -531,7 +536,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
     kind: 'fom-dom',
     left,
     right: first.dom,
-    seeds: [],
+    seeds: declaredSeeds({claims: readClaims(first), design: left, page: first.dom}),
     previous: serving.previous,
     explained,
     carried: null,
@@ -702,6 +707,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
     page: first.dom,
     cssom: first.cssom,
     stamps: first.stamps,
+    claims: readClaims(first),
     unreached: [...painted.unreached, ...defined.unreached],
   } satisfies SettledFrame
 })
@@ -760,6 +766,7 @@ const joinedFrames = (input: {
     page: held?.page ?? input.fallback.dom,
     cssom: held?.cssom ?? input.fallback.cssom,
     stamps: held?.stamps ?? input.fallback.stamps,
+    claims: held?.claims ?? readClaims(input.fallback),
     readings: input.measured.value,
   }
 }
@@ -781,6 +788,7 @@ const measuredNothing = (input: {
   page: null,
   cssom: null,
   stamps: NO_STAMPS,
+  claims: readClaims(null),
   readings: input.measured.value,
 })
 

@@ -1,12 +1,12 @@
 ---
-'@conciv/protocol': minor
-'@conciv/types': minor
-'@conciv/errors': minor
-'@conciv/client': minor
-'@conciv/backend-app-api': minor
-'@conciv/backend-defaults': minor
-'@conciv/frontend-plugin-api': minor
-'@conciv/app': minor
+'@conciv/protocol': patch
+'@conciv/types': patch
+'@conciv/errors': patch
+'@conciv/client': patch
+'@conciv/backend-app-api': patch
+'@conciv/backend-defaults': patch
+'@conciv/frontend-plugin-api': patch
+'@conciv/app': patch
 ---
 
 A page registers itself with the engine when its socket connects. A connection is made with its page and keeps it for
