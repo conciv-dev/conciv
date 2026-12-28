@@ -101,7 +101,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     seconds: 0,
   }
   let lastId = 0
-  let resumeTurn = 0
+  let resumeStep = 0
   let visible = false
   let near = false
   let hidden = false
@@ -163,7 +163,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     running = true
     if (!state.resuming) runClock()
     set({started: true})
-    tell({command: 'start', speed: state.speed, from: resumeTurn})
+    tell({command: 'start', speed: state.speed, from: resumeStep})
   }
   const clear = (): void => {
     resetHold()
@@ -172,14 +172,14 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     waitingStart = undefined
   }
   const rewind = (): void => {
-    resumeTurn = 0
+    resumeStep = 0
     clock.total = 0
     set({progress: startValues, seconds: 0, resuming: false})
   }
   const mountFrame = (): void => {
     clear()
     lastId += 1
-    set({frame: {id: lastId, ready: false}, resuming: resumeTurn > 0})
+    set({frame: {id: lastId, ready: false}, resuming: resumeStep > 0})
   }
   const resetRun = (): void => {
     clear()
@@ -238,7 +238,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     slot.asking = undefined
     slot.holder?.removeAttribute(SLOT_ATTRIBUTE)
     clear()
-    resumeTurn = state.progress.turn - 1
+    resumeStep = Math.max(state.progress.step, 0)
     set({frame: undefined, started: false, paused: false, resuming: false})
     if (state.progress.ended) rewind()
     halted = held()
@@ -258,9 +258,9 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     if (!state.resuming) shown(id)
     start(id)
   }
-  const resumed = (id: number, turn: number): boolean => {
-    if (turn - 1 < resumeTurn) return false
-    resumeTurn = 0
+  const resumed = (id: number, step: number): boolean => {
+    if (step < resumeStep) return false
+    resumeStep = 0
     set({resuming: false})
     shown(id)
     if (running && !held()) runClock()
@@ -268,7 +268,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   }
   const progressed = (id: number, progress: PlaygroundProgress): void => {
     if (state.frame?.id !== id) return
-    if (state.resuming && !resumed(id, progress.turn)) return
+    if (state.resuming && !resumed(id, progress.step)) return
     set({progress})
     if (!progress.ended || hold.armed) return
     stopClock()

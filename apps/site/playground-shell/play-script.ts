@@ -211,6 +211,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const reported = {turn: 0, step: start.step, ended: start.ended, pageChanges: 0, count: start.count, queued: 0}
   const report = (turn: number, step: number, ended = false): void => {
     Object.assign(reported, {turn, step, ended})
+    caughtUp(step)
     options.onProgress({
       ...start,
       turn: turn + 1,
@@ -398,30 +399,27 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     if (turn.after !== undefined) await waitFor(finished[index]?.promise)
     await performSteps(index, 'after')
   }
-  const tempo = {requested: pace.speed(), catchingUp: false}
+  const tempo = {requested: pace.speed(), catchingUp: false, upTo: 0}
   const setSpeed = (speed: number): void => {
     tempo.requested = speed
     if (!tempo.catchingUp) pace.setSpeed(speed)
   }
-  const caughtUp = (index: number, from: number): void => {
-    if (!tempo.catchingUp || index < from) return
+  const caughtUp = (at: number): void => {
+    if (!tempo.catchingUp || at < tempo.upTo) return
     tempo.catchingUp = false
     pace.setSpeed(tempo.requested)
   }
-  const playTurns = async (from: number): Promise<void> => {
+  const playTurns = async (): Promise<void> => {
     report(0, start.step)
-    for (const [index, turn] of turns.entries()) {
-      caughtUp(index, from)
-      await playTurn(turn, index)
-    }
+    for (const [index, turn] of turns.entries()) await playTurn(turn, index)
     await waitFor(finished.at(-1)?.promise)
     if (!signal.aborted) report(turns.length - 1, scriptSteps.length - 1, true)
   }
   const play = (from: number): Promise<void> => {
-    const resumeAt = Math.min(Math.max(from, 0), turns.length - 1)
-    tempo.catchingUp = resumeAt > 0
+    tempo.upTo = Math.min(Math.max(from, 0), scriptSteps.length - 1)
+    tempo.catchingUp = tempo.upTo > 0
     if (tempo.catchingUp) pace.setSpeed(CATCH_UP_SPEED)
-    return playTurns(resumeAt).catch((error: unknown) => {
+    return playTurns().catch((error: unknown) => {
       if (!signal.aborted) throw error
     })
   }
