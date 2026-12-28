@@ -71,7 +71,7 @@ the answer does not already carry.
    before the `app` tier, so a small `limit` hides the project's own components.
 
 If `accounted` is empty, read `served` before believing the page owes nothing: a design answered from
-an old stored read can carry no rows at all — measured, `designSource: 'unknown'` at 58 hours old, zero
+an old stored read, or from one `served.read: 'unchecked'` says nothing verified, can carry no rows at all — measured, `designSource: 'unknown'` at 58 hours old, zero
 rows beside 60 in `unpaired`. Fall back to `unpaired`, whose keys `accounted` otherwise matches exactly,
 and to `references/querying.md` for turning those bare refs into something you can build.
 
@@ -100,9 +100,9 @@ does not implement measures every width it asked for with every node unpaired.
 
 Read one when you have the thing in hand, never before:
 
-- `references/absences.md` — the four `accounted` states, and what `unpaired`, `hints`, `departures`,
-  `unread`, `unreached`, `unserved`, `pending` and `unevaluable` each mean, and which are yours to act
-  on rather than facts about the instrument.
+- `references/absences.md` — the four `accounted` states, the three `served.read` states, and what
+  `unpaired`, `hints`, `departures`, `unread`, `unreached`, `unserved`, `pending` and `unevaluable`
+  each mean, and which are yours to act on rather than facts about the instrument.
 - `references/querying.md` — `external_design_query` without drowning: revisions, the live-page `tokens` source,
   and what `where` can and cannot express.
 - `references/rows.md` — the columns `external_design_query` answers, one section per `from`: what one row is and

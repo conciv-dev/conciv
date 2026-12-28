@@ -15,6 +15,7 @@ describe('the agent reads a design and the answer names the design source that s
   const KEY_REFUSED = 'the saved Figma key was refused'
   const NOT_A_SAVED_TOKEN = 'placeholder-for-a-token-no-server-will-be-shown'
   const JUST_READ = 0
+  const NO_VERSION_CHECK = 'did not answer, so the design the store already held was served without a version check'
   const FRAME = {
     nodes: {
       '1:8': {
@@ -34,10 +35,11 @@ describe('the agent reads a design and the answer names the design source that s
 
   test('a cached document keeps the reader that wrote it until a successful reread', async ({createEngine, expect}) => {
     let refused = false
+    let unversioned = false
     const server = createServer((request, response) => {
       const nodes = request.url?.includes('/nodes?')
-      if (nodes && refused) response.statusCode = 503
-      response.end(JSON.stringify(nodes ? FRAME : {version: 'unchanged'}))
+      if ((nodes && refused) || (!nodes && unversioned)) response.statusCode = 503
+      response.end(JSON.stringify(nodes ? FRAME : {versions: [{id: 'unchanged'}]}))
     })
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
@@ -67,6 +69,10 @@ describe('the agent reads a design and the answer names the design source that s
       })
       expect(await read(true)).toMatchObject({served: {...fresh, read: 'fresh'}})
       expect(await read()).toMatchObject({served: {...fresh, read: 'stored'}})
+      unversioned = true
+      expect(await read()).toMatchObject({
+        served: {...fresh, read: 'unchecked', why: expect.stringContaining(NO_VERSION_CHECK)},
+      })
     } finally {
       server.close()
     }
