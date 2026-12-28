@@ -662,6 +662,12 @@ const WeighsSchema = z.discriminatedUnion('weighed', [
     pixels: z.number().int().positive(),
     differing: z.number().int().nonnegative(),
   }),
+  z.strictObject({
+    weighed: z.literal('excluded'),
+    pairs: z.number().int().positive(),
+    excluded: z.number().int().positive(),
+    reason: z.string().min(1),
+  }),
   z.strictObject({weighed: z.literal('none'), reason: z.string().min(1)}),
 ])
 
