@@ -18,7 +18,6 @@ describe('every verdict the tools declare is one a run can reach', () => {
     reason: {by: 'vote', ballots: []},
     confidence: 0.9,
     margin: 0.5,
-    pinned: false,
     moved: null,
   }
 
@@ -90,7 +89,6 @@ describe('what the tools call unpaired', () => {
     reason: {by: 'vote', ballots: []},
     confidence: 0.9,
     margin: 0.5,
-    pinned: false,
     moved: null,
   })
   const held = edge({kind: 'fom-dom', left: '2682:18698', right: 'header/badge', model: 'dom'})

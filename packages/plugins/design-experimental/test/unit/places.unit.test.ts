@@ -30,7 +30,6 @@ describe('a place names the component a finding sits in', () => {
     reason: {by: 'name', term: 'Button'},
     confidence: input.confidence,
     margin: input.margin,
-    pinned: false,
     moved: null,
   })
 

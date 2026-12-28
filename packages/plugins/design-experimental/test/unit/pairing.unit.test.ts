@@ -3,11 +3,10 @@ import {describe, expect, it} from 'vitest'
 import {EdgeKindSchema, ScoreSchema, type Edge, type Score} from '../../src/model/edge.js'
 import {BandSchema, edgeStanding, reviveMapping} from '../../src/model/mapping.js'
 import type {Ref} from '../../src/model/ref.js'
-import {SeedSchema} from '../../src/model/seed.js'
 import type {CssomNode, DomNode, FomNode, SrcNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
-import {CANDIDATES_KEPT, CARRIED_SEEDS, IDENTICAL_KEYS, SCORED_LABEL, runPairing} from '../../src/pairing/pair.js'
+import {CANDIDATES_KEPT, IDENTICAL_KEYS, SCORED_LABEL, runPairing} from '../../src/pairing/pair.js'
 import {designStrategies, GUMTREE} from '../../src/pairing/registry.js'
 import {assignmentSolver, readMargin} from '../../src/pairing/solver.js'
 import {NOTHING_INVERTS} from '../../src/pairing/settled.js'
@@ -34,13 +33,7 @@ describe('the pairing inputs', () => {
     expect(readMargin({best: 0, second: -1}), 'with no positive best there is no ratio to read').toBe(0)
   })
 
-  it('weighs a seed in range, counts a band in whole runs, names its terms, and keeps what a refusal beat', async () => {
-    const seed = {left: {model: 'fom', key: 'n1'}, right: {model: 'dom', key: 'e1'}, why: {by: 'stamp'}}
-    expect(SeedSchema.safeParse({...seed, weight: 4}).success).toBe(true)
-    expect(SeedSchema.safeParse({...seed, weight: 0}).success).toBe(false)
-    expect(SeedSchema.safeParse({...seed, weight: -4}).success).toBe(false)
-    expect(SeedSchema.safeParse({...seed, weight: Number.POSITIVE_INFINITY}).success).toBe(false)
-
+  it('counts a band in whole runs, names its terms, and keeps what a refusal beat', async () => {
     const band = {incumbent: 0.05, margin: 0.1, confidence: 0.5, scored: 0.77, retire: 3}
     expect(BandSchema.safeParse({...band, mint: 2}).success).toBe(true)
     expect(BandSchema.safeParse({...band, mint: 1.5}).success).toBe(false)
@@ -90,7 +83,6 @@ describe('the pairing inputs', () => {
       reason: {by: 'vote', ballots: []},
       confidence: 1,
       margin: 1,
-      pinned: false,
       moved: null,
     }
     const challenger: Edge = {...incumbent, right: RIGHT, margin: 0}
@@ -196,7 +188,6 @@ describe('the pairing inputs', () => {
       readonly kind: Parameters<typeof runPairing>[0]['kind']
       readonly left: Parameters<typeof runPairing>[0]['left']
       readonly right: Parameters<typeof runPairing>[0]['right']
-      readonly seeds?: Parameters<typeof runPairing>[0]['seeds']
       readonly carried?: Parameters<typeof runPairing>[0]['carried']
     }) =>
       Effect.runPromise(
@@ -204,7 +195,6 @@ describe('the pairing inputs', () => {
           kind: input.kind,
           left: input.left,
           right: input.right,
-          seeds: input.seeds ?? [],
           previous: null,
           explained: null,
           carried: input.carried ?? null,
@@ -272,13 +262,13 @@ describe('the pairing inputs', () => {
       kinds.map((kind) => `${kind}:${testMatchers().of(kind).named}`),
       'every kind names the strategy that decided it, so a run records the truth per kind',
     ).toEqual([
-      `fom-com:${CARRIED_SEEDS}`,
+      `fom-com:none`,
       `fom-dom:${FLAT_ASSIGNMENT}`,
       `fom-src:${SCORED_LABEL}`,
       `fom-fom:${GUMTREE}`,
-      `dom-dom:${CARRIED_SEEDS}`,
-      `com-dom:${CARRIED_SEEDS}`,
-      `com-src:${CARRIED_SEEDS}`,
+      `dom-dom:none`,
+      `com-dom:none`,
+      `com-src:none`,
       `dom-cssom:${IDENTICAL_KEYS}`,
     ])
     expect(joined.value.edges.map((edge) => edge.reason.by)).toEqual(['cascade', 'cascade'])
@@ -298,15 +288,13 @@ describe('the pairing inputs', () => {
     expect(revised.value.edges.map((edge) => edge.left.key).toSorted()).toEqual(['Button', 'Page'])
     expect(revised.value.edges.every((edge) => edge.reason.by === 'vote')).toBe(true)
 
-    const spine = await settleWith({
-      kind: 'com-dom',
-      left: {root: top, byKey: {0: top}},
-      right: page,
-      seeds: [{left: {model: 'com', key: 'a'}, right: {model: 'dom', key: '0'}, weight: 1, why: {by: 'stamp'}}],
-    })
+    const unsolved = await settleWith({kind: 'com-dom', left: {root: top, byKey: {0: top}}, right: page})
 
-    expect(spine.value.edges.map((edge) => edge.reason)).toEqual([{by: 'stamp'}])
-    expect(spine.value.edges.every((edge) => edge.confidence === 1 && edge.margin === 1)).toBe(true)
+    expect(
+      unsolved.value.edges,
+      'a stamped instance is minted where the page is read, so asking the pairing to solve it decides nothing',
+    ).toEqual([])
+    expect(unsolved.complete).toBe(false)
 
     const unknown = await settleWith({kind: 'fom-com', left: designTree(), right: designTree()})
 

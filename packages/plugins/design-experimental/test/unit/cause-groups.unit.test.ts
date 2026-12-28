@@ -52,7 +52,6 @@ describe('the answer counts causes, and a cause carries every place it was seen'
     reason: {by: 'vote', ballots: []},
     confidence: 0.9,
     margin: 0.5,
-    pinned: false,
     moved: null,
   })
 

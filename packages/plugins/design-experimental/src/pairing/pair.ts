@@ -4,7 +4,7 @@ import type {EdgeKind} from '../model/edge.js'
 import type {Mapping} from '../model/mapping.js'
 import type {Answer} from '../model/tree.js'
 import type {KindMatchers, NamedMatcher, PairInput} from '../model/pairing.js'
-import {carriedPairing, joinPairing, undecided} from './joins.js'
+import {joinPairing, undecided} from './joins.js'
 
 export const CANDIDATES_KEPT = 8
 
@@ -16,13 +16,14 @@ export const SCORED_LABEL = 'scored-label'
 
 export const CARRIED_SPINE = 'carried-spine'
 
-export const CARRIED_SEEDS = 'carried-seeds'
-
 const NO_MATCHER = 'none'
 
 export type {PairInput}
 
 const NO_TREE = 'no tree matcher is registered under the structure slot'
+
+const NOT_SOLVED =
+  'this kind is minted where its identity is read, not solved here: a component from the catalog, a stamped instance from the page, a canonical unit from the tree'
 
 const nothing = (why: string): NamedMatcher => ({named: NO_MATCHER, use: (input) => undecided(input, why)})
 
@@ -36,10 +37,10 @@ export const kindMatchers = (input: {
     'fom-fom': input.tree ?? nothing(NO_TREE),
     'dom-cssom': {named: IDENTICAL_KEYS, use: joinPairing},
     'fom-src': input.naming,
-    'fom-com': {named: CARRIED_SEEDS, use: carriedPairing},
-    'com-dom': {named: CARRIED_SEEDS, use: carriedPairing},
-    'com-src': {named: CARRIED_SEEDS, use: carriedPairing},
-    'dom-dom': {named: CARRIED_SEEDS, use: carriedPairing},
+    'fom-com': nothing(NOT_SOLVED),
+    'com-dom': nothing(NOT_SOLVED),
+    'com-src': nothing(NOT_SOLVED),
+    'dom-dom': nothing(NOT_SOLVED),
   }
   return {of: (kind) => byKind[kind]}
 }

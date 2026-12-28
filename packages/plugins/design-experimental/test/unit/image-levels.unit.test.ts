@@ -94,7 +94,6 @@ describe('three levels of looking attribute a difference to the node whose box o
     reason: {by: 'name', term: target},
     confidence: 1,
     margin: 1,
-    pinned: false,
     moved: null,
   })
 

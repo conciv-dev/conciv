@@ -174,7 +174,6 @@ export const runs = sqliteTable(
     deltasHonoured: integer('deltas_honoured'),
     deltasViolated: integer('deltas_violated'),
     deltasAdvisory: integer('deltas_advisory'),
-    scoredPins: integer('scored_pins'),
     scoredUnpaired: integer('scored_unpaired'),
     designMs: integer('design_ms').notNull(),
     measureMs: integer('measure_ms').notNull(),
@@ -220,7 +219,6 @@ export const edges = sqliteTable(
     relation: text('relation').$type<EdgeRelation>(),
     confidence: real('confidence'),
     margin: real('margin'),
-    pinned: integer('pinned', {mode: 'boolean'}),
     reason: text('reason').$type<EdgeReason['by']>(),
     reasonDetail: text('reason_detail', {mode: 'json'}).$type<Readonly<Record<string, unknown>>>(),
     movedFrom: text('moved_from', {mode: 'json'}).$type<Ref>(),
@@ -242,7 +240,7 @@ export const edges = sqliteTable(
     check('edges_cover', sql`(${table.coverId} is null) = (${table.coverLevel} is null)`),
     check(
       'edges_shape',
-      sql`(${table.state} = 'orphan' and ${table.rightObject} is null and ${table.relation} is null and ${table.confidence} is null and ${table.margin} is null and ${table.pinned} is null and ${table.reason} is null) or (${table.state} <> 'orphan' and ${table.rightObject} is not null and ${table.relation} is not null and ${table.confidence} is not null and ${table.margin} is not null and ${table.pinned} is not null and ${table.reason} is not null)`,
+      sql`(${table.state} = 'orphan' and ${table.rightObject} is null and ${table.relation} is null and ${table.confidence} is null and ${table.margin} is null and ${table.reason} is null) or (${table.state} <> 'orphan' and ${table.rightObject} is not null and ${table.relation} is not null and ${table.confidence} is not null and ${table.margin} is not null and ${table.reason} is not null)`,
     ),
   ],
 )

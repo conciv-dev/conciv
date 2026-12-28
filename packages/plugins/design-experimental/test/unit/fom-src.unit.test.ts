@@ -149,7 +149,6 @@ describe('pairing a design layer with the component a page has not built yet', (
           kind: 'fom-src',
           left: input.left,
           right: input.right,
-          seeds: [],
           previous: input.previous ?? null,
           explained: null,
           carried: input.carried ?? null,
@@ -245,7 +244,6 @@ describe('pairing a design layer with the component a page has not built yet', (
     reason: {by: 'vote', ballots: []},
     confidence: input.confidence,
     margin: SCORED_MARGIN,
-    pinned: false,
     moved: null,
   })
 

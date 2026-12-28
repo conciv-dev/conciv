@@ -5,7 +5,6 @@ import type {Mapping, Standing} from '../model/mapping.js'
 import type {AnyNode, Tolerances} from '../model/nodes.js'
 import type {Matcher} from '../model/pairing.js'
 import type {Ref} from '../model/ref.js'
-import type {Seed} from '../model/seed.js'
 import type {Candidacy} from '../services/candidates.js'
 import type {Scorer, Settled} from '../services/scorer.js'
 import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
@@ -44,7 +43,6 @@ const scoreCandidates = (input: {
   readonly scorer: Scorer
   readonly nodes: ReadonlyMap<string, AnyNode>
   readonly settled: Settled
-  readonly seeds: readonly Seed[]
   readonly above: ReadonlyMap<string, Edge>
   readonly claimed: ReadonlySet<string>
 }): CostMatrix['at'] => {
@@ -61,7 +59,7 @@ const scoreCandidates = (input: {
         input.scorer({
           left: one,
           right: other,
-          context: {parent, settled: input.settled, seeds: input.seeds, claimed: input.claimed},
+          context: {parent, settled: input.settled, claimed: input.claimed},
         }),
       )
     }
@@ -180,7 +178,7 @@ const measuredRefusal = (input: {
     input.scorer({
       left: one.node,
       right: other.node,
-      context: {parent: null, settled: NOTHING_SETTLED, seeds: [], claimed},
+      context: {parent: null, settled: NOTHING_SETTLED, claimed},
     }).total
   const prices = new Map([
     ...meanAgainstAnyone({
@@ -230,7 +228,7 @@ export const measuredPairing: Matcher = (input) =>
       left: leftRefs,
       right: rightRefs,
       of: (node) => candidacy.of(node),
-      at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, seeds: input.seeds, above, claimed}),
+      at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, above, claimed}),
     })
     const solve = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>) =>
       input.pairing.solver({costs: matrix(settled, above, claimed), refuse, deadline: input.deadline})

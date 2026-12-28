@@ -26,7 +26,7 @@ const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => opti
 
 const StandingStateSchema = z.enum(['matched', 'tentative', 'lost', 'orphan'])
 
-const EDGE_COLUMNS = ['rightKey', 'rightObject', 'relation', 'confidence', 'margin', 'pinned', 'reason'] as const
+const EDGE_COLUMNS = ['rightKey', 'rightObject', 'relation', 'confidence', 'margin', 'reason'] as const
 
 type EdgeColumns = Readonly<Record<(typeof EDGE_COLUMNS)[number], unknown>>
 
@@ -66,7 +66,6 @@ export const EdgeRowSchema = z
     relation: EdgeRelationSchema.nullable(),
     confidence: z.number().nullable(),
     margin: z.number().nullable(),
-    pinned: z.boolean().nullable(),
     reason: ReasonTagSchema.nullable(),
     reasonDetail: z.record(z.string().min(1), z.unknown()).nullable(),
     movedFrom: RefSchema.nullable(),
@@ -182,7 +181,6 @@ export const StoredRunSchema = z.object({
   deltasHonoured: z.number().int().nonnegative().nullable(),
   deltasViolated: z.number().int().nonnegative().nullable(),
   deltasAdvisory: z.number().int().nonnegative().nullable(),
-  scoredPins: z.number().int().nonnegative().nullable(),
   scoredUnpaired: z.number().int().nonnegative().nullable(),
   designMs: z.number().int(),
   measureMs: z.number().int(),

@@ -124,7 +124,6 @@ export const explainedWrappers = (input: {
         reason: {by: 'declared'},
         confidence: CERTAIN,
         margin: CERTAIN,
-        pinned: false,
         moved: null,
       })
   }

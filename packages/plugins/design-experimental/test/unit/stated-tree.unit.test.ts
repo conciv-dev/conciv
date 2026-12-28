@@ -135,7 +135,6 @@ describe('the stated tree reads a spacing as the grouping it competes in', () =>
     reason: {by: 'vote', ballots: []},
     confidence: 0.9,
     margin: 0.5,
-    pinned: false,
     moved: null,
   })
 

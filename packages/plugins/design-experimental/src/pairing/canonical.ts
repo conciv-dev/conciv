@@ -102,7 +102,6 @@ export const absorbedUnits = (kind: EdgeKind, units: readonly AbsorbedUnit[]): C
       reason: {by: 'declared'},
       confidence: 1,
       margin: 1,
-      pinned: false,
       moved: null,
       cover: {id: seenAt({model: right, key: unit.unit}), level: unit.level},
     }

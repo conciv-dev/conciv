@@ -91,7 +91,6 @@ describe('the offset a page and a design share', () => {
           kind: 'fom-dom',
           left: designTree(),
           right: pageTree(input.offset),
-          seeds: [],
           previous: null,
           explained: null,
           carried: null,

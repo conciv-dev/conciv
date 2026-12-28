@@ -2,7 +2,6 @@ import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
 import type {Score} from '../model/edge.js'
 import type {AnyNode} from '../model/nodes.js'
-import type {Ref} from '../model/ref.js'
 import type {Scorer, ScorerFactory} from '../services/scorer.js'
 import type {Framing, Nearness} from './geometry.js'
 import {readLineage} from './settled.js'
@@ -18,8 +17,6 @@ const ONE_DESCENDANT = 1
 const ONE_PARENT = 1
 
 const NOT_SETTLED = 0
-
-const sameRef = (one: Ref, other: Ref) => one.model === other.model && one.key === other.key
 
 export type Chosen = {
   readonly text: TextStrategy
@@ -74,9 +71,6 @@ export const chosenScorer =
         })
         const below = context.settled.below(scoredLeft.ref, scoredRight.ref)
         const reachable = Math.max(ONE_DESCENDANT, Math.min(below.left, below.right))
-        const seeded = context.seeds
-          .filter((seed) => sameRef(seed.left, scoredLeft.ref) && sameRef(seed.right, scoredRight.ref))
-          .reduce((sum, seed) => sum + seed.weight, 0)
         const above = context.parent
         const settledAbove =
           above === null
@@ -91,7 +85,6 @@ export const chosenScorer =
               })
         const terms: Record<string, number> = {
           structure: (STRUCTURE_WEIGHT * (below.shared + settledAbove)) / (reachable + ONE_PARENT),
-          seed: seeded,
         }
         for (const name of TERM_NAMES) terms[name] = fitted.weights[name] * raw[name]
         const total = Object.values(terms).reduce((sum, value) => sum + value, 0)

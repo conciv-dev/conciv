@@ -99,7 +99,6 @@ const relatedEdge = (input: {
   reason: {by: 'name', term: input.scored.component.name},
   confidence: input.scored.confidence,
   margin: input.margin,
-  pinned: false,
   moved: null,
 })
 

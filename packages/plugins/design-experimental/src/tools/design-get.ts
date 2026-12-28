@@ -26,7 +26,7 @@ import {
   type Region,
 } from './schemas.js'
 import {readPlaces} from './source-place.js'
-import {readScored, readPins, readUnpaired} from './standings.js'
+import {readScored, readUnpaired} from './standings.js'
 import {parsedAnswer, toolFailure} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import type {Targets} from './targets.js'
@@ -134,7 +134,6 @@ export const designGetTool = (input: {
         places: [...places],
         accounted: accounted.flat(),
         unpaired: [...readUnpaired(settled.value)],
-        pins: readPins(settled.value),
         finished: settled.complete,
         pending: [...settled.pending],
         unserved: [...settled.unserved],

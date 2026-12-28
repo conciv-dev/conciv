@@ -59,7 +59,6 @@ describe('what paints an element, read from the page beside what the pairing att
     relation: 'equivalent',
     confidence: 0.9,
     margin: 0.4,
-    pinned: false,
     reason: 'name',
     reasonDetail: null,
     movedFrom: null,

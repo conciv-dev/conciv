@@ -21,7 +21,6 @@ describe('a persisted mapping', () => {
     reason: {by: 'stamp'},
     confidence: 0.9,
     margin: 0.4,
-    pinned: false,
     moved: null,
   }
   const wrapper: Edge = {...edge, right: other, relation: 'contains'}

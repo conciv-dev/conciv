@@ -45,7 +45,6 @@ describe('the layers tree a reader walks the five models by', () => {
     relation: 'equivalent',
     confidence: 0.9,
     margin: 0.4,
-    pinned: false,
     reason: 'name',
     reasonDetail: null,
     movedFrom: null,

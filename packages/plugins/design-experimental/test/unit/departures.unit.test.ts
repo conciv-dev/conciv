@@ -42,7 +42,6 @@ describe('a departure that says nothing says it in its own shape', () => {
     reason: {by: 'vote', ballots: []},
     confidence: 0.9,
     margin: 0.5,
-    pinned: false,
     moved: null,
   })
 
@@ -302,7 +301,6 @@ describe('a departure that says nothing says it in its own shape', () => {
       reason: {by: 'carried', from: {model: 'dom', key: PAGE}},
       confidence: 0.31,
       margin: 0.04,
-      pinned: false,
       moved: null,
     }
 
