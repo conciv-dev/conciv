@@ -245,7 +245,6 @@ describe('pairing a design layer with the component a page has not built yet', (
     reason: {by: 'vote', ballots: []},
     confidence: input.confidence,
     margin: SCORED_MARGIN,
-    pinned: false,
     moved: null,
   })
 

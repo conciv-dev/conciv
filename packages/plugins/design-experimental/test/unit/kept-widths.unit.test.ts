@@ -47,7 +47,6 @@ describe('a width a check read is a width the store keeps', () => {
     reason: {by: 'vote', ballots: []},
     confidence: 0.9,
     margin: 0.5,
-    pinned: false,
     moved: null,
   }
 

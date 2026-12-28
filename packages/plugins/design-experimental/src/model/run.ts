@@ -49,6 +49,5 @@ export type RunScored = {
   readonly deltasHonoured: number
   readonly deltasViolated: number
   readonly deltasAdvisory: number
-  readonly pins: number
   readonly unpaired: number
 }

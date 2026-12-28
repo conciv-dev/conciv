@@ -511,5 +511,21 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1798372438000,
     "hash": "b8def5444fad902851e9911ec7eb1c53a6d6800eafe6106fc24e2775271bb297",
     "name": "20261227115358_asset_producer"
+  },
+  {
+    "sql": [
+      "PRAGMA foreign_keys=OFF;",
+      "\nCREATE TABLE `__new_edges` (\n\t`seq` integer PRIMARY KEY AUTOINCREMENT,\n\t`target_id` integer NOT NULL,\n\t`revision` integer NOT NULL,\n\t`at` integer NOT NULL,\n\t`kind` text NOT NULL,\n\t`left_object` text NOT NULL,\n\t`right_object` text,\n\t`state` text NOT NULL,\n\t`runs` integer NOT NULL,\n\t`missing` integer NOT NULL,\n\t`relation` text,\n\t`confidence` real,\n\t`margin` real,\n\t`reason` text,\n\t`reason_detail` text,\n\t`moved_from` text,\n\t`moved_why` text,\n\t`cover_id` text,\n\t`cover_level` integer,\n\t`refused_tests` text,\n\t`refused_confidence` real,\n\t`refused_margin` real,\n\tCONSTRAINT `fk_edges_target_id_targets_target_id_fk` FOREIGN KEY (`target_id`) REFERENCES `targets`(`target_id`),\n\tCONSTRAINT `fk_edges_revision_runs_run_id_fk` FOREIGN KEY (`revision`) REFERENCES `runs`(`run_id`),\n\tCONSTRAINT `fk_edges_left_object_objects_object_id_fk` FOREIGN KEY (`left_object`) REFERENCES `objects`(`object_id`),\n\tCONSTRAINT `fk_edges_right_object_objects_object_id_fk` FOREIGN KEY (`right_object`) REFERENCES `objects`(`object_id`),\n\tCONSTRAINT \"edges_cover\" CHECK((\"cover_id\" is null) = (\"cover_level\" is null)),\n\tCONSTRAINT \"edges_shape\" CHECK((\"state\" = 'orphan' and \"right_object\" is null and \"relation\" is null and \"confidence\" is null and \"margin\" is null and \"reason\" is null) or (\"state\" <> 'orphan' and \"right_object\" is not null and \"relation\" is not null and \"confidence\" is not null and \"margin\" is not null and \"reason\" is not null))\n);\n",
+      "\nINSERT INTO `__new_edges`(`seq`, `target_id`, `revision`, `at`, `kind`, `left_object`, `right_object`, `state`, `runs`, `missing`, `relation`, `confidence`, `margin`, `reason`, `reason_detail`, `moved_from`, `moved_why`, `cover_id`, `cover_level`, `refused_tests`, `refused_confidence`, `refused_margin`) SELECT `seq`, `target_id`, `revision`, `at`, `kind`, `left_object`, `right_object`, `state`, `runs`, `missing`, `relation`, `confidence`, `margin`, `reason`, `reason_detail`, `moved_from`, `moved_why`, `cover_id`, `cover_level`, `refused_tests`, `refused_confidence`, `refused_margin` FROM `edges`;",
+      "\nDROP TABLE `edges`;",
+      "\nALTER TABLE `__new_edges` RENAME TO `edges`;",
+      "\nPRAGMA foreign_keys=ON;",
+      "\nCREATE UNIQUE INDEX `edges_pair` ON `edges` (`target_id`,`revision`,`kind`,`left_object`,coalesce(\"right_object\", ''));",
+      "\nALTER TABLE `runs` DROP COLUMN `scored_pins`;"
+    ],
+    "bps": true,
+    "folderMillis": 1798446890000,
+    "hash": "8a492eb747f6df4364dbbbe69568d43decd41f41224fee77553a49595517b739",
+    "name": "20261228083450_the_dead_seams_go"
   }
 ]

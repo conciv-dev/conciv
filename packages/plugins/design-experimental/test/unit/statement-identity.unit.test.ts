@@ -45,7 +45,6 @@ describe('a statement is named by what the design states and says where it could
     reason: {by: 'vote', ballots: []},
     confidence: 0.9,
     margin: 0.5,
-    pinned: false,
     moved: null,
   }
 

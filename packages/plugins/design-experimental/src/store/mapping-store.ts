@@ -84,7 +84,6 @@ type RunTally = {
   readonly deltasHonoured: number | null
   readonly deltasViolated: number | null
   readonly deltasAdvisory: number | null
-  readonly scoredPins: number | null
   readonly scoredUnpaired: number | null
 }
 
@@ -93,7 +92,6 @@ const NO_TALLY: RunTally = {
   deltasHonoured: null,
   deltasViolated: null,
   deltasAdvisory: null,
-  scoredPins: null,
   scoredUnpaired: null,
 }
 
@@ -102,7 +100,6 @@ const talliedBy = (scored: RunScored): RunTally => ({
   deltasHonoured: scored.deltasHonoured,
   deltasViolated: scored.deltasViolated,
   deltasAdvisory: scored.deltasAdvisory,
-  scoredPins: scored.pins,
   scoredUnpaired: scored.unpaired,
 })
 
@@ -275,7 +272,6 @@ const edgeFacts = (row: StoredEdge): EdgeFacts => ({
   relation: row.edge.relation,
   confidence: row.edge.confidence,
   margin: row.edge.margin,
-  pinned: row.edge.pinned,
   reason: row.edge.reason,
   reasonDetail: row.edge.reasonDetail,
   movedFrom: row.edge.movedFrom,
@@ -447,7 +443,6 @@ const runFacts = (
   deltasHonoured: row.deltasHonoured,
   deltasViolated: row.deltasViolated,
   deltasAdvisory: row.deltasAdvisory,
-  scoredPins: row.scoredPins,
   scoredUnpaired: row.scoredUnpaired,
   designMs: row.designMs,
   measureMs: row.measureMs,
@@ -647,7 +642,7 @@ const readComparability = (
 const readNode = (facts: EdgeFacts) => `${facts.kind}|${facts.leftKey}|${facts.rightKey ?? ''}`
 
 const edgeMark = (facts: EdgeFacts) =>
-  [facts.state, facts.kind, facts.rightKey, facts.confidence, facts.margin, facts.pinned].join('|')
+  [facts.state, facts.kind, facts.rightKey, facts.confidence, facts.margin].join('|')
 
 const changesBetween = (before: readonly EdgeFacts[], after: readonly EdgeFacts[]): readonly Change[] => {
   const was = new Map(before.map((facts) => [readNode(facts), facts]))

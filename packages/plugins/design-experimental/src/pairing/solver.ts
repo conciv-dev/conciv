@@ -150,7 +150,6 @@ export const readVoted = (input: {
     reason: {by: 'vote', ballots: [...input.ballots]},
     confidence: readConfidence(input.total),
     margin: readMargin({best: input.total, second}),
-    pinned: false,
     moved: null,
   }
 }

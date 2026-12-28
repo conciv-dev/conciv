@@ -66,8 +66,6 @@ export type EdgeReason = z.infer<typeof EdgeReasonSchema>
 
 const MovedSchema = z.object({from: RefSchema, why: EdgeReasonSchema})
 
-type Moved = z.infer<typeof MovedSchema>
-
 const sidesFitKind = (edge: {kind: EdgeKind; left: {model: Model}; right: {model: Model}}) => {
   const [left, right] = edgeModels(edge.kind)
   return edge.left.model === left && edge.right.model === right
@@ -86,8 +84,6 @@ const exactKindIsCertain = (edge: {
   !EXACT_KINDS.includes(edge.kind) ||
   (edge.confidence === 1 && edge.margin === 1 && EXACT_REASONS.includes(edge.reason.by))
 
-const pinnedEdgeHasNotMoved = (edge: {pinned: boolean; moved: Moved | null}) => !edge.pinned || edge.moved === null
-
 const coveredEdgeSaysHowItJoins = (edge: {cover?: Cover; relation: EdgeRelation}) =>
   edge.cover === undefined || edge.relation !== 'equivalent'
 
@@ -100,13 +96,11 @@ export const EdgeSchema = z
     reason: EdgeReasonSchema,
     confidence: z.number(),
     margin: z.number(),
-    pinned: z.boolean(),
     moved: MovedSchema.nullable(),
     cover: CoverSchema.optional(),
   })
   .refine(sidesFitKind, 'an edge joins the two models its kind names, in order')
   .refine(exactKindIsCertain, 'an exact kind is certain, by a stamp or by the cascade')
-  .refine(pinnedEdgeHasNotMoved, 'a pinned edge carries no move')
   .refine(coveredEdgeSaysHowItJoins, 'a row decided inside a cover says how it joins, and that is never an equivalence')
 
 export type Edge = z.infer<typeof EdgeSchema>

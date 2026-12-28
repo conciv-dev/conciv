@@ -110,7 +110,6 @@ const NO_EDGE = {
   relation: null,
   confidence: null,
   margin: null,
-  pinned: null,
   reason: null,
   reasonDetail: null,
   movedFrom: null,
@@ -128,7 +127,6 @@ const edgeColumns = (edge: Edge | null, target: ObjectTarget) =>
         relation: edge.relation,
         confidence: edge.confidence,
         margin: edge.margin,
-        pinned: edge.pinned,
         reason: edge.reason.by,
         reasonDetail: readDetail(edge.reason),
         movedFrom: edge.moved === null ? null : edge.moved.from,
@@ -212,7 +210,6 @@ const edgeOfRow = (row: EdgeRow, ballots: readonly Ballot[]): Edge | null => {
     reason: readReason(row, ballots),
     confidence: row.confidence,
     margin: row.margin,
-    pinned: row.pinned,
     moved: row.movedFrom === null || row.movedWhy === null ? null : {from: row.movedFrom, why: row.movedWhy},
     ...coverOfRow(row),
   })

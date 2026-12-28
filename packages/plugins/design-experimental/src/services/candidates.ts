@@ -3,6 +3,7 @@ import type {DesignError} from '../errors/errors.js'
 import type {Culled} from '../model/mapping.js'
 import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
+import type {Seed} from '../model/seed.js'
 import type {Tree} from '../model/tree.js'
 
 export type Candidacy = {
@@ -14,6 +15,7 @@ export type Candidacy = {
 export type Candidates = (input: {
   readonly left: Tree<AnyNode>
   readonly right: Tree<AnyNode>
+  readonly seeds: readonly Seed[]
   readonly keep: number
 }) => Effect.Effect<Candidacy, DesignError>
 

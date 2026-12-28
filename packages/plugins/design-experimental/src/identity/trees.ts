@@ -111,7 +111,6 @@ const stamped = (input: {
   reason: {by: 'stamp'},
   confidence: 1,
   margin: 1,
-  pinned: false,
   moved: null,
 })
 

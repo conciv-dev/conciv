@@ -206,7 +206,12 @@ export const measuredPairing: Matcher = (input) =>
     const nodes = new Map<string, AnyNode>([...left, ...right].map((sided) => [address(sided.ref), sided.node]))
     const leftRefs = left.map((sided) => sided.ref)
     const rightRefs = right.map((sided) => sided.ref)
-    const candidacy = yield* input.pairing.candidates({left: input.left, right: input.right, keep: input.keep})
+    const candidacy = yield* input.pairing.candidates({
+      left: input.left,
+      right: input.right,
+      seeds: input.seeds,
+      keep: input.keep,
+    })
     const kept = countKept({leftRefs, candidacy})
     yield* Log.debug('design pairing listed its candidates', {
       kind: input.kind,

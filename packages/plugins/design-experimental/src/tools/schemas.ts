@@ -187,7 +187,6 @@ export const GetOutputSchema = z
     places: z.array(SourcedTargetSchema),
     accounted: z.array(AccountedSchema),
     unpaired: z.array(RefSchema),
-    pins: z.number().int().nonnegative(),
     finished: z.boolean(),
     pending: z.array(RefSchema),
     unserved: z.array(UnservedSchema),

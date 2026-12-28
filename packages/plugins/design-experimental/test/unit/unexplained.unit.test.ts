@@ -65,7 +65,6 @@ describe('a region that differs and no statement explains is a finding of its ow
       reason: {by: 'vote', ballots: []},
       confidence: 0.9,
       margin: 0.5,
-      pinned: false,
       moved: null,
     },
     address: {names: 'node', node: page(input.key)},
@@ -171,7 +170,6 @@ describe('a finding at a node that merely shifted names what moved it, and says 
     reason: {by: 'vote', ballots: []},
     confidence: 0.9,
     margin: 0.5,
-    pinned: false,
     moved: null,
   })
 
