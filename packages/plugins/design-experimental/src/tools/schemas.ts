@@ -164,10 +164,32 @@ const DeclaredSchema = z.discriminatedUnion('says', [
 
 export type Declared = z.infer<typeof DeclaredSchema>
 
-const nothingPendingWhenFinished = (answer: {finished: boolean; pending: readonly unknown[]}) =>
-  !answer.finished || answer.pending.length === 0
+const UnansweredSchema = z.strictObject({
+  design: DesignRefSchema,
+  governs: WidthBandSchema,
+  reason: z.string().min(1),
+})
 
-const FINISHED_MEANS_NOTHING_PENDING = 'an answer that finished the work it set out to do lists nothing pending'
+export type Unanswered = z.infer<typeof UnansweredSchema>
+
+const NOTHING = 0
+
+const nothingOutstanding = (answer: {
+  measured: readonly number[]
+  unserved: readonly unknown[]
+  unanswered?: readonly unknown[]
+}) =>
+  answer.measured.length > NOTHING && answer.unserved.length === NOTHING && (answer.unanswered ?? []).length === NOTHING
+
+const nothingPendingWhenNothingIsOutstanding = (answer: {
+  measured: readonly number[]
+  unserved: readonly unknown[]
+  unanswered?: readonly unknown[]
+  pending: readonly unknown[]
+}) => !nothingOutstanding(answer) || answer.pending.length === NOTHING
+
+const NOTHING_OUTSTANDING_MEANS_NOTHING_PENDING =
+  'an answer that measured a width, left none of the widths it asked for unserved and left no pairing unanswered lists nothing pending'
 
 export const GET_TOOL = 'design_get'
 
@@ -220,14 +242,15 @@ export const GetOutputSchema = z
     accounted: z.array(AccountedSchema),
     declared: z.array(DeclaredSchema),
     unpaired: z.array(RefSchema),
-    finished: z.boolean(),
+    measured: z.array(z.number().int().positive()),
+    unanswered: z.array(UnansweredSchema),
     pending: z.array(RefSchema),
     unserved: z.array(UnservedSchema),
     unreached: z.array(UnreachedSchema),
     unread: z.array(UnreadSchema),
     served: ServedSchema.nullable(),
   })
-  .refine(nothingPendingWhenFinished, FINISHED_MEANS_NOTHING_PENDING)
+  .refine(nothingPendingWhenNothingIsOutstanding, NOTHING_OUTSTANDING_MEANS_NOTHING_PENDING)
   .refine(getHintsNameNoCallOfTheirOwn, A_HINT_NAMES_WHAT_TO_DO_NEXT)
 
 export type GetOutput = z.infer<typeof GetOutputSchema>
@@ -748,14 +771,14 @@ export const CheckOutputSchema = z
     pixels: LookedSchema,
     pictures: PicturesHeldSchema,
     unpaired: z.array(RefSchema),
-    finished: z.boolean(),
+    measured: z.array(z.number().int().positive()),
     pending: z.array(RefSchema),
     unserved: z.array(UnservedSchema),
     unreached: z.array(UnreachedSchema),
     unread: z.array(UnreadSchema),
     served: ServedSchema.nullable(),
   })
-  .refine(nothingPendingWhenFinished, FINISHED_MEANS_NOTHING_PENDING)
+  .refine(nothingPendingWhenNothingIsOutstanding, NOTHING_OUTSTANDING_MEANS_NOTHING_PENDING)
   .refine(checkHintsNameNoCallOfTheirOwn, A_HINT_NAMES_WHAT_TO_DO_NEXT)
 
 export type CheckOutput = z.infer<typeof CheckOutputSchema>

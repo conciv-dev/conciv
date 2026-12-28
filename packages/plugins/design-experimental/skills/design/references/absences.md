@@ -44,7 +44,7 @@ so a refused `reread` at least costs nothing.
 | `unreached`               | a design source could not be reached at all. Measured: `"the design at OeGlUQ32uOTCQS1uxqMzTL/2547:18347: Figma answered 429: Rate limit exceeded could not be reached"`. A frame that does not arrive is named here rather than silently dropped, so read it before concluding a frame states nothing.                                                                                                                     |
 | `unread`                  | the design source answered and does not carry a fact, one entry per reason, each naming the facts it covers. Measured: `facts: ['tokens'], how: 'uncarried'`, because Figma refused `/v1/files/:key/variables/local` with a 403 missing-scope error, so every bound variable in that design reads as unnamed. An empty list means it carried everything it is asked for — silence and agreement are different answers here. |
 | `unserved`                | a width no measurement came back for. Empty in every call made while writing this.                                                                                                                                                                                                                                                                                                                                          |
-| `pending`                 | page nodes still outstanding. One entry is enough to make `finished` false.                                                                                                                                                                                                                                                                                                                                                 |
+| `pending`                 | page nodes still outstanding. Empty wherever `measured` names a width, `unserved` is empty and `unanswered` is empty.                                                                                                                                                                                                                                                                                                       |
 | `intervals[].unevaluable` | the design states nothing at that width.                                                                                                                                                                                                                                                                                                                                                                                    |
 | `unexpressible`           | carried nothing in any call made while writing this, so it is not described here. Read its own entries if you get any.                                                                                                                                                                                                                                                                                                      |
 
@@ -62,13 +62,22 @@ different widths. Read `intervals[].width`, never a list from a document.
 
 Pass both frames in the `design` array. Each governs from its own width up to just under the next.
 
-## `finished` is not completeness
+## No field says the answer is whole
 
-`finished` says only that the call completed the work it set out to do — every width it asked for was
-measured, every pairing it started answered. It says nothing about how much the design source carried.
-Measured: an `external_design_get` against a design the page does not implement answered
-`finished: true` with every node of it in `unpaired`. Read it beside `unread`; neither alone says the
-answer is whole.
+Both tools state what they measured and leave the conclusion to you. `measured` names the widths a
+measurement came back at, and it is the positive of `unserved`, which names each width none came back
+for, and in a get the widths every frame of the target left ungoverned too, each with its own reason.
+`external_design_get` also carries `unanswered`, one entry per design frame whose pairing did not
+answer, with the band it governs and why: the page measured nothing in that band, the pairing ran past
+the time the call had, the page was read at fewer widths than the call asked for, a design source
+answered for part of the nodes, or the pairing answered for part of the design nodes it was given.
+`external_design_check` starts no pairing of its own, so it carries no `unanswered`; `pairing` says
+which stored one it read back.
+
+None of them says how much the design source carried. Measured: an `external_design_get` against a
+design the page does not implement answered every width in `measured`, nothing in `unanswered` and
+every node of the design in `unpaired`. A region is yours to judge from `departures`, `unpaired`,
+`unexplained` and `unread` together, which is why no field here is a verdict.
 
 ## `unexplained`
 
