@@ -171,9 +171,12 @@ maintainer's yes.
   re-emits that same text split across elements. One mechanism, two symptoms: a held node detaches, so
   `closest()` returns `null` and a captured toolbar never updates; and a whole-string `getByText` stops matching
   the text it matched a moment ago, which Testing Library reports as "the text is broken up by multiple
-  elements". Both land only when the machine is loaded enough for the chunk or the re-render to arrive
-  mid-test, which is why they pass on a quiet laptop and red CI: #1729, and the `Fold Journey` reds of
-  2026-12-28.
+  elements". Both are easiest to observe when the machine is loaded enough for the chunk or the re-render to
+  arrive mid-test, which is why they often pass on a quiet laptop and red CI — but load changes the rate, not
+  the mechanism: the same ordering mistake is there on a fast machine and simply wins the race more often. See
+  #1729 for the detach symptom. A virtualized list replaces its scroll container too, not only its rows, so a
+  helper that holds the log element across awaits and then reads `scrollTop` off it is the same mistake one
+  level up.
 - **A test that failed intermittently is read before it is re-run.** Re-running is not diagnosis: it tells
   you a rate, not a cause, and a rate cannot be acted on. Read the failure output first — it names the
   matcher, the locator and the line, and the step trace above it gives every locator with its duration, so
