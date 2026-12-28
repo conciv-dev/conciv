@@ -18,6 +18,8 @@ const QUOTES = /["']/gu
 
 const quoted = (family: string): string => `"${family.replaceAll(QUOTES, '')}"`
 
+const spelledAs = (family: string): string => family.replaceAll(QUOTES, '').trim().toLowerCase()
+
 const named = (family: string): string => (defersToTheSystem(family) ? family : quoted(family))
 
 const stillArriving = (family: string): string =>
@@ -44,14 +46,16 @@ export const createFaceProbe = (view: View): FaceProbe => {
   if (context === null) return () => ({drew: 'unread', why: NO_CANVAS})
   const baselines = BASELINES.map((generic) => measureWidth({context, font: `${PROBE_SIZE} ${generic}`}))
   const held = new Map<string, Drawn>()
-  const arriving = (family: string): boolean => {
+  const declaredFaces = (family: string): readonly FontFace[] => {
     try {
-      return !view.document.fonts.check(`${PROBE_SIZE} ${quoted(family)}`)
+      return [...view.document.fonts].filter((face) => spelledAs(face.family) === spelledAs(family))
     } catch {
-      return false
+      return []
     }
   }
-  const supplies = (family: string): boolean => canSupply({context, family, baselines})
+  const arriving = (family: string): boolean => declaredFaces(family).some((face) => face.status === 'loading')
+  const declared = (family: string): boolean => declaredFaces(family).some((face) => face.status !== 'error')
+  const supplies = (family: string): boolean => declared(family) || canSupply({context, family, baselines})
   const read = (stack: string): Drawn => {
     const asked = stackFamilies(stack)
     const absent = asked.filter((family) => !defersToTheSystem(family) && !arriving(family) && !supplies(family))

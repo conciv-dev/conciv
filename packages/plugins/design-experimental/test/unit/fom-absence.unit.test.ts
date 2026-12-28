@@ -277,4 +277,37 @@ describe('a reading the Figma answer carries states what it read and no more', (
     expect(read({constraints: {vertical: 'CENTER'}}).constraints).toEqual({horizontal: null, vertical: 'center'})
     expect(read({constraints: {horizontal: 'SIDEWAYS'}}).constraints).toBeNull()
   })
+
+  it('states the corner radius the node draws where the file holds a radius wider than half the box it is drawn in', () => {
+    const drawn = grown({
+      children: [
+        {
+          id: '1:7',
+          name: 'Rectangle 1895',
+          type: 'RECTANGLE',
+          rectangleCornerRadii: [899.1, 899.1, 0, 0],
+          absoluteBoundingBox: {x: 0, y: 0, width: 270, height: 335.70001220703125},
+        },
+        {
+          id: '1:8',
+          name: 'Rectangle 1896',
+          type: 'RECTANGLE',
+          cornerRadius: 12,
+          absoluteBoundingBox: {x: 0, y: 0, width: 270, height: 335.70001220703125},
+        },
+      ],
+    })
+
+    expect(
+      drawn.byKey['1:7']?.radius,
+      'no renderer draws a corner wider than half the shorter side, so the read states the arc the file draws',
+    ).toEqual({'top-left': 135, 'top-right': 135, 'bottom-right': 0, 'bottom-left': 0})
+
+    expect(drawn.byKey['1:8']?.radius, 'a radius the box can draw is read as the file states it').toEqual({
+      'top-left': 12,
+      'top-right': 12,
+      'bottom-right': 12,
+      'bottom-left': 12,
+    })
+  })
 })
