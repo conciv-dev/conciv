@@ -61,8 +61,9 @@ Pass both frames in the `design` array. Each governs from its own width up to ju
 
 `finished` says only that the call completed the work it set out to do — every width it asked for was
 measured, every pairing it started answered. It says nothing about how much the design source carried.
-Measured: a `design_get` against a design the page does not implement answered `finished: true` with 52
-entries in `unpaired`. Read it beside `unread`; neither alone says the answer is whole.
+Measured: an `external_design_get` against a design the page does not implement answered
+`finished: true` with every node of it in `unpaired`. Read it beside `unread`; neither alone says the
+answer is whole.
 
 ## `unexplained`
 

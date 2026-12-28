@@ -3,14 +3,12 @@ import {Log, Skill} from '@conciv/backend-plugin-api/effect'
 import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 import {AbsolutePath} from '@conciv/protocol/schema'
 import {Effect, FileSystem, Result} from 'effect'
-import {load} from 'js-yaml'
+import matter from 'gray-matter'
 import {z} from 'zod'
 
 const SKILL_ID = 'design'
 
 const SKILL_FILE = fileURLToPath(new URL('../skills/design/SKILL.md', import.meta.url))
-
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---[^\S\r\n]*(?:\r?\n|$)/
 
 const StatedSchema = z.object({
   name: z.string().min(1),
@@ -21,15 +19,15 @@ const StatedSchema = z.object({
 const readSkill = Effect.fn('design-experimental.skill.read')(function* () {
   const fs = yield* FileSystem.FileSystem
   const markdown = yield* fs.readFileString(SKILL_FILE)
-  const [matched = '', frontmatter = ''] = FRONTMATTER.exec(markdown) ?? []
-  const stated = yield* Effect.try(() => StatedSchema.parse(load(frontmatter)))
+  const parsed = yield* Effect.try(() => matter(markdown))
+  const stated = yield* Effect.try(() => StatedSchema.parse(parsed.data))
   return {
     id: Skill.Id.make(SKILL_ID),
     name: Skill.Name.make(stated.name),
     description: stated.description,
     autoinvoke: stated.metadata['conciv/autoinvoke'],
     path: AbsolutePath.make(SKILL_FILE),
-    content: markdown.slice(matched.length).trim(),
+    content: parsed.content.trim(),
   } satisfies Skill.Info
 })
 
