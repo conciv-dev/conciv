@@ -174,6 +174,7 @@ export {
   Markdown,
   MarkdownHighlightProvider,
   MarkdownProvider,
+  preloadMarkdownRenderer,
   useMarkdown,
   type MarkdownCodeAction,
   type MarkdownCodeBlock,

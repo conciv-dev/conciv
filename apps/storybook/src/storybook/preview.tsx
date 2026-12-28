@@ -4,10 +4,17 @@ import {trackFocusVisible} from '@zag-js/focus-visible'
 import './storybook.css'
 import 'virtual:uno.css'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
+import {preloadMarkdownRenderer} from '@conciv/ui-kit-chat'
+import {preloadMarkdownRenderer as preloadMarkdownRendererFromSource} from '../../../../packages/ui-kit-chat/src/styled/markdown.js'
 
 trackFocusVisible()
 
+async function markdownRenderersReady(): Promise<void> {
+  await Promise.all([preloadMarkdownRenderer(), preloadMarkdownRendererFromSource()])
+}
+
 const preview: Preview = {
+  beforeAll: markdownRenderersReady,
   parameters: {
     controls: {matchers: {color: /(background|color)$/i, date: /Date$/i}},
     a11y: {test: 'error'},

@@ -678,7 +678,7 @@ function warmCodeHighlighterWhenIdle(): void {
 }
 
 function ThreadRoot(props: ThreadRootProps): JSX.Element {
-  preloadMarkdownRenderer()
+  void preloadMarkdownRenderer()
   preloadCodeViews()
   onMount(warmCodeHighlighterWhenIdle)
   return (

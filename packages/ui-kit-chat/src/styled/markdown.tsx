@@ -53,8 +53,8 @@ export function CodeFence(props: CodeFenceProps): JSX.Element {
   )
 }
 
-export function preloadMarkdownRenderer(): void {
-  void MarkdownRenderer.preload()
+export function preloadMarkdownRenderer(): Promise<unknown> {
+  return Promise.all([MarkdownRenderer.preload(), FenceCard.preload()])
 }
 
 export function Markdown(props: MarkdownProps): JSX.Element {
