@@ -8,15 +8,16 @@ on:
 # how 0.0.24 was lost (a later push cancelled it, and every run after it had
 # changesets pending, so none published). A run waiting for the npm-publish
 # approval holds the group; GitHub keeps only the newest pending run behind it.
-# Every run starts by publishing whatever version npm lacks (see the release
+# Every run starts by publishing whatever version npm lacks (see the publish
 # job), so what an earlier run left unpublished goes out with the next one.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 # Least privilege at the workflow level; the elevated grants live only on the
-# release job so the test job (which runs untrusted dep/test code) never shares
-# a run that carries id-token: write.
+# publish job (id-token, contents) and the version-pr job (contents,
+# pull-requests), so the test job (which runs untrusted dep/test code) never
+# shares a run that carries id-token: write.
 permissions:
   contents: read
 
@@ -27,18 +28,29 @@ env:
   TURBO_CONCURRENCY: '100%'
 
 jobs:
-  # What the npm-publish approval actually does, stated before it is clicked. The
-  # environment gate blocks the WHOLE release job, so nothing the release job prints
-  # can reach the approver in time; and the environment name cannot say it either,
-  # since the same job publishes on one run and only reopens the version PR on the
-  # next. So this job stands outside the gate: no environment, no needs, and nothing
-  # needs it, so it can never hold up or gate a release. It runs on push alongside
-  # test and packed, and its summary is on the run page long before the gate opens.
+  # The two facts a release turns on, decided ONCE here: whether npm lacks this
+  # checkout's version, and how many changesets are pending. version-pr and publish
+  # read them as outputs and nothing recomputes them, so the three jobs can never
+  # disagree about what the run is for. This job stands outside the gate on purpose —
+  # no environment and no needs — so it can decide an approval it never waits behind.
+  # It is on the critical path now: if its step fails, both dependants skip and the
+  # next push decides again. For a package npm already carries it fails toward asking:
+  # `unpublished` exits non-zero both when npm lacks the version and when the lookup
+  # itself failed, and both read as publishes=true. A package whose NAME npm has never
+  # seen is the exception — `findUnpublished` drops it, so publishes reads false, this run
+  # ships nothing and says nothing. Its first publish is a human's, locally, and until
+  # that happens no run can ship it (docs/agents/releasing.md).
+  # It also still says what approving does, because the gate blocks the WHOLE publish
+  # job (nothing that job prints reaches the approver in time) and the environment
+  # name cannot say it either. Its summary is on the run page before the gate opens.
   intent:
     name: intent
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      publishes: ${{ steps.intent.outputs.publishes }}
+      pending: ${{ steps.intent.outputs.pending }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,14 +68,15 @@ jobs:
           firewall-version: 1.16.0 # pinned: 'latest' does a GitHub Releases lookup that flakes CI
       - run: sfw pnpm i --frozen-lockfile # Socket Firewall blocks known-malicious packages at install
       # `unpublished` exits non-zero when npm lacks this checkout's version and also when
-      # the lookup itself failed, and the release job's catch-up step publishes in both
-      # cases; when npm has it, the catch-up step is a no-op and `changeset publish` would
-      # skip it too. So that one exit status answers "does approving publish?" but not why,
-      # which is why the line below states what approving runs instead of what npm holds.
+      # the lookup itself failed, and the publish job publishes in both cases; when npm
+      # has it, there is nothing to publish and `changeset publish` would skip it too. So
+      # that one exit status answers "does approving publish?" but not why, which is why
+      # the line below states what approving runs instead of what npm holds.
       # It is a condition of `if`, which errexit does not apply to, so exit 1 reports a
       # fact here instead of failing.
       # All @conciv/* share one version (.changeset/config.json fixes them together).
       - name: Say what approving this run will do
+        id: intent
         run: |
           version=$(node -p "require('./packages/cli/package.json').version")
           pending=$(find .changeset -maxdepth 1 -name '*.md' ! -name 'README.md' | wc -l | tr -d ' ')
@@ -72,6 +85,10 @@ jobs:
           else
             publishes=true
           fi
+          {
+            echo "publishes=$publishes"
+            echo "pending=$pending"
+          } >> "$GITHUB_OUTPUT"
           {
             echo "## What approving this run does"
             echo
@@ -106,15 +123,69 @@ jobs:
       contents: read
     uses: $/.github/workflows/packed.yml
 
-  release:
-    name: release
-    needs: [test, packed]
+  # The half of the old release job that must never ask: it only opens or updates the
+  # `chore: version packages` PR. No environment, so it raises no approval dialog, and
+  # deliberately NO id-token: write — a job that cannot mint an OIDC token can never
+  # publish, and that is the property that makes running this half unapproved safe.
+  # It is also given NO publish-script, so changesets/action has nothing to publish
+  # with: with changesets pending it runs the version script and (re)opens the PR, with
+  # none pending it does nothing at all. The `if:` skips the whole job in that second
+  # case rather than booting a runner to do nothing.
+  version-pr:
+    name: version-pr
+    needs: [intent, test, packed]
+    if: needs.intent.outputs.pending != '0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # changesets/action pushes the version commit
+      pull-requests: write # changesets/action opens the version PR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 11.7.0 # keep in sync with packageManager in package.json
+      # No dependency cache in this job: it holds contents: write and its install feeds
+      # the version script that writes the version commit, so a poisoned shared cache
+      # would ride into a PR that gets merged on sight. Fresh install only.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - uses: SocketDev/action@ba6de6cc0565af1f42295590380973573297e31f # v1.3.2
+        with:
+          mode: firewall-free
+          firewall-version: 1.16.0 # pinned: 'latest' does a GitHub Releases lookup that flakes CI
+      - run: sfw pnpm i --frozen-lockfile # Socket Firewall blocks known-malicious packages at install
+      # changesets/action v2 pairs with @changesets/cli v3. push-with-git-cli stays at its
+      # false default: the version commit/tags go through the GitHub API, so they come back
+      # GPG-signed and attributed to the token's identity, and this job never needs a
+      # persisted git credential. Checkout above sets persist-credentials: false accordingly.
+      # GITHUB_TOKEN in env is for @changesets/changelog-github during the version script;
+      # the action itself authenticates through its github-token input (default github.token).
+      - uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
+        with:
+          version-script: pnpm release:version
+          commit-message: 'chore: version packages'
+          pr-title: 'chore: version packages'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+  # The half that publishes, and the only job behind the npm-publish gate. The `if:` is
+  # what makes the approval dialog appear only on a run that will actually publish: a job
+  # whose `if:` is false is skipped, a skipped job creates no deployment, and no
+  # deployment means no dialog. Before the split, every push to main raised one, including
+  # the many runs that could only ever touch the version PR, and the dialog could not say
+  # which was which — the environment name is the same either way.
+  publish:
+    name: publish
+    needs: [intent, test, packed]
+    if: needs.intent.outputs.publishes == 'true'
     runs-on: ubuntu-latest
     environment: npm-publish
     permissions:
       id-token: write # OIDC trusted publishing + provenance
-      contents: write # changesets/action pushes the version commit
-      pull-requests: write # changesets/action opens the version PR
+      contents: write # the tag push below writes refs through the GitHub API
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -138,21 +209,15 @@ jobs:
       # would be a registry-compromise straight into the publish path.
       - run: sfw npm i -g npm@12.0.1
       - run: sfw pnpm i --frozen-lockfile # Socket Firewall blocks known-malicious packages at install
-      # changesets/action runs the publish script only when no changesets are pending; with
-      # some pending it only (re)opens the version PR. So publish first whatever npm lacks
-      # of this checkout's versions: a version PR merged while more changesets landed still
-      # ships. `unpublished` exits 1 when npm lacks a version (or cannot be read), and
-      # `pnpm release` then publishes every package whose version npm lacks and tags it.
-      # Same env as the action's publish below.
+      # The job's `if:` already carries the answer `unpublished` gave in intent, so this
+      # step asks nobody again and just publishes: `pnpm release` ships every package
+      # whose version npm lacks and tags it locally. Publishing lives here, apart from the
+      # version PR, rather than in changesets/action, which publishes only once no
+      # changesets are pending — this is why a version PR merged while more changesets
+      # landed still ships, and why a version an earlier run left behind goes out with the
+      # next push.
       - name: Publish versions npm lacks
-        id: catch-up
-        run: |
-          if pnpm conciv-publish unpublished; then
-            echo "published=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          pnpm release
-          echo "published=true" >> "$GITHUB_OUTPUT"
+        run: pnpm release
         env:
           NPM_CONFIG_PROVENANCE: 'true' # npm CLI
           PNPM_CONFIG_PROVENANCE: 'true' # pnpm 11 reads pnpm_config_* prefix
@@ -162,9 +227,10 @@ jobs:
       # changesets/action does, as refs through the GitHub API with the job token
       # (contents: write), so no git credential is ever written to disk. The token lives in
       # this step only, not in the publish step that runs build scripts. A tag that already
-      # exists on GitHub is left as it is.
+      # exists on GitHub is left as it is. No `if:` guards this step any more: the step
+      # before it publishes unconditionally, and a failed publish fails the job and skips
+      # this with it.
       - name: Push the tags of the versions published above
-        if: steps.catch-up.outputs.published == 'true'
         run: |
           sha=$(git rev-parse HEAD)
           for tag in $(git tag --points-at HEAD); do
@@ -178,23 +244,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-      # changesets/action v2 pairs with @changesets/cli v3. push-with-git-cli stays at its
-      # false default: the version commit/tags go through the GitHub API, so they come back
-      # GPG-signed and attributed to the token's identity, and this job never needs a
-      # persisted git credential. Checkout above sets persist-credentials: false accordingly.
-      # GITHUB_TOKEN in env is for @changesets/changelog-github during the version script;
-      # the action itself authenticates through its github-token input (default github.token).
-      - uses: changesets/action@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
-        with:
-          version-script: pnpm release:version
-          publish-script: pnpm release
-          commit-message: 'chore: version packages'
-          pr-title: 'chore: version packages'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          NPM_CONFIG_PROVENANCE: 'true' # npm CLI
-          PNPM_CONFIG_PROVENANCE: 'true' # pnpm 11 reads pnpm_config_* prefix
-          NPM_TOKEN: '' # empty -> npm CLI uses OIDC (.npmrc from registry-url)
 
   # The Swift SDK is not an npm package: source of truth is native/swift/ConcivWidget
   # in this repo, distribution is the conciv-dev/conciv-swift mirror (root Package.swift
@@ -202,8 +251,17 @@ jobs:
   # tag is the @conciv/plugin-ios version (its bridge-protocol peer), which changesets
   # bumps in lockstep with every @conciv/* release. npm is the lockstep authority: the
   # mirror only tags a version npm has ALREADY published (see the detect step), so it can
-  # never expose a Swift version whose npm peer does not exist. `needs: [test, release]`
-  # sequences this AFTER the npm publish; the detect check then recovers a tag missed when
+  # never expose a Swift version whose npm peer does not exist. `needs:` sequences this
+  # AFTER the npm publish, and the `if:` keeps it running when publish was SKIPPED
+  # (nothing to publish): a skipped dependency skips its dependants by default, and the
+  # version this job mirrors is usually one an earlier run already shipped. intent and
+  # packed are in `needs:` and in the `if:` although this job reads nothing of theirs:
+  # publish is SKIPPED when either of them FAILS, so an `if:` that tolerates a skipped
+  # publish without naming them would let a run whose packed suites never passed push the
+  # mirror with GH_MIRROR_TOKEN — which is what `needs: [test, release]` used to forbid,
+  # since release had no `if:` of its own to override the default skip. So the `if:` spells
+  # out everything that used to be implied: test, packed and intent green, publish green or
+  # skipped, never failed, never cancelled. The detect check then recovers a tag missed when
   # a run was superseded by concurrency. Recovery is safe because conciv-publish anchors the
   # mirror tree to the RELEASE COMMIT (the commit that set the manifest to that version), not
   # to HEAD: a later feature commit that edits Swift while the manifest still holds the
@@ -211,12 +269,13 @@ jobs:
   # later HEAD assemble the identical tree, so the tag can never describe post-release source.
   # The mirror push uses GH_MIRROR_TOKEN (a PAT with push access to the mirror repo), NOT
   # this repo's GITHUB_TOKEN, so this job never needs contents: write here and never shares
-  # the release job's id-token. swift-mirror is idempotent: it skips when the version tag
+  # the publish job's id-token. swift-mirror is idempotent: it skips when the version tag
   # already exists, so a re-run or an unrelated push is a no-op. The whole job is dormant
   # until GH_MIRROR_TOKEN is provisioned (detect reads run=false without it).
   swift-mirror:
     name: swift-mirror
-    needs: [test, release]
+    needs: [intent, test, packed, publish]
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.packed.result == 'success' && needs.intent.result == 'success' && (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
