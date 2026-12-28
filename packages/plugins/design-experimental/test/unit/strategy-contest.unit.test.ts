@@ -199,6 +199,7 @@ describe('running one page under two compositions and reading what each of them 
       size: 16,
       lineHeight: 24,
       letterSpacing: 0,
+      italic: null,
       capHeight: null,
       baseline: null,
     },

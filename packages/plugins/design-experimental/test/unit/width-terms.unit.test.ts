@@ -42,6 +42,7 @@ describe('a length the design states is taken apart into the terms it is a sum o
     size: 16,
     lineHeight: 20,
     letterSpacing: 0,
+    italic: null,
     capHeight: 12,
     baseline: null,
   }

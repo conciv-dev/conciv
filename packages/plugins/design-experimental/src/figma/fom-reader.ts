@@ -35,6 +35,7 @@ import {
 } from './figma-schema.js'
 
 const UNREAD = null
+
 const AN_OMITTED_PADDING_IS_THE_ZERO_FIGMA_DEFAULTS_IT_TO = 0
 const AN_UNSPECIFIED_SPREAD_IS_THE_ZERO_FIGMA_DEFAULTS_IT_TO = 0
 const PERCENT = 100
@@ -249,6 +250,7 @@ const readTypography = (style: FigmaStyle, size: number | null): Typography => (
   size,
   lineHeight: style.lineHeightPx ?? UNREAD,
   letterSpacing: style.letterSpacing ?? UNREAD,
+  italic: style.italic ?? UNREAD,
   capHeight: UNREAD,
   baseline: UNREAD,
 })

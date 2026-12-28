@@ -64,6 +64,7 @@ describe('a typography the design states is read against the type the page rende
           size,
           lineHeight: stated.lineHeight === undefined ? size : stated.lineHeight,
           letterSpacing: stated.letterSpacing === undefined ? 0 : stated.letterSpacing,
+          italic: null,
           capHeight: 0,
           baseline: 0,
         },

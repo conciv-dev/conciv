@@ -13,6 +13,12 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'A design is either a file key, which names a design the store already holds, or a Figma URL, which names the node in its node-id. A link with no readable node names neither, and reading it as the document root would state a design the call never gave and pair the page against the whole document.',
     fix: 'Pass the Figma URL of the frame, with its node-id and no quotes around it, then call design_get again.',
   },
+  ROUTE_UNNAMED: {
+    status: 400,
+    message: ({from}: {from: string}) => `a query of ${from} reads the rows of one route and the call named none`,
+    why: 'Every table this tool answers from is filed under the route the pairing was made on, so a query of one names it. Only a query of what a design states reads no table and needs no route.',
+    fix: 'Pass the route the page is served at, e.g. route: "/about-us", then call design_query again.',
+  },
   NAMED_NO_FRAME: {
     status: 400,
     message: 'the call named no design frame to read the page against',

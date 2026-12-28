@@ -56,6 +56,7 @@ const UNTYPED: Typography = {
   size: null,
   lineHeight: null,
   letterSpacing: null,
+  italic: null,
   capHeight: null,
   baseline: null,
 }

@@ -53,6 +53,7 @@ describe('what a node states is hashed once, in one order, with no fact left out
           size: 14,
           lineHeight: null,
           letterSpacing: null,
+          italic: null,
           capHeight: null,
           baseline: null,
         },
