@@ -24,6 +24,7 @@ import {FigmaKey} from './figma-key.js'
 import {chunkRenderIds, sentBytes, type RenderChunks} from './render-chunks-machine.js'
 import {
   FigmaFailureSchema,
+  FigmaImageFillsSchema,
   FigmaImagesSchema,
   FigmaNodesDocumentSchema,
   FigmaVersionSchema,
@@ -42,6 +43,8 @@ const REDIRECTED = 300
 const RENDER_DEADLINE = '10 seconds'
 const BYTES_DEADLINE = '10 seconds'
 const PNG = 'png'
+const SVG = 'svg'
+const A_VECTOR_RENDERS_AT_ANY_SCALE = 1
 const IDS_APART = ','
 const FOR_EXAMPLE = 3
 const NONE = 0
@@ -53,7 +56,14 @@ const A_COLD_CHUNK_FITS_THE_RENDER_DEADLINE_AT = 60
 
 const A_FILE_RENDERS_THIS_MANY_CALLS_AT_A_TIME = 2
 
-const FIGMA_IMAGES_CALL = '/v1/images/:key'
+export const FIGMA_IMAGES_CALL = '/v1/images/:key'
+
+export const FIGMA_IMAGE_FILLS_CALL = '/v1/files/:key/images'
+
+export const AN_IMAGE_FILL_EXPIRES =
+  'Figma serves an image fill from a link it expires after no more than 14 days, so a caller that wants to keep the picture downloads it rather than keeping the link'
+
+type RenderFormat = typeof PNG | typeof SVG
 
 export const A_NODE_THE_RENDER_DID_NOT_PRODUCE = null
 
@@ -68,6 +78,8 @@ export type FigmaApi = {
   readonly variables: (ref: DesignRef) => Effect.Effect<VariableNames, DesignError>
   readonly version: (ref: DesignRef) => Effect.Effect<string | null, DesignError>
   readonly image: (ref: DesignRef, scale: number) => Effect.Effect<Shot | null, DesignError>
+  readonly svg: (ref: DesignRef) => Effect.Effect<string | null, DesignError>
+  readonly fills: (ref: DesignRef) => Effect.Effect<Readonly<Record<string, string>>, DesignError>
 }
 
 export const FigmaApi = Context.Service<FigmaApi>('@conciv/plugin-design-experimental/figma/FigmaApi')
@@ -79,6 +91,7 @@ type RenderAsked = Request.Request<string | null, DesignError> & {
   readonly file: string
   readonly node: string
   readonly scale: number
+  readonly format: RenderFormat
 }
 
 const RenderAsked = Request.tagged<RenderAsked>('FigmaRender')
@@ -132,12 +145,18 @@ const make = (apiUrl: string) =>
       ...new Set(asked.map((one) => one.node)),
     ]
 
-    const renderCall = (input: {readonly file: string; readonly scale: number; readonly ids: readonly string[]}) =>
-      `/images/${encodeURIComponent(input.file)}?ids=${input.ids.map((id) => encodeURIComponent(id)).join(IDS_APART)}&format=${PNG}&scale=${input.scale}`
+    const renderCall = (input: {
+      readonly file: string
+      readonly scale: number
+      readonly format: RenderFormat
+      readonly ids: readonly string[]
+    }) =>
+      `/images/${encodeURIComponent(input.file)}?ids=${input.ids.map((id) => encodeURIComponent(id)).join(IDS_APART)}&format=${input.format}&scale=${input.scale}`
 
     const renderedUrls = (input: {
       readonly file: string
       readonly scale: number
+      readonly format: RenderFormat
       readonly ids: readonly string[]
     }): Effect.Effect<Readonly<Record<string, string | null>>, DesignError> =>
       Effect.gen(function* () {
@@ -164,6 +183,7 @@ const make = (apiUrl: string) =>
     const sayWhatCameBack = (input: {
       readonly file: string
       readonly scale: number
+      readonly format: RenderFormat
       readonly ids: readonly string[]
       readonly images: Readonly<Record<string, string | null>>
       readonly ms: number
@@ -172,6 +192,7 @@ const make = (apiUrl: string) =>
       const counted = {
         call: FIGMA_IMAGES_CALL,
         file: input.file,
+        format: input.format,
         scale: input.scale,
         asked: input.ids.length,
         rendered: input.ids.length - missed.length,
@@ -189,6 +210,7 @@ const make = (apiUrl: string) =>
     const renderBatch = (call: {
       readonly file: string
       readonly scale: number
+      readonly format: RenderFormat
       readonly ids: readonly string[]
     }): Effect.Effect<Readonly<Record<string, string | null>>, DesignError> =>
       Effect.gen(function* () {
@@ -198,6 +220,7 @@ const make = (apiUrl: string) =>
           yield* Log.warn('design asked Figma to render a batch of design nodes and the call itself failed', {
             call: FIGMA_IMAGES_CALL,
             file: call.file,
+            format: call.format,
             scale: call.scale,
             asked: call.ids.length,
             ms,
@@ -207,24 +230,30 @@ const make = (apiUrl: string) =>
         }
         yield* sayWhatCameBack({...call, images: read.success, ms})
         return read.success
-      }).pipe(Effect.withSpan('design.picture', {attributes: {call: FIGMA_IMAGES_CALL, ids: call.ids.length}}))
+      }).pipe(
+        Effect.withSpan('design.picture', {
+          attributes: {call: FIGMA_IMAGES_CALL, format: call.format, ids: call.ids.length},
+        }),
+      )
 
     const chunksOfTheBatch = (input: {
       readonly file: string
       readonly scale: number
+      readonly format: RenderFormat
       readonly ids: readonly string[]
     }): RenderChunks =>
       chunkRenderIds({
         ids: input.ids,
         bytes:
           A_REQUEST_URI_THE_CDN_WILL_NOT_REFUSE -
-          (apiUrl.length + renderCall({file: input.file, scale: input.scale, ids: []}).length),
+          (apiUrl.length + renderCall({file: input.file, scale: input.scale, format: input.format, ids: []}).length),
         count: A_COLD_CHUNK_FITS_THE_RENDER_DEADLINE_AT,
       })
 
     const sayItSplit = (input: {
       readonly file: string
       readonly scale: number
+      readonly format: RenderFormat
       readonly ids: readonly string[]
       readonly chunks: RenderChunks
     }): Effect.Effect<void> =>
@@ -235,6 +264,7 @@ const make = (apiUrl: string) =>
             {
               call: FIGMA_IMAGES_CALL,
               file: input.file,
+              format: input.format,
               scale: input.scale,
               asked: input.ids.length,
               chunks: input.chunks.length,
@@ -270,13 +300,13 @@ const make = (apiUrl: string) =>
     }
 
     const renders = RequestResolver.makeGrouped<RenderAsked, string>({
-      key: ({request}) => `${request.file}|${String(request.scale)}`,
+      key: ({request}) => `${request.file}|${String(request.scale)}|${request.format}`,
       resolver: (entries) =>
         Effect.gen(function* () {
           const asked = entries.map((entry) => entry.request)
           const [first] = asked
           if (first === undefined) return
-          const call = {file: first.file, scale: first.scale}
+          const call = {file: first.file, scale: first.scale, format: first.format}
           const ids = readAskedIds(asked)
           const chunks = chunksOfTheBatch({...call, ids})
           const waiting = waitingByNode(entries)
@@ -292,8 +322,8 @@ const make = (apiUrl: string) =>
         }),
     })
 
-    const rendered = (ref: DesignRef, scale: number): Effect.Effect<string | null, DesignError> =>
-      Effect.request(RenderAsked({file: ref.file, node: ref.node, scale}), renders)
+    const rendered = (ref: DesignRef, scale: number, format: RenderFormat): Effect.Effect<string | null, DesignError> =>
+      Effect.request(RenderAsked({file: ref.file, node: ref.node, scale, format}), renders)
 
     const bytesAt = (url: string, ref: DesignRef) =>
       Effect.gen(function* () {
@@ -323,7 +353,7 @@ const make = (apiUrl: string) =>
         ),
       image: (ref, scale) =>
         Effect.gen(function* () {
-          const url = yield* rendered(ref, scale)
+          const url = yield* rendered(ref, scale, PNG)
           if (url === A_NODE_THE_RENDER_DID_NOT_PRODUCE) return A_NODE_THE_RENDER_DID_NOT_PRODUCE
           const bytes = yield* bytesAt(url, ref)
           const size = readPngSize(bytes)
@@ -335,6 +365,28 @@ const make = (apiUrl: string) =>
             scale,
           } satisfies Shot
         }),
+      svg: (ref) =>
+        Effect.gen(function* () {
+          const url = yield* rendered(ref, A_VECTOR_RENDERS_AT_ANY_SCALE, SVG)
+          if (url === A_NODE_THE_RENDER_DID_NOT_PRODUCE) return A_NODE_THE_RENDER_DID_NOT_PRODUCE
+          const bytes = yield* bytesAt(url, ref)
+          return new TextDecoder().decode(bytes)
+        }),
+      fills: (ref) =>
+        Effect.flatMap(
+          answered(`/files/${encodeURIComponent(ref.file)}/images`, ref),
+          (body): Effect.Effect<Readonly<Record<string, string>>, DesignError> => {
+            const parsed = FigmaImageFillsSchema.safeParse(body)
+            return parsed.success
+              ? Effect.succeed(parsed.data.meta.images)
+              : Effect.fail(
+                  designErrors.UNPARSED({
+                    file: `the image fills of ${ref.file}`,
+                    detail: z.prettifyError(parsed.error),
+                  }),
+                )
+          },
+        ),
       variables: (ref) =>
         Effect.flatMap(
           answered(`/files/${encodeURIComponent(ref.file)}/variables/local`, ref),
@@ -475,10 +527,12 @@ const cachedFigmaApi = (input: {
           Effect.withSpan('design.picture', {attributes: {...picture}}),
         )
       })
-    const straightThrough: Pick<FigmaApi, 'version' | 'nodes' | 'variables'> = {
+    const straightThrough: Pick<FigmaApi, 'version' | 'nodes' | 'variables' | 'svg' | 'fills'> = {
       version: api.version,
       nodes: api.nodes,
       variables: api.variables,
+      svg: api.svg,
+      fills: api.fills,
     }
     return {...straightThrough, image: pictured}
   })
