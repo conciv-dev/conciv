@@ -5,22 +5,25 @@ import {join, relative} from 'node:path'
 import {gzipSync} from 'node:zlib'
 import {bundleSizeErrors} from './errors/errors.ts'
 
-export type PackageSize = {name: string; raw: number; gzip: number; files: number}
+type PackageSize = {name: string; raw: number; gzip: number; files: number}
 
 const PACKAGE_DIRECTORIES = ['packages', 'packages/plugins']
 const BUNDLED_EXTENSIONS = ['.js', '.mjs', '.cjs', '.css']
+const WIDGET_DIST = 'packages/app/dist'
 const WIDGET_LOADER = 'packages/app/dist/conciv-widget.global.js'
 const WIDGET_CHUNKS = 'packages/app/dist/widget'
+const WIDGET_LOADER_SUFFIX = '.global.js'
 const WIDGET_ENTRY = /["'`]widget\/([\w.-]+\.js)["'`]/
 const WIDGET_MOUNT_CHUNK = /^mount-impl-[\w.-]*\.js$/
 const STATIC_IMPORT = /(?:import|export)\s*(?:[\w${}\s,*]*?from\s*)?["'`]\.\/([\w.-]+\.js)["'`]/g
+const DYNAMIC_IMPORT = /import\(\s*["'`]\.\/([\w.-]+\.js)["'`]\s*\)/g
 
 const SITE_WORKER_CONFIG = 'dist/server/wrangler.json'
 const SITE_WORKER_CONFIG_FROM_ROOT = `apps/site/${SITE_WORKER_CONFIG}`
 export const WORKER_NAME = 'conciv.dev worker (apps/site)'
 export const WORKER_LIMIT_KIB = 64 * 1024
 
-export type WorkerReport = {size: PackageSize; chunks: {file: string; raw: number}[]}
+type WorkerReport = {size: PackageSize; chunks: {file: string; raw: number}[]}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -61,42 +64,81 @@ function sizeOfFiles(name: string, files: string[]): PackageSize {
 }
 
 export function measureSizes(root: string): PackageSize[] {
+  const widget = widgetReport(root)
   const packages = publishedPackages(root)
-    .map(({name, dir}) => sizeOfFiles(name, distFiles(join(dir, 'dist'))))
+    .map(({name, dir}) =>
+      sizeOfFiles(
+        name,
+        distFiles(join(dir, 'dist')).filter((file) => !widget.unreached.has(file)),
+      ),
+    )
     .filter((size) => size.files > 0)
-  return [...widgetSizes(root), ...packages.toSorted((a, b) => a.name.localeCompare(b.name))]
+  return [...widget.sizes, ...packages.toSorted((a, b) => a.name.localeCompare(b.name))]
 }
 
-function widgetSizes(root: string): PackageSize[] {
+function loaderEntry(file: string): string | undefined {
+  return WIDGET_ENTRY.exec(readFileSync(file, 'utf8'))?.[1]
+}
+
+function widgetEntries(distDir: string): string[] {
+  return readdirSync(distDir)
+    .filter((name) => name.endsWith(WIDGET_LOADER_SUFFIX))
+    .flatMap((name) => {
+      const entry = loaderEntry(join(distDir, name))
+      return entry === undefined ? [] : [entry]
+    })
+}
+
+function widgetReport(root: string): {sizes: PackageSize[]; unreached: Set<string>} {
   const loaderPath = join(root, WIDGET_LOADER)
   const chunkDir = join(root, WIDGET_CHUNKS)
-  if (!existsSync(loaderPath) || !existsSync(chunkDir)) return []
+  if (!existsSync(loaderPath) || !existsSync(chunkDir)) return {sizes: [], unreached: new Set()}
   const chunks = readdirSync(chunkDir).filter((name) => name.endsWith('.js'))
-  const entry = WIDGET_ENTRY.exec(readFileSync(loaderPath, 'utf8'))?.[1]
-  const roots = [...(entry === undefined ? [] : [entry]), ...chunks.filter((name) => WIDGET_MOUNT_CHUNK.test(name))]
-  const firstLoad = staticClosure(chunkDir, new Set(chunks), roots)
+  const emitted = new Set(chunks)
+  const entry = loaderEntry(loaderPath)
+  if (entry === undefined || !emitted.has(entry)) {
+    throw bundleSizeErrors.WIDGET_ENTRY_MISSING({loader: WIDGET_LOADER, entry: entry ?? 'none'})
+  }
+  const entered = importClosure(chunkDir, emitted, [entry], [STATIC_IMPORT])
+  const mounted = [...entered]
+    .flatMap((name) => referencedChunks(chunkDir, name, [DYNAMIC_IMPORT]))
+    .filter((name) => WIDGET_MOUNT_CHUNK.test(name))
+  const firstLoad = importClosure(chunkDir, emitted, [entry, ...mounted], [STATIC_IMPORT])
+  const reached = importClosure(chunkDir, emitted, widgetEntries(join(root, WIDGET_DIST)), [
+    STATIC_IMPORT,
+    DYNAMIC_IMPORT,
+  ])
   const eager = chunks.filter((name) => firstLoad.has(name))
-  const lazy = chunks.filter((name) => !firstLoad.has(name))
-  return [
-    sizeOfFiles(`widget first load (${WIDGET_LOADER})`, [loaderPath, ...eager.map((name) => join(chunkDir, name))]),
-    sizeOfFiles(
-      `widget lazy chunks (${WIDGET_CHUNKS})`,
-      lazy.map((name) => join(chunkDir, name)),
-    ),
-  ]
+  const lazy = chunks.filter((name) => reached.has(name) && !firstLoad.has(name))
+  return {
+    sizes: [
+      sizeOfFiles(`widget first load (${WIDGET_LOADER})`, [loaderPath, ...eager.map((name) => join(chunkDir, name))]),
+      sizeOfFiles(
+        `widget lazy chunks (${WIDGET_CHUNKS})`,
+        lazy.map((name) => join(chunkDir, name)),
+      ),
+    ],
+    unreached: new Set(chunks.filter((name) => !reached.has(name)).map((name) => join(chunkDir, name))),
+  }
 }
 
-function staticClosure(chunkDir: string, emitted: Set<string>, roots: string[]): Set<string> {
-  return roots.reduce((seen, name) => visitChunk(chunkDir, emitted, seen, name), new Set<string>())
-}
-
-function visitChunk(chunkDir: string, emitted: Set<string>, seen: Set<string>, name: string): Set<string> {
-  if (seen.has(name) || !emitted.has(name)) return seen
-  seen.add(name)
-  const imported = [...readFileSync(join(chunkDir, name), 'utf8').matchAll(STATIC_IMPORT)].flatMap((match) =>
-    match[1] === undefined ? [] : [match[1]],
+function referencedChunks(chunkDir: string, name: string, patterns: RegExp[]): string[] {
+  const text = readFileSync(join(chunkDir, name), 'utf8')
+  return patterns.flatMap((pattern) =>
+    [...text.matchAll(pattern)].flatMap((match) => (match[1] === undefined ? [] : [match[1]])),
   )
-  return imported.reduce((visited, next) => visitChunk(chunkDir, emitted, visited, next), seen)
+}
+
+function importClosure(chunkDir: string, emitted: Set<string>, roots: string[], patterns: RegExp[]): Set<string> {
+  const seen = new Set<string>()
+  const pending = [...roots]
+  while (pending.length > 0) {
+    const name = pending.pop()
+    if (name === undefined || seen.has(name) || !emitted.has(name)) continue
+    seen.add(name)
+    pending.push(...referencedChunks(chunkDir, name, patterns))
+  }
+  return seen
 }
 
 function parseJson(raw: string): unknown {
