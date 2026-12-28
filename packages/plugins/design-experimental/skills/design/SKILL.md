@@ -28,6 +28,15 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
   a lone desktop frame states nothing at phone widths and says so in `intervals[].unevaluable`.
 - Read the answer in this order: `unreached` and `unread` (did the design arrive at all), `accounted`
   (what the page owes), `hints` (what the page does not honour), `places` (where in your source).
+- An entry of `unread` carrying `instead` names a call **you** can make that reads what the design source
+  could not — the MCP server, the tools, the file and node, and the field to hand the answers back in.
+  Make every call it names and call again with the answers in `document`, each one verbatim and prose
+  included, one answer or an array of them: that is the design source arriving, not a way around these
+  tools. `get_metadata` is always among them, because it is the only one that carries where the nodes are.
+  `instead.tools` names every call that takes them — `external_design_get`, and `external_design_query` with
+  `from: 'stated'`, which is the one to use when you are reading what the design states rather than pairing
+  it. They are kept nowhere, so hand them to each call that needs them.
+  `references/absences.md` has the shapes and what a partial payload answers.
 
 ## Which am I doing
 

@@ -7,6 +7,13 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The Figma REST call failed, or the attached design was not readable.',
     fix: 'Check the Figma link, then call design_get again, or pass the design as a parsed value.',
   },
+  PAYLOAD_UNHANDED: {
+    status: 400,
+    message: ({ref, missing, carried}: {ref: string; missing: string; carried: string}) =>
+      `the design at ${ref} was handed in as Figma MCP answers carrying ${carried}, and ${missing} was not among them`,
+    why: 'A design states where every node is laid out, and only get_metadata carries that, so answers handed in without it state names and classes with no node to put them on.',
+    fix: 'Call get_metadata on the same file and node, and pass its answer in document beside the ones already there; unread names every call still missing in instead.',
+  },
   LINK_UNREAD: {
     status: 400,
     message: ({design}: {design: string}) => `the design ${design} is a link no Figma node can be read from`,

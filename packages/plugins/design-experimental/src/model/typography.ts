@@ -73,7 +73,7 @@ export type Slant = 'italic' | 'upright'
 
 export const FONT_STYLE = 'font-style'
 
-const namesASlant = (style: string): boolean =>
+export const namesASlant = (style: string): boolean =>
   style
     .toLowerCase()
     .split(APART_FROM_LETTERS)
