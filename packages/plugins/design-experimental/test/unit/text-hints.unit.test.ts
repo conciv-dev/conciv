@@ -34,6 +34,7 @@ describe('the words a design states are read against the words the page renders'
           : {
               content: said.content,
               case: said.case,
+              align: null,
               typography: {
                 family: 'Inter',
                 weight: 400,
@@ -41,6 +42,8 @@ describe('the words a design states are read against the words the page renders'
                 lineHeight: 14,
                 letterSpacing: 0,
                 italic: null,
+                style: null,
+                postScript: null,
                 capHeight: 0,
                 baseline: 0,
               },
