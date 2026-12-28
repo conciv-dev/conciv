@@ -347,11 +347,11 @@ const filled = (input: {readonly hint: Fill; readonly asked: Asked}): Outcome =>
 const grown = (input: {readonly hint: Growth; readonly style: CssomNode}): Outcome => {
   const built = readBuiltGrowth({style: input.style, axis: input.hint.axis})
   if (built === null) return ABSENT
-  return {
-    verdict: built.growth === input.hint.states ? 'honoured' : 'violated',
-    observed: `a ${input.hint.axis} that ${saysGrowth[built.growth]}`,
-    alternatives: GROWTH_WORDS.length,
-  }
+  const observed = `a ${input.hint.axis} that ${saysGrowth[built.growth]}`
+  if (built.growth === input.hint.states) return {verdict: 'honoured', observed, alternatives: GROWTH_WORDS.length}
+  return input.hint.discriminates
+    ? {verdict: 'violated', observed, alternatives: GROWTH_WORDS.length}
+    : {verdict: 'advisory', observed, alternatives: ONE}
 }
 
 const scoreBleed = (input: {

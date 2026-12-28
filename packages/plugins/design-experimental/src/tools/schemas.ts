@@ -555,6 +555,7 @@ export const CheckInputSchema = z.object({
   region: RegionSchema,
   page: PageRefSchema.nullable(),
   limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),
+  pin: z.boolean().nullish(),
 })
 
 const AddressSchema = z.discriminatedUnion('names', [
@@ -798,11 +799,20 @@ const ReadingGroupSchema = z.strictObject({
 
 export type ReadingGroup = z.infer<typeof ReadingGroupSchema>
 
+const MovedSchema = z.enum(['keys', 'page', 'design', 'content'])
+
 const PairingReadSchema = z.discriminatedUnion('read', [
   z.strictObject({
     read: z.literal('stored'),
     revision: z.string().min(1),
     age: z.number().int().nonnegative(),
+  }),
+  z.strictObject({
+    read: z.literal('repaired'),
+    revision: z.string().min(1),
+    from: z.string().min(1),
+    moved: MovedSchema,
+    why: z.string().min(1),
   }),
   z.strictObject({read: z.literal('unaged'), revision: z.string().min(1), reason: z.string().min(1)}),
   z.strictObject({
