@@ -3,7 +3,7 @@ import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import {useLog, type Entry} from '@conciv/frontend-plugin-api/host'
 import type {BridgePluginExperimental, BridgePluginExperimentals} from './startup'
 import type {ConcivClient} from '@conciv/client'
-import {pluginDefinition} from './module'
+import {pluginDefinition, pluginModules} from './module'
 import {
   createPluginExperimentalState,
   PLUGIN_EXPERIMENTAL_INITIAL_TIMEOUT_MS,
@@ -68,8 +68,8 @@ export function PluginExperimentalLoader(props: {
 
   const run = (effect: PluginExperimentalEffect) => {
     if (effect.type === 'fetch.initial')
-      return void Promise.try(() => props.source.pluginExperimentals()).then(
-        (experimentals) => dispatch({type: 'initial.resolved', attempt: effect.attempt, experimentals}),
+      return void Promise.all([Promise.try(() => props.source.pluginExperimentals()), pluginModules()]).then(
+        ([experimentals]) => dispatch({type: 'initial.resolved', attempt: effect.attempt, experimentals}),
         (cause: unknown) => dispatch({type: 'initial.failed', attempt: effect.attempt, cause}),
       )
 

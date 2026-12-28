@@ -7,12 +7,16 @@ import {widgetPluginErrors} from '@conciv/errors'
 
 const chunkFile = /^\.\/([\w.-]+\.cjs)$/
 
+export function pluginModules(): Promise<Record<string, object>> {
+  return import('./shared-modules.js').then((loaded) => loaded.sharedModules)
+}
+
 export async function pluginDefinition(
   id: string,
   experimental: Pick<BridgePluginExperimental, 'code' | 'chunks' | 'file'>,
   fetchChunks: (file: string) => Promise<readonly PluginChunk[]>,
 ): Promise<Entry> {
-  const loaded = new Map<string, object>(Object.entries((await import('./shared-modules.js')).sharedModules))
+  const loaded = new Map<string, object>(Object.entries(await pluginModules()))
   const evaluated = new Map<string, object>()
 
   const evaluate = (chunks: readonly PluginChunk[]) =>
