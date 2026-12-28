@@ -48,6 +48,31 @@ so a refused `reread` at least costs nothing.
 | `intervals[].unevaluable` | the design states nothing at that width.                                                                                                                                                                                                                                                                                                                                                                                    |
 | `unexpressible`           | carried nothing in any call made while writing this, so it is not described here. Read its own entries if you get any.                                                                                                                                                                                                                                                                                                      |
 
+## The three `served.read` states
+
+`served` says where the design itself came from, and `read` is the one field that says whether
+anything checked it.
+
+| read        | what it says                                                                                                                                                                                                                                                                                                                                             |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fresh`     | the design source was read on this call, and `age` is 0.                                                                                                                                                                                                                                                                                                 |
+| `stored`    | the design came from the store and the version call confirmed the store holds the version the file stands at. `age` is how old that read is and not how stale it is: a checked stored read is as current as a fresh one.                                                                                                                                 |
+| `unchecked` | the design came from the store and nothing confirmed it. `why` says what stopped the check and quotes what answered. The design may have moved on by anything at all, and `age` is still worth reading, because 14 hours unchecked and 20 seconds unchecked are different facts. Pass `reread` to drop the held design and read the design source again. |
+
+A read nothing verified is never shaped like one that was verified, so a reader that handles `served`
+is made to handle this one rather than finding it by joining `read: 'stored'` to an entry of
+`unreached` by hand. The fact has exactly one home for the same reason: `unreached` no longer names
+the version call, because `read` and `why` say the whole of it.
+
+The run this was written for served every call from a stored read 14.35 hours old. Read straight from
+the API, the refusal behind it is `429 {"err": "Rate limit exceeded"}` with `retry-after: 346394`
+(96 hours), `x-figma-plan-tier: starter` and `x-figma-rate-limit-type: low` — a plan quota and not a
+missing scope, and `/v1/files/:key/nodes` is refused by the same quota, so a `reread` under it is
+refused too and costs nothing.
+
+`supplement` always reads `unchecked`: it is the store filling in facts a fresh read came back
+without, and no version call is made of the design those facts are taken from.
+
 ## The width trap
 
 A single frame is evidence only at the width it was drawn at. Measured on a 1440 frame: every hint of
