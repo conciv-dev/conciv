@@ -33,6 +33,7 @@ import {groupedByCause, placedAtTheNode, readEveryReading} from './departures.js
 import {readExpressible, sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {
+  CHECK_TOOL,
   CheckInputSchema,
   CheckOutputSchema,
   type Addressed,
@@ -574,7 +575,7 @@ export const designCheckTool = (input: {
         output: yield* parsedAnswer({
           schema: CheckOutputSchema,
           answer: output,
-          tool: 'design_check',
+          tool: CHECK_TOOL,
           wrote: revisionWritten(mapping),
         }),
       }

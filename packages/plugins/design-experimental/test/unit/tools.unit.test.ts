@@ -2,10 +2,10 @@ import {describe, expect, it} from 'vitest'
 import {freshlyRead} from '../../src/model/tree.js'
 import {QueryOutputSchema} from '../../src/tools/design-query.js'
 import {readTokenRows, TokenRowSchema} from '../../src/tools/tokens.js'
-import {CheckInputSchema, CheckOutputSchema, RegionSchema} from '../../src/tools/schemas.js'
+import {CheckInputSchema, CheckOutputSchema, GetOutputSchema, RegionSchema} from '../../src/tools/schemas.js'
 
 describe('the tool schemas', () => {
-  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that says it finished while it still lists pending work, says which intervals it read even when it established none, and states every hint its vocabulary could not express rather than dropping it', () => {
+  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that says it finished while it still lists pending work, says which intervals it read even when it established none, states every hint its vocabulary could not express rather than dropping it, and refuses an answer whose hint names the call that carried it', () => {
     expect(RegionSchema.safeParse({model: 'fom', key: '100-1110'}).success).toBe(true)
     expect(RegionSchema.safeParse({model: 'com', key: 'abc'}).success).toBe(false)
     expect(CheckInputSchema.safeParse({page: null}).success).toBe(false)
@@ -207,6 +207,63 @@ describe('the tool schemas', () => {
         ],
       }).success,
       'an interval that could express nothing it read says so too',
+    ).toBe(false)
+
+    const unset = {
+      kind: 'setup',
+      need: 'page',
+      run: 'build the region into the page before any pairing can exist',
+      why: 'the region holds 50 design nodes and the page pairs to none of them',
+    }
+    expect(
+      CheckOutputSchema.safeParse({...output, departures: [unset]}).success,
+      'a hint that names what a reader can do next is carried',
+    ).toBe(true)
+    expect(
+      CheckOutputSchema.safeParse({...output, departures: [{...unset, run: 'design_check'}]}).success,
+      'a hint whose one actionable field names the call that carried it is refused, because a reader who runs it reads the same answer back',
+    ).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({
+        ...output,
+        intervals: [
+          {
+            design: {file: 'figma3-tagged-nodes', node: '0:1'},
+            governs: {from: 360, to: 899},
+            interval: {from: 360, to: 899, fromEdge: 'range', toEdge: 'declared'},
+            width: 600,
+            hints: [{...unset, run: 'run design_check again'}],
+            unexpressible: [],
+            unevaluable: [],
+          },
+        ],
+      }).success,
+      'a hint carried at one width is read the same way, so it names no call of its own either',
+    ).toBe(false)
+
+    const readAnswer = {
+      design: {file: 'figma3-tagged-nodes', node: '0:1'},
+      regions: [],
+      hints: [],
+      unexpressible: [],
+      intervals: [],
+      places: [],
+      unpaired: [],
+      pins: 0,
+      finished: true,
+      pending: [],
+      unserved: [],
+      unreached: [],
+      unread: [],
+      served: freshlyRead('the Figma REST API'),
+    }
+    expect(
+      GetOutputSchema.safeParse({...readAnswer, hints: [unset]}).success,
+      'the reading answer carries the same hint on the same terms',
+    ).toBe(true)
+    expect(
+      GetOutputSchema.safeParse({...readAnswer, hints: [{...unset, run: 'design_get'}]}).success,
+      'a hint the reading answer carries names no reading of its own either, which is the loop a reader fell into',
     ).toBe(false)
   })
 })

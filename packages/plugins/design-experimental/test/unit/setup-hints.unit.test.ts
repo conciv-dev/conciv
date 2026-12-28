@@ -90,13 +90,21 @@ describe('a region the check could not set up', () => {
   it('says the key names no node of the design that was read, rather than reporting nothing about a region nobody looked at', () => {
     const hints = read({region: {model: 'fom', key: 'nowhere'}, edges: [pairedTo('panel', '0')]})
 
-    expect(hints).toMatchObject([{kind: 'setup', need: 'key', run: 'design_get'}])
+    expect(hints).toMatchObject([
+      {
+        kind: 'setup',
+        need: 'key',
+        run: expect.stringContaining('ask again for a region the design that was read holds'),
+      },
+    ])
   })
 
   it('says the page pairs to nothing under a region the design does hold, rather than reporting it as honoured', () => {
     const hints = read({region: {model: 'fom', key: 'panel'}, edges: []})
 
-    expect(hints).toMatchObject([{kind: 'setup', need: 'page', run: 'design_get'}])
+    expect(hints).toMatchObject([
+      {kind: 'setup', need: 'page', run: expect.stringContaining('no call changes this one')},
+    ])
   })
 
   it('says nothing about setup once the region holds a node the page pairs to', () => {
