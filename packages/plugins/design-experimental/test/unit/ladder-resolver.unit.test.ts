@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import type {Dialect, TokenEntry, UtilityEntry} from '../../src/model/dialect.js'
 import type {Size} from '../../src/model/geometry.js'
-import type {Components} from '../../src/model/paint.js'
+import {readComponents, type Components} from '../../src/model/paint.js'
 import type {DesignNaming} from '../../src/model/rung.js'
 import {ladderResolver, nearestColourToken} from '../../src/resolve/ladder-resolver.js'
 
@@ -225,7 +225,7 @@ describe('a colour the project does not name carries the nearest token it has on
     containerQueries: false,
   }
 
-  const ORANGE: Components = {r: 251, g: 146, b: 60, a: 1}
+  const ORANGE: Components = readComponents({r: 251, g: 146, b: 60, a: 1, token: null})
 
   it('answers no nearest token for a colour plainly another colour, and says the distance it stops at rather than naming the least distant token', () => {
     expect(
