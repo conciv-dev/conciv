@@ -94,3 +94,34 @@ export interface ReactTree {
 }
 
 export const ReactTree = Contract.define<ReactTree, 'conciv.page.react'>('conciv.page.react')
+
+export interface SolidComponentInfo {
+  readonly component: string
+  readonly file: string | null
+  readonly exact: boolean
+}
+
+export type SolidLocateResult = LocateResult & {exact: boolean}
+
+export interface SolidTree {
+  /**
+   * Which Solid major the host page runs, decided from the capabilities of the host's own module, not from a version
+   * string.
+   *
+   * @returns 1 or 2.
+   */
+  major(): 1 | 2
+  describe(element: Element): SolidComponentInfo
+  /**
+   * The component that rendered an element, with its owner trail. Solid has no element-to-owner index on version 1, so
+   * an element inside a list resolves to the list and the answer says `exact: false`; version 2 resolves it exactly.
+   * Answers `null` when no owner covers the element, which also happens while nothing has updated since conciv
+   * attached, since a late attach sees no owner until the host creates one.
+   *
+   * @param element - The element to locate.
+   * @returns The component, or `null` when no Solid owner covers the element.
+   */
+  locate(element: Element): Promise<SolidLocateResult | null>
+}
+
+export const SolidTree = Contract.define<SolidTree, 'conciv.page.solid'>('conciv.page.solid')
