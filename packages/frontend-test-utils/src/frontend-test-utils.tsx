@@ -47,6 +47,7 @@ import {testKitErrors} from '@conciv/errors'
 export type TestPlugin = {
   readonly id: string
   readonly plugin: Plugin.Definition
+  readonly windowEntry?: Entry['windowEntry']
   readonly options?: PluginOptions
   readonly builtin?: boolean
   readonly server?: boolean
@@ -75,7 +76,10 @@ type AppState = {
 
 const SESSION = 'ses_test'
 
-function withOptions(setup: Plugin.Setup, options: PluginOptions | undefined): Plugin.Setup {
+function withOptions<Context extends object, Result>(
+  setup: (ctx: Context) => Result,
+  options: PluginOptions | undefined,
+): (ctx: Context) => Result {
   if (options === undefined) return setup
   return (ctx) =>
     setup(new Proxy(ctx, {get: (target, key) => (key === 'options' ? options : Reflect.get(target, key))}))
@@ -84,6 +88,13 @@ function withOptions(setup: Plugin.Setup, options: PluginOptions | undefined): P
 export function testEntry(plugin: TestPlugin): Entry {
   const {setup, ...declarations} = plugin.plugin
   const options = plugin.builtin === true ? plugin.options : undefined
+  const load = plugin.windowEntry
+  if (load)
+    return {
+      ...declarations,
+      id: plugin.id,
+      windowEntry: async () => ({default: withOptions((await load()).default, options)}),
+    }
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: withOptions(setup, options)}))}
 }
 
