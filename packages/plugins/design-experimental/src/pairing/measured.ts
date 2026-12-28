@@ -17,6 +17,8 @@ import {explainedWrappers, keepExplained, readNesting} from './wrappers.js'
 
 const NO_EVIDENCE = 0
 
+const PAIR_ENDS = 2
+
 const NOTHING_UNBUILT = 0
 
 const UNBUILT_SHOWN = 5
@@ -157,15 +159,17 @@ const meanAgainstAnyone = (input: {
   readonly side: readonly Sided[]
   readonly against: readonly Sided[]
   readonly beyondChance: number
+  readonly hypotheses: number
   readonly score: (one: Sided, other: Sided) => number
 }): ReadonlyMap<string, number> => {
   const partners = everyStride(input.against)
+  const beyond = partners.length >= PAIR_ENDS * input.hypotheses ? input.beyondChance : NO_EVIDENCE
   return new Map(
     input.side.map((one): [string, number] => {
       if (partners.length === 0) return [address(one.ref), NO_EVIDENCE]
       let total = NO_EVIDENCE
       for (const other of partners) total += input.score(one, other)
-      return [address(one.ref), total / partners.length + input.beyondChance]
+      return [address(one.ref), total / partners.length + beyond]
     }),
   )
 }
@@ -175,6 +179,7 @@ const measuredRefusal = (input: {
   readonly right: readonly Sided[]
   readonly scorer: Scorer
   readonly rules: Tolerances
+  readonly keep: number
 }): RefusalPrice => {
   const claimed = new Set<string>()
   const total = (one: Sided, other: Sided) =>
@@ -188,12 +193,14 @@ const measuredRefusal = (input: {
       side: input.left,
       against: input.right,
       beyondChance: beyondChance(input.rules.asymmetry.missingCost),
+      hypotheses: input.keep,
       score: (one, other) => total(one, other),
     }),
     ...meanAgainstAnyone({
       side: input.right,
       against: input.left,
       beyondChance: beyondChance(input.rules.asymmetry.extraCost),
+      hypotheses: input.keep,
       score: (one, other) => total(other, one),
     }),
   ])
@@ -230,7 +237,7 @@ export const measuredPairing: Matcher = (input) =>
       explained: input.explained === null ? [] : input.explained.edges,
     })
     yield* Log.debug('design pairing built its scorer', {scoredPairs: kept})
-    const refuse = measuredRefusal({left, right, scorer, rules: input.rules})
+    const refuse = measuredRefusal({left, right, scorer, rules: input.rules, keep: input.keep})
     const lineage = {left: readLineage(input.left), right: readLineage(input.right)}
     const matrix = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>): CostMatrix => ({
       left: leftRefs,

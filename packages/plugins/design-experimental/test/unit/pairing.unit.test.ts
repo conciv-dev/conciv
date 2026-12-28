@@ -459,82 +459,186 @@ describe('what the nearness stage dropped', () => {
 })
 
 describe('a design the page does not implement', () => {
-  it('seats nothing against an unrelated page and still seats everything against the page built from it', async () => {
-    const CARD = {x: 0, y: 0, w: 300, h: 220}
+  it('seats nothing against an unrelated page and still seats every node against the page built from it', async () => {
+    const MEMBERS = [
+      {at: 'logan', name: 'Logan Dang', role: 'WordPress Developer', tall: 168},
+      {at: 'ana', name: 'Ana Belic', role: 'Social Media Specialist', tall: 336},
+      {at: 'brian', name: 'Brian Hanley', role: 'Product Designer', tall: 280},
+      {at: 'darko', name: 'Darko Stankovic', role: 'UI Designer', tall: 112},
+      {at: 'mira', name: 'Mira Fontaine', role: 'Brand Strategist', tall: 224},
+      {at: 'noah', name: 'Noah Whitfield', role: 'Motion Designer', tall: 196},
+      {at: 'priya', name: 'Priya Raman', role: 'Frontend Engineer', tall: 308},
+      {at: 'tomas', name: 'Tomas Alvarez', role: 'Copywriter', tall: 140},
+    ]
+
+    const COLUMN = 300
+
+    const card = (at: number) => ({x: at * COLUMN, y: 80, w: 280, h: 420})
 
     const design = (): Tree<FomNode> => {
-      const name = framed({
-        key: 'name',
+      const cards = MEMBERS.map((member, at) =>
+        framed({
+          key: member.at,
+          kind: 'frame',
+          box: card(at),
+          text: null,
+          children: [
+            framed({
+              key: `${member.at}-shape`,
+              kind: 'vector',
+              box: {x: at * COLUMN, y: 80, w: 280, h: member.tall},
+              text: null,
+              children: [],
+            }),
+            framed({
+              key: `${member.at}-name`,
+              kind: 'text',
+              box: {x: at * COLUMN, y: 380, w: 280, h: 32},
+              text: member.name,
+              children: [],
+            }),
+            framed({
+              key: `${member.at}-role`,
+              kind: 'text',
+              box: {x: at * COLUMN, y: 420, w: 280, h: 24},
+              text: member.role,
+              children: [],
+            }),
+          ],
+        }),
+      )
+      const heading = framed({
+        key: 'heading',
         kind: 'text',
-        box: {x: 16, y: 16, w: 200, h: 24},
-        text: 'Logan Dang',
+        box: {x: 0, y: 16, w: 600, h: 48},
+        text: 'Meet the creative minds behind our success',
         children: [],
       })
-      const role = framed({
-        key: 'role',
-        kind: 'text',
-        box: {x: 16, y: 48, w: 200, h: 20},
-        text: 'WordPress Developer',
-        children: [],
-      })
-      const shape = framed({
-        key: 'shape',
-        kind: 'vector',
-        box: {x: 16, y: 80, w: 120, h: 120},
+      const root = framed({
+        key: 'section',
+        kind: 'frame',
+        box: {x: 0, y: 0, w: 1200, h: 520},
         text: null,
-        children: [],
+        children: [heading, ...cards],
       })
-      const card = framed({key: 'card', kind: 'frame', box: CARD, text: null, children: [name, role, shape]})
-      return {root: card, byKey: {card, name, role, shape}}
+      const held = [heading, ...cards, ...cards.flatMap((one) => one.children)]
+      return {root, byKey: Object.fromEntries([['section', root], ...held.map((one) => [one.key, one])])}
     }
 
     const built = (): Tree<DomNode> => {
-      const name = element({
-        key: 'name',
-        tag: 'span',
-        box: {x: 16, y: 16, w: 200, h: 24},
-        text: 'Logan Dang',
+      const cards = MEMBERS.map((member, at) =>
+        element({
+          key: member.at,
+          tag: 'div',
+          box: card(at),
+          text: null,
+          children: [
+            element({
+              key: `${member.at}-shape`,
+              tag: 'div',
+              box: {x: at * COLUMN, y: 80, w: 280, h: member.tall},
+              text: null,
+              children: [],
+            }),
+            element({
+              key: `${member.at}-name`,
+              tag: 'h3',
+              box: {x: at * COLUMN, y: 380, w: 280, h: 32},
+              text: member.name,
+              children: [],
+            }),
+            element({
+              key: `${member.at}-role`,
+              tag: 'p',
+              box: {x: at * COLUMN, y: 420, w: 280, h: 24},
+              text: member.role,
+              children: [],
+            }),
+          ],
+        }),
+      )
+      const heading = element({
+        key: 'heading',
+        tag: 'h2',
+        box: {x: 0, y: 16, w: 600, h: 48},
+        text: 'Meet the creative minds behind our success',
         children: [],
       })
-      const role = element({
-        key: 'role',
-        tag: 'span',
-        box: {x: 16, y: 48, w: 200, h: 20},
-        text: 'WordPress Developer',
-        children: [],
+      const root = element({
+        key: 'section',
+        tag: 'section',
+        box: {x: 0, y: 0, w: 1200, h: 520},
+        text: null,
+        children: [heading, ...cards],
       })
-      const shape = element({key: 'shape', tag: 'div', box: {x: 16, y: 80, w: 120, h: 120}, text: null, children: []})
-      const card = element({key: 'card', tag: 'div', box: CARD, text: null, children: [name, role, shape]})
-      return {root: card, byKey: {card, name, role, shape}}
+      const held = [heading, ...cards, ...cards.flatMap((one) => one.children)]
+      return {root, byKey: Object.fromEntries([['section', root], ...held.map((one) => [one.key, one])])}
     }
 
+    const DISCIPLINES = ['Creativity', 'Innovation', 'Strategy', 'Research', 'Craft', 'Systems', 'Clarity', 'Rigour']
+
+    const STATS = [
+      {value: '40', label: 'Total Projects Completed'},
+      {value: '15', label: 'Years of Experience'},
+      {value: '12', label: 'Design Awards'},
+      {value: '96', label: 'Client Satisfaction Score'},
+      {value: '28', label: 'Countries Served'},
+      {value: '64', label: 'Workshops Delivered'},
+      {value: '11', label: 'Published Case Studies'},
+      {value: '73', label: 'Repeat Engagements'},
+    ]
+
     const unrelated = (): Tree<DomNode> => {
-      const said = [
-        'Creativity',
-        'Innovation',
-        'Strategy',
-        'Total Projects Completed',
-        'Years of Experience',
-        'Design Awards',
-      ]
-      const leaves = said.map((text, at) =>
-        element({key: `said${at}`, tag: 'span', box: {x: 12 + at, y: 12 + at * 30, w: 190, h: 22}, text, children: []}),
-      )
-      const blocks = said.map((unused, at) =>
+      const PILL = 128
+
+      const disciplines = DISCIPLINES.flatMap((label, at) => [
         element({
-          key: `block${at}`,
+          key: `discipline${at}`,
           tag: 'div',
-          box: {x: 12, y: 20 + at * 30, w: 124, h: 118},
+          box: {x: 64 + at * PILL, y: 220, w: 112, h: 44},
           text: null,
           children: [],
         }),
-      )
-      const held = [...leaves, ...blocks]
-      const page = element({key: 'page', tag: 'div', box: {x: 0, y: 0, w: 320, h: 240}, text: null, children: held})
-      return {
-        root: page,
-        byKey: Object.fromEntries([['page', page], ...held.map((one) => [one.key, one])]),
-      }
+        element({
+          key: `discipline${at}-label`,
+          tag: 'span',
+          box: {x: 72 + at * PILL, y: 230, w: 96, h: 24},
+          text: label,
+          children: [],
+        }),
+      ])
+      const stats = STATS.flatMap((stat, at) => [
+        element({
+          key: `stat${at}`,
+          tag: 'div',
+          box: {x: 40 + at * 380, y: 320, w: 120, h: 140},
+          text: stat.value,
+          children: [],
+        }),
+        element({
+          key: `stat${at}-label`,
+          tag: 'span',
+          box: {x: 40 + at * 380, y: 476, w: 240, h: 24},
+          text: stat.label,
+          children: [],
+        }),
+      ])
+      const lede = element({
+        key: 'lede',
+        tag: 'h2',
+        box: {x: 160, y: 96, w: 880, h: 96},
+        text: 'Crafting exceptional, well experienced and technology driven strategies',
+        children: [],
+      })
+      const held = [lede, ...disciplines, ...stats]
+      const root = element({
+        key: 'about',
+        tag: 'main',
+        box: {x: 0, y: 0, w: 1200, h: 2400},
+        text: null,
+        children: held,
+      })
+      return {root, byKey: Object.fromEntries([['about', root], ...held.map((one) => [one.key, one])])}
     }
 
     const pairAgainst = (right: Tree<DomNode>) =>
@@ -563,11 +667,11 @@ describe('a design the page does not implement', () => {
 
     expect(
       against.value.edges,
-      'the page states none of what this design says and sits nowhere it draws, so every pair the solve could make is worth no more than what an arbitrary partner is worth and the whole design is refused',
+      'the page states none of what this design says and draws none of its shapes, so no pair is worth more than what an arbitrary partner on that page is worth and the whole design is refused rather than seated on whatever happens to be nearest',
     ).toEqual([])
     expect(
-      onItsOwnPage.value.edges.map((edge) => `${edge.left.key}->${edge.right.key}`).toSorted(),
+      [...new Set(onItsOwnPage.value.edges.map((edge) => edge.left.key))].toSorted(),
       'and the same floor seats every node of the design on the page that was built from it',
-    ).toEqual(['card->card', 'name->name', 'role->role', 'shape->shape'])
+    ).toEqual(Object.keys(design().byKey).toSorted())
   })
 })
