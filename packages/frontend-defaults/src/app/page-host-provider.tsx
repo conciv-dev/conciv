@@ -123,7 +123,11 @@ export function PageHostProvider(props: ParentProps): JSX.Element {
   }
   onCleanup(removePageTagsOnceNoWidgetIsLeft)
   const root = host.kind === 'shadow' ? host.root : openHostElement(host)
-  root.adoptedStyleSheets = [widgetSheet()]
+  const sheet = widgetSheet()
+  root.adoptedStyleSheets = [sheet]
+  onCleanup(() => {
+    root.adoptedStyleSheets = root.adoptedStyleSheets.filter((adopted: CSSStyleSheet) => adopted !== sheet)
+  })
   registerWind4Properties()
   const page = pageHost(root)
   insert(root, () => <PageHostContext.Provider value={page}>{props.children}</PageHostContext.Provider>)
