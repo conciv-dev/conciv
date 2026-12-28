@@ -78,7 +78,6 @@ export function createFrameWidgets(options: FrameWidgetsOptions): () => void {
         onProgress: (progress: PlaygroundProgress) => {
           if (slots.current !== widget) return
           report({progress})
-          if (progress.ended) bootSpare()
         },
         onReady: () => ready.resolve(),
         onFailure: (error) => {
