@@ -12,7 +12,7 @@ import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../lib/badge.js'
 import {TONE} from '../lib/tone.js'
 
 const FOOTPRINT =
-  'w-[clamp(0px,calc((100cqi_-_400px)_*_1.15),46px)] [clip-path:inset(-100vh_min(0px,calc((46px_-_100%)_*_100000_-_100vw))_-100vh_-100vw)] leading-[clamp(14px,4cqi,16px)] relative z-raised h-7 shrink-0'
+  'w-[clamp(0px,calc((100cqi_-_400px)_*_1.15),46px)] [clip-path:inset(-100vh_min(0px,calc((46px_-_100%)_*_100000_-_100vw))_-100vh_-100vw)] leading-[clamp(14px,4cqi,16px)] icon-xl relative z-raised h-7 shrink-0'
 const GROUP = 'absolute w-16 h-7 z-raised'
 const BACKDROP = 'absolute -start-0.5 top-0 h-7 bg-base'
 const BACKDROP_FILL = 'block size-full bg-hover'
