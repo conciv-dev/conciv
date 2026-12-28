@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {UnevaluableSchema} from '../figma/fom-at-width.js'
+import {FomRefusalSchema} from '../identity/fom-sites.js'
 import {HintKindSchema, HintSchema, type Hint} from '../hints/hint.js'
 import {StandsSchema} from '../model/check.js'
 import {ComponentRankSchema} from '../model/component.js'
@@ -159,6 +160,14 @@ const DeclaredSchema = z.discriminatedUnion('says', [
     design: z.string().min(1),
     site: z.string().min(1),
     reason: z.string().min(1),
+  }),
+  z.strictObject({
+    says: z.literal('unclaimed'),
+    design: z.string().min(1),
+    node: z.string().min(1),
+    place: z.string().min(1).nullable(),
+    failed: FomRefusalSchema,
+    why: z.string().min(1),
   }),
 ])
 
