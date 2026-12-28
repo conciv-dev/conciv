@@ -1,5 +1,6 @@
 import {once} from 'node:events'
 import {globSync} from 'node:fs'
+import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
@@ -15,6 +16,7 @@ describe('the agent reads a design and the answer names the design source that s
   const KEY_REFUSED = 'the saved Figma key was refused'
   const NOT_A_SAVED_TOKEN = 'placeholder-for-a-token-no-server-will-be-shown'
   const JUST_READ = 0
+  const AGENT_DESIGN_SOURCE = 'the Figma MCP the agent holds'
   const NO_VERSION_CHECK = 'did not answer, so the design the store already held was served without a version check'
   const FRAME = {
     nodes: {
@@ -31,15 +33,63 @@ describe('the agent reads a design and the answer names the design source that s
 
   const asked = (document: unknown) => ({design: DESIGN, page: PAGE, region: null, document})
 
+  type Painted = {readonly variable: string | null; readonly named: {readonly why?: string}}
+
+  type Stated = {
+    readonly results: readonly {readonly fills: readonly Painted[]}[]
+    readonly served: {readonly designSource: string; readonly read: string} | null
+    readonly unread: readonly {
+      readonly facts: readonly string[]
+      readonly instead?: {readonly tools: readonly string[]}
+    }[]
+  }
+
+  const readPainted = (answered: Pick<Stated, 'results'>) =>
+    answered.results.find((row) => row.fills.length > 0)?.fills[0]
+
+  const readNaming = (answered: Stated) => ({
+    source: answered.served?.designSource ?? null,
+    read: answered.served?.read ?? null,
+    variable: readPainted(answered)?.variable ?? null,
+  })
+
+  const readWhy = (answered: Stated): string => readPainted(answered)?.named.why ?? 'it named no reason'
+
+  const readOffered = (answered: Pick<Stated, 'unread'>): readonly string[] =>
+    answered.unread.find((said) => said.facts.includes('tokens'))?.instead?.tools ?? []
+
+  const readPort = (server: ReturnType<typeof createServer>): number => {
+    const address = server.address()
+    if (!address || typeof address === 'string') throw new Error('no fixture port')
+    return address.port
+  }
+
+  const figmaFixture = (nodes: unknown) =>
+    createServer((request, response) => {
+      const url = request.url ?? ''
+      const refused = url.includes('/variables/local')
+      if (refused) response.statusCode = 403
+      response.end(
+        JSON.stringify(
+          refused
+            ? {status: 403, err: 'Invalid scope(s): file_variables:read'}
+            : url.includes('/nodes?')
+              ? nodes
+              : {versions: [{id: 'one'}]},
+        ),
+      )
+    })
+
   const servedFresh = {served: {designSource: PASTED_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}}
 
   test('a cached document keeps the reader that wrote it until a successful reread', async ({createEngine, expect}) => {
     let refused = false
     let unversioned = false
+    let version = 'unchanged'
     const server = createServer((request, response) => {
       const nodes = request.url?.includes('/nodes?')
       if ((nodes && refused) || (!nodes && unversioned)) response.statusCode = 503
-      response.end(JSON.stringify(nodes ? FRAME : {versions: [{id: 'unchanged'}]}))
+      response.end(JSON.stringify(nodes ? FRAME : {file: {version}}))
     })
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
@@ -69,6 +119,9 @@ describe('the agent reads a design and the answer names the design source that s
       })
       expect(await read(true)).toMatchObject({served: {...fresh, read: 'fresh'}})
       expect(await read()).toMatchObject({served: {...fresh, read: 'stored'}})
+      version = 'the file was edited and no version was named'
+      expect(await read()).toMatchObject({served: {...fresh, read: 'fresh'}})
+      expect(await read()).toMatchObject({served: {...fresh, read: 'stored'}})
       unversioned = true
       expect(await read()).toMatchObject({
         served: {...fresh, read: 'unchecked', why: expect.stringContaining(NO_VERSION_CHECK)},
@@ -89,5 +142,76 @@ describe('the agent reads a design and the answer names the design source that s
       served: null,
       unreached: [{designSource: THE_DESIGN_SOURCE, reason: KEY_REFUSED}],
     })
+  })
+
+  test('the answers an agent fetches from its own Figma MCP name the fill the REST key cannot, through the call that reads a design and not only through the one that pairs it, and are preferred over a design the store already holds for the same frame', async ({
+    createEngine,
+    expect,
+  }) => {
+    const handed = JSON.parse(
+      await readFile(new URL('../fixtures/figma-mcp/handed-in.json', import.meta.url), 'utf8'),
+    ) as {file: string; coded: string; metadata: string; context: string; variables: string; rested: unknown}
+    const design = `https://www.figma.com/design/${handed.file}/Playground?node-id=${handed.coded.replace(':', '-')}`
+    const answers = [handed.metadata, handed.context, handed.variables]
+    const server = figmaFixture(handed.rested)
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    try {
+      const engine = await createEngine(
+        {plugins: [[PLUGIN, {pageFromStore: true, figmaApiUrl: `http://127.0.0.1:${String(readPort(server))}`}]]},
+        {env: {FIGMA_API_KEY: NOT_A_SAVED_TOKEN}},
+      )
+      const stated = (document: unknown) =>
+        engine.session.tool('design_query').call({from: 'stated', design, limit: 10, document}) as Promise<Stated>
+
+      const key = await stated(undefined)
+
+      expect(
+        readNaming(key),
+        'the REST key reads the frame and Figma refuses it the variables table, so the design arrives with the fill binding a variable it cannot spell and states the fill names nothing at all',
+      ).toEqual({source: 'the Figma REST API', read: 'fresh', variable: null})
+
+      expect(
+        readOffered(key),
+        'and the call that could not spell it names every tool that takes the answers, so a caller reading what a design states is told to hand them to this call and not only to the one that pairs a design',
+      ).toEqual(['design_get', "design_query from: 'stated'"])
+
+      const pasted = (await engine.session
+        .tool('design_get')
+        .call({design, page: PAGE, region: null, document: handed.rested})) as Pick<Stated, 'unread'>
+
+      expect(
+        readOffered(pasted),
+        'a design source that cannot name the variables offers the route whichever source it is: a nodes document pasted in holds no variables table either, and the fact and the reason are the same as the refused key, so the answer it gets is too',
+      ).toEqual(['design_get', "design_query from: 'stated'"])
+
+      const paired = await engine.session.tool('design_get').call({design, page: PAGE, region: null, document: answers})
+
+      expect(
+        paired,
+        'the answers handed in are read as a design source of their own, over a key that answers for this frame, because a caller that hands answers in for this call meant them to be read',
+      ).toMatchObject({served: {designSource: AGENT_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}})
+
+      const states = await stated(answers)
+
+      expect(
+        readNaming(states),
+        'stated prefers the answers over the design the store now holds for the same frame, says which of the two it read, and states the variable the design binds the fill to by the name the file defines',
+      ).toEqual({source: AGENT_DESIGN_SOURCE, read: 'fresh', variable: 'Other colors/blue/blue-500-10'})
+
+      expect(
+        readWhy(states),
+        'and the binding reaches the resolver, which weighs a colour the design binds against the token it names rather than against any colour that happens to sit near it; whether a project token answers is the project vocabulary own business and this engine declares none',
+      ).toContain('the design binds')
+
+      const stored = await stated(null)
+
+      expect(
+        readNaming(stored),
+        'and the same call with no answers is left exactly as it was before any of this: it reads the design source, says it read the one the store held, and names the fill nothing, so a caller that hands nothing in is never made to',
+      ).toEqual({source: 'the Figma REST API', read: 'stored', variable: null})
+    } finally {
+      server.close()
+    }
   })
 })

@@ -48,23 +48,64 @@ describe('every verdict the tools declare is one a run can reach', () => {
     expectedByChance: 0.25,
   }
 
+  const escaped = (suspect: 'design' | 'undecided'): Hint => ({
+    kind: 'escape',
+    target: pair.right,
+    design: pair.left,
+    property: 'background-color',
+    states: {authored: 'nothing-nameable'},
+    built: {authored: 'token', token: '--primary'},
+    read: {token: '--primary', property: 'background-color', declared: 'var(--primary)'},
+    departure: {renders: 'oklch(0.21 0.006 285.885)', suspect},
+    why: 'the design states #3b82f61a for background-color and the page renders oklch(0.21 0.006 285.885)',
+  })
+
+  const departed = (hint: Hint): Delta => ({...violated, hint, observed: 'oklch(0.21 0.006 285.885)'})
+
   const mapping = (standings: readonly StandingEntry[]) =>
     reviveMapping({edges: [pair], standings, revision: '9', fingerprints: null})
 
   const runs = {
     'not-yet': {mapping: mapping([matched]), complete: true, readings: 0, deltas: []},
     broken: {mapping: mapping([matched]), complete: true, readings: 1, deltas: [violated]},
+    disputed: {
+      mapping: mapping([matched]),
+      complete: true,
+      readings: 1,
+      deltas: [departed(escaped('design'))],
+    },
     unsettled: {mapping: mapping([matched, orphaned]), complete: false, readings: 1, deltas: []},
     done: {mapping: mapping([matched]), complete: true, readings: 1, deltas: []},
   } satisfies Record<Verdict, Parameters<typeof readScored>[0]>
 
-  it('reaches each of the four the check and get outputs declare, and declares no fifth', () => {
+  it('scores a region every departure of which suspects the design apart from one a departure of the page stands in, and leaves a departure that establishes neither side broken, so a page that is right is neither called broken nor called done', () => {
+    const scorer = Effect.runSync(Effect.provide(CheckScorer, checkScorerLayer))
+    const scored = (deltas: readonly Delta[]) =>
+      scorer.verdict(readScored({mapping: mapping([matched]), complete: true, readings: 1, deltas}))
+
+    expect(scored([departed(escaped('design')), departed(escaped('design'))])).toBe('disputed')
+    expect(
+      scored([departed(escaped('design')), violated]),
+      'one departure the page is the suspect side of is a page to fix, however many the design is suspected of beside it',
+    ).toBe('broken')
+    expect(
+      scored([departed(escaped('undecided'))]),
+      'which of them is wrong being unestablished is no finding that the design is wrong, so the page is still the side the verdict puts the work on',
+    ).toBe('broken')
+    expect(
+      scored([{...departed(escaped('design')), honoured: 'advisory'}]),
+      'a departure answered advisory is no departure at all, so a region holding only one is done rather than disputed',
+    ).toBe('done')
+  })
+
+  it('reaches each of the five the check and get outputs declare, and declares no sixth', () => {
     const scorer = Effect.runSync(Effect.provide(CheckScorer, checkScorerLayer))
     const reached = Object.entries(runs).map(([asked, run]) => ({asked, verdict: scorer.verdict(readScored(run))}))
 
     expect(reached).toEqual([
       {asked: 'not-yet', verdict: 'not-yet'},
       {asked: 'broken', verdict: 'broken'},
+      {asked: 'disputed', verdict: 'disputed'},
       {asked: 'unsettled', verdict: 'unsettled'},
       {asked: 'done', verdict: 'done'},
     ])

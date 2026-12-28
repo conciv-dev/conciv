@@ -71,17 +71,35 @@ is made to handle this one rather than finding it by joining `read: 'stored'` to
 `unreached` by hand. The fact has exactly one home for the same reason: `unreached` no longer names
 the version call, because `read` and `why` say the whole of it.
 
-The check is `/v1/files/:key/versions`, which answers one id, and not `/v1/files/:key`, which answers
-a whole document to read one field off it. That matters because the two are refused separately.
-Measured on a starter plan: `/v1/files/:key` and `/v1/files/:key/nodes` both answer
-`429 {"err": "Rate limit exceeded"}` with `retry-after: 346394` (96 hours), `x-figma-plan-tier:
-starter` and `x-figma-rate-limit-type: low` — a plan quota, not a missing scope — while
-`/v1/files/:key/versions` answers 200 through the same refusal. So a design can be confirmed current
-while it cannot be read again: expect `read: 'stored'` beside a `reread` that is refused and costs
-nothing. `unchecked` is what is left when even that one call does not answer, or answers without naming a
-version. Either way the held design is served: a version this call could not establish never forces a
-reread, because one dead call would otherwise re-read every design on every call for as long as it
-stays dead, and the measured refusal lasts 96 hours.
+The check is `/v1/files/:key/meta`, which answers the file's own `version`. The Figma OpenAPI spec
+documents that field as _"The version number of the file. This number is incremented when a file is
+modified and can be used to check if the file has changed between requests"_, which is this question
+exactly. It is deliberately not `/v1/files/:key/versions`, which the same spec describes as fetching
+_"the version history of a file, allowing you to see the progression of a file over time"_: a history
+lists the versions someone named, so a file edited without naming one can keep answering the same id
+there, and a check that cannot see that edit would report `stored` for a design that has moved on. It
+is also not `/v1/files/:key`, which answers a whole document to read the same one field off it.
+
+What each call costs, measured against one live file: `/v1/files/:key/meta` answers 1,076 bytes and
+carries `version`; `/v1/files/:key/versions?page_size=1` answers 1,407 bytes; `/v1/files/:key?depth=1`
+answers 971 bytes on a file holding one page and grows with every page a file holds, and there is no
+smaller shape of it — `depth=0` is refused with `400 {"err": "The 'depth' parameter must be a number
+and greater than 0"}`. So size is not what separates them. The quota is: Figma's rate-limit
+documentation puts `GET file` and `GET file nodes` in Tier 1, version history in Tier 2 and `GET file
+metadata` in Tier 3, and the type a 429 names is the seat and not the endpoint — `low` for Collab and
+Viewer seats, `high` for Full and Dev seats. On a starter plan a Dev or Full seat is allowed 10/min of
+Tier 1, 25/min of Tier 2 and 50/min of Tier 3; a View or Collab seat is allowed 20 a month of Tier 1,
+5/min of Tier 2 and 10/min of Tier 3. That is what the refusal measured earlier was: `429 {"err": "Rate
+limit exceeded"}` with `retry-after: 346394` (96 hours), `x-figma-plan-tier: starter` and
+`x-figma-rate-limit-type: low` is a Tier 1 monthly allowance spent on a View seat, not a call made too
+often. The check runs on every read and rests on the most generous tier of the three, while the read it
+guards does not, so a design can be confirmed current while it cannot be read again: expect
+`read: 'stored'` beside a `reread` that is refused and costs nothing.
+
+`unchecked` is what is left when that one call does not answer, or answers without naming a version.
+Either way the held design is served: a version this call could not establish never forces a reread,
+because one dead call would otherwise re-read every design on every call for as long as it stays dead,
+and the measured refusal lasts 96 hours.
 
 `supplement` always reads `unchecked`: it is the store filling in facts a fresh read came back
 without, and no version call is made of the design those facts are taken from.
@@ -161,6 +179,115 @@ honoured statements, in the same `cause` shape `readings` groups by, so the clai
 contradict is in the entry and the places it was read at are one lookup away in `readings`. The other
 three `says` carry an empty `contradicts`, and a node with no region over it says nothing at all.
 
+## `unread[].instead` — the call you can make
+
+An entry carries `instead` when a design source the **caller** holds reads what the one that answered
+cannot. It is an instruction, not a diagnosis:
+
+| field   | what it says                                                                            |
+| ------- | --------------------------------------------------------------------------------------- |
+| `mcp`   | the MCP server to call, by the name it is registered under.                             |
+| `calls` | the tools to call on it, all of them — a part of the set is not enough.                 |
+| `file`  | the Figma file key to pass.                                                             |
+| `node`  | the node id to pass.                                                                    |
+| `pass`  | the field to hand the answers back in.                                                  |
+| `tools` | every call that takes that field, so the instruction names a call and not only a field. |
+
+Every design source that reads a Figma nodes document and cannot name the variables carries one — the REST
+key refused the scope, a nodes document pasted in holds no variables table, a design document on disk holds
+none either, the editor in a browser names what the file defines and not what a library it subscribes to
+does. The fact and the reason are the same in each, so the answer is too. It is **not** carried where no call
+of the caller's would help: a design read from a Figma MCP already has the defs table, and its tokens entry
+says that table names no collection, scope or owning node, which no further call changes.
+
+`tools` is what makes this actionable for the two things an agent does with a design. `design_get` pairs a
+design to a page and answers hints; `design_query` with `from: 'stated'` answers what the design **states**,
+which is what a caller building a page reads. Both take `document`, so the answers are handed to whichever
+one you are calling. They are handed per call and kept nowhere: nothing is stored under the design ref, so a
+later call without them reads the design source again and says so in `served`. That is deliberate — an answer
+handed in carries no Figma version, so a stored copy could never be told that the file had moved on.
+
+**When both a payload and a stored design exist for the same frame, the payload wins**, and `served` says which
+was read: `designSource: 'the Figma MCP the agent holds'` with `read: 'fresh'` for the answers, against the
+design source's own name with `read: 'stored'` or `'unchecked'` for the store. The payload wins because a
+caller that hands answers to a call meant them to be read, and because preferring the store would reinstate
+the very gap these answers close. A call that hands nothing in is unchanged: it reads the design source
+exactly as it did before any of this existed, so `document` is never required of a caller that has no payload.
+
+The store does **not** supplement a handed-in read, on purpose. It holds REST documents, and the facts it can
+supply — `text`, `fills`, `autoLayout` — would then arrive from one source while the structure arrived from
+another, at two ages, with the alpha of one fill possibly older than the node it paints. If a payload is thin,
+`unread` names the call that would thicken it rather than a stored row filling it in quietly.
+
+Measured today: a `design_get` on `2652:2628` answers
+`facts: ['tokens'], how: 'uncarried', designSource: 'the Figma REST API', call: '/v1/files/:key/variables/local'`,
+because Figma refuses that call with `403 Invalid scope(s)… requires the file_variables:read scope`, so all 35
+variables the 39 binding nodes of that design state are unnamed and the design is read as binding nothing at
+all. Its `instead` names `plugin:figma:figma`, the three calls, that file and node, and `document`.
+
+**Why all three calls and not just `get_variable_defs`.** The REST API states a binding on a node as a
+variable **id** (`boundVariables: {fills: {id: 'VariableID:…'}}`) and resolves it through a table keyed by
+that id. `get_variable_defs` answers names and values and **no ids at all**, so there is no key to join it
+onto a REST read — handing back the defs alone names nothing. The join lives in `get_design_context`, which
+writes the variable into the class as `var(--name,fallback)` on the node that binds it. So the payload is
+read as a design source of its own, not as a patch on the REST read.
+
+## Handing the answers back as `document`
+
+`document` is taken by `design_get` and by `design_query` with `from: 'stated'`, and takes **what the MCP
+answered, as you received it**: one answer, or several in an array. The
+reader sorts them by shape — a tree to the structure reader, a table of names to the defs reader, anything
+else to the code reader — and reads them into the same `FomNode` shape every other design source is read
+into. Nothing bypasses the model, and `served.designSource` answers `the Figma MCP the agent holds`.
+
+```ts
+const metadata = /* the get_metadata answer, verbatim */
+const context = /* the get_design_context answer, verbatim */
+const variables = /* the get_variable_defs answer, verbatim */
+const got = await external_design_get({
+  design: '<the figma url>',
+  page: null,
+  region: null,
+  document: [metadata, context, variables],
+})
+```
+
+- Hand each answer back **exactly as it came**, as a string. Do not reformat it, and do not strip anything.
+  The server appends instruction prose after the payload (`</symbol>IMPORTANT: After you call this tool…`,
+  `}SUPER CRITICAL: The generated React+Tailwind code…`), and the reader expects it: it reads the module
+  before the prose, and it reads the prose too, because the last clause of a code answer is where the text
+  style the design names is written out (`These styles are contained in the design: Extra/4xl: Font(…)`).
+- A single answer on its own is accepted, so `document: context` works. What it then carries is what that
+  one call carries, and `unread` names the rest.
+- **`get_metadata` is not optional.** A design states where every node is laid out and only that call carries
+  it, so answers handed back without it are refused by naming the call that would complete them. A payload
+  of a code answer alone cannot make a design, however complete that answer is.
+- Leaving out `get_design_context` or `get_variable_defs` is answered with its own `unread` entry and its own
+  `instead`, so a partial payload degrades the way an unread REST call does rather than as a silent gap.
+- The answers may be about a **child** of the node the design names — which is what happens when `instead`
+  names a frame and you fetch a node inside it. That node is read, and `unreached` says which node the design
+  is evidence about, so the region you get back is never silently a different one than you think.
+- An object is read as a Figma REST nodes document, as before. To be explicit instead, pass
+  `{figma: 'mcp', file, node, metadata, context, variables}`; every field but `figma` is optional.
+- The answers carry no picture, so `external_design_check`'s pixel pass and `from: 'drawn'` have nothing to
+  export from them, and neither takes `document`. A `document` passed beside any other `from` is refused
+  rather than accepted and quietly ignored.
+- Reading what the design states, with the answers handed to that call:
+
+```ts
+const states = await external_design_query({
+  from: 'stated',
+  design: '<the figma url>',
+  document: [metadata, context, variables],
+  limit: 10,
+})
+return states.results.flatMap((row) => row.fills.map((fill) => fill.variable))
+```
+
+`fills[].variable` is the variable **the design** binds, by the name the file defines. `fills[].named` is a
+different question — whether the **project's** own token vocabulary expresses that colour — so it can still
+read `unnamed` against a project that declares no matching token, and that is a fact about the project and
+not about the design.
 ## `unsent`
 
 `unsent` is what the answer left out and how to reach it, one row per list it carries a page of:

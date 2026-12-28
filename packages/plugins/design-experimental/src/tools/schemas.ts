@@ -14,7 +14,7 @@ export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
 
 export type Region = z.infer<typeof RegionSchema>
 
-const VerdictSchema = z.enum(['broken', 'unsettled', 'not-yet', 'done'])
+const VerdictSchema = z.enum(['broken', 'disputed', 'unsettled', 'not-yet', 'done'])
 
 export type Verdict = z.infer<typeof VerdictSchema>
 
@@ -67,7 +67,7 @@ export const SourcedTargetSchema = z.strictObject({
 
 export type SourcedTarget = z.infer<typeof SourcedTargetSchema>
 
-const PastedSchema = z.unknown()
+export const PastedSchema = z.unknown()
 
 export type Pasted = z.infer<typeof PastedSchema>
 
@@ -349,20 +349,12 @@ export const AssetOpensSchema = z.discriminatedUnion('opens', [
 
 export type AssetOpens = z.infer<typeof AssetOpensSchema>
 
-const PicturesBehindSchema = z.discriminatedUnion('kept', [
-  z.strictObject({
-    kept: z.literal('asked'),
-    from: z.literal('assets'),
-    route: z.string().min(1),
-    revision: z.string().min(1),
-    where: z.string().min(1),
-    took: z.enum(['fresh', 'stored']),
-    reason: z.string().min(1),
-  }),
-  z.strictObject({kept: z.literal('none'), reason: z.string().min(1)}),
+const PicturesKeptSchema = z.discriminatedUnion('kept', [
+  z.strictObject({kept: z.literal('asked'), took: z.enum(['fresh', 'stored'])}),
+  z.strictObject({kept: z.literal('none')}),
 ])
 
-export type PicturesBehind = z.infer<typeof PicturesBehindSchema>
+export type PicturesKept = z.infer<typeof PicturesKeptSchema>
 
 const LookedInsetsSchema = z.strictObject({
   top: z.number(),
@@ -551,7 +543,15 @@ const LookedSchema = z
 
 export type Looked = z.infer<typeof LookedSchema>
 
-export const CheckInputSchema = z.object({region: RegionSchema, page: PageRefSchema.nullable()})
+export const ENTRIES_OF_A_PAGE = 4
+
+export const MOST_ENTRIES = 1000
+
+export const CheckInputSchema = z.object({
+  region: RegionSchema,
+  page: PageRefSchema.nullable(),
+  limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),
+})
 
 const AddressSchema = z.discriminatedUnion('names', [
   z.strictObject({names: z.literal('node'), node: RefSchema}),
@@ -686,14 +686,22 @@ export type Said = z.infer<typeof SaidSchema>
 
 export const AnsweredSchema = z.enum(SaidSchema.def.options.map((option) => option.shape.answered.value))
 
-const BallotsBehindSchema = z.strictObject({
-  from: z.literal('ballots'),
-  route: z.string().min(1),
-  revision: z.string().min(1),
-  where: z.string().min(1),
+const readRowsFrom = <From extends string>(from: From) =>
+  z.strictObject({
+    from: z.literal(from),
+    route: z.string().min(1),
+    revision: z.string().min(1),
+    where: z.string().min(1),
+  })
+
+const BehindSchema = z.strictObject({
+  ballots: readRowsFrom('ballots'),
+  assets: readRowsFrom('assets'),
+  findings: readRowsFrom('findings'),
+  unexplained: readRowsFrom('unexplained'),
 })
 
-export type BallotsBehind = z.infer<typeof BallotsBehindSchema>
+export type Behind = z.infer<typeof BehindSchema>
 
 const PairBehindSchema = z.discriminatedUnion('read', [
   z.strictObject({
@@ -753,8 +761,7 @@ const ReadingAtSchema = z.strictObject({
   place: PlacedAtSchema,
   pixels: PixelEvidenceSchema,
   pairing: PairingBehindSchema,
-  ballots: BallotsBehindSchema,
-  assets: PicturesBehindSchema,
+  assets: PicturesKeptSchema,
 })
 
 export type ReadingAt = z.infer<typeof ReadingAtSchema>
@@ -803,11 +810,47 @@ const PairingReadSchema = z.discriminatedUnion('read', [
 
 export type PairingRead = z.infer<typeof PairingReadSchema>
 
+const UnsentFieldSchema = z.enum([
+  'departures',
+  'addressed',
+  'readings',
+  'readings.seen',
+  'unexplained',
+  'intervals',
+  'intervals.hints',
+  'intervals.unexpressible',
+  'intervals.unevaluable',
+  'places',
+  'honoured',
+  'pixels.differences',
+  'pixels.unattributed',
+  'pixels.pairs',
+  'pixels.sides',
+  'pixels.unweighed',
+])
+
+export type UnsentField = z.infer<typeof UnsentFieldSchema>
+
+const ReachedBySchema = z.enum(['findings', 'unexplained', 'limit', 'unreachable'])
+
+export type ReachedBy = z.infer<typeof ReachedBySchema>
+
+const UnsentSchema = z.strictObject({
+  field: UnsentFieldSchema,
+  held: z.number().int().nonnegative(),
+  left: z.number().int().positive(),
+  reach: ReachedBySchema,
+})
+
+export type Unsent = z.infer<typeof UnsentSchema>
+
 export const CheckOutputSchema = z
   .object({
     region: RegionSchema,
     verdict: VerdictSchema,
     pairing: PairingReadSchema,
+    behind: BehindSchema.nullable(),
+    unsent: z.array(UnsentSchema),
     departures: z.array(HintSchema),
     addressed: z.array(AddressedSchema),
     readings: z.array(ReadingGroupSchema),
