@@ -190,16 +190,22 @@ const hexColor = (text: string, token: string | null): Color | null => {
   return Number.isFinite(color.r + color.g + color.b) ? color : null
 }
 
-const readColor = (styled: readonly Styled[], property: string): Color | null => {
+type Spelling = Readonly<Record<string, string>>
+
+const asTheFileNamesIt = (token: string | null, names: Spelling): string | null =>
+  token === null ? null : (names[variableKey(token)] ?? token)
+
+const readColor = (styled: readonly Styled[], property: string, names: Spelling): Color | null => {
   const painted = styled.find((one) => one.property === property)
   if (painted === undefined || painted.value === UNREAD) return null
-  if (painted.value.startsWith('#')) return hexColor(painted.value, painted.token)
+  const token = asTheFileNamesIt(painted.token, names)
+  if (painted.value.startsWith('#')) return hexColor(painted.value, token)
   const keyword = KEYWORDS[painted.value]
-  return keyword === undefined ? null : {...keyword, token: painted.token}
+  return keyword === undefined ? null : {...keyword, token}
 }
 
-const readPaints = (styled: readonly Styled[], property: string): readonly FomPaint[] => {
-  const color = readColor(styled, property)
+const readPaints = (styled: readonly Styled[], property: string, names: Spelling): readonly FomPaint[] => {
+  const color = readColor(styled, property, names)
   return color === null ? [] : [{layer: 'solid', color}]
 }
 
@@ -289,10 +295,10 @@ const readStrokeWeight = (classes: readonly string[]): number | null => {
   return classes.includes('border') ? DRAWN_BY_THE_WORD : null
 }
 
-const readStroke = (classes: readonly string[], styled: readonly Styled[]): FomStroke | null => {
+const readStroke = (classes: readonly string[], styled: readonly Styled[], names: Spelling): FomStroke | null => {
   const weight = readStrokeWeight(classes)
   if (weight === null) return null
-  return {align: INSIDE, weight, sides: null, paints: readPaints(styled, 'strokes')}
+  return {align: INSIDE, weight, sides: null, paints: readPaints(styled, 'strokes', names)}
 }
 
 const NAMES_NOTHING = ''
@@ -356,14 +362,12 @@ const readText = (styles: McpStyles, styled: readonly Styled[]): TextRun | null 
   }
 }
 
-const readVariables = (
-  styled: readonly Styled[],
-  names: Readonly<Record<string, string>>,
-): Readonly<Record<string, string>> =>
+const readVariables = (styled: readonly Styled[], names: Spelling): Spelling =>
   Object.fromEntries(
-    styled.flatMap((one) =>
-      one.token === null ? [] : [[one.property, names[variableKey(one.token)] ?? one.token] as const],
-    ),
+    styled.flatMap((one) => {
+      const spelled = asTheFileNamesIt(one.token, names)
+      return spelled === null ? [] : [[one.property, spelled] as const]
+    }),
   )
 
 type SizingAxis = keyof FomSizing
@@ -449,12 +453,12 @@ export const readMcpFacts = (input: {
   const styled = styledWords(input.styles.classes)
   return {
     clips: readClips(input.styles.classes),
-    stroke: readStroke(input.styles.classes, styled),
+    stroke: readStroke(input.styles.classes, styled, input.names),
     effects: readEffects(styled),
     autoLayout: readAutoLayout(input.styles.classes, styled),
     sizing: readSizing(input.styles.classes, input.within),
     radius: readCorners(styled),
-    fills: readPaints(styled, 'fills'),
+    fills: readPaints(styled, 'fills', input.names),
     text: readText(input.styles, styled),
     variables: readVariables(styled, input.names),
   }

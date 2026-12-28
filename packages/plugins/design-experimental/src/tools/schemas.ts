@@ -67,7 +67,7 @@ export const SourcedTargetSchema = z.strictObject({
 
 export type SourcedTarget = z.infer<typeof SourcedTargetSchema>
 
-const PastedSchema = z.unknown()
+export const PastedSchema = z.unknown()
 
 export type Pasted = z.infer<typeof PastedSchema>
 

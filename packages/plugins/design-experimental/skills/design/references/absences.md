@@ -160,3 +160,113 @@ Measured: a pill row 750px wide against the design's 674px, with the type channe
 honoured statements, in the same `cause` shape `readings` groups by, so the claim the pixels
 contradict is in the entry and the places it was read at are one lookup away in `readings`. The other
 three `says` carry an empty `contradicts`, and a node with no region over it says nothing at all.
+
+## `unread[].instead` — the call you can make
+
+An entry carries `instead` when a design source the **caller** holds reads what the one that answered
+cannot. It is an instruction, not a diagnosis:
+
+| field   | what it says                                                                            |
+| ------- | --------------------------------------------------------------------------------------- |
+| `mcp`   | the MCP server to call, by the name it is registered under.                             |
+| `calls` | the tools to call on it, all of them — a part of the set is not enough.                 |
+| `file`  | the Figma file key to pass.                                                             |
+| `node`  | the node id to pass.                                                                    |
+| `pass`  | the field to hand the answers back in.                                                  |
+| `tools` | every call that takes that field, so the instruction names a call and not only a field. |
+
+Every design source that reads a Figma nodes document and cannot name the variables carries one — the REST
+key refused the scope, a nodes document pasted in holds no variables table, a design document on disk holds
+none either, the editor in a browser names what the file defines and not what a library it subscribes to
+does. The fact and the reason are the same in each, so the answer is too. It is **not** carried where no call
+of the caller's would help: a design read from a Figma MCP already has the defs table, and its tokens entry
+says that table names no collection, scope or owning node, which no further call changes.
+
+`tools` is what makes this actionable for the two things an agent does with a design. `design_get` pairs a
+design to a page and answers hints; `design_query` with `from: 'stated'` answers what the design **states**,
+which is what a caller building a page reads. Both take `document`, so the answers are handed to whichever
+one you are calling. They are handed per call and kept nowhere: nothing is stored under the design ref, so a
+later call without them reads the design source again and says so in `served`. That is deliberate — an answer
+handed in carries no Figma version, so a stored copy could never be told that the file had moved on.
+
+**When both a payload and a stored design exist for the same frame, the payload wins**, and `served` says which
+was read: `designSource: 'the Figma MCP the agent holds'` with `read: 'fresh'` for the answers, against the
+design source's own name with `read: 'stored'` or `'unchecked'` for the store. The payload wins because a
+caller that hands answers to a call meant them to be read, and because preferring the store would reinstate
+the very gap these answers close. A call that hands nothing in is unchanged: it reads the design source
+exactly as it did before any of this existed, so `document` is never required of a caller that has no payload.
+
+The store does **not** supplement a handed-in read, on purpose. It holds REST documents, and the facts it can
+supply — `text`, `fills`, `autoLayout` — would then arrive from one source while the structure arrived from
+another, at two ages, with the alpha of one fill possibly older than the node it paints. If a payload is thin,
+`unread` names the call that would thicken it rather than a stored row filling it in quietly.
+
+Measured today: a `design_get` on `2652:2628` answers
+`facts: ['tokens'], how: 'uncarried', designSource: 'the Figma REST API', call: '/v1/files/:key/variables/local'`,
+because Figma refuses that call with `403 Invalid scope(s)… requires the file_variables:read scope`, so all 35
+variables the 39 binding nodes of that design state are unnamed and the design is read as binding nothing at
+all. Its `instead` names `plugin:figma:figma`, the three calls, that file and node, and `document`.
+
+**Why all three calls and not just `get_variable_defs`.** The REST API states a binding on a node as a
+variable **id** (`boundVariables: {fills: {id: 'VariableID:…'}}`) and resolves it through a table keyed by
+that id. `get_variable_defs` answers names and values and **no ids at all**, so there is no key to join it
+onto a REST read — handing back the defs alone names nothing. The join lives in `get_design_context`, which
+writes the variable into the class as `var(--name,fallback)` on the node that binds it. So the payload is
+read as a design source of its own, not as a patch on the REST read.
+
+## Handing the answers back as `document`
+
+`document` is taken by `design_get` and by `design_query` with `from: 'stated'`, and takes **what the MCP
+answered, as you received it**: one answer, or several in an array. The
+reader sorts them by shape — a tree to the structure reader, a table of names to the defs reader, anything
+else to the code reader — and reads them into the same `FomNode` shape every other design source is read
+into. Nothing bypasses the model, and `served.designSource` answers `the Figma MCP the agent holds`.
+
+```ts
+const metadata = /* the get_metadata answer, verbatim */
+const context = /* the get_design_context answer, verbatim */
+const variables = /* the get_variable_defs answer, verbatim */
+const got = await external_design_get({
+  design: '<the figma url>',
+  page: null,
+  region: null,
+  document: [metadata, context, variables],
+})
+```
+
+- Hand each answer back **exactly as it came**, as a string. Do not reformat it, and do not strip anything.
+  The server appends instruction prose after the payload (`</symbol>IMPORTANT: After you call this tool…`,
+  `}SUPER CRITICAL: The generated React+Tailwind code…`), and the reader expects it: it reads the module
+  before the prose, and it reads the prose too, because the last clause of a code answer is where the text
+  style the design names is written out (`These styles are contained in the design: Extra/4xl: Font(…)`).
+- A single answer on its own is accepted, so `document: context` works. What it then carries is what that
+  one call carries, and `unread` names the rest.
+- **`get_metadata` is not optional.** A design states where every node is laid out and only that call carries
+  it, so answers handed back without it are refused by naming the call that would complete them. A payload
+  of a code answer alone cannot make a design, however complete that answer is.
+- Leaving out `get_design_context` or `get_variable_defs` is answered with its own `unread` entry and its own
+  `instead`, so a partial payload degrades the way an unread REST call does rather than as a silent gap.
+- The answers may be about a **child** of the node the design names — which is what happens when `instead`
+  names a frame and you fetch a node inside it. That node is read, and `unreached` says which node the design
+  is evidence about, so the region you get back is never silently a different one than you think.
+- An object is read as a Figma REST nodes document, as before. To be explicit instead, pass
+  `{figma: 'mcp', file, node, metadata, context, variables}`; every field but `figma` is optional.
+- The answers carry no picture, so `external_design_check`'s pixel pass and `from: 'drawn'` have nothing to
+  export from them, and neither takes `document`. A `document` passed beside any other `from` is refused
+  rather than accepted and quietly ignored.
+- Reading what the design states, with the answers handed to that call:
+
+```ts
+const states = await external_design_query({
+  from: 'stated',
+  design: '<the figma url>',
+  document: [metadata, context, variables],
+  limit: 10,
+})
+return states.results.flatMap((row) => row.fills.map((fill) => fill.variable))
+```
+
+`fills[].variable` is the variable **the design** binds, by the name the file defines. `fills[].named` is a
+different question — whether the **project's** own token vocabulary expresses that colour — so it can still
+read `unnamed` against a project that declares no matching token, and that is a fact about the project and
+not about the design.
