@@ -1,8 +1,16 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect, FileSystem, Layer, Ref, type Schema} from 'effect'
 import {z} from 'zod'
-import {ComponentMarkSchema, type ComponentMark, type Ranking} from '../model/component.js'
+import {
+  canonicalName,
+  ComponentMarkSchema,
+  type AvailableComponent,
+  type ComponentMark,
+  type Ranking,
+} from '../model/component.js'
 import {ProjectComponents} from '../services/components.js'
+import type {ModuleResolve} from '../identity/stamper.js'
+import {availableExports} from './available.js'
 import {readObtain} from './obtain.js'
 import {listedCatalog, shownComponent, readUnresolved, type ComponentMarks} from './rank.js'
 import type {ModuleComponents} from './read-module.js'
@@ -65,6 +73,7 @@ export const componentsCatalogLayer = (input: {
   readonly storage: ComponentStorage
   readonly ranking: Ranking
   readonly routes: RouteReader
+  readonly resolve: ModuleResolve
 }): Layer.Layer<ProjectComponents, never, FileSystem.FileSystem> =>
   Layer.effect(ProjectComponents)(
     Effect.gen(function* () {
@@ -72,6 +81,21 @@ export const componentsCatalogLayer = (input: {
       const walked = yield* Ref.make<ReadonlyMap<string, ModuleComponents>>(new Map())
       const modules = (): Effect.Effect<readonly ModuleComponents[]> =>
         Ref.get(walked).pipe(Effect.map((held) => [...held.values()]))
+      const surface = yield* Effect.cached(availableExports({fs, root: input.root, resolve: input.resolve}))
+      const available = (names: readonly string[]): Effect.Effect<readonly AvailableComponent[]> =>
+        names.length === NONE
+          ? Effect.succeed([])
+          : surface.pipe(
+              Effect.map((held) => {
+                const found = new Map<string, AvailableComponent>()
+                for (const name of names) {
+                  const one = held.get(canonicalName(name))
+                  if (one !== undefined && !found.has(one.name)) found.set(one.name, one)
+                }
+                return [...found.values()]
+              }),
+              Effect.withSpan('design.available'),
+            )
       return {
         obtain: modules().pipe(Effect.flatMap((read) => readObtain({fs, root: input.root, modules: read}))),
         record: (module) => Ref.update(walked, (held) => new Map(held).set(module.file, module)),
@@ -89,8 +113,14 @@ export const componentsCatalogLayer = (input: {
             Effect.map(([read, marks, reading]) =>
               shownComponent({modules: read, marks, ranking: input.ranking, reading, name}),
             ),
+            Effect.flatMap((catalog) =>
+              catalog.components.length > NONE
+                ? Effect.succeed(catalog)
+                : available([name]).pipe(Effect.map((read) => ({...catalog, available: [...read]}))),
+            ),
             Effect.withSpan('design.catalog'),
           ),
+        available,
         mark: (asked) => writeMark({storage: input.storage, name: asked.name, mark: asked.mark}),
       } satisfies ProjectComponents
     }),

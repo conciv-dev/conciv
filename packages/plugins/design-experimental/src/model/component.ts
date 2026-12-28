@@ -11,6 +11,8 @@ export const identityName = (each: {readonly name: string; readonly exported: st
 export const identityKey = (input: {readonly name: string; readonly pkg: string | null}): string =>
   `${input.pkg ?? ''}${KEY_MARK}${input.name}`
 
+export const canonicalName = (name: string): string => name.toLowerCase().replaceAll(/[^a-z0-9]+/gu, '')
+
 export const ComponentMarkSchema = z.enum(['prefer', 'do-not-use'])
 
 export type ComponentMark = z.infer<typeof ComponentMarkSchema>
@@ -51,6 +53,7 @@ export const ComponentRankSchema = z.strictObject({
 export type ComponentRank = z.infer<typeof ComponentRankSchema>
 
 const ComponentSchema = z.strictObject({
+  standing: z.literal('in-use'),
   name: z.string().min(1),
   role: ComponentRoleSchema.nullable(),
   tier: ComponentTierSchema.nullable(),
@@ -69,6 +72,18 @@ const ComponentSchema = z.strictObject({
 })
 
 export type Component = z.infer<typeof ComponentSchema>
+
+const AvailableComponentSchema = z.strictObject({
+  standing: z.literal('available'),
+  name: z.string().min(1),
+  exported: z.string().min(1),
+  pkg: z.string().min(1),
+  version: z.string().nullable(),
+  specifier: z.string().min(1),
+  importLine: z.string().min(1),
+})
+
+export type AvailableComponent = z.infer<typeof AvailableComponentSchema>
 
 const UnresolvedSchema = z.strictObject({
   specifier: z.string().min(1),
@@ -95,6 +110,7 @@ export type CatalogSeeds = z.infer<typeof CatalogSeedsSchema>
 
 const RankedCatalogSchema = z.strictObject({
   components: z.array(ComponentSchema),
+  available: z.array(AvailableComponentSchema),
   rest: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
   unresolved: z.array(UnresolvedSchema),

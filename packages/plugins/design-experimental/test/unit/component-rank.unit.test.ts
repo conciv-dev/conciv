@@ -122,8 +122,12 @@ describe('the order the component catalog answers in', () => {
     const empty = read([])
     const routeless = read([walked({file: 'src/card.tsx', declared: ['Card']})])
 
-    expect(empty, 'a project with no routes and no components answers empty, with the ranking it would use').toEqual({
+    expect(
+      empty,
+      'a project with no routes and no components answers empty, with the ranking it would use, and with nothing available beside it, because every answer carries the column the lookup answers in whether or not it found anything',
+    ).toEqual({
       components: [],
+      available: [],
       rest: 0,
       total: 0,
       unresolved: [],
