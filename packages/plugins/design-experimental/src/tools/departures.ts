@@ -366,6 +366,7 @@ const READ_FROM_THE_PAGE: readonly string[] = [
   'builds',
   'departure',
   'difference',
+  'discriminates',
   'holds',
   'layer',
   'parent',

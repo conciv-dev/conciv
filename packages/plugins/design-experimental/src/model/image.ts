@@ -13,6 +13,10 @@ export type ImageRef = {
   readonly height: number
 }
 
+export type ImageFormat = 'png' | 'svg'
+
+export type KeptImage = ImageRef & {readonly path: string}
+
 export type AssetName = {readonly producer: AssetProducer} & (
   | {
       readonly of: 'run'
