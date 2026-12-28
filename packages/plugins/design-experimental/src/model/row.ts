@@ -389,7 +389,7 @@ export const UnexplainedFactsSchema = z
     boxH: z.number(),
     pixels: z.number().int().nonnegative(),
     differing: z.number().int().nonnegative(),
-    registered: RegisteredSchema,
+    registered: RegisteredSchema.nullable(),
     expectedByChance: z.number(),
     ...placeColumns,
     ...cropColumns,

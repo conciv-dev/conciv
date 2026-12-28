@@ -527,5 +527,14 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1798446890000,
     "hash": "8a492eb747f6df4364dbbbe69568d43decd41f41224fee77553a49595517b739",
     "name": "20261228083450_the_dead_seams_go"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `unexplained` ADD `registered` text;"
+    ],
+    "bps": true,
+    "folderMillis": 1798486158000,
+    "hash": "cce59bf57f589c2dcf3827495027a92bb9f77faf82de868e1aaee2df768ba5f2",
+    "name": "20261228192918_a_region_states_its_registration"
   }
 ]

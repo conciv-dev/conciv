@@ -1,0 +1,1 @@
+ALTER TABLE `unexplained` ADD `registered` text;
