@@ -546,12 +546,7 @@
     "unused-dev-dependencies": "warn",
     "circular-dependencies": "warn"
   },
-  "overrides": [
-    {
-      "files": ["packages/plugins/page/src/solid/adapter-v2.ts"],
-      "rules": {"unused-file": "warn"}
-    }
-  ],
+  "overrides": [],
   "ignoreDependencies": [
     "@conciv/backend-test-utils",
     "@conciv/preact",

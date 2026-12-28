@@ -41,7 +41,8 @@ import {
   type PendingCssText,
   type SnapshotLibrary,
 } from './capture.js'
-import {reactBridge, type Tracker} from './react.js'
+import {reactIntrospector, type Tracker} from './react.js'
+import type {PageFramework, PageIntrospector} from './framework.js'
 import {actionable, fill, focusedElement, hover, isDisabled, press, select, setChecked} from './act.js'
 import {screenshot} from './screenshot.js'
 import {redactedResourceUrl, redactedUrl} from './redacted-url.js'
@@ -85,6 +86,20 @@ export type PageEffect = {
 }
 
 const OverrideRefusal = z.object({error: z.string()})
+
+const REACT_PAGE: PageFramework = {kind: 'react', introspector: reactIntrospector}
+
+const NO_OWNER: Record<PageFramework['kind'], string> = {
+  react: 'no React fiber: element may be outside a React tree or not hydrated yet',
+  solid: 'no Solid owner: the element may be outside a Solid tree, or nothing has updated since conciv attached',
+}
+
+const NO_COMPONENT: Record<PageFramework['kind'], string> = {
+  react: 'no React fiber for element',
+  solid: 'no Solid owner for element',
+}
+
+const readingPage = async (introspect: PageIntrospector): Promise<PageFramework> => (await introspect()) ?? REACT_PAGE
 
 export type PageOperations = {
   execute: (command: PageCommand, signal?: AbortSignal) => Promise<Outcome>
@@ -334,6 +349,7 @@ function perform(
   call: Call,
   effects: readonly PageEffect[],
   signal: AbortSignal | undefined,
+  introspect: PageIntrospector,
 ): Answer | Promise<Answer> {
   switch (action.type) {
     case 'route':
@@ -377,13 +393,15 @@ function perform(
       return touchingAsync(call, () => waitForHotUpdate(action.timeout))
     case 'locate':
       return touchingAsync(call, async () => {
-        const located = await reactBridge.locate(call.read(action), call.addRef)
-        return located ?? fail('no React fiber: element may be outside a React tree or not hydrated yet')
+        const {kind, introspector} = await readingPage(introspect)
+        const located = await introspector.locate(call.read(action), call.addRef)
+        return located ?? fail(NO_OWNER[kind])
       })
     case 'inspect':
       return touchingAsync(call, async () => {
-        const inspected = await reactBridge.inspect(call.read(action))
-        if (!inspected) fail('no React fiber for element')
+        const {kind, introspector} = await readingPage(introspect)
+        const inspected = await introspector.inspect(call.read(action))
+        if (!inspected) fail(NO_COMPONENT[kind])
         const root = {props: inspected.props, state: inspected.state, hooks: inspected.hooks}
         if (action.path) {
           const hit = navigatePath(root, action.path)
@@ -408,7 +426,8 @@ function perform(
           badArgs(`--json is not valid JSON: ${action.json}`)
         }
         const path = action.path ? action.path.split('.') : []
-        const overridden = await reactBridge.override(el, action.target, path, value, action.hookId)
+        const {introspector} = await readingPage(introspect)
+        const overridden = await introspector.override(el, action.target, path, value, action.hookId)
         const refusal = OverrideRefusal.safeParse(overridden)
         if (refusal.success) fail(refusal.data.error)
         return ok({target: action.target, path: action.path ?? '', ...(value === undefined ? {} : {value})})
@@ -416,12 +435,15 @@ function perform(
     case 'tree':
       return touchingAsync(call, async () => {
         const root = resolveRoot(call, action.selector)
-        return root ? await reactBridge.tree(root, call.addRef) : badArgs('no root element')
+        if (!root) return badArgs('no root element')
+        const {introspector} = await readingPage(introspect)
+        return await introspector.tree(root, call.addRef)
       })
     case 'find':
-      return touchingAsync(call, async () =>
-        reactBridge.find(action.name, call.addRef, (el) => pageOwned(call.page, el, call.hidden) !== null),
-      )
+      return touchingAsync(call, async () => {
+        const {introspector} = await readingPage(introspect)
+        return introspector.find(action.name, call.addRef, (el) => pageOwned(call.page, el, call.hidden) !== null)
+      })
     case 'track':
       return touching(call, () => {
         const tracked = action.action ?? 'report'
@@ -609,7 +631,7 @@ function locatorTarget(locator: Locator, refs: Refs, page: Page, hidden: Hidden)
     return selectDeep(page.scope, locator.selector, hidden)[0] ?? null
   }
   if (locator.name !== undefined) {
-    return reactBridge.elementByName(locator.name, (el) => pageOwned(page, el, hidden) !== null)
+    return reactIntrospector.elementByName(locator.name, (el) => pageOwned(page, el, hidden) !== null)
   }
   return null
 }
@@ -798,6 +820,7 @@ export function makePageOperations(
   root: () => string | undefined,
   engines: () => readonly string[],
   inspectable: () => boolean,
+  introspect: PageIntrospector,
 ): PageOperations {
   const refs: Refs = {map: new Map(), n: 0}
   const scope = Scope.makeUnsafe()
@@ -860,7 +883,7 @@ export function makePageOperations(
       () => Effect.runPromise(snapdom),
     )
     const answer = yield* Effect.tryPromise({
-      try: async () => perform(action, capturingCall(call, mode, captures), effects, signal),
+      try: async () => perform(action, capturingCall(call, mode, captures), effects, signal, introspect),
       catch: toPageFailure,
     })
     const record = readPlainRecord(answer.value)
