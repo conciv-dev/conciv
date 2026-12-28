@@ -80,7 +80,6 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     element.scrollHeight - element.clientHeight - element.scrollTop
 
   const takeOver = (element: HTMLElement): void => {
-    instance.scrollOffset = element.scrollTop
     travel.follows(element.scrollTop)
   }
 
@@ -174,17 +173,14 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
       writeTheEnd()
       return
     }
-    const element = config.scrollElement()
     const correction = options.adjustments ?? 0
-    const base = correction !== 0 && element?.isConnected ? element.scrollTop : offset
-    writeScroll(base + correction, options.behavior)
+    writeScroll(offset + correction, options.behavior)
   }
 
   const onScrolled = (): void => {
     const element = config.scrollElement()
     if (!element) return
     travel.moved(element.scrollTop, state().type.startsWith('holding'))
-    instance.scrollOffset = element.scrollTop
     if (state().type === 'detached') {
       if (element.isConnected) dispatch({type: 'viewport-attached', pointerHeld: readerInput.holding()})
       return
