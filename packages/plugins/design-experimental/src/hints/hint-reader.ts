@@ -711,7 +711,7 @@ const readSlantDeparture = (input: {readonly node: FomNode; readonly style: Csso
   if (typography === undefined) return null
   const states = readStatedSlant({
     italic: typography.italic,
-    style: readStatedTypeface(typography.family)?.style ?? null,
+    style: readStatedTypeface(typography.family, typography.style)?.style ?? null,
   })
   const asks = readRenderedSlant(input.style?.properties[FONT_STYLE])
   if (states === null || asks === states) return null
