@@ -1,5 +1,5 @@
 ---
-'@conciv/protocol': minor
+'@conciv/protocol': patch
 '@conciv/backend-defaults': patch
 '@conciv/client': patch
 ---
