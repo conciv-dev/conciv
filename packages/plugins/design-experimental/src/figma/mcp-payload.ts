@@ -39,6 +39,8 @@ export const PASTED_FIELD = 'document'
 
 export const THE_THREE_CALLS: readonly string[] = [METADATA_CALL, CONTEXT_CALL, DEFS_CALL]
 
+export const THE_TOOLS_THAT_TAKE_IT: readonly string[] = ['design_get', "design_query from: 'stated'"]
+
 const NOTHING_HANDED_IN = 0
 
 const AnswerSchema = z.union([z.string().min(1), z.record(z.string(), z.string())])
@@ -106,6 +108,7 @@ const theAgentCanCall = (input: {readonly calls: readonly string[]; readonly ref
   file: input.ref.file,
   node: input.ref.node,
   pass: PASTED_FIELD,
+  tools: [...THE_TOOLS_THAT_TAKE_IT],
 })
 
 const unhanded = (input: {

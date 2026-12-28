@@ -24,6 +24,7 @@ const InsteadSchema = z.object({
   file: z.string().min(1),
   node: z.string().min(1),
   pass: z.string().min(1),
+  tools: z.array(z.string().min(1)).min(1),
 })
 
 export type Instead = z.infer<typeof InsteadSchema>

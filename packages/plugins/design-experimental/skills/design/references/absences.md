@@ -4,7 +4,6 @@ Every claim here was read off a live call against the playground on `/about-us`.
 
 ## The four `accounted` states
 
-
 `accounted` is what the page owes, read off the design alone and informative before a page exists. `state`
 is what is owed at that node and `identity` is what the matcher established; they are kept apart so that a
 picture discharging an obligation never erases the record of a failed match.
@@ -39,7 +38,6 @@ so a refused `reread` at least costs nothing.
 
 ## Yours to act on
 
-
 | field                     | what it says                                                                                                                                                                                 |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `unpaired`                | design nodes with no page partner. Build them, or find why the match failed.                                                                                                                 |
@@ -47,7 +45,6 @@ so a refused `reread` at least costs nothing.
 | `departures` (check only) | the hints the check answered violated. The field to count a page's faults in; a page that matches empties it.                                                                                |
 
 ## Facts about the instrument, not about your page
-
 
 | field                     | what it says                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -59,7 +56,6 @@ so a refused `reread` at least costs nothing.
 | `unexpressible`           | carried nothing in any call made while writing this, so it is not described here. Read its own entries if you get any.                                                                                                                                                                                                                                                                                                      |
 
 ## What `unread.how` says
-
 
 One entry of `unread` names the facts it covers and how the design source came to not carry them:
 
@@ -79,7 +75,6 @@ One entry of `unread` names the facts it covers and how the design source came t
 
 ## What `declared` says
 
-
 `declared` is what the page itself says about which design node an element was built from, and whether the
 evidence agrees. Each entry says which of four it is.
 
@@ -91,7 +86,6 @@ evidence agrees. Each entry says which of four it is.
 An empty list means the page carried no claim and no settled pairing had written one, which is what every page answered before this existed. It names no version: the design a key names can have moved on since the pairing that earned it, and nothing here detects that.
 
 ## The width trap
-
 
 A single frame is evidence only at the width it was drawn at. Measured on a 1440 frame: every hint of
 the answer fell in the one interval covering 1440, and every other interval answered zero hints and one
@@ -106,7 +100,6 @@ different widths. Read `intervals[].width`, never a list from a document.
 Pass both frames in the `design` array. Each governs from its own width up to just under the next.
 
 ## No field says the answer is whole
-
 
 Both tools state what they measured and leave the conclusion to you. `measured` names the widths a
 measurement came back at, and it is the positive of `unserved`, which names each width none came back
@@ -125,7 +118,6 @@ every node of the design in `unpaired`. A region is yours to judge from `departu
 
 ## `unexplained`
 
-
 The pixel pass's own finding: a region that differs with nothing in the vocabulary to account for it.
 It carries no verdict and names no hint, so it never closes or blocks a region on its own.
 
@@ -137,19 +129,27 @@ Measured: a pill row 750px wide against the design's 674px, with the type channe
 honoured statements, in the same `cause` shape `readings` groups by, so the claim the pixels
 contradict is in the entry and the places it was read at are one lookup away in `readings`. The other
 three `says` carry an empty `contradicts`, and a node with no region over it says nothing at all.
-## `unread[].instead` — the call you can make
 
+## `unread[].instead` — the call you can make
 
 An entry carries `instead` when a design source the **caller** holds reads what the one that answered
 cannot. It is an instruction, not a diagnosis:
 
-| field   | what it says                                                             |
-| ------- | ------------------------------------------------------------------------ |
-| `mcp`   | the MCP server to call, by the name it is registered under.              |
-| `calls` | the tools to call on it, all of them — a part of the set is not enough.  |
-| `file`  | the Figma file key to pass.                                              |
-| `node`  | the node id to pass.                                                     |
-| `pass`  | the field of the next `external_design_get` to hand the answers back in. |
+| field   | what it says                                                                            |
+| ------- | --------------------------------------------------------------------------------------- |
+| `mcp`   | the MCP server to call, by the name it is registered under.                             |
+| `calls` | the tools to call on it, all of them — a part of the set is not enough.                 |
+| `file`  | the Figma file key to pass.                                                             |
+| `node`  | the node id to pass.                                                                    |
+| `pass`  | the field to hand the answers back in.                                                  |
+| `tools` | every call that takes that field, so the instruction names a call and not only a field. |
+
+`tools` is what makes this actionable for the two things an agent does with a design. `design_get` pairs a
+design to a page and answers hints; `design_query` with `from: 'stated'` answers what the design **states**,
+which is what a caller building a page reads. Both take `document`, so the answers are handed to whichever
+one you are calling. They are handed per call and kept nowhere: nothing is stored under the design ref, so a
+later call without them reads the design source again and says so in `served`. That is deliberate — an answer
+handed in carries no Figma version, so a stored copy could never be told that the file had moved on.
 
 Measured today: a `design_get` on `2652:2628` answers
 `facts: ['tokens'], how: 'uncarried', designSource: 'the Figma REST API', call: '/v1/files/:key/variables/local'`,
@@ -166,8 +166,8 @@ read as a design source of its own, not as a patch on the REST read.
 
 ## Handing the answers back as `document`
 
-
-`document` takes **what the MCP answered, as you received it**: one answer, or several in an array. The
+`document` is taken by `design_get` and by `design_query` with `from: 'stated'`, and takes **what the MCP
+answered, as you received it**: one answer, or several in an array. The
 reader sorts them by shape — a tree to the structure reader, a table of names to the defs reader, anything
 else to the code reader — and reads them into the same `FomNode` shape every other design source is read
 into. Nothing bypasses the model, and `served.designSource` answers `the Figma MCP the agent holds`.
@@ -201,4 +201,22 @@ const got = await external_design_get({
   is evidence about, so the region you get back is never silently a different one than you think.
 - An object is read as a Figma REST nodes document, as before. To be explicit instead, pass
   `{figma: 'mcp', file, node, metadata, context, variables}`; every field but `figma` is optional.
-- The answers carry no picture, so `external_design_check`'s pixel pass has nothing to export from them.
+- The answers carry no picture, so `external_design_check`'s pixel pass and `from: 'drawn'` have nothing to
+  export from them, and neither takes `document`. A `document` passed beside any other `from` is refused
+  rather than accepted and quietly ignored.
+- Reading what the design states, with the answers handed to that call:
+
+```ts
+const states = await external_design_query({
+  from: 'stated',
+  design: '<the figma url>',
+  document: [metadata, context, variables],
+  limit: 10,
+})
+return states.results.flatMap((row) => row.fills.map((fill) => fill.variable))
+```
+
+`fills[].variable` is the variable **the design** binds, by the name the file defines. `fills[].named` is a
+different question — whether the **project's** own token vocabulary expresses that colour — so it can still
+read `unnamed` against a project that declares no matching token, and that is a fact about the project and
+not about the design.

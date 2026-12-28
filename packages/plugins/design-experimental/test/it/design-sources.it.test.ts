@@ -1,5 +1,6 @@
 import {once} from 'node:events'
 import {globSync} from 'node:fs'
+import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
@@ -15,6 +16,7 @@ describe('the agent reads a design and the answer names the design source that s
   const KEY_REFUSED = 'the saved Figma key was refused'
   const NOT_A_SAVED_TOKEN = 'placeholder-for-a-token-no-server-will-be-shown'
   const JUST_READ = 0
+  const AGENT_DESIGN_SOURCE = 'the Figma MCP the agent holds'
   const FRAME = {
     nodes: {
       '1:8': {
@@ -83,5 +85,48 @@ describe('the agent reads a design and the answer names the design source that s
       served: null,
       unreached: [{designSource: THE_DESIGN_SOURCE, reason: KEY_REFUSED}],
     })
+  })
+
+  test('the answers an agent fetches from its own Figma MCP name the fill the REST key cannot, through the call that reads a design and not only through the one that pairs it', async ({
+    createEngine,
+    expect,
+  }) => {
+    const handed = JSON.parse(
+      await readFile(new URL('../fixtures/figma-mcp/handed-in.json', import.meta.url), 'utf8'),
+    ) as {file: string; coded: string; metadata: string; context: string; variables: string}
+    const design = `https://www.figma.com/design/${handed.file}/Playground?node-id=${handed.coded.replace(':', '-')}`
+    const answers = [handed.metadata, handed.context, handed.variables]
+    const engine = await createEngine({plugins: [[PLUGIN, {pageFromStore: true}]]}, {})
+
+    const paired = await engine.session.tool('design_get').call({design, page: PAGE, region: null, document: answers})
+
+    expect(
+      paired,
+      'the three answers handed in are read as a design source of their own, so the design arrives where no Figma key of ours could reach it',
+    ).toMatchObject({served: {designSource: AGENT_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}})
+
+    const stated = (document: unknown) =>
+      engine.session.tool('design_query').call({from: 'stated', design, limit: 10, document})
+
+    const states = (await stated(answers)) as {
+      results: readonly {key: string; fills: readonly {variable: string | null; named: {why?: string}}[]}[]
+      served: {designSource: string} | null
+    }
+    const painted = states.results.find((row) => row.fills.length > 0)
+
+    expect(
+      {source: states.served?.designSource, variable: painted?.fills[0]?.variable},
+      'stated reads the answers handed to it, so the fill the REST key answers as unnamed states the variable the design binds it to, by the name the file defines',
+    ).toEqual({source: AGENT_DESIGN_SOURCE, variable: 'Other colors/blue/blue-500-10'})
+
+    expect(
+      painted?.fills[0]?.named.why,
+      'and the binding reaches the resolver, which weighs a colour the design binds against the token it names rather than against any colour that happens to sit near it; whether a project token answers is the project vocabulary s business and this engine declares none',
+    ).toContain('the design binds')
+
+    await expect(
+      stated(null),
+      'the same call without the answers reads the design source, which here has no key at all, so it refuses by naming that rather than answering a design it never read',
+    ).rejects.toThrow(KEY_REFUSED)
   })
 })

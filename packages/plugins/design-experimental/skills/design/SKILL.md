@@ -33,6 +33,9 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
   Make every call it names and call again with the answers in `document`, each one verbatim and prose
   included, one answer or an array of them: that is the design source arriving, not a way around these
   tools. `get_metadata` is always among them, because it is the only one that carries where the nodes are.
+  `instead.tools` names every call that takes them — `external_design_get`, and `external_design_query` with
+  `from: 'stated'`, which is the one to use when you are reading what the design states rather than pairing
+  it. They are kept nowhere, so hand them to each call that needs them.
   `references/absences.md` has the shapes and what a partial payload answers.
 
 ## Which am I doing

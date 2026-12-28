@@ -28,7 +28,13 @@ import {declareFigmaKey, FigmaKey, findFigmaKey} from './figma-key.js'
 import {FigmaNodesDocumentSchema, NO_VARIABLE_NAMES, type FigmaNodesDocument} from './figma-schema.js'
 import {pickFrame, pickStyleNames, readFomTree, type BoundNames} from './fom-reader.js'
 import {mcpDesignSource} from './mcp-design-source.js'
-import {figmaMcpPayloadSource, readHandedInAnswers, PASTED_FIELD, THE_THREE_CALLS} from './mcp-payload.js'
+import {
+  figmaMcpPayloadSource,
+  readHandedInAnswers,
+  PASTED_FIELD,
+  THE_THREE_CALLS,
+  THE_TOOLS_THAT_TAKE_IT,
+} from './mcp-payload.js'
 import {connectFigmaMcp, DEV_MODE_SERVER, devModeConnection, FIGMA_DESKTOP_DESIGN_SOURCE} from './mcp-server.js'
 import {FIGMA_AGENT_MCP_NAME} from './agent-mcp.js'
 import {readDesignThroughStore, readFilledDesign} from '../store/design-cache.js'
@@ -68,6 +74,7 @@ const theAgentFetchesIt = (ref: DesignRef): Instead => ({
   file: ref.file,
   node: ref.node,
   pass: PASTED_FIELD,
+  tools: [...THE_TOOLS_THAT_TAKE_IT],
 })
 
 const grow = (
