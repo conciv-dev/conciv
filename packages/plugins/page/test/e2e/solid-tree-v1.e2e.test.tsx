@@ -36,7 +36,7 @@ describe('reading a Solid 1 host', () => {
       nodes.flatMap((node) => [node.component, ...componentNames(node.children)])
     const addRef = refAdder()
     const container = hostContainer()
-    const introspector = await connectSolid(solidHost())
+    const {introspector} = await connectSolid(solidHost())
     mountSolidHost(container)
 
     const tree = await introspector.tree(container, addRef)
@@ -72,7 +72,7 @@ describe('reading a Solid 1 host', () => {
   it('answers an empty tree, with a reason, before any owner has been created', async () => {
     const container = hostContainer()
     mountSolidHost(container)
-    const introspector = await connectSolid(solidHost())
+    const {introspector} = await connectSolid(solidHost())
 
     expect(await introspector.tree(container, refAdder())).toEqual({
       nodes: [],
