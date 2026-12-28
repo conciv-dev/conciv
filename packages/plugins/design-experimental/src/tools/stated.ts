@@ -16,7 +16,11 @@ const NamedSchema = z.discriminatedUnion('names', [
     authored: z.string().min(1),
     binds: z.string().min(1).nullable(),
   }),
-  z.strictObject({names: z.literal('utility'), className: z.string().min(1)}),
+  z.strictObject({
+    names: z.literal('utility'),
+    className: z.string().min(1),
+    deltaE: z.number().nonnegative().optional(),
+  }),
   z.strictObject({names: z.literal('unit'), multiple: z.number(), declaration: z.string().min(1)}),
   z.strictObject({names: z.literal('fitted'), base: z.number(), counts: z.number()}),
   z.strictObject({names: z.literal('intrinsic'), value: z.string().min(1)}),
@@ -186,6 +190,12 @@ type Naming = Spoken & {readonly unit: Unit | null}
 
 const sayIntrinsic = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value))
 
+const namedUtility = (resolved: Extract<Resolved, {tier: 'utility'}>): Named => ({
+  names: 'utility',
+  className: resolved.className,
+  ...('color' in resolved ? {deltaE: resolved.deltaE} : {}),
+})
+
 const namedBy = (resolved: Resolved): Named => {
   if (resolved.tier === 'token')
     return {
@@ -196,7 +206,7 @@ const namedBy = (resolved: Resolved): Named => {
     }
   if (resolved.tier === 'bound')
     return {names: 'token', token: resolved.binds.name, authored: resolved.binds.name, binds: resolved.binds.name}
-  if (resolved.tier === 'utility') return {names: 'utility', className: resolved.className}
+  if (resolved.tier === 'utility') return namedUtility(resolved)
   if (resolved.tier === 'unit')
     return {
       names: 'unit',

@@ -11,7 +11,7 @@ import {
   type UtilityEntry,
 } from '../model/dialect.js'
 import {readLengthPx} from '../model/length.js'
-import {readLab} from '../model/paint.js'
+import {readLab, statedAlpha} from '../model/paint.js'
 
 export type Declared = {
   readonly name: string
@@ -181,15 +181,30 @@ const declaredBy = (rule: Rule, at: At): readonly Declared[] => {
   })
 }
 
+const TRANSPARENT_MIX = /^color-mix\(\s*in\s+(?:oklab|srgb)\s*,\s*(.+?)\s+(\d+(?:\.\d+)?)%\s*,\s*transparent\s*\)$/i
+
+const supportedMix = (supports: AtRule, property: string): Declaration | null => {
+  if (supports.name !== 'supports' || supports.nodes?.length !== ONCE) return null
+  if (!/^\(color:\s*color-mix\(/i.test(supports.params)) return null
+  const [mix] = supports.nodes
+  return mix?.type === 'decl' && mix.prop === property && TRANSPARENT_MIX.test(mix.value) ? mix : null
+}
+
+const utilityDeclaration = (rule: Rule): Declaration | null => {
+  const [first, supports, ...rest] = rule.nodes
+  if (rest.length > NOTHING || first?.type !== 'decl' || first.prop.startsWith(CUSTOM_PROPERTY)) return null
+  if (supports === undefined) return first
+  return supports.type === 'atrule' ? supportedMix(supports, first.prop) : null
+}
+
 const readUtility = (rule: Rule, at: At): readonly Utility[] => {
   if (rule.selectors.length !== ONCE) return []
   const [selector] = rule.selectors
   const read = selector === undefined ? null : SINGLE_CLASS.exec(selector.trim())
   const written = read?.[1]
   if (written === undefined) return []
-  if (rule.nodes.length !== ONCE) return []
-  const [only] = rule.nodes
-  if (only === undefined || only.type !== 'decl' || only.prop.startsWith(CUSTOM_PROPERTY)) return []
+  const only = utilityDeclaration(rule)
+  if (only === null) return []
   return [
     {
       className: written.replaceAll(/\\(.)/g, '$1'),
@@ -345,6 +360,21 @@ const firstByKey = <Entry>(entries: readonly Entry[], keyed: (entry: Entry) => s
     if (!held.has(key)) held.set(key, entry)
   }
   return [...held.values()]
+}
+
+const FULL_PERCENT = 100
+
+export const readUtilityColour = (value: string, tokens: readonly TokenEntry[]) => {
+  const mix = TRANSPARENT_MIX.exec(value)
+  const base = mix?.[1] ?? value
+  const percent = mix === null ? FULL_PERCENT : Number(mix[2])
+  if (percent <= NOTHING || percent > FULL_PERCENT) return null
+  const name = VAR_ONLY.exec(base)?.[1]
+  const literal = name === undefined ? base : tokens.find((token) => token.name === name)?.value
+  if (literal === undefined) return null
+  const lab = readLab(literal)
+  const alpha = statedAlpha(literal)
+  return lab === null || alpha === null ? null : {lab, alpha: alpha * (percent / FULL_PERCENT)}
 }
 
 const pixelsOfValue = (value: string, pixelsOfToken: ReadonlyMap<string, number>): number | null => {

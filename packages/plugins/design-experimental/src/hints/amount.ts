@@ -26,11 +26,15 @@ const WrittenUtilitySchema = z
   .strictObject({utility: z.string().trim().min(1), binds: BindingSchema.optional()})
   .refine(writesNoRawLength, 'a utility the project writes carries no absolute length in its class name')
 
+const ColourUtilitySchema = WrittenUtilitySchema.safeExtend({
+  color: z.string().min(1),
+})
+
 const BoundNameSchema = z.strictObject({binds: BindingSchema})
 
 export type BoundName = z.infer<typeof BoundNameSchema>
 
-export const TokenSchema = z.union([NamedTokenSchema, WrittenUtilitySchema, BoundNameSchema])
+export const TokenSchema = z.union([NamedTokenSchema, WrittenUtilitySchema, ColourUtilitySchema, BoundNameSchema])
 
 export type Token = z.infer<typeof TokenSchema>
 
