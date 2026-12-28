@@ -71,28 +71,57 @@ describe('a pending row whose removal fails is removed again, not treated as dra
     return {state: ran.state, attempt: removal?.attempt ?? 0}
   }
 
-  it('retries the removal on the next sighting, gives up after three tries, and never retries a removal that worked', () => {
+  const failRemoval = (
+    state: WhiteboardDrainMachine.DrainState,
+    attempt: number,
+  ): {state: WhiteboardDrainMachine.DrainState; effects: readonly WhiteboardDrainMachine.DrainEffect[]} =>
+    WhiteboardDrainMachine.transitionDrain(state, {type: 'removeFailed', id: row.id, attempt})
+
+  it('schedules its own next removal, ignores a stale or duplicate wake-up, and leaves the row behind after three tries', () => {
     const first = reachRemoving(WhiteboardDrainMachine.startDrain().state)
-    const failed = WhiteboardDrainMachine.transitionDrain(first.state, {
-      type: 'removeFailed',
+    const failed = failRemoval(first.state, first.attempt)
+
+    expect(failed.effects).toEqual([{type: 'removeLater', attempt: first.attempt, row}])
+    expect(drained(failed.state)).toBe(false)
+
+    const stale = WhiteboardDrainMachine.transitionDrain(failed.state, {
+      type: 'removeAgain',
+      id: row.id,
+      attempt: first.attempt + 10,
+    })
+
+    expect(stale.effects).toEqual([])
+
+    const woken = WhiteboardDrainMachine.transitionDrain(failed.state, {
+      type: 'removeAgain',
       id: row.id,
       attempt: first.attempt,
     })
+    const [second] = woken.effects
 
-    expect(failed.effects).toEqual([])
-    expect(drained(failed.state)).toBe(false)
+    expect(second).toMatchObject({type: 'remove', row})
+    expect(
+      WhiteboardDrainMachine.transitionDrain(woken.state, {type: 'removeAgain', id: row.id, attempt: first.attempt})
+        .effects,
+    ).toEqual([])
+    expect(drained(woken.state)).toBe(true)
 
-    const second = reachRemoving(failed.state)
-    const third = reachRemoving(
-      WhiteboardDrainMachine.transitionDrain(second.state, {type: 'removeFailed', id: row.id, attempt: second.attempt})
-        .state,
-    )
-    const exhausted = WhiteboardDrainMachine.transitionDrain(third.state, {
-      type: 'removeFailed',
+    const sighted = reachRemoving(failed.state)
+
+    expect(
+      WhiteboardDrainMachine.transitionDrain(sighted.state, {type: 'removeAgain', id: row.id, attempt: first.attempt})
+        .effects,
+    ).toEqual([])
+
+    const third = WhiteboardDrainMachine.transitionDrain(failRemoval(woken.state, second?.attempt ?? 0).state, {
+      type: 'removeAgain',
       id: row.id,
-      attempt: third.attempt,
+      attempt: second?.attempt ?? 0,
     })
+    const [last] = third.effects
+    const exhausted = failRemoval(third.state, last?.attempt ?? 0)
 
+    expect(exhausted.effects).toEqual([{type: 'givenUp', attempt: last?.attempt ?? 0, row}])
     expect(drained(exhausted.state)).toBe(true)
 
     const removed = WhiteboardDrainMachine.transitionDrain(first.state, {
@@ -101,6 +130,7 @@ describe('a pending row whose removal fails is removed again, not treated as dra
       attempt: first.attempt,
     })
 
+    expect(removed.effects).toEqual([])
     expect(drained(removed.state)).toBe(true)
   })
 })

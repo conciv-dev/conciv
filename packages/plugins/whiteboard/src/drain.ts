@@ -1,8 +1,11 @@
 export * as WhiteboardDrain from './drain.js'
 import {createSignal, onCleanup, untrack} from 'solid-js'
+import {delay, noop} from 'es-toolkit'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 import type {PendingRow} from './rows.js'
 import {WhiteboardDrainMachine} from './drain-machine.js'
+
+const REMOVE_AGAIN_MS = 1_000
 
 type PendingWork = {
   readonly claim: (row: PendingRow, signal: AbortSignal) => Promise<boolean>
@@ -23,11 +26,25 @@ export function createPendingDrain(work: PendingWork, input: {readonly log: Base
   }
 
   const run = ({type, attempt, row}: WhiteboardDrainMachine.DrainEffect): void => {
+    const label = `pending ${row.kind} ${row.id}`
+
+    if (type === 'givenUp')
+      return input.log.error({
+        message: 'a drained row would not be removed, so it is left behind',
+        action: 'whiteboard',
+        row: label,
+        tries: WhiteboardDrainMachine.REMOVE_TRIES,
+      })
+
     jobs.get(row.id)?.abort()
     const controller = new AbortController()
     jobs.set(row.id, controller)
-    const label = `pending ${row.kind} ${row.id}`
 
+    if (type === 'removeLater')
+      return void delay(REMOVE_AGAIN_MS, {signal: controller.signal}).then(
+        () => settle(row.id, controller, {type: 'removeAgain', id: row.id, attempt}),
+        noop,
+      )
     if (type === 'claim')
       return void work.claim(row, controller.signal).then(
         (claimed) => settle(row.id, controller, {type: 'claimed', id: row.id, attempt, claimed}),

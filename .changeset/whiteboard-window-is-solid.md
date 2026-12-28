@@ -25,6 +25,14 @@ log names an overflow drop as what it is rather than as a generic stop. Any even
 ten attempts in a row that deliver none end the following with one error in the log. Closing the canvas still ends it
 at once.
 
+The pending drain retries a failed removal on its own clock rather than waiting for the collection to change again. A
+removal that failed while the board was otherwise idle used to sit untouched, because the only thing that started
+another attempt was a fresh sighting of the row, and a recovered connection produces none; an engine commit waiting
+for that row to disappear then timed out. The machine now asks for the next attempt itself and the drain makes it a
+second later, still within the same bound of three tries. Reaching that bound leaves the row behind with one error in
+the log saying so, a sighting that arrives first takes over the attempt instead of adding a second one, and closing
+the canvas cancels a waiting retry at once.
+
 A cancelled catch-up read is no longer reported as a failed one. Closing the canvas cancels the read in flight and the
 rpc's own cancellation is left intact; only a genuine read failure is wrapped with its cause. Each read is now cached
 under the question it asks — the room and the cursor — rather than under a per-attempt key, so asking the same

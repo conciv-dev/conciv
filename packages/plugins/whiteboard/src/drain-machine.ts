@@ -2,12 +2,12 @@ export * as WhiteboardDrainMachine from './drain-machine.js'
 import {keyBy, mapValues, omit} from 'es-toolkit'
 import type {PendingRow} from './rows.js'
 
-const REMOVE_TRIES = 3
+export const REMOVE_TRIES = 3
 
 type DrainPhase =
   | {readonly phase: 'claiming' | 'running'; readonly attempt: number; readonly row: PendingRow}
   | {readonly phase: 'removing'; readonly attempt: number; readonly row: PendingRow; readonly tries: number}
-  | {readonly phase: 'unremoved'; readonly row: PendingRow; readonly tries: number}
+  | {readonly phase: 'unremoved'; readonly attempt: number; readonly row: PendingRow; readonly tries: number}
   | {readonly phase: 'done'}
 
 export type DrainState =
@@ -20,10 +20,11 @@ export type DrainEvent =
   | {readonly type: 'ran'; readonly id: string; readonly attempt: number}
   | {readonly type: 'removed'; readonly id: string; readonly attempt: number}
   | {readonly type: 'removeFailed'; readonly id: string; readonly attempt: number}
+  | {readonly type: 'removeAgain'; readonly id: string; readonly attempt: number}
   | {readonly type: 'disposed'}
 
 export type DrainEffect = {
-  readonly type: 'claim' | 'run' | 'remove'
+  readonly type: 'claim' | 'run' | 'remove' | 'removeLater' | 'givenUp'
   readonly attempt: number
   readonly row: PendingRow
 }
@@ -31,6 +32,8 @@ export type DrainEffect = {
 type DrainTransition = {readonly state: DrainState; readonly effects: readonly DrainEffect[]}
 
 type ActiveDrain = Extract<DrainState, {readonly status: 'active'}>
+
+type Removing = Extract<DrainPhase, {readonly phase: 'removing'}>
 
 export function startDrain(): DrainTransition {
   return {state: {status: 'active', nextAttempt: 0, rows: {}}, effects: []}
@@ -70,20 +73,37 @@ function withRow(state: ActiveDrain, id: string, phase: DrainPhase | undefined):
   return {...state, rows: phase ? {...rows, [id]: phase} : rows}
 }
 
+function removal(state: ActiveDrain, id: string, current: Removing, removed: boolean): DrainTransition {
+  const {attempt, row, tries} = current
+  if (removed) return {state: withRow(state, id, {phase: 'done'}), effects: []}
+  if (tries >= REMOVE_TRIES)
+    return {state: withRow(state, id, {phase: 'done'}), effects: [{type: 'givenUp', attempt, row}]}
+  return {
+    state: withRow(state, id, {phase: 'unremoved', attempt, row, tries}),
+    effects: [{type: 'removeLater', attempt, row}],
+  }
+}
+
+function removeAgain(state: ActiveDrain, id: string, attempt: number): DrainTransition {
+  const current = state.rows[id]
+  if (current?.phase !== 'unremoved' || current.attempt !== attempt) return {state, effects: []}
+  const effect: DrainEffect = {type: 'remove', attempt: state.nextAttempt, row: current.row}
+  return {
+    state: {...withRow(state, id, started(state, effect)), nextAttempt: state.nextAttempt + 1},
+    effects: [effect],
+  }
+}
+
 function advance(
   state: ActiveDrain,
-  event: Exclude<DrainEvent, {readonly type: 'seen' | 'disposed'}>,
+  event: Exclude<DrainEvent, {readonly type: 'seen' | 'removeAgain' | 'disposed'}>,
 ): DrainTransition {
   const current = state.rows[event.id]
   const expected = {claimed: 'claiming', ran: 'running', removed: 'removing', removeFailed: 'removing'}[event.type]
   if (current === undefined || current.phase === 'done' || current.phase === 'unremoved') return {state, effects: []}
   if (current.phase !== expected || current.attempt !== event.attempt) return {state, effects: []}
   if (event.type === 'claimed' && !event.claimed) return {state: withRow(state, event.id, undefined), effects: []}
-  if (current.phase === 'removing') {
-    const gaveUp = event.type === 'removed' || current.tries >= REMOVE_TRIES
-    const phase: DrainPhase = gaveUp ? {phase: 'done'} : {phase: 'unremoved', row: current.row, tries: current.tries}
-    return {state: withRow(state, event.id, phase), effects: []}
-  }
+  if (current.phase === 'removing') return removal(state, event.id, current, event.type === 'removed')
   const running = current.phase === 'claiming'
   const next: DrainPhase = running
     ? {phase: 'running', attempt: current.attempt, row: current.row}
@@ -98,5 +118,6 @@ export function transitionDrain(state: DrainState, event: DrainEvent): DrainTran
   if (state.status === 'disposed') return {state, effects: []}
   if (event.type === 'disposed') return {state: {status: 'disposed'}, effects: []}
   if (event.type === 'seen') return see(state, event.rows)
+  if (event.type === 'removeAgain') return removeAgain(state, event.id, event.attempt)
   return advance(state, event)
 }
