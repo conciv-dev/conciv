@@ -139,7 +139,7 @@ export type FigmaNodesDocument = z.infer<typeof FigmaNodesDocumentSchema>
 
 export const FigmaFailureSchema = z.object({err: z.string().optional(), message: z.string().optional()})
 
-export const FigmaVersionsSchema = z.object({versions: z.array(z.object({id: z.string().min(1)})).min(1)})
+export const FigmaMetaSchema = z.object({file: z.object({version: z.string().min(1)})})
 
 export const FigmaImagesSchema = z.object({
   err: z
