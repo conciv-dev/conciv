@@ -12,6 +12,7 @@ import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../serv
 import {carriableCosts, countUncarried, readCarriable, unbuiltLeftovers, type CoverInput} from './cover.js'
 import {NOTHING_SETTLED, readInverts, readLineage, readSettled} from './settled.js'
 import {address, readPlaced, type Sided} from './sides.js'
+import {beyondChance} from './tolerances.js'
 import {explainedWrappers, keepExplained, readNesting} from './wrappers.js'
 
 const NO_EVIDENCE = 0
@@ -155,7 +156,7 @@ const everyStride = (against: readonly Sided[]): readonly Sided[] => {
 const meanAgainstAnyone = (input: {
   readonly side: readonly Sided[]
   readonly against: readonly Sided[]
-  readonly lenience: number
+  readonly beyondChance: number
   readonly score: (one: Sided, other: Sided) => number
 }): ReadonlyMap<string, number> => {
   const partners = everyStride(input.against)
@@ -164,7 +165,7 @@ const meanAgainstAnyone = (input: {
       if (partners.length === 0) return [address(one.ref), NO_EVIDENCE]
       let total = NO_EVIDENCE
       for (const other of partners) total += input.score(one, other)
-      return [address(one.ref), total / partners.length / input.lenience]
+      return [address(one.ref), total / partners.length + input.beyondChance]
     }),
   )
 }
@@ -186,13 +187,13 @@ const measuredRefusal = (input: {
     ...meanAgainstAnyone({
       side: input.left,
       against: input.right,
-      lenience: input.rules.asymmetry.missingCost,
+      beyondChance: beyondChance(input.rules.asymmetry.missingCost),
       score: (one, other) => total(one, other),
     }),
     ...meanAgainstAnyone({
       side: input.right,
       against: input.left,
-      lenience: input.rules.asymmetry.extraCost,
+      beyondChance: beyondChance(input.rules.asymmetry.extraCost),
       score: (one, other) => total(other, one),
     }),
   ])

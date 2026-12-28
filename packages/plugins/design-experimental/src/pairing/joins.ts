@@ -1,6 +1,7 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
 import {edgeModels, type Ballot, type Edge, type EdgeKind, type EdgeReason, type Score} from '../model/edge.js'
+import {beyondChance} from './tolerances.js'
 import {reviveMapping, type Band, type BandTest, type Mapping, type Unseparated} from '../model/mapping.js'
 import type {AnyNode, Props, Tolerances} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
@@ -24,8 +25,6 @@ const NOTHING_PENDING: readonly Ref[] = []
 const NO_CANDIDATES: readonly Ref[] = []
 
 const NO_SCORE = 0
-
-const PAIR_ENDS = 2
 
 const NAME_WEIGHT = 1
 
@@ -285,11 +284,11 @@ const keepPromising = (input: {
 const meanTotal = (input: {
   readonly against: readonly Termed[]
   readonly total: (other: Termed) => number
-  readonly lenience: number
+  readonly beyondChance: number
 }): number => {
   if (input.against.length === NOTHING_LEFT) return NO_SCORE
   const total = input.against.reduce((sum, other) => sum + input.total(other), NO_SCORE)
-  return total / input.against.length / input.lenience
+  return total / input.against.length + input.beyondChance
 }
 
 const termedRefusal = (input: {
@@ -305,7 +304,7 @@ const termedRefusal = (input: {
       meanTotal({
         against: input.right,
         total: (other) => totalAt(input.scored, one.ref, other.ref),
-        lenience: PAIR_ENDS * input.rules.asymmetry.missingCost,
+        beyondChance: beyondChance(input.rules.asymmetry.missingCost),
       }),
     )
   for (const other of input.right)
@@ -314,7 +313,7 @@ const termedRefusal = (input: {
       meanTotal({
         against: input.left,
         total: (one) => totalAt(input.scored, one.ref, other.ref),
-        lenience: PAIR_ENDS * input.rules.asymmetry.extraCost,
+        beyondChance: beyondChance(input.rules.asymmetry.extraCost),
       }),
     )
   return (node) => prices.get(address(node)) ?? NO_SCORE

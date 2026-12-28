@@ -457,3 +457,117 @@ describe('what the nearness stage dropped', () => {
     expect(missed?.rank).toBeGreaterThan(KEEP)
   })
 })
+
+describe('a design the page does not implement', () => {
+  it('seats nothing against an unrelated page and still seats everything against the page built from it', async () => {
+    const CARD = {x: 0, y: 0, w: 300, h: 220}
+
+    const design = (): Tree<FomNode> => {
+      const name = framed({
+        key: 'name',
+        kind: 'text',
+        box: {x: 16, y: 16, w: 200, h: 24},
+        text: 'Logan Dang',
+        children: [],
+      })
+      const role = framed({
+        key: 'role',
+        kind: 'text',
+        box: {x: 16, y: 48, w: 200, h: 20},
+        text: 'WordPress Developer',
+        children: [],
+      })
+      const shape = framed({
+        key: 'shape',
+        kind: 'vector',
+        box: {x: 16, y: 80, w: 120, h: 120},
+        text: null,
+        children: [],
+      })
+      const card = framed({key: 'card', kind: 'frame', box: CARD, text: null, children: [name, role, shape]})
+      return {root: card, byKey: {card, name, role, shape}}
+    }
+
+    const built = (): Tree<DomNode> => {
+      const name = element({
+        key: 'name',
+        tag: 'span',
+        box: {x: 16, y: 16, w: 200, h: 24},
+        text: 'Logan Dang',
+        children: [],
+      })
+      const role = element({
+        key: 'role',
+        tag: 'span',
+        box: {x: 16, y: 48, w: 200, h: 20},
+        text: 'WordPress Developer',
+        children: [],
+      })
+      const shape = element({key: 'shape', tag: 'div', box: {x: 16, y: 80, w: 120, h: 120}, text: null, children: []})
+      const card = element({key: 'card', tag: 'div', box: CARD, text: null, children: [name, role, shape]})
+      return {root: card, byKey: {card, name, role, shape}}
+    }
+
+    const unrelated = (): Tree<DomNode> => {
+      const said = [
+        'Creativity',
+        'Innovation',
+        'Strategy',
+        'Total Projects Completed',
+        'Years of Experience',
+        'Design Awards',
+      ]
+      const leaves = said.map((text, at) =>
+        element({key: `said${at}`, tag: 'span', box: {x: 12 + at, y: 12 + at * 30, w: 190, h: 22}, text, children: []}),
+      )
+      const blocks = said.map((unused, at) =>
+        element({
+          key: `block${at}`,
+          tag: 'div',
+          box: {x: 12, y: 20 + at * 30, w: 124, h: 118},
+          text: null,
+          children: [],
+        }),
+      )
+      const held = [...leaves, ...blocks]
+      const page = element({key: 'page', tag: 'div', box: {x: 0, y: 0, w: 320, h: 240}, text: null, children: held})
+      return {
+        root: page,
+        byKey: Object.fromEntries([['page', page], ...held.map((one) => [one.key, one])]),
+      }
+    }
+
+    const pairAgainst = (right: Tree<DomNode>) =>
+      Effect.gen(function* pair() {
+        const composed = yield* composedPairing()
+        return yield* runPairing({
+          kind: 'fom-dom',
+          left: design(),
+          right,
+          seeds: [],
+          previous: null,
+          explained: null,
+          carried: null,
+          pairing: {...composed.pairing, matchers: testMatchers()},
+          deadline: {ms: 30_000},
+          rules: MEASURED_TOLERANCES,
+          dialect: NO_DIALECT,
+          band: MEASURED_BAND,
+          keep: CANDIDATES_KEPT,
+          revision: 'r1',
+        })
+      })
+
+    const against = await Effect.runPromise(pairAgainst(unrelated()))
+    const onItsOwnPage = await Effect.runPromise(pairAgainst(built()))
+
+    expect(
+      against.value.edges,
+      'the page states none of what this design says and sits nowhere it draws, so every pair the solve could make is worth no more than what an arbitrary partner is worth and the whole design is refused',
+    ).toEqual([])
+    expect(
+      onItsOwnPage.value.edges.map((edge) => `${edge.left.key}->${edge.right.key}`).toSorted(),
+      'and the same floor seats every node of the design on the page that was built from it',
+    ).toEqual(['card->card', 'name->name', 'role->role', 'shape->shape'])
+  })
+})
