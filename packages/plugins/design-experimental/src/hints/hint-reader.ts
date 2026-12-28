@@ -280,8 +280,12 @@ const refusingALength = (input: {
   }
 }
 
-const namedToken = (resolved: Extract<Resolved, {tier: 'token'}>): Token | null => {
-  if (!written(resolved.authored)) return null
+const namedToken = (resolved: Resolved): Token | null => {
+  if (resolved.tier === 'utility') {
+    if (!written(resolved.className)) return null
+    return 'color' in resolved ? {utility: resolved.className, color: resolved.color} : {utility: resolved.className}
+  }
+  if (resolved.tier !== 'token' || !written(resolved.authored)) return null
   const binds = resolved.binds
   return {token: resolved.token, as: resolved.authored, ...(binds === undefined ? {} : {binds})}
 }
@@ -296,8 +300,7 @@ const readAmounted = (input: {
   const names = (named: Token | null): Amounted | null =>
     refusingALength({named, value, target: input.target, design: input.design})
   if (resolved.tier === 'bound') return {amount: {binds: resolved.binds}}
-  if (resolved.tier === 'token') return names(namedToken(resolved))
-  if (resolved.tier === 'utility') return names(written(resolved.className) ? {utility: resolved.className} : null)
+  if (resolved.tier === 'token' || resolved.tier === 'utility') return names(namedToken(resolved))
   if (resolved.tier === 'unit') {
     const {name} = resolved.declaration
     if (resolved.multiple === NOTHING) return null
@@ -1181,18 +1184,13 @@ const readPaint = (input: {
         why: resolved.why,
       }),
     ]
-  if (resolved.tier !== 'token') return []
-  const binds = resolved.binds
+  const color = namedToken(resolved)
+  if (color === null || !statesNoRawLength(color)) return []
   const paint: Paint = {
     kind: 'paint',
     target: input.target,
     design: input.design,
-    stack: [
-      {
-        layer: 'solid',
-        color: {token: resolved.token, as: resolved.authored, ...(binds === undefined ? {} : {binds})},
-      },
-    ],
+    stack: [{layer: 'solid', color}],
   }
   return [paint]
 }

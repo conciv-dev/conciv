@@ -3,6 +3,7 @@ import {sayRung} from '../model/naming.js'
 import type {CssomNode} from '../model/nodes.js'
 import type {DesignNaming} from '../model/rung.js'
 import {
+  CHANNEL_MAX,
   deltaE2000,
   readLab,
   statedAlpha,
@@ -35,6 +36,7 @@ import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {Resolver} from '../services/resolver.js'
 import {readDeclaredToken} from '../tools/tokens.js'
 import {readLengthPx} from '../model/length.js'
+import {readUtilityColour} from '../vocabulary/css-harvest.js'
 import {countsWhole, type Unit} from './unit-fit.js'
 
 const NO_ROLES = 0
@@ -98,17 +100,6 @@ const nearestColour = (input: {readonly lab: Lab; readonly dialect: Dialect}): N
 
 const COLOUR_DELTA_E = MEASURED_TOLERANCES.color.flatAreaDeltaE2000
 
-type Naming = {readonly token: string; readonly authored: AuthoredForm}
-
-const namesColour = (input: {readonly value: ColorValue; readonly dialect: Dialect}): Naming | null => {
-  const lab = readLab(input.value)
-  if (lab === null) return null
-  const nearest = nearestColour({lab, dialect: input.dialect})
-  if (nearest === null || nearest.off > COLOUR_DELTA_E) return null
-  const authored = input.dialect.authored(nearest.entry.name)
-  return authored === null ? null : {token: nearest.entry.name, authored}
-}
-
 export type NearestColour = {readonly token: string; readonly authored: AuthoredForm; readonly deltaE: number}
 
 export const nearestColourToken = (input: {
@@ -121,6 +112,16 @@ export const nearestColourToken = (input: {
   if (nearest === null) return null
   const authored = input.dialect.authored(nearest.entry.name)
   return authored === null ? null : {token: nearest.entry.name, authored, deltaE: nearest.off}
+}
+
+const namesColour = (input: {
+  readonly value: ColorValue
+  readonly dialect: Dialect
+}): Extract<Resolved, {tier: 'token'}> | null => {
+  const nearest = nearestColourToken(input)
+  return nearest === null || nearest.deltaE > COLOUR_DELTA_E
+    ? null
+    : {tier: 'token', token: nearest.token, authored: nearest.authored}
 }
 
 const CUSTOM_PROPERTY = '--'
@@ -238,23 +239,29 @@ const colourEscape = (input: {
   why: input.why,
 })
 
-const resolveColour = (input: {
+type Colour = {
   readonly color: Components
   readonly property: string
   readonly renders: string | null
   readonly variable: string | null
   readonly dialect: Dialect
   readonly element: CssomNode | null
-}): Resolved => {
-  const {property, renders, variable} = input
-  const bound = namesBoundToken({variable, dialect: input.dialect})
+}
+
+const resolveColour = (input: Colour): Resolved => {
+  const bound = namesBoundToken(input)
   if (bound !== null && statesWhatItNames({value: input.color, bound}))
     return {tier: 'token', token: bound.entry.name, authored: bound.authored}
+  return (
+    resolveUtility(input) ?? namesColour({value: input.color, dialect: input.dialect}) ?? unnamedColour(input, bound)
+  )
+}
+
+const unnamedColour = (input: Colour, bound: Bound | null): Resolved => {
+  const {property, renders, variable} = input
   const shared =
     bound === null || variable === null ? UNBOUND_COLOUR : sharesAName({value: input.color, bound, variable})
   const unread = boundFloor({property, variable, shared})
-  const stated = namesColour({value: input.color, dialect: input.dialect})
-  if (stated !== null) return {tier: 'token', token: stated.token, authored: stated.authored}
   const written = writtenColor(input.color)
   const needed = whatItWouldTake({written, dialect: input.dialect})
   if (renders === null)
@@ -327,14 +334,35 @@ const resolveToken = (input: Length): Resolved | null => {
 
 type Written = {readonly entry: UtilityEntry; readonly off: number}
 
-const resolveUtility = (input: Length): Resolved | null => {
+const colourDistance = (input: Colour) => {
+  const lab = readLab(input.color)
+  const alpha = Math.round((input.color.a ?? OPAQUE_ALPHA) * CHANNEL_MAX)
+  return (entry: UtilityEntry): number | null => {
+    if (lab === null || entry.condition !== '') return null
+    const paint = readUtilityColour(entry.value, input.dialect.tokens)
+    if (paint === null || Math.round(paint.alpha * CHANNEL_MAX) !== alpha) return null
+    return deltaE2000(paint.lab, lab)
+  }
+}
+
+const resolveUtility = (input: Length | Colour): Resolved | null => {
+  const distance =
+    'color' in input
+      ? colourDistance(input)
+      : (entry: UtilityEntry) => (entry.px === null ? null : Math.abs(entry.px - input.px))
   const nearest = input.dialect.utilities.reduce<Written | null>((best, entry) => {
-    if (entry.property !== input.property || entry.px === null) return best
-    const off = Math.abs(entry.px - input.px)
+    if (entry.property !== input.property) return best
+    const off = distance(entry)
+    if (off === null) return best
     return best === null || off < best.off ? {entry, off} : best
   }, null)
-  if (nearest === null || !statesTheSameNumber(nearest.off)) return null
-  return {tier: 'utility', className: nearest.entry.className}
+  if (nearest === null) return null
+  const {className} = nearest.entry
+  if ('color' in input)
+    return nearest.off <= COLOUR_DELTA_E
+      ? {tier: 'utility', className, color: writtenColor(input.color), deltaE: nearest.off}
+      : null
+  return statesTheSameNumber(nearest.off) ? {tier: 'utility', className} : null
 }
 
 const resolveScale = (input: Length): Resolved | null => {
