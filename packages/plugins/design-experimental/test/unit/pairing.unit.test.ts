@@ -315,6 +315,41 @@ describe('the pairing inputs', () => {
   })
 })
 
+describe('a seeded pair the nearness stage would have culled', () => {
+  it('survives the cull when the geometry no longer agrees, because a seed is evidence and not a constraint the stage may overrule', async () => {
+    const HERE = {x: 0, y: 0, w: 120, h: 40}
+    const FAR = {x: 900, y: 600, w: 40, h: 12}
+
+    const moved = framed({key: 'moved', kind: 'frame', box: HERE, text: null, children: []})
+    const left: Tree<FomNode> = {root: moved, byKey: {moved}}
+
+    const near = element({key: 'near', tag: 'div', box: HERE, text: null, children: []})
+    const far = element({key: 'far', tag: 'div', box: FAR, text: null, children: []})
+    const page = element({key: 'page', tag: 'main', box: HERE, text: null, children: [near, far]})
+    const right: Tree<DomNode> = {root: page, byKey: {page, near, far}}
+
+    const ONE_CANDIDATE = 1
+    const asserted = {
+      left: {model: 'fom', key: 'moved'},
+      right: {model: 'dom', key: 'far'},
+      weight: 4,
+      why: {by: 'stamp'},
+    } as const
+
+    const unseeded = await Effect.runPromise(nearestCandidates({left, right, seeds: [], keep: ONE_CANDIDATE}))
+    expect(
+      unseeded.of({model: 'fom', key: 'moved'}),
+      'without a seed the stage keeps the node that sits where the design sits and drops the one that moved',
+    ).not.toContainEqual({model: 'dom', key: 'far'})
+
+    const seeded = await Effect.runPromise(nearestCandidates({left, right, seeds: [asserted], keep: ONE_CANDIDATE}))
+    expect(
+      seeded.of({model: 'fom', key: 'moved'}),
+      'the asserted partner reaches the solver however far it moved, which is the only case an anchor exists for',
+    ).toContainEqual({model: 'dom', key: 'far'})
+  })
+})
+
 describe('the candidate shortlist of a design node the design served as a leaf', () => {
   it('keeps the page node that sits where it sits, because a childless instance states nothing about what it holds', async () => {
     const ROW = {x: 0, y: 0, w: 300, h: 32}
