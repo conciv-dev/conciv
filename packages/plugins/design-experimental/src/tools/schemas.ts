@@ -389,7 +389,7 @@ const LookedCutSchema = z.discriminatedUnion('sides', [
 
 export type LookedCut = z.infer<typeof LookedCutSchema>
 
-const RegisteredSchema = z.discriminatedUnion('put', [
+export const RegisteredSchema = z.discriminatedUnion('put', [
   z.strictObject({
     put: z.literal('measured'),
     dx: z.number().int(),
@@ -409,6 +409,8 @@ const RegisteredSchema = z.discriminatedUnion('put', [
   }),
   z.strictObject({put: z.literal('unread'), reason: z.string().min(1)}),
 ])
+
+export type Registered = z.infer<typeof RegisteredSchema>
 
 const LookedPairSchema = z.strictObject({
   level: LookLevelSchema,
@@ -619,6 +621,7 @@ const UnexplainedSchema = z
     box: LookedBoxSchema,
     pixels: z.number().int().nonnegative(),
     differing: z.number().int().nonnegative(),
+    registered: RegisteredSchema,
     expectedByChance: z.number(),
     says: UnexplainedSaysSchema,
     why: z.string().min(1),
