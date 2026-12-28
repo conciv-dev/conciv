@@ -1,0 +1,30 @@
+{
+  "name": "conciv-e2e-vite-solid2",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc -p tsconfig.e2e.json --noEmit"
+  },
+  "dependencies": {
+    "@conciv/it": "workspace:*",
+    "@solidjs/web": "catalog:solid2",
+    "solid-js": "catalog:solid2"
+  },
+  "devDependencies": {
+    "@internal/e2e-utils": "workspace:*",
+    "@internal/tsconfig": "workspace:*",
+    "@playwright/test": "catalog:",
+    "@solidjs/vite-plugin": "catalog:solid2",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  },
+  "conciv": {
+    "testBudget": 1
+  }
+}
