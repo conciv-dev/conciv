@@ -269,7 +269,10 @@ describe('the payloads Figma itself answers with', () => {
       })
       expect(root.clips).toBe(true)
       expect(root.radius).toEqual({'top-left': 8, 'top-right': 8, 'bottom-right': 8, 'bottom-left': 8})
-      expect(root.fills).toEqual([{layer: 'solid', color: {r: 3, g: 7, b: 18, a: 1, token: 'default/background'}}])
+      expect(
+        root.fills,
+        'the fill names the variable the way the table Figma sent spells it, the same name the row below reads for the same property, because one fact of one node does not get two spellings',
+      ).toEqual([{layer: 'solid', color: {r: 3, g: 7, b: 18, a: 1, token: 'Default/Background'}}])
       expect(
         root.sizing,
         'the code writes a fixed height for this button and no width class at all, so one axis states a growth and the other stays unread rather than reading as a default',

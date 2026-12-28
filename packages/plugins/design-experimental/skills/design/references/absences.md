@@ -104,68 +104,40 @@ onto a REST read — handing back the defs alone names nothing. The join lives i
 writes the variable into the class as `var(--name,fallback)` on the node that binds it. So the payload is
 read as a design source of its own, not as a patch on the REST read.
 
-## Handing a Figma MCP payload back as `document`
+## Handing the answers back as `document`
 
-`document` takes the three answers, tagged, and the reader reads them into the same `FomNode` shape every
-other design source is read into. Nothing bypasses the model, and `served.designSource` answers
-`the Figma MCP the agent holds`.
+`document` takes **what the MCP answered, as you received it**: one answer, or several in an array. The
+reader sorts them by shape — a tree to the structure reader, a table of names to the defs reader, anything
+else to the code reader — and reads them into the same `FomNode` shape every other design source is read
+into. Nothing bypasses the model, and `served.designSource` answers `the Figma MCP the agent holds`.
 
 ```ts
-const payload = {
-  figma: 'mcp',
-  file: '<file key>',
-  node: '<node id>',
-  metadata: '<the get_metadata answer>',
-  context: '<the get_design_context answer>',
-  variables: '<the get_variable_defs answer>',
-}
-const got = await external_design_get({design: '<the figma url>', page: null, region: null, document: payload})
+const metadata = /* the get_metadata answer, verbatim */
+const context = /* the get_design_context answer, verbatim */
+const variables = /* the get_variable_defs answer, verbatim */
+const got = await external_design_get({
+  design: '<the figma url>',
+  page: null,
+  region: null,
+  document: [metadata, context, variables],
+})
 ```
 
-- Hand the answers back **as you received them**. The server appends instruction prose after the payload
-  (`</symbol>IMPORTANT: After you call this tool…`, `}SUPER CRITICAL: The generated React+Tailwind code…`);
-  the reader cuts it and reads what came before, so there is nothing to strip.
-- `metadata` is required: it is the structure, and without it there is no tree. `context` and `variables` are
-  each optional, and leaving one out is answered with its own `unread` entry and its own `instead` rather
-  than with a silent gap — so a partial payload degrades the way an unread REST call does.
-- An untagged value in `document` is still read as a Figma REST nodes document, as before.
-- The payload carries no picture, so `external_design_check`'s pixel pass has nothing to export from it.
-
-## What `declared` says
-
-`declared` is what the page itself says about which design node an element was built from, and whether the
-evidence agrees. Each entry says which of four it is.
-
-- `corroborated` names the design node and the page node the pairing joined them at, with the confidence and margin of that pair, because a declaration that held is worth saying and not only a silence.
-- `contradicted` names the same two and does not substitute what the solve preferred for what the page claimed: paired is the design node the solve put on that element, elsewhere the page node it put that design node on, and either is null where the solve named none, which is the pair being refused rather than reassigned.
-- `absent` is a claim naming a key the design the call read holds no node under, which is an id that named nothing or no longer does.
-- `unrendered` is a design node a settled pairing named at a source place whose element carries no stamp on this page, so what was written there was swallowed before it reached the DOM, which is this plugin’s own bug and is reported rather than resolved by falling back to matching.
-
-An empty list means the page carried no claim and no settled pairing had written one, which is what every page answered before this existed. It names no version: the design a key names can have moved on since the pairing that earned it, and nothing here detects that.
-
-## The width trap
-
-A single frame is evidence only at the width it was drawn at. Measured on a 1440 frame: every hint of
-the answer fell in the one interval covering 1440, and every other interval answered zero hints and one
-`unevaluable`, reading _"states no reflow rule anywhere, so the design is evidence at the 1440px it was
-drawn at and states nothing at 362px… where a design is responsive it says so in a second frame a
-re-layout cannot read"_.
-
-The intervals themselves come from the page's own declared breakpoints, so both their count and their
-widths move when the page's CSS does — two readings a day apart gave seven intervals and then six, at
-different widths. Read `intervals[].width`, never a list from a document.
-
-Pass both frames in the `design` array. Each governs from its own width up to just under the next.
-
-## `finished` is not completeness
-
-`finished` says only that the call completed the work it set out to do — every width it asked for was
-measured, every pairing it started answered. It says nothing about how much the design source carried.
-Measured: an `external_design_get` against a design the page does not implement answered
-`finished: true` with every node of it in `unpaired`. Read it beside `unread`; neither alone says the
-answer is whole.
-
-## `unexplained`
-
-The pixel pass's own finding: a region that differs with nothing in the vocabulary to account for it.
-It carries no verdict and names no hint, so it never closes or blocks a region on its own.
+- Hand each answer back **exactly as it came**, as a string. Do not reformat it, and do not strip anything.
+  The server appends instruction prose after the payload (`</symbol>IMPORTANT: After you call this tool…`,
+  `}SUPER CRITICAL: The generated React+Tailwind code…`), and the reader expects it: it reads the module
+  before the prose, and it reads the prose too, because the last clause of a code answer is where the text
+  style the design names is written out (`These styles are contained in the design: Extra/4xl: Font(…)`).
+- A single answer on its own is accepted, so `document: context` works. What it then carries is what that
+  one call carries, and `unread` names the rest.
+- **`get_metadata` is not optional.** A design states where every node is laid out and only that call carries
+  it, so answers handed back without it are refused by naming the call that would complete them. A payload
+  of a code answer alone cannot make a design, however complete that answer is.
+- Leaving out `get_design_context` or `get_variable_defs` is answered with its own `unread` entry and its own
+  `instead`, so a partial payload degrades the way an unread REST call does rather than as a silent gap.
+- The answers may be about a **child** of the node the design names — which is what happens when `instead`
+  names a frame and you fetch a node inside it. That node is read, and `unreached` says which node the design
+  is evidence about, so the region you get back is never silently a different one than you think.
+- An object is read as a Figma REST nodes document, as before. To be explicit instead, pass
+  `{figma: 'mcp', file, node, metadata, context, variables}`; every field but `figma` is optional.
+- The answers carry no picture, so `external_design_check`'s pixel pass has nothing to export from them.

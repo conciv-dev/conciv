@@ -28,7 +28,7 @@ import {declareFigmaKey, FigmaKey, findFigmaKey} from './figma-key.js'
 import {FigmaNodesDocumentSchema, NO_VARIABLE_NAMES, type FigmaNodesDocument} from './figma-schema.js'
 import {pickFrame, pickStyleNames, readFomTree, type BoundNames} from './fom-reader.js'
 import {mcpDesignSource} from './mcp-design-source.js'
-import {figmaMcpPayloadSource, readFigmaMcpPayload, PASTED_FIELD} from './mcp-payload.js'
+import {figmaMcpPayloadSource, readHandedInAnswers, PASTED_FIELD, THE_THREE_CALLS} from './mcp-payload.js'
 import {connectFigmaMcp, DEV_MODE_SERVER, devModeConnection, FIGMA_DESKTOP_DESIGN_SOURCE} from './mcp-server.js'
 import {FIGMA_AGENT_MCP_NAME} from './agent-mcp.js'
 import {readDesignThroughStore, readFilledDesign} from '../store/design-cache.js'
@@ -62,11 +62,9 @@ const carriesNoVariablesTable = (designSource: string, call: string, why: string
   ...(instead === undefined ? {} : {instead}),
 })
 
-const THE_WHOLE_PAYLOAD: readonly string[] = ['get_metadata', 'get_design_context', 'get_variable_defs']
-
 const theAgentFetchesIt = (ref: DesignRef): Instead => ({
   mcp: FIGMA_AGENT_MCP_NAME,
-  calls: [...THE_WHOLE_PAYLOAD],
+  calls: [...THE_THREE_CALLS],
   file: ref.file,
   node: ref.node,
   pass: PASTED_FIELD,
@@ -119,17 +117,15 @@ const browserDesignSource = (browser: FigmaBrowser): DesignSource => ({
     unreachedShot({designSource: BROWSER_DESIGN_SOURCE, ref: input.ref, scale: input.scale, reason: UNPICTURED}),
 })
 
-const pastedRef: DesignRef = {file: PASTED, node: ''}
-
 const PASTED_READ = freshlyRead(PASTED)
 
 const PASTED_CARRIES_NO_TABLE =
   'the design was pasted in as a nodes payload on its own, and no variables table was pasted with it'
 
-const readPasted = (pasted: Pasted): Effect.Effect<Tree<FomNode>, DesignError> =>
-  Effect.flatMap(readNodesDocument(pasted, pastedRef), (document) =>
+const readPasted = (pasted: Pasted, ref: DesignRef): Effect.Effect<Tree<FomNode>, DesignError> =>
+  Effect.flatMap(readNodesDocument(pasted, ref), (document) =>
     Effect.map(
-      grow(document, pastedRef, PASTED, carriesNoVariablesTable(PASTED, FIGMA_NODES_CALL, PASTED_CARRIES_NO_TABLE)),
+      grow(document, ref, PASTED, carriesNoVariablesTable(PASTED, FIGMA_NODES_CALL, PASTED_CARRIES_NO_TABLE)),
       (tree) => keepServed(tree, PASTED_READ),
     ),
   )
@@ -168,7 +164,7 @@ const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
   shoot: figmaShoot(api),
   read: (input) =>
     'pasted' in input
-      ? readPasted(input.pasted)
+      ? readPasted(input.pasted, input.ref)
       : Effect.flatMap(readDesignThroughStore({api, db, ref: input.ref, reread: input.reread === true}), (served) =>
           Effect.flatMap(restBoundNames(api, input.ref), (bound) =>
             Effect.map(grow(served.document, input.ref, refName(input.ref), bound), (tree) =>
@@ -219,7 +215,7 @@ const fileDesignSource = (input: {readonly path: string; readonly project: strin
   return {
     read: (asked) =>
       'pasted' in asked
-        ? readPasted(asked.pasted)
+        ? readPasted(asked.pasted, asked.ref)
         : Effect.flatMap(document, (read) =>
             Effect.map(
               grow(read, asked.ref, path, carriesNoVariablesTable(FILE_DESIGN_SOURCE, path, FILE_CARRIES_NO_TABLE)),
@@ -272,8 +268,8 @@ const handedIn = (source: DesignSource): DesignSource => ({
   shoot: source.shoot,
   read: (input) => {
     if (!('pasted' in input)) return source.read(input)
-    const payload = readFigmaMcpPayload(input.pasted)
-    return payload === null ? source.read(input) : figmaMcpPayloadSource(payload).read(input)
+    const handed = readHandedInAnswers(input.pasted)
+    return handed === null ? source.read(input) : figmaMcpPayloadSource(handed).read(input)
   },
 })
 

@@ -730,7 +730,7 @@ const readFrames = (input: {
     Effect.gen(function* readFrame() {
       const spent = yield* Clock.currentTimeMillis
       const designMs = Math.max(NOTHING_LEFT, input.deadline.ms - MEASURE_RESERVE.ms - (spent - input.startedAt))
-      const asked = input.document === null ? {ref, reread: input.reread} : {pasted: input.document}
+      const asked = input.document === null ? {ref, reread: input.reread} : {pasted: input.document, ref}
       const answered = yield* readDesignTree(
         input.source.read(asked).pipe(
           Effect.timeoutOrElse({

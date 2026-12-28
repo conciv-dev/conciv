@@ -71,6 +71,22 @@ export const spelling = (defs: readonly string[]): Readonly<Record<string, strin
     }),
   )
 
+export const statesATable = (raw: string): boolean => definedTable(raw) !== null
+
+const NodesDocumentSchema = z.object({nodes: z.record(z.string(), z.unknown())})
+
+export const statesANodesDocument = (raw: string): boolean => NodesDocumentSchema.safeParse(parsedJson(raw)).success
+
+const SPELLED_AFTER_THE_CODE = /(?<name>[A-Za-z0-9][^\s:]*(?:[ /][^\s:]+)*):\s*Font\(/gu
+
+export const namesInTheProse = (code: string): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    [...code.matchAll(SPELLED_AFTER_THE_CODE)].flatMap((found) => {
+      const name = found.groups?.name
+      return name === undefined ? [] : [[variableKey(name), name] as const]
+    }),
+  )
+
 export type Styled =
   | {readonly read: 'styles'; readonly styles: Readonly<Record<string, McpStyles>>}
   | {readonly read: 'nothing'}
