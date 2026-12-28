@@ -20,8 +20,8 @@ describe('a refresh racing a send', () => {
     const saved: ChatMessage[] = []
     const events = new TransformStream<ChatEvent, ChatEvent>()
     const engine = events.writable.getWriter()
-    const session = createRoot(() =>
-      createChatSession({
+    const {session, dispose} = createRoot((disposeRoot) => ({
+      session: createChatSession({
         sessionId: 'refresh-race',
         connect: () => ({
           subscribe: () => events.readable,
@@ -39,7 +39,8 @@ describe('a refresh racing a send', () => {
         stop: async () => undefined,
         decide: async () => undefined,
       }),
-    )
+      dispose: disposeRoot,
+    }))
     const texts = (): string[] =>
       session
         .messages()
@@ -73,6 +74,8 @@ describe('a refresh racing a send', () => {
     await session.refresh()
 
     expect(texts()).toEqual(['Be quick', 'Short answer', 'Hold on'])
+
+    dispose()
   })
 })
 
@@ -81,8 +84,8 @@ describe('a burst of streamed chunks', () => {
     const events = new TransformStream<ChatEvent, ChatEvent>()
     const engine = events.writable.getWriter()
     const shown: string[] = []
-    const session = createRoot(() =>
-      createChatSession({
+    const {session, dispose} = createRoot((disposeRoot) => ({
+      session: createChatSession({
         sessionId: 'burst',
         connect: () => ({
           subscribe: () => events.readable,
@@ -102,8 +105,9 @@ describe('a burst of streamed chunks', () => {
         stop: async () => undefined,
         decide: async () => undefined,
       }),
-    )
-    observable(session.messages).subscribe((messages) =>
+      dispose: disposeRoot,
+    }))
+    const subscription = observable(session.messages).subscribe((messages) =>
       shown.push(
         messages
           .flatMap((message) => message.parts.flatMap((part) => (part.type === 'text' ? [part.content] : [])))
@@ -115,5 +119,8 @@ describe('a burst of streamed chunks', () => {
 
     await expect.poll(() => shown.at(-1)).toBe('Count to five | One two three four five.')
     expect(shown).toEqual(['', 'Count to five', 'Count to five | One two three four five.'])
+
+    subscription.unsubscribe()
+    dispose()
   })
 })

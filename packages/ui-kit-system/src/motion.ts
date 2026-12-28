@@ -35,7 +35,7 @@ const TOWARD_TRIGGER: Record<PlacementSide, Point> = {
 const reducedMotionQuery: {accessor?: Accessor<boolean>} = {}
 
 export function prefersReducedMotion(): boolean {
-  reducedMotionQuery.accessor ??= createRoot(() => createMediaQuery(REDUCED_MOTION_QUERY))
+  reducedMotionQuery.accessor ??= createRoot((_dispose) => createMediaQuery(REDUCED_MOTION_QUERY))
   return reducedMotionQuery.accessor()
 }
 
