@@ -600,16 +600,17 @@ export type Cause = z.infer<typeof CauseSchema>
 
 export const UnexplainedSaysSchema = z.enum(['unstated', 'unscored', 'honoured', 'unnamed', 'moved'])
 
-const onlyAnHonouredRegionNamesWhatItContradicts = (region: {
+const aRegionNamesTheHonouredStatementsItContradicts = (region: {
   says: z.infer<typeof UnexplainedSaysSchema>
   contradicts: readonly unknown[]
 }) => {
   const names = region.contradicts.length > 0
-  return region.says === 'honoured' ? names : !names
+  if (region.says === 'honoured') return names
+  return region.says === 'unscored' || !names
 }
 
-const A_CONTRADICTION_IS_THE_ONE_REGION_THAT_HAS_ONE =
-  'a region names the statements it contradicts exactly when every statement the vocabulary makes about its node was honoured and it differs anyway, and such a region names at least one of them, because a region nothing accounts for and a region a channel called right are two different facts and only the second contradicts anything'
+const A_CONTRADICTION_IS_A_STATEMENT_A_CHANNEL_CALLED_RIGHT =
+  'a region names the statements it contradicts exactly when a channel answered one of them honoured over its pixels and it differs anyway: a region every statement about which was honoured names at least one, a region where some were honoured and the rest reached no verdict names the ones that were and says so in says, and a region nothing accounts for names none, because a region nothing accounts for and a region a channel called right are two different facts and only the second contradicts anything'
 
 const UnexplainedSchema = z
   .strictObject({
@@ -625,7 +626,7 @@ const UnexplainedSchema = z
     place: PlacedAtSchema,
     pictures: PicturedSchema,
   })
-  .refine(onlyAnHonouredRegionNamesWhatItContradicts, A_CONTRADICTION_IS_THE_ONE_REGION_THAT_HAS_ONE)
+  .refine(aRegionNamesTheHonouredStatementsItContradicts, A_CONTRADICTION_IS_A_STATEMENT_A_CHANNEL_CALLED_RIGHT)
 
 export type Unexplained = z.infer<typeof UnexplainedSchema>
 
