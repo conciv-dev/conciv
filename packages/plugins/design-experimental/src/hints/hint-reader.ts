@@ -80,15 +80,7 @@ import {
 } from './stroke.js'
 import {readDifference, type Text} from './text.js'
 import type {Paint, Type, Typeface} from './type.js'
-import {
-  FONT_FAMILY,
-  namesTheSameTypeface,
-  readDrawn,
-  readRenderedFamily,
-  readStatedTypeface,
-  stackNames,
-  statedFaceIsAbsent,
-} from './typeface.js'
+import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, readStatedTypeface} from './typeface.js'
 import {
   FONT_SIZE,
   FONT_WEIGHT,
@@ -700,14 +692,12 @@ const readAlign = (input: {
 const readTypefaceDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): Typeface | null => {
   const states = readStatedTypeface(input.node.text?.typography.family)
   if (states === null) return null
-  const asks = readRenderedFamily(input.style?.properties[FONT_FAMILY])
-  if (asks === null) return null
+  const stack = input.style?.properties[FONT_FAMILY]
+  const asks = readRenderedFamily(stack)
+  if (asks === null || stack === undefined) return null
   const draws = readDrawn(input.style?.face)
   const read: Typeface = {states, asks, draws}
-  if (statedFaceIsAbsent({stated: states, drawn: draws})) return read
-  if (draws.drew === 'family') return namesTheSameTypeface(states, draws.family) ? null : read
-  if (asks.renders === 'deferred') return stackNames(asks.stack, states.family) ? null : read
-  return namesTheSameTypeface(states, asks.family) ? null : read
+  return readFace({stated: states, stack, asks, drawn: draws}).reads === 'drew' ? null : read
 }
 
 type StatedType = {readonly typeface: Typeface | null; readonly weight: string | null}

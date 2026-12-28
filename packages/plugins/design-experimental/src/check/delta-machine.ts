@@ -20,15 +20,7 @@ import {readOwnPaint, type PaintedBy} from '../hints/painted-by.js'
 import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
 import {drawsItsEdgeAsAVector, STROKE_PAINT, STROKE_WIDTH} from '../hints/stroke.js'
 import type {Type} from '../hints/type.js'
-import {
-  FONT_FAMILY,
-  namesTheSameTypeface,
-  readDrawn,
-  readRenderedFamily,
-  sayAbsentFace,
-  stackNames,
-  statedFaceIsAbsent,
-} from '../hints/typeface.js'
+import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, type FaceRead} from '../hints/typeface.js'
 import {FONT_SIZE, FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT, readRenderedWeight} from '../model/typography.js'
 import type {Spaced} from '../hints/amount.js'
 import type {Hint} from '../hints/hint.js'
@@ -524,26 +516,54 @@ const sized = (input: {
   alternatives: input.agreement === 'unstated' ? ONE : bandsAcross(input.extent),
 })
 
-const sayDeferred = (stack: string): string =>
-  `the page asks the system for a face instead of naming this one: it writes ${stack}, so whichever face that resolves to on one machine, the page never asks for the one the design states`
+const glyphRun = (dom: DomNode): number | null => {
+  const boxes = dom.textBoxes ?? []
+  return boxes.length === NOTHING ? null : Math.max(...boxes.map((box) => box.w))
+}
 
-const typefaced = (input: {readonly hint: Type; readonly style: CssomNode}): Outcome => {
+const sayGlyphRun = (input: {readonly family: string; readonly stated: number; readonly drew: number}): string =>
+  `the page names ${input.family} and this browser supplies it, and the glyphs it draws here occupy ${String(input.drew)}px across where the design states ${String(input.stated)}px for the same text: a face drawing the text to another width is not the face the design states drawing it, so which face drew here is not established by the name alone`
+
+const drewTheStatedRun = (input: {
+  readonly family: string
+  readonly node: FomNode | null
+  readonly dom: DomNode
+}): string | null => {
+  const ink = input.node?.ink ?? null
+  const drew = glyphRun(input.dom)
+  if (ink === null || drew === null || input.node?.text === null) return null
+  const apart = Math.max(MEASURED_TOLERANCES.lengthPx, ink.w * FILLED_SHARE_BAND)
+  return Math.abs(ink.w - drew) <= apart ? null : sayGlyphRun({family: input.family, stated: ink.w, drew})
+}
+
+const FACE_VERDICTS: Readonly<Record<FaceRead, Delta['honoured']>> = {
+  drew: 'honoured',
+  'drew-another': 'violated',
+  unestablished: 'advisory',
+}
+
+const typefaced = (input: {
+  readonly hint: Type
+  readonly style: CssomNode
+  readonly node: FomNode | null
+  readonly dom: DomNode
+}): Outcome => {
   const {typeface} = input.hint
-  const asks = readRenderedFamily(input.style.properties[FONT_FAMILY])
-  if (typeface === null || asks === null) return unscored(input.style, TYPEFACE_PROPERTIES)
-  const drawn = readDrawn(input.style.face)
+  const stack = input.style.properties[FONT_FAMILY]
+  const asks = readRenderedFamily(stack)
+  if (typeface === null || asks === null || stack === undefined) return unscored(input.style, TYPEFACE_PROPERTIES)
   const stated = typeface.states
-  if (statedFaceIsAbsent({stated, drawn}))
-    return {verdict: 'advisory', observed: sayAbsentFace({stated, drawn}), alternatives: ONE}
-  if (asks.renders === 'deferred')
-    return stackNames(asks.stack, typeface.states.family)
-      ? {verdict: 'honoured', observed: asks.stack, alternatives: SAME_WORDS_OR_NOT}
-      : {verdict: 'violated', observed: sayDeferred(asks.stack), alternatives: SAME_WORDS_OR_NOT}
-  return {
-    verdict: namesTheSameTypeface(typeface.states, asks.family) ? 'honoured' : 'violated',
-    observed: asks.family,
-    alternatives: SAME_WORDS_OR_NOT,
-  }
+  const read = readFace({stated, stack, asks, drawn: readDrawn(input.style.face)})
+  if (read.reads !== 'drew')
+    return {
+      verdict: FACE_VERDICTS[read.reads],
+      observed: read.says,
+      alternatives: read.reads === 'drew-another' ? SAME_WORDS_OR_NOT : ONE,
+    }
+  const apart = drewTheStatedRun({family: read.says, node: input.node, dom: input.dom})
+  return apart === null
+    ? {verdict: 'honoured', observed: read.says, alternatives: SAME_WORDS_OR_NOT}
+    : {verdict: 'advisory', observed: apart, alternatives: ONE}
 }
 
 const weighted = (input: {readonly hint: Type; readonly style: CssomNode}): Outcome => {
@@ -561,6 +581,8 @@ const scoredType = (input: {
   readonly hint: Type
   readonly asked: Asked
   readonly style: CssomNode
+  readonly node: FomNode | null
+  readonly dom: DomNode
   readonly extent: number
 }): Outcome => {
   const {hint} = input
@@ -581,7 +603,7 @@ const scoredType = (input: {
           }),
         ],
   )
-  const face = hint.typeface === null ? [] : [typefaced({hint, style: input.style})]
+  const face = hint.typeface === null ? [] : [typefaced({hint, style: input.style, node: input.node, dom: input.dom})]
   const heft = hint.weight === null ? [] : [weighted({hint, style: input.style})]
   const scored = [...steps, ...face, ...heft]
   return scored.length === NOTHING ? unscored(input.style, TYPE_PROPERTIES) : worst(scored)
@@ -797,6 +819,7 @@ type Scoring = {
   readonly hint: Hint
   readonly asked: Asked
   readonly style: CssomNode
+  readonly node: FomNode | null
   readonly dom: DomNode
   readonly extent: number
 }
@@ -816,7 +839,7 @@ const scoreStated = (input: Scoring): Outcome => {
     const sides = padSides({hint, asked, style, extent})
     return sides.length === NOTHING ? unscored(style, PAD_PROPERTIES) : worst(sides)
   }
-  if (hint.kind === 'type') return scoredType({hint, asked, style, extent})
+  if (hint.kind === 'type') return scoredType({hint, asked, style, node: input.node, dom: input.dom, extent})
   if (hint.kind === 'text') return said({agreement: agreedOn({asked, property: TEXT_PROPERTY}), renders: hint.renders})
   if (hint.kind === 'stroke') return drawnEdges({asked, style, properties: strokeProperties(input.dom.tag)})
   if (hint.kind === 'radius') return roundedCorners({asked, style, extent})
@@ -838,6 +861,7 @@ const score = (input: {
   const dom = input.measured.dom.byKey[input.asked.target]
   if (style === undefined || dom === undefined) return null
   const {asked, hint} = input
+  const node = input.design.byKey[asked.design] ?? null
   const extent = Math.max(dom.box.w, dom.box.h)
   if (hint.kind === 'flow') return scoreFlow(hint, style)
   if (hint.kind === 'control') return scoreControl(hint, dom)
@@ -856,7 +880,7 @@ const score = (input: {
       asked,
       style,
       dom,
-      node: input.design.byKey[asked.design] ?? null,
+      node,
       paired: input.paired,
       axes,
       extent,
@@ -866,7 +890,7 @@ const score = (input: {
     return PAINT_PROPERTIES.includes(hint.property)
       ? painted({asked, style})
       : scoreEscape({hint, reading: {style, extent}, asked})
-  return scoreStated({hint, asked, style, dom, extent})
+  return scoreStated({hint, asked, style, node, dom, extent})
 }
 
 export const deltaMachine: DeltaMachine = (input) => {
