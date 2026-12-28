@@ -85,7 +85,21 @@ export function Island(props: {mount: HTMLElement}): JSX.Element {
   }
 
   const writeLocal = (next: readonly SceneElement[]): void =>
-    elementsToRows(db.room, scene.takeLocal(next)).forEach((row) => db.canvasElements.utils.write(row))
+    elementsToRows(db.room, scene.takeLocal(next)).forEach((row) => {
+      void db.canvasElements.utils
+        .write(row)
+        .when('settled')
+        .catch((error: unknown) => {
+          log.error({
+            message: 'a canvas element could not be saved',
+            action: 'whiteboard',
+            elementId: row.elementId,
+            error,
+          })
+          scene.forget(row.elementId)
+          applyRemote()
+        })
+    })
 
   const initialScene = () => {
     const rows = [...db.canvasElements.state.values()]

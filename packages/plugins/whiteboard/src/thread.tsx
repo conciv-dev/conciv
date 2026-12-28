@@ -1,4 +1,4 @@
-import {For, Show, createMemo, type JSX} from 'solid-js'
+import {For, Show, createMemo, onCleanup, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import {z} from 'zod'
 import {usePlugin} from '@conciv/frontend-plugin-api'
@@ -102,6 +102,8 @@ function ThreadHeader(props: {root: CommentRow}): JSX.Element {
   const ctx = usePlugin()
   const ui = ctx.ui
   const model = useComments()
+  const closing = new AbortController()
+  onCleanup(() => closing.abort())
   const confirmDelete = (): void => {
     const root = props.root
     void ctx.dialogs
@@ -113,7 +115,7 @@ function ThreadHeader(props: {root: CommentRow}): JSX.Element {
       })
       .then(
         (confirmed) => {
-          if (confirmed) model.deleteThread(root)
+          if (confirmed && !closing.signal.aborted) model.deleteThread(root)
         },
         (error: unknown) =>
           ctx.log.error({message: 'the delete confirm failed', action: 'whiteboard', thread: root.id, error}),

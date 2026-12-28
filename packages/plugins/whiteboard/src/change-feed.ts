@@ -1,5 +1,4 @@
 import {createSignal, onCleanup, untrack} from 'solid-js'
-import {isEqual} from 'es-toolkit'
 import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client'
 import type {BaseContext, Context} from '@conciv/frontend-plugin-api'
 import {z} from 'zod'
@@ -132,7 +131,7 @@ export function createChangeFeed(
   }
 
   const read = <Value>(query: ReturnType<typeof feedQuery<Value>>, answer: (value: Value) => void): void => {
-    if (readingKey && !isEqual(readingKey, query.queryKey)) stopReading()
+    stopReading()
     readingKey = query.queryKey
     void queryClient
       .fetchQuery({...query})
@@ -165,14 +164,14 @@ export function createChangeFeed(
 
   const run = (effect: WhiteboardChangeFeedMachine.ChangeFeedEffect): void => {
     if (effect.type === 'readPosition')
-      return read(feedQuery(source.room, ['position'], source.position, input.retryMs), ({cursor}) =>
+      return read(feedQuery(source.room, ['position', effect.attempt], source.position, input.retryMs), ({cursor}) =>
         dispatch({type: 'positionRead', attempt: effect.attempt, cursor}),
       )
     if (effect.type === 'readSince')
       return read(
         feedQuery(
           source.room,
-          ['since', effect.cursor],
+          ['since', effect.cursor, effect.attempt],
           (signal) => source.since(effect.cursor, signal),
           input.retryMs,
         ),

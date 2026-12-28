@@ -38,13 +38,16 @@ function confirmRows<Row extends object>(
   sync.commit()
 }
 
-const missingRow = (error: unknown): boolean =>
-  EvlogError.isEvlogError(error) && error.code === canvasErrors.ROW_MISSING.code
+const codedAs = (error: unknown, code: string): boolean => EvlogError.isEvlogError(error) && error.code === code
 
-async function readRows<Row>(read: () => Promise<Row>): Promise<Row> {
+const missingRow = (error: unknown): boolean => codedAs(error, canvasErrors.ROW_MISSING.code)
+const cancelledRead = (error: unknown): boolean => codedAs(error, canvasErrors.ROWS_CANCELLED.code)
+
+async function readRows<Row>(signal: AbortSignal, read: () => Promise<Row>): Promise<Row> {
   try {
     return await read()
   } catch (cause) {
+    if (signal.aborted) throw canvasErrors.ROWS_CANCELLED(causeFrom(cause))
     throw NotFound.safeParse(cause).success
       ? canvasErrors.ROW_MISSING()
       : canvasErrors.ROWS_UNREADABLE(causeFrom(cause))
@@ -75,7 +78,7 @@ const buildSync = <Row extends object>(deps: {
         params.commit()
       }
       const load = async (replace: boolean): Promise<void> => {
-        const loaded = await readRows(() => loadRows(stopped))
+        const loaded = await readRows(stopped, () => loadRows(stopped))
         if (stopped.aborted) return
         params.begin()
         if (replace) params.truncate()
@@ -85,7 +88,7 @@ const buildSync = <Row extends object>(deps: {
       const apply = async (message: ChangeMessage): Promise<void> => {
         if (message.type === 'reload') return load(true)
         if (message.type === 'delete') return void write(message.key, undefined)
-        const row = await readRows(() => readRow(message.key, stopped)).catch((error: unknown) => {
+        const row = await readRows(stopped, () => readRow(message.key, stopped)).catch((error: unknown) => {
           if (missingRow(error)) return undefined
           throw error
         })
@@ -101,13 +104,16 @@ const buildSync = <Row extends object>(deps: {
       }
       const open = async (): Promise<void> => {
         await feed.opened
-        if (stopped.aborted) return
         try {
+          if (stopped.aborted) throw canvasErrors.ROWS_CANCELLED()
           await load(false)
+          if (stopped.aborted) throw canvasErrors.ROWS_CANCELLED()
+          params.markReady()
         } catch (error) {
-          log.error({message: 'the whiteboard rows could not be loaded', action: 'whiteboard', table, error})
+          if (!cancelledRead(error))
+            log.error({message: 'the whiteboard rows could not be loaded', action: 'whiteboard', table, error})
+          params.fail(error)
         }
-        if (!stopped.aborted) params.markReady()
       }
       const opened = open().catch((error: unknown) => {
         log.error({message: 'the whiteboard table could not be opened', action: 'whiteboard', table, error})
@@ -157,6 +163,7 @@ export function whiteboardCollectionOptions<Row extends {id: string}, Insert>(de
       for (const mutation of mutations) confirmRows(params, [await save(mutation)])
     } catch (error) {
       onWriteFailed(error)
+      throw error
     }
   }
 
@@ -239,6 +246,7 @@ export function whiteboardElementOptions(deps: {
       sync.collection.insert(row)
     },
     mutationFn: async ({transaction}) => {
+      if (signal.aborted) return
       const modified = transaction.mutations.map((mutation) => mutation.modified)
       const [first] = modified
       if (modified.length === 1 && first) return putElement(first)
@@ -261,6 +269,7 @@ export function whiteboardElementOptions(deps: {
       },
     }),
     onDelete: async ({transaction}: DeleteMutationFnParams<ElementRow, string>) => {
+      if (signal.aborted) return
       await ops.bulkDelete(transaction.mutations.map((mutation) => String(mutation.key)))
     },
     utils: {

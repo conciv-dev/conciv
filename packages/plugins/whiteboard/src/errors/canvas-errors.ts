@@ -12,6 +12,7 @@ export const canvasErrors = /* @__PURE__ */ defineErrorCatalog('whiteboard.canva
   EVENTS_STOPPED: {message: 'the change events stopped'},
   ROW_MISSING: {status: 404, message: 'the row is gone'},
   ROWS_UNREADABLE: {message: 'the rows could not be read'},
+  ROWS_CANCELLED: {message: 'the row read was cancelled'},
   COMMENTS_UNBOUND: {
     message: 'the comments never bound, the comment was not added',
     fix: 'Open the chat for this page, then add the comment again.',

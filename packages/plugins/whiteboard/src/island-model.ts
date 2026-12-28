@@ -1,6 +1,6 @@
 import type {ExcalidrawElement, OrderedExcalidrawElement} from '@excalidraw/excalidraw/element/types'
 import type {ExcalidrawElementSkeleton} from '@excalidraw/excalidraw/data/transform'
-import {delay, isPlainObject, keyBy, noop, pickBy} from 'es-toolkit'
+import {delay, isPlainObject, keyBy, noop, omit, pickBy} from 'es-toolkit'
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
@@ -70,7 +70,11 @@ export function createSceneVersions() {
     return changed
   }
 
-  return {seed, acceptRemote, takeLocal}
+  const forget = (elementId: string): void => {
+    versions = omit(versions, [elementId])
+  }
+
+  return {seed, acceptRemote, takeLocal, forget}
 }
 
 const asJson = (element: ExcalidrawElement): JsonValue => json.parse(JSON.parse(JSON.stringify(element)))
@@ -171,11 +175,27 @@ export function createCanvasPending(db: WhiteboardDb, canvas: CanvasPort, input:
     }
   }
 
+  const replayWhileSkippable = async <Written>(
+    steps: readonly ReplayStep<Written>[],
+    signal: AbortSignal,
+  ): Promise<Written[]> => {
+    const skipping = new AbortController()
+    const skip = (): void => skipping.abort()
+    const stopSkipping = canvas.skipOnPointer(skip)
+    signal.addEventListener('abort', skip, {once: true})
+    if (signal.aborted) skip()
+    try {
+      return await replayDraft(steps, {skipped: skipping.signal, stopped: signal})
+    } finally {
+      signal.removeEventListener('abort', skip)
+      stopSkipping()
+    }
+  }
+
   const publishDraft = async <Written extends {when: (status: 'settled') => Promise<unknown>}>(
     steps: readonly ReplayStep<Written>[],
-    pacing: ReplayPacing,
+    written: readonly Written[],
   ): Promise<void> => {
-    const written = await replayDraft(steps, pacing)
     const settled = await Promise.allSettled(written.map((transaction) => transaction.when('settled')))
     const failed = settled.flatMap((result, index) =>
       result.status === 'rejected' ? [{elementId: steps[index]?.elementId ?? '', reason: result.reason}] : [],
@@ -188,11 +208,6 @@ export function createCanvasPending(db: WhiteboardDb, canvas: CanvasPort, input:
   }
 
   const commitPending = async (row: PendingRow, signal: AbortSignal): Promise<void> => {
-    const skipping = new AbortController()
-    const skip = (): void => skipping.abort()
-    const stopSkipping = canvas.skipOnPointer(skip)
-    signal.addEventListener('abort', skip, {once: true})
-    if (signal.aborted) skip()
     try {
       const drafts = await db.listElements('draft', signal)
       if (signal.aborted) return
@@ -209,7 +224,9 @@ export function createCanvasPending(db: WhiteboardDb, canvas: CanvasPort, input:
           })
         },
       }))
-      await publishDraft(steps, {skipped: skipping.signal, stopped: signal})
+      const written = await replayWhileSkippable(steps, signal)
+      if (signal.aborted) return
+      await publishDraft(steps, written)
       if (signal.aborted) return
       await db.bulkDeleteElements(
         'draft',
@@ -219,9 +236,6 @@ export function createCanvasPending(db: WhiteboardDb, canvas: CanvasPort, input:
       if (signal.aborted) return
       input.log.error({message: 'committing a pending row failed', action: 'whiteboard', rowId: row.id, error})
       throw error
-    } finally {
-      signal.removeEventListener('abort', skip)
-      stopSkipping()
     }
   }
 

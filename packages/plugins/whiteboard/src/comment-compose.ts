@@ -114,14 +114,16 @@ export function createCommentCompose(input: {
       return null
     })
 
-    if (!grab) return
+    if (!grab || closing.signal.aborted) return
     const anchor = grab.rect ?? FALLBACK_ANCHOR
     const target = readComposeTarget(anchor, grab)
     dispatch({type: 'picked', target, anchor, room})
     const text = (await answerOrLeave(room)).trim()
 
-    if (!text) return
+    if (!text || closing.signal.aborted) return
     const bound = await boundCover(room)
+
+    if (closing.signal.aborted) return
     const reveal = steps.canvasOpen()
     bound.addComment(target, text, reveal)
     if (!reveal) steps.added()
