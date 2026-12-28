@@ -55,7 +55,8 @@ describe('the solid the widget runs on', () => {
   }
 
   function resolver(server: ViteDevServer): (id: string, importer: string) => Promise<string | undefined> {
-    return async (id, importer) => (await server.environments.client.pluginContainer.resolveId(id, importer))?.id
+    return async (id, importer) =>
+      (await server.environments.client.pluginContainer.resolveId(id, importer))?.id?.split('?')[0]
   }
 
   test("is the copy beside the widget's own bundle when the host's solid-js is not on the 1.x line, for the bundle's entry and for a chunk it loads, for that copy's own files and for a widget file the host prebundled, while the host's own files keep the host's solid, and is the host's own copy throughout on a 1.x host", async ({
