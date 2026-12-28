@@ -91,11 +91,19 @@ const StatedTextSchema = z.strictObject({
   content: z.string().nullable(),
   case: z.enum(['original', 'upper', 'lower', 'title', 'small-caps']),
   family: z.string().min(1).nullable(),
+  style: z.string().min(1).nullable(),
+  postScript: z.string().min(1).nullable(),
   weight: z.number().nullable(),
   size: MeasuredSchema.nullable(),
   lineHeight: MeasuredSchema.nullable(),
   letterSpacing: MeasuredSchema.nullable(),
   italic: z.boolean().nullable(),
+  align: z
+    .strictObject({
+      horizontal: z.enum(['left', 'right', 'center', 'justified']).nullable(),
+      vertical: z.enum(['top', 'center', 'bottom']).nullable(),
+    })
+    .nullable(),
 })
 
 const StatedLayoutSchema = z.strictObject({
@@ -352,11 +360,14 @@ const statedText = (input: {
     content: text.content,
     case: text.case,
     family: typography.family,
+    style: typography.style,
+    postScript: typography.postScript,
     weight: typography.weight,
     size: measured({naming, property: FONT_SIZE, px: typography.size}),
     lineHeight: measured({naming, property: LINE_HEIGHT, px: typography.lineHeight}),
     letterSpacing: measured({naming, property: LETTER_SPACING, px: typography.letterSpacing}),
     italic: typography.italic,
+    align: text.align,
   }
 }
 

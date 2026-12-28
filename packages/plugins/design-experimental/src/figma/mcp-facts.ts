@@ -2,7 +2,7 @@ import type {Flow} from '../hints/flow.js'
 import {readCornersBy, readInsetsBy, type Axis, type Corners, type Insets, type InsetSide} from '../model/geometry.js'
 import type {AutoLayout, FomEffect, FomGrowth, FomShadow, FomSizing, FomStroke} from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
-import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
+import {readTextCase, type TextAlign, type TextRun, type Typography} from '../model/typography.js'
 import type {McpStyles} from './mcp-context.js'
 
 export type McpFacts = {
@@ -311,8 +311,24 @@ const readSlant = (styled: readonly Styled[]): boolean | null => {
   return stated === null ? UNREAD : SLANTED.includes(stated.trim().toLowerCase())
 }
 
+const TEXT_ALIGNS: Readonly<Record<string, TextAlign['horizontal']>> = {
+  'text-left': 'left',
+  'text-right': 'right',
+  'text-center': 'center',
+  'text-justify': 'justified',
+}
+
+const NO_VERTICAL_TEXT_ALIGN_IS_WRITTEN_AS_A_CLASS = null
+
+const readTextAlign = (classes: readonly string[]): TextAlign | null => {
+  const horizontal = classes.flatMap((word) => TEXT_ALIGNS[word] ?? [])[0] ?? UNREAD
+  return horizontal === null ? null : {horizontal, vertical: NO_VERTICAL_TEXT_ALIGN_IS_WRITTEN_AS_A_CLASS}
+}
+
 const readTypography = (styled: readonly Styled[]): Typography => ({
   family: readFamily(styled),
+  style: valued(styled, 'fontStyle'),
+  postScript: UNREAD,
   weight: readLength(styled, 'fontWeight'),
   size: readLength(styled, 'fontSize'),
   lineHeight: readLength(styled, 'lineHeight'),
@@ -324,6 +340,7 @@ const readTypography = (styled: readonly Styled[]): Typography => ({
 
 const statesTypography = (typography: Typography): boolean =>
   typography.family !== UNREAD ||
+  typography.style !== UNREAD ||
   typography.weight !== UNREAD ||
   typography.size !== UNREAD ||
   typography.lineHeight !== UNREAD ||
@@ -333,7 +350,12 @@ const statesTypography = (typography: Typography): boolean =>
 const readText = (styles: McpStyles, styled: readonly Styled[]): TextRun | null => {
   const typography = readTypography(styled)
   if (styles.text === null && !statesTypography(typography)) return null
-  return {content: styles.text, case: readTextCase(valued(styled, 'textTransform')), typography}
+  return {
+    content: styles.text,
+    case: readTextCase(valued(styled, 'textTransform')),
+    align: readTextAlign(styles.classes),
+    typography,
+  }
 }
 
 const readVariables = (
