@@ -50,6 +50,8 @@ const regionOfFrame = (input: {
 
 const DESCRIPTION = `Read a Figma region as hints.
 
+hints is what a check weighs and never a count of what the page gets wrong. It holds one entry per property of every design node the pairing paired, read off the design against the page's computed style at the width of each interval and unioned over those intervals, so a property whose entry differs from width to width is held once per width, and a flow for every paired auto-layout node, a media for every paired image node and one unit declaration per region are written with no comparison to the page at all. design_check weighs each of them against the stored pairing and answers departures, the hints its deltas answered violated; a hint whose pair is not confidently matched, or whose reading distinguishes nothing, comes back advisory and is no departure. A region answering far more hints than the same region's departures at the same moment is the ordinary case, and departures is the field to count a page's faults in.
+
 The design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame.
 
 served.readerFormat names the document reader revision and readerStatus compares it with the current reader. A cached read that supplied missing facts is named in supplement. served.designSource says which design source answered the design, whether it came from a fresh read or the one the store held, and how old that one is in milliseconds; pass reread to drop the design the store held and read it again, which is what to do when served reports an age the design may have moved on in.
