@@ -1,21 +1,37 @@
 import {log} from 'evlog'
 import {access, realpath} from 'node:fs/promises'
-import {dirname, join, sep} from 'node:path'
+import {dirname, isAbsolute, join, sep} from 'node:path'
 import {readPackageJSON} from 'pkg-types'
 import {createIdResolver, type Environment, type ResolvedConfig} from 'vite'
 
 const SOLID_CORE = 'solid-js'
 const SOLID_ONE_SUBPATHS = ['solid-js/web', 'solid-js/store']
 
-export async function findPackageManifest(name: string, dir: string): Promise<string | null> {
-  const path = join(dir, 'node_modules', name, 'package.json')
-  const found = await access(path).then(
+async function exists(path: string): Promise<boolean> {
+  return access(path).then(
     () => true,
     () => false,
   )
-  if (found) return path
+}
+
+export async function findPackageManifest(name: string, dir: string): Promise<string | null> {
+  const path = join(dir, 'node_modules', name, 'package.json')
+  if (await exists(path)) return path
   const parent = dirname(dir)
   return parent === dir ? null : findPackageManifest(name, parent)
+}
+
+export async function standaloneWidgetEntry(entry: string): Promise<string> {
+  const standalone = isAbsolute(entry) ? join(dirname(entry), 'standalone', 'mount.js') : null
+  if (standalone !== null && (await exists(standalone))) return standalone
+  log.warn({
+    message:
+      "the widget bundle that carries its own solid is not beside the widget's entry, so the widget keeps sharing the host's solid and may not mount",
+    action: 'unplugin',
+    entry,
+    standalone,
+  })
+  return entry
 }
 
 async function realOrGiven(path: string): Promise<string> {

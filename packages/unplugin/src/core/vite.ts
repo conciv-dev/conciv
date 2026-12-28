@@ -22,7 +22,12 @@ import {
   resolveWidgetModule,
 } from './widget-module.js'
 import {makeOpenInEditor} from './open-editor.js'
-import {findPackageManifest, makeWidgetSolidResolver, type WidgetSolidResolver} from './widget-solid.js'
+import {
+  findPackageManifest,
+  makeWidgetSolidResolver,
+  standaloneWidgetEntry,
+  type WidgetSolidResolver,
+} from './widget-solid.js'
 import {makeViteBridge} from '../vite-bridge.js'
 import {createShutdownTracker, install as installShutdownDeadline, type ShutdownTracker} from './shutdown-deadline.js'
 import type {Builtins} from './boot.js'
@@ -439,6 +444,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
   let testing = false
   let solidOptimizeDeps: Promise<SolidOptimizeDeps> | undefined
   let widgetSolid: Promise<WidgetSolidResolver | null> | undefined
+  let standaloneEntry: Promise<string> | undefined
   const serverGate: Plugin = {
     name: 'conciv:server-gate',
     apply: 'serve',
@@ -546,9 +552,12 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       if (!isWidgetModule(id)) return null
       const engine = await runningEngine()
       const logs = engine?.logs.current() ?? readHostLogs(options, projectRoot)
+      const entry = builtins.embedEntry ?? '@conciv/app'
+      const carryingItsOwnSolid =
+        ((await widgetSolid) ?? null) === null ? undefined : (standaloneEntry ??= standaloneWidgetEntry(entry))
       return loadWidgetModule(id, {
         apiBase: engine === undefined ? undefined : engineApiBase(engine),
-        embedEntry: builtins.embedEntry ?? '@conciv/app',
+        embedEntry: (await carryingItsOwnSolid) ?? entry,
         logRedact: logs.redact,
       })
     },
