@@ -5,7 +5,7 @@ import type {Ref} from '../model/ref.js'
 
 const UNPAIRED: readonly string[] = ['orphan', 'lost']
 
-const PAIRED: readonly string[] = ['matched', 'tentative']
+export const PAIRED: readonly string[] = ['matched', 'tentative']
 
 const pairedAs = (at: StandingAt): string => `${at.kind}|${seenAt(at.left)}`
 
