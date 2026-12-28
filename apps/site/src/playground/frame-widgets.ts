@@ -89,6 +89,11 @@ export function createFrameWidgets(options: FrameWidgetsOptions): () => void {
         hostInert: true,
       }),
     }
+    void widget.ready.then(() => {
+      if (slots.current !== widget) return
+      showHost(host, true)
+      report({ready: true})
+    })
     return widget
   }
   const dispose = (widget: Widget | undefined): void => {
@@ -128,13 +133,7 @@ export function createFrameWidgets(options: FrameWidgetsOptions): () => void {
     report({ready: true})
     retire(previous)
   }
-  const first = boot()
-  slots.current = first
-  void first.ready.then(() => {
-    if (slots.current !== first) return
-    showHost(first.host, true)
-    report({ready: true})
-  })
+  slots.current = boot()
   window.addEventListener(
     'message',
     (event: MessageEvent<unknown>) => {
