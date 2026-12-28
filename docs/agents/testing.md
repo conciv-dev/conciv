@@ -146,6 +146,34 @@ maintainer's yes.
   reds CI: it turned `main` red in #1664, and four sites in `shell.e2e.test.tsx` in #1659. Capture an
   element only to assert it is the _same_ one later (`expect(screen.getByRole(...)).toBe(earlier)` proves a
   part was not remounted), and never to act on.
+- **A story's play function has no locator, so it re-resolves instead.** `storybook/test` offers `within`,
+  `userEvent` and `waitFor` and no lazy locator, so the rule above cannot be obeyed in a story as it stands:
+  every query there returns the node that exists at that instant. Write each lookup as a function and call it
+  inside the retry, so the text query, the walk to its container and the role query all run against the DOM
+  that is there at the moment they are used:
+
+  ```ts
+  const assistantMessage = (text: string) => findAssistantMessage(c.getByText(text))
+  const actionBar = (text: string) => within(assistantMessage(text)).getByRole('toolbar', {name: 'Message actions'})
+  await waitFor(() => expect(actionBar(LATEST_REPLY)).not.toHaveAttribute('data-autohide'))
+  ```
+
+  A `waitFor` whose body asserts on an element captured before it retries nothing — the handle is already
+  stale, and the retry re-reads the same dead node until it times out. Pointer events need the same care:
+  `userEvent.hover` spans several ticks, so hover what a fresh query returns, and prefer the part that owns the
+  handler (a message root) over the text inside it, which is the half that gets replaced.
+
+- **Two things move the DOM under a held element while the page looks still.** A virtualized list replaces its
+  rows as the window shifts, so a row, its container and the scroll element a test captured are all replaced
+  rather than mutated. And a `lazy` component behind a `Suspense` swaps its fallback for the real one when the
+  chunk lands: `Markdown` (`ui-kit-chat/src/styled/markdown.tsx`) paints
+  `<div class="whitespace-pre-wrap">{content}</div>` until `markdown-renderer` resolves, and the renderer then
+  re-emits that same text split across elements. One mechanism, two symptoms: a held node detaches, so
+  `closest()` returns `null` and a captured toolbar never updates; and a whole-string `getByText` stops matching
+  the text it matched a moment ago, which Testing Library reports as "the text is broken up by multiple
+  elements". Both land only when the machine is loaded enough for the chunk or the re-render to arrive
+  mid-test, which is why they pass on a quiet laptop and red CI: #1729, and the `Fold Journey` reds of
+  2026-12-28.
 - **A test that failed intermittently is read before it is re-run.** Re-running is not diagnosis: it tells
   you a rate, not a cause, and a rate cannot be acted on. Read the failure output first — it names the
   matcher, the locator and the line, and the step trace above it gives every locator with its duration, so
