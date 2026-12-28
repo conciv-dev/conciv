@@ -11,7 +11,6 @@ import {
   countPrints,
   seenAt,
   standsAt,
-  StoredMappingSchema,
   type Mapping,
   type Revision,
   type Standing,
@@ -270,10 +269,5 @@ export const mappingOfRows = (input: {
   const standings = read.flatMap(({row, standing}): readonly StandingEntry[] =>
     standing === null ? [] : [{at: standingAtOfRow(row), standing}],
   )
-  return StoredMappingSchema.parse({
-    edges,
-    standings,
-    revision: input.revision,
-    fingerprints: input.fingerprints,
-  })
+  return {edges, standings, revision: input.revision, fingerprints: input.fingerprints}
 }

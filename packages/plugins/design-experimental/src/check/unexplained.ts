@@ -22,11 +22,39 @@ const UNSTATED =
 const HONOURED =
   'this node differs although every statement the vocabulary makes about it was honoured, so what differs here is something none of those statements describes'
 
-const sayWhatItContradicts = (contradicts: readonly Cause[]): string =>
-  `${HONOURED}: the pixels of this region contradict what the check answered honoured over them, which contradicts names in full and readings holds the places each was read at, under ${[...new Set(contradicts.map((cause) => cause.kind))].toSorted().join(', ')}. It is no departure, because no statement was violated and the page is scored no worse for it; it is evidence that these channels are blind at this node, and the statements they answer for are not the ones to trust here`
+const underTheirKinds = (contradicts: readonly Cause[]): string =>
+  [...new Set(contradicts.map((cause) => cause.kind))].toSorted().join(', ')
 
-const UNSCORED =
-  'this node differs and the vocabulary does state something about it at this width, but no statement about it was answered with a verdict here: either none was scored at all or what was scored was advisory, so nothing the vocabulary says about it is evidence either way'
+const sayWhatItContradicts = (contradicts: readonly Cause[]): string =>
+  `${HONOURED}: the pixels of this region contradict what the check answered honoured over them, which contradicts names in full and readings holds the places each was read at, under ${underTheirKinds(contradicts)}. It is no departure, because no statement was violated and the page is scored no worse for it; it is evidence that these channels are blind at this node, and the statements they answer for are not the ones to trust here`
+
+type Unverdicted = {readonly advisory: number; readonly unanswered: number}
+
+const NOTHING_LEFT: Unverdicted = {advisory: NOTHING, unanswered: NOTHING}
+
+const ONE = 1
+
+const sayStatements = (count: number): string =>
+  count === ONE ? 'one statement about it' : `${String(count)} statements about it`
+
+const sayAdvisory = (count: number): string =>
+  `${sayStatements(count)} ${count === ONE ? 'was' : 'were'} answered advisory rather than with a verdict`
+
+const sayNeverScored = (count: number): string =>
+  `${sayStatements(count)} ${count === ONE ? 'was' : 'were'} never scored here at all`
+
+const sayWhatReachedNoVerdict = (left: Unverdicted): string =>
+  left.unanswered === NOTHING
+    ? sayAdvisory(left.advisory)
+    : left.advisory === NOTHING
+      ? sayNeverScored(left.unanswered)
+      : `${sayAdvisory(left.advisory)} and ${sayNeverScored(left.unanswered)}`
+
+const sayNothingReachedAVerdict = (left: Unverdicted): string =>
+  `this node differs and the vocabulary does state something about it at this width, but no statement about it was answered with a verdict here: ${sayWhatReachedNoVerdict(left)}, so nothing the vocabulary says about it is evidence either way`
+
+const sayWhatHeldAmongThem = (input: {readonly contradicts: readonly Cause[]; readonly left: Unverdicted}): string =>
+  `this node differs and ${sayWhatReachedNoVerdict(input.left)}, so the vocabulary is no evidence either way about those; the ${input.contradicts.length === ONE ? 'one statement' : `${String(input.contradicts.length)} statements`} it did answer honoured, under ${underTheirKinds(input.contradicts)}, these pixels contradict, which contradicts names in full and readings holds the places each was read at. Not every statement about this node was honoured, so this is not that case; it is no departure either, because no statement was violated and the page is scored no worse for it; it is evidence that the channels that answered honoured here are blind at this node, and the statements nothing scored say nothing either way`
 
 const sayItMoved = (input: {readonly dx: number; readonly dy: number}): string =>
   `the two crops of this node agree better ${String(Math.abs(input.dx))} across and ${String(Math.abs(input.dy))} down than where each sits, so what it draws is intact and displaced rather than wrong: the fault is in whatever moved it, and this node is not reported as a finding of its own`
@@ -46,7 +74,7 @@ const theSameNode = (one: Named, other: Named): boolean =>
 const statedAbout = (input: {readonly hint: Hint; readonly design: string}): boolean =>
   'design' in input.hint && input.hint.design.key === input.design
 
-type Reads = {readonly says: Found['says']; readonly contradicts: readonly Cause[]}
+type Reads = {readonly says: Found['says']; readonly contradicts: readonly Cause[]; readonly left: Unverdicted}
 
 const contradictedBy = (held: readonly Delta[]): readonly Cause[] => {
   const causes = new Map<string, Cause>()
@@ -63,23 +91,32 @@ const whatTheVocabularySays = (input: {
   readonly deltas: readonly Delta[]
 }): Reads | null => {
   const states = input.hints.filter((hint) => statedAbout({hint, design: input.design}))
-  if (states.length === NOTHING) return {says: 'unstated', contradicts: NO_CAUSE}
+  if (states.length === NOTHING) return {says: 'unstated', contradicts: NO_CAUSE, left: NOTHING_LEFT}
   const answered = input.deltas.filter((delta) => statedAbout({hint: delta.hint, design: input.design}))
   if (answered.some((delta) => delta.honoured === VIOLATED)) return null
-  const held = new Set(answered.filter((delta) => delta.honoured === HELD).map((delta) => JSON.stringify(delta.hint)))
-  return answered.every((delta) => delta.honoured === HELD) && states.every((hint) => held.has(JSON.stringify(hint)))
-    ? {says: 'honoured', contradicts: contradictedBy(answered)}
-    : {says: 'unscored', contradicts: NO_CAUSE}
+  const held = answered.filter((delta) => delta.honoured === HELD)
+  const honoured = new Set(held.map((delta) => JSON.stringify(delta.hint)))
+  if (answered.length === held.length && states.every((hint) => honoured.has(JSON.stringify(hint))))
+    return {says: 'honoured', contradicts: contradictedBy(answered), left: NOTHING_LEFT}
+  const read = new Set(answered.map((delta) => JSON.stringify(delta.hint)))
+  return {
+    says: 'unscored',
+    contradicts: contradictedBy(held),
+    left: {
+      advisory: answered.length - held.length,
+      unanswered: states.filter((hint) => !read.has(JSON.stringify(hint))).length,
+    },
+  }
 }
 
-const sayWhy = (reads: Reads): string =>
-  reads.says === 'unnamed'
-    ? UNNAMED
-    : reads.says === 'unstated'
-      ? UNSTATED
-      : reads.says === 'unscored'
-        ? UNSCORED
-        : sayWhatItContradicts(reads.contradicts)
+const sayWhy = (reads: Reads): string => {
+  if (reads.says === 'unnamed') return UNNAMED
+  if (reads.says === 'unstated') return UNSTATED
+  if (reads.says !== 'unscored') return sayWhatItContradicts(reads.contradicts)
+  return reads.contradicts.length === NOTHING
+    ? sayNothingReachedAVerdict(reads.left)
+    : sayWhatHeldAmongThem({contradicts: reads.contradicts, left: reads.left})
+}
 
 const unexplainedBy = (input: {
   readonly difference: LookedDifference
