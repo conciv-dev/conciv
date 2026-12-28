@@ -93,6 +93,8 @@ describe('a length the design fixes is answered with the padding step that comes
     lineHeight: 20,
     letterSpacing: 0,
     italic: null,
+    style: null,
+    postScript: null,
     capHeight: 12,
     baseline: null,
   }
@@ -126,7 +128,7 @@ describe('a length the design fixes is answered with the padding step that comes
     ...drawn(WORDS, null, type === null ? 'vector' : 'text'),
     key: 'words',
     name: 'Label',
-    text: type === null ? null : {content: 'Buy', typography: type, case: 'original'},
+    text: type === null ? null : {content: 'Buy', typography: type, case: 'original', align: null},
   })
 
   const laidOut = (box: Box): DomNode => ({

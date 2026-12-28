@@ -7,9 +7,10 @@ a frame in a Figma file. It carries no demo content of its own: a route exists h
 it, so the design plugin can be pointed at the node that states what the page should be, at the width the kit states
 it.
 
-The design source is the **Shadcn Space Figma UI Kit (Community)**, file key `OeGlUQ32uOTCQS1uxqMzTL`, page
-`✅ Pricing Section`. Each route below is one responsive page built from two variants of one component set: the
-desktop variant governs it at 1440 and the mobile variant at 375.
+The design source is the **Shadcn Space Figma UI Kit (Community)**, file key `OeGlUQ32uOTCQS1uxqMzTL`. Each
+pricing route below is one responsive page built from two variants of one component set: the desktop variant
+governs it at 1440 and the mobile variant at 375. `/about-us` is governed by a desktop variant alone, so the
+design states nothing below 1024 and the page lays itself out there.
 
 ## Route map
 
@@ -19,6 +20,7 @@ desktop variant governs it at 1440 and the mobile variant at 375.
 | `/pricing-01` | `OeGlUQ32uOTCQS1uxqMzTL` | `Pricing 01` / Mobile, Light  | `2547:18347` | 375   | 1356   |
 | `/pricing-02` | `OeGlUQ32uOTCQS1uxqMzTL` | `Pricing 02` / Desktop, Light | `2547:18355` | 1440  | 924    |
 | `/pricing-02` | `OeGlUQ32uOTCQS1uxqMzTL` | `Pricing 02` / Mobile, Light  | `2547:18354` | 375   | 2044   |
+| `/about-us`   | `OeGlUQ32uOTCQS1uxqMzTL` | `Device=Desktop, Mode=Light`  | `2652:2628`  | 1440  | 668    |
 
 `/` is not a design page: it redirects to `/pricing-02` so that every rendering route in the app has a frame behind
 it.
@@ -42,6 +44,12 @@ plugin is expected to report:
   desktop casing is used at both widths.
 - Pricing 01 states a fixed 240px features column and a 248px copy column on mobile; both are laid out to their
   content height and full width here.
+- About us sets its three discipline pills in Instrument Serif Italic. `src/routes/__root.tsx` loads that face from
+  Google Fonts and `--font-serif` names it, so the pills are the one place this app renders the kit's own typeface;
+  everywhere else the Google Sans the kit states is named and never loaded.
+- About us states its pill tints and inks as the hex literals `#3b82f6`, `#2dd4bf` and `#fb923c`; the page writes
+  `blue-500`, `teal-400` and `orange-400`, whose oklch values sit 1.7, 2.2 and 3.9 delta E away.
+- About us states a 1px `#e5e7eb` rule between the three figures; the page writes `bg-border`, 2.1 delta E away.
 
 ## Subdirectories & Boundaries
 

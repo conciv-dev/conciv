@@ -46,12 +46,16 @@ export type FigmaBounds = z.infer<typeof FigmaBoundsSchema>
 
 const FigmaStyleSchema = z.object({
   fontFamily: z.string().optional(),
+  fontStyle: z.string().optional(),
+  fontPostScriptName: z.string().nullish(),
   fontSize: Finite.optional(),
   fontWeight: Finite.optional(),
   lineHeightPx: Finite.optional(),
   lineHeightUnit: z.string().optional(),
   letterSpacing: Finite.optional(),
   textCase: z.string().optional(),
+  textAlignHorizontal: z.string().optional(),
+  textAlignVertical: z.string().optional(),
   italic: z.boolean().optional(),
 })
 

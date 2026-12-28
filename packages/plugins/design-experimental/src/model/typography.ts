@@ -2,6 +2,8 @@ import {readLengthPx} from './length.js'
 
 export type Typography = {
   readonly family: string | null
+  readonly style: string | null
+  readonly postScript: string | null
   readonly weight: number | null
   readonly size: number | null
   readonly lineHeight: number | null
@@ -105,4 +107,14 @@ const TEXT_CASES: Readonly<Record<string, TextCase>> = {
 export const readTextCase = (word: string | null | undefined): TextCase =>
   TEXT_CASES[(word ?? '').trim().toLowerCase()] ?? 'original'
 
-export type TextRun = {readonly content: string | null; readonly typography: Typography; readonly case: TextCase}
+export type TextAlign = {
+  readonly horizontal: 'left' | 'right' | 'center' | 'justified' | null
+  readonly vertical: 'top' | 'center' | 'bottom' | null
+}
+
+export type TextRun = {
+  readonly content: string | null
+  readonly typography: Typography
+  readonly case: TextCase
+  readonly align: TextAlign | null
+}

@@ -67,6 +67,7 @@ describe('a typography the design states is read against the type the page rende
       text: {
         content: 'Starter',
         case: 'original',
+        align: null,
         typography: {
           family,
           weight: stated.weight === undefined ? 400 : stated.weight,
@@ -74,6 +75,8 @@ describe('a typography the design states is read against the type the page rende
           lineHeight: stated.lineHeight === undefined ? size : stated.lineHeight,
           letterSpacing: stated.letterSpacing === undefined ? 0 : stated.letterSpacing,
           italic: null,
+          style: null,
+          postScript: null,
           capHeight: 0,
           baseline: 0,
         },

@@ -288,6 +288,7 @@ describe('the payloads Figma itself answers with', () => {
       expect(label?.text).toEqual({
         content: 'Button CTA',
         case: 'original',
+        align: null,
         typography: {
           family: 'Google Sans:Medium',
           weight: null,
@@ -295,6 +296,8 @@ describe('the payloads Figma itself answers with', () => {
           lineHeight: 20,
           letterSpacing: 0,
           italic: null,
+          style: null,
+          postScript: null,
           capHeight: null,
           baseline: null,
         },
@@ -365,6 +368,8 @@ describe('the payloads Figma itself answers with', () => {
         lineHeight: 24,
         letterSpacing: 0,
         italic: null,
+        style: null,
+        postScript: null,
         capHeight: null,
         baseline: null,
       })

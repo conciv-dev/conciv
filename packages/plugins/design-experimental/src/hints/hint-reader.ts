@@ -698,7 +698,7 @@ const readAlign = (input: {
 }
 
 const readTypefaceDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): Typeface | null => {
-  const states = readStatedTypeface(input.node.text?.typography.family)
+  const states = readStatedTypeface(input.node.text?.typography.family, input.node.text?.typography.style)
   if (states === null) return null
   const asks = readRenderedFamily(input.style?.properties[FONT_FAMILY])
   if (asks === null) return null
@@ -715,7 +715,7 @@ type StatedType = {readonly typeface: Typeface | null; readonly weight: string |
 const readWeightDeparture = (input: {readonly node: FomNode; readonly style: CssomNode | null}): string | null => {
   const typography = input.node.text?.typography
   if (typography === undefined) return null
-  const states = typography.weight ?? readStyleWeight(readStatedTypeface(typography.family)?.style)
+  const states = typography.weight ?? readStyleWeight(readStatedTypeface(typography.family, typography.style)?.style)
   const asks = readRenderedWeight(input.style?.properties[FONT_WEIGHT])
   if (states === null || asks === null || asks === states) return null
   return String(Math.round(states))
