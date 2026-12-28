@@ -53,6 +53,7 @@ import {designGetTool} from './tools/design-get.js'
 import {designQueryTool} from './tools/design-query.js'
 import {announcingStore, type Announced} from './overlay/overlay-announced.js'
 import {registerOverlay} from './overlay/overlay-register.js'
+import {contributeSkill} from './skill.js'
 import type {Revised} from './overlay/overlay-rpc.js'
 import {makeTargets} from './tools/targets.js'
 import {DESIGN_NAMESPACE, DESIGN_NAMESPACE_DESCRIPTION} from './tools/tool-options.js'
@@ -176,6 +177,7 @@ const start = Effect.fn('design-experimental.start')(function* (ctx: PluginConte
   )
   yield* registerOverlay({ctx, services: announcing, targets, announced}).pipe(Effect.orDie)
   const tabs = {byId: ctx.browserTabs.byId}
+  yield* contributeSkill(ctx)
   yield* ctx.tool.transform((editor) => {
     editor.namespace({name: DESIGN_NAMESPACE, description: DESIGN_NAMESPACE_DESCRIPTION})
     editor.add(designGetTool({services: announcing, tabs, targets}))
