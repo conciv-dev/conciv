@@ -118,7 +118,6 @@ export function createFrameWidgets(options: FrameWidgetsOptions): () => void {
     if (slots.current !== first) return
     showHost(first.host, true)
     report({ready: true})
-    bootSpare()
   })
   window.addEventListener(
     'message',

@@ -34,6 +34,8 @@ type Hold = {
 
 const SLOT_ATTRIBUTE = 'data-playground-slot'
 
+const SLOT_LEFT_VIEW = 'conciv-playground-slot-left-view'
+
 type SlotAsk = {readonly signal: AbortSignal; readonly steal?: string; readonly onLost: () => void}
 
 function takeFrameSlot({signal, steal, onLost}: SlotAsk): Promise<string> {
@@ -165,7 +167,8 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   }
   const resetRun = (): void => {
     clear()
-    set({progress: startValues, seconds: 0})
+    set({progress: startValues, seconds: 0, paused: false})
+    followHold()
     tell({command: 'reset'})
   }
   const runHold = (): void => {
@@ -210,7 +213,8 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     slot.asking = undefined
     slot.holder?.removeAttribute(SLOT_ATTRIBUTE)
     clear()
-    set({frame: undefined, progress: startValues, seconds: 0, started: false})
+    set({frame: undefined, progress: startValues, seconds: 0, started: false, paused: false})
+    halted = held()
   }
   const lost = (): void => {
     unmount()
@@ -327,11 +331,15 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   }
 
   const watchView = (element: HTMLElement): (() => void) => {
+    const watching = new AbortController()
     const inView = new IntersectionObserver(
       ([entry]) => {
-        visible = entry !== undefined && entry.isIntersecting && entry.intersectionRatio >= IN_VIEW
+        const onScreen = entry !== undefined && entry.isIntersecting && entry.intersectionRatio >= IN_VIEW
+        const stealable = visible && !onScreen && state.frame !== undefined
+        visible = onScreen
         followHold()
         claim()
+        if (stealable) window.dispatchEvent(new Event(SLOT_LEFT_VIEW))
       },
       {threshold: [0, IN_VIEW]},
     )
@@ -343,9 +351,11 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
       },
       {rootMargin: NEAR_VIEW},
     )
+    window.addEventListener(SLOT_LEFT_VIEW, () => claim(), {signal: watching.signal})
     inView.observe(element)
     nearView.observe(element)
     return () => {
+      watching.abort()
       inView.disconnect()
       nearView.disconnect()
     }
