@@ -57,12 +57,6 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The Dev Mode server reads the open document on demand, and a file it has not read since Figma started takes far longer than the bound a single call can carry.',
     fix: 'Open the file in Figma and let it settle, then call design_get again; the answer says which design source it came from and what that design source could not read.',
   },
-  ANSWERED_NOTHING: {
-    status: 502,
-    message: ({call}: {call: string}) => `the ${call} answer carried no content at all`,
-    why: 'The design source answered and the content list of its reply was empty, so there was nothing to read at all, which is a different miss from a reply that carried parts none of which could be read.',
-    fix: 'Open the file in Figma and let it settle, then call design_get again; if the reply keeps coming back empty, read the design over the REST API instead.',
-  },
   UNPARSED: {
     message: ({file, detail}: {file: string; detail: string}) => `${file} could not be parsed: ${detail}`,
     why: 'The file is not valid JSX, or it uses syntax the stamper does not read.',
