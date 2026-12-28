@@ -3,7 +3,7 @@ import {SCROLL_END_THRESHOLD_PX} from './scroll-end.js'
 export type ScrollRest =
   | {readonly type: 'following'}
   | {readonly type: 'holding'; readonly offset: number}
-  | {readonly type: 'holding-after-key'; readonly offset: number}
+  | {readonly type: 'holding-once-more'; readonly offset: number}
 
 export type ScrollPlace =
   | ScrollRest
@@ -65,8 +65,8 @@ function takenAt(offset: number): ScrollRest {
   return {type: 'holding', offset}
 }
 
-function takenByKey(offset: number): ScrollRest {
-  return {type: 'holding-after-key', offset}
+function holdsOnceMore(offset: number): ScrollRest {
+  return {type: 'holding-once-more', offset}
 }
 
 function asksForTheEnd(animate: boolean): ScrollStep {
@@ -75,7 +75,7 @@ function asksForTheEnd(animate: boolean): ScrollStep {
 }
 
 function resting(state: ScrollPlace): ScrollRest {
-  if (state.type === 'holding' || state.type === 'holding-after-key') return state
+  if (state.type === 'holding' || state.type === 'holding-once-more') return state
   return FOLLOWING
 }
 
@@ -92,25 +92,26 @@ function detaches(state: ScrollPlace): ScrollStep {
 function whileDetached(state: Extract<ScrollPlace, {type: 'detached'}>, event: ScrollEvent): ScrollStep {
   if (event.type === 'viewport-attached' && !event.pointerHeld) return wakes(state.resume)
   if (event.type === 'content-replaced') return {state: {type: 'detached', resume: FOLLOWING}, effects: []}
-  if (event.type === 'reader-took-it') return {state: {type: 'detached', resume: takenAt(event.offset)}, effects: []}
+  if (event.type === 'reader-took-it')
+    return {state: {type: 'detached', resume: holdsOnceMore(event.offset)}, effects: []}
   return {state, effects: []}
 }
 
 function whileFollowing(event: ScrollEvent): ScrollStep {
-  if (event.type === 'reader-took-it') return {state: takenAt(event.offset), effects: []}
+  if (event.type === 'reader-took-it') return {state: holdsOnceMore(event.offset), effects: []}
   if (event.type === 'key-pressed')
-    return keyAsksForTheEnd(event) ? {state: FOLLOWING, effects: []} : {state: takenByKey(event.offset), effects: []}
+    return keyAsksForTheEnd(event) ? {state: FOLLOWING, effects: []} : {state: holdsOnceMore(event.offset), effects: []}
   if (event.type === 'content-grew' || event.type === 'content-replaced' || event.type === 'asked-for-the-end')
     return {state: FOLLOWING, effects: [WRITE_THE_END]}
   if (event.type === 'viewport-detached') return detaches(FOLLOWING)
   return {state: FOLLOWING, effects: []}
 }
 
-type Holding = Extract<ScrollPlace, {type: 'holding' | 'holding-after-key'}>
+type Holding = Extract<ScrollPlace, {type: 'holding' | 'holding-once-more'}>
 
 function scrolledWhileHolding(state: Holding, event: Extract<ScrollEvent, {type: 'scrolled'}>): ScrollStep {
   if (!restingOnTheEnd(event.distanceFromEnd)) return {state: takenAt(event.offset), effects: []}
-  if (state.type === 'holding-after-key') return {state: takenByKey(event.offset), effects: []}
+  if (state.type === 'holding-once-more') return {state: holdsOnceMore(event.offset), effects: []}
   return event.pointerHeld ? {state: takenAt(event.offset), effects: []} : {state: FOLLOWING, effects: []}
 }
 
@@ -120,7 +121,7 @@ function askedWhileHolding(state: Holding, event: ScrollEvent): ScrollStep | und
   if (event.type === 'key-pressed')
     return keyAsksForTheEnd(event) && restingOnTheEnd(event.distanceFromEnd)
       ? {state: FOLLOWING, effects: []}
-      : {state: takenByKey(event.offset), effects: []}
+      : {state: holdsOnceMore(event.offset), effects: []}
   return undefined
 }
 
@@ -137,11 +138,11 @@ function whileTravelling(event: ScrollEvent): ScrollStep {
     return restingOnTheEnd(event.distanceFromEnd) && !event.pointerHeld
       ? {state: FOLLOWING, effects: []}
       : {state: TRAVELLING, effects: []}
-  if (event.type === 'reader-took-it') return {state: takenAt(event.offset), effects: [CANCEL_THE_COMMAND]}
+  if (event.type === 'reader-took-it') return {state: holdsOnceMore(event.offset), effects: [CANCEL_THE_COMMAND]}
   if (event.type === 'key-pressed')
     return keyAsksForTheEnd(event)
       ? {state: TRAVELLING, effects: []}
-      : {state: takenByKey(event.offset), effects: [CANCEL_THE_COMMAND]}
+      : {state: holdsOnceMore(event.offset), effects: [CANCEL_THE_COMMAND]}
   if (event.type === 'wheel-reached-the-end') return {state: FOLLOWING, effects: [CANCEL_THE_COMMAND]}
   if (event.type === 'content-replaced') return {state: FOLLOWING, effects: [CANCEL_THE_COMMAND, WRITE_THE_END]}
   if (event.type === 'command-settled') return {state: FOLLOWING, effects: [WRITE_THE_END]}
@@ -152,7 +153,7 @@ function whileTravelling(event: ScrollEvent): ScrollStep {
 
 export function transitionScroll(state: ScrollPlace, event: ScrollEvent): ScrollStep {
   if (state.type === 'detached') return whileDetached(state, event)
-  if (state.type === 'holding' || state.type === 'holding-after-key') return whileHolding(state, event)
+  if (state.type === 'holding' || state.type === 'holding-once-more') return whileHolding(state, event)
   if (state.type === 'travelling') return whileTravelling(event)
   return whileFollowing(event)
 }
