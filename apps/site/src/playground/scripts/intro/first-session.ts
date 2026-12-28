@@ -4,7 +4,7 @@ export default {
   title: 'A first session',
   notes: {
     app: 'the counter starts at 5 after the second turn',
-    panel: 'two turns: it reads the page, changes it, then checks',
+    panel: 'two turns: it reads the page, changes it, checks',
   },
   screen: 'panel',
   stats: ['turn', 'tools', 'pageChanges', 'time'],

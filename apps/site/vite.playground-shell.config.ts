@@ -1,6 +1,6 @@
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
-import {defineConfig} from 'vite'
+import {defineConfig, type Plugin} from 'vite'
 import solid from 'vite-plugin-solid'
 import UnoCSS from 'unocss/vite'
 import {presetConciv} from '@internal/uno-preset'
@@ -23,17 +23,25 @@ const SCANNED = [
   .concat(join(siteDir, 'playground-shell'))
   .flatMap((source) => [`${source}/**/*.{ts,tsx}`, `!${source}/**/*.{test,spec,stories}.*`])
 
+const INLINED_SHEET = '\0playground-shell-inlined-sheet'
+
+const inlinedSheets: Plugin = {
+  name: 'playground-shell-inlined-sheets',
+  enforce: 'pre',
+  resolveId: (source) => (source.endsWith('.css') ? INLINED_SHEET : undefined),
+  load: (id) => (id === INLINED_SHEET ? '' : undefined),
+}
+
 export default defineConfig({
   root: siteDir,
   publicDir: false,
   logLevel: 'warn',
   define: {'process.env.NODE_ENV': '"production"', 'define.amd': 'false'},
-  plugins: [UnoCSS({content: {filesystem: SCANNED}, presets: [presetConciv()]}), solid()],
+  plugins: [inlinedSheets, UnoCSS({content: {filesystem: SCANNED}, presets: [presetConciv()]}), solid()],
   build: {
     outDir: 'public/playground-shell',
     emptyOutDir: true,
     sourcemap: false,
-    cssCodeSplit: false,
     rollupOptions: {output: {minify: true, chunkFileNames: 'chunks/[name]-[hash].js'}},
     lib: {
       entry: join(siteDir, 'playground-shell/start-playground.ts'),
