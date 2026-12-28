@@ -62,10 +62,17 @@ describe.concurrent('agent tools', () => {
 
     const discovered = await outside.discover(['shelf_count'])
     expect(discovered.isError).toBeUndefined()
-    expect(discovered.content).toContainEqual(
-      expect.objectContaining({type: 'text', text: expect.stringContaining('Count the books on a shelf')}),
-    )
-    const everyTool = z.object({content: z.tuple([z.object({text: z.string()})])}).parse(await outside.discover([]))
+    const discoveryReply = z.object({content: z.tuple([z.object({type: z.literal('text'), text: z.string()})])})
+    const reply = discoveryReply.parse(discovered)
+    const {
+      tools: [detail],
+    } = z
+      .object({tools: z.tuple([z.object({description: z.string(), typeStub: z.string()})])})
+      .parse(JSON.parse(reply.content[0].text))
+    expect(detail.description).toBe('Count the books on a shelf')
+    expect(detail.typeStub).toContain('declare function external_shelf_count(')
+    expect(detail.typeStub).not.toContain(detail.description)
+    const everyTool = discoveryReply.parse(await outside.discover([]))
     const {namespaces} = z
       .object({
         namespaces: z.array(

@@ -460,6 +460,18 @@ export const DISCOVER_DESCRIPTION =
 
 const SEARCH_DESCRIPTION = 'Search available tools'
 
+const DiscoveryResultSchema = z.looseObject({
+  tools: z.array(z.looseObject({description: z.string(), typeStub: z.string()})),
+})
+
+function withoutRepeatedDescriptions(value: unknown) {
+  const result = DiscoveryResultSchema.parse(value)
+  for (const tool of result.tools) {
+    tool.typeStub = tool.typeStub.replace(`/** ${tool.description} */\ndeclare function `, 'declare function ')
+  }
+  return result
+}
+
 const ProgramInputSchema = z.object({typescriptCode: z.string()})
 
 const ExecuteResultSchema = z.object({
@@ -570,7 +582,9 @@ export function codeModeTools({
   }
   const execute = withResult(asJob(program, job, runProgram, driver.runtime), shapeResult)
   const discover =
-    codeMode.discoveryTool === null ? null : {...codeMode.discoveryTool, description: DISCOVER_DESCRIPTION}
+    codeMode.discoveryTool === null
+      ? null
+      : withResult({...codeMode.discoveryTool, description: DISCOVER_DESCRIPTION}, withoutRepeatedDescriptions)
   const wait = job === null ? [] : [withResult(waitJobsTool(job, driver.runtime), shapeResult)]
   return {
     tools: [...(discover === null ? [execute] : [execute, discover]), ...wait],
