@@ -16,7 +16,7 @@ import type {AssetName, ImageRef} from '../model/image.js'
 import {PageShots, type PageShot} from '../services/page-shots.js'
 import type {CallerSession} from '../services/session.js'
 import type {Revision} from '../model/mapping.js'
-import type {AssetRole as LookRole} from '../model/row.js'
+import type {AssetRole} from '../model/row.js'
 import type {
   DesignRef,
   Looked,
@@ -114,6 +114,8 @@ const sayWhichBoxThePictureCovers = (input: {
     statedWidth: input.statedWidth,
     why: input.exportBox.reads === INK ? AN_EXPORT_COVERS_THE_INK : NO_INK_BOX_WAS_STATED,
   })
+
+type LookRole = Exclude<AssetRole, 'drawn'>
 
 const EMPTY_MASK: Mask = {width: NOTHING, height: NOTHING, differs: new Uint8Array(NOTHING)}
 

@@ -536,5 +536,16 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1798486158000,
     "hash": "cce59bf57f589c2dcf3827495027a92bb9f77faf82de868e1aaee2df768ba5f2",
     "name": "20261228192918_a_region_states_its_registration"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `images` ADD `format` text DEFAULT 'png' NOT NULL;",
+      "\nDROP INDEX IF EXISTS `assets_exported`;",
+      "\nCREATE UNIQUE INDEX `assets_exported` ON `assets` (`file`,`node`,`render`,`scale`,`role`);"
+    ],
+    "bps": true,
+    "folderMillis": 1798496400000,
+    "hash": "64fbda65ccff9be24dc3d887a982ba559f72e5c6e76ad18a468082c7c50e2af2",
+    "name": "20261228222000_a_drawing_is_kept_as_bytes"
   }
 ]

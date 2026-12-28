@@ -7,8 +7,8 @@ metadata:
 
 # Working from a design
 
-These tools pair a Figma region to a page by matching. Nothing is anchored by construction, so zero
-hints on a page you have not built means nothing paired — never that the design states nothing.
+These tools pair a Figma region to a page by matching. Nothing is anchored by construction, so an
+empty answer on a page you have not built means nothing paired — never that the design states nothing.
 
 ## No page to call in
 
@@ -54,15 +54,21 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
   both ends, so a dimension read off a frame is a bug on the page even where it matches the screenshot,
   and the width a frame was drawn at is never a number to write down.
 - Read the answer in this order: `unreached` and `unread` (did the design arrive at all), `accounted`
-  (what the page owes), `hints` (what to check, not what is wrong), `places` (where in your source).
-- `hints` is the candidate list and never a fault count. It holds one entry per property of every
+  (what the page owes), `unpaired` (what paired to nothing), `places` (where in your source).
+- `intervals[].hints` is the candidate list at one width and never a fault count. It holds one entry per property of every
   design node the pairing paired, read off the design against the page's computed style at the width
   of each interval and unioned over the intervals, so a property whose entry differs from width to
   width is held once per width. Two kinds are written with no comparison to the page at all: a `flow`
   for every paired auto-layout node and a `media` for every paired image node, plus one `unit`
   declaration per region. Only `external_design_check` weighs a hint: its `departures` are the hints
   its deltas answered `violated`, and a hint whose pair is not confidently matched, or whose reading
-  distinguishes nothing, comes back `advisory` and is no departure. So one region answering 43 `hints`
+  distinguishes nothing, comes back `advisory` and is no departure. A `growth` says in
+  `discriminates` whether it tells the two sides apart at all: a design that fixes a length its
+  parent's layout would leave a child that fills states the same pixels as the page's rule does at
+  the width that design was drawn at, so it reads `discriminates: false`, is answered `advisory`,
+  and is no departure — the page keeps its rule and is never asked to write that length onto a child
+  of a parent already that long. A design that states a rule where the page writes a number — a
+  `hug` the page answers with a fixed size — discriminates and stays a departure. So one region answering 43 `intervals[].hints`
   and 7 `departures` at the same moment is the ordinary case — 43 things worth checking, 7 the check
   stood behind — and the number to count a page's faults in is `departures`.
 - An entry of `unread` carrying `instead` names a call **you** can make that reads what the design source
@@ -83,6 +89,21 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
 back and compares pixels: it takes no `design`, and it finds the design through the last
 `external_design_get` for that route. So call `external_design_get` on the design you mean, then
 `external_design_check`, in that order. Only `external_design_check` can answer `broken` or `disputed`.
+
+`external_design_check` makes no _first_ pairing — a route and design the store holds none for comes back
+`pairing.read: 'unpaired'`, which is why `external_design_get` is still the call that comes first. It does
+re-make one it already holds: a pairing it finds stale, because the page or the design has moved since that
+pairing was settled, it pairs again itself rather than refusing, and answers `pairing.read: 'repaired'` with
+the `revision` it made, the `from` it replaced and what had `moved`. So you edit the page and check again,
+without a second `external_design_get` between them. What that costs and what it resets:
+
+- A repair measures the page and pairs it again, so that call costs what an `external_design_get` of the
+  region costs. An unchanged page reads its pairing back as before and costs nothing extra.
+- Everything the answer says rests on the revision it names. A departure you are holding from an earlier
+  revision is a departure of a pairing no call reads any more — re-read it from the answer in hand.
+- Pass `pin: true` to refuse instead: it answers `unpaired`, says it was pinned, and leaves the stored
+  pairing standing. Pass it when the question is whether your edit closed a departure _at a revision you
+  name_, and a fresh pairing would answer a different question than the one you asked.
 
 `region` is required on `external_design_check` — it never defaults to the node the design names, the
 way `external_design_get` does. `page` defaults to the calling tab as the others do, so pass it only
@@ -130,6 +151,9 @@ and to `references/querying.md` for turning those bare refs into something you c
 ## When you are finished
 
 A region is done when `external_design_check` answers `done`, `departures` is empty and `unpaired` is empty.
+`departures` holds only the readings that discriminate: a reading answered `advisory` — a doubted pair, a
+reading that distinguishes nothing, a `growth` whose `discriminates` is `false` — is reported in `readings`
+and is not a departure, so it neither counts as a fault nor keeps a region from being done.
 `verdict` is `not-yet` (nothing read, or nothing paired), `broken` (something stated is violated and at
 least one of those departures is one the page is the suspect side of), `disputed` (every departure that
 stands names the design as the side more likely wrong, so the page is not the side to edit and the
@@ -146,16 +170,21 @@ does not implement measures every width it asked for with every node unpaired.
   changed and otherwise reads the stored pairing back, so calling it after you edit is right and
   calling it twice over on an unchanged page buys nothing: after an empty answer, build something.
   It measures the page at every width either way, so it is no cheaper the second time. Keep the answer
-  rather than calling again to page through its fields: `hints` and `accounted` are read at the moment of
-  the call and stored nowhere, so no `from` of `external_design_query` answers either. What a check
+  rather than calling again to page through its fields: `intervals[].hints` and `accounted` are read at
+  the moment of the call and stored nowhere, so no `from` of `external_design_query` answers either. What a check
   concluded is stored and is re-readable without calling it again — `from: 'findings'` with that
   `revision` answers one row per `readings[].seen` entry, and `from: 'unexplained'` one row per region.
 - Reading this plugin's source to learn what a field means. Every absence carries its reason in words.
-- Treating zero `hints` as a design that states nothing. Read `unpaired`.
-- Reading the `hints` count as a count of faults. It counts candidates, per paired node, per property,
+- Treating zero `intervals[].hints` as a design that states nothing. Read `unpaired`.
+- Reading the `intervals[].hints` count as a count of faults. It counts candidates, per paired node, per property,
   per width; `external_design_check`'s `departures` counts faults.
-- `external_design_check` before any `external_design_get` has run for that route. It reads a stored
-  pairing back and makes none of its own, so there is nothing for it to answer about.
+- `external_design_check` before any `external_design_get` has run for that route. It makes no first
+  pairing of a route and design the store holds none for, so there is nothing for it to answer about and
+  it says `pairing.read: 'unpaired'`. A route it does hold a pairing for needs no second
+  `external_design_get` after an edit: the check repairs a pairing it finds stale itself and answers
+  `repaired`.
+- Reading `pairing.read: 'repaired'` as a fault. It is this call pairing the page as it now stands,
+  which is what an edited page needs; what it costs and what it resets is above, and `pin: true` refuses it.
 - `external_design_check` without a `region`. It does not default to the node the design names the way
   `external_design_get` does.
 - Closing a `growth` departure by pinning the page. A length the design fixes at the node, against a page
@@ -169,7 +198,7 @@ does not implement measures every width it asked for with every node unpaired.
 Read one when you have the thing in hand, never before:
 
 - `references/absences.md` — the four `accounted` states, the three `served.read` states, `unsent` and
-  what `unpaired`, `hints`, `departures`, `unread`, `unreached`, `unserved`, `pending` and
+  what `unpaired`, `intervals[].hints`, `departures`, `unread`, `unreached`, `unserved`, `pending` and
   `unevaluable` each mean, and which are yours to act on rather than facts about the instrument, the width
   trap and its sibling frames, and why a `growth` departure's length is not a length to write.
 - `references/querying.md` — `external_design_query` without drowning: revisions, the live-page `tokens` source,

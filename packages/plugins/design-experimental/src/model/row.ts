@@ -249,7 +249,7 @@ export const ObservationFactsSchema = z.object({
 
 export type ObservationFacts = z.infer<typeof ObservationFactsSchema>
 
-const AssetRoleSchema = z.enum(['page', 'design', 'difference'])
+const AssetRoleSchema = z.enum(['page', 'design', 'difference', 'drawn'])
 
 export type AssetRole = z.infer<typeof AssetRoleSchema>
 
