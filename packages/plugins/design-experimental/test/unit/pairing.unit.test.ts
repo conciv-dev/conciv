@@ -37,8 +37,14 @@ describe('the pairing inputs', () => {
   it('weighs a seed in range, counts a band in whole runs, names its terms, and keeps what a refusal beat', async () => {
     const seed = {left: {model: 'fom', key: 'n1'}, right: {model: 'dom', key: 'e1'}, why: {by: 'stamp'}}
     expect(SeedSchema.safeParse({...seed, weight: 4}).success).toBe(true)
-    expect(SeedSchema.safeParse({...seed, weight: 0}).success).toBe(false)
-    expect(SeedSchema.safeParse({...seed, weight: -4}).success).toBe(false)
+    expect(
+      SeedSchema.safeParse({...seed, weight: 0}).success,
+      'a seed carrying no weight is a declaration about which two things to compare rather than evidence about them, and the candidacy keeps an asserted partner on the declaration alone, so weighting it would only inflate the confidence and the margin the band reads to catch a wrong anchor',
+    ).toBe(true)
+    expect(
+      SeedSchema.safeParse({...seed, weight: -4}).success,
+      'nothing is the floor all the same: a seed that argues against its own pair is not a weight the scorer has a meaning for',
+    ).toBe(false)
     expect(SeedSchema.safeParse({...seed, weight: Number.POSITIVE_INFINITY}).success).toBe(false)
 
     const band = {incumbent: 0.05, margin: 0.1, confidence: 0.5, scored: 0.77, retire: 3}

@@ -25,22 +25,18 @@ The design this package implements is `docs/specs/design-plugin-interfaces.md`.
   there; with nothing in the store they stay unread, with the reason.
 - `figmaDesktopServerUrl` (string, default `http://127.0.0.1:3845/mcp`): where that server listens, for a Figma
   listening on another port or reached through a forward.
-- `figmaMcp` (boolean, default `false`): read designs through Figma's hosted MCP at
-  `https://mcp.figma.com/mcp`. It asks for two readers of that server, and neither is required for the other.
-  The engine's own reader needs a saved Figma MCP access token with the `mcp:connect` scope and falls back to the
-  REST API without one, in a log line. The agent's reader needs nothing saved in conciv: the plugin declares the
-  server through `ctx.mcp`, conciv passes it to the agent's CLI, and the CLI connects it with the authorization it
-  already holds. Leave the option off (the default) and nothing is declared, so an agent is given no Figma server.
-- `figmaMcpUrl` (string, default `https://mcp.figma.com/mcp`): where that server listens. It moves the engine's own
-  reader only; the declared server always names Figma's hosted address, because that is the address the agent CLI's
-  saved authorization belongs to.
+- `figmaMcp` (boolean, default `false`): give the agent Figma's hosted MCP at `https://mcp.figma.com/mcp`. It needs
+  nothing saved in conciv: the plugin declares the server through `ctx.mcp`, conciv passes it to the agent's CLI, and
+  the CLI connects it with the authorization it already holds. Leave the option off (the default) and nothing is
+  declared, so an agent is given no Figma server. The engine never dials that server itself; what it reads comes from
+  the REST API, the desktop server, the Figma editor in a browser or a design document on disk.
 
 ## The declared Figma MCP server
 
 The plugin declares the server under the name `plugin:figma:figma` with the header
-`X-Figma-Plugin-Bundle: figma_prod@2_2_211` (`src/figma/agent-mcp.ts`, which reuses the header name and bundle the
-engine's own client already sends). Both are Claude Code's own internals, and conciv matches them rather than
-choosing them: Claude Code keys a saved MCP authorization by a server's name and its headers together, so a server
+`X-Figma-Plugin-Bundle: figma_prod@2_2_211` (`src/figma/agent-mcp.ts`). Both are Claude Code's own internals, and
+conciv matches them rather than choosing them: Claude Code keys a saved MCP authorization by a server's name and its
+headers together, so a server
 passed through under any other name reuses no authorization and the agent silently gets no Figma tool. They can
 change whenever Claude Code updates. When they drift, the agent has no `mcp__plugin_figma_figma__*` tool and the
 run fails with `ai.MCP_SERVER_MISSING` instead of pairing a page against a design it never read; that failure is the
@@ -48,5 +44,5 @@ signal to read the current pair out of Claude Code and update the two constants 
 in the repo where those two strings may appear: neither belongs in core or in `packages/harness/`.
 
 Figma refuses conciv as an MCP client of its own (`https://api.figma.com/v1/oauth/mcp/register` answers 403 to
-dynamic client registration), which is why the agent's own authorization is the way in and why the engine-side
-reader needs a token pasted in by hand.
+dynamic client registration), which is why the agent's own authorization is the only way in and why the engine holds
+no reader of that server at all.

@@ -103,6 +103,7 @@ export type Resolved =
   | {readonly tier: 'token'; readonly token: string; readonly authored: AuthoredForm; readonly binds?: Binding}
   | {readonly tier: 'bound'; readonly binds: Binding}
   | {readonly tier: 'utility'; readonly className: string}
+  | {readonly tier: 'utility'; readonly className: string; readonly color: string; readonly deltaE: number}
   | {readonly tier: 'intrinsic'; readonly value: IntrinsicValue}
   | {readonly tier: 'unit'; readonly multiple: number; readonly declaration: UnitDeclaration}
   | {readonly tier: 'fitted'; readonly px: number; readonly fittedBase: number; readonly counts: number}

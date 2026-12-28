@@ -12,7 +12,7 @@ import {
   type StatedInterval,
   type WholeReading,
 } from './measurement.js'
-import type {PageStamp} from './stamps.js'
+import type {PageClaim, PageStamp} from './stamps.js'
 
 type FlatDom = {
   readonly key: string
@@ -62,6 +62,8 @@ const UNSAID = 'the page sent a width stating only part of a node it had never s
 const ROOTLESS = 'the page sent a width whose root element it never stated'
 
 const TANGLED = 'the page sent a width whose elements enclose one another'
+
+const NOTHING_CLAIMED: readonly PageClaim[] = []
 
 const alike = (one: unknown, other: unknown): boolean => JSON.stringify(one) === JSON.stringify(other)
 
@@ -145,6 +147,7 @@ const stateEach = (readings: readonly WholeReading[]): readonly StatedInterval[]
   let beforeDom: ReadonlyMap<string, FlatDom> = new Map()
   let beforeCssom: ReadonlyMap<string, FlatCssom> = new Map()
   let beforeStamps: readonly PageStamp[] | null = null
+  let beforeClaims: readonly PageClaim[] | null = null
   return readings.map((reading) => {
     const nowDom = flatDom(reading.dom)
     const nowCssom = flatCssom(reading.cssom)
@@ -163,10 +166,12 @@ const stateEach = (readings: readonly WholeReading[]): readonly StatedInterval[]
       }),
       gone: goneFrom(beforeDom, nowDom),
       ...(alike(beforeStamps, reading.stamps) ? {} : {stamps: reading.stamps}),
+      ...(alike(beforeClaims, reading.claims) ? {} : {claims: reading.claims}),
     }
     beforeDom = nowDom
     beforeCssom = nowCssom
     beforeStamps = reading.stamps
+    beforeClaims = reading.claims
     return said
   })
 }
@@ -270,11 +275,13 @@ export const wholeIntervals = (intervals: readonly StatedInterval[]): WholeRead 
   const dom = new Map<string, FlatDom>()
   const cssom = new Map<string, FlatCssom>()
   let heldStamps: readonly PageStamp[] | null = null
+  let heldClaims: readonly PageClaim[] = NOTHING_CLAIMED
   const readings: WholeReading[] = []
   for (const interval of intervals) {
     const unsaid = applied(interval, dom, cssom)
     if (unsaid !== null) return {read: 'unstated', detail: unsaid}
     if (interval.stamps !== undefined) heldStamps = interval.stamps
+    if (interval.claims !== undefined) heldClaims = interval.claims
     if (heldStamps === null) return {read: 'unstated', detail: `${UNSAID}: ${interval.root}`}
     const root = grownDom({key: interval.root, held: dom, within: new Set()})
     if (root === null)
@@ -286,6 +293,7 @@ export const wholeIntervals = (intervals: readonly StatedInterval[]): WholeRead 
       dom: root,
       cssom: [...cssom.values()],
       stamps: heldStamps,
+      claims: heldClaims,
     })
   }
   return {read: 'whole', readings}
