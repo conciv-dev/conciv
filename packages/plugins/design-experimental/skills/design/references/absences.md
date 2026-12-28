@@ -160,3 +160,31 @@ Measured: a pill row 750px wide against the design's 674px, with the type channe
 honoured statements, in the same `cause` shape `readings` groups by, so the claim the pixels
 contradict is in the entry and the places it was read at are one lookup away in `readings`. The other
 three `says` carry an empty `contradicts`, and a node with no region over it says nothing at all.
+
+## `unsent`
+
+`unsent` is what the answer left out and how to reach it, one row per list it carries a page of:
+`field` names that list in the answer's own spelling, `held` how many entries the answer holds, `left`
+how many of its entries the answer does not carry, and `reach` which route reaches the rest, stated as
+the route rather than as a sentence per row because one route answers many lists. Every row of this
+answer reaches by `limit`, which is this call again with a higher one: no `external_design_query`
+source answers hints, places or the accounting an `accounted` row states, so there is no second route
+to name and a row that claimed one would be naming a query that answers something else. A list nothing
+was cut from carries no row, so an empty `unsent` says the answer carries every list of it whole.
+
+The cap belongs to whatever serves the answer rather than to this tool, so a reader after one list in
+full raises `limit` until `unsent` names it no longer. `limit` governs every list at once, so a reader
+after a long one raises it on a call narrowed by `region` rather than on the whole frame. The lists it
+cuts are `hints`, `unexpressible`, `intervals`, the `hints`, `unexpressible` and `unevaluable` of each
+interval it holds, `places`, `accounted`, `declared` and `unpaired`. `intervals.hints`,
+`intervals.unexpressible` and `intervals.unevaluable` count over the intervals the answer holds, not
+over the ones it cut, whose entries are counted by the `intervals` row above them.
+
+What the answer says about itself is never cut: `measured`, `unserved`, `unanswered`, `pending`,
+`unreached`, `unread`, `served` and `regions` come back whole at every `limit`, because they are what a
+reader judges the answer's wholeness by and a page of them would make the answer lie about how much of
+the work it did. `accounted` is cut from the bottom: its first row is the region's own, carrying in
+`units` the total of the accounting units at and under it, so the total is in the answer at every
+`limit` and a cut inventory never reads as a smaller design. The verdict in `regions` is read off
+everything the pairing read rather than off the page of it that came back, so narrowing the answer
+never moves it. Nothing is left out without a row of its own.

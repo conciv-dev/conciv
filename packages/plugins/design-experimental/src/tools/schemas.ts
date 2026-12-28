@@ -223,18 +223,52 @@ const checkHintsNameNoCallOfTheirOwn = (answer: {
     ...readHintRuns(answer.readings.flatMap((group) => group.seen.map((seen) => seen.hint))),
   ])
 
+export const ENTRIES_OF_A_PAGE = 4
+
+const MOST_ENTRIES = 1000
+
+const UnsentFieldSchema = z.enum([
+  'hints',
+  'unexpressible',
+  'intervals',
+  'intervals.hints',
+  'intervals.unexpressible',
+  'intervals.unevaluable',
+  'places',
+  'accounted',
+  'declared',
+  'unpaired',
+])
+
+export type UnsentField = z.infer<typeof UnsentFieldSchema>
+
+const ReachedBySchema = z.enum(['limit'])
+
+export type ReachedBy = z.infer<typeof ReachedBySchema>
+
+const UnsentSchema = z.strictObject({
+  field: UnsentFieldSchema,
+  held: z.number().int().nonnegative(),
+  left: z.number().int().positive(),
+  reach: ReachedBySchema,
+})
+
+export type Unsent = z.infer<typeof UnsentSchema>
+
 export const GetInputSchema = z.object({
   design: z.union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)]),
   page: PageRefSchema.nullable(),
   region: RegionSchema.nullable(),
   document: PastedSchema.nullable(),
   reread: z.boolean().nullable().default(null),
+  limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),
 })
 
 export const GetOutputSchema = z
   .object({
     design: DesignRefSchema,
     regions: z.array(z.object({region: RegionSchema, verdict: VerdictSchema})),
+    unsent: z.array(UnsentSchema),
     hints: z.array(HintSchema),
     unexpressible: z.array(UnexpressibleSchema),
     intervals: z.array(IntervalFindingsSchema),

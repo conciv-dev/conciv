@@ -28,6 +28,8 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
   a lone desktop frame states nothing at phone widths and says so in `intervals[].unevaluable`.
 - Read the answer in this order: `unreached` and `unread` (did the design arrive at all), `accounted`
   (what the page owes), `hints` (what the page does not honour), `places` (where in your source).
+- Every list comes back four entries long, and `unsent` says which lists were cut and by how much.
+  Raise `limit` for more of one, narrowed by `region` so the raise lands on the list you want.
 
 ## Which am I doing
 
@@ -100,9 +102,9 @@ does not implement measures every width it asked for with every node unpaired.
 
 Read one when you have the thing in hand, never before:
 
-- `references/absences.md` — the four `accounted` states, the three `served.read` states, and what
-  `unpaired`, `hints`, `departures`, `unread`, `unreached`, `unserved`, `pending` and `unevaluable`
-  each mean, and which are yours to act on rather than facts about the instrument.
+- `references/absences.md` — the four `accounted` states, the three `served.read` states, `unsent` and
+  what `unpaired`, `hints`, `departures`, `unread`, `unreached`, `unserved`, `pending` and
+  `unevaluable` each mean, and which are yours to act on rather than facts about the instrument.
 - `references/querying.md` — `external_design_query` without drowning: revisions, the live-page `tokens` source,
   and what `where` can and cannot express.
 - `references/rows.md` — the columns `external_design_query` answers, one section per `from`: what one row is and
