@@ -24,10 +24,6 @@ function readReader({prop}: Pick<FoldParams, 'prop'>): ReaderScroll {
   return prop('scroll')?.reader() ?? IDLE_READER
 }
 
-function readAtEnd({prop}: Pick<FoldParams, 'prop'>): boolean {
-  return prop('scroll')?.atEnd() ?? true
-}
-
 function followNewScroll(params: FoldParams): boolean {
   const {prop, refs, send} = params
   const scroll = prop('scroll')
@@ -42,7 +38,6 @@ function isFree(params: FoldParams): boolean {
   const {prop, context} = params
   return (
     prop('scroll') !== undefined &&
-    !readAtEnd(params) &&
     readTravel(params) > 0 &&
     !context.get('focusInside') &&
     context.get('holds').length === 0
@@ -101,13 +96,9 @@ const machine = createMachine<FoldSchema>({
     track([() => readReader(params).scrolling], () => {
       if (!followNewScroll(params) && !readReader(params).scrolling) send({type: 'SCROLL_END'})
     })
-    track([() => readAtEnd(params)], () => {
-      if (!followNewScroll(params) && readAtEnd(params)) send({type: 'AT_END'})
-    })
   },
   on: {
     RESET: {target: 'open', actions: ['clearFold']},
-    AT_END: {target: 'open', actions: ['clearFold']},
     CLICK: {guard: 'isClick', target: 'open', actions: ['clearFold']},
     PRESS: {actions: ['setPressed']},
     HOLD: {actions: ['addHold']},
