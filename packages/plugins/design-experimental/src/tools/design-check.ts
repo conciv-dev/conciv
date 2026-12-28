@@ -116,7 +116,7 @@ const KEYS_MOVED =
   'the pairing the store holds names page nodes this page no longer has, so it was not read back and this call carries no reading taken through it; call design_get to pair the page as it stands now'
 
 const PAGE_MOVED =
-  'this page is not the page the pairing the store holds was settled against: it renders content the run that settled it never saw, at a key that run read differently or at a key it read nothing at, so the pairing was not read back and this call carries no reading taken through it; call design_get to pair the page as it stands now'
+  'the pairing the store holds names page nodes that now render different content at the same key, so it was not read back and this call carries no reading taken through it; call design_get to pair the page as it stands now'
 
 const DESIGN_MOVED =
   'the design states different content at a node this pairing names, so the pairing names a partner the design no longer has there and it was not read back; call design_get to pair this design as it stands now'

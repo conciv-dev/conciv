@@ -214,13 +214,27 @@ const treeMoved = (side: {readonly model: Model; readonly tree: Tree<Identified>
     return now !== null && side.seen[seenAt({model: side.model, key})] !== now
   })
 
+const printsMoved = (sides: PairedSides & {readonly seen: Seen}): boolean =>
+  sides.mapping.edges.some((edge) => {
+    const was = sides.seen[seenAt(edge.right)]
+    const now = sides.right.byKey[edge.right.key]?.fingerprint ?? null
+    return was !== undefined && now !== null && was !== now
+  })
+
 export type Moved = 'keys' | 'page' | 'design' | 'content'
 
 const [DESIGN_MODEL, PAGE_MODEL] = edgeModels(SOLVED_KIND)
 
 export const pairingMoved = (sides: PaintedSides & {readonly seen: Seen}): Moved | null => {
   if (!keysKnown(sides)) return 'keys'
-  if (treeMoved({model: PAGE_MODEL, tree: sides.right, seen: sides.seen})) return 'page'
+  if (printsMoved(sides)) return 'page'
   if (treeMoved({model: DESIGN_MODEL, tree: sides.left, seen: sides.seen})) return 'design'
   return contentMoved(sides) ? 'content' : null
 }
+
+export const UNSEEN = 'unseen'
+
+export type Unseen = typeof UNSEEN
+
+export const pageOutgrew = (side: {readonly right: Tree<Identified>; readonly seen: Seen}): boolean =>
+  treeMoved({model: PAGE_MODEL, tree: side.right, seen: side.seen})

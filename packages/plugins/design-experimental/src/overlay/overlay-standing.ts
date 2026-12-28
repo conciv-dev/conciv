@@ -43,7 +43,7 @@ const sayWidthUnserved = (width: number): string =>
 
 const MOVED_REASONS: Readonly<Record<Moved, string>> = {
   keys: 'the pairing names page elements this page no longer has, so a box drawn on them would point at nothing',
-  page: 'this page renders content the run that settled this pairing never saw, so its boxes describe a page that is gone',
+  page: 'page elements at the keys this pairing names now render different content, so its boxes describe a page that is gone',
   design:
     'the design states different content at a node this pairing names, so its boxes rest on a partner the design no longer has',
   content: 'content this pairing was settled against is no longer rendered anywhere on this page',
