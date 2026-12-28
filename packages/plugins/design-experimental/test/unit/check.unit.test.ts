@@ -578,10 +578,13 @@ describe('the check reads a built region against the design it came from', () =>
         lineHeight: null,
         letterSpacing: null,
         italic: null,
+        style: null,
+        postScript: null,
         capHeight: null,
         baseline: null,
       },
       case: 'original',
+      align: null,
     },
   })
 

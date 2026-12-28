@@ -430,11 +430,13 @@ const readAnswer = (says: Said): Cause['answer'] =>
     ? {answered: 'absent', because: says.because}
     : {answered: 'scored', verdict: says.verdict, observed: says.observed}
 
-const readCause = (reading: ReadingAt): Cause => ({
+const readCause = (reading: {readonly hint: Hint; readonly says: Said}): Cause => ({
   kind: reading.hint.kind,
   states: statedBy(reading.hint),
   answer: readAnswer(reading.says),
 })
+
+export const causeOfDelta = (delta: Delta): Cause => readCause({hint: delta.hint, says: saidBy(delta)})
 
 const WEIGHED_AT_THE_PAIR: readonly PixelEvidence['saw'][] = ['differences', 'nothing', 'undistinguished']
 

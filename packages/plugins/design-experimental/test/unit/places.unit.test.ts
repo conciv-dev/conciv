@@ -34,6 +34,7 @@ describe('a place names the component a finding sits in', () => {
   })
 
   const button: Component = {
+    standing: 'in-use',
     name: 'Button',
     role: 'part',
     tier: 'app',

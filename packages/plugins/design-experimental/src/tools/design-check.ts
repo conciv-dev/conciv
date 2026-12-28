@@ -71,7 +71,7 @@ The readings entries are ordered as a queue of what to edit next and not in the 
 
 The order is the whole of what this answer says about one cause explaining another: no entry claims that fixing it resolves a second, because nothing the check reads establishes that. unexplained is ordered the same way, by the differing pixels of each region and then by the pixels it weighed there.
 
-finished says that every width this call asked for was measured and at least one measurement came back, and nothing more: it says nothing about how much the design source carried, so a region whose text, fills and autoLayout were never read still finishes, with those facts named in unread. Note it is a narrower claim than design_get’s finished, which also folds in whether every pairing answered.
+measured names the widths a measurement came back at, and unserved names each width no measurement came back for, the widths left ungoverned among them; between the two a reader sees what the page was read at and concludes for itself whether the work is done, which rests on the departures, the unpaired and the unexplained and on an intent this tool cannot see. Neither says anything about how much the design source carried, so a region whose text, fills and autoLayout were never read is measured all the same, with those facts named in unread.
 
 Call design_get first; a region outside a pairing it made comes back unpaired.`
 
@@ -594,7 +594,7 @@ export const designCheckTool = (input: {
         pixels,
         pictures,
         unpaired: mapping === null ? [] : [...readUnpaired(mapping)],
-        finished: complete,
+        measured: measured.value.map((reading) => Math.round(reading.width)),
         pending: [...measured.pending],
         unserved: [...measured.unserved],
         unreached: [...read.unreached],

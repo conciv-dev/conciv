@@ -51,7 +51,7 @@ import type {CallerSession} from '../services/session.js'
 import {Covers, Solver} from '../services/solver.js'
 import {Stabiliser} from '../services/stabiliser.js'
 import {observationOfWidth, seenComponents, seenDesign, seenPage, seenSource, seenStyles} from '../store/seen.js'
-import type {DesignRef, PageRef, Pasted, Region} from '../tools/schemas.js'
+import type {DesignRef, PageRef, Pasted, Region, Unanswered} from '../tools/schemas.js'
 
 export type SettleInput = {
   readonly session: CallerSession
@@ -66,6 +66,7 @@ export type SettleInput = {
 }
 
 export type SettledFrame = Answer<Mapping> & {
+  readonly unanswered: Unanswered | null
   readonly design: DesignRef
   readonly band: WidthBand
   readonly tree: Tree<FomNode>
@@ -79,6 +80,7 @@ export type SettledFrame = Answer<Mapping> & {
 }
 
 type SettleAnswer = Answer<Mapping> & {
+  readonly unanswered: readonly Unanswered[]
   readonly paired: boolean
   readonly unserved: readonly Unserved[]
   readonly unreached: readonly Unreached[]
@@ -179,6 +181,27 @@ const PARTLY_STORED =
 
 const ONLY_ROOT = 1
 
+const NOTHING_IN_THE_BAND =
+  'the page measured nothing in the band this frame governs, so there was no page side to pair it against'
+
+const PAST_THE_DEADLINE =
+  'the pairing ran past the time this call had for it and kept what it had reached, so the design nodes it never answered for are in pending'
+
+const PART_OF_THE_PAGE =
+  'the page was not measured at every width this call asked for, so the pairing was read back over fewer readings than it asked for, and the widths are in unserved'
+
+const PART_OF_A_DESIGN_SOURCE =
+  'a design source this pairing was read back over answered for part of the nodes this reading holds, and it is in unreached'
+
+const PART_OF_THE_PAIRING =
+  'a pairing this call started answered for part of the design nodes it was given, and the rest are in pending'
+
+const unansweredFrame = (frame: DesignFrame, band: WidthBand, reason: string): Unanswered => ({
+  design: frame.design,
+  governs: band,
+  reason,
+})
+
 type Joined = Answer<{readonly edges: readonly Edge[]; readonly standings: readonly StandingEntry[]}> & {
   readonly unreached: readonly Unreached[]
 }
@@ -245,6 +268,16 @@ const readStoredDesignSource = (input: {
 
 const answeredEvery = (parts: readonly {readonly complete: boolean}[]): boolean => parts.every((part) => part.complete)
 
+const servedPartly = (input: {
+  readonly frame: DesignFrame
+  readonly band: WidthBand
+  readonly measured: Reading
+  readonly designSources: readonly Joined[]
+}): Unanswered | null => {
+  if (!input.measured.complete) return unansweredFrame(input.frame, input.band, PART_OF_THE_PAGE)
+  return answeredEvery(input.designSources) ? null : unansweredFrame(input.frame, input.band, PART_OF_A_DESIGN_SOURCE)
+}
+
 const alsoPaired = (input: {
   readonly kind: EdgeKind
   readonly left: Tree<AnyNode>
@@ -303,6 +336,8 @@ const keptMapping = (previous: Mapping | null): Mapping => previous ?? emptyMapp
 
 const NO_FRAMES: readonly SettledFrame[] = []
 
+const NOTHING_UNANSWERED: readonly Unanswered[] = []
+
 const NOTHING_READ = 0
 
 const answeredWithoutDesign = (input: {
@@ -314,6 +349,7 @@ const answeredWithoutDesign = (input: {
   return {
     value: keptMapping(input.answered),
     complete: false,
+    unanswered: NOTHING_UNANSWERED,
     pending: input.measured.pending,
     paired: false,
     unserved: input.measured.unserved,
@@ -378,7 +414,7 @@ const keptFrame = (input: {
   readonly readings: readonly Measured[]
   readonly answered: Mapping | null
   readonly reading: Measured | null
-  readonly complete: boolean
+  readonly unanswered: Unanswered | null
   readonly pending: readonly Ref[]
   readonly unreached: readonly Unreached[]
 }): SettledFrame => ({
@@ -387,7 +423,8 @@ const keptFrame = (input: {
   tree: input.frame.tree,
   readings: input.readings,
   value: keptMapping(input.answered),
-  complete: input.complete,
+  unanswered: input.unanswered,
+  complete: input.unanswered === null,
   pending: input.pending,
   paired: false,
   page: input.reading?.dom ?? null,
@@ -486,7 +523,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
       ...input,
       answered,
       reading: null,
-      complete: false,
+      unanswered: unansweredFrame(input.frame, input.band, NOTHING_IN_THE_BAND),
       pending: input.measured.pending,
       unreached: [],
     })
@@ -527,7 +564,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
       ...input,
       answered,
       reading: first,
-      complete: input.measured.complete && answeredEvery(designSources),
+      unanswered: servedPartly({frame: input.frame, band: input.band, measured: input.measured, designSources}),
       pending: [...input.measured.pending, ...designSources.flatMap((designSource) => designSource.pending)],
       unreached: designSources.flatMap((designSource) => designSource.unreached),
     })
@@ -558,7 +595,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
       ...input,
       answered,
       reading: first,
-      complete: false,
+      unanswered: unansweredFrame(input.frame, input.band, PAST_THE_DEADLINE),
       pending: input.measured.pending,
       unreached: [],
     })
@@ -671,6 +708,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
       revision,
     }),
   }
+  const answeredWhole = answeredEvery([settled, painted, defined])
   yield* Log.info('design paired a target and wrote what it concluded', {
     route: input.page.route,
     design: input.frame.design.file,
@@ -692,7 +730,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
     decidedBy: ASKED_KINDS.map((kind) => `${kind}:${input.pairing.matchers.of(kind).named}`),
     painted: painted.value.edges.length,
     defined: defined.value.edges.length,
-    complete: answeredEvery([settled, painted, defined]),
+    complete: answeredWhole,
     paired: true,
   })
   return {
@@ -701,7 +739,8 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
     tree: left,
     readings: input.readings,
     value: settled.value,
-    complete: answeredEvery([settled, painted, defined]),
+    unanswered: answeredWhole ? null : unansweredFrame(input.frame, input.band, PART_OF_THE_PAIRING),
+    complete: answeredWhole,
     pending: [...settled.pending, ...painted.pending, ...defined.pending],
     paired: true,
     page: first.dom,
@@ -757,6 +796,7 @@ const joinedFrames = (input: {
   return {
     value: held?.value ?? keptMapping(input.answered),
     complete: answeredEvery([input.measured, ...input.settled]) && input.ungoverned.length === NOTHING_READ,
+    unanswered: input.settled.flatMap((frame) => (frame.unanswered === null ? [] : [frame.unanswered])),
     pending: [...input.measured.pending, ...input.settled.flatMap((frame) => frame.pending)],
     paired: input.settled.some((frame) => frame.paired),
     unserved: [...input.measured.unserved, ...input.ungoverned],
@@ -779,6 +819,7 @@ const measuredNothing = (input: {
 }): SettleAnswer => ({
   value: keptMapping(input.answered),
   complete: false,
+  unanswered: NOTHING_UNANSWERED,
   pending: input.measured.pending,
   paired: false,
   unserved: input.measured.unserved,

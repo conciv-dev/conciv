@@ -123,7 +123,7 @@ const tierFor = (one: Accrued): ComponentTier | null => {
 
 const tierPlace = (tier: ComponentTier | null): number => (tier === null ? UNPLACED : TIER_ORDER.indexOf(tier))
 
-const importLineFor = (input: {
+export const importLineFor = (input: {
   readonly name: string
   readonly exported: string
   readonly specifier: string
@@ -148,6 +148,7 @@ const componentFrom = (input: {
   const specifier = specifierFor(one)
   const tier = tierFor(one)
   return {
+    standing: 'in-use',
     name: one.name,
     role: input.role,
     tier,
@@ -243,6 +244,7 @@ export const listedCatalog = (input: CatalogReading & {readonly limit: number}):
   const components = all.slice(NONE, input.limit)
   return {
     components: components.map(shortened),
+    available: [],
     rest: all.length - components.length,
     total: all.length,
     unresolved: listedUnresolved(input.modules),
@@ -260,6 +262,7 @@ export const shownComponent = (input: CatalogReading & {readonly name: string}):
   const components = found === undefined ? [] : [found]
   return {
     components,
+    available: [],
     rest: all.length - components.length,
     total: all.length,
     unresolved: listedUnresolved(input.modules),

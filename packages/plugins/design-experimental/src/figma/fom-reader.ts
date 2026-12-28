@@ -20,7 +20,7 @@ import {
 import {EFFECT_SLOT, FILL_SLOT, GRID_SLOT, STROKE_SLOT, TEXT_SLOT} from '../model/naming.js'
 import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop} from '../model/paint.js'
 import {keepUnread, type Instead, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
-import {readTextCase, type TextRun, type Typography} from '../model/typography.js'
+import {readTextCase, type TextAlign, type TextRun, type Typography} from '../model/typography.js'
 import {
   boundAliases,
   NO_VARIABLE_NAMES,
@@ -244,8 +244,29 @@ const readEffect = (effect: FigmaEffect): readonly FomEffect[] => {
 
 const readEffects = (node: FigmaNode): readonly FomEffect[] => (node.effects ?? []).filter(seen).flatMap(readEffect)
 
+const HORIZONTAL_TEXT_ALIGNS: Readonly<Record<string, TextAlign['horizontal']>> = {
+  LEFT: 'left',
+  RIGHT: 'right',
+  CENTER: 'center',
+  JUSTIFIED: 'justified',
+}
+
+const VERTICAL_TEXT_ALIGNS: Readonly<Record<string, TextAlign['vertical']>> = {
+  TOP: 'top',
+  CENTER: 'center',
+  BOTTOM: 'bottom',
+}
+
+const readTextAlign = (style: FigmaStyle): TextAlign | null => {
+  const horizontal = HORIZONTAL_TEXT_ALIGNS[style.textAlignHorizontal ?? ''] ?? UNREAD
+  const vertical = VERTICAL_TEXT_ALIGNS[style.textAlignVertical ?? ''] ?? UNREAD
+  return horizontal === null && vertical === null ? null : {horizontal, vertical}
+}
+
 const readTypography = (style: FigmaStyle, size: number | null): Typography => ({
   family: style.fontFamily ?? UNREAD,
+  style: style.fontStyle ?? UNREAD,
+  postScript: style.fontPostScriptName ?? UNREAD,
   weight: style.fontWeight ?? UNREAD,
   size,
   lineHeight: style.lineHeightPx ?? UNREAD,
@@ -261,6 +282,7 @@ const readTextRun = (node: FigmaNode): TextRun | null => {
   return {
     content: node.characters ?? '',
     case: readTextCase(style.textCase),
+    align: readTextAlign(style),
     typography: readTypography(style, style.fontSize ?? UNREAD),
   }
 }

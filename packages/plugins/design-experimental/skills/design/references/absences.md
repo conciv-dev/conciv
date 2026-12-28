@@ -4,6 +4,7 @@ Every claim here was read off a live call against the playground on `/about-us`.
 
 ## The four `accounted` states
 
+
 `accounted` is what the page owes, read off the design alone and informative before a page exists. `state`
 is what is owed at that node and `identity` is what the matcher established; they are kept apart so that a
 picture discharging an obligation never erases the record of a failed match.
@@ -38,6 +39,7 @@ so a refused `reread` at least costs nothing.
 
 ## Yours to act on
 
+
 | field                     | what it says                                                                                                                                                                                 |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `unpaired`                | design nodes with no page partner. Build them, or find why the match failed.                                                                                                                 |
@@ -46,16 +48,18 @@ so a refused `reread` at least costs nothing.
 
 ## Facts about the instrument, not about your page
 
+
 | field                     | what it says                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `unreached`               | a design source could not be reached at all. Measured: `"the design at OeGlUQ32uOTCQS1uxqMzTL/2547:18347: Figma answered 429: Rate limit exceeded could not be reached"`. A frame that does not arrive is named here rather than silently dropped, so read it before concluding a frame states nothing.                                                                                                                     |
 | `unread`                  | the design source answered and does not carry a fact, one entry per reason, each naming the facts it covers. Measured: `facts: ['tokens'], how: 'uncarried'`, because Figma refused `/v1/files/:key/variables/local` with a 403 missing-scope error, so every bound variable in that design reads as unnamed. An empty list means it carried everything it is asked for — silence and agreement are different answers here. |
 | `unserved`                | a width no measurement came back for. Empty in every call made while writing this.                                                                                                                                                                                                                                                                                                                                          |
-| `pending`                 | page nodes still outstanding. One entry is enough to make `finished` false.                                                                                                                                                                                                                                                                                                                                                 |
+| `pending`                 | page nodes still outstanding. Empty wherever `measured` names a width, `unserved` is empty and `unanswered` is empty.                                                                                                                                                                                                                                                                                                       |
 | `intervals[].unevaluable` | the design states nothing at that width.                                                                                                                                                                                                                                                                                                                                                                                    |
 | `unexpressible`           | carried nothing in any call made while writing this, so it is not described here. Read its own entries if you get any.                                                                                                                                                                                                                                                                                                      |
 
 ## What `unread.how` says
+
 
 One entry of `unread` names the facts it covers and how the design source came to not carry them:
 
@@ -65,20 +69,76 @@ One entry of `unread` names the facts it covers and how the design source came t
 - `unshaped` when it answered in a shape this design source does not read that fact from, naming that shape
   in `shape`.
 - `unparsed` when it answered code the parser refused, naming the first thing it refused in `detail`.
-- `unasked` when this design source did not make the call: either the design names a node that call cannot
-  be asked about, which is the document root a Figma link that names no node resolves to, or the call is one
-  only the caller can make, which is what `instead` names.
+- `unasked` when this design source did not make the call because the design names a node that call cannot
+  be asked about, which is the document root a Figma link that names no node resolves to.
 - `unspoken` when the call answered and carried that fact for some nodes of the design and not for others,
   naming those others in `nodes`.
 - `uncarried` when the call answered in full and its answer does not carry that fact at all, which is how
   the Figma desktop server reports the clip, stroke, effect, opacity, reflow, growth and constraint facts
   the REST API reads.
 
-Every entry names the design source it is about in `designSource` and the call in `call`, so a design
-assembled from more than one source says which one came up short at each fact. `served.designSource` names
-the one that answered the design itself.
+## What `declared` says
 
+
+`declared` is what the page itself says about which design node an element was built from, and whether the
+evidence agrees. Each entry says which of four it is.
+
+- `corroborated` names the design node and the page node the pairing joined them at, with the confidence and margin of that pair, because a declaration that held is worth saying and not only a silence.
+- `contradicted` names the same two and does not substitute what the solve preferred for what the page claimed: paired is the design node the solve put on that element, elsewhere the page node it put that design node on, and either is null where the solve named none, which is the pair being refused rather than reassigned.
+- `absent` is a claim naming a key the design the call read holds no node under, which is an id that named nothing or no longer does.
+- `unrendered` is a design node a settled pairing named at a source place whose element carries no stamp on this page, so what was written there was swallowed before it reached the DOM, which is this plugin’s own bug and is reported rather than resolved by falling back to matching.
+
+An empty list means the page carried no claim and no settled pairing had written one, which is what every page answered before this existed. It names no version: the design a key names can have moved on since the pairing that earned it, and nothing here detects that.
+
+## The width trap
+
+
+A single frame is evidence only at the width it was drawn at. Measured on a 1440 frame: every hint of
+the answer fell in the one interval covering 1440, and every other interval answered zero hints and one
+`unevaluable`, reading _"states no reflow rule anywhere, so the design is evidence at the 1440px it was
+drawn at and states nothing at 362px… where a design is responsive it says so in a second frame a
+re-layout cannot read"_.
+
+The intervals themselves come from the page's own declared breakpoints, so both their count and their
+widths move when the page's CSS does — two readings a day apart gave seven intervals and then six, at
+different widths. Read `intervals[].width`, never a list from a document.
+
+Pass both frames in the `design` array. Each governs from its own width up to just under the next.
+
+## No field says the answer is whole
+
+
+Both tools state what they measured and leave the conclusion to you. `measured` names the widths a
+measurement came back at, and it is the positive of `unserved`, which names each width none came back
+for, and in a get the widths every frame of the target left ungoverned too, each with its own reason.
+`external_design_get` also carries `unanswered`, one entry per design frame whose pairing did not
+answer, with the band it governs and why: the page measured nothing in that band, the pairing ran past
+the time the call had, the page was read at fewer widths than the call asked for, a design source
+answered for part of the nodes, or the pairing answered for part of the design nodes it was given.
+`external_design_check` starts no pairing of its own, so it carries no `unanswered`; `pairing` says
+which stored one it read back.
+
+None of them says how much the design source carried. Measured: an `external_design_get` against a
+design the page does not implement answered every width in `measured`, nothing in `unanswered` and
+every node of the design in `unpaired`. A region is yours to judge from `departures`, `unpaired`,
+`unexplained` and `unread` together, which is why no field here is a verdict.
+
+## `unexplained`
+
+
+The pixel pass's own finding: a region that differs with nothing in the vocabulary to account for it.
+It carries no verdict and names no hint, so it never closes or blocks a region on its own.
+
+`says: 'honoured'` is the one of the four to read first: every statement the vocabulary makes about
+that node was honoured and the pixels differ anyway. That combination is not a departure and scores
+nothing worse — it says the channels are blind at that node, not that the page is wrong there.
+Measured: a pill row 750px wide against the design's 674px, with the type channel answering
+`honoured` because the page's font stack names the face it never drew. `contradicts` names those
+honoured statements, in the same `cause` shape `readings` groups by, so the claim the pixels
+contradict is in the entry and the places it was read at are one lookup away in `readings`. The other
+three `says` carry an empty `contradicts`, and a node with no region over it says nothing at all.
 ## `unread[].instead` — the call you can make
+
 
 An entry carries `instead` when a design source the **caller** holds reads what the one that answered
 cannot. It is an instruction, not a diagnosis:
@@ -105,6 +165,7 @@ writes the variable into the class as `var(--name,fallback)` on the node that bi
 read as a design source of its own, not as a patch on the REST read.
 
 ## Handing the answers back as `document`
+
 
 `document` takes **what the MCP answered, as you received it**: one answer, or several in an array. The
 reader sorts them by shape — a tree to the structure reader, a table of names to the defs reader, anything

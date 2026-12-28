@@ -11,6 +11,7 @@ describe('a design frame is related to the component the code renders', () => {
     name: string,
     over: {readonly props?: readonly ComponentProp[]; readonly specifier?: string} = {},
   ): Component => ({
+    standing: 'in-use',
     name,
     role: 'part',
     tier: 'kit',

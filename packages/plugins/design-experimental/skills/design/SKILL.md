@@ -85,9 +85,10 @@ and to `references/querying.md` for turning those bare refs into something you c
 
 A region is done when `external_design_check` answers `done`, `departures` is empty and `unpaired` is empty.
 `verdict` is `not-yet` (nothing read, or nothing paired), `broken` (something stated is violated),
-`unsettled` (something unrendered, or a pair still tentative) or `done`. `finished` is a separate and
-much weaker claim — only that the call completed the work it started; a get against a design the page
-does not implement answers `finished: true` with every node unpaired.
+`unsettled` (something unrendered, or a pair still tentative) or `done`. No other field claims the work
+is over: `measured` says which widths a measurement came back at, `unserved` which it did not, and
+`unanswered` (get only) which design frame's pairing never answered — a get against a design the page
+does not implement measures every width it asked for with every node unpaired.
 
 ## Red flags
 

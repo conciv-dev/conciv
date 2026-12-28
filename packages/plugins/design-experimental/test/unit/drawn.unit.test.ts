@@ -26,6 +26,8 @@ describe('the assets a design draws', () => {
     size: null,
     lineHeight: null,
     letterSpacing: null,
+    style: null,
+    postScript: null,
     capHeight: null,
     baseline: null,
     italic: null,
@@ -47,7 +49,7 @@ describe('the assets a design draws', () => {
     ink: BOX,
     clips: null,
     radius: null,
-    text: input.text === undefined ? null : {content: input.text, typography: UNTYPED, case: 'original'},
+    text: input.text === undefined ? null : {content: input.text, typography: UNTYPED, case: 'original', align: null},
     fills: input.imageRef === undefined ? [] : [{layer: 'image', source: input.imageRef, fit: 'cover', repeat: false}],
     stroke: null,
     effects: [],
@@ -100,6 +102,7 @@ describe('the assets a design draws', () => {
   }
 
   const kit = (name: string): Component => ({
+    standing: 'in-use',
     name,
     role: null,
     tier: 'kit',
@@ -119,6 +122,7 @@ describe('the assets a design draws', () => {
 
   const catalog: RankedCatalog = {
     components: [kit('WandSparkles'), kit('Zap')],
+    available: [],
     rest: 0,
     total: 2,
     unresolved: [],
@@ -134,7 +138,9 @@ describe('the assets a design draws', () => {
   }
 
   it('answers one row per asset, names the project component whose name is the same name, and says why an asset it could not get is missing', async () => {
-    const rows = await Effect.runPromise(readDrawnRows({tree, design: DESIGN, api, catalog}))
+    const rows = await Effect.runPromise(
+      readDrawnRows({tree, design: DESIGN, api, catalog, available: () => Effect.succeed([])}),
+    )
 
     expect(rows.map((row) => row.name)).toStrictEqual(['wand-sparkles', 'Line 15', 'Hero shot', 'Missing art'])
     expect(rows.map((row) => row.key)).not.toContain(`I${wand.key};2425:1152`)

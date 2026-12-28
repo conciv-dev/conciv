@@ -60,7 +60,7 @@ What each entry of unread says in how, and what each column of an accounted row 
 
 declared is what the page itself says about which design node an element was built from, and whether the evidence agrees. The plugin writes that claim: once a pairing settles a design node onto an element whose source place is unambiguous, confident at or above the floor a check verdict rests on, and matched rather than tentative, the next stamp pass writes data-conciv-fom onto that element’s own JSX opening beside data-conciv-site, so the id is earned from a pairing that was made rather than asserted by hand and is rewritten after a refactor instead of rotting. A claim is never a thumb on the scale: it is fed back into the next pairing as a seed of no weight, which guarantees the pair is kept as a candidate and scored on its merits however far the element has moved, and nothing more, so the solve is free to disagree. Each entry says which of four it is, and references/absences.md states those four, what an empty list means and what a claim does not name.
 
-finished says that this call finished the work it set out to do — every width it asked for was measured, every pairing it started answered, and no width was left ungoverned — and it says nothing whatever about how much the design source carried: a region whose text, fills and autoLayout were never read still finishes, with those facts named in unread. Read the two together; neither one on its own says the answer is whole.`
+measured names the widths a measurement came back at, unserved each width no measurement came back for, and unanswered each design frame whose pairing did not answer, with the band it governs and the reason; between them a reader sees what was read and what was not, and concludes for itself rather than being told the work is done. None of them says anything about how much the design source carried: a region whose text, fills and autoLayout were never read is measured all the same, with those facts named in unread. Read the two together; neither one on its own says the answer is whole.`
 
 export const designGetTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
@@ -155,7 +155,8 @@ export const designGetTool = (input: {
         accounted: accounted.flat(),
         declared: [...claimed],
         unpaired: [...readUnpaired(settled.value)],
-        finished: settled.complete,
+        measured: settled.readings.map((reading) => Math.round(reading.width)),
+        unanswered: [...settled.unanswered],
         pending: [...settled.pending],
         unserved: [...settled.unserved],
         unreached: [...settled.unreached],

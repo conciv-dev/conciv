@@ -336,8 +336,15 @@ const whatTheDesignDraws = (input: {
     const {args} = input
     const asked = yield* designOfTheCall({targets: input.targets, route: args.route, design: args.design})
     const tree = yield* (yield* DesignSource).read({ref: asked, reread: args.reread === true})
-    const catalog = yield* (yield* ProjectComponents).listed({limit: EVERY_COMPONENT_THE_PROJECT_HAS})
-    const drawn = yield* readDrawnRows({tree, design: asked, api: yield* FigmaApi, catalog})
+    const components = yield* ProjectComponents
+    const catalog = yield* components.listed({limit: EVERY_COMPONENT_THE_PROJECT_HAS})
+    const drawn = yield* readDrawnRows({
+      tree,
+      design: asked,
+      api: yield* FigmaApi,
+      catalog,
+      available: components.available,
+    })
     const rows = yield* selectedRows<DrawnRow>({cel: yield* Cel, rows: drawn, query: asQuery(args)})
     return {
       output: yield* parsedAnswer({
