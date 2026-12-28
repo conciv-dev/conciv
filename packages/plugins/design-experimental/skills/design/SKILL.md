@@ -42,17 +42,13 @@ when you mean a page other than the one you are in:
 
 ```ts
 const checked = await external_design_check({
+  design: '<the figma url>',
   page: null,
   region: {model: 'fom', key: '<the design node>'},
-  limit: null,
+  document: null,
 })
-return {verdict: checked.verdict, departures: checked.departures.length, unsent: checked.unsent}
+return {verdict: checked.verdict, departures: checked.departures.length}
 ```
-
-The answer is a page of itself: every list of it carries at most `limit` entries, `readings` holding whole
-causes in the queue order, and `unsent` names each list that was cut with the call that reaches the rest.
-Raise `limit` to carry more of one answer, and follow `reach` for a list you want in full — whatever serves
-the answer holds it under a cap, and `external_design_query` pages under any cap where this answer cannot.
 
 To check a page you are not in, name it: `page: {tab: '<tab id>', route: '/about-us'}`, with the id
 from `external_browser_tabs_list({})`.

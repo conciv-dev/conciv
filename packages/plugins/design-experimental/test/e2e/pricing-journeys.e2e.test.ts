@@ -152,7 +152,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       },
       {
         plugins: [PAGE_PLUGIN],
-        env: input.figma === undefined ? {} : {FIGMA_API_KEY: 'fixture', FIGMA_MCP_TOKEN: 'fixture'},
+        env: input.figma === undefined ? {} : {FIGMA_API_KEY: 'fixture'},
       },
     )
     if (input.figma === undefined) await engine.write(DESIGN_SOURCE, pricingDocument)
@@ -344,7 +344,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       }
     })
 
-    test('MCP reads while REST and desktop replace the same crop with identical and changed bytes', async ({
+    test('the REST API reads while it and the desktop server replace the same crop with identical and changed bytes', async ({
       createEngine,
     }) => {
       const origin = await commands.openFigmaDesignSources()
@@ -354,16 +354,14 @@ describe('the design tools are asked about a pricing page a browser renders', ()
           build: buildCompletePricing,
           figma: {
             figmaApiUrl: origin,
-            figmaMcp: true,
             figmaDesktopServer: true,
-            figmaMcpUrl: origin + '/mcp',
             figmaDesktopServerUrl: origin + '/desktop',
           },
         })
         await readGet(journey)
         const rest = await inspectCheck(journey)
         const rendered = {kind: 'rendered', designSource: 'the Figma REST API'}
-        expect(rest.served).toMatchObject({designSource: 'the Figma MCP'})
+        expect(rest.served).toMatchObject({designSource: 'the Figma REST API'})
         expect(rest.crop.producer).toEqual(rendered)
         expect(rest.region.producer).toEqual(rendered)
         await commands.changeFigmaDesignSource({origin, mode: 'white'})

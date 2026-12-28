@@ -85,19 +85,29 @@ describe('what a release ships', () => {
     expect(
       findChangesetProblems(
         [
-          {file: 'shell.md', names: ['@conciv/app', '@internal/frontend-defaults']},
-          {file: 'typo.md', names: ['@conciv/ap']},
+          {
+            file: 'shell.md',
+            releases: [
+              {name: '@conciv/app', type: 'patch'},
+              {name: '@internal/frontend-defaults', type: 'patch'},
+            ],
+          },
+          {file: 'typo.md', releases: [{name: '@conciv/ap', type: 'patch'}]},
         ],
         packages,
       ),
     ).toEqual({
       unknown: ['typo.md: package "@conciv/ap" is not in the workspace'],
       private: ['shell.md: package "@internal/frontend-defaults" is private, and changesets do not version it'],
+      notPatch: [],
     })
-    expect(findChangesetProblems([{file: 'app.md', names: ['@conciv/app']}], packages)).toEqual({
-      unknown: [],
-      private: [],
-    })
+    expect(
+      findChangesetProblems([{file: 'app.md', releases: [{name: '@conciv/app', type: 'patch'}]}], packages),
+    ).toEqual({unknown: [], private: [], notPatch: []})
+    expect(
+      findChangesetProblems([{file: 'feature.md', releases: [{name: '@conciv/app', type: 'minor'}]}], packages)
+        .notPatch,
+    ).toEqual(['feature.md: @conciv/app is minor'])
     expect(
       findUnpublished(
         [

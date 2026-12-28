@@ -1,7 +1,7 @@
 ---
-'@conciv/types': minor
-'@conciv/protocol': minor
-'@conciv/backend-app-api': minor
+'@conciv/types': patch
+'@conciv/protocol': patch
+'@conciv/backend-app-api': patch
 '@conciv/backend-defaults': patch
 ---
 

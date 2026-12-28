@@ -65,14 +65,18 @@ export type RenderedFamily = z.infer<typeof RendersSchema>
 
 const spelled = (name: string): string => name.replaceAll(QUOTES, '').replaceAll(SPACES, ' ').trim()
 
-export const readStatedTypeface = (stated: string | null | undefined): StatedTypeface | null => {
+export const readStatedTypeface = (
+  stated: string | null | undefined,
+  face: string | null = null,
+): StatedTypeface | null => {
   if (stated === null || stated === undefined) return null
   const written = spelled(stated)
   const at = written.indexOf(STYLE_SUFFIX)
   const family = spelled(at === -1 ? written : written.slice(0, at))
   const style = at === -1 ? null : spelled(written.slice(at + STYLE_SUFFIX.length))
   if (family === '') return null
-  return {family, style: style === '' ? null : style}
+  const named = style === null || style === '' ? spelled(face ?? '') : style
+  return {family, style: named === '' ? null : named}
 }
 
 export const defersToTheSystem = (name: string): boolean => DEFERS_TO_THE_SYSTEM.includes(name.toLowerCase())

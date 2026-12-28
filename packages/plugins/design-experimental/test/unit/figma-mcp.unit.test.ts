@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises'
-import {Effect, Redacted, Result} from 'effect'
+import {Effect, Result} from 'effect'
 import {parseSync} from 'oxc-parser'
 import {describe, expect, it} from 'vitest'
 import {z} from 'zod'
@@ -10,15 +10,8 @@ import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
 import {readMcpStyles} from '../../src/figma/mcp-context.js'
 import {variableKey} from '../../src/figma/mcp-facts.js'
 import {pickShape, readMcpDesign} from '../../src/figma/mcp-fom.js'
-import {figmaReadScript, namesAFigmaNode, readScriptAnswer} from '../../src/figma/figma-mcp-script.js'
 import {readMcpShapes} from '../../src/figma/mcp-metadata.js'
-import {
-  DEV_MODE_SERVER,
-  devModeConnection,
-  FIGMA_MCP_SERVER,
-  figmaMcpConnection,
-  readCallBound,
-} from '../../src/figma/mcp-server.js'
+import {DEV_MODE_SERVER, devModeConnection} from '../../src/figma/mcp-server.js'
 import {readWindowDocument, type WindowFigma, type WindowNode} from '../../src/figma/window-document.js'
 
 describe('the payloads Figma itself answers with', () => {
@@ -295,6 +288,7 @@ describe('the payloads Figma itself answers with', () => {
       expect(label?.text).toEqual({
         content: 'Button CTA',
         case: 'original',
+        align: null,
         typography: {
           family: 'Google Sans:Medium',
           weight: null,
@@ -302,6 +296,8 @@ describe('the payloads Figma itself answers with', () => {
           lineHeight: 20,
           letterSpacing: 0,
           italic: null,
+          style: null,
+          postScript: null,
           capHeight: null,
           baseline: null,
         },
@@ -372,6 +368,8 @@ describe('the payloads Figma itself answers with', () => {
         lineHeight: 24,
         letterSpacing: 0,
         italic: null,
+        style: null,
+        postScript: null,
         capHeight: null,
         baseline: null,
       })
@@ -436,49 +434,7 @@ describe('the payloads Figma itself answers with', () => {
       expect(unsized?.how === 'unspoken' && unsized.nodes.length).toBe(design.absence.withoutSizing)
     })
   })
-  describe('the node the Figma MCP design source will carry into a script', () => {
-    const WRITES = [
-      'figma.create',
-      'appendChild',
-      'insertChild',
-      'detachInstance',
-      'setBoundVariable',
-      'setValueForMode',
-      'setCurrentPageAsync',
-      '.remove(',
-    ]
-
-    it.each([
-      {node: '2547:18348', carried: true, why: 'a frame id is numbers around a colon'},
-      {node: '0:0', carried: true, why: 'the document root is a node id like any other'},
-      {node: 'I2540:7864;2523:7363', carried: true, why: 'a node inside an instance spells the path to it'},
-      {
-        node: '2547:18348"); figma.createFrame(); //',
-        carried: false,
-        why: 'a quote would close the string the script holds the id in',
-      },
-      {node: '2547 18348', carried: false, why: 'a space is in no Figma node id'},
-      {node: '', carried: false, why: 'a design naming no node names nothing to read'},
-    ])('$why', ({node, carried}) => {
-      expect(namesAFigmaNode(node)).toBe(carried)
-      if (!carried) return
-
-      const code = figmaReadScript(node)
-
-      expect(code, 'the script names the node it was asked for and no other').toContain(JSON.stringify(node))
-      expect(
-        code,
-        'it asks the file for the node before it reads, because a page Figma has not loaded holds nothing to read yet',
-      ).toContain('getNodeByIdAsync')
-      for (const write of WRITES)
-        expect(
-          code,
-          'every call this design source makes is a read, so the script it sends names no write at all',
-        ).not.toContain(write)
-    })
-  })
-
-  describe('the design an answer from use_figma grows', () => {
+  describe('the design the document a Figma file answers grows', () => {
     const mixed = Symbol('mixed')
     const tint: WindowNode = {
       id: '2277:14561',
@@ -512,28 +468,12 @@ describe('the payloads Figma itself answers with', () => {
       variables: {getVariableById: () => ({name: 'Other colors/blue/blue-500-10'})},
     }
 
-    it('reads the document the file answered however that answer is encoded, says what it could not read rather than serving a design with nothing in it, and carries a translucent fill through as the alpha the design states', () => {
-      const answered = JSON.stringify(readWindowDocument(file, '2277:14561'))
-      const read = readScriptAnswer([answered])
+    it('reads the document the file answered, and carries a translucent fill through as the alpha the design states', () => {
+      const read = FigmaNodesDocumentSchema.safeParse(readWindowDocument(file, '2277:14561'))
 
-      if (!('document' in read)) throw new Error(`the answer the reader itself wrote was refused: ${read.detail}`)
+      if (!read.success) throw new Error(`the answer the reader itself wrote was refused: ${read.error.message}`)
 
-      const wrapped = readScriptAnswer([JSON.stringify(answered)])
-
-      expect(
-        'document' in wrapped,
-        'a server that hands the answer back as a JSON string rather than JSON is read the same way',
-      ).toBe(true)
-
-      const refused = readScriptAnswer(['Rate limit exceeded, please try again tomorrow'])
-
-      expect(
-        'detail' in refused && refused.detail,
-        'an answer that is not a document names what came back, so a reader of the failure knows the design source was refused and not that the design is empty',
-      ).toContain('Rate limit exceeded')
-      expect('detail' in readScriptAnswer([])).toBe(true)
-
-      const frame = pickFrame(read.document, '2277:14561')
+      const frame = pickFrame(read.data, '2277:14561')
       if (frame === null) throw new Error('the answered document holds no frame')
       const tree = readFomTree(frame)
 
@@ -552,8 +492,8 @@ describe('the payloads Figma itself answers with', () => {
     })
   })
 
-  describe('the two design sources one client opens', () => {
-    it('gives each design source its own endpoint, its own tool list, its own name check and its own bound, and holds a token where no log line prints it', () => {
+  describe('the design source one client opens', () => {
+    it('gives the design source its own endpoint, its own tool list and its own name check', () => {
       const desktop = devModeConnection(DEV_MODE_SERVER)
 
       expect(desktop.server).toBe('http://127.0.0.1:3845/mcp')
@@ -562,35 +502,6 @@ describe('the payloads Figma itself answers with', () => {
         desktop.answersTo,
         'anything can hold a port on this machine, so the handshake must name Figma own Dev Mode server before a design is read from it',
       ).toBe('figma dev mode')
-      expect(desktop.token).toBeNull()
-
-      const secret = 'an-access-token-no-line-may-print'
-      const cloud = figmaMcpConnection({server: FIGMA_MCP_SERVER, token: Redacted.make(secret)})
-
-      expect(cloud.server).toBe('https://mcp.figma.com/mcp')
-      expect(
-        cloud.serves,
-        'the cloud design source is given one call and that call is a read, so a write tool is not reachable through it',
-      ).toEqual(['use_figma'])
-      expect(
-        cloud.answersTo,
-        'a public host reached over TLS is the server it names, so there is no port here for something else to be holding',
-      ).toBeNull()
-
-      if (cloud.token === null) throw new Error('the connection dropped the token it was handed')
-
-      expect(Redacted.value(cloud.token)).toBe(secret)
-      expect(
-        String(cloud.token),
-        'the token prints as nothing, so a design source written into a log line cannot leak it',
-      ).not.toContain(secret)
-      expect(JSON.stringify(cloud), 'and neither can a whole connection recorded as data on an event').not.toContain(
-        secret,
-      )
-      expect(
-        readCallBound('use_figma'),
-        'a script that runs inside the file is given longer than a call that reads one node, because it reads a whole region in one go',
-      ).toBeGreaterThan(readCallBound('get_metadata'))
     })
   })
 })

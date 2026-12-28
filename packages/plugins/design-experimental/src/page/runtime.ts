@@ -34,12 +34,14 @@ const readRoot = (input: {
   const {root} = input
   const dom = readDom({root})
   const cssom = readCssom({element: root})
+  const stamped = readStamps({root})
   return {
     width: input.width,
     interval: input.interval,
     dom: dom.root,
     cssom: Object.values(cssom.byKey),
-    stamps: readStamps({root}),
+    stamps: stamped.stamps,
+    claims: stamped.claims,
     taken: input.taken,
   }
 }
@@ -104,4 +106,4 @@ export const measurePage = async (input: MeasureInput, page: PageTools): Promise
   return {measured: sent.stated, unserved: oncePerWidth(refusals), probes: search.probes}
 }
 
-export const stampedPage = (_input: StampsInput): Stamping => ({stamps: [...readStamps({root: document.body})]})
+export const stampedPage = (_input: StampsInput): Stamping => ({stamps: [...readStamps({root: document.body}).stamps]})

@@ -132,6 +132,38 @@ const AccountedSchema = z
 
 export type Accounted = z.infer<typeof AccountedSchema>
 
+const DeclaredSchema = z.discriminatedUnion('says', [
+  z.strictObject({
+    says: z.literal('corroborated'),
+    design: z.string().min(1),
+    node: z.string().min(1),
+    confidence: z.number(),
+    margin: z.number(),
+  }),
+  z.strictObject({
+    says: z.literal('contradicted'),
+    design: z.string().min(1),
+    node: z.string().min(1),
+    paired: z.string().min(1).nullable(),
+    elsewhere: z.string().min(1).nullable(),
+    reason: z.string().min(1),
+  }),
+  z.strictObject({
+    says: z.literal('absent'),
+    design: z.string().min(1),
+    node: z.string().min(1),
+    reason: z.string().min(1),
+  }),
+  z.strictObject({
+    says: z.literal('unrendered'),
+    design: z.string().min(1),
+    site: z.string().min(1),
+    reason: z.string().min(1),
+  }),
+])
+
+export type Declared = z.infer<typeof DeclaredSchema>
+
 const nothingPendingWhenFinished = (answer: {finished: boolean; pending: readonly unknown[]}) =>
   !answer.finished || answer.pending.length === 0
 
@@ -186,6 +218,7 @@ export const GetOutputSchema = z
     intervals: z.array(IntervalFindingsSchema),
     places: z.array(SourcedTargetSchema),
     accounted: z.array(AccountedSchema),
+    declared: z.array(DeclaredSchema),
     unpaired: z.array(RefSchema),
     finished: z.boolean(),
     pending: z.array(RefSchema),

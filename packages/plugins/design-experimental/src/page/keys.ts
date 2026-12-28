@@ -1,4 +1,4 @@
-import {KEY_ATTRIBUTE, LIST_ATTRIBUTE, SITE_ATTRIBUTE} from './stamps.js'
+import {FOM_ATTRIBUTE, KEY_ATTRIBUTE, LIST_ATTRIBUTE, SITE_ATTRIBUTE} from './stamps.js'
 import {readChildren, type PageElement} from './walk.js'
 
 export type ElementStamp = {readonly opening: string; readonly site: string; readonly list: string | null}
@@ -7,6 +7,7 @@ export type KeyedElement = {
   readonly element: PageElement
   readonly key: string
   readonly stamp: ElementStamp | null
+  readonly fom: string | null
   readonly parent: string | null
   readonly children: readonly KeyedElement[]
 }
@@ -54,7 +55,7 @@ export const readKeyedElements = (root: PageElement): KeyedElement => {
     const children = readChildren(element).map((child, index) =>
       grow(child, stamp === null ? parent : key, stamp === null ? [...path, index] : [index]),
     )
-    return {element, key, stamp, parent, children}
+    return {element, key, stamp, fom: readAttribute(element, FOM_ATTRIBUTE), parent, children}
   }
   return grow(root, null, [])
 }

@@ -9,22 +9,23 @@ import {
   type FigmaApi,
 } from '../figma/figma-api.js'
 import {accountedNodes} from '../model/inventory.js'
-import type {Component, RankedCatalog} from '../model/component.js'
+import {canonicalName, type AvailableComponent, type Component, type RankedCatalog} from '../model/component.js'
 import type {FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
 import type {DesignRef} from './schemas.js'
 import {StatedRowSchema} from './stated.js'
 
 const LocalEquivalentSchema = z.strictObject({
-  names: z.literal('component'),
+  names: z.enum(['component', 'export']),
   matched: z.literal('name'),
   name: z.string().min(1),
   tier: z.enum(['kit', 'app']).nullable(),
   pkg: z.string().nullable(),
+  version: z.string().nullable(),
   file: z.string().nullable(),
   exported: z.string().min(1),
   importLine: z.string().min(1),
-  renders: z.number().int().nonnegative(),
+  renders: z.number().int().nonnegative().nullable(),
 })
 
 const ObtainsSchema = z.discriminatedUnion('obtains', [
@@ -90,8 +91,6 @@ const NO_SUCH_IMAGE_FILL =
 
 const AN_EMPTY_EXPORT = 'Figma answered an export with no bytes in it'
 
-const canonicalName = (name: string): string => name.toLowerCase().replaceAll(/[^a-z0-9]+/gu, '')
-
 const byCanonicalName = (catalog: RankedCatalog): ReadonlyMap<string, Component> => {
   const held = new Map<string, Component>()
   for (const component of catalog.components) {
@@ -101,22 +100,41 @@ const byCanonicalName = (catalog: RankedCatalog): ReadonlyMap<string, Component>
   return held
 }
 
+type LocalEquivalent = z.infer<typeof LocalEquivalentSchema>
+
 const localEquivalent = (input: {
   readonly named: ReadonlyMap<string, Component>
+  readonly available: ReadonlyMap<string, AvailableComponent>
   readonly name: string
-}): z.infer<typeof LocalEquivalentSchema> | null => {
-  const found = input.named.get(canonicalName(input.name))
-  if (found === undefined) return null
+}): LocalEquivalent | null => {
+  const canonical = canonicalName(input.name)
+  const found = input.named.get(canonical)
+  if (found !== undefined)
+    return {
+      names: 'component',
+      matched: 'name',
+      name: found.name,
+      tier: found.tier,
+      pkg: found.pkg,
+      version: found.version,
+      file: found.file,
+      exported: found.exported,
+      importLine: found.importLine,
+      renders: found.renders,
+    }
+  const offered = input.available.get(canonical)
+  if (offered === undefined) return null
   return {
-    names: 'component',
+    names: 'export',
     matched: 'name',
-    name: found.name,
-    tier: found.tier,
-    pkg: found.pkg,
-    file: found.file,
-    exported: found.exported,
-    importLine: found.importLine,
-    renders: found.renders,
+    name: offered.name,
+    tier: 'kit',
+    pkg: offered.pkg,
+    version: offered.version,
+    file: null,
+    exported: offered.exported,
+    importLine: offered.importLine,
+    renders: null,
   }
 }
 
@@ -182,10 +200,14 @@ export const readDrawnRows = (input: {
   readonly design: DesignRef
   readonly api: FigmaApi
   readonly catalog: RankedCatalog
+  readonly available: (names: readonly string[]) => Effect.Effect<readonly AvailableComponent[]>
 }): Effect.Effect<readonly DrawnRow[], DesignError> =>
   Effect.gen(function* () {
     const drawn = readDrawables(input.tree)
     const named = byCanonicalName(input.catalog)
+    const unnamed = drawn.flatMap((one) => (named.has(canonicalName(one.node.name)) ? [] : [one.node.name]))
+    const offered = yield* input.available(unnamed)
+    const available = new Map(offered.map((one) => [canonicalName(one.name), one] as const))
     const fills = yield* imageFills({api: input.api, design: input.design, drawn})
     return yield* Effect.forEach(
       drawn,
@@ -206,7 +228,7 @@ export const readDrawnRows = (input: {
             boxW: one.node.box.w,
             boxH: one.node.box.h,
             obtains,
-            local: localEquivalent({named, name: one.node.name}),
+            local: localEquivalent({named, available, name: one.node.name}),
             seq,
           }),
         ),

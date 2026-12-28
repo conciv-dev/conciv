@@ -13,7 +13,7 @@ export const framed = (input: {
   name: input.key,
   kind: input.kind,
   box: input.box,
-  text: input.text === null ? null : {content: input.text, typography: UNTYPED, case: 'original'},
+  text: input.text === null ? null : {content: input.text, typography: UNTYPED, case: 'original', align: null},
   fills: [],
   stroke: null,
   effects: [],
@@ -57,6 +57,8 @@ const UNTYPED: Typography = {
   lineHeight: null,
   letterSpacing: null,
   italic: null,
+  style: null,
+  postScript: null,
   capHeight: null,
   baseline: null,
 }
