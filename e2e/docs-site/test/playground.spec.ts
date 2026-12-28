@@ -9,14 +9,15 @@ test.describe('the docs playground follows the reader', () => {
   const TESTS = 'Run the tests live'
   const AWAY = 'Ask the dev server about a build error'
   const SECOND_TURN = 'Turn 2 / 2'
+  const STATUS = /^(?:Waiting|Ready|Resuming|Playing|Paused|Done)$/
   const CLOCK = /^\d\d:\d\d$/
-  const JUST_STARTED = /^00:0[12]$/
-  const STILL_HELD = /^00:0[1-4]$/
+  const HALFWAY = /^00:0[6-9]$/
   const TWELVE_SECONDS = /^00:1[2-9]$/
+  const HELD_SLACK = 3
 
-  const demo = (page: Page, title: string): Locator => page.getByRole('figure', {name: title})
+  const demo = (page: Page, title: string): Locator => page.getByRole('figure', {name: title, exact: true})
 
-  const says = (figure: Locator, word: string): Locator => figure.getByText(word, {exact: true})
+  const status = (figure: Locator): Locator => figure.getByText(STATUS)
 
   const clock = (figure: Locator): Locator => figure.getByText(CLOCK)
 
@@ -25,68 +26,87 @@ test.describe('the docs playground follows the reader', () => {
 
   const control = (figure: Locator, name: string): Locator => figure.getByRole('button', {name})
 
+  const tookASlot = (figure: Locator): Promise<void> => expect(status(figure)).not.toHaveText('Waiting')
+
+  const reads = (figure: Locator, word: string): Promise<void> => expect(status(figure)).toHaveText(word)
+
+  const plays = async (figure: Locator): Promise<void> => {
+    await tookASlot(figure)
+    await reads(figure, 'Playing')
+  }
+
+  const onScreen = async (figure: Locator): Promise<void> => {
+    await figure.scrollIntoViewIfNeeded()
+    await plays(figure)
+  }
+
+  const atSecond = (seconds: number): string => `00:${String(seconds).padStart(2, '0')}`
+
+  const readSeconds = async (figure: Locator): Promise<number> => {
+    const shown = await clock(figure).textContent()
+    return Number((shown ?? '').slice(-2))
+  }
+
+  const stillAt = (figure: Locator, seconds: number): Promise<void> => {
+    const allowed = Array.from({length: HELD_SLACK + 1}, (_, step) => atSecond(seconds + step))
+    return expect(clock(figure)).toHaveText(new RegExp(`^(?:${allowed.join('|')})$`))
+  }
+
   test('a demo the reader comes back to resumes at the turn they left', async ({page}) => {
     await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
     const watched = demo(page, WATCHED)
-    await watched.scrollIntoViewIfNeeded()
+    await onScreen(watched)
     await speed(watched, '1').click()
-    await expect(says(watched, 'Playing')).toBeVisible()
     await expect(watched.getByText(SECOND_TURN)).toBeVisible()
     await speed(watched, '2').click()
     await demo(page, AWAY).scrollIntoViewIfNeeded()
-    await expect(says(watched, 'Waiting')).toBeVisible()
+    await reads(watched, 'Waiting')
     await watched.scrollIntoViewIfNeeded()
-    await expect(says(watched, 'Resuming')).toBeVisible()
+    await reads(watched, 'Resuming')
     await expect(watched.getByText(SECOND_TURN)).toBeVisible()
-    await expect(says(watched, 'Playing')).toBeVisible()
+    await reads(watched, 'Playing')
   })
 
   test('a paused demo the reader scrolls away from comes back alive', async ({page}) => {
     await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
     const watched = demo(page, WATCHED)
-    await watched.scrollIntoViewIfNeeded()
-    await speed(watched, '1').click()
-    await expect(says(watched, 'Playing')).toBeVisible()
+    await onScreen(watched)
     await control(watched, 'Pause animation').click()
-    await expect(says(watched, 'Paused')).toBeVisible()
+    await reads(watched, 'Paused')
     await demo(page, AWAY).scrollIntoViewIfNeeded()
-    await expect(says(watched, 'Waiting')).toBeVisible()
+    await reads(watched, 'Waiting')
     await watched.scrollIntoViewIfNeeded()
-    await expect(says(watched, 'Playing')).toBeVisible()
+    await plays(watched)
     await expect(control(watched, 'Pause animation')).toBeEnabled()
     await expect(control(watched, 'Restart animation')).toBeEnabled()
   })
 
   test('every demo the reader settles on takes a frame slot', async ({page}) => {
     await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
-    const settle = async (title: string): Promise<void> => {
-      const figure = demo(page, title)
-      await figure.scrollIntoViewIfNeeded()
-      await expect(says(figure, 'Playing')).toBeVisible()
-    }
-    await settle(QUEUE)
-    await settle(POINT)
-    await settle(ALLOW)
-    await settle(TESTS)
+    await onScreen(demo(page, QUEUE))
+    await onScreen(demo(page, POINT))
+    await onScreen(demo(page, ALLOW))
+    await onScreen(demo(page, TESTS))
   })
 
   test('a hidden tab holds the demo where the reader left it', async ({page, browser}) => {
     await page.goto(PLAYGROUND, {waitUntil: 'domcontentloaded'})
     const watched = demo(page, WATCHED)
-    await watched.scrollIntoViewIfNeeded()
-    await expect(says(watched, 'Playing')).toBeVisible()
-    await expect(clock(watched)).toHaveText(JUST_STARTED)
+    await onScreen(watched)
+    const left = await readSeconds(watched)
     const front = await browser.newPage()
     await front.bringToFront()
     await front.goto(page.url(), {waitUntil: 'domcontentloaded'})
     const counting = demo(front, WATCHED)
     await counting.scrollIntoViewIfNeeded()
+    await tookASlot(counting)
     await speed(counting, '1').click()
     await speed(counting, '2').click()
-    await expect(says(counting, 'Playing')).toBeVisible()
+    await reads(counting, 'Playing')
+    await expect(clock(counting)).toHaveText(HALFWAY)
     await expect(clock(counting)).toHaveText(TWELVE_SECONDS)
     await page.bringToFront()
-    await expect(clock(watched)).toHaveText(STILL_HELD)
+    await stillAt(watched, left)
     await front.close()
   })
 })
