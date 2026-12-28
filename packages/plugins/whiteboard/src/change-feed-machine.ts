@@ -72,6 +72,11 @@ function transitionOpen(
   if (event.type === 'changed') return routeChanges(state, [event.change])
   if (event.type === 'streamStopped') {
     const attempt = state.attempt + 1
+    if (state.status === 'opening')
+      return {
+        state: {status: 'opening', attempt, cursor: state.cursor},
+        effects: [{type: 'readPosition', attempt}, {type: 'subscribe'}],
+      }
     return {
       state: {status: 'reloading', attempt, cursor: state.cursor},
       effects: [{type: 'readPosition', attempt}],

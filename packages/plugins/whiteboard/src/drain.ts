@@ -51,7 +51,7 @@ export function createPendingDrain(work: PendingWork, input: {readonly log: Base
       (error: unknown) => {
         if (!controller.signal.aborted)
           input.log.warn({message: 'removing a drained row failed', action: 'whiteboard', row: label, error})
-        settle(row.id, controller, {type: 'removed', id: row.id, attempt})
+        settle(row.id, controller, {type: 'removeFailed', id: row.id, attempt})
       },
     )
   }
