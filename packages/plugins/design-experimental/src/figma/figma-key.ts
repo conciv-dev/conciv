@@ -5,8 +5,6 @@ import {designErrors, type DesignError} from '../errors/errors.js'
 
 const FIGMA_INTEGRATION = 'figma'
 
-const FIGMA_MCP_INTEGRATION = 'figma-mcp'
-
 type FigmaKey = {readonly read: Effect.Effect<Redacted.Redacted<string> | null, DesignError>}
 
 export const FigmaKey = Context.Service<FigmaKey>('@conciv/plugin-design-experimental/figma/FigmaKey')
@@ -20,22 +18,6 @@ export const declareFigmaKey = Effect.fn('design-experimental.declareFigmaKey')(
     })
     editor.method.update({integrationId: FIGMA_INTEGRATION, method: {type: 'key', label: 'Figma API key'}})
     editor.method.update({integrationId: FIGMA_INTEGRATION, method: {type: 'env', names: ['FIGMA_API_KEY']}})
-  })
-})
-
-export const declareFigmaMcpKey = Effect.fn('design-experimental.declareFigmaMcpKey')(function* (ctx: Integrated) {
-  yield* ctx.integration.transform((editor) => {
-    editor.update(FIGMA_MCP_INTEGRATION, (integration) => {
-      integration.name = 'Figma MCP'
-    })
-    editor.method.update({
-      integrationId: FIGMA_MCP_INTEGRATION,
-      method: {type: 'key', label: 'Figma MCP access token'},
-    })
-    editor.method.update({
-      integrationId: FIGMA_MCP_INTEGRATION,
-      method: {type: 'env', names: ['FIGMA_MCP_TOKEN']},
-    })
   })
 })
 
@@ -55,10 +37,3 @@ export const findFigmaKey = (ctx: Integrated): Effect.Effect<Redacted.Redacted<s
   Effect.map(activeCredential(ctx, FIGMA_INTEGRATION), (value) =>
     value !== null && value.type === 'key' ? value.key : null,
   )
-
-export const findFigmaMcpKey = (ctx: Integrated): Effect.Effect<Redacted.Redacted<string> | null, DesignError> =>
-  Effect.map(activeCredential(ctx, FIGMA_MCP_INTEGRATION), (value) => {
-    if (value === null) return null
-    if (value.type === 'oauth') return value.access
-    return value.type === 'key' ? value.key : null
-  })
