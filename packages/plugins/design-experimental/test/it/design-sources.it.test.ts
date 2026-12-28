@@ -64,6 +64,8 @@ describe('the agent reads a design and the answer names the design source that s
     return address.port
   }
 
+  const THE_VERSION_THE_STUB_HOLDS = 'the one version this stub ever serves'
+
   const figmaFixture = (nodes: unknown) =>
     createServer((request, response) => {
       const url = request.url ?? ''
@@ -75,7 +77,7 @@ describe('the agent reads a design and the answer names the design source that s
             ? {status: 403, err: 'Invalid scope(s): file_variables:read'}
             : url.includes('/nodes?')
               ? nodes
-              : {versions: [{id: 'one'}]},
+              : {file: {version: THE_VERSION_THE_STUB_HOLDS}},
         ),
       )
     })
