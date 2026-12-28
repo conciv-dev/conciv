@@ -88,7 +88,6 @@ describe('the inventory a design read states', () => {
       relation: 'equivalent',
       confidence: 1,
       margin: 1,
-      pinned: false,
       moved: null,
       reason: {by: 'declared'},
     }
