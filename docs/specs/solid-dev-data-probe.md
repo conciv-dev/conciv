@@ -67,6 +67,13 @@ Downsides, each measured unless marked:
   downward walk misses list items. Measured: `Row` showed up in the climb but not in the down-walk; locating a
   row resolved to `RowList`/`For`, while static components resolved exactly (`title → Panel`,
   `counter → App`). Fix is to union the captured-owner list with the walk.
+- **Correction, measured 2026-12-28 in the package's own browser venue with HMR on (the default):** not one
+  component owner holds a Node in `owner.value`. `vite-plugin-solid` runs solid-refresh, which wraps every
+  component so its value is a memo function — 8 of 8 components read `value=function`. The probe numbers below
+  were taken with `hot: false`, which is _not_ how a user's dev host runs. So on a real v1 host the element map
+  cannot come from component values at all: it comes from the Nodes held by the anonymous render-effect owners,
+  with components attributed from those. A component's presence in the tree must therefore never depend on owning
+  a Node.
 - v1 element mapping must never call an accessor: 9 of the component owners hold a function in `.value`, and
   solid-devtools' own notes say reading it early causes side effects. Static elements map fine from Nodes
   already in `.value`.

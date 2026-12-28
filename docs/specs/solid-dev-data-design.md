@@ -39,6 +39,11 @@ exactly this, so the expensive half of the work is already done upstream.
 
 ## Constraints
 
+- With HMR on — which is every default `vite-plugin-solid` dev host — solid-refresh wraps each component and its
+  `owner.value` is a memo function, never a Node (measured: 8 of 8). The v1 element map comes from the Nodes the
+  anonymous render-effect owners hold, and components are attributed from those, so a component's place in the
+  tree must not depend on owning a Node.
+
 - Solid exposes no global devtools hook in either version (_measured_). The handle is the host's own module
   instance, reached on Vite by importing the dep URL the dev server already served, discovered from
   `performance.getEntriesByType('resource')` (_measured_: `/node_modules/.vite/deps/solid-js.js?v=f701c629`,
