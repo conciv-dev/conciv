@@ -44,9 +44,9 @@ plugin is expected to report:
   desktop casing is used at both widths.
 - Pricing 01 states a fixed 240px features column and a 248px copy column on mobile; both are laid out to their
   content height and full width here.
-- About us sets its three discipline pills in Instrument Serif, which this app does not load. The pills name the
-  family and fall back to the serif stack, so the labels render upright where the kit sets them italic and each
-  pill measures about 25px wider than the frame states.
+- About us sets its three discipline pills in Instrument Serif Italic. `src/routes/__root.tsx` loads that face from
+  Google Fonts and `--font-serif` names it, so the pills are the one place this app renders the kit's own typeface;
+  everywhere else the Google Sans the kit states is named and never loaded.
 - About us states its pill tints and inks as the hex literals `#3b82f6`, `#2dd4bf` and `#fb923c`; the page writes
   `blue-500`, `teal-400` and `orange-400`, whose oklch values sit 1.7, 2.2 and 3.9 delta E away.
 - About us states a 1px `#e5e7eb` rule between the three figures; the page writes `bg-border`, 2.1 delta E away.

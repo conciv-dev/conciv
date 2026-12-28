@@ -47,11 +47,7 @@ function AboutUs() {
                 {DISCIPLINES.map(({label, Icon, tint, ink}) => (
                   <div key={label} className={`flex items-center gap-3 rounded-full px-6 py-2 ${tint}`}>
                     <Icon className={`size-10 ${ink}`} />
-                    <span
-                      className={`font-[family-name:'Instrument_Serif',ui-serif,Georgia,serif] text-4xl leading-9 tracking-[-1px] ${ink}`}
-                    >
-                      {label}
-                    </span>
+                    <span className={`font-serif text-4xl leading-9 tracking-[-1px] italic ${ink}`}>{label}</span>
                   </div>
                 ))}
               </div>
