@@ -1,5 +1,5 @@
 ---
-'@conciv/app': minor
+'@conciv/app': patch
 ---
 
 Hosts open, close and toggle the panel by dispatching `conciv:panel` on the element they mounted the widget on:

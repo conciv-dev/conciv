@@ -1,9 +1,9 @@
 ---
-'@conciv/app': minor
-'@conciv/react': minor
-'@conciv/preact': minor
-'@conciv/solid': minor
-'@conciv/unplugin': minor
+'@conciv/app': patch
+'@conciv/react': patch
+'@conciv/preact': patch
+'@conciv/solid': patch
+'@conciv/unplugin': patch
 ---
 
 `mountConciv(el, init)` mounts the widget on `el` and returns `{unmount}`; it runs no Effect. `createConciv` and

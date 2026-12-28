@@ -1,5 +1,5 @@
 ---
-'@conciv/app': minor
+'@conciv/app': patch
 ---
 
 The chat panel moves by its header, resizes from its free corner as well as its free sides, and docks to any of the window's four edges: from a drag of the launcher or the header to that edge, from the new "Panel position" menu in the session header (Floating, Top, Bottom, Left, Right), or from the same Position setting under General › Panel. A left or right drawer is full height, a top or bottom drawer full width, each resized from its page-side edge by pointer or arrow keys. On a phone the panel is a bottom sheet whose grabber resizes it, with the launcher floating over its foot. Where the launcher, the panel, the sheet and the drawers were left, and the magnetic mode (Alt+M, a shortcut that can be rebound in Settings › Shortcuts), are saved per browser, and Advanced › Reset › "Position and size" puts them back to the defaults. The floating panel's minimum size is 22.5rem each way and a drawer's is 12rem across, and a resize drag stops there instead of closing the panel.

@@ -20,15 +20,13 @@ playground on `/about-us`.
 
 ## How a predicate treats a missing column
 
-A row does not carry its null columns into the context the predicate runs against, and a predicate that
-reads a column the row does not carry does not match it. So a `where` over a nullable column answers the
-rows that carry it and says nothing about the rest.
+What `where` does with a column a row does not carry, and what `unevaluable` and `total` then establish,
+is stated in `external_design_query`'s own description, which every caller reads before the call.
 
-Rows the predicate could not be evaluated against are counted in `unevaluable` and never dropped, and
-`total` counts only the rows that matched — so an answer whose `unevaluable` is empty is the only one
-that establishes its own `total`.
+## Which source answers which question, and where its columns are stated
 
-## Which source answers which question
+The columns of each `from`, by name, are in `references/rows.md`, one section per `from`. What follows is
+which question each one answers and what it cost when it was measured.
 
 - `observations` — one row per node sighting: `name`, `parentKey`, the box in `boxX/boxY/boxW/boxH`,
   `text`, `unitKey`, and the width run it holds for. This is the **fallback** for turning a bare
