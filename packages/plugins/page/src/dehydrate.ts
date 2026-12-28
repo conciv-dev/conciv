@@ -53,7 +53,7 @@ function isReactElement(v: {$$typeof?: unknown}): boolean {
 }
 
 function clampStr(s: string, cap: number): string {
-  return s.length <= cap ? s : s.slice(0, cap) + '…'
+  return s.length <= cap ? s : `${s.slice(0, cap)}… +${s.length - cap} more chars`
 }
 
 type Budget = {nodes: number}
