@@ -25,8 +25,9 @@ function readPlayground(page: string, script: string): {page: PlaygroundPage; sc
   return {page, script}
 }
 
-function describeProgress({frame, paused, progress, started}: RunsState): string {
+function describeProgress({frame, paused, progress, resuming, started}: RunsState): string {
   if (frame === undefined) return 'Waiting'
+  if (resuming) return 'Resuming'
   if (!started) return 'Ready'
   if (progress.ended) return 'Done'
   return paused ? 'Paused' : 'Playing'

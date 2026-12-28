@@ -22,6 +22,7 @@ export type RunsState = {
   readonly frame: Frame | undefined
   readonly progress: PlaygroundProgress
   readonly started: boolean
+  readonly resuming: boolean
   readonly paused: boolean
   readonly speed: PlaygroundSpeed
   readonly seconds: number
@@ -94,11 +95,13 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     frame: undefined,
     progress: startValues,
     started: false,
+    resuming: false,
     paused: false,
     speed: 1,
     seconds: 0,
   }
   let lastId = 0
+  let resumeTurn = 0
   let visible = false
   let near = false
   let hidden = false
@@ -144,10 +147,6 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     clearInterval(clock.timer)
     tickClock()
   }
-  const resetClock = (): void => {
-    stopClock()
-    clock.total = 0
-  }
   const tell = (instruction: Parameters<typeof tellPlayground>[1]): void => {
     const id = state.frame?.id
     tellPlayground(id === undefined ? undefined : elements[id], instruction)
@@ -162,24 +161,30 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     waitingStart = held() ? id : undefined
     if (held()) return
     running = true
-    runClock()
+    if (!state.resuming) runClock()
     set({started: true})
-    tell({command: 'start', speed: state.speed})
+    tell({command: 'start', speed: state.speed, from: resumeTurn})
   }
   const clear = (): void => {
     resetHold()
-    resetClock()
+    stopClock()
     running = false
     waitingStart = undefined
+  }
+  const rewind = (): void => {
+    resumeTurn = 0
+    clock.total = 0
+    set({progress: startValues, seconds: 0, resuming: false})
   }
   const mountFrame = (): void => {
     clear()
     lastId += 1
-    set({frame: {id: lastId, ready: false}, progress: startValues, seconds: 0})
+    set({frame: {id: lastId, ready: false}, resuming: resumeTurn > 0})
   }
   const resetRun = (): void => {
     clear()
-    set({progress: startValues, seconds: 0, paused: false})
+    rewind()
+    set({paused: false})
     followHold()
     tell({command: 'reset'})
   }
@@ -233,7 +238,9 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     slot.asking = undefined
     slot.holder?.removeAttribute(SLOT_ATTRIBUTE)
     clear()
-    set({frame: undefined, progress: startValues, seconds: 0, started: false, paused: false})
+    resumeTurn = state.progress.turn - 1
+    set({frame: undefined, started: false, paused: false, resuming: false})
+    if (state.progress.ended) rewind()
     halted = held()
   }
   const lost = (): void => {
@@ -248,11 +255,20 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   }
   const ready = (id: number): void => {
     if (state.frame?.id !== id) return
-    shown(id)
+    if (!state.resuming) shown(id)
     start(id)
+  }
+  const resumed = (id: number, turn: number): boolean => {
+    if (turn - 1 < resumeTurn) return false
+    resumeTurn = 0
+    set({resuming: false})
+    shown(id)
+    if (running && !held()) runClock()
+    return true
   }
   const progressed = (id: number, progress: PlaygroundProgress): void => {
     if (state.frame?.id !== id) return
+    if (state.resuming && !resumed(id, progress.turn)) return
     set({progress})
     if (!progress.ended || hold.armed) return
     stopClock()
@@ -301,7 +317,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
       return
     }
     tell({command: 'resume'})
-    if (running && !state.progress.ended) runClock()
+    if (running && !state.resuming && !state.progress.ended) runClock()
     if (waitingStart !== undefined) start(waitingStart)
     runHold()
   }

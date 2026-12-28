@@ -146,9 +146,9 @@ export const startPlayground: StartPlayground = (options) => {
     hold: engine.hold,
     resume: engine.resume,
     setSpeed: engine.setSpeed,
-    start: (speed) => {
+    start: (speed, from) => {
       engine.setSpeed(speed)
-      engine.play().catch((error: unknown) => options.onFailure?.(error))
+      engine.play(from).catch((error: unknown) => options.onFailure?.(error))
     },
   }
 }

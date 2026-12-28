@@ -17,7 +17,7 @@ export type Playback = {
   readonly hold: () => void
   readonly resume: () => void
   readonly setSpeed: (speed: PlaygroundSpeed) => void
-  readonly start: (speed: PlaygroundSpeed) => void
+  readonly start: (speed: PlaygroundSpeed, from: number) => void
 }
 
 export type StartPlayground = (options: StartPlaygroundOptions) => Playback
@@ -41,7 +41,8 @@ export const PLAYGROUND_SPEEDS: readonly PlaygroundSpeed[] = [...PlaygroundSpeed
 const PlaygroundInstruction = z.discriminatedUnion('command', [
   z.object({command: z.enum(['hold', 'resume'])}),
   z.object({command: z.literal('reset')}),
-  z.object({command: z.enum(['speed', 'start']), speed: PlaygroundSpeed}),
+  z.object({command: z.literal('speed'), speed: PlaygroundSpeed}),
+  z.object({command: z.literal('start'), speed: PlaygroundSpeed, from: z.int().nonnegative()}),
 ])
 
 type PlaygroundInstruction = z.infer<typeof PlaygroundInstruction>
