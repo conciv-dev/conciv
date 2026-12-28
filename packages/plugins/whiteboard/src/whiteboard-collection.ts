@@ -15,6 +15,7 @@ import {canvasErrors} from './errors/canvas-errors.js'
 import {causeFrom} from './errors/cause.js'
 
 const ELEMENT_WRITE_THROTTLE_MS = 50
+const OPEN_TRIES = 3
 
 const NotFound = z.object({type: z.literal('NOT_FOUND')})
 const Conflict = z.object({type: z.literal('CONFLICT'), data: z.object({current: elementRow})})
@@ -64,6 +65,7 @@ const buildSync = <Row extends object>(deps: {
   onReady: (params: SyncParams<Row> | undefined) => void
 }): SyncConfig<Row, string> => {
   const {feed, table, log, loadRows, readRow, onReady} = deps
+  let failedOpens = 0
   return {
     rowUpdateMode: 'full',
     sync: (params) => {
@@ -71,6 +73,20 @@ const buildSync = <Row extends object>(deps: {
       const closing = new AbortController()
       const stopped = AbortSignal.any([deps.signal, closing.signal])
       const order = new Mutex()
+      let failed = false
+      const restart = (): void => {
+        if (failedOpens >= OPEN_TRIES)
+          return log.error({
+            message: 'the whiteboard rows would not load, so this table stops reloading',
+            action: 'whiteboard',
+            table,
+            tries: failedOpens,
+          })
+        void params.collection.reload().catch((error: unknown) => {
+          if (stopped.aborted) return
+          log.warn({message: 'the whiteboard table could not be reloaded', action: 'whiteboard', table, error})
+        })
+      }
       const write = (key: string, row: Row | undefined): void => {
         params.begin()
         if (!row) params.write({type: 'delete', key})
@@ -86,7 +102,10 @@ const buildSync = <Row extends object>(deps: {
         params.commit()
       }
       const apply = async (message: ChangeMessage): Promise<void> => {
-        if (message.type === 'reload') return load(true)
+        if (message.type === 'reload') {
+          if (failed) return void restart()
+          return load(true)
+        }
         if (message.type === 'delete') return void write(message.key, undefined)
         const row = await readRows(stopped, () => readRow(message.key, stopped)).catch((error: unknown) => {
           if (missingRow(error)) return undefined
@@ -109,9 +128,13 @@ const buildSync = <Row extends object>(deps: {
           await load(false)
           if (stopped.aborted) throw canvasErrors.ROWS_CANCELLED()
           params.markReady()
+          failedOpens = 0
         } catch (error) {
-          if (!cancelledRead(error))
+          if (!cancelledRead(error)) {
             log.error({message: 'the whiteboard rows could not be loaded', action: 'whiteboard', table, error})
+            failed = true
+            failedOpens += 1
+          }
           params.fail(error)
         }
       }

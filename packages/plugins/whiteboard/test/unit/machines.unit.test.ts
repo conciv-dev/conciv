@@ -3,7 +3,7 @@ import {WhiteboardChangeFeedMachine} from '../../src/change-feed-machine.js'
 import {WhiteboardDrainMachine} from '../../src/drain-machine.js'
 import type {PendingRow} from '../../src/rows.js'
 
-describe('the change feed opens even when the events stop while it is opening', () => {
+describe('a stopped subscription reopens the feed without restarting the head read', () => {
   function playFeed(
     state: WhiteboardChangeFeedMachine.ChangeFeedState,
     events: readonly WhiteboardChangeFeedMachine.ChangeFeedEvent[],
@@ -20,27 +20,32 @@ describe('the change feed opens even when the events stop while it is opening', 
     )
   }
 
-  it('reads the head again, subscribes again, and still reports opened so the tables unblock', () => {
+  it('subscribes again, leaves the outstanding read alone, and still reports opened so the tables unblock', () => {
     const start = WhiteboardChangeFeedMachine.startChangeFeed()
 
     expect(start.effects).toEqual([{type: 'readPosition', attempt: 0}, {type: 'subscribe'}])
 
-    const stopped = playFeed(start.state, [{type: 'streamStopped'}])
+    const stopped = playFeed(start.state, [{type: 'streamStopped'}, {type: 'streamStopped'}])
 
-    expect(stopped.state).toMatchObject({status: 'opening', attempt: 1})
-    expect(stopped.effects).toEqual([{type: 'readPosition', attempt: 1}, {type: 'subscribe'}])
+    expect(stopped.state).toMatchObject({status: 'opening', attempt: 0})
+    expect(stopped.effects).toEqual([{type: 'subscribe'}, {type: 'subscribe'}])
 
-    const stale = playFeed(stopped.state, [{type: 'positionRead', attempt: 0, cursor: 4}])
+    const stale = playFeed(stopped.state, [{type: 'positionRead', attempt: 1, cursor: 4}])
 
     expect(stale.effects).toEqual([])
 
-    const read = playFeed(stopped.state, [{type: 'positionRead', attempt: 1, cursor: 7}])
+    const read = playFeed(stopped.state, [{type: 'positionRead', attempt: 0, cursor: 7}])
 
-    expect(read.effects).toEqual([{type: 'opened'}, {type: 'readSince', attempt: 2, cursor: 7}])
+    expect(read.effects).toEqual([{type: 'opened'}, {type: 'readSince', attempt: 1, cursor: 7}])
 
-    const caught = playFeed(read.state, [{type: 'sinceRead', attempt: 2, changes: []}])
+    const caught = playFeed(read.state, [{type: 'sinceRead', attempt: 1, changes: []}])
 
     expect(caught.state).toMatchObject({status: 'live', cursor: 7})
+
+    const dropped = playFeed(caught.state, [{type: 'streamStopped'}])
+
+    expect(dropped.state).toMatchObject({status: 'reloading', attempt: 2})
+    expect(dropped.effects).toEqual([{type: 'readPosition', attempt: 2}])
   })
 })
 

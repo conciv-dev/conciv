@@ -1,4 +1,5 @@
 import {createSignal, onCleanup, untrack} from 'solid-js'
+import {delay, noop} from 'es-toolkit'
 import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client'
 import type {BaseContext, Context} from '@conciv/frontend-plugin-api'
 import {z} from 'zod'
@@ -118,6 +119,7 @@ export function createChangeFeed(
   const roomKey = [...SINCE_KEY, source.room]
   let readingKey: readonly unknown[] | undefined
   let following: AbortController | undefined
+  let silent = 0
 
   const route = (table: string | undefined, message: ChangeMessage): void => {
     for (const follower of followers) {
@@ -142,24 +144,40 @@ export function createChangeFeed(
       })
   }
 
+  const followAgainMs = (): number =>
+    jittered(Math.min(input.retryMs * 2 ** Math.max(silent - 1, 0), RETRY_MAX_WAIT_MS))
+
   const consume = async (controller: AbortController): Promise<void> => {
+    let delivered = false
     try {
       for await (const event of source.events(controller.signal)) {
         if (controller.signal.aborted) return
+        delivered = true
         dispatch(event)
       }
     } catch (error) {
       if (controller.signal.aborted) return
       input.log.warn({message: 'the change events stopped; reloading the tables', action: 'whiteboard', error})
     }
-    if (!controller.signal.aborted) dispatch({type: 'streamStopped'})
+    if (controller.signal.aborted) return
+    silent = delivered ? 0 : silent + 1
+    dispatch({type: 'streamStopped'})
+  }
+
+  const follow = async (controller: AbortController, again: boolean): Promise<void> => {
+    if (again) {
+      await delay(followAgainMs(), {signal: controller.signal}).catch(noop)
+      if (controller.signal.aborted) return
+    }
+    await consume(controller)
   }
 
   const subscribe = (): void => {
-    following?.abort()
+    const previous = following
+    previous?.abort()
     const controller = new AbortController()
     following = controller
-    void consume(controller)
+    void follow(controller, previous !== undefined)
   }
 
   const run = (effect: WhiteboardChangeFeedMachine.ChangeFeedEffect): void => {
