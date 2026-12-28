@@ -16,6 +16,6 @@
     "typescript": "catalog:"
   },
   "conciv": {
-    "testBudget": 4
+    "testBudget": 3
   }
 }

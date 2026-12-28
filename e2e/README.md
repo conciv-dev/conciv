@@ -65,9 +65,9 @@ upgrade reminder. CI is not affected.
 | `docs-site`             | none                       | the docs playground, driven on the built `apps/site`             |
 
 `docs-site` is the one suite whose subject is this repo's own site rather than a scaffolded consumer app. The
-playground demos need `navigator.locks` with two frame slots, two `IntersectionObserver`s over real scrolling,
-`document.visibilityState` across two real tabs and an iframe running the built playground shell, and `apps/site`
-has no browser test project, so the journeys live here. It depends on `site` so turbo builds it first, and serves
+playground demos need `navigator.locks` with two frame slots, two `IntersectionObserver`s over real scrolling and
+an iframe running the built playground shell, and `apps/site` has no browser test project, so the journeys live
+here. It depends on `site` so turbo builds it first, and serves
 that build with the site's own `vite preview` (the Cloudflare plugin runs the worker, and `/docs/playground` is
 prerendered). It takes no engine and no widget login, so it writes its own `playwright.config.ts` instead of
 calling `e2eConfig`, and it leaves `reducedMotion: 'reduce'` on: the playground's pacing comes from its own beat,
@@ -75,16 +75,24 @@ not from CSS.
 
 Two things about it that cost measuring to learn, so that nobody pays for them twice:
 
-- **Its second tab opens on the first page's context** (`page.context().newPage()`, read as
-  `newTabInTheSameWindow`), not `browser.newPage()` and not the `secondPage` fixture. A fresh context is a
-  separate window, and separate windows do not hide one another: both tabs stay `visible`, so
-  `document.visibilityState` never changes and a test about a hidden tab measures nothing. The fixture's fresh
-  context is right when a suite wants an isolated engine and storage state, and wrong here, where the whole
-  point is two tabs that can hide each other. Do not "fix" it back.
+- **A backgrounded tab's `visibilityState` is not observable in Playwright Chromium**, so the playground's
+  hidden-tab hold has no suite here and the demo's reaction to `visibilitychange` is NOT covered. Measured on
+  `about:blank` with no product involved: a page whose tab is backgrounded by raising another still reports
+  `visible`, headed and headless, in the same context and in a separate one; a separate context is its own
+  window and windows do not hide one another either. So no arrangement of `newPage` and `bringToFront` fires the
+  event the hold listens for, and a tab-based test of it passes while exercising nothing. The hold itself is
+  real and measured — twelve hidden seconds advance the demo's clock by zero — so what is missing is a way to
+  deliver the signal, not the behaviour. Redefining `document.visibilityState` from the page and dispatching
+  the event does work, and was rejected: it stubs a browser API on the product's own document, no other spec
+  under `e2e/` reaches into the page with `page.evaluate` at all, and it would need DOM types added to this
+  suite's node-only tsconfig, which invites exactly the DOM reads `docs/agents/testing.md` forbids. The hold
+  belongs in a test that can hand the runs state machine a document of its own, so it waits for `apps/site` to
+  gain a browser test project, or for a browser-level visibility signal (`Emulation.setPageVisibilityOverride`
+  is not in this Chromium).
 - **A playground demo reading `Playing` is not necessarily counting.** The status word is `Playing` whenever the
-  run is started, unpaused and unfinished, while a hold for visibility stops the clock behind it and leaves
-  `paused` false — so a frozen demo in a background window still announces itself as playing. A test that needs
-  the demo to be _running_ waits for its clock to leave `00:00`, never for the word.
+  run is started, unpaused and unfinished, while a hold stops the clock behind it and leaves `paused` false — so
+  a held demo still announces itself as playing. A test that needs the demo to be _running_ waits for its clock
+  to move, never for the word.
 
 `vite-react-packed` installs conciv the way an npm user does, using the packing helpers in
 `e2e/e2e-utils/src/pack.ts` (`@internal/e2e-utils/pack`, shared with `nextjs/packed`). Its `test:packed` runs `test/test-packed.ts`:
