@@ -3,7 +3,7 @@ import type {PlaygroundScript} from '../../script'
 export default {
   title: 'Ask about the page',
   notes: {
-    app: 'the agent reads the button, the page does not change',
+    app: 'it reads the button, the page does not change',
     panel: 'it names the file: src/App.tsx line 21',
   },
   screen: 'panel',
