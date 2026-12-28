@@ -77,14 +77,13 @@ function slotHolders(): Element[] {
   return [...document.querySelectorAll(`[${SLOT_ATTRIBUTE}]`)]
 }
 
-async function findStealableSlot(asker: Element | undefined): Promise<string | undefined> {
-  const {held = []} = await navigator.locks.query()
-  const ours = FRAME_SLOTS.map((slot) => pageLock(slot, window))
-  if (ours.some((name) => !held.some((lock) => lock.name === name))) return undefined
-  const victim = slotHolders()
+function findStealableSlot(asker: Element | undefined): string | undefined {
+  const holders = slotHolders()
     .map((holder) => ({name: holder.getAttribute(SLOT_ATTRIBUTE) ?? '', share: shownShare(holder)}))
     .filter((holder) => holder.name !== '')
-    .toSorted((left, right) => left.share - right.share)[0]
+  const ours = FRAME_SLOTS.map((slot) => pageLock(slot, window))
+  if (ours.some((name) => !holders.some((holder) => holder.name === name))) return undefined
+  const victim = holders.toSorted((left, right) => left.share - right.share)[0]
   if (victim === undefined || shownShare(asker) < victim.share + STEAL_MARGIN) return undefined
   return victim.name
 }
@@ -223,11 +222,10 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   const claim = (): void => {
     const waiting = slot.asking
     if (!visible || waiting === undefined || state.frame !== undefined) return
-    void findStealableSlot(slot.holder).then((name) => {
-      if (name === undefined || slot.asking !== waiting || state.frame !== undefined || !visible) return
-      waiting.abort()
-      ask(name)
-    })
+    const name = findStealableSlot(slot.holder)
+    if (name === undefined) return
+    waiting.abort()
+    ask(name)
   }
   const unmount = (): void => {
     clearTimeout(slot.dwell)
