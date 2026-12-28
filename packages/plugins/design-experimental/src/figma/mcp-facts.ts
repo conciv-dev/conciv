@@ -2,7 +2,7 @@ import type {Flow} from '../hints/flow.js'
 import {readCornersBy, readInsetsBy, type Axis, type Corners, type Insets, type InsetSide} from '../model/geometry.js'
 import type {AutoLayout, FomEffect, FomGrowth, FomShadow, FomSizing, FomStroke} from '../model/nodes.js'
 import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
-import {readTextCase, type TextAlign, type TextRun, type Typography} from '../model/typography.js'
+import {namesASlant, readTextCase, type TextAlign, type TextRun, type Typography} from '../model/typography.js'
 import type {McpStyles} from './mcp-context.js'
 
 export type McpFacts = {
@@ -304,11 +304,9 @@ const readFamily = (styled: readonly Styled[]): string | null => {
   return named === NAMES_NOTHING ? UNREAD : named
 }
 
-const SLANTED: readonly string[] = ['italic', 'oblique']
-
 const readSlant = (styled: readonly Styled[]): boolean | null => {
   const stated = valued(styled, 'fontStyle')
-  return stated === null ? UNREAD : SLANTED.includes(stated.trim().toLowerCase())
+  return stated === null ? UNREAD : namesASlant(stated)
 }
 
 const TEXT_ALIGNS: Readonly<Record<string, TextAlign['horizontal']>> = {
