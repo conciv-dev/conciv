@@ -858,6 +858,7 @@ const readRounded = (input: {
         unit: input.reading.unit,
         element: input.style,
         named: namedByTheDesign(input.node, property),
+        box: input.node.box,
       }),
       value: {property, px},
       target: input.target,
