@@ -6,6 +6,8 @@ import type {AutoLayout, FomEffect, FomNode, FomStroke} from '../model/nodes.js'
 import {readComponents, writtenColor, type Color, type Components, type FomPaint} from '../model/paint.js'
 import type {TextRun} from '../model/typography.js'
 import type {Tree} from '../model/tree.js'
+import {namedByTheDesign} from '../model/naming.js'
+import type {DesignRung} from '../model/rung.js'
 import {nearestColourToken} from '../resolve/ladder-resolver.js'
 import {fitUnit, readStatedSpacings, type Unit} from '../resolve/unit-fit.js'
 import type {Resolver} from '../services/resolver.js'
@@ -162,6 +164,8 @@ const READ_FROM_THE_DESIGN = 'design' as const
 
 const NOTHING_BOUND = null
 
+const BOUND_BY_A_VARIABLE: DesignRung = 'variable'
+
 const NOTHING_NEAR = null
 
 const UNNAMED = 'unnamed'
@@ -211,10 +215,9 @@ const namedBy = (resolved: Resolved): Named => {
       names: 'token',
       token: resolved.token,
       authored: resolved.authored,
-      binds: resolved.binds?.name ?? NOTHING_BOUND,
+      binds: resolved.binds?.rung === BOUND_BY_A_VARIABLE ? resolved.binds.name : NOTHING_BOUND,
     }
-  if (resolved.tier === 'bound')
-    return {names: 'token', token: resolved.binds.name, authored: resolved.binds.name, binds: resolved.binds.name}
+  if (resolved.tier === 'bound') return {names: 'unnamed', why: resolved.why}
   if (resolved.tier === 'utility') return namedUtility(resolved)
   if (resolved.tier === 'unit')
     return {
@@ -227,27 +230,39 @@ const namedBy = (resolved: Resolved): Named => {
   return {names: 'unnamed', why: resolved.why}
 }
 
-const namesLength = (input: {readonly naming: Naming; readonly property: string; readonly px: number}): Named =>
+const namesLength = (input: {
+  readonly naming: Naming
+  readonly node: FomNode
+  readonly property: string
+  readonly px: number
+}): Named =>
   namedBy(
     input.naming.resolver.resolve({
       value: {property: input.property, px: input.px},
       dialect: input.naming.dialect,
       unit: input.naming.unit,
       element: null,
+      named: namedByTheDesign(input.node, input.property),
+      box: input.node.box,
     }),
   )
 
 const measured = (input: {
   readonly naming: Naming
+  readonly node: FomNode
   readonly property: string
   readonly px: number | null
 }): z.infer<typeof MeasuredSchema> | null =>
   input.px === null
     ? null
-    : {px: input.px, named: namesLength({naming: input.naming, property: input.property, px: input.px})}
+    : {
+        px: input.px,
+        named: namesLength({naming: input.naming, node: input.node, property: input.property, px: input.px}),
+      }
 
 const namesColour = (input: {
   readonly naming: Naming
+  readonly node: FomNode
   readonly property: string
   readonly color: Components
   readonly variable: string | null
@@ -258,17 +273,21 @@ const namesColour = (input: {
       dialect: input.naming.dialect,
       unit: input.naming.unit,
       element: null,
+      named: namedByTheDesign(input.node, input.property),
+      box: input.node.box,
     }),
   )
 
 const painted = (input: {
   readonly naming: Naming
+  readonly node: FomNode
   readonly property: string
   readonly color: Color
 }): z.infer<typeof PaintedSchema> => {
   const components = readComponents(input.color)
   const named = namesColour({
     naming: input.naming,
+    node: input.node,
     property: input.property,
     color: components,
     variable: input.color.token,
@@ -285,26 +304,28 @@ const painted = (input: {
 
 const statedPaint = (input: {
   readonly naming: Naming
+  readonly node: FomNode
   readonly property: string
   readonly paint: FomPaint
 }): z.infer<typeof StatedPaintSchema> => {
-  const {naming, paint, property} = input
-  if (paint.layer === 'solid') return {layer: 'solid', ...painted({naming, property, color: paint.color})}
+  const {naming, node, paint, property} = input
+  if (paint.layer === 'solid') return {layer: 'solid', ...painted({naming, node, property, color: paint.color})}
   if (paint.layer === 'image') return paint
   return {
     layer: 'gradient',
     angle: paint.angle,
-    stops: paint.stops.map((stop) => ({...painted({naming, property, color: stop.color}), at: stop.at})),
+    stops: paint.stops.map((stop) => ({...painted({naming, node, property, color: stop.color}), at: stop.at})),
   }
 }
 
 const statedSides = (input: {
   readonly naming: Naming
+  readonly node: FomNode
   readonly padding: Padding | null
 }): z.infer<typeof SidesSchema> | null => {
-  const {naming, padding} = input
+  const {naming, node, padding} = input
   if (padding === null) return null
-  const side = (at: keyof typeof PADDING_OF) => measured({naming, property: PADDING_OF[at], px: padding[at]})
+  const side = (at: keyof typeof PADDING_OF) => measured({naming, node, property: PADDING_OF[at], px: padding[at]})
   return {top: side('top'), right: side('right'), bottom: side('bottom'), left: side('left')}
 }
 
@@ -313,22 +334,27 @@ const strokeSides = (sides: Insets | null) =>
 
 const statedStroke = (input: {
   readonly naming: Naming
+  readonly node: FomNode
   readonly stroke: FomStroke | null
 }): z.infer<typeof StatedStrokeSchema> | null => {
-  const {naming, stroke} = input
+  const {naming, node, stroke} = input
   if (stroke === null) return null
   return {
     align: stroke.align,
-    weight: {px: stroke.weight, named: namesLength({naming, property: BORDER_WIDTH, px: stroke.weight})},
+    weight: {px: stroke.weight, named: namesLength({naming, node, property: BORDER_WIDTH, px: stroke.weight})},
     sides: strokeSides(stroke.sides),
-    paints: stroke.paints.map((paint) => statedPaint({naming, property: BORDER_COLOR, paint})),
+    paints: stroke.paints.map((paint) => statedPaint({naming, node, property: BORDER_COLOR, paint})),
   }
 }
 
-const statedRadius = (input: {readonly naming: Naming; readonly radius: Corners | null}): StatedRow['radius'] => {
-  const {naming, radius} = input
+const statedRadius = (input: {
+  readonly naming: Naming
+  readonly node: FomNode
+  readonly radius: Corners | null
+}): StatedRow['radius'] => {
+  const {naming, node, radius} = input
   if (radius === null) return null
-  const corner = (at: Corner) => measured({naming, property: BORDER_RADIUS, px: radius[at]})
+  const corner = (at: Corner) => measured({naming, node, property: BORDER_RADIUS, px: radius[at]})
   return {
     'top-left': corner('top-left'),
     'top-right': corner('top-right'),
@@ -352,9 +378,10 @@ const statedEffect = (effect: FomEffect): z.infer<typeof StatedEffectSchema> =>
 
 const statedText = (input: {
   readonly naming: Naming
+  readonly node: FomNode
   readonly text: TextRun | null
 }): z.infer<typeof StatedTextSchema> | null => {
-  const {naming, text} = input
+  const {naming, node, text} = input
   if (text === null) return null
   const {typography} = text
   const face = readStatedTypeface(typography.family, typography.style)
@@ -365,9 +392,9 @@ const statedText = (input: {
     style: face?.style ?? typography.style,
     postScript: typography.postScript,
     weight: typography.weight,
-    size: measured({naming, property: FONT_SIZE, px: typography.size}),
-    lineHeight: measured({naming, property: LINE_HEIGHT, px: typography.lineHeight}),
-    letterSpacing: measured({naming, property: LETTER_SPACING, px: typography.letterSpacing}),
+    size: measured({naming, node, property: FONT_SIZE, px: typography.size}),
+    lineHeight: measured({naming, node, property: LINE_HEIGHT, px: typography.lineHeight}),
+    letterSpacing: measured({naming, node, property: LETTER_SPACING, px: typography.letterSpacing}),
     italic: typography.italic,
     align: text.align,
   }
@@ -375,14 +402,15 @@ const statedText = (input: {
 
 const statedLayout = (input: {
   readonly naming: Naming
+  readonly node: FomNode
   readonly layout: AutoLayout | null
 }): z.infer<typeof StatedLayoutSchema> | null => {
-  const {layout, naming} = input
+  const {layout, naming, node} = input
   if (layout === null) return null
   return {
     axis: layout.axis,
-    gap: measured({naming, property: GAP, px: layout.gap}),
-    padding: statedSides({naming, padding: layout.padding}),
+    gap: measured({naming, node, property: GAP, px: layout.gap}),
+    padding: statedSides({naming, node, padding: layout.padding}),
     align: layout.align,
     justify: layout.justify,
     wrap: layout.wrap,
@@ -419,14 +447,14 @@ export const readStatedRows = (input: {
         boxY: node.box.y,
         boxW: node.box.w,
         boxH: node.box.h,
-        fills: node.fills.map((paint) => statedPaint({naming, property, paint})),
-        stroke: statedStroke({naming, stroke: node.stroke}),
-        radius: statedRadius({naming, radius: node.radius}),
+        fills: node.fills.map((paint) => statedPaint({naming, node, property, paint})),
+        stroke: statedStroke({naming, node, stroke: node.stroke}),
+        radius: statedRadius({naming, node, radius: node.radius}),
         effects: node.effects.map(statedEffect),
         opacity: node.opacity,
         clips: node.clips,
-        text: statedText({naming, text: node.text}),
-        layout: statedLayout({naming, layout: node.autoLayout}),
+        text: statedText({naming, node, text: node.text}),
+        layout: statedLayout({naming, node, layout: node.autoLayout}),
         reflow: node.reflow,
         sizing: node.sizing,
         constraints: node.constraints,

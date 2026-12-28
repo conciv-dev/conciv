@@ -1,6 +1,9 @@
 import {describe, expect, it} from 'vitest'
 import type {Dialect, TokenEntry, UtilityEntry} from '../../src/model/dialect.js'
-import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import type {Size} from '../../src/model/geometry.js'
+import {readComponents, type Components} from '../../src/model/paint.js'
+import type {DesignNaming} from '../../src/model/rung.js'
+import {ladderResolver, nearestColourToken} from '../../src/resolve/ladder-resolver.js'
 
 describe('a length the design states is named by a token only where the token states the same number', () => {
   const radiusToken = (input: {readonly name: string; readonly value: string}): TokenEntry => ({
@@ -12,6 +15,26 @@ describe('a length the design states is named by a token only where the token st
     source: 'styles.css',
     from: 'parsed',
   })
+
+  const declaredToken = (input: {readonly name: string; readonly value: string}): TokenEntry => ({
+    name: input.name,
+    value: input.value,
+    scheme: 'any',
+    condition: '',
+    roles: [],
+    source: 'styles.css',
+    from: 'parsed',
+  })
+
+  const ROUNDED_FULL: UtilityEntry = {
+    className: 'rounded-full',
+    property: 'border-radius',
+    value: 'calc(infinity * 1px)',
+    condition: '',
+    roles: ['radius'],
+    px: null,
+    source: 'styles.css',
+  }
 
   const roundedTo = (px: number): UtilityEntry => ({
     className: `rounded-${px}`,
@@ -38,13 +61,16 @@ describe('a length the design states is named by a token only where the token st
 
   const NO_TOKENS: readonly TokenEntry[] = []
 
-  const resolvedAt = (input: {readonly px: number; readonly dialect: Dialect}) =>
+  const resolvedAt = (input: {readonly px: number; readonly dialect: Dialect; readonly box?: Size}) =>
     ladderResolver.resolve({
       value: {property: 'border-radius', px: input.px},
       dialect: input.dialect,
       unit: null,
       element: null,
+      box: input.box ?? null,
     })
+
+  const PILL: Size = {w: 200, h: 40}
 
   it('escapes a radius between two tokens rather than naming it for the nearer of them, and names the one that states it exactly', () => {
     const dialect = buildDialect({
@@ -103,5 +129,131 @@ describe('a length the design states is named by a token only where the token st
       why: 'the project names no radius token, so border-radius has none to use',
     })
     expect(resolvedAt({px: 14, dialect: classes})).toEqual({tier: 'utility', className: 'rounded-14'})
+  })
+
+  it('says no token at all for a radius further from every token than the scale those tokens step by, and names the word the project writes for a corner that is fully round', () => {
+    const dialect = buildDialect({
+      tokens: [radiusToken({name: '--radius-lg', value: '10px'}), radiusToken({name: '--radius-xl', value: '14px'})],
+      utilities: NO_UTILITIES,
+    })
+
+    expect(
+      resolvedAt({px: 999, dialect}),
+      'a radius a hundred times every token the project has is near none of them, so the escape names the vocabulary and no token of it, rather than handing back the least distant one',
+    ).toEqual({
+      tier: 'escape',
+      states: {authored: 'nothing-nameable'},
+      built: {authored: 'nothing-nameable'},
+      read: null,
+      departure: null,
+      why: 'the project names radius with --radius-lg, --radius-xl, the nearest of them further from the 999px the design states than one step of the scale it belongs to, so no token of the project names it',
+    })
+
+    const round = buildDialect({
+      tokens: [radiusToken({name: '--radius-lg', value: '10px'}), radiusToken({name: '--radius-xl', value: '14px'})],
+      utilities: [ROUNDED_FULL],
+    })
+
+    expect(
+      resolvedAt({px: 999, dialect: round, box: PILL}),
+      'a radius past half the shorter side of the box renders fully round, and the project writes that with a class rather than with a length',
+    ).toEqual({tier: 'utility', className: 'rounded-full'})
+
+    expect(
+      resolvedAt({px: 999, dialect: round}),
+      'and without the box it states no such thing, because what makes a corner fully round is the box it is drawn on',
+    ).toMatchObject({tier: 'escape'})
+
+    expect(
+      resolvedAt({px: 14, dialect: round, box: PILL}),
+      'a radius a token states is named by that token, whatever class the project writes for a round one',
+    ).toEqual({tier: 'token', token: '--radius-xl', authored: 'var(--radius-xl)'})
+  })
+
+  it('takes the name the design states for itself where the project declares a token of that name at that number, and says the design word where it declares none', () => {
+    const declared = buildDialect({
+      tokens: [declaredToken({name: '--text-9xl', value: '8rem'})],
+      utilities: NO_UTILITIES,
+    })
+    const styled: DesignNaming = {rung: 'style', name: '9xl/medium'}
+    const sized = (px: number) =>
+      ladderResolver.resolve({
+        value: {property: 'font-size', px},
+        dialect: declared,
+        unit: null,
+        element: null,
+        named: styled,
+      })
+
+    expect(
+      sized(128),
+      'the design states the style 9xl/medium and the project declares --text-9xl at the 128px the design states, so the two name one thing and the row says the token rather than nothing',
+    ).toEqual({
+      tier: 'token',
+      token: '--text-9xl',
+      authored: 'var(--text-9xl)',
+      binds: {rung: 'style', name: '9xl/medium'},
+    })
+
+    expect(
+      sized(120),
+      'a token of that name at another number is no name for this one, so the answer carries the design word and what the project lacks',
+    ).toEqual({
+      tier: 'bound',
+      binds: {rung: 'style', name: '9xl/medium'},
+      why: 'the project names no font-size token, so font-size has none to use, and the design styles this with 9xl/medium',
+    })
+  })
+})
+
+describe('a colour the project does not name carries the nearest token it has only while that token is the same colour', () => {
+  const dialect: Dialect = {
+    tokens: [
+      {
+        name: '--ring',
+        value: '#0a0a0a',
+        scheme: 'any',
+        condition: '',
+        roles: ['color'],
+        source: 'styles.css',
+        from: 'parsed',
+      },
+    ],
+    utilities: [],
+    scale: null,
+    authored: (token) => `var(${token})`,
+    containerQueries: false,
+  }
+
+  const ORANGE: Components = readComponents({r: 251, g: 146, b: 60, a: 1, token: null})
+
+  it('answers no nearest token for a colour plainly another colour, and says the distance it stops at rather than naming the least distant token', () => {
+    expect(
+      nearestColourToken({value: '#fb923c', dialect}),
+      'an orange against a project naming one near black is near nothing it names, and the least distant token of that set is no nearness',
+    ).toBeNull()
+
+    const near = nearestColourToken({value: '#0b0b0b', dialect})
+
+    expect(near?.token, 'a colour a reader would call the same colour still answers the token it is near').toBe(
+      '--ring',
+    )
+    expect(near?.deltaE ?? Number.POSITIVE_INFINITY, 'with the distance it stands at beside it').toBeLessThan(1)
+
+    const resolved = ladderResolver.resolve({
+      value: {property: 'background-color', color: ORANGE, renders: null, variable: null},
+      dialect,
+      unit: null,
+      element: null,
+    })
+    const why = resolved.tier === 'escape' ? resolved.why : ''
+
+    expect(why, 'the escape states the distance beyond which it names nothing').toContain(
+      'and none within the 10 delta E beyond which two colours are not one colour to a reader',
+    )
+    expect(why, 'and the step that closes it is still named').toContain(
+      'a color token of #fb923c the theme does not name yet',
+    )
+    expect(why, 'while no token of the project is named for a colour none of them states').not.toContain('--ring')
   })
 })

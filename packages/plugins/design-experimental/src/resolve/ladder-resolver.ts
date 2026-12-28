@@ -1,5 +1,6 @@
 import {Layer} from 'effect'
 import {sayRung} from '../model/naming.js'
+import type {Size} from '../model/geometry.js'
 import type {CssomNode} from '../model/nodes.js'
 import type {DesignNaming} from '../model/rung.js'
 import {
@@ -64,6 +65,7 @@ type Length = {
   readonly unit: Unit | null
   readonly element: CssomNode | null
   readonly named: DesignNaming | null
+  readonly box: Size | null
 }
 
 const readBinding = (named: DesignNaming | null): Binding | null =>
@@ -100,6 +102,8 @@ const nearestColour = (input: {readonly lab: Lab; readonly dialect: Dialect}): N
 
 const COLOUR_DELTA_E = MEASURED_TOLERANCES.color.flatAreaDeltaE2000
 
+const PLAINLY_ANOTHER_COLOUR = 10
+
 export type NearestColour = {readonly token: string; readonly authored: AuthoredForm; readonly deltaE: number}
 
 export const nearestColourToken = (input: {
@@ -109,7 +113,7 @@ export const nearestColourToken = (input: {
   const lab = readLab(input.value)
   if (lab === null) return null
   const nearest = nearestColour({lab, dialect: input.dialect})
-  if (nearest === null) return null
+  if (nearest === null || nearest.off > PLAINLY_ANOTHER_COLOUR) return null
   const authored = input.dialect.authored(nearest.entry.name)
   return authored === null ? null : {token: nearest.entry.name, authored, deltaE: nearest.off}
 }
@@ -184,6 +188,8 @@ const whatItWouldTake = (input: {readonly written: string; readonly dialect: Dia
   const nearest = lab === null ? null : nearestColour({lab, dialect})
   const missing = `the project names no color token within ${COLOUR_DELTA_E} delta E of ${written}`
   if (nearest === null) return `${missing}, ${adds}`
+  if (nearest.off > PLAINLY_ANOTHER_COLOUR)
+    return `${missing}, and none within the ${PLAINLY_ANOTHER_COLOUR} delta E beyond which two colours are not one colour to a reader, ${adds}`
   const named = `${missing}, the nearest it names being ${nearest.entry.name} at ${nearest.off.toFixed(DELTA_E_PLACES)} delta E`
   return nearest.off > BOUND_DELTA_E
     ? `${named}, ${adds}`
@@ -325,6 +331,82 @@ const AUTHORED_PX = lengthFloor('declared')
 
 const statesTheSameNumber = (off: number): boolean => off <= AUTHORED_PX
 
+const NO_GAP = 0
+
+const NO_STEPS = 0
+
+const stepOfTheScale = (input: {readonly named: readonly TokenEntry[]; readonly at: number}): number => {
+  const steps = input.named.flatMap((entry) => {
+    const px = readLengthPx(entry.value)
+    if (px === null) return []
+    const gap = Math.abs(px - input.at)
+    return gap === NO_GAP ? [] : [gap]
+  })
+  return steps.length === NO_STEPS ? Math.abs(input.at) : Math.min(...steps)
+}
+
+const namesANearness = (input: {readonly length: Length; readonly nearest: Nearest}): boolean => {
+  const at = readLengthPx(input.nearest.entry.value)
+  if (at === null) return false
+  return input.nearest.off <= stepOfTheScale({named: namedTokens(input.length), at})
+}
+
+const STYLE_PATH = '/'
+
+const NOT_WORD = /[^a-z0-9]+/gu
+
+const spelled = (word: string): string => word.toLowerCase().replaceAll(NOT_WORD, '')
+
+const DASH = '-'
+
+const NEXT = 1
+
+const readLastWord = (token: string): string => spelled(token.slice(token.lastIndexOf(DASH) + NEXT))
+
+const NO_WORDS = 0
+
+const namesWhatTheDesignStyles = (input: Length): Resolved | null => {
+  const {named} = input
+  if (named === null || named.rung !== 'style') return null
+  const words = named.name
+    .split(STYLE_PATH)
+    .map(spelled)
+    .filter((word) => word !== '')
+  if (words.length === NO_WORDS) return null
+  const roles = readRoles(input.property)
+  const entry = input.dialect.tokens.find((token) => {
+    const at = readLengthPx(token.value)
+    if (at === null || !statesTheSameNumber(Math.abs(at - input.px))) return false
+    if (token.roles.length > NO_ROLES && !token.roles.some((role) => roles.includes(role))) return false
+    return words.includes(readLastWord(token.name))
+  })
+  if (entry === undefined) return null
+  const authored = input.dialect.authored(entry.name)
+  return authored === null ? null : {tier: 'token', token: entry.name, authored}
+}
+
+const RADIUS: TokenRole = 'radius'
+
+const ENDLESS_LENGTH = /\binfinity\b/iu
+
+const HALF = 2
+
+const NO_SIDE = 0
+
+const fullyRound = (input: Length): Resolved | null => {
+  const {box} = input
+  if (box === null || !readRoles(input.property).includes(RADIUS)) return null
+  const half = Math.min(box.w, box.h) / HALF
+  if (half <= NO_SIDE || input.px < half) return null
+  const round = input.dialect.utilities.find(
+    (entry) =>
+      entry.property === input.property &&
+      entry.condition === '' &&
+      (ENDLESS_LENGTH.test(entry.value) || (entry.px !== null && entry.px >= input.px)),
+  )
+  return round === undefined ? null : {tier: 'utility', className: round.className}
+}
+
 const resolveToken = (input: Length): Resolved | null => {
   const nearest = nearestToken(input)
   if (nearest === null || !statesTheSameNumber(nearest.off)) return null
@@ -404,36 +486,43 @@ const whyNoAmount = (input: Length): string => {
   if (unit !== null && counted)
     return `the design states ${input.property} as no whole multiple of the ${unit.base}px base its own spacings fit, so no count of that base names it`
   const nearest = nearestToken(input)
-  if (nearest !== null)
-    return `the design states ${input.property} off ${nearest.entry.name}, the nearest token the project has, so no token of the project names it`
   const named = namedTokens(input)
+  if (nearest !== null && namesANearness({length: input, nearest}))
+    return `the design states ${input.property} off ${nearest.entry.name}, the nearest token the project has, so no token of the project names it`
+  if (nearest !== null)
+    return `the project names ${roleWord(input)} with ${sayTokens(named)}, the nearest of them further from the ${input.px}px the design states than one step of the scale it belongs to, so no token of the project names it`
   if (named.length > NO_NAMED_TOKENS)
     return `the project names ${roleWord(input)} with ${sayTokens(named)}, none of which states a length, so no token of the project states a number ${input.property} could take`
   const unproposed = counted ? ' and the design has no unit worth proposing' : ''
   return `the project names no ${roleWord(input)} token${unproposed}, so ${input.property} has none to use`
 }
 
-const refusesTheLength = (input: Length): Resolved => {
+const refusesTheLength = (input: Length): Extract<Resolved, {readonly tier: 'escape'}> => {
   const read = declaredAt(input)
+  const {named} = input
+  const binding = named === null ? '' : `, and ${sayRung(named)}`
   return {
     tier: 'escape',
     states: NOTHING_NAMEABLE,
     built: read === null ? NOTHING_NAMEABLE : {authored: 'token', token: read.token},
     read,
     departure: null,
-    why: `${whyNoAmount(input)}${builtFrom(read)}`,
+    why: `${whyNoAmount(input)}${binding}${builtFrom(read)}`,
   }
 }
 
-const namesWhatTheDesignBinds = (input: Length): Resolved | null => {
-  const binds = readBinding(input.named)
-  return binds === null ? null : {tier: 'bound', binds}
-}
-
 const resolveLength = (input: Length): Resolved => {
-  const byTheProject = resolveToken(input) ?? resolveUtility(input) ?? resolveScale(input) ?? resolveMultiple(input)
+  const byTheProject =
+    resolveToken(input) ??
+    resolveUtility(input) ??
+    namesWhatTheDesignStyles(input) ??
+    fullyRound(input) ??
+    resolveScale(input) ??
+    resolveMultiple(input)
   if (byTheProject !== null) return alsoBound(byTheProject, input.named)
-  return namesWhatTheDesignBinds(input) ?? refusesTheLength(input)
+  const refused = refusesTheLength(input)
+  const binds = readBinding(input.named)
+  return binds === null ? refused : {tier: 'bound', binds, why: refused.why}
 }
 
 const resolveWord = (input: {
@@ -443,6 +532,7 @@ const resolveWord = (input: {
   readonly unit: Unit | null
   readonly element: CssomNode | null
   readonly named: DesignNaming | null
+  readonly box: Size | null
 }): Resolved => {
   const spoken = input.text.trim()
   const relation = RELATION_OF_DESIGN_WORD[spoken.toUpperCase()]
@@ -456,6 +546,7 @@ const resolveWord = (input: {
       unit: input.unit,
       element: input.element,
       named: input.named,
+      box: input.box,
     })
   const named = input.named
   const binding = named === null ? '' : `, and ${sayRung(named)}`
@@ -475,10 +566,12 @@ const resolveValue = (input: {
   readonly unit: Unit | null
   readonly element: CssomNode | null
   readonly named?: DesignNaming | null
+  readonly box?: Size | null
 }): Resolved => {
   const {value, dialect, unit, element} = input
   const named = input.named ?? null
-  if ('px' in value) return resolveLength({px: value.px, property: value.property, dialect, unit, element, named})
+  const box = input.box ?? null
+  if ('px' in value) return resolveLength({px: value.px, property: value.property, dialect, unit, element, named, box})
   if ('color' in value)
     return alsoBound(
       resolveColour({
@@ -491,7 +584,7 @@ const resolveValue = (input: {
       }),
       named,
     )
-  return resolveWord({text: value.text, property: value.property, dialect, unit, element, named})
+  return resolveWord({text: value.text, property: value.property, dialect, unit, element, named, box})
 }
 
 export const ladderResolver: Resolver = {resolve: resolveValue}

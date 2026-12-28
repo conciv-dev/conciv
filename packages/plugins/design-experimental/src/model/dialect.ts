@@ -9,14 +9,27 @@ export type TokenScheme = 'light' | 'dark' | 'any'
 
 export type TokenSource = 'parsed' | 'cssom' | 'bundler'
 
-export type TokenRole = 'spacing' | 'color' | 'type' | 'radius' | 'size' | 'border' | 'shadow'
+export type TokenRole =
+  | 'spacing'
+  | 'color'
+  | 'font-size'
+  | 'line-height'
+  | 'letter-spacing'
+  | 'radius'
+  | 'size'
+  | 'border'
+  | 'shadow'
 
 const SPACING_PROPERTY = /^(?:gap|row-gap|column-gap|padding|margin|inset)(?:-|$)/
 
 const COLOUR_PROPERTY =
   /^(?:color|background-color|border-color|border-(?:top|right|bottom|left|block|inline)(?:-start|-end)?-color|outline-color)$/
 
-const TYPE_PROPERTY = /^(?:font(?:-size)?|line-height|letter-spacing)$/
+const FONT_SIZE_PROPERTY = /^font(?:-size)?$/
+
+const LINE_HEIGHT_PROPERTY = /^line-height$/
+
+const LETTER_SPACING_PROPERTY = /^letter-spacing$/
 
 const RADIUS_PROPERTY = /^border-(?:(?:top|bottom)-(?:left|right)-)?radius$/
 
@@ -31,7 +44,11 @@ const SPACING_ROLE: readonly TokenRole[] = ['spacing']
 
 const COLOUR_ROLE: readonly TokenRole[] = ['color']
 
-const TYPE_ROLE: readonly TokenRole[] = ['type']
+const FONT_SIZE_ROLE: readonly TokenRole[] = ['font-size']
+
+const LINE_HEIGHT_ROLE: readonly TokenRole[] = ['line-height']
+
+const LETTER_SPACING_ROLE: readonly TokenRole[] = ['letter-spacing']
 
 const RADIUS_ROLE: readonly TokenRole[] = ['radius']
 
@@ -44,7 +61,9 @@ const SHADOW_ROLE: readonly TokenRole[] = ['shadow']
 export const readRoles = (property: string): readonly TokenRole[] => [
   ...(SPACING_PROPERTY.test(property) ? SPACING_ROLE : []),
   ...(COLOUR_PROPERTY.test(property) ? COLOUR_ROLE : []),
-  ...(TYPE_PROPERTY.test(property) ? TYPE_ROLE : []),
+  ...(FONT_SIZE_PROPERTY.test(property) ? FONT_SIZE_ROLE : []),
+  ...(LINE_HEIGHT_PROPERTY.test(property) ? LINE_HEIGHT_ROLE : []),
+  ...(LETTER_SPACING_PROPERTY.test(property) ? LETTER_SPACING_ROLE : []),
   ...(RADIUS_PROPERTY.test(property) ? RADIUS_ROLE : []),
   ...(SIZE_PROPERTY.test(property) ? SIZE_ROLE : []),
   ...(BORDER_WIDTH_PROPERTY.test(property) ? BORDER_ROLE : []),
@@ -101,7 +120,7 @@ export type UnitDeclaration = {readonly name: string; readonly value: string}
 
 export type Resolved =
   | {readonly tier: 'token'; readonly token: string; readonly authored: AuthoredForm; readonly binds?: Binding}
-  | {readonly tier: 'bound'; readonly binds: Binding}
+  | {readonly tier: 'bound'; readonly binds: Binding; readonly why: string}
   | {readonly tier: 'utility'; readonly className: string}
   | {readonly tier: 'utility'; readonly className: string; readonly color: string; readonly deltaE: number}
   | {readonly tier: 'intrinsic'; readonly value: IntrinsicValue}
