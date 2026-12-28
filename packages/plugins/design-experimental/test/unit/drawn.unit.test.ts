@@ -113,6 +113,7 @@ describe('the assets a design draws', () => {
     exported: name,
     unresolved: null,
     importLine: `import {${name}} from 'lucide-react'`,
+    why: null,
     props: [],
     imports: 1,
     renders: 0,
