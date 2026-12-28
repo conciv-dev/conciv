@@ -389,7 +389,7 @@ const LookedCutSchema = z.discriminatedUnion('sides', [
 
 export type LookedCut = z.infer<typeof LookedCutSchema>
 
-const RegisteredSchema = z.discriminatedUnion('put', [
+export const RegisteredSchema = z.discriminatedUnion('put', [
   z.strictObject({
     put: z.literal('measured'),
     dx: z.number().int(),

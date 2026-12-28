@@ -469,6 +469,7 @@ export const unexplained = sqliteTable(
     boxH: real('box_h').notNull(),
     pixels: integer('pixels').notNull(),
     differing: integer('differing').notNull(),
+    registered: text('registered', {mode: 'json'}).$type<UnexplainedFacts['registered']>().notNull(),
     expectedByChance: real('expected_by_chance').notNull(),
     placed: text('placed').$type<UnexplainedFacts['placed']>().notNull(),
     sourceFile: text('source_file'),
