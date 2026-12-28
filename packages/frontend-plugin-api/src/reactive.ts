@@ -118,7 +118,8 @@ export function createVisitState<T>(initial: T) {
  * consumer never reads a half-made value; pass `gate: false` for a value that is ready as soon as it is made.
  *
  * @param input - The provider's `name`, used in the error and the hook's message, its `init`, and the `gate`.
- * @returns `{context, provider, use}`: the Solid context, the provider component, and the hook.
+ * @returns `{context, provider, use}`: the Solid context, which holds the value in a box so that a falsy value is not
+ * read as an absent provider, the provider component, and the hook.
  *
  * @example
  * ```ts
@@ -135,20 +136,22 @@ export function createSimpleContext<T, Props extends Record<string, any>>(
     init: ((input: Props) => T) | (() => T)
   } & (T extends {ready: unknown} ? {gate: boolean} : {gate?: boolean}),
 ) {
-  const ctx = createContext<T>()
+  const ctx = createContext<{readonly value: T}>()
 
   return {
     context: ctx,
     provider: (props: ParentProps<Props>) => {
-      const init = input.init(props)
+      const held = {value: input.init(props)}
       const gate = input.gate ?? true
 
       const isReady = createMemo(() => {
         if (!gate) return true
 
-        const ready = (init as {ready?: Accessor<boolean> | boolean}).ready
+        const ready = readyOf(held.value)
 
-        return ready === undefined || (typeof ready === 'function' ? ready() : ready)
+        if (ready === undefined) return true
+
+        return typeof ready === 'function' ? Boolean(ready()) : Boolean(ready)
       })
 
       return createComponent<{when: boolean; keyed?: false; children: JSX.Element}>(Show, {
@@ -157,7 +160,7 @@ export function createSimpleContext<T, Props extends Record<string, any>>(
         },
         get children() {
           return createComponent(ctx.Provider, {
-            value: init,
+            value: held,
             get children() {
               return props.children
             },
@@ -166,13 +169,19 @@ export function createSimpleContext<T, Props extends Record<string, any>>(
       })
     },
     use() {
-      const value = useContext(ctx)
+      const held = useContext(ctx)
 
-      if (!value) throw widgetErrors.OUTSIDE_PROVIDER({hook: `use${input.name}`, provider: input.name})
+      if (!held) throw widgetErrors.OUTSIDE_PROVIDER({hook: `use${input.name}`, provider: input.name})
 
-      return value
+      return held.value
     },
   }
+}
+
+function readyOf(value: unknown): unknown {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return undefined
+
+  return 'ready' in value ? value.ready : undefined
 }
 
 function keyed(read: KeyedSource, callbacks: KeyedCallbacks) {
