@@ -1,11 +1,11 @@
 ---
-'@conciv/backend-plugin-api': minor
-'@conciv/backend-defaults': minor
-'@conciv/backend-app-api': minor
-'@conciv/protocol': minor
-'@conciv/harness': minor
-'@conciv/types': minor
-'@conciv/errors': minor
+'@conciv/backend-plugin-api': patch
+'@conciv/backend-defaults': patch
+'@conciv/backend-app-api': patch
+'@conciv/protocol': patch
+'@conciv/harness': patch
+'@conciv/types': patch
+'@conciv/errors': patch
 ---
 
 A plugin says which MCP servers its agents need. `ctx.mcp` is opencode's MCP domain, ported: `transform` over an
