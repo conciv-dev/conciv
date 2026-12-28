@@ -4,7 +4,7 @@ One section per field of the answer. Read the section of the field you are holdi
 end to end.
 
 What is true of the answer as a whole is stated in the tool's own description and not repeated here: the
-order the `readings` entries are in and what that order does and does not claim, what `finished` claims,
+order the `readings` entries are in and what that order does and does not claim, what `measured` and `unserved` state,
 and which call comes before this one. `weighs` below is what that order rests on.
 
 ## `pairing`

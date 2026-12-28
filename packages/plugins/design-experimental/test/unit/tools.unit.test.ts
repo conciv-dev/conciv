@@ -5,7 +5,7 @@ import {readTokenRows, TokenRowSchema} from '../../src/tools/tokens.js'
 import {CheckInputSchema, CheckOutputSchema, GetOutputSchema, RegionSchema} from '../../src/tools/schemas.js'
 
 describe('the tool schemas', () => {
-  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that says it finished while it still lists pending work, says which intervals it read even when it established none, states every hint its vocabulary could not express rather than dropping it, and refuses an answer whose hint names the call that carried it', () => {
+  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that lists pending work although it measured a width and left none unserved, says which intervals it read even when it established none, states every hint its vocabulary could not express rather than dropping it, and refuses an answer whose hint names the call that carried it', () => {
     expect(RegionSchema.safeParse({model: 'fom', key: '100-1110'}).success).toBe(true)
     expect(RegionSchema.safeParse({model: 'com', key: 'abc'}).success).toBe(false)
     expect(CheckInputSchema.safeParse({page: null}).success).toBe(false)
@@ -23,7 +23,7 @@ describe('the tool schemas', () => {
       places: [],
       honoured: [],
       unpaired: [],
-      finished: false,
+      measured: [],
       pending: [{model: 'fom', key: '100-1114'}],
       unserved: [],
       unreached: [],
@@ -150,7 +150,10 @@ describe('the tool schemas', () => {
       }).success,
       'a difference standing on a comparison the answer states no region for is refused',
     ).toBe(false)
-    expect(CheckOutputSchema.safeParse({...output, verdict: 'done', finished: true}).success).toBe(false)
+    expect(
+      CheckOutputSchema.safeParse({...output, measured: [1440]}).success,
+      'an answer that measured a width and served every width it asked for still lists pending work, which is refused',
+    ).toBe(false)
     expect(CheckOutputSchema.safeParse({...output, intervals: undefined}).success).toBe(false)
     expect(
       CheckOutputSchema.safeParse({
@@ -252,7 +255,8 @@ describe('the tool schemas', () => {
       declared: [],
       unpaired: [],
       pins: 0,
-      finished: true,
+      measured: [1440],
+      unanswered: [],
       pending: [],
       unserved: [],
       unreached: [],
@@ -270,7 +274,7 @@ describe('the tool schemas', () => {
   })
 })
 
-describe('what an answer that finished the work it set out to do does and does not claim', () => {
+describe('what an answer that measured every width it asked for does and does not claim', () => {
   const THIN_DESIGN_SOURCE = {
     how: 'uncarried',
     facts: ['text', 'fills', 'autoLayout'],
@@ -279,7 +283,7 @@ describe('what an answer that finished the work it set out to do does and does n
     call: 'get_design_context',
   }
 
-  const finishedOverAThinDesignSource = {
+  const measuredOverAThinDesignSource = {
     region: {model: 'fom', key: '2547:18348'},
     verdict: 'done',
     pairing: {read: 'stored', revision: '3', age: 0},
@@ -292,7 +296,7 @@ describe('what an answer that finished the work it set out to do does and does n
     places: [],
     honoured: [],
     unpaired: [],
-    finished: true,
+    measured: [1440],
     pending: [],
     unserved: [],
     unreached: [],
@@ -312,19 +316,19 @@ describe('what an answer that finished the work it set out to do does and does n
     },
   }
 
-  it('says it finished while naming the facts the design source never carried, because finishing the measuring and naming what went unread are two answers and neither stands for the other', () => {
+  it('names the widths it measured beside the facts the design source never carried, because measuring every width and naming what went unread are two answers and neither stands for the other', () => {
     expect(
-      CheckOutputSchema.safeParse(finishedOverAThinDesignSource).success,
-      'an answer may finish every width it measured and still name text, fills and autoLayout as unread',
+      CheckOutputSchema.safeParse(measuredOverAThinDesignSource).success,
+      'an answer may measure every width it asked for and still name text, fills and autoLayout as unread',
     ).toBe(true)
     expect(
-      CheckOutputSchema.safeParse({...finishedOverAThinDesignSource, pending: [{model: 'fom', key: '2547:18349'}]})
+      CheckOutputSchema.safeParse({...measuredOverAThinDesignSource, pending: [{model: 'fom', key: '2547:18349'}]})
         .success,
-      'what it does claim is that nothing is pending, and an answer that says it finished over pending work is refused',
+      'what measured beside an empty unserved does claim is that nothing is pending, and an answer that lists pending work over them is refused',
     ).toBe(false)
     expect(
-      CheckOutputSchema.safeParse({...finishedOverAThinDesignSource, unread: []}).success,
-      'the same answer over a design source that carried everything is the same shape with nothing unread, so a reader tells them apart by unread and never by this flag',
+      CheckOutputSchema.safeParse({...measuredOverAThinDesignSource, unread: []}).success,
+      'the same answer over a design source that carried everything is the same shape with nothing unread, so a reader tells them apart by unread and never by what was measured',
     ).toBe(true)
   })
 })
