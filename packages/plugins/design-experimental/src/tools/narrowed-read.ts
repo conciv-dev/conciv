@@ -65,7 +65,6 @@ export const narrowedReadToAPage = (input: {
   const {answer} = input
   const narrowed: GetOutput = {
     ...answer,
-    hints: narrowList(at, 'hints', answer.hints),
     unexpressible: narrowList(at, 'unexpressible', answer.unexpressible),
     intervals: narrowIntervals(at, answer.intervals),
     places: narrowList(at, 'places', answer.places),
