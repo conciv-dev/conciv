@@ -1,43 +1,22 @@
 import {z} from 'zod'
-import * as effect from 'effect'
-import * as zod from 'zod'
-import * as solid from 'solid-js'
-import * as solidWeb from 'solid-js/web'
-import * as solidStore from 'solid-js/store'
-import * as pluginApi from '@conciv/frontend-plugin-api'
-import * as pluginApiPage from '@conciv/frontend-plugin-api/page'
-import * as pluginApiGrab from '@conciv/frontend-plugin-api/grab'
-import * as protocolRpc from '@conciv/protocol/schema/rpc'
-import * as errors from '@conciv/errors'
-import * as client from '@conciv/client'
 import type {Plugin} from '@conciv/frontend-plugin-api'
-import type {PluginModule, Entry} from '@conciv/frontend-plugin-api/host'
+import type {Entry} from '@conciv/frontend-plugin-api/host'
 import type {PluginChunk} from './installed'
 import type {BridgePluginExperimental} from './startup'
 import {widgetPluginErrors} from '@conciv/errors'
 
-const modules = {
-  effect,
-  '@conciv/frontend-plugin-api': pluginApi,
-  '@conciv/protocol/schema/rpc': protocolRpc,
-  zod,
-  '@conciv/errors': errors,
-  'solid-js': solid,
-  'solid-js/web': solidWeb,
-  'solid-js/store': solidStore,
-  '@conciv/client': client,
-  '@conciv/frontend-plugin-api/page': pluginApiPage,
-  '@conciv/frontend-plugin-api/grab': pluginApiGrab,
-} satisfies Record<PluginModule, object>
-
 const chunkFile = /^\.\/([\w.-]+\.cjs)$/
+
+export function pluginModules(): Promise<Record<string, object>> {
+  return import('./shared-modules.js').then((loaded) => loaded.sharedModules)
+}
 
 export async function pluginDefinition(
   id: string,
   experimental: Pick<BridgePluginExperimental, 'code' | 'chunks' | 'file'>,
   fetchChunks: (file: string) => Promise<readonly PluginChunk[]>,
 ): Promise<Entry> {
-  const loaded = new Map<string, object>(Object.entries(modules))
+  const loaded = new Map<string, object>(Object.entries(await pluginModules()))
   const evaluated = new Map<string, object>()
 
   const evaluate = (chunks: readonly PluginChunk[]) =>
