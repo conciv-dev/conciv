@@ -527,7 +527,7 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
     async configResolved(config) {
       testing = config.mode === 'test'
       if (testing) return
-      widgetSolid ??= makeWidgetSolidResolver(config)
+      widgetSolid ??= makeWidgetSolidResolver(config, builtins.embedEntry)
       const {resolveConfig} = await import('@conciv/backend-defaults/backend')
       docked =
         options.widget !== false &&
