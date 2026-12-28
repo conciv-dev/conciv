@@ -39,7 +39,7 @@ describe('the agent reads a design and the answer names the design source that s
     const server = createServer((request, response) => {
       const nodes = request.url?.includes('/nodes?')
       if ((nodes && refused) || (!nodes && unversioned)) response.statusCode = 503
-      response.end(JSON.stringify(nodes ? FRAME : {version: 'unchanged'}))
+      response.end(JSON.stringify(nodes ? FRAME : {versions: [{id: 'unchanged'}]}))
     })
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')

@@ -64,11 +64,14 @@ is made to handle this one rather than finding it by joining `read: 'stored'` to
 `unreached` by hand. The fact has exactly one home for the same reason: `unreached` no longer names
 the version call, because `read` and `why` say the whole of it.
 
-The run this was written for served every call from a stored read 14.35 hours old. Read straight from
-the API, the refusal behind it is `429 {"err": "Rate limit exceeded"}` with `retry-after: 346394`
-(96 hours), `x-figma-plan-tier: starter` and `x-figma-rate-limit-type: low` — a plan quota and not a
-missing scope, and `/v1/files/:key/nodes` is refused by the same quota, so a `reread` under it is
-refused too and costs nothing.
+The check is `/v1/files/:key/versions`, which answers one id, and not `/v1/files/:key`, which answers
+a whole document to read one field off it. That matters because the two are refused separately.
+Measured on a starter plan: `/v1/files/:key` and `/v1/files/:key/nodes` both answer
+`429 {"err": "Rate limit exceeded"}` with `retry-after: 346394` (96 hours), `x-figma-plan-tier:
+starter` and `x-figma-rate-limit-type: low` — a plan quota, not a missing scope — while
+`/v1/files/:key/versions` answers 200 through the same refusal. So a design can be confirmed current
+while it cannot be read again: expect `read: 'stored'` beside a `reread` that is refused and costs
+nothing. `unchecked` is what is left when even that one call does not answer.
 
 `supplement` always reads `unchecked`: it is the store filling in facts a fresh read came back
 without, and no version call is made of the design those facts are taken from.
