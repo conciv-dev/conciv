@@ -1,18 +1,21 @@
 import {createMemo, createSignal} from 'solid-js'
-import {createEventSignal} from '@solid-primitives/event-listener'
+import {createEventListener} from '@solid-primitives/event-listener'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
 import type {HostPage} from './platform.js'
 
 const HEAD_MUTATIONS = {childList: true, subtree: true, characterData: true}
 
 export function documentPage(): HostPage {
-  const [titles, retitled] = createSignal(0)
-  createMutationObserver(document.head, HEAD_MUTATIONS, () => retitled((seen) => seen + 1))
-  const windowChanges = createEventSignal(window, ['focus', 'blur', 'popstate', 'hashchange'])
-  const documentChanges = createEventSignal(document, ['focusin', 'focusout', 'visibilitychange'])
-  const route = typeof navigation === 'undefined' ? undefined : createEventSignal(navigation, 'currententrychange')
+  const [changes, changed] = createSignal(0)
+  const noteChange = (): void => {
+    changed((seen) => seen + 1)
+  }
+  createMutationObserver(document.head, HEAD_MUTATIONS, noteChange)
+  createEventListener(window, ['focus', 'blur', 'popstate', 'hashchange'], noteChange)
+  createEventListener(document, ['focusin', 'focusout', 'visibilitychange'], noteChange)
+  if (typeof navigation !== 'undefined') createEventListener(navigation, 'currententrychange', noteChange)
   return createMemo(() => {
-    void [windowChanges(), documentChanges(), route?.(), titles()]
+    void changes()
     return {
       url: location.href,
       title: document.title,
