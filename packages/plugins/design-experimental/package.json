@@ -46,6 +46,7 @@
     "drizzle-orm": "catalog:",
     "effect": "catalog:",
     "evlog": "catalog:",
+    "gray-matter": "catalog:",
     "linear-sum-assignment": "1.0.9",
     "oxc-parser": "catalog:",
     "pixelmatch": "catalog:",
