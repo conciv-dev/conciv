@@ -384,14 +384,21 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
         recordEstimateThatMatched(element)
       }),
     remeasure: () => {
+      const element = config.scrollElement()
+      const held = element?.isConnected === true ? instance.getVirtualItemForOffset(element.scrollTop) : undefined
+      const anchor = held === undefined ? undefined : String(held.key)
+      const offsetInAnchor = held === undefined ? 0 : element!.scrollTop - held.start
       instance.measureElement(null)
       instance.measure()
-      for (const element of instance.elementsCache.values()) {
-        const index = instance.indexFromElement(element)
+      for (const row of instance.elementsCache.values()) {
+        const index = instance.indexFromElement(row)
         if (index < 0) continue
-        instance.resizeItem(index, instance.options.measureElement(element, undefined, instance))
-        recordEstimateThatMatched(element)
+        instance.resizeItem(index, instance.options.measureElement(row, undefined, instance))
+        recordEstimateThatMatched(row)
       }
+      if (anchor === undefined || element?.isConnected !== true) return
+      const landed = instance.getVirtualItems().find((item) => String(item.key) === anchor)
+      if (landed) writeScroll(landed.start + offsetInAnchor, 'auto')
     },
   }
 }
