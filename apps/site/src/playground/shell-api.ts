@@ -5,7 +5,6 @@ import type {PageEdit, PlaygroundProgress} from './script'
 type StartPlaygroundOptions = {
   readonly host: HTMLElement
   readonly script: PlaygroundScriptId
-  readonly reducedMotion: boolean
   readonly editPage: (edit: PageEdit) => void
   readonly onProgress?: (progress: PlaygroundProgress) => void
   readonly onReady?: () => void
@@ -188,7 +187,7 @@ async function loadPlayground(): Promise<StartPlayground> {
   return ShellModule.parse(loaded).startPlayground
 }
 
-type MountPlaygroundOptions = Omit<StartPlaygroundOptions, 'reducedMotion' | 'onFailure'> & {
+type MountPlaygroundOptions = Omit<StartPlaygroundOptions, 'onFailure'> & {
   readonly onFailure: (error: unknown) => void
   readonly hostInert?: boolean
 }
@@ -204,11 +203,9 @@ export function mountPlayground({onFailure, hostInert = false, ...options}: Moun
   loadPlayground()
     .then((startPlayground) => {
       if (state.closed) return
-      const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
       const start = (released: () => void): void => {
         const playback = startPlayground({
           ...options,
-          reducedMotion,
           onFailure: (error) => {
             if (!state.closed) onFailure(error)
           },

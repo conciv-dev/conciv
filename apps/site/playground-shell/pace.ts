@@ -21,7 +21,7 @@ export function aborted(signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => signal.addEventListener('abort', () => resolve(), {once: true}))
 }
 
-type Hold = {
+export type Hold = {
   readonly hold: () => void
   readonly resume: () => void
   readonly wait: (signal: AbortSignal) => Promise<void>

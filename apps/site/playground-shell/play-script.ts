@@ -39,7 +39,6 @@ export type PlaygroundRpc = {
 
 type PlaygroundEngineOptions = {
   readonly script: PlaygroundScript
-  readonly reducedMotion: boolean
   readonly editPage: (edit: PageEdit) => void
   readonly onProgress: (progress: PlaygroundProgress) => void
   readonly bundles: readonly FakeBundle[]
@@ -222,7 +221,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   }
   const labels = options.script.labels ?? PLAYGROUND_LABELS
   const hold = createHold()
-  const pace = createPace(options.reducedMotion, hold)
+  const pace = createPace(hold)
   const sharedStream = Promise.withResolvers<void>()
   const ready = Promise.all([options.driveStarted, sharedStream.promise]).then(() => undefined)
   const drive = createDrive((type, data) => engine.emit(type, data), options.widgetRoot, ready, signal, hold)
@@ -241,14 +240,10 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
       [WidgetDrive.id, {result: (input: unknown) => drive.answer(input)}],
     ]),
     tools: scriptTools(options.script, () => state.current?.settle?.() ?? {}),
-    ...(options.reducedMotion
-      ? {}
-      : {
-          tokensPerSecond: async () => {
-            await hold.wait(signal)
-            return TOKENS_PER_SECOND * pace.speed()
-          },
-        }),
+    tokensPerSecond: async () => {
+      await hold.wait(signal)
+      return TOKENS_PER_SECOND * pace.speed()
+    },
     handlers: {
       meta: {project: () => ({name: 'vite-project', root: engine.directory, branch: null, instructions: null})},
     },

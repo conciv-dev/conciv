@@ -74,10 +74,6 @@ async function findPreloadedSlot(): Promise<string | undefined> {
   return preloaded?.getAttribute(SLOT_ATTRIBUTE) ?? undefined
 }
 
-function reducedMotion(): boolean {
-  return matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
 export function createPlaygroundRuns(script: PlaygroundScript) {
   const startValues = startProgress(script)
   let state: RunsState = {
@@ -91,6 +87,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   let lastId = 0
   let visible = false
   let near = false
+  let hidden = false
   let running = false
   let halted = false
   let readerTyping = false
@@ -145,7 +142,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     Object.assign(hold, {timer: undefined, remaining: TAIL_HOLD, since: 0, armed: false})
   }
 
-  const held = (): boolean => state.paused || !visible || readerTyping
+  const held = (): boolean => state.paused || !visible || hidden || readerTyping
   const start = (id: number): void => {
     waitingStart = held() ? id : undefined
     if (held()) return
@@ -226,15 +223,13 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   const ready = (id: number): void => {
     if (state.frame?.id !== id) return
     shown(id)
-    if (visible || reducedMotion()) start(id)
-    else waitingStart = id
+    start(id)
   }
   const progressed = (id: number, progress: PlaygroundProgress): void => {
     if (state.frame?.id !== id) return
     set({progress})
     if (!progress.ended || hold.armed) return
     stopClock()
-    if (reducedMotion()) return
     hold.armed = true
     if (!held()) runHold()
   }
@@ -332,6 +327,16 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
 
   const watchView = (element: HTMLElement): (() => void) => {
     const watching = new AbortController()
+    const doc = element.ownerDocument
+    hidden = doc.visibilityState === 'hidden'
+    doc.addEventListener(
+      'visibilitychange',
+      () => {
+        hidden = doc.visibilityState === 'hidden'
+        followHold()
+      },
+      {signal: watching.signal},
+    )
     const inView = new IntersectionObserver(
       ([entry]) => {
         const onScreen = entry !== undefined && entry.isIntersecting && entry.intersectionRatio >= IN_VIEW

@@ -107,7 +107,6 @@ export const startPlayground: StartPlayground = (options) => {
   const root = placeHost(options.host)
   const engine = createPlaygroundEngine({
     script,
-    reducedMotion: options.reducedMotion,
     editPage: options.editPage,
     onProgress: options.onProgress ?? (() => undefined),
     bundles: [...(builtins.serverBuiltins ?? []).map(builtinBundle), ...served.map((plugin) => plugin.bundle)],
