@@ -1,10 +1,11 @@
 import {log} from 'evlog'
 import {access, realpath} from 'node:fs/promises'
-import {dirname, join} from 'node:path'
+import {dirname, join, sep} from 'node:path'
 import {readPackageJSON} from 'pkg-types'
 import {createIdResolver, type Environment, type ResolvedConfig} from 'vite'
 
-const WIDGET_SOLID_IDS = ['solid-js', 'solid-js/web', 'solid-js/store']
+const SOLID_CORE = 'solid-js'
+const SOLID_ONE_SUBPATHS = ['solid-js/web', 'solid-js/store']
 
 export async function findPackageManifest(name: string, dir: string): Promise<string | null> {
   const path = join(dir, 'node_modules', name, 'package.json')
@@ -17,13 +18,20 @@ export async function findPackageManifest(name: string, dir: string): Promise<st
   return parent === dir ? null : findPackageManifest(name, parent)
 }
 
+async function realOrGiven(path: string): Promise<string> {
+  return realpath(path).then(
+    (real) => real,
+    () => path,
+  )
+}
+
 type SolidPackage = {dir: string; version: string | undefined}
 
 async function readSolidPackage(from: string): Promise<SolidPackage | null> {
-  const manifest = await findPackageManifest('solid-js', from)
+  const manifest = await findPackageManifest(SOLID_CORE, from)
   if (manifest === null) return null
   const {version} = await readPackageJSON(manifest)
-  return {dir: await realpath(dirname(manifest)), version}
+  return {dir: await realOrGiven(dirname(manifest)), version}
 }
 
 function readMajor(version: string | undefined): number | undefined {
@@ -31,11 +39,24 @@ function readMajor(version: string | undefined): number | undefined {
   return Number.isNaN(major) ? undefined : major
 }
 
+function isInside(path: string, folder: string): boolean {
+  return path === folder || path.startsWith(folder + sep)
+}
+
+function sayOnce(said: Set<string>, key: string, line: () => void): void {
+  if (said.has(key)) return
+  said.add(key)
+  line()
+}
+
 export type WidgetSolidResolver = {
   resolveId: (environment: Environment, id: string, importer: string | undefined) => Promise<string | null>
 }
 
-export async function makeWidgetSolidResolver(config: ResolvedConfig): Promise<WidgetSolidResolver | null> {
+export async function makeWidgetSolidResolver(
+  config: ResolvedConfig,
+  widgetEntry: string | undefined,
+): Promise<WidgetSolidResolver | null> {
   const host = await readSolidPackage(config.root)
   if (host === null) return null
   const hostMajor = readMajor(host.version)
@@ -48,39 +69,70 @@ export async function makeWidgetSolidResolver(config: ResolvedConfig): Promise<W
     return null
   }
   if (hostMajor === 1) return null
+  const widget = widgetEntry === undefined ? null : await readSolidPackage(dirname(widgetEntry))
+  const widgetAnchor = widget !== null && readMajor(widget.version) === 1 ? widgetEntry : undefined
+  const prebundles = await realOrGiven(config.cacheDir)
   const resolveWithoutDedupe = createIdResolver(config, {dedupe: []})
-  const announced = new Set<string>()
-  const solidless = new Set<string>()
+  const said = new Set<string>()
+  const announce = (solid: SolidPackage): void =>
+    sayOnce(said, `widget:${solid.dir}`, () =>
+      log.info({
+        message:
+          "the host's solid-js is on another major line, so the widget's own files resolve solid to the copy beside them instead of sharing the host's",
+        action: 'unplugin',
+        hostSolid: host.version,
+        widgetSolid: solid.version,
+      }),
+    )
+  if (widget !== null && widgetAnchor !== undefined) announce(widget)
+
+  const fromPrebundle = async (environment: Environment, id: string, importer: string): Promise<string | null> => {
+    if (id !== SOLID_CORE)
+      return widgetAnchor === undefined ? null : ((await resolveWithoutDedupe(environment, id, widgetAnchor)) ?? null)
+    sayOnce(said, `prebundled:${prebundles}`, () =>
+      log.warn({
+        message:
+          "a file in the host's prebundled dependencies asks for solid itself, and there its own solid cannot be told from the host's, so it keeps the host's solid and widget code among those files may not mount",
+        action: 'unplugin',
+        importer,
+        hostSolid: host.version,
+      }),
+    )
+    return null
+  }
+
+  const fromImporter = async (
+    environment: Environment,
+    id: string,
+    importer: string,
+    from: string,
+  ): Promise<string | null> => {
+    const importerSolid = await readSolidPackage(from)
+    if (importerSolid === null) {
+      sayOnce(said, `solidless:${from}`, () =>
+        log.warn({
+          message:
+            "the host's solid-js is on another major line and this importer has no solid of its own, so it loads the host's solid and may not mount",
+          action: 'unplugin',
+          importer,
+          hostSolid: host.version,
+        }),
+      )
+      return null
+    }
+    if (readMajor(importerSolid.version) !== 1) return null
+    announce(importerSolid)
+    return (await resolveWithoutDedupe(environment, id, importer)) ?? null
+  }
+
   return {
     async resolveId(environment, id, importer) {
-      if (importer === undefined || !WIDGET_SOLID_IDS.includes(id)) return null
-      const from = dirname(importer)
-      const importerSolid = await readSolidPackage(from)
-      if (importerSolid === null) {
-        if (!solidless.has(from)) {
-          solidless.add(from)
-          log.warn({
-            message:
-              "the host's solid-js is on another major line and this importer has no solid of its own, so it loads the host's solid and may not mount",
-            action: 'unplugin',
-            importer,
-            hostSolid: host.version,
-          })
-        }
-        return null
-      }
-      if (readMajor(importerSolid.version) !== 1) return null
-      if (!announced.has(importerSolid.dir)) {
-        announced.add(importerSolid.dir)
-        log.info({
-          message:
-            "the host's solid-js is on another major line, so the widget's own files resolve solid to the copy beside them instead of sharing the host's",
-          action: 'unplugin',
-          hostSolid: host.version,
-          widgetSolid: importerSolid.version,
-        })
-      }
-      return (await resolveWithoutDedupe(environment, id, importer)) ?? null
+      if (importer === undefined) return null
+      if (id !== SOLID_CORE && !SOLID_ONE_SUBPATHS.includes(id)) return null
+      const from = await realOrGiven(dirname(importer))
+      return isInside(from, prebundles)
+        ? fromPrebundle(environment, id, importer)
+        : fromImporter(environment, id, importer, from)
     },
   }
 }

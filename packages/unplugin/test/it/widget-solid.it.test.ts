@@ -2,7 +2,7 @@ import {mkdirSync, realpathSync, writeFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {describe} from 'vitest'
 import type {ViteDevServer} from 'vite'
-import conciv from '../../src/vite.js'
+import {makeViteHook} from '../../src/core/vite.js'
 import {test} from '../utils/unplugin-test.js'
 
 describe('the solid the widget runs on', () => {
@@ -14,15 +14,15 @@ describe('the solid the widget runs on', () => {
         name: 'solid-js',
         version,
         type: 'module',
-        exports: {'.': './index.js', './web': './web.js'},
+        exports: {'.': './index.js', './web': './web.js', './store': './store.js'},
       }),
     )
-    writeFileSync(join(dir, 'index.js'), 'export const render = () => {}\n')
-    writeFileSync(join(dir, 'web.js'), "export {render} from 'solid-js'\n")
+    for (const part of ['index', 'web', 'store'])
+      writeFileSync(join(dir, `${part}.js`), 'export const render = () => {}\n')
     return realpathSync(dir)
   }
 
-  function writeWidgetBundle(parent: string, solidVersion: string): {dist: string; solid: string} {
+  function writeWidgetBundle(parent: string, solidVersion: string): {entry: string; solid: string} {
     const bundle = join(parent, 'widget')
     const dist = join(bundle, 'dist')
     mkdirSync(dist, {recursive: true})
@@ -30,7 +30,17 @@ describe('the solid the widget runs on', () => {
       join(dist, 'mount.js'),
       "import {render} from 'solid-js/web'\nexport const mountConciv = () => render\n",
     )
-    return {dist: realpathSync(dist), solid: writeSolid(join(bundle, 'node_modules', 'solid-js'), solidVersion)}
+    return {
+      entry: join(realpathSync(dist), 'mount.js'),
+      solid: writeSolid(join(bundle, 'node_modules', 'solid-js'), solidVersion),
+    }
+  }
+
+  function writePrebundledChunk(root: string): string {
+    const deps = join(root, 'node_modules', '.vite', 'deps')
+    mkdirSync(deps, {recursive: true})
+    writeFileSync(join(deps, 'chunk-B5Fn7eBQ.js'), "import {render} from 'solid-js/web'\nexport const icon = render\n")
+    return `${join(realpathSync(deps), 'chunk-B5Fn7eBQ.js')}?v=a85bc360`
   }
 
   function writeHostFile(root: string): string {
@@ -43,35 +53,43 @@ describe('the solid the widget runs on', () => {
     return async (id, importer) => (await server.environments.client.pluginContainer.resolveId(id, importer))?.id
   }
 
-  test("is the copy beside the widget's own bundle when the host's solid-js is not on the 1.x line, for the widget's bundle and for that copy's own files, while the host's files keep the host's solid", async ({
+  test("is the copy beside the widget's own bundle when the host's solid-js is not on the 1.x line, for the bundle, for that copy's own files and for a widget file the host prebundled, while the host's own files keep the host's solid, and is the host's own copy throughout on a 1.x host", async ({
     project,
     serve,
     expect,
   }) => {
-    const root = realpathSync(project('app'))
-    const host = writeSolid(join(root, 'node_modules', 'solid-js'), '2.0.6')
-    const widget = writeWidgetBundle(dirname(root), '1.9.20')
-    const hostFile = writeHostFile(root)
-    const server = await serve({root, plugins: [conciv({homeDir: join(root, 'home'), widget: false})]})
-    const resolve = resolver(server)
+    const mismatched = realpathSync(project('app'))
+    const mismatchedHost = writeSolid(join(mismatched, 'node_modules', 'solid-js'), '2.0.6')
+    const widget = writeWidgetBundle(dirname(mismatched), '1.9.20')
+    const mismatchedChunk = writePrebundledChunk(mismatched)
+    const mismatchedFile = writeHostFile(mismatched)
+    const onTwo = resolver(
+      await serve({
+        root: mismatched,
+        plugins: [makeViteHook({homeDir: join(mismatched, 'home'), widget: false}, {embedEntry: widget.entry})],
+      }),
+    )
 
-    expect(await resolve('solid-js/web', join(widget.dist, 'mount.js'))).toBe(join(widget.solid, 'web.js'))
-    expect(await resolve('solid-js', join(widget.solid, 'web.js'))).toBe(join(widget.solid, 'index.js'))
-    expect(await resolve('solid-js', hostFile)).toBe(join(host, 'index.js'))
-  })
-  test("is the host's own copy when the host's solid-js is on the 1.x line, for the widget's bundle as much as for the host's files", async ({
-    project,
-    serve,
-    expect,
-  }) => {
-    const root = realpathSync(project('app'))
-    const host = writeSolid(join(root, 'node_modules', 'solid-js'), '1.9.20')
-    const widget = writeWidgetBundle(dirname(root), '1.9.20')
-    const hostFile = writeHostFile(root)
-    const server = await serve({root, plugins: [conciv({homeDir: join(root, 'home'), widget: false})]})
-    const resolve = resolver(server)
+    expect(await onTwo('solid-js/web', widget.entry)).toBe(join(widget.solid, 'web.js'))
+    expect(await onTwo('solid-js', join(widget.solid, 'web.js'))).toBe(join(widget.solid, 'index.js'))
+    expect(await onTwo('solid-js/web', mismatchedChunk)).toBe(join(widget.solid, 'web.js'))
+    expect(await onTwo('solid-js/store', mismatchedChunk)).toBe(join(widget.solid, 'store.js'))
+    expect(await onTwo('solid-js', mismatchedFile)).toBe(join(mismatchedHost, 'index.js'))
 
-    expect(await resolve('solid-js/web', join(widget.dist, 'mount.js'))).toBe(join(host, 'web.js'))
-    expect(await resolve('solid-js', hostFile)).toBe(join(host, 'index.js'))
+    const shared = realpathSync(project('app'))
+    const sharedHost = writeSolid(join(shared, 'node_modules', 'solid-js'), '1.9.20')
+    const sharedWidget = writeWidgetBundle(dirname(shared), '1.9.20')
+    const sharedChunk = writePrebundledChunk(shared)
+    const sharedFile = writeHostFile(shared)
+    const onOne = resolver(
+      await serve({
+        root: shared,
+        plugins: [makeViteHook({homeDir: join(shared, 'home'), widget: false}, {embedEntry: sharedWidget.entry})],
+      }),
+    )
+
+    expect(await onOne('solid-js/web', sharedWidget.entry)).toBe(join(sharedHost, 'web.js'))
+    expect(await onOne('solid-js/web', sharedChunk)).toBe(join(sharedHost, 'web.js'))
+    expect(await onOne('solid-js', sharedFile)).toBe(join(sharedHost, 'index.js'))
   })
 })
