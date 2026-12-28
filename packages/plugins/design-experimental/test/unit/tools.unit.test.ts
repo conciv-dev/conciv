@@ -248,6 +248,7 @@ describe('the tool schemas', () => {
       unexpressible: [],
       intervals: [],
       places: [],
+      accounted: [],
       unpaired: [],
       pins: 0,
       finished: true,
