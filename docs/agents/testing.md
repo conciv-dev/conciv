@@ -193,7 +193,6 @@ maintainer's yes.
   with the count, 6/16 against 3/14). Fix a deviation because the contract says so and say that is why;
   when you claim it fixes a failure, measure it, and treat a candidate that arrives from a document rather
   than from the failure as needing more evidence, not less.
-
 - **A query that retries for presence does not retry for state.** `expect(await screen.findByText('x'))
   .toBeVisible()` waits until the element exists, then checks visibility once, so anything animating in
   fails. Use `await expect.element(locator).toBeVisible()`, which retries both.
