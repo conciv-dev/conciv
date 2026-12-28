@@ -73,8 +73,9 @@ describe('a width a check read is a width the store keeps', () => {
   const writtenAt = (widths: readonly number[]) =>
     findingWrites({
       filed: FILED,
-      readings: groupedByCause(
-        readEveryReading({
+      readings: groupedByCause({
+        pixels: TOOK_NO_SHOT,
+        readings: readEveryReading({
           route: ROUTE,
           revision: REVISION,
           region: REGION,
@@ -85,7 +86,7 @@ describe('a width a check read is a width the store keeps', () => {
           pixels: TOOK_NO_SHOT,
           dom: null,
         }),
-      ),
+      }),
     })
 
   it('keeps both widths of a statement read twice inside one structural interval, and reports nothing dropped', () => {

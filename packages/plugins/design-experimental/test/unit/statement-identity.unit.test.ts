@@ -80,7 +80,7 @@ describe('a statement is named by what the design states and says where it could
       pixels: TOOK_NO_SHOT,
       dom: null,
     })
-    const [row] = findingWrites({filed: FILED, readings: groupedByCause(readings)}).rows
+    const [row] = findingWrites({filed: FILED, readings: groupedByCause({readings, pixels: TOOK_NO_SHOT})}).rows
     if (row === undefined) throw new Error('the check read a statement and wrote no row for it')
     return {statement: row.statement, cause: row.cause}
   }
