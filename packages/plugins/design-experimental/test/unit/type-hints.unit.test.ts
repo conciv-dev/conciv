@@ -142,13 +142,21 @@ describe('a typography the design states is read against the type the page rende
 
   const INSTALLED: readonly string[] = ['Inter', 'Satoshi', 'Georgia']
 
+  const ANSWERS_NOTHING: readonly string[] = ['-apple-system', 'blinkmacsystemfont']
+
+  const supplies = (family: string): boolean =>
+    defersToTheSystem(family) ? !ANSWERS_NOTHING.includes(family.toLowerCase()) : INSTALLED.includes(family)
+
   const drawnBy = (stack: string | undefined): Drawn => {
     if (stack === undefined)
       return {drew: 'unread', why: 'the page names no font-family here, so which face drew here was never read'}
-    const named = stack.split(',').map((family) => family.replaceAll(/["']/gu, '').trim())
-    const absent = named.filter((family) => !defersToTheSystem(family) && !INSTALLED.includes(family))
-    for (const family of named) {
-      if (defersToTheSystem(family)) return {drew: 'deferred', to: family, absent}
+    const asked = stack.split(',').map((family) => family.replaceAll(/["']/gu, '').trim())
+    const absent = asked.filter((family) => !defersToTheSystem(family) && !supplies(family))
+    for (const family of asked) {
+      if (defersToTheSystem(family)) {
+        if (supplies(family)) return {drew: 'deferred', to: family, absent}
+        continue
+      }
       if (!absent.includes(family)) return {drew: 'family', family, absent}
     }
     return {drew: 'default', absent}

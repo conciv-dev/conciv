@@ -18,6 +18,8 @@ const QUOTES = /["']/gu
 
 const quoted = (family: string): string => `"${family.replaceAll(QUOTES, '')}"`
 
+const named = (family: string): string => (defersToTheSystem(family) ? family : quoted(family))
+
 const stillArriving = (family: string): string =>
   `this document declares a face for ${family} that it has not finished loading, so which face drew here is not settled and no face is named as absent: a width measured now would read a face that is on its way as one that is not there`
 
@@ -33,7 +35,7 @@ const canSupply = (input: {
 }): boolean =>
   BASELINES.some(
     (generic, at) =>
-      measureWidth({context: input.context, font: `${PROBE_SIZE} ${quoted(input.family)}, ${generic}`}) !==
+      measureWidth({context: input.context, font: `${PROBE_SIZE} ${named(input.family)}, ${generic}`}) !==
       input.baselines[at],
   )
 
@@ -49,13 +51,15 @@ export const createFaceProbe = (view: View): FaceProbe => {
       return false
     }
   }
+  const supplies = (family: string): boolean => canSupply({context, family, baselines})
   const read = (stack: string): Drawn => {
-    const named = stackFamilies(stack)
-    const absent = named.filter(
-      (family) => !defersToTheSystem(family) && !arriving(family) && !canSupply({context, family, baselines}),
-    )
-    for (const family of named) {
-      if (defersToTheSystem(family)) return {drew: 'deferred', to: family, absent}
+    const asked = stackFamilies(stack)
+    const absent = asked.filter((family) => !defersToTheSystem(family) && !arriving(family) && !supplies(family))
+    for (const family of asked) {
+      if (defersToTheSystem(family)) {
+        if (supplies(family)) return {drew: 'deferred', to: family, absent}
+        continue
+      }
       if (arriving(family)) return {drew: 'unread', why: stillArriving(family)}
       if (!absent.includes(family)) return {drew: 'family', family, absent}
     }
