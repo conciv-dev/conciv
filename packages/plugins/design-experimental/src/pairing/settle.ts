@@ -12,12 +12,16 @@ import {
   mappingOfKind,
   mappingOfKinds,
   pairingMoved,
+  pageOutgrew,
+  UNSEEN,
   persistMapping,
   readPairedFingerprints,
   reviveMapping,
   seenAt,
   type Mapping,
   type Moved,
+  type Seen,
+  type Unseen,
   type Revision,
   type StandingEntry,
 } from '../model/mapping.js'
@@ -388,6 +392,20 @@ const keptFrame = (input: {
   unreached: input.unreached,
 })
 
+const whyItWouldPairAgain = (sides: {
+  readonly mapping: Mapping | null
+  readonly left: Tree<FomNode>
+  readonly right: Tree<DomNode>
+  readonly styles: Tree<CssomNode>
+  readonly seen: Seen
+}): Moved | Unseen | null => {
+  const {mapping} = sides
+  if (mapping === null) return null
+  const moved = pairingMoved({...sides, mapping})
+  if (moved !== null) return moved
+  return pageOutgrew({right: sides.right, seen: sides.seen}) ? UNSEEN : null
+}
+
 type Serving = {readonly serves: boolean; readonly previous: Mapping | null}
 
 const servesWhatItStored = (input: {
@@ -399,7 +417,7 @@ const servesWhatItStored = (input: {
     readonly pageNodes: number
   }
   readonly stored: Mapping | null
-  readonly moved: Moved | null
+  readonly moved: Moved | Unseen | null
 }): Effect.Effect<Serving, DesignError> =>
   Effect.gen(function* servedStored() {
     const {at, stored} = input
@@ -416,11 +434,14 @@ const servesWhatItStored = (input: {
         {...at, revision: stored.revision, why: vouched.why},
       )
     if (input.moved !== null) {
-      yield* Log.info('design re-pairs a target because what its stored pairing was made against has moved', {
-        ...at,
-        revision: stored.revision,
-        moved: input.moved,
-      })
+      yield* Log.info(
+        'design re-pairs a target because the page or the design it holds a pairing for is no longer the one that pairing was settled against, which moved names',
+        {
+          ...at,
+          revision: stored.revision,
+          moved: input.moved,
+        },
+      )
       return refused
     }
     if (otherwise) return refused
@@ -468,8 +489,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
   const observation = observationOfWidth(first.width)
   const interval = {width: Math.round(first.width), ...first.interval}
   const seen = yield* input.store.seen(target)
-  const moved =
-    stored === null ? null : pairingMoved({mapping: stored, left, right: first.dom, styles: first.cssom, seen})
+  const moved = whyItWouldPairAgain({mapping: stored, left, right: first.dom, styles: first.cssom, seen})
   const serving = yield* servesWhatItStored({
     store: input.store,
     at: {
