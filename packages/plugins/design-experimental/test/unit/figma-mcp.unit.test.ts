@@ -11,7 +11,7 @@ import {readMcpStyles} from '../../src/figma/mcp-context.js'
 import {variableKey} from '../../src/figma/mcp-facts.js'
 import {pickShape, readMcpDesign} from '../../src/figma/mcp-fom.js'
 import {readMcpShapes} from '../../src/figma/mcp-metadata.js'
-import {DEV_MODE_SERVER, devModeConnection} from '../../src/figma/mcp-server.js'
+import {DEV_MODE_SERVER, devModeConnection, FIGMA_DESKTOP_DESIGN_SOURCE} from '../../src/figma/mcp-server.js'
 import {readWindowDocument, type WindowFigma, type WindowNode} from '../../src/figma/window-document.js'
 
 describe('the payloads Figma itself answers with', () => {
@@ -52,7 +52,12 @@ describe('the payloads Figma itself answers with', () => {
   }) => {
     const shape = pickShape(readMcpShapes(answers.metadata.join('\n')), answers.node)
     if (shape === null) throw new Error(`the recorded metadata holds no ${answers.node}`)
-    return readMcpDesign(shape, styledByTheCode(answers.context[0] ?? ''), spelledVariables(answers.variables))
+    return readMcpDesign(
+      shape,
+      styledByTheCode(answers.context[0] ?? ''),
+      spelledVariables(answers.variables),
+      FIGMA_DESKTOP_DESIGN_SOURCE,
+    )
   }
 
   describe('what the REST API answers is read as a document, and an answer of another shape is a failure that names it', () => {
@@ -264,7 +269,10 @@ describe('the payloads Figma itself answers with', () => {
       })
       expect(root.clips).toBe(true)
       expect(root.radius).toEqual({'top-left': 8, 'top-right': 8, 'bottom-right': 8, 'bottom-left': 8})
-      expect(root.fills).toEqual([{layer: 'solid', color: {r: 3, g: 7, b: 18, a: 1, token: 'default/background'}}])
+      expect(
+        root.fills,
+        'the fill names the variable the way the table Figma sent spells it, the same name the row below reads for the same property, because one fact of one node does not get two spellings',
+      ).toEqual([{layer: 'solid', color: {r: 3, g: 7, b: 18, a: 1, token: 'Default/Background'}}])
       expect(
         root.sizing,
         'the code writes a fixed height for this button and no width class at all, so one axis states a growth and the other stays unread rather than reading as a default',

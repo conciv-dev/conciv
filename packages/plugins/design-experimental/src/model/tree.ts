@@ -18,11 +18,23 @@ const UnreadFactSchema = z.enum([
 
 export type UnreadFact = z.infer<typeof UnreadFactSchema>
 
+const InsteadSchema = z.object({
+  mcp: z.string().min(1),
+  calls: z.array(z.string().min(1)).min(1),
+  file: z.string().min(1),
+  node: z.string().min(1),
+  pass: z.string().min(1),
+  tools: z.array(z.string().min(1)).min(1),
+})
+
+export type Instead = z.infer<typeof InsteadSchema>
+
 const UNREAD_BY_A_DESIGN_SOURCE = {
   facts: z.array(UnreadFactSchema).min(1),
   reason: z.string().min(1),
   designSource: z.string().min(1),
   call: z.string().min(1),
+  instead: InsteadSchema.optional(),
 }
 
 export const UnreadSchema = z.discriminatedUnion('how', [

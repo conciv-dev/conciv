@@ -26,8 +26,8 @@ import {
   FigmaFailureSchema,
   FigmaImageFillsSchema,
   FigmaImagesSchema,
+  FigmaMetaSchema,
   FigmaNodesDocumentSchema,
-  FigmaVersionsSchema,
   readVariableNames,
   type FigmaNodesDocument,
   type VariableNames,
@@ -73,9 +73,7 @@ export const FIGMA_NODES_CALL = '/v1/files/:key/nodes'
 
 export const FIGMA_VARIABLES_CALL = '/v1/files/:key/variables/local'
 
-export const FIGMA_VERSIONS_CALL = '/v1/files/:key/versions'
-
-const THE_NEWEST_VERSION = 1
+export const FIGMA_META_CALL = '/v1/files/:key/meta'
 
 export type FigmaApi = {
   readonly nodes: (ref: DesignRef) => Effect.Effect<ReadNodes, DesignError>
@@ -352,8 +350,8 @@ const make = (apiUrl: string) =>
     const service: FigmaApi = {
       version: (ref) =>
         Effect.map(
-          answered(`/files/${encodeURIComponent(ref.file)}/versions?page_size=${THE_NEWEST_VERSION}`, ref),
-          (body) => FigmaVersionsSchema.safeParse(body).data?.versions[0]?.id ?? null,
+          answered(`/files/${encodeURIComponent(ref.file)}/meta`, ref),
+          (body) => FigmaMetaSchema.safeParse(body).data?.file.version ?? null,
         ),
       image: (ref, scale) =>
         Effect.gen(function* () {

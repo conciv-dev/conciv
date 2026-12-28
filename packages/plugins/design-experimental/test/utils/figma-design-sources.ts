@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {once} from 'node:events'
 import {globSync, readFileSync} from 'node:fs'
 import {createServer, type IncomingMessage, type ServerResponse} from 'node:http'
@@ -46,7 +47,9 @@ function restReply(path: string, input: {origin: string; document: string}) {
   if (path.startsWith('/images/')) return JSON.stringify({images: {'1:8': input.origin + '/png'}})
   if (path.includes('/nodes?')) return input.document
   if (path.includes('/variables/')) return JSON.stringify({meta: {variables: {}}})
-  return JSON.stringify({versions: [{id: 'same'}]})
+  if (path.endsWith('/meta'))
+    return JSON.stringify({file: {version: createHash('sha256').update(input.document).digest('hex')}})
+  return JSON.stringify({})
 }
 
 async function openDesignSources() {

@@ -2,7 +2,15 @@ import {describe, expect, it} from 'vitest'
 import {freshlyRead} from '../../src/model/tree.js'
 import {QueryOutputSchema} from '../../src/tools/design-query.js'
 import {readTokenRows, TokenRowSchema} from '../../src/tools/tokens.js'
-import {CheckInputSchema, CheckOutputSchema, GetOutputSchema, RegionSchema} from '../../src/tools/schemas.js'
+import {narrowedToAPage} from '../../src/tools/narrowed.js'
+import {narrowedReadToAPage} from '../../src/tools/narrowed-read.js'
+import {
+  CheckInputSchema,
+  CheckOutputSchema,
+  GetOutputSchema,
+  MOST_ENTRIES,
+  RegionSchema,
+} from '../../src/tools/schemas.js'
 
 describe('the tool schemas', () => {
   it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that lists pending work although it measured a width and left none unserved, says which intervals it read even when it established none, states every hint its vocabulary could not express rather than dropping it, and refuses an answer whose hint names the call that carried it', () => {
@@ -14,6 +22,8 @@ describe('the tool schemas', () => {
       region: {model: 'fom', key: '100-1110'},
       verdict: 'not-yet',
       pairing: {read: 'unpaired', reason: 'no pairing names this region yet'},
+      behind: null,
+      unsent: [],
       departures: [],
       addressed: [],
       readings: [],
@@ -247,6 +257,7 @@ describe('the tool schemas', () => {
     const readAnswer = {
       design: {file: 'figma3-tagged-nodes', node: '0:1'},
       regions: [],
+      unsent: [],
       hints: [],
       unexpressible: [],
       intervals: [],
@@ -271,6 +282,126 @@ describe('the tool schemas', () => {
       GetOutputSchema.safeParse({...readAnswer, hints: [{...unset, run: 'design_get'}]}).success,
       'a hint the reading answer carries names no reading of its own either, which is the loop a reader fell into',
     ).toBe(false)
+
+    const readAt = {
+      design: {model: 'fom', key: '0:3'},
+      stated: {model: 'fom', key: '0:3'},
+      displaced: null,
+      interval: {from: 360, to: 899, fromEdge: 'range', toEdge: 'declared'},
+      widths: [600],
+      hint: unset,
+      says: {answered: 'absent', because: 'untargeted'},
+      place: {placed: 'untargeted', reason: 'this finding names no page node at all'},
+      pixels: {saw: 'nothing', pictures: {pictured: 'unread', reason: 'this run cut no crop at this node'}},
+      pairing: {page: null, source: null},
+      assets: {kept: 'none'},
+    }
+    const cause = {
+      cause: {kind: 'setup', states: {}, answer: {answered: 'absent', because: 'untargeted'}},
+      weighs: {weighed: 'none', reason: 'the pixel pass weighed no pixel at any pair this cause was read at'},
+      seen: [readAt, readAt, readAt],
+    }
+    const page = narrowedToAPage({
+      answer: CheckOutputSchema.parse({...output, departures: [unset, unset, unset], readings: [cause, cause]}),
+      limit: 2,
+    })
+    expect(
+      {
+        departures: page.departures.length,
+        causes: page.readings.length,
+        places: page.readings.map((held) => held.seen.length),
+      },
+      'a page of an answer holds limit entries of each list, and the queue is cut by whole causes in its own order rather than by taking a cause apart',
+    ).toEqual({departures: 2, causes: 1, places: [2]})
+    expect(
+      page.unsent,
+      'every list it cut says so, with what it holds, what it left and which route reaches the rest',
+    ).toEqual([
+      {field: 'departures', held: 2, left: 1, reach: 'findings'},
+      {field: 'readings', held: 1, left: 1, reach: 'findings'},
+      {field: 'readings.seen', held: 2, left: 4, reach: 'findings'},
+    ])
+    expect(
+      narrowedToAPage({
+        answer: CheckOutputSchema.parse({
+          ...output,
+          addressed: Array.from({length: MOST_ENTRIES + 2}, () => ({
+            design: {model: 'fom', key: '0:3'},
+            address: {names: 'unread', node: {model: 'dom', key: '1'}},
+          })),
+        }),
+        limit: 2,
+      }).unsent,
+      'a list longer than the highest limit this call takes is one no limit carries whole, and it says that rather than promising a route that runs out at the cap',
+    ).toEqual([{field: 'addressed', held: 2, left: MOST_ENTRIES, reach: 'unreachable'}])
+    expect(
+      narrowedToAPage({answer: CheckOutputSchema.parse(output), limit: 2}).unsent,
+      'an answer no list of which was cut names nothing unsent, so an empty unsent says it carries every list whole',
+    ).toEqual([])
+    const owed = (key: string, units: number) => ({
+      key,
+      parent: key === '0:1' ? null : '0:1',
+      name: `Frame ${key}`,
+      role: 'surface' as const,
+      units,
+      state: 'unmatched' as const,
+      identity: 'unmatched' as const,
+      at: [],
+      covers: null,
+    })
+    const read = GetOutputSchema.parse({
+      ...readAnswer,
+      hints: [unset, unset, unset, unset, unset, unset],
+      unpaired: [
+        {model: 'fom', key: '0:2'},
+        {model: 'fom', key: '0:3'},
+      ],
+      accounted: [owed('0:1', 9), owed('0:2', 1), owed('0:3', 1), owed('0:4', 1), owed('0:5', 1), owed('0:6', 1)],
+      measured: [360, 768, 1024, 1280, 1440],
+      unread: [
+        {
+          how: 'uncarried',
+          facts: ['tokens'],
+          reason: 'this design source does not carry them',
+          designSource: 'the Figma REST API',
+          call: '/v1/files/:key/variables/local',
+        },
+      ],
+    })
+    const narrowed = narrowedReadToAPage({answer: read, limit: null})
+    expect(GetOutputSchema.safeParse(narrowed).success, 'a narrowed answer is still an answer this tool may give').toBe(
+      true,
+    )
+    expect(narrowed.hints.length, 'a list longer than a page comes back a page long').toBe(4)
+    expect(
+      narrowed.unsent,
+      'every list it cut says so, naming what it holds, what it left and that raising limit reaches the rest',
+    ).toEqual([
+      {field: 'hints', held: 4, left: 2, reach: 'limit'},
+      {field: 'accounted', held: 4, left: 2, reach: 'limit'},
+    ])
+    expect(
+      narrowed.accounted[0]?.units,
+      'the inventory is cut from the bottom, so the region keeps the total of what the page owes',
+    ).toBe(9)
+    expect(
+      {measured: narrowed.measured, unread: narrowed.unread, regions: narrowed.regions},
+      'what the answer says about its own wholeness is never a page of itself',
+    ).toEqual({measured: read.measured, unread: read.unread, regions: read.regions})
+    expect(
+      narrowedReadToAPage({answer: read, limit: 6}).unsent,
+      'a limit every list fits inside leaves nothing to say',
+    ).toEqual([])
+    expect(
+      narrowedReadToAPage({
+        answer: GetOutputSchema.parse({
+          ...readAnswer,
+          unpaired: Array.from({length: MOST_ENTRIES + 2}, () => ({model: 'fom', key: '0:3'})),
+        }),
+        limit: 2,
+      }).unsent,
+      'a list no limit this call takes carries whole says so, the way the checking answer does, rather than promising a route that runs out at the cap',
+    ).toEqual([{field: 'unpaired', held: 2, left: MOST_ENTRIES, reach: 'unreachable'}])
   })
 })
 
@@ -287,6 +418,8 @@ describe('what an answer that measured every width it asked for does and does no
     region: {model: 'fom', key: '2547:18348'},
     verdict: 'done',
     pairing: {read: 'stored', revision: '3', age: 0},
+    behind: null,
+    unsent: [],
     departures: [],
     addressed: [],
     readings: [],
