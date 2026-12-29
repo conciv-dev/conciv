@@ -194,30 +194,32 @@ function outsideEvent(event: Event) {
 type NormalizerProps = Parameters<Parameters<typeof createNormalizer>[0]>[0]
 
 const isHandler = (key: string, value: unknown): value is (event: Event) => unknown =>
-  /^on[A-Z]/.test(key) && typeof value === 'function'
+  typeof value === 'function' && /^on[A-Z]/.test(key)
+
+function recordingHandler(handler: (event: Event) => unknown, handling: Handling) {
+  return (event: Event) => {
+    const outer = handling.event
+    handling.event = event
+    try {
+      return handler(event)
+    } finally {
+      handling.event = outer
+    }
+  }
+}
 
 function recordEvents(props: NormalizerProps, handling: Handling): NormalizerProps {
-  return Object.fromEntries(
-    Object.entries(props).map(([key, value]: [string, unknown]) => {
-      if (!isHandler(key, value)) {
-        return [key, value]
-      }
-      const recorded = (event: Event) => {
-        const outer = handling.event
-        handling.event = event
-        try {
-          return value(event)
-        } finally {
-          handling.event = outer
-        }
-      }
-      return [key, recorded]
-    }),
-  )
+  for (const key in props) {
+    const value: unknown = props[key]
+    if (isHandler(key, value)) {
+      props[key] = recordingHandler(value, handling)
+    }
+  }
+  return props
 }
 
 function recordingNormalizer(handling: Handling): typeof normalizeProps {
-  return createNormalizer<PropTypes>((props) => normalizeProps.element(recordEvents(props, handling)))
+  return createNormalizer<PropTypes>((props) => recordEvents(normalizeProps.element(props), handling))
 }
 
 function toHeldDetails({
