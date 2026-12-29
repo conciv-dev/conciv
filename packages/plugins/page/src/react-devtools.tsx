@@ -22,10 +22,11 @@ const ROW = 'react-devtools-panel'
 
 const LABEL = 'React DevTools panel'
 
-function writeTheme(mode: 'light' | 'dark'): void {
+function writeTheme(frame: HTMLIFrameElement, mode: 'light' | 'dark'): void {
   try {
     localStorage.setItem(THEME_KEY, JSON.stringify(mode))
     window.dispatchEvent(new Event(THEME_KEY))
+    frame.contentWindow?.dispatchEvent(new Event(THEME_KEY))
   } catch {}
 }
 
@@ -78,12 +79,12 @@ function mountReactDevtools(
   frame: HTMLIFrameElement,
   hook: DevtoolsHook,
   log: BaseContext['log'],
-  mode: 'light' | 'dark',
+  mode: Accessor<'light' | 'dark'>,
   report: PanelReport,
   update: (next: Partial<PanelReport['frame']>) => void,
   tick: (waitedMs: number) => void,
 ): () => void {
-  writeTheme(mode)
+  createKeyed(mode, (chosen) => writeTheme(frame, chosen))
   let live = true
 
   const announce = () => {
@@ -162,7 +163,7 @@ function makeDevtoolsPane(hook: DevtoolsHook, log: BaseContext['log']) {
     let frame: HTMLIFrameElement | undefined
     onMount(() => {
       if (frame === undefined || hook.state === 'conflict') return
-      onCleanup(mountReactDevtools(frame, hook, log, props.mode, report, update, tick))
+      onCleanup(mountReactDevtools(frame, hook, log, () => props.mode, report, update, tick))
     })
     return (
       <div class="flex flex-col h-full min-h-0 w-full">
@@ -258,11 +259,7 @@ export function addReactDevtools(ctx: Context, hasReact: Accessor<boolean>): voi
       <Show when={prepared.hook} keyed>
         {(hook) => {
           const Pane = makeDevtoolsPane(hook, ctx.log)
-          return (
-            <Show when={ctx.appearance.mode()} keyed>
-              {(mode) => <Pane mode={mode} />}
-            </Show>
-          )
+          return <Pane mode={ctx.appearance.mode()} />
         }}
       </Show>
     ),
