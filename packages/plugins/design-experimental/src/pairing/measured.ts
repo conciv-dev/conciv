@@ -201,9 +201,10 @@ const meanAgainstAnyone = (input: {
   return new Map(
     input.side.map((one): [string, number] => {
       if (partners.length === 0) return [address(one.ref), NO_EVIDENCE]
-      let total = NO_EVIDENCE
-      for (const other of partners) total += input.score(one, other)
-      return [address(one.ref), total / partners.length + beyond]
+      const scores = partners.map((other) => input.score(one, other))
+      const mean = scores.reduce((sum, score) => sum + score, NO_EVIDENCE) / partners.length
+      const [, runnerUp = mean] = scores.toSorted((a, b) => b - a)
+      return [address(one.ref), Math.min(mean, runnerUp) + beyond]
     }),
   )
 }

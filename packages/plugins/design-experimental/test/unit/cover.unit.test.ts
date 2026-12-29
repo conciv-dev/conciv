@@ -433,7 +433,19 @@ describe('what the cover will carry a leftover onto', () => {
     })
   })
 
-  it('anchors nested frames on their own elements when the page draws more descendants inside the same boxes', async () => {
+  it('anchors nested frames in the assignment and keeps them on their own elements when the page draws more descendants', async () => {
+    const outer = {...box, w: 100, h: 100}
+    const nestedDesign = readTree({...fom('outer', 'frame', [fom('inner', 'frame')]), box: outer})
+    const nestedPage = readTree({...dom('panel', 'div', [dom('icon', 'span')]), box: outer})
+    const identical = await Effect.runPromise(pair(nestedDesign, nestedPage))
+    expect(
+      identical.value.edges.map((edge) => [edge.left.key, edge.right.key, edge.relation, edge.reason.by]),
+      'both pairs clear the assignment price before the cover can recover them',
+    ).toEqual([
+      ['inner', 'icon', 'equivalent', 'vote'],
+      ['outer', 'panel', 'equivalent', 'vote'],
+    ])
+
     const frame = {x: 0, y: 0, w: 375, h: 732}
     const nav = {...frame, h: 76}
     const banner = {...frame, y: 76, h: 656}
