@@ -168,7 +168,7 @@ describe('the check reads a built region against the design it came from', () =>
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
     const mapping = mappedTo(edges)
     const built = measure(style)
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page: {root, byKey: {'0': root, '1': left, '2': right}},
       cssom: built.cssom,
@@ -295,7 +295,7 @@ describe('the check reads a built region against the design it came from', () =>
       resolver: ladderResolver,
       unit: null,
       region: REGION,
-    })
+    }).hints
   }
 
   const STATES_NOTHING: AutoLayout = {
@@ -394,7 +394,7 @@ describe('the check reads a built region against the design it came from', () =>
       container: null,
     }
     const built = measure(style)
-    const hints = readHints({
+    const {hints} = readHints({
       design: fanned,
       page: {root, byKey: {'0': root, '1': left, '2': right}},
       cssom: null,

@@ -254,7 +254,7 @@ describe('a border and a shadow the design states are read against the page', ()
       cssom,
       stamps: [],
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page: drawn,
       cssom,

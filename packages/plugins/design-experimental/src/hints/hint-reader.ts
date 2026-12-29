@@ -139,6 +139,7 @@ import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
 import {countsWhole, type Unit} from '../resolve/unit-fit.js'
 import type {Resolver} from '../services/resolver.js'
+import type {Expressible, Unexpressible} from '../tools/expressible.js'
 import type {Region} from '../tools/schemas.js'
 import {readLengthPx} from '../model/length.js'
 
@@ -452,31 +453,33 @@ const readGap = (input: {
   readonly dom: DomNode
   readonly layout: AutoLayout
   readonly children: readonly Placed[]
+  readonly unexpressible: Unexpressible[]
   readonly parentGap: number | null
   readonly style: CssomNode | null
 }): readonly Hint[] => {
-  if (input.layout.gap === null || input.children.length < EDGES) return []
-  const sides = readGapSides({node: input.node, dom: input.dom, style: input.style, axis: input.layout.axis})
-  if (sides === null) return []
+  const {reading, target, design, node, dom, layout, style} = input
+  if (node.children.length < EDGES) return []
+  const refuse = (reason: string): readonly Hint[] => {
+    input.unexpressible.push({kind: 'gap', design, target, reason})
+    return []
+  }
+  if (layout.gap === null) return refuse('the design states no gap')
+  if (input.children.length < EDGES) return refuse('fewer than two children are paired with the page')
+  const sides = readGapSides({node, dom, style, axis: layout.axis})
+  if (sides === null) return refuse('the page gap could not be read for comparison with the design')
   if (Math.abs(sides.page - sides.design) <= lengthPx) return []
   const statesAGap = (amount: Spaced): readonly Hint[] => {
-    const gap: Gap = {kind: 'gap', target: input.target, design: input.design, amount, axis: sides.axis}
+    const gap: Gap = {kind: 'gap', target, design, amount, axis: sides.axis}
     return [gap]
   }
   if (sides.design === NO_LENGTH) return statesAGap(ABSENT)
   const value = {property: GAP_OF_AXIS[sides.axis], px: sides.design}
-  const amounted = askTheProject({
-    reading: input.reading,
-    target: input.target,
-    design: input.design,
-    style: input.style,
-    value,
-    node: input.node,
-  })
-  if (amounted === null) return []
+  const amounted = askTheProject({reading, target, design, style, value, node})
+  if (amounted === null)
+    return refuse(`the gap differs and the project has no name for the design’s ${sides.design}px gap`)
+  if ('amount' in amounted) return statesAGap(amounted.amount)
   const sharesItsParentsGap = input.parentGap !== null && Math.abs(input.parentGap - sides.design) <= lengthPx
-  if ('escape' in amounted && !sharesItsParentsGap) return [amounted.escape]
-  return statesAGap('escape' in amounted ? 'equal' : amounted.amount)
+  return sharesItsParentsGap ? statesAGap('equal') : [amounted.escape]
 }
 
 type Ends = {readonly leading: InsetSide; readonly trailing: InsetSide}
@@ -1645,7 +1648,7 @@ const readBleed = (input: {
   return [bleed]
 }
 
-export const readHints = (reading: HintReading): readonly Hint[] => {
+export const readHints = (reading: HintReading): Expressible => {
   const keys = keysOfTree(reading.design)
   const partnered = new Map(
     [...readPagePartners(reading.mapping)].flatMap(([key, partner]) => {
@@ -1687,7 +1690,8 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     held: held.size,
     paired: [...held].filter((key) => partnered.has(key)).length,
   })
-  if (unset.length > NOTHING) return unset
+  const unexpressible: Unexpressible[] = []
+  if (unset.length > NOTHING) return {hints: unset, unexpressible}
   const hints = [...held].flatMap((key): readonly Hint[] => {
     const found = partnered.get(key)
     if (found === undefined) return []
@@ -1722,6 +1726,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
               dom,
               layout,
               children,
+              unexpressible,
               parentGap: parents.get(key)?.autoLayout?.gap ?? null,
               style,
             }),
@@ -1747,6 +1752,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
   })
   const at = partnered.get(reading.region.key) ?? shallowest
   if (unit === null || at === undefined || namesTheBaseAlready({scale: reading.dialect.scale, base: unit.base}))
-    return hints
-  return [declareUnit({unit, target: at.ref, design: at.design, counted: hints.some(countsFromTheUnit)}), ...hints]
+    return {hints, unexpressible}
+  const declaration = declareUnit({unit, target: at.ref, design: at.design, counted: hints.some(countsFromTheUnit)})
+  return {hints: [declaration, ...hints], unexpressible}
 }

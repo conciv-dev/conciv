@@ -307,7 +307,7 @@ describe('the words a design states are read against the words the page renders'
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page: input.page,
       cssom,

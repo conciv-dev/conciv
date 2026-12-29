@@ -32,7 +32,7 @@ import type {CallerSession} from '../services/session.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import {settleTarget, type SettleServices} from '../pairing/settle.js'
 import {behindTheReadings, groupedByCause, placedAtTheNode, readEveryReading} from './departures.js'
-import {readExpressible, sayUnexpressible, unionOfUnexpressible} from './expressible.js'
+import {readExpressible, sayUnexpressible, unionOfUnexpressible, type Expressible} from './expressible.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {narrowedToAPage} from './narrowed.js'
 import {
@@ -68,13 +68,14 @@ Every field of that answer is stated field by field in references/check-answer.m
 - pairing: which stored pairing this call read back, and on what terms it was served, repair among them.
 - quality: one number for how good this pairing is, GOSPA over the seats it took and the ones it refused, which a count of seats cannot answer.
 - departures: what the page departs from and nothing else.
+- unexpressible: hints the check could not give, including each gap it declined to read and the reason.
 - readings: one entry per cause the check read, an agreement as much as a departure, with its cause, the places it was read at in seen, and the weighs its place in the order rests on.
 - addressed: every finding whose page address is not the node the pairing happened to pick.
 - pictures: once for the whole answer, where the bytes every digest of it names are kept.
 - pixels.pairs: the crops the pass cut at each pair, and what the two of them say about one another.
 - unexplained: one entry per region that differs with nothing in the vocabulary to account for it.
 - behind: the design_query calls this answer rests on, stated once for the whole answer.
-- unsent: every list this answer carries a page of, with what it holds, what it left and which route reaches the rest.
+- unsent: each list cut by the limit, with its total count, how many entries were held or left out and how to reach the rest.
 
 This answer is a page of itself. Whatever serves it holds one answer under a cap of its own, and a region of any size is read at more places than a cap of that order carries, so every list of this answer holds at most limit entries in that list's own order, readings holding whole causes in queue order until limit places are held between them, and unsent names every list that was cut, how many entries it holds, how many it left and which route reaches the rest. limit is ${String(ENTRIES_OF_A_PAGE)} where the call states none and ${String(MOST_ENTRIES)} at most; a list longer than that most is one no limit carries whole, and unsent says so in reach rather than leaving a reader to find it out at the cap. The rows design_query answers page under any cap by limit and cursor, which is why unsent names them and behind carries the calls that reach them. The verdict, finished and every tally this answer states are read off everything the check read and never off the page of it that came back, and the whole of what the check read is written to the store before this answer is narrowed, so the rows unsent names are the rows of this very run.
 
@@ -295,7 +296,7 @@ const readPairing = (input: {
 
 const NO_DELTAS: readonly Delta[] = []
 
-const NO_HINTS: readonly Hint[] = []
+const NO_HINTS: Expressible = {hints: [], unexpressible: []}
 
 const NO_STAMPS: readonly PageStamp[] = []
 
@@ -580,11 +581,11 @@ export const designCheckTool = (input: {
           ? []
           : designAtIntervals({design: held.tree, readings: measured.value}).map((at) => ({
               at,
-              hints:
+              read:
                 at.design === null
                   ? NO_HINTS
                   : comparedAt({
-                      hints: readHints({
+                      ...readHints({
                         design: at.design,
                         page: at.measured.dom,
                         cssom: at.measured.cssom,
@@ -601,11 +602,12 @@ export const designCheckTool = (input: {
       yield* sayUnevaluable(withHints.map((one) => one.at))
       const compared = comparedWidths(withHints.map((one) => one.at))
       const perInterval = yield* Effect.sync(() =>
-        withHints.map(({at, hints}) => ({
+        withHints.map(({at, read: {hints, unexpressible}}) => ({
           interval: at.interval,
           width: at.width,
           unevaluable: at.unevaluable,
           hints,
+          unexpressible,
           deltas:
             at.design === null || held === null
               ? NO_DELTAS
@@ -626,7 +628,7 @@ export const designCheckTool = (input: {
         width: at.width,
         unevaluable: [...at.unevaluable],
         hints: [...readExpressible(violatedHints(at.deltas)).hints],
-        unexpressible: [...readExpressible(at.hints).unexpressible],
+        unexpressible: [...at.unexpressible, ...readExpressible(at.hints).unexpressible],
       }))
       const unexpressible = unionOfUnexpressible(intervals)
       yield* sayUnexpressible(unexpressible)
