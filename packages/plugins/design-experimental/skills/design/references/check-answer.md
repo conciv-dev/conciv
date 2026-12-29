@@ -6,6 +6,11 @@ end to end.
 The tool description explains the order of `readings` and which call comes before this one.
 `weighs` below is what that order rests on.
 
+## `region`
+
+The `model` is `fom`. The `key` identifies the design node this check covers.
+Use the same region when comparing two checks.
+
 ## `served`
 
 Pass the same `document` you gave `external_design_get` on every check, including one with `pin: true`.
@@ -35,6 +40,27 @@ the live width in `instead` when known, and the reason. The tool never received 
 so raising `limit` cannot retrieve them. `unserved` gives other reasons a width or interval
 could not be served, including a timeout. It also names measured widths no frame governs.
 The check returns all three lists in full. Compare the widths themselves before comparing counts.
+
+## `pending`, `unreached` and `unread`
+
+Look in `pending` for outstanding references, `unreached` for sources that could not answer in full
+and `unread` for facts missing from a source that answered. See [Absences](absences.md) for recovery.
+
+## `intervals`
+
+Each entry ties the frame and its governing band to a run of widths. Read `width` for the actual
+sample, `hints` for candidates, `unexpressible` for declined statements and `unevaluable` for nodes
+whose design says too little at this width.
+
+## `places`
+
+Look up a page target here for its source location and component. Check the entry’s `unread` for
+a reason when the lookup failed.
+
+## `honoured`
+
+Each entry identifies a distinct design node with at least one honoured statement. Another statement
+on the same node can still appear in `departures`.
 
 ## `verdict`
 
@@ -238,11 +264,17 @@ seen lists every place that cause was read at, so nothing a node-by-node answer 
 
 pictures says, once for the whole answer, where the bytes those digests name are kept: folder with the folder they are in and the suffix each file carries, so a reader opens the page crop of one finding at folder, then its digest, then that suffix, and needs no rule it had to infer and no query over the store; or unread with the reason this run can name no folder, which is what a run that kept no picture at all answers rather than naming a folder nobody can open.
 
+## `pixels`
+
+Read `compared` for the region, scale and text exclusions. If it is null, see `unread` for the
+reason and `sides` for available crops. Otherwise, inspect `pairs` and `unweighed` alongside
+`differences` and `unattributed`.
+
 ## `pixels.pairs`
 
 Each pair in pixels.pairs also says cut, the two boxes its crops were cut at rather than the one box the pair names: inPage in the page picture and inDesign in the design picture, each grown past the node’s own box by what the design states paints outside it, which is the reach of its drop-shadows (offset, blur and spread), of a layer blur and of a stroke drawn outside or centred, and nothing at all for a node that paints only inside itself, because a crop cut at the box cannot show a shadow that falls under it and a reader who looks at one believes they have seen the thing the finding is about; grew says which of four that was, nothing with the reason, whole with outside, the reach in the design’s own units, short with outside, held, as much of that reach as both crops could keep, and the reason the edge of one of the two pictures cut into it, or unstated with outside, the reach the design does state and the crops hold whole, and unstated, what the design never stated to reach by, which is a shadow it states no spread for, whose spread could pull the shadow in or push it past that blur, so a crop that shows the whole of its subject cannot be mistaken for one cut at a picture’s edge nor for one holding only the part of the reach the design put a number on; both crops grow by the same reach, each scaled in its own picture, so the two still name one region; or the page box alone with the reason the design side states none; and registered, what the two crops say about one another, which is measured with dx and dy, the offset at which the edges of the two agree best, searched sixteen pixels either way, together with atZero and atOffset, the agreement at no offset and at that one, so a reader of one pair can tell a comparison that is in register (dx and dy zero, and nothing better off it) from one whose two crops are merely the same size, and tell both from a pair whose crops carry nothing to register, where atZero and atOffset are equal. A better offset is not on its own a claim that the two crops picture one drawing, so where the best offset is past the displacement floor and beats no offset, the two crops are compared again shifted by it: unlike carries that offset with agreeing, the share of the marked edges of the busier crop that land on a marked edge of the other once shifted, apart, the share of the pixels the two then share that still differ, and the reason, where shifting it does not bring them into agreement, which is a node drawing something other than what the design states and never a node that merely moved; or unread with the reason none of that could be read, which is a weaker claim than a pair that kept no crop at all and says so in pictures.
 
-## `stated`, `design` and `displaced`
+## `readings[].seen[].stated`, `readings[].seen[].design` and `readings[].seen[].displaced`
 
 A reading names two nodes, and they answer two questions. stated is the node the design states the hint of, which never moves. design is the node the finding is reported at, and it is the same node unless the pass read the node that was stated as merely displaced: where the two crops of that node agree better at an offset than where each sits, it draws what the design states and sits elsewhere, so the fault is in whatever moved it rather than in it, and the finding is reported at the nearest node above it that holds it and did not shift with it. displaced says that, with by naming how far the two crops agree better, and it is null where nothing of the sort was read. Where every node that holds it shifted with it, displaced answers unattributed and the finding stays where it was stated: a pass that cannot say what moved something does not move the finding to a guess.
 
@@ -304,3 +336,128 @@ For `unexpressible`, `unpaired`, `tentative` and `lost`, raise `limit` up to the
 findings is the findings call behind states, one row per place a cause was read at, in a total order, paged by limit and cursor, so a list it names is read whole a page at a time under any cap; it is the route for departures, readings, readings.seen, places and honoured, each of which is a column of those rows or a grouping of them — cause is the identity readings groups by, the place columns are what places carries, and verdict is what tells the honoured causes from the rest. unexplained is the unexplained call behind states, for the list of the same name. limit is this call again with a higher limit, which is the route for the lists the check writes no rows of: the crops cut at a pair are reachable as rows in assets through behind, and what the pass measured there is not. unreachable is that same route run out — the list holds more entries than the highest limit this call takes, so a higher limit carries more of it and no call of this tool carries the whole of it, and a reader is told so here rather than left to find it out at the cap. It is named only for a list no row table carries, because a list findings or unexplained reaches is reached whole however long it is.
 
 A list nothing was cut from carries no row, so an empty unsent says this answer carries every list of it whole. The cap belongs to whatever serves the answer rather than to this tool, so a reader after one list in full raises limit until unsent names it no longer, or follows reach. readings is cut as whole causes in the queue order, never by taking the places of a cause apart from it before the causes behind it, so the causes it holds are still the ones to edit first; readings.seen counts the places left over every cause, the ones under a cause this answer holds and the ones under a cause it does not. Nothing is left out without a row of its own, and the verdict and tallies cover the full run even when the answer carries only one page.
+
+## Field index for external_design_check
+
+Start with **Check**. Square brackets list possible words for a field. A bold record includes its fields.
+Parentheses point to the fields of a nested object or one list entry.
+Each record lists the fields you can encounter across cases. Some are optional or mutually exclusive.
+For the inventory and declarations see the [get field index](absences.md#field-index-for-external_design_get).
+
+- **Check** — `region` (Ref), `verdict`, `pairing` (Revision), `quality` (Quality), `behind` (Queries), `unsent` (Cut), `departures` (Departure), `tentative` (Pair), `lost` (Pair), `addressed` (Addressed), `readings` (Reading), `unexplained` (Difference), `unexpressible` (Declined), `intervals` (Interval), `places` (Target), `honoured` (Ref), `pixels` (Pixels), `pictures` (Folder), `unpaired` (Ref), `measured`, `sampling`, `transportCut` (Gap), `unserved` (Gap), `pending` (Ref), `unreached` (Failure), `unread` (Missing), `served` (Document)
+- **Ref** — `model`, `key`
+- **Revision** — `read` [stored | repaired | unaged | unvouched | unpaired], `revision`, `age`, `from`, `moved` [keys | page | design | content], `why`, `reason`
+- **Quality** — `comparison`, `score`, `distance`, `nodes`, `seated`, `kept`, `localisation`, `missed`, `invented`, `fit`, `decided`
+- **Queries** — `ballots` (Query), `assets` (Query), `findings` (Query), `unexplained` (Query)
+- **Query** — `from`, `route`, `revision`, `where`
+- **Cut** — `field` [departures | tentative | lost | addressed | readings | readings.seen | unexplained | unexpressible | unpaired | intervals | intervals.hints | intervals.unexpressible | intervals.unevaluable | places | honoured | pixels.differences | pixels.unattributed | pixels.pairs | pixels.sides | pixels.unweighed], `total`, `held`, `left`, `reach` [findings | unexplained | limit | unreachable]
+- **Pair** — `design` (Ref), `page` (Ref)
+- **Addressed** — `design` (Ref), `address` (Address)
+- **Address** — `names` [node | unit | unread], `node` (Ref), `unit` (Ref), `members` (Ref)
+
+### Widths and design sources
+
+- **Interval** — `design` (Frame), `governs` (Band), `interval` (Run), `width`, `hints` (Hint), `unexpressible` (Declined), `unevaluable` (Skipped)
+- **Frame** — `file`, `node`
+- **Band** — `from`, `to`
+- **Run** — `from`, `to`, `fromEdge` [range | declared | declared-unproved | bisected | unestablished], `toEdge` [range | declared | declared-unproved | bisected | unestablished]
+- **Declined** — `kind`, `target` (Ref), `design` (Ref), `reason`
+- **Skipped** — `key`, `reason`
+- **Gap** — `width`, `instead`, `reason`
+- **Failure** — `designSource`, `reason`
+- **Missing** — `facts` [text | fills | autoLayout | clips | stroke | effects | opacity | reflow | sizing | constraints | tokens | ink], `reason`, `designSource`, `call`, `instead` (Retry), `how`, `deadline`, `shape`, `detail`, `nodes`
+- **Retry** — `mcp`, `calls`, `file`, `node`, `pass`, `tools`
+- **Document** — **Supplement**, `supplement` (Supplement)
+- **Supplement** — `readerFormat`, `readerStatus` [current | older | newer | unknown], `designSource`, `age`, `read`, `why`
+
+### Readings and source locations
+
+- **Reading** — `cause` (Cause), `weighs` (Weight), `seen` (Observation)
+- **Cause** — `kind`, `states`, `answer` (Answer)
+- **Answer** — `answered` [scored | absent], `verdict` [honoured | violated | advisory], `observed`, `because` [untargeted | unpaired | unscored]
+- **Weight** — `weighed` [pixels | excluded | none], `pairs`, `pixels`, `differing`, `excluded`, `reason`
+- **Observation** — `design` (Ref), `stated` (Ref), `displaced` (Shift), `interval` (Run), `widths`, `hint` (Hint), `says` (Finding), `place` (Place), `pixels` (Evidence), `pairing` (Pairing), `assets` (Assets)
+- **Shift** — `moved` [by | unattributed], `shifted` (Ref), `mover` (Pair), `by` (Offset), `why`, `unread` (UnreadShift)
+- **Offset** — `dx`, `dy`
+- **UnreadShift** — `node` (Ref), `reason`
+- **Finding** — **Answer**, `page` (Ref), `cover` (Cover), `address` (Address), `stands` [confident | unconfident | tentative | covered]
+- **Cover** — `id`, `level`, `scope` [member]
+- **Pairing** — `page` (Match), `source` (Match)
+- **Match** — `read` [scored | carried], `by` [stamp | cascade | vote | name | declared | residue], `confidence`, `margin`, `through` (Ref)
+- **Assets** — `kept` [asked | none], `took` [fresh | stored]
+- **Place** — `placed` [source | unresolved | unread | unsought | untargeted], `target` (Ref), `source` (Source), `component` (Component), `reason`
+- **Target** — `target` (Ref), `source` (Source), `component` (Component), `unread`
+- **Source** — `file`, `line`, `column`, `component`, `props` (Prop)
+- **Prop** — `name`, `kind` [token | text | enum | boolean | node], `values`
+- **Component** — `state` [named | stale], `name`, `importLine`, `specifier`, `exported`, `relation` [equivalent | contains | part-of | related], `confidence`, `rank` (Rank), `renders`, `key`
+- **Rank** — `score`, `usedBy`, `routes`
+
+### Pictures and comparisons
+
+- **Pixels** — `page`, `design`, `compared` (Comparison), `differences` (Area), `unattributed` (Area), `pairs` (Crops), `sides` (Sides), `unweighed` (Sides), `unread` (UnreadPicture)
+- **Comparison** — `region` (Box), `outside` (Outside), `scale`, `differing`, `text` (Exclusion)
+- **Box** — `x`, `y`, `w`, `h`
+- **Outside** — `page`, `design`
+- **Exclusion** — `left` [out | unread], `pixels`, `differing`, `reason`
+- **Area** — `level` [asset | shot | screen], `target` (Ref), `design` (Ref), `box` (Box), `expectedByChance`
+- **Crops** — `level`, `target` (Ref), `design` (Ref), `box` (Box), `cut` (Bounds), `pixels`, `differing`, `excluded`, `pictures` (Pictures), `registered` (Registration)
+- **Sides** — `target` (Ref), `design` (Ref), `box` (Box), `grew` (Extension), `pictures` (Pictures)
+- **Bounds** — `sides` [both | page], `inPage` (Box), `inDesign` (Box), `grew` (Extension), `reason`
+- **Extension** — `grew` [nothing | whole | short | unstated], `reason`, `outside` (Insets), `held` (Insets), `unstated`
+- **Insets** — `top`, `right`, `bottom`, `left`
+- **Registration** — `put` [measured | unlike | unread], `dx`, `dy`, `atZero`, `atOffset`, `agreeing`, `apart`, `reason`
+- **Folder** — `held` [folder | unread], `folder`, `suffix`, `reason`
+- **Pictures** — `pictured` [crops | sides | unread], `page`, `design`, `difference`, `alike`, `reason`
+- **UnreadPicture** — `level`, `at` (Ref), `reason`
+- **Evidence** — `saw` [differences | nothing | undistinguished | unweighed | excluded | unread], `differences` (Area), `pictures` (Pictures), `pixels`, `differing`, `reason`, `excluded`, `unread` (UnreadPicture)
+- **Difference** — `design` (Ref), `target` (Ref), `box` (Box), `pixels`, `differing`, `registered` (Registration), `expectedByChance`, `says`, `why`, `contradicts` (Cause), `place` (Place), `pictures` (Pictures)
+
+### Hints by kind
+
+Look up a hint’s `kind` below.
+All kinds except `setup` carry `target` and `design`. A name in parentheses applies
+when the value is an object, even if another case accepts a string.
+
+- **Departure** — **Hint**, `suspect`
+- **Hint** — `kind`, `target` (Ref), `design` (Ref)
+- **Hint** (`flow`) — `axis`, `wrap`, `align`, `justify`
+- **Hint** (`gap`) — `axis`, `amount` (Spacing)
+- **Hint** (`pad`) — `top` (Spacing), `right` (Spacing), `bottom` (Spacing), `left` (Spacing)
+- **Hint** (`fill`) — `share`, `basis`
+- **Hint** (`align`) — `push`
+- **Hint** (`bleed`) — `frame` (Ref), `edge`, `to`, `why`
+- **Hint** (`reflow`) — `on`, `holds`, `becomes`, `arranges`, `order` (Ref), `why`
+- **Hint** (`media`) — `as`, `ratio`, `size`, `fit`, `decorative`
+- **Hint** (`type`) — `token` (Token), `leading` (Token), `tracking` (Token), `typeface` (Typeface), `slant`, `weight`, `measure`, `lines` (Lines), `trim`
+- **Hint** (`text`) — `says`, `renders`, `difference`
+- **Hint** (`paint`) — `stack` (Paint)
+- **Hint** (`stroke`) — `align`, `weight` (Token), `color` (Token), `sides` (Stroke)
+- **Hint** (`radius`) — `corners` (Corner)
+- **Hint** (`reach`) — `axis`, `pads` (Padding), `discriminates`, `why`
+- **Hint** (`square`) — `step` (Token), `why`
+- **Hint** (`growth`) — `axis`, `states`, `builds`, `discriminates`, `authored` (Name), `why`
+- **Hint** (`effect`) — `layers` (Effect)
+- **Hint** (`control`) — `role`, `behaviours`
+- **Hint** (`painted-by`) — `parent` (Ref), `layer`
+- **Hint** (`setup`) — `kind`, `need`, `run`, `why`
+- **Hint** (`escape`) — `property`, `states` (Name), `built` (Name), `read` (Declaration), `departure` (Attribution), `why`
+
+### Values inside hints
+
+- **Token** — `token`, `as`, `binds` (Binding), `utility`, `color`
+- **Binding** — `rung` [variable | style], `name`
+- **Spacing** — **Token**, `fitted`
+- **Typeface** — `states` (Face), `asks` (Request), `draws` (Drawn)
+- **Face** — `family`, `style`
+- **Request** — `renders` [family | deferred], `family`, `to`, `stack`
+- **Drawn** — `drew` [family | deferred | default | unread], `family`, `absent`, `to`, `why`
+- **Lines** — `lines`, `at`
+- **Paint** — `layer` [solid | gradient | image | shadow], `color` (Token), `angle`, `stops` (Stop), `source` (Ref), `fit` [cover | contain | none], `repeat`, `token` (Token), `inset`
+- **Stop** — `color` (Token), `at`
+- **Stroke** — `side` [top | end | bottom | start], `weight` (Token)
+- **Corner** — **Token**, `corner` [top-left | top-right | bottom-right | bottom-left], `radius` (Token)
+- **Padding** — `names` [stated | holds-more-than-it-fixes | unread], `amount` (Token)
+- **Name** — `authored` [token | utility | variable | style | nothing-nameable], `token`, `utility`, `variable`, `style`
+- **Effect** — `layer` [inner-shadow | drop-shadow | layer-blur | background-blur], `x` (Token), `y` (Token), `blur` (Token), `spread` (Token), `color` (Token), `radius` (Token)
+- **Declaration** — `token`, `property`, `declared`
+- **Attribution** — `renders`, `suspect` [design | undecided]
