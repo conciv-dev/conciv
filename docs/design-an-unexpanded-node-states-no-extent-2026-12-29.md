@@ -264,20 +264,21 @@ about graphics, `<svg>`, vectors or ink. That it was found on icons first is an 
 was looked for.
 
 Measured rather than assumed, on the CTA's own shape, with no `<svg>` in either tree: a design
-`frame` holding a childless 204x48 `instance`, a gradient `rectangle` and a call; a page `div`
-holding a childless decorative `<div>` over the whole banner, a `<p>` and an `<a>` of 203.81x48 with
-a `<span>` inside it.
+`frame` holding a childless 204x48 `instance`, the gradient and a call; a page `div` holding a
+childless decorative `<div>` over the whole banner, a `<p>` and an `<a>` of 203.81x48 with a
+`<span>` inside it.
 
 ```
 origin/main, the instance left unexpanded
-  → `subject would pair to the <a> at a margin of 0.1808`, below the 0.2 band,
+  → `button would pair to link at a margin of 0.1775801474924612`, below the 0.2 band,
     refused `crowded`, NO SEAT — the same outcome the CTA run reports
 with the change, the instance left unexpanded
-  <a>         total 2.1272  chosen  geometry 1.0339  structure 0.5000  family 0.5933  (extent unstated)
-  decorative  total 1.1267          geometry 0.0334  structure 0.5000  family 0.5933  (extent unstated)
-  → the <a> seats by vote, and the decorative div is 1.0005 behind instead of 0.0459 ahead
+  <a>         total 2.1663  chosen  geometry 1.0339  structure 0.5000  family 0.6324  (extent unstated)
+  decorative  total 1.1658          geometry 0.0334  structure 0.5000  family 0.6324  (extent unstated)
+  → the <a> seats by vote, a clear 1.0005 ahead of the decorative div
 control: the instance expanded (what the REST reader states)
-  <a>         total 3.4729  chosen  … extent 0.7838     — identical on origin/main and with the change
+  <a>         total 3.5076  chosen  geometry 1.0400  structure 1.0000  family 0.6838  extent 0.7838
+  → identical on origin/main and with the change
 ```
 
 That is a reproduction of the CTA mechanism at unit scale, and the test in this package now runs its
@@ -303,14 +304,25 @@ childless instance; the evidence that it changes the outcome in a section with a
 The CTA record's second row is a different cause and the fix does not touch it. `2683:1149`
 (`Rectangle 1896`, the gradient) reads `extent` **0.9526 against both** a blurred 343x264 rectangle
 and a five-line paragraph, so the term "cannot tell them apart at all and only geometry does any
-work". That node is a leaf in **every** reader — a `rectangle`, not an unexpanded `instance` — so its
-descendant count of 0 is a fact about the design and not about the reader, and this rule correctly
-leaves it alone. Measured on the fixture above: with the fix, the `glow` rectangle's winning ballot
-still carries `extent 0.667`.
+work".
+
+**`rectangle` is not a `FomKind`.** Both readers map a Figma `RECTANGLE` to **`vector`**
+(`figma/fom-reader.ts:68`, `figma/mcp-metadata.ts:26`), so that gradient reaches the pairing as a
+childless `vector`. A `vector` is a leaf in **every** reader, so its descendant count of 0 is a fact
+about the design and not about the reader, and this rule correctly leaves it alone. Measured on the
+fixture above with that kind: with the fix, the gradient's winning ballot still carries
+`extent 0.667`.
+
+That correction is why the numbers in this section moved. An earlier pass of this record built the
+fixture around `kind: 'rectangle'`, a name the model does not have; typecheck caught it. The reading
+is unchanged — a childless leaf still reads extent, and the instance still gains its seat — but every
+figure above was re-measured with `vector` and the ones quoted before (a 0.1808 margin, 2.1272
+against 1.1267, a 3.4729 control) belong to a node shape that cannot occur and should not be cited.
 
 What is wrong there is the other half of `readExtentAgreement`: `widest === 0 ? AGREES` scores
-**two leaves of any kind as perfect agreement**, when "both sides have no children" is near-zero
-evidence rather than full evidence. Closing that is a change to what a 0-against-0 reading is worth,
+**two leaves of any kind as perfect agreement** — a `vector`, a `text` or an `image` against any
+childless element — when "both sides have no children" is near-zero evidence rather than full
+evidence. Closing that is a change to what a 0-against-0 reading is worth,
 not to who states one, and it is not attempted here. It is the next thing to measure in this area.
 
 The CTA record also names a second, independent defect — a refusal that leaves the `<a>` claimed by

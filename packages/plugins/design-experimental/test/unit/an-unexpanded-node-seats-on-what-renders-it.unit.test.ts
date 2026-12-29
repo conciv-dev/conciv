@@ -85,7 +85,7 @@ describe('a design node against the page element that renders it', () => {
       text: null,
       children: door === 'expanded' ? [inner] : [],
     })
-    const glow = framed({key: 'glow', kind: 'rectangle', box: BANNER, text: null, children: []})
+    const glow = framed({key: 'glow', kind: 'vector', box: BANNER, text: null, children: []})
     const call = framed({key: 'call', kind: 'text', box: CALL, text: CALLED, children: []})
     const banner = framed({key: 'banner', kind: 'frame', box: BANNER, text: null, children: [glow, call, button]})
     const held = {banner, glow, call, subject: button}
@@ -101,7 +101,15 @@ describe('a design node against the page element that renders it', () => {
     return {root: card, byKey: {card, decoration: glowDiv, callText: call, renders: link, label}}
   }
 
-  const SHAPES = [
+  type Shape = {
+    readonly what: string
+    readonly design: (door: Door) => Tree<FomNode>
+    readonly page: () => Tree<DomNode>
+    readonly decoys: readonly string[]
+    readonly carried: readonly string[]
+  }
+
+  const SHAPES: readonly Shape[] = [
     {
       what: 'an icon the page draws as an inline svg',
       design: graphicDesign,
@@ -116,9 +124,9 @@ describe('a design node against the page element that renders it', () => {
       decoys: ['decoration'],
       carried: [],
     },
-  ] as const
+  ]
 
-  const paired = async (shape: (typeof SHAPES)[number], door: Door) => {
+  const paired = async (shape: Shape, door: Door) => {
     const composed = await Effect.runPromise(composedPairing())
     const answer = await Effect.runPromise(
       runPairing({
