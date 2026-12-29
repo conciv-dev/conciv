@@ -8,6 +8,7 @@ import {createInterface} from 'node:readline'
 import {text} from 'node:stream/consumers'
 import {pathToFileURL} from 'node:url'
 import {optimizeDeps, resolveConfig, type InlineConfig} from 'vite'
+import {AnyMap, encodedMappings, originalPositionFor, TraceMap, type SourceMapSegment} from '@jridgewell/trace-mapping'
 import {describe} from 'vitest'
 import {z} from 'zod'
 import {tempDir} from '@internal/vitest-config/temp-dir'
@@ -198,6 +199,75 @@ describe.concurrent('the vite dev server', () => {
     expect(await widgetModule()).toContain('logRedact: false')
     await browser.rpc.settings.set({scope: 'project', namespace: 'conciv', key: 'logRedact', value: true})
     await expect.poll(widgetModule).toContain('logRedact: true')
+  })
+  test('a source stamp names the line the jsx is on in the file, not the line an earlier transform moved it to, and the map the stamped module returns describes the code it returns, so a position after a stamp the rewrite shortened still resolves to the authored place', async ({
+    project,
+    serve,
+    expect,
+  }) => {
+    const root = realpathSync(project('app'))
+    mkdirSync(join(root, 'home'))
+    const version = 3
+    const shifted = 6
+    const movedDownMap = (code: string, id: string) => {
+      const mappings: SourceMapSegment[][] = [
+        ...Array.from({length: shifted}, (): SourceMapSegment[] => []),
+        ...code
+          .split('\n')
+          .map((row, index) => [...row].map((_char, column): SourceMapSegment => [column, 0, index, column])),
+      ]
+      return {
+        version,
+        file: id,
+        sources: [id],
+        names: [],
+        mappings: encodedMappings(new TraceMap({version, file: id, sources: [id], names: [], mappings})),
+      }
+    }
+    const moved: string[] = []
+    const read = {code: '', map: new AnyMap({sources: [], names: [], mappings: '', version})}
+    const server = await serve({
+      root,
+      oxc: {jsx: {runtime: 'classic'}},
+      plugins: [
+        {
+          name: 'moves-the-jsx-down',
+          enforce: 'pre',
+          transform(code, id) {
+            if (!id.endsWith('.jsx')) return null
+            moved.push(id)
+            return {code: `${'\n'.repeat(shifted)}${code}`, map: movedDownMap(code, id)}
+          },
+        },
+        conciv({homeDir: join(root, 'home')}),
+        {
+          name: 'reads-the-stamped-module',
+          enforce: 'pre',
+          transform(code, id) {
+            if (!id.endsWith('.jsx')) return null
+            read.code = code
+            read.map = new AnyMap({...this.getCombinedSourcemap(), version})
+            return null
+          },
+        },
+      ],
+    })
+
+    const transformed = await server.transformRequest('/src/app.jsx')
+
+    const stamped = join(root, 'src', 'app.jsx')
+    const authored = readFileSync(stamped, 'utf8').split('\n')
+    const jsx = authored.findIndex((row) => row.includes('<h1'))
+    expect(moved).toContain(stamped)
+    expect(transformed?.code).toContain(`${stamped}:${jsx + 1}:`)
+    expect(transformed?.code).not.toContain(`${stamped}:${jsx + 1 + shifted}:`)
+    const servedLine = read.code.split('\n')[jsx + shifted] ?? ''
+    const closesTheElement = servedLine.indexOf('>', servedLine.indexOf('data-tsd-source='))
+    expect(servedLine).toContain(`${stamped}:${jsx + 1}:`)
+    expect(originalPositionFor(read.map, {line: jsx + shifted + 1, column: closesTheElement})).toMatchObject({
+      line: jsx + 1,
+      column: (authored[jsx] ?? '').indexOf('>'),
+    })
   })
   test("a dependency of the project that a plugin's bundler part claims is inlined in every server environment, served from the plugin in a server render, and pre-bundled by the client's optimizer", async ({
     project,

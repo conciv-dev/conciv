@@ -31,10 +31,19 @@ import {
 import {makeViteBridge} from '../vite-bridge.js'
 import {createShutdownTracker, install as installShutdownDeadline, type ShutdownTracker} from './shutdown-deadline.js'
 import type {Builtins} from './boot.js'
-import {addSourceToJsx} from '@tanstack/devtools-bundler-core'
+import {AnyMap, originalPositionFor, type TraceMap} from '@jridgewell/trace-mapping'
+import {stampSource} from './stamp.js'
+import type {Place} from './stamp-machine.js'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
 
 const STAMPED_SOURCES = {include: /\.[jt]sx(?:$|\?)/, exclude: [/\?raw/, /\/dist\//, /\/build\//, /node_modules/]}
+
+const MAP_VERSION = 3
+
+function authoredPlace(traced: TraceMap, place: Place): Place | null {
+  const found = originalPositionFor(traced, place)
+  return found.line === null || found.column === null ? null : {line: found.line, column: found.column}
+}
 
 const SOLID_SINGLETONS = [
   'solid-js',
@@ -565,7 +574,8 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       filter: {id: STAMPED_SOURCES},
       handler(code, id) {
         if (options.enabled === false || options.widget === false || testing) return null
-        return addSourceToJsx(code, id) ?? null
+        const traced = new AnyMap({...this.getCombinedSourcemap(), version: MAP_VERSION})
+        return stampSource({code, id, cwd: process.cwd(), authored: (place) => authoredPlace(traced, place)})
       },
     },
     transformIndexHtml: {
