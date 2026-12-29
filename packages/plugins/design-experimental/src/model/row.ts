@@ -29,17 +29,6 @@ const StandingStateSchema = z.enum(['matched', 'tentative', 'lost', 'orphan'])
 
 const EDGE_COLUMNS = ['rightKey', 'rightObject', 'relation', 'confidence', 'margin'] as const
 
-type EdgeColumns = Readonly<Record<(typeof EDGE_COLUMNS)[number], unknown>> & {
-  reason?: unknown
-  reasonDetail?: unknown
-}
-
-const holdsWholeEdge = (row: EdgeColumns) =>
-  row.reason !== undefined && row.reasonDetail !== undefined && EDGE_COLUMNS.every((column) => row[column] !== null)
-
-const holdsNoEdge = (row: EdgeColumns) =>
-  row.reason === undefined && row.reasonDetail !== null && EDGE_COLUMNS.every((column) => row[column] === null)
-
 const holdsAWholeCover = (row: {coverId: string | null; coverLevel: number | null}) =>
   (row.coverId === null) === (row.coverLevel === null)
 
@@ -101,7 +90,17 @@ export const EdgeRowSchema = z
     'only a row that holds no edge says why the solve refused the node, every other row holding the pair it decided',
   )
   .refine(
-    (row) => (row.state === 'orphan' ? holdsNoEdge(row) : holdsWholeEdge(row)),
+    (row) =>
+      row.state === 'orphan'
+        ? row.reason === undefined && row.reasonDetail !== null
+        : row.reason !== undefined && row.reasonDetail !== undefined,
+    'an orphan omits reason and any empty reasonDetail but keeps measured eccentricity, while a pair includes both fields even when reasonDetail is null',
+  )
+  .refine(
+    (row) =>
+      row.state === 'orphan'
+        ? EDGE_COLUMNS.every((column) => row[column] === null)
+        : EDGE_COLUMNS.every((column) => row[column] !== null),
     'an orphan row holds no edge, and every other row holds a whole one',
   )
 
