@@ -100,6 +100,7 @@ export function ThreadScrollbar(props: ThreadScrollbarProps): JSX.Element {
       ref={(element) => (track = element)}
       aria-hidden="true"
       data-thread-scrollbar
+      data-thread-chrome
       data-shown={shown() ? '' : undefined}
       class={TRACK}
       onPointerDown={pageTrack}

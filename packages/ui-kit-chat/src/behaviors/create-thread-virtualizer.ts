@@ -194,11 +194,12 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const scrollToFn: VirtualizerOptions<HTMLElement, Element>['scrollToFn'] = (offset, options) => {
     const element = config.scrollElement()
+    const correction = options.adjustments ?? 0
+    if (correction === 0 && readerInput.holding()) return
     if (element?.isConnected && stillOnTheLanding(element)) {
       landOnEnd()
       return
     }
-    const correction = options.adjustments ?? 0
     const base = correction !== 0 && element?.isConnected ? element.scrollTop : offset
     writeScroll(base + correction, options.behavior)
   }
