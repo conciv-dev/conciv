@@ -1,6 +1,8 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
-import type {InsetSide} from '../model/geometry.js'
+import {INSET_SIDES, type InsetSide} from '../model/geometry.js'
+import type {CssomNode, FomNode} from '../model/nodes.js'
+import {readInsetRing} from './declared-and-measured.js'
 import {readLengthPx} from '../model/length.js'
 import {AmountSchema, authoredAs, TokenSchema} from './amount.js'
 
@@ -33,6 +35,8 @@ export const StrokeSchema = z.strictObject({
 export type Stroke = z.infer<typeof StrokeSchema>
 
 export const BORDER_COLOR = 'border-color'
+
+export const borderWidthProperty = (side: InsetSide): string => `border-${side}-width`
 
 export const borderColourProperty = (side: InsetSide): string => `border-${side}-color`
 
@@ -69,4 +73,23 @@ export const readVectorStroke = (properties: Readonly<Record<string, string>>): 
   if (painted.trim() === PAINTS_NO_STROKE) return {width: NOTHING_DRAWN, colour: null}
   const px = readLengthPx(drawn)
   return px === null ? null : {width: px, colour: painted}
+}
+
+export const readEdgeStyle = <Style extends CssomNode | null | undefined>(
+  style: Style,
+  input: {readonly node: FomNode | null; readonly tag: string},
+): CssomNode | Style => {
+  if (!style || input.node?.stroke?.align !== 'inside' || drawsItsEdgeAsAVector(input.tag)) return style
+  const shadow = style.properties['box-shadow']
+  if (!shadow || shadow === 'none') return style
+  if (!INSET_SIDES.every((side) => style.properties[borderWidthProperty(side)] === '0px')) return style
+  const ring = readInsetRing(shadow)
+  if (ring === null) return style
+  const width = `${ring.width}px`
+  const properties: Record<string, string> = {...style.properties, 'border-width': width, 'box-shadow': ring.remaining}
+  for (const side of INSET_SIDES) {
+    properties[borderWidthProperty(side)] = width
+    properties[borderColourProperty(side)] = ring.colour
+  }
+  return {...style, properties}
 }

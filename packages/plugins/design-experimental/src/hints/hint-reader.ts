@@ -77,7 +77,9 @@ import {
 import {
   BORDER_COLOR,
   drawsItsEdgeAsAVector,
+  borderWidthProperty,
   readBorderColour,
+  readEdgeStyle,
   readVectorStroke,
   STROKE_PAINT,
   STROKE_WIDTH,
@@ -1274,7 +1276,7 @@ const statedWeight = (stroke: FomStroke, side: InsetSide): number => stroke.side
 type PageStroke = {readonly widths: Insets; readonly colours: Readonly<Record<InsetSide, string | null>>}
 
 const sideWidth = (style: CssomNode, side: InsetSide): number | null => {
-  const painted = style.properties[`border-${side}-width`]
+  const painted = style.properties[borderWidthProperty(side)]
   return painted === undefined ? null : readLengthPx(painted)
 }
 
@@ -1413,16 +1415,19 @@ const askStrokeSides = (ask: Ask, stroke: FomStroke): StrokeSides => {
   }
 }
 
-const readStroke = (input: PaintTarget & {readonly dom: DomNode}): readonly Hint[] => {
+const readStroke = (
+  input: PaintTarget & {readonly dom: DomNode; readonly edgeStyle: CssomNode | null},
+): readonly Hint[] => {
   const {stroke} = input.node
   if (stroke === null) return []
   const edge = drawsItsEdgeAsAVector(input.dom.tag) ? VECTOR_EDGE : BORDERED_EDGE
   const unread = () => [strokeUnread({target: input.target, design: input.design, stroke, edge})]
-  const page = readPageStroke({style: input.style, tag: input.dom.tag})
+  const page = readPageStroke({style: input.edgeStyle, tag: input.dom.tag})
   if (page === null) return unread()
   const colour = readSolidComponents(stroke.paints)
   if (colour === null) return strokePaintUnreadable({target: input.target, design: input.design, stroke, edge, page})
-  return readSolidStroke(input, {stroke, page, colour, edge})
+  const declared = input.edgeStyle === input.style ? input.style : null
+  return readSolidStroke({...input, style: declared}, {stroke, page, colour, edge})
 }
 
 const readSolidStroke = (
@@ -1690,15 +1695,16 @@ export const readHints = (reading: HintReading): Expressible => {
     const layout = node.autoLayout
     const children = placedChildren(node)
     const style = reading.cssom?.byKey[dom.key] ?? null
+    const edgeStyle = readEdgeStyle(style, {node, tag: dom.tag})
     const typed = [
       ...readType({reading, target, design, node, style}),
       ...readPaint({reading, target, design, node, style}),
       ...readMedia({target, design, node, dom}),
-      ...readStroke({reading, target, design, node, dom, style}),
+      ...readStroke({reading, target, design, node, dom, style, edgeStyle}),
       ...readRounded({reading, target, design, node, style}),
       ...readFixed({reading, target, design, node, parent: parents.get(key) ?? null, dom, style}),
       ...readGrowth({target, design, node, parent: parents.get(key) ?? null, style}),
-      ...readEffect({reading, target, design, node, style}),
+      ...readEffect({reading, target, design, node, style: edgeStyle}),
       ...readSays({target, design, node, dom, parents: pageParents}),
       ...readControl({target, design, node, dom}),
       ...readPaintedBy({reading, target, design, node, dom, style, parents: pageParents}),

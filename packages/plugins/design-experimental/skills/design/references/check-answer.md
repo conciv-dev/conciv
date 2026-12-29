@@ -135,14 +135,22 @@ for the observation and `readings[].seen[].hint.why` for what the reader could i
 
 When a violated escape says `nothing-nameable` in both `states.authored` and `built.authored`,
 the check found a difference but could name neither value. For a length compared in pixels,
-`why` gives the two values it compared. For example, a design stroke of 2px against a page
-border of 0px still departs even if a box shadow paints a ring around the element.
+`why` gives the two values it compared. For example, a design stroke of 2px aligned outside against a
+page border of 0px still departs even if a box shadow paints an outer ring.
+
+For an inside-aligned stroke on a non-vector element with all four border widths at zero,
+the check also reads the first visible inset `box-shadow` layer with zero offsets, zero blur
+and positive spread. It compares the spread and colour against each side of the stroke.
+The effect check skips that layer so it can read a separate shadow on the same element.
+A ring does not take its token attribution from an unused border declaration.
+A real border takes precedence. A matching stroke says nothing about the space a border
+adds to a content-sized box.
 
 An escape with colour evidence also carries the original `departure.renders` and
 `departure.suspect` inside the hint. Its suspect agrees with the one on the list entry.
 
 For an unnamed solid stroke, look for a `border-color` escape in `readings[].seen[].hint`.
-The check compares the colours of sides with positive border widths. If one differs, the
+The check compares the colours of sides with positive stroke widths. If one differs, the
 reading shows that side’s colour. An agreement has `departure: null` and stays out of
 `departures`. The `why` explains the comparison and the available token choices.
 A `design_query` row from `stated` describes the design alone and has no page reading.
@@ -188,7 +196,8 @@ cause names that identity, with states carrying the design statement without the
 
 For `flow`, both `cause.answer.observed` and `seen[].says.observed` name all four parts in design
 terms. For example, `axis=row, wrap=none, align=start, justify=center` violates a statement that
-asks for `justify=between` even when the other three parts agree.
+asks for `justify=between` even when the other three parts agree. An honoured `flow` covers
+only these four properties. It makes no claim about the resulting width or height.
 
 | Page layout                   | Axis             | Wrap        | Align         | Justify           |
 | ----------------------------- | ---------------- | ----------- | ------------- | ----------------- |
@@ -243,6 +252,9 @@ Read `says` to see what the check established.
 
 - `unstated` means no statement names this pair at this width.
 - `honoured` means every statement about this pair held and the pixels still differ.
+  When both layout boxes are available at the pictured width, `why` reports any difference
+  in their dimensions. For a group that hugs its children, check the child boxes, borders
+  and padding. The measurements alone cannot identify the cause or justify a fixed size.
 - `unscored` means at least one statement about this pair was advisory or never scored.
   `why` gives the counts for each.
 - `unnamed` means the pixels fall outside every node’s box on both sides.

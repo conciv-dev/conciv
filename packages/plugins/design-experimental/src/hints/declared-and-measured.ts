@@ -208,6 +208,20 @@ export const castShadow = (value: string): PageShadow | null => {
   }
 }
 
+type Ring = {readonly width: number; readonly colour: string; readonly remaining: string}
+
+export const readInsetRing = (value: string): Ring | null => {
+  const layers = value.match(SHADOW_LAYERS) ?? []
+  for (const [index, layer] of layers.entries()) {
+    const cast = castShadow(layer)
+    if (!cast?.inset || cast.colour === null || readLab(cast.colour) === null) continue
+    const [x, y, blur, spread] = cast.lengths
+    if (x !== NOTHING || y !== NOTHING || blur !== NOTHING || spread === undefined || spread <= NOTHING) continue
+    return {width: spread, colour: cast.colour, remaining: layers.toSpliced(index, ONCE).join(',') || 'none'}
+  }
+  return null
+}
+
 export const bleedingSides = (insets: Insets): readonly InsetSide[] =>
   INSET_SIDES.filter((side) => insets[side] < -lengthPx)
 

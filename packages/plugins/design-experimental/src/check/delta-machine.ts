@@ -18,7 +18,15 @@ import {
 } from '../hints/declared-and-measured.js'
 import {readOwnPaint, type PaintedBy} from '../hints/painted-by.js'
 import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
-import {BORDER_COLOR, borderColourProperty, drawsItsEdgeAsAVector, STROKE_PAINT, STROKE_WIDTH} from '../hints/stroke.js'
+import {
+  BORDER_COLOR,
+  borderColourProperty,
+  borderWidthProperty,
+  readEdgeStyle,
+  drawsItsEdgeAsAVector,
+  STROKE_PAINT,
+  STROKE_WIDTH,
+} from '../hints/stroke.js'
 import type {Type} from '../hints/type.js'
 import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, type FaceRead} from '../hints/typeface.js'
 import {
@@ -49,7 +57,6 @@ import {scoreLength} from './spacing-scorer.js'
 import {
   agreementStatedAt,
   BORDER_PROPERTIES,
-  borderWidthProperty,
   BOX_SHADOW_PROPERTY,
   designLengthAt,
   type DesignLength,
@@ -986,11 +993,12 @@ const score = (input: {
   if (axes !== null)
     return apartNowhere({hint, outcome: laidOut({asked, style, dom, node, paired: input.paired, axes, extent})})
   if (hint.kind === 'growth') return grown({hint, style})
+  const edgeStyle = readEdgeStyle(style, {node, tag: dom.tag})
   if (hint.kind === 'escape')
     return PAINT_PROPERTIES.includes(hint.property)
       ? painted({asked, style})
-      : scoreEscape({hint, reading: {style, extent}, asked})
-  return scoreStated({hint, asked, style, node, dom, extent})
+      : scoreEscape({hint, reading: {style: edgeStyle, extent}, asked})
+  return scoreStated({hint, asked, style: edgeStyle, node, dom, extent})
 }
 
 export const deltaMachine: DeltaMachine = (input) => {

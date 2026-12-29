@@ -441,13 +441,13 @@ const whatTheRegionKept = (input: {
 }
 
 const sayItWasWeighedAtThatWidth = (at: number): string =>
-  `these pixels were weighed against what the vocabulary states at the ${String(at)}px this region was pictured at, and against nothing the check read at any other width`
+  `These pixels were weighed against what the vocabulary states at the ${String(at)}px this region was pictured at, and against nothing the check read at any other width`
 
 const sayNoWidthWasRead = (at: number): string =>
-  `this region was pictured at ${String(at)}px and the check read the design at no reading of that width, so what the vocabulary states there was never established and nothing was weighed against these pixels`
+  `This region was pictured at ${String(at)}px and the check read the design at no reading of that width, so what the vocabulary states there was never established and nothing was weighed against these pixels`
 
 const NO_WIDTH_TO_WEIGH_AT =
-  'the width this region was pictured at could not be read, so which statements of the vocabulary hold over these pixels could not be established and nothing was weighed against them'
+  'The width this region was pictured at could not be read, so which statements of the vocabulary hold over these pixels could not be established and nothing was weighed against them'
 
 const sayWhichWidth = (input: {readonly at: number | null; readonly read: boolean}): string =>
   input.at === null
@@ -469,9 +469,13 @@ const mostOfThePictureFirst = (
 const whatNothingExplains = (input: {
   readonly pixels: Looked
   readonly at: number | null
-  readonly intervals: readonly {readonly hints: readonly Hint[]; readonly deltas: readonly Delta[]}[]
+  readonly intervals: readonly {
+    readonly hints: readonly Hint[]
+    readonly deltas: readonly Delta[]
+    readonly tree: Tree<FomNode> | null
+  }[]
   readonly places: readonly SourcedTarget[]
-  readonly route: string
+  readonly dom: Tree<DomNode> | null
 }): readonly Unexplained[] => {
   const stated = {
     hints: input.intervals.flatMap((at) => at.hints),
@@ -479,10 +483,12 @@ const whatNothingExplains = (input: {
   }
   const places = new Map(input.places.map((place) => [place.target.key, place] as const))
   const width = sayWhichWidth({at: input.at, read: input.intervals.length > NOTHING_READ})
-  return readUnexplained({pixels: input.pixels, stated})
+  const [pictured] = input.intervals
+  const boxes = pictured?.tree && input.dom ? {design: pictured.tree.byKey, page: input.dom.byKey} : null
+  return readUnexplained({pixels: input.pixels, stated, boxes})
     .map((one) => ({
       ...one,
-      why: `${one.why}; ${width}`,
+      why: `${one.why}. ${width}`,
       place: placedAtTheNode({target: one.target, places}),
       pictures: whatTheRegionKept({pixels: input.pixels, at: one}),
     }))
@@ -602,6 +608,7 @@ export const designCheckTool = (input: {
       const compared = comparedWidths(withHints.map((one) => one.at))
       const perInterval = yield* Effect.sync(() =>
         withHints.map(({at, read: {hints, unexpressible}}) => ({
+          tree: at.design,
           interval: at.interval,
           width: at.width,
           unevaluable: at.unevaluable,
@@ -671,7 +678,13 @@ export const designCheckTool = (input: {
         ...readEverythingStatedAt({intervals: atOtherWidths, pixels: elsewhere, dom: null}),
       ].toSorted((one, other) => one.interval.from - other.interval.from)
       const grouped = groupedByCause({readings, pixels})
-      const regions = whatNothingExplains({pixels, at: pictured.at, intervals: atThatWidth, places, route: page.route})
+      const regions = whatNothingExplains({
+        pixels,
+        at: pictured.at,
+        intervals: atThatWidth,
+        places,
+        dom: pictured.dom,
+      })
       const scored = yield* scoreRun({
         store,
         target,

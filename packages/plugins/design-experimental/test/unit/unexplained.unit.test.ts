@@ -106,6 +106,7 @@ describe('a region that differs and no statement explains is a finding of its ow
     const unnamed: LookedDifference = {level: 'shot', target: null, design: null, box: BOX, expectedByChance: CERTAIN}
 
     const found = readUnexplained({
+      boxes: {design: {honoured: {box: BOX}}, page: {honoured: {box: {...BOX, h: 22}}}},
       pixels: looked({
         differences: [differs('unstated'), differs('honoured'), differs('violated'), differs('partly')],
         unattributed: [unnamed],
@@ -136,6 +137,9 @@ describe('a region that differs and no statement explains is a finding of its ow
       ['partly', 'unscored'],
       [null, 'unnamed'],
     ])
+    expect(found.find((one) => one.says === 'honoured')?.why).toContain(
+      'height is 20px in the design and 22px on the page',
+    )
     expect(
       found.map((one) => one.why.length > NONE),
       'each says in words what it is, because a reader of one finding is owed more than a word of jargon',
@@ -175,17 +179,17 @@ describe('a region that differs and no statement explains is a finding of its ow
       pairs: targets.map((target) => ({...cropped({key, dx: NONE, dy: NONE}), target})),
     })
     const stated = {hints: [div.hint], deltas: [div]}
-    const found = readUnexplained({pixels, stated})
+    const found = readUnexplained({pixels, boxes: null, stated})
     expect(found).toMatchObject([
       {target: page('div'), says: 'honoured', contradicts: [{kind: 'radius'}]},
       {target: page('svg'), says: 'unstated', contradicts: []},
     ])
     const violated: Delta = {...div, honoured: 'violated'}
-    expect(readUnexplained({pixels, stated: {...stated, deltas: [violated]}})).toMatchObject([
+    expect(readUnexplained({pixels, boxes: null, stated: {...stated, deltas: [violated]}})).toMatchObject([
       {target: page('svg'), says: 'unstated', contradicts: []},
     ])
     const svg = {...radius(key), target: page('svg')}
-    expect(readUnexplained({pixels, stated: {...stated, hints: [div.hint, svg]}})).toMatchObject([
+    expect(readUnexplained({pixels, boxes: null, stated: {...stated, hints: [div.hint, svg]}})).toMatchObject([
       {target: page('div'), says: 'honoured'},
       {target: page('svg'), says: 'unscored', contradicts: []},
     ])
@@ -204,6 +208,7 @@ describe('a region that differs and no statement explains is a finding of its ow
 
   it('demotes a node whose two crops agree better displaced than where each sits, because what it draws is intact and something else moved it', () => {
     const found = readUnexplained({
+      boxes: null,
       pixels: looked({
         differences: [differs('moved')],
         pairs: [cropped({key: 'moved', dx: NONE, dy: 12})],
