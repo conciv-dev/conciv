@@ -4,16 +4,15 @@ import {text} from 'node:stream/consumers'
 import {expect, test} from '@internal/e2e-utils/fixtures'
 
 test.describe('the React DevTools tab on the vite react host page', () => {
-  test('the React tab draws the host page tree, counted from the list itself rather than from the rows on screen, and selecting a component shows its props, its hooks and its source while the tree stays', async ({
+  test('the React tab draws the host page tree, counted from the list itself rather than from the rows on screen, and selecting a component shows the hooks it read and where it is written while the tree stays', async ({
     page,
   }) => {
     const ROW = '[data-testname="ComponentTreeListItem"]'
     await page.getByRole('tab', {name: 'React'}).click()
     const devtools = page.getByTitle('React DevTools').contentFrame()
-    const appRow = devtools.getByText('App', {exact: true}).first()
-    await expect(appRow).toBeVisible()
-
     const firstRow = devtools.locator(ROW).first()
+    await expect(firstRow).toHaveText('App')
+
     const treeRows = () =>
       firstRow.evaluate((row) => {
         const list = row.parentElement
@@ -30,14 +29,17 @@ test.describe('the React DevTools tab on the vite react host page', () => {
 
     await firstRow.hover()
     await page.mouse.wheel(0, 4000)
-    await expect(devtools.getByText('App', {exact: true}).first()).toBeVisible()
+    await expect(firstRow).toHaveText('App')
     expect(await treeRows()).toBe(counted)
 
-    await appRow.click()
-    await expect(devtools.getByText('hooks', {exact: true})).toBeVisible()
-    await expect(devtools.getByText('SyncExternalStore:', {exact: true})).toBeVisible()
-    await expect(devtools.getByText(/App\.tsx:\d+/)).toBeVisible()
-    await expect(devtools.getByText('App', {exact: true}).first()).toBeVisible()
+    await firstRow.click()
+    await expect(devtools.locator('[data-testname="InspectedElementHooksTree"]').visible()).toContainText(
+      'SyncExternalStore',
+    )
+    await expect(devtools.locator('[data-testname="InspectedElementView-FormattedSourceString"]').visible()).toHaveText(
+      /App\.tsx:\d+/,
+    )
+    await expect(firstRow).toHaveText('App')
   })
 
   test('switched off the panel lists no React tab and leaves nothing of the devtools backend on the page hook, and the page tools answer exactly as they did with it on', async ({
@@ -81,7 +83,9 @@ test.describe('the React DevTools tab on the vite react host page', () => {
     const composer = page.getByRole('textbox', {name: 'Message the conciv agent'})
 
     await page.getByRole('tab', {name: 'React'}).click()
-    await expect(page.getByTitle('React DevTools').contentFrame().getByText('App', {exact: true}).first()).toBeVisible()
+    await expect(
+      page.getByTitle('React DevTools').contentFrame().locator('[data-testname="ComponentTreeListItem"]').first(),
+    ).toHaveText('App')
     expect(await backendOnHook()).toEqual({subscribes: true, interfaces: true})
     const attached = await reactTools()
     expect(attached).toMatchObject({total: 1, component: 'App'})
