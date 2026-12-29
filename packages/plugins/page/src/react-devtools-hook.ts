@@ -27,6 +27,8 @@ const REACT_DOM_KEY = /^__reactContainer\$|^__reactFiber\$/
 
 const PAGE_REACT_URL = /\/deps\/react\.js(\?|$)/
 
+const SCRIPT_LIKE: readonly string[] = ['script', 'fetch', 'link', 'xmlhttprequest']
+
 const REACT_INTERNALS = '__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE'
 
 export type HookState = 'devtools' | 'upgraded' | 'joined' | 'conflict' | 'unknown'
@@ -100,15 +102,33 @@ function pageReactFrom(loaded: unknown): PageReact | undefined {
   return {internals, version}
 }
 
-async function findPageReact(): Promise<PageReact | undefined> {
-  const url = performance
+function servedByThisOrigin(url: string): boolean {
+  try {
+    return new URL(url, location.href).origin === location.origin
+  } catch {
+    return false
+  }
+}
+
+function isResourceTiming(entry: PerformanceEntry): entry is PerformanceResourceTiming {
+  return entry.entryType === 'resource' && 'initiatorType' in entry
+}
+
+function pageReactUrl(): string | undefined {
+  return performance
     .getEntriesByType('resource')
+    .filter(isResourceTiming)
+    .filter((entry) => SCRIPT_LIKE.includes(entry.initiatorType) && servedByThisOrigin(entry.name))
     .map((entry) => entry.name)
     .filter((name) => PAGE_REACT_URL.test(name))
     .at(-1)
-  if (url === undefined) return undefined
+}
+
+async function findPageReact(): Promise<PageReact | undefined> {
+  const url = pageReactUrl()
+  if (url === undefined || !servedByThisOrigin(url)) return undefined
   try {
-    return pageReactFrom(await import(/* @vite-ignore */ url))
+    return pageReactFrom(await import(/* webpackIgnore: true */ /* @vite-ignore */ url))
   } catch {
     return undefined
   }
