@@ -563,8 +563,9 @@ describe('the check reads a built region against the design it came from', () =>
     ).toEqual([COLUMN_READING, COLUMN_READING])
   })
 
-  it('rests no verdict on a pair the cover joined to a page node another design node already anchors, because that design node is part of the element and not the element itself', () => {
-    const anchors = {...pairedTo('0:1', '0'), confidence: CONFIDENT_ENOUGH_TO_SCORE}
+  it('rests no verdict on either end of a cover that seats two design nodes on one page element, because the paint of that element answers both statements and neither is the element itself', () => {
+    const anchored = {id: 'dom:0', level: COVER_ANCHOR}
+    const anchors: Edge = {...pairedTo('0:1', '0'), confidence: CONFIDENT_ENOUGH_TO_SCORE, cover: anchored}
     const joined: Edge = {
       ...pairedTo('0:2', '0'),
       confidence: CONFIDENT_ENOUGH_TO_SCORE,
@@ -586,20 +587,19 @@ describe('the check reads a built region against the design it came from', () =>
 
     expect(
       deltas.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
-      'the two design nodes state the same row against the same column, and the only thing between them is that one of them is the pair the assignment decided and the other was joined to it',
+      'features /features, one pairing read twice: revisions 401 and 415 both score 0.9231485755932222 over 36 seats, 2071:11929 anchoring the inner div with 2071:11930 carried onto it and the outer card seating nothing. At 401 three readings of 2071:11929 stood confident and violated on that shared element, a border-color of oklch(0.1296 0.0274 261.69) against the 1px --border the design states, a 40px padding and a filled width, all placed at features.tsx:68 while features.tsx:67 drew exactly that stroke. At 415 the three answer covered, departures fall from 5 to 2 and 12 readings answer covered. Being the anchor is no evidence that the paint is this node\u2019s and not the other\u2019s',
     ).toEqual([
-      ['0:1', 'confident', 'violated'],
-      ['0:2', 'unconfident', 'advisory'],
+      ['0:1', 'covered', 'advisory'],
+      ['0:2', 'covered', 'advisory'],
     ])
     expect(
       deltas.map((delta) => delta.observed),
-      'the joined reading is kept, so a design node the page element only holds a part of is still reported and is not filtered out of existence',
+      'both readings are kept, so a design node the page element only holds a part of is still reported and is not filtered out of existence',
     ).toEqual([COLUMN_READING, COLUMN_READING])
   })
 
   const A_NEAR_TIE_THE_ASSIGNMENT_FORCED = 0
   const A_COVER_JOIN = 0.187
-  const A_COVER_JOIN_THAT_SEPARATED = 0.744
 
   const says = (node: string): Hint => ({
     kind: 'text',
@@ -673,16 +673,10 @@ describe('the check reads a built region against the design it came from', () =>
     cover: {id: 'dom:0', level: COVER_JOINED},
   })
 
-  it('names which doubt a departure rests on rather than folding every doubt into one word, and asks of each doubt whether it bears on this reading: a cover join whose two boxes are not the same element says covered, the anchor of that same cover keeps its verdict because it is the pair the assignment decided and not a part of it, a near-tie that took another size of thing says tentative whatever the reading reads off it and in either direction, a pair whose boxes agree carries its verdict however the pairing arrived at it, and the reading is kept and still reported in every case', () => {
+  it('names which doubt a departure rests on rather than folding every doubt into one word, and asks of each doubt whether it bears on this reading: every member of a cover that seats several design nodes on one page element says covered, anchor and join alike, a near-tie that took another size of thing says tentative whatever the reading reads off it and in either direction, a pair outside any cover whose boxes agree carries its verdict however the pairing arrived at it, and the reading is kept and still reported in every case', () => {
     const settled = pairedTo('0:1', '0')
     const swallowed = {...pairedTo('0:2', '0'), margin: A_NEAR_TIE_THE_ASSIGNMENT_FORCED}
     const joinedElsewhere = joinedTo('0:3')
-    const holdsAnExtraPageNode: Edge = {
-      ...pairedTo('0:4', '0'),
-      relation: 'contains',
-      margin: A_COVER_JOIN_THAT_SEPARATED,
-      cover: {id: 'dom:0', level: COVER_ANCHOR},
-    }
     const agreeingNearTie = {...pairedTo('0:5', '0'), margin: A_NEAR_TIE_THE_ASSIGNMENT_FORCED}
     const joinedOnTheSameBox = joinedTo('0:6')
     const anchorsWhatWasJoined: Edge = {...joinedTo('0:7'), cover: {id: 'dom:0', level: COVER_ANCHOR}}
@@ -691,7 +685,6 @@ describe('the check reads a built region against the design it came from', () =>
       settled,
       swallowed,
       joinedElsewhere,
-      holdsAnExtraPageNode,
       agreeingNearTie,
       joinedOnTheSameBox,
       anchorsWhatWasJoined,
@@ -701,7 +694,6 @@ describe('the check reads a built region against the design it came from', () =>
       standing(settled),
       tentatively(swallowed),
       standing(joinedElsewhere),
-      standing(holdsAnExtraPageNode),
       tentatively(agreeingNearTie),
       standing(joinedOnTheSameBox),
       standing(anchorsWhatWasJoined),
@@ -726,28 +718,26 @@ describe('the check reads a built region against the design it came from', () =>
 
     expect(
       worded.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
-      'eight design nodes state the same words against the same 600x72 page node rendering other words, and three of them are qualified: the cover join whose 224x40 design box is not that element, and the two near-ties whose boxes are another size of thing, one 224x40 inside the page box and one 900x120 holding it, because a reading of what an element renders is taken through the pair like any other and an element that is not the size of the node it was paired to is not the element that reading is about; the cover join sitting on the page node box to the pixel says those words as much as the pair the assignment decided does, and so do the node that merely holds an extra page child, the near-tie against a page node of its own size, and the anchor of the same cover as 0:3, which carries the identical relation, margin and boxes and differs only in being the pair the assignment decided rather than a part joined to it',
+      'seven design nodes state the same words against the same 600x72 page node rendering other words. The three that belong to the cover on that element say covered, anchors and joins alike: the element renders one set of words and three design nodes claim them, and being the pair the assignment decided is no evidence either way. Measured on features /features revision 401, where the anchor 2071:11929 kept its verdict on an element shared with 2071:11930 and wrote three violated departures off it at features.tsx:68, while features.tsx:67 beside it drew exactly the 1px --border the design states and seated nothing. The two near-ties stay tentative, one 224x40 inside the page box and one 900x120 holding it, and the pair outside any cover whose box is the page box keeps its verdict',
     ).toEqual([
       ['0:1', 'confident', 'violated'],
       ['0:2', 'tentative', 'advisory'],
       ['0:3', 'covered', 'advisory'],
-      ['0:4', 'confident', 'violated'],
       ['0:5', 'confident', 'violated'],
-      ['0:6', 'confident', 'violated'],
-      ['0:7', 'confident', 'violated'],
+      ['0:6', 'covered', 'advisory'],
+      ['0:7', 'covered', 'advisory'],
       ['0:8', 'tentative', 'advisory'],
     ])
     expect(
       asLaidOut.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
-      'asked instead what the element is laid out as, the same two near-ties say tentative and for the same reason, which is the point: the doubt is about the pair and not about what is being read off it, so it answers identically here and above, while the near-tie whose design box is the page box to the pixel is reading the right box and keeps its verdict, the cover join on that same box still reaches no verdict on a box reading, because a page node another design node anchors is not this one laid out, and the anchor keeps its box reading too, since the element it was joined to is the element it corresponds to',
+      'asked instead what the element is laid out as, the same two near-ties say tentative and for the same reason, which is the point: the doubt is about the pair and not about what is being read off it, so it answers identically here and above, the three members of the cover answer covered on a box reading as they did on a worded one, because one box cannot be three design nodes laid out, and the near-tie outside the cover whose design box is the page box to the pixel is reading the right box and keeps its verdict',
     ).toEqual([
       ['0:1', 'confident', 'violated'],
       ['0:2', 'tentative', 'advisory'],
       ['0:3', 'covered', 'advisory'],
-      ['0:4', 'confident', 'violated'],
       ['0:5', 'confident', 'violated'],
-      ['0:6', 'unconfident', 'advisory'],
-      ['0:7', 'confident', 'violated'],
+      ['0:6', 'covered', 'advisory'],
+      ['0:7', 'covered', 'advisory'],
       ['0:8', 'tentative', 'advisory'],
     ])
     expect(

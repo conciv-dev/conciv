@@ -165,12 +165,16 @@ const tookAnotherSizeOfThing = (boxes: Boxes | null): boolean =>
   (holdsOnBothAxes({outer: boxes.page, inner: boxes.design}) ||
     holdsOnBothAxes({outer: boxes.design, inner: boxes.page}))
 
+const SHARES_IT_WITH_NOBODY = 1
+
 const standsOn = (input: {
   readonly pair: Edge
   readonly hint: Hint
+  readonly shared: number
   readonly doubt: {readonly settled: ReadonlySet<string>; readonly boxes: Boxes | null}
 }): Stands => {
   if (input.pair.confidence < scoredFrom) return 'unconfident'
+  if (input.shared > SHARES_IT_WITH_NOBODY) return 'covered'
   if (readsAnotherElement({pair: input.pair, boxes: input.doubt.boxes})) return 'covered'
   const settled = input.doubt.settled.has(standsAt(edgeStanding(input.pair)))
   if (!settled && tookAnotherSizeOfThing(input.doubt.boxes)) return 'tentative'
@@ -1007,11 +1011,14 @@ export const deltaMachine: DeltaMachine = (input) => {
   const settled = settledPairs(input.standings)
   const pairs = new Map<string, readonly Edge[]>()
   const paired = new Map<string, string>()
+  const seating = new Map<string, Set<string>>()
   for (const edge of input.pairs) {
     if (edge.kind !== 'fom-dom') continue
     const at = namedBy({target: edge.right.key, design: edge.left.key})
     pairs.set(at, [...(pairs.get(at) ?? []), edge])
     paired.set(edge.left.key, edge.right.key)
+    if (edge.cover === undefined) continue
+    seating.set(edge.right.key, (seating.get(edge.right.key) ?? new Set<string>()).add(edge.left.key))
   }
   const deltas = input.hints.flatMap((hint): readonly Delta[] => {
     if (!('target' in hint)) return NO_DELTAS
@@ -1035,6 +1042,7 @@ export const deltaMachine: DeltaMachine = (input) => {
       const stands = standsOn({
         pair,
         hint,
+        shared: seating.get(pair.right.key)?.size ?? SHARES_IT_WITH_NOBODY,
         doubt: {settled, boxes: readPairBoxes({pair, read: {design: input.design, observed: input.observed}})},
       })
       return {
