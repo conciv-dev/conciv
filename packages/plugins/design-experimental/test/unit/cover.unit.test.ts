@@ -296,7 +296,7 @@ describe('what the cover will carry a leftover onto', () => {
     return {root, byKey}
   }
 
-  it('names the two nearly tied icons and the parent carrying the wordmark group on the orphan rows', async () => {
+  it('pairs a wide row by its icons and names their owners when the page omits the row', async () => {
     const footer = {x: 0, y: 0, w: 368, h: 160}
     const logo = {x: 0, y: 0, w: 147, h: 40}
     const word = {x: 26, y: 12, w: 119, h: 17}
@@ -321,15 +321,8 @@ describe('what the cover will carry a leftover onto', () => {
       ]),
       box: footer,
     })
-    const right = readTree({
-      ...dom('container', 'div', [
-        {...dom('svg', 'svg', [{...dom('g', 'g', paths), box: word}]), box: logo},
-        {...dom('bar', 'div', svgs), box: {...row, w: footer.w}},
-      ]),
-      box: footer,
-    })
     const {pairing} = await Effect.runPromise(composedPairing())
-    const {value} = await Effect.runPromise(
+    const pair = (right: Tree<DomNode>) =>
       runPairing({
         kind: 'fom-dom',
         left,
@@ -345,9 +338,23 @@ describe('what the cover will carry a leftover onto', () => {
         band: MEASURED_BAND,
         keep: CANDIDATES_KEPT,
         revision: 'r1',
-      }),
-    )
-    const edges = rowsOfMapping(value, {project: 'site', route: '/', design: {file: 'design', node: 'footer'}})
+      })
+    const bar = {...dom('bar', 'div', svgs), box: {...row, w: footer.w}}
+    const grouped = readTree({...dom('container', 'div', [bar]), box: footer})
+    const target = {project: 'site', route: '/', design: {file: 'design', node: 'footer'}}
+    const matched = await Effect.runPromise(pair(grouped))
+    const seated = rowsOfMapping(matched.value, target).find((edge) => edge.leftKey === 'row')
+    expect(seated?.rightKey).toBe('bar')
+    const geometry = (key: string) =>
+      seated?.ballots.find((ballot) => ballot.candidate.key === key)?.score.terms.geometry
+    expect(geometry('bar')).toBeGreaterThan(geometry('svg1') ?? Infinity)
+
+    const ungrouped = readTree({
+      ...dom('container', 'div', [{...dom('svg', 'svg', [{...dom('g', 'g', paths), box: word}]), box: logo}, ...svgs]),
+      box: footer,
+    })
+    const {value} = await Effect.runPromise(pair(ungrouped))
+    const edges = rowsOfMapping(value, target)
     const orphan = (key: string) => edges.find((edge) => edge.state === 'orphan' && edge.leftKey === key)
     const iconsHeld = [
       {candidateKey: 'svg1', leftKey: 'icon1', reason: 'residue'},
