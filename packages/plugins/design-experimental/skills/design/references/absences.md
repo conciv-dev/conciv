@@ -331,7 +331,15 @@ const got = await external_design_get({
   names a frame and you fetch a node inside it. That node is read, and `unreached` says which node the design
   is evidence about, so the region you get back is never silently a different one than you think.
 - An object is read as a Figma REST nodes document, as before. To be explicit instead, pass
-  `{figma: 'mcp', file, node, metadata, context, variables}`; every field but `figma` is optional.
+  `{figma: 'mcp', file, node, metadata, context, variables}`; every field but `figma` is optional. Its `file`
+  and `node` say which design the answers are about, never which design a call asked for: a call naming
+  several frames reads each one from the answers that state it, and the tag answers only for a frame those
+  answers state nothing about, which `unreached` then names.
+- **One payload states its nodes by id and no answer of it carries a file key.** A call naming frames from
+  two Figma documents hands their answers back in one `document`, and a node id the two documents both use
+  is read from whichever answer states it first. Two documents do use one id: ids are numbered per document,
+  so `1:8` is an ordinary id in any of them. Pass the frames of one document per call where the ids could
+  collide, and read `accounted` against the keys you expect.
 - The answers carry no picture. `external_design_check` reads the design from `document` and requests
   the picture separately. Only `from: 'stated'` accepts a document on a query. Other sources, including
   `from: 'drawn'`, refuse it.
