@@ -159,7 +159,7 @@ export const readSeparation = (input: Contest) => {
   }
 }
 
-const bestBallot = (tried: readonly Ballot[]) =>
+export const bestBallot = (tried: readonly Ballot[]) =>
   tried.reduce<Ballot | undefined>(
     (best, ballot) => (best === undefined || ballot.score.total > best.score.total ? ballot : best),
     undefined,
