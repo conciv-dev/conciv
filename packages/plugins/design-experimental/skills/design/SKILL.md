@@ -30,16 +30,32 @@ instruction.
 - The page is listed only while the browser holding it lives, so the script that opened it waits instead of
   exiting, and is deleted when you are done.
 
-## Call this first, always
+## Read the design with your Figma MCP first
+
+When you have Figma MCP, call `get_metadata`, `get_design_context` and `get_variable_defs` for each
+frame **before the first design read**. The plugin cannot call your MCP for you.
+Pass all three answers verbatim, including prose, as `document` on every `external_design_get` and
+`external_design_query` with `from: 'stated'`. Use `document: null` when you have no answers to supply.
 
 Every design tool is a Code Mode capability, so you call it as an `external_design_*` function inside a
 Code Mode program and never as a tool of its own. There is no `design_get` to call.
 
 ```ts
-const got = await external_design_get({design: '<the figma url>', page: null, region: null, document: null})
-return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: got.unread}
+const got = await external_design_get({
+  design: '<the figma url>',
+  page: null,
+  region: null,
+  document: [metadata, context, variables],
+})
+return {served: got.served, accounted: got.accounted.length, unpaired: got.unpaired.length, unread: got.unread}
 ```
 
+- A REST 403 for `file_variables:read` means Figma withheld the variable names from that read.
+  Do not file the denial or the resulting unnamed bindings as an instrument defect.
+- Follow `unread[].instead` for the specified file and node. Add the requested answers to any you
+  already supplied and repeat the read. Verify `served.designSource` is `the Figma MCP the agent holds`
+  and inspect the new `unread`. If your MCP is unavailable, report the access limitation.
+  See `references/absences.md` for partial answers and the fields of `instead`.
 - `design` takes one URL or an array of them; its `node-id` is the region. Every call defaults its
   page to the tab you called from, so `page: null` is the ordinary case and you name a page only to
   reach one you are not in. `external_design_get` also defaults the region to the node the URL names;
@@ -90,15 +106,6 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
   discriminates and stays a departure, closable at that padding. So one region answering 43 `intervals[].hints`
   and 7 `departures` at the same moment is the ordinary case — 43 things worth checking, 7 the check
   stood behind — and the number to count a page's faults in is `departures`.
-- An entry of `unread` carrying `instead` names a call **you** can make that reads what the design source
-  could not — the MCP server, the tools, the file and node, and the field to hand the answers back in.
-  Make every call it names and call again with the answers in `document`, each one verbatim and prose
-  included, one answer or an array of them: that is the design source arriving, not a way around these
-  tools. `get_metadata` is always among them, because it is the only one that carries where the nodes are.
-  `instead.tools` names every call that takes them — `external_design_get`, and `external_design_query` with
-  `from: 'stated'`, which is the one to use when you are reading what the design states rather than pairing
-  it. They are kept nowhere, so hand them to each call that needs them.
-  `references/absences.md` has the shapes and what a partial payload answers.
 - Every list comes back four entries long, and `unsent` says which lists were cut and by how much.
   Raise `limit` for more of one, narrowed by `region` so the raise lands on the list you want.
 
