@@ -10,7 +10,7 @@ import type {Candidacy} from '../services/candidates.js'
 import type {Scorer, Settled} from '../services/scorer.js'
 import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {carriableCosts, countUncarried, readCarriable, unbuiltLeftovers, type CoverInput} from './cover.js'
-import {NOTHING_SETTLED, readDiffers, readInverts, readLineage, readSettled} from './settled.js'
+import {NOTHING_SETTLED, readAstray, readDiffers, readInverts, readLineage, readSettled} from './settled.js'
 import {address, readPlaced, type Sided} from './sides.js'
 import {beyondChance} from './tolerances.js'
 import {explainedWrappers, keepExplained, readNesting} from './wrappers.js'
@@ -32,6 +32,10 @@ const INVERTED_SHOWN = 5
 const NOTHING_CROWDED = 0
 
 const CROWDED_SHOWN = 5
+
+const NOTHING_ASTRAY = 0
+
+const ASTRAY_SHOWN = 5
 
 const NO_BALLOTS = 0
 
@@ -300,16 +304,30 @@ export const measuredPairing: Matcher = (input) =>
     const invertedAt = new Set(inverted.map((one) => address(one.edge.left)))
     const crowded = crowdedPairs({edges: grounded.value.edges, apart: invertedAt, band: input.band})
     const crowdedAt = new Set(crowded.map((one) => address(one.edge.left)))
+    const separated = grounded.value.edges.filter(
+      (edge) => !invertedAt.has(address(edge.left)) && !crowdedAt.has(address(edge.left)),
+    )
+    const astray = readAstray({...lineage, edges: separated})
+    const astrayAt = new Set(astray.map((one) => address(one.edge.left)))
     const assigned: Pairings = {
-      edges: grounded.value.edges.filter(
-        (edge) => !invertedAt.has(address(edge.left)) && !crowdedAt.has(address(edge.left)),
-      ),
+      edges: separated.filter((edge) => !astrayAt.has(address(edge.left))),
       refused: [
         ...grounded.value.refused,
         ...inverted.map((one) => refusedPair(one.edge)),
         ...crowded.map(refusedCrowded),
+        ...astray.map((one) => refusedPair(one.edge)),
       ],
     }
+    if (astray.length > NOTHING_ASTRAY)
+      yield* Log.info(
+        'design refused a pair because the page node it chose is no part of the page object its own parent settled on',
+        {
+          kind: input.kind,
+          astray: astray.length,
+          assigned: separated.length,
+          examples: astray.slice(NOTHING_ASTRAY, ASTRAY_SHOWN).map((one) => one.says),
+        },
+      )
     if (crowded.length > NOTHING_CROWDED)
       yield* Log.info(
         'design refused a pair because its nearest candidate from a different page object did not separate from the one it chose',
@@ -335,7 +353,9 @@ export const measuredPairing: Matcher = (input) =>
     const unbuilt = unbuiltLeftovers({refused: assigned.refused, left: input.left, right: input.right})
     const unbuiltAt = new Set(unbuilt.map((one) => address(one.node)))
     const standsOut = (refusal: {readonly node: Ref}) =>
-      unbuiltAt.has(address(refusal.node)) || crowdedAt.has(address(refusal.node))
+      unbuiltAt.has(address(refusal.node)) ||
+      crowdedAt.has(address(refusal.node)) ||
+      astrayAt.has(address(refusal.node))
     if (unbuilt.length > NOTHING_UNBUILT)
       yield* Log.info('design left a design node out of the edge cover because the page renders nothing it states', {
         kind: input.kind,

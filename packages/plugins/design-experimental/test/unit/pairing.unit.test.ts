@@ -676,3 +676,104 @@ describe('a design the page does not implement', () => {
     ).toEqual(Object.keys(design().byKey).toSorted())
   })
 })
+
+describe('a pair the page nests under another card than the one its own parent settled on', () => {
+  it('refuses that pair and keeps every other, and pairs the whole design where the page nests it where its parent sits', async () => {
+    const CARD = {w: 400, h: 400}
+
+    const design = (): Tree<FomNode> => {
+      const card = (at: string, x: number, named: string) =>
+        framed({
+          key: at,
+          kind: 'frame',
+          box: {x, y: 0, ...CARD},
+          text: null,
+          children: [
+            framed({key: `${at}-shape`, kind: 'vector', box: {x, y: 0, w: 400, h: 200}, text: null, children: []}),
+            framed({key: `${at}-name`, kind: 'text', box: {x, y: 220, w: 400, h: 40}, text: named, children: []}),
+          ],
+        })
+      const alpha = card('alpha', 0, 'Logan Dang')
+      const beta = card('beta', 400, 'Ana Belic')
+      const root = framed({
+        key: 'section',
+        kind: 'frame',
+        box: {x: 0, y: 0, w: 800, h: 400},
+        text: null,
+        children: [alpha, beta],
+      })
+      const held = [alpha, beta, ...alpha.children, ...beta.children]
+      return {root, byKey: Object.fromEntries([['section', root], ...held.map((one) => [one.key, one])])}
+    }
+
+    const page = (nested: 'where-its-parent-sits' | 'under-the-other-card'): Tree<DomNode> => {
+      const shape = (at: string, x: number) =>
+        element({key: `${at}-shape`, tag: 'div', box: {x, y: 0, w: 400, h: 200}, text: null, children: []})
+      const name = (at: string, x: number, named: string) =>
+        element({key: `${at}-name`, tag: 'p', box: {x, y: 220, w: 400, h: 40}, text: named, children: []})
+      const strayed = nested === 'under-the-other-card'
+      const alpha = element({
+        key: 'alpha',
+        tag: 'div',
+        box: {x: 0, y: 0, ...CARD},
+        text: null,
+        children: strayed ? [shape('alpha', 0)] : [shape('alpha', 0), name('alpha', 0, 'Logan Dang')],
+      })
+      const beta = element({
+        key: 'beta',
+        tag: 'div',
+        box: {x: 400, y: 0, ...CARD},
+        text: null,
+        children: strayed
+          ? [shape('beta', 400), name('beta', 400, 'Ana Belic'), name('alpha', 0, 'Logan Dang')]
+          : [shape('beta', 400), name('beta', 400, 'Ana Belic')],
+      })
+      const root = element({
+        key: 'section',
+        tag: 'section',
+        box: {x: 0, y: 0, w: 800, h: 400},
+        text: null,
+        children: [alpha, beta],
+      })
+      const held = [alpha, beta, ...alpha.children, ...beta.children]
+      return {root, byKey: Object.fromEntries([['section', root], ...held.map((one) => [one.key, one])])}
+    }
+
+    const pairAgainst = (right: Tree<DomNode>) =>
+      Effect.gen(function* pair() {
+        const composed = yield* composedPairing()
+        return yield* runPairing({
+          kind: 'fom-dom',
+          left: design(),
+          right,
+          seeds: [],
+          previous: null,
+          explained: null,
+          carried: null,
+          pairing: {...composed.pairing, matchers: testMatchers()},
+          deadline: {ms: 30_000},
+          rules: MEASURED_TOLERANCES,
+          dialect: NO_DIALECT,
+          band: MEASURED_BAND,
+          keep: CANDIDATES_KEPT,
+          revision: 'r1',
+        })
+      })
+
+    const strayed = await Effect.runPromise(pairAgainst(page('under-the-other-card')))
+    const settled = await Effect.runPromise(pairAgainst(page('where-its-parent-sits')))
+
+    expect(
+      strayed.value.edges.map((edge) => edge.left.key).toSorted(),
+      'the page draws Logan Dang where the design states it and holds that text inside the other card, so the pair every other reading would take is the one pair the rest of the page contradicts, and it is refused while the four pairs that agree with each other stand',
+    ).toEqual(['alpha', 'beta', 'beta-name', 'beta-shape', 'section'].toSorted())
+    expect(
+      strayed.value.at({kind: 'fom-dom', left: {model: 'fom', key: 'alpha-name'}, right: null})?.state,
+      'and the design node it refused stands as an orphan rather than being carried back onto the card it is no part of',
+    ).toBe('orphan')
+    expect(
+      settled.value.edges.map((edge) => edge.left.key).toSorted(),
+      'while the same design pairs whole against the page that holds that text in the card its own parent settled on',
+    ).toEqual(Object.keys(design().byKey).toSorted())
+  })
+})
