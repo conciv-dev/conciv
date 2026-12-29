@@ -16,8 +16,8 @@ const readVerdict = (input: Scored): Verdict => {
   const departed = input.deltas.filter((delta) => delta.honoured === VIOLATED)
   if (departed.some((delta) => readSuspect(delta.hint) !== 'design')) return 'broken'
   if (departed.length > NOTHING) return 'disputed'
-  if (input.coverage.missing.length > NOTHING || input.coverage.tentative.length > NOTHING) return 'unsettled'
-  return 'done'
+  if (input.unrendered.length > NOTHING) return 'unsettled'
+  return input.settled ? 'done' : 'unsettled'
 }
 
 const coverageScorer: CheckScorer = {verdict: readVerdict}

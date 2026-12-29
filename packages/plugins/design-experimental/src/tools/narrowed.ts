@@ -14,6 +14,7 @@ const NOTHING = 0
 const REACHED_BY: Readonly<Record<UnsentField, ReachedBy>> = {
   departures: 'findings',
   tentative: 'limit',
+  lost: 'limit',
   unpaired: 'limit',
   addressed: 'limit',
   readings: 'findings',
@@ -108,6 +109,7 @@ export const narrowedToAPage = (input: {
     ...answer,
     departures: narrowList(at, 'departures', answer.departures),
     tentative: narrowList(at, 'tentative', answer.tentative),
+    lost: narrowList(at, 'lost', answer.lost),
     unpaired: narrowList(at, 'unpaired', answer.unpaired),
     addressed: narrowList(at, 'addressed', answer.addressed),
     readings: narrowQueue(at, answer.readings),

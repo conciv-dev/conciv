@@ -7,7 +7,7 @@ import type {Tree} from '../../src/model/tree.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {Revision} from '../../src/model/mapping.js'
 import type {WidthRun} from '../../src/page/intervals.js'
-import {behindTheReadings, readEveryReading, weighDepartures} from '../../src/tools/departures.js'
+import {behindTheReadings, readEveryReading} from '../../src/tools/departures.js'
 import type {Looked, SourcedTarget} from '../../src/tools/schemas.js'
 
 describe('a departure that says nothing says it in its own shape', () => {
@@ -198,7 +198,7 @@ describe('a departure that says nothing says it in its own shape', () => {
     readonly dom?: Tree<DomNode> | null
   }) =>
     readEveryReading({
-      intervals: [{interval: INTERVAL, width: WIDTH, ...weighDepartures(input, input.pixels)}],
+      intervals: [{interval: INTERVAL, width: WIDTH, hints: input.hints, deltas: input.deltas}],
       pairs: input.pairs,
       named: input.named ?? [],
       places: input.places,
@@ -235,7 +235,7 @@ describe('a departure that says nothing says it in its own shape', () => {
     })
     expect(clean?.pixels, 'a pair with zero differing pixels says nothing').toEqual({saw: 'nothing', pictures: crops})
 
-    expect(clean).toMatchObject({hint: {discriminates: false}, says: {verdict: 'advisory'}})
+    expect(clean).toMatchObject({hint, says: {verdict: 'violated'}})
 
     const [undistinguished] = read({
       ...atPair,
@@ -253,8 +253,8 @@ describe('a departure that says nothing says it in its own shape', () => {
     })
 
     expect(undistinguished).toMatchObject({
-      hint: {discriminates: false},
-      says: {verdict: 'advisory', observed: 'column'},
+      hint,
+      says: {verdict: 'violated', observed: 'column'},
     })
 
     const [seen] = read({...atPair, pixels: LOOKED_AND_SAW_ONE})

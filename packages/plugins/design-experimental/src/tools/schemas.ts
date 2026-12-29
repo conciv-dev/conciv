@@ -838,6 +838,7 @@ const QualitySchema = z.strictObject({
 const UnsentFieldSchema = z.enum([
   'departures',
   'tentative',
+  'lost',
   'unpaired',
   'addressed',
   'readings',
@@ -877,6 +878,8 @@ const DepartureSchema = z.discriminatedUnion('kind', [
 
 export type Departure = z.infer<typeof DepartureSchema>
 
+const PairSchema = z.strictObject({design: RefSchema, page: RefSchema})
+
 export const CheckOutputSchema = z
   .object({
     region: RegionSchema,
@@ -886,7 +889,8 @@ export const CheckOutputSchema = z
     behind: BehindSchema.nullable(),
     unsent: z.array(UnsentSchema),
     departures: z.array(DepartureSchema),
-    tentative: z.array(z.strictObject({design: RefSchema, page: RefSchema})),
+    tentative: z.array(PairSchema),
+    lost: z.array(PairSchema),
     addressed: z.array(AddressedSchema),
     readings: z.array(ReadingGroupSchema),
     unexplained: z.array(UnexplainedSchema),

@@ -349,7 +349,9 @@ const grown = (input: {readonly hint: Growth; readonly style: CssomNode}): Outco
   if (built === null) return ABSENT
   const observed = `a ${input.hint.axis} that ${saysGrowth[built.growth]}`
   if (built.growth === input.hint.states) return {verdict: 'honoured', observed, alternatives: GROWTH_WORDS.length}
-  return {verdict: 'violated', observed, alternatives: GROWTH_WORDS.length}
+  return input.hint.discriminates
+    ? {verdict: 'violated', observed, alternatives: GROWTH_WORDS.length}
+    : {verdict: 'advisory', observed, alternatives: ONE}
 }
 
 const scoreBleed = (input: {
@@ -802,6 +804,15 @@ const laidOut = (input: {
     : worst(read)
 }
 
+const TELLS_THE_TWO_SIDES_APART_NOWHERE: Delta['honoured'] = 'advisory'
+
+const STOOD_BEHIND: Delta['honoured'] = 'violated'
+
+const apartNowhere = (input: {readonly hint: Hint; readonly outcome: Outcome}): Outcome =>
+  input.hint.kind === 'reach' && !input.hint.discriminates && input.outcome.verdict === STOOD_BEHIND
+    ? {...input.outcome, verdict: TELLS_THE_TWO_SIDES_APART_NOWHERE, alternatives: ONE}
+    : input.outcome
+
 const BOTH_AXES: readonly SizeAxis[] = FIXED_AXES.map((one) => one.axis)
 
 const axesReadAgainstTheBox = (hint: Hint): readonly SizeAxis[] | null => {
@@ -899,7 +910,8 @@ const score = (input: {
       keeps: keepsItsSmallestChild({stated: asked.stated, key: asked.target, design: asked.design}),
     })
   const axes = axesReadAgainstTheBox(hint)
-  if (axes !== null) return laidOut({asked, style, dom, node, paired: input.paired, axes, extent})
+  if (axes !== null)
+    return apartNowhere({hint, outcome: laidOut({asked, style, dom, node, paired: input.paired, axes, extent})})
   if (hint.kind === 'growth') return grown({hint, style})
   if (hint.kind === 'escape')
     return PAINT_PROPERTIES.includes(hint.property)
@@ -907,11 +919,6 @@ const score = (input: {
       : scoreEscape({hint, reading: {style, extent}, asked})
   return scoreStated({hint, asked, style, node, dom, extent})
 }
-
-export const weighDiscrimination = (delta: Delta): Delta =>
-  delta.honoured === 'violated' && 'discriminates' in delta.hint && delta.hint.discriminates === false
-    ? {...delta, honoured: 'advisory', expectedByChance: ONE}
-    : delta
 
 export const deltaMachine: DeltaMachine = (input) => {
   const agreements = scoreAgreements(input.stated)
@@ -949,7 +956,7 @@ export const deltaMachine: DeltaMachine = (input) => {
         hint,
         doubt: {settled, boxes: readPairBoxes({pair, read: {design: input.design, observed: input.observed}})},
       })
-      return weighDiscrimination({
+      return {
         pair,
         address: readAddress({node: pair.right, units}),
         hint,
@@ -958,7 +965,7 @@ export const deltaMachine: DeltaMachine = (input) => {
         observed: outcome.observed,
         commonRegion: input.region,
         expectedByChance,
-      })
+      }
     })
   })
   return {deltas}

@@ -66,21 +66,22 @@ describe('every verdict the tools declare is one a run can reach', () => {
     reviveMapping({edges: [pair], standings, revision: '9', fingerprints: null})
 
   const runs = {
-    'not-yet': {mapping: mapping([matched]), readings: 0, deltas: []},
-    broken: {mapping: mapping([matched]), readings: 1, deltas: [violated]},
+    'not-yet': {mapping: mapping([matched]), complete: true, readings: 0, deltas: []},
+    broken: {mapping: mapping([matched]), complete: true, readings: 1, deltas: [violated]},
     disputed: {
       mapping: mapping([matched]),
+      complete: true,
       readings: 1,
       deltas: [departed(escaped('design'))],
     },
-    unsettled: {mapping: mapping([matched, orphaned]), readings: 1, deltas: []},
-    done: {mapping: mapping([matched]), readings: 1, deltas: []},
+    unsettled: {mapping: mapping([matched, orphaned]), complete: false, readings: 1, deltas: []},
+    done: {mapping: mapping([matched]), complete: true, readings: 1, deltas: []},
   } satisfies Record<Verdict, Parameters<typeof readScored>[0]>
 
   it('scores a region every departure of which suspects the design apart from one a departure of the page stands in, and leaves a departure that establishes neither side broken, so a page that is right is neither called broken nor called done', () => {
     const scorer = Effect.runSync(Effect.provide(CheckScorer, checkScorerLayer))
     const scored = (deltas: readonly Delta[]) =>
-      scorer.verdict(readScored({mapping: mapping([matched]), readings: 1, deltas}))
+      scorer.verdict(readScored({mapping: mapping([matched]), complete: true, readings: 1, deltas}))
 
     expect([says, escaped('design'), escaped('undecided')].map(readSuspect)).toEqual(['page', 'design', 'undecided'])
     expect(scored([departed(escaped('design')), departed(escaped('design'))])).toBe('disputed')
@@ -113,12 +114,18 @@ describe('every verdict the tools declare is one a run can reach', () => {
     const stillOpen = readScored({...runs.done, mapping: mapping([tentative])})
     expect(scorer.verdict(stillOpen)).toBe('unsettled')
     expect(stillOpen.coverage.tentative).toEqual([{design: pair.left, page: pair.right}])
-    expect(readScored(runs.unsettled).coverage.missing).toEqual([orphaned.at.left])
+    expect(readScored(runs.unsettled).unrendered).toEqual([orphaned.at.left])
+    const measured = readScored({...runs.unsettled, complete: true})
+    expect(measured.unrendered).toEqual([])
+    expect(measured.coverage.missing).toEqual([orphaned.at.left])
+    expect(scorer.verdict(measured)).toBe('unsettled')
 
     const previous: Edge = {...pair, right: {model: 'dom', key: 'old'}}
     const lost: StandingEntry = {at: edgeStanding(previous), standing: {state: 'lost', was: previous, missing: 1}}
     const replaced = readScored({...runs.done, mapping: mapping([lost, matched])})
-    expect(scorer.verdict(replaced), 'the current match supersedes the lost one').toBe('done')
+    expect(replaced.coverage.missing).toEqual([])
+    expect(replaced.coverage.lost).toEqual([{design: previous.left, page: previous.right}])
+    expect(scorer.verdict(replaced), 'the stabiliser still tracks the lost pair').toBe('unsettled')
     const produced = [...new Set(reached.map((one) => one.verdict))].toSorted()
 
     expect(CheckOutputSchema.shape.verdict.options.toSorted()).toEqual(produced)

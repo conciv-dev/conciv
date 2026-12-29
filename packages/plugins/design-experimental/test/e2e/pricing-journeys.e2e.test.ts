@@ -85,7 +85,6 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
   const CheckedSchema = z.looseObject({
     departures: z.array(GroupSchema),
-    violations: z.array(z.object({kind: z.string(), suspect: z.enum(['page', 'design', 'undecided'])})),
     evaluated: z.array(EvaluatedSchema),
     pairing: z.string().min(1),
     pixelsPage: z.string().nullable(),
@@ -218,14 +217,12 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       '  evaluated: checked.intervals.map((one) => ({width: one.width, unevaluable: one.unevaluable})),',
       "  departures: checked.readings.filter((group) => group.cause.answer?.verdict !== 'honoured').map((group) => ({",
       '    kind: group.cause.kind,',
-      '    verdict: group.cause.answer.verdict,',
       '    keys: [...new Set(group.seen.map((departure) => departure.design.key))],',
       '    hint: group.seen[0].hint,',
       '    saw: group.seen[0].pixels.saw,',
       '    evidence: group.seen[0].pixels,',
       '    pictures: group.seen[0].pixels.pictures,',
       '  })),',
-      '  violations: checked.departures.map(({kind, suspect}) => ({kind, suspect})),',
       '  pairing: checked.pairing.read,',
       '  pixelsPage: checked.pixels.page,',
       '  pixelsDesign: checked.pixels.design,',
@@ -530,8 +527,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         corners: {token: BADGE_RADIUS, as: `var(${BADGE_RADIUS})`},
       })
       expect(checked.departures).toEqual(rounded)
-      expect(rounded[0]).toMatchObject({verdict: 'advisory', hint: {discriminates: false}})
-      expect(checked.violations).toEqual([])
+      expect(rounded[0]?.hint).not.toHaveProperty('discriminates')
       expect(rounded[0]?.evidence).toMatchObject({saw: 'undistinguished', differing: BADGE_CORNERS_DIFFER})
       const weighed = WeighedSchema.parse(rounded[0]?.evidence)
       expect(weighed.pixels).toBeGreaterThanOrEqual(BADGE_OUTSIDE_ITS_TEXT)

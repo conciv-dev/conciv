@@ -184,15 +184,15 @@ Read `external_design_check`'s `verdict` over the whole region, even when `unsen
 - `broken` means at least one entry in `departures` has `suspect: "page"` or `suspect: "undecided"`.
   Inspect the page first. An undecided departure leaves the cause open.
 - `disputed` means every departure has `suspect: "design"`. Take those disagreements to the design.
-- `unsettled` means there are no departures, but `unpaired` names design nodes without a current match
-  or `tentative` names provisional pairs by `design` and `page`. A missing match alone cannot prove a node
-  went unrendered.
-- `done` means the check compared the region and found no departures, unpaired nodes or tentative pairs.
+- `unsettled` means there are no departures and the pairing still has open questions. Look in
+  `unpaired` for design nodes without a current match, `tentative` for provisional pairs and `lost`
+  for previous pairs the stabiliser still tracks, even if a replacement exists.
+- `done` means the check compared the region, found no departures and every standing was matched.
 
-A reading with `hint.discriminates: false` cannot be a departure. At the pictured width, a would-be
-violation becomes `advisory` when the pair's pixels say `undistinguished` or `nothing`. The observation
-and pixel evidence remain in `readings`. Check `unexplained` and the measured widths before deciding
-whether the work is complete. `measured` lists the widths read, `unserved` the ones missed, and
+A `growth` or `reach` with `hint.discriminates: false` cannot be a departure. Pixel evidence alone
+never changes the score. Read the observation and pixel evidence together in `readings`.
+Check `unexplained` and the measured widths before deciding whether the work is complete.
+`measured` lists the widths read, `unserved` the ones missed, and
 `unanswered` (get only) the frames whose pairing did not answer.
 
 ## Red flags

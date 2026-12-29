@@ -32,7 +32,7 @@ import {Resolver} from '../services/resolver.js'
 import type {CallerSession} from '../services/session.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import {settleTarget, type SettleServices} from '../pairing/settle.js'
-import {behindTheReadings, groupedByCause, placedAtTheNode, readEveryReading, weighDepartures} from './departures.js'
+import {behindTheReadings, groupedByCause, placedAtTheNode, readEveryReading} from './departures.js'
 import {readExpressible, sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {narrowedToAPage} from './narrowed.js'
@@ -63,13 +63,13 @@ import type {Targets} from './targets.js'
 
 const DESCRIPTION = `Check one region of the page against the design it was built from.
 
-The check reads the stored pairing, measures the page again and reports a verdict for this region. Only verdict = "done" means the check found no departures, unpaired nodes or tentative pairs after comparing the region.
+The check reads the stored pairing, measures the page again and reports a verdict for this region. Only verdict = "done" means the check found no departures and every pairing standing was matched after comparing the region.
 
 Every field of that answer is stated field by field in references/check-answer.md of this plugin's design skill, one section per field. Read the section of the field you are holding; this description states what is true of the answer as a whole and nothing of any one field. The fields it states there:
 - pairing: which stored pairing this call read back, and on what terms it was served, repair among them.
 - quality: one number for how good this pairing is, GOSPA over the seats it took and the ones it refused, which a count of seats cannot answer.
 - departures lists violations and names the suspect side of each in suspect.
-- unpaired names the design nodes without a current match. tentative names both nodes of each provisional pair.
+- unpaired names the design nodes without a current match. tentative names each provisional pair. lost names each previous pair the stabiliser still tracks.
 - readings: one entry per cause the check read, an agreement as much as a departure, with its cause, the places it was read at in seen, and the weighs its place in the order rests on.
 - addressed: every finding whose page address is not the node the pairing happened to pick.
 - pictures: once for the whole answer, where the bytes every digest of it names are kept.
@@ -352,6 +352,7 @@ const scoreRun = (input: {
   readonly region: string
   readonly regionKeys: ReadonlySet<string>
   readonly mapping: Mapping | null
+  readonly complete: boolean
   readonly compared: number
   readonly deltas: readonly Delta[]
   readonly concluded: Concluded
@@ -359,6 +360,7 @@ const scoreRun = (input: {
   if (input.mapping === null) return Effect.succeed(null)
   const scored = readScored({
     mapping: input.mapping,
+    complete: input.complete,
     readings: input.compared,
     deltas: input.deltas,
   })
@@ -550,6 +552,7 @@ export const designCheckTool = (input: {
         region: args.region,
         deadline: CHECK_DEADLINE,
       })
+      const complete = measured.complete && measured.value.length > 0
       const [first] = measured.value
       const built = first?.dom ?? null
       const styles = first?.cssom ?? null
@@ -599,7 +602,7 @@ export const designCheckTool = (input: {
       ).pipe(Effect.withSpan('design.hints'))
       yield* sayUnevaluable(withHints.map((one) => one.at))
       const compared = comparedWidths(withHints.map((one) => one.at))
-      const scoredIntervals = yield* Effect.sync(() =>
+      const perInterval = yield* Effect.sync(() =>
         withHints.map(({at, hints}) => ({
           interval: at.interval,
           width: at.width,
@@ -617,20 +620,6 @@ export const designCheckTool = (input: {
                 }),
         })),
       ).pipe(Effect.withSpan('design.deltas'))
-      const pictured = yield* pixelsOfTheRegion({
-        at: {
-          session: context.sessionId,
-          page,
-          region: args.region,
-          boundaries: declared.viewport.map((boundary) => boundary.px),
-          deadline: CHECK_DEADLINE,
-        },
-        read: {design, held, readings: measured.value},
-      })
-      const pixels = pictured.looked
-      const perInterval = scoredIntervals.map((at) =>
-        readAtThePicturedWidth({width: at.width, at: pictured.at}) ? {...at, ...weighDepartures(at, pixels)} : at,
-      )
       const deltas = perInterval.flatMap((at) => at.deltas)
       const intervals: readonly IntervalFindings[] = perInterval.map((at) => ({
         design,
@@ -643,6 +632,17 @@ export const designCheckTool = (input: {
       }))
       const unexpressible = unionOfUnexpressible(intervals)
       yield* sayUnexpressible(unexpressible)
+      const pictured = yield* pixelsOfTheRegion({
+        at: {
+          session: context.sessionId,
+          page,
+          region: args.region,
+          boundaries: declared.viewport.map((boundary) => boundary.px),
+          deadline: CHECK_DEADLINE,
+        },
+        read: {design, held, readings: measured.value},
+      })
+      const pixels = pictured.looked
       const atThatWidth = perInterval.filter((at) => readAtThePicturedWidth({width: at.width, at: pictured.at}))
       const atOtherWidths = perInterval.filter((at) => !readAtThePicturedWidth({width: at.width, at: pictured.at}))
       const elsewhere = nothingLooked({at: args.region, reason: sayItWasPicturedElsewhere(pictured.at)})
@@ -682,6 +682,7 @@ export const designCheckTool = (input: {
         region: args.region.key,
         regionKeys,
         mapping,
+        complete,
         compared,
         deltas,
         concluded: {readings: grouped, unexplained: regions},
@@ -691,6 +692,7 @@ export const designCheckTool = (input: {
         target,
         read: {mapping, stored, tree, built, moved, pin, repair},
       })
+      const coverage = scored === null ? {missing: [], tentative: [], lost: []} : scored.coverage
       const output: CheckOutput = {
         region: args.region,
         verdict: scored === null ? 'not-yet' : scorer.verdict(scored),
@@ -708,8 +710,9 @@ export const designCheckTool = (input: {
         honoured: [...honouredRefs(deltas)],
         pixels,
         pictures,
-        unpaired: scored === null ? [] : [...scored.coverage.missing],
-        tentative: scored === null ? [] : [...scored.coverage.tentative],
+        unpaired: [...coverage.missing],
+        tentative: [...coverage.tentative],
+        lost: [...coverage.lost],
         measured: measured.value.map((reading) => Math.round(reading.width)),
         pending: [...measured.pending],
         unserved: [...measured.unserved],

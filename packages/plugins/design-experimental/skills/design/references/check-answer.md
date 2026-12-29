@@ -14,22 +14,29 @@ The check scores the whole region before applying `limit`. Read the first condit
 1. `not-yet` means the check compared no width or had no pairs.
 2. `broken` means at least one departure names `page` or `undecided` in `suspect`.
 3. `disputed` means there are departures and every one names `design` in `suspect`.
-4. `unsettled` means `unpaired` or `tentative` has entries.
-5. `done` means the check found no departures, unpaired nodes or tentative pairs.
+4. `unsettled` means `unpaired`, `tentative` or `lost` has entries.
+5. `done` means the check found no departures and every standing was matched.
 
 The verdict covers what the check could compare. Review `unexplained`, `unread` and `unserved` against
 the intended result before deciding whether the work is complete.
 
 ## `unpaired`
 
-Each entry names a design node with no current match. A lost pair stops counting once the node has
-a replacement. The absence of a match alone cannot establish whether the page rendered the node.
+Each entry names a design node with no current match. When measurement was incomplete, these
+are the nodes the scorer counts as unrendered. A missing match alone cannot establish whether
+the page rendered the node.
 
 ## `tentative`
 
 Each entry names the `design` and `page` nodes of a pair the stabiliser has yet to confirm. This lists
 pairs even when the check read no hint through them. A reading's `stands` separately says whether
 the pairing casts doubt on that particular observation.
+
+## `lost`
+
+Each entry names the `design` node and its previous `page` partner. A design node with a replacement
+drops out of `unpaired`. Its old pair still prevents `done` for as long as the stabiliser retains it
+in `lost`.
 
 ## `pairing`
 
@@ -68,12 +75,11 @@ Each entry is a violated hint with a `suspect` field. Read `departures[].suspect
 An escape with colour evidence also carries the original `departure.renders` and
 `departure.suspect` inside the hint. Its suspect agrees with the one on the list entry.
 
-At the pictured width, a would-be violation becomes `advisory` with `hint.discriminates: false`
-when the comparison weighed pixels of that pair and either found no difference (`nothing`) or
-found differences it could not distinguish from chance (`undistinguished`). Read the observation
-and `pixels` together in `readings[].seen`. A reported difference, an unread comparison, an
-unweighed pair or excluded pixels alone leave the score unchanged. Evidence at one width never
-changes a score at another.
+Pixel evidence alone never changes a verdict. In `readings[].seen[].pixels`, `undistinguished`
+means the pass weighed differing pixels but could not tell the difference from chance. A real
+layout fault can give that result. `nothing` means all the pixels weighed at the pair agreed.
+When the pass weighed no pixels, `excluded` means text boxes covered them all and `unweighed`
+gives the reason in other cases. Read the observation alongside this evidence.
 
 ## `readings`
 

@@ -23,10 +23,13 @@ export type Delta = {
   readonly expectedByChance: number
 }
 
+type Pair = {readonly design: Ref; readonly page: Ref}
+
 export type Coverage = {
   readonly paired: readonly Edge[]
   readonly missing: readonly Ref[]
-  readonly tentative: readonly {readonly design: Ref; readonly page: Ref}[]
+  readonly tentative: readonly Pair[]
+  readonly lost: readonly Pair[]
 }
 
 export type Counts = {
@@ -38,6 +41,8 @@ export type Counts = {
 export type Scored = {
   readonly deltas: readonly Delta[]
   readonly coverage: Coverage
+  readonly settled: boolean
   readonly readings: number
+  readonly unrendered: readonly Ref[]
   readonly counts: Counts
 }
