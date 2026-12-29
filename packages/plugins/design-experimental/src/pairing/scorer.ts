@@ -94,7 +94,12 @@ export const chosenScorer =
           structure: (STRUCTURE_WEIGHT * (below.shared + settledAbove)) / (reachable + ONE_PARENT),
           seed: seeded,
         }
-        for (const name of TERM_NAMES) terms[name] = fitted.weights[name] * raw[name]
+        for (const name of TERM_NAMES) {
+          const weight = fitted.weights[name]
+          const read = raw[name]
+          if (weight === null || read === null) continue
+          terms[name] = weight * read
+        }
         const total = Object.values(terms).reduce((sum, value) => sum + value, 0)
         return {total, terms}
       }
