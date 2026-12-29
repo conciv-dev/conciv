@@ -73,8 +73,16 @@ export default Plugin.define({
     onCleanup(tracker.dispose)
     const resolveFramework = makePageIntrospector(ctx.log)
     const published: {set: ((resolved: PageFramework | null) => void) | null} = {set: null}
+    const setup = {live: true}
+    onCleanup(() => {
+      setup.live = false
+    })
     const pageIntrospector: PageIntrospector = async () => {
       const resolved = await resolveFramework()
+      if (!setup.live) {
+        if (resolved?.kind === 'solid') resolved.dispose()
+        return null
+      }
       if (resolved !== null) published.set?.(resolved)
       return resolved
     }
