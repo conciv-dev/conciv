@@ -804,6 +804,15 @@ const laidOut = (input: {
     : worst(read)
 }
 
+const TELLS_THE_TWO_SIDES_APART_NOWHERE: Delta['honoured'] = 'advisory'
+
+const STOOD_BEHIND: Delta['honoured'] = 'violated'
+
+const apartNowhere = (input: {readonly hint: Hint; readonly outcome: Outcome}): Outcome =>
+  input.hint.kind === 'reach' && !input.hint.discriminates && input.outcome.verdict === STOOD_BEHIND
+    ? {...input.outcome, verdict: TELLS_THE_TWO_SIDES_APART_NOWHERE, alternatives: ONE}
+    : input.outcome
+
 const BOTH_AXES: readonly SizeAxis[] = FIXED_AXES.map((one) => one.axis)
 
 const axesReadAgainstTheBox = (hint: Hint): readonly SizeAxis[] | null => {
@@ -902,15 +911,7 @@ const score = (input: {
     })
   const axes = axesReadAgainstTheBox(hint)
   if (axes !== null)
-    return laidOut({
-      asked,
-      style,
-      dom,
-      node,
-      paired: input.paired,
-      axes,
-      extent,
-    })
+    return apartNowhere({hint, outcome: laidOut({asked, style, dom, node, paired: input.paired, axes, extent})})
   if (hint.kind === 'growth') return grown({hint, style})
   if (hint.kind === 'escape')
     return PAINT_PROPERTIES.includes(hint.property)

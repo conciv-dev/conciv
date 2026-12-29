@@ -175,9 +175,12 @@ Frames state behaviour, not size: what fills, what hugs, what the gap is and whi
 a narrow size and at a wide one. The page runs continuously between them and past both ends, so the width a
 frame was drawn at belongs to the frame.
 
-That is why a `growth` departure is often the page being right. The design states `fixed` — a length pinned
-at the node — where the page fills what its parent leaves it, and the reading says itself that it hands over
-no instruction to fix the length. What closes it is the padding, the gap or the children that length is a sum
+That is why a `growth` or a `reach` departure is often the page being right. The design states `fixed` — a
+length pinned at the node — where the page fills what its parent leaves it, or reaches that length from what
+it holds and the padding at each end, and the reading says itself that it hands over no instruction to fix
+the length. Both say in `discriminates` whether they tell the two sides apart at all, and one that tells them
+apart nowhere — a fixed length that is the length a filling child is left, a page that pads what it holds by
+the step the design's own length comes to — is answered `advisory` and is no departure. What closes it is the padding, the gap or the children that length is a sum
 of, each of which has a reading of its own beside this one, or the design's own side of the disagreement.
 Never the number: a page told to carry its design's length is hand-sizing one part to fit another, which the
 root `AGENTS.md` forbids, and the number itself is one the spacing and size lists of
