@@ -513,16 +513,13 @@ const NO_DESIGN_SOURCE_ASKED = null
 
 const UNNAMED_FACTS: readonly UnreadFact[] = ['tokens']
 
-const ANOTHER_DESIGN_SOURCE_NAMES_IT =
-  'instead names the MCP server it is behind, the calls to make, the file and node to make them on, the field to hand the answers back in and every tool of this plugin that takes that field, so the answers can be handed to the call that reads what a design states and not only to the one that pairs it; they are read as a design source of its own, which names the variable on the node that binds it'
-
 const AN_ID_IS_NOT_A_NAME =
-  'a bound variable arrives on a node as a variable id and not as a name, so a design source that cannot spell that id reads which property the design binds and never what it binds it to, and no rung of the naming ladder can match it against a token the project names'
+  'The node identifies the bound property and variable ID. Without the variable name, no rung of the naming ladder can match it to a project token.'
 
 const sayInstead = (instead: Instead | undefined): string =>
   instead === undefined
     ? ''
-    : `; a design source the caller holds reads what this one cannot, and ${ANOTHER_DESIGN_SOURCE_NAMES_IT}`
+    : ` If Figma denied access, that denial is not a defect of the instrument. To close the gap, run every call in instead.calls on your Figma MCP for the listed file and node, then pass the answers verbatim in ${instead.pass} to a tool in instead.tools.`
 
 const unnamedBindings = (bound: BoundNames, unnamed: Unnamed): readonly Unread[] => {
   if (unnamed.nodes.length === NOTHING) return []
@@ -541,7 +538,7 @@ const unnamedBindings = (bound: BoundNames, unnamed: Unnamed): readonly Unread[]
       {
         ...said,
         how: 'uncarried',
-        reason: `${AN_ID_IS_NOT_A_NAME}; this read carried no variables table to spell them with, because ${bound.refused}, so all ${String(variables)} of the variables the ${String(nodes)} binding nodes of this design state are unnamed here and the design is read as binding nothing at all${sayInstead(bound.instead)}`,
+        reason: `This read left ${String(variables)} variables unnamed across ${String(nodes)} binding nodes because ${bound.refused}.${sayInstead(bound.instead)} ${AN_ID_IS_NOT_A_NAME}`,
       },
     ]
   return [
@@ -549,7 +546,7 @@ const unnamedBindings = (bound: BoundNames, unnamed: Unnamed): readonly Unread[]
       ...said,
       how: 'unspoken',
       nodes: [...unnamed.nodes],
-      reason: `${AN_ID_IS_NOT_A_NAME}; the variables table this design source read spells the variables this file defines and not one a library it subscribes to defines, so it spelled ${String(unnamed.spelled)} of the ${String(bindings)} bindings this design states and left ${String(unspelled)} on ${String(nodes)} nodes unnamed`,
+      reason: `${AN_ID_IS_NOT_A_NAME} The variables table covers only this file’s own definitions, so it spelled ${String(unnamed.spelled)} of the ${String(bindings)} bindings this design states and left ${String(unspelled)} on ${String(nodes)} nodes unnamed.`,
     },
   ]
 }
