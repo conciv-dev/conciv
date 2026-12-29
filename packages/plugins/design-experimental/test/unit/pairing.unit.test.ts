@@ -786,18 +786,30 @@ describe('a pair the page nests under another card than the one its own parent s
 
     const strayed = await Effect.runPromise(pairAgainst(page('under-the-other-card')))
     const settled = await Effect.runPromise(pairAgainst(page('where-its-parent-sits')))
+    const seatedIn = (one: typeof strayed) =>
+      one.value.edges.map((edge) => `${edge.left.key}->${edge.right.key}:${edge.relation}`).toSorted()
+    const strayedSeats = seatedIn(strayed)
+    const settledSeats = seatedIn(settled)
 
     expect(
-      strayed.value.edges.map((edge) => edge.left.key).toSorted(),
-      'the page draws Logan Dang where the design states it and holds that text inside the other card, so the pair every other reading would take is the one pair the rest of the page contradicts, and it is refused while the four pairs that agree with each other stand',
-    ).toEqual(['alpha', 'beta', 'beta-name', 'beta-shape', 'section'].toSorted())
+      settledSeats.filter((seat) => !strayedSeats.includes(seat)),
+      'the page draws Logan Dang where the design states it and holds that text inside the other card, so the pair every other reading would take is the one pair the rest of the page contradicts, and it is the only seat the page that nests it correctly holds and this one does not',
+    ).toEqual(['alpha-name->alpha-name:equivalent'])
+    expect(
+      strayedSeats.filter((seat) => !settledSeats.includes(seat)),
+      'and refusing it costs no other pair and moves none of them onto another partner: every other seat of the page that nests it correctly stands here unchanged',
+    ).toEqual([])
     expect(
       strayed.value.at({kind: 'fom-dom', left: {model: 'fom', key: 'alpha-name'}, right: null})?.state,
-      'and the design node it refused stands as an orphan rather than being carried back onto the card it is no part of',
+      'the design node it refused stands as an orphan rather than being carried back onto the card it is no part of',
     ).toBe('orphan')
     expect(
-      settled.value.edges.map((edge) => edge.left.key).toSorted(),
-      'while the same design pairs whole against the page that holds that text in the card its own parent settled on',
-    ).toEqual(Object.keys(design().byKey).toSorted())
+      settled.value.at({
+        kind: 'fom-dom',
+        left: {model: 'fom', key: 'alpha-name'},
+        right: {model: 'dom', key: 'alpha-name'},
+      })?.state,
+      'while the same two nodes are matched where the page holds that text in the card its own parent settled on, so the nesting is what the refusal reads and not the text or where it is drawn',
+    ).toBe('matched')
   })
 })
