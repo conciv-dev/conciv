@@ -11,7 +11,16 @@ import type {Scorer, Settled} from '../services/scorer.js'
 import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {pageUnits, unitKeys} from './canonical.js'
 import {carriableCosts, countUncarried, readCarriable, unbuiltLeftovers, type CoverInput} from './cover.js'
-import {NOTHING_SETTLED, readAstray, readDiffers, readInverts, readLineage, readSettled} from './settled.js'
+import {
+  NOTHING_SETTLED,
+  readAstray,
+  readDepth,
+  readDiffers,
+  readInverts,
+  readLineage,
+  readSettled,
+  sitsUnder,
+} from './settled.js'
 import {address, readPlaced, type Sided} from './sides.js'
 import {readContests} from './solver.js'
 import {beyondChance} from './tolerances.js'
@@ -276,6 +285,7 @@ export const measuredPairing: Matcher = (input) =>
     const refuse = measuredRefusal({left, right, scorer, rules: input.rules, keep: input.keep})
     const lineage = {left: readLineage(input.left), right: readLineage(input.right)}
     const differs = readDiffers(lineage.right)
+    const depthOfDesign = readDepth(lineage.left)
     const matrix = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>): CostMatrix => ({
       left: leftRefs,
       right: rightRefs,
@@ -374,8 +384,10 @@ export const measuredPairing: Matcher = (input) =>
     const nesting = readNesting({side: right, lineage: lineage.right})
     const wrapping = readNesting({side: left, lineage: lineage.left})
     const invertsSettled = readInverts({...lineage, edges: assigned.edges})
-    const carriableWith = (also: readonly Edge[]) =>
-      readCarriable({edges: [...assigned.edges, ...also], lineage, wrapping, inverts: invertsSettled})
+    const carriableWith = (also: readonly Edge[]) => {
+      const held = [...assigned.edges, ...also]
+      return readCarriable({edges: held, lineage, wrapping, inverts: readInverts({...lineage, edges: held})})
+    }
     const carriable = carriableWith([])
     const seatedAt = new Set(assigned.edges.map((edge) => address(edge.right)))
     const leftovers = [
@@ -403,6 +415,9 @@ export const measuredPairing: Matcher = (input) =>
       costs: carried,
       refuse,
       carriable: carriableWith,
+      under: (node) => depthOfDesign(node.key),
+      encloses: (over, node) => sitsUnder({lineage: lineage.left, key: node.key, over: over.key}),
+      above: (over, node) => sitsUnder({lineage: lineage.right, key: node.key, over: over.key}),
       parentSupport: (edges) => {
         const parents = readAbove({parents: lineage.left.parents, edges})
         const previous = readExplained(input.explained?.edges ?? [])
