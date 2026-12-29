@@ -4,12 +4,13 @@ import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/st
 import {type Duration, Effect, Ref, Semaphore, type Scope} from 'effect'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
+import {DOCUMENT_SOURCES} from '../model/tree.js'
 
 const DEV_MODE_URL = 'http://127.0.0.1:3845/mcp'
 
 const FIGMA_MCP_URL = 'https://mcp.figma.com/mcp'
 
-export const FIGMA_DESKTOP_DESIGN_SOURCE = 'the Figma desktop server'
+export const FIGMA_DESKTOP_DESIGN_SOURCE = DOCUMENT_SOURCES.desktop
 
 const CLIENT = {name: 'conciv-design-experimental', version: '0.0.0'}
 
