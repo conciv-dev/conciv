@@ -107,8 +107,6 @@ describe('an edge', () => {
       relation: null,
       confidence: null,
       margin: null,
-      reason: null,
-      reasonDetail: null,
       movedFrom: null,
       movedWhy: null,
       coverId: null,
@@ -119,6 +117,10 @@ describe('an edge', () => {
       refusedWhy: 'crowded',
     }
     expect(EdgeRowSchema.safeParse(refused).success).toBe(true)
+    expect(EdgeRowSchema.safeParse({...refused, reason: 'vote'}).success).toBe(false)
+    expect(EdgeRowSchema.safeParse({...refused, reasonDetail: null}).success).toBe(false)
+    expect(EdgeRowSchema.safeParse({...refused, reasonDetail: {eccentricity: 0}}).success).toBe(true)
+    expect(EdgeRowSchema.safeParse({...row, reason: undefined}).success).toBe(false)
     expect(EdgeRowSchema.safeParse({...refused, refusedWhy: null}).success).toBe(true)
     expect(EdgeRowSchema.safeParse({...refused, refusedWhy: 'because'}).success).toBe(false)
     expect(EdgeRowSchema.safeParse({...row, refusedWhy: 'unbuilt'}).success).toBe(false)

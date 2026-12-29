@@ -10,7 +10,22 @@ every answer is in, and what `route`, `design`, `reread`, `revision`, `width`, `
 
 ## `edges`
 
-One row per design node: kind, leftKey, rightKey, state, runs, confidence, margin, reason, movedFrom, refusedTests naming which band test refused the pair the assignment chose with the refusedConfidence and refusedMargin it was refused on, refusedWhy naming why an orphan row holds no pair at all, which is the one column a row with no edge answers the question of its own absence in: unscored for a node nothing was scored against, so it has no ballots row either and what it was never scored against is read from culled; unjoined for a node whose candidates were scored and none was taken, either because no pair beat its refusal price or because every node of its shape was already taken, whose ballots row carries the scores; inverted for a pair the solve dropped because the design node would sit above its own parent's partner; astray for a pair the consistency stage dropped because the page node it chose is no part of the page object this design node's own nearest settled ancestor paired to, which is a pair that is plausible on its own and disagrees with the one above it, so the two say different things about where this region of the page sits; crowded for a pair whose nearest candidate from a different page object did not separate from the one it chose, which is the one refusedWhy that also carries refusedTests, refusedConfidence and refusedMargin; unseparated for a pair the band refused on confidence or margin, which carries those three as well; and unbuilt for a design node the page renders nothing of, which is a node to build rather than a pairing to fix. It is null on every row that holds an edge, and on an orphan row written before this column existed. coverId and coverLevel for the rows one decision settled together (coverLevel 0 is the pair the assignment decided and 1 a node the cover joined to it, and a design node absorbed into a canonical unit is filed under that unit at the level below it), revision, seq.
+Each row identifies a design node by `kind` and `leftKey` and reports `rightKey`, `state`, `runs`, `confidence`, `margin`, `movedFrom`, `revision` and `seq`. Where one decision settled several nodes, `coverId` groups them. The assigned pair has `coverLevel` 0 and a node joined to it has level 1. A design node absorbed into a canonical unit is filed one level below it.
+
+On a row that holds a pair, including a lost pair, `reason` names how the pair was made. `reasonDetail` can hold the name term, the node a carried pair came from, or the measured score gap in population standard deviations (`eccentricity`). An orphan has no `reason` and carries `reasonDetail` only when it has a measurement, including zero.
+
+An orphan’s `refusedWhy` says why it has no partner. It is null on rows that hold a pair and on orphans written before this column existed.
+
+- `unscored` means no candidate was scored. See `culled` for candidates dropped before scoring.
+- `contested` means another node won a top-scoring candidate of this node. Compare the `ballots` rows for that `candidateKey` in the same revision and kind. This also covers a tree match where every node of the same shape was already taken.
+- `unjoined` means the solver scored candidates but assigned neither this node nor any of its top candidates. Older rows keep this label where the stored ballots cannot establish who won.
+- `inverted` means the design node would sit above its own parent’s partner.
+- `astray` means the chosen page node fell outside the page object paired to the nearest settled design ancestor.
+- `crowded` means the chosen pair’s margin over a different page object was too small.
+- `unseparated` means the pair failed the confidence or margin test.
+- `unbuilt` means the page renders nothing the design node states.
+
+For a band refusal, `refusedTests` names the failed tests and `refusedConfidence` and `refusedMargin` give the readings used.
 
 ## `ballots`
 

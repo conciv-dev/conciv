@@ -160,15 +160,25 @@ export const readSeparation = (input: Contest) => {
 }
 
 export const readUnassigned = (input: {
-  readonly node: Ref
-  readonly tried: readonly Ballot[]
+  readonly edges: readonly Edge[]
+  readonly unassigned: readonly Pick<Refusal, 'node' | 'tried'>[]
   readonly differs: Differs
-}): Refusal => {
-  const {node, tried, differs} = input
-  const [best] = tried.toSorted((one, other) => other.score.total - one.score.total)
-  if (best === undefined) return {node, tried, unseparated: null, why: 'unscored'}
-  const {eccentricity} = readSeparation({ballots: tried, right: best.candidate, total: best.score.total, differs})
-  return {node, tried, eccentricity, unseparated: null, why: 'unjoined'}
+}): readonly Refusal[] => {
+  const taken = new Set(input.edges.map((edge) => address(edge.right)))
+  return input.unassigned.map(({node, tried}): Refusal => {
+    const [best] = tried.toSorted((one, other) => other.score.total - one.score.total)
+    if (best === undefined) return {node, tried, unseparated: null, why: 'unscored'}
+    const {eccentricity} = readSeparation({
+      ballots: tried,
+      right: best.candidate,
+      total: best.score.total,
+      differs: input.differs,
+    })
+    const contested = tried.some(
+      (ballot) => ballot.score.total === best.score.total && taken.has(address(ballot.candidate)),
+    )
+    return {node, tried, eccentricity, unseparated: null, why: contested ? 'contested' : 'unjoined'}
+  })
 }
 
 export const readVoted = (input: Contest & {readonly kind: EdgeKind; readonly left: Ref}): Edge => ({
@@ -206,17 +216,16 @@ const solveBlock = (
   const {block} = input
   const assigned = linearSumAssignment(buildMatrix(input), {maximaze: false}).rowAssignments
   const edges: Edge[] = []
-  const refused: Refusal[] = []
+  const unassigned: Pick<Refusal, 'node' | 'tried'>[] = []
   for (const [row, seat] of block.seats.entries()) {
     const at = assigned[row] ?? UNASSIGNED
     const taken = at >= NOTHING ? block.columns[at] : undefined
     const chosen =
       taken === undefined ? undefined : seat.candidates.find((candidate) => candidate.column === taken.column)
-    if (chosen === undefined)
-      refused.push(readUnassigned({node: seat.node, tried: readBallots(seat.candidates, null), differs: input.differs}))
+    if (chosen === undefined) unassigned.push({node: seat.node, tried: readBallots(seat.candidates, null)})
     else edges.push(readEdge({seat, chosen, kind: input.kind, differs: input.differs}))
   }
-  return {edges, refused}
+  return {edges, refused: readUnassigned({edges, unassigned, differs: input.differs})}
 }
 
 export const assignmentSolver: Solver = (input) =>

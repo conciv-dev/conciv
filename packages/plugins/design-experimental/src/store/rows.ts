@@ -92,6 +92,11 @@ const readReasonDetail = (standing: Standing, edge: Edge | null) => {
   return eccentricity === undefined ? detail : {...detail, eccentricity}
 }
 
+export const reasonColumns = (reason: EdgeReason['by'] | null, reasonDetail: EdgeRow['reasonDetail']) => {
+  if (reason !== null) return {reason, reasonDetail}
+  return reasonDetail === null ? {} : {reasonDetail}
+}
+
 const NO_REFUSAL = {refusedTests: null, refusedConfidence: null, refusedMargin: null}
 
 const refusalColumns = (standing: Standing) => {
@@ -115,7 +120,6 @@ const NO_EDGE = {
   relation: null,
   confidence: null,
   margin: null,
-  reason: null,
   movedFrom: null,
   movedWhy: null,
   coverId: null,
@@ -131,7 +135,6 @@ const edgeColumns = (edge: Edge | null, target: ObjectTarget) =>
         relation: edge.relation,
         confidence: edge.confidence,
         margin: edge.margin,
-        reason: edge.reason.by,
         movedFrom: edge.moved === null ? null : edge.moved.from,
         movedWhy: edge.moved === null ? null : edge.moved.why,
         coverId: edge.cover?.id ?? null,
@@ -158,7 +161,7 @@ export const rowsOfMapping = (mapping: Mapping, target: ObjectTarget): readonly 
       runs: entry.standing.state === 'matched' || entry.standing.state === 'tentative' ? entry.standing.runs : 0,
       missing: entry.standing.state === 'lost' ? entry.standing.missing : 0,
       ...edgeColumns(edge, target),
-      reasonDetail: readReasonDetail(entry.standing, edge),
+      ...reasonColumns(edge?.reason.by ?? null, readReasonDetail(entry.standing, edge)),
       refusedWhy: entry.standing.state === 'orphan' ? entry.standing.why : null,
       ...refusalColumns(entry.standing),
       ballots: readBallots({at: entry.at, standing: entry.standing, edge, voted}),
@@ -196,7 +199,7 @@ export const carriedFingerprints = (input: {
 }
 
 const readReason = (row: EdgeRow, ballots: readonly Ballot[]) => {
-  if (row.reason === null) return null
+  if (row.reason === undefined) return null
   if (row.reason === 'vote' || row.reason === 'residue') return {by: row.reason, ballots: [...ballots]}
   return {by: row.reason, ...row.reasonDetail}
 }

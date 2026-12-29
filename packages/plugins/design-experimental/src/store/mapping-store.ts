@@ -49,7 +49,14 @@ import {
 } from './checkouts.js'
 import {readReclaimedRows, sweepKeptRows} from './keeping.js'
 import {objectId, type ObjectTarget} from './objects.js'
-import {carriedFingerprints, mappingOfRows, rowsOfMapping, type EdgeWrite, type SeenPrint} from './rows.js'
+import {
+  carriedFingerprints,
+  mappingOfRows,
+  reasonColumns,
+  rowsOfMapping,
+  type EdgeWrite,
+  type SeenPrint,
+} from './rows.js'
 import {readRecordedReading, readingValues, sweepReadings} from './readings.js'
 import {intervalOfObservation, observationOfWidth} from './seen.js'
 import {
@@ -272,8 +279,7 @@ const edgeFacts = (row: StoredEdge): EdgeFacts => ({
   relation: row.edge.relation,
   confidence: row.edge.confidence,
   margin: row.edge.margin,
-  reason: row.edge.reason,
-  reasonDetail: row.edge.reasonDetail,
+  ...reasonColumns(row.edge.reason, row.edge.reasonDetail),
   movedFrom: row.edge.movedFrom,
   movedWhy: row.edge.movedWhy,
   coverId: row.edge.coverId,

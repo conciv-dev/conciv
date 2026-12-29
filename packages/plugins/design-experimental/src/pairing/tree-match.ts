@@ -235,7 +235,7 @@ export const treePairing: Matcher = (input) =>
       .filter((one) => !held.has(one.ref.key))
       .map((one): Refusal => {
         const tried = claimedAway.get(one.ref.key) ?? []
-        return {node: one.ref, tried, unseparated: null, why: tried.length > NOTHING ? 'unjoined' : 'unscored'}
+        return {node: one.ref, tried, unseparated: null, why: tried.length > NOTHING ? 'contested' : 'unscored'}
       })
     const claimed = refused.filter((refusal) => refusal.tried.length > NOTHING)
     yield* Log.debug('design pairing matched two trees by shape and then by what settled below', {

@@ -75,14 +75,14 @@ const readPairings = (input: {readonly costs: CostMatrix; readonly kind: EdgeKin
   const asked = readOffers(input.costs)
   const chosen = takeGreedily({offers: asked.offers, refuse: input.refuse})
   const edges: Edge[] = []
-  const refused: Refusal[] = []
+  const unassigned: Pick<Refusal, 'node' | 'tried'>[] = []
   for (const left of input.costs.left) {
     const tried = asked.ballots.get(address(left)) ?? []
     const won = chosen.get(address(left))
-    if (won === undefined) refused.push(readUnassigned({node: left, tried, differs: input.costs.differs}))
+    if (won === undefined) unassigned.push({node: left, tried})
     else edges.push(readEdge({kind: input.kind, left, won, tried, differs: input.costs.differs}))
   }
-  return {edges, refused} satisfies Pairings
+  return {edges, refused: readUnassigned({edges, unassigned, differs: input.costs.differs})} satisfies Pairings
 }
 
 export const greedySolver: Solver = (input) =>

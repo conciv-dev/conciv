@@ -27,13 +27,18 @@ const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => opti
 
 const StandingStateSchema = z.enum(['matched', 'tentative', 'lost', 'orphan'])
 
-const EDGE_COLUMNS = ['rightKey', 'rightObject', 'relation', 'confidence', 'margin', 'reason'] as const
+const EDGE_COLUMNS = ['rightKey', 'rightObject', 'relation', 'confidence', 'margin'] as const
 
-type EdgeColumns = Readonly<Record<(typeof EDGE_COLUMNS)[number], unknown>>
+type EdgeColumns = Readonly<Record<(typeof EDGE_COLUMNS)[number], unknown>> & {
+  reason?: unknown
+  reasonDetail?: unknown
+}
 
-const holdsWholeEdge = (row: EdgeColumns) => EDGE_COLUMNS.every((column) => row[column] !== null)
+const holdsWholeEdge = (row: EdgeColumns) =>
+  row.reason !== undefined && row.reasonDetail !== undefined && EDGE_COLUMNS.every((column) => row[column] !== null)
 
-const holdsNoEdge = (row: EdgeColumns) => EDGE_COLUMNS.every((column) => row[column] === null)
+const holdsNoEdge = (row: EdgeColumns) =>
+  row.reason === undefined && row.reasonDetail !== null && EDGE_COLUMNS.every((column) => row[column] === null)
 
 const holdsAWholeCover = (row: {coverId: string | null; coverLevel: number | null}) =>
   (row.coverId === null) === (row.coverLevel === null)
@@ -70,8 +75,8 @@ export const EdgeRowSchema = z
     relation: EdgeRelationSchema.nullable(),
     confidence: z.number().nullable(),
     margin: z.number().nullable(),
-    reason: ReasonTagSchema.nullable(),
-    reasonDetail: z.record(z.string().min(1), z.unknown()).nullable(),
+    reason: ReasonTagSchema.optional(),
+    reasonDetail: z.record(z.string().min(1), z.unknown()).nullish(),
     movedFrom: RefSchema.nullable(),
     movedWhy: EdgeReasonSchema.nullable(),
     coverId: z.string().min(1).nullable(),
