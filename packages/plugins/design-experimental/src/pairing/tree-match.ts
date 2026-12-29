@@ -6,9 +6,9 @@ import type {AnyNode} from '../model/nodes.js'
 import type {Matcher} from '../model/pairing.js'
 import type {Model, Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
-import type {Refusal} from '../services/solver.js'
+import type {Differs, Refusal} from '../services/solver.js'
 import {readChildren, readLabel, readPlacement} from './placement.js'
-import {NOTHING_INVERTS} from './settled.js'
+import {NOTHING_INVERTS, readDiffers, readLineage} from './settled.js'
 import {readVoted} from './solver.js'
 
 const MIN_HEIGHT = 2
@@ -209,13 +209,14 @@ const matchBottomUp = (input: {
   return chosen
 }
 
-const readEdge = (input: {readonly pair: Chosen; readonly kind: Edge['kind']}): Edge =>
+const readEdge = (input: {readonly pair: Chosen; readonly kind: Edge['kind']; readonly differs: Differs}): Edge =>
   readVoted({
     kind: input.kind,
     left: input.pair.one.ref,
     right: input.pair.other.ref,
     total: input.pair.score,
     ballots: input.pair.tried,
+    differs: input.differs,
   })
 
 export const treePairing: Matcher = (input) =>
@@ -226,7 +227,8 @@ export const treePairing: Matcher = (input) =>
     const {chosen: anchors, contested} = matchTopDown({left, right})
     const grown = matchBottomUp({left, right, already: anchors})
     const pairs = [...anchors, ...grown]
-    const edges = pairs.map((pair) => readEdge({pair, kind: input.kind}))
+    const differs = readDiffers(readLineage(input.right))
+    const edges = pairs.map((pair) => readEdge({pair, kind: input.kind, differs}))
     const held = new Set(pairs.map((pair) => pair.one.ref.key))
     const claimedAway = new Map(contested.map((one): [string, readonly Ballot[]] => [one.node.key, one.tried]))
     const refused = [...left.values()]

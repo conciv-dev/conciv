@@ -138,8 +138,9 @@ export const designStrategies = (): Strategies =>
         {
           slot: 'structure',
           name: FLAT_ASSIGNMENT,
-          does: 'scores every candidate pair on geometry, text and what settled below it, then solves the whole page as one assignment',
-          cites: null,
+          does: 'scores every candidate pair on geometry, text and what settled below it, solves the whole page as one assignment, and refuses a pair its runner-up does not separate from, reading that runner-up over the page objects that differ from the element it chose — an ancestor or a descendant of that element is another reading of the same object and never a second answer',
+          cites:
+            'Lowe, Distinctive image features from scale-invariant keypoints, IJCV 60(2):91-110 (2004), section 7.1',
           use: measuredPairing,
         },
         {

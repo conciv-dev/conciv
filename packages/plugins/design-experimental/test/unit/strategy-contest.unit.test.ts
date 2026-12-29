@@ -14,6 +14,7 @@ import type {TextRun} from '../../src/model/typography.js'
 import type {ConfiguredPairing} from '../../src/pairing/composition.js'
 import {corpusBench} from '../utils/bench/bench.js'
 import type {Corpus, LabelledPage} from '../utils/bench/service.js'
+import {everyNodeApart} from '../utils/paired.js'
 import {composedPairing} from '../utils/pairing.js'
 
 describe('asking one design and one page through two strategies', () => {
@@ -150,6 +151,7 @@ describe('asking one design and one page through two strategies', () => {
         const total = totals[`${one.key}|${other.key}`]
         return total === undefined ? null : {total, terms: {near: total}}
       },
+      differs: everyNodeApart,
     }
     const REFUSES_NOTHING = 0
     const asked = {costs, refuse: () => REFUSES_NOTHING, deadline: {ms: 30_000}}

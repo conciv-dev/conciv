@@ -3,7 +3,7 @@ import {linearSumAssignment} from 'linear-sum-assignment'
 import {edgeModels, EdgeKindSchema, type Ballot, type Edge, type EdgeKind, type Score} from '../model/edge.js'
 import type {Model, Ref} from '../model/ref.js'
 import type {Answer} from '../model/tree.js'
-import type {CostMatrix, Pairings, Refusal, RefusalPrice, Solver} from '../services/solver.js'
+import type {CostMatrix, Differs, Pairings, Refusal, RefusalPrice, Solver} from '../services/solver.js'
 
 const UNASSIGNED = -1
 
@@ -131,17 +131,27 @@ const readBlocked = (input: {
   return worst + worst + loudest + CERTAINTY
 }
 
+const readRunnerUp = (input: {
+  readonly ballots: readonly Ballot[]
+  readonly chosen: Ref
+  readonly differs: Differs
+}): number => {
+  const [second = NOTHING] = input.ballots
+    .filter((ballot) => !ballot.chosen && input.differs(ballot.candidate, input.chosen))
+    .map((ballot) => ballot.score.total)
+    .toSorted((first, next) => next - first)
+  return second
+}
+
 export const readVoted = (input: {
   readonly kind: EdgeKind
   readonly left: Ref
   readonly right: Ref
   readonly total: number
   readonly ballots: readonly Ballot[]
+  readonly differs: Differs
 }): Edge => {
-  const [second = NOTHING] = input.ballots
-    .filter((ballot) => !ballot.chosen)
-    .map((ballot) => ballot.score.total)
-    .toSorted((first, next) => next - first)
+  const second = readRunnerUp({ballots: input.ballots, chosen: input.right, differs: input.differs})
   return {
     kind: input.kind,
     left: input.left,
@@ -154,18 +164,25 @@ export const readVoted = (input: {
   }
 }
 
-const readEdge = (input: {readonly seat: Seat; readonly chosen: Candidate; readonly kind: EdgeKind}): Edge =>
+const readEdge = (input: {
+  readonly seat: Seat
+  readonly chosen: Candidate
+  readonly kind: EdgeKind
+  readonly differs: Differs
+}): Edge =>
   readVoted({
     kind: input.kind,
     left: input.seat.node,
     right: input.chosen.node,
     total: input.chosen.score.total,
     ballots: readBallots(input.seat.candidates, input.chosen.node),
+    differs: input.differs,
   })
 
 const solveBlock = (
   input: {readonly block: Block; readonly refuse: RefusalPrice; readonly blocked: number} & {
     readonly kind: EdgeKind
+    readonly differs: Differs
   },
 ): Pairings => {
   const {block} = input
@@ -179,7 +196,7 @@ const solveBlock = (
       taken === undefined ? undefined : seat.candidates.find((candidate) => candidate.column === taken.column)
     if (chosen === undefined)
       refused.push({node: seat.node, tried: readBallots(seat.candidates, null), unseparated: null})
-    else edges.push(readEdge({seat, chosen, kind: input.kind}))
+    else edges.push(readEdge({seat, chosen, kind: input.kind, differs: input.differs}))
   }
   return {edges, refused}
 }
@@ -206,7 +223,7 @@ export const assignmentSolver: Solver = (input) =>
         pending.push(...block.seats.map((seat) => seat.node))
         continue
       }
-      const solved = solveBlock({block, refuse: input.refuse, blocked, kind})
+      const solved = solveBlock({block, refuse: input.refuse, blocked, kind, differs: costs.differs})
       edges.push(...solved.edges)
       refused.push(...solved.refused)
     }

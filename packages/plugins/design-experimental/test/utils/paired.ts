@@ -1,4 +1,7 @@
 import type {Edge} from '../../src/model/edge.js'
+import type {Differs} from '../../src/services/solver.js'
+
+export const everyNodeApart: Differs = (one, other) => one.key !== other.key
 import {edgeStanding, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
 
 export const pairedTo = (fom: string, dom: string): Edge => ({
