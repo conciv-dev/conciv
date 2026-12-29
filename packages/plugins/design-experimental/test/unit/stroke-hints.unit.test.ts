@@ -285,10 +285,77 @@ describe('a border and a shadow the design states are read against the page', ()
     expect(built.deltas.map((delta) => delta.hint.kind)).toEqual(['stroke'])
   })
 
-  it('reports a border the page draws in another colour, at the node that carries it', () => {
+  it('compares named and unnamed strokes with the colours the page draws on the border', () => {
     const built = read({stroke: EDGE, properties: bordered('1px', 'rgb(220, 38, 38)')})
 
     expect(built.hints).toMatchObject([{kind: 'stroke', design: {key: '0:1'}}])
+
+    const renders = 'oklch(0.922 0 0)'
+    const dialect: Dialect = {
+      ...DIALECT,
+      utilities: [],
+      tokens: [
+        ...DIALECT.tokens,
+        {
+          name: '--border',
+          value: renders,
+          scheme: 'any',
+          condition: '',
+          roles: ['color'],
+          source: 'tokens.css',
+          from: 'parsed',
+        },
+      ],
+    }
+    const stroke: FomStroke = {
+      ...EDGE,
+      align: 'center',
+      paints: [{layer: 'solid', color: {r: 229, g: 231, b: 235, a: 1, token: null}}],
+    }
+    const rule = read({
+      stroke,
+      dialect,
+      properties: {
+        'border-top-width': '1px',
+        'border-right-width': '0px',
+        'border-bottom-width': '0px',
+        'border-left-width': '0px',
+        'border-color': renders,
+        'border-left-color': 'rgb(51, 102, 204)',
+      },
+    })
+    const steps =
+      'the project names no color token within 1 delta E of #e5e7eb, the nearest it names being --border at 2.1 delta E, so there are two steps that close it: a color token of #e5e7eb the theme does not name yet, or the design taking --border, which sits within one notation of #e5e7eb and renames the value rather than repainting it'
+    expect(rule.deltas).toMatchObject([
+      {
+        honoured: 'honoured',
+        observed: renders,
+        hint: {
+          kind: 'escape',
+          property: 'border-color',
+          departure: null,
+          why: `the design states #e5e7eb for border-color and the page renders ${renders}, which is the same colour within the 2.3 delta E the two were compared at; ${steps}, so the two agree and nothing departs here`,
+        },
+      },
+    ])
+
+    const same = read({stroke, dialect, properties: bordered('1px', renders)})
+    expect(same.deltas).toMatchObject([{honoured: 'honoured', observed: renders}])
+
+    const other = 'rgb(51, 102, 204)'
+    const changed = read({stroke, dialect, properties: {...bordered('1px', renders), 'border-bottom-color': other}})
+    expect(changed.deltas).toMatchObject([
+      {
+        honoured: 'violated',
+        observed: other,
+        hint: {
+          kind: 'escape',
+          property: 'border-color',
+          departure: {renders: other, suspect: 'design'},
+          why: expect.stringContaining(steps),
+        },
+      },
+    ])
   })
 
   it('says the stroke was unread where the page was never read for a border, rather than reporting an agreement', () => {

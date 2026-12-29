@@ -18,7 +18,7 @@ import {
 } from '../hints/declared-and-measured.js'
 import {readOwnPaint, type PaintedBy} from '../hints/painted-by.js'
 import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
-import {drawsItsEdgeAsAVector, STROKE_PAINT, STROKE_WIDTH} from '../hints/stroke.js'
+import {BORDER_COLOR, borderColourProperty, drawsItsEdgeAsAVector, STROKE_PAINT, STROKE_WIDTH} from '../hints/stroke.js'
 import type {Type} from '../hints/type.js'
 import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, type FaceRead} from '../hints/typeface.js'
 import {
@@ -459,6 +459,7 @@ const scoreEscape = (input: {
   readonly asked: Asked
 }): Outcome => {
   const {hint, reading} = input
+  if (hint.property === BORDER_COLOR) return paintedBorder({asked: input.asked, style: reading.style})
   const family = FAMILY[hint.property] ?? [hint.property]
   if (!declares(reading.style, family)) return ABSENT
   const px = readFamilyPixels(reading.style, family)
@@ -703,6 +704,16 @@ const painted = (input: {readonly asked: Asked; readonly style: CssomNode}): Out
     alternatives: WITHIN_OR_BEYOND_TOLERANCE,
   }
 }
+
+const paintedBorder = (input: {readonly asked: Asked; readonly style: CssomNode}): Outcome =>
+  worst(
+    INSET_SIDES.flatMap((side) => {
+      const property = borderColourProperty(side)
+      const agreement = agreedOn({asked: input.asked, property})
+      if (agreement === 'unstated') return []
+      return [grouping({agreement, style: input.style, properties: [property, BORDER_COLOR]})]
+    }),
+  )
 
 const said = (input: {readonly agreement: Agreement; readonly renders: string | null}): Outcome => ({
   verdict: VERDICTS[input.agreement],

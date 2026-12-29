@@ -75,7 +75,9 @@ import {
   type Square,
 } from './reach.js'
 import {
+  BORDER_COLOR,
   drawsItsEdgeAsAVector,
+  readBorderColour,
   readVectorStroke,
   STROKE_PAINT,
   STROKE_WIDTH,
@@ -1209,13 +1211,32 @@ const readPaintedBy = (input: {
   return [paintedBy]
 }
 
-const readPaint = (input: {
-  readonly reading: HintReading
-  readonly target: Ref
-  readonly design: Ref
-  readonly node: FomNode
-  readonly style: CssomNode | null
-}): readonly Hint[] => {
+type PaintTarget = Ask & {readonly node: FomNode}
+
+const resolvePaint = (input: PaintTarget, value: Extract<DesignValue, {color: Components}>): Token | Escape | null => {
+  const resolved = input.reading.resolver.resolve({
+    value,
+    dialect: input.reading.dialect,
+    unit: input.reading.unit,
+    element: input.style,
+    named: namedByTheDesign(input.node, value.property),
+  })
+  if (resolved.tier === 'escape')
+    return escapes({
+      target: input.target,
+      design: input.design,
+      property: value.property,
+      states: resolved.states,
+      built: resolved.built,
+      read: resolved.read,
+      departure: resolved.departure,
+      why: resolved.why,
+    })
+  const color = namedToken(resolved)
+  return color !== null && statesNoRawLength(color) ? color : null
+}
+
+const readPaint = (input: PaintTarget): readonly Hint[] => {
   const fill = readDesignFill(input.node)
   if (fill === null) return []
   const built = readPageFill(input.style ?? undefined, fill.surface)
@@ -1223,28 +1244,9 @@ const readPaint = (input: {
   const property = paintProperty(fill.surface)
   if (scorePaint({design: fill.color, page: built, surface: fill.surface, variable: fill.variable}) !== 'differs')
     return []
-  const resolved = input.reading.resolver.resolve({
-    value: {property, color: fill.color, renders: built, variable: fill.variable},
-    dialect: input.reading.dialect,
-    unit: input.reading.unit,
-    element: input.style,
-    named: namedByTheDesign(input.node, property),
-  })
-  if (resolved.tier === 'escape')
-    return [
-      escapes({
-        target: input.target,
-        design: input.design,
-        property,
-        states: resolved.states,
-        built: resolved.built,
-        read: resolved.read,
-        departure: resolved.departure,
-        why: resolved.why,
-      }),
-    ]
-  const color = namedToken(resolved)
-  if (color === null || !statesNoRawLength(color)) return []
+  const color = resolvePaint(input, {property, color: fill.color, renders: built, variable: fill.variable})
+  if (color === null) return []
+  if ('kind' in color) return [color]
   const paint: Paint = {
     kind: 'paint',
     target: input.target,
@@ -1257,8 +1259,6 @@ const readPaint = (input: {
 const EDGE: Surface = 'text-or-edge'
 
 const BORDER_WIDTH = 'border-width'
-
-const BORDER_COLOR = 'border-color'
 
 const BOX_SHADOW = 'box-shadow'
 
@@ -1277,9 +1277,6 @@ const sideWidth = (style: CssomNode, side: InsetSide): number | null => {
   const painted = style.properties[`border-${side}-width`]
   return painted === undefined ? null : readLengthPx(painted)
 }
-
-const sideColour = (style: CssomNode, side: InsetSide): string | null =>
-  style.properties[`border-${side}-color`] ?? null
 
 const vectorStroke = (style: CssomNode): PageStroke | null => {
   const vector = readVectorStroke(style.properties)
@@ -1301,10 +1298,10 @@ const readPageStroke = (input: {readonly style: CssomNode | null; readonly tag: 
   const left = sideWidth(style, 'left')
   if (top === null || right === null || bottom === null || left === null) return null
   const colours = {
-    top: sideColour(style, 'top'),
-    right: sideColour(style, 'right'),
-    bottom: sideColour(style, 'bottom'),
-    left: sideColour(style, 'left'),
+    top: readBorderColour(style.properties, 'top'),
+    right: readBorderColour(style.properties, 'right'),
+    bottom: readBorderColour(style.properties, 'bottom'),
+    left: readBorderColour(style.properties, 'left'),
   }
   return {widths: {top, right, bottom, left}, colours}
 }
@@ -1329,11 +1326,11 @@ const strokeUnread = (input: {
     why: `the design states a stroke and the page was not read for ${input.edge.width} or ${input.edge.colour}, so neither a departure nor an agreement is established here`,
   })
 
-const paintedEdge = (page: PageStroke): string | null =>
-  INSET_SIDES.reduce<string | null>(
-    (held, side) => held ?? (page.widths[side] > NO_LENGTH ? page.colours[side] : null),
-    null,
-  )
+const paintedEdges = (page: PageStroke): readonly string[] =>
+  INSET_SIDES.flatMap((side) => {
+    const painted = page.colours[side]
+    return page.widths[side] > NO_LENGTH && painted !== null ? [painted] : []
+  })
 
 const strokeDepartsInKind = (input: {
   readonly target: Ref
@@ -1363,24 +1360,9 @@ const strokePaintUnreadable = (input: {
 }): readonly Escape[] => {
   const {target, design, stroke, edge} = input
   const layer = unreadLayer(stroke.paints)
-  const painted = paintedEdge(input.page)
-  if (layer === null || painted === null) return [strokeUnread({target, design, stroke, edge})]
+  const [painted] = paintedEdges(input.page)
+  if (layer === null || painted === undefined) return [strokeUnread({target, design, stroke, edge})]
   return [strokeDepartsInKind({target, design, stroke, edge, layer, painted})]
-}
-
-const colourDeparts = (input: {
-  readonly stroke: FomStroke
-  readonly page: PageStroke
-  readonly colour: Components
-}): boolean => {
-  const variable = readSolidBinding(input.stroke.paints)
-  const edges = INSET_SIDES.flatMap((side) => {
-    const painted = input.page.colours[side]
-    return input.page.widths[side] > NO_LENGTH && painted !== null ? [painted] : []
-  })
-  return edges.some(
-    (painted) => scorePaint({design: input.colour, page: painted, surface: EDGE, variable}) === 'differs',
-  )
 }
 
 type Ask = {
@@ -1431,14 +1413,7 @@ const askStrokeSides = (ask: Ask, stroke: FomStroke): StrokeSides => {
   }
 }
 
-const readStroke = (input: {
-  readonly reading: HintReading
-  readonly target: Ref
-  readonly design: Ref
-  readonly node: FomNode
-  readonly dom: DomNode
-  readonly style: CssomNode | null
-}): readonly Hint[] => {
+const readStroke = (input: PaintTarget & {readonly dom: DomNode}): readonly Hint[] => {
   const {stroke} = input.node
   if (stroke === null) return []
   const edge = drawsItsEdgeAsAVector(input.dom.tag) ? VECTOR_EDGE : BORDERED_EDGE
@@ -1447,36 +1422,48 @@ const readStroke = (input: {
   if (page === null) return unread()
   const colour = readSolidComponents(stroke.paints)
   if (colour === null) return strokePaintUnreadable({target: input.target, design: input.design, stroke, edge, page})
+  return readSolidStroke(input, {stroke, page, colour, edge})
+}
+
+const readSolidStroke = (
+  ask: PaintTarget,
+  input: {
+    readonly stroke: FomStroke
+    readonly page: PageStroke
+    readonly colour: Components
+    readonly edge: AskedEdge
+  },
+): readonly Hint[] => {
+  const {stroke, page, colour, edge} = input
+  const variable = readSolidBinding(stroke.paints)
+  const colours = paintedEdges(page)
+  const differing = colours.find(
+    (painted) => scorePaint({design: colour, page: painted, surface: EDGE, variable}) === 'differs',
+  )
+  const renders = differing ?? colours[NOTHING] ?? null
+  const named = resolvePaint(ask, {property: BORDER_COLOR, color: colour, renders, variable})
+  if (named === null) return []
+  if ('kind' in named) return edge === BORDERED_EDGE && renders !== null ? [named] : []
   const weights = INSET_SIDES.some((side) => Math.abs(statedWeight(stroke, side) - page.widths[side]) > AUTHORED_PX)
-  if (!weights && !colourDeparts({stroke, page, colour})) return []
-  const strokeVariable = readSolidBinding(stroke.paints)
-  const ask: Ask = {
-    reading: input.reading,
-    target: input.target,
-    design: input.design,
-    style: input.style,
-    node: input.node,
-  }
+  if (!weights && differing === undefined) return []
+  return namedStroke(ask, {stroke, color: named})
+}
+
+const namedStroke = (ask: Ask, input: {readonly stroke: FomStroke; readonly color: Token}): readonly Hint[] => {
+  const {stroke, color} = input
   const weight = asked(ask, {property: BORDER_WIDTH, px: stroke.weight})
-  const named = asked(ask, {
-    property: BORDER_COLOR,
-    color: colour,
-    renders: paintedEdge(page),
-    variable: strokeVariable,
-  })
-  if (weight === null || named === null) return []
+  if (weight === null) return []
   if ('escape' in weight) return [weight.escape]
-  if ('escape' in named) return [named.escape]
-  if (!drawn(weight.amount) || !namesAToken(named.amount)) return []
+  if (!drawn(weight.amount)) return []
   const sides = askStrokeSides(ask, stroke)
   if ('escape' in sides) return [sides.escape]
   const hint: Stroke = {
     kind: 'stroke',
-    target: input.target,
-    design: input.design,
+    target: ask.target,
+    design: ask.design,
     align: stroke.align,
     weight: weight.amount,
-    color: named.amount,
+    color,
     sides: sides.sides,
   }
   return [hint]

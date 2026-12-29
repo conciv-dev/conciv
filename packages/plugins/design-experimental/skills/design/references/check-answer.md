@@ -98,6 +98,12 @@ for the observation and `readings[].seen[].hint.why` for what the reader could i
 An escape with colour evidence also carries the original `departure.renders` and
 `departure.suspect` inside the hint. Its suspect agrees with the one on the list entry.
 
+For an unnamed solid stroke, look for a `border-color` escape in `readings[].seen[].hint`.
+The check compares the colours of sides with positive border widths. If one differs, the
+reading shows that side’s colour. An agreement has `departure: null` and stays out of
+`departures`. The `why` explains the comparison and the available token choices.
+A `design_query` row from `stated` describes the design alone and has no page reading.
+
 Pixel evidence alone never changes a verdict. In `readings[].seen[].pixels`, `undistinguished`
 means the pass weighed differing pixels but could not tell the difference from chance. A real
 layout fault can give that result. `nothing` means all the pixels weighed at the pair agreed.
