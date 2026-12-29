@@ -21,11 +21,11 @@ export type Observed = {readonly slot: HookSlot; readonly counts: RendererCounts
 
 export type PanelAction = 'install' | 'upgrade' | 'join' | 'agent'
 
+export type Decision = {readonly observed: Observed; readonly action: PanelAction}
+
 export type Reader = 'hook' | 'page-react' | 'none'
 
 export type ReadingFacts = {readonly renderers: number; readonly through: Reader; readonly roots: number}
-
-export type Decision = {readonly observed: Observed; readonly action: PanelAction}
 
 export type PanelFailure = {readonly where: 'frame' | 'read'; readonly because: string}
 
@@ -77,66 +77,91 @@ export function startPanel(): PanelState {
   return {status: 'negotiating', observed: undefined, installed: false}
 }
 
+export function transitionPanel(state: PanelState, event: PanelEvent): PanelTransition {
+  if (event.type === 'theme.changed') {
+    return {state, effects: [{type: 'theme.post', mode: event.mode}]}
+  }
+
+  if (event.type === 'panel.closed') {
+    return {state: {status: 'closed'}, effects: aReadStarted(state) ? [{type: 'read.stop'}] : []}
+  }
+
+  if (state.status === 'negotiating') {
+    return whileNegotiating(state, event)
+  }
+
+  return onceDecided(state, event)
+}
+
+function whileNegotiating(state: Negotiating, event: PanelEvent): PanelTransition {
+  switch (event.type) {
+    case 'slot.observed':
+      if (state.installed) return decideFor(event.observed)
+
+      return {
+        state: {status: 'negotiating', observed: event.observed, installed: false},
+        effects: [{type: 'backend.install'}],
+      }
+
+    case 'backend.installed':
+      if (state.observed === undefined) {
+        return changesNothing({status: 'negotiating', observed: undefined, installed: true})
+      }
+
+      return decideFor(state.observed)
+
+    case 'backend.unavailable':
+      return declineWith(state.observed, BACKEND_UNAVAILABLE)
+
+    default:
+      return changesNothing(state)
+  }
+}
+
+function onceDecided(state: PanelState, event: PanelEvent): PanelTransition {
+  switch (event.type) {
+    case 'frame.mounted':
+      if (state.status !== 'framing') return changesNothing(state)
+
+      return {state, effects: [{type: 'frame.inject'}]}
+
+    case 'frame.ready':
+      if (state.status !== 'framing') return changesNothing(state)
+
+      return {
+        state: {status: 'reading', decision: state.decision, tree: false},
+        effects: [{type: 'read.start', action: state.decision.action}],
+      }
+
+    case 'frame.failed':
+      return failWith(state, {where: 'frame', because: event.because})
+
+    case 'read.failed':
+      return failWith(state, {where: 'read', because: event.because})
+
+    case 'operations.seen':
+      return whenTheTreeArrives(state)
+
+    case 'read.succeeded':
+      return whenTheReadLands(state, event.facts)
+
+    default:
+      return changesNothing(state)
+  }
+}
+
 export function panelDecision(state: PanelState): Decision | undefined {
   return 'decision' in state ? state.decision : undefined
 }
 
 export function panelObserved(state: PanelState): Observed | undefined {
   if ('observed' in state) return state.observed
+
   return panelDecision(state)?.observed
 }
 
 export function panelFacts(state: PanelState): ReadingFacts | undefined {
   return 'facts' in state ? state.facts : undefined
-}
-
-export function transitionPanel(state: PanelState, event: PanelEvent): PanelTransition {
-  if (event.type === 'theme.changed') return {state, effects: [{type: 'theme.post', mode: event.mode}]}
-  if (event.type === 'panel.closed')
-    return {state: {status: 'closed'}, effects: reads(state) ? [{type: 'read.stop'}] : []}
-  return state.status === 'negotiating' ? whileNegotiating(state, event) : whileRunning(state, event)
-}
-
-function whileNegotiating(state: Negotiating, event: PanelEvent): PanelTransition {
-  switch (event.type) {
-    case 'slot.observed':
-      if (state.installed) return taken(event.observed)
-      return {
-        state: {status: 'negotiating', observed: event.observed, installed: false},
-        effects: [{type: 'backend.install'}],
-      }
-    case 'backend.installed':
-      if (state.observed === undefined) return held({status: 'negotiating', observed: undefined, installed: true})
-      return taken(state.observed)
-    case 'backend.unavailable':
-      return declined(state.observed, BACKEND_UNAVAILABLE)
-    default:
-      return held(state)
-  }
-}
-
-function whileRunning(state: PanelState, event: PanelEvent): PanelTransition {
-  switch (event.type) {
-    case 'frame.mounted':
-      return state.status === 'framing' ? {state, effects: [{type: 'frame.inject'}]} : held(state)
-    case 'frame.ready':
-      return state.status === 'framing'
-        ? {
-            state: {status: 'reading', decision: state.decision, tree: false},
-            effects: [{type: 'read.start', action: state.decision.action}],
-          }
-        : held(state)
-    case 'frame.failed':
-      return failed(state, {where: 'frame', because: event.because})
-    case 'read.failed':
-      return failed(state, {where: 'read', because: event.because})
-    case 'operations.seen':
-      return sawTree(state)
-    case 'read.succeeded':
-      return readingDone(state, event.facts)
-    default:
-      return held(state)
-  }
 }
 
 export function describeSlot(slot: HookSlot): string {
@@ -169,21 +194,23 @@ export function describeAction(action: PanelAction): string {
   }
 }
 
-function held(state: PanelState): PanelTransition {
+function changesNothing(state: PanelState): PanelTransition {
   return {state, effects: []}
 }
 
-function declined(observed: Observed | undefined, because: string): PanelTransition {
+function declineWith(observed: Observed | undefined, because: string): PanelTransition {
   return {state: {status: 'declined', observed, because}, effects: [{type: 'decision.taken'}]}
 }
 
-function taken(observed: Observed): PanelTransition {
-  const action = actionFor(observed.slot)
-  if (action === undefined) return declined(observed, ANOTHER_PANEL_DRIVES_IT)
+function decideFor(observed: Observed): PanelTransition {
+  const action = chooseAction(observed.slot)
+
+  if (action === undefined) return declineWith(observed, ANOTHER_PANEL_DRIVES_IT)
+
   return {state: {status: 'framing', decision: {observed, action}}, effects: [{type: 'decision.taken'}]}
 }
 
-function actionFor(slot: HookSlot): PanelAction | undefined {
+function chooseAction(slot: HookSlot): PanelAction | undefined {
   switch (slot.kind) {
     case 'absent':
       return 'install'
@@ -195,30 +222,42 @@ function actionFor(slot: HookSlot): PanelAction | undefined {
       return 'upgrade'
     case 'devtools':
       if (slot.agent) return undefined
+
       return slot.interfaces > 0 ? 'agent' : 'join'
   }
 }
 
-function failed(state: PanelState, failure: PanelFailure): PanelTransition {
+function failWith(state: PanelState, failure: PanelFailure): PanelTransition {
   const decision = panelDecision(state)
-  if (decision === undefined) return held(state)
+
+  if (decision === undefined) return changesNothing(state)
+
   return {state: {status: 'failed', decision, facts: panelFacts(state), failure}, effects: []}
 }
 
-function sawTree(state: PanelState): PanelTransition {
-  if (state.status === 'reading') return held({status: 'reading', decision: state.decision, tree: true})
-  if (state.status === 'awaiting-tree') return held({status: 'showing', decision: state.decision, facts: state.facts})
-  return held(state)
+function whenTheTreeArrives(state: PanelState): PanelTransition {
+  if (state.status === 'reading') {
+    return changesNothing({status: 'reading', decision: state.decision, tree: true})
+  }
+
+  if (state.status === 'awaiting-tree') {
+    return changesNothing({status: 'showing', decision: state.decision, facts: state.facts})
+  }
+
+  return changesNothing(state)
 }
 
-function readingDone(state: PanelState, facts: ReadingFacts): PanelTransition {
+function whenTheReadLands(state: PanelState, facts: ReadingFacts): PanelTransition {
   if (state.status === 'closed') return {state, effects: [{type: 'read.stop'}]}
-  if (state.status === 'failed') return held({...state, facts})
-  if (state.status !== 'reading') return held(state)
-  return held({status: state.tree ? 'showing' : 'awaiting-tree', decision: state.decision, facts})
+
+  if (state.status === 'failed') return changesNothing({...state, facts})
+
+  if (state.status !== 'reading') return changesNothing(state)
+
+  return changesNothing({status: state.tree ? 'showing' : 'awaiting-tree', decision: state.decision, facts})
 }
 
-function reads(state: PanelState): boolean {
+function aReadStarted(state: PanelState): boolean {
   return (
     state.status === 'reading' ||
     state.status === 'awaiting-tree' ||
