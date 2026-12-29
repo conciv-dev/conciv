@@ -2,7 +2,15 @@ import type {Unserved} from '../model/tree.js'
 import {MEASURE_REPLY_CEILING} from '../pairing/tolerances.js'
 import {readCssom} from './cssom-reader.js'
 import {readDom} from './dom-reader.js'
-import {establishIntervals, readingPlan, widthRange, PROBE_BUDGET, WIDTH_RANGE, type WidthRun} from './intervals.js'
+import {
+  establishIntervals,
+  readingPlan,
+  unestablishedAt,
+  widthRange,
+  PROBE_BUDGET,
+  WIDTH_RANGE,
+  type WidthRun,
+} from './intervals.js'
 import type {MeasureInput, Measurement, Taken, WholeReading} from './measurement.js'
 import {statedIntervals} from './reply.js'
 import {openMirror, type MirrorSlot} from './mirror.js'
@@ -45,13 +53,6 @@ const readRoot = (input: {
     taken: input.taken,
   }
 }
-
-const unestablished = (width: number): WidthRun => ({
-  from: width,
-  to: width,
-  fromEdge: 'unestablished',
-  toEdge: 'unestablished',
-})
 
 const pageRoute = (): string => `${location.pathname}${location.search}`
 
@@ -99,7 +100,7 @@ export const measurePage = async (input: MeasureInput, page: PageTools): Promise
   }
   const fallback = instead ?? range.from
   if (measured.length === NOTHING && refusals.length > NOTHING)
-    measured.push(readRoot({root: document.body, width: fallback, interval: unestablished(fallback), taken: LIVE}))
+    measured.push(readRoot({root: document.body, width: fallback, interval: unestablishedAt(fallback), taken: LIVE}))
   const budget = MEASURE_REPLY_CEILING.bytes - framed(refusals, search.probes)
   const sent = statedIntervals({readings: measured, budget, instead})
   refusals.push(...sent.unserved)
