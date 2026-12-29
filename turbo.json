@@ -47,8 +47,12 @@
       "dependsOn": ["^build"],
       "outputs": ["src/.generated/**"]
     },
-    "typecheck": {
+    "build:frame": {
       "dependsOn": ["^build", "build:css"],
+      "outputs": ["dist/frame/**", "src/.generated/devtools-frame.ts"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build", "build:css", "build:frame"],
       "outputs": [".tsbuildinfo", "**/.tsbuildinfo"]
     },
     "test": {
