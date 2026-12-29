@@ -59,7 +59,8 @@ describe('a pairing says how good it is, not just how many it seated', () => {
     expect(seatedWeakly.score).toBeLessThan(right.score)
 
     const barelyDecided = readQuality(paired(nodes.map((node) => took(seat(node, {confidence: 1, margin: 0.2})))))
-    expect(barelyDecided).toMatchObject({score: 1, kept: 4, invented: 0, fit: 1, decided: 0})
+    expect(barelyDecided).toMatchObject({score: 1, kept: 4, invented: 0, fit: 1})
+    expect(barelyDecided.decided).toBeCloseTo(0, 10)
 
     const nothingToPair = readQuality(paired([]))
     expect(nothingToPair).toMatchObject({score: 1, distance: 0, nodes: 0, fit: null, decided: null})
