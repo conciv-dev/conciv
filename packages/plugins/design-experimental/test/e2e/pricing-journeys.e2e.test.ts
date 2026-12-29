@@ -103,6 +103,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   const EdgesSchema = z.looseObject({
     total: z.number().int().nonnegative(),
     unpairedLeft: z.array(z.string().min(1)),
+    emptyReasons: z.array(z.string().min(1)),
     leftKeys: z.array(z.string().min(1)),
     pagePerDesign: z.record(z.string(), z.string().nullable()),
   })
@@ -245,6 +246,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       'return {',
       '  total: edges.total,',
       '  unpairedLeft: edges.results.filter((row) => row.rightKey === null).map((row) => row.leftKey),',
+      '  emptyReasons: edges.results.filter((row) => row.state === "orphan" && ("reason" in row || row.reasonDetail === null)).map((row) => row.leftKey),',
       '  leftKeys: edges.results.map((row) => row.leftKey),',
       '  pagePerDesign: Object.fromEntries(edges.results.map((row) => [row.leftKey, row.rightKey])),',
       '}',
@@ -478,6 +480,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
       const edges = await readEdges(journey)
       expect(edges.unpairedLeft).toContain(BADGE)
+      expect(edges.emptyReasons).toEqual([])
       expect(edges.pagePerDesign[HEADLINE]).toEqual(expect.any(String))
 
       const catalog = await readComponents(journey)

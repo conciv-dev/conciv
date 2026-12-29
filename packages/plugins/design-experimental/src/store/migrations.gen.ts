@@ -556,5 +556,14 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1798505473000,
     "hash": "0f2722a9c9ca1b9003e5fb7b48194b12cbeeaa3db02a9704e89670afa0685cdb",
     "name": "20261229005113_an_orphan_says_why_it_was_refused"
+  },
+  {
+    "sql": [
+      "UPDATE edges AS orphan\nSET refused_why = 'contested'\nWHERE orphan.state = 'orphan' AND orphan.refused_why = 'unjoined'\n  AND EXISTS (\n    SELECT 1\n    FROM objects AS node\n    JOIN ballots AS tried ON tried.left_key = node.key\n    JOIN ballots AS winner ON winner.target_id = tried.target_id\n      AND winner.revision = tried.revision AND winner.kind = tried.kind\n      AND winner.candidate_key = tried.candidate_key AND winner.left_key <> tried.left_key\n      AND winner.chosen = 1\n    WHERE node.object_id = orphan.left_object\n      AND tried.target_id = orphan.target_id AND tried.revision = orphan.revision AND tried.kind = orphan.kind\n      AND tried.score = (\n        SELECT max(score) FROM ballots\n        WHERE target_id = tried.target_id AND revision = tried.revision\n          AND kind = tried.kind AND left_key = tried.left_key\n      )\n  );\n"
+    ],
+    "bps": true,
+    "folderMillis": 1798511115000,
+    "hash": "4150f2b8640aa04f4c70201af1fdc1ae757f7480725a48a5ee456253c2d353c1",
+    "name": "20261229022515_an_orphan_lost_a_contested_candidate"
   }
 ]
