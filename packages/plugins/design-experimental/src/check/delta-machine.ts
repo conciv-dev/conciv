@@ -167,6 +167,15 @@ const tookAnotherSizeOfThing = (boxes: Boxes | null): boolean =>
 
 const SHARES_IT_WITH_NOBODY = 1
 
+const sharesItsCover = (input: {
+  readonly pair: Edge
+  readonly seating: ReadonlyMap<string, ReadonlySet<string>>
+}): number =>
+  input.pair.cover === undefined
+    ? SHARES_IT_WITH_NOBODY
+    : (input.seating.get(namedBy({target: input.pair.right.key, design: input.pair.cover.id}))?.size ??
+      SHARES_IT_WITH_NOBODY)
+
 const standsOn = (input: {
   readonly pair: Edge
   readonly hint: Hint
@@ -1018,7 +1027,8 @@ export const deltaMachine: DeltaMachine = (input) => {
     pairs.set(at, [...(pairs.get(at) ?? []), edge])
     paired.set(edge.left.key, edge.right.key)
     if (edge.cover === undefined) continue
-    seating.set(edge.right.key, (seating.get(edge.right.key) ?? new Set<string>()).add(edge.left.key))
+    const held = namedBy({target: edge.right.key, design: edge.cover.id})
+    seating.set(held, (seating.get(held) ?? new Set<string>()).add(edge.left.key))
   }
   const deltas = input.hints.flatMap((hint): readonly Delta[] => {
     if (!('target' in hint)) return NO_DELTAS
@@ -1042,7 +1052,7 @@ export const deltaMachine: DeltaMachine = (input) => {
       const stands = standsOn({
         pair,
         hint,
-        shared: seating.get(pair.right.key)?.size ?? SHARES_IT_WITH_NOBODY,
+        shared: sharesItsCover({pair, seating}),
         doubt: {settled, boxes: readPairBoxes({pair, read: {design: input.design, observed: input.observed}})},
       })
       return {
