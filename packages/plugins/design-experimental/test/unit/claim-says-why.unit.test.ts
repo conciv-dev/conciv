@@ -163,10 +163,16 @@ describe('a claim that is not made says which precondition the node failed', () 
       stamps: stamps(),
     })
 
+    const forHeader = contested.filter((row) => row.design === 'header')
+
     expect(
-      contested.flatMap((row) => (row.design === 'header' ? [{says: row.says, failed: row.failed}] : [])),
+      forHeader.map((row) => row.says),
       'the design the call named answers for what the pass did, so its node is refused and not silently promised',
-    ).toEqual([{says: 'unclaimed', failed: 'node-shared'}])
+    ).toEqual(['unclaimed'])
+    expect(
+      forHeader.flatMap((row) => (row.says === 'unclaimed' ? [row.failed] : [])),
+      'and the refusal is the place it lost to the design the call did not name',
+    ).toEqual(['node-shared'])
     expect(
       contested.every((row) => row.frame?.node === FRAME.node),
       'a row of the contest still names the frame the call read',
