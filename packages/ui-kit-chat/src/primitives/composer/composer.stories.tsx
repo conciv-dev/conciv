@@ -284,3 +284,55 @@ export const AttachmentSendFailureRestoresDraft: Story = {
     await expect(failedAttachmentSendSpy).not.toHaveBeenCalled()
   },
 }
+
+function HeldUploadComposerApp(props: {onSend: (content: string | SendContent, draft: ComposerDraft) => void}) {
+  const upload = Promise.withResolvers<void>()
+  const base = createSimpleImageAttachmentAdapter()
+  const adapter: AttachmentAdapter = {
+    ...base,
+    send: async (attachment) => {
+      await upload.promise
+      return base.send(attachment)
+    },
+  }
+  const handlers = untrack(() => ({onSend: props.onSend}))
+  const chat = createChat({threadId: 'composer', connection: storyConnection({chunks: createTextChunks('unused')})})
+  return (
+    <ChatProvider chat={chat}>
+      <ComposerHandlersProvider value={handlers}>
+        <Composer.Root attachmentAdapter={adapter} class="flex flex-col gap-2">
+          <Composer.Attachments component={AttachmentChip} />
+          <Composer.Input aria-label="Attachment message" />
+          <Composer.AddAttachment>Add image</Composer.AddAttachment>
+          <Composer.Send>Send attachment</Composer.Send>
+        </Composer.Root>
+      </ComposerHandlersProvider>
+      <button type="button" onClick={() => upload.resolve()}>
+        Finish the upload
+      </button>
+    </ChatProvider>
+  )
+}
+
+const heldUploadSendSpy = fn()
+const longBody = 'describe this screenshot, every label and every colour in it, '.padEnd(240, 'in full. ')
+
+export const AnUploadInFlightKeepsTheNextMessage: Story = {
+  render: () => <HeldUploadComposerApp onSend={heldUploadSendSpy} />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
+    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    const input = c.getByLabelText('Attachment message')
+    await userEvent.type(input, longBody)
+    await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
+
+    await userEvent.clear(input)
+    await userEvent.type(input, 'and the next question')
+    await userEvent.click(c.getByRole('button', {name: 'Finish the upload'}))
+
+    await waitFor(() => expect(c.queryByText('screen.png')).toBeNull())
+    await expect(input).toHaveValue('and the next question')
+  },
+}

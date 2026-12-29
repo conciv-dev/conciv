@@ -324,9 +324,9 @@ function Root(props: FormProps): JSX.Element {
   }
   const clearSent = (sent: ComposerDraft) => {
     updateDraft((current) => ({
-      draft: '',
-      attachments: [],
-      quote: null,
+      draft: current.draft === sent.draft ? '' : current.draft,
+      attachments: differenceWith(current.attachments, sent.attachments, (left, right) => left.id === right.id),
+      quote: current.quote === sent.quote ? null : current.quote,
       items: differenceWith(current.items, sent.items, isEqual),
     }))
   }
