@@ -1,4 +1,4 @@
-import {describe, expect, test} from 'vitest'
+import {describe, expect, onTestFinished, test} from 'vitest'
 import {createRoot, observable} from 'solid-js'
 import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
@@ -20,8 +20,11 @@ describe('a refresh racing a send', () => {
     const saved: ChatMessage[] = []
     const events = new TransformStream<ChatEvent, ChatEvent>()
     const engine = events.writable.getWriter()
-    const {session, dispose} = createRoot((disposeRoot) => ({
-      session: createChatSession({
+    onTestFinished(() => engine.close())
+    const session = createRoot((disposeRoot) => {
+      onTestFinished(disposeRoot)
+
+      return createChatSession({
         sessionId: 'refresh-race',
         connect: () => ({
           subscribe: () => events.readable,
@@ -38,9 +41,8 @@ describe('a refresh racing a send', () => {
         }),
         stop: async () => undefined,
         decide: async () => undefined,
-      }),
-      dispose: disposeRoot,
-    }))
+      })
+    })
     const texts = (): string[] =>
       session
         .messages()
@@ -74,8 +76,6 @@ describe('a refresh racing a send', () => {
     await session.refresh()
 
     expect(texts()).toEqual(['Be quick', 'Short answer', 'Hold on'])
-
-    dispose()
   })
 })
 
@@ -84,8 +84,11 @@ describe('a burst of streamed chunks', () => {
     const events = new TransformStream<ChatEvent, ChatEvent>()
     const engine = events.writable.getWriter()
     const shown: string[] = []
-    const {session, dispose} = createRoot((disposeRoot) => ({
-      session: createChatSession({
+    onTestFinished(() => engine.close())
+    const session = createRoot((disposeRoot) => {
+      onTestFinished(disposeRoot)
+
+      return createChatSession({
         sessionId: 'burst',
         connect: () => ({
           subscribe: () => events.readable,
@@ -104,9 +107,8 @@ describe('a burst of streamed chunks', () => {
         }),
         stop: async () => undefined,
         decide: async () => undefined,
-      }),
-      dispose: disposeRoot,
-    }))
+      })
+    })
     const subscription = observable(session.messages).subscribe((messages) =>
       shown.push(
         messages
@@ -114,13 +116,11 @@ describe('a burst of streamed chunks', () => {
           .join(' | '),
       ),
     )
+    onTestFinished(() => subscription.unsubscribe())
 
     await session.sendMessage('Count to five')
 
     await expect.poll(() => shown.at(-1)).toBe('Count to five | One two three four five.')
     expect(shown).toEqual(['', 'Count to five', 'Count to five | One two three four five.'])
-
-    subscription.unsubscribe()
-    dispose()
   })
 })
