@@ -21,7 +21,12 @@ const ONE_MORE = 1
 
 const ROOTLESS = 'the page sent styles with no root element'
 
-export const unreadable = (page: PageRef, detail: string) => designErrors.PAGE_GONE({page: `${page.route}: ${detail}`})
+const PAGE_TIMEOUT = /^\[page\.timeout\]/u
+
+export const unreadable = (page: PageRef, detail: string) =>
+  PAGE_TIMEOUT.test(detail)
+    ? designErrors.PAGE_UNANSWERED({page: `${page.route}: ${detail}`})
+    : designErrors.PAGE_GONE({page: `${page.route}: ${detail}`})
 
 const pendingWidths = (widths: readonly number[]): readonly Ref[] =>
   widths.map((width) => ({model: 'dom', key: `width:${width}`}))
