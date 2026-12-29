@@ -16,7 +16,7 @@ import {mappingOfKind, pairingMoved, type Mapping, type Moved, type Revision, ty
 import type {CssomNode, DomNode, FomNode, Measured, TakenFrom} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {PageStamp} from '../page/stamps.js'
-import {JUST_READ, NOTHING_UNREAD, type Tree} from '../model/tree.js'
+import {JUST_READ, NOTHING_UNREAD, servedToFrame, type Tree} from '../model/tree.js'
 import {EVERY_WIDTH, framesToMeasure, governFrames} from '../pairing/governs.js'
 import {CHECK_DEADLINE, MEASURED_TOLERANCES, PIXELS_DEADLINE} from '../pairing/tolerances.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
@@ -65,7 +65,7 @@ import type {Targets} from './targets.js'
 
 const DESCRIPTION = `Check one region of the page against the design it was built from.
 
-Pass the same document you gave design_get on every check, including a pinned check. It takes one verbatim Figma MCP answer, an array of answers or a Figma nodes document. The pairing stores no document. With document omitted or null the configured design source answers. served.designSource names the source of the selected frame, including when the check repairs the pairing.
+Pass the same document you gave design_get on every check, including a pinned check. It takes one verbatim Figma MCP answer, an array of answers or a Figma nodes document. The pairing stores no document. With document omitted or null the configured design source answers. served is one entry per design ref read, in the shape design_get uses; a check takes one region and so answers one entry, naming the selected frame in frame and its source in designSource, including when the check repairs the pairing.
 
 The check reads the stored pairing, measures the page again and reports a verdict for this region. Only verdict = "done" means the check found no departures and every pairing standing was matched after comparing the region.
 
@@ -726,7 +726,7 @@ export const designCheckTool = (input: {
         pending: [...measured.pending],
         unreached: [...read.unreached],
         unread: [...read.unread],
-        served: read.served,
+        served: servedToFrame({frame: read.design, served: read.served ?? undefined}),
       }
       return {
         output: yield* parsedAnswer({

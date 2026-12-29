@@ -37,7 +37,7 @@ describe('the agent reads a design and the answer names the design source that s
 
   type Stated = {
     readonly results: readonly {readonly fills: readonly Painted[]}[]
-    readonly served: {readonly designSource: string; readonly read: string} | null
+    readonly served: readonly {readonly designSource: string; readonly read: string}[] | null
     readonly unread: readonly {
       readonly facts: readonly string[]
       readonly instead?: {readonly tools: readonly string[]}
@@ -48,8 +48,8 @@ describe('the agent reads a design and the answer names the design source that s
     answered.results.find((row) => row.fills.length > 0)?.fills[0]
 
   const readNaming = (answered: Stated) => ({
-    source: answered.served?.designSource ?? null,
-    read: answered.served?.read ?? null,
+    source: answered.served?.[0]?.designSource ?? null,
+    read: answered.served?.[0]?.read ?? null,
     variable: readPainted(answered)?.variable ?? null,
   })
 
@@ -82,7 +82,7 @@ describe('the agent reads a design and the answer names the design source that s
       )
     })
 
-  const servedFresh = {served: {designSource: PASTED_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}}
+  const servedFresh = {served: [{designSource: PASTED_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}]}
 
   test('drawn distinguishes a refused name from a missing candidate and keeps distinctive artwork', async ({
     createEngine,
@@ -154,28 +154,28 @@ describe('the agent reads a design and the answer names the design source that s
       )
       const read = (reread = false) => engine.session.tool('design_get').call({...asked(null), reread})
       const fresh = {designSource: 'the Figma REST API', readerFormat: 2, readerStatus: 'current'}
-      expect(await read()).toMatchObject({served: {...fresh, read: 'fresh'}})
-      expect(await read()).toMatchObject({served: {...fresh, read: 'stored'}})
+      expect(await read()).toMatchObject({served: [{...fresh, read: 'fresh'}]})
+      expect(await read()).toMatchObject({served: [{...fresh, read: 'stored'}]})
       const [file] = globSync('**/mapping.db', {cwd: engine.home})
       if (!file) throw new Error('no design store')
       using db = new DatabaseSync(join(engine.home, file))
       db.exec('UPDATE designs SET reader_format = 1')
-      expect(await read()).toMatchObject({served: {...fresh, read: 'stored', readerFormat: 1, readerStatus: 'older'}})
+      expect(await read()).toMatchObject({served: [{...fresh, read: 'stored', readerFormat: 1, readerStatus: 'older'}]})
       refused = true
-      expect(await read(true)).toMatchObject({served: {read: 'stored', readerStatus: 'older'}})
+      expect(await read(true)).toMatchObject({served: [{read: 'stored', readerStatus: 'older'}]})
       refused = false
       db.exec('UPDATE designs SET designSource = NULL, reader_format = NULL')
       expect(await read()).toMatchObject({
-        served: {designSource: 'unknown', read: 'stored', readerFormat: 'unknown', readerStatus: 'unknown'},
+        served: [{designSource: 'unknown', read: 'stored', readerFormat: 'unknown', readerStatus: 'unknown'}],
       })
-      expect(await read(true)).toMatchObject({served: {...fresh, read: 'fresh'}})
-      expect(await read()).toMatchObject({served: {...fresh, read: 'stored'}})
+      expect(await read(true)).toMatchObject({served: [{...fresh, read: 'fresh'}]})
+      expect(await read()).toMatchObject({served: [{...fresh, read: 'stored'}]})
       version = 'the file was edited and no version was named'
-      expect(await read()).toMatchObject({served: {...fresh, read: 'fresh'}})
-      expect(await read()).toMatchObject({served: {...fresh, read: 'stored'}})
+      expect(await read()).toMatchObject({served: [{...fresh, read: 'fresh'}]})
+      expect(await read()).toMatchObject({served: [{...fresh, read: 'stored'}]})
       unversioned = true
       expect(await read()).toMatchObject({
-        served: {...fresh, read: 'unchecked', why: expect.stringContaining(NO_VERSION_CHECK)},
+        served: [{...fresh, read: 'unchecked', why: expect.stringContaining(NO_VERSION_CHECK)}],
       })
     } finally {
       server.close()
@@ -190,10 +190,10 @@ describe('the agent reads a design and the answer names the design source that s
     expect(await engine.session.tool('design_get').call(asked(FRAME))).toMatchObject(servedFresh)
     const check = {page: PAGE, region: {model: 'fom', key: '1:8'}}
     expect(await engine.session.tool('design_check').call({...check, document: FRAME})).toMatchObject(servedFresh)
-    expect(await engine.session.tool('design_check').call(check)).toMatchObject({served: null})
+    expect(await engine.session.tool('design_check').call(check)).toMatchObject({served: []})
 
     expect(await engine.session.tool('design_get').call(asked(null))).toMatchObject({
-      served: null,
+      served: [],
       unreached: [{designSource: THE_DESIGN_SOURCE, reason: KEY_REFUSED}],
     })
   })
@@ -244,15 +244,15 @@ describe('the agent reads a design and the answer names the design source that s
       expect(
         paired,
         'the answers handed in are read as a design source of their own, over a key that answers for this frame, because a caller that hands answers in for this call meant them to be read',
-      ).toMatchObject({served: {designSource: AGENT_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}})
+      ).toMatchObject({served: [{designSource: AGENT_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}]})
 
       const check = {page: PAGE, region: {model: 'fom', key: handed.coded}}
       expect(await engine.session.tool('design_check').call({...check, document: answers})).toMatchObject({
-        served: {designSource: AGENT_DESIGN_SOURCE, read: 'fresh', age: JUST_READ},
+        served: [{designSource: AGENT_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}],
         unread: expect.arrayContaining([expect.objectContaining({designSource: AGENT_DESIGN_SOURCE})]),
       })
       expect(await engine.session.tool('design_check').call({...check, document: null})).toMatchObject({
-        served: {designSource: 'the Figma REST API', read: 'stored'},
+        served: [{designSource: 'the Figma REST API', read: 'stored'}],
       })
 
       const states = await stated(answers)

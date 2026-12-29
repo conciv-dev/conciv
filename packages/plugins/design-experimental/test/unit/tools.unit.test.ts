@@ -56,7 +56,7 @@ describe('the page measurement reply', () => {
 })
 
 describe('the tool schemas', () => {
-  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that lists pending work although it measured a width and left none unserved, says which intervals it read even when it established none, states every hint its vocabulary could not express rather than dropping it, and refuses an answer whose hint names the call that carried it', () => {
+  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that lists pending work although it measured a width and left none unserved, says which intervals it read even when it established none, states every hint its vocabulary could not express rather than dropping it, refuses an answer whose hint names the call that carried it, names the design every row of a pooled list belongs to, and reports an element several designs claim without picking one of them', () => {
     expect(RegionSchema.safeParse({model: 'fom', key: '100-1110'}).success).toBe(true)
     expect(RegionSchema.safeParse({model: 'com', key: 'abc'}).success).toBe(false)
     expect(CheckInputSchema.safeParse({page: null}).success).toBe(false)
@@ -65,6 +65,7 @@ describe('the tool schemas', () => {
     expect(CheckInputSchema.parse({...check, document: metadata}).document).toBe(metadata)
     expect(CheckInputSchema.safeParse({...check, document: [metadata, 42]}).success).toBe(false)
 
+    const CHECKED_FRAME = {file: 'figma3-tagged-nodes', node: '100-1110'}
     const output = {
       region: {model: 'fom', key: '100-1110'},
       verdict: 'not-yet',
@@ -87,7 +88,7 @@ describe('the tool schemas', () => {
       pending: [{model: 'fom', key: '100-1114'}],
       unreached: [],
       unread: [],
-      served: freshlyRead('the Figma REST API'),
+      served: [{...freshlyRead('the Figma REST API'), frame: CHECKED_FRAME}],
       pictures: {held: 'unread', reason: 'this answer kept no picture, so it names no folder'},
       pixels: {
         page: null,
@@ -305,8 +306,10 @@ describe('the tool schemas', () => {
       'a hint carried at one width is read the same way, so it names no call of its own either',
     ).toBe(false)
 
+    const FRAME = {file: 'figma3-tagged-nodes', node: '0:1'}
+    const OTHER_FRAME = {file: 'figma3-other-document', node: '7:2'}
     const readAnswer = {
-      design: {file: 'figma3-tagged-nodes', node: '0:1'},
+      design: FRAME,
       regions: [],
       unsent: [],
       unexpressible: [],
@@ -315,13 +318,14 @@ describe('the tool schemas', () => {
       accounted: [],
       declared: [],
       unpaired: [],
+      overclaimed: [],
       pins: 0,
       ...readWidths([{width: 1440}], []),
       unanswered: [],
       pending: [],
       unreached: [],
       unread: [],
-      served: freshlyRead('the Figma REST API'),
+      served: [{...freshlyRead('the Figma REST API'), frame: FRAME}],
     }
     const cut = {
       width: 657,
@@ -453,6 +457,7 @@ describe('the tool schemas', () => {
       'an answer no list of which was cut names nothing unsent, so an empty unsent says it carries every list whole',
     ).toEqual([])
     const owed = (key: string, units: number) => ({
+      frame: FRAME,
       key,
       parent: key === '0:1' ? null : '0:1',
       name: `Frame ${key}`,
@@ -466,14 +471,15 @@ describe('the tool schemas', () => {
     const read = GetOutputSchema.parse({
       ...readAnswer,
       unpaired: [
-        {model: 'fom', key: '0:2'},
-        {model: 'fom', key: '0:3'},
+        {model: 'fom', key: '0:2', frame: FRAME},
+        {model: 'fom', key: '0:3', frame: OTHER_FRAME},
       ],
       accounted: [owed('0:1', 9), owed('0:2', 1), owed('0:3', 1), owed('0:4', 1), owed('0:5', 1), owed('0:6', 1)],
       measured: [360, 768, 1024, 1280, 1440],
       unread: [
         {
           how: 'uncarried',
+          frame: FRAME,
           facts: ['tokens'],
           reason: 'this design source does not carry them',
           designSource: 'the Figma REST API',
@@ -503,10 +509,52 @@ describe('the tool schemas', () => {
       'a limit every list fits inside leaves nothing to say',
     ).toEqual([])
     expect(
+      new Set(read.unpaired.map((ref) => ref.frame.file)),
+      'a list pooled over several designs carries the design each row belongs to, so a reader can tell which of them refused which node',
+    ).toEqual(new Set([FRAME.file, OTHER_FRAME.file]))
+    const claimant = (named: {file: string; node: string}, design: string) => ({frame: named, design, confidence: 0.9})
+    const contest = {
+      at: {model: 'dom', key: '/nav'},
+      by: [claimant(FRAME, '0:2'), claimant(OTHER_FRAME, '7:3')],
+      reason: 'two designs each seat a node of their own on this element',
+    }
+    expect(GetOutputSchema.safeParse({...readAnswer, overclaimed: [contest]}).success).toBe(true)
+    expect(
+      GetOutputSchema.safeParse({
+        ...readAnswer,
+        overclaimed: [{...contest, by: [claimant(FRAME, '0:2'), claimant(FRAME, '0:3')]}],
+      }).success,
+      'one design seating two of its own nodes on one element is a refusal of that design and no contest between designs, so an answer reporting it as one is refused',
+    ).toBe(false)
+    expect(
+      GetOutputSchema.safeParse({...read, unread: read.unread.map((one) => ({...one, frame: undefined}))}).success,
+      'a fact the design source could not read names the frame it was asked of, because one call reads several and a pooled reason says nothing about which of them wants its own calls',
+    ).toBe(false)
+    const corroborated = {says: 'corroborated', design: '0:2', node: '/nav', confidence: 0.9, margin: 0.5}
+    expect(GetOutputSchema.safeParse({...readAnswer, declared: [{...corroborated, frame: FRAME}]}).success).toBe(true)
+    expect(
+      GetOutputSchema.safeParse({...readAnswer, declared: [{...corroborated, frame: null}]}).success,
+      'a declaration read against a design names that design',
+    ).toBe(false)
+    expect(
+      GetOutputSchema.safeParse({
+        ...readAnswer,
+        declared: [{says: 'absent', frame: FRAME, design: '0:2', node: '/nav', reason: 'it names nothing'}],
+      }).success,
+      'and absent names none, because absent is what no design of the call holds a node for',
+    ).toBe(false)
+    expect(
+      narrowedReadToAPage({
+        answer: GetOutputSchema.parse({...readAnswer, overclaimed: [contest, contest, contest]}),
+        limit: 2,
+      }).unsent,
+      'the double claims are cut like any other list and say so',
+    ).toEqual([{field: 'overclaimed', held: 2, left: 1, reach: 'limit'}])
+    expect(
       narrowedReadToAPage({
         answer: GetOutputSchema.parse({
           ...readAnswer,
-          unpaired: Array.from({length: MOST_ENTRIES + 2}, () => ({model: 'fom', key: '0:3'})),
+          unpaired: Array.from({length: MOST_ENTRIES + 2}, () => ({model: 'fom', key: '0:3', frame: FRAME})),
         }),
         limit: 2,
       }).unsent,
@@ -516,6 +564,8 @@ describe('the tool schemas', () => {
 })
 
 describe('what an answer that measured every width it asked for does and does not claim', () => {
+  const THIN_FRAME = {file: 'figma3-desktop', node: '2547:18348'}
+
   const THIN_DESIGN_SOURCE = {
     how: 'uncarried',
     facts: ['text', 'fills', 'autoLayout'],
@@ -559,7 +609,7 @@ describe('what an answer that measured every width it asked for does and does no
     pending: [],
     unreached: [],
     unread: [THIN_DESIGN_SOURCE],
-    served: freshlyRead(THIN_DESIGN_SOURCE.designSource),
+    served: [{...freshlyRead(THIN_DESIGN_SOURCE.designSource), frame: THIN_FRAME}],
     pictures: {held: 'unread', reason: 'this answer kept no picture, so it names no folder'},
     pixels: {
       page: null,

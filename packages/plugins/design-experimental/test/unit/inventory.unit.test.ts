@@ -9,6 +9,8 @@ import {accountedFrom} from '../../src/tools/inventory.js'
 import type {Accounted, Region} from '../../src/tools/schemas.js'
 
 describe('the inventory a design read states', () => {
+  const FRAME = {file: 'OeGlUQ32uOTCQS1uxqMzTL', node: 'page'}
+
   const WIDTH = 1280
 
   const REVISION = '7'
@@ -167,6 +169,7 @@ describe('the inventory a design read states', () => {
 
   it('names every unit the design owes against a page nothing was paired on', () => {
     const rows = accountedFrom({
+      frame: FRAME,
       tree: design,
       region: readRegion('page'),
       mapping: mapped([]),
@@ -175,6 +178,10 @@ describe('the inventory a design read states', () => {
     })
 
     expect(rows.map((row) => row.key)).toStrictEqual(['page', 'card', 'title', 'price', 'wrap', 'icon', 'divider'])
+    expect(
+      rows.every((row) => row.frame.file === FRAME.file && row.frame.node === FRAME.node),
+      'every row names the design frame that owes it, so a call pooling several designs is still readable',
+    ).toBe(true)
     expect(rows.every((row) => row.state === 'unchecked')).toBe(true)
     expect(rows.every((row) => row.identity === 'unchecked')).toBe(true)
     expect(rows.every((row) => row.at.length === 0)).toBe(true)
@@ -188,6 +195,7 @@ describe('the inventory a design read states', () => {
 
   it('turns a section whose markup was deleted from on-page to unmatched and keeps its units', () => {
     const built = accountedFrom({
+      frame: FRAME,
       tree: design,
       region: readRegion('page'),
       mapping: mapped([stood({key: 'card', state: 'matched'})]),
@@ -197,6 +205,7 @@ describe('the inventory a design read states', () => {
     expect(readRow(built, 'card')).toMatchObject({state: 'on-page', identity: 'paired', units: 4, at: [WIDTH]})
 
     const deleted = accountedFrom({
+      frame: FRAME,
       tree: design,
       region: readRegion('page'),
       mapping: mapped([stood({key: 'card', state: 'orphan'})]),
@@ -210,6 +219,7 @@ describe('the inventory a design read states', () => {
     const paired = mapped([stood({key: 'card', state: 'matched'})])
 
     const covered = accountedFrom({
+      frame: FRAME,
       tree: design,
       region: readRegion('page'),
       mapping: paired,
@@ -225,6 +235,7 @@ describe('the inventory a design read states', () => {
     expect(readRow(covered, 'page')?.units).toBe(5)
 
     const inside = accountedFrom({
+      frame: FRAME,
       tree: design,
       region: readRegion('card'),
       mapping: paired,
@@ -235,6 +246,7 @@ describe('the inventory a design read states', () => {
     expect(readRow(inside, 'title')).toMatchObject({state: 'covered', identity: 'unchecked', at: [WIDTH]})
 
     const lapsed = accountedFrom({
+      frame: FRAME,
       tree: design,
       region: readRegion('page'),
       mapping: paired,
@@ -248,6 +260,7 @@ describe('the inventory a design read states', () => {
 
   it('discharges nothing for a card the comparison weighed and found nothing in once its words are gone', () => {
     const rows = accountedFrom({
+      frame: FRAME,
       tree: design,
       region: readRegion('page'),
       mapping: mapped([stood({key: 'card', state: 'matched'})]),
@@ -268,6 +281,7 @@ describe('the inventory a design read states', () => {
     const byKey = Object.fromEntries([held, logo, opaque, ...paths].map((one) => [one.key, one]))
 
     const rows = accountedFrom({
+      frame: {...FRAME, node: 'held'},
       tree: {root: held, byKey},
       region: readRegion('held'),
       mapping: mapped([stood({key: 'opaque', state: 'matched'})]),
@@ -286,6 +300,7 @@ describe('the inventory a design read states', () => {
 
   it('keeps a descendant of a covering card covered and still records that the matcher found nothing for it', () => {
     const rows = accountedFrom({
+      frame: FRAME,
       tree: design,
       region: readRegion('card'),
       mapping: mapped([stood({key: 'card', state: 'matched'}), stood({key: 'title', state: 'orphan'})]),
