@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {readQuality} from '../../src/check/pairing-quality.js'
 import type {Edge} from '../../src/model/edge.js'
 import {edgeStanding, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
+import {DOCUMENT_SOURCES, freshlyRead} from '../../src/model/tree.js'
 
 describe('a pairing says how good it is, not just how many it seated', () => {
   const seat = (node: number, evidence: {confidence: number; margin: number}): Edge => ({
@@ -37,32 +38,41 @@ describe('a pairing says how good it is, not just how many it seated', () => {
   const atTheFloor = {confidence: 0.28, margin: 0.2}
 
   it('scores a right pairing above a refusing one, and a refusing one above a wrong one', () => {
-    const right = readQuality(paired(nodes.map((node) => took(seat(node, certain)))))
+    const rest = freshlyRead(DOCUMENT_SOURCES.rest)
+    const matched = paired(nodes.map((node) => took(seat(node, certain))))
+    const right = readQuality(matched, rest)
+    expect(right.comparison).toContain(DOCUMENT_SOURCES.rest)
+    expect(right.comparison).toContain('Do not compare these counts or the score across design sources')
+    const agent = readQuality(matched, freshlyRead(DOCUMENT_SOURCES.agent))
+    expect(agent.comparison).toContain(DOCUMENT_SOURCES.agent)
+    expect(agent).toEqual({...right, comparison: agent.comparison})
     expect(right).toMatchObject({score: 1, distance: 0, nodes: 4, kept: 4, missed: 0, invented: 0})
 
-    const refusing = readQuality(paired(nodes.map((node) => refused(node))))
+    const refusing = readQuality(paired(nodes.map((node) => refused(node))), rest)
     expect(refusing).toMatchObject({score: 0.5, nodes: 4, seated: 0, kept: 0, missed: 4, invented: 0})
 
-    const wrong = readQuality(paired(nodes.map((node) => took(seat(node, atTheFloor)))))
+    const wrong = readQuality(paired(nodes.map((node) => took(seat(node, atTheFloor)))), rest)
     expect(wrong).toMatchObject({score: 0, nodes: 4, seated: 4, kept: 0, missed: 4, invented: 4})
 
     expect(right.score).toBeGreaterThan(refusing.score)
     expect(refusing.score).toBeGreaterThan(wrong.score)
 
-    const half = readQuality(paired(nodes.slice(0, 2).map((node) => took(seat(node, certain)))))
+    const half = readQuality(paired(nodes.slice(0, 2).map((node) => took(seat(node, certain)))), rest)
     expect(half.score).toBe(1)
 
     const seatedWeakly = readQuality(
       paired([took(seat(1, certain)), took(seat(2, {confidence: 0.64, margin: 0.6})), refused(3), refused(4)]),
+      rest,
     )
     expect(seatedWeakly.score).toBeCloseTo(0.625, 3)
     expect(seatedWeakly.score).toBeLessThan(right.score)
 
-    const barelyDecided = readQuality(paired(nodes.map((node) => took(seat(node, {confidence: 1, margin: 0.2})))))
+    const barelyDecided = readQuality(paired(nodes.map((node) => took(seat(node, {confidence: 1, margin: 0.2})))), rest)
     expect(barelyDecided).toMatchObject({score: 1, kept: 4, invented: 0, fit: 1})
     expect(barelyDecided.decided).toBeCloseTo(0, 10)
 
-    const nothingToPair = readQuality(paired([]))
+    const nothingToPair = readQuality(paired([]), null)
+    expect(nothingToPair.comparison).toContain(DOCUMENT_SOURCES.unknown)
     expect(nothingToPair).toMatchObject({score: 1, distance: 0, nodes: 0, fit: null, decided: null})
   })
 })

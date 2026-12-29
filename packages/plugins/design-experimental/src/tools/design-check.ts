@@ -693,7 +693,7 @@ export const designCheckTool = (input: {
         region: args.region,
         verdict: scored === null ? 'not-yet' : scorer.verdict(scored),
         pairing,
-        quality: mapping === null ? null : readQuality(mapping),
+        quality: mapping === null ? null : readQuality(mapping, read.served),
         behind: behindTheReadings({held, route: page.route, region: args.region.key}),
         unsent: [],
         departures: violated.map((hint) => ({...hint, suspect: readSuspect(hint)})),
