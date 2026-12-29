@@ -67,9 +67,10 @@ function relay(frame: HTMLIFrameElement, wall: Wall): () => void {
       else wall.fromFrame()
       return
     }
+    if (event.source !== window) return
     wall.toFrame()
     if (name === 'operations') wall.operations()
-    target.postMessage(event.data, '*')
+    target.postMessage(event.data, location.origin)
   }
   window.addEventListener('message', onMessage)
   return () => window.removeEventListener('message', onMessage)
