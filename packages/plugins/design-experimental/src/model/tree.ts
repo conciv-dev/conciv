@@ -74,6 +74,16 @@ export const NOTHING_UNREACHED: readonly Unreached[] = []
 
 export const NOTHING_UNREAD: readonly Unread[] = []
 
+export const DOCUMENT_SOURCES = Object.freeze({
+  rest: 'the Figma REST API',
+  browser: 'the Figma editor in a browser',
+  file: 'the design document on disk',
+  pasted: 'the pasted design',
+  desktop: 'the Figma desktop server',
+  agent: 'the Figma MCP the agent holds',
+  unknown: 'unknown',
+})
+
 const A_READ_OF_A_DOCUMENT = {
   readerFormat: z.union([z.number().int().nonnegative(), z.literal('unknown')]),
   readerStatus: z.enum(['current', 'older', 'newer', 'unknown']),

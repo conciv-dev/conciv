@@ -9,7 +9,7 @@ import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
 import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
-import {freshlyRead, keepServed, keepUnreached, type Instead, type Tree} from '../model/tree.js'
+import {DOCUMENT_SOURCES, freshlyRead, keepServed, keepUnreached, type Instead, type Tree} from '../model/tree.js'
 import {DesignSource, type Exported} from '../services/design-source.js'
 import {figmaShoot, unreachedShot} from '../shots/design-shots.js'
 import {paintedShoot} from '../shots/painted-shots.js'
@@ -41,9 +41,9 @@ import {readDesignThroughStore, readFilledDesign} from '../store/design-cache.js
 import {StoreDb, type StoreDatabase} from '../store/database.js'
 import type {FigmaBrowser} from '../services/figma-browser.js'
 
-const PASTED = 'the pasted design'
+const PASTED = DOCUMENT_SOURCES.pasted
 
-const BROWSER_DESIGN_SOURCE = 'the Figma editor in a browser'
+const BROWSER_DESIGN_SOURCE = DOCUMENT_SOURCES.browser
 
 const BROWSER_VARIABLES_CALL = 'figma.variables.getVariableById'
 
@@ -176,7 +176,7 @@ const figmaDesignSource = (api: FigmaApi, db: StoreDatabase): DesignSource => ({
         ),
 })
 
-const FILE_DESIGN_SOURCE = 'the design document on disk'
+const FILE_DESIGN_SOURCE = DOCUMENT_SOURCES.file
 
 const FILE_READ = freshlyRead(FILE_DESIGN_SOURCE)
 
