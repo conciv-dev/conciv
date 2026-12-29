@@ -3,6 +3,7 @@ import {Clock, Context, Effect, Result} from 'effect'
 import {comparedAt, comparedWidths, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {nothingLooked, readPixels} from '../check/pixels.js'
 import {picturedAtTheWidthTheDesignStates, type Picture, type Picturing} from '../check/picture-width.js'
+import {readQuality} from '../check/pairing-quality.js'
 import {readUnexplained} from '../check/unexplained.js'
 import {readDeltas} from '../check/read-deltas.js'
 import {designErrors, type DesignError} from '../errors/errors.js'
@@ -65,6 +66,7 @@ The stored pairing is read back, the page is measured again, and the answer says
 
 Every field of that answer is stated field by field in references/check-answer.md of this plugin's design skill, one section per field. Read the section of the field you are holding; this description states what is true of the answer as a whole and nothing of any one field. The fields it states there:
 - pairing: which stored pairing this call read back, and on what terms it was served, repair among them.
+- quality: one number for how good this pairing is, GOSPA over the seats it took and the ones it refused, which a count of seats cannot answer.
 - departures: what the page departs from and nothing else.
 - readings: one entry per cause the check read, an agreement as much as a departure, with its cause, the places it was read at in seen, and the weighs its place in the order rests on.
 - addressed: every finding whose page address is not the node the pairing happened to pick.
@@ -692,6 +694,7 @@ export const designCheckTool = (input: {
         region: args.region,
         verdict: scored === null ? 'not-yet' : scorer.verdict(scored),
         pairing,
+        quality: mapping === null ? null : readQuality(mapping),
         behind: behindTheReadings({held, route: page.route, region: args.region.key}),
         unsent: [],
         departures: [...violated],

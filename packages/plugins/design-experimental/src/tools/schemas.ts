@@ -822,6 +822,19 @@ const PairingReadSchema = z.discriminatedUnion('read', [
 
 export type PairingRead = z.infer<typeof PairingReadSchema>
 
+const QualitySchema = z.strictObject({
+  score: z.number().min(0).max(1),
+  distance: z.number().nonnegative(),
+  nodes: z.number().int().nonnegative(),
+  seated: z.number().int().nonnegative(),
+  kept: z.number().int().nonnegative(),
+  localisation: z.number().nonnegative(),
+  missed: z.number().int().nonnegative(),
+  invented: z.number().int().nonnegative(),
+  fit: z.number().min(0).max(1).nullable(),
+  decided: z.number().min(0).max(1).nullable(),
+})
+
 const UnsentFieldSchema = z.enum([
   'departures',
   'addressed',
@@ -857,6 +870,7 @@ export const CheckOutputSchema = z
     region: RegionSchema,
     verdict: VerdictSchema,
     pairing: PairingReadSchema,
+    quality: QualitySchema.nullable(),
     behind: BehindSchema.nullable(),
     unsent: z.array(UnsentSchema),
     departures: z.array(HintSchema),
