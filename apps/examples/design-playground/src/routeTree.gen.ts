@@ -20,6 +20,7 @@ import { Route as HeroRouteImport } from './routes/hero'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NavbarRouteImport } from './routes/navbar'
+import { Route as PortfolioRouteImport } from './routes/portfolio'
 import { Route as Pricing01RouteImport } from './routes/pricing-01'
 import { Route as Pricing02RouteImport } from './routes/pricing-02'
 import { Route as ServicesRouteImport } from './routes/services'
@@ -81,6 +82,11 @@ const NavbarRoute = NavbarRouteImport.update({
   path: '/navbar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PortfolioRoute = PortfolioRouteImport.update({
+  id: '/portfolio',
+  path: '/portfolio',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const Pricing01Route = Pricing01RouteImport.update({
   id: '/pricing-01',
   path: '/pricing-01',
@@ -119,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
   '/navbar': typeof NavbarRoute
+  '/portfolio': typeof PortfolioRoute
   '/pricing-01': typeof Pricing01Route
   '/pricing-02': typeof Pricing02Route
   '/services': typeof ServicesRoute
@@ -137,6 +144,7 @@ export interface FileRoutesByTo {
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
   '/navbar': typeof NavbarRoute
+  '/portfolio': typeof PortfolioRoute
   '/pricing-01': typeof Pricing01Route
   '/pricing-02': typeof Pricing02Route
   '/services': typeof ServicesRoute
@@ -156,6 +164,7 @@ export interface FileRoutesById {
   '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
   '/navbar': typeof NavbarRoute
+  '/portfolio': typeof PortfolioRoute
   '/pricing-01': typeof Pricing01Route
   '/pricing-02': typeof Pricing02Route
   '/services': typeof ServicesRoute
@@ -176,6 +185,7 @@ export interface FileRouteTypes {
     | '/landing'
     | '/login'
     | '/navbar'
+    | '/portfolio'
     | '/pricing-01'
     | '/pricing-02'
     | '/services'
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
     | '/landing'
     | '/login'
     | '/navbar'
+    | '/portfolio'
     | '/pricing-01'
     | '/pricing-02'
     | '/services'
@@ -212,6 +223,7 @@ export interface FileRouteTypes {
     | '/landing'
     | '/login'
     | '/navbar'
+    | '/portfolio'
     | '/pricing-01'
     | '/pricing-02'
     | '/services'
@@ -231,6 +243,7 @@ export interface RootRouteChildren {
   LandingRoute: typeof LandingRoute
   LoginRoute: typeof LoginRoute
   NavbarRoute: typeof NavbarRoute
+  PortfolioRoute: typeof PortfolioRoute
   Pricing01Route: typeof Pricing01Route
   Pricing02Route: typeof Pricing02Route
   ServicesRoute: typeof ServicesRoute
@@ -317,6 +330,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NavbarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/portfolio': {
+      id: '/portfolio'
+      path: '/portfolio'
+      fullPath: '/portfolio'
+      preLoaderRoute: typeof PortfolioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pricing-01': {
       id: '/pricing-01'
       path: '/pricing-01'
@@ -367,6 +387,7 @@ const rootRouteChildren: RootRouteChildren = {
   LandingRoute: LandingRoute,
   LoginRoute: LoginRoute,
   NavbarRoute: NavbarRoute,
+  PortfolioRoute: PortfolioRoute,
   Pricing01Route: Pricing01Route,
   Pricing02Route: Pricing02Route,
   ServicesRoute: ServicesRoute,
