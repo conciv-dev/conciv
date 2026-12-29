@@ -1,5 +1,10 @@
 import {describe, expect, it} from 'vitest'
-import {freshlyRead} from '../../src/model/tree.js'
+import {freshlyRead, PAGE_REPLY_LIMIT} from '../../src/model/tree.js'
+import {unestablishedAt} from '../../src/page/intervals.js'
+import {MeasurementSchema, type WholeReading} from '../../src/page/measurement.js'
+import {statedIntervals} from '../../src/page/reply.js'
+import {PAST_THE_DEADLINE} from '../../src/pairing/governs.js'
+import {MEASURE_REPLY_CEILING} from '../../src/pairing/tolerances.js'
 import {QueryOutputSchema} from '../../src/tools/design-query.js'
 import {readTokenRows, TokenRowSchema} from '../../src/tools/tokens.js'
 import {narrowedToAPage} from '../../src/tools/narrowed.js'
@@ -12,6 +17,43 @@ import {
   readWidths,
   RegionSchema,
 } from '../../src/tools/schemas.js'
+import {element} from '../utils/nodes.js'
+
+describe('the page measurement reply', () => {
+  it('fits the longest prefix that leaves room for every omitted width', () => {
+    const reading = (width: number): WholeReading => ({
+      width,
+      interval: unestablishedAt(width),
+      taken: {how: 'live'},
+      dom: element({key: 'root', tag: 'body', box: {x: 0, y: 0, w: width, h: 20}, text: '測定', children: []}),
+      cssom: [{key: 'root', fingerprint: null, declarations: [], properties: {}, container: null}],
+      stamps: [],
+      claims: [],
+    })
+    const refusal = {width: 360, instead: 375, reason: 'could not lay out'}
+    const input = {readings: [375, 768, 1440].map(reading), refusals: [refusal, refusal], probes: 12, instead: 375}
+    const reply = (budget: number) => MeasurementSchema.parse(statedIntervals({...input, budget}))
+    const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length
+    const full = reply(MEASURE_REPLY_CEILING.bytes)
+    expect(full.measured).toHaveLength(3)
+    expect(reply(bytes(full))).toEqual(full)
+    const cut = (width: number) => ({width, instead: 375, reason: PAGE_REPLY_LIMIT})
+    const two = {...full, measured: full.measured.slice(0, 2), unserved: [refusal, cut(1440)]}
+    expect(reply(bytes(two))).toEqual(two)
+    const overlap = {...refusal, width: 1440}
+    expect(statedIntervals({...input, refusals: [refusal, overlap], budget: bytes(two)})).toEqual(two)
+    const one = reply(bytes(two) - 1)
+    expect(bytes(one)).toBeLessThan(bytes(two))
+    expect(readWidths(one.measured, one.unserved)).toMatchObject({
+      measured: [375],
+      unserved: [refusal],
+      transportCut: [cut(768), cut(1440)],
+    })
+    const none = {...full, measured: [], unserved: [refusal, cut(375), cut(768), cut(1440)]}
+    expect(reply(bytes(none))).toEqual(none)
+    expect(() => reply(bytes(none) - 1)).toThrow(RangeError)
+  })
+})
 
 describe('the tool schemas', () => {
   it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that lists pending work although it measured a width and left none unserved, says which intervals it read even when it established none, states every hint its vocabulary could not express rather than dropping it, and refuses an answer whose hint names the call that carried it', () => {
@@ -306,6 +348,12 @@ describe('the tool schemas', () => {
       reason: 'the page measured nothing in the band this frame governs, so there was no page side to pair it against',
     }
     expect(GetOutputSchema.safeParse({...sampled, measured: [375], unanswered: [absent]}).success).toBe(true)
+    const timedOut = {...readAnswer, unanswered: [{...frame, reason: PAST_THE_DEADLINE}]}
+    const width = {model: 'dom', key: 'width:1440'}
+    expect(GetOutputSchema.safeParse({...timedOut, pending: [width]}).success).toBe(false)
+    const nodes = [frame.design.node, '0:2'].map((key) => ({model: 'fom', key}))
+    const late = GetOutputSchema.parse({...timedOut, pending: nodes})
+    expect(narrowedReadToAPage({answer: late, limit: 1}).pending).toEqual(nodes)
     const checked = CheckOutputSchema.parse({...output, ...sample, pending: []})
     expect(narrowedToAPage({answer: checked, limit: 1})).toMatchObject(sample)
     expect(CheckOutputSchema.safeParse({...checked, transportCut: [refused]}).success).toBe(false)

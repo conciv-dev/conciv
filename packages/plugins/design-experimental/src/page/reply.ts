@@ -7,6 +7,7 @@ import {
   WholeCssomSchema,
   UNSTATED_BEFORE_ANY_INTERVAL_SAYS_SO,
   WholeDomSchema,
+  type Measurement,
   type StatedCssom,
   type StatedDom,
   type StatedInterval,
@@ -38,18 +39,11 @@ type FlatCssom = {
   readonly face?: Drawn
 }
 
-export type StatedReply = {
-  readonly stated: readonly StatedInterval[]
-  readonly unserved: readonly Unserved[]
-}
-
 export type WholeRead =
   | {readonly read: 'whole'; readonly readings: readonly WholeReading[]}
   | {readonly read: 'unstated'; readonly detail: string}
 
 const KEY_ALONE = 1
-
-const ONE = 1
 
 const SEPARATOR = 1
 
@@ -176,23 +170,30 @@ const stateEach = (readings: readonly WholeReading[]): readonly StatedInterval[]
 
 export const statedIntervals = (input: {
   readonly readings: readonly WholeReading[]
+  readonly refusals: readonly Unserved[]
+  readonly probes: number
   readonly budget: number
   readonly instead: number | null
-}): StatedReply => {
+}): Measurement => {
   const stated = stateEach(input.readings)
+  const sizes: number[] = []
   let spent = NOTHING
-  let fits = NOTHING
   for (const one of stated) {
-    const size = sized(one) + SEPARATOR
+    const size = sized(one) + (sizes.length === NOTHING ? NOTHING : SEPARATOR)
     if (spent + size > input.budget) break
     spent += size
-    fits += ONE
+    sizes.push(size)
   }
-  return {
-    stated: stated.slice(NOTHING, fits),
-    unserved: input.readings
-      .slice(fits)
-      .map((one) => ({width: one.width, instead: input.instead, reason: PAGE_REPLY_LIMIT})),
+  const {instead, probes} = input
+  for (;;) {
+    const notices = new Map(input.refusals.map((one) => [one.width, one]))
+    for (const {width} of stated.slice(sizes.length)) notices.set(width, {width, instead, reason: PAGE_REPLY_LIMIT})
+    const unserved = [...notices.values()]
+    if (spent + sized({measured: [], unserved, probes}) <= input.budget)
+      return {measured: stated.slice(NOTHING, sizes.length), unserved, probes}
+    const removed = sizes.pop()
+    if (removed === undefined) throw new RangeError('the page reply cannot fit even the notices for the omitted widths')
+    spent -= removed
   }
 }
 
