@@ -281,6 +281,7 @@ describe('the inventory a design read states', () => {
     const byKey = Object.fromEntries([held, logo, opaque, ...paths].map((one) => [one.key, one]))
 
     const rows = accountedFrom({
+      frame: {...FRAME, node: 'held'},
       tree: {root: held, byKey},
       region: readRegion('held'),
       mapping: mapped([stood({key: 'opaque', state: 'matched'})]),
