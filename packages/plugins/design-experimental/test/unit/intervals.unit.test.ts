@@ -105,37 +105,50 @@ describe('the widths a page is measured at are the intervals it actually has', (
     expect(search.probes).toBeLessThanOrEqual(PROBE_BUDGET)
   })
 
-  it('gives each run its share of the probes so a band it cannot pin leaves the later bands established, says it was the share that ran out rather than the page refusing the width, and still reads that band at the width the caller asked for', async () => {
+  it('keeps proved cuts when probes run out, reads requested widths in the gap, and saves later runs their share', async () => {
     const restless = printing((width) => {
-      if (width >= 1500) return 'wide2'
-      if (width >= 1024) return 'wide'
+      if (width >= 373) return 'wide2'
+      if (width >= 369) return 'wide'
+      if (width >= 367) return 'row'
+      if (width >= 362) return 'wrapped'
       return String(width)
     })
 
     const search = await establishIntervals({
-      range: RANGE,
-      boundaries: [1024],
-      budget: PROBE_BUDGET,
+      range: {from: 360, to: 376},
+      boundaries: [369],
+      budget: 10,
       print: restless.print,
     })
 
     expect(bounds(search)).toEqual([
-      [1024, 1499, 'declared', 'bisected'],
-      [1500, 1920, 'bisected', 'range'],
+      [360, 360, 'range', 'bisected'],
+      [361, 361, 'bisected', 'bisected'],
+      [362, 364, 'bisected', 'unestablished'],
+      [369, 372, 'declared', 'bisected'],
+      [373, 376, 'bisected', 'range'],
     ])
-    expect(search.unestablished.map((one) => [one.from, one.to])).toEqual([[360, 1023]])
+    expect(search.unestablished.map((one) => [one.from, one.to])).toEqual([[365, 368]])
     expect(search.unestablished[0]?.reason).toContain('share of the probes')
-    expect(search.probes).toBeLessThan(PROBE_BUDGET)
-    expect(search.intervals.flatMap((one) => [one.fromEdge, one.toEdge])).not.toContain('unestablished')
+    expect(search.probes).toBe(10)
 
-    const plan = readingPlan({intervals: search.intervals, asked: [375, 1440], live: 1440})
+    const plan = readingPlan({intervals: search.intervals, asked: [367, 374], live: 374})
 
-    expect(plan.map((one) => one.width)).toEqual([375, 1440, 1710])
-    expect(plan.find((one) => one.width === 375)?.interval).toEqual({
-      from: 375,
-      to: 375,
+    expect(plan.map((one) => one.width)).toEqual([367, 374, 360, 361, 363, 370])
+    expect(plan.find((one) => one.width === 367)?.interval).toEqual({
+      from: 367,
+      to: 367,
       fromEdge: 'unestablished',
       toEdge: 'unestablished',
     })
+
+    const spent = await establishIntervals({
+      range: {from: 360, to: 368},
+      boundaries: [],
+      budget: 5,
+      print: restless.print,
+    })
+    expect(bounds(spent)).toEqual(bounds(search).slice(0, 3))
+    expect(spent.unestablished).toMatchObject([{from: 365, to: 368, reason: expect.stringContaining('this call')}])
   })
 })
