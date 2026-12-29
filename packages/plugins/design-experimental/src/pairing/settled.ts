@@ -57,7 +57,7 @@ export const readDiffers =
 export const readInverts = (input: {
   readonly left: Lineage
   readonly right: Lineage
-  readonly edges: readonly Edge[]
+  readonly edges: readonly Pick<Edge, 'left' | 'right'>[]
 }): Inverts => {
   const partnered = new Map(input.edges.map((edge) => [edge.left.key, edge.right.key]))
   return (pair) => {

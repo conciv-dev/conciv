@@ -15,7 +15,7 @@ import {NOTHING_SETTLED, readAstray, readDiffers, readInverts, readLineage, read
 import {address, readPlaced, type Sided} from './sides.js'
 import {readContests} from './solver.js'
 import {beyondChance} from './tolerances.js'
-import {explainedWrappers, keepExplained, readNesting} from './wrappers.js'
+import {explainedWrappers, keepExplained, parentCredit, readExplained, readNesting} from './wrappers.js'
 
 const NO_EVIDENCE = 0
 
@@ -361,7 +361,7 @@ export const measuredPairing: Matcher = (input) =>
       crowdedAt.has(address(refusal.node)) ||
       astrayAt.has(address(refusal.node))
     if (unbuilt.length > NOTHING_UNBUILT)
-      yield* Log.info('design left a design node out of the edge cover because the page renders nothing it states', {
+      yield* Log.info('design left a node out of the edge cover because none of its text appears on the page', {
         kind: input.kind,
         unbuilt: unbuilt.length,
         examples: unbuilt.slice(NOTHING_UNBUILT, UNBUILT_SHOWN).map((one) => `${one.node.key} states ${one.states}`),
@@ -370,6 +370,7 @@ export const measuredPairing: Matcher = (input) =>
       edges: assigned.edges,
       refused: assigned.refused.filter((refusal) => !standsOut(refusal)),
     }
+    const nesting = readNesting({side: right, lineage: lineage.right})
     const wrapping = readNesting({side: left, lineage: lineage.left})
     const invertsSettled = readInverts({...lineage, edges: assigned.edges})
     const carriableWith = (also: readonly Edge[]) =>
@@ -401,6 +402,23 @@ export const measuredPairing: Matcher = (input) =>
       costs: carried,
       refuse,
       carriable: carriableWith,
+      parentSupport: (edges) => {
+        const parents = readAbove({parents: lineage.left.parents, edges})
+        const previous = readExplained(input.explained?.edges ?? [])
+        const held = new Set(edges.map((edge) => edge.right.key))
+        return (node, candidate) => {
+          const upTo = parents.get(node.key)?.right.key
+          if (upTo === undefined || above.has(node.key)) return NO_EVIDENCE
+          return parentCredit({
+            nesting,
+            from: candidate.key,
+            upTo,
+            claimed: held,
+            explained: previous,
+            rules: input.rules,
+          })
+        }
+      },
       absorbs,
       band: input.band,
     })
@@ -439,7 +457,7 @@ export const measuredPairing: Matcher = (input) =>
       kind: input.kind,
       edges: settledMapping.edges,
       above: lineage.left.parents,
-      nesting: readNesting({side: right, lineage: lineage.right}),
+      nesting,
     })
     const explained = keepExplained({mapping: settledMapping, wrappers, explained: input.explained})
     const mapping: Mapping = {...explained, culled: candidacy.culled}

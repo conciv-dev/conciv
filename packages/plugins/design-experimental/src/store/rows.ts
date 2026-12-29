@@ -9,6 +9,7 @@ import {
 } from '../model/edge.js'
 import {
   ContestedBySchema,
+  RevisionSchema,
   countPrints,
   seenAt,
   standsAt,
@@ -92,7 +93,10 @@ const readReasonDetail = (standing: Standing, edge: Edge | null) => {
   const contest = standing.state === 'orphan' ? standing.contestedBy : undefined
   const detail = edge === null ? null : readDetail(edge.reason)
   const facts = contest === undefined ? detail : {contestedBy: contest}
-  return eccentricity === undefined ? facts : {...facts, eccentricity}
+  const measured = eccentricity === undefined ? facts : {...facts, eccentricity}
+  return standing.state === 'lost' && standing.lastPairedRevision !== undefined
+    ? {...measured, lastPairedRevision: standing.lastPairedRevision}
+    : measured
 }
 
 export const reasonColumns = (reason: EdgeReason['by'] | null, reasonDetail: EdgeRow['reasonDetail']) => {
@@ -230,6 +234,12 @@ const edgeOfRow = (row: EdgeRow, ballots: readonly Ballot[]): Edge | null => {
   return found.data
 }
 
+const lostOfRow = (row: EdgeRow, was: Edge): Standing | null => {
+  if (row.state !== 'lost') return null
+  const lastPairedRevision = RevisionSchema.optional().parse(row.reasonDetail?.lastPairedRevision)
+  return {state: 'lost', was, missing: row.missing, lastPairedRevision}
+}
+
 const standingOfRow = (row: EdgeRow, edge: Edge | null, ballots: readonly Ballot[]): Standing | null => {
   if (row.state === 'orphan') {
     const eccentricity = row.reasonDetail?.eccentricity
@@ -244,7 +254,7 @@ const standingOfRow = (row: EdgeRow, edge: Edge | null, ballots: readonly Ballot
   }
   if (edge === null) return null
   if (row.state === 'matched' || row.state === 'tentative') return {state: row.state, edge, runs: row.runs}
-  return row.state === 'lost' ? {state: 'lost', was: edge, missing: row.missing} : null
+  return lostOfRow(row, edge)
 }
 
 const ballotOfRow = (row: BallotRow, kind: EdgeKind): Ballot => ({

@@ -17,6 +17,8 @@ how rows are ordered, and what `route`, `design`, `reread`, `revision`, `width`,
 
 Each row identifies a design node by `kind` and `leftKey` and reports `rightKey`, `state`, `runs`, `confidence`, `margin`, `movedFrom`, `revision` and `seq`. Where one decision settled several nodes, `coverId` groups them. The assigned pair has `coverLevel` 0 and a node joined to it has level 1. A design node absorbed into a canonical unit is filed one level below it.
 
+`runs` counts consecutive pairings of this target that kept the same kind, left key and right key, including tentative matches. It resets to zero on a loss. `missing` counts consecutive pairings of the target without that pair. Other frames and routes do not advance either count. A `lost` row describes a previous pair. Its `revision` records the loss, and `reasonDetail.lastPairedRevision` identifies the last revision that held the pair, when known. The relation, confidence, margin and reason come from that earlier pairing. Either node can still be present.
+
 On a row that holds a pair, including a lost pair, `reason` names how the pair was made. `reasonDetail` can hold the name term, the node a carried pair came from, or the measured score gap in population standard deviations (`eccentricity`). An orphan omits `reason`. Its `reasonDetail` can hold `eccentricity`, including zero, and the candidates another node took. An orphan with neither detail omits the field.
 
 An orphan’s `refusedWhy` says why it has no partner. It is null on rows that hold a pair and on orphans written before this column existed.
@@ -28,7 +30,7 @@ An orphan’s `refusedWhy` says why it has no partner. It is null on rows that h
 - `astray` means the chosen page node fell outside the page object paired to the nearest settled design ancestor.
 - `crowded` means the chosen pair’s margin over a different page object was too small.
 - `unseparated` means the pair failed the confidence or margin test.
-- `unbuilt` means the page renders nothing the design node states.
+- `unbuilt` means the node or its descendants state text and none of those individual strings occurs in the normalized page text. The cover skips that node. This test says nothing about paint or layout. Older rows required all those strings to appear together in order.
 
 For a band refusal, `refusedTests` names the failed tests and `refusedConfidence` and `refusedMargin` give the readings used.
 
@@ -40,7 +42,9 @@ can independently support an exact match.
 
 ## `ballots`
 
-One row per candidate the solve considered: kind, leftKey, candidateKey, score, terms, chosen for the candidate the assignment chose, which is not the same as a pair the band accepted.
+Each row gives `kind`, `leftKey`, `candidateKey`, `score`, `terms` and `chosen` for one candidate. A true `chosen` marks the candidate selected by a vote or a mutual match in the cover (`reason: "residue"`). Read `edges.state` for the outcome after stabilization.
+
+A mutual match must clear the margin against the original ballots. If a unique first choice in both directions clears the page refusal price but falls short on the design side, the cover checks again after its joins. When both nodes are still free, a newly paired parent can contribute its credit toward the design price. The ballot, confidence and margin keep their original scores.
 
 In a flat `fom-dom` assignment, `terms.extent` compares descendant counts. The smaller count divided by the larger gives the agreement, with full agreement for two leaves. The score weights this by how much better the candidates agree than random pairs.
 

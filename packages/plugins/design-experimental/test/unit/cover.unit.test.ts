@@ -1,6 +1,7 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
 import type {Edge, Score} from '../../src/model/edge.js'
+import {reviveMapping, type Mapping} from '../../src/model/mapping.js'
 import type {AnyNode, DomNode, FomNode} from '../../src/model/nodes.js'
 import type {Ref} from '../../src/model/ref.js'
 import type {Tree} from '../../src/model/tree.js'
@@ -13,6 +14,7 @@ import {assignmentSolver} from '../../src/pairing/solver.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {readNesting} from '../../src/pairing/wrappers.js'
 import {mappingOfRows, rowsOfMapping} from '../../src/store/rows.js'
+import {framed} from '../utils/nodes.js'
 import {everyNodeApart} from '../utils/paired.js'
 import {composedPairing} from '../utils/pairing.js'
 
@@ -296,7 +298,7 @@ describe('what the cover will carry a leftover onto', () => {
     return {root, byKey}
   }
 
-  const pair = (left: Tree<FomNode>, right: Tree<DomNode>) =>
+  const pair = (left: Tree<FomNode>, right: Tree<DomNode>, previous: Mapping | null = null) =>
     Effect.gen(function* () {
       const {pairing} = yield* composedPairing()
       return yield* runPairing({
@@ -305,7 +307,7 @@ describe('what the cover will carry a leftover onto', () => {
         right,
         pairing,
         seeds: [],
-        previous: null,
+        previous,
         explained: null,
         carried: null,
         deadline: {ms: 30_000},
@@ -316,6 +318,66 @@ describe('what the cover will carry a leftover onto', () => {
         revision: 'r1',
       })
     })
+
+  it('pairs a form across intervening button labels and remembers when a missing button was last paired', async () => {
+    const form = {x: 0, y: 0, w: 428, h: 420}
+    const rows = Array.from({length: 5}, (_, at) => ({...form, y: 35 + at * 70, h: 36}))
+    const buttons = (row: typeof form) => [0, 220].map((x) => ({...row, x, w: 208}))
+    const design = rows.map((row, at) => ({
+      ...fom(
+        `row${at}`,
+        'frame',
+        buttons(row).map((bounds) => ({
+          ...fom(`social${at}-${bounds.x}`, 'instance'),
+          box: bounds,
+        })),
+      ),
+      box: row,
+    }))
+    const page = rows.map((row, at) => ({
+      ...dom(
+        `group${at}`,
+        'div',
+        buttons(row).map((bounds) => ({
+          ...dom(`button${at}-${bounds.x}`, 'button', [
+            {...dom(`icon${at}-${bounds.x}`, 'img'), box: {...bounds, x: bounds.x + 16, w: 16, h: 16}},
+          ]),
+          text: 'Sign in',
+          box: bounds,
+        })),
+      ),
+      box: row,
+    }))
+    const label = (text: string, y: number) =>
+      framed({key: text, kind: 'text', text, box: {...form, y, h: 20}, children: []})
+    const welcome = label('Welcome', 0)
+    const next = label('Continue', 400)
+    const paragraph = (node: FomNode) => ({...dom(node.key, 'p'), text: node.key, box: node.box})
+    const left = readTree({...fom('form', 'frame', [welcome, ...design, next]), box: form})
+    const right = readTree({...dom('card', 'form', [paragraph(welcome), ...page, paragraph(next)]), box: form})
+    const {value} = await Effect.runPromise(pair(left, right))
+    const seat = (key: string) => value.edges.find((edge) => edge.left.key === key)
+    expect(seat('form')?.reason.by).toBe('residue')
+    expect(seat('row0')?.reason.by).toBe('residue')
+    expect(seat('social0-0')).toMatchObject({right: {key: 'button0-0'}, reason: {by: 'residue'}})
+    expect(seat('social0-220')?.right.key).toBe('button0-220')
+
+    const target = {project: 'site', route: '/', design: {file: 'design', node: 'form'}}
+    const empty = readTree(dom('body', 'body'))
+    const absent = await Effect.runPromise(pair(left, empty))
+    expect(rowsOfMapping(absent.value, target).find((row) => row.leftKey === 'form')?.refusedWhy).toBe('unbuilt')
+    const lost = await Effect.runPromise(pair(left, empty, value))
+    const edges = rowsOfMapping(lost.value, target)
+    const button = edges.find((row) => row.leftKey === 'social0-0')
+    expect(button).toMatchObject({state: 'lost', runs: 0, missing: 1, reasonDetail: {lastPairedRevision: 'r1'}})
+    const stored = reviveMapping(mappingOfRows({edges, ballots: [], revision: 'r2', fingerprints: null}))
+    const again = await Effect.runPromise(pair(left, empty, stored))
+    expect(rowsOfMapping(again.value, target).find((row) => row.leftKey === 'social0-0')).toMatchObject({
+      state: 'lost',
+      missing: 2,
+      reasonDetail: {lastPairedRevision: 'r1'},
+    })
+  })
 
   it('anchors nested frames on their own elements when the page draws more descendants inside the same boxes', async () => {
     const frame = {x: 0, y: 0, w: 375, h: 732}
@@ -416,7 +478,7 @@ describe('what the cover will carry a leftover onto', () => {
         fom('buttons', 'frame', [fom('label', 'text', [fom('glyph', 'vector')])]),
       ]),
     )
-    const page = readTree(dom('body', 'div', [dom('button', 'button')]))
+    const page = readTree(dom('body', 'div', [dom('button', 'button', [dom('icon', 'svg')])]))
     const anchor: Edge = {
       kind: 'fom-dom',
       left: {model: 'fom', key: 'label'},
@@ -438,6 +500,9 @@ describe('what the cover will carry a leftover onto', () => {
     const partner: Ref = {model: 'dom', key: 'button'}
     const asked = (key: string) => carriable({node: {model: 'fom', key}, partner})
 
+    expect(carriable({node: {model: 'fom', key: 'buttons'}, partner: {model: 'dom', key: 'icon'}}).carried).toBe(
+      'refused',
+    )
     expect(asked('buttons')).toEqual({carried: 'joined', relation: 'contains'})
     expect(asked('glyph')).toEqual({carried: 'joined', relation: 'part-of'})
     expect(asked('card').carried).toBe('refused')

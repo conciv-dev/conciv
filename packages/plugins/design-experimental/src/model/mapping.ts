@@ -59,10 +59,19 @@ export const ContestedBySchema = z
 
 export type ContestedBy = z.infer<typeof ContestedBySchema>
 
+export const RevisionSchema = z.string().min(1)
+
+export type Revision = z.infer<typeof RevisionSchema>
+
 export const StandingSchema = z.discriminatedUnion('state', [
   z.strictObject({state: z.literal('matched'), edge: EdgeSchema, runs: RunsSchema}),
   z.strictObject({state: z.literal('tentative'), edge: EdgeSchema, runs: RunsSchema}),
-  z.strictObject({state: z.literal('lost'), was: EdgeSchema, missing: RunsSchema}),
+  z.strictObject({
+    state: z.literal('lost'),
+    was: EdgeSchema,
+    missing: RunsSchema,
+    lastPairedRevision: RevisionSchema.optional(),
+  }),
   z.strictObject({
     state: z.literal('orphan'),
     tried: z.array(BallotSchema),
@@ -90,10 +99,6 @@ export type StandingEntry = z.infer<typeof StandingEntrySchema>
 const FingerprintsSchema = z.record(z.string().min(1), z.int().positive())
 
 export type Fingerprints = z.infer<typeof FingerprintsSchema>
-
-export const RevisionSchema = z.string().min(1)
-
-export type Revision = z.infer<typeof RevisionSchema>
 
 const CulledTermsSchema = z.strictObject({near: z.number(), dice: z.number(), family: z.number()})
 
