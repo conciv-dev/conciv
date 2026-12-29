@@ -691,8 +691,8 @@ describe('the page plugin in the widget', () => {
       )
     }
 
-    function Coupon() {
-      return <input aria-label="Coupon" />
+    function FernCoupon() {
+      return <input aria-label="Fern coupon" />
     }
 
     test('exists, query, text and markup answer for the host section, a selector that also matches the widget picks the host element only, and the component name of this Solid host targets its element, nested in a form field too', async ({
@@ -705,7 +705,7 @@ describe('the page plugin in the widget', () => {
         <>
           <style>{'#buy {background-color: rgb(0, 128, 0); font-size: 20px}'}</style>
           <Plants />
-          <Coupon />
+          <FernCoupon />
         </>
       ))
 
@@ -736,12 +736,18 @@ describe('the page plugin in the widget', () => {
       })
       expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
       expect(await engine.session.tool('page_text').call({tabId, selector: 'button'})).toEqual({text: 'Buy the fern'})
+      expect(await engine.session.tool('page_find').call({tabId, name: 'FernCoupon'})).toMatchObject({total: 1})
       expect(
         await engine.session
           .tool('page_fill_form')
-          .call({tabId, fields: [{type: 'text', name: 'Coupon', value: 'FERNS10'}]}),
+          .call({tabId, fields: [{type: 'text', name: 'FernCoupon', value: 'FERNS10'}]}),
       ).toMatchObject({ok: true})
-      expect(screen.getByRole('textbox', {name: 'Coupon'})).toHaveValue('FERNS10')
+      expect(screen.getByRole('textbox', {name: 'Fern coupon'})).toHaveValue('FERNS10')
+      expect(
+        await engine.session
+          .tool('page_fill_form')
+          .failure({tabId, fields: [{type: 'text', name: 'NoSuchPart', value: 'x'}]}),
+      ).toMatchObject({message: expect.stringContaining('no Solid component named "NoSuchPart"')})
     })
   })
 
