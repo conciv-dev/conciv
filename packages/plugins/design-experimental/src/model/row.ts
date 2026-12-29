@@ -123,7 +123,7 @@ const StampedSchema = z.object({
   at: z.number().int(),
 })
 
-export const EdgeFactsSchema = z.intersection(EdgeRowSchema, StampedSchema)
+const EdgeFactsSchema = EdgeRowSchema.safeExtend(StampedSchema.shape)
 
 export type EdgeFacts = z.infer<typeof EdgeFactsSchema>
 
@@ -144,7 +144,7 @@ const CulledRowSchema = z.object({
   dropped: z.number().int().nonnegative(),
 })
 
-export const CulledFactsSchema = CulledRowSchema.extend(StampedSchema.shape)
+const CulledFactsSchema = CulledRowSchema.extend(StampedSchema.shape)
 
 export type CulledFacts = z.infer<typeof CulledFactsSchema>
 
@@ -385,7 +385,7 @@ export const FindingFactsSchema = z
 
 export type FindingFacts = z.infer<typeof FindingFactsSchema>
 
-export const UnexplainedFactsSchema = z
+const UnexplainedFactsSchema = z
   .object({
     seq: z.number().int(),
     revision: RevisionSchema,
@@ -410,6 +410,17 @@ export const UnexplainedFactsSchema = z
   .refine(cropsMatchWhatWasPictured, CROPS_MATCH_WHAT_WAS_PICTURED)
 
 export type UnexplainedFacts = z.infer<typeof UnexplainedFactsSchema>
+
+export const StoredRowSchemas = {
+  edges: EdgeFactsSchema,
+  ballots: BallotFactsSchema,
+  culled: CulledFactsSchema,
+  runs: StoredRunSchema,
+  observations: ObservationFactsSchema,
+  assets: AssetFactsSchema,
+  findings: FindingFactsSchema,
+  unexplained: UnexplainedFactsSchema,
+}
 
 export const OrderSchema = z.object({field: z.string().min(1), dir: z.enum(['asc', 'desc'])})
 

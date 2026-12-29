@@ -4,9 +4,14 @@ One section per `from`, naming what one row is and what each of its columns stat
 the `from` you asked for; this file is not read end to end. Whichever `from` an answer is of, its rows are
 in `results`.
 
-What is true of every `from` is stated in the tool's own description and not repeated here: what `where`
-does with a column a row does not carry, what `unevaluable` and `total` then establish, the total order
-every answer is in, and what `route`, `design`, `reread`, `revision`, `width`, `sweep` and `page` do.
+If `where` names a column the selected `from` never carries, the call fails and lists the unknown name
+and the available columns, even when there are no rows. For example, use `leftKey` for a design node
+in `ballots`. Asking for `fomKey` fails instead of establishing a zero count.
+
+A nullable or optional column is valid even when every row lacks a value. A predicate that reads a
+missing value skips that row without adding it to `unevaluable`. For example, `scale < 2` on `assets`
+skips rows with a null `scale`. The tool description explains what `unevaluable` and `total` establish,
+how rows are ordered, and what `route`, `design`, `reread`, `revision`, `width`, `sweep` and `page` do.
 
 ## `edges`
 
@@ -50,6 +55,8 @@ One row per write: the strategy slot in each of strategyNearness, strategyAssign
 CodeVersion, codeCommit, codeDirty and codeUnread identify the plugin code that settled a run and any reason it could not be identified. A run row also names the tree it was measured against: checkout for the working copy it ran in, branch, head for the commit, dirty for whether the tree carried uncommitted changes, treeUnread saying why none of those could be read when they could not, and ballotsReclaimed and observationsReclaimed with the time the sweep took that revision's rows.
 
 ## `assets`
+
+The tool adds `opens` after filtering, so `where` cannot read it.
 
 One row per picture a run kept: digest, producer identifying the successful painter or renderer and its designSource, the page capture implementation, or the comparison implementation with both input digests and producers. A legacy producer is unknown. This describes the currently retained picture, which a later check can replace. Each row has a role naming the page side, the design side or the difference between them, revision, region, width, height, the byte count in bytes, and reclaimed with the time the sweep took the bytes, which is how a reclaimed revision answers that it was reclaimed rather than answering nothing; every assets row also says in opens where its bytes are, because the folder a store keeps its pictures in is a property of the store and not of whichever call happens to be running, so a digest this query answers is a file without a second call: file with the path to open, reclaimed with the time the sweep took the bytes and no path, because a row nobody can open must not be shaped like one that can, and unread with the reason where this store names no folder at all. The pictures of one finding are the assets of the page node it was read at, which is what design_check hands a reader in assets on every departure: from assets with that route, revision and where.
 

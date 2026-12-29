@@ -96,6 +96,13 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The CEL expression is not valid, or it reaches past the limits the store sets on an expression.',
     fix: 'Fix the expression where the detail points, then call the tool again.',
   },
+  UNKNOWN_COLUMN: {
+    status: 400,
+    message: ({from, column, columns}: {from: string; column: string; columns: string[]}) =>
+      `unknown column "${column}" in where for ${from}. Available columns are ${columns.join(', ')}.`,
+    why: 'The selected source has no such column.',
+    fix: 'Use one of the listed columns in where or change from.',
+  },
   CEL_EVAL: {
     status: 400,
     message: ({part, detail}: {part: string; detail: string}) => `the ${part} expression could not be run: ${detail}`,

@@ -8,15 +8,9 @@ import {
   ordered,
   paged,
   AssetFactsSchema,
-  BallotFactsSchema,
-  CulledFactsSchema,
-  EdgeFactsSchema,
-  FindingFactsSchema,
-  ObservationFactsSchema,
   OrderSchema,
-  StoredRunSchema,
+  StoredRowSchemas,
   UnevaluableSchema,
-  UnexplainedFactsSchema,
   type AssetFacts,
   type MappingTarget,
   type Page,
@@ -75,21 +69,11 @@ const STATES_A_DESIGN = 'stated'
 const A_DOCUMENT_IS_READ_BY_ONE_OF_THESE =
   'document hands the design itself in, and stated is the only row this reads a design for, so a document beside another from is refused rather than accepted and ignored'
 
+const LiveRowSchemas = {tokens: TokenRowSchema, stated: StatedRowSchema, drawn: DrawnRowSchema}
+
 const QueryInputSchema = z
   .object({
-    from: z.enum([
-      'edges',
-      'ballots',
-      'culled',
-      'runs',
-      'observations',
-      'assets',
-      'findings',
-      'unexplained',
-      'tokens',
-      'stated',
-      'drawn',
-    ]),
+    from: z.object({...StoredRowSchemas, ...LiveRowSchemas}).keyof(),
     route: z.string().min(1).nullish(),
     design: z.union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)]).nullish(),
     reread: z.boolean().nullish(),
@@ -134,19 +118,7 @@ const SweptSchema = z.object({
   plan: z.boolean(),
 })
 
-const QueryRowSchema = z.union([
-  EdgeFactsSchema,
-  BallotFactsSchema,
-  CulledFactsSchema,
-  StoredRunSchema,
-  ObservationFactsSchema,
-  OpenedAssetSchema,
-  FindingFactsSchema,
-  UnexplainedFactsSchema,
-  TokenRowSchema,
-  StatedRowSchema,
-  DrawnRowSchema,
-])
+const QueryRowSchema = z.union(Object.values({...StoredRowSchemas, assets: OpenedAssetSchema, ...LiveRowSchemas}))
 
 type QueryRow = z.infer<typeof QueryRowSchema>
 
@@ -187,7 +159,7 @@ edges, ballots, culled, runs, assets, findings, unexplained and observations rea
 
 The stored tables are kept per frame and not per route, so one route drawn at two device widths holds the rows of each frame apart, and one answer holds the rows of one of them. design names which, and every answer says in design which frame its rows are of and in unasked every other frame this route holds, whose rows this answer holds none of and which a second call with that design reads. With no design given, the rows are the frame this route last paired, which is one frame of several wherever design_get was passed several; with a revision given, the frame is the one that revision was written under, whichever frame the call named, because a revision names one write and the rows of that write are under the frame it was written for. A repair design_check made is a write like any other and answers in runs under the frame it repaired, so a revision a pairing names is read back by naming it, or by naming its frame, and never by the route alone.
 
-where is a CEL predicate over those columns, e.g. kind == "fom-dom" && margin < 0.2 or strategyStructure == "flat-assignment" && totalMs > 2000. A row does not carry its null columns into the context the predicate runs against, and a predicate that reads a column this row does not carry does not match it, which is this tool’s rule and not an accident of how the context is built: a where over a nullable column answers the rows that carry it and says nothing about the rows that do not. A row the predicate could not be evaluated against at all is neither a match nor a non-match, so it is never dropped: unevaluable counts those rows against the reason each one failed on, and total counts only the rows that matched, so an answer whose unevaluable is empty is the only one that establishes its own total. Where every row the predicate reached could not be evaluated, that is a fact about the expression rather than about any row, and the call fails with that reason instead of answering rows.
+where is a CEL predicate over those columns, e.g. kind == "fom-dom" && margin < 0.2 or strategyStructure == "flat-assignment" && totalMs > 2000. If where names a column the selected from never carries, the call fails and lists the unknown name and the available columns, even when there are no rows. A nullable or optional column is valid even if every row lacks a value. A predicate that reads a missing value does not match that row or count it in unevaluable. A row the predicate could not be evaluated against at all is neither a match nor a non-match, so it is never dropped: unevaluable counts those rows against the reason each one failed on, and total counts only the rows that matched, so an answer whose unevaluable is empty is the only one that establishes its own total. Where every row the predicate reached could not be evaluated, that is a fact about the expression rather than about any row, and the call fails with that reason instead of answering rows.
 
 Every row of one answer is ordered totally, by sort where it is given and otherwise by seq and then by the row’s own columns, so two calls paging one query with limit and cursor never repeat or skip a row.
 
@@ -309,12 +281,13 @@ const asQuery = (args: QueryInput) => ({
 
 const selectedRows = <Row extends Readonly<Record<string, unknown>>>(input: {
   readonly cel: Cel
+  readonly from: keyof typeof LiveRowSchemas
   readonly rows: readonly Row[]
   readonly query: Query
 }): Effect.Effect<Page<Row>, DesignError> =>
   Effect.gen(function* () {
-    const {where} = input.query
-    const program = where === undefined || where.trim() === '' ? null : yield* input.cel.compile('where', where)
+    const {from} = input
+    const program = yield* input.cel.compile({part: 'where', from, schema: LiveRowSchemas[from]}, input.query.where)
     const sifted = yield* sift({
       cel: input.cel,
       program,
@@ -347,7 +320,7 @@ const tokensOfThePage = (input: {
       deadline: TOKENS_DEADLINE,
     })
     const read: ReadTokens = readTokensOfReading({measured: reading.value, unserved: reading.unserved})
-    const rows = yield* selectedRows<TokenRow>({cel: yield* Cel, rows: read.rows, query: asQuery(args)})
+    const rows = yield* selectedRows<TokenRow>({from: 'tokens', cel: yield* Cel, rows: read.rows, query: asQuery(args)})
     return {
       output: yield* parsedAnswer({
         schema: QueryOutputSchema,
@@ -384,7 +357,7 @@ const whatTheDesignDraws = (input: {
       catalog,
       available: components.available,
     })
-    const rows = yield* selectedRows<DrawnRow>({cel: yield* Cel, rows: drawn, query: asQuery(args)})
+    const rows = yield* selectedRows<DrawnRow>({from: 'drawn', cel: yield* Cel, rows: drawn, query: asQuery(args)})
     return {
       output: yield* parsedAnswer({
         schema: QueryOutputSchema,
@@ -417,6 +390,7 @@ const whatTheDesignStates = (input: {
     )
     const spoken = {dialect: yield* (yield* Vocabulary).spoken(), resolver: yield* Resolver}
     const rows = yield* selectedRows<StatedRow>({
+      from: 'stated',
       cel: yield* Cel,
       rows: readStatedRows({tree, spoken}),
       query: asQuery(args),
