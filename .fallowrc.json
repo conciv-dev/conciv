@@ -1070,7 +1070,8 @@
     "packages/**/test/utils/warm-lazy-chunks.{ts,tsx}",
     "packages/harness/test/fixtures/acp/agent.mjs",
     "packages/oxlint-plugin/test/fixtures/no-color-literal/*.css",
-    "packages/plugins/tanstack/src/devtools-wrapper/{router,query,unified}.ts"
+    "packages/plugins/tanstack/src/devtools-wrapper/{router,query,unified}.ts",
+    "packages/plugins/page/src/react-devtools/{frame,backend,frame-react-cache}.ts"
   ],
   "framework": [
     {
