@@ -76,8 +76,10 @@ addressed names every finding whose page address is not the node the pairing hap
 
 Each entry is a violated hint with a `suspect` field. Read `departures[].suspect` for every hint kind.
 
-- `page` is the default when the check finds a violation of the design statement.
-- `design` means an escape found a page colour the project names against a design colour stated
+- `page` applies to violations of hint kinds other than `escape` and `bleed`.
+- `design` on a `bleed` identifies the side that extends past its own clipping frame. The check
+  compares box geometry. It cannot tell whether the overflow is intentional or how the page clips it.
+  On an `escape`, `design` means the project names the page colour and the design states its colour
   without a variable of its own.
 - `undecided` means the escape could not establish which side was wrong. The design remains the
   reference for the verdict.
