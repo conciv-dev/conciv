@@ -1,15 +1,8 @@
 ---
 '@conciv/app': patch
-'@conciv/ui-kit-system': patch
 ---
 
-Three corrections to how the widget's detached roots and timers are owned.
-
-The title bar's status group cancels a pending fold when its component goes away. That timer had become a bare
-`setTimeout` whose only cancellation was an `onCleanup`, so a fold scheduled from a pointer-out or a focus-out
-could fire into a component that had already gone, writing to a store whose scope was torn down. It is
-`makeTimer` again, which binds the timer to the owner, with the clear function it returns held in a field. The
-fold timing is unchanged.
+Two corrections to how the widget's detached roots are owned.
 
 The plugin composer slot owns nothing. It had been given a disposer that ran when the session or the composer
 binding changed, which tears down a write already queued for the slot being replaced. The only thing in the slot
