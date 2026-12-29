@@ -19,6 +19,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   const DESIGN_FILE = 'YEMLsU38sLNpNXfJbUQmmj'
   const DESIGN = `https://www.figma.com/design/${DESIGN_FILE}/Pricing-390?node-id=1-8`
   const FRAME = '1:8'
+  const HEADER = '1:9'
   const BADGE = '1:10'
   const BADGE_TEXT = 'I1:10;1:3'
   const HEADLINE = '1:12'
@@ -85,6 +86,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
   const CheckedSchema = z.looseObject({
     departures: z.array(GroupSchema),
+    declinedGaps: z.record(z.string(), z.string().min(1)),
     evaluated: z.array(EvaluatedSchema),
     pairing: z.string().min(1),
     pixelsPage: z.string().nullable(),
@@ -101,6 +103,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   const EdgesSchema = z.looseObject({
     total: z.number().int().nonnegative(),
     unpairedLeft: z.array(z.string().min(1)),
+    emptyReasons: z.array(z.string().min(1)),
     leftKeys: z.array(z.string().min(1)),
     pagePerDesign: z.record(z.string(), z.string().nullable()),
   })
@@ -214,6 +217,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       `const checked = await external_design_check(${JSON.stringify(asked)})`,
       `const cards = ${JSON.stringify(CARDS)}`,
       'return {',
+      "  declinedGaps: Object.fromEntries(checked.unexpressible.filter(one => one.kind === 'gap').map(one => [one.design.key, one.reason])),",
       '  evaluated: checked.intervals.map((one) => ({width: one.width, unevaluable: one.unevaluable})),',
       "  departures: checked.readings.filter((group) => group.cause.answer?.verdict !== 'honoured').map((group) => ({",
       '    kind: group.cause.kind,',
@@ -242,6 +246,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       'return {',
       '  total: edges.total,',
       '  unpairedLeft: edges.results.filter((row) => row.rightKey === null).map((row) => row.leftKey),',
+      '  emptyReasons: edges.results.filter((row) => row.state === "orphan" && ("reason" in row || row.reasonDetail === null)).map((row) => row.leftKey),',
       '  leftKeys: edges.results.map((row) => row.leftKey),',
       '  pagePerDesign: Object.fromEntries(edges.results.map((row) => [row.leftKey, row.rightKey])),',
       '}',
@@ -404,6 +409,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const checked = await readCheck(journey)
       expect(checked.evaluated).toEqual([{width: DESIGN_WIDTH, unevaluable: []}])
       expect(checked.departures).toEqual([])
+      expect(checked.declinedGaps[BADGE]).toBeUndefined()
+      expect(checked.declinedGaps[HEADER]).toBeUndefined()
       expect(checked.pairing).not.toBe('unpaired')
       expect(checked.pixelsDesign).toEqual(expect.any(String))
       expect(checked.pixelsPage).toEqual(expect.any(String))
@@ -465,6 +472,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(got.unpaired).not.toContain(HEADLINE)
 
       const checked = await readCheck(journey)
+      expect(checked.declinedGaps[HEADER]).toBe('fewer than two children are paired with the page')
       const atTheBadge = checked.departures.filter(
         (group) => group.keys.includes(BADGE) || group.keys.includes(BADGE_TEXT),
       )
@@ -472,6 +480,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
       const edges = await readEdges(journey)
       expect(edges.unpairedLeft).toContain(BADGE)
+      expect(edges.emptyReasons).toEqual([])
       expect(edges.pagePerDesign[HEADLINE]).toEqual(expect.any(String))
 
       const catalog = await readComponents(journey)

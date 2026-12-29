@@ -33,7 +33,7 @@ import type {CallerSession} from '../services/session.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import {settleTarget, type SettleServices} from '../pairing/settle.js'
 import {behindTheReadings, groupedByCause, placedAtTheNode, readEveryReading} from './departures.js'
-import {readExpressible, sayUnexpressible, unionOfUnexpressible} from './expressible.js'
+import {readExpressible, sayUnexpressible, unionOfUnexpressible, type Expressible} from './expressible.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {narrowedToAPage} from './narrowed.js'
 import {
@@ -42,6 +42,7 @@ import {
   CheckOutputSchema,
   ENTRIES_OF_A_PAGE,
   MOST_ENTRIES,
+  readWidths,
   type Addressed,
   type CheckOutput,
   type Looked,
@@ -70,13 +71,14 @@ Every field of that answer is stated field by field in references/check-answer.m
 - quality: one number for how good this pairing is, GOSPA over the seats it took and the ones it refused, which a count of seats cannot answer.
 - departures lists violations and names the suspect side of each in suspect.
 - unpaired names the design nodes without a current match. tentative names each provisional pair. lost names each previous pair the stabiliser still tracks.
+- unexpressible lists hints the check could not give, including each gap it declined to read and the reason.
 - readings: one entry per cause the check read, an agreement as much as a departure, with its cause, the places it was read at in seen, and the weighs its place in the order rests on.
 - addressed: every finding whose page address is not the node the pairing happened to pick.
 - pictures: once for the whole answer, where the bytes every digest of it names are kept.
 - pixels.pairs: the crops the pass cut at each pair, and what the two of them say about one another.
 - unexplained: one entry per region that differs with nothing in the vocabulary to account for it.
 - behind: the design_query calls this answer rests on, stated once for the whole answer.
-- unsent: every list this answer carries a page of, with what it holds, what it left and which route reaches the rest.
+- unsent: each list cut by the limit, with its total count, how many entries were held or left out and how to reach the rest.
 
 This answer is a page of itself. Whatever serves it holds one answer under a cap of its own, and a region of any size is read at more places than a cap of that order carries, so every list of this answer holds at most limit entries in that list's own order, readings holding whole causes in queue order until limit places are held between them, and unsent names every list that was cut, how many entries it holds, how many it left and which route reaches the rest. limit is ${String(ENTRIES_OF_A_PAGE)} where the call states none and ${String(MOST_ENTRIES)} at most; a list longer than that most is one no limit carries whole, and unsent says so in reach rather than leaving a reader to find it out at the cap. The rows design_query answers page under any cap by limit and cursor, which is why unsent names them and behind carries the calls that reach them. The verdict and every tally cover the full run. The check writes its findings to the store before narrowing this answer.
 
@@ -84,7 +86,7 @@ The readings entries are ordered as a queue of what to edit next and not in the 
 
 The order is the whole of what this answer says about one cause explaining another: no entry claims that fixing it resolves a second, because nothing the check reads establishes that. unexplained is ordered the same way, by the differing pixels of each region and then by the pixels it weighed there.
 
-measured names the widths a measurement came back at, and unserved names each width no measurement came back for, the widths left ungoverned among them; between the two a reader sees what the page was read at and concludes for itself whether the work is done, which rests on the departures, the unpaired and the unexplained and on an intent this tool cannot see. Neither says anything about how much the design source carried, so a region whose text, fills and autoLayout were never read is measured all the same, with those facts named in unread.
+measured lists the sampled widths returned to this call. sampling explains why counts cannot be compared across calls. transportCut lists readings omitted by the page reply size limit. Raising limit cannot recover them. unserved names widths the page could not serve. Read unread separately for facts missing from the design source.
 
 Call design_get first; a region outside a pairing it made comes back unpaired, because this call makes no first pairing of a route and a design the store holds none for.
 
@@ -199,7 +201,7 @@ const DESIGN_UNREAD =
   'the design source answered no design for this region, so there was no design side to read a stored pairing back against; what the design source could not read is named in unread and unreached'
 
 const PAGE_UNREAD =
-  'the page was measured at no width this call could read a dom from, so there was no page side to read a stored pairing back against; what was left unmeasured is named in unserved and pending'
+  'this call received no page reading to check a stored pairing against. See transportCut, unserved and pending for missing widths'
 
 const KEYS_MOVED =
   'the pairing the store holds names page nodes this page no longer has, so it was not read back and this call carries no reading taken through it'
@@ -297,7 +299,7 @@ const readPairing = (input: {
 
 const NO_DELTAS: readonly Delta[] = []
 
-const NO_HINTS: readonly Hint[] = []
+const NO_HINTS: Expressible = {hints: [], unexpressible: []}
 
 const NO_STAMPS: readonly PageStamp[] = []
 
@@ -582,11 +584,11 @@ export const designCheckTool = (input: {
           ? []
           : designAtIntervals({design: held.tree, readings: measured.value}).map((at) => ({
               at,
-              hints:
+              read:
                 at.design === null
                   ? NO_HINTS
                   : comparedAt({
-                      hints: readHints({
+                      ...readHints({
                         design: at.design,
                         page: at.measured.dom,
                         cssom: at.measured.cssom,
@@ -603,11 +605,12 @@ export const designCheckTool = (input: {
       yield* sayUnevaluable(withHints.map((one) => one.at))
       const compared = comparedWidths(withHints.map((one) => one.at))
       const perInterval = yield* Effect.sync(() =>
-        withHints.map(({at, hints}) => ({
+        withHints.map(({at, read: {hints, unexpressible}}) => ({
           interval: at.interval,
           width: at.width,
           unevaluable: at.unevaluable,
           hints,
+          unexpressible,
           deltas:
             at.design === null || held === null
               ? NO_DELTAS
@@ -628,7 +631,7 @@ export const designCheckTool = (input: {
         width: at.width,
         unevaluable: [...at.unevaluable],
         hints: [...readExpressible(violatedHints(at.deltas)).hints],
-        unexpressible: [...readExpressible(at.hints).unexpressible],
+        unexpressible: [...at.unexpressible, ...readExpressible(at.hints).unexpressible],
       }))
       const unexpressible = unionOfUnexpressible(intervals)
       yield* sayUnexpressible(unexpressible)
@@ -713,9 +716,8 @@ export const designCheckTool = (input: {
         unpaired: [...coverage.missing],
         tentative: [...coverage.tentative],
         lost: [...coverage.lost],
-        measured: measured.value.map((reading) => Math.round(reading.width)),
+        ...readWidths(measured.value, measured.unserved),
         pending: [...measured.pending],
-        unserved: [...measured.unserved],
         unreached: [...read.unreached],
         unread: [...(tree?.unread ?? NOTHING_UNREAD)],
         served: tree?.served ?? null,

@@ -11,6 +11,7 @@ import {readPlaced} from '../../src/pairing/sides.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {readNesting} from '../../src/pairing/wrappers.js'
 import {everyNodeApart} from '../utils/paired.js'
+import {composedPairing} from '../utils/pairing.js'
 
 describe('the canonicalization', () => {
   it('absorbs an icon into one unit, joins a split text run, looks through a group that paints nothing, and records every member under its unit', () => {
@@ -137,6 +138,31 @@ describe('the edge cover', () => {
     expect(levels.toSorted()).toEqual([0, 1, 1])
     expect(new Set(covered.edges.map((edge) => edge.relation))).toEqual(new Set(['contains']))
     expect(covered.edges.map((edge) => edge.right.key).toSorted()).toEqual(['d1', 'd2', 'd3'])
+  })
+
+  it('keeps a row on its own element when an unpaired logo has the stronger claim to an SVG', async () => {
+    const {pairing} = await Effect.runPromise(composedPairing())
+    const logo: Ref = {model: 'fom', key: 'logo'}
+    const left = [frame, logo]
+    const right: Ref[] = ['row', 'svg', 'filler'].map((key) => ({model: 'dom', key}))
+    const costs = {
+      left,
+      right,
+      of: (node: Ref) => (node.model === 'fom' ? right : left),
+      at: (one: Ref, other: Ref) => {
+        if (other.key === 'row') return score(one.key === frame.key ? 3.84 : 0.33)
+        return score(one.key === frame.key ? 0.61 : 1.39)
+      },
+      differs: everyNodeApart,
+    }
+    const refuse = (node: Ref) => (node.model === 'fom' ? 2.47 : 0.36)
+    const solved = await Effect.runPromise(pairing.solver({costs, refuse, deadline: {ms: 30_000}}))
+    const input = {solved: solved.value, costs, refuse, units: new Map([['filler', 'row']])}
+    const [cover] = pairing.covers
+    const covered = cover?.(input)
+
+    expect(covered?.edges.map((edge) => edge.right.key)).toEqual(['row', 'filler'])
+    expect(covered?.refused.map((entry) => entry.node)).toEqual([logo])
   })
 
   it('leaves a one-to-one page exactly as the assignment settled it, refusal included', async () => {

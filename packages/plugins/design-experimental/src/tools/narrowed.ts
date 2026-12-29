@@ -15,11 +15,12 @@ const REACHED_BY: Readonly<Record<UnsentField, ReachedBy>> = {
   departures: 'findings',
   tentative: 'limit',
   lost: 'limit',
-  unpaired: 'limit',
   addressed: 'limit',
   readings: 'findings',
   'readings.seen': 'findings',
   unexplained: 'unexplained',
+  unexpressible: 'limit',
+  unpaired: 'limit',
   intervals: 'limit',
   'intervals.hints': 'limit',
   'intervals.unexpressible': 'limit',
@@ -39,17 +40,12 @@ const reachedBy = (input: {readonly field: UnsentField; readonly entries: number
   return input.entries > MOST_ENTRIES ? 'unreachable' : route
 }
 
-const unsentRow = (input: {readonly field: UnsentField; readonly held: number; readonly left: number}): Unsent[] =>
-  input.left > NOTHING
-    ? [
-        {
-          field: input.field,
-          held: input.held,
-          left: input.left,
-          reach: reachedBy({field: input.field, entries: input.held + input.left}),
-        },
-      ]
-    : []
+const unsentRow = (input: {readonly field: UnsentField; readonly held: number; readonly left: number}): Unsent[] => {
+  const {field, held, left} = input
+  if (left === NOTHING) return []
+  const total = held + left
+  return [{field, held, left, total, reach: reachedBy({field, entries: total})}]
+}
 
 type Narrowing = {readonly unsent: Unsent[]; readonly limit: number}
 
@@ -110,10 +106,11 @@ export const narrowedToAPage = (input: {
     departures: narrowList(at, 'departures', answer.departures),
     tentative: narrowList(at, 'tentative', answer.tentative),
     lost: narrowList(at, 'lost', answer.lost),
-    unpaired: narrowList(at, 'unpaired', answer.unpaired),
     addressed: narrowList(at, 'addressed', answer.addressed),
     readings: narrowQueue(at, answer.readings),
     unexplained: narrowList(at, 'unexplained', answer.unexplained),
+    unexpressible: narrowList(at, 'unexpressible', answer.unexpressible),
+    unpaired: narrowList(at, 'unpaired', answer.unpaired),
     intervals: narrowIntervals(at, answer.intervals),
     places: narrowList(at, 'places', answer.places),
     honoured: narrowList(at, 'honoured', answer.honoured),

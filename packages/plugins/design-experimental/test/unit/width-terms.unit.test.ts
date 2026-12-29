@@ -133,7 +133,7 @@ describe('a length the design states is taken apart into the terms it is a sum o
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page: {root: page, byKey},
       cssom,

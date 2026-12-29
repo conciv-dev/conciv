@@ -30,10 +30,26 @@ import type {Ref} from '../model/ref.js'
 import type {ChosenStrategies as Chosen, RunFacts} from '../model/run.js'
 import type {WidthBand} from '../page/intervals.js'
 import type {PageClaim, PageStamp} from '../page/stamps.js'
-import {NOTHING_UNREACHED, type Answer, type Deadline, type Tree, type Unreached, type Unserved} from '../model/tree.js'
+import {
+  cutByTransport,
+  NOTHING_UNREACHED,
+  type Answer,
+  type Deadline,
+  type Tree,
+  type Unreached,
+  type Unserved,
+} from '../model/tree.js'
 import {absorbedUnits, designUnits, pageUnits, unitKeys} from './canonical.js'
 import {readClaims, declaredSeeds} from './declared.js'
-import {frameWidths, governFrames, widthlessFrames, type DesignFrame} from './governs.js'
+import {
+  frameWidths,
+  governFrames,
+  NOTHING_IN_THE_BAND,
+  PAST_THE_DEADLINE,
+  widthlessFrames,
+  withinBand,
+  type DesignFrame,
+} from './governs.js'
 import {CANDIDATES_KEPT, runPairing} from './pair.js'
 import {readSide} from './sides.js'
 import {sameModelKind, wrapperKind} from './wrappers.js'
@@ -182,24 +198,12 @@ const PARTLY_STORED =
 
 const ONLY_ROOT = 1
 
-const NOTHING_IN_THE_BAND =
-  'the page measured nothing in the band this frame governs, so there was no page side to pair it against'
-
-const PAST_THE_DEADLINE =
-  'the pairing ran past the time this call had for it and kept what it had reached, so the design nodes it never answered for are in pending'
-
-const PART_OF_THE_PAGE =
-  'the page was not measured at every width this call asked for, so the pairing was read back over fewer readings than it asked for, and the widths are in unserved'
-
-const PART_OF_A_DESIGN_SOURCE =
-  'a design source this pairing was read back over answered for part of the nodes this reading holds, and it is in unreached'
-
 const PART_OF_THE_PAIRING =
   'a pairing this call started answered for part of the design nodes it was given, and the rest are in pending'
 
-const unansweredFrame = (frame: DesignFrame, band: WidthBand, reason: string): Unanswered => ({
-  design: frame.design,
-  governs: band,
+const unansweredFrame = (input: FrameInput, reason: Unanswered['reason']): Unanswered => ({
+  design: input.frame.design,
+  governs: input.band,
   reason,
 })
 
@@ -268,16 +272,6 @@ const readStoredDesignSource = (input: {
 }
 
 const answeredEvery = (parts: readonly {readonly complete: boolean}[]): boolean => parts.every((part) => part.complete)
-
-const servedPartly = (input: {
-  readonly frame: DesignFrame
-  readonly band: WidthBand
-  readonly measured: Reading
-  readonly designSources: readonly Joined[]
-}): Unanswered | null => {
-  if (!input.measured.complete) return unansweredFrame(input.frame, input.band, PART_OF_THE_PAGE)
-  return answeredEvery(input.designSources) ? null : unansweredFrame(input.frame, input.band, PART_OF_A_DESIGN_SOURCE)
-}
 
 const alsoPaired = (input: {
   readonly kind: EdgeKind
@@ -410,12 +404,18 @@ type FrameInput = {
   readonly repair: boolean
 }
 
+const unansweredWithoutReading = (input: FrameInput): Unanswered | null =>
+  input.measured.unserved.some((one) => cutByTransport(one) && withinBand(input.band, one.width))
+    ? null
+    : unansweredFrame(input, NOTHING_IN_THE_BAND)
+
 const keptFrame = (input: {
   readonly frame: DesignFrame
   readonly band: WidthBand
   readonly readings: readonly Measured[]
   readonly answered: Mapping | null
   readonly reading: Measured | null
+  readonly complete: boolean
   readonly unanswered: Unanswered | null
   readonly pending: readonly Ref[]
   readonly unreached: readonly Unreached[]
@@ -426,7 +426,7 @@ const keptFrame = (input: {
   readings: input.readings,
   value: keptMapping(input.answered),
   unanswered: input.unanswered,
-  complete: input.unanswered === null,
+  complete: input.complete,
   pending: input.pending,
   paired: false,
   page: input.reading?.dom ?? null,
@@ -527,7 +527,8 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
       ...input,
       answered,
       reading: null,
-      unanswered: unansweredFrame(input.frame, input.band, NOTHING_IN_THE_BAND),
+      complete: false,
+      unanswered: unansweredWithoutReading(input),
       pending: input.measured.pending,
       unreached: [],
     })
@@ -569,7 +570,8 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
       ...input,
       answered,
       reading: first,
-      unanswered: servedPartly({frame: input.frame, band: input.band, measured: input.measured, designSources}),
+      complete: answeredEvery([input.measured, ...designSources]),
+      unanswered: null,
       pending: [...input.measured.pending, ...designSources.flatMap((designSource) => designSource.pending)],
       unreached: designSources.flatMap((designSource) => designSource.unreached),
     })
@@ -600,7 +602,8 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
       ...input,
       answered,
       reading: first,
-      unanswered: unansweredFrame(input.frame, input.band, PAST_THE_DEADLINE),
+      complete: false,
+      unanswered: unansweredFrame(input, PAST_THE_DEADLINE),
       pending: input.measured.pending,
       unreached: [],
     })
@@ -744,7 +747,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
     tree: left,
     readings: input.readings,
     value: settled.value,
-    unanswered: answeredWhole ? null : unansweredFrame(input.frame, input.band, PART_OF_THE_PAIRING),
+    unanswered: null,
     complete: answeredWhole,
     pending: [...settled.pending, ...painted.pending, ...defined.pending],
     paired: true,
@@ -752,7 +755,13 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
     cssom: first.cssom,
     stamps: first.stamps,
     claims: readClaims(first),
-    unreached: [...painted.unreached, ...defined.unreached],
+    unreached: [
+      ...painted.unreached,
+      ...defined.unreached,
+      ...(settled.complete
+        ? []
+        : [{designSource: `the page pairing of ${input.frame.design.node}`, reason: PART_OF_THE_PAIRING}]),
+    ],
   } satisfies SettledFrame
 })
 

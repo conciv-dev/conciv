@@ -33,6 +33,7 @@ export type Unseparated = z.infer<typeof UnseparatedSchema>
 export const RefusedWhySchema = z.enum([
   'unscored',
   'unjoined',
+  'contested',
   'inverted',
   'astray',
   'crowded',

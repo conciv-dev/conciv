@@ -9,6 +9,7 @@ import {
   CheckOutputSchema,
   GetOutputSchema,
   MOST_ENTRIES,
+  readWidths,
   RegionSchema,
 } from '../../src/tools/schemas.js'
 
@@ -36,9 +37,8 @@ describe('the tool schemas', () => {
       places: [],
       honoured: [],
       unpaired: [],
-      measured: [],
+      ...readWidths([], []),
       pending: [{model: 'fom', key: '100-1114'}],
-      unserved: [],
       unreached: [],
       unread: [],
       served: freshlyRead('the Figma REST API'),
@@ -270,14 +270,47 @@ describe('the tool schemas', () => {
       declared: [],
       unpaired: [],
       pins: 0,
-      measured: [1440],
+      ...readWidths([{width: 1440}], []),
       unanswered: [],
       pending: [],
-      unserved: [],
       unreached: [],
       unread: [],
       served: freshlyRead('the Figma REST API'),
     }
+    const cut = {
+      width: 657,
+      instead: 375,
+      reason: 'the reading at this width did not fit in what one page reply may carry, so the page never sent it',
+    }
+    const refused = {width: 360, instead: null, reason: 'no frame governs this width'}
+    const sample = readWidths([{width: 375}, {width: 1440}], [cut, refused])
+    expect(sample).toEqual({
+      measured: [375, 1440],
+      sampling: expect.stringContaining('not comparable between calls'),
+      transportCut: [cut],
+      unserved: [refused],
+    })
+    const sampled = GetOutputSchema.parse({...readAnswer, ...sample})
+    expect(narrowedReadToAPage({answer: sampled, limit: 1})).toMatchObject({...sample, unanswered: []})
+    expect(GetOutputSchema.safeParse({...sampled, unserved: [cut]}).success).toBe(false)
+    expect(GetOutputSchema.safeParse({...sampled, sampling: undefined}).success).toBe(false)
+    const frame = {design: sampled.design, governs: {from: 1440, to: null}}
+    const missed = {
+      ...frame,
+      reason:
+        'the page was not measured at every width this call asked for, so the pairing was read back over fewer readings than it asked for, and the widths are in unserved',
+    }
+    expect(GetOutputSchema.safeParse({...sampled, unanswered: [missed]}).success).toBe(false)
+    const absent = {
+      ...frame,
+      reason: 'the page measured nothing in the band this frame governs, so there was no page side to pair it against',
+    }
+    expect(GetOutputSchema.safeParse({...sampled, measured: [375], unanswered: [absent]}).success).toBe(true)
+    const checked = CheckOutputSchema.parse({...output, ...sample, pending: []})
+    expect(narrowedToAPage({answer: checked, limit: 1})).toMatchObject(sample)
+    expect(CheckOutputSchema.safeParse({...checked, transportCut: [refused]}).success).toBe(false)
+    expect(CheckOutputSchema.safeParse({...checked, sampling: undefined}).success).toBe(false)
+
     const readInterval = {
       design: {file: 'figma3-tagged-nodes', node: '0:1'},
       governs: {from: 360, to: 899},
@@ -323,28 +356,32 @@ describe('the tool schemas', () => {
         readings: [cause, cause],
         lost: ['4', '5', '6'].map((key) => ({design: readAt.design, page: {model: 'dom', key}})),
         tentative: ['1', '2', '3'].map((key) => ({design: readAt.design, page: {model: 'dom', key}})),
-        unpaired: ['1', '2', '3'].map((key) => ({model: 'fom', key})),
+        unexpressible: [said, said, said],
+        unpaired: ['0:1', '0:2', '0:3', '0:4'].map((key) => ({model: 'fom', key})),
       }),
       limit: 2,
     })
     expect(
       {
         departures: page.departures.length,
+        unexpressible: page.unexpressible.length,
+        unpaired: page.unpaired.length,
         causes: page.readings.length,
         places: page.readings.map((held) => held.seen.length),
       },
       'a page of an answer holds limit entries of each list, and the queue is cut by whole causes in its own order rather than by taking a cause apart',
-    ).toEqual({departures: 2, causes: 1, places: [2]})
+    ).toEqual({departures: 2, unexpressible: 2, unpaired: 2, causes: 1, places: [2]})
     expect(
-      page.unsent,
+      CheckOutputSchema.parse(page).unsent,
       'every list it cut says so, with what it holds, what it left and which route reaches the rest',
     ).toEqual([
-      {field: 'departures', held: 2, left: 1, reach: 'findings'},
-      {field: 'tentative', held: 2, left: 1, reach: 'limit'},
-      {field: 'lost', held: 2, left: 1, reach: 'limit'},
-      {field: 'unpaired', held: 2, left: 1, reach: 'limit'},
-      {field: 'readings', held: 1, left: 1, reach: 'findings'},
-      {field: 'readings.seen', held: 2, left: 4, reach: 'findings'},
+      {field: 'departures', held: 2, left: 1, total: 3, reach: 'findings'},
+      {field: 'tentative', held: 2, left: 1, total: 3, reach: 'limit'},
+      {field: 'lost', held: 2, left: 1, total: 3, reach: 'limit'},
+      {field: 'readings', held: 1, left: 1, total: 2, reach: 'findings'},
+      {field: 'readings.seen', held: 2, left: 4, total: 6, reach: 'findings'},
+      {field: 'unexpressible', held: 2, left: 1, total: 3, reach: 'limit'},
+      {field: 'unpaired', held: 2, left: 2, total: 4, reach: 'limit'},
     ])
     expect(
       narrowedToAPage({
@@ -358,7 +395,7 @@ describe('the tool schemas', () => {
         limit: 2,
       }).unsent,
       'a list longer than the highest limit this call takes is one no limit carries whole, and it says that rather than promising a route that runs out at the cap',
-    ).toEqual([{field: 'addressed', held: 2, left: MOST_ENTRIES, reach: 'unreachable'}])
+    ).toEqual([{field: 'addressed', held: 2, left: MOST_ENTRIES, total: MOST_ENTRIES + 2, reach: 'unreachable'}])
     expect(
       narrowedToAPage({answer: CheckOutputSchema.parse(output), limit: 2}).unsent,
       'an answer no list of which was cut names nothing unsent, so an empty unsent says it carries every list whole',
@@ -464,9 +501,8 @@ describe('what an answer that measured every width it asked for does and does no
     places: [],
     honoured: [],
     unpaired: [],
-    measured: [1440],
+    ...readWidths([{width: 1440}], []),
     pending: [],
-    unserved: [],
     unreached: [],
     unread: [THIN_DESIGN_SOURCE],
     served: freshlyRead(THIN_DESIGN_SOURCE.designSource),

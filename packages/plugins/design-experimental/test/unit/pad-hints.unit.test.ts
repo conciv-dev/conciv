@@ -171,7 +171,7 @@ describe('a padding is read from what the page states, side by side', () => {
       resolver: ladderResolver,
       unit: input.unit ?? null,
       region: REGION,
-    })
+    }).hints
   }
 
   const read = (input: Parameters<typeof readsFrom>[0]) => readsFrom(input).filter((hint) => hint.kind === 'pad')

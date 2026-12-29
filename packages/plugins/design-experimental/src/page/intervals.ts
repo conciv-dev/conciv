@@ -69,23 +69,25 @@ const cutIntoRuns = (range: WidthRange, cuts: readonly number[]): readonly Width
   })
 }
 
+type CutSearch = {readonly cuts: readonly number[]; readonly through: number; readonly exhausted: boolean}
+
 const cutsWithin = async (input: {
   readonly lo: number
   readonly hi: number
   readonly printLo: string
   readonly printHi: string
   readonly probe: WidthPrint
-}): Promise<readonly number[] | null> => {
+}): Promise<CutSearch> => {
   const {hi, lo, printHi, printLo, probe} = input
-  if (printLo === printHi) return []
-  if (hi - lo === ONE_PIXEL) return [hi]
+  if (printLo === printHi) return {cuts: [], through: hi, exhausted: false}
+  if (hi - lo === ONE_PIXEL) return {cuts: [hi], through: hi, exhausted: false}
   const mid = lo + Math.floor((hi - lo) / HALF)
   const printMid = await probe(mid)
-  if (printMid === null) return null
+  if (printMid === null) return {cuts: [], through: lo, exhausted: true}
   const left = await cutsWithin({lo, hi: mid, printLo, printHi: printMid, probe})
-  if (left === null) return null
+  if (left.exhausted) return left
   const right = await cutsWithin({lo: mid, hi, printLo: printMid, printHi, probe})
-  return right === null ? null : [...left, ...right]
+  return {...right, cuts: [...left.cuts, ...right.cuts]}
 }
 
 const edgeAt = (input: {
@@ -139,10 +141,11 @@ const cutsOfRun = async (input: {
   readonly run: WidthRange
   readonly held: ReadonlyMap<number, string>
   readonly probe: WidthPrint
-}): Promise<readonly number[] | null> => {
+}): Promise<CutSearch> => {
   const printLo = input.held.get(input.run.from)
   const printHi = input.held.get(input.run.to)
-  if (printLo === undefined || printHi === undefined) return null
+  if (printLo === undefined || printHi === undefined)
+    return {cuts: [], through: input.run.from - ONE_PIXEL, exhausted: true}
   return cutsWithin({lo: input.run.from, hi: input.run.to, printLo, printHi, probe: input.probe})
 }
 
@@ -183,17 +186,18 @@ export const establishIntervals = async (input: {
   for (const [at, run] of runs.entries()) {
     const share = Math.ceil((input.budget - taken.count) / (runs.length - at))
     const before = taken.count
-    const inner = await cutsOfRun({run, held, probe: sparely({probe, held, taken, share, before})})
-    if (inner === null) {
-      unestablished.push({...run, reason: gaveUpBecause({taken, budget: input.budget, share, before})})
-      continue
+    const {cuts, through, exhausted} = await cutsOfRun({run, held, probe: sparely({probe, held, taken, share, before})})
+    if (exhausted) {
+      const from = through + ONE_PIXEL
+      unestablished.push({from, to: run.to, reason: gaveUpBecause({taken, budget: input.budget, share, before})})
+      if (through < run.from) continue
     }
     intervals.push(
       ...cutRun({
-        run,
-        inner,
+        run: {from: run.from, to: through},
+        inner: cuts,
         fromEdge: edgeAt({at: run.from, range: input.range, held}),
-        toEdge: edgeAt({at: run.to + ONE_PIXEL, range: input.range, held}),
+        toEdge: exhausted ? 'unestablished' : edgeAt({at: run.to + ONE_PIXEL, range: input.range, held}),
       }),
     )
   }

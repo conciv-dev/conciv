@@ -10,7 +10,7 @@ import type {Tree} from '../model/tree.js'
 import type {WidthBand, WidthRun} from '../page/intervals.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import type {Resolver} from '../services/resolver.js'
-import {readExpressible} from '../tools/expressible.js'
+import {readExpressible, type Expressible} from '../tools/expressible.js'
 import type {DesignRef, IntervalFindings, Region} from '../tools/schemas.js'
 
 export type DesignAtInterval = {
@@ -23,7 +23,7 @@ export type DesignAtInterval = {
 
 const NO_REASONS: readonly Unevaluable[] = []
 
-const NO_HINTS: readonly Hint[] = []
+const NO_HINTS: Expressible = {hints: [], unexpressible: []}
 
 const NONE = 0
 
@@ -74,12 +74,12 @@ export const sayUnevaluable = (
       })
 }
 
-export const comparedAt = (input: {
-  readonly hints: readonly Hint[]
-  readonly unevaluable: readonly Unevaluable[]
-}): readonly Hint[] => {
+export const comparedAt = (input: Expressible & {readonly unevaluable: readonly Unevaluable[]}): Expressible => {
   const unplaced = new Set(input.unevaluable.map((one) => one.key))
-  return input.hints.filter((hint) => !('design' in hint) || !unplaced.has(hint.design.key))
+  return {
+    hints: input.hints.filter((hint) => !('design' in hint) || !unplaced.has(hint.design.key)),
+    unexpressible: input.unexpressible.filter((one) => one.design === null || !unplaced.has(one.design.key)),
+  }
 }
 
 export const unionOfIntervals = (grouped: readonly {readonly hints: readonly Hint[]}[]): readonly Hint[] => {
@@ -109,7 +109,7 @@ export const findingsAtIntervals = (input: {
       at.design === null
         ? NO_HINTS
         : comparedAt({
-            hints: readHints({
+            ...readHints({
               design: at.design,
               page: at.measured.dom,
               cssom: at.measured.cssom,
@@ -121,7 +121,7 @@ export const findingsAtIntervals = (input: {
             }),
             unevaluable: at.unevaluable,
           })
-    const expressible = readExpressible(read)
+    const expressible = readExpressible(read.hints)
     return {
       design: input.frame.design,
       governs: input.frame.band,
@@ -129,7 +129,7 @@ export const findingsAtIntervals = (input: {
       width: at.width,
       unevaluable: [...at.unevaluable],
       hints: [...expressible.hints],
-      unexpressible: [...expressible.unexpressible],
+      unexpressible: [...read.unexpressible, ...expressible.unexpressible],
     }
   })
   return {intervals, compared: comparedWidths(evaluated)}

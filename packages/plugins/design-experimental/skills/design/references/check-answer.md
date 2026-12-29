@@ -3,9 +3,19 @@
 One section per field of the answer. Read the section of the field you are holding; this file is not read
 end to end.
 
-What is true of the answer as a whole is stated in the tool's own description and not repeated here: the
-order the `readings` entries are in and what that order does and does not claim, what `measured` and `unserved` state,
-and which call comes before this one. `weighs` below is what that order rests on.
+The tool description explains the order of `readings` and which call comes before this one.
+`weighs` below is what that order rests on.
+
+## `measured`, `sampling`, `transportCut` and `unserved`
+
+`measured` lists the sampled widths whose readings reached the check. `sampling` warns that the
+sample can change even on an unchanged page. Counts from these width lists are not comparable
+between calls. Compare readings at a shared width.
+
+`transportCut` lists readings omitted by the page reply size limit. Each entry names the width,
+the live width in `instead` when known, and the reason. The tool never received those readings,
+so raising `limit` cannot retrieve them. `unserved` gives other reasons a width or interval
+could not be served. The check returns all three lists in full.
 
 ## `verdict`
 
@@ -81,6 +91,16 @@ layout fault can give that result. `nothing` means all the pixels weighed at the
 When the pass weighed no pixels, `excluded` means text boxes covered them all and `unweighed`
 gives the reason in other cases. Read the observation alongside this evidence.
 
+## `unexpressible`
+
+Each entry names a hint the check could not give, its design node, page target and reason. For a paired
+auto-layout node with at least two design children, a `gap` entry says whether the design omitted the gap,
+fewer than two children paired, the page gap could not be compared, or the project had no name for a
+differing gap. These entries do not affect the verdict. If a child failed to pair, check `unpaired` and
+the corresponding edge before changing spacing. A gap within tolerance and a design with fewer than
+two children stay silent.
+See `intervals[].unexpressible` for each width.
+
 ## `readings`
 
 readings is everything the check read instead, an agreement as much as a departure, so a page that matches earns more entries there and not fewer, and a reader after the faults alone reads departures or keeps the readings whose answer says violated. readings is the join over the signals the other fields carry raw, grouped by the cause behind them: one entry per cause, which is the hint kind, what the design states in it and what the check answered about that statement, because one family in the theme is one fix however many nodes it reaches, and a reader that counts nodes cannot see that.
@@ -135,7 +155,9 @@ What a row of assets opens is that row’s own answer and never a promise this f
 
 ## `unsent`
 
-unsent is what this answer left out and how to reach it, one row per list the answer carries a page of: field names that list in the answer’s own spelling, held how many entries the list holds, left how many of its entries this answer does not carry, and reach which of four routes reaches the rest of them, stated as the route rather than as a sentence per row because one route answers many lists and a sentence copied per row is the cost this field exists to cut.
+Each list cut by the limit has an `unsent` row. `field` names the list, `total` counts its entries before
+the cut, `held` counts the entries returned, and `left` counts the rest. `reach` tells you how to get more.
+For `unexpressible`, `unpaired`, `tentative` and `lost`, raise `limit` up to the maximum. A complete list has no row.
 
 findings is the findings call behind states, one row per place a cause was read at, in a total order, paged by limit and cursor, so a list it names is read whole a page at a time under any cap; it is the route for departures, readings, readings.seen, places and honoured, each of which is a column of those rows or a grouping of them — cause is the identity readings groups by, the place columns are what places carries, and verdict is what tells the honoured causes from the rest. unexplained is the unexplained call behind states, for the list of the same name. limit is this call again with a higher limit, which is the route for the lists the check writes no rows of: the crops cut at a pair are reachable as rows in assets through behind, and what the pass measured there is not. unreachable is that same route run out — the list holds more entries than the highest limit this call takes, so a higher limit carries more of it and no call of this tool carries the whole of it, and a reader is told so here rather than left to find it out at the cap. It is named only for a list no row table carries, because a list findings or unexplained reaches is reached whole however long it is.
 

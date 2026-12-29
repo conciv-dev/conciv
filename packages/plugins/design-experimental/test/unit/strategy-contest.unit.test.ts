@@ -170,6 +170,15 @@ describe('asking one design and one page through two strategies', () => {
       'the optimal solver gives up the single best pair to win the page, which is the comparison the baseline is registered for',
     ).toBe(18)
     expect(scored(optimal.value.edges)).toBeGreaterThan(scored(baseline.value.edges))
+
+    const contested = {...asked, costs: {...costs, right: right.slice(0, 1)}}
+    for (const solve of [assignmentSolver, greedySolver]) {
+      const {value} = await Effect.runPromise(solve(contested))
+      expect(value.edges).toMatchObject([{left: {key: 'L1'}, right: {key: 'R1'}}])
+      expect(value.refused).toMatchObject([
+        {node: {key: 'L2'}, why: 'contested', tried: [{candidate: {key: 'R1'}, chosen: false}]},
+      ])
+    }
   })
 
   it('selects the baseline through the config, so the comparison is reachable without editing the registry', async () => {

@@ -2,7 +2,7 @@ import type {Edge, EdgeKind} from '../model/edge.js'
 import {edgeModels} from '../model/edge.js'
 import type {Box} from '../model/geometry.js'
 import {edgeStanding, seenAt, standsAt, type StandingEntry} from '../model/mapping.js'
-import type {DomNode, FomNode} from '../model/nodes.js'
+import type {AnyNode, DomNode, FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
 
 export type AbsorbedUnit = {readonly unit: string; readonly member: string; readonly level: number}
@@ -68,7 +68,8 @@ const readPageUnits = (node: DomNode): readonly AbsorbedUnit[] => {
   return [...readRuns(node.children), ...readFillers(node), ...node.children.flatMap(readPageUnits)]
 }
 
-export const pageUnits = (tree: Tree<DomNode>): readonly AbsorbedUnit[] => readPageUnits(tree.root)
+export const pageUnits = (tree: Tree<AnyNode>): readonly AbsorbedUnit[] =>
+  'tag' in tree.root ? readPageUnits(tree.root) : []
 
 const paintsNothing = (node: FomNode): boolean =>
   node.kind === 'group' && node.fills.length === NOTHING_BELOW && node.text === null
