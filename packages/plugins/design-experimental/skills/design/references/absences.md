@@ -233,8 +233,9 @@ three `says` carry an empty `contradicts`, and a node with no region over it say
 
 ## `unread[].instead` — the call you can make
 
-An entry carries `instead` when a design source the **caller** holds reads what the one that answered
-cannot. It is an instruction, not a diagnosis:
+Use your Figma MCP on the first read when available. The agent owns the connection. The plugin can
+declare the server for the agent but cannot invoke it. If a read returns `unread[].instead`, use
+these fields to supply the missing answers.
 
 | field   | what it says                                                                            |
 | ------- | --------------------------------------------------------------------------------------- |
@@ -252,10 +253,9 @@ does. The fact and the reason are the same in each, so the answer is too. It is 
 of the caller's would help: a design read from a Figma MCP already has the defs table, and its tokens entry
 says that table names no collection, scope or owning node, which no further call changes.
 
-`tools` is what makes this actionable for the two things an agent does with a design. `design_get` pairs a
-design to a page and answers hints; `design_query` with `from: 'stated'` answers what the design **states**,
-which is what a caller building a page reads. Both take `document`, so the answers are handed to whichever
-one you are calling. They are handed per call and kept nowhere: nothing is stored under the design ref, so a
+`tools` lists the calls that take `document`. Pass the same answers to `design_get` to pair the page,
+`design_check` to check it and `design_query` with `from: 'stated'` to read what the design states.
+The plugin keeps no copy of those answers under the design reference, so a
 later call without them reads the design source again and says so in `served`. That is deliberate — an answer
 handed in carries no Figma version, so a stored copy could never be told that the file had moved on.
 
@@ -271,11 +271,13 @@ supply — `text`, `fills`, `autoLayout` — would then arrive from one source w
 another, at two ages, with the alpha of one fill possibly older than the node it paints. If a payload is thin,
 `unread` names the call that would thicken it rather than a stored row filling it in quietly.
 
-Measured today: a `design_get` on `2652:2628` answers
-`facts: ['tokens'], how: 'uncarried', designSource: 'the Figma REST API', call: '/v1/files/:key/variables/local'`,
-because Figma refuses that call with `403 Invalid scope(s)… requires the file_variables:read scope`, so all 35
-variables the 39 binding nodes of that design state are unnamed and the design is read as binding nothing at
-all. Its `instead` names `plugin:figma:figma`, the three calls, that file and node, and `document`.
+**A REST 403 for `file_variables:read` is a Figma access limitation.** The `tokens` entry with
+`how: 'uncarried'` counts variables and binding nodes that this read could not name. Do not file
+those counts as an instrument defect. To close the gap, call `get_metadata`, `get_design_context`
+and `get_variable_defs` on your Figma MCP for `instead.file` and `instead.node`. Repeat the read
+with the three answers in `document`, check `served` and assess the new `unread`. If the denial
+appears on `external_design_check`, repeat the check with the same `document` you gave
+`external_design_get`. To inspect the bindings, pass it to `external_design_query` with `from: 'stated'`.
 
 **Why all three calls and not just `get_variable_defs`.** The REST API states a binding on a node as a
 variable **id** (`boundVariables: {fills: {id: 'VariableID:…'}}`) and resolves it through a table keyed by
@@ -286,9 +288,9 @@ read as a design source of its own, not as a patch on the REST read.
 
 ## Handing the answers back as `document`
 
-`document` is taken by `design_get` and by `design_query` with `from: 'stated'`, and takes **what the MCP
-answered, as you received it**: one answer, or several in an array. The
-reader sorts them by shape — a tree to the structure reader, a table of names to the defs reader, anything
+For `design_get`, `design_check` and `design_query` with `from: 'stated'`, pass **what the MCP
+answered, as you received it** in `document`. Pass one answer or several in an array.
+The reader sorts them by shape — a tree to the structure reader, a table of names to the defs reader, anything
 else to the code reader — and reads them into the same `FomNode` shape every other design source is read
 into. Nothing bypasses the model, and `served.designSource` answers `the Figma MCP the agent holds`.
 
@@ -309,8 +311,8 @@ const got = await external_design_get({
   `}SUPER CRITICAL: The generated React+Tailwind code…`), and the reader expects it: it reads the module
   before the prose, and it reads the prose too, because the last clause of a code answer is where the text
   style the design names is written out (`These styles are contained in the design: Extra/4xl: Font(…)`).
-- A single answer on its own is accepted, so `document: context` works. What it then carries is what that
-  one call carries, and `unread` names the rest.
+- A single `get_metadata` answer is enough for a structure-only read. Add the answers named by
+  `instead.calls` to that metadata when retrying.
 - **`get_metadata` is not optional.** A design states where every node is laid out and only that call carries
   it, so answers handed back without it are refused by naming the call that would complete them. A payload
   of a code answer alone cannot make a design, however complete that answer is.
@@ -321,9 +323,9 @@ const got = await external_design_get({
   is evidence about, so the region you get back is never silently a different one than you think.
 - An object is read as a Figma REST nodes document, as before. To be explicit instead, pass
   `{figma: 'mcp', file, node, metadata, context, variables}`; every field but `figma` is optional.
-- The answers carry no picture, so `external_design_check`'s pixel pass and `from: 'drawn'` have nothing to
-  export from them, and neither takes `document`. A `document` passed beside any other `from` is refused
-  rather than accepted and quietly ignored.
+- The answers carry no picture. `external_design_check` reads the design from `document` and requests
+  the picture separately. Only `from: 'stated'` accepts a document on a query. Other sources, including
+  `from: 'drawn'`, refuse it.
 - Reading what the design states, with the answers handed to that call:
 
 ```ts

@@ -6,6 +6,21 @@ end to end.
 The tool description explains the order of `readings` and which call comes before this one.
 `weighs` below is what that order rests on.
 
+## `served`
+
+Pass the same `document` you gave `external_design_get` on every check, including one with `pin: true`.
+The pairing does not store it. A repair uses the frames the check just read.
+
+- For verbatim Figma MCP answers such as `document: [metadata, context, variables]`, expect
+  `served.designSource` to be `the Figma MCP the agent holds`.
+- For a Figma nodes document, expect `the pasted design`. Both kinds of input report
+  `served.read: 'fresh'` and `served.age: 0`, even if you collected the answers earlier.
+- With `document` omitted or null, `served` names the configured source or its cached read.
+  If no design arrived, `served` is null. Check `unreached` for the reason.
+
+`served` describes the selected frame. Read `unread` for missing facts and `pairing` for the revision.
+MCP answers carry no screenshot. The pixel comparison still requests the picture separately.
+
 ## `measured`, `sampling`, `transportCut` and `unserved`
 
 `measured` lists the sampled widths whose readings reached the check. As `sampling` explains, get and

@@ -60,6 +60,10 @@ describe('the tool schemas', () => {
     expect(RegionSchema.safeParse({model: 'fom', key: '100-1110'}).success).toBe(true)
     expect(RegionSchema.safeParse({model: 'com', key: 'abc'}).success).toBe(false)
     expect(CheckInputSchema.safeParse({page: null}).success).toBe(false)
+    const check = {page: null, region: {model: 'fom', key: '1:8'}}
+    const metadata = '<frame id="1:8" width="390" height="600"/>'
+    expect(CheckInputSchema.parse({...check, document: metadata}).document).toBe(metadata)
+    expect(CheckInputSchema.safeParse({...check, document: [metadata, 42]}).success).toBe(false)
 
     const output = {
       region: {model: 'fom', key: '100-1110'},

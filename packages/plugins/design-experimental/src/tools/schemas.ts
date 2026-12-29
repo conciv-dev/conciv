@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {AnswersSchema, FigmaNodesDocumentSchema, TaggedSchema} from '../figma/figma-schema.js'
 import {UnevaluableSchema} from '../figma/fom-at-width.js'
 import {FomRefusalSchema} from '../identity/fom-sites.js'
 import {HintKindSchema, HintSchema, type Hint} from '../hints/hint.js'
@@ -77,7 +78,14 @@ export const SourcedTargetSchema = z.strictObject({
 
 export type SourcedTarget = z.infer<typeof SourcedTargetSchema>
 
-export const PastedSchema = z.unknown()
+const DocumentSchema = z.union([TaggedSchema, AnswersSchema, FigmaNodesDocumentSchema])
+
+export const PastedSchema = z
+  .unknown()
+  .refine(
+    (value) => DocumentSchema.safeParse(value).success,
+    'Pass the Figma MCP answers verbatim or a Figma nodes document.',
+  )
 
 export type Pasted = z.infer<typeof PastedSchema>
 
@@ -582,6 +590,7 @@ const LookedSchema = z
 export type Looked = z.infer<typeof LookedSchema>
 
 export const CheckInputSchema = z.object({
+  document: PastedSchema.nullish(),
   region: RegionSchema,
   page: PageRefSchema.nullable(),
   limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),

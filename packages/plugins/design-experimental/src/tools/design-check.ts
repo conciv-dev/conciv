@@ -31,7 +31,7 @@ import {Measurer} from '../services/measurer.js'
 import {Resolver} from '../services/resolver.js'
 import type {CallerSession} from '../services/session.js'
 import {Vocabulary} from '../services/vocabulary.js'
-import {settleTarget, type SettleServices} from '../pairing/settle.js'
+import {settleTarget, type SettleInput, type SettleServices} from '../pairing/settle.js'
 import {behindTheReadings, groupedByCause, placedAtTheNode, readEveryReading, readViolations} from './departures.js'
 import {readExpressible, sayUnexpressible, unionOfUnexpressible, type Expressible} from './expressible.js'
 import {readPageRef, type OpenTabs} from './page.js'
@@ -48,6 +48,7 @@ import {
   type Looked,
   type DesignRef,
   type PageRef,
+  type Pasted,
   type ReadingAt,
   type PairingRead,
   type IntervalFindings,
@@ -63,6 +64,8 @@ import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import type {Targets} from './targets.js'
 
 const DESCRIPTION = `Check one region of the page against the design it was built from.
+
+Pass the same document you gave design_get on every check, including a pinned check. It takes one verbatim Figma MCP answer, an array of answers or a Figma nodes document. The pairing stores no document. With document omitted or null the configured design source answers. served.designSource names the source of the selected frame, including when the check repairs the pairing.
 
 The check reads the stored pairing, measures the page again and reports a verdict for this region. Only verdict = "done" means the check found no departures and every pairing standing was matched after comparing the region.
 
@@ -157,31 +160,14 @@ const readPairedSide = (input: {
   readonly target: MappingTarget
   readonly sides: ReadSide
   readonly pin: boolean
-  readonly settle: {
-    readonly session: CallerSession
-    readonly siblings: readonly DesignRef[]
-    readonly page: PageRef
-    readonly region: Region
-    readonly boundaries: readonly number[]
-  }
+  readonly settle: SettleInput
 }): Effect.Effect<{readonly side: StoredSide; readonly repair: Repaired | null}, DesignError, SettleServices> =>
   Effect.gen(function* readPaired() {
     const read = {store: input.store, target: input.target, side: input.sides}
     const stale = yield* readStoredPairing(read)
     const {moved, stored} = stale
     if (moved === null || stored === null || input.pin) return {side: stale, repair: null}
-    const settled = yield* Effect.result(
-      settleTarget({
-        session: input.settle.session,
-        designs: [input.target.design],
-        siblings: input.settle.siblings,
-        document: null,
-        page: input.settle.page,
-        region: input.settle.region,
-        boundaries: input.settle.boundaries,
-        deadline: CHECK_DEADLINE,
-      }),
-    )
+    const settled = yield* Effect.result(settleTarget(input.settle))
     const why = Result.isFailure(settled) ? settled.failure.message : null
     const side = why === null ? yield* readStoredPairing(read) : stale
     return {side, repair: {from: stored.revision, moved, why}}
@@ -388,20 +374,24 @@ type RegionInput = {
   readonly session: CallerSession
   readonly page: PageRef
   readonly designs: readonly DesignRef[]
+  readonly document: Pasted | null
   readonly region: Region
 }
 
 const frameOfRegion = (input: RegionInput) =>
   Effect.gen(function* readFrame() {
     const source = yield* DesignSource
-    const read = yield* Effect.forEach(input.designs, (design) =>
-      Effect.map(readDesignTree(source.read({ref: design})), (answered) => ({design, ...answered})),
-    )
-    const selected = read.find((one) => one.tree !== null && input.region.key in one.tree.byKey) ?? read[0]
+    const read = yield* Effect.forEach(input.designs, (design) => {
+      const asked = input.document === null ? {ref: design} : {ref: design, pasted: input.document}
+      return Effect.map(readDesignTree(source.read(asked)), (answered) => ({design, ...answered}))
+    })
+    const candidates = read.filter((one) => one.tree !== null && input.region.key in one.tree.byKey)
+    const selected = candidates.find((one) => one.tree?.root.key === one.design.node) ?? candidates[0] ?? read[0]
     if (selected === undefined) return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: input.page.route}))
     const {tree} = selected
     return {
       ...selected,
+      designFrames: read,
       ...framesToMeasure(read),
       regionKeys: tree === null ? new Set<string>() : readRegionKeys(tree, input.region),
       unread: tree?.unread ?? NOTHING_UNREAD,
@@ -427,7 +417,6 @@ const measureRegion = (input: RegionInput) =>
     return {
       ...selected,
       at,
-      siblings: input.designs.filter((design) => design !== selected.design),
       frame,
       measured,
       complete: measured.complete && first !== undefined,
@@ -566,6 +555,7 @@ export const designCheckTool = (input: {
         session: context.sessionId,
         page,
         designs: yield* input.targets.recall(page.route),
+        document: args.document ?? null,
         region: args.region,
       })
       const {design, tree, measured, frame, built, regionKeys} = read
@@ -577,7 +567,7 @@ export const designCheckTool = (input: {
         target,
         sides: {built, styles: read.styles, tree, region: regionKeys},
         pin,
-        settle: {...read.at, siblings: read.siblings},
+        settle: {...read.at, designs: [design], designFrames: read.designFrames},
       })
       const {related, stored, moved, mapping, held} = side
       const correspondence = related?.edges ?? NO_EDGES

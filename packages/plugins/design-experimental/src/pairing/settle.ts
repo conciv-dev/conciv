@@ -72,15 +72,15 @@ import type {DesignRef, PageRef, Pasted, Region, Unanswered} from '../tools/sche
 export type SettleInput = {
   readonly session: CallerSession
   readonly designs: readonly DesignRef[]
-  readonly siblings: readonly DesignRef[]
-  readonly document: Pasted | null
   readonly page: PageRef
   readonly region: Region | null
   readonly boundaries: readonly number[]
   readonly deadline: Deadline
-  readonly reread?: boolean
   readonly repair?: boolean
-}
+} & (
+  | {readonly designFrames: readonly ReadFrame[]}
+  | {readonly siblings: readonly DesignRef[]; readonly document: Pasted | null; readonly reread?: boolean}
+)
 
 export type SettledFrame = Answer<Mapping> & {
   readonly unanswered: Unanswered | null
@@ -848,9 +848,22 @@ const measuredNothing = (input: {
   readings: input.measured.value,
 })
 
+const readTarget = (input: SettleInput, startedAt: number) =>
+  Effect.gen(function* () {
+    if ('designFrames' in input) return input.designFrames
+    const scope = {source: yield* DesignSource, deadline: input.deadline, startedAt}
+    const read = yield* readFrames({
+      ...scope,
+      designs: input.designs,
+      document: input.document,
+      reread: input.reread === true,
+    })
+    const siblings = yield* readFrames({...scope, designs: input.siblings, document: null, reread: false})
+    return [...read, ...siblings]
+  })
+
 export const settleTarget = Effect.fn('design.settle')(function* settle(input: SettleInput) {
   const startedAt = yield* Clock.currentTimeMillis
-  const source = yield* DesignSource
   const measurer = yield* Measurer
   const store = yield* MappingStore
   const components = yield* ProjectComponents
@@ -864,15 +877,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     stabiliser: yield* Stabiliser,
   }
   const target = {route: input.page.route, designs: input.designs}
-  const scope = {source, deadline: input.deadline, startedAt}
-  const read = yield* readFrames({
-    ...scope,
-    designs: input.designs,
-    document: input.document,
-    reread: input.reread === true,
-  })
-  const siblings = yield* readFrames({...scope, designs: input.siblings, document: null, reread: false})
-  const all = [...read, ...siblings]
+  const all = yield* readTarget(input, startedAt)
   const {frames: targetFrames, widths} = framesToMeasure(all)
   const frames = targetFrames.filter((frame) => input.designs.includes(frame.design))
   const unreached = all.flatMap((one) => one.unreached)

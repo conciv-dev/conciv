@@ -188,6 +188,9 @@ describe('the agent reads a design and the answer names the design source that s
   }) => {
     const engine = await createEngine({plugins: [[PLUGIN, {pageFromStore: true}]]}, {})
     expect(await engine.session.tool('design_get').call(asked(FRAME))).toMatchObject(servedFresh)
+    const check = {page: PAGE, region: {model: 'fom', key: '1:8'}}
+    expect(await engine.session.tool('design_check').call({...check, document: FRAME})).toMatchObject(servedFresh)
+    expect(await engine.session.tool('design_check').call(check)).toMatchObject({served: null})
 
     expect(await engine.session.tool('design_get').call(asked(null))).toMatchObject({
       served: null,
@@ -225,7 +228,7 @@ describe('the agent reads a design and the answer names the design source that s
       expect(
         readOffered(key),
         'and the call that could not spell it names every tool that takes the answers, so a caller reading what a design states is told to hand them to this call and not only to the one that pairs a design',
-      ).toEqual(['design_get', "design_query from: 'stated'"])
+      ).toEqual(['design_get', 'design_check', "design_query from: 'stated'"])
 
       const pasted = (await engine.session
         .tool('design_get')
@@ -234,7 +237,7 @@ describe('the agent reads a design and the answer names the design source that s
       expect(
         readOffered(pasted),
         'a design source that cannot name the variables offers the route whichever source it is: a nodes document pasted in holds no variables table either, and the fact and the reason are the same as the refused key, so the answer it gets is too',
-      ).toEqual(['design_get', "design_query from: 'stated'"])
+      ).toEqual(['design_get', 'design_check', "design_query from: 'stated'"])
 
       const paired = await engine.session.tool('design_get').call({design, page: PAGE, region: null, document: answers})
 
@@ -242,6 +245,15 @@ describe('the agent reads a design and the answer names the design source that s
         paired,
         'the answers handed in are read as a design source of their own, over a key that answers for this frame, because a caller that hands answers in for this call meant them to be read',
       ).toMatchObject({served: {designSource: AGENT_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}})
+
+      const check = {page: PAGE, region: {model: 'fom', key: handed.coded}}
+      expect(await engine.session.tool('design_check').call({...check, document: answers})).toMatchObject({
+        served: {designSource: AGENT_DESIGN_SOURCE, read: 'fresh', age: JUST_READ},
+        unread: expect.arrayContaining([expect.objectContaining({designSource: AGENT_DESIGN_SOURCE})]),
+      })
+      expect(await engine.session.tool('design_check').call({...check, document: null})).toMatchObject({
+        served: {designSource: 'the Figma REST API', read: 'stored'},
+      })
 
       const states = await stated(answers)
 
