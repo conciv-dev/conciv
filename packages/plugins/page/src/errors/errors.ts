@@ -31,6 +31,11 @@ export const pageErrors = /* @__PURE__ */ defineErrorCatalog('page', {
     message: PAGE_QUEUE_STOPPED_MESSAGE,
     why: 'The user stopped the queue before this action ran.',
   },
+  DEVTOOLS_FRAME_UNAVAILABLE: {
+    message: 'The React DevTools frame has no document to run in',
+    why: 'The panel asked the frame for its document before the browser gave it one.',
+    fix: 'Close the React tab and open it again.',
+  },
   EFFECT_UNKNOWN: {
     message: 'No effect is registered under that name',
     fix: 'Call the effect tool with action list to see the registered effects.',

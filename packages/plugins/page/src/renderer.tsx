@@ -30,6 +30,7 @@ import {addRef, type Refs} from './snapshot.js'
 import {dehydrate} from './dehydrate.js'
 import {describe, followRootFibers, installReactBridge, locate, makeTracker, reactBridge, watchFibers} from './react.js'
 import {createReactGrab} from './grab.js'
+import {addReactDevtools} from './react-devtools/index.js'
 import {makeGrabNotePicker} from './grab-note.js'
 import {capturePlugins} from './screenshot.js'
 import {redactedUrl} from './redacted-url.js'
@@ -211,7 +212,9 @@ export default Plugin.define({
       pick: () => grab.api.comment(),
       symbolicate: (input) => symbolicate(input.frames),
     })
-    ctx.provide(ReactTree, makeReactTree(ctx.log))
+    const reactTree = makeReactTree(ctx.log)
+    addReactDevtools(ctx, reactTree)
+    ctx.provide(ReactTree, reactTree)
     ctx.add(BrowserTabUrl, {redact: redactedUrl})
 
     return () => {
