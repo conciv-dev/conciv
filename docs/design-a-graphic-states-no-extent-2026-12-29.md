@@ -8,9 +8,9 @@ inherits its children's extent, **−7 seats per frame**) and
 [#1888](https://github.com/conciv-dev/conciv/pull/1888) (a graphic is one unit on both sides,
 **1275 → 1249, net −26**).
 
-This one measures **+54 seats at the REST door and +15 at the MCP door**, with every icon of the
-four measured frames seating on the `<svg>` that draws it, and an A‑B‑A that returns the baseline
-byte-identical on all 30 frames read back.
+This one measures **+15 seats at the MCP door and not one seat moved at the REST door**, with every
+icon of the four measured frames seating on the `<svg>` that draws it, and an A‑B‑A that returns the
+baseline byte-identical on all 30 frames read back.
 
 Two things the brief for this lane got wrong are recorded first, because both were established by
 measurement rather than by argument.
@@ -42,6 +42,37 @@ closing it. Route A is refuted on the fixture it was proposed for, and no code w
 
 The brief's second correction is in the guard clause, below.
 
+## The gate refuted the first shape of this fix, and the numbers below are the second
+
+The first shape of this fix marked **every node under an `<svg>`** unstated. It measured +54 at the
+REST door and +15 at the MCP door, and **it was wrong**: the gate came back red with four failures,
+and reading them showed all four were the change and not a stale expectation.
+
+`cover.unit.test.ts > pairs a wide row by its icons and names their owners when the page omits the
+row` is the one that reads clearest. Its design spends a `frame` holding one `vector` on each icon
+and its page spends an `<svg>` holding one `<path>`: **the two sides spend the same number of nodes
+on that graphic**, extent was correctly agreeing 1 against 1, and marking the page side unstated
+threw a true agreement away. Measured, same fixture, before and after that first shape:
+
+```
+baseline   icon0..3 → svg0..3  matched by residue      vector0..3 → shape0..3  matched by residue
+           row  orphan `contested` by icon1 and icon2
+first fix  icon0..3  orphan `priced-out`               vector0..3  orphan `priced-out`
+           row  orphan `priced-out`, contestedBy undefined
+```
+
+Eight seats lost on one fixture. The three `pricing-journeys.e2e` failures are the same decision
+reaching the fixture page, one of which asserts no departure is reported.
+
+**The count below a graphic is unstated only where the design source declined to say** — a childless
+`instance` or `component`, which `inventory.ts` already names
+`drawsWhatThisDesignSourceDidNotExpand` and already treats as a unit of its own. Where the design
+states the vector under the instance, the design does say how many nodes it spends, and extent still
+reads it. The page side needs no rule at all, because a pair declines when either side does.
+
+That is the shape measured from here down. It keeps the whole MCP-door gain (161 either way) and
+costs the REST door nothing at all.
+
 ## The cause, stated as the code states it
 
 `extent` is `descendants.get(key)` — a count of nodes below a node, a reading of structural size.
@@ -64,12 +95,13 @@ An unstated reading is counted in neither. That is the whole of the fix:
 
 - `weights.ts`: a term returns `number | null`, and an unstated reading leaves the chance mean, the
   agreement mean and the score rather than scoring zero.
-- `sides.ts`: an `<svg>` and every node under it state no extent.
+- `sides.ts`: a node whose design source did not expand it states no extent.
 
-Nothing was added on the design side. `isGraphicUnit` is not exported and not used here, because the
-MCP door's icon is not a graphic unit by that predicate at all — a childless `instance` is
-`drawsWhatThisDesignSourceDidNotExpand`, role `surface`. The disagreement is on the page side, where
-the extra nodes are, and declining is symmetric: a pair declines when **either** side holds one.
+`isGraphicUnit` is not what this reads. The MCP door's icon is not a graphic unit by that predicate
+at all — a childless `instance` is `drawsWhatThisDesignSourceDidNotExpand`, role `surface` — and that
+is exactly the predicate that holds, because what is unstated is not "this is a graphic" but "this
+reader did not say what is inside it". The page side needs no rule, because a pair declines when
+**either** side holds an unstated reading.
 
 **The fit of no other term moves.** `drawPairs` returns exactly `SAMPLES` pairs whenever both sides
 hold a node, and a left node with no candidate contributed nothing before and contributes nothing
@@ -87,16 +119,19 @@ origin/main, door REST (instance + vector)
 origin/main, door MCP (one childless instance)
   icon → path0 at margin 0.1195, refused `crowded`, no seat
 
-with the change, door REST
-  svg    total 2.2013  chosen  geometry 0.9950  family 0.7064  structure 0.5000  (extent unstated)
-  path0  total 1.5342          geometry 0.8278  family 0.7064  structure 0.0000  (extent unstated)
+with the change, door REST — unchanged from origin/main, to the digit, because the design
+                              states the vector and extent still reads it
+  svg    total 2.3887  chosen  geometry 0.9950  family 0.7064  structure 0.5000  extent 0.1874
+  path0  total 1.5342          geometry 0.8278  family 0.7064  structure 0.0000  extent 0.0000
 with the change, door MCP
   svg    total 2.2715  chosen  geometry 1.0662  family 0.7052  structure 0.5000  (extent unstated)
   path0  total 1.9258          geometry 0.8872  family 0.7052  structure 0.3333  (extent unstated)
 ```
 
-The extent weight does **not** collapse: on the REST frame the one candidate still reading it
-(`article`) moves 0.0937 → 0.0897, a 4% change, against the 68% fall the refuted change measured.
+The extent weight does **not** collapse. At the REST door nothing moves at all. At the MCP door the
+term keeps its weight over the pairs it does read, because an unstated reading leaves the fit instead
+of raising chance — which is the whole difference from the refuted change, whose weight fell 1.0143
+→ 0.3241 frame-wide.
 
 ## The live corpus, A → B → A
 
@@ -109,41 +144,26 @@ a count. 13 routes, 26 frames. The plugin was rebuilt and the engine restarted b
 
 ### The REST door, `document: null`
 
-| route           | frame      |        A |        B |       Δ |
-| --------------- | ---------- | -------: | -------: | ------: |
-| `/features`     | 2570:1747  |       38 |       34 |      −4 |
-| `/features`     | 2570:1746  |       36 |       34 |      −2 |
-| `/hero`         | 2262:8795  |      120 |      124 |      +4 |
-| `/hero`         | 2262:8883  |      109 |      111 |      +2 |
-| `/bento`        | 3678:5045  |      156 |      156 |       0 |
-| `/bento`        | 3678:5042  |      122 |      122 |       0 |
-| `/team`         | 2683:1097  |       70 |       70 |       0 |
-| `/team`         | 2683:1096  |       16 |       14 |      −2 |
-| `/pricing-02`   | 2547:18355 |       97 |       99 |      +2 |
-| `/pricing-02`   | 2547:18354 |      102 |       96 |      −6 |
-| `/pricing-01`   | 2547:18348 |       78 |       80 |      +2 |
-| `/pricing-01`   | 2547:18347 |       93 |       94 |      +1 |
-| `/testimonials` | 2652:2638  |       53 |       80 |     +27 |
-| `/testimonials` | 2652:2637  |       52 |       81 |     +29 |
-| `/login`        | 3678:6002  |       40 |       41 |      +1 |
-| `/login`        | 3678:6001  |       42 |       42 |       0 |
-| `/navbar`       | 2683:3451  |       22 |       20 |      −2 |
-| `/navbar`       | 2683:3450  |        7 |        6 |      −1 |
-| `/footer`       | 2683:5670  |       48 |       52 |      +4 |
-| `/footer`       | 2683:5668  |       47 |       51 |      +4 |
-| `/contact`      | 3678:5033  |       25 |       27 |      +2 |
-| `/contact`      | 3678:5034  |       12 |       13 |      +1 |
-| `/faq`          | 2683:2700  |       10 |        9 |      −1 |
-| `/faq`          | 2683:2698  |       35 |       31 |      −4 |
-| `/services`     | 2683:2123  |       50 |       48 |      −2 |
-| `/services`     | 2683:2122  |       49 |       48 |      −1 |
-| **total**       |            | **1529** | **1583** | **+54** |
+**Nothing moved.** All 26 frames answer the baseline's own seat count **and the baseline's own
+seat-set hash**, frame for frame: 1529 → 1529, 0 won and 0 lost, with the change built and the engine
+restarted. The rule reads a childless `instance`, and the REST reader states the vector under one, so
+this door never meets an unstated extent.
 
-**79 seats won, 25 lost.** The two refuted attempts failed exactly here, at −7 per frame and −26.
+| door            | frames |        A |        B |     Δ |
+| --------------- | -----: | -------: | -------: | ----: |
+| all 13 sections |     26 | **1529** | **1529** | **0** |
+
+Per-frame, identical in A and B: `/features` 38, 36 · `/hero` 120, 109 · `/bento` 156, 122 ·
+`/team` 70, 16 · `/pricing-02` 97, 102 · `/pricing-01` 78, 93 · `/testimonials` 53, 52 ·
+`/login` 40, 42 · `/navbar` 22, 7 · `/footer` 48, 47 · `/contact` 25, 12 · `/faq` 10, 35 ·
+`/services` 50, 49. Every one of those 26 seat-set hashes matches across A and B.
 
 `served.designSource` read `the Figma REST API` on eleven routes and `unknown` on the desktop frame
 of `/pricing-01` and `/pricing-02`, whose stored read is older than its reader — the same two rows
 the previous lane saw, unchanged by this.
+
+The first shape of this fix moved this door by 79 won against 25 lost, net +54. That is the number
+the gate refuted, and it is not this change's.
 
 ### The Figma MCP door, measured live
 
@@ -158,9 +178,9 @@ about it**; the previous lane's corpus was REST only and said so.
 | route       | frame     |       A |       B |       Δ | icons seated on their `<svg>`, A → B |
 | ----------- | --------- | ------: | ------: | ------: | ------------------------------------ |
 | `/services` | 2683:2123 |      44 |      49 |      +5 | 4 of 5 → **5 of 5**                  |
-| `/services` | 2683:2122 |      40 |      46 |      +6 | 2 of 5 → **5 of 5**                  |
+| `/services` | 2683:2122 |      40 |      47 |      +7 | 2 of 5 → **5 of 5**                  |
 | `/features` | 2570:1747 |      32 |      33 |      +1 | 0 of 3 → **3 of 3**                  |
-| `/features` | 2570:1746 |      30 |      33 |      +3 | 0 of 3 → **3 of 3**                  |
+| `/features` | 2570:1746 |      30 |      32 |      +2 | 0 of 3 → **3 of 3**                  |
 | **total**   |           | **146** | **161** | **+15** | **6 of 16 → 16 of 16**               |
 
 The baseline rows reproduce I1's own counts exactly: on the desktop frame `2670:12774`
@@ -173,49 +193,71 @@ already seated, which is why that lane measured no gain there; under MCP the bas
 **0 of 3** on the mobile frame and 1 of 3 on the desktop one, on a path. That section loses 6 seats
 to the door alone (74 at REST against 62 at MCP), and the change recovers them.
 
-The icons still seat on their `<svg>` at the REST door after the change — checked on `/services`,
-both frames, all five icons each. The 3 seats `/services` loses at the REST door are elsewhere in
-the frame and not its icons.
+The icons seat on their `<svg>` at the REST door both before and after the change — checked on
+`/services`, both frames, all five icons each. That door is where they already seated, and this
+change leaves every seat of it exactly where it was.
 
 ### The A‑B‑A control
 
 A → B → A on the same pages, the same doors and the same tabs, with the plugin rebuilt and the engine
-restarted between phases. After two intervening rebuilds and about 75 intervening revisions, **the
-baseline returns to a byte-identical seat set on all 26 frames at the REST door and all 4 at the MCP
-door: 0 lost, 0 won** — identical counts and identical seat-set hashes, frame for frame. The +54 and
-the +15 are the change's and not the stabiliser's.
+restarted between phases. **The baseline returns to a byte-identical seat set: the four MCP frames at
+44, 40, 32 and 30, hashes 3056334120, 1168646779, 1536908298 and 3504991818 — the same four they
+answered before B — and all 26 REST frames unmoved.** The +15 is the change's and not the
+stabiliser's.
 
-The MCP-door baseline was additionally read twice before phase B, in two independent calls, and
-answered byte-identical hashes both times.
+The MCP-door baseline has now been read four times across three builds and answered byte-identical
+hashes every time. The REST door's 26-frame identity, read on the change's own build, is a second
+control: it shows the rig and the rebuild are stable where the change is designed not to reach.
 
-## The guard clause, narrowed and not deleted
+## The guard clause, kept — and a claim of mine that measurement withdrew
 
 [#1868](https://github.com/conciv-dev/conciv/pull/1868)'s clause — _a path reaches the mapping only
-as a part carried under the seat its own svg took_ — **turns red under this change**, measured on its
-own fixture: once the `<svg>` is free, the design's own `ink` vector takes `path0` by vote, as an
-`equivalent`. The brief authorised narrowing it to what it actually guards if both halves hold at
-both doors. They do, measured above:
+as a part carried under the seat its own svg took_ — **still holds under this change, at both
+doors**, and it is kept rather than narrowed away.
+
+This is a correction to what the first shape of this fix reported. Under that broader rule the clause
+did turn red: with the `<svg>` free and the page side declining, the design's own `ink` vector took
+`path0` by vote as an `equivalent`. On that basis the clause was replaced by two narrower ones. The
+narrowed rule does not free the vector that way, and measurement says so plainly — every path edge,
+at both doors:
+
+```
+door REST (instance + vector)   icon>path0 contains carried,  icon>path1 contains carried
+door MCP  (childless instance)  icon>path0 contains carried,  icon>path1 contains carried
+```
+
+No `equivalent` on a path at either door. So the clause was never in conflict with the change that
+shipped, and deleting a guard that passes is not something a measurement authorises. It is back in
+the file, now asserted at both doors instead of one.
+
+The two narrower properties the brief named are kept beside it, because they are worth stating in
+their own right and both were measured to hold at both doors:
 
 - the icon seats on the `<svg>` — both doors, and live on all 16 icons of four frames;
 - no `<path>` of that `<svg>` outscores it — both doors (2.2715 > 1.9258 > 1.6269 at the MCP door,
-  2.2013 > 1.5342 > 1.2551 at the REST one).
+  2.3887 > 1.5342 > 1.2551 at the REST one).
 
-A third step was added stating the reading behind them: no ballot over the svg subtree carries an
-`extent` term at all.
+A third step states the reading behind them, per door: no ballot over the svg subtree carries an
+`extent` term where the design source left the instance unexpanded, and every such ballot carries one
+where it stated the vector.
 
-The store-wide census that shows the clause is not an invariant — 2,803 `equivalent` seats on a node
-under an `<svg>` over 550 revisions, 1,965 where the design node's own parent holds that `<svg>`, 182
-inside `/team` — **is inherited from the previous lane's record and was not re-measured here.** What
-was measured here is that the clause turns red under this change, which is enough to retire it as
-written.
+The store-wide census that shows the clause is **not an invariant** in general — 2,803 `equivalent`
+seats on a node under an `<svg>` over 550 revisions, 1,965 where the design node's own parent holds
+that `<svg>`, 182 inside `/team` — is inherited from the previous lane's record and was not
+re-measured here. It remains the reason a future change in this area should not be held to the clause
+as written; it is simply not this change's problem.
 
 ## What this does not close
 
-- **A design node's own extent is still door-dependent against a page node that is not a graphic.**
-  The REST door's icon reads 1 and the MCP door's reads 0, and against a `<div>` holding one child
-  that is 1-vs-1 (agrees) on one door and 0-vs-1 (disagrees) on the other. The contest that decides
-  an icon's seat is against the `<svg>`, where both now decline, so this costs no seat that was
-  measured — but it is a residue of the same cause and the design side is where it would be closed.
+- **An expanded graphic is still compared by its node count.** Where the design states the vector
+  under the instance, extent reads 1 against the `<svg>`'s 3 and 1 against a childless `<path>`, and
+  that reading is a fact about the exporter as much as the unexpanded one is. It is left alone here
+  because it is what the REST door's seats currently rest on: the cover fixture's eight residue seats
+  are carried by it, and the first shape of this fix measured what removing it costs.
+- **Every childless `instance` now declines, not only an icon.** A `Badge`, a `Buttons`, an
+  `Advance Round Buttons` read as unexpanded too, which is the same fact about the reader and is why
+  the rule is written that way rather than around graphics. The MCP-door corpus is the measurement
+  that this gains seats rather than costing them, and it is four frames wide.
 - **`agreesApartFromExtent` in `settled.ts` still names the term by string.** It is untouched and
   still correct for non-graphic nodes, but it exists because extent was the one term worth ignoring
   in a comparison; with an unstated reading available, that reader may now be expressible without

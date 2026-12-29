@@ -86,7 +86,10 @@ describe('a design icon against the page that draws it as an inline svg', () => 
         keep: CANDIDATES_KEPT,
       }),
     )
-    return answer.value.edges.find((edge) => edge.left.key === 'icon' && edge.reason.by === 'vote')
+    return {
+      seated: answer.value.edges.find((edge) => edge.left.key === 'icon' && edge.reason.by === 'vote'),
+      ofPaths: answer.value.edges.filter((edge) => PATHS.includes(edge.right.key)),
+    }
   }
 
   it('seats the icon on the svg that draws it however many nodes the design source spends on that icon', async () => {
@@ -94,7 +97,7 @@ describe('a design icon against the page that draws it as an inline svg', () => 
       ['two nodes', EXPANDED],
       ['one node', COLLAPSED],
     ] as const) {
-      const seated = await paired(spends)
+      const {seated, ofPaths} = await paired(spends)
 
       expect(
         seated?.right.key,
@@ -127,6 +130,11 @@ describe('a design icon against the page that draws it as an inline svg', () => 
           overTheGraphic,
           `${door} states the vector under the instance, so the design does say how many nodes it spends on this icon and extent still reads it`,
         ).toContain('extent')
+
+      expect(
+        ofPaths.map((edge) => edge.relation),
+        `under ${door} a path reaches the mapping only as a part carried under the seat its own svg took`,
+      ).not.toContain('equivalent')
     }
   })
 })
