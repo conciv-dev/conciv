@@ -22,7 +22,8 @@ could not be served. The check returns all three lists in full.
 The check scores the whole region before applying `limit`. Read the first condition that applies.
 
 1. `not-yet` means the check compared no width or had no pairs.
-2. `broken` means at least one departure names `page` or `undecided` in `suspect`.
+2. `broken` means at least one departure names `page` or `undecided` in `suspect`, including a
+   violated `escape` with no attribution.
 3. `disputed` means there are departures and every one names `design` in `suspect`.
 4. `unsettled` means `unpaired`, `tentative` or `lost` has entries.
 5. `done` means the check found no departures and every standing was matched.
@@ -76,11 +77,17 @@ addressed names every finding whose page address is not the node the pairing hap
 
 Each entry is a violated hint with a `suspect` field. Read `departures[].suspect` for every hint kind.
 
-- `page` is the default when the check finds a violation of the design statement.
+- `page` applies to violations of hint kinds other than `escape`.
 - `design` means an escape found a page colour the project names against a design colour stated
   without a variable of its own.
-- `undecided` means the escape could not establish which side was wrong. The design remains the
-  reference for the verdict.
+- `undecided` means the escape could not establish which side was wrong. This includes
+  `departure: null`. The design remains the reference for the verdict.
+
+An escape's `read` records a token reference from the winning declaration. Both `read` and
+`departure` can be null when the check measures a difference. For example, a design radius
+of 12px and a resolved page radius of 14px still differ. Likewise, the check can compare
+box widths even when it cannot interpret the sizing rule. See `readings[].seen[].says.observed`
+for the observation and `readings[].seen[].hint.why` for what the reader could interpret.
 
 An escape with colour evidence also carries the original `departure.renders` and
 `departure.suspect` inside the hint. Its suspect agrees with the one on the list entry.

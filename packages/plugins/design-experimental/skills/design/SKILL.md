@@ -182,8 +182,11 @@ Read `external_design_check`'s `verdict` over the whole region, even when `unsen
 
 - `not-yet` means the check compared no width or had no pairs.
 - `broken` means at least one entry in `departures` has `suspect: "page"` or `suspect: "undecided"`.
-  Inspect the page first. An undecided departure leaves the cause open.
-- `disputed` means every departure has `suspect: "design"`. Take those disagreements to the design.
+  Inspect the page first. A violated `escape` with `departure: null` counts as `undecided`.
+  The check measured a difference and could not attribute it to either side. Check the
+  observation in `readings` even when `read: null` indicates no token reference was recorded.
+- `disputed` means there is at least one departure and all have `suspect: "design"`.
+  Take those disagreements to the design.
 - `unsettled` means there are no departures and the pairing still has open questions. Look in
   `unpaired` for design nodes without a current match, `tentative` for provisional pairs and `lost`
   for previous pairs the stabiliser still tracks, even if a replacement exists.
