@@ -574,6 +574,7 @@
     "@tiptap/pm",
     "lucide-solid",
     "marked",
+    "react-is",
     "rehype-harden",
     "rehype-raw",
     "rehype-sanitize",
@@ -1070,7 +1071,9 @@
     "packages/**/test/utils/warm-lazy-chunks.{ts,tsx}",
     "packages/harness/test/fixtures/acp/agent.mjs",
     "packages/oxlint-plugin/test/fixtures/no-color-literal/*.css",
-    "packages/plugins/tanstack/src/devtools-wrapper/{router,query,unified}.ts"
+    "packages/plugins/tanstack/src/devtools-wrapper/{router,query,unified}.ts",
+    "packages/plugins/page/src/react-cache-shim.ts",
+    "packages/plugins/page/src/react-devtools-frame.tsx"
   ],
   "framework": [
     {

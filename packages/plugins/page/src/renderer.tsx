@@ -29,6 +29,8 @@ import {addRef, type Refs} from './snapshot.js'
 import {dehydrate} from './dehydrate.js'
 import {describe, followRootFibers, installReactBridge, locate, makeTracker, reactBridge, watchFibers} from './react.js'
 import {createReactGrab} from './grab.js'
+import {addReactDevtoolsPanel, installReactDevtools} from './react-devtools.js'
+import type {DevtoolsHook} from './react-devtools-hook.js'
 import {makeGrabNotePicker} from './grab-note.js'
 import {capturePlugins} from './screenshot.js'
 import {redactedUrl} from './redacted-url.js'
@@ -42,6 +44,7 @@ export default Plugin.define({
   enforce: 'pre',
   beforeRegister: installReactBridge,
   setup(ctx) {
+    const devtoolsHook: DevtoolsHook = installReactDevtools(ctx.log)
     ctx.add(Style, pluginCss)
     const routed = () => ctx.sessions.current()
     const attached = () => ctx.sessions.attached()
@@ -176,7 +179,9 @@ export default Plugin.define({
       pick: () => grab.api.comment(),
       symbolicate: (input) => symbolicate(input.frames),
     })
-    ctx.provide(ReactTree, makeReactTree(ctx.log))
+    const reactTree = makeReactTree(ctx.log)
+    addReactDevtoolsPanel(ctx, () => reactTree.rootFibers().length > 0, devtoolsHook)
+    ctx.provide(ReactTree, reactTree)
     ctx.add(BrowserTabUrl, {redact: redactedUrl})
 
     return () => {

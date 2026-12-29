@@ -38,9 +38,10 @@
   },
   "scripts": {
     "build:css": "node scripts/build-css.ts",
-    "build": "pnpm run build:css && tsdown",
+    "build": "pnpm run build:css && pnpm run build:frame && tsdown",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:frame": "tsdown -c tsdown.frame.config.ts && node scripts/build-frame.ts"
   },
   "dependencies": {
     "@conciv/backend-plugin-api": "workspace:^",
@@ -94,7 +95,10 @@
     "@types/react-dom": "catalog:",
     "playwright": "catalog:",
     "react": "catalog:",
+    "react-devtools-inline": "8.0.1",
     "react-dom": "catalog:",
+    "react-error-boundary": "catalog:",
+    "react-is": "19.3.1",
     "solid-js": "catalog:",
     "storybook": "catalog:",
     "storybook-solidjs-vite": "catalog:",

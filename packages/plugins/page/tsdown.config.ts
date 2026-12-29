@@ -1,5 +1,6 @@
 import {defineConfig} from 'tsdown'
 import solid from 'unplugin-solid/rolldown'
+import {reactDevtoolsCacheShim} from './tsdown.shim.mjs'
 
 export default defineConfig({
   entry: ['src/page.ts', 'src/engine-builtins.ts', 'src/builtins.ts', 'src/test-utils.ts'],
@@ -8,5 +9,5 @@ export default defineConfig({
   dts: true,
   unbundle: true,
   fixedExtension: false,
-  plugins: [solid()],
+  plugins: [solid(), reactDevtoolsCacheShim()],
 })
