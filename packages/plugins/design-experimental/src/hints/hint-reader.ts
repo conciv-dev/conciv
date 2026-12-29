@@ -356,14 +356,22 @@ const countsFromTheUnit = (hint: Hint): boolean => {
   return false
 }
 
-const declareUnit = (input: {readonly unit: Unit; readonly target: Ref; readonly design: Ref}): Escape => {
+const declareUnit = (input: {
+  readonly unit: Unit
+  readonly target: Ref
+  readonly design: Ref
+  readonly counted: boolean
+}): Escape => {
   const {unit} = input
   const left = unit.residuals.length === NOTHING ? '' : `, and ${String(unit.residuals.length)} of them are not`
+  const turns = input.counted
+    ? `so every pad and gap below states its count of it as a multiple of ${PROPOSED_UNIT}, which nothing declares yet, and declaring ${PROPOSED_UNIT} once at the root, at the base the design's own spacings fit, is what turns those multiples into a name the project has`
+    : `so a spacing of this region is a count of that base and nothing in the project names it, and declaring ${PROPOSED_UNIT} once at the root, at the base the design's own spacings fit, is what gives every count of it a name, whether or not this width read a pad or a gap to state one at`
   return escapes({
     target: input.target,
     design: input.design,
     property: PROPOSED_UNIT,
-    why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of one base its own spacings fit${left}; that base is fitted from the design's own numbers and is no token either side names, so every pad and gap below states its count of it as a multiple of ${PROPOSED_UNIT}, which nothing declares yet, and declaring ${PROPOSED_UNIT} once at the root, at the base the design's own spacings fit, is what turns those multiples into a name the project has`,
+    why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of one base its own spacings fit${left}; that base is fitted from the design's own numbers and is no token either side names, ${turns}`,
   })
 }
 
@@ -1726,14 +1734,11 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     ]
   })
   const {unit} = reading
-  const first = hints.find((hint) => 'target' in hint)
-  const stated = partnered.get(reading.region.key)
-  const root =
-    stated === undefined
-      ? first === undefined
-        ? null
-        : {target: first.target, design: first.design}
-      : {target: stated.ref, design: stated.design}
-  if (unit === null || root === null || !hints.some(countsFromTheUnit)) return hints
-  return [declareUnit({unit, target: root.target, design: root.design}), ...hints]
+  const [shallowest] = [...held].flatMap((key) => {
+    const found = partnered.get(key)
+    return found === undefined ? [] : [found]
+  })
+  const at = partnered.get(reading.region.key) ?? shallowest
+  if (unit === null || at === undefined) return hints
+  return [declareUnit({unit, target: at.ref, design: at.design, counted: hints.some(countsFromTheUnit)}), ...hints]
 }

@@ -229,6 +229,28 @@ describe('a padding is read from what the page states, side by side', () => {
     ])
   })
 
+  it('declares the unit of a region whose own spacings fit a base even where no pad or gap of this width counts from it, because the declaration is a statement about the design and not about any one amount', () => {
+    const named = readsFrom({
+      padding: EVEN,
+      children: [
+        {x: 40, y: 16, w: 200, h: 40},
+        {x: 260, y: 16, w: 140, h: 40},
+      ],
+      properties: {},
+      unit: fitUnit([16, 16, 16, 16]) ?? undefined,
+    })
+
+    expect(
+      named.flatMap((hint) => (hint.kind === 'escape' ? [hint.property] : [])),
+      'the region states its unit once, at a paired node under it',
+    ).toEqual(['--space'])
+
+    expect(
+      named.filter((hint) => hint.kind === 'pad'),
+      'and every side the project already names is still named by the token and not by a count of that base',
+    ).toMatchObject([{kind: 'pad', left: {token: '--space-4', as: 'var(--space-4)'}}])
+  })
+
   it('takes the padding the page states over the inset its children happen to leave', () => {
     expect(
       read({

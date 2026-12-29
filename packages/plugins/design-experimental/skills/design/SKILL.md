@@ -55,14 +55,21 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
   and the width a frame was drawn at is never a number to write down.
 - Read the answer in this order: `unreached` and `unread` (did the design arrive at all), `accounted`
   (what the page owes), `unpaired` (what paired to nothing), `places` (where in your source).
-- `intervals[].hints` is the candidate list at one width and never a fault count. It holds one entry per property of every
-  design node the pairing paired, read off the design against the page's computed style at the width
-  of each interval and unioned over the intervals, so a property whose entry differs from width to
-  width is held once per width. Two kinds are written with no comparison to the page at all: a `flow`
-  for every paired auto-layout node and a `media` for every paired image node, plus one `unit`
-  declaration per region. Only `external_design_check` weighs a hint: its `departures` are the hints
-  its deltas answered `violated`, and a hint whose pair is not confidently matched, or whose reading
-  distinguishes nothing, comes back `advisory` and is no departure. A `growth` says in
+- `intervals[].hints` is the candidate list at one width and never a fault count. It holds one entry
+  per property of a paired design node that there is something to say about: a property whose value
+  the page reads differently, or whose value has a name neither side has taken, read off the design
+  against the page's computed style at the width of each interval and unioned over the intervals, so
+  a property whose entry differs from width to width is held once per width. A property the two
+  agree on, under a name they both use, writes no entry, so a paired node every read property of
+  which agrees states nothing at all, and a region whose pairs are all such nodes answers one entry
+  and not none — the `unit` declaration below. Three kinds are written with no comparison to the page
+  at all: a `flow` for every paired auto-layout node, a `media` for every paired image node, and one
+  `unit` declaration per region whose own spacings fit a base, whatever its nodes state and whether
+  or not any pad or gap of this width counts from it; a region the pairing paired nothing under
+  answers `setup` entries naming what to do about that instead, and nothing else. Only
+  `external_design_check` weighs a hint: its `departures` are the hints its deltas answered
+  `violated`, and a hint whose pair is not confidently matched, or whose reading distinguishes
+  nothing, comes back `advisory` and is no departure. A `growth` says in
   `discriminates` whether it tells the two sides apart at all: a design that fixes a length its
   parent's layout would leave a child that fills states the same pixels as the page's rule does at
   the width that design was drawn at, so it reads `discriminates: false`, is answered `advisory`,
