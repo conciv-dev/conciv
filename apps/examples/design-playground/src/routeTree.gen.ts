@@ -14,6 +14,7 @@ import { Route as AboutUsRouteImport } from './routes/about-us'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as FeaturesRouteImport } from './routes/features'
+import { Route as HeroRouteImport } from './routes/hero'
 import { Route as NavbarRouteImport } from './routes/navbar'
 import { Route as Pricing01RouteImport } from './routes/pricing-01'
 import { Route as Pricing02RouteImport } from './routes/pricing-02'
@@ -44,6 +45,11 @@ const FeaturesRoute = FeaturesRouteImport.update({
   path: '/features',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HeroRoute = HeroRouteImport.update({
+  id: '/hero',
+  path: '/hero',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NavbarRoute = NavbarRouteImport.update({
   id: '/navbar',
   path: '/navbar',
@@ -71,6 +77,7 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/features': typeof FeaturesRoute
+  '/hero': typeof HeroRoute
   '/navbar': typeof NavbarRoute
   '/pricing-01': typeof Pricing01Route
   '/pricing-02': typeof Pricing02Route
@@ -82,6 +89,7 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/features': typeof FeaturesRoute
+  '/hero': typeof HeroRoute
   '/navbar': typeof NavbarRoute
   '/pricing-01': typeof Pricing01Route
   '/pricing-02': typeof Pricing02Route
@@ -94,6 +102,7 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/features': typeof FeaturesRoute
+  '/hero': typeof HeroRoute
   '/navbar': typeof NavbarRoute
   '/pricing-01': typeof Pricing01Route
   '/pricing-02': typeof Pricing02Route
@@ -107,6 +116,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/faq'
     | '/features'
+    | '/hero'
     | '/navbar'
     | '/pricing-01'
     | '/pricing-02'
@@ -118,6 +128,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/faq'
     | '/features'
+    | '/hero'
     | '/navbar'
     | '/pricing-01'
     | '/pricing-02'
@@ -129,6 +140,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/faq'
     | '/features'
+    | '/hero'
     | '/navbar'
     | '/pricing-01'
     | '/pricing-02'
@@ -141,6 +153,7 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   FaqRoute: typeof FaqRoute
   FeaturesRoute: typeof FeaturesRoute
+  HeroRoute: typeof HeroRoute
   NavbarRoute: typeof NavbarRoute
   Pricing01Route: typeof Pricing01Route
   Pricing02Route: typeof Pricing02Route
@@ -184,6 +197,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FeaturesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/hero': {
+      id: '/hero'
+      path: '/hero'
+      fullPath: '/hero'
+      preLoaderRoute: typeof HeroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/navbar': {
       id: '/navbar'
       path: '/navbar'
@@ -221,6 +241,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   FaqRoute: FaqRoute,
   FeaturesRoute: FeaturesRoute,
+  HeroRoute: HeroRoute,
   NavbarRoute: NavbarRoute,
   Pricing01Route: Pricing01Route,
   Pricing02Route: Pricing02Route,
