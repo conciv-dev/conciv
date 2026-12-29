@@ -1,5 +1,5 @@
 import {Visitor} from 'oxc-parser'
-import type {Expression, JSXAttribute, JSXAttributeValue, JSXChild, JSXElement, Program} from 'oxc-parser'
+import type {Expression, JSXAttribute, JSXAttributeValue, JSXElement, JSXExpressionContainer, Program} from 'oxc-parser'
 
 export type McpStyles = {readonly classes: readonly string[]; readonly text: string | null}
 
@@ -81,9 +81,9 @@ const spokenAt = (element: JSXElement, name: string, code: string): readonly Spo
 const carriesANodeOfItsOwn = (element: JSXElement): boolean =>
   ID_ATTRIBUTES.some((name) => attributeNamed(element, name) !== undefined)
 
-const heldInAnExpression = (child: JSXChild, code: string): readonly string[] => {
+const heldInAnExpression = (held: JSXExpressionContainer, code: string): readonly string[] => {
   const found: Spoken[] = []
-  spokenIn(child, null, code, found)
+  spokenIn(held, null, code, found)
   return found.map((one) => one.text)
 }
 
