@@ -1,6 +1,15 @@
 import {z} from 'zod'
 import {readAppearance} from './appearance.js'
-import {BallotSchema, EdgeKindSchema, EdgeSchema, edgeModels, SOLVED_KIND, type Edge, type EdgeKind} from './edge.js'
+import {
+  BallotSchema,
+  EdgeKindSchema,
+  EdgeSchema,
+  edgeModels,
+  ReasonTagSchema,
+  SOLVED_KIND,
+  type Edge,
+  type EdgeKind,
+} from './edge.js'
 import type {CssomNode} from './nodes.js'
 import {RefSchema, type Model, type Ref} from './ref.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
@@ -43,6 +52,13 @@ export const RefusedWhySchema = z.enum([
 
 export type RefusedWhy = z.infer<typeof RefusedWhySchema>
 
+export const ContestedBySchema = z
+  .array(z.strictObject({candidateKey: z.string().min(1), leftKey: z.string().min(1), reason: ReasonTagSchema}))
+  .min(1)
+  .readonly()
+
+export type ContestedBy = z.infer<typeof ContestedBySchema>
+
 export const StandingSchema = z.discriminatedUnion('state', [
   z.strictObject({state: z.literal('matched'), edge: EdgeSchema, runs: RunsSchema}),
   z.strictObject({state: z.literal('tentative'), edge: EdgeSchema, runs: RunsSchema}),
@@ -51,6 +67,7 @@ export const StandingSchema = z.discriminatedUnion('state', [
     state: z.literal('orphan'),
     tried: z.array(BallotSchema),
     eccentricity: z.number().optional(),
+    contestedBy: ContestedBySchema.optional(),
     unseparated: UnseparatedSchema.nullable(),
     why: RefusedWhySchema.nullable(),
   }),

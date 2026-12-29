@@ -159,14 +159,48 @@ export const readSeparation = (input: Contest) => {
   }
 }
 
+const bestBallot = (tried: readonly Ballot[]) =>
+  tried.reduce<Ballot | undefined>(
+    (best, ballot) => (best === undefined || ballot.score.total > best.score.total ? ballot : best),
+    undefined,
+  )
+
+export const readContests = (
+  edges: readonly Edge[],
+  separation?: {readonly differs: Differs; readonly margin: number},
+) => {
+  const held = new Map<string, Edge>()
+  for (const edge of edges) {
+    const key = address(edge.right)
+    if (!held.has(key)) held.set(key, edge)
+  }
+  return (refusal: Refusal): Refusal => {
+    if (refusal.why !== 'unjoined' && refusal.why !== 'contested') return refusal
+    const best = bestBallot(refusal.tried)
+    if (best === undefined) return refusal
+    const top = best.score.total
+    const rivals = refusal.tried.filter((ballot) => ballot.score.total === top)
+    if (!rivals.some(({candidate}) => held.has(address(candidate)))) return refusal
+    if (separation !== undefined && rivals.length === 1) {
+      const next = bestBallot(refusal.tried.filter(({candidate}) => separation.differs(candidate, best.candidate)))
+      if (next !== undefined && readMargin({best: top, second: next.score.total}) < separation.margin) rivals.push(next)
+    }
+    const contestedBy = rivals.flatMap(({candidate}) => {
+      const edge = held.get(address(candidate))
+      return edge === undefined ? [] : [{candidateKey: candidate.key, leftKey: edge.left.key, reason: edge.reason.by}]
+    })
+    return {...refusal, why: 'contested', contestedBy}
+  }
+}
+
 export const readUnassigned = (input: {
   readonly edges: readonly Edge[]
   readonly unassigned: readonly Pick<Refusal, 'node' | 'tried'>[]
   readonly differs: Differs
 }): readonly Refusal[] => {
-  const taken = new Set(input.edges.map((edge) => address(edge.right)))
+  const explain = readContests(input.edges)
   return input.unassigned.map(({node, tried}): Refusal => {
-    const [best] = tried.toSorted((one, other) => other.score.total - one.score.total)
+    const best = bestBallot(tried)
     if (best === undefined) return {node, tried, unseparated: null, why: 'unscored'}
     const {eccentricity} = readSeparation({
       ballots: tried,
@@ -174,10 +208,7 @@ export const readUnassigned = (input: {
       total: best.score.total,
       differs: input.differs,
     })
-    const contested = tried.some(
-      (ballot) => ballot.score.total === best.score.total && taken.has(address(ballot.candidate)),
-    )
-    return {node, tried, eccentricity, unseparated: null, why: contested ? 'contested' : 'unjoined'}
+    return explain({node, tried, eccentricity, unseparated: null, why: 'unjoined'})
   })
 }
 

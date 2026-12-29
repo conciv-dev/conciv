@@ -8,6 +8,7 @@ import {
   type EdgeReason,
 } from '../model/edge.js'
 import {
+  ContestedBySchema,
   countPrints,
   seenAt,
   standsAt,
@@ -88,8 +89,10 @@ const readDetail = (reason: EdgeReason): Readonly<Record<string, unknown>> | nul
 
 const readReasonDetail = (standing: Standing, edge: Edge | null) => {
   const eccentricity = standing.state === 'orphan' ? standing.eccentricity : edge?.eccentricity
+  const contest = standing.state === 'orphan' ? standing.contestedBy : undefined
   const detail = edge === null ? null : readDetail(edge.reason)
-  return eccentricity === undefined ? detail : {...detail, eccentricity}
+  const facts = contest === undefined ? detail : {contestedBy: contest}
+  return eccentricity === undefined ? facts : {...facts, eccentricity}
 }
 
 export const reasonColumns = (reason: EdgeReason['by'] | null, reasonDetail: EdgeRow['reasonDetail']) => {
@@ -236,6 +239,7 @@ const standingOfRow = (row: EdgeRow, edge: Edge | null, ballots: readonly Ballot
       eccentricity: typeof eccentricity === 'number' ? eccentricity : undefined,
       unseparated: refusalOfRow(row),
       why: row.refusedWhy,
+      contestedBy: ContestedBySchema.optional().parse(row.reasonDetail?.contestedBy),
     }
   }
   if (edge === null) return null
