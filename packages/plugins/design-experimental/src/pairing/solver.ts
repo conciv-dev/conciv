@@ -131,38 +131,56 @@ const readBlocked = (input: {
   return worst + worst + loudest + CERTAINTY
 }
 
-const readRunnerUp = (input: {
+type Contest = {
   readonly ballots: readonly Ballot[]
-  readonly chosen: Ref
-  readonly differs: Differs
-}): number => {
-  const [second = NOTHING] = input.ballots
-    .filter((ballot) => !ballot.chosen && input.differs(ballot.candidate, input.chosen))
-    .map((ballot) => ballot.score.total)
-    .toSorted((first, next) => next - first)
-  return second
-}
-
-export const readVoted = (input: {
-  readonly kind: EdgeKind
-  readonly left: Ref
   readonly right: Ref
   readonly total: number
-  readonly ballots: readonly Ballot[]
   readonly differs: Differs
-}): Edge => {
-  const second = readRunnerUp({ballots: input.ballots, chosen: input.right, differs: input.differs})
+}
+
+export const readSeparation = (input: Contest) => {
+  let runnerUp: number | undefined
+  let count = NOTHING
+  let mean = NOTHING
+  let squaredDeviations = NOTHING
+  for (const {candidate, score, chosen} of input.ballots) {
+    count += 1
+    const delta = score.total - mean
+    mean += delta / count
+    squaredDeviations += delta * (score.total - mean)
+    if (!chosen && input.differs(candidate, input.right) && (runnerUp === undefined || score.total > runnerUp))
+      runnerUp = score.total
+  }
+  const second = runnerUp ?? NOTHING
+  const spread = count === NOTHING ? NOTHING : Math.sqrt(squaredDeviations / count)
   return {
-    kind: input.kind,
-    left: input.left,
-    right: input.right,
-    relation: 'equivalent',
-    reason: {by: 'vote', ballots: [...input.ballots]},
-    confidence: readConfidence(input.total),
     margin: readMargin({best: input.total, second}),
-    moved: null,
+    eccentricity: spread > NOTHING ? (input.total - second) / spread : NOTHING,
   }
 }
+
+export const readUnassigned = (input: {
+  readonly node: Ref
+  readonly tried: readonly Ballot[]
+  readonly differs: Differs
+}): Refusal => {
+  const {node, tried, differs} = input
+  const [best] = tried.toSorted((one, other) => other.score.total - one.score.total)
+  if (best === undefined) return {node, tried, unseparated: null}
+  const {eccentricity} = readSeparation({ballots: tried, right: best.candidate, total: best.score.total, differs})
+  return {node, tried, eccentricity, unseparated: null}
+}
+
+export const readVoted = (input: Contest & {readonly kind: EdgeKind; readonly left: Ref}): Edge => ({
+  kind: input.kind,
+  left: input.left,
+  right: input.right,
+  relation: 'equivalent',
+  reason: {by: 'vote', ballots: [...input.ballots]},
+  confidence: readConfidence(input.total),
+  ...readSeparation(input),
+  moved: null,
+})
 
 const readEdge = (input: {
   readonly seat: Seat
@@ -195,7 +213,7 @@ const solveBlock = (
     const chosen =
       taken === undefined ? undefined : seat.candidates.find((candidate) => candidate.column === taken.column)
     if (chosen === undefined)
-      refused.push({node: seat.node, tried: readBallots(seat.candidates, null), unseparated: null})
+      refused.push(readUnassigned({node: seat.node, tried: readBallots(seat.candidates, null), differs: input.differs}))
     else edges.push(readEdge({seat, chosen, kind: input.kind, differs: input.differs}))
   }
   return {edges, refused}

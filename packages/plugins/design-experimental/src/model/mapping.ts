@@ -37,6 +37,7 @@ export const StandingSchema = z.discriminatedUnion('state', [
   z.strictObject({
     state: z.literal('orphan'),
     tried: z.array(BallotSchema),
+    eccentricity: z.number().optional(),
     unseparated: UnseparatedSchema.nullable(),
   }),
 ])

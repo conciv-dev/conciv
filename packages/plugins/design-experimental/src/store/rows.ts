@@ -86,6 +86,12 @@ const readDetail = (reason: EdgeReason): Readonly<Record<string, unknown>> | nul
   return rest
 }
 
+const readReasonDetail = (standing: Standing, edge: Edge | null) => {
+  const eccentricity = standing.state === 'orphan' ? standing.eccentricity : edge?.eccentricity
+  const detail = edge === null ? null : readDetail(edge.reason)
+  return eccentricity === undefined ? detail : {...detail, eccentricity}
+}
+
 const NO_REFUSAL = {refusedTests: null, refusedConfidence: null, refusedMargin: null}
 
 const refusalColumns = (standing: Standing) => {
@@ -110,7 +116,6 @@ const NO_EDGE = {
   confidence: null,
   margin: null,
   reason: null,
-  reasonDetail: null,
   movedFrom: null,
   movedWhy: null,
   coverId: null,
@@ -127,7 +132,6 @@ const edgeColumns = (edge: Edge | null, target: ObjectTarget) =>
         confidence: edge.confidence,
         margin: edge.margin,
         reason: edge.reason.by,
-        reasonDetail: readDetail(edge.reason),
         movedFrom: edge.moved === null ? null : edge.moved.from,
         movedWhy: edge.moved === null ? null : edge.moved.why,
         coverId: edge.cover?.id ?? null,
@@ -154,6 +158,7 @@ export const rowsOfMapping = (mapping: Mapping, target: ObjectTarget): readonly 
       runs: entry.standing.state === 'matched' || entry.standing.state === 'tentative' ? entry.standing.runs : 0,
       missing: entry.standing.state === 'lost' ? entry.standing.missing : 0,
       ...edgeColumns(edge, target),
+      reasonDetail: readReasonDetail(entry.standing, edge),
       ...refusalColumns(entry.standing),
       ballots: readBallots({at: entry.at, standing: entry.standing, edge, voted}),
     }
@@ -209,6 +214,7 @@ const edgeOfRow = (row: EdgeRow, ballots: readonly Ballot[]): Edge | null => {
     reason: readReason(row, ballots),
     confidence: row.confidence,
     margin: row.margin,
+    eccentricity: row.reasonDetail?.eccentricity,
     moved: row.movedFrom === null || row.movedWhy === null ? null : {from: row.movedFrom, why: row.movedWhy},
     ...coverOfRow(row),
   })
@@ -218,7 +224,15 @@ const edgeOfRow = (row: EdgeRow, ballots: readonly Ballot[]): Edge | null => {
 }
 
 const standingOfRow = (row: EdgeRow, edge: Edge | null, ballots: readonly Ballot[]): Standing | null => {
-  if (row.state === 'orphan') return {state: 'orphan', tried: [...ballots], unseparated: refusalOfRow(row)}
+  if (row.state === 'orphan') {
+    const eccentricity = row.reasonDetail?.eccentricity
+    return {
+      state: 'orphan',
+      tried: [...ballots],
+      eccentricity: typeof eccentricity === 'number' ? eccentricity : undefined,
+      unseparated: refusalOfRow(row),
+    }
+  }
   if (edge === null) return null
   if (row.state === 'matched' || row.state === 'tentative') return {state: row.state, edge, runs: row.runs}
   return row.state === 'lost' ? {state: 'lost', was: edge, missing: row.missing} : null
