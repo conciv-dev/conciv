@@ -120,7 +120,7 @@ export const designStrategies = (): Strategies =>
         {
           slot: 'assignment',
           name: 'jonker-volgenant',
-          does: 'solves each connected block of the cost matrix to the optimal one-to-one assignment, refusals priced as their own columns',
+          does: 'minimizes the cost of each connected block, including refusals, and breaks ties in favor of more one-to-one pairs',
           cites:
             'Jonker and Volgenant, A shortest augmenting path algorithm for dense and sparse linear assignment problems, Computing 38(4):325-340 (1987)',
           use: assignmentSolver,
@@ -138,8 +138,9 @@ export const designStrategies = (): Strategies =>
         {
           slot: 'structure',
           name: FLAT_ASSIGNMENT,
-          does: 'scores every candidate pair on geometry, text and what settled below it, then solves the whole page as one assignment',
-          cites: null,
+          does: 'scores every candidate pair on geometry, text and what settled below it, solves the whole page as one assignment, and refuses a pair its runner-up does not separate from, reading that runner-up over the page objects that differ from the element it chose — an ancestor or a descendant of that element is another reading of the same object and never a second answer; it reports the gap in population standard deviations of all scores for that node as eccentricity, without applying a cutoff; then reads the surviving pairs against each other, outward from the design root, and refuses the pair whose page node is no part of the page object the nearest design node above it settled on, which is the one agreement a page that reflows still owes its design, no length among them',
+          cites:
+            'Lowe, Distinctive image features from scale-invariant keypoints, IJCV 60(2):91-110 (2004), sections 7.1 and 7.3; Fischler and Bolles, Random Sample Consensus, CACM 24(6):381-395 (1981); Narayanan and Shmatikov, De-anonymizing Social Networks, IEEE S&P (2009), eccentricity',
           use: measuredPairing,
         },
         {

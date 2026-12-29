@@ -11,6 +11,7 @@ import {ProjectComponents} from '../services/components.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Stamper, type SourceMap} from '../services/stamper.js'
 import {carryKeys} from './key-machine.js'
+import {fomsBySite} from './fom-sites.js'
 import {
   declinedKeys,
   declinedLists,
@@ -24,7 +25,9 @@ import {
   readOpenings,
   stampable,
   stampedCode,
+  stampFom,
   stampKey,
+  writtenFoms,
   type Imports,
   type Stamp,
 } from './stamp-machine.js'
@@ -86,7 +89,7 @@ export type ModuleResolve = (input: {
 
 const ManifestSchema = z.object({version: z.string().min(1).optional()})
 
-const learnVersions = (input: {
+export const learnVersions = (input: {
   readonly root: string
   readonly imports: Imports
   readonly known: Map<string, string | null>
@@ -117,7 +120,7 @@ const projectFile = (input: {readonly root: string; readonly id: string}): strin
   return path.split(sep).includes(MODULES) ? null : path.split(sep).join('/')
 }
 
-const learnFiles = (input: {
+export const learnFiles = (input: {
   readonly resolve: ModuleResolve
   readonly imports: Imports
   readonly importer: string
@@ -158,20 +161,34 @@ const planStamps = (input: {
   readonly keys: Readonly<Record<number, string>>
   readonly file: string
   readonly code: string
+  readonly foms: ReadonlyMap<string, string>
 }): readonly Stamp[] =>
   input.nodes.flatMap((node, index): readonly Stamp[] => {
     const opening = input.openings[index]
     const key = input.keys[index]
     if (opening === undefined || key === undefined) return []
     if (!stampable(node)) return []
+    const site = `${input.file}:${String(opening.line)}:${String(opening.column)}`
     return [
       {
         at: insertAt(node),
         key: stampKey(node, key),
-        site: `${input.file}:${String(opening.line)}:${String(opening.column)}`,
+        site,
         list: listReading(node, input.code),
+        fom: stampFom(node, input.foms.get(site) ?? null),
       },
     ]
+  })
+
+const settledFoms = (store: MappingStore): Effect.Effect<ReadonlyMap<string, string>, DesignError> =>
+  Effect.gen(function* () {
+    const routes = yield* store.observedRoutes()
+    const read = yield* Effect.forEach(routes, (observed) =>
+      Effect.flatMap(store.designsFor(observed.route), (designs) =>
+        Effect.forEach(designs, (design) => store.read({route: observed.route, design})),
+      ),
+    )
+    return fomsBySite(read.flat())
   })
 
 const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
@@ -217,7 +234,8 @@ const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
               reminted: carried.reminted.length,
               examples: carried.reminted.slice(0, EXAMPLES),
             })
-          const stamps = planStamps({nodes, openings, keys: carried.keys, file: named, code: input.code})
+          const foms = yield* settledFoms(store)
+          const stamps = planStamps({nodes, openings, keys: carried.keys, file: named, code: input.code, foms})
           if (stamps.length === NOTHING) return null
           const kept = declinedKeys(stamps)
           if (kept.length > NOTHING)
@@ -239,6 +257,13 @@ const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
                 examples: declined.slice(0, EXAMPLES),
               },
             )
+          const wrote = writtenFoms(stamps)
+          if (wrote.length > NOTHING)
+            yield* Log.info('design wrote the design node a settled pairing names onto the openings that render it', {
+              file: named,
+              wrote: wrote.length,
+              examples: wrote.slice(0, EXAMPLES).map((one) => `${one.site} renders ${one.node}`),
+            })
           const map: SourceMap = {version: MAP_VERSION, mappings: lineMappings(input.code), names: [], sources: [file]}
           return {code: stampedCode(input.code, stamps), map}
         }).pipe(Effect.provideService(FileSystem.FileSystem, fs)),

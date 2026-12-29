@@ -6,7 +6,6 @@ import type {Point} from '@conciv/ui-kit-system'
 
 interface TitleBarScroll {
   reader: Accessor<ReaderScroll>
-  atEnd: Accessor<boolean>
 }
 
 interface FoldProps {
@@ -58,7 +57,6 @@ interface FoldSchema {
     | {
         type:
           | 'SCROLL_END'
-          | 'AT_END'
           | 'RESET'
           | 'GRACE_DONE'
           | 'INTENT_DONE'

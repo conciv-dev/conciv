@@ -2,17 +2,18 @@ import type {ContainerContext, Declaration} from '../model/declaration.js'
 import type {Box} from '../model/geometry.js'
 import type {Drawn} from '../hints/typeface.js'
 import type {CssomNode, DomNode, Mark} from '../model/nodes.js'
-import type {Fingerprint, Unserved} from '../model/tree.js'
+import {PAGE_REPLY_LIMIT, type Fingerprint, type Unserved} from '../model/tree.js'
 import {
   WholeCssomSchema,
   UNSTATED_BEFORE_ANY_INTERVAL_SAYS_SO,
   WholeDomSchema,
+  type Measurement,
   type StatedCssom,
   type StatedDom,
   type StatedInterval,
   type WholeReading,
 } from './measurement.js'
-import type {PageStamp} from './stamps.js'
+import type {PageClaim, PageStamp} from './stamps.js'
 
 type FlatDom = {
   readonly key: string
@@ -38,30 +39,23 @@ type FlatCssom = {
   readonly face?: Drawn
 }
 
-export type StatedReply = {
-  readonly stated: readonly StatedInterval[]
-  readonly unserved: readonly Unserved[]
-}
-
 export type WholeRead =
   | {readonly read: 'whole'; readonly readings: readonly WholeReading[]}
   | {readonly read: 'unstated'; readonly detail: string}
 
 const KEY_ALONE = 1
 
-const ONE = 1
-
 const SEPARATOR = 1
 
 const NOTHING = 0
-
-const OVERFLOWING = 'the reading at this width did not fit in what one page reply may carry, so the page never sent it'
 
 const UNSAID = 'the page sent a width stating only part of a node it had never stated whole'
 
 const ROOTLESS = 'the page sent a width whose root element it never stated'
 
 const TANGLED = 'the page sent a width whose elements enclose one another'
+
+const NOTHING_CLAIMED: readonly PageClaim[] = []
 
 const alike = (one: unknown, other: unknown): boolean => JSON.stringify(one) === JSON.stringify(other)
 
@@ -145,6 +139,7 @@ const stateEach = (readings: readonly WholeReading[]): readonly StatedInterval[]
   let beforeDom: ReadonlyMap<string, FlatDom> = new Map()
   let beforeCssom: ReadonlyMap<string, FlatCssom> = new Map()
   let beforeStamps: readonly PageStamp[] | null = null
+  let beforeClaims: readonly PageClaim[] | null = null
   return readings.map((reading) => {
     const nowDom = flatDom(reading.dom)
     const nowCssom = flatCssom(reading.cssom)
@@ -163,33 +158,42 @@ const stateEach = (readings: readonly WholeReading[]): readonly StatedInterval[]
       }),
       gone: goneFrom(beforeDom, nowDom),
       ...(alike(beforeStamps, reading.stamps) ? {} : {stamps: reading.stamps}),
+      ...(alike(beforeClaims, reading.claims) ? {} : {claims: reading.claims}),
     }
     beforeDom = nowDom
     beforeCssom = nowCssom
     beforeStamps = reading.stamps
+    beforeClaims = reading.claims
     return said
   })
 }
 
 export const statedIntervals = (input: {
   readonly readings: readonly WholeReading[]
+  readonly refusals: readonly Unserved[]
+  readonly probes: number
   readonly budget: number
   readonly instead: number | null
-}): StatedReply => {
+}): Measurement => {
   const stated = stateEach(input.readings)
+  const sizes: number[] = []
   let spent = NOTHING
-  let fits = NOTHING
   for (const one of stated) {
-    const size = sized(one) + SEPARATOR
+    const size = sized(one) + (sizes.length === NOTHING ? NOTHING : SEPARATOR)
     if (spent + size > input.budget) break
     spent += size
-    fits += ONE
+    sizes.push(size)
   }
-  return {
-    stated: stated.slice(NOTHING, fits),
-    unserved: input.readings
-      .slice(fits)
-      .map((one) => ({width: one.width, instead: input.instead, reason: OVERFLOWING})),
+  const {instead, probes} = input
+  for (;;) {
+    const notices = new Map(input.refusals.map((one) => [one.width, one]))
+    for (const {width} of stated.slice(sizes.length)) notices.set(width, {width, instead, reason: PAGE_REPLY_LIMIT})
+    const unserved = [...notices.values()]
+    if (spent + sized({measured: [], unserved, probes}) <= input.budget)
+      return {measured: stated.slice(NOTHING, sizes.length), unserved, probes}
+    const removed = sizes.pop()
+    if (removed === undefined) throw new RangeError('the page reply cannot fit even the notices for the omitted widths')
+    spent -= removed
   }
 }
 
@@ -270,11 +274,13 @@ export const wholeIntervals = (intervals: readonly StatedInterval[]): WholeRead 
   const dom = new Map<string, FlatDom>()
   const cssom = new Map<string, FlatCssom>()
   let heldStamps: readonly PageStamp[] | null = null
+  let heldClaims: readonly PageClaim[] = NOTHING_CLAIMED
   const readings: WholeReading[] = []
   for (const interval of intervals) {
     const unsaid = applied(interval, dom, cssom)
     if (unsaid !== null) return {read: 'unstated', detail: unsaid}
     if (interval.stamps !== undefined) heldStamps = interval.stamps
+    if (interval.claims !== undefined) heldClaims = interval.claims
     if (heldStamps === null) return {read: 'unstated', detail: `${UNSAID}: ${interval.root}`}
     const root = grownDom({key: interval.root, held: dom, within: new Set()})
     if (root === null)
@@ -286,6 +292,7 @@ export const wholeIntervals = (intervals: readonly StatedInterval[]): WholeRead 
       dom: root,
       cssom: [...cssom.values()],
       stamps: heldStamps,
+      claims: heldClaims,
     })
   }
   return {read: 'whole', readings}

@@ -1,5 +1,17 @@
 # @conciv/solid-streamdown
 
+## 0.0.26
+
+### Patch Changes
+
+- [#1249](https://github.com/conciv-dev/conciv/pull/1249) [`a309177`](https://github.com/conciv-dev/conciv/commit/a3091775af2f9b58660b51ae0baaa4cfdd8f66e0) Thanks [@omridevk](https://github.com/omridevk)! - Every package declares `sideEffects`: `false`, or the narrowest list of files that run something at load (CSS, worker and CLI entries, the Next.js widget start, the mascot's GSAP plugin registration, the page plugin's hot-update listener, the engine's module digest probe), so bundlers drop the modules a host does not use. Error catalogs and pure factories carry `@__PURE__` / `@__NO_SIDE_EFFECTS__` annotations.
+
+- [#1487](https://github.com/conciv-dev/conciv/pull/1487) [`4580612`](https://github.com/conciv-dev/conciv/commit/458061261a87aea92621fff71b01dbfd1b0e994e) Thanks [@omridevk](https://github.com/omridevk)! - Each widget on a page sends its log lines to its own engine. Before, the last widget to mount took every widget's lines, and after it unmounted they reached no engine. A plugin's `ctx.log` and its runtime's `Log` lines go to the widget that runs it. A widget that fails to start, and a kit failure with no callback to take it, is reported to the page console with `reportError`.
+
+  The widget's `logLevel` option is gone from `createConciv`, `mountConciv` and the React, Preact and Solid `ConcivWidget` props, and the bundler plugins no longer pass it to the page: the engine's log level decides which widget lines are kept. A line the widget logs after it unmounts, and a batch the engine never took, is printed to the page console.
+
+  A plugin's `ctx.log` (engine and browser) and `useLog()` are evlog's `Log` and take evlog's call forms: `ctx.log.info({message: 'the sync ran', count})`, `ctx.log.error({message: 'the sync failed', error})`.
+
 ## 0.0.25
 
 ### Patch Changes

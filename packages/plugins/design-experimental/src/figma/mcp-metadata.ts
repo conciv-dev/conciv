@@ -1,3 +1,4 @@
+import {canonicalName} from '../model/component.js'
 import type {Box} from '../model/geometry.js'
 import type {FomKind} from '../model/nodes.js'
 
@@ -27,6 +28,10 @@ const KINDS: Readonly<Record<string, FomKind>> = {
   ellipse: 'vector',
   image: 'image',
 }
+
+const LAYER_NAMES = [...Object.keys(KINDS), ...Object.values(KINDS)].map(canonicalName)
+
+export const namesLayerKind = (canonical: string): boolean => LAYER_NAMES.includes(canonical.replace(/\d+$/u, ''))
 
 const TAG = /<(?<closing>\/)?(?<tag>[a-z-]+)(?<attributes>[^>]*?)(?<empty>\/)?>/gu
 

@@ -2,6 +2,9 @@ import {describe, expect, it} from 'vitest'
 import {FigmaNodesDocumentSchema, readVariableNames} from '../../src/figma/figma-schema.js'
 import {pickFrame, readFomTree, type BoundNames} from '../../src/figma/fom-reader.js'
 import {readMcpFacts} from '../../src/figma/mcp-facts.js'
+import {NO_DIALECT} from '../../src/pairing/tolerances.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {readStatedRows, StatedRowSchema} from '../../src/tools/stated.js'
 
 describe('a reading the Figma answer carries states what it read and no more', () => {
   const framed = (node: Record<string, unknown>) =>
@@ -26,6 +29,11 @@ describe('a reading the Figma answer carries states what it read and no more', (
   }
 
   const read = (node: Record<string, unknown>) => grown(node).root
+
+  const stated = (node: Record<string, unknown>) => {
+    const [row] = readStatedRows({tree: grown(node), spoken: {dialect: NO_DIALECT, resolver: ladderResolver}})
+    return StatedRowSchema.parse(row)
+  }
 
   it('states the words of a text node whose font size it could not read, with the size unread beside them', () => {
     const label = read({
@@ -62,6 +70,77 @@ describe('a reading the Figma answer carries states what it read and no more', (
     expect(unnamed?.text?.content).toBe('Per seat')
     expect(unnamed?.text?.typography.size).toBe(12)
     expect(unnamed?.text?.typography.family).toBeNull()
+  })
+
+  it('states each run of a mixed headline and restores the default style after the last override', () => {
+    const first = 'Building bold brands\nwith '
+    const second = 'thoughtful design'
+    const headline = {
+      type: 'TEXT',
+      characters: first + second,
+      style: {fontFamily: 'Google Sans', fontStyle: 'Medium', fontWeight: 500, fontSize: 96, lineHeightPx: 96},
+      characterStyleOverrides: [...Array.from(first, () => 0), ...Array.from(second, () => 7)],
+      styleOverrideTable: {
+        7: {
+          fontFamily: 'Instrument Serif',
+          fontStyle: 'Italic',
+          fontPostScriptName: 'InstrumentSerif-Italic',
+          fontWeight: 400,
+          italic: true,
+        },
+      },
+    }
+    const base = {content: first, family: 'Google Sans', style: 'Medium', weight: 500, italic: null}
+    const accent = {
+      content: second,
+      family: 'Instrument Serif',
+      style: 'Italic',
+      postScript: 'InstrumentSerif-Italic',
+      weight: 400,
+      italic: true,
+      size: {px: 96},
+      lineHeight: {px: 96},
+    }
+    expect(stated(headline).text).toMatchObject({content: first + second, runs: [base, accent]})
+    expect(stated({...headline, characters: first + second + '!'}).text).toMatchObject({
+      runs: [base, accent, {...base, content: '!'}],
+    })
+    expect(stated({...headline, characterStyleOverrides: []}).text).not.toHaveProperty('runs')
+    expect(stated({...headline, styleOverrideTable: {}}).text).toMatchObject({
+      runs: [base, {content: second, family: null, italic: null}],
+    })
+  })
+
+  it('states distinct gradient kinds for identical handles and leaves an unread stroke radius null', () => {
+    const gradient = {
+      gradientHandlePositions: [
+        {x: 0, y: 0.5},
+        {x: 1, y: 0.5},
+        {x: 0, y: 1.5},
+      ],
+      gradientStops: [{position: 0.13294, color: {r: 56 / 255, g: 189 / 255, b: 248 / 255, a: 0.1}}],
+    }
+    const glow = {...gradient, type: 'GRADIENT_RADIAL'}
+    const row = stated({
+      fills: [glow, {...gradient, type: 'GRADIENT_LINEAR'}],
+      strokes: [
+        {
+          ...glow,
+          gradientHandlePositions: [
+            {x: 0.25, y: 0.5},
+            {x: 0.25, y: 1},
+          ],
+        },
+      ],
+      strokeWeight: 1,
+    })
+    const stops = [{at: 13, color: '#38bdf81a', alpha: 0.1, named: {names: 'unnamed'}}]
+    expect(row.fills).toMatchObject([
+      {layer: 'gradient', kind: 'radial', center: {x: 0, y: 0.5}, radiusX: {x: 1, y: 0}, radiusY: {x: 0, y: 1}, stops},
+      {layer: 'gradient', kind: 'linear', angle: 0, stops},
+    ])
+    expect(row.fills[0]).not.toHaveProperty('angle')
+    expect(row.stroke?.paints).toMatchObject([{kind: 'radial', radiusX: {x: 0, y: 0.5}, radiusY: null}])
   })
 
   const FAMILY = "font-[family-name:var(--font\\/font-name\\/font-name,'Google_Sans:Medium')]"
@@ -167,7 +246,18 @@ describe('a reading the Figma answer carries states what it read and no more', (
       },
     ])
 
-    const untabled = grown(PAINTED, bound({}, 'it answered Figma answered 403: Limited by Figma plan'))
+    const instead = {
+      mcp: 'plugin:figma:figma',
+      calls: ['get_metadata', 'get_design_context', 'get_variable_defs'],
+      file: 'pricing',
+      node: '1:2',
+      pass: 'document',
+      tools: ['design_get', "design_query from: 'stated'"],
+    }
+    const untabled = grown(PAINTED, {
+      ...bound({}, 'Figma answered 403: Invalid scope(s): file_variables:read'),
+      instead,
+    })
 
     expect(untabled.root.variables).toEqual({})
     expect(
@@ -179,13 +269,17 @@ describe('a reading the Figma answer carries states what it read and no more', (
         how: 'uncarried',
         designSource: REST_DESIGN_SOURCE,
         call: VARIABLES_CALL,
-        reason: expect.stringContaining('Limited by Figma plan'),
+        reason: expect.stringContaining('file_variables:read'),
+        instead,
       },
     ])
     expect(
       untabled.unread?.[0]?.reason,
       'a bound colour whose name is unread claims nothing about a token the project names',
     ).toContain('no rung of the naming ladder can match it')
+    expect(untabled.unread?.[0]?.reason).toContain('denial is not a defect of the instrument')
+    expect(untabled.unread?.[0]?.reason).toContain('instead.calls')
+    expect(untabled.unread?.[0]?.reason).toContain('verbatim in document')
   })
 
   it('carries the box a node is laid out in and the box its ink covers apart, at the fraction each states, and says nothing of an ink box where the node paints nothing', () => {
@@ -276,5 +370,38 @@ describe('a reading the Figma answer carries states what it read and no more', (
     expect(read({constraints: {horizontal: 'STRETCH'}}).constraints).toEqual({horizontal: 'stretch', vertical: null})
     expect(read({constraints: {vertical: 'CENTER'}}).constraints).toEqual({horizontal: null, vertical: 'center'})
     expect(read({constraints: {horizontal: 'SIDEWAYS'}}).constraints).toBeNull()
+  })
+
+  it('states the corner radius the node draws where the file holds a radius wider than half the box it is drawn in', () => {
+    const drawn = grown({
+      children: [
+        {
+          id: '1:7',
+          name: 'Rectangle 1895',
+          type: 'RECTANGLE',
+          rectangleCornerRadii: [899.1, 899.1, 0, 0],
+          absoluteBoundingBox: {x: 0, y: 0, width: 270, height: 335.70001220703125},
+        },
+        {
+          id: '1:8',
+          name: 'Rectangle 1896',
+          type: 'RECTANGLE',
+          cornerRadius: 12,
+          absoluteBoundingBox: {x: 0, y: 0, width: 270, height: 335.70001220703125},
+        },
+      ],
+    })
+
+    expect(
+      drawn.byKey['1:7']?.radius,
+      'no renderer draws a corner wider than half the shorter side, so the read states the arc the file draws',
+    ).toEqual({'top-left': 135, 'top-right': 135, 'bottom-right': 0, 'bottom-left': 0})
+
+    expect(drawn.byKey['1:8']?.radius, 'a radius the box can draw is read as the file states it').toEqual({
+      'top-left': 12,
+      'top-right': 12,
+      'bottom-right': 12,
+      'bottom-left': 12,
+    })
   })
 })

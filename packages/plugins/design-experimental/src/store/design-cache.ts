@@ -2,11 +2,12 @@ import {Log} from '@conciv/backend-plugin-api/effect'
 import {Clock, Effect, Result} from 'effect'
 import {and, desc, eq, isNotNull, isNull} from 'drizzle-orm'
 import type {DesignError} from '../errors/errors.js'
-import {FIGMA_REST_DESIGN_SOURCE, type FigmaApi} from '../figma/figma-api.js'
+import {FIGMA_META_CALL, FIGMA_REST_DESIGN_SOURCE, type FigmaApi} from '../figma/figma-api.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
 import {FACTS_THE_STORE_SUPPLIES, pickFrame, pickStyleNames, readFilledTree, readFomTree} from '../figma/fom-reader.js'
 import type {FomNode} from '../model/nodes.js'
 import {
+  DOCUMENT_SOURCES,
   freshlyRead,
   JUST_READ,
   READER_FORMAT,
@@ -51,8 +52,12 @@ const stillShort = (input: {
   return ['nodes' in said ? {...said, nodes: short} : said]
 }
 
-const UNVERSIONED =
-  'it did not answer, so the design the store already held was served without a version check rather than read again'
+const UNVERSIONED = `${VERSION_DESIGN_SOURCE} ${FIGMA_META_CALL} did not answer, so the design the store already held was served without a version check rather than read again; pass reread to drop the held design and read the design source again`
+
+const UNNAMED = `${VERSION_DESIGN_SOURCE} ${FIGMA_META_CALL} answered and named no version, so the design the store already held was served without a version check rather than read again; pass reread to drop the held design and read the design source again`
+
+const UNSUPPLEMENTED =
+  'the facts the read came back without were taken from the design the store already held, and no version call was made of that one'
 
 const REFUSED_REREAD =
   'the caller asked for the design to be read again and it refused, so the design the store already held answered instead and nothing the store held was dropped'
@@ -80,11 +85,16 @@ const readerStatus = (format: number | null): Served['readerStatus'] => {
   return format < READER_FORMAT ? 'older' : 'newer'
 }
 
-const agedBy = (held: HeldDesign, now: number): Served => ({
-  designSource: held.designSource ?? 'unknown',
+const whyUnchecked = (asked: Result.Result<string | null, DesignError>): string | null => {
+  if (Result.isFailure(asked)) return `${UNVERSIONED}: ${asked.failure.message}`
+  return asked.success === null ? UNNAMED : null
+}
+
+const agedBy = (held: HeldDesign, now: number, unchecked: string | null): Served => ({
+  designSource: held.designSource ?? DOCUMENT_SOURCES.unknown,
   readerFormat: held.readerFormat ?? 'unknown',
   readerStatus: readerStatus(held.readerFormat),
-  read: 'stored',
+  ...(unchecked === null ? {read: 'stored'} : {read: 'unchecked', why: unchecked}),
   age: Math.max(JUST_READ, now - held.at),
 })
 
@@ -171,6 +181,7 @@ const heldAfterRefusal = (input: {
   readonly ref: DesignKey
   readonly kept: HeldDesign
   readonly reread: boolean
+  readonly unchecked: string | null
   readonly cause: DesignError
 }): Effect.Effect<ServedDesign> =>
   Effect.gen(function* keepWhatTheStoreHolds() {
@@ -184,7 +195,7 @@ const heldAfterRefusal = (input: {
     return {
       document: kept.document,
       unreached: [{designSource: FACTS_DESIGN_SOURCE, reason: `${said}: ${cause.message}`}],
-      served: agedBy(kept, now),
+      served: agedBy(kept, now, input.unchecked),
     }
   })
 
@@ -198,25 +209,22 @@ export const readDesignThroughStore = (input: {
     const {api, db, ref} = input
     const asked = yield* Effect.result(api.version(ref))
     const version = Result.isFailure(asked) ? null : asked.success
+    const unchecked = whyUnchecked(asked)
     const kept = version === null ? yield* readNewestDesign(db, ref) : yield* readDesignAtVersion(db, ref, version)
     const held = input.reread === true ? null : kept
     if (held !== null && version !== null && held.version === version) {
       const now = yield* Clock.currentTimeMillis
-      return {document: held.document, unreached: NOTHING_UNREACHED, served: agedBy(held, now)}
+      return {document: held.document, unreached: NOTHING_UNREACHED, served: agedBy(held, now, null)}
     }
-    if (held !== null && Result.isFailure(asked)) {
+    if (held !== null && unchecked !== null) {
       const now = yield* Clock.currentTimeMillis
       yield* Log.warn('the design store served a design whose version could not be read', {
         file: ref.file,
         node: ref.node,
         age: now - held.at,
-        cause: asked.failure,
+        why: unchecked,
       })
-      return {
-        document: held.document,
-        unreached: [{designSource: VERSION_DESIGN_SOURCE, reason: UNVERSIONED}],
-        served: agedBy(held, now),
-      }
+      return {document: held.document, unreached: NOTHING_UNREACHED, served: agedBy(held, now, unchecked)}
     }
     if (input.reread === true && kept !== null)
       yield* Log.info(
@@ -228,7 +236,7 @@ export const readDesignThroughStore = (input: {
     if (Result.isFailure(reading))
       return kept === null
         ? yield* Effect.fail(reading.failure)
-        : yield* heldAfterRefusal({ref, kept, reread: input.reread === true, cause: reading.failure})
+        : yield* heldAfterRefusal({ref, kept, reread: input.reread === true, unchecked, cause: reading.failure})
     const read = reading.success
     yield* keepCachedDesign({db, ref, document: read.document, render: read.render, version})
     if (reclaimed !== null)
@@ -268,7 +276,7 @@ const withSupplement = (
 ) =>
   served === undefined || input.supplied.length === NOTHING_MISSED
     ? served
-    : {...served, supplement: agedBy(input.held, input.now)}
+    : {...served, supplement: agedBy(input.held, input.now, UNSUPPLEMENTED)}
 
 export const readFilledDesign = (input: {
   readonly db: StoreDatabase

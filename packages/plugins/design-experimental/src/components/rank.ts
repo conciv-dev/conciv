@@ -13,10 +13,10 @@ import {
   type Unresolved,
 } from '../model/component.js'
 import type {RouteReading} from '../model/route.js'
-import {catalogSeeds, seededRoutes} from './route-seeds.js'
+import {catalogSeeds, routeModuleFiles, seededRoutes} from './route-seeds.js'
 import type {PropShape} from '../model/nodes.js'
 import {pageComponents, rankComponents} from './ranking.js'
-import type {ModuleComponents} from './read-module.js'
+import type {DeclaredComponent, ImportedComponent, ModuleComponents, UsedComponent} from './read-module.js'
 
 export const CATALOGUED = 200
 
@@ -46,7 +46,8 @@ type Accrued = {
   name: string
   pkg: string | null
   version: string | null
-  exported: string
+  exported: string | null
+  exports: boolean
   file: string | null
   specifiers: Map<string, number>
   importers: Set<string>
@@ -62,6 +63,7 @@ const accrue = (held: Map<string, Accrued>, key: string, name: string, pkg: stri
     pkg,
     version: null,
     exported: name,
+    exports: false,
     file: null,
     specifiers: new Map(),
     importers: new Set(),
@@ -76,33 +78,62 @@ const countSpecifier = (one: Accrued, specifier: string): void => {
   one.specifiers.set(specifier, (one.specifiers.get(specifier) ?? NONE) + ONE)
 }
 
-const accrueModule = (held: Map<string, Accrued>, module: ModuleComponents): void => {
-  for (const declared of module.declared) {
-    const one = accrue(held, identityKey({name: identityName(declared), pkg: null}), identityName(declared), null)
-    one.file = one.file ?? module.file
-    one.exported = declared.exported
+const accrueDeclared = (input: {
+  readonly held: Map<string, Accrued>
+  readonly module: ModuleComponents
+  readonly declared: DeclaredComponent
+}): void => {
+  const {declared} = input
+  const name = identityName(declared)
+  const one = accrue(input.held, identityKey({name, pkg: null}), name, null)
+  one.file = one.file ?? input.module.file
+  if (declared.exported === null) {
+    if (!one.exports) one.exported = null
+    return
   }
-  for (const imported of module.imported) {
-    const name = identityName(imported)
-    const one = accrue(held, identityKey({name, pkg: imported.pkg}), name, imported.pkg)
-    one.importers.add(module.file)
-    one.file = one.file ?? imported.file
-    one.exported = imported.exported === DEFAULT_EXPORT ? one.exported : imported.exported
-    countSpecifier(one, imported.specifier)
+  one.exported = declared.exported
+  one.exports = true
+}
+
+const accrueImported = (input: {
+  readonly held: Map<string, Accrued>
+  readonly module: ModuleComponents
+  readonly imported: ImportedComponent
+}): void => {
+  const {imported} = input
+  const name = identityName(imported)
+  const one = accrue(input.held, identityKey({name, pkg: imported.pkg}), name, imported.pkg)
+  one.importers.add(input.module.file)
+  one.file = one.file ?? imported.file
+  one.exported = imported.exported === DEFAULT_EXPORT ? one.exported : imported.exported
+  one.exports = true
+  countSpecifier(one, imported.specifier)
+}
+
+const accrueProps = (one: Accrued, props: UsedComponent['props']): void => {
+  for (const prop of props) {
+    const seen = one.props.get(prop.name)
+    if (seen === undefined) one.props.set(prop.name, {kind: prop.kind, uses: ONE})
+    else seen.uses += ONE
   }
-  for (const used of module.used) {
-    const name = identityName(used)
-    const one = accrue(held, identityKey({name, pkg: used.pkg}), name, used.pkg)
-    one.renders += ONE
-    one.file = one.file ?? used.file
-    one.version = one.version ?? used.version
-    countSpecifier(one, used.specifier)
-    for (const prop of used.props) {
-      const seen = one.props.get(prop.name)
-      if (seen === undefined) one.props.set(prop.name, {kind: prop.kind, uses: ONE})
-      else seen.uses += ONE
-    }
-  }
+}
+
+const accrueUsed = (input: {readonly held: Map<string, Accrued>; readonly used: UsedComponent}): void => {
+  const {used} = input
+  const name = identityName(used)
+  const one = accrue(input.held, identityKey({name, pkg: used.pkg}), name, used.pkg)
+  one.renders += ONE
+  one.file = one.file ?? used.file
+  one.version = one.version ?? used.version
+  countSpecifier(one, used.specifier)
+  accrueProps(one, used.props)
+}
+
+const accrueModule = (held: Map<string, Accrued>, module: ModuleComponents, route: boolean): void => {
+  for (const declared of module.declared)
+    if (declared.exported !== null || route) accrueDeclared({held, module, declared})
+  for (const imported of module.imported) accrueImported({held, module, imported})
+  for (const used of module.used) if (used.exported !== null || route) accrueUsed({held, used})
 }
 
 const mostWritten = (specifiers: ReadonlyMap<string, number>): readonly string[] =>
@@ -123,7 +154,7 @@ const tierFor = (one: Accrued): ComponentTier | null => {
 
 const tierPlace = (tier: ComponentTier | null): number => (tier === null ? UNPLACED : TIER_ORDER.indexOf(tier))
 
-const importLineFor = (input: {
+export const importLineFor = (input: {
   readonly name: string
   readonly exported: string
   readonly specifier: string
@@ -132,6 +163,9 @@ const importLineFor = (input: {
   if (input.exported === input.name) return `import {${input.name}} from '${input.specifier}'`
   return `import {${input.exported} as ${input.name}} from '${input.specifier}'`
 }
+
+const sayLocal = (input: {readonly name: string; readonly file: string | null}): string =>
+  `${input.name} is declared inside ${input.file ?? 'the route it belongs to'} and is not exported, so this catalog knows it and no import line reaches it: render it where it is declared, or move it to a module of its own and export it`
 
 const propsFor = (one: Accrued): readonly ComponentProp[] =>
   [...one.props.entries()]
@@ -148,6 +182,7 @@ const componentFrom = (input: {
   const specifier = specifierFor(one)
   const tier = tierFor(one)
   return {
+    standing: 'in-use',
     name: one.name,
     role: input.role,
     tier,
@@ -157,7 +192,8 @@ const componentFrom = (input: {
     file: one.file,
     exported: one.exported,
     unresolved: tier === null ? specifier : null,
-    importLine: importLineFor({name: one.name, exported: one.exported, specifier}),
+    importLine: one.exported === null ? null : importLineFor({name: one.name, exported: one.exported, specifier}),
+    why: one.exported === null ? sayLocal({name: one.name, file: one.file}) : null,
     props: [...propsFor(one)],
     imports: one.importers.size,
     renders: one.renders,
@@ -213,7 +249,8 @@ type ReadCatalog = {
 
 const readCatalog = (input: CatalogReading): ReadCatalog => {
   const held = new Map<string, Accrued>()
-  for (const module of input.modules) accrueModule(held, module)
+  const routes = routeModuleFiles({modules: input.modules, reading: input.reading})
+  for (const module of input.modules) accrueModule(held, module, routes.has(module.file))
   const seeded = seededRoutes({modules: input.modules, reading: input.reading})
   const ranks = rankComponents({
     modules: input.modules,
@@ -243,6 +280,7 @@ export const listedCatalog = (input: CatalogReading & {readonly limit: number}):
   const components = all.slice(NONE, input.limit)
   return {
     components: components.map(shortened),
+    available: [],
     rest: all.length - components.length,
     total: all.length,
     unresolved: listedUnresolved(input.modules),
@@ -260,6 +298,7 @@ export const shownComponent = (input: CatalogReading & {readonly name: string}):
   const components = found === undefined ? [] : [found]
   return {
     components,
+    available: [],
     rest: all.length - components.length,
     total: all.length,
     unresolved: listedUnresolved(input.modules),

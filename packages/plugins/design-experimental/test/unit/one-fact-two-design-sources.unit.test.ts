@@ -1,4 +1,5 @@
 import {readFile} from 'node:fs/promises'
+import {Effect, Result} from 'effect'
 import {parseSync} from 'oxc-parser'
 import {describe, expect, it} from 'vitest'
 import {z} from 'zod'
@@ -6,8 +7,12 @@ import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
 import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
 import {readMcpStyles} from '../../src/figma/mcp-context.js'
 import {pickShape, readMcpDesign} from '../../src/figma/mcp-fom.js'
+import {namesInTheProse} from '../../src/figma/mcp-code.js'
 import {readMcpShapes} from '../../src/figma/mcp-metadata.js'
+import {figmaMcpPayloadSource, readHandedInAnswers} from '../../src/figma/mcp-payload.js'
+import {FIGMA_DESKTOP_DESIGN_SOURCE} from '../../src/figma/mcp-server.js'
 import {INSET_SIDES} from '../../src/model/geometry.js'
+import {accountedNodes} from '../../src/model/inventory.js'
 import type {FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 
@@ -35,7 +40,7 @@ describe('a fact means one thing whichever design source read it', () => {
   }): Tree<FomNode> => {
     const shape = pickShape(readMcpShapes(input.metadata), input.node)
     if (shape === null) throw new Error(`the metadata holds no ${input.node}`)
-    return readMcpDesign(shape, styledByTheCode(input.context), {}).tree
+    return readMcpDesign(shape, styledByTheCode(input.context), {}, FIGMA_DESKTOP_DESIGN_SOURCE).tree
   }
 
   const everyNode = (tree: Tree<FomNode>): readonly FomNode[] => Object.values(tree.byKey)
@@ -189,5 +194,99 @@ describe('a fact means one thing whichever design source read it', () => {
       ),
       'the design context Figma recorded for this page writes a padding utility only where the design pads, and the design source reads the sides it leaves out the way the REST answer for the same design would',
     ).toEqual([])
+  })
+
+  const HandedFixtureSchema = z.object({
+    file: z.string(),
+    node: z.string(),
+    coded: z.string(),
+    metadata: z.string(),
+    context: z.string(),
+    variables: z.string(),
+    rested: z.unknown(),
+  })
+
+  it('names the fill the REST key cannot, off the answers an agent hands back exactly as the Figma MCP wrote them, trailing prose and all, whether it hands back one answer or three, and turns a payload too thin to make a design into the call that would complete it', async () => {
+    const captured = HandedFixtureSchema.parse(await readFixture('figma-mcp/handed-in.json'))
+    const design = {file: captured.file, node: captured.coded}
+
+    const handedBack = (pasted: unknown) => {
+      const handed = readHandedInAnswers(pasted)
+      if (handed === null) throw new Error('these answers were not claimed by the handed-in design source')
+      return Effect.runSync(Effect.result(figmaMcpPayloadSource(handed).read({pasted, ref: design})))
+    }
+
+    const readDesign = (pasted: unknown): Tree<FomNode> => {
+      const read = handedBack(pasted)
+      if (Result.isFailure(read)) throw new Error(read.failure.message)
+      return read.success
+    }
+
+    const fillToken = (tree: Tree<FomNode>): string | null | 'no solid fill' => {
+      const fill = tree.byKey[captured.coded]?.fills[0]
+      return fill?.layer === 'solid' ? fill.color.token : 'no solid fill'
+    }
+
+    const rested = throughTheRestDesignSource(captured.rested, captured.coded)
+
+    expect(
+      fillToken(rested),
+      'the REST answer states this fill as a variable id and the key cannot spell it, so the design source that answered names the fill nothing at all, which is the gap the caller is asked to close',
+    ).toBe(null)
+
+    const whole = readDesign([captured.metadata, captured.context, captured.variables])
+    const structure = readDesign(captured.metadata)
+    const units = (tree: Tree<FomNode>) => accountedNodes({tree, region: captured.coded})[0]?.units ?? 0
+    expect(Object.keys(structure.byKey)).toEqual(Object.keys(whole.byKey))
+    expect(units(structure)).toBe(0)
+    expect(units(whole), 'the same nodes gain a painted surface and its words from design context').toBe(2)
+
+    expect(
+      fillToken(whole),
+      'the three answers handed back as the agent received them, each still carrying the prose the server appended to it, name the fill the REST key could not: the class states var(--other-colors/blue/blue-500-10) and the defs answer spells that name as the file defines it',
+    ).toBe('Other colors/blue/blue-500-10')
+
+    expect(
+      whole.byKey[captured.coded.replace('2496', '2498')]?.text?.content,
+      'the words of the text node survive the prose the parser would otherwise have refused the whole answer over',
+    ).toBe('Creativity')
+
+    expect(
+      whole.served?.designSource,
+      'the design says which source answered it, and answers handed in are their own source rather than the desktop server they were never read from',
+    ).toBe('the Figma MCP the agent holds')
+
+    const named = (tree: Tree<FomNode>) =>
+      (tree.unread ?? []).flatMap((said) => (said.instead === undefined ? [] : [said.instead.calls.join('+')]))
+
+    expect(
+      named(whole),
+      'a payload carrying all three answers leaves no call for the caller to make, so no entry of unread names one',
+    ).toEqual([])
+
+    const withoutDefs = readDesign([captured.metadata, captured.context])
+
+    expect(
+      fillToken(withoutDefs),
+      'without the defs answer the class still names the variable, so the design names the fill by the name the class writes rather than by the one the file defines',
+    ).toBe('other-colors/blue/blue-500-10')
+
+    expect(
+      named(withoutDefs),
+      'and the one call that would spell it as the file does is named back to the caller rather than left as a silence',
+    ).toEqual(['get_variable_defs'])
+
+    const codeAlone = handedBack(captured.context)
+    const refusal = Result.isFailure(codeAlone) ? codeAlone.failure.message : 'it read a design'
+
+    expect(
+      refusal,
+      'one answer is accepted on its own, and a design states where every node is laid out, which only get_metadata carries, so an answer handed back without it is refused by naming the call that would complete it instead of by refusing its shape',
+    ).toContain('get_metadata was not among them')
+
+    expect(
+      namesInTheProse(captured.context),
+      'the server writes the text style the design names into the prose it appends after the code, so the reader takes the name from there rather than truncating the answer at the first line that is not code',
+    ).toHaveProperty(['extra/4xl'], 'Extra/4xl')
   })
 })

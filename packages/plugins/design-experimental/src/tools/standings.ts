@@ -1,23 +1,10 @@
 import type {Delta, Scored} from '../model/check.js'
 import type {RunScored} from '../model/run.js'
-import {seenAt, type Mapping, type StandingAt, type StandingEntry} from '../model/mapping.js'
-import type {Ref} from '../model/ref.js'
+import {PAIRED_STATES, readUnpaired, type Mapping} from '../model/mapping.js'
 
-const UNPAIRED: readonly string[] = ['orphan', 'lost']
+export const PAIRED: readonly string[] = PAIRED_STATES
 
-export const PAIRED: readonly string[] = ['matched', 'tentative']
-
-const pairedAs = (at: StandingAt): string => `${at.kind}|${seenAt(at.left)}`
-
-const stillPaired = (standings: readonly StandingEntry[]): ReadonlySet<string> =>
-  new Set(standings.flatMap((entry) => (PAIRED.includes(entry.standing.state) ? [pairedAs(entry.at)] : [])))
-
-export const readUnpaired = (mapping: Mapping): readonly Ref[] => {
-  const paired = stillPaired(mapping.standings)
-  return mapping.standings.flatMap((entry) =>
-    UNPAIRED.includes(entry.standing.state) && !paired.has(pairedAs(entry.at)) ? [entry.at.left] : [],
-  )
-}
+export {readUnpaired}
 
 const counted = (deltas: readonly Delta[], honoured: Delta['honoured']): number =>
   deltas.filter((delta) => delta.honoured === honoured).length
@@ -31,7 +18,16 @@ export const readScored = (input: {
   const unpaired = readUnpaired(input.mapping)
   return {
     deltas: input.deltas,
-    coverage: {paired: input.mapping.edges, missing: unpaired},
+    coverage: {
+      paired: input.mapping.edges,
+      missing: unpaired,
+      tentative: input.mapping.standings.flatMap(({standing}) =>
+        standing.state === 'tentative' ? [{design: standing.edge.left, page: standing.edge.right}] : [],
+      ),
+      lost: input.mapping.standings.flatMap(({standing}) =>
+        standing.state === 'lost' ? [{design: standing.was.left, page: standing.was.right}] : [],
+      ),
+    },
     settled: input.mapping.standings.every((entry) => entry.standing.state === 'matched'),
     readings: input.readings,
     unrendered: input.complete ? [] : unpaired,

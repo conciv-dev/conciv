@@ -3,7 +3,7 @@ import {Visitor} from 'oxc-parser'
 import type {Expression, JSXAttribute, JSXElementName, JSXOpeningElement, Program} from 'oxc-parser'
 import type {PropShape, Props, Source} from '../model/nodes.js'
 import type {Opening} from '../model/opening.js'
-import {KEY_ATTRIBUTE, LIST_ATTRIBUTE, SITE_ATTRIBUTE} from '../page/stamps.js'
+import {FOM_ATTRIBUTE, KEY_ATTRIBUTE, LIST_ATTRIBUTE, SITE_ATTRIBUTE} from '../page/stamps.js'
 
 const JSX_EXTENSIONS: readonly string[] = ['.jsx', '.tsx']
 
@@ -74,9 +74,9 @@ export const packageName = (specifier: string): string | null => {
   return first.length > SCOPE_MARK_ALONE && second !== undefined && second !== '' ? `${first}/${second}` : null
 }
 
-const importedName = (name: JSXElementName): string | null => {
+export const elementName = (name: JSXElementName): string | null => {
   if (name.type === 'JSXIdentifier') return name.name
-  return name.type === 'JSXMemberExpression' ? importedName(name.object) : null
+  return name.type === 'JSXMemberExpression' ? elementName(name.object) : null
 }
 
 const readSource = (input: {
@@ -85,7 +85,7 @@ const readSource = (input: {
   readonly version: (pkg: string) => string | null
 }): Source | null => {
   if (hostElement(input.name)) return null
-  const local = importedName(input.name)
+  const local = elementName(input.name)
   const specifier = local === null ? undefined : input.imports[local]
   if (specifier === undefined) return null
   const pkg = packageName(specifier)
@@ -228,11 +228,22 @@ export const stampKey = (node: JSXOpeningElement, key: string): KeyWriting => {
   return {kind: 'write', value: key, over: {start: attribute.start, end: attribute.end}}
 }
 
+export type FomWriting =
+  | {readonly kind: 'write'; readonly value: string}
+  | {readonly kind: 'kept'}
+  | {readonly kind: 'declined'}
+
+export const stampFom = (node: JSXOpeningElement, fom: string | null): FomWriting => {
+  if (namedAttribute(node, FOM_ATTRIBUTE) !== undefined) return {kind: 'kept'}
+  return fom === null ? {kind: 'declined'} : {kind: 'write', value: fom}
+}
+
 export type Stamp = {
   readonly at: number
   readonly key: KeyWriting
   readonly site: string
   readonly list: ListReading
+  readonly fom: FomWriting
 }
 
 export type DeclinedList = {readonly site: string; readonly why: ListDecline}
@@ -245,6 +256,13 @@ export const declinedLists = (stamps: readonly Stamp[]): readonly DeclinedList[]
 export const declinedKeys = (stamps: readonly Stamp[]): readonly string[] =>
   stamps.flatMap((stamp): readonly string[] => (stamp.key.kind === 'declined' ? [stamp.site] : []))
 
+export type WrittenFom = {readonly site: string; readonly node: string}
+
+export const writtenFoms = (stamps: readonly Stamp[]): readonly WrittenFom[] =>
+  stamps.flatMap((stamp): readonly WrittenFom[] =>
+    stamp.fom.kind === 'write' ? [{site: stamp.site, node: stamp.fom.value}] : [],
+  )
+
 type Edit = {readonly start: number; readonly end: number; readonly text: string}
 
 const writtenKey = (value: string): string => `${KEY_ATTRIBUTE}=${JSON.stringify(value)}`
@@ -254,11 +272,12 @@ const stampEdits = (stamp: Stamp): readonly Edit[] => {
   const added = key.kind === 'write' && key.over === null ? ` ${writtenKey(key.value)}` : ''
   const site = ` ${SITE_ATTRIBUTE}=${JSON.stringify(stamp.site)}`
   const list = stamp.list.kind === 'repeatable' ? ` ${LIST_ATTRIBUTE}=${stamp.list.written}` : ''
+  const fom = stamp.fom.kind === 'write' ? ` ${FOM_ATTRIBUTE}=${JSON.stringify(stamp.fom.value)}` : ''
   const replaced: readonly Edit[] =
     key.kind === 'write' && key.over !== null
       ? [{start: key.over.start, end: key.over.end, text: writtenKey(key.value)}]
       : []
-  return [...replaced, {start: stamp.at, end: stamp.at, text: `${added}${site}${list}`}]
+  return [...replaced, {start: stamp.at, end: stamp.at, text: `${added}${site}${list}${fom}`}]
 }
 
 export const stampedCode = (code: string, stamps: readonly Stamp[]): string => {

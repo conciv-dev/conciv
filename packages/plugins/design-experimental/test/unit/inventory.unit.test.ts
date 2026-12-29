@@ -32,7 +32,7 @@ describe('the inventory a design read states', () => {
     ink: BOX,
     clips: null,
     radius: null,
-    text: input.text === undefined ? null : {content: input.text, typography: UNTYPED, case: 'original'},
+    text: input.text === undefined ? null : {content: input.text, typography: UNTYPED, case: 'original', align: null},
     fills: input.paints === true ? [PAINTED] : [],
     stroke: null,
     effects: [],
@@ -52,6 +52,8 @@ describe('the inventory a design read states', () => {
     size: null,
     lineHeight: null,
     letterSpacing: null,
+    style: null,
+    postScript: null,
     capHeight: null,
     baseline: null,
     italic: null,
@@ -92,7 +94,10 @@ describe('the inventory a design read states', () => {
       reason: {by: 'declared'},
     }
     if (input.state === 'orphan')
-      return {at: {kind: 'fom-dom', left, right: null}, standing: {state: 'orphan', tried: [], unseparated: null}}
+      return {
+        at: {kind: 'fom-dom', left, right: null},
+        standing: {state: 'orphan', tried: [], unseparated: null, why: 'unscored'},
+      }
     if (input.state === 'lost')
       return {at: {kind: 'fom-dom', left, right}, standing: {state: 'lost', was: edge, missing: 1}}
     return {at: {kind: 'fom-dom', left, right}, standing: {state: input.state, edge, runs: 1}}
@@ -255,16 +260,17 @@ describe('the inventory a design read states', () => {
     expect(readRow(rows, 'title')?.state).toBe('unchecked')
   })
 
-  it('counts a drawing of many paths as one graphic and a wrapper that paints nothing as none', () => {
+  it('counts a drawing once and omits a matched instance with no paint or children', () => {
     const paths = [1, 2, 3].map((at) => node({key: `path${String(at)}`, kind: 'vector'}))
     const logo = node({key: 'logo', kind: 'group', children: paths})
-    const held = node({key: 'held', kind: 'group', children: [logo]})
-    const byKey = Object.fromEntries([held, logo, ...paths].map((one) => [one.key, one]))
+    const opaque = node({key: 'opaque', kind: 'instance'})
+    const held = node({key: 'held', kind: 'group', children: [logo, opaque]})
+    const byKey = Object.fromEntries([held, logo, opaque, ...paths].map((one) => [one.key, one]))
 
     const rows = accountedFrom({
       tree: {root: held, byKey},
       region: readRegion('held'),
-      mapping: mapped([]),
+      mapping: mapped([stood({key: 'opaque', state: 'matched'})]),
       findings: [],
       width: WIDTH,
     })

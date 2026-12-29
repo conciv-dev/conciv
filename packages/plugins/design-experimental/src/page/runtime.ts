@@ -2,7 +2,15 @@ import type {Unserved} from '../model/tree.js'
 import {MEASURE_REPLY_CEILING} from '../pairing/tolerances.js'
 import {readCssom} from './cssom-reader.js'
 import {readDom} from './dom-reader.js'
-import {establishIntervals, readingPlan, widthRange, PROBE_BUDGET, WIDTH_RANGE, type WidthRun} from './intervals.js'
+import {
+  establishIntervals,
+  readingPlan,
+  unestablishedAt,
+  widthRange,
+  PROBE_BUDGET,
+  WIDTH_RANGE,
+  type WidthRun,
+} from './intervals.js'
 import type {MeasureInput, Measurement, Taken, WholeReading} from './measurement.js'
 import {statedIntervals} from './reply.js'
 import {openMirror, type MirrorSlot} from './mirror.js'
@@ -34,31 +42,19 @@ const readRoot = (input: {
   const {root} = input
   const dom = readDom({root})
   const cssom = readCssom({element: root})
+  const stamped = readStamps({root})
   return {
     width: input.width,
     interval: input.interval,
     dom: dom.root,
     cssom: Object.values(cssom.byKey),
-    stamps: readStamps({root}),
+    stamps: stamped.stamps,
+    claims: stamped.claims,
     taken: input.taken,
   }
 }
 
-const unestablished = (width: number): WidthRun => ({
-  from: width,
-  to: width,
-  fromEdge: 'unestablished',
-  toEdge: 'unestablished',
-})
-
 const pageRoute = (): string => `${location.pathname}${location.search}`
-
-const oncePerWidth = (rows: readonly Unserved[]): readonly Unserved[] => [
-  ...new Map(rows.map((row) => [row.width, row])).values(),
-]
-
-const framed = (unserved: readonly Unserved[], probes: number): number =>
-  new TextEncoder().encode(JSON.stringify({measured: [], unserved, probes})).length
 
 export const measurePage = async (input: MeasureInput, page: PageTools): Promise<Measurement> => {
   const live = document.documentElement.clientWidth
@@ -97,11 +93,14 @@ export const measurePage = async (input: MeasureInput, page: PageTools): Promise
   }
   const fallback = instead ?? range.from
   if (measured.length === NOTHING && refusals.length > NOTHING)
-    measured.push(readRoot({root: document.body, width: fallback, interval: unestablished(fallback), taken: LIVE}))
-  const budget = MEASURE_REPLY_CEILING.bytes - framed(refusals, search.probes)
-  const sent = statedIntervals({readings: measured, budget, instead})
-  refusals.push(...sent.unserved)
-  return {measured: sent.stated, unserved: oncePerWidth(refusals), probes: search.probes}
+    measured.push(readRoot({root: document.body, width: fallback, interval: unestablishedAt(fallback), taken: LIVE}))
+  return statedIntervals({
+    readings: measured,
+    refusals,
+    probes: search.probes,
+    instead,
+    budget: MEASURE_REPLY_CEILING.bytes,
+  })
 }
 
-export const stampedPage = (_input: StampsInput): Stamping => ({stamps: [...readStamps({root: document.body})]})
+export const stampedPage = (_input: StampsInput): Stamping => ({stamps: [...readStamps({root: document.body}).stamps]})

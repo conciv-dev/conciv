@@ -83,6 +83,7 @@ describe('the media hints', () => {
       leading: null,
       tracking: null,
       typeface: null,
+      slant: null,
       weight: null,
       measure: '24ch',
       lines: null,
@@ -91,7 +92,7 @@ describe('the media hints', () => {
     expect(TypeSchema.safeParse(hint).success).toBe(true)
     expect(
       TypeSchema.safeParse({...hint, token: null}).success,
-      'a type hint that states no step, no leading, no tracking, no typeface and no weight states nothing, and is refused',
+      'a type hint that states no step, no leading, no tracking, no typeface, no slant and no weight states nothing, and is refused',
     ).toBe(false)
   })
 
@@ -214,7 +215,7 @@ describe('an image the design states is read against the box the page builds for
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,

@@ -104,7 +104,7 @@ describe('a corner radius the design states is read against the corners the page
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,

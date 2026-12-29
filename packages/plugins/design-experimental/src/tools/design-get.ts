@@ -5,21 +5,24 @@ import {designErrors} from '../errors/errors.js'
 import type {Edge} from '../model/edge.js'
 import type {CssomNode, FomNode} from '../model/nodes.js'
 import {NOTHING_UNREAD, type Tree} from '../model/tree.js'
-import {GET_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
+import {GET_DEADLINE} from '../pairing/tolerances.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import {settleTarget, type SettledFrame, type SettleServices} from '../pairing/settle.js'
+import {planFoms} from '../identity/fom-sites.js'
+import {readDeclared} from './declared.js'
 import {readDesignRefs} from './design-link.js'
 import {sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {readAccounted} from './inventory.js'
+import {narrowedReadToAPage} from './narrowed-read.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {
   GET_TOOL,
   GetInputSchema,
   GetOutputSchema,
-  RegionSchema,
+  readWidths,
   type DesignRef,
   type GetOutput,
   type IntervalFindings,
@@ -35,6 +38,8 @@ const NO_EDGES: readonly Edge[] = []
 
 const NOTHING_COMPARED = 0
 
+const ONE_FRAME = 1
+
 const readCssomOfPage = (frames: readonly SettledFrame[]): readonly CssomNode[] =>
   frames.flatMap((frame) => frame.readings.flatMap((reading) => Object.values(reading.cssom.byKey)))
 
@@ -44,10 +49,27 @@ const regionOfFrame = (input: {
 }): Region =>
   input.asked !== null && input.asked.key in input.frame.tree.byKey
     ? input.asked
-    : RegionSchema.parse({model: 'fom', key: input.frame.design.node})
+    : {model: 'fom', key: input.frame.design.node}
 
-const DESCRIPTION =
-  'Read a Figma region as hints: the design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame. served.readerFormat names the document reader revision and readerStatus compares it with the current reader. A cached read that supplied missing facts is named in supplement. served.designSource says which design source answered the design, whether it came from a fresh read or the one the store held, and how old that one is in milliseconds; pass reread to drop the design the store held and read it again, which is what to do when served reports an age the design may have moved on in. unread says what the design source that answered could not read, one entry per reason and each naming the facts it covers, so a reader can tell a design that states nothing from a design source that states nothing about it: how is bounded when the call was cut short by the deadline it states, refused when the design source said no, unreadable when it answered with no content at all, unshaped when it answered in a shape this design source does not read that fact from, naming that shape in shape, unparsed when it answered code the parser refused, naming the first thing it refused in detail, unasked when this design source did not make the call because the design names a node that call cannot be asked about, which is the document root a Figma link that names no node resolves to, unspoken when the call answered and carried that fact for some nodes of the design and not for others, naming those others in nodes, and uncarried when the call answered in full and its answer does not carry that fact at all, which is how the Figma desktop server reports the clip, stroke, effect, opacity, reflow, growth and constraint facts the REST API reads. An empty list means the design source that answered carried every fact it is asked for, so silence and agreement are different answers here. accounted is what the page owes, read off the design alone and informative before a page exists: one row per design node that is an accounting unit or holds one, naming the FOM node key to pass back as region, the parent, the layer name, the role — text, graphic for an image or a drawing counted as one however many paths it holds, surface for a node that paints of its own, group for one that paints nothing and only holds — units, the accounting units at or under that node including itself, so the region root carries the total, state, what is owed there, and identity, what the matcher established, kept apart so a picture that discharges an obligation never erases the record of a failed match. state is on-page where a stored pairing names the node, covered where an ancestor’s page crop and design crop are the same bytes, which discharges every unit beneath it that is not itself on-page and reports them as one number in covers on that ancestor’s row rather than as rows of their own, unmatched where the matcher found no counterpart, which says that and not that the thing is missing from the page, and unchecked where nothing was established at all, which claims nothing whatever: an inventory full of unchecked is a statement about this tool and never evidence that a page is empty. at names the widths the state was established at and is empty for unchecked, and covers names how many units the picture discharged, the width run that discharge governs and the width the picture was taken at, so a card that matches at one width claims nothing at another. A covered unit still counts in units, so deleting work never improves a number here. finished says that this call finished the work it set out to do — every width it asked for was measured, every pairing it started answered, and no width was left ungoverned — and it says nothing whatever about how much the design source carried: a region whose text, fills and autoLayout were never read still finishes, with those facts named in unread. Read the two together; neither one on its own says the answer is whole.'
+const DESCRIPTION = `Read a Figma region against the page it was built from.
+
+intervals[].hints is what a check weighs at that width and never a fault count; design_check weighs them and answers departures, the field to count a page's faults in.
+
+The design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame.
+
+served.readerFormat names the document reader revision and readerStatus compares it with the current reader. A cached read that supplied missing facts is named in supplement. served.designSource says which design source answered the design, whether it came from a fresh read or the one the store held, and how old that one is in milliseconds; pass reread to drop the design the store held and read it again, which is what to do when served reports an age the design may have moved on in.
+
+The stored pairing is read back on a page whose tree and whose paint are the ones it was settled against; neither of those is the geometry the page lays out, so a style-only edit that moves a node by any distance without changing the tree or the paint of a paired node leaves the stored pairing standing and this call answers through it. Pass repair to pair the region again whatever the stored pairing says, which is what to do after an edit that moved where things sit rather than what they are; pin on design_check is the opposite of it and refuses to re-pair at all.
+
+unread says what the design source that answered could not read, one entry per reason and each naming the facts it covers, so a reader can tell a design that states nothing from a design source that states nothing about it. An entry carrying instead names calls the caller can make that read what this design source could not, with the MCP server, every tool to call, the file and node, and the field to hand the answers back in, which is document: it takes one answer or an array of them, each verbatim, and sorts them by shape. Pass the same document to every design_check and to design_query with from stated. The pairing does not store it. A document is preferred over the design the store holds for that frame, and served names which of the two answered. accounted is what the page owes, read off the design alone and informative before a page exists, one row per design node that is an accounting unit or holds one, with the key to pass back as region and what is owed there in state.
+
+What each entry of unread says in how, and what each column of an accounted row states, are in references/absences.md of this plugin's design skill, with the four states a reader acts on and the ones that are facts about this tool rather than about the page.
+
+declared is what the page itself says about which design node an element was built from, and whether the evidence agrees. The plugin writes that claim: once a pairing settles a design node onto an element whose source place is unambiguous, confident at or above the floor a check verdict rests on, and matched rather than tentative, the next stamp pass adds data-conciv-fom beside data-conciv-site on that element’s own opening in the code the dev server serves, so the id is earned from a pairing that was made rather than asserted by hand and is rewritten after a refactor instead of rotting. That is a transform of the module as it is served and never a write to the file on disk: neither attribute is in the route you authored, so grepping your source for one says nothing about whether the pass ran, and the open page is where both are read. A claim is never a thumb on the scale: it is fed back into the next pairing as a seed of no weight, which guarantees the pair is kept as a candidate and scored on its merits however far the element has moved, and nothing more, so the solve is free to disagree. Each entry says which of five it is, and a design node the pass refused to claim is one of them rather than a silence: unclaimed names in failed which of the preconditions that node failed, in place the source opening it would have been written on, and in why the step that would close it. references/absences.md states those five, every value failed takes, what an empty list means and what a claim does not name.
+
+limit is how many entries of each list this answer carries, four by default, and unsent is one row per list it cut, naming it in field, what it holds in held, what it left out in left, and in reach that raising limit reaches the rest. What each row states, which lists are cut and which are never cut, are in references/absences.md.
+
+measured lists the sampled widths returned to this call. sampling explains when get and check select the same widths. transportCut lists readings omitted by the page reply size limit. Raising limit cannot recover them. unserved names widths the page could not serve, including measured widths no frame governs. unanswered names only frames whose page pairing did not answer, with the band and reason. pending lists outstanding widths or nodes. When a page pairing times out, pending includes every design node in that frame. Read unread separately for facts missing from the design source.`
 
 export const designGetTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
@@ -69,18 +91,22 @@ export const designGetTool = (input: {
       const [primary] = designs
       if (primary === undefined) return yield* Effect.fail(designErrors.NAMED_NO_FRAME())
       const page = yield* readPageRef({page: args.page, tabId: context.browserTabId, tabs: input.tabs})
+      const known = designs.length === ONE_FRAME ? yield* input.targets.recall(page.route) : []
+      const named = (ref: DesignRef) => ref.file === primary.file && ref.node === primary.node
+      const siblings = known.some(named) ? known.filter((ref) => !named(ref)) : []
       const settled = yield* settleTarget({
         session: context.sessionId,
         designs,
+        siblings,
         document: args.document,
         page,
         region: args.region,
-        widths: PAGE_WIDTHS,
         boundaries: declared.viewport.map((boundary) => boundary.px),
         deadline: GET_DEADLINE,
         reread: args.reread === true,
+        repair: args.repair === true,
       })
-      yield* input.targets.remember({route: page.route, designs})
+      yield* input.targets.remember({route: page.route, designs: [...designs, ...siblings]})
       const store = yield* MappingStore
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
@@ -115,8 +141,18 @@ export const designGetTool = (input: {
           readings: frame.readings,
         }),
       )
+      const plan = planFoms([related])
+      const claimed = readDeclared({
+        claims: settled.claims,
+        design: settled.design,
+        mapping: settled.value,
+        planned: plan.planned,
+        refused: plan.refused,
+        stamps: settled.stamps,
+      })
       const output: GetOutput = {
         design: primary,
+        unsent: [],
         regions: settled.frames.map((frame, at) => ({
           region: framed[at]?.region ?? regionOfFrame({asked: args.region, frame}),
           verdict: scorer.verdict(
@@ -128,15 +164,15 @@ export const designGetTool = (input: {
             }),
           ),
         })),
-        hints: [...hints],
         unexpressible: [...unexpressible],
         intervals: [...intervals],
         places: [...places],
         accounted: accounted.flat(),
+        declared: [...claimed],
         unpaired: [...readUnpaired(settled.value)],
-        finished: settled.complete,
+        ...readWidths(settled.readings, settled.unserved),
+        unanswered: [...settled.unanswered],
         pending: [...settled.pending],
-        unserved: [...settled.unserved],
         unreached: [...settled.unreached],
         unread: [...(settled.design?.unread ?? NOTHING_UNREAD)],
         served: settled.design?.served ?? null,
@@ -144,7 +180,7 @@ export const designGetTool = (input: {
       return {
         output: yield* parsedAnswer({
           schema: GetOutputSchema,
-          answer: output,
+          answer: narrowedReadToAPage({answer: output, limit: args.limit}),
           tool: GET_TOOL,
           wrote: settled.value.revision,
         }),

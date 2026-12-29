@@ -11,9 +11,9 @@ import {
   type UtilityEntry,
 } from '../model/dialect.js'
 import {readLengthPx} from '../model/length.js'
-import {readLab} from '../model/paint.js'
+import {readLab, statedAlpha} from '../model/paint.js'
 
-export type Declared = {
+export type DeclaredToken = {
   readonly name: string
   readonly value: string
   readonly scheme: TokenScheme
@@ -46,7 +46,7 @@ export type Unharvested = {
 }
 
 export type CssHarvest = {
-  readonly declared: readonly Declared[]
+  readonly declared: readonly DeclaredToken[]
   readonly utilities: readonly Utility[]
   readonly uses: readonly Use[]
   readonly conditions: readonly Conditioned[]
@@ -109,6 +109,8 @@ const VAR_ONLY = /^var\(\s*(--[\w-]+)\s*\)$/
 
 const SCALED_VAR = /^calc\(\s*var\(\s*(--[\w-]+)\s*\)\s*\*\s*(-?\d+(?:\.\d+)?)\s*\)$/
 
+const OFFSET_VAR = /^calc\(\s*var\(\s*(--[\w-]+)\s*\)\s+([+-])\s+(\S+)\s*\)$/
+
 const CONTAINER_QUERY = /@container|container-type\s*:|\d(?:cqi|cqw|cqh|cqb|cqmin|cqmax)\b/
 
 const schemeOfCondition = (condition: string): TokenScheme => {
@@ -163,7 +165,7 @@ type At = {readonly conditions: readonly string[]; readonly source: string; read
 
 const joined = (parts: readonly string[]): string => parts.filter((part) => part !== '').join(AND)
 
-const declaredBy = (rule: Rule, at: At): readonly Declared[] => {
+const declaredBy = (rule: Rule, at: At): readonly DeclaredToken[] => {
   const selector = rootCondition(rule)
   if (selector === null) return []
   const condition = joined([...at.conditions, selector])
@@ -181,15 +183,30 @@ const declaredBy = (rule: Rule, at: At): readonly Declared[] => {
   })
 }
 
+const TRANSPARENT_MIX = /^color-mix\(\s*in\s+(?:oklab|srgb)\s*,\s*(.+?)\s+(\d+(?:\.\d+)?)%\s*,\s*transparent\s*\)$/i
+
+const supportedMix = (supports: AtRule, property: string): Declaration | null => {
+  if (supports.name !== 'supports' || supports.nodes?.length !== ONCE) return null
+  if (!/^\(color:\s*color-mix\(/i.test(supports.params)) return null
+  const [mix] = supports.nodes
+  return mix?.type === 'decl' && mix.prop === property && TRANSPARENT_MIX.test(mix.value) ? mix : null
+}
+
+const utilityDeclaration = (rule: Rule): Declaration | null => {
+  const [first, supports, ...rest] = rule.nodes
+  if (rest.length > NOTHING || first?.type !== 'decl' || first.prop.startsWith(CUSTOM_PROPERTY)) return null
+  if (supports === undefined) return first
+  return supports.type === 'atrule' ? supportedMix(supports, first.prop) : null
+}
+
 const readUtility = (rule: Rule, at: At): readonly Utility[] => {
   if (rule.selectors.length !== ONCE) return []
   const [selector] = rule.selectors
   const read = selector === undefined ? null : SINGLE_CLASS.exec(selector.trim())
   const written = read?.[1]
   if (written === undefined) return []
-  if (rule.nodes.length !== ONCE) return []
-  const [only] = rule.nodes
-  if (only === undefined || only.type !== 'decl' || only.prop.startsWith(CUSTOM_PROPERTY)) return []
+  const only = utilityDeclaration(rule)
+  if (only === null) return []
   return [
     {
       className: written.replaceAll(/\\(.)/g, '$1'),
@@ -201,11 +218,11 @@ const readUtility = (rule: Rule, at: At): readonly Utility[] => {
   ]
 }
 
-type Scoped = {readonly declared: readonly Declared[]; readonly utilities: readonly Utility[]}
+type Scoped = {readonly declared: readonly DeclaredToken[]; readonly utilities: readonly Utility[]}
 
 const NO_SCOPED: Scoped = {declared: [], utilities: []}
 
-const declaredWithoutSelector = (node: ChildNode, at: At): readonly Declared[] => {
+const declaredWithoutSelector = (node: ChildNode, at: At): readonly DeclaredToken[] => {
   if (node.type !== 'decl' || !node.prop.startsWith(CUSTOM_PROPERTY)) return []
   const condition = joined(at.conditions)
   const fromCondition = schemeOfCondition(condition)
@@ -347,17 +364,43 @@ const firstByKey = <Entry>(entries: readonly Entry[], keyed: (entry: Entry) => s
   return [...held.values()]
 }
 
+const FULL_PERCENT = 100
+
+export const readUtilityColour = (value: string, tokens: readonly TokenEntry[]) => {
+  const mix = TRANSPARENT_MIX.exec(value)
+  const base = mix?.[1] ?? value
+  const percent = mix === null ? FULL_PERCENT : Number(mix[2])
+  if (percent <= NOTHING || percent > FULL_PERCENT) return null
+  const name = VAR_ONLY.exec(base)?.[1]
+  const literal = name === undefined ? base : tokens.find((token) => token.name === name)?.value
+  if (literal === undefined) return null
+  const lab = readLab(literal)
+  const alpha = statedAlpha(literal)
+  return lab === null || alpha === null ? null : {lab, alpha: alpha * (percent / FULL_PERCENT)}
+}
+
+const pixelsOfCalculation = (value: string, pixelsOfToken: ReadonlyMap<string, number>): number | null => {
+  const scaled = SCALED_VAR.exec(value)
+  if (scaled !== null) {
+    const [, name = '', multiple] = scaled
+    const pixels = pixelsOfToken.get(name)
+    return pixels === undefined ? null : pixels * Number(multiple)
+  }
+  const offset = OFFSET_VAR.exec(value)
+  if (offset === null) return null
+  const [, name = '', operator, amount = ''] = offset
+  const pixels = pixelsOfToken.get(name)
+  const delta = readLengthPx(amount)
+  if (pixels === undefined || delta === null) return null
+  return operator === '+' ? pixels + delta : pixels - delta
+}
+
 const pixelsOfValue = (value: string, pixelsOfToken: ReadonlyMap<string, number>): number | null => {
   const direct = readLengthPx(value)
   if (direct !== null) return direct
   const named = VAR_ONLY.exec(value)?.[1]
   if (named !== undefined) return pixelsOfToken.get(named) ?? null
-  const scaled = SCALED_VAR.exec(value)
-  const base = scaled?.[1]
-  const times = scaled?.[2]
-  if (base === undefined || times === undefined) return null
-  const pixels = pixelsOfToken.get(base)
-  return pixels === undefined ? null : pixels * Number(times)
+  return pixelsOfCalculation(value, pixelsOfToken)
 }
 
 const readScale = (input: {
@@ -372,15 +415,17 @@ const readScale = (input: {
   const ranked = [...counted].toSorted(([, left], [, right]) => right - left)
   for (const [name] of ranked) {
     const token = input.tokens.find((entry) => entry.name === name && entry.roles.includes('spacing'))
-    const pixels = token === undefined ? null : readLengthPx(token.value)
-    if (token !== undefined && pixels !== null) return {name, value: token.value, px: pixels}
+    if (token === undefined) continue
+    const pixels = readLengthPx(token.value)
+    if (pixels !== null && pixels > NOTHING) return {name, value: token.value, px: pixels}
   }
   return null
 }
 
 const DASH = '-'
 
-const readFamily = (name: string): string | null => {
+const lengthFamily = ({name, value}: DeclaredToken): string | null => {
+  if (readLengthPx(value) === null) return null
   const at = name.lastIndexOf(DASH)
   return at <= CUSTOM_PROPERTY.length ? null : name.slice(NOTHING, at)
 }
@@ -391,21 +436,19 @@ const sameRoles = (left: readonly TokenRole[], right: readonly TokenRole[]): boo
 const MIXED_FAMILY: readonly TokenRole[] | null = null
 
 const rolesByFamily = (input: {
-  readonly declared: readonly Declared[]
+  readonly declared: readonly DeclaredToken[]
   readonly used: ReadonlyMap<string, readonly TokenRole[]>
-}): ReadonlyMap<string, readonly TokenRole[]> => {
+}): ReadonlyMap<string, readonly TokenRole[] | null> => {
   const held = new Map<string, readonly TokenRole[] | null>()
   for (const entry of input.declared) {
     const roles = input.used.get(entry.name) ?? []
-    const family = readFamily(entry.name)
-    if (readLengthPx(entry.value) === null || roles.length === NOTHING || family === null) continue
+    const family = lengthFamily(entry)
+    if (roles.length === NOTHING || family === null) continue
     const before = held.get(family)
     if (before === undefined) held.set(family, roles)
     else if (before !== MIXED_FAMILY && !sameRoles(before, roles)) held.set(family, MIXED_FAMILY)
   }
-  const agreed = new Map<string, readonly TokenRole[]>()
-  for (const [family, roles] of held) if (roles !== MIXED_FAMILY) agreed.set(family, roles)
-  return agreed
+  return held
 }
 
 const PAINTS: TokenRole = 'color'
@@ -414,19 +457,33 @@ const rolesOfToken = (input: {readonly value: string; readonly used: readonly To
   readLab(input.value) === null || input.used.includes(PAINTS) ? input.used : [...input.used, PAINTS]
 
 const rolesOfDeclared = (input: {
-  readonly entry: Declared
+  readonly entry: DeclaredToken
   readonly used: ReadonlyMap<string, readonly TokenRole[]>
-  readonly byFamily: ReadonlyMap<string, readonly TokenRole[]>
+  readonly byFamily: ReadonlyMap<string, readonly TokenRole[] | null>
 }): readonly TokenRole[] => {
   const own = input.used.get(input.entry.name) ?? []
-  if (own.length > NOTHING || readLengthPx(input.entry.value) === null) return own
-  const family = readFamily(input.entry.name)
+  if (own.length > NOTHING) return own
+  const family = lengthFamily(input.entry)
   return family === null ? own : (input.byFamily.get(family) ?? own)
+}
+
+const lengthTokens = (entries: readonly DeclaredToken[]): ReadonlyMap<string, number> => {
+  const pixelsOfToken = new Map<string, number>()
+  for (const entry of entries) {
+    const pixels = readLengthPx(entry.value)
+    if (pixels !== null && !pixelsOfToken.has(entry.name)) pixelsOfToken.set(entry.name, pixels)
+  }
+  return pixelsOfToken
 }
 
 export const readDialect = (harvest: CssHarvest): Dialect => {
   const used = rolesByName(harvest.uses)
-  const declared = firstByKey(harvest.declared, (entry) => `${entry.name}|${entry.condition}|${entry.scheme}`)
+  const entries = firstByKey(harvest.declared, (entry) => `${entry.name}|${entry.condition}|${entry.scheme}`)
+  const bases = lengthTokens(entries)
+  const declared = entries.map((entry) => {
+    const pixels = pixelsOfCalculation(entry.value, bases)
+    return pixels === null ? entry : {...entry, value: `${pixels}px`}
+  })
   const byFamily = rolesByFamily({declared, used})
   const tokens = declared.map(
     (entry) =>
@@ -435,11 +492,7 @@ export const readDialect = (harvest: CssHarvest): Dialect => {
         roles: rolesOfToken({value: entry.value, used: rolesOfDeclared({entry, used, byFamily})}),
       }) satisfies TokenEntry,
   )
-  const pixelsOfToken = new Map<string, number>()
-  for (const token of tokens) {
-    const pixels = readLengthPx(token.value)
-    if (pixels !== null && !pixelsOfToken.has(token.name)) pixelsOfToken.set(token.name, pixels)
-  }
+  const pixelsOfToken = lengthTokens(tokens)
   const utilities = firstByKey(
     harvest.utilities,
     (entry) => `${entry.className}|${entry.property}|${entry.condition}`,

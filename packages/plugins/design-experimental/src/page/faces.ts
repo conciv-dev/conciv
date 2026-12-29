@@ -18,6 +18,16 @@ const QUOTES = /["']/gu
 
 const quoted = (family: string): string => `"${family.replaceAll(QUOTES, '')}"`
 
+const spelledAs = (family: string): string => family.replaceAll(QUOTES, '').trim().toLowerCase()
+
+const named = (family: string): string => (defersToTheSystem(family) ? family : quoted(family))
+
+const stillArriving = (family: string): string =>
+  `this document declares a face for ${family} that it has not finished loading, so which face drew here is not settled and no face is named as absent: a width measured now would read a face that is on its way as one that is not there`
+
+const notYetDrawn = (family: string): string =>
+  `this document declares a face for ${family} and no face it declares has loaded, so nothing here has drawn it and these glyphs measure the width of the fallback: whether that face would draw once something asks for it is not established, and no face is named as absent`
+
 const measureWidth = (input: {readonly context: CanvasRenderingContext2D; readonly font: string}): number => {
   input.context.font = input.font
   return input.context.measureText(SAMPLE).width
@@ -30,7 +40,7 @@ const canSupply = (input: {
 }): boolean =>
   BASELINES.some(
     (generic, at) =>
-      measureWidth({context: input.context, font: `${PROBE_SIZE} ${quoted(input.family)}, ${generic}`}) !==
+      measureWidth({context: input.context, font: `${PROBE_SIZE} ${named(input.family)}, ${generic}`}) !==
       input.baselines[at],
   )
 
@@ -39,12 +49,29 @@ export const createFaceProbe = (view: View): FaceProbe => {
   if (context === null) return () => ({drew: 'unread', why: NO_CANVAS})
   const baselines = BASELINES.map((generic) => measureWidth({context, font: `${PROBE_SIZE} ${generic}`}))
   const held = new Map<string, Drawn>()
+  const declaredFaces = (family: string): readonly FontFace[] => {
+    try {
+      return [...view.document.fonts].filter((face) => spelledAs(face.family) === spelledAs(family))
+    } catch {
+      return []
+    }
+  }
+  const resting = (family: string): boolean => declaredFaces(family).some((face) => face.status === 'unloaded')
+  const arriving = (family: string): boolean => declaredFaces(family).some((face) => face.status === 'loading')
+  const loaded = (family: string): boolean => declaredFaces(family).some((face) => face.status === 'loaded')
+  const supplies = (family: string): boolean => loaded(family) || canSupply({context, family, baselines})
+  const unsettled = (family: string): boolean => !supplies(family) && (arriving(family) || resting(family))
   const read = (stack: string): Drawn => {
-    const absent: string[] = []
-    for (const family of stackFamilies(stack)) {
-      if (defersToTheSystem(family)) return {drew: 'deferred', to: family, absent}
-      if (canSupply({context, family, baselines})) return {drew: 'family', family, absent}
-      absent.push(family)
+    const asked = stackFamilies(stack)
+    const absent = asked.filter((family) => !defersToTheSystem(family) && !unsettled(family) && !supplies(family))
+    for (const family of asked) {
+      if (defersToTheSystem(family)) {
+        if (supplies(family)) return {drew: 'deferred', to: family, absent}
+        continue
+      }
+      if (unsettled(family))
+        return {drew: 'unread', why: arriving(family) ? stillArriving(family) : notYetDrawn(family)}
+      if (!absent.includes(family)) return {drew: 'family', family, absent}
     }
     return {drew: 'default', absent}
   }

@@ -26,11 +26,15 @@ const WrittenUtilitySchema = z
   .strictObject({utility: z.string().trim().min(1), binds: BindingSchema.optional()})
   .refine(writesNoRawLength, 'a utility the project writes carries no absolute length in its class name')
 
+const ColourUtilitySchema = WrittenUtilitySchema.safeExtend({
+  color: z.string().min(1),
+})
+
 const BoundNameSchema = z.strictObject({binds: BindingSchema})
 
 export type BoundName = z.infer<typeof BoundNameSchema>
 
-export const TokenSchema = z.union([NamedTokenSchema, WrittenUtilitySchema, BoundNameSchema])
+export const TokenSchema = z.union([NamedTokenSchema, WrittenUtilitySchema, ColourUtilitySchema, BoundNameSchema])
 
 export type Token = z.infer<typeof TokenSchema>
 
@@ -56,7 +60,7 @@ const AbsentSchema = z.literal('none')
 
 export type Absent = z.infer<typeof AbsentSchema>
 
-const COUNTS_THE_FITTED_UNIT = /^(var\(--[a-z\d-]+\)|calc\(var\(--[a-z\d-]+\) \* \d+(\.\d+)?\))$/
+const COUNTS_THE_FITTED_UNIT = /^(var\(--[\w-]+\)|calc\(var\(--[\w-]+\) \* \d+(\.\d+)?\))$/
 
 const FittedSpacingSchema = z.strictObject({
   fitted: z

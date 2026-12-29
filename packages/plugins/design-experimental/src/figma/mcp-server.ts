@@ -1,29 +1,24 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import {type Duration, Effect, Redacted, Ref, Semaphore, type Scope} from 'effect'
+import {type Duration, Effect, Ref, Semaphore, type Scope} from 'effect'
 import {z} from 'zod'
 import {designErrors, type DesignError} from '../errors/errors.js'
+import {DOCUMENT_SOURCES} from '../model/tree.js'
 
 const DEV_MODE_URL = 'http://127.0.0.1:3845/mcp'
 
 const FIGMA_MCP_URL = 'https://mcp.figma.com/mcp'
 
-export const FIGMA_DESKTOP_DESIGN_SOURCE = 'the Figma desktop server'
-
-export const FIGMA_MCP_DESIGN_SOURCE = 'the Figma MCP'
+export const FIGMA_DESKTOP_DESIGN_SOURCE = DOCUMENT_SOURCES.desktop
 
 const CLIENT = {name: 'conciv-design-experimental', version: '0.0.0'}
 
 const NEARBY_DEADLINE = '3 seconds'
 
-const REMOTE_DEADLINE = '10 seconds'
-
 const CALL_MS = 30_000
 
 const CONTEXT_MS = 12_000
-
-const SCRIPT_MS = 60_000
 
 export const BUNDLE_HEADER = 'X-Figma-Plugin-Bundle'
 
@@ -40,13 +35,9 @@ const ReplySchema = z.object({
   isError: z.boolean().optional(),
 })
 
-export type McpTool = 'get_metadata' | 'get_design_context' | 'get_variable_defs' | 'get_screenshot' | 'use_figma'
+export type McpTool = 'get_metadata' | 'get_design_context' | 'get_variable_defs' | 'get_screenshot'
 
 const DEV_MODE_TOOLS: readonly McpTool[] = ['get_metadata', 'get_design_context', 'get_variable_defs', 'get_screenshot']
-
-const FIGMA_MCP_TOOLS: readonly McpTool[] = ['use_figma']
-
-export type FigmaScript = {readonly file: string; readonly code: string; readonly says: string}
 
 type McpAnswer = Effect.Effect<readonly string[], DesignError>
 
@@ -54,7 +45,6 @@ export type FigmaMcp = {
   readonly designSource: string
   readonly serves: readonly McpTool[]
   readonly call: (tool: McpTool, node: string) => McpAnswer
-  readonly run: (script: FigmaScript) => McpAnswer
 }
 
 export type FigmaConnection = {
@@ -62,8 +52,6 @@ export type FigmaConnection = {
   readonly server: string
   readonly serves: readonly McpTool[]
   readonly answersTo: string | null
-  readonly bundle: string | null
-  readonly token: Redacted.Redacted<string> | null
   readonly handshake: Duration.Input
 }
 
@@ -76,22 +64,7 @@ export const devModeConnection = (server: string): FigmaConnection => ({
   server,
   serves: DEV_MODE_TOOLS,
   answersTo: DEV_MODE_NAME,
-  bundle: null,
-  token: null,
   handshake: NEARBY_DEADLINE,
-})
-
-export const figmaMcpConnection = (input: {
-  readonly server: string
-  readonly token: Redacted.Redacted<string>
-}): FigmaConnection => ({
-  designSource: FIGMA_MCP_DESIGN_SOURCE,
-  server: input.server,
-  serves: FIGMA_MCP_TOOLS,
-  answersTo: null,
-  bundle: FIGMA_PLUGIN_BUNDLE,
-  token: input.token,
-  handshake: REMOTE_DEADLINE,
 })
 
 const SESSION_GONE = '-32002'
@@ -128,7 +101,6 @@ const CALL_BOUNDS: Readonly<Record<McpTool, number>> = {
   get_design_context: CONTEXT_MS,
   get_variable_defs: CALL_MS,
   get_screenshot: CALL_MS,
-  use_figma: SCRIPT_MS,
 }
 
 export const readCallBound = (tool: McpTool): number => CALL_BOUNDS[tool]
@@ -137,12 +109,6 @@ const nodeArguments = (tool: McpTool, node: string) =>
   tool === 'get_screenshot'
     ? {nodeId: node, clientLanguages: 'typescript', clientFrameworks: 'unknown'}
     : {nodeId: node, clientLanguages: 'typescript', clientFrameworks: 'unknown', excludeScreenshot: true}
-
-const scriptArguments = (script: FigmaScript) => ({
-  fileKey: script.file,
-  code: script.code,
-  description: script.says,
-})
 
 const closed = (client: Client) => Effect.promise(() => client.close()).pipe(Effect.ignore)
 
@@ -218,7 +184,6 @@ const figmaMcp = (session: Session): FigmaMcp => ({
   designSource: session.connection.designSource,
   serves: session.connection.serves,
   call: (tool, node) => asked(session, tool, nodeArguments(tool, node)),
-  run: (script) => asked(session, 'use_figma', scriptArguments(script)),
 })
 
 const named = (client: Client): string => client.getServerVersion()?.name ?? 'a server that gave no name'
@@ -234,20 +199,11 @@ const identified = (client: Client, connection: FigmaConnection): Effect.Effect<
   }).pipe(Effect.flatMap(() => Effect.fail(unreachable(connection.designSource, `${answered} answered, not Figma`))))
 }
 
-const requestHeaders = (connection: FigmaConnection): Readonly<Record<string, string>> => ({
-  ...(connection.bundle === null ? {} : {[BUNDLE_HEADER]: connection.bundle}),
-  ...(connection.token === null ? {} : {Authorization: `Bearer ${Redacted.value(connection.token)}`}),
-})
-
 const connected = (connection: FigmaConnection) =>
   Effect.tryPromise({
     try: async () => {
       const client = new Client(CLIENT)
-      await client.connect(
-        new StreamableHTTPClientTransport(new URL(connection.server), {
-          requestInit: {headers: requestHeaders(connection)},
-        }),
-      )
+      await client.connect(new StreamableHTTPClientTransport(new URL(connection.server)))
       return client
     },
     catch: (cause) => unreachable(connection.designSource, spoken(cause)),

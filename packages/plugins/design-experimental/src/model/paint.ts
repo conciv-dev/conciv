@@ -14,9 +14,20 @@ export type Color = {
 
 export type FomPaintStop = {readonly color: Color; readonly at: number}
 
+type GradientPoint = {readonly x: number; readonly y: number}
+
+export type GradientGeometry =
+  | {readonly kind: 'linear'; readonly angle: number | null}
+  | {
+      readonly kind: 'radial' | 'angular' | 'diamond'
+      readonly center: GradientPoint | null
+      readonly radiusX: GradientPoint | null
+      readonly radiusY: GradientPoint | null
+    }
+
 export type FomPaint =
   | {readonly layer: 'solid'; readonly color: Color}
-  | {readonly layer: 'gradient'; readonly angle: number; readonly stops: readonly FomPaintStop[]}
+  | ({readonly layer: 'gradient'; readonly stops: readonly FomPaintStop[]} & GradientGeometry)
   | {
       readonly layer: 'image'
       readonly source: string

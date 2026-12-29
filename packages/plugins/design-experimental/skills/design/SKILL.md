@@ -7,34 +7,146 @@ metadata:
 
 # Working from a design
 
-These tools pair a Figma region to a page by matching. Nothing is anchored by construction, so zero
-hints on a page you have not built means nothing paired — never that the design states nothing.
+These tools pair a Figma region to a page by matching. Nothing is anchored by construction, so an
+empty answer on a page you have not built means nothing paired — never that the design states nothing.
 
-## Call this first, always
+## No page to call in
+
+Every `external_design_*` call runs in a conciv tab, so with none, `list_tabs` is the first call: an
+`unauthorized` row carries an `authorize` string naming the command that fixes it, and that row is the
+instruction.
+
+- A tab whose `root` is your worktree is yours to call in, whoever opened it: it serves your files and your
+  HMR. Read `root` and `branch` before you start anything of your own.
+- No server on your worktree, or no page on it: `docs/agents/dev-server.md` has the server, the build that
+  blocks it, the headless script that holds a page and how to kill a port. A port another session started
+  is not yours.
+- Mint the login from the host's own directory: `node node_modules/@conciv/cli/dist/bin.js auth link
+  http://localhost:<port>/ --json`. From the repo root it answers `no conciv engine state found here or in
+  any parent directory`, and a fresh worktree links no `conciv` bin, so `pnpm exec conciv` answers
+  `Command "conciv" not found`.
+- The link is the page URL with `#conciv_otp=<code>`, so opening it is the login, and it expires in about
+  five minutes: mint one per attempt.
+- The page is listed only while the browser holding it lives, so the script that opened it waits instead of
+  exiting, and is deleted when you are done.
+
+## Read the design with your Figma MCP first
+
+When you have Figma MCP, call `get_metadata`, `get_design_context` and `get_variable_defs` for each
+frame **before the first design read**. The plugin cannot call your MCP for you.
+Pass all three answers verbatim, including prose, as `document` on every `external_design_get`,
+`external_design_check` and `external_design_query` with `from: 'stated'`. The pairing does not store
+the answers. Use `document: null` when you have no answers to supply.
 
 Every design tool is a Code Mode capability, so you call it as an `external_design_*` function inside a
 Code Mode program and never as a tool of its own. There is no `design_get` to call.
 
+Put the MCP answers directly in the program as JSON string literals and pass them whole as shown
+below. Direct arguments are not clipped at any size: answers of 3 504 to 16 442 characters pass
+intact, and so does a 6 MB one.
+
+**`external_page_eval` is not on this path.** It reads the page, not the design, and its own result
+is a preview that clips strings and arrays — so a document fetched back through it arrives
+truncated. A run once staged its answers in a file and rejoined them from 200-character pieces to
+beat that clipping; the clipping was never in its way. If you find yourself splitting a document
+into pieces, you have taken a wrong turn: pass it as an argument instead.
+
 ```ts
-const got = await external_design_get({design: '<the figma url>', page: null, region: null, document: null})
-return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: got.unread}
+const got = await external_design_get({
+  design: '<the figma url>',
+  page: null,
+  region: null,
+  document: [metadata, context, variables],
+})
+return {served: got.served, accounted: got.accounted.length, unpaired: got.unpaired.length, unread: got.unread}
 ```
 
+- A REST 403 for `file_variables:read` means Figma withheld the variable names from that read.
+  Do not file the denial or the resulting unnamed bindings as an instrument defect.
+- Follow `unread[].instead` for the specified file and node. Add the requested answers to any you
+  already supplied and repeat the read. Verify `served.designSource` is `the Figma MCP the agent holds`
+  and inspect the new `unread`. If your MCP is unavailable, report the access limitation.
+  See `references/absences.md` for partial answers and the fields of `instead`.
 - `design` takes one URL or an array of them; its `node-id` is the region. Every call defaults its
   page to the tab you called from, so `page: null` is the ordinary case and you name a page only to
   reach one you are not in. `external_design_get` also defaults the region to the node the URL names;
   `external_design_check` does not, and wants an explicit `region`.
-- Pass every responsive frame in one array. A frame is evidence only at the width it was drawn at, so
-  a lone desktop frame states nothing at phone widths and says so in `intervals[].unevaluable`.
+- Pass every responsive frame in one array. A section is drawn once per device, the frames side by side
+  on the same Figma page: a URL names one of them and `get_metadata` on their parent lists the rest by
+  name. A frame is evidence only at the width it was drawn at, so one frame short is a band of widths
+  whose every interval answers `unevaluable` — that absence is the frame you did not pass and not a
+  limit of the tool.
+- What the frames state together is behaviour: what fills, what hugs, what the gap is, which way the
+  children stack — at a narrow size and at a wide one. The page runs continuously between them and past
+  both ends, so a dimension read off a frame is a bug on the page even where it matches the screenshot,
+  and the width a frame was drawn at is never a number to write down.
 - Read the answer in this order: `unreached` and `unread` (did the design arrive at all), `accounted`
-  (what the page owes), `hints` (what the page does not honour), `places` (where in your source).
+  (what the page owes), `unpaired` (what paired to nothing), `places` (where in your source).
+- `intervals[].hints` is the candidate list at one width and never a fault count. It holds one entry
+  per property of a paired design node that there is something to say about: a property whose value
+  the page reads differently, or whose value has a name neither side has taken, read off the design
+  against the page's computed style at the width of each interval and unioned over the intervals, so
+  a property whose entry differs from width to width is held once per width. A property the two
+  agree on, under a name they both use, writes no entry, so a paired node every read property of
+  which agrees states nothing at all, and a region whose pairs are all such nodes answers the spacing
+  proposal below where one is owed and an empty list where it is not — an empty `hints` on a
+  region with pairs is the page answering the design, not the reader failing to run, and `unpaired`
+  beside it is where to look for what was never read at all. Three kinds are written with no
+  comparison to the page at all: a `flow` for every paired auto-layout node, a `media` for every
+  paired image node, and one `escape` proposing `--space` per region whose spacings fit a base
+  when the project has no spacing step, even if no pad or gap counts from it at this width.
+  With a project step, a gap or pad that counts whole steps names it in `token` and `as`.
+  A `fitted` amount counts the design's fitted base and writes the same length in the project's
+  step, which can take a fractional multiplier. Only a project without a step needs the proposed
+  `--space` declaration. A region the pairing paired nothing under answers `setup` entries
+  naming what to do about that instead, and nothing else. Only
+  `external_design_check` weighs a hint: its `departures` are the hints its deltas answered
+  `violated`, and a hint whose pair is not confidently matched, or whose reading distinguishes
+  nothing, comes back `advisory` and is no departure. A `growth` says in
+  `discriminates` whether it tells the two sides apart at all: a design that fixes a length its
+  parent's layout would leave a child that fills states the same pixels as the page's rule does at
+  the width that design was drawn at, so it reads `discriminates: false`, is answered `advisory`,
+  and is no departure — the page keeps its rule and is never asked to write that length onto a child
+  of a parent already that long. A design that states a rule where the page writes a number — a
+  `hug` the page answers with a fixed size — discriminates and stays a departure. A `reach` says it in the
+  same field and reads it in its own terms: where the padding the page leaves around what it holds is the
+  padding the design's own length comes to, both sides arrive at that length from what they hold and the same
+  padding, so it reads `discriminates: false`, is answered `advisory`, and is no departure — what differs
+  between the two is the length of what each holds, and the reading at that child is where it is answered. A
+  page that leaves another padding around what it holds arrives at the length another way, which
+  discriminates and stays a departure, closable at that padding. So one region answering 43 `intervals[].hints`
+  and 7 `departures` at the same moment is the ordinary case — 43 things worth checking, 7 the check
+  stood behind — and the number to count a page's faults in is `departures`.
+- Every list comes back four entries long, and `unsent` says which lists were cut and by how much.
+  Raise `limit` for more of one, narrowed by `region` so the raise lands on the list you want.
 
 ## Which am I doing
 
 `external_design_get` reads a design and makes the pairing. `external_design_check` reads that pairing
 back and compares pixels: it takes no `design`, and it finds the design through the last
 `external_design_get` for that route. So call `external_design_get` on the design you mean, then
-`external_design_check`, in that order. Only `external_design_check` can answer `broken`.
+`external_design_check`, in that order. Only `external_design_check` can answer `broken` or `disputed`.
+
+`external_design_check` makes no _first_ pairing — a route and design the store holds none for comes back
+`pairing.read: 'unpaired'`, which is why `external_design_get` is still the call that comes first. It does
+re-make one it already holds: a pairing it finds stale, because the page or the design has moved since that
+pairing was settled, it pairs again itself rather than refusing, and answers `pairing.read: 'repaired'` with
+the `revision` it made, the `from` it replaced and what had `moved`. So you edit the page and check again,
+without a second `external_design_get` between them. What that costs and what it resets:
+
+- A repair measures the page and pairs it again, so that call costs what an `external_design_get` of the
+  region costs. An unchanged page reads its pairing back as before and costs nothing extra.
+- Everything the answer says rests on the revision it names. A departure you are holding from an earlier
+  revision is a departure of a pairing no call reads any more — re-read it from the answer in hand.
+- Pass `pin: true` to refuse instead: it answers `unpaired`, says it was pinned, and leaves the stored
+  pairing standing. Pass it when the question is whether your edit closed a departure _at a revision you
+  name_, and a fresh pairing would answer a different question than the one you asked.
+- A pairing is read back when the page's tree and the paint of its paired nodes are the ones it was
+  settled against, and neither of those is where the page lays things out. So a style-only edit that
+  moves a node — a padding, a gap, a width, anything that changes geometry and nothing else — leaves the
+  stored pairing standing, and a check answers through it at the revision from before your edit.
+  `external_design_get({repair: true})` pairs the region again whatever the stored pairing says; call it
+  after an edit that moved where things sit rather than what they are, then check the revision it wrote.
 
 `region` is required on `external_design_check` — it never defaults to the node the design names, the
 way `external_design_get` does. `page` defaults to the calling tab as the others do, so pass it only
@@ -42,16 +154,27 @@ when you mean a page other than the one you are in:
 
 ```ts
 const checked = await external_design_check({
-  design: '<the figma url>',
   page: null,
   region: {model: 'fom', key: '<the design node>'},
-  document: null,
+  document: [metadata, context, variables],
+  limit: null,
 })
-return {verdict: checked.verdict, departures: checked.departures.length}
+return {served: checked.served, verdict: checked.verdict, departures: checked.departures.length, unsent: checked.unsent}
 ```
 
+Verify `checked.served.designSource` is `the Figma MCP the agent holds` when you pass MCP answers.
+Omitting `document` or passing `null` reads the configured source again, even after a get with a document.
+
+The answer is a page of itself: every list of it carries at most `limit` entries, `readings` carrying whole
+causes in the queue order, and `unsent` names each list that was cut with the route that reaches the rest.
+Raise `limit` to carry more of one answer, or follow `reach` — `behind` holds the `external_design_query`
+calls for the lists the check writes rows of, which page under any cap where this answer cannot.
+
 To check a page you are not in, name it: `page: {tab: '<tab id>', route: '/about-us'}`, with the id
-from `external_browser_tabs_list({})`.
+from `external_browser_tabs_list({})`. The route you name is the route that tab is rendering, and no
+call navigates it for you: name a route the tab is not on and the call is refused rather than filing a
+reading of the page that is open under a route it never rendered. Navigate the tab first, or read the
+route it is on from `external_browser_tabs_list({})` and name that.
 
 ## A region that pairs to nothing
 
@@ -71,36 +194,97 @@ the answer does not already carry.
    before the `app` tier, so a small `limit` hides the project's own components.
 
 If `accounted` is empty, read `served` before believing the page owes nothing: a design answered from
-an old stored read can carry no rows at all — measured, `designSource: 'unknown'` at 58 hours old, zero
+an old stored read, or from one `served.read: 'unchecked'` says nothing verified, can carry no rows at all — measured, `designSource: 'unknown'` at 58 hours old, zero
 rows beside 60 in `unpaired`. Fall back to `unpaired`, whose keys `accounted` otherwise matches exactly,
 and to `references/querying.md` for turning those bare refs into something you can build.
 
 ## When you are finished
 
-A region is done when `external_design_check` answers `done`, `departures` is empty and `unpaired` is empty.
-`verdict` is `not-yet` (nothing read, or nothing paired), `broken` (something stated is violated),
-`unsettled` (something unrendered, or a pair still tentative) or `done`. `finished` is a separate and
-much weaker claim — only that the call completed the work it started; a get against a design the page
-does not implement answers `finished: true` with every node unpaired.
+Read `external_design_check`'s `verdict` over the whole region, even when `unsent` says a list was cut.
+
+- `not-yet` means the check compared no width or had no pairs.
+- `broken` means at least one entry in `departures` has `suspect: "page"` or `suspect: "undecided"`.
+  Inspect the page first. A violated `escape` with `departure: null` counts as `undecided`.
+  The check measured a difference and could not attribute it to either side. Check the
+  observation in `readings` even when `read: null` indicates no token reference was recorded.
+  If both `states` and `built` say `nothing-nameable`, read the departure’s `why`. The check
+  also lists this difference in `unexpressible` because neither side supplied an authored name.
+- `disputed` means there is at least one departure and all have `suspect: "design"`.
+  Take those disagreements to the design.
+- `unsettled` means there are no departures and the pairing still has open questions. Look in
+  `unpaired` for design nodes without a current match, `tentative` for provisional pairs and `lost`
+  for previous pairs the stabiliser still tracks, even if a replacement exists.
+- `done` means the check compared the region, found no departures and every standing was matched.
+
+A `bleed` departure has `suspect: "design"`. Its `why` names where the design extends past its
+clipping frame. Check whether that overflow is intentional before changing the page.
+
+A `growth` or `reach` with `hint.discriminates: false` cannot be a departure. Pixel evidence alone
+never changes the score. Read the observation and pixel evidence together in `readings`.
+Check `unexplained` and the measured widths before deciding whether the work is complete.
+
+`measured` lists the sampled widths returned to this call. As `sampling` explains, get and check
+select the same widths for the same layout, viewport and design frame widths. A check compares
+only the selected frame’s band. `transportCut` names readings the page reply could not fit. Raising
+`limit` cannot recover them. `unserved` names other gaps, including measured widths no frame governs.
+`unanswered` (get only) names frames whose page pairing never answered. A pairing can answer with
+every node unpaired. Look in `pending` and `unreached` for partial work.
 
 ## Red flags
 
 - Repeating `external_design_get` without having touched the page. It pairs again when the page's own tree has
   changed and otherwise reads the stored pairing back, so calling it after you edit is right and
   calling it twice over on an unchanged page buys nothing: after an empty answer, build something.
+  It samples the page again either way, so it is no cheaper the second time. Keep the answer
+  rather than calling again to page through its fields: `intervals[].hints` and `accounted` are read at
+  the moment of the call and stored nowhere, so no `from` of `external_design_query` answers either. What a check
+  concluded is stored and is re-readable without calling it again — `from: 'findings'` with that
+  `revision` answers one row per `readings[].seen` entry, and `from: 'unexplained'` one row per region.
 - Reading this plugin's source to learn what a field means. Every absence carries its reason in words.
-- Treating zero `hints` as a design that states nothing. Read `unpaired`.
-- `external_design_check` before any `external_design_get` has run for that route. It reads a stored
-  pairing back and makes none of its own, so there is nothing for it to answer about.
+- Treating zero `intervals[].hints` as a design that states nothing. Read `unpaired`.
+- Reading the `intervals[].hints` count as a count of faults. It counts candidates, per paired node, per property,
+  per width; `external_design_check`'s `departures` counts faults.
+- `external_design_check` before any `external_design_get` has run for that route. It makes no first
+  pairing of a route and design the store holds none for, so there is nothing for it to answer about and
+  it says `pairing.read: 'unpaired'`. A route it does hold a pairing for needs no second
+  `external_design_get` after an edit: the check repairs a pairing it finds stale itself and answers
+  `repaired`.
+- Reading `pairing.read: 'repaired'` as a fault. It is this call pairing the page as it now stands,
+  which is what an edited page needs; what it costs and what it resets is above, and `pin: true` refuses it.
+- Reading `quality.score` as a count, or as a verdict. It counts nothing: it is the GOSPA distance of the
+  pairing read back as a score between 0 and 1, where seating every node on evidence beyond doubt is 1,
+  refusing every node is 0.5 and seating every node on evidence at the floor is 0, because a wrong seat is
+  charged twice and a refusal once. It says how well evidenced the pairing is and never how true, nothing is
+  gated on it, and against a page that implements none of the design it says how much of the design the page
+  carried and how much the pairing invented, never whether this is the right page.
+- Measuring a page repair by how far `quality.score` moved. It reads the evidence the pairing carries for
+  its seats and not what those seats draw, so closing a fill, a font or a knocked-out glyph is free to
+  leave it where it stood or to move it in the fourth decimal either way. `departures`, `readings`,
+  `unexplained` and `unpaired` are what a repair closes. A score that moves on a page you did not edit is
+  a statement about what was measured, not noise: `references/check-answer.md` says where the record is.
 - `external_design_check` without a `region`. It does not default to the node the design names the way
   `external_design_get` does.
+- Closing a `growth` or a `reach` departure by pinning the page. A length the design fixes at the node,
+  against a page that fills or hugs, or that reaches that length from what it holds and its padding, is often
+  the page being right: the reading says in so many words that it hands over no instruction to fix the length,
+  and where it tells the two sides apart nowhere it says that in `discriminates` and is no departure at all.
+  Change the padding, the gap or the children that length is a sum of,
+  or take it to the design; writing the number onto the page is the hand-sizing the root `AGENTS.md`
+  forbids. `references/absences.md` has the case in full.
 
 ## Reference, beside this file
 
 Read one when you have the thing in hand, never before:
 
-- `references/absences.md` — the four `accounted` states, and what `unpaired`, `hints`, `departures`,
-  `unread`, `unreached`, `unserved`, `pending` and `unevaluable` each mean, and which are yours to act
-  on rather than facts about the instrument.
+- `references/absences.md` — the four `accounted` states, the three `served.read` states, `unsent` and
+  what `unpaired`, `intervals[].hints`, `departures`, `unread`, `unreached`, `unserved`, `transportCut`, `pending` and
+  `unevaluable` each mean, and which are yours to act on rather than facts about the instrument, the width
+  trap and its sibling frames, and why a `growth` departure's length is not a length to write.
 - `references/querying.md` — `external_design_query` without drowning: revisions, the live-page `tokens` source,
   and what `where` can and cannot express.
+- `references/rows.md` — the columns `external_design_query` answers, one section per `from`: what one row is and
+  what each of its columns states. Read the section of the `from` you asked for.
+- `references/check-answer.md` — what `external_design_check`'s answer states, one section per field: `pairing`,
+  `quality`,
+  `readings` with its `cause`, `seen` and `weighs`, `behind`, `unsent`, `pictures`, `pixels.pairs`, `displaced` and
+  `unexplained`.

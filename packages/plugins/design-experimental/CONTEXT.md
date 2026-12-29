@@ -156,12 +156,17 @@ Where it lives: `src/tools/departures.ts`, `src/tools/schemas.ts`.
 
 The answer is joined, not reduced: no signal is dropped or collapsed into another.
 
-### finished
+### measured, sampling, transportCut, unserved, unanswered
 
-That every width this call asked for was measured and at least one reading came back. **It says
-nothing about how much the design source carried** — a region whose text, fills and autoLayout were
-never read still finishes, with those facts named in `unread`. It was called `complete` until the
-name was found to read as "this answer is whole".
+`measured` lists the sampled widths returned to the call. As `sampling` explains, get and check select
+the same widths for the same layout, viewport and design frame widths. A check compares only the
+selected frame’s band. `transportCut` names readings omitted by the page reply size limit.
+`unserved` names other gaps, including measured widths no frame governs. `unanswered`,
+in `design_get` alone, names frames whose page pairing did not answer, with the band and reason. **They say nothing about how much the
+design source carried** — a region whose text, fills and autoLayout were never read is measured all
+the same, with those facts named in `unread`. They replaced `finished`, which was one word for two
+different derivations in the two tools and told a reader the work was over.
+Where it lives: `src/tools/schemas.ts`, `src/pairing/settle.ts`.
 
 ## The pixel pass
 

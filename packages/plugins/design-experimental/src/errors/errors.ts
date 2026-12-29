@@ -7,6 +7,13 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The Figma REST call failed, or the attached design was not readable.',
     fix: 'Check the Figma link, then call design_get again, or pass the design as a parsed value.',
   },
+  PAYLOAD_UNHANDED: {
+    status: 400,
+    message: ({ref, missing, carried}: {ref: string; missing: string; carried: string}) =>
+      `the design at ${ref} was handed in as Figma MCP answers carrying ${carried}, and ${missing} was not among them`,
+    why: 'A design states where every node is laid out, and only get_metadata carries that, so answers handed in without it state names and classes with no node to put them on.',
+    fix: 'Call get_metadata on the same file and node, and pass its answer in document beside the ones already there; unread names every call still missing in instead.',
+  },
   LINK_UNREAD: {
     status: 400,
     message: ({design}: {design: string}) => `the design ${design} is a link no Figma node can be read from`,
@@ -57,12 +64,6 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The Dev Mode server reads the open document on demand, and a file it has not read since Figma started takes far longer than the bound a single call can carry.',
     fix: 'Open the file in Figma and let it settle, then call design_get again; the answer says which design source it came from and what that design source could not read.',
   },
-  ANSWERED_NOTHING: {
-    status: 502,
-    message: ({call}: {call: string}) => `the ${call} answer carried no content at all`,
-    why: 'The design source answered and the content list of its reply was empty, so there was nothing to read at all, which is a different miss from a reply that carried parts none of which could be read.',
-    fix: 'Open the file in Figma and let it settle, then call design_get again; if the reply keeps coming back empty, read the design over the REST API instead.',
-  },
   UNPARSED: {
     message: ({file, detail}: {file: string; detail: string}) => `${file} could not be parsed: ${detail}`,
     why: 'The file is not valid JSX, or it uses syntax the stamper does not read.',
@@ -74,6 +75,13 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
       `${tool} built an answer its own output schema refuses, and ${wrote}: ${broke}`,
     why: 'The tool validates the answer it assembled itself, so a breach here is a defect in this plugin and not anything the call carried: no argument of the call can avoid it, and a retry re-renders the region and rewrites the same rows.',
     fix: 'Report this with the message above, which names the invariant that broke and the revision already on disk. Do not retry the call; the rows it names are written and a reader can reach them while the answer says it failed.',
+  },
+  ROUTE_UNRENDERED: {
+    status: 409,
+    message: ({tab, named, rendered}: {tab: string; named: string; rendered: string}) =>
+      `the call names the route ${named} and the tab ${tab} is rendering ${rendered}`,
+    why: 'A pairing is filed under the route it was measured on, and naming a route the tab is not on would file a measurement of the page that is open under a route this call never rendered. The tool reads the page the tab shows and never navigates it, so it refuses rather than recording a reading it did not take.',
+    fix: "Navigate the tab to the route you mean and call again, or pass the route the tab is already on; the route a tab is on is in the page tool's own answer.",
   },
   PAGE_GONE: {
     status: 409,
@@ -87,6 +95,13 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
       `the ${part} expression could not be parsed: ${detail}`,
     why: 'The CEL expression is not valid, or it reaches past the limits the store sets on an expression.',
     fix: 'Fix the expression where the detail points, then call the tool again.',
+  },
+  UNKNOWN_COLUMN: {
+    status: 400,
+    message: ({from, column, columns}: {from: string; column: string; columns: string[]}) =>
+      `unknown column "${column}" in where for ${from}. Available columns are ${columns.join(', ')}.`,
+    why: 'The selected source has no such column.',
+    fix: 'Use one of the listed columns in where or change from.',
   },
   CEL_EVAL: {
     status: 400,

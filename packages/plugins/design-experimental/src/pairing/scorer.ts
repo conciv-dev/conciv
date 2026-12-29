@@ -38,6 +38,7 @@ export const chosenScorer =
         left,
         right,
         candidacy: input.candidacy,
+        styles: input.styles,
         rules: input.rules,
         strategy: chosen.text,
         nearness: chosen.nearness,
