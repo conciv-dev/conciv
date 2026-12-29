@@ -69,13 +69,22 @@ so a refused `reread` at least costs nothing.
 `served` says where the design itself came from, and `read` is the one field that says whether
 anything checked it.
 
+It is a list, one entry per design ref the call read, each naming in `frame` the file and node it
+describes — a call over one ref answers a one-entry list, because a shape that changed with the number
+of refs would make every reader handle both and would hide a wrong assumption in exactly the case
+nobody checks. Match an entry's `frame` to the row you are reading: the `frame` of an `accounted` row
+names which entry of `served` answered for it, and two frames of one call are genuinely served through
+different doors — measured on `/features`, the Features design read `readerFormat 2 / current` while
+the Team design read `1 / older` in the same answer. An empty list is a call no design arrived for;
+read `unreached` for the reason.
+
 | read        | what it says                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `fresh`     | the design source was read on this call, and `age` is 0.                                                                                                                                                                                                                                                                                                                                                                             |
 | `stored`    | the design came from the store and the version call confirmed the store holds the version the file stands at. `age` is how old that read is and not how stale it is: a checked stored read is as current as a fresh one.                                                                                                                                                                                                             |
 | `unchecked` | the design came from the store and nothing confirmed it, either because the version call did not answer or because it answered and named no version. `why` says which, and quotes what answered. The design may have moved on by anything at all, and `age` is still worth reading, because 14 hours unchecked and 20 seconds unchecked are different facts. Pass `reread` to drop the held design and read the design source again. |
 
-A read nothing verified is never shaped like one that was verified, so a reader that handles `served`
+A read nothing verified is never shaped like one that was verified, so a reader that handles `served[]`
 is made to handle this one rather than finding it by joining `read: 'stored'` to an entry of
 `unreached` by hand. The fact has exactly one home for the same reason: `unreached` no longer names
 the version call, because `read` and `why` say the whole of it.

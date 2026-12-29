@@ -5,7 +5,7 @@ import {designErrors} from '../errors/errors.js'
 import type {Edge} from '../model/edge.js'
 import type {Mapping} from '../model/mapping.js'
 import type {CssomNode, FomNode} from '../model/nodes.js'
-import {NOTHING_UNREAD, type Tree} from '../model/tree.js'
+import {NOTHING_UNREAD, servedToFrame, type Tree} from '../model/tree.js'
 import {GET_DEADLINE} from '../pairing/tolerances.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import {MappingStore} from '../services/mapping-store.js'
@@ -83,11 +83,11 @@ intervals[].hints is what a check weighs at that width and never a fault count; 
 
 The design and the page are paired once, the pairing is stored, and a later call on an unchanged page reads it back instead of matching again. Pass the Figma URL as design, the page to pair it with, and a region to narrow it to one frame.
 
-served.readerFormat names the document reader revision and readerStatus compares it with the current reader. A cached read that supplied missing facts is named in supplement. served.designSource says which design source answered the design, whether it came from a fresh read or the one the store held, and how old that one is in milliseconds; pass reread to drop the design the store held and read it again, which is what to do when served reports an age the design may have moved on in.
+served is one entry per design ref the call read, each naming its frame, so a call over one ref answers a one-entry list and a call over three answers three. Match an entry's frame to the row you are reading. served[].readerFormat names the document reader revision and readerStatus compares it with the current reader. A cached read that supplied missing facts is named in supplement. served[].designSource says which design source answered that frame, whether it came from a fresh read or the one the store held, and how old that one is in milliseconds; pass reread to drop the design the store held and read it again, which is what to do when served reports an age the design may have moved on in.
 
 The stored pairing is read back on a page whose tree and whose paint are the ones it was settled against; neither of those is the geometry the page lays out, so a style-only edit that moves a node by any distance without changing the tree or the paint of a paired node leaves the stored pairing standing and this call answers through it. Pass repair to pair the region again whatever the stored pairing says, which is what to do after an edit that moved where things sit rather than what they are; pin on design_check is the opposite of it and refuses to re-pair at all.
 
-unread says what the design source that answered could not read, one entry per reason and each naming the facts it covers, so a reader can tell a design that states nothing from a design source that states nothing about it. An entry carrying instead names calls the caller can make that read what this design source could not, with the MCP server, every tool to call, the file and node, and the field to hand the answers back in, which is document: it takes one answer or an array of them, each verbatim, and sorts them by shape. Pass the same document to every design_check and to design_query with from stated. The pairing does not store it. A document is preferred over the design the store holds for that frame, and served names which of the two answered. accounted is what the page owes, read off the design alone and informative before a page exists, one row per design node that is an accounting unit or holds one, with the key to pass back as region and what is owed there in state.
+unread says what the design source that answered could not read, one entry per reason and each naming the facts it covers, so a reader can tell a design that states nothing from a design source that states nothing about it. An entry carrying instead names calls the caller can make that read what this design source could not, with the MCP server, every tool to call, the file and node, and the field to hand the answers back in, which is document: it takes one answer or an array of them, each verbatim, and sorts them by shape. Pass the same document to every design_check and to design_query with from stated. The pairing does not store it. A document is preferred over the design the store holds for that frame, and the served entry for that frame names which of the two answered. accounted is what the page owes, read off the design alone and informative before a page exists, one row per design node that is an accounting unit or holds one, with the key to pass back as region and what is owed there in state.
 
 What each entry of unread says in how, and what each column of an accounted row states, are in references/absences.md of this plugin's design skill, with the four states a reader acts on and the ones that are facts about this tool rather than about the page.
 
@@ -218,7 +218,7 @@ export const designGetTool = (input: {
         unread: answering.flatMap((one) =>
           (one.tree?.unread ?? NOTHING_UNREAD).map((entry) => ({...entry, frame: one.design})),
         ),
-        served: settled.design?.served ?? null,
+        served: answering.flatMap((one) => servedToFrame({frame: one.design, served: one.tree?.served})),
       }
       return {
         output: yield* parsedAnswer({

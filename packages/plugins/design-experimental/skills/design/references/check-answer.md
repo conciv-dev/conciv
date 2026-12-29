@@ -16,12 +16,17 @@ Use the same region when comparing two checks.
 Pass the same `document` you gave `external_design_get` on every check, including one with `pin: true`.
 The pairing does not store it. A repair uses the frames the check just read.
 
+`served` is a list, one entry per design ref the call read, each naming in `frame` the file and node
+it describes. A check takes one `region` and so answers one entry; `external_design_get` over several
+refs answers one per ref, and that is the same shape at one entry as at three, so a reader never has
+two shapes to handle.
+
 - For verbatim Figma MCP answers such as `document: [metadata, context, variables]`, expect
-  `served.designSource` to be `the Figma MCP the agent holds`.
+  `served[].designSource` to be `the Figma MCP the agent holds`.
 - For a Figma nodes document, expect `the pasted design`. Both kinds of input report
-  `served.read: 'fresh'` and `served.age: 0`, even if you collected the answers earlier.
+  `served[].read: 'fresh'` and `served[].age: 0`, even if you collected the answers earlier.
 - With `document` omitted or null, `served` names the configured source or its cached read.
-  If no design arrived, `served` is null. Check `unreached` for the reason.
+  If no design arrived, `served` is empty. Check `unreached` for the reason.
 
 `served` describes the selected frame. Read `unread` for missing facts and `pairing` for the revision.
 MCP answers carry no screenshot. The pixel comparison still requests the picture separately.
@@ -367,7 +372,7 @@ For the inventory and declarations see the [get field index](absences.md#field-i
 - **Failure** — `designSource`, `reason`
 - **Missing** — `frame` (Frame), `facts` [text | fills | autoLayout | clips | stroke | effects | opacity | reflow | sizing | constraints | tokens | ink], `reason`, `designSource`, `call`, `instead` (Retry), `how`, `deadline`, `shape`, `detail`, `nodes`
 - **Retry** — `mcp`, `calls`, `file`, `node`, `pass`, `tools`
-- **Document** — **Supplement**, `supplement` (Supplement)
+- **Document** — **Supplement**, `frame` (Frame), `supplement` (Supplement)
 - **Supplement** — `readerFormat`, `readerStatus` [current | older | newer | unknown], `designSource`, `age`, `read`, `why`
 
 ### Readings and source locations

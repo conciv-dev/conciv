@@ -65,6 +65,7 @@ describe('the tool schemas', () => {
     expect(CheckInputSchema.parse({...check, document: metadata}).document).toBe(metadata)
     expect(CheckInputSchema.safeParse({...check, document: [metadata, 42]}).success).toBe(false)
 
+    const CHECKED_FRAME = {file: 'figma3-tagged-nodes', node: '100-1110'}
     const output = {
       region: {model: 'fom', key: '100-1110'},
       verdict: 'not-yet',
@@ -87,7 +88,7 @@ describe('the tool schemas', () => {
       pending: [{model: 'fom', key: '100-1114'}],
       unreached: [],
       unread: [],
-      served: freshlyRead('the Figma REST API'),
+      served: [{...freshlyRead('the Figma REST API'), frame: CHECKED_FRAME}],
       pictures: {held: 'unread', reason: 'this answer kept no picture, so it names no folder'},
       pixels: {
         page: null,
@@ -324,7 +325,7 @@ describe('the tool schemas', () => {
       pending: [],
       unreached: [],
       unread: [],
-      served: freshlyRead('the Figma REST API'),
+      served: [{...freshlyRead('the Figma REST API'), frame: FRAME}],
     }
     const cut = {
       width: 657,
@@ -563,6 +564,8 @@ describe('the tool schemas', () => {
 })
 
 describe('what an answer that measured every width it asked for does and does not claim', () => {
+  const THIN_FRAME = {file: 'figma3-desktop', node: '2547:18348'}
+
   const THIN_DESIGN_SOURCE = {
     how: 'uncarried',
     facts: ['text', 'fills', 'autoLayout'],
@@ -606,7 +609,7 @@ describe('what an answer that measured every width it asked for does and does no
     pending: [],
     unreached: [],
     unread: [THIN_DESIGN_SOURCE],
-    served: freshlyRead(THIN_DESIGN_SOURCE.designSource),
+    served: [{...freshlyRead(THIN_DESIGN_SOURCE.designSource), frame: THIN_FRAME}],
     pictures: {held: 'unread', reason: 'this answer kept no picture, so it names no folder'},
     pixels: {
       page: null,

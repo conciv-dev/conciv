@@ -55,7 +55,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
   const GotSchema = z.looseObject({
     design: z.object({file: z.string().min(1), node: z.string().min(1)}),
-    served: z.looseObject({designSource: z.string().min(1), read: z.string().min(1)}).nullable(),
+    served: z.array(z.looseObject({designSource: z.string().min(1), read: z.string().min(1)})),
     measured: z.array(z.number().int().positive()),
     regions: z.array(z.string()),
     unanswered: z.array(z.looseObject({design: z.looseObject({node: z.string().min(1)}), reason: z.string().min(1)})),
@@ -337,13 +337,13 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const origin = await commands.openFigmaDesignSources()
       try {
         const journey = await openPricing({createEngine, build: buildCompletePricing, figma: {figmaApiUrl: origin}})
-        expect((await readGet(journey)).served).toMatchObject({read: 'fresh', readerStatus: 'current'})
+        expect((await readGet(journey)).served).toMatchObject([{read: 'fresh', readerStatus: 'current'}])
         const root = journey.engine.root.split(/[\\/]/u).at(-1)
         if (!root) throw new Error('no engine root')
         await commands.setOlderReader(root)
-        expect((await readGet(journey)).served).toMatchObject({read: 'stored', readerStatus: 'older'})
+        expect((await readGet(journey)).served).toMatchObject([{read: 'stored', readerStatus: 'older'}])
         const checked = await inspectCheck(journey)
-        expect(checked.served).toMatchObject({read: 'stored', readerStatus: 'older'})
+        expect(checked.served).toMatchObject([{read: 'stored', readerStatus: 'older'}])
         const query = {from: 'runs', route: journey.page.route, revision: checked.crop.revision}
         const program = `const {results} = await external_design_query(${JSON.stringify(query)}); return results[0].codeDirty`
         const dirty = z
@@ -373,7 +373,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         await readGet(journey)
         const rest = await inspectCheck(journey)
         const rendered = {kind: 'rendered', designSource: 'the Figma REST API'}
-        expect(rest.served).toMatchObject({designSource: 'the Figma REST API'})
+        expect(rest.served).toMatchObject([{designSource: 'the Figma REST API'}])
         expect(rest.crop.producer).toEqual(rendered)
         expect(rest.region.producer).toEqual(rendered)
         await commands.changeFigmaDesignSource({origin, mode: 'white'})
@@ -400,7 +400,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const journey = await openPricing({createEngine, build: buildCompletePricing})
 
       const got = await readGet(journey)
-      expect(got.served).toMatchObject({designSource: FIXTURE_DESIGN_SOURCE, read: 'fresh'})
+      expect(got.served).toMatchObject([{designSource: FIXTURE_DESIGN_SOURCE, read: 'fresh'}])
       expect(got.design).toEqual({file: DESIGN_FILE, node: FRAME})
       expect(got.measured).not.toEqual([])
       expect(got.unanswered).toEqual([])
@@ -485,7 +485,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const journey = await openPricing({createEngine, build: buildIncompletePricing})
 
       const got = await readGet(journey)
-      expect(got.served).toMatchObject({designSource: FIXTURE_DESIGN_SOURCE})
+      expect(got.served).toMatchObject([{designSource: FIXTURE_DESIGN_SOURCE}])
       expect(got.unpaired).toContain(BADGE)
       expect(got.unpaired).toContain(BADGE_TEXT)
       expect(got.unpaired).not.toContain(HEADLINE)
@@ -514,7 +514,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const journey = await openPricing({createEngine, build: buildRadiusPricing})
 
       const got = await readGet(journey)
-      expect(got.served).toMatchObject({designSource: FIXTURE_DESIGN_SOURCE})
+      expect(got.served).toMatchObject([{designSource: FIXTURE_DESIGN_SOURCE}])
       expect(got.unpaired).toEqual([])
       expect(got.radiusHints).toBe(NOTHING)
 
@@ -542,7 +542,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const journey = await openPricing({createEngine, build: buildCornerPricing})
 
       const got = await readGet(journey)
-      expect(got.served).toMatchObject({designSource: FIXTURE_DESIGN_SOURCE})
+      expect(got.served).toMatchObject([{designSource: FIXTURE_DESIGN_SOURCE}])
       expect(got.unpaired).toEqual([])
       expect(got.radiusHints).toBe(ONE_CAUSE)
 
@@ -580,7 +580,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const journey = await openPricing({createEngine, build: buildTypePricing})
 
       const got = await readGet(journey)
-      expect(got.served).toMatchObject({designSource: FIXTURE_DESIGN_SOURCE})
+      expect(got.served).toMatchObject([{designSource: FIXTURE_DESIGN_SOURCE}])
       expect(got.typeHints).toEqual([{design: HEADLINE, states: DESIGN_FACE, asks: PAGE_FACE}])
 
       const checked = await readCheck(journey)
@@ -611,7 +611,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const journey = await openPricing({createEngine, build: buildColourPricing})
 
       const got = await readGet(journey)
-      expect(got.served).toMatchObject({designSource: FIXTURE_DESIGN_SOURCE})
+      expect(got.served).toMatchObject([{designSource: FIXTURE_DESIGN_SOURCE}])
       expect(got.places.filter((place) => place.source !== null)).toEqual([])
       expect(got.places.filter((place) => place.unread === null)).toEqual([])
       expect(got.painted).toHaveLength(1)

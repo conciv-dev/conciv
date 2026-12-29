@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {DesignRefSchema, type Ref} from './ref.js'
+import {DesignRefSchema, type DesignRef, type Ref} from './ref.js'
 
 const UnreadFactSchema = z.enum([
   'text',
@@ -102,7 +102,7 @@ const DocumentReadSchema = z.discriminatedUnion('read', [
 
 const A_SUPPLEMENT = {supplement: DocumentReadSchema.optional()}
 
-export const ServedSchema = z.discriminatedUnion('read', [
+const ServedSchema = z.discriminatedUnion('read', [
   z.object({...A_READ_OF_A_DOCUMENT, ...A_SUPPLEMENT, read: z.literal('fresh')}),
   z.object({...A_READ_OF_A_DOCUMENT, ...A_SUPPLEMENT, read: z.literal('stored')}),
   z.object({
@@ -114,6 +114,23 @@ export const ServedSchema = z.discriminatedUnion('read', [
 ])
 
 export type Served = z.infer<typeof ServedSchema>
+
+const A_READ_OF_A_FRAME = {...A_READ_OF_A_DOCUMENT, ...A_SUPPLEMENT, frame: DesignRefSchema}
+
+export const ServedFrameSchema = z.discriminatedUnion('read', [
+  z.object({...A_READ_OF_A_FRAME, read: z.literal('fresh')}),
+  z.object({...A_READ_OF_A_FRAME, read: z.literal('stored')}),
+  z.object({...A_READ_OF_A_FRAME, ...WHY_IT_WAS_NEVER_CHECKED, read: z.literal('unchecked')}),
+])
+
+export type ServedFrame = z.infer<typeof ServedFrameSchema>
+
+const NOTHING_SERVED: readonly ServedFrame[] = []
+
+export const servedToFrame = (input: {
+  readonly frame: DesignRef
+  readonly served: Served | undefined
+}): readonly ServedFrame[] => (input.served === undefined ? NOTHING_SERVED : [{...input.served, frame: input.frame}])
 
 export const JUST_READ = 0
 

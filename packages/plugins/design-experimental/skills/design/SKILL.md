@@ -77,8 +77,8 @@ return {served: got.served, accounted: got.accounted.length, unpaired: got.unpai
   once under each of them rather than once with no column to tell them apart. `overclaimed` names those
   double claims directly, one row per page element or source opening several designs seat a node on,
   and it resolves none of them — a page composed of a navbar document and a landing-page document is
-  described twice over on purpose. `served` is still one read for the whole call, so a second design
-  answered through a different door is not described by it; read a region at a time when that matters.
+  described twice over on purpose. `served` is a list on the same terms, one entry per ref whatever the
+  number of refs, so a second design answered through a different door says so in its own entry.
 - Pass every responsive frame in one array. A section is drawn once per device, the frames side by side
   on the same Figma page: a URL names one of them and `get_metadata` on their parent lists the rest by
   name. A frame is evidence only at the width it was drawn at, so one frame short is a band of widths
@@ -203,8 +203,10 @@ the answer does not already carry.
    before the `app` tier, so a small `limit` hides the project's own components.
 
 If `accounted` is empty, read `served` before believing the page owes nothing: a design answered from
-an old stored read, or from one `served.read: 'unchecked'` says nothing verified, can carry no rows at all — measured, `designSource: 'unknown'` at 58 hours old, zero
-rows beside 60 in `unpaired`. Fall back to `unpaired`, whose keys `accounted` otherwise matches exactly,
+an old stored read, or from one `served[].read: 'unchecked'` says nothing verified, can carry no rows at all — measured, `designSource: 'unknown'` at 58 hours old, zero
+rows beside 60 in `unpaired`. `served` is one entry per design ref, so read the entry whose `frame` is
+the `frame` of the rows you are missing rather than the first one — over several designs the other
+entries describe other reads. Fall back to `unpaired`, whose keys `accounted` otherwise matches exactly,
 and to `references/querying.md` for turning those bare refs into something you can build.
 
 ## When you are finished
