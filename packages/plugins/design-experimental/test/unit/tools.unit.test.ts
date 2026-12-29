@@ -27,6 +27,8 @@ describe('the tool schemas', () => {
       behind: null,
       unsent: [],
       departures: [],
+      tentative: [],
+      lost: [],
       addressed: [],
       readings: [],
       unexplained: [],
@@ -229,12 +231,14 @@ describe('the tool schemas', () => {
       run: 'build the region into the page before any pairing can exist',
       why: 'the region holds 50 design nodes and the page pairs to none of them',
     }
+    const departure = {...unset, suspect: 'page'}
     expect(
       CheckOutputSchema.safeParse({...output, departures: [unset]}).success,
-      'a hint that names what a reader can do next is carried',
-    ).toBe(true)
+      'every departure names a suspect',
+    ).toBe(false)
+    expect(CheckOutputSchema.safeParse({...output, departures: [departure]}).success).toBe(true)
     expect(
-      CheckOutputSchema.safeParse({...output, departures: [{...unset, run: 'design_check'}]}).success,
+      CheckOutputSchema.safeParse({...output, departures: [{...departure, run: 'design_check'}]}).success,
       'a hint whose one actionable field names the call that carried it is refused, because a reader who runs it reads the same answer back',
     ).toBe(false)
     expect(
@@ -348,8 +352,10 @@ describe('the tool schemas', () => {
     const page = narrowedToAPage({
       answer: CheckOutputSchema.parse({
         ...output,
-        departures: [unset, unset, unset],
+        departures: [departure, departure, departure],
         readings: [cause, cause],
+        lost: ['4', '5', '6'].map((key) => ({design: readAt.design, page: {model: 'dom', key}})),
+        tentative: ['1', '2', '3'].map((key) => ({design: readAt.design, page: {model: 'dom', key}})),
         unexpressible: [said, said, said],
         unpaired: ['0:1', '0:2', '0:3', '0:4'].map((key) => ({model: 'fom', key})),
       }),
@@ -370,6 +376,8 @@ describe('the tool schemas', () => {
       'every list it cut says so, with what it holds, what it left and which route reaches the rest',
     ).toEqual([
       {field: 'departures', held: 2, left: 1, total: 3, reach: 'findings'},
+      {field: 'tentative', held: 2, left: 1, total: 3, reach: 'limit'},
+      {field: 'lost', held: 2, left: 1, total: 3, reach: 'limit'},
       {field: 'readings', held: 1, left: 1, total: 2, reach: 'findings'},
       {field: 'readings.seen', held: 2, left: 4, total: 6, reach: 'findings'},
       {field: 'unexpressible', held: 2, left: 1, total: 3, reach: 'limit'},
@@ -483,6 +491,8 @@ describe('what an answer that measured every width it asked for does and does no
     behind: null,
     unsent: [],
     departures: [],
+    tentative: [],
+    lost: [],
     addressed: [],
     readings: [],
     unexplained: [],

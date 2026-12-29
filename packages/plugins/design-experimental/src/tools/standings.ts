@@ -18,7 +18,16 @@ export const readScored = (input: {
   const unpaired = readUnpaired(input.mapping)
   return {
     deltas: input.deltas,
-    coverage: {paired: input.mapping.edges, missing: unpaired},
+    coverage: {
+      paired: input.mapping.edges,
+      missing: unpaired,
+      tentative: input.mapping.standings.flatMap(({standing}) =>
+        standing.state === 'tentative' ? [{design: standing.edge.left, page: standing.edge.right}] : [],
+      ),
+      lost: input.mapping.standings.flatMap(({standing}) =>
+        standing.state === 'lost' ? [{design: standing.was.left, page: standing.was.right}] : [],
+      ),
+    },
     settled: input.mapping.standings.every((entry) => entry.standing.state === 'matched'),
     readings: input.readings,
     unrendered: input.complete ? [] : unpaired,

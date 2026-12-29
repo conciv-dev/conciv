@@ -178,16 +178,20 @@ and to `references/querying.md` for turning those bare refs into something you c
 
 ## When you are finished
 
-A region is done when `external_design_check` answers `done`, `departures` is empty and `unpaired` is empty.
-`departures` holds only the readings that discriminate: a reading answered `advisory` — a doubted pair, a
-reading that distinguishes nothing, a `growth` or a `reach` whose `discriminates` is `false` — is reported in
-`readings` and is not a departure, so it neither counts as a fault nor keeps a region from being done.
-`verdict` is `not-yet` (nothing read, or nothing paired), `broken` (something stated is violated and at
-least one of those departures is one the page is the suspect side of), `disputed` (every departure that
-stands names the design as the side more likely wrong, so the page is not the side to edit and the
-disagreement is still real), `unsettled` (something unrendered, or a pair still tentative) or `done`. A
-`disputed` region is not done and is not the page's fault to fix: take its `departures` to the design,
-and read each one's `departure.suspect` for the side the check suspects.
+Read `external_design_check`'s `verdict` over the whole region, even when `unsent` says a list was cut.
+
+- `not-yet` means the check compared no width or had no pairs.
+- `broken` means at least one entry in `departures` has `suspect: "page"` or `suspect: "undecided"`.
+  Inspect the page first. An undecided departure leaves the cause open.
+- `disputed` means every departure has `suspect: "design"`. Take those disagreements to the design.
+- `unsettled` means there are no departures and the pairing still has open questions. Look in
+  `unpaired` for design nodes without a current match, `tentative` for provisional pairs and `lost`
+  for previous pairs the stabiliser still tracks, even if a replacement exists.
+- `done` means the check compared the region, found no departures and every standing was matched.
+
+A `growth` or `reach` with `hint.discriminates: false` cannot be a departure. Pixel evidence alone
+never changes the score. Read the observation and pixel evidence together in `readings`.
+Check `unexplained` and the measured widths before deciding whether the work is complete.
 
 `measured` lists the sample of widths returned to this call. As `sampling` warns, even on an unchanged
 page you cannot compare counts from `measured`, `unserved` or `transportCut` between calls. Compare

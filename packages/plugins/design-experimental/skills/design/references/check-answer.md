@@ -19,7 +19,34 @@ could not be served. The check returns all three lists in full.
 
 ## `verdict`
 
-verdict is the one word the answer scores the region with, and it says which side the departures it is read from put the work on, because a page that renders what the project names and a design that states what nothing names are two different facts and a reader can act on only the first by editing the page. broken is a region at least one departure of which nothing establishes the design as the wrong side of: the design is the authority a page is built from, so the page is the side to edit unless the check says otherwise, and a departure whose suspect is undecided leaves it broken, since which of them is wrong being unestablished is not a finding that the design is wrong. disputed is a region every departure of which names the design as the side more likely wrong — the suspect of each is design — so the page is not the side to edit and nothing here is a fault of it; the disagreement is nonetheless real and unresolved, which is why it is neither done nor broken, and the fix for it is a change to the design or a reading of why the design states what the project cannot express. A disputed region reports and counts its departures exactly as a broken one does: none of them goes quiet, departures holds every one, each carries its own departure.suspect and the sentence in its why that named that suspect, and readings holds every place each was read at. not-yet is a region nothing was read at or nothing paired in, unsettled a region with something unrendered or a pair still tentative, and done a region with no departure at all. A doubted pair reaches no departure to be scored by either word, because its reading is answered advisory rather than violated, so neither broken nor disputed ever rests on a pair the check was itself unsure of.
+The check scores the whole region before applying `limit`. Read the first condition that applies.
+
+1. `not-yet` means the check compared no width or had no pairs.
+2. `broken` means at least one departure names `page` or `undecided` in `suspect`.
+3. `disputed` means there are departures and every one names `design` in `suspect`.
+4. `unsettled` means `unpaired`, `tentative` or `lost` has entries.
+5. `done` means the check found no departures and every standing was matched.
+
+The verdict covers what the check could compare. Review `unexplained`, `unread` and `unserved` against
+the intended result before deciding whether the work is complete.
+
+## `unpaired`
+
+Each entry names a design node with no current match. When measurement was incomplete, these
+are the nodes the scorer counts as unrendered. A missing match alone cannot establish whether
+the page rendered the node.
+
+## `tentative`
+
+Each entry names the `design` and `page` nodes of a pair the stabiliser has yet to confirm. This lists
+pairs even when the check read no hint through them. A reading's `stands` separately says whether
+the pairing casts doubt on that particular observation.
+
+## `lost`
+
+Each entry names the `design` node and its previous `page` partner. A design node with a replacement
+drops out of `unpaired`. Its old pair still prevents `done` for as long as the stabiliser retains it
+in `lost`.
 
 ## `pairing`
 
@@ -47,7 +74,22 @@ addressed names every finding whose page address is not the node the pairing hap
 
 ## `departures`
 
-departures names what the page departs from and nothing else: the hints the check answered violated, which is the field to count the faults of a page in and the field a page that matches the design empties. A departure the check suspects the design of is listed here with the rest and counted with them: an escape carries departure with renders, the colour the page draws, and suspect, which is design where the design states a value through no variable of its own against a page that renders one the project names, and undecided where nothing establishes either side, so a reader counting the page's own faults counts the departures whose suspect is not design, and verdict says which of the two the region as a whole is.
+Each entry is a violated hint with a `suspect` field. Read `departures[].suspect` for every hint kind.
+
+- `page` is the default when the check finds a violation of the design statement.
+- `design` means an escape found a page colour the project names against a design colour stated
+  without a variable of its own.
+- `undecided` means the escape could not establish which side was wrong. The design remains the
+  reference for the verdict.
+
+An escape with colour evidence also carries the original `departure.renders` and
+`departure.suspect` inside the hint. Its suspect agrees with the one on the list entry.
+
+Pixel evidence alone never changes a verdict. In `readings[].seen[].pixels`, `undistinguished`
+means the pass weighed differing pixels but could not tell the difference from chance. A real
+layout fault can give that result. `nothing` means all the pixels weighed at the pair agreed.
+When the pass weighed no pixels, `excluded` means text boxes covered them all and `unweighed`
+gives the reason in other cases. Read the observation alongside this evidence.
 
 ## `unexpressible`
 
@@ -115,8 +157,8 @@ What a row of assets opens is that row’s own answer and never a promise this f
 
 Each list cut by the limit has an `unsent` row. `field` names the list, `total` counts its entries before
 the cut, `held` counts the entries returned, and `left` counts the rest. `reach` tells you how to get more.
-For `unexpressible` and `unpaired`, raise `limit` up to the maximum. A complete list has no row.
+For `unexpressible`, `unpaired`, `tentative` and `lost`, raise `limit` up to the maximum. A complete list has no row.
 
 findings is the findings call behind states, one row per place a cause was read at, in a total order, paged by limit and cursor, so a list it names is read whole a page at a time under any cap; it is the route for departures, readings, readings.seen, places and honoured, each of which is a column of those rows or a grouping of them — cause is the identity readings groups by, the place columns are what places carries, and verdict is what tells the honoured causes from the rest. unexplained is the unexplained call behind states, for the list of the same name. limit is this call again with a higher limit, which is the route for the lists the check writes no rows of: the crops cut at a pair are reachable as rows in assets through behind, and what the pass measured there is not. unreachable is that same route run out — the list holds more entries than the highest limit this call takes, so a higher limit carries more of it and no call of this tool carries the whole of it, and a reader is told so here rather than left to find it out at the cap. It is named only for a list no row table carries, because a list findings or unexplained reaches is reached whole however long it is.
 
-A list nothing was cut from carries no row, so an empty unsent says this answer carries every list of it whole. The cap belongs to whatever serves the answer rather than to this tool, so a reader after one list in full raises limit until unsent names it no longer, or follows reach. readings is cut as whole causes in the queue order, never by taking the places of a cause apart from it before the causes behind it, so the causes it holds are still the ones to edit first; readings.seen counts the places left over every cause, the ones under a cause this answer holds and the ones under a cause it does not. Nothing is left out without a row of its own, and the verdict, finished and the tallies are read off everything the check read rather than off the page of it that came back, so narrowing the answer never moves them.
+A list nothing was cut from carries no row, so an empty unsent says this answer carries every list of it whole. The cap belongs to whatever serves the answer rather than to this tool, so a reader after one list in full raises limit until unsent names it no longer, or follows reach. readings is cut as whole causes in the queue order, never by taking the places of a cause apart from it before the causes behind it, so the causes it holds are still the ones to edit first; readings.seen counts the places left over every cause, the ones under a cause this answer holds and the ones under a cause it does not. Nothing is left out without a row of its own, and the verdict and tallies cover the full run even when the answer carries only one page.

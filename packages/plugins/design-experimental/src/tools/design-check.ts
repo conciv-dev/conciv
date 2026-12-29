@@ -3,6 +3,7 @@ import {Clock, Context, Effect, Result} from 'effect'
 import {comparedAt, comparedWidths, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {nothingLooked, readPixels} from '../check/pixels.js'
 import {picturedAtTheWidthTheDesignStates, type Picture, type Picturing} from '../check/picture-width.js'
+import {readSuspect} from '../check/check-scorer.js'
 import {readQuality} from '../check/pairing-quality.js'
 import {readUnexplained} from '../check/unexplained.js'
 import {readDeltas} from '../check/read-deltas.js'
@@ -56,20 +57,21 @@ import {
   type Unexplained,
 } from './schemas.js'
 import {readPlaces} from './source-place.js'
-import {readRunScored, readScored, readUnpaired} from './standings.js'
+import {readRunScored, readScored} from './standings.js'
 import {parsedAnswer, toolFailure} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import type {Targets} from './targets.js'
 
 const DESCRIPTION = `Check one region of the page against the design it was built from.
 
-The stored pairing is read back, the page is measured again, and the answer says what is honoured, what is still unpaired, and whether the region is done.
+The check reads the stored pairing, measures the page again and reports a verdict for this region. Only verdict = "done" means the check found no departures and every pairing standing was matched after comparing the region.
 
 Every field of that answer is stated field by field in references/check-answer.md of this plugin's design skill, one section per field. Read the section of the field you are holding; this description states what is true of the answer as a whole and nothing of any one field. The fields it states there:
 - pairing: which stored pairing this call read back, and on what terms it was served, repair among them.
 - quality: one number for how good this pairing is, GOSPA over the seats it took and the ones it refused, which a count of seats cannot answer.
-- departures: what the page departs from and nothing else.
-- unexpressible: hints the check could not give, including each gap it declined to read and the reason.
+- departures lists violations and names the suspect side of each in suspect.
+- unpaired names the design nodes without a current match. tentative names each provisional pair. lost names each previous pair the stabiliser still tracks.
+- unexpressible lists hints the check could not give, including each gap it declined to read and the reason.
 - readings: one entry per cause the check read, an agreement as much as a departure, with its cause, the places it was read at in seen, and the weighs its place in the order rests on.
 - addressed: every finding whose page address is not the node the pairing happened to pick.
 - pictures: once for the whole answer, where the bytes every digest of it names are kept.
@@ -78,9 +80,9 @@ Every field of that answer is stated field by field in references/check-answer.m
 - behind: the design_query calls this answer rests on, stated once for the whole answer.
 - unsent: each list cut by the limit, with its total count, how many entries were held or left out and how to reach the rest.
 
-This answer is a page of itself. Whatever serves it holds one answer under a cap of its own, and a region of any size is read at more places than a cap of that order carries, so every list of this answer holds at most limit entries in that list's own order, readings holding whole causes in queue order until limit places are held between them, and unsent names every list that was cut, how many entries it holds, how many it left and which route reaches the rest. limit is ${String(ENTRIES_OF_A_PAGE)} where the call states none and ${String(MOST_ENTRIES)} at most; a list longer than that most is one no limit carries whole, and unsent says so in reach rather than leaving a reader to find it out at the cap. The rows design_query answers page under any cap by limit and cursor, which is why unsent names them and behind carries the calls that reach them. The verdict, finished and every tally this answer states are read off everything the check read and never off the page of it that came back, and the whole of what the check read is written to the store before this answer is narrowed, so the rows unsent names are the rows of this very run.
+This answer is a page of itself. Whatever serves it holds one answer under a cap of its own, and a region of any size is read at more places than a cap of that order carries, so every list of this answer holds at most limit entries in that list's own order, readings holding whole causes in queue order until limit places are held between them, and unsent names every list that was cut, how many entries it holds, how many it left and which route reaches the rest. limit is ${String(ENTRIES_OF_A_PAGE)} where the call states none and ${String(MOST_ENTRIES)} at most; a list longer than that most is one no limit carries whole, and unsent says so in reach rather than leaving a reader to find it out at the cap. The rows design_query answers page under any cap by limit and cursor, which is why unsent names them and behind carries the calls that reach them. The verdict and every tally cover the full run. The check writes its findings to the store before narrowing this answer.
 
-The readings entries are ordered as a queue of what to edit next and not in the order the check read them: every cause the page was found to depart from first, then the ones a doubted pair left advisory, then the ones no verdict was reached on at all, then what the page honours, and within each of those by what weighs the cause, in three tiers: first the causes the pass saw differing pixels at, the ones that account for more of them before the ones that account for fewer, because a colour departure on a large surface explains more of the picture than one on a 4px divider and only the pixels know that; then the causes it weighed no pixel of because the boxes of text-bearing nodes covered every one of them, ordered by the area it left out there, so a font departure on a headline sits above one on a caption; then the causes it weighed pixels of and saw none of them differ, and last the ones it weighed and excluded nothing at. Measured evidence outranks the proxy and the proxy outranks a pass that saw nothing differ: a cause the pass watched differ is one the picture is known to show, a cause weighed only by excluded area is one the picture may show and the pass was in no position to look at, and a cause whose every weighed pixel agreed is one the picture does not show there at all.
+The readings entries are ordered as a queue of what to edit next and not in the order the check read them: every cause the page was found to depart from first, then the advisory readings, then the ones no verdict was reached on at all, then what the page honours, and within each of those by what weighs the cause, in three tiers: first the causes the pass saw differing pixels at, the ones that account for more of them before the ones that account for fewer, because a colour departure on a large surface explains more of the picture than one on a 4px divider and only the pixels know that; then the causes it weighed no pixel of because the boxes of text-bearing nodes covered every one of them, ordered by the area it left out there, so a font departure on a headline sits above one on a caption; then the causes it weighed pixels of and saw none of them differ, and last the ones it weighed and excluded nothing at. Measured evidence outranks the proxy and the proxy outranks a pass that saw nothing differ: a cause the pass watched differ is one the picture is known to show, a cause weighed only by excluded area is one the picture may show and the pass was in no position to look at, and a cause whose every weighed pixel agreed is one the picture does not show there at all.
 
 The order is the whole of what this answer says about one cause explaining another: no entry claims that fixing it resolves a second, because nothing the check reads establishes that. unexplained is ordered the same way, by the differing pixels of each region and then by the pixels it weighed there.
 
@@ -693,6 +695,7 @@ export const designCheckTool = (input: {
         target,
         read: {mapping, stored, tree, built, moved, pin, repair},
       })
+      const coverage = scored === null ? {missing: [], tentative: [], lost: []} : scored.coverage
       const output: CheckOutput = {
         region: args.region,
         verdict: scored === null ? 'not-yet' : scorer.verdict(scored),
@@ -700,7 +703,7 @@ export const designCheckTool = (input: {
         quality: mapping === null ? null : readQuality(mapping),
         behind: behindTheReadings({held, route: page.route, region: args.region.key}),
         unsent: [],
-        departures: [...violated],
+        departures: violated.map((hint) => ({...hint, suspect: readSuspect(hint)})),
         addressed: [...addressedBy(deltas)],
         readings: [...grouped],
         unexplained: [...regions],
@@ -710,7 +713,9 @@ export const designCheckTool = (input: {
         honoured: [...honouredRefs(deltas)],
         pixels,
         pictures,
-        unpaired: mapping === null ? [] : [...readUnpaired(mapping)],
+        unpaired: [...coverage.missing],
+        tentative: [...coverage.tentative],
+        lost: [...coverage.lost],
         ...readWidths(measured.value, measured.unserved),
         pending: [...measured.pending],
         unreached: [...read.unreached],

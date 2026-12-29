@@ -536,6 +536,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         corners: {token: BADGE_RADIUS, as: `var(${BADGE_RADIUS})`},
       })
       expect(checked.departures).toEqual(rounded)
+      expect(rounded[0]?.hint).not.toHaveProperty('discriminates')
       expect(rounded[0]?.evidence).toMatchObject({saw: 'undistinguished', differing: BADGE_CORNERS_DIFFER})
       const weighed = WeighedSchema.parse(rounded[0]?.evidence)
       expect(weighed.pixels).toBeGreaterThanOrEqual(BADGE_OUTSIDE_ITS_TEXT)
