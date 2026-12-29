@@ -75,9 +75,7 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
   naming what to do about that instead, and nothing else. Only
   `external_design_check` weighs a hint: its `departures` are the hints its deltas answered
   `violated`, and a hint whose pair is not confidently matched, or whose reading distinguishes
-  nothing, comes back `advisory` and is no departure. An `escape` needs a non-null `departure`
-  to count as a violation. If the reader cannot interpret a rule, look in `readings` for the
-  advisory answer and `hint.why`. The check assigns no blame for that rule. A `growth` says in
+  nothing, comes back `advisory` and is no departure. A `growth` says in
   `discriminates` whether it tells the two sides apart at all: a design that fixes a length its
   parent's layout would leave a child that fills states the same pixels as the page's rule does at
   the width that design was drawn at, so it reads `discriminates: false`, is answered `advisory`,
@@ -183,9 +181,10 @@ and to `references/querying.md` for turning those bare refs into something you c
 Read `external_design_check`'s `verdict` over the whole region, even when `unsent` says a list was cut.
 
 - `not-yet` means the check compared no width or had no pairs.
-- `broken` means the check found a violation with `suspect: "page"` or `suspect: "undecided"`.
-  Inspect the page first. An undecided departure establishes a difference and leaves the cause open.
-  An escape with `departure: null` cannot make the verdict `broken`.
+- `broken` means at least one entry in `departures` has `suspect: "page"` or `suspect: "undecided"`.
+  Inspect the page first. A violated `escape` with `departure: null` counts as `undecided`.
+  The check measured a difference and could not attribute it to either side. Check the
+  observation in `readings` even when `read: null` indicates no token reference was recorded.
 - `disputed` means there is at least one departure and all have `suspect: "design"`.
   Take those disagreements to the design.
 - `unsettled` means there are no departures and the pairing still has open questions. Look in
