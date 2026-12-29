@@ -139,6 +139,19 @@ export const FigmaNodesDocumentSchema = z.object({
 
 export type FigmaNodesDocument = z.infer<typeof FigmaNodesDocumentSchema>
 
+export const AnswerSchema = z.union([z.string().min(1), z.record(z.string(), z.string())])
+
+export const AnswersSchema = z.union([AnswerSchema, z.array(AnswerSchema).min(1)])
+
+export const TaggedSchema = z.object({
+  figma: z.literal('mcp'),
+  file: z.string().trim().min(1).optional(),
+  node: z.string().trim().min(1).optional(),
+  metadata: AnswersSchema.nullish(),
+  context: AnswersSchema.nullish(),
+  variables: AnswersSchema.nullish(),
+})
+
 export const FigmaFailureSchema = z.object({err: z.string().optional(), message: z.string().optional()})
 
 export const FigmaMetaSchema = z.object({file: z.object({version: z.string().min(1)})})

@@ -253,10 +253,9 @@ does. The fact and the reason are the same in each, so the answer is too. It is 
 of the caller's would help: a design read from a Figma MCP already has the defs table, and its tokens entry
 says that table names no collection, scope or owning node, which no further call changes.
 
-`tools` is what makes this actionable for the two things an agent does with a design. `design_get` pairs a
-design to a page and answers hints; `design_query` with `from: 'stated'` answers what the design **states**,
-which is what a caller building a page reads. Both take `document`, so the answers are handed to whichever
-one you are calling. They are handed per call and kept nowhere: nothing is stored under the design ref, so a
+`tools` lists the calls that take `document`. Pass the same answers to `design_get` to pair the page,
+`design_check` to check it and `design_query` with `from: 'stated'` to read what the design states.
+The plugin keeps no copy of those answers under the design reference, so a
 later call without them reads the design source again and says so in `served`. That is deliberate — an answer
 handed in carries no Figma version, so a stored copy could never be told that the file had moved on.
 
@@ -277,8 +276,8 @@ another, at two ages, with the alpha of one fill possibly older than the node it
 those counts as an instrument defect. To close the gap, call `get_metadata`, `get_design_context`
 and `get_variable_defs` on your Figma MCP for `instead.file` and `instead.node`. Repeat the read
 with the three answers in `document`, check `served` and assess the new `unread`. If the denial
-appears on `external_design_check`, use `external_design_query` with `from: 'stated'` to inspect the
-bindings. The check reads the configured source again and cannot take `document`.
+appears on `external_design_check`, repeat the check with the same `document` you gave
+`external_design_get`. To inspect the bindings, pass it to `external_design_query` with `from: 'stated'`.
 
 **Why all three calls and not just `get_variable_defs`.** The REST API states a binding on a node as a
 variable **id** (`boundVariables: {fills: {id: 'VariableID:…'}}`) and resolves it through a table keyed by
@@ -289,9 +288,9 @@ read as a design source of its own, not as a patch on the REST read.
 
 ## Handing the answers back as `document`
 
-`document` is taken by `design_get` and by `design_query` with `from: 'stated'`, and takes **what the MCP
-answered, as you received it**: one answer, or several in an array. The
-reader sorts them by shape — a tree to the structure reader, a table of names to the defs reader, anything
+For `design_get`, `design_check` and `design_query` with `from: 'stated'`, pass **what the MCP
+answered, as you received it** in `document`. Pass one answer or several in an array.
+The reader sorts them by shape — a tree to the structure reader, a table of names to the defs reader, anything
 else to the code reader — and reads them into the same `FomNode` shape every other design source is read
 into. Nothing bypasses the model, and `served.designSource` answers `the Figma MCP the agent holds`.
 
@@ -324,9 +323,9 @@ const got = await external_design_get({
   is evidence about, so the region you get back is never silently a different one than you think.
 - An object is read as a Figma REST nodes document, as before. To be explicit instead, pass
   `{figma: 'mcp', file, node, metadata, context, variables}`; every field but `figma` is optional.
-- The answers carry no picture, so `external_design_check`'s pixel pass and `from: 'drawn'` have nothing to
-  export from them, and neither takes `document`. A `document` passed beside any other `from` is refused
-  rather than accepted and quietly ignored.
+- The answers carry no picture. `external_design_check` reads the design from `document` and requests
+  the picture separately. Only `from: 'stated'` accepts a document on a query. Other sources, including
+  `from: 'drawn'`, refuse it.
 - Reading what the design states, with the answers handed to that call:
 
 ```ts
