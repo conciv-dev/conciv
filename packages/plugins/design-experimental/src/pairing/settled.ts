@@ -92,3 +92,43 @@ export const readSettled = (input: {
 }
 
 export const NOTHING_SETTLED: Settled = {below: () => ({shared: 0, left: 0, right: 0})}
+
+export type Astray = {readonly edge: Edge; readonly says: string}
+
+const NO_ANCESTORS = 0
+
+const sayAstray = (input: {readonly edge: Edge; readonly above: string; readonly frame: string}): string =>
+  `${input.edge.left.key} would pair to ${input.edge.right.key}, which is no part of ${input.frame}, the pair its own ${input.above} settled`
+
+export const readAstray = (input: {
+  readonly left: Lineage
+  readonly right: Lineage
+  readonly edges: readonly Edge[]
+}): readonly Astray[] => {
+  const depth = new Map(
+    input.edges.map((edge) => [edge.left.key, readAncestors(input.left, edge.left.key).length] as const),
+  )
+  const outward = input.edges.toSorted(
+    (one, other) =>
+      (depth.get(one.left.key) ?? NO_ANCESTORS) - (depth.get(other.left.key) ?? NO_ANCESTORS) ||
+      (one.left.key < other.left.key ? -1 : 1),
+  )
+  const held = new Map<string, string>()
+  const astray: Astray[] = []
+  for (const edge of outward) {
+    const [above] = readAncestors(input.left, edge.left.key).flatMap((key) => {
+      const frame = held.get(key)
+      return frame === undefined ? [] : [{key, frame}]
+    })
+    if (
+      above === undefined ||
+      above.frame === edge.right.key ||
+      sitsUnder({lineage: input.right, key: edge.right.key, over: above.frame})
+    ) {
+      held.set(edge.left.key, edge.right.key)
+      continue
+    }
+    astray.push({edge, says: sayAstray({edge, above: above.key, frame: above.frame})})
+  }
+  return astray
+}
