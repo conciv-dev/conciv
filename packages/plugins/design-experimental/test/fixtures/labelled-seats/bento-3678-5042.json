@@ -1,0 +1,55 @@
+{
+  "head": "dbb1d8f17ca30cc83ad2f6a2af81bf2a759d57bb",
+  "design": {"file": "OeGlUQ32uOTCQS1uxqMzTL", "node": "3678:5042"},
+  "page": {
+    "project": "design-playground-example",
+    "route": "/bento",
+    "file": "src/routes/bento.tsx",
+    "width": 375
+  },
+  "wrongPage": {
+    "route": "/about-us",
+    "why": "the about-us route implements a different design, so every labelled design node of this frame has no element on it and a refusal is the whole of the right answer"
+  },
+  "labels": [
+    {
+      "design": "3646:2110",
+      "line": 160,
+      "mark": "Breadcrumb component",
+      "element": "the first of the three check rows",
+      "states": "frame, box 280x44 at 47.5,258, fill #ffffff, stroke 1px #e5e7eb inside, radius 12, auto-layout axis row, align center, justify between, padding 12/16, and one text descendant reading 'Breadcrumb component'",
+      "builds": "<div key={label} className={`flex items-center justify-between rounded-[12px] border bg-background px-4 py-3 ${width}`}> rendered for CHECKS[0], whose label at line 25 is 'Breadcrumb component' and whose width is w-[86%]",
+      "probe": {
+        "changed": "border-destructive appended to CHECKS[0].width alone, with border-ring on CHECKS[1] and border-primary on CHECKS[2]",
+        "followed": true,
+        "reading": "the border-color reading of 3646:2110 read oklch(0.577 0.245 27.325) at revision 510, the colour painted on this row and on no other"
+      }
+    },
+    {
+      "design": "3646:2115",
+      "line": 160,
+      "mark": "Animated component",
+      "element": "the second of the three check rows, the one the design draws full width",
+      "states": "frame, box 311x44 at 32,314, fill #ffffff, stroke 1px #e5e7eb inside, radius 12, auto-layout axis row, align center, justify between, padding 12/16, and one text descendant reading 'Animated component'",
+      "builds": "the same element rendered for CHECKS[1], whose label at line 26 is 'Animated component' and whose width is w-full",
+      "probe": {
+        "changed": "border-ring appended to CHECKS[1].width alone, in the same edit as the other two",
+        "followed": true,
+        "reading": "the border-color reading of 3646:2115 read oklch(0.708 0 0) at revision 510, the colour painted on this row and on no other"
+      }
+    },
+    {
+      "design": "3646:2120",
+      "line": 160,
+      "mark": "UI components",
+      "element": "the third of the three check rows, which the design draws at the same box as the first",
+      "states": "frame, box 280x44 at 47.5,370, fill #ffffff, stroke 1px #e5e7eb inside, radius 12, auto-layout axis row, align center, justify between, padding 12/16, and one text descendant reading 'UI components '",
+      "builds": "the same element rendered for CHECKS[2], whose label at line 27 is 'UI components' and whose width is w-[86%], the same width the first row carries",
+      "probe": {
+        "changed": "border-primary appended to CHECKS[2].width alone, in the same edit as the other two",
+        "followed": true,
+        "reading": "the border-color reading of 3646:2120 read oklch(0.1296 0.0274 261.69) at revision 510, the colour painted on this row and on no other"
+      }
+    }
+  ]
+}
