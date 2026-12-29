@@ -44,17 +44,19 @@ export const HINT_KINDS: readonly Hint['kind'][] = HintSchema.options.map((optio
 
 export const HintKindSchema = z.enum(HINT_KINDS)
 
-export const FIELDS_A_STORED_HINT_MAY_PREDATE: readonly {
-  readonly kind: Hint['kind']
-  readonly field: string
-  readonly stated: unknown
-}[] = [
-  {kind: 'type', field: 'slant', stated: null},
-  {kind: 'growth', field: 'discriminates', stated: true},
-  {kind: 'reach', field: 'discriminates', stated: true},
+const carriedInto = <Kind extends Hint['kind'], Field extends keyof Extract<Hint, {kind: Kind}> & string>(
+  kind: Kind,
+  field: Field,
+  stated: Extract<Hint, {kind: Kind}>[Field],
+) => ({kind, field, stated})
+
+export const FIELDS_A_STORED_HINT_MAY_PREDATE = [
+  carriedInto('type', 'slant', null),
+  carriedInto('growth', 'discriminates', true),
+  carriedInto('reach', 'discriminates', true),
 ]
 
-const filledWhereTheStoredHintPredatesTheField = (kind: string): Readonly<Record<string, unknown>> =>
+const filledWhereTheStoredHintPredatesTheField = (kind: string) =>
   Object.fromEntries(
     FIELDS_A_STORED_HINT_MAY_PREDATE.filter((added) => added.kind === kind).map((added) => [added.field, added.stated]),
   )
