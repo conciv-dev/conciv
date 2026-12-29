@@ -1,0 +1,88 @@
+{
+  "head": "e0101a6ed3e9f477c66b0a0c088e56f6a20401c6",
+  "design": {"file": "OeGlUQ32uOTCQS1uxqMzTL", "node": "2570:1747"},
+  "page": {
+    "project": "design-playground-example",
+    "route": "/features",
+    "file": "src/routes/features.tsx",
+    "width": 1440
+  },
+  "wrongPage": {
+    "route": "/about-us",
+    "why": "the about-us route implements a different design, so every labelled design node of this frame has no element on it and a refusal is the whole of the right answer"
+  },
+  "labels": [
+    {
+      "design": "2071:11919",
+      "line": 62,
+      "element": "the slot of the first card",
+      "states": "frame, box 368x304 at 144,268, no fill and no stroke, auto-layout axis row, align center, gap 10, padding 0, grow",
+      "builds": "<div className={SLOT}> where SLOT is 'flex w-full items-center xl:min-w-px xl:flex-1': row, align center, no paint",
+      "probe": {
+        "changed": "items-center to items-end on this line alone",
+        "followed": true,
+        "reading": "the flow reading of 2071:11919 at this element read align=end and turned honoured into violated at revision 486"
+      }
+    },
+    {
+      "design": "2071:11920",
+      "line": 63,
+      "element": "the card of the first card",
+      "states": "frame, box 368x304 at 144,268, fill #ffffff, stroke 1px #e5e7eb on every side, radius 12, auto-layout axis column, gap 32, padding 40/32",
+      "builds": "<div className={`${PANEL} ${CARD}`}> where CARD is 'rounded-[12px] border border-border bg-card' and PANEL carries gap-8 px-8 py-10",
+      "probe": {
+        "changed": "border-border to border-destructive on this line alone",
+        "followed": true,
+        "reading": "the border-color reading of 2071:11920 at this element read oklch(0.577 0.245 27.325) at revision 484, the colour painted here and nowhere else"
+      }
+    },
+    {
+      "design": "2071:11929",
+      "line": 67,
+      "element": "the card of the second card",
+      "states": "frame, box 368x304 at 536,268, fill #ffffff, stroke 1px #e5e7eb on every side, radius 12, two drop shadows (shadow/lg), auto-layout gap 10, padding 0, width fixed",
+      "builds": "<div className={`flex ... shadow-lg ... ${CARD}`}> carrying the card paint and the shadow and no padding",
+      "probe": {
+        "changed": "border 1px to border-[7px], then border-border to border-destructive, on this line alone",
+        "followed": false,
+        "reading": "no finding of any revision read 7px, and the border-color reading of 2071:11929 stayed at oklch(0.1296 0.0274 261.69), the colour of line 68, through revisions 480, 482 and 484"
+      }
+    },
+    {
+      "design": "2071:11930",
+      "line": 68,
+      "element": "the panel of the second card",
+      "states": "frame, box 368x304 at 536,268, no fill, stroke #030712 on the top side only at 4px, no radius, auto-layout axis column, gap 32, padding 40/32",
+      "builds": "<div className={`${PANEL} w-full border-t-4 border-card-foreground`}> carrying the 4px top border and the panel's own gap and padding",
+      "probe": {
+        "changed": "nothing on this line; the two neighbouring probes changed line 67 and line 73 instead",
+        "followed": true,
+        "reading": "every reading of 2071:11930 stayed at this element through revisions 478 to 488, and no probe of a neighbour moved it"
+      }
+    },
+    {
+      "design": "2071:11939",
+      "line": 72,
+      "element": "the slot of the third card",
+      "states": "frame, box 368x304 at 928,268, no fill and no stroke, auto-layout axis row, align center, gap 10, padding 0, grow",
+      "builds": "<div className={`${SLOT} rounded-[12px]`}>: row, align center, no paint",
+      "probe": {
+        "changed": "items-center to items-end on this line alone",
+        "followed": false,
+        "reading": "the flow reading of 2071:11939 stayed at line 73 reading axis=column align=start at revision 485, against the design's axis=row align=center"
+      }
+    },
+    {
+      "design": "2071:11940",
+      "line": 73,
+      "element": "the card of the third card",
+      "states": "frame, box 368x304 at 928,268, fill #ffffff, stroke 1px #e5e7eb on every side, radius 12, auto-layout axis column, gap 32, padding 40/32",
+      "builds": "<div className={`${PANEL} ${CARD}`}> carrying the card paint and the panel's own gap and padding",
+      "probe": {
+        "changed": "border-border to border-destructive on this line alone",
+        "followed": true,
+        "reading": "the border-color reading of 2071:11940 at this element read oklch(0.577 0.245 27.325) at revision 482 and returned to oklch(0.922 0 0) when the probe was reverted at revision 483"
+      }
+    }
+  ]
+}
