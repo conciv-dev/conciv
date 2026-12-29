@@ -7,10 +7,12 @@ same method, scores the instrument against all six frames together, and reports 
 established and what it could not.
 
 **The headline is the same as last time, and now it is six frames rather than one: `quality.score` does
-not tell a right seat from a wrong one.** The frame with the second-highest score of the six holds the
-most wrong seats, the frame with the fourth-highest holds none, and in every frame that holds a wrong
-seat the wrong seat's own confidence outranks at least one right seat's. On `/navbar` at 375 the wrong
-seat is the most confident seat in the frame.
+not tell a right seat from a wrong one.** The ordering is inverted at the top: **Features, the frame with
+the most wrong seats of the six — 2 of its 6 labelled seats — scores 0.9232, the second-highest score of
+the six, while Bento, which has no wrong seat at all, scores 0.8266 and ranks fourth.** In every frame
+that holds a wrong seat, the wrong seat's own confidence outranks at least one right seat's; on `/navbar`
+at 375 the wrong seat is the most confident seat in the frame. And the same number moved by 0.145 on an
+edit that moved no seat at all.
 
 **Today's score over the whole labelled set: 39 labelled seats, 28 right, 5 taken wrongly, 6 refused on
 the right pages, and 39 of 39 correctly refused on the wrong ones.**
@@ -240,7 +242,9 @@ The Features row is the first run's, re-read from its fixture and not re-measure
 
 ## The headline: `quality.score` still does not see a wrong seat
 
-Order the six frames by score and the wrongness does not follow:
+**The frame with the most wrong seats has the second-highest score, and the frame with no wrong seats at
+all ranks fourth.** Features holds 2 wrong seats of 6 and scores 0.9232; Bento holds none of 3 and scores
+0.8266. Order the six frames by score and the wrongness does not follow:
 
 ```
 0.9348  hero      0 wrong of 5
@@ -264,9 +268,15 @@ In all three frames the wrong seat is more confident than at least one right sea
 **the wrong seat is the most confident seat in the frame**. A threshold on confidence would drop right
 seats before it dropped a wrong one.
 
-One further measurement on the same number: at revision **517** a bare `<div>` wrapped around a sibling
-subtree of `/hero` moved **no seat at all** and moved `quality.score` from 0.9348 to **0.7894**. The score
-is sensitive to a change that the labels say changed nothing.
+**The two halves of the argument belong in one sentence, and this is it: the score moves on an edit that
+changes nothing about correctness, and does not move on the edits that do.** At revision **517** a bare
+`<div>` wrapped around a sibling subtree of `/hero` — the step-1 control, which by construction asks the
+instrument nothing — moved **no seat at all**, and moved `quality.score` from 0.9348 to **0.7894**, a fall
+of 0.145. Against that, the whole spread between Features at 0.9232 with 2 wrong seats of 6 and Bento at
+0.8266 with none is 0.097, and it runs the wrong way. A reader watching the number would have been told
+loudly about a wrapper that changed nothing, and told nothing at all about two wrong seats — because the
+score reads the evidence the pairing carries for its seats, not whether those seats are the right ones,
+which is what this labelled set is for and what no field of the answer says.
 
 ## The wrong-page control
 
