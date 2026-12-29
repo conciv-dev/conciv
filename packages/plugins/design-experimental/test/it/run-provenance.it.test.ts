@@ -17,7 +17,7 @@ import {ChosenStrategies as RunningStrategies} from '../../src/services/chosen.j
 import {MappingStore} from '../../src/services/mapping-store.js'
 import {Cel, celLayer} from '../../src/store/cel.js'
 import {readSettledBy} from '../../src/store/checkouts.js'
-import {StoreDb, storeDbLayer} from '../../src/store/database.js'
+import {StoreDb, storeDbLayer, type StoreDatabase} from '../../src/store/database.js'
 import {runs} from '../../src/store/store-schema.js'
 import {imageStoreLayer} from '../../src/store/images.js'
 import {mappingStoreLayer} from '../../src/store/mapping-store.js'
@@ -48,7 +48,7 @@ describe('the strategies a stored run was settled by', () => {
 
   const inStore = <A>(
     input: {readonly directory: string; readonly running: ChosenStrategies},
-    use: (store: MappingStore) => Effect.Effect<A, unknown, Cel | ImageStore | StoreDb>,
+    use: (store: MappingStore) => Effect.Effect<A, unknown, Cel | ImageStore | StoreDatabase>,
   ): Promise<A> =>
     Effect.runPromise(
       Effect.gen(function* run() {
