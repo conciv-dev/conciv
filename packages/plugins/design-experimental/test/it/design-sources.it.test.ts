@@ -84,6 +84,55 @@ describe('the agent reads a design and the answer names the design source that s
 
   const servedFresh = {served: {designSource: PASTED_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}}
 
+  test('drawn distinguishes a refused name from a missing candidate and keeps distinctive artwork', async ({
+    createEngine,
+    expect,
+  }) => {
+    const designSource = 'artwork.json'
+    const engine = await createEngine({plugins: [[PLUGIN, {designSource}]]}, {})
+    await engine.write(
+      'src/artwork.tsx',
+      "import {Frame, Check, Camera, WandSparkles} from 'lucide-react'\nexport const Logo55 = () => <svg />",
+    )
+    const bounds = {x: 0, y: 0, width: 40, height: 40}
+    const box = {absoluteBoundingBox: bounds, absoluteRenderBounds: bounds}
+    const vector = (id: string, name: string) => ({id, name, type: 'VECTOR', ...box})
+    const children = [
+      {id: '2560:679', name: 'Frame', type: 'FRAME', ...box, children: [vector('1:9', 'Vector')]},
+      vector('1:10', 'Check'),
+      vector('1:11', 'check'),
+      {...vector('1:12', 'Camera'), fills: [{type: 'IMAGE', imageRef: 'photo'}]},
+      vector('1:13', 'wand-sparkles'),
+      vector('1:14', 'Logo 55'),
+      vector('1:15', 'Other artwork'),
+    ]
+    const document = {...FRAME.nodes['1:8'].document, ...box, children}
+    await engine.write(designSource, JSON.stringify({nodes: {'1:8': {document}}}))
+
+    const common = {local: null, refusedLocal: {name: 'Check', reason: expect.stringContaining('2 of 7 assets')}}
+    expect(await engine.session.tool('design_query').call({from: 'drawn', design: DESIGN})).toMatchObject({
+      results: [
+        {
+          key: '2560:679',
+          draws: 'vector',
+          local: null,
+          refusedLocal: {
+            names: 'component',
+            name: 'Frame',
+            pkg: 'lucide-react',
+            reason: expect.stringContaining('Figma layer type'),
+          },
+        },
+        common,
+        common,
+        {draws: 'image', local: null, refusedLocal: {name: 'Camera', reason: expect.stringContaining('image fill')}},
+        {local: {name: 'WandSparkles', matched: 'name'}, refusedLocal: null},
+        {local: {name: 'Logo55', tier: 'app', file: 'src/artwork.tsx'}, refusedLocal: null},
+        {local: null, refusedLocal: null},
+      ],
+    })
+  })
+
   test('a cached document keeps the reader that wrote it until a successful reread', async ({createEngine, expect}) => {
     let refused = false
     let unversioned = false

@@ -79,7 +79,9 @@ A name the list does not hold may still be one the project can import: `show: '<
 exports of the packages `package.json` states as dependencies, and answers that one in `available` with
 `standing: 'available'`, the package and version it is exported from and the import line to write, carrying no
 `rank`, `renders`, `imports` or `props`, because nothing has rendered it. `from: 'drawn'` reads the same
-fallback per asset, where `local.names` is `export` rather than `component` and `local.renders` is `null`.
+fallback per asset. An accepted export has `local.names: 'export'` and `local.renders: null`.
+If the name is too common, names a layer type or conflicts with the asset kind, `local` is null and
+`refusedLocal` names the candidate and explains why. See [drawn](rows.md#drawn) for the checks.
 
 Measured `obtain` on a shadcn project: `state: 'established'`, `shared.destination: 'src/components/ui'`,
 with the `components.json` evidence it read that from.

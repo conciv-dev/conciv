@@ -1,5 +1,6 @@
 import {Effect, Result} from 'effect'
 import {z} from 'zod'
+import {imageReference, nameRefusal, type NameEvidence} from '../components/name-evidence.js'
 import type {DesignError} from '../errors/errors.js'
 import {
   AN_IMAGE_FILL_EXPIRES,
@@ -76,6 +77,9 @@ export const DrawnRowSchema = z.strictObject({
   boxH: z.number(),
   obtains: ObtainsSchema,
   local: LocalEquivalentSchema.nullable(),
+  refusedLocal: LocalEquivalentSchema.pick({names: true, name: true, pkg: true})
+    .extend({reason: z.string().min(1)})
+    .nullable(),
   seq: z.number().int().nonnegative(),
 })
 
@@ -86,8 +90,6 @@ type Obtains = z.infer<typeof ObtainsSchema>
 const READ_FROM_THE_DESIGN = 'design' as const
 
 const GRAPHIC = 'graphic'
-
-const IMAGE_LAYER = 'image'
 
 const NOTHING = 0
 
@@ -117,52 +119,35 @@ const byCanonicalName = (catalog: RankedCatalog): ReadonlyMap<string, Component>
   return held
 }
 
-type LocalEquivalent = z.infer<typeof LocalEquivalentSchema>
-
-const localEquivalent = (input: {
-  readonly named: ReadonlyMap<string, Component>
-  readonly available: ReadonlyMap<string, AvailableComponent>
-  readonly name: string
-}): LocalEquivalent | null => {
-  const canonical = canonicalName(input.name)
-  const found = input.named.get(canonical)
-  if (found !== undefined)
-    return {
-      names: 'component',
-      matched: 'name',
-      name: found.name,
-      tier: found.tier,
-      pkg: found.pkg,
-      version: found.version,
-      file: found.file,
-      exported: found.exported,
-      importLine: found.importLine,
-      renders: found.renders,
-    }
-  const offered = input.available.get(canonical)
-  if (offered === undefined) return null
+const localEquivalent = (
+  candidate: Component | AvailableComponent | undefined,
+  evidence: NameEvidence,
+): Pick<DrawnRow, 'local' | 'refusedLocal'> => {
+  if (candidate === undefined) return {local: null, refusedLocal: null}
+  const {name, pkg, version, exported, importLine} = candidate
+  const inUse = candidate.standing === 'in-use'
+  const names = inUse ? 'component' : 'export'
+  const reason = nameRefusal(evidence, pkg)
+  if (reason !== null) return {local: null, refusedLocal: {names, name, pkg, reason}}
   return {
-    names: 'export',
-    matched: 'name',
-    name: offered.name,
-    tier: 'kit',
-    pkg: offered.pkg,
-    version: offered.version,
-    file: null,
-    exported: offered.exported,
-    importLine: offered.importLine,
-    renders: null,
+    local: {
+      names,
+      matched: 'name',
+      name,
+      pkg,
+      version,
+      exported,
+      importLine,
+      ...(inUse
+        ? {tier: candidate.tier, file: candidate.file, renders: candidate.renders}
+        : {tier: 'kit', file: null, renders: null}),
+    },
+    refusedLocal: null,
   }
 }
 
-const imageReference = (node: FomNode): string | null => {
-  const filled = node.fills.find((paint) => paint.layer === IMAGE_LAYER)
-  if (filled !== undefined) return filled.source
-  const stroked = node.stroke?.paints.find((paint) => paint.layer === IMAGE_LAYER)
-  return stroked === undefined ? null : stroked.source
-}
-
 type Drawable = {
+  readonly canonical: string
   readonly node: FomNode
   readonly parentKey: string | null
   readonly imageRef: string | null
@@ -172,7 +157,8 @@ const readDrawables = (tree: Tree<FomNode>): readonly Drawable[] =>
   accountedNodes({tree, region: tree.root.key}).flatMap((accounted): readonly Drawable[] => {
     if (accounted.role !== GRAPHIC) return []
     const node = accounted.key === tree.root.key ? tree.root : tree.byKey[accounted.key]
-    return node === undefined ? [] : [{node, parentKey: accounted.parent, imageRef: imageReference(node)}]
+    if (node === undefined) return []
+    return [{node, canonical: canonicalName(node.name), parentKey: accounted.parent, imageRef: imageReference(node)}]
   })
 
 const asFill = (input: {readonly fills: Readonly<Record<string, string>>; readonly imageRef: string}): Obtains => {
@@ -237,15 +223,18 @@ export const readDrawnRows = (input: {
 }): Effect.Effect<readonly DrawnRow[], DesignError> =>
   Effect.gen(function* () {
     const drawn = readDrawables(input.tree)
+    const byName = Map.groupBy(drawn, (one) => one.canonical)
     const named = byCanonicalName(input.catalog)
-    const unnamed = drawn.flatMap((one) => (named.has(canonicalName(one.node.name)) ? [] : [one.node.name]))
+    const unnamed = drawn.flatMap((one) => (named.has(one.canonical) ? [] : [one.node.name]))
     const offered = yield* input.available(unnamed)
-    const available = new Map(offered.map((one) => [canonicalName(one.name), one] as const))
+    const available = new Map(offered.map((one): [string, AvailableComponent] => [canonicalName(one.name), one]))
     const fills = yield* imageFills({api: input.api, design: input.design, drawn})
     return yield* Effect.forEach(
       drawn,
-      (one, seq) =>
-        Effect.map(
+      (one, seq) => {
+        const {canonical} = one
+        const draws = one.imageRef === null ? 'vector' : 'image'
+        return Effect.map(
           one.imageRef === null
             ? exported({api: input.api, design: input.design, pictures: input.pictures, node: one.node})
             : Effect.succeed(fills(one.imageRef)),
@@ -255,16 +244,22 @@ export const readDrawnRows = (input: {
             parentKey: one.parentKey,
             name: one.node.name,
             kind: one.node.kind,
-            draws: one.imageRef === null ? 'vector' : 'image',
+            draws,
             boxX: one.node.box.x,
             boxY: one.node.box.y,
             boxW: one.node.box.w,
             boxH: one.node.box.h,
             obtains,
-            local: localEquivalent({named, available, name: one.node.name}),
+            ...localEquivalent(named.get(canonical) ?? available.get(canonical), {
+              canonical,
+              imageRef: one.imageRef,
+              occurrences: byName.get(canonical)?.length ?? 1,
+              total: drawn.length,
+            }),
             seq,
           }),
-        ),
+        )
+      },
       {concurrency: 'unbounded'},
     )
   })

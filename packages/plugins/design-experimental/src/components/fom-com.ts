@@ -1,4 +1,4 @@
-import type {Component} from '../model/component.js'
+import {canonicalName, type Component} from '../model/component.js'
 import type {Edge, EdgeRelation} from '../model/edge.js'
 import {edgeStanding, seenAt, standsAt, type StandingEntry} from '../model/mapping.js'
 import type {FomKind, FomNode} from '../model/nodes.js'
@@ -6,6 +6,7 @@ import type {SeenNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
 import {normaliseText} from '../pairing/text.js'
 import {seenCodeComponents} from '../store/seen.js'
+import {imageReference, nameRefusal, type NameEvidence} from './name-evidence.js'
 
 const NOTHING = 0
 
@@ -106,11 +107,16 @@ const readMatches = (input: {
   readonly key: string
   readonly node: FomNode
   readonly components: readonly Component[]
+  readonly evidence: NameEvidence
 }): readonly Edge[] => {
   const said = saidWords(input.node.name)
   if (said.length === NOTHING) return []
   const scored = input.components.map((component) => readScore({node: input.node, said, component}))
-  const kept = scored.filter((one) => one.confidence >= RELATED_AT)
+  const kept = scored.filter((one) => {
+    if (one.confidence < RELATED_AT) return false
+    if (one.name !== EXACT_NAME || (one.fit ?? NOTHING) > NOTHING) return true
+    return nameRefusal(input.evidence, one.component.pkg) === null
+  })
   if (kept.length === NOTHING) return []
   const rival = Math.max(NOTHING, ...scored.filter((one) => one.confidence < RELATED_AT).map((one) => one.confidence))
   return kept.map((one) =>
@@ -140,9 +146,17 @@ export const heldCorrespondence = (input: {
   const dropped: string[] = []
   const stood = new Set<string>()
   const named = new Set<string>()
-  for (const [key, node] of Object.entries(input.design.byKey)) {
-    if (!STANDS_FOR_A_COMPONENT.includes(node.kind)) continue
-    for (const edge of readMatches({key, node, components: input.components})) {
+  const eligible = Object.entries(input.design.byKey).filter(([, node]) => STANDS_FOR_A_COMPONENT.includes(node.kind))
+  const byName = Map.groupBy(eligible, ([, node]) => canonicalName(node.name))
+  for (const [key, node] of eligible) {
+    const canonical = canonicalName(node.name)
+    const evidence = {
+      canonical,
+      imageRef: imageReference(node),
+      occurrences: byName.get(canonical)?.length ?? 1,
+      total: eligible.length,
+    }
+    for (const edge of readMatches({key, node, components: input.components, evidence})) {
       const at = edgeStanding(edge)
       const where = standsAt(at)
       if (stood.has(where)) continue

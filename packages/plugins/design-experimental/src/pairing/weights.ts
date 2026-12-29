@@ -143,7 +143,7 @@ const readAgreement = (input: {
   return meanRaw(totals, counted)
 }
 
-const readLogRatio = (agreement: number, chance: number): number => {
+export const readLogRatio = (agreement: number, chance: number): number => {
   const floor = 1 / SAMPLES
   return Math.max(0, Math.log(Math.max(agreement, floor) / Math.max(chance, floor)))
 }
