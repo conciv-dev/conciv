@@ -8,10 +8,13 @@ import {
   FIGMA_REST_DESIGN_SOURCE,
   type FigmaApi,
 } from '../figma/figma-api.js'
+import {namesLayerKind} from '../figma/mcp-metadata.js'
 import {accountedNodes} from '../model/inventory.js'
 import {canonicalName, type AvailableComponent, type Component, type RankedCatalog} from '../model/component.js'
 import type {FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
+import {beyondChance, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import {readLogRatio} from '../pairing/weights.js'
 import type {ImageStore} from '../services/images.js'
 import {AssetOpensSchema, type AssetOpens, type DesignRef} from './schemas.js'
 import {StatedRowSchema} from './stated.js'
@@ -76,6 +79,9 @@ export const DrawnRowSchema = z.strictObject({
   boxH: z.number(),
   obtains: ObtainsSchema,
   local: LocalEquivalentSchema.nullable(),
+  refusedLocal: LocalEquivalentSchema.pick({names: true, name: true, pkg: true})
+    .extend({reason: z.string().min(1)})
+    .nullable(),
   seq: z.number().int().nonnegative(),
 })
 
@@ -117,41 +123,46 @@ const byCanonicalName = (catalog: RankedCatalog): ReadonlyMap<string, Component>
   return held
 }
 
-type LocalEquivalent = z.infer<typeof LocalEquivalentSchema>
+const NAME_FLOOR = beyondChance(MEASURED_TOLERANCES.asymmetry.missingCost)
 
 const localEquivalent = (input: {
-  readonly named: ReadonlyMap<string, Component>
-  readonly available: ReadonlyMap<string, AvailableComponent>
-  readonly name: string
-}): LocalEquivalent | null => {
-  const canonical = canonicalName(input.name)
-  const found = input.named.get(canonical)
-  if (found !== undefined)
-    return {
-      names: 'component',
-      matched: 'name',
-      name: found.name,
-      tier: found.tier,
-      pkg: found.pkg,
-      version: found.version,
-      file: found.file,
-      exported: found.exported,
-      importLine: found.importLine,
-      renders: found.renders,
-    }
-  const offered = input.available.get(canonical)
-  if (offered === undefined) return null
+  readonly candidate: Component | AvailableComponent | undefined
+  readonly canonical: string
+  readonly draws: DrawnRow['draws']
+  readonly occurrences: number
+  readonly total: number
+}): Pick<DrawnRow, 'local' | 'refusedLocal'> => {
+  const {candidate, canonical, draws, occurrences, total} = input
+  if (candidate === undefined) return {local: null, refusedLocal: null}
+  const {name, pkg, version, exported, importLine} = candidate
+  const inUse = candidate.standing === 'in-use'
+  const names = inUse ? 'component' : 'export'
+  const refuse = (reason: string): Pick<DrawnRow, 'local' | 'refusedLocal'> => ({
+    local: null,
+    refusedLocal: {names, name, pkg, reason},
+  })
+  if (namesLayerKind(canonical)) return refuse('A Figma layer type alone does not identify a component.')
+  if (draws === 'image' && pkg === 'lucide-react')
+    return refuse('The design uses an image fill and this package supplies vector icons.')
+  const chance = total > 1 ? (occurrences - 1) / (total - 1) : 0
+  if (readLogRatio(1, chance) <= NAME_FLOOR)
+    return refuse(
+      `${String(occurrences)} of ${String(total)} assets share this name, so a match by name alone is too common.`,
+    )
   return {
-    names: 'export',
-    matched: 'name',
-    name: offered.name,
-    tier: 'kit',
-    pkg: offered.pkg,
-    version: offered.version,
-    file: null,
-    exported: offered.exported,
-    importLine: offered.importLine,
-    renders: null,
+    local: {
+      names,
+      matched: 'name',
+      name,
+      pkg,
+      version,
+      exported,
+      importLine,
+      ...(inUse
+        ? {tier: candidate.tier, file: candidate.file, renders: candidate.renders}
+        : {tier: 'kit', file: null, renders: null}),
+    },
+    refusedLocal: null,
   }
 }
 
@@ -163,6 +174,7 @@ const imageReference = (node: FomNode): string | null => {
 }
 
 type Drawable = {
+  readonly canonical: string
   readonly node: FomNode
   readonly parentKey: string | null
   readonly imageRef: string | null
@@ -172,7 +184,8 @@ const readDrawables = (tree: Tree<FomNode>): readonly Drawable[] =>
   accountedNodes({tree, region: tree.root.key}).flatMap((accounted): readonly Drawable[] => {
     if (accounted.role !== GRAPHIC) return []
     const node = accounted.key === tree.root.key ? tree.root : tree.byKey[accounted.key]
-    return node === undefined ? [] : [{node, parentKey: accounted.parent, imageRef: imageReference(node)}]
+    if (node === undefined) return []
+    return [{node, canonical: canonicalName(node.name), parentKey: accounted.parent, imageRef: imageReference(node)}]
   })
 
 const asFill = (input: {readonly fills: Readonly<Record<string, string>>; readonly imageRef: string}): Obtains => {
@@ -237,15 +250,18 @@ export const readDrawnRows = (input: {
 }): Effect.Effect<readonly DrawnRow[], DesignError> =>
   Effect.gen(function* () {
     const drawn = readDrawables(input.tree)
+    const byName = Map.groupBy(drawn, (one) => one.canonical)
     const named = byCanonicalName(input.catalog)
-    const unnamed = drawn.flatMap((one) => (named.has(canonicalName(one.node.name)) ? [] : [one.node.name]))
+    const unnamed = drawn.flatMap((one) => (named.has(one.canonical) ? [] : [one.node.name]))
     const offered = yield* input.available(unnamed)
-    const available = new Map(offered.map((one) => [canonicalName(one.name), one] as const))
+    const available = new Map(offered.map((one): [string, AvailableComponent] => [canonicalName(one.name), one]))
     const fills = yield* imageFills({api: input.api, design: input.design, drawn})
     return yield* Effect.forEach(
       drawn,
-      (one, seq) =>
-        Effect.map(
+      (one, seq) => {
+        const {canonical} = one
+        const draws = one.imageRef === null ? 'vector' : 'image'
+        return Effect.map(
           one.imageRef === null
             ? exported({api: input.api, design: input.design, pictures: input.pictures, node: one.node})
             : Effect.succeed(fills(one.imageRef)),
@@ -255,16 +271,23 @@ export const readDrawnRows = (input: {
             parentKey: one.parentKey,
             name: one.node.name,
             kind: one.node.kind,
-            draws: one.imageRef === null ? 'vector' : 'image',
+            draws,
             boxX: one.node.box.x,
             boxY: one.node.box.y,
             boxW: one.node.box.w,
             boxH: one.node.box.h,
             obtains,
-            local: localEquivalent({named, available, name: one.node.name}),
+            ...localEquivalent({
+              candidate: named.get(canonical) ?? available.get(canonical),
+              canonical,
+              draws,
+              occurrences: byName.get(canonical)?.length ?? 1,
+              total: drawn.length,
+            }),
             seq,
           }),
-        ),
+        )
+      },
       {concurrency: 'unbounded'},
     )
   })
