@@ -42,7 +42,7 @@ import {
   type SnapshotLibrary,
 } from './capture.js'
 import type {Tracker} from './react.js'
-import {REACT_PAGE, type PageFramework, type PageIntrospector} from './framework.js'
+import {oneReading, REACT_PAGE, type PageFramework, type PageIntrospector} from './framework.js'
 import {actionable, fill, focusedElement, hover, isDisabled, press, select, setChecked} from './act.js'
 import {screenshot} from './screenshot.js'
 import {redactedResourceUrl, redactedUrl} from './redacted-url.js'
@@ -877,7 +877,7 @@ export function makePageOperations(
     const slot: TargetSlot = {el: null}
     const shown = inspectable()
     const captures = makeCaptureCollector(action.type, page, shown, snapshots.loaded, log)
-    const framework = yield* Effect.promise(() => readingPage(introspect))
+    const framework = oneReading(yield* Effect.promise(() => readingPage(introspect)))
     const call = callCtx(
       simulator,
       tracker,

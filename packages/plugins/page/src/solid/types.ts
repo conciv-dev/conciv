@@ -32,4 +32,5 @@ export interface SolidIntrospector {
   find(name: string, addRef: RefAdder, accepts: (el: Element) => boolean): SolidFindResult
   describe(host: Element): SolidComponentInfo
   elementByName(name: string, accepts: (el: Element) => boolean): Element | null
+  reading(): SolidIntrospector
 }

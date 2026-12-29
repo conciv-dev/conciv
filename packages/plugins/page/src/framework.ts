@@ -17,6 +17,11 @@ export type PageIntrospector = () => Promise<PageFramework | null>
 
 export const REACT_PAGE: PageFramework = {kind: 'react', introspector: reactIntrospector}
 
+export function oneReading(framework: PageFramework): PageFramework {
+  if (framework.kind === 'solid') return {...framework, introspector: framework.introspector.reading()}
+  return {...framework, introspector: framework.introspector.reading()}
+}
+
 const SOLID_UNLOADABLE = 'the Solid introspector could not be loaded, so this page is read as a React page'
 
 export function makePageIntrospector(log: BaseContext['log']): PageIntrospector {

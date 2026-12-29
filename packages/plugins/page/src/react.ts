@@ -525,6 +525,7 @@ export const reactIntrospector: SolidIntrospector = {
   find,
   describe,
   elementByName,
+  reading: () => reactIntrospector,
 }
 
 type Stat = {component: string; renders: number; lastReason: string; changedProps: string[]; selfTimeMaxMs: number}

@@ -305,7 +305,24 @@ const slotNames = (slots: readonly SignalSlot[]): string => slots.map((slot) => 
 
 export function makeV2Introspector(mod: unknown, owners: () => readonly unknown[]): SolidIntrospector {
   const dev = devSurface(mod)
-  const reachable = (): SolidOwner[] => allOwners(dev, owners())
+  return introspectorOverOwners(dev, {
+    reachable: () => allOwners(dev, owners()),
+    roots: () => rootOwners(dev, owners()),
+  })
+}
+
+type OwnerReaders = {readonly reachable: () => SolidOwner[]; readonly roots: () => SolidOwner[]}
+
+function holdOneReading(readers: OwnerReaders): OwnerReaders {
+  const held: {reachable: SolidOwner[] | null; roots: SolidOwner[] | null} = {reachable: null, roots: null}
+  return {
+    reachable: () => (held.reachable ??= readers.reachable()),
+    roots: () => (held.roots ??= readers.roots()),
+  }
+}
+
+function introspectorOverOwners(dev: DevSurface, readers: OwnerReaders): SolidIntrospector {
+  const reachable = readers.reachable
   const ownerAt = (element: Element): SolidOwner | null => ownerForElement(elementOwners(reachable()), element)
   const componentAt = (element: Element): SolidOwner | null => {
     const owner = ownerAt(element)
@@ -314,7 +331,7 @@ export function makeV2Introspector(mod: unknown, owners: () => readonly unknown[
 
   const tree = async (root: Element, addRef: RefAdder): Promise<SolidTreeResult> => {
     if (dev.children === null || dev.parent === null) return {nodes: [], truncated: 0, reason: NO_GETTERS}
-    const roots = rootOwners(dev, owners())
+    const roots = readers.roots()
     if (roots.length === 0) return {nodes: [], truncated: 0, reason: NO_OWNERS}
     const walk: TreeWalk = {dev, root, addRef, nodes: [], counters: {count: 0, truncated: 0}}
     for (const owner of roots) walkOwners(walk, owner, null, 0)
@@ -405,5 +422,14 @@ export function makeV2Introspector(mod: unknown, owners: () => readonly unknown[
     return null
   }
 
-  return {tree, locate, inspect, override, find, describe, elementByName}
+  return {
+    tree,
+    locate,
+    inspect,
+    override,
+    find,
+    describe,
+    elementByName,
+    reading: () => introspectorOverOwners(dev, holdOneReading(readers)),
+  }
 }
