@@ -44,6 +44,8 @@ One row per candidate the solve considered: kind, leftKey, candidateKey, score, 
 
 In a flat `fom-dom` assignment, `terms.extent` compares descendant counts. The smaller count divided by the larger gives the agreement, with full agreement for two leaves. The score weights this by how much better the candidates agree than random pairs.
 
+`terms.structure` uses the first assignment to count paired descendants and give credit for a paired parent. If the first assignment reverses two nested pairs, the outer nodes still get credit for the inner pair when both alternatives were scored and each ballot agrees with its alternative on every term except `extent`. The second assignment chooses the seats.
+
 `terms.geometry` averages nearness and overlap after aligning the frames, then weights that average against chance. Overlap is the intersection area divided by the union area. When both nodes have the same number of children and at least two each, the matcher compares child boxes in order. It uses the weakest child overlap if that beats the overlap of the two parents. This lets a wide row match a narrow one when their contents line up.
 
 `terms.color` gives credit when a design fill and a computed page background agree at the same place in sibling order. Each group must contain at least two non-text leaves with distinct opaque colours, with one solid fill per design leaf. The weight comes from how often candidates agree compared with random pairs on that page. A zero gives no evidence either way. The paint check still compares the colours of the chosen pair.
