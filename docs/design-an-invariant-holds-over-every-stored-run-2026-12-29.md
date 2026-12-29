@@ -51,11 +51,13 @@ The eleven acceptance sections hold **322 of the 453 runs**:
   corpus shape, that every invariant reads more than zero rows, that each one's failures equal the recorded
   open set exactly, that five of them fail on a minimally edited row, and that the corpus contains the shape
   the sixth needs to be able to fail.
-- `packages/plugins/design-experimental/test/fixtures/stored-answers/corpus.json` — 389 KB of rows copied
+- `packages/plugins/design-experimental/test/fixtures/stored-answers/corpus.json` — 508 KB of rows copied
   verbatim out of the store for eight revisions: every `fom-dom` edge, finding and unexplained region of
   205, 372, 382, 396, 398, 432, 454 and 456, plus the revisions `readings` and `assets` name.
-- `packages/plugins/design-experimental/scripts/build-store-corpus.ts` — the extractor that produced it, which
-  runs under plain `node` and reproduced the committed file byte-identically.
+- `packages/plugins/design-experimental/scripts/build-store-corpus.ts` — the extractor that produced it. It
+  runs under plain `node`, imports nothing from `src`, and re-running it against the same copy of the store
+  leaves a zero diff once the commit hook's oxfmt has normalised the JSON, which is how the committed file was
+  formatted.
 
 ## The nine invariants
 
@@ -247,5 +249,10 @@ sqlite3 "file:$STORE/mapping.db?mode=ro" ".backup '/tmp/mapping.db'"
 node scripts/build-store-corpus.ts /tmp/mapping.db test/fixtures/stored-answers/corpus.json
 ```
 
-`REVISIONS` and `CUTOFF` at the top of that script are what to change, and `STILL_OPEN` and `READS` in the
-test are what then has to be re-recorded.
+It writes compact JSON; the commit hook's oxfmt is what formats it, so commit the result rather than comparing
+it by eye. `REVISIONS` and `CUTOFF` at the top of that script are what to change, and `stillOpen` and `reads`
+in the test are what then has to be re-recorded.
+
+To walk every revision rather than the eight, point `REVISIONS` at all of them and run the same predicates
+over the result — which is how the `catches` column above was measured. That walk does not run in CI, for the
+two reasons in the refutation section.
