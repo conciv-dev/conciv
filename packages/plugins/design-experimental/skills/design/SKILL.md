@@ -233,6 +233,11 @@ every node unpaired. Look in `pending` and `unreached` for partial work.
   charged twice and a refusal once. It says how well evidenced the pairing is and never how true, nothing is
   gated on it, and against a page that implements none of the design it says how much of the design the page
   carried and how much the pairing invented, never whether this is the right page.
+- Measuring a page repair by how far `quality.score` moved. It reads the evidence the pairing carries for
+  its seats and not what those seats draw, so closing a fill, a font or a knocked-out glyph is free to
+  leave it where it stood or to move it in the fourth decimal either way. `departures`, `readings`,
+  `unexplained` and `unpaired` are what a repair closes. A score that moves on a page you did not edit is
+  a statement about what was measured, not noise: `references/check-answer.md` says where the record is.
 - `external_design_check` without a `region`. It does not default to the node the design names the way
   `external_design_get` does.
 - Closing a `growth` or a `reach` departure by pinning the page. A length the design fixes at the node,
