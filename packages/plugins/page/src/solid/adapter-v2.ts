@@ -238,6 +238,12 @@ function ownerStack(dev: DevSurface, owner: SolidOwner): string[] {
   return path.filter((name): name is string => typeof name === 'string').toReversed()
 }
 
+function freeSlotKey(taken: ReadonlySet<string>, from: number): string {
+  let at = from
+  while (taken.has(`#${at}`)) at++
+  return `#${at}`
+}
+
 function signalSlots(dev: DevSurface, owner: SolidOwner): SignalSlot[] {
   const signals = dev.signals?.(owner)
   if (!Array.isArray(signals)) return []
@@ -246,7 +252,7 @@ function signalSlots(dev: DevSurface, owner: SolidOwner): SignalSlot[] {
   for (const signal of signals) {
     if (!isOwner(signal)) continue
     const name = ownerName(signal)
-    const key = name !== null && !taken.has(name) ? name : `#${slots.length}`
+    const key = name !== null && !taken.has(name) ? name : freeSlotKey(taken, slots.length)
     taken.add(key)
     slots.push({key, node: signal})
   }
