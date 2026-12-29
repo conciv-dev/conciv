@@ -65,7 +65,7 @@ function Root(props: RootProps): JSX.Element {
   const api = createMemo(() => fold.connect(service, service.normalize))
   return (
     <TitleBarContext.Provider value={api}>
-      <div {...mergeProps(() => api().getRootProps(), rest, {class: `${ROOT} ${local.class ?? ''}`})}>
+      <div {...mergeProps(() => api().getRootProps(), rest, {class: `${ROOT} ${local.class ?? ''}`}, parts.root.attrs)}>
         {local.children}
       </div>
     </TitleBarContext.Provider>
@@ -77,7 +77,12 @@ function Bar(props: ComponentProps<'header'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'children'])
   return (
     <header
-      {...mergeProps(() => titleBar?.().getBarProps() ?? parts.bar.attrs, rest, {class: `${BAR} ${local.class ?? ''}`})}
+      {...mergeProps(
+        () => titleBar?.().getBarProps() ?? parts.bar.attrs,
+        rest,
+        {class: `${BAR} ${local.class ?? ''}`},
+        parts.bar.attrs,
+      )}
     >
       {local.children}
     </header>
@@ -104,9 +109,12 @@ function Content(props: ComponentProps<'div'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'children'])
   return (
     <div
-      {...mergeProps(() => titleBar?.().getContentProps() ?? parts.content.attrs, rest, {
-        class: `${CONTENT} ${local.class ?? ''}`,
-      })}
+      {...mergeProps(
+        () => titleBar?.().getContentProps() ?? parts.content.attrs,
+        rest,
+        {class: `${CONTENT} ${local.class ?? ''}`},
+        parts.content.attrs,
+      )}
     >
       {local.children}
     </div>
@@ -115,14 +123,20 @@ function Content(props: ComponentProps<'div'>): JSX.Element {
 
 function Keep(props: MarkerProps): JSX.Element {
   const titleBar = useTitleBar()
-  return untrack(() => props.asChild((own) => mergeProps(() => titleBar?.().getKeepProps() ?? parts.keep.attrs, own)))
+  return untrack(() =>
+    props.asChild((own) => mergeProps(() => titleBar?.().getKeepProps() ?? parts.keep.attrs, own, parts.keep.attrs)),
+  )
 }
 
 function Fade(props: MarkerProps): JSX.Element {
   const titleBar = useTitleBar()
   return untrack(() =>
     props.asChild((own) =>
-      mergeProps(() => titleBar?.().getFadeProps() ?? {...parts.fade.attrs, class: TITLEBAR_FADE}, own),
+      mergeProps(
+        () => titleBar?.().getFadeProps() ?? {...parts.fade.attrs, class: TITLEBAR_FADE},
+        own,
+        parts.fade.attrs,
+      ),
     ),
   )
 }
