@@ -22,13 +22,14 @@ could not be served. The check returns all three lists in full.
 The check scores the whole region before applying `limit`. Read the first condition that applies.
 
 1. `not-yet` means the check compared no width or had no pairs.
-2. `broken` means at least one departure names `page` or `undecided` in `suspect`.
+2. `broken` means at least one violation names `page` or `undecided` in `suspect`.
 3. `disputed` means there are departures and every one names `design` in `suspect`.
 4. `unsettled` means `unpaired`, `tentative` or `lost` has entries.
 5. `done` means the check found no departures and every standing was matched.
 
-The verdict covers what the check could compare. Review `unexplained`, `unread` and `unserved` against
-the intended result before deciding whether the work is complete.
+An escape with `departure: null` cannot make the verdict `broken` or `disputed`. A design departure
+alongside only advisory readings still gives `disputed`. Review `unexplained`, `unread` and
+`unserved` against the intended result before deciding whether the work is complete.
 
 ## `unpaired`
 
@@ -74,13 +75,18 @@ addressed names every finding whose page address is not the node the pairing hap
 
 ## `departures`
 
-Each entry is a violated hint with a `suspect` field. Read `departures[].suspect` for every hint kind.
+Each entry is a violated hint with a `suspect` field. An `escape` enters this list only when it
+carries a computed `departure`. A box measurement alone cannot establish that an unreadable rule
+violates the design. Find the rule in `readings[].seen[].hint` with its original `why` and
+`departure: null`. If the measurements differ, `readings[].seen[].says.verdict` answers `advisory`.
+The observation stays visible and the reading carries no top-level `suspect`. A measured agreement
+can still answer `honoured`.
 
-- `page` is the default when the check finds a violation of the design statement.
+- `page` applies to violations of hint kinds other than `escape`.
 - `design` means an escape found a page colour the project names against a design colour stated
   without a variable of its own.
-- `undecided` means the escape could not establish which side was wrong. The design remains the
-  reference for the verdict.
+- `undecided` in this list means the escape established a difference and could not tell which
+  side was wrong. The design remains the reference for the verdict.
 
 An escape with colour evidence also carries the original `departure.renders` and
 `departure.suspect` inside the hint. Its suspect agrees with the one on the list entry.

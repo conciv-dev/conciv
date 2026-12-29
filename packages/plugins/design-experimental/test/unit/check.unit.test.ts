@@ -1,4 +1,6 @@
+import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
+import {checkScorerLayer, readSuspect} from '../../src/check/check-scorer.js'
 import {deltaMachine} from '../../src/check/delta-machine.js'
 import {readDeltas} from '../../src/check/read-deltas.js'
 import {agreementAt, GAP_PROPERTY, scoreAgreements} from '../../src/check/stated-tree.js'
@@ -17,6 +19,8 @@ import type {Tree} from '../../src/model/tree.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import type {Spacing, Stated, StatedTree} from '../../src/model/stated.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {CheckScorer} from '../../src/services/check-scorer.js'
+import {readScored} from '../../src/tools/standings.js'
 import type {Region} from '../../src/tools/schemas.js'
 import {readSourcePlaces} from '../../src/tools/source-place.js'
 import {mappedTo, pairedTo, standing} from '../utils/paired.js'
@@ -917,33 +921,71 @@ describe('the check reads a built region against the design it came from', () =>
     },
   ]
 
-  const escapeDeltas = (stated: StatedTree): readonly Delta[] => {
-    const edges = [pairedTo('0:1', '0')]
-    const built = measure(shorthandStyle)
-    return deltaMachine({
-      design,
-      stated,
-      hints: escaped,
-      observed: [built],
-      pairs: edges,
-      standings: edges.map(standing),
-      region: REGION,
-    }).deltas
-  }
+  const escapeDeltas = (stated: StatedTree) => spacingDeltas({stated, hints: escaped, style: shorthandStyle})
 
-  it('reads the padding a style states as the shorthand alone, so the length the design states for the side is scored against it and reported rather than left advisory with nothing observed', () => {
+  it('keeps the shorthand measurement and any agreement without reporting a violation for an escape with no departure', () => {
     expect(escapeDeltas(statedLengths({'padding-left': {design: 24, page: 24}}))).toMatchObject([
       {hint: {kind: 'escape'}, honoured: 'honoured', observed: '24px'},
     ])
     expect(escapeDeltas(statedLengths({'padding-left': {design: 8, page: 24}}))).toMatchObject([
-      {hint: {kind: 'escape'}, honoured: 'violated', observed: '24px'},
+      {hint: {kind: 'escape'}, honoured: 'advisory', observed: '24px'},
     ])
+    expect(escapeDeltas(NO_STATED)).toMatchObject([{hint: {kind: 'escape'}, honoured: 'advisory', observed: '24px'}])
   })
 
-  it('reports what the page states for an escape whose design side this run did not measure, and leaves the verdict advisory rather than scoring it against a length nobody read', () => {
-    expect(
-      escapeDeltas(NO_STATED),
-      'an escape carries no pixel of its own, so where the stated tree holds no length for its property there is nothing to score it against',
-    ).toMatchObject([{hint: {kind: 'escape'}, honoured: 'advisory', observed: '24px'}])
+  it('keeps an unreadable width advisory even when the boxes differ and leaves a design colour departure disputed', () => {
+    const frame = framed(STATES_NOTHING, [
+      {
+        ...first,
+        kind: 'frame',
+        sizing: {h: 'fixed', v: null},
+        fills: [{layer: 'solid', color: {r: 37, g: 37, b: 37, a: 1, token: null}}],
+      },
+    ])
+    const mapping = mappedTo([pairedTo('0:2', '1')])
+    const rendered = 'rgb(17, 17, 17)'
+    const child = {
+      ...bare('1'),
+      declarations: [{...declared('width', 'calc(91.6667%)'), selector: String.raw`.w-11\/12`}],
+      properties: {'background-color': rendered},
+    }
+    const built = measure(bare('0'))
+    const cssom = {...built.cssom, byKey: {...built.cssom.byKey, '1': child}}
+    const {hints} = readHints({
+      design: frame,
+      page: built.dom,
+      cssom,
+      mapping,
+      dialect: {
+        ...DIALECT,
+        tokens: [
+          {
+            name: '--surface',
+            value: rendered,
+            scheme: 'any',
+            condition: '',
+            roles: ['color'],
+            source: 'tokens.css',
+            from: 'parsed',
+          },
+        ],
+      },
+      resolver: ladderResolver,
+      unit: null,
+      region: REGION,
+    })
+    const deltas = readDeltas({design: frame, hints, mapping, page: {...built, cssom}, region: REGION})
+    const escapes = deltas.filter((delta) => delta.hint.kind === 'escape')
+    expect(escapes).toMatchObject([
+      {hint: {property: 'background-color', departure: {suspect: 'design'}}, honoured: 'violated'},
+      {hint: {property: 'width', departure: null, built: {utility: 'w-11/12'}}, honoured: 'advisory'},
+    ])
+    expect(escapes.map(({hint}) => readSuspect(hint))).toEqual(['design', 'undecided'])
+    const scorer = Effect.runSync(Effect.provide(CheckScorer, checkScorerLayer))
+    const verdict = (readings: readonly Delta[]) =>
+      scorer.verdict(readScored({mapping, complete: true, readings: 1, deltas: readings}))
+    expect(verdict(escapes.filter(({hint}) => hint.kind === 'escape' && hint.departure === null))).toBe('done')
+    expect(verdict(escapes)).toBe('disputed')
+    expect(verdict(deltas), 'the independent reach violation still counts').toBe('broken')
   })
 })

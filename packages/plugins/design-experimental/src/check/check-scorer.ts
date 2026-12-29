@@ -9,7 +9,7 @@ const NOTHING = 0
 const VIOLATED: Delta['honoured'] = 'violated'
 
 export const readSuspect = (hint: Hint): Departure['suspect'] =>
-  hint.kind === 'escape' && hint.departure !== null ? hint.departure.suspect : 'page'
+  hint.kind === 'escape' ? (hint.departure?.suspect ?? 'undecided') : 'page'
 
 const readVerdict = (input: Scored): Verdict => {
   if (input.readings === NOTHING || input.coverage.paired.length === NOTHING) return 'not-yet'

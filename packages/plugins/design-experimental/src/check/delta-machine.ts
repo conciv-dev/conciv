@@ -950,6 +950,7 @@ export const deltaMachine: DeltaMachine = (input) => {
     const outcome = worst(scored)
     const expectedByChance = ONE / outcome.alternatives
     const undistinguished = expectedByChance >= reportWhenExpectedByChanceBelow
+    const unsupportedViolation = hint.kind === 'escape' && hint.departure === null && outcome.verdict === STOOD_BEHIND
     return named.map((pair): Delta => {
       const stands = standsOn({
         pair,
@@ -961,7 +962,7 @@ export const deltaMachine: DeltaMachine = (input) => {
         address: readAddress({node: pair.right, units}),
         hint,
         stands,
-        honoured: undistinguished || stands !== CONFIDENT ? 'advisory' : outcome.verdict,
+        honoured: unsupportedViolation || undistinguished || stands !== CONFIDENT ? 'advisory' : outcome.verdict,
         observed: outcome.observed,
         commonRegion: input.region,
         expectedByChance,
