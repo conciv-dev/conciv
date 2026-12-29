@@ -425,7 +425,7 @@ const READ_AS_THE_CAUSE: readonly string[] = [...NAMED_ELSEWHERE, ...CARRIED_BY_
 
 const READ_AS_THE_STATEMENT: readonly string[] = [...READ_AS_THE_CAUSE, ...READ_FROM_THE_PAGE]
 
-const statedBy = (hint: Hint): Record<string, unknown> => bodyWithout(hint, READ_AS_THE_CAUSE)
+export const statedBy = (hint: Hint): Record<string, unknown> => bodyWithout(hint, READ_AS_THE_CAUSE)
 
 export const statedByTheDesign = (hint: Hint): Record<string, unknown> =>
   withoutWhatThePageRendersWithin(bodyWithout(hint, READ_AS_THE_STATEMENT))
