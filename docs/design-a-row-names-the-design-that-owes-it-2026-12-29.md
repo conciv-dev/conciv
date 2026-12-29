@@ -109,15 +109,36 @@ answers 38 there too.
 one: a second frame of the same width took 18 of the 25 measured widths off the target, and
 `Targets.recall` carries the loss into later single-design calls. Nothing here touches it.
 
-## What this did not touch
+## `served` is one entry per design ref
 
-**`served`.** It is one object for the whole call and the honest answer is one per frame. Each frame
-already carries its own in `SettleAnswer.frames`, so the move is not expensive — but it is a shape
-change from an object to a list, every reader of `served.read` and `served.designSource` would have to
-change with it, and the skill's whole "read `served` before believing `accounted`" step rests on there
-being one. That is the maintainer's call and the brief said so. Measured here, the two frames are
-genuinely answered through different doors: Features reads `readerFormat 2 / current`, Team
-`readerFormat 1 / older`, and the pooled answer describes only the first.
+The brief left `served` alone as the maintainer's call; he then decided it, and it is a list now. One
+entry per design ref the call read, each naming its `frame` beside that ref's own `readerFormat`,
+`readerStatus`, `designSource`, `age` and `read` — **one entry per ref always**, so a one-ref call
+answers a one-entry list. A shape that changed with the number of refs would make every reader handle
+both, and the single-entry case is exactly where a wrong assumption goes unnoticed.
+
+Measured, three refs in one call, `document: null`, `limit: 1000`:
+
+```
+frame                             readerFormat  readerStatus  designSource        age          read
+OeGlUQ32uOTCQS1uxqMzTL/2570:1747  2             current       the Figma REST API   15 849 610  stored
+OeGlUQ32uOTCQS1uxqMzTL/2683:1097  1             older         the Figma REST API   65 754 657  stored
+YEMLsU38sLNpNXfJbUQmmj/1:8        unknown       unknown       unknown             337 287 723  stored
+```
+
+Three entries saying exactly that, where the same answer carried one before. The same call over the
+Features ref alone answers one entry, the first row above. These are #1880's three doors — `2/current`,
+`1/older` and `unknown/unknown` — at that run's ages plus the hour and a quarter since; the Pricing
+frame contributes zero `accounted` rows here too, which is the documented stale-stored case and not a
+defect of this field.
+
+`design_check` takes one `region` and so answers one entry naming the selected frame, and
+`design_query`'s `stated` and `drawn` answer one entry for the frame they read, so the field has one
+shape across the three tools rather than a list in one and an object in the others. Where no design
+arrived the list is empty where it used to be null. A `supplement` carries no frame of its own, being
+another read of the same one.
+
+## What this did not touch
 
 **`unsent` per frame.** It still counts the pool. With `frame` on each row a reader can at least see
 what a capped page is made of; a row of `unsent` saying "86 left, of which 54 belong to a design you
@@ -183,6 +204,29 @@ new field could falsify:
   of single-design calls, which the control run above measured unchanged.
 - `design-the-team-section-...:136` quotes `Object.keys` of a `design_query` answer. `unread`'s new
   `frame` is optional and `design_query` sets none, so the key list is unchanged.
+
+**`served` is the one shape a record can quote that no longer exists.** Not rewritten — they are
+records of runs that happened, and every fact inside each quote is still true of that frame's entry.
+The lines that quote `served` as a single object:
+
+- `design-the-about-us-page-checked-a-third-time-2026-12-28.md:115`
+- `design-the-bento-grid-is-built-from-its-design-2026-12-29.md:168`
+- `design-the-features-grid-is-built-from-its-design-2026-12-29.md:23`, `:27`, `:90`, `:111`, `:404`, `:407`
+- `design-the-hero-is-built-from-its-design-2026-12-29.md:196`
+- `design-the-login-is-built-from-its-design-2026-12-29.md:125`
+- `design-the-footer-is-built-from-its-design-2026-12-29.md:233`
+- `design-the-navbar-is-built-from-its-design-2026-12-29.md:23`, `:75`, `:90`
+- `design-the-design-is-a-real-figma-file-2026-12-25.md:26`, which already quoted a field named `door`
+  rather than `designSource` and so was stale before this
+
+The lines that quote a path rather than a shape — `served.age`, `served.read`, `served.designSource` —
+are `design-the-faq-section-...:121`, `design-the-features-grid-...:416` and `:747`,
+`design-the-navbar-...:641` and `:732`, and `design-the-login-...:759`. Each names a field that still
+exists at the same path under an entry. One of them, `design-the-features-grid-...:416`, quotes
+`SKILL.md`'s own sentence about reading `served` before believing `accounted`, and that sentence has
+been rewritten to say which entry to read, so the record now quotes prose the skill no longer carries.
+`design-the-team-section-...:136` quotes `Object.keys` of a `design_query` answer, where `served` is
+still a key.
 
 None of the eight is falsified.
 
