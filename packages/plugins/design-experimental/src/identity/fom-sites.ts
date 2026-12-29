@@ -111,5 +111,17 @@ export const planFoms = (mappings: readonly (Mapping | null)[]): FomPlan => {
   return {planned, refused: mappings.flatMap((mapping) => (mapping === null ? [] : readRefusals(mapping, planned)))}
 }
 
+export const planAgainst = (input: {
+  readonly mapping: Mapping | null
+  readonly planned: ReadonlyMap<string, string>
+}): FomPlan => {
+  const edges = input.mapping?.edges ?? []
+  const stated = new Set(edges.flatMap((edge) => (edge.kind === SOLVED_KIND ? [edge.left.key] : [])))
+  return {
+    planned: new Map([...input.planned].filter(([, node]) => stated.has(node))),
+    refused: input.mapping === null ? [] : readRefusals(input.mapping, input.planned),
+  }
+}
+
 export const fomsBySite = (mappings: readonly (Mapping | null)[]): ReadonlyMap<string, string> =>
   planFoms(mappings).planned

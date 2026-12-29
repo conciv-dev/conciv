@@ -12,7 +12,8 @@ import {MappingStore} from '../services/mapping-store.js'
 import {Resolver} from '../services/resolver.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import {settleTarget, type SettledFrame, type SettleServices} from '../pairing/settle.js'
-import {planFoms} from '../identity/fom-sites.js'
+import {planAgainst, planFoms} from '../identity/fom-sites.js'
+import {settledMappings} from '../identity/settled-plan.js'
 import {readOverclaimed} from './overclaimed.js'
 import {readDeclared, type DeclaredFrame} from './declared.js'
 import {readDesignRefs} from './design-link.js'
@@ -177,8 +178,12 @@ export const designGetTool = (input: {
           readings: frame.readings,
         }),
       )
+      const settledPlan = planFoms([
+        ...(yield* settledMappings(store)),
+        ...answering.map((one) => readStored(one.design)),
+      ])
       const declaredFrames: readonly DeclaredFrame[] = answering.map((one) => {
-        const plan = planFoms([readStored(one.design)])
+        const plan = planAgainst({mapping: readStored(one.design), planned: settledPlan.planned})
         return {
           design: one.design,
           tree: one.tree,

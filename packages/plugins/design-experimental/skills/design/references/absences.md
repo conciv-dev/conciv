@@ -149,15 +149,19 @@ evidence agrees. Each entry says which of five it is.
 - `contradicted` names the same two and does not substitute what the solve preferred for what the page claimed: paired is the design node the solve put on that element, elsewhere the page node it put that design node on, and either is null where the solve named none, which is the pair being refused rather than reassigned.
 - `absent` is a claim naming a key no design the call read holds a node under, which is an id that named nothing or no longer does. It is the one entry whose `frame` is null, because no frame of this call claims it.
 - `unrendered` is a design node a settled pairing named at a source place whose element carries no stamp on this page, so what was written there was swallowed before it reached the DOM, which is this plugin’s own bug and is reported rather than resolved by falling back to matching.
-- `unclaimed` is a design node a settled pairing paired onto an element and the stamp pass refused to claim, naming in `failed` the precondition it failed, in `place` the source opening the id would have been written on where one is known, and in `why` the step that would close it. Its values are `not-equivalent` (the pair joins the two as a containment rather than as an equivalence, so it names no one element), `below-floor` (the pair scores under the confidence a check verdict rests on), `tentative` (the standing has not held for a second run), `no-source-place` (no stamped component names a source place for that element), `place-shared` (one opening renders several elements, as a list or a map does, so one id written there would stand for every row) and `node-shared` (several design nodes name one place, so an id written there would silence the rest). A node that earned no claim is one of these rows rather than an absence, so a reader never has to read this plugin's source to tell why a node it expected is missing.
+- `unclaimed` is a design node a settled pairing paired onto an element and the stamp pass refused to claim, naming in `failed` the precondition it failed, in `place` the source opening the id would have been written on where one is known, and in `why` the step that would close it. Its values are `not-equivalent` (the pair joins the two as a containment rather than as an equivalence, so it names no one element), `below-floor` (the pair scores under the confidence a check verdict rests on), `tentative` (the standing has not held for a second run), `no-source-place` (no stamped component names a source place for that element), `place-shared` (one opening renders several elements, as a list or a map does, so one id written there would stand for every row) and `node-shared` (several design nodes name one place, so an id written there would silence the rest, and one of them can belong to a design this call did not name). A node that earned no claim is one of these rows rather than an absence, so a reader never has to read this plugin's source to tell why a node it expected is missing.
 
 Every other entry names in `frame` the file and node of the design it was read against, and a call over
 several designs answers one entry per design that states the key — a key a landing-page document and a
 navbar document both hold is corroborated twice, once under each, which is two true answers and not a
-duplicate. The plan each entry stands on is that design's own: the stamp pass itself folds every design
-of every observed route together before it decides what to write, so a `corroborated` row here does not
-promise the pass agreed with a design this call did not name. Read `overclaimed` for the elements two
-designs of this call both seat on.
+duplicate. The plan every entry stands on is the one the stamp pass itself writes from, which folds every
+design of every observed route together, so a row answers for the design the call named against what the
+pass actually did: a node the pass refused is an `unclaimed` row of this answer even where the design
+contesting its place is one this call did not name, and `node-shared` says so in `why`. That costs a
+single-design call on a route with remembered siblings an `unclaimed` row per contested node where it
+used to say nothing — measured on the playground's `/team`, the Team design alone plans six nodes, the
+sibling frame contests one of them, and the page carries the other five. Read `overclaimed` for the
+elements two designs of this call both seat on.
 
 An empty list means the page carried no claim and no settled pairing had written one, which is what every page answered before this existed, and on a page that paired at all it also means no pairing was refused. `unclaimed` is as long as the pairing is wide, so `limit` cuts it like any other list and `unsent` says how many rows it held back. It names no version: the design a key names can have moved on since the pairing that earned it, and nothing here detects that.
 
