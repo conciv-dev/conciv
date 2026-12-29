@@ -212,15 +212,30 @@ const readingWidths = (input: {
   return [within(input.live) ? input.live : from + Math.floor((to - from) / HALF)]
 }
 
+export const unestablishedAt = (width: number): WidthRun => ({
+  from: width,
+  to: width,
+  fromEdge: 'unestablished',
+  toEdge: 'unestablished',
+})
+
+const covered = (input: {readonly intervals: readonly WidthRun[]; readonly width: number}): boolean =>
+  input.intervals.some((one) => input.width >= one.from && input.width <= one.to)
+
 export const readingPlan = (input: {
   readonly intervals: readonly WidthRun[]
   readonly asked: readonly number[]
   readonly live: number
 }): readonly PlannedReading[] => {
   const wanted = new Set(input.asked)
-  const planned = input.intervals.flatMap((interval) =>
-    readingWidths({interval, asked: input.asked, live: input.live}).map((width) => ({interval, width})),
-  )
+  const planned = [
+    ...input.asked
+      .filter((width) => !covered({intervals: input.intervals, width}))
+      .map((width) => ({interval: unestablishedAt(width), width})),
+    ...input.intervals.flatMap((interval) =>
+      readingWidths({interval, asked: input.asked, live: input.live}).map((width) => ({interval, width})),
+    ),
+  ]
   return [...new Map(planned.map((one) => [one.width, one])).values()].toSorted(
     (left, right) => Number(wanted.has(right.width)) - Number(wanted.has(left.width)),
   )
