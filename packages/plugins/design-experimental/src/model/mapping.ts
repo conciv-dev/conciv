@@ -224,9 +224,11 @@ export const readUnpaired = (mapping: Mapping): readonly Ref[] => {
   const paired = new Set(
     mapping.standings.flatMap((entry) => (PAIRED_STATES.includes(entry.standing.state) ? [pairedAs(entry.at)] : [])),
   )
-  return mapping.standings.flatMap((entry) =>
-    UNPAIRED_STATES.includes(entry.standing.state) && !paired.has(pairedAs(entry.at)) ? [entry.at.left] : [],
-  )
+  const unpaired = new Map<string, Ref>()
+  for (const entry of mapping.standings)
+    if (UNPAIRED_STATES.includes(entry.standing.state) && !paired.has(pairedAs(entry.at)))
+      unpaired.set(seenAt(entry.at.left), entry.at.left)
+  return [...unpaired.values()]
 }
 
 const treeMoved = (side: {readonly model: Model; readonly tree: Tree<Identified>; readonly seen: Seen}): boolean =>
