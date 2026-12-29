@@ -45,6 +45,8 @@ can independently support an exact match.
 
 Each row gives `kind`, `leftKey`, `candidateKey`, `score`, `terms` and `chosen` for one candidate. A true `chosen` marks the candidate selected by a vote or a mutual match in the cover (`reason: "residue"`). Read `edges.state` for the outcome after stabilization.
 
+For flat `fom-dom` pairing, each node’s refusal price starts with its mean score against sampled partners. When the sample has a second-highest score, it caps that mean so one strong match cannot push the chance estimate above every alternative. With at least twice as many sampled partners as the candidate limit, the design price adds `2 × ln(3)` nats and the page price adds `2 × ln(1)`, or zero.
+
 A mutual match must clear the margin against the original ballots. If a unique first choice in both directions clears the page refusal price but falls short on the design side, the cover checks again after its joins. When both nodes are still free, a newly paired parent can contribute its credit toward the design price. The ballot, confidence and margin keep their original scores.
 
 Compare scores and refusal prices within one revision. The flat assignment fits the weights across the two trees and prices each node against a sample of the opposite side. Changing other elements can move both the score and the price of an unchanged pair.
