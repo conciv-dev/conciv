@@ -579,6 +579,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
     kind: 'fom-dom',
     left,
     right: first.dom,
+    styles: first.cssom,
     seeds: declaredSeeds({claims: readClaims(first), design: left, page: first.dom}),
     previous: serving.previous,
     explained,

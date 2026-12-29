@@ -365,6 +365,84 @@ describe('the pairing inputs', () => {
   })
 })
 
+describe('distinct fills on otherwise identical siblings', () => {
+  it('recovers the shifted row only when the colours agree in sibling order', async () => {
+    const colors = [
+      {r: 246, g: 66, b: 78},
+      {r: 255, g: 197, b: 81},
+      {r: 21, g: 131, b: 72},
+    ]
+    const row = {x: 0, y: 0, w: 177, h: 4}
+    const shapes = colors.map((color, at): FomNode => ({
+      ...framed({
+        key: `shape${at}`,
+        kind: 'vector',
+        box: {x: 5.38 + 6.69 * at, y: 0, w: 4.46, h: 4.46},
+        text: null,
+        children: [],
+      }),
+      fills: [{layer: 'solid', color: {...color, a: 1, token: null}}],
+    }))
+    const spans = colors.map((_, at) =>
+      element({key: `span${at}`, tag: 'span', box: {x: 6 * at, y: 0, w: 4, h: 4}, text: null, children: []}),
+    )
+    const withChildren = (root: DomNode | FomNode) => ({
+      root,
+      byKey: Object.fromEntries([root, ...root.children].map((node) => [node.key, node])),
+    })
+    const left = withChildren(framed({key: 'row', kind: 'frame', box: row, text: null, children: shapes}))
+    const right = withChildren(element({key: 'bar', tag: 'div', box: row, text: null, children: spans}))
+    const style: CssomNode = {key: 'bar', fingerprint: null, declarations: [], properties: {}, container: null}
+    const {pairing} = await Effect.runPromise(composedPairing())
+    const pairRow = async (backgrounds: typeof colors) => {
+      const painted = backgrounds.map(({r, g, b}, at) => ({
+        ...style,
+        key: `span${at}`,
+        properties: {'background-color': `rgb(${r}, ${g}, ${b})`},
+      }))
+      const paired = await Effect.runPromise(
+        runPairing({
+          kind: 'fom-dom',
+          left,
+          right,
+          styles: {root: style, byKey: Object.fromEntries([style, ...painted].map((node) => [node.key, node]))},
+          seeds: [],
+          previous: null,
+          explained: null,
+          carried: null,
+          pairing,
+          deadline: {ms: 30_000},
+          rules: MEASURED_TOLERANCES,
+          dialect: NO_DIALECT,
+          band: MEASURED_BAND,
+          keep: CANDIDATES_KEPT,
+          revision: 'r1',
+        }),
+      )
+      return paired.value.edges.filter((edge) => edge.left.key !== 'row')
+    }
+    const seats = (edges: readonly Edge[]) => edges.map((edge) => [edge.left.key, edge.right.key])
+    const unpainted = await pairRow([])
+    expect(seats(unpainted)).toEqual([
+      ['shape0', 'span1'],
+      ['shape1', 'span2'],
+    ])
+    expect(await pairRow(colors.map(() => ({r: 246, g: 66, b: 78})))).toEqual(unpainted)
+    expect(await pairRow([...colors.slice(1), ...colors.slice(0, 1)])).toEqual(unpainted)
+    const painted = await pairRow(colors)
+    expect(seats(painted)).toEqual([
+      ['shape0', 'span0'],
+      ['shape1', 'span1'],
+      ['shape2', 'span2'],
+    ])
+    for (const edge of painted) {
+      expect(edge.margin).toBeGreaterThanOrEqual(MEASURED_BAND.margin)
+      const winner = edge.reason.by === 'vote' ? edge.reason.ballots.find((ballot) => ballot.chosen) : null
+      expect(winner?.score.terms.color).toBeGreaterThan(0)
+    }
+  })
+})
+
 describe('a seeded pair the nearness stage would have culled', () => {
   it('survives the cull when the geometry no longer agrees, because a seed is evidence and not a constraint the stage may overrule', async () => {
     const HERE = {x: 0, y: 0, w: 120, h: 40}

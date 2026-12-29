@@ -265,6 +265,7 @@ export const measuredPairing: Matcher = (input) =>
       left: input.left,
       right: input.right,
       candidacy,
+      styles: input.styles,
       rules: input.rules,
       dialect: input.dialect,
       explained: input.explained === null ? [] : input.explained.edges,
