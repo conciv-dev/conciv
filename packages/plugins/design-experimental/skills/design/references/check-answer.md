@@ -51,6 +51,14 @@ The check returns all three lists in full. Compare the widths themselves before 
 Look in `pending` for outstanding references, `unreached` for sources that could not answer in full
 and `unread` for facts missing from a source that answered. See [Absences](absences.md) for recovery.
 
+`pending` holds the work this answer still owes, and not every entry is a design node: a width the
+page has yet to be read at is keyed `width:` before the width, and the pixel pass of the region is
+keyed `pixels:` before the region key. The pass is named there whenever `pixels.compared` is null,
+which is the one case where `pixels.pairs` and `unexplained` are empty for want of the measurement
+rather than because the pass compared the region and found nothing: read `pixels.unread` for the
+reason it never compared, and read those two lists as unmeasured until a later check of the same
+revision answers with a `compared` and drops the entry.
+
 ## `intervals`
 
 Each entry ties the frame and its governing band to a run of widths. Read `width` for the actual
@@ -272,8 +280,9 @@ pictures says, once for the whole answer, where the bytes those digests name are
 ## `pixels`
 
 Read `compared` for the region, scale and text exclusions. If it is null, see `unread` for the
-reason and `sides` for available crops. Otherwise, inspect `pairs` and `unweighed` alongside
-`differences` and `unattributed`.
+reason and `sides` for available crops, and `pending`, which names this pass as outstanding work
+so that no count of it is read as a measurement. Otherwise, inspect `pairs` and `unweighed`
+alongside `differences` and `unattributed`.
 
 ## `pixels.pairs`
 
