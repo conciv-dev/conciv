@@ -54,6 +54,13 @@ const keptForever: OwnerGone = () => false
 const NO_DISPOSAL_SIGNAL =
   'this Solid 2 build exposes no isDisposed, so every owner the page plugin captures is kept for the life of the page'
 
+function compact(owners: unknown[], gone: OwnerGone): number {
+  let kept = 0
+  for (const owner of owners) if (!gone(owner)) owners[kept++] = owner
+  owners.length = kept
+  return kept
+}
+
 function bufferOwners(
   hooks: Record<string, unknown>,
   hook: 'afterCreateOwner' | 'onOwner',
@@ -65,11 +72,7 @@ function bufferOwners(
   const wrapper = (owner: unknown) => {
     if (held.buffering) {
       owners.push(owner)
-      if (owners.length > held.sweepAt) {
-        const live = owners.filter((candidate) => !gone(candidate))
-        owners.splice(0, owners.length, ...live)
-        held.sweepAt = Math.max(OWNER_BUFFER_CAP, live.length * 2)
-      }
+      if (owners.length > held.sweepAt) held.sweepAt = Math.max(OWNER_BUFFER_CAP, compact(owners, gone) * 2)
     }
     if (isOwnerHook(previous)) previous(owner)
   }
