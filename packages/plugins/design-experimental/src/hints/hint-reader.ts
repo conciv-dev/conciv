@@ -137,7 +137,7 @@ import {readOwnPaint, readPainter, type PaintedBy} from './painted-by.js'
 import {readSetup} from './setup.js'
 import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
-import type {Unit} from '../resolve/unit-fit.js'
+import {countsWhole, type Unit} from '../resolve/unit-fit.js'
 import type {Resolver} from '../services/resolver.js'
 import type {Region} from '../tools/schemas.js'
 import {readLengthPx} from '../model/length.js'
@@ -356,6 +356,9 @@ const countsFromTheUnit = (hint: Hint): boolean => {
     })
   return false
 }
+
+const namesTheBaseAlready = (input: {readonly scale: Dialect['scale']; readonly base: number}): boolean =>
+  input.scale !== null && countsWhole({spacing: input.base, base: input.scale.px}) !== null
 
 const declareUnit = (input: {
   readonly unit: Unit
@@ -1743,6 +1746,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     return found === undefined ? [] : [found]
   })
   const at = partnered.get(reading.region.key) ?? shallowest
-  if (unit === null || at === undefined) return hints
+  if (unit === null || at === undefined || namesTheBaseAlready({scale: reading.dialect.scale, base: unit.base}))
+    return hints
   return [declareUnit({unit, target: at.ref, design: at.design, counted: hints.some(countsFromTheUnit)}), ...hints]
 }
