@@ -1,3 +1,4 @@
+import {weighDiscrimination} from '../check/delta-machine.js'
 import {movedTo, readDisplaced} from '../check/displaced.js'
 import {HintSchema, type Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
@@ -192,6 +193,23 @@ const whatThePixelsSaw = (input: {
     reason: sayNothingWasWeighedAtTheNode({excluded, text: compared.text}),
     pictures,
   }
+}
+
+type ScoredHints = Pick<AtInterval, 'hints' | 'deltas'>
+
+export const weighDepartures = (at: ScoredHints, looked: Looked): ScoredHints => {
+  if (looked.compared === null) return at
+  const weighed = new Map<Hint, Hint>()
+  const deltas = at.deltas.map((delta) => {
+    if (delta.honoured !== VIOLATED || !('target' in delta.hint)) return delta
+    const {hint} = delta
+    const pixels = whatThePixelsSaw({looked, design: hint.design.key, page: hint.target.key})
+    if (pixels.saw !== 'undistinguished' && pixels.saw !== 'nothing') return delta
+    const reading: Hint = weighed.get(hint) ?? {...hint, discriminates: false}
+    weighed.set(hint, reading)
+    return weighDiscrimination({...delta, hint: reading})
+  })
+  return {hints: at.hints.map((hint) => weighed.get(hint) ?? hint), deltas}
 }
 
 const THE_STATED_NODE = '<the stated design node of the reading>'

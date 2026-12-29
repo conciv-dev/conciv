@@ -837,6 +837,8 @@ const QualitySchema = z.strictObject({
 
 const UnsentFieldSchema = z.enum([
   'departures',
+  'tentative',
+  'unpaired',
   'addressed',
   'readings',
   'readings.seen',
@@ -865,6 +867,16 @@ const UnsentSchema = z.strictObject({
 
 export type Unsent = z.infer<typeof UnsentSchema>
 
+const attribution = {suspect: z.enum(['page', 'design', 'undecided'])}
+const [firstHint, ...otherHints] = HintSchema.options
+
+const DepartureSchema = z.discriminatedUnion('kind', [
+  firstHint.safeExtend(attribution),
+  ...otherHints.map((hint) => hint.safeExtend(attribution)),
+])
+
+export type Departure = z.infer<typeof DepartureSchema>
+
 export const CheckOutputSchema = z
   .object({
     region: RegionSchema,
@@ -873,7 +885,8 @@ export const CheckOutputSchema = z
     quality: QualitySchema.nullable(),
     behind: BehindSchema.nullable(),
     unsent: z.array(UnsentSchema),
-    departures: z.array(HintSchema),
+    departures: z.array(DepartureSchema),
+    tentative: z.array(z.strictObject({design: RefSchema, page: RefSchema})),
     addressed: z.array(AddressedSchema),
     readings: z.array(ReadingGroupSchema),
     unexplained: z.array(UnexplainedSchema),

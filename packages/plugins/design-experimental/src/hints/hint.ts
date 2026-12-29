@@ -14,7 +14,7 @@ import {StrokeSchema} from './stroke.js'
 import {TextSchema} from './text.js'
 import {PaintSchema, TypeSchema} from './type.js'
 
-export const HintSchema = z.discriminatedUnion('kind', [
+const picturedHints = [
   FlowSchema,
   GapSchema,
   PadSchema,
@@ -28,14 +28,18 @@ export const HintSchema = z.discriminatedUnion('kind', [
   PaintSchema,
   StrokeSchema,
   RadiusSchema,
-  ReachSchema,
   SquareSchema,
-  GrowthSchema,
   EffectSchema,
   ControlSchema,
   PaintedBySchema,
-  SetupSchema,
   EscapeSchema,
+]
+
+export const HintSchema = z.discriminatedUnion('kind', [
+  ReachSchema,
+  GrowthSchema,
+  SetupSchema,
+  ...picturedHints.map((hint) => hint.safeExtend({discriminates: z.literal(false).optional()})),
 ])
 
 export type Hint = z.infer<typeof HintSchema>

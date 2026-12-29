@@ -152,7 +152,6 @@ export const designGetTool = (input: {
           verdict: scorer.verdict(
             readScored({
               mapping: frame.value,
-              complete: frame.complete,
               readings: framed[at]?.compared ?? NOTHING_COMPARED,
               deltas: [],
             }),

@@ -11,17 +11,20 @@ const counted = (deltas: readonly Delta[], honoured: Delta['honoured']): number 
 
 export const readScored = (input: {
   readonly mapping: Mapping
-  readonly complete: boolean
   readonly readings: number
   readonly deltas: readonly Delta[]
 }): Scored => {
   const unpaired = readUnpaired(input.mapping)
   return {
     deltas: input.deltas,
-    coverage: {paired: input.mapping.edges, missing: unpaired},
-    settled: input.mapping.standings.every((entry) => entry.standing.state === 'matched'),
+    coverage: {
+      paired: input.mapping.edges,
+      missing: unpaired,
+      tentative: input.mapping.standings.flatMap(({standing}) =>
+        standing.state === 'tentative' ? [{design: standing.edge.left, page: standing.edge.right}] : [],
+      ),
+    },
     readings: input.readings,
-    unrendered: input.complete ? [] : unpaired,
     counts: {
       much: counted(input.deltas, 'violated'),
       noticeably: counted(input.deltas, 'advisory'),

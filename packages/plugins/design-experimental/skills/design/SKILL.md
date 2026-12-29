@@ -178,19 +178,22 @@ and to `references/querying.md` for turning those bare refs into something you c
 
 ## When you are finished
 
-A region is done when `external_design_check` answers `done`, `departures` is empty and `unpaired` is empty.
-`departures` holds only the readings that discriminate: a reading answered `advisory` — a doubted pair, a
-reading that distinguishes nothing, a `growth` or a `reach` whose `discriminates` is `false` — is reported in
-`readings` and is not a departure, so it neither counts as a fault nor keeps a region from being done.
-`verdict` is `not-yet` (nothing read, or nothing paired), `broken` (something stated is violated and at
-least one of those departures is one the page is the suspect side of), `disputed` (every departure that
-stands names the design as the side more likely wrong, so the page is not the side to edit and the
-disagreement is still real), `unsettled` (something unrendered, or a pair still tentative) or `done`. A
-`disputed` region is not done and is not the page's fault to fix: take its `departures` to the design,
-and read each one's `departure.suspect` for the side the check suspects. No other field claims the work
-is over: `measured` says which widths a measurement came back at, `unserved` which it did not, and
-`unanswered` (get only) which design frame's pairing never answered — a get against a design the page
-does not implement measures every width it asked for with every node unpaired.
+Read `external_design_check`'s `verdict` over the whole region, even when `unsent` says a list was cut.
+
+- `not-yet` means the check compared no width or had no pairs.
+- `broken` means at least one entry in `departures` has `suspect: "page"` or `suspect: "undecided"`.
+  Inspect the page first. An undecided departure leaves the cause open.
+- `disputed` means every departure has `suspect: "design"`. Take those disagreements to the design.
+- `unsettled` means there are no departures, but `unpaired` names design nodes without a current match
+  or `tentative` names provisional pairs by `design` and `page`. A missing match alone cannot prove a node
+  went unrendered.
+- `done` means the check compared the region and found no departures, unpaired nodes or tentative pairs.
+
+A reading with `hint.discriminates: false` cannot be a departure. At the pictured width, a would-be
+violation becomes `advisory` when the pair's pixels say `undistinguished` or `nothing`. The observation
+and pixel evidence remain in `readings`. Check `unexplained` and the measured widths before deciding
+whether the work is complete. `measured` lists the widths read, `unserved` the ones missed, and
+`unanswered` (get only) the frames whose pairing did not answer.
 
 ## Red flags
 
