@@ -7,7 +7,7 @@ import {StandsSchema} from '../model/check.js'
 import {ComponentRankSchema} from '../model/component.js'
 import {CoverSchema, EdgeRelationSchema} from '../model/edge.js'
 import {PropShapeSchema} from '../model/nodes.js'
-import {RefSchema} from '../model/ref.js'
+import {DesignRefSchema, RefSchema, type DesignRef} from '../model/ref.js'
 import {
   cutByTransport,
   PAGE_REPLY_LIMIT,
@@ -29,9 +29,9 @@ const VerdictSchema = z.enum(['broken', 'disputed', 'unsettled', 'not-yet', 'don
 
 export type Verdict = z.infer<typeof VerdictSchema>
 
-export const DesignRefSchema = z.object({file: z.string().trim().min(1), node: z.string().trim().min(1)})
+export {DesignRefSchema}
 
-export type DesignRef = z.infer<typeof DesignRefSchema>
+export type {DesignRef}
 
 export const PageRefSchema = z.object({tab: z.string().trim().min(1), route: z.string().min(1)})
 
