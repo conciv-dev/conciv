@@ -68,6 +68,7 @@ describe('what paints an element, read from the page beside what the pairing att
     refusedTests: null,
     refusedConfidence: null,
     refusedMargin: null,
+    refusedWhy: null,
     seq: 1,
     revision: '7',
     at: 1,

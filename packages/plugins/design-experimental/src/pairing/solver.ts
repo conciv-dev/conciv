@@ -3,7 +3,7 @@ import {linearSumAssignment} from 'linear-sum-assignment'
 import {edgeModels, EdgeKindSchema, type Ballot, type Edge, type EdgeKind, type Score} from '../model/edge.js'
 import type {Model, Ref} from '../model/ref.js'
 import type {Answer} from '../model/tree.js'
-import type {CostMatrix, Pairings, Refusal, RefusalPrice, Solver} from '../services/solver.js'
+import type {CostMatrix, Differs, Pairings, Refusal, RefusalPrice, Solver} from '../services/solver.js'
 
 const UNASSIGNED = -1
 
@@ -87,11 +87,13 @@ const readBallots = (candidates: readonly Candidate[], chosen: Ref | null): Ball
     chosen: chosen !== null && address(candidate.node) === address(chosen),
   }))
 
-const buildMatrix = (input: {
+type BlockInput = {
   readonly block: Block
   readonly refuse: RefusalPrice
   readonly blocked: number
-}): Float64Array[] => {
+}
+
+const buildMatrix = (input: BlockInput): Float64Array[] => {
   const {block, refuse, blocked} = input
   const rows = block.seats.length
   const columns = block.columns.length
@@ -131,57 +133,205 @@ const readBlocked = (input: {
   return worst + worst + loudest + CERTAINTY
 }
 
-export const readVoted = (input: {
-  readonly kind: EdgeKind
-  readonly left: Ref
+type Contest = {
+  readonly ballots: readonly Ballot[]
   readonly right: Ref
   readonly total: number
-  readonly ballots: readonly Ballot[]
-}): Edge => {
-  const [second = NOTHING] = input.ballots
-    .filter((ballot) => !ballot.chosen)
-    .map((ballot) => ballot.score.total)
-    .toSorted((first, next) => next - first)
+  readonly differs: Differs
+}
+
+export const readSeparation = (input: Contest) => {
+  let runnerUp: number | undefined
+  let count = NOTHING
+  let mean = NOTHING
+  let squaredDeviations = NOTHING
+  for (const {candidate, score, chosen} of input.ballots) {
+    count += 1
+    const delta = score.total - mean
+    mean += delta / count
+    squaredDeviations += delta * (score.total - mean)
+    if (!chosen && input.differs(candidate, input.right) && (runnerUp === undefined || score.total > runnerUp))
+      runnerUp = score.total
+  }
+  const second = runnerUp ?? NOTHING
+  const spread = count === NOTHING ? NOTHING : Math.sqrt(squaredDeviations / count)
   return {
-    kind: input.kind,
-    left: input.left,
-    right: input.right,
-    relation: 'equivalent',
-    reason: {by: 'vote', ballots: [...input.ballots]},
-    confidence: readConfidence(input.total),
     margin: readMargin({best: input.total, second}),
-    moved: null,
+    eccentricity: spread > NOTHING ? (input.total - second) / spread : NOTHING,
   }
 }
 
-const readEdge = (input: {readonly seat: Seat; readonly chosen: Candidate; readonly kind: EdgeKind}): Edge =>
+export const bestBallot = (tried: readonly Ballot[]) =>
+  tried.reduce<Ballot | undefined>(
+    (best, ballot) => (best === undefined || ballot.score.total > best.score.total ? ballot : best),
+    undefined,
+  )
+
+export const readContests = (
+  edges: readonly Edge[],
+  separation?: {readonly differs: Differs; readonly margin: number},
+) => {
+  const held = new Map<string, Edge>()
+  for (const edge of edges) {
+    const key = address(edge.right)
+    if (!held.has(key)) held.set(key, edge)
+  }
+  return (refusal: Refusal): Refusal => {
+    if (!['unjoined', 'contested', 'priced-out'].includes(refusal.why)) return refusal
+    const best = bestBallot(refusal.tried)
+    if (best === undefined) return refusal
+    const top = best.score.total
+    const rivals = refusal.tried.filter((ballot) => ballot.score.total === top)
+    if (!rivals.some(({candidate}) => held.has(address(candidate)))) return refusal
+    if (separation !== undefined && rivals.length === 1) {
+      const next = bestBallot(refusal.tried.filter(({candidate}) => separation.differs(candidate, best.candidate)))
+      if (next !== undefined && readMargin({best: top, second: next.score.total}) < separation.margin) rivals.push(next)
+    }
+    const contestedBy = rivals.flatMap(({candidate}) => {
+      const edge = held.get(address(candidate))
+      return edge === undefined ? [] : [{candidateKey: candidate.key, leftKey: edge.left.key, reason: edge.reason.by}]
+    })
+    return {...refusal, why: 'contested', contestedBy}
+  }
+}
+
+export const readUnassigned = (input: {
+  readonly edges: readonly Edge[]
+  readonly unassigned: readonly Pick<Refusal, 'node' | 'tried'>[]
+  readonly differs: Differs
+  readonly refuse?: RefusalPrice
+}): readonly Refusal[] => {
+  const explain = readContests(input.edges)
+  return input.unassigned.map(({node, tried}): Refusal => {
+    const best = bestBallot(tried)
+    if (best === undefined) return {node, tried, unseparated: null, why: 'unscored'}
+    const {eccentricity} = readSeparation({
+      ballots: tried,
+      right: best.candidate,
+      total: best.score.total,
+      differs: input.differs,
+    })
+    const refusal = explain({node, tried, eccentricity, unseparated: null, why: 'unjoined'})
+    if (refusal.why !== 'unjoined' || input.refuse === undefined) return refusal
+    const left = input.refuse(node)
+    const right = input.refuse(best.candidate)
+    const gain = best.score.total - (left + right)
+    if (gain > NOTHING) return refusal
+    return {
+      ...refusal,
+      why: 'priced-out',
+      prices: {candidateKey: best.candidate.key, score: best.score.total, left, right, gain},
+    }
+  })
+}
+
+export const readVoted = (input: Contest & {readonly kind: EdgeKind; readonly left: Ref}): Edge => ({
+  kind: input.kind,
+  left: input.left,
+  right: input.right,
+  relation: 'equivalent',
+  reason: {by: 'vote', ballots: [...input.ballots]},
+  confidence: readConfidence(input.total),
+  ...readSeparation(input),
+  moved: null,
+})
+
+const readEdge = (input: {
+  readonly seat: Seat
+  readonly chosen: Candidate
+  readonly kind: EdgeKind
+  readonly differs: Differs
+}): Edge =>
   readVoted({
     kind: input.kind,
     left: input.seat.node,
     right: input.chosen.node,
     total: input.chosen.score.total,
     ballots: readBallots(input.seat.candidates, input.chosen.node),
+    differs: input.differs,
   })
 
+const SMALLEST_EXPONENT = Math.log2(Number.MIN_VALUE)
+
+const exactUnits = (cost: number) => {
+  let value = cost
+  let exponent = 0
+  while (Number.isFinite(value) && !Number.isInteger(value)) {
+    value *= 2
+    exponent -= 1
+  }
+  return BigInt(value) << BigInt(exponent - SMALLEST_EXPONENT)
+}
+
+type Match = {readonly seat: Seat; readonly candidate: Candidate}
+
+type Path = {readonly seat: Seat; readonly gain: bigint; readonly replacements: readonly Match[]}
+
+const readAugmentingPath = (chosen: ReadonlyMap<Seat, Candidate>, input: BlockInput): readonly Match[] | null => {
+  const held = new Map([...chosen].map(([seat, candidate]) => [candidate.column, {seat, candidate}]))
+  const queue: Path[] = input.block.seats
+    .filter((seat) => !chosen.has(seat))
+    .map((seat) => ({seat, gain: -exactUnits(input.refuse(seat.node)), replacements: []}))
+  const best = new Map(queue.map(({seat, gain}) => [seat, gain]))
+  const extend = ({seat, gain, replacements}: Path) => {
+    for (const candidate of seat.candidates) {
+      if (candidate.score.total < input.refuse(seat.node) + input.refuse(candidate.node)) continue
+      const owner = held.get(candidate.column)
+      const before = owner?.candidate.score.total ?? input.refuse(candidate.node)
+      const change = gain + exactUnits(candidate.score.total) - exactUnits(before)
+      if (owner === undefined) {
+        if (change === 0n) return [...replacements, {seat, candidate}]
+        continue
+      }
+      const previous = best.get(owner.seat)
+      if (previous !== undefined && change <= previous) continue
+      if (replacements.some((match) => match.seat === owner.seat)) continue
+      best.set(owner.seat, change)
+      queue.push({seat: owner.seat, gain: change, replacements: [...replacements, {seat, candidate}]})
+    }
+    return null
+  }
+  for (const path of queue) {
+    if (path.gain !== best.get(path.seat)) continue
+    const matches = extend(path)
+    if (matches !== null) return matches
+  }
+  return null
+}
+
+const assignMostPairs = (input: BlockInput) => {
+  const {block} = input
+  const {rowAssignments} = linearSumAssignment(buildMatrix(input), {maximaze: false})
+  const chosen = new Map<Seat, Candidate>()
+  for (const [row, seat] of block.seats.entries()) {
+    const taken = block.columns[rowAssignments[row] ?? UNASSIGNED]
+    const match = seat.candidates.find((candidate) => candidate.column === taken?.column)
+    if (match !== undefined) chosen.set(seat, match)
+  }
+  while (chosen.size < Math.min(block.seats.length, block.columns.length)) {
+    const path = readAugmentingPath(chosen, input)
+    if (path === null) break
+    for (const {seat, candidate} of path) chosen.set(seat, candidate)
+  }
+  return chosen
+}
+
 const solveBlock = (
-  input: {readonly block: Block; readonly refuse: RefusalPrice; readonly blocked: number} & {
+  input: BlockInput & {
     readonly kind: EdgeKind
+    readonly differs: Differs
   },
 ): Pairings => {
   const {block} = input
-  const assigned = linearSumAssignment(buildMatrix(input), {maximaze: false}).rowAssignments
+  const assigned = assignMostPairs(input)
   const edges: Edge[] = []
-  const refused: Refusal[] = []
-  for (const [row, seat] of block.seats.entries()) {
-    const at = assigned[row] ?? UNASSIGNED
-    const taken = at >= NOTHING ? block.columns[at] : undefined
-    const chosen =
-      taken === undefined ? undefined : seat.candidates.find((candidate) => candidate.column === taken.column)
-    if (chosen === undefined)
-      refused.push({node: seat.node, tried: readBallots(seat.candidates, null), unseparated: null})
-    else edges.push(readEdge({seat, chosen, kind: input.kind}))
+  const unassigned: Pick<Refusal, 'node' | 'tried'>[] = []
+  for (const seat of block.seats) {
+    const chosen = assigned.get(seat)
+    if (chosen === undefined) unassigned.push({node: seat.node, tried: readBallots(seat.candidates, null)})
+    else edges.push(readEdge({seat, chosen, kind: input.kind, differs: input.differs}))
   }
-  return {edges, refused}
+  return {edges, refused: readUnassigned({edges, unassigned, differs: input.differs, refuse: input.refuse})}
 }
 
 export const assignmentSolver: Solver = (input) =>
@@ -206,7 +356,7 @@ export const assignmentSolver: Solver = (input) =>
         pending.push(...block.seats.map((seat) => seat.node))
         continue
       }
-      const solved = solveBlock({block, refuse: input.refuse, blocked, kind})
+      const solved = solveBlock({block, refuse: input.refuse, blocked, kind, differs: costs.differs})
       edges.push(...solved.edges)
       refused.push(...solved.refused)
     }

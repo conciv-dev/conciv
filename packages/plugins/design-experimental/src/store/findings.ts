@@ -1,7 +1,8 @@
+import {carriedForward, type Hint} from '../hints/hint.js'
 import {mintFingerprint} from '../model/fingerprint.js'
 import type {Revision} from '../model/mapping.js'
 import type {FindingFacts, UnexplainedFacts} from '../model/row.js'
-import {statedByTheDesign} from '../tools/departures.js'
+import {statedBy, statedByTheDesign} from '../tools/departures.js'
 import type {Cause, PlacedAt, Pictured, ReadingAt, ReadingGroup, Unexplained} from '../tools/schemas.js'
 import type {findings, unexplained} from './store-schema.js'
 
@@ -174,6 +175,7 @@ export const unexplainedWrites = (input: {
       boxH: region.box.h,
       pixels: region.pixels,
       differing: region.differing,
+      registered: region.registered,
       expectedByChance: region.expectedByChance,
       ...placedBy(region.place),
       ...picturedBy(region.pictures),
@@ -224,6 +226,30 @@ export const findingFacts = (row: StoredFinding, revision: Revision): FindingFac
   differenceDigest: row.differenceDigest,
 })
 
+export type Refiled = {
+  readonly hint: Hint
+  readonly states: Record<string, unknown>
+  readonly statement: string
+  readonly cause: string
+}
+
+const answerOfRow = (row: StoredFinding) =>
+  row.answered === 'absent'
+    ? {answered: row.answered, because: row.because}
+    : {answered: row.answered, verdict: row.verdict, observed: row.observed}
+
+export const refiledFinding = (row: StoredFinding): Refiled | null => {
+  const hint = carriedForward(row.hint)
+  if (hint === null) return null
+  const states = statedBy(hint)
+  return {
+    hint,
+    states,
+    statement: readStatement({stated: row.statedKey, kind: row.kind, hint}),
+    cause: mintFingerprint({kind: row.kind, states, answer: answerOfRow(row)}),
+  }
+}
+
 export const unexplainedFacts = (row: StoredUnexplained, revision: Revision): UnexplainedFacts => ({
   seq: row.seq,
   revision,
@@ -239,6 +265,7 @@ export const unexplainedFacts = (row: StoredUnexplained, revision: Revision): Un
   boxH: row.boxH,
   pixels: row.pixels,
   differing: row.differing,
+  registered: row.registered,
   expectedByChance: row.expectedByChance,
   placed: row.placed,
   sourceFile: row.sourceFile,

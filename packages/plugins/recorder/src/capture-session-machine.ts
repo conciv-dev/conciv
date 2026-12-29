@@ -11,6 +11,7 @@ export type CaptureSessionState =
 type CaptureSessionEvent =
   | {readonly type: 'paused'}
   | {readonly type: 'resumed'}
+  | {readonly type: 'snapshot.requested'}
   | {readonly type: 'config.read'; readonly attempt: number; readonly config: RecorderConfig}
   | {readonly type: 'config.failed'; readonly attempt: number; readonly error: unknown}
   | {readonly type: 'disposed'}
@@ -19,6 +20,8 @@ export type CaptureSessionEffect =
   | {readonly type: 'stop-record'}
   | {readonly type: 'start-record'; readonly config: RecorderConfig}
   | {readonly type: 'read-config'; readonly attempt: number}
+  | {readonly type: 'snapshot'}
+  | {readonly type: 'report-missed-snapshot'}
   | {readonly type: 'flush'}
   | {readonly type: 'report-failed'; readonly error: unknown}
   | {readonly type: 'detach'}
@@ -40,6 +43,11 @@ function resume(state: CaptureSessionState): CaptureSessionTransition {
   if (state.status !== 'paused' && state.status !== 'failed') return {state, effects: []}
   const attempt = state.attempt + 1
   return {state: {status: 'resuming', attempt}, effects: [{type: 'read-config', attempt}]}
+}
+
+function snapshot(state: CaptureSessionState): CaptureSessionTransition {
+  if (state.status !== 'capturing') return {state, effects: [{type: 'report-missed-snapshot'}]}
+  return {state, effects: [{type: 'snapshot'}]}
 }
 
 function settleConfig(
@@ -67,5 +75,6 @@ export function transitionCaptureSession(
     }
   if (event.type === 'paused') return pause(state)
   if (event.type === 'resumed') return resume(state)
+  if (event.type === 'snapshot.requested') return snapshot(state)
   return settleConfig(state, event)
 }

@@ -5,6 +5,7 @@ import {
   BallotFactsSchema,
   NOTHING_UNEVALUABLE,
   ObservationFactsSchema,
+  StoredRowSchemas,
   StoredRunSchema,
   ordered,
   paged,
@@ -15,13 +16,17 @@ import {Cel, celLayer, sift} from '../../src/store/cel.js'
 
 describe('a predicate the query could not evaluate against a row', () => {
   const sifting = <Row extends Readonly<Record<string, unknown>>>(input: {
+    readonly from: keyof typeof StoredRowSchemas
     readonly where: string
     readonly rows: readonly Row[]
   }) =>
     Effect.result(
       Effect.gen(function* () {
         const cel = yield* Cel
-        const program = yield* cel.compile('where', input.where)
+        const program = yield* cel.compile(
+          {part: 'where', from: input.from, schema: StoredRowSchemas[input.from]},
+          input.where,
+        )
         return yield* sift({cel, program, rows: input.rows})
       }).pipe(Effect.provide(celLayer)),
     )
@@ -59,14 +64,27 @@ describe('a predicate the query could not evaluate against a row', () => {
       at: 1000,
     })
 
-  it('reports those rows against the reason they failed on instead of dropping them, reads a column the row does not carry as a stated non-match, and fails the call where it could evaluate against no row at all', async () => {
+  it('rejects unknown columns, skips missing values and reports evaluation failures', async () => {
     const ballots = [
       ballot({candidateKey: 'a', terms: {weight: 2}}),
       ballot({candidateKey: 'b', terms: {weight: 0}}),
       ballot({candidateKey: 'c', terms: {shape: 1}}),
     ]
 
-    const sifted = await Effect.runPromise(sifting({where: 'terms["weight"] > 1', rows: ballots}))
+    const where = 'fomKey == "3091:5851" || fomKey == "I3091:5849;2743:1617"'
+    for (const rows of [ballots, []]) {
+      const unknown = await Effect.runPromise(sifting({from: 'ballots', where, rows}))
+      expect(unknown).toMatchObject({
+        failure: {message: expect.stringMatching(/unknown column "fomKey" in where for ballots.*leftKey/)},
+      })
+    }
+
+    const known = await Effect.runPromise(
+      sifting({from: 'ballots', where: 'leftKey == "1:2" && terms.exists(k, k == "shape")', rows: ballots}),
+    )
+    expect(Result.getOrThrow(known).kept.map((row) => row.candidateKey)).toEqual(['c'])
+
+    const sifted = await Effect.runPromise(sifting({from: 'ballots', where: 'terms["weight"] > 1', rows: ballots}))
 
     expect(Result.isSuccess(sifted) && sifted.success.kept.map((row) => row.candidateKey)).toEqual(['a'])
     expect(Result.isSuccess(sifted) && sifted.success.unevaluable).toEqual([
@@ -74,12 +92,17 @@ describe('a predicate the query could not evaluate against a row', () => {
     ])
 
     const assets = [asset({seq: 1, scale: 1}), asset({seq: 2, scale: null}), asset({seq: 3, scale: 4})]
-    const overNull = await Effect.runPromise(sifting({where: 'scale < 2', rows: assets}))
+    const overNull = await Effect.runPromise(sifting({from: 'assets', where: 'scale < 2', rows: assets}))
 
     expect(Result.isSuccess(overNull) && overNull.success.kept.map((row) => row.seq)).toEqual([1])
     expect(Result.isSuccess(overNull) && overNull.success.unevaluable).toEqual([])
 
-    const everyRow = await Effect.runPromise(sifting({where: 'size(score) > 1', rows: ballots}))
+    const allNull = await Effect.runPromise(
+      sifting({from: 'assets', where: 'scale < 2', rows: [asset({seq: 2, scale: null})]}),
+    )
+    expect(Result.getOrThrow(allNull)).toEqual({kept: [], unevaluable: []})
+
+    const everyRow = await Effect.runPromise(sifting({from: 'ballots', where: 'size(score) > 1', rows: ballots}))
 
     expect(Result.isFailure(everyRow)).toBe(true)
     expect(Result.isFailure(everyRow) && everyRow.failure.message).toContain('could not be run')

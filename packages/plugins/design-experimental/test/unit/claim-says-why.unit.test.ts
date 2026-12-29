@@ -1,0 +1,147 @@
+import {describe, expect, it} from 'vitest'
+import {planFoms} from '../../src/identity/fom-sites.js'
+import {stampEdges} from '../../src/identity/trees.js'
+import type {Edge} from '../../src/model/edge.js'
+import {edgeStanding, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
+import type {FomNode} from '../../src/model/nodes.js'
+import type {Tree} from '../../src/model/tree.js'
+import type {PageStamp} from '../../src/page/stamps.js'
+import {readDeclared} from '../../src/tools/declared.js'
+import {framed} from '../utils/nodes.js'
+
+describe('a claim that is not made says which precondition the node failed', () => {
+  const HEADER_SITE = 'src/routes/team.tsx:92:9'
+
+  const CARD_SITE = 'src/routes/team.tsx:56:5'
+
+  const BADGE_SITE = 'src/routes/team.tsx:104:9'
+
+  const INNER_SITE = 'src/routes/team.tsx:110:9'
+
+  const WEAK_SITE = 'src/routes/team.tsx:120:9'
+
+  const CROWDED_SITE = 'src/routes/team.tsx:130:9'
+
+  const FRAME = {file: 'OeGlUQ32uOTCQS1uxqMzTL', node: 'header'}
+
+  const SCORED = 0.99
+
+  const UNDER_THE_FLOOR = 0.5
+
+  const BOX = {x: 0, y: 0, w: 120, h: 40}
+
+  const stamp = (input: {readonly node: string; readonly site: string; readonly list: string | null}): PageStamp => ({
+    node: input.node,
+    key: `k${input.site}`,
+    site: input.site,
+    list: input.list,
+    tag: 'div',
+    parent: null,
+  })
+
+  const stamps = (): readonly PageStamp[] => [
+    stamp({node: '/header', site: HEADER_SITE, list: null}),
+    stamp({node: '/card-1', site: CARD_SITE, list: 'one'}),
+    stamp({node: '/card-2', site: CARD_SITE, list: 'two'}),
+    stamp({node: '/badge', site: BADGE_SITE, list: null}),
+    stamp({node: '/inner', site: INNER_SITE, list: null}),
+    stamp({node: '/weak', site: WEAK_SITE, list: null}),
+    stamp({node: '/crowded', site: CROWDED_SITE, list: null}),
+  ]
+
+  const solved = (input: {
+    readonly design: string
+    readonly node: string
+    readonly relation?: Edge['relation']
+    readonly confidence?: number
+  }): Edge => ({
+    kind: 'fom-dom',
+    left: {model: 'fom', key: input.design},
+    right: {model: 'dom', key: input.node},
+    relation: input.relation ?? 'equivalent',
+    reason: {by: 'vote', ballots: []},
+    confidence: input.confidence ?? SCORED,
+    margin: 0.7,
+    moved: null,
+  })
+
+  const pairs = (): readonly Edge[] => [
+    solved({design: 'header', node: '/header'}),
+    solved({design: 'card', node: '/card-1'}),
+    solved({design: 'card-other', node: '/card-2'}),
+    solved({design: 'badge', node: '/badge'}),
+    solved({design: 'inner', node: '/inner', relation: 'part-of'}),
+    solved({design: 'weak', node: '/weak', confidence: UNDER_THE_FLOOR}),
+    solved({design: 'crowded-one', node: '/crowded'}),
+    solved({design: 'crowded-other', node: '/crowded'}),
+    solved({design: 'swallowed', node: '/never-stamped'}),
+  ]
+
+  const TENTATIVE: readonly string[] = ['badge']
+
+  const standing = (edge: Edge): StandingEntry => ({
+    at: edgeStanding(edge),
+    standing: TENTATIVE.includes(edge.left.key)
+      ? {state: 'tentative', edge, runs: 1}
+      : {state: 'matched', edge, runs: 2},
+  })
+
+  const paired = (): Mapping =>
+    reviveMapping({
+      edges: [...pairs(), ...stampEdges(stamps())],
+      standings: pairs().map(standing),
+      revision: 'r1',
+      fingerprints: null,
+    })
+
+  const designed = (): Tree<FomNode> => {
+    const root = framed({key: 'header', kind: 'frame', box: BOX, text: null, children: []})
+    return {root, byKey: {header: root}}
+  }
+
+  it('plans the one unambiguous place, reports every design node it refused with the precondition it failed, and never reports a node twice', () => {
+    const mapping = paired()
+    const plan = planFoms([mapping])
+
+    expect([...plan.planned], 'only the place one element renders from earns a write').toEqual([
+      [HEADER_SITE, 'header'],
+    ])
+
+    const rows = readDeclared({
+      claims: [{node: '/header', fom: 'header'}],
+      frames: [{design: FRAME, tree: designed(), mapping, planned: plan.planned, refused: plan.refused}],
+      stamps: stamps(),
+    })
+    const unclaimed = rows.flatMap((row) => (row.says === 'unclaimed' ? [row] : []))
+
+    expect(
+      Object.fromEntries(unclaimed.map((row) => [row.design, row.failed])),
+      'every node the pass refused says which precondition refused it',
+    ).toEqual({
+      card: 'place-shared',
+      'card-other': 'place-shared',
+      badge: 'tentative',
+      inner: 'not-equivalent',
+      weak: 'below-floor',
+      'crowded-one': 'node-shared',
+      'crowded-other': 'node-shared',
+      swallowed: 'no-source-place',
+    })
+    expect(
+      unclaimed.map((row) => row.place),
+      'a refusal names the opening the id would have been written on, and null where the element has none',
+    ).toEqual([CARD_SITE, CARD_SITE, BADGE_SITE, INNER_SITE, WEAK_SITE, CROWDED_SITE, CROWDED_SITE, null])
+    expect(
+      unclaimed.every((row) => row.why.length > 0),
+      'each one names the step that would close it',
+    ).toBe(true)
+    expect(
+      rows.filter((row) => row.design === 'header').map((row) => row.says),
+      'the node that earned its claim is reported as that claim and not also as a refusal',
+    ).toEqual(['corroborated'])
+    expect(
+      new Set(rows.map((row) => row.frame?.node ?? null)),
+      'every entry names the frame of the design it was read against',
+    ).toEqual(new Set([FRAME.node]))
+  })
+})

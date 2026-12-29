@@ -1,0 +1,81 @@
+{
+  "head": "dbb1d8f17ca30cc83ad2f6a2af81bf2a759d57bb",
+  "design": {"file": "OeGlUQ32uOTCQS1uxqMzTL", "node": "2262:8883"},
+  "page": {
+    "project": "design-playground-example",
+    "route": "/hero",
+    "file": "src/routes/hero.tsx",
+    "width": 375
+  },
+  "wrongPage": {
+    "route": "/about-us",
+    "why": "the about-us route implements a different design, so every labelled design node of this frame has no element on it and a refusal is the whole of the right answer"
+  },
+  "labels": [
+    {
+      "design": "2262:8883",
+      "line": 449,
+      "mark": null,
+      "element": "the frame root, which the page builds as the route's own main element",
+      "states": "component, box 375x732 at 0,0, fill #ffffff, auto-layout axis column, align center, justify start, padding 0",
+      "builds": "<Tag className=\"flex w-full flex-col items-center bg-background\"> where Tag defaults to main: column, align center, the background fill",
+      "probe": {
+        "changed": "items-center to items-end on this line, with a different align written on lines 450, 451 and 488 in the same edit",
+        "followed": true,
+        "reading": "the flow reading of 2262:8883 read align=end at revision 519 and turned honoured into violated, while the three nested elements each read their own value"
+      }
+    },
+    {
+      "design": "2262:8884",
+      "line": 450,
+      "mark": null,
+      "element": "the unpainted column inside the root, which holds the navbar and the banner",
+      "states": "frame, box 375x732 at 0,0, no fill and no stroke, auto-layout axis column, align start, justify start, padding 0",
+      "builds": "<div className=\"flex w-full flex-col items-start lg:contents\">, whose lg:contents does not apply at 375: column, align start, no paint",
+      "probe": {
+        "changed": "items-start to items-center on this line, in the same edit",
+        "followed": true,
+        "reading": "the flow reading of 2262:8884 read align=center at revision 519, the value written on this line and on no other"
+      }
+    },
+    {
+      "design": "2683:4940",
+      "line": 451,
+      "mark": null,
+      "element": "the navbar instance the hero frame holds at its top",
+      "states": "instance, box 375x76 at 0,0, fill #ffffff, auto-layout axis row, align center, justify between, gap 240, padding 16/16/20/16",
+      "builds": "<header className=\"flex w-full items-center justify-between bg-background px-4 pt-4 pb-5 lg:px-20 lg:py-5\">",
+      "probe": {
+        "changed": "items-center to items-end on this line, in the same edit",
+        "followed": true,
+        "reading": "the flow reading of 2683:4940 read axis=row align=end at revision 519, where the design states align center"
+      }
+    },
+    {
+      "design": "2262:8895",
+      "line": 488,
+      "mark": null,
+      "element": "the banner section",
+      "states": "frame named banner, box 375x656 at 0,76, no fill, auto-layout axis column, align center, justify start, gap 32, padding 48/16/48/16",
+      "builds": "<section className=\"relative isolate flex w-full flex-col items-center gap-8 px-4 py-12 lg:gap-10 lg:p-20\">: gap-8 is 32px, px-4 is 16px and py-12 is 48px at this width",
+      "probe": {
+        "changed": "items-center to items-start on this line, in the same edit",
+        "followed": true,
+        "reading": "the flow reading of 2262:8895 read align=start at revision 519, the value written on this line and on no other"
+      }
+    },
+    {
+      "design": "2262:8953",
+      "line": 552,
+      "mark": null,
+      "element": "the radial wash the banner is drawn over",
+      "states": "vector named Rectangle 1896, box 375x454 at 0,106, one radial gradient fill, no layout",
+      "builds": "<div aria-hidden=\"true\" className=\"pointer-events-none absolute inset-0 -z-10 opacity-80 blur-[100px] lg:blur-[150px] [background:radial-gradient(...)]\" />, the only element of this section that paints a gradient; the page itself stamps that element as hero.tsx:552:11 and lays it out at 0,76,375,656",
+      "probe": {
+        "changed": "the three gradient stops on line 554 repainted to #ff00ff, #00ff00 and #0000ff",
+        "followed": false,
+        "reading": "revision 521 carries no finding for 2262:8953 at all and no reading of that revision names any of the three new colours; the node stayed orphan with refusedWhy contested, its best candidate taken by 2262:8897, while 2262:8895 holds this element as the level 1 member of its cover"
+      }
+    }
+  ]
+}

@@ -1,0 +1,172 @@
+{
+  "head": "dbb1d8f17ca30cc83ad2f6a2af81bf2a759d57bb",
+  "design": {"file": "OeGlUQ32uOTCQS1uxqMzTL", "node": "2683:3451"},
+  "page": {
+    "project": "design-playground-example",
+    "route": "/navbar",
+    "file": "src/routes/navbar.tsx",
+    "width": 1440
+  },
+  "wrongPage": {
+    "route": "/about-us",
+    "why": "the about-us route implements a different design, so every labelled design node of this frame has no element on it and a refusal is the whole of the right answer"
+  },
+  "labels": [
+    {
+      "design": "2683:3451",
+      "line": 22,
+      "mark": null,
+      "element": "the bar itself",
+      "states": "component, box 1440x80 at 0,0, fill #ffffff, auto-layout axis row, align center, justify between",
+      "builds": "<header className=\"flex w-full items-center justify-between bg-background px-4 pt-4 pb-5 xl:px-20 xl:py-5\">",
+      "probe": {
+        "changed": "justify-between to justify-around on this line, with a different flow value written on lines 23, 27 and 39 in the same edit",
+        "followed": true,
+        "reading": "the flow reading of 2683:3451 read justify=around at revision 558 and turned honoured into violated, while the three other elements each read their own value"
+      }
+    },
+    {
+      "design": "2683:3308",
+      "line": 23,
+      "mark": null,
+      "element": "the row inside the bar",
+      "states": "frame, box 1280x40 at 80,20, no fill, auto-layout axis row, align center, justify between",
+      "builds": "<div className=\"flex flex-1 items-center justify-between xl:px-16\">",
+      "probe": {
+        "changed": "items-center to items-end on this line, in the same edit",
+        "followed": true,
+        "reading": "the flow reading of 2683:3308 read align=end at revision 558, the value written on this line and on no other"
+      }
+    },
+    {
+      "design": "2821:4537",
+      "line": 25,
+      "mark": null,
+      "element": "the logo artwork",
+      "states": "instance named Logo, box 147x40 at 144,20, no fill of its own, two vector children; external_design_query from drawn answers it as one vector asset and accounted gives it role graphic with units 1, so the design's accounting unit is the artwork and not its fragments",
+      "builds": "<img src=\"/navbar/logo.svg\" width={147} height={40} alt=\"shadcnspace\" />, the one element of the page that draws that artwork; the anchor that wraps it on line 24 draws nothing and the design holds no link node",
+      "probe": {
+        "changed": "bg-destructive written on the anchor of line 24, the element this node is seated on, which the page was read to render as oklch(0.577 0.245 27.325)",
+        "followed": false,
+        "reading": "revision 558 carries no finding naming 2821:4537 and no reading of that revision names the painted colour; the design states no fill at this node, so this frame reports no colour reading at it and no probe of paint can reach it. The pairing holds it on the anchor of line 24 while its own wordmark fragment holds the img, which carries a painted-by advisory reading rgba(0, 0, 0, 0) on that img"
+      }
+    },
+    {
+      "design": "2683:3313",
+      "line": 27,
+      "mark": null,
+      "element": "the pill the links sit in",
+      "states": "frame named Frame 297, box 484x40 at 463,20, fill #f3f4f6, auto-layout axis row, align center, justify start, gap 2",
+      "builds": "<nav aria-label=\"Main\" className=\"hidden items-center gap-0.5 rounded-full bg-muted p-0.5 xl:flex\">, whose gap-0.5 is the 2px the design states",
+      "probe": {
+        "changed": "justify-end added on this line, in the same edit",
+        "followed": true,
+        "reading": "the flow reading of 2683:3313 read justify=end at revision 558, the value written on this line and on no other"
+      }
+    },
+    {
+      "design": "2683:3314",
+      "line": 29,
+      "mark": "About us",
+      "element": "the first link, the current one, which the design is the only one to give a fill and a stroke",
+      "states": "frame named Frame 318, box 91x36 at 465,22, fill #ffffff, stroke 1px #e5e7eb, auto-layout axis row, align center, justify center, gap 8, and a text child reading 'About us'",
+      "builds": "the anchor rendered for LINKS[0], whose label at line 12 is 'About us' and whose current flag selects the CURRENT class with its inset ring and background",
+      "probe": {
+        "changed": "flex justify-start written on LINKS[0] alone, each of the six links taking a different justify in the same edit",
+        "followed": true,
+        "reading": "the flow reading of 2683:3314 read justify=start at revision 560, the value written on this link and on no other"
+      }
+    },
+    {
+      "design": "2683:3316",
+      "line": 29,
+      "mark": "Services",
+      "element": "the second link",
+      "states": "frame named Frame 319, box 87x36 at 558,22, no fill and no stroke, auto-layout axis row, align center, justify center, gap 8, and a text child reading 'Services'",
+      "builds": "the anchor rendered for LINKS[1], whose label at line 13 is 'Services'",
+      "probe": {
+        "changed": "flex justify-center written on LINKS[1] alone, in the same edit",
+        "followed": true,
+        "reading": "the flow reading of 2683:3316 read justify=center at revision 560, the value written on this link and on no other"
+      }
+    },
+    {
+      "design": "2683:3318",
+      "line": 29,
+      "mark": "Work",
+      "element": "the third link",
+      "states": "frame named Frame 320, box 67x36 at 647,22, no fill and no stroke, auto-layout axis row, align center, justify center, gap 8, and a text child reading 'Work'",
+      "builds": "the anchor rendered for LINKS[2], whose label at line 14 is 'Work'",
+      "probe": {
+        "changed": "flex justify-end written on LINKS[2] alone, in the same edit",
+        "followed": true,
+        "reading": "the flow reading of 2683:3318 read justify=end at revision 560, the value written on this link and on no other"
+      }
+    },
+    {
+      "design": "2683:3320",
+      "line": 29,
+      "mark": "Team",
+      "element": "the fourth link, which the design draws at the same box as the third",
+      "states": "frame named Frame 321, box 67x36 at 716,22, no fill and no stroke, auto-layout axis row, align center, justify center, gap 8, and a text child reading 'Team'",
+      "builds": "the anchor rendered for LINKS[3], whose label at line 15 is 'Team'",
+      "probe": {
+        "changed": "flex justify-between written on LINKS[3] alone, in the same edit",
+        "followed": true,
+        "reading": "the flow reading of 2683:3320 read justify=between at revision 560, the value written on this link and on no other"
+      }
+    },
+    {
+      "design": "2683:3322",
+      "line": 29,
+      "mark": "Pricing",
+      "element": "the fifth link",
+      "states": "frame named Frame 322, box 77x36 at 785,22, no fill and no stroke, auto-layout axis row, align center, justify center, gap 8, and a text child reading 'Pricing'",
+      "builds": "the anchor rendered for LINKS[4], whose label at line 16 is 'Pricing'",
+      "probe": {
+        "changed": "flex justify-around written on LINKS[4] alone, in the same edit",
+        "followed": true,
+        "reading": "the flow reading of 2683:3322 read justify=around at revision 560, the value written on this link and on no other"
+      }
+    },
+    {
+      "design": "2683:3324",
+      "line": 29,
+      "mark": "Awards",
+      "element": "the sixth link",
+      "states": "frame named Frame 323, box 81x36 at 864,22, no fill and no stroke, auto-layout axis row, align center, justify center, gap 8, and a text child reading 'Awards'",
+      "builds": "the anchor rendered for LINKS[5], whose label at line 17 is 'Awards'",
+      "probe": {
+        "changed": "flex justify-evenly written on LINKS[5] alone, in the same edit",
+        "followed": true,
+        "reading": "the reading of 2683:3324 at revision 560 moved from axis=unread to axis=row, so the flex written on this link was read at it; justify came back unread because the reader has no word for space-evenly, so this is the one of the six whose justify the probe could not name"
+      }
+    },
+    {
+      "design": "2683:3326",
+      "line": 34,
+      "mark": null,
+      "element": "the collaborate pill",
+      "states": "instance named Advance Round Buttons, box 177x40 at 1119,20, fill #030712, auto-layout axis row, align center, justify start, gap 12",
+      "builds": "<a href=\"#\" className=\"hidden items-center gap-3 rounded-full bg-primary py-1 pr-1 pl-5 ...\">, whose bg-primary is the #030712 the design states and whose gap-3 is the 12px; the page writes the pill's own words as a bare text child of this anchor, so the design's text node states this element too and a cover here is legitimate",
+      "probe": {
+        "changed": "bg-primary to bg-ring on this line, which the page was read to render as oklch(0.708 0 0) on this anchor",
+        "followed": false,
+        "reading": "revision 558 carries no finding naming 2683:3326 and no reading of that revision names the painted colour; the node stayed orphan with refusedWhy contested, its candidate taken by its own text child I2683:3326;2523:7255, and accounted calls it unmatched"
+      }
+    },
+    {
+      "design": "I2683:3326;2523:7256",
+      "line": 39,
+      "mark": null,
+      "element": "the white circle the arrow sits in",
+      "states": "frame named Frame 143, box 32x32 at 1260,24, fill #ffffff, auto-layout axis row, align center, justify center",
+      "builds": "<span className=\"flex items-center justify-center rounded-full bg-background p-2\">",
+      "probe": {
+        "changed": "justify-center to justify-start on this line, in the same edit",
+        "followed": true,
+        "reading": "the flow reading of I2683:3326;2523:7256 read justify=start at revision 558, the value written on this line and on no other"
+      }
+    }
+  ]
+}

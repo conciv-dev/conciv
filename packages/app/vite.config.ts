@@ -59,6 +59,21 @@ export default defineConfig({
         },
       },
     },
+    standalone: {
+      consumer: 'client',
+      define: {'process.env.NODE_ENV': '"production"'},
+      build: {
+        lib: {entry: {mount: 'src/mount.ts'}, formats: ['es']},
+        emptyOutDir: false,
+        rolldownOptions: {
+          output: {
+            entryFileNames: 'standalone/[name].js',
+            chunkFileNames: 'standalone/[name]-[hash].js',
+            assetFileNames: 'standalone/[name]-[hash][extname]',
+          },
+        },
+      },
+    },
     widget: {
       consumer: 'client',
       define: {'process.env.NODE_ENV': '"production"'},

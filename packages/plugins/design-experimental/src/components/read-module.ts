@@ -1,5 +1,5 @@
 import type {JSXOpeningElement, Program, Span} from 'oxc-parser'
-import {packageName, pathSpecifier} from '../identity/stamp-machine.js'
+import {elementName, packageName, pathSpecifier} from '../identity/stamp-machine.js'
 import {DEFAULT_EXPORT, type Unresolved} from '../model/component.js'
 import type {Props} from '../model/nodes.js'
 import type {Opening} from '../model/opening.js'
@@ -10,12 +10,12 @@ const FIRST_CHARACTER = 0
 
 export type DeclaredComponent = {
   readonly name: string
-  readonly exported: string
+  readonly exported: string | null
 }
 
 export type UsedComponent = {
   readonly name: string
-  readonly exported: string
+  readonly exported: string | null
   readonly specifier: string
   readonly pkg: string | null
   readonly version: string | null
@@ -34,6 +34,7 @@ export type ImportedComponent = {
 export type ModuleComponents = {
   readonly file: string
   readonly declared: readonly DeclaredComponent[]
+  readonly rendered: readonly string[]
   readonly used: readonly UsedComponent[]
   readonly imported: readonly ImportedComponent[]
   readonly unresolved: readonly Unresolved[]
@@ -89,21 +90,31 @@ const importedComponents = (program: Program, files: ResolvedFiles): readonly Im
 const holdsMarkup = (span: Span, nodes: readonly JSXOpeningElement[]): boolean =>
   nodes.some((node) => node.start >= span.start && node.end <= span.end)
 
-const namedComponents = (
-  declaration: NonNullable<Extract<Program['body'][number], {type: 'ExportNamedDeclaration'}>['declaration']>,
-  nodes: readonly JSXOpeningElement[],
-): readonly DeclaredComponent[] => {
+type Declaring = NonNullable<Extract<Program['body'][number], {type: 'ExportNamedDeclaration'}>['declaration']>
+
+const declaredNames = (declaration: Declaring, nodes: readonly JSXOpeningElement[]): readonly string[] => {
   if (declaration.type === 'FunctionDeclaration') {
     const name = declaration.id?.name ?? null
-    return name !== null && componentName(name) && holdsMarkup(declaration, nodes) ? [{name, exported: name}] : []
+    return name !== null && componentName(name) && holdsMarkup(declaration, nodes) ? [name] : []
   }
   if (declaration.type !== 'VariableDeclaration') return []
-  return declaration.declarations.flatMap((declarator): readonly DeclaredComponent[] => {
+  return declaration.declarations.flatMap((declarator): readonly string[] => {
     if (declarator.id.type !== 'Identifier' || declarator.init === null) return []
     const name = declarator.id.name
-    return componentName(name) && holdsMarkup(declarator, nodes) ? [{name, exported: name}] : []
+    return componentName(name) && holdsMarkup(declarator, nodes) ? [name] : []
   })
 }
+
+const namedComponents = (declaration: Declaring, nodes: readonly JSXOpeningElement[]): readonly DeclaredComponent[] =>
+  declaredNames(declaration, nodes).map((name) => ({name, exported: name}))
+
+const localComponents = (
+  statement: Program['body'][number],
+  nodes: readonly JSXOpeningElement[],
+): readonly DeclaredComponent[] =>
+  statement.type === 'FunctionDeclaration' || statement.type === 'VariableDeclaration'
+    ? declaredNames(statement, nodes).map((name): DeclaredComponent => ({name, exported: null}))
+    : []
 
 const defaultComponent = (
   declaration: Extract<Program['body'][number], {type: 'ExportDefaultDeclaration'}>['declaration'],
@@ -120,18 +131,44 @@ const declaredComponents = (program: Program, nodes: readonly JSXOpeningElement[
     if (statement.type === 'ExportNamedDeclaration') {
       return statement.declaration === null ? [] : namedComponents(statement.declaration, nodes)
     }
-    return statement.type === 'ExportDefaultDeclaration' ? defaultComponent(statement.declaration, nodes) : []
+    if (statement.type === 'ExportDefaultDeclaration') return defaultComponent(statement.declaration, nodes)
+    return localComponents(statement, nodes)
   })
 
+const renderedNames = (nodes: readonly JSXOpeningElement[]): readonly string[] => {
+  const held = new Set<string>()
+  for (const node of nodes) {
+    const written = elementName(node.name)
+    if (written !== null && componentName(written)) held.add(written)
+  }
+  return [...held]
+}
+
 const usedComponents = (input: {
+  readonly file: string
   readonly openings: readonly Opening[]
   readonly imported: readonly ImportedComponent[]
+  readonly declared: readonly DeclaredComponent[]
   readonly files: ResolvedFiles
 }): readonly UsedComponent[] => {
   const byName = new Map(input.imported.map((each) => [each.name, each] as const))
+  const locally = new Set(input.declared.flatMap((each) => (each.exported === null ? [each.name] : [])))
   return input.openings.flatMap((opening): readonly UsedComponent[] => {
-    if (opening.source === null) return []
     const name = rootTag(opening.tag)
+    if (opening.source === null)
+      return locally.has(name)
+        ? [
+            {
+              name,
+              exported: null,
+              specifier: input.file,
+              pkg: null,
+              version: null,
+              file: input.file,
+              props: opening.props,
+            },
+          ]
+        : []
     const known = byName.get(name)
     return [
       {
@@ -155,10 +192,12 @@ export const readModuleComponents = (input: {
   readonly files: ResolvedFiles
 }): ModuleComponents => {
   const imported = importedComponents(input.program, input.files)
+  const declared = declaredComponents(input.program, input.nodes)
   return {
     file: input.file,
-    declared: declaredComponents(input.program, input.nodes),
-    used: usedComponents({openings: input.openings, imported, files: input.files}),
+    declared,
+    rendered: renderedNames(input.nodes),
+    used: usedComponents({file: input.file, openings: input.openings, imported, declared, files: input.files}),
     imported,
     unresolved: unresolvedImports({file: input.file, imported}),
   }

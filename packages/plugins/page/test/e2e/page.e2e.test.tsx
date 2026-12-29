@@ -680,24 +680,40 @@ describe('the page plugin in the widget', () => {
   })
 
   describe('the agent reads host content', () => {
-    test('exists, query, text and markup answer for the host section, and a selector that also matches the widget picks the host element only', async ({
+    function Plants() {
+      return (
+        <section id="plants">
+          <h2>Ferns</h2>
+          <button type="button" id="buy">
+            Buy the fern
+          </button>
+        </section>
+      )
+    }
+
+    function FernCoupon() {
+      return <input aria-label="Fern coupon" />
+    }
+
+    test('exists, query, text and markup answer for the host section, a selector that also matches the widget picks the host element only, and the component name of this Solid host targets its element, nested in a form field too', async ({
       createEngine,
     }) => {
       const engine = await openPage(createEngine)
       const tabId = await openTab(engine)
+      expect(await engine.session.tool('page_find').call({tabId, name: 'Plants'})).toMatchObject({total: 0})
       render(() => (
         <>
           <style>{'#buy {background-color: rgb(0, 128, 0); font-size: 20px}'}</style>
-          <section id="plants">
-            <h2>Ferns</h2>
-            <button type="button" id="buy">
-              Buy the fern
-            </button>
-          </section>
+          <Plants />
+          <FernCoupon />
         </>
       ))
 
       expect(screen.getByRole('heading', {name: 'Ferns'})).toBeVisible()
+      expect(await engine.session.tool('page_find').call({tabId, name: 'Plants'})).toMatchObject({total: 1})
+      expect(await engine.session.tool('page_text').call({tabId, name: 'Plants'})).toEqual({
+        text: 'FernsBuy the fern',
+      })
       expect(await engine.session.tool('page_exists').call({tabId, selector: '#plants button'})).toEqual({
         exists: true,
         count: 1,
@@ -720,6 +736,21 @@ describe('the page plugin in the widget', () => {
       })
       expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
       expect(await engine.session.tool('page_text').call({tabId, selector: 'button'})).toEqual({text: 'Buy the fern'})
+      expect(await engine.session.tool('page_find').call({tabId, name: 'FernCoupon'})).toMatchObject({total: 1})
+      expect(
+        await engine.session
+          .tool('page_fill_form')
+          .call({tabId, fields: [{type: 'text', name: 'FernCoupon', value: 'FERNS10'}]}),
+      ).toMatchObject({ok: true})
+      expect(screen.getByRole('textbox', {name: 'Fern coupon'})).toHaveValue('FERNS10')
+      const refused = await engine.session
+        .tool('page_fill_form')
+        .failure({tabId, fields: [{type: 'text', name: 'NoSuchPart', value: 'x'}]})
+      expect(refused).toMatchObject({
+        tool: 'page_fill_form',
+        message: expect.stringContaining('[page.invalid-args] no Solid component named'),
+      })
+      expect(refused.message).toContain('NoSuchPart')
     })
   })
 

@@ -49,6 +49,7 @@ upgrade reminder. CI is not affected.
 | `vite-vanilla`          | `create vite` (vanilla-ts) | smallest consumer, dist widget in plain vite dev                 |
 | `vite-react`            | `create vite` (react-ts)   | typical React consumer                                           |
 | `vite-solid`            | `create vite` (solid-ts)   | Solid host: dedupe/context-split hazards                         |
+| `vite-solid2`           | copy of `vite-solid`       | Solid 2 host: the page plugin's v2 adapter, two Solid majors     |
 | `svelte`                | `sv create` (SvelteKit)    | vite SSR host                                                    |
 | `solid-start`           | `create solid` (Start v2)  | Solid SSR host                                                   |
 | `tanstack-start`        | `create @tanstack/start`   | TanStack Start SSR + devtools defer path                         |

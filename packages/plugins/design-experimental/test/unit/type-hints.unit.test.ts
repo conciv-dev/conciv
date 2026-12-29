@@ -205,7 +205,7 @@ describe('a typography the design states is read against the type the page rende
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,

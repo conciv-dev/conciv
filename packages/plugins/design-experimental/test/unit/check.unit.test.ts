@@ -17,8 +17,11 @@ import type {Tree} from '../../src/model/tree.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import type {Spacing, Stated, StatedTree} from '../../src/model/stated.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {fitUnit, readStatedSpacings} from '../../src/resolve/unit-fit.js'
 import type {Region} from '../../src/tools/schemas.js'
 import {readSourcePlaces} from '../../src/tools/source-place.js'
+import {harvestCss, joinHarvests, readDialect} from '../../src/vocabulary/css-harvest.js'
+import {readReading} from '../../src/vocabulary/reading-harvest.js'
 import {mappedTo, pairedTo, standing} from '../utils/paired.js'
 
 describe('the check reads a built region against the design it came from', () => {
@@ -164,13 +167,13 @@ describe('the check reads a built region against the design it came from', () =>
     },
   ]
 
-  const check = (style: CssomNode) => {
+  const check = (style: CssomNode, tree: Tree<FomNode> = design) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
     const mapping = mappedTo(edges)
     const built = measure(style)
-    const hints = readHints({
-      design,
-      page: {root, byKey: {'0': root, '1': left, '2': right}},
+    const {hints} = readHints({
+      design: tree,
+      page: built.dom,
       cssom: built.cssom,
       mapping,
       dialect: DIALECT,
@@ -181,18 +184,28 @@ describe('the check reads a built region against the design it came from', () =>
     return {
       measured: built,
       hints,
-      deltas: readDeltas({design, hints, mapping, page: built, region: REGION}),
+      deltas: readDeltas({design: tree, hints, mapping, page: built, region: REGION}),
     }
   }
 
+  const styled = (properties: Readonly<Record<string, string>>): CssomNode => ({
+    key: '0',
+    fingerprint: null,
+    declarations: Object.entries(properties).map(([property, value]) => declared(property, value)),
+    properties,
+    container: null,
+  })
+
+  const FLEX_ROW = {
+    display: 'flex',
+    'flex-direction': 'row',
+    'flex-wrap': 'nowrap',
+    'align-items': 'center',
+    'justify-content': 'normal',
+  }
+
   it('asks for the gap as the token the project names rather than a pixel, keeps the gap of a region root advisory because no distance one level up competes with it, holds the agreeing flow honoured, and says which file, line and column the element it asks about was written at, or, when the run read no stamp at all, that nothing was looked up rather than that the element carries none', () => {
-    const built = check({
-      key: '0',
-      fingerprint: null,
-      declarations: [declared('display', 'flex'), declared('flex-direction', 'row'), declared('column-gap', '140px')],
-      properties: {display: 'flex', 'flex-direction': 'row', 'column-gap': '140px'},
-      container: null,
-    })
+    const built = check(styled({...FLEX_ROW, 'column-gap': '140px'}))
 
     expect(built.hints.filter((hint) => hint.kind === 'escape')).toEqual([])
     expect(built.hints.filter((hint) => hint.kind === 'gap')).toMatchObject([
@@ -203,7 +216,11 @@ describe('the check reads a built region against the design it came from', () =>
       {hint: {kind: 'gap'}, observed: '140px', pair: {left: {key: '0:1'}}},
     ])
     expect(built.deltas.filter((delta) => delta.honoured === 'honoured')).toMatchObject([
-      {hint: {kind: 'flow', axis: 'row'}, observed: 'row'},
+      {
+        hint: {kind: 'flow', axis: 'row'},
+        observed: 'axis=row, wrap=none, align=center, justify=start',
+        expectedByChance: 1 / 225,
+      },
     ])
 
     expect(
@@ -259,43 +276,26 @@ describe('the check reads a built region against the design it came from', () =>
     return {root: top, byKey: {'0': top, ...Object.fromEntries(children.map((child) => [child.key, child]))}}
   }
 
-  const styled = (properties: Readonly<Record<string, string>>): CssomNode => ({
-    key: '0',
-    fingerprint: null,
-    declarations: Object.entries(properties).map(([property, value]) => declared(property, value)),
-    properties,
-    container: null,
-  })
-
   const PAGE: Tree<DomNode> = {root, byKey: {'0': root, '1': left, '2': right}}
-
-  const FLEX_ROW = {display: 'flex', 'flex-direction': 'row'} as const
 
   const readsFrom = (one: {
     readonly design: Tree<FomNode>
     readonly page: Tree<DomNode>
     readonly style: CssomNode
+    readonly dialect?: Dialect
   }) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
     const mapping = mappedTo(edges)
-    const built: Measured = {
-      width: 1280,
-      interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
-      taken: 'live',
-      dom: one.page,
-      cssom: {root: one.style, byKey: {'0': one.style, '1': bare('1'), '2': bare('2')}},
-      stamps: STAMPS,
-    }
     return readHints({
       design: one.design,
       page: one.page,
-      cssom: built.cssom,
+      cssom: measure(one.style).cssom,
       mapping,
-      dialect: DIALECT,
+      dialect: one.dialect ?? DIALECT,
       resolver: ladderResolver,
-      unit: null,
+      unit: fitUnit(readStatedSpacings(one.design)),
       region: REGION,
-    })
+    }).hints
   }
 
   const STATES_NOTHING: AutoLayout = {
@@ -348,35 +348,92 @@ describe('the check reads a built region against the design it came from', () =>
     ])
   })
 
+  it('writes fitted gaps and pads in the project spacing step and measures distributed gaps from the children', () => {
+    const css = ':root { --spacing: 0.25rem } .p-2 { padding: calc(var(--spacing) * 2) } .w-1 { width: var(--spacing) }'
+    const style = {...styled({...FLEX_ROW, 'padding-right': '16px'}), variables: {'--spacing': '0.25rem'}}
+    const dialect = readDialect(
+      joinHarvests([readReading({nodes: [style]}).harvest, harvestCss({source: 'styles.css', css, from: 'parsed'})]),
+    )
+    const layout = {...STATES_NOTHING, gap: 86, padding: {top: 16, right: 100, bottom: 16, left: 74}}
+    const hints = readsFrom({design: framed(layout, [first, second]), page: PAGE, style, dialect})
+
+    expect(hints.filter((hint) => hint.kind === 'gap')).toMatchObject([
+      {amount: {fitted: 'calc(var(--spacing) * 21.5)'}},
+    ])
+    expect(hints.filter((hint) => hint.kind === 'pad')).toMatchObject([
+      {left: {fitted: 'calc(var(--spacing) * 18.5)'}, right: {token: '--spacing', as: 'calc(var(--spacing) * 25)'}},
+    ])
+    expect(hints.filter((hint) => hint.kind === 'escape')).toEqual([])
+    const marks = [slot('one', 0, 252), slot('two', 348, 252)]
+    const distributed = (stated: number, drawn: number) =>
+      readsFrom({
+        design: framed({...STATES_NOTHING, justify: 'between', gap: stated}, marks),
+        page: showing([element('1', 0, 348 - drawn), element('2', 348, 252)]),
+        style: styled({...FLEX_ROW, 'justify-content': 'space-between', 'column-gap': '24px'}),
+        dialect,
+      }).filter((hint) => hint.kind === 'gap' || hint.kind === 'escape')
+    expect(distributed(24, 86)).toEqual([])
+    expect(distributed(120, 96)).toEqual([])
+    expect(distributed(120, 120)).toMatchObject([{kind: 'gap', amount: {as: 'calc(var(--spacing) * 24)'}}])
+    expect(
+      ladderResolver.resolve({value: {property: 'width', px: 70}, dialect, unit: null, element: null}),
+    ).toMatchObject({
+      why: 'the project names size with --spacing, the nearest of them further from the 70px the design states than one step of the scale it belongs to, so no token of the project names it',
+    })
+  })
+
   const flowing = (key: string, children: readonly FomNode[]): FomNode => ({
+    ...card,
     key,
-    fingerprint: null,
     name: key,
-    kind: 'frame',
-    box: {x: 0, y: 0, w: 600, h: 72},
-    text: null,
-    fills: [],
-    stroke: null,
-    effects: [],
-    opacity: null,
-    autoLayout: {
-      axis: 'row',
-      gap: null,
-      padding: null,
-      align: 'center',
-      justify: 'start',
-      wrap: false,
-      grow: false,
-    },
-    reflow: null,
-    sizing: null,
-    constraints: null,
-    variables: {},
-    ink: null,
-    variants: {},
-    clips: null,
-    radius: null,
+    autoLayout: {...STATES_NOTHING, gap: null, padding: null},
     children: [...children],
+  })
+
+  const COLUMN_READING = 'axis=column, wrap=unread, align=unread, justify=unread'
+
+  it('weighs the parts of a flow that depart and requires every part to agree before honouring it', () => {
+    const row = {...FLEX_ROW, 'align-items': 'flex-start', 'justify-content': 'space-between'}
+    const footer = framed({...STATES_NOTHING, align: 'start', justify: 'between'}, [first, second])
+    const flow = (properties: Readonly<Record<string, string>>) =>
+      check(styled(properties), footer).deltas.find((delta) => delta.hint.kind === 'flow')
+
+    expect(flow(row)).toMatchObject({honoured: 'honoured', expectedByChance: 1 / 225})
+    expect(flow({...row, 'justify-content': 'center'})).toMatchObject({
+      honoured: 'violated',
+      observed: 'axis=row, wrap=none, align=start, justify=center',
+      expectedByChance: 1 / 5,
+    })
+    expect(flow({...row, 'align-items': 'normal'})).toMatchObject({
+      honoured: 'violated',
+      observed: 'axis=row, wrap=none, align=stretch, justify=between',
+      expectedByChance: 1 / 5,
+    })
+    expect(flow({...row, 'flex-wrap': 'wrap'})).toMatchObject({honoured: 'violated', expectedByChance: 1 / 3})
+    expect(flow({...FLEX_ROW, 'flex-direction': 'column', 'flex-wrap': 'wrap-reverse'})).toMatchObject({
+      honoured: 'violated',
+      observed: 'axis=column, wrap=at-child-min, align=center, justify=start',
+      expectedByChance: 1 / 225,
+    })
+    expect(flow({display: 'inline-flex', 'justify-content': 'center'})).toMatchObject({
+      honoured: 'violated',
+      observed: 'axis=unread, wrap=unread, align=unread, justify=center',
+      expectedByChance: 1 / 5,
+    })
+    expect(flow({...row, display: 'grid'})).toMatchObject({
+      honoured: 'advisory',
+      observed: 'axis=unread, wrap=unread, align=unread, justify=unread',
+      expectedByChance: 1,
+    })
+    expect(flow({...row, display: 'block'})).toMatchObject({
+      honoured: 'violated',
+      observed: COLUMN_READING,
+      expectedByChance: 1 / 3,
+    })
+    expect(flow({display: 'flex', 'flex-direction': 'row'})).toMatchObject({
+      honoured: 'advisory',
+      expectedByChance: 1 / 3,
+    })
   })
 
   it('says which design node each hint was read from, so two design nodes naming one element answer with one delta each rather than every hint against both', () => {
@@ -386,15 +443,8 @@ describe('the check reads a built region against the design it came from', () =>
     const region: Region = {model: 'fom', key: '0:4'}
     const edges = [pairedTo('0:4', '0'), pairedTo('0:5', '0')]
     const mapping = mappedTo(edges)
-    const style: CssomNode = {
-      key: '0',
-      fingerprint: null,
-      declarations: [declared('display', 'flex'), declared('flex-direction', 'row')],
-      properties: {display: 'flex', 'flex-direction': 'row'},
-      container: null,
-    }
-    const built = measure(style)
-    const hints = readHints({
+    const built = measure(styled(FLEX_ROW))
+    const {hints} = readHints({
       design: fanned,
       page: {root, byKey: {'0': root, '1': left, '2': right}},
       cssom: null,
@@ -479,7 +529,7 @@ describe('the check reads a built region against the design it came from', () =>
     ).toEqual(['f1', '2', 'never-measured'])
   })
 
-  const COLUMN = {display: 'flex', 'flex-direction': 'column'} as const
+  const COLUMN = {display: 'flex', 'flex-direction': 'column'}
 
   const CONFIDENT_ENOUGH_TO_SCORE = 0.9933
 
@@ -510,11 +560,12 @@ describe('the check reads a built region against the design it came from', () =>
     expect(
       deltas.map((delta) => delta.observed),
       'the reading is kept on the unconfident one too, so a departure the pairing cannot be read against is still there to be read and is not filtered out of existence',
-    ).toEqual(['column', 'column'])
+    ).toEqual([COLUMN_READING, COLUMN_READING])
   })
 
-  it('rests no verdict on a pair the cover joined to a page node another design node already anchors, because that design node is part of the element and not the element itself', () => {
-    const anchors = {...pairedTo('0:1', '0'), confidence: CONFIDENT_ENOUGH_TO_SCORE}
+  it('rests no verdict on either end of a cover that seats two design nodes on one page element, because the paint of that element answers both statements and neither is the element itself', () => {
+    const anchored = {id: 'dom:0', level: COVER_ANCHOR}
+    const anchors: Edge = {...pairedTo('0:1', '0'), confidence: CONFIDENT_ENOUGH_TO_SCORE, cover: anchored}
     const joined: Edge = {
       ...pairedTo('0:2', '0'),
       confidence: CONFIDENT_ENOUGH_TO_SCORE,
@@ -536,20 +587,19 @@ describe('the check reads a built region against the design it came from', () =>
 
     expect(
       deltas.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
-      'the two design nodes state the same row against the same column, and the only thing between them is that one of them is the pair the assignment decided and the other was joined to it',
+      'features /features, one pairing read twice: revisions 401 and 415 both score 0.9231485755932222 over 36 seats, 2071:11929 anchoring the inner div with 2071:11930 carried onto it and the outer card seating nothing. At 401 three readings of 2071:11929 stood confident and violated on that shared element, a border-color of oklch(0.1296 0.0274 261.69) against the 1px --border the design states, a 40px padding and a filled width, all placed at features.tsx:68 while features.tsx:67 drew exactly that stroke. At 415 the three answer covered, departures fall from 5 to 2 and 12 readings answer covered. Being the anchor is no evidence that the paint is this node\u2019s and not the other\u2019s',
     ).toEqual([
-      ['0:1', 'confident', 'violated'],
-      ['0:2', 'unconfident', 'advisory'],
+      ['0:1', 'covered', 'advisory'],
+      ['0:2', 'covered', 'advisory'],
     ])
     expect(
       deltas.map((delta) => delta.observed),
-      'the joined reading is kept, so a design node the page element only holds a part of is still reported and is not filtered out of existence',
-    ).toEqual(['column', 'column'])
+      'both readings are kept, so a design node the page element only holds a part of is still reported and is not filtered out of existence',
+    ).toEqual([COLUMN_READING, COLUMN_READING])
   })
 
   const A_NEAR_TIE_THE_ASSIGNMENT_FORCED = 0
   const A_COVER_JOIN = 0.187
-  const A_COVER_JOIN_THAT_SEPARATED = 0.744
 
   const says = (node: string): Hint => ({
     kind: 'text',
@@ -623,16 +673,10 @@ describe('the check reads a built region against the design it came from', () =>
     cover: {id: 'dom:0', level: COVER_JOINED},
   })
 
-  it('names which doubt a departure rests on rather than folding every doubt into one word, and asks of each doubt whether it bears on this reading: a cover join whose two boxes are not the same element says covered, the anchor of that same cover keeps its verdict because it is the pair the assignment decided and not a part of it, a near-tie that took another size of thing says tentative whatever the reading reads off it and in either direction, a pair whose boxes agree carries its verdict however the pairing arrived at it, and the reading is kept and still reported in every case', () => {
+  it('names which doubt a departure rests on rather than folding every doubt into one word, and asks of each doubt whether it bears on this reading: every member of a cover that seats several design nodes on one page element says covered, anchor and join alike, a near-tie that took another size of thing says tentative whatever the reading reads off it and in either direction, a pair outside any cover whose boxes agree carries its verdict however the pairing arrived at it, and the reading is kept and still reported in every case', () => {
     const settled = pairedTo('0:1', '0')
     const swallowed = {...pairedTo('0:2', '0'), margin: A_NEAR_TIE_THE_ASSIGNMENT_FORCED}
     const joinedElsewhere = joinedTo('0:3')
-    const holdsAnExtraPageNode: Edge = {
-      ...pairedTo('0:4', '0'),
-      relation: 'contains',
-      margin: A_COVER_JOIN_THAT_SEPARATED,
-      cover: {id: 'dom:0', level: COVER_ANCHOR},
-    }
     const agreeingNearTie = {...pairedTo('0:5', '0'), margin: A_NEAR_TIE_THE_ASSIGNMENT_FORCED}
     const joinedOnTheSameBox = joinedTo('0:6')
     const anchorsWhatWasJoined: Edge = {...joinedTo('0:7'), cover: {id: 'dom:0', level: COVER_ANCHOR}}
@@ -641,7 +685,6 @@ describe('the check reads a built region against the design it came from', () =>
       settled,
       swallowed,
       joinedElsewhere,
-      holdsAnExtraPageNode,
       agreeingNearTie,
       joinedOnTheSameBox,
       anchorsWhatWasJoined,
@@ -651,7 +694,6 @@ describe('the check reads a built region against the design it came from', () =>
       standing(settled),
       tentatively(swallowed),
       standing(joinedElsewhere),
-      standing(holdsAnExtraPageNode),
       tentatively(agreeingNearTie),
       standing(joinedOnTheSameBox),
       standing(anchorsWhatWasJoined),
@@ -676,28 +718,26 @@ describe('the check reads a built region against the design it came from', () =>
 
     expect(
       worded.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
-      'eight design nodes state the same words against the same 600x72 page node rendering other words, and three of them are qualified: the cover join whose 224x40 design box is not that element, and the two near-ties whose boxes are another size of thing, one 224x40 inside the page box and one 900x120 holding it, because a reading of what an element renders is taken through the pair like any other and an element that is not the size of the node it was paired to is not the element that reading is about; the cover join sitting on the page node box to the pixel says those words as much as the pair the assignment decided does, and so do the node that merely holds an extra page child, the near-tie against a page node of its own size, and the anchor of the same cover as 0:3, which carries the identical relation, margin and boxes and differs only in being the pair the assignment decided rather than a part joined to it',
+      'seven design nodes state the same words against the same 600x72 page node rendering other words. The three that belong to the cover on that element say covered, anchors and joins alike: the element renders one set of words and three design nodes claim them, and being the pair the assignment decided is no evidence either way. Measured on features /features revision 401, where the anchor 2071:11929 kept its verdict on an element shared with 2071:11930 and wrote three violated departures off it at features.tsx:68, while features.tsx:67 beside it drew exactly the 1px --border the design states and seated nothing. The two near-ties stay tentative, one 224x40 inside the page box and one 900x120 holding it, and the pair outside any cover whose box is the page box keeps its verdict',
     ).toEqual([
       ['0:1', 'confident', 'violated'],
       ['0:2', 'tentative', 'advisory'],
       ['0:3', 'covered', 'advisory'],
-      ['0:4', 'confident', 'violated'],
       ['0:5', 'confident', 'violated'],
-      ['0:6', 'confident', 'violated'],
-      ['0:7', 'confident', 'violated'],
+      ['0:6', 'covered', 'advisory'],
+      ['0:7', 'covered', 'advisory'],
       ['0:8', 'tentative', 'advisory'],
     ])
     expect(
       asLaidOut.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
-      'asked instead what the element is laid out as, the same two near-ties say tentative and for the same reason, which is the point: the doubt is about the pair and not about what is being read off it, so it answers identically here and above, while the near-tie whose design box is the page box to the pixel is reading the right box and keeps its verdict, the cover join on that same box still reaches no verdict on a box reading, because a page node another design node anchors is not this one laid out, and the anchor keeps its box reading too, since the element it was joined to is the element it corresponds to',
+      'asked instead what the element is laid out as, the same two near-ties say tentative and for the same reason, which is the point: the doubt is about the pair and not about what is being read off it, so it answers identically here and above, the three members of the cover answer covered on a box reading as they did on a worded one, because one box cannot be three design nodes laid out, and the near-tie outside the cover whose design box is the page box to the pixel is reading the right box and keeps its verdict',
     ).toEqual([
       ['0:1', 'confident', 'violated'],
       ['0:2', 'tentative', 'advisory'],
       ['0:3', 'covered', 'advisory'],
-      ['0:4', 'confident', 'violated'],
       ['0:5', 'confident', 'violated'],
-      ['0:6', 'unconfident', 'advisory'],
-      ['0:7', 'confident', 'violated'],
+      ['0:6', 'covered', 'advisory'],
+      ['0:7', 'covered', 'advisory'],
       ['0:8', 'tentative', 'advisory'],
     ])
     expect(
@@ -705,7 +745,7 @@ describe('the check reads a built region against the design it came from', () =>
       'a departure on a doubted pair is qualified and never hidden, because a real departure can sit on a doubted pair too and dropping it would buy a quieter false count with a true finding',
     ).toEqual([
       ...Array.from({length: edges.length}, () => 'PICK THE PLAN THAT FITS'),
-      ...Array.from({length: edges.length}, () => 'column'),
+      ...Array.from({length: edges.length}, () => COLUMN_READING),
     ])
   })
 

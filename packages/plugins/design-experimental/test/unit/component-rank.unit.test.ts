@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {listedCatalog} from '../../src/components/rank.js'
 import {readRanking} from '../../src/components/ranking.js'
-import type {ModuleComponents} from '../../src/components/read-module.js'
+import type {DeclaredComponent, ModuleComponents} from '../../src/components/read-module.js'
 import {NO_ROUTE_COMPONENT, NO_ROUTE_KNOWLEDGE} from '../../src/components/route-seeds.js'
 import type {DeclaredRoute, ObservedRoute, RouteReading} from '../../src/model/route.js'
 
@@ -34,6 +34,8 @@ describe('the order the component catalog answers in', () => {
   const walked = (input: {
     readonly file: string
     readonly declared?: readonly string[]
+    readonly local?: readonly string[]
+    readonly rendered?: readonly string[]
     readonly imported?: readonly {
       readonly name: string
       readonly specifier: string
@@ -48,7 +50,11 @@ describe('the order the component catalog answers in', () => {
     }[]
   }): ModuleComponents => ({
     file: input.file,
-    declared: (input.declared ?? []).map((name) => ({name, exported: name})),
+    declared: [
+      ...(input.declared ?? []).map((name) => ({name, exported: name})),
+      ...(input.local ?? []).map((name): DeclaredComponent => ({name, exported: null})),
+    ],
+    rendered: input.rendered ?? [],
     imported: (input.imported ?? []).map((each) => ({...each, exported: each.name})),
     used: (input.used ?? []).map(rendered),
     unresolved: [],

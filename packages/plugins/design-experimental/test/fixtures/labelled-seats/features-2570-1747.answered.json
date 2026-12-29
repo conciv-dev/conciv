@@ -1,0 +1,34 @@
+{
+  "note": "what the instrument answered, recorded so the score reproduces on a commit without a live page; the labels beside it were not read off this file",
+  "head": "e0101a6ed3e9f477c66b0a0c088e56f6a20401c6",
+  "rightPage": {
+    "route": "/features",
+    "revision": "488",
+    "designSource": "the Figma REST API",
+    "verdict": "broken",
+    "edges": {"total": 42, "matched": 38, "orphan": 4, "unevaluable": 0},
+    "quality": {"score": 0.9231517770234285, "nodes": 40, "seated": 36, "missed": 4},
+    "seats": [
+      {"design": "2071:11919", "line": 62},
+      {"design": "2071:11920", "line": 63},
+      {"design": "2071:11929", "line": 68},
+      {"design": "2071:11930", "line": 68},
+      {"design": "2071:11939", "line": 73},
+      {"design": "2071:11940", "line": 73}
+    ]
+  },
+  "wrongPage": {
+    "route": "/about-us",
+    "designSource": "the Figma REST API",
+    "edges": {"total": 40, "matched": 0, "orphan": 40, "unevaluable": 0},
+    "accounted": {"total": 36, "unmatched": 36},
+    "seats": [
+      {"design": "2071:11919", "line": null},
+      {"design": "2071:11920", "line": null},
+      {"design": "2071:11929", "line": null},
+      {"design": "2071:11930", "line": null},
+      {"design": "2071:11939", "line": null},
+      {"design": "2071:11940", "line": null}
+    ]
+  }
+}

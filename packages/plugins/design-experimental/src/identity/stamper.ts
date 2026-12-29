@@ -89,7 +89,7 @@ export type ModuleResolve = (input: {
 
 const ManifestSchema = z.object({version: z.string().min(1).optional()})
 
-const learnVersions = (input: {
+export const learnVersions = (input: {
   readonly root: string
   readonly imports: Imports
   readonly known: Map<string, string | null>
@@ -120,7 +120,7 @@ const projectFile = (input: {readonly root: string; readonly id: string}): strin
   return path.split(sep).includes(MODULES) ? null : path.split(sep).join('/')
 }
 
-const learnFiles = (input: {
+export const learnFiles = (input: {
   readonly resolve: ModuleResolve
   readonly imports: Imports
   readonly importer: string

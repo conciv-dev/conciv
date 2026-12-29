@@ -9,7 +9,7 @@ import {POPUP_IN} from './popup-classes.js'
 import {cn} from './utils/cn.js'
 
 const POSITIONER = 'flex flex-col'
-const CONTENT = `not-data-open:hidden data-open:flex flex-col min-h-0 max-h-[calc(50dvh-2rem)] overflow-y-auto ${POPUP_IN} ${LIST_PANEL}`
+const CONTENT = `not-data-open:hidden data-open:flex flex-col min-h-0 max-h-[min(var(--available-height,100vh),calc(50dvh-2rem))] overflow-y-auto ${POPUP_IN} ${LIST_PANEL}`
 const ITEM = `${LIST_PANEL_ITEM} data-highlighted:bg-active data-highlighted:color-base data-disabled:opacity-50 data-disabled:cursor-not-allowed`
 const ITEM_INDICATOR = 'ms-auto not-data-checked:hidden data-checked:inline-flex color-primary'
 const ITEM_GROUP_LABEL = LIST_PANEL_GROUP_LABEL

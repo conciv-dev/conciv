@@ -650,6 +650,7 @@ jobs:
             e2e/vite-react/test-results/
             e2e/vite-solid-component/test-results/
             e2e/vite-solid/test-results/
+            e2e/vite-solid2/test-results/
             e2e/vite-vanilla/test-results/
           include-hidden-files: true
           if-no-files-found: ignore

@@ -1,6 +1,15 @@
 import {z} from 'zod'
 import {readAppearance} from './appearance.js'
-import {BallotSchema, EdgeKindSchema, EdgeSchema, edgeModels, SOLVED_KIND, type Edge, type EdgeKind} from './edge.js'
+import {
+  BallotSchema,
+  EdgeKindSchema,
+  EdgeSchema,
+  edgeModels,
+  ReasonTagSchema,
+  SOLVED_KIND,
+  type Edge,
+  type EdgeKind,
+} from './edge.js'
 import type {CssomNode} from './nodes.js'
 import {RefSchema, type Model, type Ref} from './ref.js'
 import type {Fingerprint, Identified, Tree} from './tree.js'
@@ -30,14 +39,59 @@ const UnseparatedSchema = z.strictObject({
 
 export type Unseparated = z.infer<typeof UnseparatedSchema>
 
+export const RefusedWhySchema = z.enum([
+  'unscored',
+  'unjoined',
+  'priced-out',
+  'contested',
+  'inverted',
+  'astray',
+  'crowded',
+  'unseparated',
+  'unbuilt',
+])
+
+export type RefusedWhy = z.infer<typeof RefusedWhySchema>
+
+export const ContestedBySchema = z
+  .array(z.strictObject({candidateKey: z.string().min(1), leftKey: z.string().min(1), reason: ReasonTagSchema}))
+  .min(1)
+  .readonly()
+
+export type ContestedBy = z.infer<typeof ContestedBySchema>
+
+export const RefusalPricesSchema = z.strictObject({
+  candidateKey: z.string().min(1),
+  score: z.number(),
+  left: z.number(),
+  right: z.number(),
+  gain: z.number(),
+  parentCredit: z.number().optional(),
+})
+
+export type RefusalPrices = z.infer<typeof RefusalPricesSchema>
+
+export const RevisionSchema = z.string().min(1)
+
+export type Revision = z.infer<typeof RevisionSchema>
+
 export const StandingSchema = z.discriminatedUnion('state', [
   z.strictObject({state: z.literal('matched'), edge: EdgeSchema, runs: RunsSchema}),
   z.strictObject({state: z.literal('tentative'), edge: EdgeSchema, runs: RunsSchema}),
-  z.strictObject({state: z.literal('lost'), was: EdgeSchema, missing: RunsSchema}),
+  z.strictObject({
+    state: z.literal('lost'),
+    was: EdgeSchema,
+    missing: RunsSchema,
+    lastPairedRevision: RevisionSchema.optional(),
+  }),
   z.strictObject({
     state: z.literal('orphan'),
     tried: z.array(BallotSchema),
+    eccentricity: z.number().optional(),
+    contestedBy: ContestedBySchema.optional(),
+    prices: RefusalPricesSchema.optional(),
     unseparated: UnseparatedSchema.nullable(),
+    why: RefusedWhySchema.nullable(),
   }),
 ])
 
@@ -58,10 +112,6 @@ export type StandingEntry = z.infer<typeof StandingEntrySchema>
 const FingerprintsSchema = z.record(z.string().min(1), z.int().positive())
 
 export type Fingerprints = z.infer<typeof FingerprintsSchema>
-
-export const RevisionSchema = z.string().min(1)
-
-export type Revision = z.infer<typeof RevisionSchema>
 
 const CulledTermsSchema = z.strictObject({near: z.number(), dice: z.number(), family: z.number()})
 
@@ -207,6 +257,23 @@ const contentMoved = (sides: PaintedSides): boolean => {
 export type Seen = Readonly<Record<string, string>>
 
 export const seenAt = (ref: Ref): string => address(ref)
+
+const UNPAIRED_STATES: readonly Standing['state'][] = ['orphan', 'lost']
+
+export const PAIRED_STATES: readonly Standing['state'][] = ['matched', 'tentative']
+
+const pairedAs = (at: StandingAt): string => `${at.kind}|${seenAt(at.left)}`
+
+export const readUnpaired = (mapping: Mapping): readonly Ref[] => {
+  const paired = new Set(
+    mapping.standings.flatMap((entry) => (PAIRED_STATES.includes(entry.standing.state) ? [pairedAs(entry.at)] : [])),
+  )
+  const unpaired = new Map<string, Ref>()
+  for (const entry of mapping.standings)
+    if (UNPAIRED_STATES.includes(entry.standing.state) && !paired.has(pairedAs(entry.at)))
+      unpaired.set(seenAt(entry.at.left), entry.at.left)
+  return [...unpaired.values()]
+}
 
 const treeMoved = (side: {readonly model: Model; readonly tree: Tree<Identified>; readonly seen: Seen}): boolean =>
   Object.entries(side.tree.byKey).some(([key, node]) => {

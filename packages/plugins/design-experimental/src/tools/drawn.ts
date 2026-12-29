@@ -1,5 +1,6 @@
 import {Effect, Result} from 'effect'
 import {z} from 'zod'
+import {imageReference, nameRefusal, type NameEvidence} from '../components/name-evidence.js'
 import type {DesignError} from '../errors/errors.js'
 import {
   AN_IMAGE_FILL_EXPIRES,
@@ -12,8 +13,11 @@ import {accountedNodes} from '../model/inventory.js'
 import {canonicalName, type AvailableComponent, type Component, type RankedCatalog} from '../model/component.js'
 import type {FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
-import type {DesignRef} from './schemas.js'
+import type {ImageStore} from '../services/images.js'
+import {AssetOpensSchema, type AssetOpens, type DesignRef} from './schemas.js'
 import {StatedRowSchema} from './stated.js'
+
+const AN_INLINE_SVG_CEILING = 4096
 
 const LocalEquivalentSchema = z.strictObject({
   names: z.enum(['component', 'export']),
@@ -23,16 +27,24 @@ const LocalEquivalentSchema = z.strictObject({
   pkg: z.string().nullable(),
   version: z.string().nullable(),
   file: z.string().nullable(),
-  exported: z.string().min(1),
-  importLine: z.string().min(1),
+  exported: z.string().min(1).nullable(),
+  importLine: z.string().min(1).nullable(),
   renders: z.number().int().nonnegative().nullable(),
 })
 
 const ObtainsSchema = z.discriminatedUnion('obtains', [
   z.strictObject({
     obtains: z.literal('svg'),
-    svg: z.string().min(1),
+    svg: z.string().min(1).max(AN_INLINE_SVG_CEILING),
+    bytes: z.number().int().positive().max(AN_INLINE_SVG_CEILING),
+    designSource: z.string().min(1),
+    call: z.string().min(1),
+  }),
+  z.strictObject({
+    obtains: z.literal('file'),
+    opens: AssetOpensSchema,
     bytes: z.number().int().positive(),
+    reason: z.string().min(1),
     designSource: z.string().min(1),
     call: z.string().min(1),
   }),
@@ -65,6 +77,9 @@ export const DrawnRowSchema = z.strictObject({
   boxH: z.number(),
   obtains: ObtainsSchema,
   local: LocalEquivalentSchema.nullable(),
+  refusedLocal: LocalEquivalentSchema.pick({names: true, name: true, pkg: true})
+    .extend({reason: z.string().min(1)})
+    .nullable(),
   seq: z.number().int().nonnegative(),
 })
 
@@ -75,8 +90,6 @@ type Obtains = z.infer<typeof ObtainsSchema>
 const READ_FROM_THE_DESIGN = 'design' as const
 
 const GRAPHIC = 'graphic'
-
-const IMAGE_LAYER = 'image'
 
 const NOTHING = 0
 
@@ -91,6 +104,12 @@ const NO_SUCH_IMAGE_FILL =
 
 const AN_EMPTY_EXPORT = 'Figma answered an export with no bytes in it'
 
+const AN_EXPORT_PAST_THE_CEILING = `this export is longer than the ${String(AN_INLINE_SVG_CEILING)} bytes a row inlines, which an export carrying a photograph is, so the bytes are kept in the store the check keeps its pictures in and the row names the file they are in rather than a string every boundary between here and the caller is free to cut`
+
+const A_DRAWING_IS_SVG = 'svg' as const
+
+const DRAWN_BY_FIGMA = {kind: 'rendered', designSource: FIGMA_REST_DESIGN_SOURCE} as const
+
 const byCanonicalName = (catalog: RankedCatalog): ReadonlyMap<string, Component> => {
   const held = new Map<string, Component>()
   for (const component of catalog.components) {
@@ -100,52 +119,35 @@ const byCanonicalName = (catalog: RankedCatalog): ReadonlyMap<string, Component>
   return held
 }
 
-type LocalEquivalent = z.infer<typeof LocalEquivalentSchema>
-
-const localEquivalent = (input: {
-  readonly named: ReadonlyMap<string, Component>
-  readonly available: ReadonlyMap<string, AvailableComponent>
-  readonly name: string
-}): LocalEquivalent | null => {
-  const canonical = canonicalName(input.name)
-  const found = input.named.get(canonical)
-  if (found !== undefined)
-    return {
-      names: 'component',
-      matched: 'name',
-      name: found.name,
-      tier: found.tier,
-      pkg: found.pkg,
-      version: found.version,
-      file: found.file,
-      exported: found.exported,
-      importLine: found.importLine,
-      renders: found.renders,
-    }
-  const offered = input.available.get(canonical)
-  if (offered === undefined) return null
+const localEquivalent = (
+  candidate: Component | AvailableComponent | undefined,
+  evidence: NameEvidence,
+): Pick<DrawnRow, 'local' | 'refusedLocal'> => {
+  if (candidate === undefined) return {local: null, refusedLocal: null}
+  const {name, pkg, version, exported, importLine} = candidate
+  const inUse = candidate.standing === 'in-use'
+  const names = inUse ? 'component' : 'export'
+  const reason = nameRefusal(evidence, pkg)
+  if (reason !== null) return {local: null, refusedLocal: {names, name, pkg, reason}}
   return {
-    names: 'export',
-    matched: 'name',
-    name: offered.name,
-    tier: 'kit',
-    pkg: offered.pkg,
-    version: offered.version,
-    file: null,
-    exported: offered.exported,
-    importLine: offered.importLine,
-    renders: null,
+    local: {
+      names,
+      matched: 'name',
+      name,
+      pkg,
+      version,
+      exported,
+      importLine,
+      ...(inUse
+        ? {tier: candidate.tier, file: candidate.file, renders: candidate.renders}
+        : {tier: 'kit', file: null, renders: null}),
+    },
+    refusedLocal: null,
   }
 }
 
-const imageReference = (node: FomNode): string | null => {
-  const filled = node.fills.find((paint) => paint.layer === IMAGE_LAYER)
-  if (filled !== undefined) return filled.source
-  const stroked = node.stroke?.paints.find((paint) => paint.layer === IMAGE_LAYER)
-  return stroked === undefined ? null : stroked.source
-}
-
 type Drawable = {
+  readonly canonical: string
   readonly node: FomNode
   readonly parentKey: string | null
   readonly imageRef: string | null
@@ -155,7 +157,8 @@ const readDrawables = (tree: Tree<FomNode>): readonly Drawable[] =>
   accountedNodes({tree, region: tree.root.key}).flatMap((accounted): readonly Drawable[] => {
     if (accounted.role !== GRAPHIC) return []
     const node = accounted.key === tree.root.key ? tree.root : tree.byKey[accounted.key]
-    return node === undefined ? [] : [{node, parentKey: accounted.parent, imageRef: imageReference(node)}]
+    if (node === undefined) return []
+    return [{node, canonical: canonicalName(node.name), parentKey: accounted.parent, imageRef: imageReference(node)}]
   })
 
 const asFill = (input: {readonly fills: Readonly<Record<string, string>>; readonly imageRef: string}): Obtains => {
@@ -183,15 +186,30 @@ const imageFills = (input: {
 const exported = (input: {
   readonly api: FigmaApi
   readonly design: DesignRef
-  readonly node: string
+  readonly pictures: ImageStore
+  readonly node: FomNode
 }): Effect.Effect<Obtains> => {
   const spoken = {designSource: FIGMA_REST_DESIGN_SOURCE, call: FIGMA_IMAGES_CALL}
-  return Effect.map(Effect.result(input.api.svg({file: input.design.file, node: input.node})), (read) => {
+  return Effect.gen(function* obtainWhatTheDesignDraws() {
+    const read = yield* Effect.result(input.api.svg({file: input.design.file, node: input.node.key}))
     if (Result.isFailure(read)) return {obtains: 'unobtained', reason: read.failure.message, ...spoken}
     if (read.success === null) return {obtains: 'unobtained', reason: A_NODE_THE_RENDER_DID_NOT_PRODUCE, ...spoken}
-    const bytes = new TextEncoder().encode(read.success).length
+    const drawing = new TextEncoder().encode(read.success)
+    const bytes = drawing.length
     if (bytes === NOTHING) return {obtains: 'unobtained', reason: AN_EMPTY_EXPORT, ...spoken}
-    return {obtains: 'svg', svg: read.success, bytes, ...spoken}
+    if (bytes <= AN_INLINE_SVG_CEILING) return {obtains: 'svg', svg: read.success, bytes, ...spoken}
+    const kept = yield* Effect.result(
+      input.pictures.keepDrawing({
+        design: {file: input.design.file, node: input.node.key},
+        bytes: drawing,
+        format: A_DRAWING_IS_SVG,
+        width: Math.ceil(input.node.box.w),
+        height: Math.ceil(input.node.box.h),
+        producer: DRAWN_BY_FIGMA,
+      }),
+    )
+    const opens: AssetOpens = Result.isFailure(kept) ? {opens: 'unread', reason: kept.failure.message} : kept.success
+    return {obtains: 'file', opens, bytes, reason: AN_EXPORT_PAST_THE_CEILING, ...spoken}
   })
 }
 
@@ -199,22 +217,26 @@ export const readDrawnRows = (input: {
   readonly tree: Tree<FomNode>
   readonly design: DesignRef
   readonly api: FigmaApi
+  readonly pictures: ImageStore
   readonly catalog: RankedCatalog
   readonly available: (names: readonly string[]) => Effect.Effect<readonly AvailableComponent[]>
 }): Effect.Effect<readonly DrawnRow[], DesignError> =>
   Effect.gen(function* () {
     const drawn = readDrawables(input.tree)
+    const byName = Map.groupBy(drawn, (one) => one.canonical)
     const named = byCanonicalName(input.catalog)
-    const unnamed = drawn.flatMap((one) => (named.has(canonicalName(one.node.name)) ? [] : [one.node.name]))
+    const unnamed = drawn.flatMap((one) => (named.has(one.canonical) ? [] : [one.node.name]))
     const offered = yield* input.available(unnamed)
-    const available = new Map(offered.map((one) => [canonicalName(one.name), one] as const))
+    const available = new Map(offered.map((one): [string, AvailableComponent] => [canonicalName(one.name), one]))
     const fills = yield* imageFills({api: input.api, design: input.design, drawn})
     return yield* Effect.forEach(
       drawn,
-      (one, seq) =>
-        Effect.map(
+      (one, seq) => {
+        const {canonical} = one
+        const draws = one.imageRef === null ? 'vector' : 'image'
+        return Effect.map(
           one.imageRef === null
-            ? exported({api: input.api, design: input.design, node: one.node.key})
+            ? exported({api: input.api, design: input.design, pictures: input.pictures, node: one.node})
             : Effect.succeed(fills(one.imageRef)),
           (obtains): DrawnRow => ({
             source: READ_FROM_THE_DESIGN,
@@ -222,16 +244,22 @@ export const readDrawnRows = (input: {
             parentKey: one.parentKey,
             name: one.node.name,
             kind: one.node.kind,
-            draws: one.imageRef === null ? 'vector' : 'image',
+            draws,
             boxX: one.node.box.x,
             boxY: one.node.box.y,
             boxW: one.node.box.w,
             boxH: one.node.box.h,
             obtains,
-            local: localEquivalent({named, available, name: one.node.name}),
+            ...localEquivalent(named.get(canonical) ?? available.get(canonical), {
+              canonical,
+              imageRef: one.imageRef,
+              occurrences: byName.get(canonical)?.length ?? 1,
+              total: drawn.length,
+            }),
             seq,
           }),
-        ),
+        )
+      },
       {concurrency: 'unbounded'},
     )
   })

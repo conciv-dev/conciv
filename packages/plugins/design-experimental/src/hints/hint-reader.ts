@@ -39,6 +39,7 @@ import {
   type TokenRead,
 } from './escape.js'
 import {
+  BLEED_SIDE,
   statesAnAmount,
   type Align,
   type Bleed,
@@ -49,7 +50,7 @@ import {
   type PadSide,
   type PadSideWord,
 } from './flow.js'
-import {readStatedGrowth, sayGrowth, saysGrowth, statesAGrowthWord, type Growth} from './growth.js'
+import {readStatedGrowth, sayGrowth, saysGrowth, statesAGrowthWord, type Growth, type GrowthWord} from './growth.js'
 import type {Hint} from './hint.js'
 import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
 import {UNSTATED_SPREAD, type Effect, type Unstated} from './effect.js'
@@ -57,21 +58,28 @@ import type {Media} from './media.js'
 import type {CornerRadius, Radius} from './radius.js'
 import {
   FIXED_AXES,
+  fillsTheSameLength,
   fixesTheAxis,
   readPaddingProperties,
   readPaddingThatReaches,
+  reachesTheSameWay,
   sayASquare,
   sayNoNameForIt,
   sayOneAxisOnly,
   sayReach,
   statesASquare,
   statesTheAmount,
+  type FixedAxis,
   type Reach,
   type SizeAxis,
   type Square,
 } from './reach.js'
 import {
+  BORDER_COLOR,
   drawsItsEdgeAsAVector,
+  borderWidthProperty,
+  readBorderColour,
+  readEdgeStyle,
   readVectorStroke,
   STROKE_PAINT,
   STROKE_WIDTH,
@@ -136,6 +144,7 @@ import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
 import type {Unit} from '../resolve/unit-fit.js'
 import type {Resolver} from '../services/resolver.js'
+import type {Expressible, Unexpressible} from '../tools/expressible.js'
 import type {Region} from '../tools/schemas.js'
 import {readLengthPx} from '../model/length.js'
 
@@ -249,6 +258,13 @@ const escapes = (input: {
 const authoredCount = (input: {readonly name: string; readonly multiple: number}): string =>
   input.multiple === ONCE ? `var(${input.name})` : `calc(var(${input.name}) * ${input.multiple})`
 
+const authoredFit = (resolved: Extract<Resolved, {tier: 'fitted'}>): string => {
+  const {scale, counts, fittedBase} = resolved
+  return scale === null
+    ? authoredCount({name: PROPOSED_UNIT, multiple: counts})
+    : authoredCount({name: scale.name, multiple: (counts * fittedBase) / scale.px})
+}
+
 const written = (form: string): boolean => form.trim() !== ''
 
 const saidInstead = (amount: Spaced): string => {
@@ -302,8 +318,7 @@ const readAmounted = (input: {
     if (resolved.multiple === NOTHING) return null
     return names({token: name, as: authoredCount({name, multiple: resolved.multiple})})
   }
-  if (resolved.tier === 'fitted')
-    return {amount: {fitted: authoredCount({name: PROPOSED_UNIT, multiple: resolved.counts})}}
+  if (resolved.tier === 'fitted') return {amount: {fitted: authoredFit(resolved)}}
   if (resolved.tier === 'escape') {
     if (!('px' in value) || value.px === NO_LENGTH) return null
     return {
@@ -354,14 +369,22 @@ const countsFromTheUnit = (hint: Hint): boolean => {
   return false
 }
 
-const declareUnit = (input: {readonly unit: Unit; readonly target: Ref; readonly design: Ref}): Escape => {
+const declareUnit = (input: {
+  readonly unit: Unit
+  readonly target: Ref
+  readonly design: Ref
+  readonly counted: boolean
+}): Escape => {
   const {unit} = input
   const left = unit.residuals.length === NOTHING ? '' : `, and ${String(unit.residuals.length)} of them are not`
+  const turns = input.counted
+    ? `so every pad and gap below states its count of it as a multiple of ${PROPOSED_UNIT}, which nothing declares yet, and declaring ${PROPOSED_UNIT} once at the root, at the base the design's own spacings fit, is what turns those multiples into a name the project has`
+    : `so a spacing of this region is a count of that base and nothing in the project names it, and declaring ${PROPOSED_UNIT} once at the root, at the base the design's own spacings fit, is what gives every count of it a name, whether or not this width read a pad or a gap to state one at`
   return escapes({
     target: input.target,
     design: input.design,
     property: PROPOSED_UNIT,
-    why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of one base its own spacings fit${left}; that base is fitted from the design's own numbers and is no token either side names, so every pad and gap below states its count of it as a multiple of ${PROPOSED_UNIT}, which nothing declares yet, and declaring ${PROPOSED_UNIT} once at the root, at the base the design's own spacings fit, is what turns those multiples into a name the project has`,
+    why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of one base its own spacings fit${left}; that base is fitted from the design's own numbers and is no token either side names, ${turns}`,
   })
 }
 
@@ -438,31 +461,33 @@ const readGap = (input: {
   readonly dom: DomNode
   readonly layout: AutoLayout
   readonly children: readonly Placed[]
+  readonly unexpressible: Unexpressible[]
   readonly parentGap: number | null
   readonly style: CssomNode | null
 }): readonly Hint[] => {
-  if (input.layout.gap === null || input.children.length < EDGES) return []
-  const sides = readGapSides({node: input.node, dom: input.dom, style: input.style, axis: input.layout.axis})
-  if (sides === null) return []
+  const {reading, target, design, node, dom, layout, style} = input
+  if (node.children.length < EDGES) return []
+  const refuse = (reason: string): readonly Hint[] => {
+    input.unexpressible.push({kind: 'gap', design, target, reason})
+    return []
+  }
+  if (layout.gap === null) return refuse('the design states no gap')
+  if (input.children.length < EDGES) return refuse('fewer than two children are paired with the page')
+  const sides = readGapSides({node, dom, style, axis: layout.axis})
+  if (sides === null) return refuse('the page gap could not be read for comparison with the design')
   if (Math.abs(sides.page - sides.design) <= lengthPx) return []
   const statesAGap = (amount: Spaced): readonly Hint[] => {
-    const gap: Gap = {kind: 'gap', target: input.target, design: input.design, amount, axis: sides.axis}
+    const gap: Gap = {kind: 'gap', target, design, amount, axis: sides.axis}
     return [gap]
   }
   if (sides.design === NO_LENGTH) return statesAGap(ABSENT)
   const value = {property: GAP_OF_AXIS[sides.axis], px: sides.design}
-  const amounted = askTheProject({
-    reading: input.reading,
-    target: input.target,
-    design: input.design,
-    style: input.style,
-    value,
-    node: input.node,
-  })
-  if (amounted === null) return []
+  const amounted = askTheProject({reading, target, design, style, value, node})
+  if (amounted === null)
+    return refuse(`the gap differs and the project has no name for the design’s ${sides.design}px gap`)
+  if ('amount' in amounted) return statesAGap(amounted.amount)
   const sharesItsParentsGap = input.parentGap !== null && Math.abs(input.parentGap - sides.design) <= lengthPx
-  if ('escape' in amounted && !sharesItsParentsGap) return [amounted.escape]
-  return statesAGap('escape' in amounted ? 'equal' : amounted.amount)
+  return sharesItsParentsGap ? statesAGap('equal') : [amounted.escape]
 }
 
 type Ends = {readonly leading: InsetSide; readonly trailing: InsetSide}
@@ -1010,6 +1035,7 @@ const readFixed = (input: {
     const {axis} = one
     const padding = readPaddingThatReaches({node: input.node, axis})
     const properties = readPaddingProperties(axis)
+    const discriminates = !reachesTheSameWay({node: input.node, dom: input.dom, axis})
     if (!statesTheAmount(padding))
       return [
         {
@@ -1018,7 +1044,8 @@ const readFixed = (input: {
           design: input.design,
           axis,
           pads: padding,
-          why: sayReach({axis, pads: padding}),
+          discriminates,
+          why: sayReach({axis, pads: padding, discriminates}),
         } satisfies Reach,
       ]
     const asked = properties.map((property) => ({
@@ -1054,11 +1081,29 @@ const readFixed = (input: {
         design: input.design,
         axis,
         pads,
-        why: sayReach({axis, pads}),
+        discriminates,
+        why: sayReach({axis, pads, discriminates}),
       } satisfies Reach,
     ]
   })
 }
+
+const A_LENGTH_THE_DESIGNER_MAY_NEVER_HAVE_CHOSEN: GrowthWord = 'fixed'
+
+const THE_RULE_A_RESPONSIVE_PAGE_STATES_INSTEAD: GrowthWord = 'fill'
+
+const discriminatesTheGrowth = (input: {
+  readonly node: FomNode
+  readonly parent: FomNode | null
+  readonly axis: FixedAxis
+  readonly states: GrowthWord
+  readonly builds: GrowthWord
+}): boolean =>
+  !(
+    input.states === A_LENGTH_THE_DESIGNER_MAY_NEVER_HAVE_CHOSEN &&
+    input.builds === THE_RULE_A_RESPONSIVE_PAGE_STATES_INSTEAD &&
+    fillsTheSameLength({node: input.node, parent: input.parent, axis: input.axis})
+  )
 
 const readGrowth = (input: {
   readonly target: Ref
@@ -1083,6 +1128,13 @@ const readGrowth = (input: {
         }),
       ]
     if (built.growth === states) return []
+    const discriminates = discriminatesTheGrowth({
+      node: input.node,
+      parent: input.parent,
+      axis: one,
+      states,
+      builds: built.growth,
+    })
     const growth: Growth = {
       kind: 'growth',
       target: input.target,
@@ -1090,8 +1142,9 @@ const readGrowth = (input: {
       axis: one.axis,
       states,
       builds: built.growth,
+      discriminates,
       authored: built.authored,
-      why: sayGrowth({axis: one.axis, states, builds: built.growth}),
+      why: sayGrowth({axis: one.axis, states, builds: built.growth, discriminates}),
     }
     return [growth]
   })
@@ -1160,13 +1213,32 @@ const readPaintedBy = (input: {
   return [paintedBy]
 }
 
-const readPaint = (input: {
-  readonly reading: HintReading
-  readonly target: Ref
-  readonly design: Ref
-  readonly node: FomNode
-  readonly style: CssomNode | null
-}): readonly Hint[] => {
+type PaintTarget = Ask & {readonly node: FomNode}
+
+const resolvePaint = (input: PaintTarget, value: Extract<DesignValue, {color: Components}>): Token | Escape | null => {
+  const resolved = input.reading.resolver.resolve({
+    value,
+    dialect: input.reading.dialect,
+    unit: input.reading.unit,
+    element: input.style,
+    named: namedByTheDesign(input.node, value.property),
+  })
+  if (resolved.tier === 'escape')
+    return escapes({
+      target: input.target,
+      design: input.design,
+      property: value.property,
+      states: resolved.states,
+      built: resolved.built,
+      read: resolved.read,
+      departure: resolved.departure,
+      why: resolved.why,
+    })
+  const color = namedToken(resolved)
+  return color !== null && statesNoRawLength(color) ? color : null
+}
+
+const readPaint = (input: PaintTarget): readonly Hint[] => {
   const fill = readDesignFill(input.node)
   if (fill === null) return []
   const built = readPageFill(input.style ?? undefined, fill.surface)
@@ -1174,28 +1246,9 @@ const readPaint = (input: {
   const property = paintProperty(fill.surface)
   if (scorePaint({design: fill.color, page: built, surface: fill.surface, variable: fill.variable}) !== 'differs')
     return []
-  const resolved = input.reading.resolver.resolve({
-    value: {property, color: fill.color, renders: built, variable: fill.variable},
-    dialect: input.reading.dialect,
-    unit: input.reading.unit,
-    element: input.style,
-    named: namedByTheDesign(input.node, property),
-  })
-  if (resolved.tier === 'escape')
-    return [
-      escapes({
-        target: input.target,
-        design: input.design,
-        property,
-        states: resolved.states,
-        built: resolved.built,
-        read: resolved.read,
-        departure: resolved.departure,
-        why: resolved.why,
-      }),
-    ]
-  const color = namedToken(resolved)
-  if (color === null || !statesNoRawLength(color)) return []
+  const color = resolvePaint(input, {property, color: fill.color, renders: built, variable: fill.variable})
+  if (color === null) return []
+  if ('kind' in color) return [color]
   const paint: Paint = {
     kind: 'paint',
     target: input.target,
@@ -1208,8 +1261,6 @@ const readPaint = (input: {
 const EDGE: Surface = 'text-or-edge'
 
 const BORDER_WIDTH = 'border-width'
-
-const BORDER_COLOR = 'border-color'
 
 const BOX_SHADOW = 'box-shadow'
 
@@ -1225,12 +1276,9 @@ const statedWeight = (stroke: FomStroke, side: InsetSide): number => stroke.side
 type PageStroke = {readonly widths: Insets; readonly colours: Readonly<Record<InsetSide, string | null>>}
 
 const sideWidth = (style: CssomNode, side: InsetSide): number | null => {
-  const painted = style.properties[`border-${side}-width`]
+  const painted = style.properties[borderWidthProperty(side)]
   return painted === undefined ? null : readLengthPx(painted)
 }
-
-const sideColour = (style: CssomNode, side: InsetSide): string | null =>
-  style.properties[`border-${side}-color`] ?? null
 
 const vectorStroke = (style: CssomNode): PageStroke | null => {
   const vector = readVectorStroke(style.properties)
@@ -1252,10 +1300,10 @@ const readPageStroke = (input: {readonly style: CssomNode | null; readonly tag: 
   const left = sideWidth(style, 'left')
   if (top === null || right === null || bottom === null || left === null) return null
   const colours = {
-    top: sideColour(style, 'top'),
-    right: sideColour(style, 'right'),
-    bottom: sideColour(style, 'bottom'),
-    left: sideColour(style, 'left'),
+    top: readBorderColour(style.properties, 'top'),
+    right: readBorderColour(style.properties, 'right'),
+    bottom: readBorderColour(style.properties, 'bottom'),
+    left: readBorderColour(style.properties, 'left'),
   }
   return {widths: {top, right, bottom, left}, colours}
 }
@@ -1280,11 +1328,11 @@ const strokeUnread = (input: {
     why: `the design states a stroke and the page was not read for ${input.edge.width} or ${input.edge.colour}, so neither a departure nor an agreement is established here`,
   })
 
-const paintedEdge = (page: PageStroke): string | null =>
-  INSET_SIDES.reduce<string | null>(
-    (held, side) => held ?? (page.widths[side] > NO_LENGTH ? page.colours[side] : null),
-    null,
-  )
+const paintedEdges = (page: PageStroke): readonly string[] =>
+  INSET_SIDES.flatMap((side) => {
+    const painted = page.colours[side]
+    return page.widths[side] > NO_LENGTH && painted !== null ? [painted] : []
+  })
 
 const strokeDepartsInKind = (input: {
   readonly target: Ref
@@ -1314,24 +1362,9 @@ const strokePaintUnreadable = (input: {
 }): readonly Escape[] => {
   const {target, design, stroke, edge} = input
   const layer = unreadLayer(stroke.paints)
-  const painted = paintedEdge(input.page)
-  if (layer === null || painted === null) return [strokeUnread({target, design, stroke, edge})]
+  const [painted] = paintedEdges(input.page)
+  if (layer === null || painted === undefined) return [strokeUnread({target, design, stroke, edge})]
   return [strokeDepartsInKind({target, design, stroke, edge, layer, painted})]
-}
-
-const colourDeparts = (input: {
-  readonly stroke: FomStroke
-  readonly page: PageStroke
-  readonly colour: Components
-}): boolean => {
-  const variable = readSolidBinding(input.stroke.paints)
-  const edges = INSET_SIDES.flatMap((side) => {
-    const painted = input.page.colours[side]
-    return input.page.widths[side] > NO_LENGTH && painted !== null ? [painted] : []
-  })
-  return edges.some(
-    (painted) => scorePaint({design: input.colour, page: painted, surface: EDGE, variable}) === 'differs',
-  )
 }
 
 type Ask = {
@@ -1382,52 +1415,60 @@ const askStrokeSides = (ask: Ask, stroke: FomStroke): StrokeSides => {
   }
 }
 
-const readStroke = (input: {
-  readonly reading: HintReading
-  readonly target: Ref
-  readonly design: Ref
-  readonly node: FomNode
-  readonly dom: DomNode
-  readonly style: CssomNode | null
-}): readonly Hint[] => {
+const readStroke = (
+  input: PaintTarget & {readonly dom: DomNode; readonly edgeStyle: CssomNode | null},
+): readonly Hint[] => {
   const {stroke} = input.node
   if (stroke === null) return []
   const edge = drawsItsEdgeAsAVector(input.dom.tag) ? VECTOR_EDGE : BORDERED_EDGE
   const unread = () => [strokeUnread({target: input.target, design: input.design, stroke, edge})]
-  const page = readPageStroke({style: input.style, tag: input.dom.tag})
+  const page = readPageStroke({style: input.edgeStyle, tag: input.dom.tag})
   if (page === null) return unread()
   const colour = readSolidComponents(stroke.paints)
   if (colour === null) return strokePaintUnreadable({target: input.target, design: input.design, stroke, edge, page})
+  const declared = input.edgeStyle === input.style ? input.style : null
+  return readSolidStroke({...input, style: declared}, {stroke, page, colour, edge})
+}
+
+const readSolidStroke = (
+  ask: PaintTarget,
+  input: {
+    readonly stroke: FomStroke
+    readonly page: PageStroke
+    readonly colour: Components
+    readonly edge: AskedEdge
+  },
+): readonly Hint[] => {
+  const {stroke, page, colour, edge} = input
+  const variable = readSolidBinding(stroke.paints)
+  const colours = paintedEdges(page)
+  const differing = colours.find(
+    (painted) => scorePaint({design: colour, page: painted, surface: EDGE, variable}) === 'differs',
+  )
+  const renders = differing ?? colours[NOTHING] ?? null
+  const named = resolvePaint(ask, {property: BORDER_COLOR, color: colour, renders, variable})
+  if (named === null) return []
+  if ('kind' in named) return edge === BORDERED_EDGE && renders !== null ? [named] : []
   const weights = INSET_SIDES.some((side) => Math.abs(statedWeight(stroke, side) - page.widths[side]) > AUTHORED_PX)
-  if (!weights && !colourDeparts({stroke, page, colour})) return []
-  const strokeVariable = readSolidBinding(stroke.paints)
-  const ask: Ask = {
-    reading: input.reading,
-    target: input.target,
-    design: input.design,
-    style: input.style,
-    node: input.node,
-  }
+  if (!weights && differing === undefined) return []
+  return namedStroke(ask, {stroke, color: named})
+}
+
+const namedStroke = (ask: Ask, input: {readonly stroke: FomStroke; readonly color: Token}): readonly Hint[] => {
+  const {stroke, color} = input
   const weight = asked(ask, {property: BORDER_WIDTH, px: stroke.weight})
-  const named = asked(ask, {
-    property: BORDER_COLOR,
-    color: colour,
-    renders: paintedEdge(page),
-    variable: strokeVariable,
-  })
-  if (weight === null || named === null) return []
+  if (weight === null) return []
   if ('escape' in weight) return [weight.escape]
-  if ('escape' in named) return [named.escape]
-  if (!drawn(weight.amount) || !namesAToken(named.amount)) return []
+  if (!drawn(weight.amount)) return []
   const sides = askStrokeSides(ask, stroke)
   if ('escape' in sides) return [sides.escape]
   const hint: Stroke = {
     kind: 'stroke',
-    target: input.target,
-    design: input.design,
+    target: ask.target,
+    design: ask.design,
     align: stroke.align,
     weight: weight.amount,
-    color: named.amount,
+    color,
     sides: sides.sides,
   }
   return [hint]
@@ -1598,12 +1639,12 @@ const readBleed = (input: {
     frame: input.frame.ref,
     edge: readBleedEdge(sides),
     to,
-    why: `the design runs past the ${sides.join(' and the ')} of the ${to === 'viewport' ? 'root frame' : 'frame'} it sits in, by a measure this finding does not repeat`,
+    why: `the ${BLEED_SIDE} runs past the ${sides.join(' and the ')} of the ${to === 'viewport' ? 'root frame' : 'frame'} it sits in, by a measure this finding does not repeat`,
   }
   return [bleed]
 }
 
-export const readHints = (reading: HintReading): readonly Hint[] => {
+export const readHints = (reading: HintReading): Expressible => {
   const keys = keysOfTree(reading.design)
   const partnered = new Map(
     [...readPagePartners(reading.mapping)].flatMap(([key, partner]) => {
@@ -1645,7 +1686,8 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     held: held.size,
     paired: [...held].filter((key) => partnered.has(key)).length,
   })
-  if (unset.length > NOTHING) return unset
+  const unexpressible: Unexpressible[] = []
+  if (unset.length > NOTHING) return {hints: unset, unexpressible}
   const hints = [...held].flatMap((key): readonly Hint[] => {
     const found = partnered.get(key)
     if (found === undefined) return []
@@ -1653,15 +1695,16 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     const layout = node.autoLayout
     const children = placedChildren(node)
     const style = reading.cssom?.byKey[dom.key] ?? null
+    const edgeStyle = readEdgeStyle(style, {node, tag: dom.tag})
     const typed = [
       ...readType({reading, target, design, node, style}),
       ...readPaint({reading, target, design, node, style}),
       ...readMedia({target, design, node, dom}),
-      ...readStroke({reading, target, design, node, dom, style}),
+      ...readStroke({reading, target, design, node, dom, style, edgeStyle}),
       ...readRounded({reading, target, design, node, style}),
       ...readFixed({reading, target, design, node, parent: parents.get(key) ?? null, dom, style}),
       ...readGrowth({target, design, node, parent: parents.get(key) ?? null, style}),
-      ...readEffect({reading, target, design, node, style}),
+      ...readEffect({reading, target, design, node, style: edgeStyle}),
       ...readSays({target, design, node, dom, parents: pageParents}),
       ...readControl({target, design, node, dom}),
       ...readPaintedBy({reading, target, design, node, dom, style, parents: pageParents}),
@@ -1680,6 +1723,7 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
               dom,
               layout,
               children,
+              unexpressible,
               parentGap: parents.get(key)?.autoLayout?.gap ?? null,
               style,
             }),
@@ -1699,14 +1743,12 @@ export const readHints = (reading: HintReading): readonly Hint[] => {
     ]
   })
   const {unit} = reading
-  const first = hints.find((hint) => 'target' in hint)
-  const stated = partnered.get(reading.region.key)
-  const root =
-    stated === undefined
-      ? first === undefined
-        ? null
-        : {target: first.target, design: first.design}
-      : {target: stated.ref, design: stated.design}
-  if (unit === null || root === null || !hints.some(countsFromTheUnit)) return hints
-  return [declareUnit({unit, target: root.target, design: root.design}), ...hints]
+  const [shallowest] = [...held].flatMap((key) => {
+    const found = partnered.get(key)
+    return found === undefined ? [] : [found]
+  })
+  const at = partnered.get(reading.region.key) ?? shallowest
+  if (unit === null || at === undefined || reading.dialect.scale !== null) return {hints, unexpressible}
+  const declaration = declareUnit({unit, target: at.ref, design: at.design, counted: hints.some(countsFromTheUnit)})
+  return {hints: [declaration, ...hints], unexpressible}
 }

@@ -5,19 +5,11 @@ import {designErrors, type DesignError} from '../errors/errors.js'
 import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
 import {readPngSize, type Shot} from '../model/shot.js'
-import {freshlyRead, keepServed, keepUnread, NOTHING_UNREAD, type Tree, type Unread} from '../model/tree.js'
+import {freshlyRead, keepServed, keepUnread, type Tree, type Unread} from '../model/tree.js'
 import type {DesignSource, Exported} from '../services/design-source.js'
 import {unreachedShot} from '../shots/design-shots.js'
 import type {DesignRef} from '../tools/schemas.js'
-import {
-  CONTEXT_CALL,
-  nothingItCouldRead,
-  spelling,
-  STRUCTURE_ALONE,
-  styledBy,
-  unreadBy,
-  type Coded,
-} from './mcp-code.js'
+import {CONTEXT_CALL, readCodedStyles, spelling, STRUCTURE_ALONE, unreadBy, type Coded} from './mcp-code.js'
 import type {McpStyles} from './mcp-context.js'
 import {pickShape, readMcpDesign} from './mcp-fom.js'
 import {readMcpShapes} from './mcp-metadata.js'
@@ -50,6 +42,8 @@ const UNASKED = `get_design_context states one node as code and this design name
 
 const DOCUMENT_ROOT = '0:0'
 
+const THE_ANSWER_IT_MADE_NO_CALL_FOR = ''
+
 const readNodeId = (ref: DesignRef): string => ref.node.replaceAll('-', ':')
 
 const unreachable = (ref: DesignRef, detail: string) =>
@@ -79,20 +73,18 @@ const unasked = (designSource: string): Unread => ({
 const readCode = (mcp: FigmaMcp, node: string): Effect.Effect<Coded> =>
   Effect.gen(function* readContext() {
     const designSource = mcp.designSource
-    if (node === DOCUMENT_ROOT) return {styles: null, unread: unasked(designSource)}
+    if (node === DOCUMENT_ROOT) return {styles: null, unread: [unasked(designSource)]}
     const asked = yield* Effect.result(mcp.call(CONTEXT_CALL, node))
     if (Result.isFailure(asked))
       return {
         styles: null,
-        unread:
+        unread: [
           asked.failure.code === BOUNDED_CODE
             ? boundedOut(designSource)
             : refusedIt(designSource, asked.failure.message),
+        ],
       }
-    const styled = styledBy(asked.success[0] ?? '')
-    return styled.read === 'styles'
-      ? {styles: styled.styles, unread: null}
-      : {styles: null, unread: nothingItCouldRead(styled, designSource)}
+    return readCodedStyles([asked.success[0] ?? THE_ANSWER_IT_MADE_NO_CALL_FOR], designSource)
   })
 
 const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>, DesignError> =>
@@ -103,13 +95,13 @@ const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>,
     const shape = pickShape(readMcpShapes(metadata.join('\n')), node)
     if (shape === null) return yield* Effect.fail(unreachable(ref, 'the open document holds no such node'))
     const coded = yield* readCode(mcp, node)
-    if (coded.unread !== null)
+    for (const said of coded.unread)
       yield* Log.warn('a Figma MCP server sent no design context, the design carries structure only', {
         designSource: mcp.designSource,
         node,
         file: CONTEXT_FILE,
-        how: coded.unread.how,
-        reason: coded.unread.reason,
+        how: said.how,
+        reason: said.reason,
       })
     const design = readMcpDesign(shape, coded.styles ?? NO_STYLES, spelling(defs), mcp.designSource)
     const rungs = countRungs(design.tree.root)
@@ -125,10 +117,7 @@ const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>,
       textWithoutContent: design.absence.textWithoutContent,
       withoutSizing: design.absence.withoutSizing,
     })
-    return keepServed(
-      keepUnread(design.tree, coded.unread === null ? NOTHING_UNREAD : [coded.unread]),
-      freshlyRead(mcp.designSource),
-    )
+    return keepServed(keepUnread(design.tree, coded.unread), freshlyRead(mcp.designSource))
   })
 
 const readPicture = (parts: readonly string[]): Omit<Shot, 'scale' | 'producer'> | null =>

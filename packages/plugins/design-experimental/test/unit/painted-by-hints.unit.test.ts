@@ -85,7 +85,7 @@ describe('a pixel the design states a paint for, which the page element does not
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,

@@ -25,6 +25,10 @@ type CaptureControlInterface = {
     page: {readonly tabId: string; readonly streamed: number},
     timeoutMs: number,
   ) => Effect.Effect<boolean>
+  readonly awaitSnapshotAfter: (
+    page: {readonly tabId: string; readonly streamed: number},
+    timeoutMs: number,
+  ) => Effect.Effect<boolean>
   readonly awaitAnyStreamAfter: (cursor: number, timeoutMs: number) => Effect.Effect<boolean>
 }
 
@@ -75,6 +79,16 @@ export const captureControlLayer = Layer.effect(
         Effect.map(Option.isSome),
       )
 
+    const awaitSnapshotAfter = (page: {readonly tabId: string; readonly streamed: number}, timeoutMs: number) =>
+      rings.appendCursor.pipe(
+        SubscriptionRef.changes,
+        Stream.mapEffect(() => rings.since(page.streamed, page.tabId)),
+        Stream.filter((fresh) => fresh.some((event) => event.type === 2)),
+        Stream.runHead,
+        Effect.timeoutOption(timeoutMs),
+        Effect.map(Option.isSome),
+      )
+
     const awaitAnyStreamAfter = (cursor: number, timeoutMs: number) =>
       rings.appendCursor.pipe(
         SubscriptionRef.changes,
@@ -106,6 +120,7 @@ export const captureControlLayer = Layer.effect(
       renewViewer: (viewerId) => Effect.asVoid(dispatch((now) => ({type: 'viewer.renewed', viewerId, now}))),
       dropViewer: (viewerId) => Effect.asVoid(dispatch((now) => ({type: 'viewer.dropped', viewerId, now}))),
       awaitStreamAfter,
+      awaitSnapshotAfter,
       awaitAnyStreamAfter,
     })
   }),

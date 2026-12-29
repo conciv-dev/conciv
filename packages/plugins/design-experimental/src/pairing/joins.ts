@@ -9,7 +9,7 @@ import type {Answer, Tree} from '../model/tree.js'
 import type {Matcher, PairInput} from '../model/pairing.js'
 import type {CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {readLabel, readModel} from './placement.js'
-import {NOTHING_INVERTS} from './settled.js'
+import {NOTHING_INVERTS, readDiffers, readLineage} from './settled.js'
 import {address, readSide} from './sides.js'
 import {measureDice, normaliseText, readBigrams} from './text.js'
 
@@ -125,7 +125,7 @@ export const joinPairing: Matcher = (input) =>
     )
     const refused = keys
       .filter((key) => !right.has(key))
-      .map((key): Refusal => ({node: {model: leftModel, key}, tried: [], unseparated: null}))
+      .map((key): Refusal => ({node: {model: leftModel, key}, tried: [], unseparated: null, why: 'unscored'}))
     yield* Log.debug('design pairing joined two readings of the same element', {
       kind: input.kind,
       joined: edges.length,
@@ -150,7 +150,7 @@ export const namePairing: Matcher = (input) =>
       const found = named.get(term) ?? []
       const [only] = found
       if (term === '' || only === undefined || found.length !== ALONE)
-        refused.push({node: one.ref, tried: [], unseparated: null})
+        refused.push({node: one.ref, tried: [], unseparated: null, why: 'unscored'})
       else
         edges.push(
           certainEdge({
@@ -342,7 +342,15 @@ const keepSeparated = (input: {readonly solved: Pairings; readonly band: Band}):
       ...banded.flatMap((one): readonly Refusal[] =>
         one.unseparated === null
           ? []
-          : [{node: one.edge.left, tried: readTried(one.edge), unseparated: one.unseparated}],
+          : [
+              {
+                node: one.edge.left,
+                tried: readTried(one.edge),
+                eccentricity: one.edge.eccentricity,
+                unseparated: one.unseparated,
+                why: 'unseparated',
+              },
+            ],
       ),
     ],
   }
@@ -370,6 +378,7 @@ const scoreNames = (input: {
       right: right.map((one) => one.ref),
       of: (node) => promising.get(address(node)) ?? NO_CANDIDATES,
       at: (one, other) => scored.get(pairedAt(one, other)) ?? null,
+      differs: readDiffers(readLineage(pairs.right)),
     }
     const solved = yield* pairs.pairing.solver({
       costs,

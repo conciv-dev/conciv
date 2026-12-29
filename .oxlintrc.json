@@ -278,7 +278,10 @@
       "rules": {"no-unmodified-loop-condition": "off"}
     },
     {
-      "files": ["packages/plugins/page/test/e2e/page.e2e.test.tsx"],
+      "files": [
+        "packages/plugins/page/test/e2e/page.e2e.test.tsx",
+        "packages/plugins/page/test/e2e/solid-detect.e2e.test.tsx"
+      ],
       "rules": {"react/iframe-missing-sandbox": "off"}
     },
     {

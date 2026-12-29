@@ -60,7 +60,7 @@ const AbsentSchema = z.literal('none')
 
 export type Absent = z.infer<typeof AbsentSchema>
 
-const COUNTS_THE_FITTED_UNIT = /^(var\(--[a-z\d-]+\)|calc\(var\(--[a-z\d-]+\) \* \d+(\.\d+)?\))$/
+const COUNTS_THE_FITTED_UNIT = /^(var\(--[\w-]+\)|calc\(var\(--[\w-]+\) \* \d+(\.\d+)?\))$/
 
 const FittedSpacingSchema = z.strictObject({
   fitted: z

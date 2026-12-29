@@ -19,13 +19,18 @@ export type Delta = {
   readonly stands: Stands
   readonly honoured: 'honoured' | 'violated' | 'advisory'
   readonly observed: string | null
+  readonly statedPx?: number
   readonly commonRegion: Ref | null
   readonly expectedByChance: number
 }
 
+type Pair = {readonly design: Ref; readonly page: Ref}
+
 export type Coverage = {
   readonly paired: readonly Edge[]
   readonly missing: readonly Ref[]
+  readonly tentative: readonly Pair[]
+  readonly lost: readonly Pair[]
 }
 
 export type Counts = {

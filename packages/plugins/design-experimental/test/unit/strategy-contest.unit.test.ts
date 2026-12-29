@@ -14,6 +14,7 @@ import type {TextRun} from '../../src/model/typography.js'
 import type {ConfiguredPairing} from '../../src/pairing/composition.js'
 import {corpusBench} from '../utils/bench/bench.js'
 import type {Corpus, LabelledPage} from '../utils/bench/service.js'
+import {everyNodeApart} from '../utils/paired.js'
 import {composedPairing} from '../utils/pairing.js'
 
 describe('asking one design and one page through two strategies', () => {
@@ -150,6 +151,7 @@ describe('asking one design and one page through two strategies', () => {
         const total = totals[`${one.key}|${other.key}`]
         return total === undefined ? null : {total, terms: {near: total}}
       },
+      differs: everyNodeApart,
     }
     const REFUSES_NOTHING = 0
     const asked = {costs, refuse: () => REFUSES_NOTHING, deadline: {ms: 30_000}}
@@ -168,6 +170,15 @@ describe('asking one design and one page through two strategies', () => {
       'the optimal solver gives up the single best pair to win the page, which is the comparison the baseline is registered for',
     ).toBe(18)
     expect(scored(optimal.value.edges)).toBeGreaterThan(scored(baseline.value.edges))
+
+    const contested = {...asked, costs: {...costs, right: right.slice(0, 1)}}
+    for (const solve of [assignmentSolver, greedySolver]) {
+      const {value} = await Effect.runPromise(solve(contested))
+      expect(value.edges).toMatchObject([{left: {key: 'L1'}, right: {key: 'R1'}}])
+      expect(value.refused).toMatchObject([
+        {node: {key: 'L2'}, why: 'contested', tried: [{candidate: {key: 'R1'}, chosen: false}]},
+      ])
+    }
   })
 
   it('selects the baseline through the config, so the comparison is reachable without editing the registry', async () => {

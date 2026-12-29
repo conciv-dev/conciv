@@ -90,6 +90,8 @@ const FigmaNodeSchema = z.object({
   rectangleCornerRadii: z.array(Finite).optional(),
   characters: z.string().optional(),
   style: FigmaStyleSchema.optional(),
+  characterStyleOverrides: z.array(z.number().int().nonnegative()).optional(),
+  styleOverrideTable: z.record(z.string(), FigmaStyleSchema).optional(),
   fills: z.array(FigmaPaintSchema).optional(),
   strokes: z.array(FigmaPaintSchema).optional(),
   strokeWeight: Finite.optional(),
@@ -136,6 +138,19 @@ export const FigmaNodesDocumentSchema = z.object({
 })
 
 export type FigmaNodesDocument = z.infer<typeof FigmaNodesDocumentSchema>
+
+export const AnswerSchema = z.union([z.string().min(1), z.record(z.string(), z.string())])
+
+export const AnswersSchema = z.union([AnswerSchema, z.array(AnswerSchema).min(1)])
+
+export const TaggedSchema = z.object({
+  figma: z.literal('mcp'),
+  file: z.string().trim().min(1).optional(),
+  node: z.string().trim().min(1).optional(),
+  metadata: AnswersSchema.nullish(),
+  context: AnswersSchema.nullish(),
+  variables: AnswersSchema.nullish(),
+})
 
 export const FigmaFailureSchema = z.object({err: z.string().optional(), message: z.string().optional()})
 

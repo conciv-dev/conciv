@@ -1,18 +1,48 @@
 import {anchorsItsPair, SOLVED_KIND, type Edge} from '../model/edge.js'
+import type {FomRefusal, FomRefused} from '../identity/fom-sites.js'
 import type {Mapping} from '../model/mapping.js'
 import type {FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
 import type {PageClaim, PageStamp} from '../page/stamps.js'
-import type {Declared} from './schemas.js'
+import type {Declared, DesignRef} from './schemas.js'
 
 const NAMES_NOTHING =
-  'the page declares this design node and the design the call read holds no node under that key, so the declaration names nothing to compare against'
+  'the page declares this design node and no design this call read holds a node under that key, so the declaration names nothing to compare against'
 
 const PAIRED_ELSEWHERE =
   'the page declares this design node and the pairing this call settled does not join the two: the declaration is reported as it was made and the pair the solve preferred is named beside it, not in its place'
 
 const SWALLOWED =
   'a settled pairing named this design node at this source place, no element on the page claims it, and no element the page stamps names that place, so either a component swallowed what was written there before it reached the DOM or that place has moved since the pairing was settled'
+
+const NOT_EQUIVALENT =
+  'a settled pairing joins this design node to that element without saying the two are the same thing, and only an equivalence names one element an id belongs to, so what would close it is a pairing that settles the two as equivalent rather than as a containment'
+
+const BELOW_FLOOR =
+  'a settled pairing joins this design node to that element below the confidence a check verdict rests on, so an id written there would be asserted on a pair the check itself would not rest on, and what would close it is a pair that scores at or above that floor'
+
+const TENTATIVE =
+  'a settled pairing joins this design node to that element and the standing is tentative rather than matched, which is a pair that has not held for a second run yet, so what would close it is that same pair surviving another run'
+
+const NO_SOURCE_PLACE =
+  'no stamped component names a source place for the element this design node paired onto, so there is no opening for an id to be carried on, and what would close it is that element being rendered from a place the stamp pass reaches'
+
+const PLACE_SHARED =
+  'the source place that renders this element renders more than one element on this page, the way a list or a map does, so one opening would have to carry one id for every row of it, and what would close it is an id carried per row rather than per opening, which this plugin cannot do yet'
+
+const NODE_SHARED =
+  'the source place that renders this element is named by more than one design node, so an id written there would name one of them and silence the rest, and what would close it is a pairing that settles one design node on that place'
+
+const WHY_IT_WAS_NOT_MADE: Readonly<Record<FomRefusal, string>> = {
+  'not-equivalent': NOT_EQUIVALENT,
+  'below-floor': BELOW_FLOOR,
+  tentative: TENTATIVE,
+  'no-source-place': NO_SOURCE_PLACE,
+  'place-shared': PLACE_SHARED,
+  'node-shared': NODE_SHARED,
+}
+
+const NO_FRAME_STATES_IT = 0
 
 const solvedPairs = (mapping: Mapping): readonly Edge[] => mapping.edges.filter((edge) => edge.kind === SOLVED_KIND)
 
@@ -23,19 +53,33 @@ const bySide = (edges: readonly Edge[], side: (edge: Edge) => string): ReadonlyM
   return held
 }
 
-const readClaim = (input: {
-  readonly claim: PageClaim
-  readonly design: Tree<FomNode> | null
+export type DeclaredFrame = {
+  readonly design: DesignRef
+  readonly tree: Tree<FomNode> | null
+  readonly mapping: Mapping
+  readonly planned: ReadonlyMap<string, string>
+  readonly refused: readonly FomRefused[]
+}
+
+type Sided = DeclaredFrame & {
   readonly atPage: ReadonlyMap<string, Edge>
   readonly atDesign: ReadonlyMap<string, Edge>
-}): Declared => {
+}
+
+const sidedBy = (frame: DeclaredFrame): Sided => {
+  const pairs = solvedPairs(frame.mapping)
+  return {...frame, atPage: bySide(pairs, (edge) => edge.right.key), atDesign: bySide(pairs, (edge) => edge.left.key)}
+}
+
+const states = (frame: DeclaredFrame, fom: string): boolean => frame.tree?.byKey[fom] !== undefined
+
+const readClaim = (input: {readonly claim: PageClaim; readonly frame: Sided}): Declared => {
   const {claim} = input
-  if (input.design === null || input.design.byKey[claim.fom] === undefined)
-    return {says: 'absent', design: claim.fom, node: claim.node, reason: NAMES_NOTHING}
-  const pair = input.atPage.get(claim.node)
+  const pair = input.frame.atPage.get(claim.node)
   if (pair !== undefined && pair.left.key === claim.fom)
     return {
       says: 'corroborated',
+      frame: input.frame.design,
       design: claim.fom,
       node: claim.node,
       confidence: pair.confidence,
@@ -43,30 +87,53 @@ const readClaim = (input: {
     }
   return {
     says: 'contradicted',
+    frame: input.frame.design,
     design: claim.fom,
     node: claim.node,
     paired: pair?.left.key ?? null,
-    elsewhere: input.atDesign.get(claim.fom)?.right.key ?? null,
+    elsewhere: input.frame.atDesign.get(claim.fom)?.right.key ?? null,
     reason: PAIRED_ELSEWHERE,
   }
 }
 
 export const readDeclared = (input: {
   readonly claims: readonly PageClaim[]
-  readonly design: Tree<FomNode> | null
-  readonly mapping: Mapping
-  readonly planned: ReadonlyMap<string, string>
+  readonly frames: readonly DeclaredFrame[]
   readonly stamps: readonly PageStamp[]
 }): readonly Declared[] => {
-  const pairs = solvedPairs(input.mapping)
-  const atPage = bySide(pairs, (edge) => edge.right.key)
-  const atDesign = bySide(pairs, (edge) => edge.left.key)
+  const frames = input.frames.map(sidedBy)
   const stamped = new Set(input.stamps.map((stamp) => stamp.site))
-  const claimed = input.claims.map((claim) => readClaim({claim, design: input.design, atPage, atDesign}))
   const arrived = new Set(input.claims.map((claim) => claim.fom))
-  const unrendered = [...input.planned].flatMap((entry): readonly Declared[] => {
-    const [site, node] = entry
-    return stamped.has(site) || arrived.has(node) ? [] : [{says: 'unrendered', design: node, site, reason: SWALLOWED}]
+  const claimed = input.claims.flatMap((claim): readonly Declared[] => {
+    const stating = frames.filter((frame) => states(frame, claim.fom))
+    if (stating.length === NO_FRAME_STATES_IT)
+      return [{says: 'absent', frame: null, design: claim.fom, node: claim.node, reason: NAMES_NOTHING}]
+    return stating.map((frame) => readClaim({claim, frame}))
   })
-  return [...claimed, ...unrendered]
+  const unrendered = frames.flatMap((frame) =>
+    [...frame.planned].flatMap((entry): readonly Declared[] => {
+      const [site, node] = entry
+      return stamped.has(site) || arrived.has(node)
+        ? []
+        : [{says: 'unrendered', frame: frame.design, design: node, site, reason: SWALLOWED}]
+    }),
+  )
+  const unclaimed = frames.flatMap((frame) =>
+    frame.refused.flatMap((one): readonly Declared[] =>
+      arrived.has(one.design)
+        ? []
+        : [
+            {
+              says: 'unclaimed',
+              frame: frame.design,
+              design: one.design,
+              node: one.node,
+              place: one.place,
+              failed: one.failed,
+              why: WHY_IT_WAS_NOT_MADE[one.failed],
+            },
+          ],
+    ),
+  )
+  return [...claimed, ...unrendered, ...unclaimed]
 }

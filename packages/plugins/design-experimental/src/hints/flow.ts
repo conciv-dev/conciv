@@ -67,6 +67,8 @@ export const AlignSchema = z.strictObject({
 
 export type Align = z.infer<typeof AlignSchema>
 
+export const BLEED_SIDE = 'design'
+
 export const BleedSchema = z.strictObject({
   kind: z.literal('bleed'),
   target: RefSchema,

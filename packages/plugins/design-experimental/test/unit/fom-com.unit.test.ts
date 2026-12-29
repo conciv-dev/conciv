@@ -16,12 +16,13 @@ describe('a design frame is related to the component the code renders', () => {
     role: 'part',
     tier: 'kit',
     specifier: over.specifier ?? '@acme/ui',
-    pkg: '@acme/ui',
+    pkg: over.specifier ?? '@acme/ui',
     version: '1.0.0',
     file: null,
     exported: name,
     unresolved: null,
-    importLine: `import {${name}} from '@acme/ui'`,
+    importLine: `import {${name}} from '${over.specifier ?? '@acme/ui'}'`,
+    why: null,
     props: [...(over.props ?? [])],
     imports: 2,
     renders: 4,
@@ -102,10 +103,13 @@ describe('a design frame is related to the component the code renders', () => {
       node('1', {name: 'Icon Button', children: [node('2')]}),
       node('3', {name: 'Button', kind: 'instance', variants: {Variant: 'Primary'}}),
       node('4', {name: 'Button', kind: 'instance', variants: {Variant: 'Ghost'}}),
+      node('5', {name: 'button'}),
+      node('6', {name: 'BUTTON', variants: {Tone: 'Bright'}}),
+      node('7', {name: 'wand-sparkles'}),
     ]
     const related = heldCorrespondence({
       design: design(nodes),
-      components: [component('Button', {props: [prop('variant')]}), component('Icon')],
+      components: [component('Button', {props: [prop('variant')]}), component('Icon'), component('WandSparkles')],
       anchored: anchoredAt(nodes),
     })
     expect(
@@ -115,21 +119,34 @@ describe('a design frame is related to the component the code renders', () => {
       ['1', '@acme/ui#Icon', 'contains', false],
       ['3', '@acme/ui#Button', 'equivalent', true],
       ['4', '@acme/ui#Button', 'equivalent', true],
+      ['7', '@acme/ui#WandSparkles', 'equivalent', false],
     ])
     expect(related.standings.map((entry) => entry.standing.state)).toEqual([
       'tentative',
       'tentative',
       'matched',
       'matched',
+      'matched',
     ])
   })
 
   it('writes nothing where no component plausibly matches, and drops a pair whose design node no producer named', () => {
-    const unmatched = [node('1', {name: 'Hero Illustration'}), node('2', {name: 'Button', kind: 'text'})]
+    const unmatched: FomNode[] = [
+      node('1', {name: 'Hero Illustration'}),
+      node('2', {name: 'Button', kind: 'text'}),
+      node('2560:679', {name: 'Frame', children: [node('path', {kind: 'vector'})]}),
+      node('3', {name: 'Group 42', kind: 'group'}),
+      {...node('4', {name: 'Camera'}), fills: [{layer: 'image', source: 'photo', fit: 'cover', repeat: false}]},
+    ]
     expect(
       heldCorrespondence({
         design: design(unmatched),
-        components: [component('Button'), component('Card')],
+        components: [
+          component('Button'),
+          component('Group42'),
+          component('Frame', {specifier: 'lucide-react'}),
+          component('Camera', {specifier: 'lucide-react'}),
+        ],
         anchored: anchoredAt(unmatched),
       }),
     ).toEqual({edges: [], standings: [], nodes: [], dropped: []})

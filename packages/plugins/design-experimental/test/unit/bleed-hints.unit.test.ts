@@ -1,4 +1,6 @@
+import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
+import {checkScorerLayer, readSuspect} from '../../src/check/check-scorer.js'
 import {readDeltas} from '../../src/check/read-deltas.js'
 import {readHints} from '../../src/hints/hint-reader.js'
 import type {Dialect} from '../../src/model/dialect.js'
@@ -8,7 +10,9 @@ import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.
 import type {Tree} from '../../src/model/tree.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {CheckScorer} from '../../src/services/check-scorer.js'
 import type {Region} from '../../src/tools/schemas.js'
+import {readScored} from '../../src/tools/standings.js'
 import {mappedTo, pairedTo} from '../utils/paired.js'
 
 describe('a design edge that runs past its frame is read against the page that was built from it', () => {
@@ -117,7 +121,7 @@ describe('a design edge that runs past its frame is read against the page that w
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,
@@ -129,6 +133,7 @@ describe('a design edge that runs past its frame is read against the page that w
     })
     const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
     return {
+      mapping,
       hints: hints.filter((hint) => hint.kind === 'bleed'),
       deltas: deltas.filter((delta) => delta.hint.kind === 'bleed'),
     }
@@ -155,10 +160,27 @@ describe('a design edge that runs past its frame is read against the page that w
     expect(built.deltas).toMatchObject([
       {honoured: 'violated', observed: 'inside the box it is laid out in', pair: {left: {key: '0:2'}}},
     ])
+    expect(built.hints.map(readSuspect)).toEqual(['design'])
 
     expect(read({design: RUNS_PAST, page: RUNS_PAST}).deltas).toMatchObject([
       {honoured: 'honoured', observed: '24px past the right and 24px past the left'},
     ])
+
+    const page = {...WRAPPER, w: 15}
+    const {mapping, deltas} = read({design: {...page, h: 336}, page, wrapper: true})
+    expect(deltas).toMatchObject([
+      {
+        honoured: 'violated',
+        hint: {
+          edge: 'block',
+          to: 'container',
+          why: 'the design runs past the bottom of the frame it sits in, by a measure this finding does not repeat',
+        },
+      },
+    ])
+    expect(deltas.map(({hint}) => readSuspect(hint))).toEqual(['design'])
+    const scorer = Effect.runSync(Effect.provide(CheckScorer, checkScorerLayer))
+    expect(scorer.verdict(readScored({mapping, complete: true, readings: 1, deltas}))).toBe('disputed')
   })
 
   it('says nothing of a design whose every edge sits inside its frame, however far past its own frame the page runs', () => {
@@ -199,7 +221,7 @@ describe('a design edge that runs past its frame is read against the page that w
     const cssom = styled()
     const edges = [anchoredOn('0:1', '0'), anchoredOn('0:2', '1'), carriedFrom({fom: '0:2', dom: '3', anchor: '1'})]
     const mapping = mappedTo(edges)
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom: {root: cssom.root, byKey: {...cssom.byKey, '3': cssom.byKey['1'] ?? cssom.root}},

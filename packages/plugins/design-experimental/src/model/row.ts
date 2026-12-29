@@ -10,29 +10,22 @@ import {
   PicturedKindSchema,
   PlacedComponentSchema,
   PlacedKindSchema,
+  RegisteredSchema,
   SawSchema,
   UnexplainedSaysSchema,
   type DesignRef,
   type ReadingGroup,
   type Unexplained,
 } from '../tools/schemas.js'
-import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema, type EdgeRelation} from './edge.js'
-import {BandTestSchema, RevisionSchema} from './mapping.js'
+import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema, ReasonTagSchema, type EdgeRelation} from './edge.js'
+import {BandTestSchema, RefusedWhySchema, RevisionSchema} from './mapping.js'
 import {AssetProducerSchema} from './shot.js'
 import {StandsSchema} from './check.js'
 import {RefSchema, type Model} from './ref.js'
 
-const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => option.shape.by.value))
-
 const StandingStateSchema = z.enum(['matched', 'tentative', 'lost', 'orphan'])
 
-const EDGE_COLUMNS = ['rightKey', 'rightObject', 'relation', 'confidence', 'margin', 'reason'] as const
-
-type EdgeColumns = Readonly<Record<(typeof EDGE_COLUMNS)[number], unknown>>
-
-const holdsWholeEdge = (row: EdgeColumns) => EDGE_COLUMNS.every((column) => row[column] !== null)
-
-const holdsNoEdge = (row: EdgeColumns) => EDGE_COLUMNS.every((column) => row[column] === null)
+const EDGE_COLUMNS = ['rightKey', 'rightObject', 'relation', 'confidence', 'margin'] as const
 
 const holdsAWholeCover = (row: {coverId: string | null; coverLevel: number | null}) =>
   (row.coverId === null) === (row.coverLevel === null)
@@ -53,6 +46,9 @@ const holdsAWholeRefusal = (row: RefusalColumns) =>
 const refusalStandsOnNoEdge = (row: RefusalColumns & {rightKey: string | null}) =>
   row.refusedTests === null || row.rightKey === null
 
+const onlyAnOrphanSaysWhyItWasRefused = (row: {refusedWhy: string | null; state: string}) =>
+  row.refusedWhy === null || row.state === 'orphan'
+
 export const EdgeRowSchema = z
   .object({
     kind: EdgeKindSchema,
@@ -66,8 +62,8 @@ export const EdgeRowSchema = z
     relation: EdgeRelationSchema.nullable(),
     confidence: z.number().nullable(),
     margin: z.number().nullable(),
-    reason: ReasonTagSchema.nullable(),
-    reasonDetail: z.record(z.string().min(1), z.unknown()).nullable(),
+    reason: ReasonTagSchema.optional(),
+    reasonDetail: z.record(z.string().min(1), z.unknown()).nullish(),
     movedFrom: RefSchema.nullable(),
     movedWhy: EdgeReasonSchema.nullable(),
     coverId: z.string().min(1).nullable(),
@@ -75,6 +71,7 @@ export const EdgeRowSchema = z
     refusedTests: z.array(BandTestSchema).min(1).readonly().nullable(),
     refusedConfidence: z.number().nullable(),
     refusedMargin: z.number().nullable(),
+    refusedWhy: RefusedWhySchema.nullable(),
   })
   .refine(holdsAWholeCover, 'a row names its cover by an id and a level, or by neither')
   .refine(
@@ -87,7 +84,21 @@ export const EdgeRowSchema = z
   )
   .refine(coveredRowSaysHowItJoins, 'a row decided inside a cover says how it joins, and that is never an equivalence')
   .refine(
-    (row) => (row.state === 'orphan' ? holdsNoEdge(row) : holdsWholeEdge(row)),
+    onlyAnOrphanSaysWhyItWasRefused,
+    'only a row that holds no edge says why the solve refused the node, every other row holding the pair it decided',
+  )
+  .refine(
+    (row) =>
+      row.state === 'orphan'
+        ? row.reason === undefined && row.reasonDetail !== null
+        : row.reason !== undefined && row.reasonDetail !== undefined,
+    'an orphan omits reason and any empty reasonDetail but keeps measured eccentricity, while a pair includes both fields even when reasonDetail is null',
+  )
+  .refine(
+    (row) =>
+      row.state === 'orphan'
+        ? EDGE_COLUMNS.every((column) => row[column] === null)
+        : EDGE_COLUMNS.every((column) => row[column] !== null),
     'an orphan row holds no edge, and every other row holds a whole one',
   )
 
@@ -110,7 +121,7 @@ const StampedSchema = z.object({
   at: z.number().int(),
 })
 
-export const EdgeFactsSchema = z.intersection(EdgeRowSchema, StampedSchema)
+const EdgeFactsSchema = EdgeRowSchema.safeExtend(StampedSchema.shape)
 
 export type EdgeFacts = z.infer<typeof EdgeFactsSchema>
 
@@ -131,7 +142,7 @@ const CulledRowSchema = z.object({
   dropped: z.number().int().nonnegative(),
 })
 
-export const CulledFactsSchema = CulledRowSchema.extend(StampedSchema.shape)
+const CulledFactsSchema = CulledRowSchema.extend(StampedSchema.shape)
 
 export type CulledFacts = z.infer<typeof CulledFactsSchema>
 
@@ -248,7 +259,7 @@ export const ObservationFactsSchema = z.object({
 
 export type ObservationFacts = z.infer<typeof ObservationFactsSchema>
 
-const AssetRoleSchema = z.enum(['page', 'design', 'difference'])
+const AssetRoleSchema = z.enum(['page', 'design', 'difference', 'drawn'])
 
 export type AssetRole = z.infer<typeof AssetRoleSchema>
 
@@ -372,7 +383,7 @@ export const FindingFactsSchema = z
 
 export type FindingFacts = z.infer<typeof FindingFactsSchema>
 
-export const UnexplainedFactsSchema = z
+const UnexplainedFactsSchema = z
   .object({
     seq: z.number().int(),
     revision: RevisionSchema,
@@ -388,6 +399,7 @@ export const UnexplainedFactsSchema = z
     boxH: z.number(),
     pixels: z.number().int().nonnegative(),
     differing: z.number().int().nonnegative(),
+    registered: RegisteredSchema.nullable(),
     expectedByChance: z.number(),
     ...placeColumns,
     ...cropColumns,
@@ -396,6 +408,17 @@ export const UnexplainedFactsSchema = z
   .refine(cropsMatchWhatWasPictured, CROPS_MATCH_WHAT_WAS_PICTURED)
 
 export type UnexplainedFacts = z.infer<typeof UnexplainedFactsSchema>
+
+export const StoredRowSchemas = {
+  edges: EdgeFactsSchema,
+  ballots: BallotFactsSchema,
+  culled: CulledFactsSchema,
+  runs: StoredRunSchema,
+  observations: ObservationFactsSchema,
+  assets: AssetFactsSchema,
+  findings: FindingFactsSchema,
+  unexplained: UnexplainedFactsSchema,
+}
 
 export const OrderSchema = z.object({field: z.string().min(1), dir: z.enum(['asc', 'desc'])})
 

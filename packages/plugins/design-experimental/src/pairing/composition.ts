@@ -36,8 +36,7 @@ export type ConfiguredPairing = z.infer<typeof PairingSchema>
 
 const readDetail = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause))
 
-const readConfigured = (options: unknown): ConfiguredPairing =>
-  PairingSchema.parse(PairingOptionsSchema.parse(options ?? {}).pairing ?? {})
+const readConfigured = (options: unknown): ConfiguredPairing => PairingOptionsSchema.parse(options ?? {}).pairing ?? {}
 
 const ONE_STRATEGY = 1
 

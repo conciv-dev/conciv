@@ -215,7 +215,7 @@ describe('an image the design states is read against the box the page builds for
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,

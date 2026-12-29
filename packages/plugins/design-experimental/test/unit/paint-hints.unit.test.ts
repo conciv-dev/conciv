@@ -111,7 +111,7 @@ describe('a colour the design states is read against the colour the page paints'
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,

@@ -118,7 +118,7 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
       cssom,
       stamps: [],
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,

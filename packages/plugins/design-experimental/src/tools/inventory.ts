@@ -116,6 +116,7 @@ const readWidths = (input: {
 }
 
 type Judging = {
+  readonly frame: DesignRef
   readonly rows: ReadonlyMap<string | null, readonly AccountedNode[]>
   readonly discharged: ReadonlyMap<string, Discharge>
   readonly matched: Matched
@@ -135,12 +136,14 @@ const coversBeneath = (input: Judging & {readonly key: string; readonly discharg
       }
 
 const accountedRow = (input: {
+  readonly frame: DesignRef
   readonly row: AccountedNode
   readonly state: AccountedState
   readonly identity: AccountedIdentity
   readonly at: readonly number[]
   readonly covers: Covers | null
 }): Accounted => ({
+  frame: input.frame,
   key: input.row.key,
   parent: input.row.parent,
   name: input.row.name,
@@ -171,6 +174,7 @@ const judgedUnder = (
     })
     if (input.collapsed && state !== ON_PAGE) return beneath
     const mine = accountedRow({
+      frame: input.frame,
       row,
       state,
       identity,
@@ -181,6 +185,7 @@ const judgedUnder = (
   })
 
 export const accountedFrom = (input: {
+  readonly frame: DesignRef
   readonly tree: Tree<FomNode>
   readonly region: Region
   readonly mapping: Mapping
@@ -188,6 +193,7 @@ export const accountedFrom = (input: {
   readonly width: number | null
 }): readonly Accounted[] =>
   judgedUnder({
+    frame: input.frame,
     rows: byParent(accountedNodes({tree: input.tree, region: input.region.key})),
     discharged: dischargedAt(input.findings),
     matched: matchedBy(input.mapping),
@@ -219,6 +225,7 @@ export const readAccounted = (input: {
       limit: CROPS_READ,
     })
     return accountedFrom({
+      frame: input.design,
       tree: input.tree,
       region: input.region,
       mapping: input.mapping,

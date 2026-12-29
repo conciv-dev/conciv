@@ -2,8 +2,10 @@ import {computeAccessibleName, getRole} from 'dom-accessibility-api'
 import type {
   ClickParams,
   KeyModifiers,
+  PressParams,
   SemanticNode,
   SemanticSnapshot,
+  TypeParams,
   UiElement,
   UiState,
 } from '@conciv/protocol/simulation'
@@ -15,8 +17,8 @@ export type WidgetDom = {
   readonly state: () => UiState
   readonly snapshot: () => SemanticSnapshot
   readonly matches: (text: string) => boolean
-  readonly type: (text: string) => void
-  readonly press: (key: string, modifiers?: KeyModifiers) => void
+  readonly type: (params: TypeParams) => void
+  readonly press: (params: PressParams) => void
   readonly focus: (target: number) => void
   readonly click: (params: ClickParams) => void
 }
@@ -121,6 +123,20 @@ function editor(element: Element): boolean {
 function setNativeValue(element: HTMLInputElement | HTMLTextAreaElement, value: string): void {
   const prototype = element instanceof HTMLInputElement ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype
   Object.getOwnPropertyDescriptor(prototype, 'value')?.set?.call(element, value)
+}
+
+function caretAtEnd(element: Element): void {
+  if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+    if (element.selectionStart !== null) element.setSelectionRange(element.value.length, element.value.length)
+    return
+  }
+  const selection = element.ownerDocument.getSelection()
+  if (selection === null) return
+  const range = element.ownerDocument.createRange()
+  range.selectNodeContents(element)
+  range.collapse(false)
+  selection.removeAllRanges()
+  selection.addRange(range)
 }
 
 function insertText(element: Element, text: string): void {
@@ -239,10 +255,21 @@ export function createWidgetDom(root: DriveRoot): WidgetDom {
       .flatMap((scope) => Array.from(scope.children))
       .some((child) => child instanceof HTMLElement && child.innerText.includes(text))
 
-  const press = (key: string, modifiers: KeyModifiers = {}): void => {
-    const target = focused()
+  const type = (params: TypeParams): void => {
+    if (params.target === undefined) {
+      insertText(focused(), params.text)
+      return
+    }
+    const found = find(params.target)
+    caretAtEnd(found)
+    insertText(found, params.text)
+  }
+
+  const press = (params: PressParams): void => {
+    const modifiers: KeyModifiers = params.modifiers ?? {}
+    const target = params.target === undefined ? focused() : find(params.target)
     const init: KeyboardEventInit = {
-      key: keyName(key),
+      key: keyName(params.key),
       bubbles: true,
       composed: true,
       cancelable: true,
@@ -275,5 +302,5 @@ export function createWidgetDom(root: DriveRoot): WidgetDom {
     clickAt(found, pointAt(found, params.x, params.y))
   }
 
-  return {state, snapshot, matches, type: (text) => insertText(focused(), text), press, focus, click}
+  return {state, snapshot, matches, type, press, focus, click}
 }
