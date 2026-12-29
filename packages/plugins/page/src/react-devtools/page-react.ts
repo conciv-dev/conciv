@@ -49,5 +49,5 @@ export function pageReactFrom(loaded: unknown): PageReact | undefined {
 export async function findPageReact(): Promise<PageReact | undefined> {
   const url = reactModuleUrl(performance.getEntriesByType('resource'))
   if (url === undefined || !servedByThisOrigin(url)) return undefined
-  return pageReactFrom(await import(/* @vite-ignore */ url))
+  return pageReactFrom(await import(/* webpackIgnore: true */ /* @vite-ignore */ url))
 }

@@ -39,7 +39,7 @@ async function negotiateHook(input: SessionInput): Promise<Negotiation> {
 
 function createDevtoolsSession(input: SessionInput): DevtoolsSession {
   const [negotiation] = createResource(() => negotiateHook(input))
-  const [code] = createResource(() => import('../.generated/devtools-frame.js').then((module) => module.default))
+  const [code] = createResource(() => import('../../dist/devtools/frame.iife.js?raw').then((module) => module.default))
   return {
     ready: () => negotiation.state === 'ready' || negotiation.state === 'errored',
     current: () => (negotiation.state === 'ready' ? negotiation() : undefined),

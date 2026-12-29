@@ -1,6 +1,6 @@
 import {instrument} from 'bippy'
 import type {ReactFiber} from '@conciv/frontend-plugin-api/page'
-import backendSource from '../.generated/devtools-backend.js'
+import backendSource from '../../dist/devtools/backend.iife.js?raw'
 import {findPageReact, type PageReact} from './page-react.js'
 import {BACKEND_UNAVAILABLE, planFor, type HookPlan, type HookSlot, type SlotCounts} from './slot-machine.js'
 
