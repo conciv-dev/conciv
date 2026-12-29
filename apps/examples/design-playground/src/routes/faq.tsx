@@ -55,9 +55,9 @@ function Item({question, answer, open}: (typeof ITEMS)[number]) {
   )
 }
 
-function Faq() {
+export function Faq({as: Tag = 'main'}: {as?: 'main' | 'div'}) {
   return (
-    <main className="flex w-full flex-col items-center bg-background">
+    <Tag className="flex w-full flex-col items-center bg-background">
       <section className="flex w-full flex-col items-center gap-8 px-4 py-8 md:gap-16 md:px-20 md:py-24">
         <div className="flex w-full flex-col gap-4 md:px-16">
           <div className="flex items-center justify-center gap-3">
@@ -77,6 +77,6 @@ function Faq() {
           ))}
         </div>
       </section>
-    </main>
+    </Tag>
   )
 }
