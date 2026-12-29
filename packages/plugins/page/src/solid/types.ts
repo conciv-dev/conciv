@@ -6,7 +6,9 @@ export type {SolidComponentInfo, SolidLocateResult}
 
 export type SolidHost = {readonly url: string}
 
-export type SolidDetection = {readonly kind: 'host'; readonly host: SolidHost} | {readonly kind: 'no-solid'}
+export type SolidDetection =
+  | {readonly kind: 'host'; readonly host: SolidHost; readonly alternates: readonly SolidHost[]}
+  | {readonly kind: 'no-solid'}
 
 export type SolidTreeResult = TreeResult & {reason?: string}
 

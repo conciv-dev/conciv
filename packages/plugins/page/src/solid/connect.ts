@@ -1,3 +1,4 @@
+import {DEV as WIDGET_DEV} from 'solid-js'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {pageErrors} from '../errors/errors.js'
 import {makeV1Introspector} from './adapter-v1.js'
@@ -93,9 +94,24 @@ export type SolidConnection = {
   readonly dispose: () => void
 }
 
-export async function connectSolid(host: SolidHost, log: BaseContext['log']): Promise<SolidConnection> {
+async function importHostModule(host: SolidHost): Promise<unknown> {
   if (!servedByThisOrigin(host.url)) throw pageErrors.SOLID_FOREIGN_MODULE({url: host.url})
   const mod: unknown = await import(/* webpackIgnore: true */ /* @vite-ignore */ host.url)
+  return mod
+}
+
+const isWidgetsOwn = (mod: unknown): boolean => isRecord(WIDGET_DEV) && readDev(mod) === WIDGET_DEV
+
+async function hostApartFromWidget(detected: {host: SolidHost; alternates: readonly SolidHost[]}): Promise<SolidHost> {
+  for (const candidate of [detected.host, ...detected.alternates]) {
+    const mod = await importHostModule(candidate).catch(() => null)
+    if (mod !== null && !isWidgetsOwn(mod)) return candidate
+  }
+  return detected.host
+}
+
+export async function connectSolid(host: SolidHost, log: BaseContext['log']): Promise<SolidConnection> {
+  const mod: unknown = await importHostModule(host)
   const dev = readDev(mod)
   const hooks = dev === null ? null : dev.hooks
   if (dev === null || !isRecord(hooks)) throw pageErrors.SOLID_DEV_UNAVAILABLE()
@@ -122,11 +138,12 @@ export async function connectDetectedSolid(log: BaseContext['log']): Promise<
 > {
   const detected = detectSolidHost()
   if (detected.kind === 'no-solid') return {kind: 'no-solid'}
+  const host = await hostApartFromWidget(detected)
   try {
-    const {introspector, major, dispose} = await connectSolid(detected.host, log)
+    const {introspector, major, dispose} = await connectSolid(host, log)
     return {kind: 'connected', introspector, major, dispose}
   } catch (error) {
-    log.warn({message: 'a Solid module was served but it exposes no dev surface', url: detected.host.url, cause: error})
+    log.warn({message: 'a Solid module was served but it exposes no dev surface', url: host.url, cause: error})
     return {kind: 'no-dev'}
   }
 }

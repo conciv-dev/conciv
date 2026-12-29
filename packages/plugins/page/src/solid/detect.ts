@@ -5,6 +5,8 @@ const CORE_SOURCE = /(^|\/)solid-js\/dist\/[^/]+\.js(\?|$)/
 
 const SCRIPT_LIKE: readonly string[] = ['script', 'fetch', 'link', 'xmlhttprequest']
 
+const MAX_CANDIDATES = 4
+
 export type ServedResource = {readonly name: string; readonly initiatorType: string}
 
 const isResourceTiming = (entry: PerformanceEntry): entry is PerformanceResourceTiming =>
@@ -29,17 +31,20 @@ const importableNames = (served: readonly ServedResource[]): string[] =>
     .filter((entry) => SCRIPT_LIKE.includes(entry.initiatorType) && servedByThisOrigin(entry.name))
     .map((entry) => entry.name)
 
-const newest = (names: readonly string[], keep: (name: string) => boolean): string | undefined => {
-  const kept = names.filter(keep)
-  return kept[kept.length - 1]
-}
+const newestFirst = (names: readonly string[], keep: (name: string) => boolean): string[] =>
+  names.filter(keep).toReversed()
 
-export function hostModuleUrl(served: readonly ServedResource[]): string | undefined {
+export function hostModuleUrls(served: readonly ServedResource[]): string[] {
   const names = importableNames(served)
-  return newest(names, (name) => OPTIMIZED_DEP.test(name)) ?? newest(names, (name) => CORE_SOURCE.test(name))
+  const ordered = [
+    ...newestFirst(names, (name) => OPTIMIZED_DEP.test(name)),
+    ...newestFirst(names, (name) => CORE_SOURCE.test(name)),
+  ]
+  return [...new Set(ordered)].slice(0, MAX_CANDIDATES)
 }
 
 export function detectSolidHost(): SolidDetection {
-  const url = hostModuleUrl(servedResources())
-  return url === undefined ? {kind: 'no-solid'} : {kind: 'host', host: {url}}
+  const [url, ...rest] = hostModuleUrls(servedResources())
+  if (url === undefined) return {kind: 'no-solid'}
+  return {kind: 'host', host: {url}, alternates: rest.map((other) => ({url: other}))}
 }

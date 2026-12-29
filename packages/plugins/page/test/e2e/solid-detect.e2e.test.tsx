@@ -2,7 +2,7 @@ import 'solid-js'
 import {log} from 'evlog'
 import {describe, expect, it} from 'vitest'
 import {connectSolid} from '../../src/solid/connect.js'
-import {detectSolidHost, hostModuleUrl} from '../../src/solid/detect.js'
+import {detectSolidHost, hostModuleUrls} from '../../src/solid/detect.js'
 
 describe('detecting a Solid host', () => {
   it('finds the host module on a Solid page', () => {
@@ -25,7 +25,7 @@ describe('detecting a Solid host', () => {
     expect(detected).not.toMatchObject({host: {url: planted}})
 
     const foreign = 'https://evil.example/node_modules/.vite/deps/solid-js.js'
-    expect(hostModuleUrl([{name: foreign, initiatorType: 'script'}])).toBeUndefined()
+    expect(hostModuleUrls([{name: foreign, initiatorType: 'script'}])).toEqual([])
     await expect(connectSolid({url: foreign}, log)).rejects.toThrow(/not served by this page's own origin/)
   })
 })
