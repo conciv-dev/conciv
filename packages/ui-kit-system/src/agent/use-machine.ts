@@ -261,8 +261,21 @@ function skipFocus<Schema extends MachineSchema>(
   }
 }
 
-function readName(anatomy: {build: () => Record<string, AnatomyPart>}) {
-  return Object.values(anatomy.build())[0]?.attrs['data-scope'] ?? ''
+// oxlint-disable-next-line conciv/no-module-state
+const described = new WeakMap<object, {readonly name: string; readonly selector: string}>()
+
+function describeAnatomy(anatomy: {build: () => Record<string, AnatomyPart>}) {
+  const known = described.get(anatomy)
+  if (known) {
+    return known
+  }
+  const parts = Object.values(anatomy.build())
+  const facts = {
+    name: parts[0]?.attrs['data-scope'] ?? '',
+    selector: parts.map((part) => part.selector).join(', '),
+  }
+  described.set(anatomy, facts)
+  return facts
 }
 
 function withFocusSkipped<Schema extends MachineSchema>(machine: Machine<Schema>): Machine<Schema> {
@@ -341,7 +354,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   props: AgentProps<Schema['props']>
   agent?: AgentKey<Api>
 }): RecordingService<Schema> {
-  const name = readName(zag.anatomy)
+  const {name, selector} = describeAnatomy(zag.anatomy)
   const wiring = fieldWiring[name]
   const machine = withFocusSkipped(zag.machine)
   const locale = useLocaleContext()
@@ -658,10 +671,6 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   if (keys.some((key) => selectHeldValue(untrack(held), key) === undefined)) {
     setHeld(createHeldState({keys, initial: (key) => selectHeldValue(untrack(held), key) ?? started.get(key) ?? null}))
   }
-
-  const selector = Object.values(zag.anatomy.build())
-    .map((part) => part.selector)
-    .join(', ')
 
   const instance: AgentInstance = {
     id,
