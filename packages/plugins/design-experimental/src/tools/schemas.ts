@@ -315,6 +315,12 @@ export const GetOutputSchema = z
     served: ServedSchema.nullable(),
   })
   .refine(nothingPendingWhenNothingIsOutstanding, NOTHING_OUTSTANDING_MEANS_NOTHING_PENDING)
+  .refine(
+    (answer) =>
+      !answer.unanswered.some((frame) => frame.reason === PAST_THE_DEADLINE) ||
+      answer.pending.some((ref) => ref.model === 'fom'),
+    'a page pairing that timed out leaves design nodes pending',
+  )
   .refine(getHintsNameNoCallOfTheirOwn, A_HINT_NAMES_WHAT_TO_DO_NEXT)
 
 export type GetOutput = z.infer<typeof GetOutputSchema>

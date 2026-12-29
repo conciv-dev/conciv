@@ -604,7 +604,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
       reading: first,
       complete: false,
       unanswered: unansweredFrame(input, PAST_THE_DEADLINE),
-      pending: input.measured.pending,
+      pending: Object.keys(left.byKey).map((key) => ({model: 'fom', key})),
       unreached: [],
     })
   }

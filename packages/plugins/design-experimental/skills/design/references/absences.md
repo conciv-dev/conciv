@@ -199,7 +199,10 @@ measured widths that no frame governs, so a width can occur in both `measured` a
 
 `external_design_get` carries `unanswered` for a frame whose page pairing did not answer, with its
 band and the reason. A band with no reading to pair against or a pairing that timed out can appear
-here. Transport cuts belong in `transportCut` alone. A frame that answered stays out of `unanswered`
+here. When a page pairing times out, `pending` includes a `fom` reference for every design node in
+that frame. Any pairing shown for it comes from an earlier call. Outstanding measurements appear
+in `pending` as `dom` references with keys like `width:1280`.
+Transport cuts belong in `transportCut` alone. A frame that answered stays out of `unanswered`
 even if a source was only partly read. See `pending` for outstanding nodes and `unreached` for the
 affected sources. `external_design_check` reports the pairing it used in `pairing`.
 

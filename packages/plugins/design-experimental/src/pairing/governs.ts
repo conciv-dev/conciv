@@ -37,7 +37,7 @@ export const NOTHING_IN_THE_BAND =
   'the page measured nothing in the band this frame governs, so there was no page side to pair it against'
 
 export const PAST_THE_DEADLINE =
-  'the pairing ran past the time this call had for it and kept what it had reached, so the design nodes it never answered for are in pending'
+  'the page pairing timed out, so pending lists every design node in this frame. Any pairing shown for it was stored earlier'
 
 const FRAME_WIDTH_DESIGN_SOURCE = 'the design frame width'
 
