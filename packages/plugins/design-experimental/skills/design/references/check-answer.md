@@ -124,11 +124,11 @@ the corresponding edge before changing spacing. A gap within tolerance and a des
 two children stay silent.
 See `intervals[].unexpressible` for each width.
 
-When the design states `justify: "between"`, the check compares the smallest gap between children
-along the main axis in the design and on the page. The `layout.gap` in `stated` still shows the
-stored value. Distribution can draw a different distance, so copying that value into CSS can cause
-overflow. If the drawn gaps agree within tolerance, there is no `gap` hint. The `flow` reading
-still checks `justify`.
+With `justify: "between"`, a stored gap can exceed the smallest distance the design draws between
+children along the main axis. If it exceeds that distance by more than the measurement tolerance,
+the check compares the drawn gaps on both sides. Otherwise it still compares the stored gap with
+the page's declared gap when available. Extra space from distribution can vary even when the
+declarations agree. The `stated` row keeps the stored `layout.gap`, and `flow` still checks `justify`.
 
 ## `readings`
 

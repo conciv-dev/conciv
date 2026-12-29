@@ -365,16 +365,16 @@ describe('the check reads a built region against the design it came from', () =>
     ])
     expect(hints.filter((hint) => hint.kind === 'escape')).toEqual([])
     const marks = [slot('one', 0, 252), slot('two', 348, 252)]
-    const strip = framed({...STATES_NOTHING, justify: 'between', gap: 120}, marks)
-    const distributed = (gap: number) =>
+    const distributed = (stated: number, drawn: number) =>
       readsFrom({
-        design: strip,
-        page: showing([element('1', 0, 252), element('2', 252 + gap, 252)]),
+        design: framed({...STATES_NOTHING, justify: 'between', gap: stated}, marks),
+        page: showing([element('1', 0, 348 - drawn), element('2', 348, 252)]),
         style: styled({...FLEX_ROW, 'justify-content': 'space-between', 'column-gap': '24px'}),
         dialect,
       }).filter((hint) => hint.kind === 'gap' || hint.kind === 'escape')
-    expect(distributed(96)).toEqual([])
-    expect(distributed(120)).toMatchObject([{kind: 'gap', amount: {as: 'calc(var(--spacing) * 24)'}}])
+    expect(distributed(24, 86)).toEqual([])
+    expect(distributed(120, 96)).toEqual([])
+    expect(distributed(120, 120)).toMatchObject([{kind: 'gap', amount: {as: 'calc(var(--spacing) * 24)'}}])
     expect(
       ladderResolver.resolve({value: {property: 'width', px: 70}, dialect, unit: null, element: null}),
     ).toMatchObject({

@@ -110,13 +110,15 @@ type GapReading = {
 export const readGapLength = (input: GapReading): Stated['size'] => {
   const {node, dom, axis} = input
   const layout = node.autoLayout
-  const stated = layout?.axis === axis && layout.justify !== 'between' ? layout.gap : null
+  const stated = layout?.axis === axis ? layout.gap : null
   const declared = stated === null ? null : readDeclaredGap(input)
-  if (stated !== null && declared !== null) return {design: stated, page: declared, read: 'declared'}
+  const distributed = layout?.justify === 'between' || layout?.justify === 'around'
+  const design = stated === null || distributed ? laidOutGap(node, axis) : stated
+  const inert = layout?.justify === 'between' && stated !== null && design !== null && stated > design + lengthPx
+  if (stated !== null && declared !== null && !inert) return {design: stated, page: declared, read: 'declared'}
+  if (design === null) return null
   const page = laidOutGap(dom, axis)
-  if (page === null) return null
-  const design = stated !== null && layout?.justify !== 'around' ? stated : laidOutGap(node, axis)
-  return design === null ? null : {design, page, read: 'measured'}
+  return page === null ? null : {design, page, read: 'measured'}
 }
 
 export const readGapSides = (input: GapReading): GapSides | null => {
