@@ -1,4 +1,4 @@
-# A graphic states no extent, measured at both doors
+# An unexpanded node states no extent, measured at both doors
 
 Third attempt at the twelfth acceptance run's one standing instrument defect, I1: `extent` reads
 **0** on an `<svg>` and **1.0143** on every one of its `<path>` children, so a design icon keeps its
@@ -247,17 +247,90 @@ that `<svg>`, 182 inside `/team` — is inherited from the previous lane's recor
 re-measured here. It remains the reason a future change in this area should not be held to the clause
 as written; it is simply not this change's problem.
 
+## The CTA run says the defect is wider than icons, and it is — the fix already covers that
+
+A thirteenth acceptance run measured this same cause on `/cta`, **on an `<a>` and a `<div>` with no
+`<svg>` anywhere in the section**: the design's `Advance Round Buttons` is one `<instance … />` with
+no children, the page renders it as `<a>` + text + `<span>` + `<svg>` + two `<path>`s, and the
+instance loses its seat to a blurred gradient `<div>`. The record is
+`docs/design-the-cta-section-is-built-from-its-design-2026-12-29.md` on
+`feat/the-cta-section-is-built-from-its-design`. Its reading is right and it is wider than the title
+of the first two commits of this branch suggests: it is not a graphic problem, it is **any design
+node the reader left unexpanded**.
+
+**The rule that shipped is already that rule, not a graphic rule.** It fires on
+`drawsWhatThisDesignSourceDidNotExpand` — a childless `instance` or `component` — and reads nothing
+about graphics, `<svg>`, vectors or ink. That it was found on icons first is an accident of where it
+was looked for.
+
+Measured rather than assumed, on the CTA's own shape, with no `<svg>` in either tree: a design
+`frame` holding a childless 204x48 `instance`, a gradient `rectangle` and a call; a page `div`
+holding a childless decorative `<div>` over the whole banner, a `<p>` and an `<a>` of 203.81x48 with
+a `<span>` inside it.
+
+```
+origin/main, the instance left unexpanded
+  → `subject would pair to the <a> at a margin of 0.1808`, below the 0.2 band,
+    refused `crowded`, NO SEAT — the same outcome the CTA run reports
+with the change, the instance left unexpanded
+  <a>         total 2.1272  chosen  geometry 1.0339  structure 0.5000  family 0.5933  (extent unstated)
+  decorative  total 1.1267          geometry 0.0334  structure 0.5000  family 0.5933  (extent unstated)
+  → the <a> seats by vote, and the decorative div is 1.0005 behind instead of 0.0459 ahead
+control: the instance expanded (what the REST reader states)
+  <a>         total 3.4729  chosen  … extent 0.7838     — identical on origin/main and with the change
+```
+
+That is a reproduction of the CTA mechanism at unit scale, and the test in this package now runs its
+one case over **both** shapes — the icon against its `<svg>` and the button against its `<a>` — at
+both doors. On `origin/main` it fails on the first of them.
+
+**What it is not: the CTA page itself.** `/cta` is on another worktree and another session's dev
+server, so it was not re-measured live from here. The live corpus on this branch does not reproduce
+the CTA case either, and that was checked rather than hoped: `/services` holds the very same
+`Advance Round Buttons` component, stated childless by the MCP, and at the MCP door it **already
+seats on its button element at the baseline**, because that section has no full-bleed decorative
+sibling to steal the seat. So the live evidence here shows the predicate fires on a non-graphic
+childless instance; the evidence that it changes the outcome in a section with a thief is unit-scale.
+
+```
+/services at the MCP door, the non-graphic childless instances
+  baseline       2682:18949 Badge → …/yvRjUw matched ; 2682:13457, 2682:14152 → …/NbnIVQ matched
+  with the fix   the same seats, with two carried part rows moving `lost` → `matched`
+```
+
+### The sub-case this does NOT cover, measured
+
+The CTA record's second row is a different cause and the fix does not touch it. `2683:1149`
+(`Rectangle 1896`, the gradient) reads `extent` **0.9526 against both** a blurred 343x264 rectangle
+and a five-line paragraph, so the term "cannot tell them apart at all and only geometry does any
+work". That node is a leaf in **every** reader — a `rectangle`, not an unexpanded `instance` — so its
+descendant count of 0 is a fact about the design and not about the reader, and this rule correctly
+leaves it alone. Measured on the fixture above: with the fix, the `glow` rectangle's winning ballot
+still carries `extent 0.667`.
+
+What is wrong there is the other half of `readExtentAgreement`: `widest === 0 ? AGREES` scores
+**two leaves of any kind as perfect agreement**, when "both sides have no children" is near-zero
+evidence rather than full evidence. Closing that is a change to what a 0-against-0 reading is worth,
+not to who states one, and it is not attempted here. It is the next thing to measure in this area.
+
+The CTA record also names a second, independent defect — a refusal that leaves the `<a>` claimed by
+no design node at all — which is about the refusal bookkeeping and not about `extent`. Untouched.
+
 ## What this does not close
 
+- **Two leaves of any kind still read as perfect agreement.** `readExtentAgreement`'s
+  `widest === 0 ? AGREES` is untouched, which is the CTA record's gradient row and is named above as
+  the next thing to measure.
 - **An expanded graphic is still compared by its node count.** Where the design states the vector
   under the instance, extent reads 1 against the `<svg>`'s 3 and 1 against a childless `<path>`, and
   that reading is a fact about the exporter as much as the unexpanded one is. It is left alone here
   because it is what the REST door's seats currently rest on: the cover fixture's eight residue seats
   are carried by it, and the first shape of this fix measured what removing it costs.
-- **Every childless `instance` now declines, not only an icon.** A `Badge`, a `Buttons`, an
+- **Every childless `instance` declines, not only an icon.** A `Badge`, a `Buttons`, an
   `Advance Round Buttons` read as unexpanded too, which is the same fact about the reader and is why
-  the rule is written that way rather than around graphics. The MCP-door corpus is the measurement
-  that this gains seats rather than costing them, and it is four frames wide.
+  the rule is written that way rather than around graphics. That is what makes the CTA case fall
+  inside it; the MCP-door corpus is the measurement that it gains seats rather than costing them, and
+  it is four frames wide.
 - **`agreesApartFromExtent` in `settled.ts` still names the term by string.** It is untouched and
   still correct for non-graphic nodes, but it exists because extent was the one term worth ignoring
   in a comparison; with an unstated reading available, that reader may now be expressible without
