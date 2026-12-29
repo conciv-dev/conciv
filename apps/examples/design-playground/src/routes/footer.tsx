@@ -119,7 +119,7 @@ function Column({title, items}: (typeof COLUMNS)[number]) {
   )
 }
 
-function FooterPage() {
+export function FooterPage() {
   return (
     <footer className="flex flex-col items-center bg-background">
       <div className="flex w-full flex-col gap-8 px-4 py-8 lg:gap-16 lg:px-20 lg:py-24">

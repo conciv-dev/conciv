@@ -46,13 +46,13 @@ function QuoteMark() {
   )
 }
 
-function Testimonials() {
+export function Testimonials({as: Tag = 'main'}: {as?: 'main' | 'div'}) {
   const [index, setIndex] = useState(0)
   const step = (direction: number) => setIndex((at) => (at + direction + TESTIMONIALS.length) % TESTIMONIALS.length)
   const showing = TESTIMONIALS[index]
 
   return (
-    <main className="flex w-full flex-col items-center bg-background">
+    <Tag className="flex w-full flex-col items-center bg-background">
       <section
         aria-labelledby="testimonials-title"
         className="flex w-full flex-col items-center gap-8 px-4 py-12 lg:gap-12 lg:p-20"
@@ -126,6 +126,6 @@ function Testimonials() {
           </div>
         </div>
       </section>
-    </main>
+    </Tag>
   )
 }

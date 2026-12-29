@@ -444,9 +444,9 @@ function LogoWave() {
 
 const MARKS = [Logo55, LogoSpiral, Logo51, Logo8, LogoWave]
 
-function Hero() {
+export function Hero({as: Tag = 'main'}: {as?: 'main' | 'div'}) {
   return (
-    <main className="flex w-full flex-col items-center bg-background">
+    <Tag className="flex w-full flex-col items-center bg-background">
       <div className="flex w-full flex-col items-start lg:contents">
         <header className="flex w-full items-center justify-between bg-background px-4 pt-4 pb-5 lg:px-20 lg:py-5">
           <div className="flex w-full items-center justify-between lg:px-16">
@@ -555,6 +555,6 @@ function Hero() {
           />
         </section>
       </div>
-    </main>
+    </Tag>
   )
 }

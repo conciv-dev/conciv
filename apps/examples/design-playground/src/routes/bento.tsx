@@ -131,9 +131,9 @@ function MiniApp({className, dir}: {className: string; dir?: 'rtl'}) {
   )
 }
 
-function Bento() {
+export function Bento({as: Tag = 'main'}: {as?: 'main' | 'div'}) {
   return (
-    <main className="flex flex-col items-center bg-background">
+    <Tag className="flex flex-col items-center bg-background">
       <section className="flex w-full flex-col items-center gap-8 px-4 py-8 lg:gap-12 lg:p-20">
         <div className="flex w-full flex-col gap-4 lg:px-16">
           <div className="flex items-center justify-center gap-3">
@@ -233,6 +233,6 @@ function Bento() {
           </div>
         </div>
       </section>
-    </main>
+    </Tag>
   )
 }

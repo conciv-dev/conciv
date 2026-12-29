@@ -42,9 +42,9 @@ function Panel({icon: Icon, title, body}: Entry) {
   )
 }
 
-function Features() {
+export function Features({as: Tag = 'main'}: {as?: 'main' | 'div'}) {
   return (
-    <main className="flex w-full flex-col items-center overflow-clip bg-background">
+    <Tag className="flex w-full flex-col items-center overflow-clip bg-background">
       <section className="flex w-full flex-col items-center gap-8 overflow-clip px-4 py-8 xl:gap-16 xl:p-20">
         <div className="flex w-full flex-col items-start gap-4 xl:items-center xl:px-16">
           <div className="flex w-full items-center justify-center">
@@ -88,6 +88,6 @@ function Features() {
           </Button>
         </div>
       </section>
-    </main>
+    </Tag>
   )
 }

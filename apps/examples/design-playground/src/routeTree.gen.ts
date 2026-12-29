@@ -17,6 +17,7 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as FeaturesRouteImport } from './routes/features'
 import { Route as FooterRouteImport } from './routes/footer'
 import { Route as HeroRouteImport } from './routes/hero'
+import { Route as LandingRouteImport } from './routes/landing'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NavbarRouteImport } from './routes/navbar'
 import { Route as Pricing01RouteImport } from './routes/pricing-01'
@@ -64,6 +65,11 @@ const HeroRoute = HeroRouteImport.update({
   path: '/hero',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LandingRoute = LandingRouteImport.update({
+  id: '/landing',
+  path: '/landing',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -104,6 +110,7 @@ export interface FileRoutesByFullPath {
   '/features': typeof FeaturesRoute
   '/footer': typeof FooterRoute
   '/hero': typeof HeroRoute
+  '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
   '/navbar': typeof NavbarRoute
   '/pricing-01': typeof Pricing01Route
@@ -120,6 +127,7 @@ export interface FileRoutesByTo {
   '/features': typeof FeaturesRoute
   '/footer': typeof FooterRoute
   '/hero': typeof HeroRoute
+  '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
   '/navbar': typeof NavbarRoute
   '/pricing-01': typeof Pricing01Route
@@ -137,6 +145,7 @@ export interface FileRoutesById {
   '/features': typeof FeaturesRoute
   '/footer': typeof FooterRoute
   '/hero': typeof HeroRoute
+  '/landing': typeof LandingRoute
   '/login': typeof LoginRoute
   '/navbar': typeof NavbarRoute
   '/pricing-01': typeof Pricing01Route
@@ -155,6 +164,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/footer'
     | '/hero'
+    | '/landing'
     | '/login'
     | '/navbar'
     | '/pricing-01'
@@ -171,6 +181,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/footer'
     | '/hero'
+    | '/landing'
     | '/login'
     | '/navbar'
     | '/pricing-01'
@@ -187,6 +198,7 @@ export interface FileRouteTypes {
     | '/features'
     | '/footer'
     | '/hero'
+    | '/landing'
     | '/login'
     | '/navbar'
     | '/pricing-01'
@@ -204,6 +216,7 @@ export interface RootRouteChildren {
   FeaturesRoute: typeof FeaturesRoute
   FooterRoute: typeof FooterRoute
   HeroRoute: typeof HeroRoute
+  LandingRoute: typeof LandingRoute
   LoginRoute: typeof LoginRoute
   NavbarRoute: typeof NavbarRoute
   Pricing01Route: typeof Pricing01Route
@@ -270,6 +283,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HeroRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/landing': {
+      id: '/landing'
+      path: '/landing'
+      fullPath: '/landing'
+      preLoaderRoute: typeof LandingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -324,6 +344,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeaturesRoute: FeaturesRoute,
   FooterRoute: FooterRoute,
   HeroRoute: HeroRoute,
+  LandingRoute: LandingRoute,
   LoginRoute: LoginRoute,
   NavbarRoute: NavbarRoute,
   Pricing01Route: Pricing01Route,
