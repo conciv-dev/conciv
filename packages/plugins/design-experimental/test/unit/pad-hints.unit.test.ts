@@ -237,7 +237,7 @@ describe('a padding is read from what the page states, side by side', () => {
         {x: 260, y: 16, w: 140, h: 40},
       ],
       properties: {},
-      unit: fitUnit([16, 16, 16, 16]) ?? undefined,
+      unit: fitUnit([8, 12, 16, 24]) ?? undefined,
     })
 
     expect(
