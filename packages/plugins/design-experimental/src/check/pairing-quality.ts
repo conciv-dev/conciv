@@ -1,5 +1,6 @@
 import type {Edge} from '../model/edge.js'
 import {readUnpaired, type Mapping} from '../model/mapping.js'
+import {DOCUMENT_SOURCES, type Served} from '../model/tree.js'
 import {MEASURED_BAND} from '../pairing/tolerances.js'
 
 const CERTAIN = 1
@@ -11,6 +12,7 @@ const UNASSIGNED_COST = 0.5
 export type Floors = {readonly confidence: number; readonly margin: number}
 
 export type Quality = {
+  readonly comparison: string
   readonly score: number
   readonly distance: number
   readonly nodes: number
@@ -41,7 +43,7 @@ const summed = (values: readonly number[]): number => values.reduce((total, valu
 const readMean = (values: readonly number[]): number | null =>
   values.length === NOTHING ? null : summed(values) / values.length
 
-export const readQuality = (mapping: Mapping, floors: Floors = MEASURED_BAND): Quality => {
+export const readQuality = (mapping: Mapping, served: Served | null, floors: Floors = MEASURED_BAND): Quality => {
   const seated = seatedEdges(mapping)
   const refused = readUnpaired(mapping).length
   const evidence = seated.map((edge) => readFit(edge, floors))
@@ -52,6 +54,7 @@ export const readQuality = (mapping: Mapping, floors: Floors = MEASURED_BAND): Q
   const missed = refused + invented
   const distance = localisation + UNASSIGNED_COST * (missed + invented)
   return {
+    comparison: `The design source is ${served?.designSource ?? DOCUMENT_SOURCES.unknown}. Do not compare these counts or the score across design sources. Different sources can report different nodes and facts for the same frame, changing unpaired, departures, readings and unexplained too.`,
     score: nodes === NOTHING ? CERTAIN : clamped(CERTAIN - distance / nodes),
     distance,
     nodes,

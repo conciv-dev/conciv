@@ -529,6 +529,8 @@ describe('what an answer that measured every width it asked for does and does no
     verdict: 'done',
     pairing: {read: 'stored', revision: '3', age: 0},
     quality: {
+      comparison:
+        'The design source is the Figma desktop server. Do not compare these counts or the score across design sources.',
       score: 1,
       distance: 0,
       nodes: 1,
