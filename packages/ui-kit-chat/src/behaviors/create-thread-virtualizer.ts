@@ -25,6 +25,7 @@ import {
 } from '@tanstack/solid-virtual'
 
 const NEAR_START_VIEWPORTS = 3
+const THREAD_END_THRESHOLD_PX = 80
 const GLIDE_VIEWPORTS = 2
 
 type ReaderOwnership = 'untouched' | 'touched' | 'aiming-at-end' | 'gliding-to-end'
@@ -146,7 +147,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const endIsBelow = (): boolean => {
     const element = config.scrollElement()
     if (!element?.isConnected) return false
-    return element.scrollHeight - element.clientHeight - element.scrollTop > SCROLL_END_THRESHOLD_PX
+    return element.scrollHeight - element.clientHeight - element.scrollTop > THREAD_END_THRESHOLD_PX
   }
 
   const landOnEnd = (): void => {
@@ -301,8 +302,8 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     scrollMargin: config.scrollMargin(),
     overscan: config.overscan(),
     anchorTo: 'end',
-    followOnAppend: false,
-    scrollEndThreshold: -1,
+    followOnAppend: true,
+    scrollEndThreshold: THREAD_END_THRESHOLD_PX,
     observeElementRect,
     observeElementOffset,
     scrollToFn,
@@ -314,13 +315,6 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   })
 
   const instance = new Virtualizer(resolveOptions())
-  const isLastTurn = (index: number): boolean => untrack(() => index === config.count() - 1)
-  instance.shouldAdjustScrollPositionOnItemSizeChange = (item) => {
-    const offset = instance.scrollOffset ?? 0
-    if (item.end <= offset) return true
-    if (item.start >= offset) return false
-    return !instance.itemSizeCache.has(item.key) || !isLastTurn(item.index)
-  }
 
   const [items, setItems] = createStore(instance.getVirtualItems())
   const [totalSize, setTotalSize] = createSignal(instance.getTotalSize())
@@ -329,7 +323,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const liveAtEnd = (): boolean => {
     const element = config.scrollElement()
-    return !element || element.scrollHeight - element.scrollTop - element.clientHeight <= SCROLL_END_THRESHOLD_PX
+    return !element || element.scrollHeight - element.scrollTop - element.clientHeight <= THREAD_END_THRESHOLD_PX
   }
 
   const followingReader = (): boolean => {
@@ -373,16 +367,10 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     sync()
   }
 
-  createComputed((previousCount: number) => {
-    const nextCount = config.count()
-    const followsAppend = nextCount > previousCount && followingReader()
+  createComputed(() => {
     instance.setOptions(resolveOptions())
     sync()
-    if (!followsAppend) return nextCount
-    update()
-    landOnEnd()
-    return nextCount
-  }, 0)
+  })
 
   createEffect(() => {
     const element = config.scrollElement()
