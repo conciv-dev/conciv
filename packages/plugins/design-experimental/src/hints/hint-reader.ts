@@ -61,6 +61,7 @@ import {
   fixesTheAxis,
   readPaddingProperties,
   readPaddingThatReaches,
+  reachesTheSameWay,
   sayASquare,
   sayNoNameForIt,
   sayOneAxisOnly,
@@ -1020,6 +1021,7 @@ const readFixed = (input: {
     const {axis} = one
     const padding = readPaddingThatReaches({node: input.node, axis})
     const properties = readPaddingProperties(axis)
+    const discriminates = !reachesTheSameWay({node: input.node, dom: input.dom, axis})
     if (!statesTheAmount(padding))
       return [
         {
@@ -1028,7 +1030,8 @@ const readFixed = (input: {
           design: input.design,
           axis,
           pads: padding,
-          why: sayReach({axis, pads: padding}),
+          discriminates,
+          why: sayReach({axis, pads: padding, discriminates}),
         } satisfies Reach,
       ]
     const asked = properties.map((property) => ({
@@ -1064,7 +1067,8 @@ const readFixed = (input: {
         design: input.design,
         axis,
         pads,
-        why: sayReach({axis, pads}),
+        discriminates,
+        why: sayReach({axis, pads, discriminates}),
       } satisfies Reach,
     ]
   })

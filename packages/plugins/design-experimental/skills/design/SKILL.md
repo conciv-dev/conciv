@@ -75,7 +75,13 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
   the width that design was drawn at, so it reads `discriminates: false`, is answered `advisory`,
   and is no departure — the page keeps its rule and is never asked to write that length onto a child
   of a parent already that long. A design that states a rule where the page writes a number — a
-  `hug` the page answers with a fixed size — discriminates and stays a departure. So one region answering 43 `intervals[].hints`
+  `hug` the page answers with a fixed size — discriminates and stays a departure. A `reach` says it in the
+  same field and reads it in its own terms: where the padding the page leaves around what it holds is the
+  padding the design's own length comes to, both sides arrive at that length from what they hold and the same
+  padding, so it reads `discriminates: false`, is answered `advisory`, and is no departure — what differs
+  between the two is the length of what each holds, and the reading at that child is where it is answered. A
+  page that leaves another padding around what it holds arrives at the length another way, which
+  discriminates and stays a departure, closable at that padding. So one region answering 43 `intervals[].hints`
   and 7 `departures` at the same moment is the ordinary case — 43 things worth checking, 7 the check
   stood behind — and the number to count a page's faults in is `departures`.
 - An entry of `unread` carrying `instead` names a call **you** can make that reads what the design source
@@ -159,8 +165,8 @@ and to `references/querying.md` for turning those bare refs into something you c
 
 A region is done when `external_design_check` answers `done`, `departures` is empty and `unpaired` is empty.
 `departures` holds only the readings that discriminate: a reading answered `advisory` — a doubted pair, a
-reading that distinguishes nothing, a `growth` whose `discriminates` is `false` — is reported in `readings`
-and is not a departure, so it neither counts as a fault nor keeps a region from being done.
+reading that distinguishes nothing, a `growth` or a `reach` whose `discriminates` is `false` — is reported in
+`readings` and is not a departure, so it neither counts as a fault nor keeps a region from being done.
 `verdict` is `not-yet` (nothing read, or nothing paired), `broken` (something stated is violated and at
 least one of those departures is one the page is the suspect side of), `disputed` (every departure that
 stands names the design as the side more likely wrong, so the page is not the side to edit and the
@@ -192,11 +198,19 @@ does not implement measures every width it asked for with every node unpaired.
   `repaired`.
 - Reading `pairing.read: 'repaired'` as a fault. It is this call pairing the page as it now stands,
   which is what an edited page needs; what it costs and what it resets is above, and `pin: true` refuses it.
+- Reading `quality.score` as a count, or as a verdict. It counts nothing: it is the GOSPA distance of the
+  pairing read back as a score between 0 and 1, where seating every node on evidence beyond doubt is 1,
+  refusing every node is 0.5 and seating every node on evidence at the floor is 0, because a wrong seat is
+  charged twice and a refusal once. It says how well evidenced the pairing is and never how true, nothing is
+  gated on it, and against a page that implements none of the design it says how much of the design the page
+  carried and how much the pairing invented, never whether this is the right page.
 - `external_design_check` without a `region`. It does not default to the node the design names the way
   `external_design_get` does.
-- Closing a `growth` departure by pinning the page. A length the design fixes at the node, against a page
-  that fills or hugs, is often the page being right: the reading says in so many words that it hands over
-  no instruction to fix the length. Change the padding, the gap or the children that length is a sum of,
+- Closing a `growth` or a `reach` departure by pinning the page. A length the design fixes at the node,
+  against a page that fills or hugs, or that reaches that length from what it holds and its padding, is often
+  the page being right: the reading says in so many words that it hands over no instruction to fix the length,
+  and where it tells the two sides apart nowhere it says that in `discriminates` and is no departure at all.
+  Change the padding, the gap or the children that length is a sum of,
   or take it to the design; writing the number onto the page is the hand-sizing the root `AGENTS.md`
   forbids. `references/absences.md` has the case in full.
 
@@ -213,5 +227,6 @@ Read one when you have the thing in hand, never before:
 - `references/rows.md` — the columns `external_design_query` answers, one section per `from`: what one row is and
   what each of its columns states. Read the section of the `from` you asked for.
 - `references/check-answer.md` — what `external_design_check`'s answer states, one section per field: `pairing`,
+  `quality`,
   `readings` with its `cause`, `seen` and `weighs`, `behind`, `unsent`, `pictures`, `pixels.pairs`, `displaced` and
   `unexplained`.
