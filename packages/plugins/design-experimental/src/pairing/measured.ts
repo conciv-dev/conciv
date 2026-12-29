@@ -9,6 +9,7 @@ import type {Seed} from '../model/seed.js'
 import type {Candidacy} from '../services/candidates.js'
 import type {Scorer, Settled} from '../services/scorer.js'
 import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
+import {pageUnits, unitKeys} from './canonical.js'
 import {carriableCosts, countUncarried, readCarriable, unbuiltLeftovers, type CoverInput} from './cover.js'
 import {NOTHING_SETTLED, readAstray, readDiffers, readInverts, readLineage, readSettled} from './settled.js'
 import {address, readPlaced, type Sided} from './sides.js'
@@ -392,8 +393,10 @@ export const measuredPairing: Matcher = (input) =>
       parents: lineage.left.parents,
       edges: assigned.edges,
     })
+    const units = unitKeys(pageUnits(input.right))
     const stage = (solved: Pairings): CoverInput => ({
       solved,
+      units,
       costs: carried,
       refuse,
       carriable: carriableWith,
