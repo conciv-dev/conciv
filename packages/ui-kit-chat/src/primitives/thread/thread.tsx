@@ -16,7 +16,7 @@ import {
 import {Dynamic} from 'solid-js/web'
 import {keyBy} from 'es-toolkit'
 import {createStore} from 'solid-js/store'
-import {createResizeObserver} from '@solid-primitives/resize-observer'
+import {makeResizeObserver} from '@solid-primitives/resize-observer'
 import {SyntheticMetadataSchema, type ChatMessage} from '@conciv/types/chat-message-types'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {runClick} from '../util/run-click.js'
@@ -159,6 +159,11 @@ function PlainMessages(props: {messages: MessagesProps}): JSX.Element {
   )
 }
 
+function observeScrollportInset(scrollport: HTMLElement, onChanged: () => void): void {
+  makeResizeObserver(onChanged, {box: 'border-box'}).observe(scrollport)
+  makeResizeObserver(onChanged, {box: 'content-box'}).observe(scrollport)
+}
+
 function VirtualMessages(props: {
   messages: MessagesProps
   internal: ViewportInternalValue
@@ -250,7 +255,7 @@ function VirtualMessages(props: {
     const list = spacer()
     if (viewport && list) {
       measureViewportMetrics()
-      createResizeObserver(viewport, scheduleMetricsRefresh)
+      observeScrollportInset(viewport, scheduleMetricsRefresh)
       const siblings = new MutationObserver(scheduleMetricsRefresh)
       siblings.observe(list.parentElement ?? viewport, {childList: true})
       onCleanup(() => siblings.disconnect())
