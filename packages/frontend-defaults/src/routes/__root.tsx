@@ -12,6 +12,7 @@ import {ShellFab} from '../shell/fab.js'
 import {PlacementProvider, usePlacement} from '../shell/placement.js'
 import {createHostReport} from '../shell/host-report.js'
 import {createShellShortcuts} from '../shell/shortcuts.js'
+import {refuseStolenFocus} from '../shell/focus-theft.js'
 import {PanelProvider, usePanel} from '../lib/panel.js'
 import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
@@ -74,6 +75,7 @@ function RootChrome() {
   const placement = usePlacement()
   createHostReport()
   createShellShortcuts()
+  refuseStolenFocus()
 
   return (
     <div
