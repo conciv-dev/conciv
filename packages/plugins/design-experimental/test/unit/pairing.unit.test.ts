@@ -9,7 +9,7 @@ import type {Tree} from '../../src/model/tree.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {CANDIDATES_KEPT, CARRIED_SEEDS, IDENTICAL_KEYS, SCORED_LABEL, runPairing} from '../../src/pairing/pair.js'
 import {designStrategies, GUMTREE} from '../../src/pairing/registry.js'
-import {assignmentSolver, readMargin} from '../../src/pairing/solver.js'
+import {assignmentSolver, readMargin, readVoted} from '../../src/pairing/solver.js'
 import {NOTHING_INVERTS} from '../../src/pairing/settled.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
@@ -33,6 +33,30 @@ describe('the pairing inputs', () => {
       alone,
     )
     expect(readMargin({best: 0, second: -1}), 'with no positive best there is no ratio to read').toBe(0)
+  })
+
+  it('uses every score for the spread and only another object for the runner-up', () => {
+    const vote = ([best, ...others]: [number, ...number[]]) =>
+      readVoted({
+        kind: 'fom-dom',
+        left: {model: 'fom', key: 'card'},
+        right: {model: 'dom', key: '0'},
+        total: best,
+        ballots: [best, ...others].map((total, index) => ({
+          candidate: {model: 'dom', key: String(index)},
+          score: {total, terms: {}},
+          chosen: index === 0,
+        })),
+        differs: (candidate) => candidate.key !== '1',
+      })
+
+    const edge = vote([5, 4, 3, 0])
+
+    expect(edge.margin).toBeCloseTo(0.4)
+    expect(edge.eccentricity).toBeCloseTo(2 / Math.sqrt(3.5))
+    expect(vote([15, 13, 11, 5]).eccentricity).toBeCloseTo(2 / Math.sqrt(3.5))
+    expect(vote([3, 4, 5, 0]).eccentricity).toBeCloseTo(-2 / Math.sqrt(3.5))
+    expect(vote([4, 4, 4]).eccentricity).toBe(0)
   })
 
   it('weighs a seed in range, counts a band in whole runs, names its terms, and keeps what a refusal beat', async () => {
@@ -71,7 +95,7 @@ describe('the pairing inputs', () => {
     expect(solved.complete).toBe(true)
     expect(solved.value.edges).toEqual([])
     expect(solved.value.refused).toEqual([
-      {node: LEFT, tried: [{candidate: RIGHT, score: SCORE, chosen: false}], unseparated: null},
+      {node: LEFT, tried: [{candidate: RIGHT, score: SCORE, chosen: false}], eccentricity: 0, unseparated: null},
     ])
 
     const mapping = await Effect.runPromise(

@@ -342,7 +342,14 @@ const keepSeparated = (input: {readonly solved: Pairings; readonly band: Band}):
       ...banded.flatMap((one): readonly Refusal[] =>
         one.unseparated === null
           ? []
-          : [{node: one.edge.left, tried: readTried(one.edge), unseparated: one.unseparated}],
+          : [
+              {
+                node: one.edge.left,
+                tried: readTried(one.edge),
+                eccentricity: one.edge.eccentricity,
+                unseparated: one.unseparated,
+              },
+            ],
       ),
     ],
   }
