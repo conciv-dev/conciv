@@ -10,14 +10,17 @@ picture discharging an obligation never erases the record of a failed match.
 
 One row per design node that is an accounting unit or holds one, naming the FOM node key to pass back as
 `region`, the parent, the layer name, the role — `text`, `graphic` for an image or a drawing counted as one
-however many paths it holds, `surface` for a node that paints of its own, `group` for one that paints
-nothing and only holds — and `units`, the accounting units at or under that node including itself, so the
-region root carries the total.
+however many paths it holds, `surface` for a node that paints of its own or stands for a component this
+design source did not expand, `group` for one that paints nothing and only holds — and `units`, the
+accounting units at or under that node including itself, so the region root carries the total.
 
-An instance can appear in `stated` and have a seat in `quality` while leaving no row in `accounted`.
-For example, MCP can give a Logo instance a name and a box but no children or paint. That leaves
-zero units even after the matcher finds the logo on the page. Use `stated` for the full design tree
-and `edges` for the pairing of a particular key.
+A component instance the design source states nothing beneath — MCP gives a Logo instance a name and a
+box and no children or paint of its own — is one accounting unit, with the role `surface`. The page owes
+whatever that instance draws, and a source that does not expand it says something about itself and
+nothing about the page, so the row is there to be built against rather than left for a reader to find by
+subtracting `accounted` from `stated`. Measured on the four frames the playground's recorded MCP answers
+hold: 77, 76, 91 and 91 rows, of which 17, 17, 20 and 20 are instances with nothing stated beneath them.
+Use `stated` for the full design tree and `edges` for the pairing of a particular key.
 
 | state       | what it says                                                                                                                                                                                                                                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -30,9 +33,9 @@ and `edges` for the pairing of a particular key.
 width run that discharge governs and the width the picture was taken at — so a card that matches at one
 width claims nothing at another.
 
-Measured on `/about-us`: 44 rows over 22 units, `role` spread `group` 22, `text` 10, `graphic` 8,
-`surface` 4, and the `unmatched` keys equal to `unpaired` exactly. Rows outnumber units because a node
-that merely holds a unit gets a row too.
+Measured on `/about-us`, before an instance carried a unit of its own: 44 rows over 22 units, `role`
+spread `group` 22, `text` 10, `graphic` 8, `surface` 4, and the `unmatched` keys equal to `unpaired`
+exactly. Rows outnumber units because a node that merely holds a unit gets a row too.
 
 **`accounted` can be empty.** Measured against a design this page does not implement, served from a
 stored read 58 hours old with `served.designSource: 'unknown'`: zero rows, beside 60 entries in

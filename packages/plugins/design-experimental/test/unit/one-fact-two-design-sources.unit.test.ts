@@ -243,8 +243,8 @@ describe('a fact means one thing whichever design source read it', () => {
     expect(units(structure, captured.coded)).toBe(0)
     expect(
       units(whole, captured.coded),
-      'the same nodes gain a painted surface and its words from design context',
-    ).toBe(2)
+      'the same nodes gain a painted surface, its words and the instance beside it from design context',
+    ).toBe(3)
 
     expect(
       fillToken(whole),
@@ -321,6 +321,6 @@ describe('a fact means one thing whichever design source read it', () => {
     expect(
       [units(bothFrames(captured.coded), captured.coded), units(bothFrames(sibling.node), sibling.node)],
       'every responsive frame of one document is read from its own design context answer, so neither frame loses its units to the prose the server appended to the other frame’s answer',
-    ).toEqual([2, 2])
+    ).toEqual([3, 3])
   })
 })

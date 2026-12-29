@@ -49,6 +49,8 @@ const carriesAnImage = (node: FomNode): boolean => node.fills.some((paint) => pa
 
 const PAINTS_BY_ITS_KIND: readonly FomKind[] = [VECTOR, IMAGE]
 
+const STANDS_FOR_A_NODE_OF_ITS_OWN: readonly FomKind[] = ['instance', 'component']
+
 const paintsOfItsOwn = (node: FomNode): boolean =>
   (showsAnythingAtAll(node) && node.fills.some(paintShows)) ||
   node.stroke !== null ||
@@ -65,10 +67,13 @@ const isGraphicUnit = (node: FomNode): boolean =>
   carriesAnImage(node) ||
   (node.children.length > NOTHING && node.children.every(drawsOnlyVectors))
 
+const drawsWhatThisDesignSourceDidNotExpand = (node: FomNode): boolean =>
+  STANDS_FOR_A_NODE_OF_ITS_OWN.includes(node.kind) && node.children.length === NOTHING
+
 const accountingRole = (node: FomNode): AccountedRole => {
   if (isGraphicUnit(node)) return GRAPHIC
   if (statesWords(node)) return 'text'
-  return paintsOfItsOwn(node) ? 'surface' : GROUP
+  return paintsOfItsOwn(node) || drawsWhatThisDesignSourceDidNotExpand(node) ? 'surface' : GROUP
 }
 
 type Walked = {readonly rows: readonly AccountedNode[]; readonly units: number}

@@ -260,7 +260,7 @@ describe('the inventory a design read states', () => {
     expect(readRow(rows, 'title')?.state).toBe('unchecked')
   })
 
-  it('counts a drawing once and omits a matched instance with no paint or children', () => {
+  it('counts a drawing once and owes one unit for an instance the design states nothing beneath', () => {
     const paths = [1, 2, 3].map((at) => node({key: `path${String(at)}`, kind: 'vector'}))
     const logo = node({key: 'logo', kind: 'group', children: paths})
     const opaque = node({key: 'opaque', kind: 'instance'})
@@ -275,9 +275,13 @@ describe('the inventory a design read states', () => {
       width: WIDTH,
     })
 
-    expect(rows.map((row) => row.key)).toStrictEqual(['held', 'logo'])
-    expect(readRow(rows, 'held')).toMatchObject({role: 'group', units: 1})
+    expect(rows.map((row) => row.key)).toStrictEqual(['held', 'logo', 'opaque'])
+    expect(readRow(rows, 'held')).toMatchObject({role: 'group', units: 2})
     expect(readRow(rows, 'logo')).toMatchObject({role: 'graphic', units: 1})
+    expect(
+      readRow(rows, 'opaque'),
+      'the page owes whatever the instance draws, and a design source that expands none of it states nothing about the page',
+    ).toMatchObject({role: 'surface', units: 1, state: 'on-page'})
   })
 
   it('keeps a descendant of a covering card covered and still records that the matcher found nothing for it', () => {
