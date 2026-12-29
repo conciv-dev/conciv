@@ -123,6 +123,28 @@ describe('the edge cover', () => {
     {model: 'dom', key: 'd3'},
   ]
 
+  it('prefers more pairs only when the whole assignments cost the same', async () => {
+    const left: Ref[] = ['a', 'b', 'c'].map((key) => ({model: 'fom', key}))
+    const right = parts.slice(0, 2)
+    const assigned = async (totals: Readonly<Record<string, number>>) => {
+      const {solved} = await solve({
+        left,
+        right,
+        of: () => right,
+        at: (one, other) => score(totals[one.key + other.key] ?? 0),
+      })
+      return solved.value.edges.map((edge) => [edge.left.key, edge.right.key])
+    }
+
+    expect(await assigned({ad1: 2, bd1: 1}), 'a free pair ties the two refusals').toEqual([['a', 'd1']])
+    const offers = {ad1: 4, bd1: 6, bd2: 4, cd1: 1, cd2: 1}
+    expect(await assigned(offers), '4 + 4 ties 6 plus two refusals at 1 each').toEqual([
+      ['a', 'd1'],
+      ['b', 'd2'],
+    ])
+    expect(await assigned({...offers, bd1: 6.000000000000001})).toEqual([['b', 'd1']])
+  })
+
   it('joins the page nodes the assignment left over to the pair their best candidate already decided', async () => {
     const totals: Readonly<Record<string, number>> = {d1: 3, d2: 2, d3: 2}
     const {solved, costs} = await solve({
@@ -168,6 +190,34 @@ describe('the edge cover', () => {
 
     expect(covered?.edges.map((edge) => edge.right.key)).toEqual(['row', 'filler'])
     expect(covered?.refused.map((entry) => entry.node)).toEqual([logo])
+  })
+
+  it('keeps the Navbar logo on its identical box even though the combined refusal price exceeds its score', async () => {
+    const logo: Ref = {model: 'fom', key: '2821:4537'}
+    const link: Ref = {model: 'dom', key: '/S0QHjA/eYC34Q/-ZGVZA/et_xlA'}
+    const design = {node: logo, box: {x: 144, y: 20, w: 147, h: 40}, price: 3.186324393838908}
+    const page = {node: link, box: {x: 144, y: 20, w: 147, h: 40}, price: 1.0065865120552986}
+    const ballot = {
+      total: 4.160887404752856,
+      terms: {structure: 0.5, geometry: 2.3757873220559884, family: 0.7476033663560042, extent: 0.5374967163408627},
+    }
+    const costs = {
+      left: [design.node],
+      right: [page.node],
+      of: (node: Ref) => (node.model === 'fom' ? [page.node] : [design.node]),
+      at: () => ballot,
+      differs: everyNodeApart,
+    }
+    const refuse = (node: Ref) => (node.model === 'fom' ? design.price : page.price)
+    const {value: solved} = await Effect.runPromise(assignmentSolver({costs, refuse, deadline: {ms: 30_000}}))
+    const covered = coverResidue({solved, costs, refuse, band: MEASURED_BAND})
+
+    expect(design.box).toEqual(page.box)
+    expect(
+      covered.edges,
+      'Navbar 387 clears each price separately. 4.160887 − (3.186324 + 1.006587) = −0.032024. ' +
+        'Strict joint refusal removed 403 pairs and cost 286 design nodes their seats, including 30 exact-box matches.',
+    ).toMatchObject([{left: logo, right: link}])
   })
 
   it('keeps both refusal prices and the credit a free mutual winner received from its parent', async () => {
