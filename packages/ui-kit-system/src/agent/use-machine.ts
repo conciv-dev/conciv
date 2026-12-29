@@ -131,12 +131,12 @@ const fieldWiring: Readonly<Partial<Record<string, FieldWiring>>> = {
   'radio-group': {from: 'fieldset'},
 }
 
+const readApiValue = (api: object, key: string): unknown => Reflect.get(api, key)
+
 const numberState = (api: object): Record<string, unknown> => {
-  const valueAsNumber = new Map(Object.entries(api)).get('valueAsNumber')
+  const valueAsNumber = readApiValue(api, 'valueAsNumber')
   return typeof valueAsNumber === 'number' ? {value: Number.isNaN(valueAsNumber) ? null : valueAsNumber} : {}
 }
-
-const readApiValue = (api: object, key: string): unknown => new Map(Object.entries(api)).get(key)
 
 const actionState = (api: object) => ({pending: readApiValue(api, 'pending'), error: readApiValue(api, 'error')})
 
@@ -404,8 +404,11 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     const key = propKey(prop)
     return key === undefined ? undefined : (untrack(() => props[key] ?? readDefault(key)) ?? fallback(key))
   }
-  const readShown = (source: object, key: string, raw: unknown) =>
-    new Map(Object.entries({[exposed(key)]: raw, ...stateReaders[name]?.(source)})).get(exposed(key))
+  const readShown = (source: object, key: string, raw: unknown) => {
+    const shown = stateReaders[name]?.(source)
+    const named = exposed(key)
+    return shown && named in shown ? shown[named] : raw
+  }
   const [held, setHeld] = createSignal(createHeldState({keys, initial}))
   const [, machineView] = splitProps(props, [
     'dir',
@@ -669,9 +672,14 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
 
   const api = createMemo(() => zag.connect(windowService, normalize))
 
-  const started = new Map(Object.entries(untrack(api)))
   if (keys.some((key) => selectHeldValue(untrack(held), key) === undefined)) {
-    setHeld(createHeldState({keys, initial: (key) => selectHeldValue(untrack(held), key) ?? started.get(key) ?? null}))
+    const started = untrack(api)
+    setHeld(
+      createHeldState({
+        keys,
+        initial: (key) => selectHeldValue(untrack(held), key) ?? readApiValue(started, key) ?? null,
+      }),
+    )
   }
 
   const instance: AgentInstance = {
@@ -679,7 +687,6 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
     name: readPrimitiveName(name),
     get: () => {
       const current = api()
-      const values = new Map(Object.entries(current))
       const state: Record<string, unknown> = {}
       for (const key of zag.props) {
         const value: unknown = service.prop(key)
@@ -688,7 +695,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
         }
       }
       for (const key of keys) {
-        state[exposed(key)] = values.get(key)
+        state[exposed(key)] = readApiValue(current, key)
       }
       return {...state, ...stateReaders[name]?.(current)}
     },
@@ -722,9 +729,9 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
       if (zagCommitted.keys.delete(key) || life.destroying) {
         return
       }
-      const holds = new Map(Object.entries(untrack(api)))
+      const holds = untrack(api)
       const shape = Object.keys(lastChange.get(key) ?? {[key]: value})
-      const zagDetails = Object.fromEntries(shape.map((prop) => [prop, holds.get(prop)]))
+      const zagDetails = Object.fromEntries(shape.map((prop) => [prop, readApiValue(holds, prop)]))
       withCause(details, () => untrack(commitCallback)?.(zagDetails, toCommitDetails(details, undefined)))
     }
   }
