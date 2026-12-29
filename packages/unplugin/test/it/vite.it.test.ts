@@ -242,6 +242,7 @@ describe.concurrent('the vite dev server', () => {
         conciv({homeDir: join(root, 'home')}),
         {
           name: 'reads-the-stamped-module',
+          enforce: 'pre',
           transform(code, id) {
             if (!id.endsWith('.jsx')) return null
             read.code = code
@@ -261,8 +262,9 @@ describe.concurrent('the vite dev server', () => {
     expect(transformed?.code).toContain(`${stamped}:${jsx + 1}:`)
     expect(transformed?.code).not.toContain(`${stamped}:${jsx + 1 + shifted}:`)
     const servedLine = read.code.split('\n')[jsx + shifted] ?? ''
+    const closesTheElement = servedLine.indexOf('>', servedLine.indexOf('data-tsd-source='))
     expect(servedLine).toContain(`${stamped}:${jsx + 1}:`)
-    expect(originalPositionFor(read.map, {line: jsx + shifted + 1, column: servedLine.indexOf('>')})).toMatchObject({
+    expect(originalPositionFor(read.map, {line: jsx + shifted + 1, column: closesTheElement})).toMatchObject({
       line: jsx + 1,
       column: (authored[jsx] ?? '').indexOf('>'),
     })
