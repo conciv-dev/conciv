@@ -9,7 +9,7 @@ import type {Tree} from '../model/tree.js'
 import type {Differs, Refusal} from '../services/solver.js'
 import {readChildren, readLabel, readPlacement} from './placement.js'
 import {NOTHING_INVERTS, readDiffers, readLineage} from './settled.js'
-import {readVoted} from './solver.js'
+import {readContests, readVoted} from './solver.js'
 
 const MIN_HEIGHT = 2
 
@@ -235,8 +235,9 @@ export const treePairing: Matcher = (input) =>
       .filter((one) => !held.has(one.ref.key))
       .map((one): Refusal => {
         const tried = claimedAway.get(one.ref.key) ?? []
-        return {node: one.ref, tried, unseparated: null, why: tried.length > NOTHING ? 'contested' : 'unscored'}
+        return {node: one.ref, tried, unseparated: null, why: tried.length > NOTHING ? 'unjoined' : 'unscored'}
       })
+      .map(readContests(edges))
     const claimed = refused.filter((refusal) => refusal.tried.length > NOTHING)
     yield* Log.debug('design pairing matched two trees by shape and then by what settled below', {
       kind: input.kind,

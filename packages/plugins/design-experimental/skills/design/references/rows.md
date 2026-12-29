@@ -17,13 +17,13 @@ how rows are ordered, and what `route`, `design`, `reread`, `revision`, `width`,
 
 Each row identifies a design node by `kind` and `leftKey` and reports `rightKey`, `state`, `runs`, `confidence`, `margin`, `movedFrom`, `revision` and `seq`. Where one decision settled several nodes, `coverId` groups them. The assigned pair has `coverLevel` 0 and a node joined to it has level 1. A design node absorbed into a canonical unit is filed one level below it.
 
-On a row that holds a pair, including a lost pair, `reason` names how the pair was made. `reasonDetail` can hold the name term, the node a carried pair came from, or the measured score gap in population standard deviations (`eccentricity`). An orphan has no `reason` and carries `reasonDetail` only when it has a measurement, including zero.
+On a row that holds a pair, including a lost pair, `reason` names how the pair was made. `reasonDetail` can hold the name term, the node a carried pair came from, or the measured score gap in population standard deviations (`eccentricity`). An orphan omits `reason`. Its `reasonDetail` can hold `eccentricity`, including zero, and the candidates another node took. An orphan with neither detail omits the field.
 
 An orphan’s `refusedWhy` says why it has no partner. It is null on rows that hold a pair and on orphans written before this column existed.
 
 - `unscored` means no candidate was scored. See `culled` for candidates dropped before scoring.
-- `contested` means another node won a top-scoring candidate of this node. Compare the `ballots` rows for that `candidateKey` in the same revision and kind. This also covers a tree match where every node of the same shape was already taken.
-- `unjoined` means the solver scored candidates but assigned neither this node nor any of its top candidates. Older rows keep this label where the stored ballots cannot establish who won.
+- `contested` means another node took a top-scoring candidate in the assignment or the edge cover. Each entry in `reasonDetail.contestedBy` names the `candidateKey`, the other node’s `leftKey` and its edge `reason`. A `carried` candidate joined an existing pair and can have `chosen: false` on every ballot. The list includes every taken candidate tied for first. For a single leader in a flat assignment, it also names the closest distinct page object if another node took it and the gap falls below the margin threshold. A tree match lists the same-shape candidates already taken. Older rows can lack this detail.
+- `unjoined` means the node scored candidates and remained unpaired with no top candidate taken by another node. Older rows can still say `unjoined` when a cover later took the candidate.
 - `inverted` means the design node would sit above its own parent’s partner.
 - `astray` means the chosen page node fell outside the page object paired to the nearest settled design ancestor.
 - `crowded` means the chosen pair’s margin over a different page object was too small.

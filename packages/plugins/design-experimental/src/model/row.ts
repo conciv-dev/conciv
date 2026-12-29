@@ -17,13 +17,11 @@ import {
   type ReadingGroup,
   type Unexplained,
 } from '../tools/schemas.js'
-import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema, type EdgeRelation} from './edge.js'
+import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema, ReasonTagSchema, type EdgeRelation} from './edge.js'
 import {BandTestSchema, RefusedWhySchema, RevisionSchema} from './mapping.js'
 import {AssetProducerSchema} from './shot.js'
 import {StandsSchema} from './check.js'
 import {RefSchema, type Model} from './ref.js'
-
-const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => option.shape.by.value))
 
 const StandingStateSchema = z.enum(['matched', 'tentative', 'lost', 'orphan'])
 

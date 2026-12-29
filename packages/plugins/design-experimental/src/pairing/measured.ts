@@ -13,6 +13,7 @@ import {pageUnits, unitKeys} from './canonical.js'
 import {carriableCosts, countUncarried, readCarriable, unbuiltLeftovers, type CoverInput} from './cover.js'
 import {NOTHING_SETTLED, readAstray, readDiffers, readInverts, readLineage, readSettled} from './settled.js'
 import {address, readPlaced, type Sided} from './sides.js'
+import {readContests} from './solver.js'
 import {beyondChance} from './tolerances.js'
 import {explainedWrappers, keepExplained, readNesting} from './wrappers.js'
 
@@ -407,7 +408,7 @@ export const measuredPairing: Matcher = (input) =>
     const covered: Pairings = {
       edges: joined.edges,
       refused: [
-        ...joined.refused,
+        ...joined.refused.map(readContests(joined.edges, {differs, margin: input.band.margin})),
         ...assigned.refused
           .filter(standsOut)
           .map((refusal): Refusal => (unbuiltAt.has(address(refusal.node)) ? {...refusal, why: 'unbuilt'} : refusal)),

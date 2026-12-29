@@ -62,6 +62,8 @@ export const EdgeReasonSchema = z.discriminatedUnion('by', [
   z.object({by: z.literal('declared')}),
 ])
 
+export const ReasonTagSchema = z.enum(EdgeReasonSchema.def.options.map((option) => option.shape.by.value))
+
 export type EdgeReason = z.infer<typeof EdgeReasonSchema>
 
 const MovedSchema = z.object({from: RefSchema, why: EdgeReasonSchema})

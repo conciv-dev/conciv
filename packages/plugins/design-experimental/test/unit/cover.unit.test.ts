@@ -6,10 +6,13 @@ import type {Ref} from '../../src/model/ref.js'
 import type {Tree} from '../../src/model/tree.js'
 import {absorbedUnits, designUnits, pageUnits, unitKeys} from '../../src/pairing/canonical.js'
 import {coverResidue, readCarriable} from '../../src/pairing/cover.js'
+import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
 import {readInverts, readLineage} from '../../src/pairing/settled.js'
 import {readPlaced} from '../../src/pairing/sides.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
+import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {readNesting} from '../../src/pairing/wrappers.js'
+import {mappingOfRows, rowsOfMapping} from '../../src/store/rows.js'
 import {everyNodeApart} from '../utils/paired.js'
 import {composedPairing} from '../utils/pairing.js'
 
@@ -186,6 +189,10 @@ describe('the edge cover', () => {
 
     expect(covered.edges).toEqual(solved.value.edges)
     expect(covered.refused).toEqual(solved.value.refused)
+    expect(covered.refused[0]?.contestedBy).toEqual([
+      {candidateKey: 'd1', leftKey: 'f1', reason: 'vote'},
+      {candidateKey: 'd2', leftKey: 'f2', reason: 'vote'},
+    ])
 
     const onto: Ref = {model: 'dom', key: 'd1'}
     const absorbed = coverResidue({
@@ -288,6 +295,77 @@ describe('what the cover will carry a leftover onto', () => {
     walk(root)
     return {root, byKey}
   }
+
+  it('names the two nearly tied icons and the parent carrying the wordmark group on the orphan rows', async () => {
+    const footer = {x: 0, y: 0, w: 368, h: 160}
+    const logo = {x: 0, y: 0, w: 147, h: 40}
+    const word = {x: 26, y: 12, w: 119, h: 17}
+    const row = {x: -0.001, y: 120, w: 128, h: 20}
+    const icons = Array.from({length: 4}, (_, at) => ({x: 36 * at, y: 120, w: 20, h: 20}))
+    const shapes = icons.map((icon, at) => ({
+      ...fom(`icon${at}`, 'frame', [{...fom(`vector${at}`, 'vector'), box: icon}]),
+      box: icon,
+    }))
+    const svgs = icons.map((icon, at) => ({
+      ...dom(`svg${at}`, 'svg', [{...dom(`shape${at}`, 'path'), box: icon}]),
+      box: icon,
+    }))
+    const paths = Array.from({length: 12}, (_, at) => ({
+      ...dom(`path${at}`, 'path'),
+      box: {...word, x: word.x + 10 * at, w: 9},
+    }))
+    const left = readTree({
+      ...fom('footer', 'frame', [
+        {...fom('logo', 'frame', [{...fom('word', 'vector'), box: word}]), box: logo},
+        {...fom('row', 'frame', shapes), box: row},
+      ]),
+      box: footer,
+    })
+    const right = readTree({
+      ...dom('container', 'div', [
+        {...dom('svg', 'svg', [{...dom('g', 'g', paths), box: word}]), box: logo},
+        {...dom('bar', 'div', svgs), box: {...row, w: footer.w}},
+      ]),
+      box: footer,
+    })
+    const {pairing} = await Effect.runPromise(composedPairing())
+    const {value} = await Effect.runPromise(
+      runPairing({
+        kind: 'fom-dom',
+        left,
+        right,
+        pairing,
+        seeds: [],
+        previous: null,
+        explained: null,
+        carried: null,
+        deadline: {ms: 30_000},
+        rules: MEASURED_TOLERANCES,
+        dialect: NO_DIALECT,
+        band: MEASURED_BAND,
+        keep: CANDIDATES_KEPT,
+        revision: 'r1',
+      }),
+    )
+    const edges = rowsOfMapping(value, {project: 'site', route: '/', design: {file: 'design', node: 'footer'}})
+    const orphan = (key: string) => edges.find((edge) => edge.state === 'orphan' && edge.leftKey === key)
+    const iconsHeld = [
+      {candidateKey: 'svg1', leftKey: 'icon1', reason: 'residue'},
+      {candidateKey: 'svg2', leftKey: 'icon2', reason: 'residue'},
+    ]
+    const groupHeld = [{candidateKey: 'g', leftKey: 'logo', reason: 'carried'}]
+    expect(orphan('row')?.reasonDetail?.contestedBy).toEqual(iconsHeld)
+    expect(orphan('row')?.reasonDetail?.eccentricity).toBeGreaterThan(0)
+    expect(orphan('word')?.reasonDetail?.contestedBy).toEqual(groupHeld)
+    expect(orphan('word')?.ballots.some((ballot) => ballot.chosen)).toBe(false)
+    const saved = mappingOfRows({edges, ballots: [], revision: value.revision, fingerprints: null})
+    expect(saved.standings.map((entry) => entry.standing)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({state: 'orphan', why: 'contested', contestedBy: iconsHeld}),
+        expect.objectContaining({state: 'orphan', why: 'contested', contestedBy: groupHeld}),
+      ]),
+    )
+  })
 
   it('carries a design wrapper onto the page node its only child anchors, keeps carrying a descendant onto its ancestor pair, still refuses a container that holds more than that child, and refuses a partner sitting above the pair of its own parent', () => {
     const design = readTree(
