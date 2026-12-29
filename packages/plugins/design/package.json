@@ -59,7 +59,7 @@
     "evlog": "catalog:",
     "get-tsconfig": "catalog:",
     "lucide-solid": "catalog:",
-    "magic-string": "^1.4.5",
+    "magic-string": "catalog:",
     "oxc-parser": "catalog:",
     "oxc-resolver": "catalog:",
     "parse5": "catalog:",
