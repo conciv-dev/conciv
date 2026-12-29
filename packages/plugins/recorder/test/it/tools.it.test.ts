@@ -1,9 +1,9 @@
 import {describe} from 'vitest'
-import {browserClient, test} from '@conciv/backend-test-utils'
 import {z} from 'zod'
 import {TestLLM} from '@conciv/backend-test-utils'
 import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {BrowserTabId} from '@conciv/types/chat-types'
+import {test} from '../utils/clients.js'
 
 describe.concurrent('the agent is told about the recorder', () => {
   test('the model request lists the recorder skill and the recording tool namespace', async ({
@@ -30,6 +30,8 @@ describe.concurrent('the agent is told about the recorder', () => {
 describe.concurrent('the agent records what the user does on the page', () => {
   test("a recording started while the page streams stops into the named page's action log and not the page that streamed last, a pull adds a keyframe, and the saved recording reads back by its id", async ({
     createEngine,
+    attach,
+    watchControls,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-recorder']})
@@ -50,18 +52,16 @@ describe.concurrent('the agent records what the user does on the page', () => {
       visible: true,
     })
     const shown = await engine.event('tab.opened', {data: {tabId: tab.id}})
-    browserClient(engine.address.apiBase, {token: engine.address.token, page: () => tab})
+    attach(engine, () => tab)
     await shown.arrived
     const otherShown = await engine.event('tab.opened', {data: {tabId: other.id}})
-    browserClient(engine.address.apiBase, {token: engine.address.token, page: () => other})
+    attach(engine, () => other)
     await otherShown.arrived
-    const turnedLive = await engine.event('rpc.recorder.control', {data: {type: 'live'}})
-    const snapshotAsked = await engine.event('rpc.recorder.control', {data: {type: 'snapshot'}})
-    const flushAsked = await engine.event('rpc.recorder.control', {data: {type: 'flush'}})
+    const controls = await watchControls(engine)
     const started = engine.session.tool('recording_start').call({tabId: tab.id})
-    expect((await turnedLive.arrived).data).toEqual({type: 'live', live: true})
-    expect((await snapshotAsked.arrived).data).toEqual({type: 'snapshot'})
-    expect((await flushAsked.arrived).data).toEqual({type: 'flush'})
+    expect(await controls()).toEqual({type: 'live', live: true})
+    expect(await controls()).toEqual({type: 'snapshot'})
+    expect(await controls()).toEqual({type: 'flush'})
     const at = Date.now()
     expect(
       await engine.rpc.call('recorder', 'flush', {
@@ -109,11 +109,9 @@ describe.concurrent('the agent records what the user does on the page', () => {
     ).toEqual({ok: true})
     const {captureId} = z.object({captureId: z.string(), startedAt: z.number()}).parse(await started)
 
-    const stopFlushAsked = await engine.event('rpc.recorder.control', {data: {type: 'flush'}})
-    const turnedIdle = await engine.event('rpc.recorder.control', {data: {type: 'live'}})
     const stopped = engine.session.tool('recording_stop').call({captureId, keyframes: 0})
-    expect((await stopFlushAsked.arrived).data).toEqual({type: 'flush'})
-    expect((await turnedIdle.arrived).data).toEqual({type: 'live', live: false})
+    expect(await controls()).toEqual({type: 'flush'})
+    expect(await controls()).toEqual({type: 'live', live: false})
     await engine.rpc.call('recorder', 'flush', {
       tabId: tab.id,
       events: [{type: 3, data: {source: 2, type: 2, id: 4, x: 10, y: 10}, timestamp: at}],
@@ -185,7 +183,7 @@ describe.concurrent('the agent records what the user does on the page', () => {
     })
   })
 
-  test('the agent is told the recorded page content is untrusted page data', async ({createEngine, expect}) => {
+  test('the agent is told the recorded page content is untrusted page data', async ({createEngine, attach, expect}) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-recorder']})
     const tab = BrowserTab.parse({
       id: 'tab_55555555-5555-4555-8555-555555555555',
@@ -195,7 +193,7 @@ describe.concurrent('the agent records what the user does on the page', () => {
       visible: true,
     })
     const shown = await engine.event('tab.opened', {data: {tabId: tab.id}})
-    browserClient(engine.address.apiBase, {token: engine.address.token, page: () => tab})
+    attach(engine, () => tab)
     await shown.arrived
     await engine.reply(
       TestLLM.toolCall('c1', 'execute_typescript', {
@@ -215,7 +213,7 @@ describe.concurrent('the agent records what the user does on the page', () => {
 
     const direct = await createEngine({plugins: ['@conciv/plugin-recorder'], permission: {execute: 'deny'}})
     const directShown = await direct.event('tab.opened', {data: {tabId: tab.id}})
-    browserClient(direct.address.apiBase, {token: direct.address.token, page: () => tab})
+    attach(direct, () => tab)
     await directShown.arrived
     await direct.reply(
       TestLLM.toolCall('c1', 'recording_pull', {tabId: tab.id, keyframes: 0}),
@@ -239,6 +237,7 @@ describe.concurrent('the agent records what the user does on the page', () => {
 describe.concurrent('the agent records with nothing to record', () => {
   test('a start with no page open says which dev server to open one at, a start for a page that never streams gives up after 5 s even while another page streams, an unknown capture cannot stop, and a pull finds no activity', async ({
     createEngine,
+    attach,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-recorder']}, {clock: 'test'})
@@ -260,10 +259,10 @@ describe.concurrent('the agent records with nothing to record', () => {
       visible: true,
     })
     const shown = await engine.event('tab.opened', {data: {tabId: tab.id}})
-    browserClient(engine.address.apiBase, {token: engine.address.token, page: () => tab})
+    attach(engine, () => tab)
     await shown.arrived
     const noisyShown = await engine.event('tab.opened', {data: {tabId: noisy.id}})
-    browserClient(engine.address.apiBase, {token: engine.address.token, page: () => noisy})
+    attach(engine, () => noisy)
     await noisyShown.arrived
     const capturing = await engine.event('rpc.recorder.control', {data: {type: 'live', live: true}})
 
@@ -319,6 +318,7 @@ describe.concurrent('the plugin is configured', () => {
 describe.concurrent('the page streams its events', () => {
   test('a flush over 5000 events or 8 MB is refused, and a reset clears the window for a fresh snapshot', async ({
     createEngine,
+    watchControls,
     expect,
   }) => {
     const engine = await createEngine({plugins: ['@conciv/plugin-recorder']})
@@ -352,11 +352,10 @@ describe.concurrent('the page streams its events', () => {
       ],
     })
 
-    const snapshotAsked = await engine.event('rpc.recorder.control', {data: {type: 'snapshot'}})
-    const flushAsked = await engine.event('rpc.recorder.control', {data: {type: 'flush'}})
+    const controls = await watchControls(engine)
     const reset = engine.rpc.call('recorder', 'reset')
-    expect((await snapshotAsked.arrived).data).toEqual({type: 'snapshot'})
-    expect((await flushAsked.arrived).data).toEqual({type: 'flush'})
+    expect(await controls()).toEqual({type: 'snapshot'})
+    expect(await controls()).toEqual({type: 'flush'})
     await engine.rpc.call('recorder', 'flush', {
       tabId,
       events: [
