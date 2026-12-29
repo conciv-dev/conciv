@@ -42,12 +42,14 @@ Every design tool is a Code Mode capability, so you call it as an `external_desi
 Code Mode program and never as a tool of its own. There is no `design_get` to call.
 
 Put the MCP answers directly in the program as JSON string literals and pass them whole as shown
-below. Direct arguments need no chunking.
+below. Direct arguments are not clipped at any size: answers of 3 504 to 16 442 characters pass
+intact, and so does a 6 MB one.
 
-If you read an answer through `external_page_eval`, its result is a preview. Return one flat array
-per call with at most 50 pieces of up to 200 UTF-16 code units each. Longer arrays and strings get
-clipped. Rejoin the pieces in order in Code Mode and verify the answer against the original before
-passing it as `document`.
+**`external_page_eval` is not on this path.** It reads the page, not the design, and its own result
+is a preview that clips strings and arrays — so a document fetched back through it arrives
+truncated. A run once staged its answers in a file and rejoined them from 200-character pieces to
+beat that clipping; the clipping was never in its way. If you find yourself splitting a document
+into pieces, you have taken a wrong turn: pass it as an argument instead.
 
 ```ts
 const got = await external_design_get({
