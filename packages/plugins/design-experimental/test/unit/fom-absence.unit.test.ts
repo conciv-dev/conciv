@@ -246,7 +246,18 @@ describe('a reading the Figma answer carries states what it read and no more', (
       },
     ])
 
-    const untabled = grown(PAINTED, bound({}, 'it answered Figma answered 403: Limited by Figma plan'))
+    const instead = {
+      mcp: 'plugin:figma:figma',
+      calls: ['get_metadata', 'get_design_context', 'get_variable_defs'],
+      file: 'pricing',
+      node: '1:2',
+      pass: 'document',
+      tools: ['design_get', "design_query from: 'stated'"],
+    }
+    const untabled = grown(PAINTED, {
+      ...bound({}, 'Figma answered 403: Invalid scope(s): file_variables:read'),
+      instead,
+    })
 
     expect(untabled.root.variables).toEqual({})
     expect(
@@ -258,13 +269,17 @@ describe('a reading the Figma answer carries states what it read and no more', (
         how: 'uncarried',
         designSource: REST_DESIGN_SOURCE,
         call: VARIABLES_CALL,
-        reason: expect.stringContaining('Limited by Figma plan'),
+        reason: expect.stringContaining('file_variables:read'),
+        instead,
       },
     ])
     expect(
       untabled.unread?.[0]?.reason,
       'a bound colour whose name is unread claims nothing about a token the project names',
     ).toContain('no rung of the naming ladder can match it')
+    expect(untabled.unread?.[0]?.reason).toContain('denial is not a defect of the instrument')
+    expect(untabled.unread?.[0]?.reason).toContain('instead.calls')
+    expect(untabled.unread?.[0]?.reason).toContain('verbatim in document')
   })
 
   it('carries the box a node is laid out in and the box its ink covers apart, at the fraction each states, and says nothing of an ink box where the node paints nothing', () => {

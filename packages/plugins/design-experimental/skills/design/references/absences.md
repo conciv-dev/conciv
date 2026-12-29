@@ -233,8 +233,9 @@ three `says` carry an empty `contradicts`, and a node with no region over it say
 
 ## `unread[].instead` — the call you can make
 
-An entry carries `instead` when a design source the **caller** holds reads what the one that answered
-cannot. It is an instruction, not a diagnosis:
+Use your Figma MCP on the first read when available. The agent owns the connection. The plugin can
+declare the server for the agent but cannot invoke it. If a read returns `unread[].instead`, use
+these fields to supply the missing answers.
 
 | field   | what it says                                                                            |
 | ------- | --------------------------------------------------------------------------------------- |
@@ -271,11 +272,13 @@ supply — `text`, `fills`, `autoLayout` — would then arrive from one source w
 another, at two ages, with the alpha of one fill possibly older than the node it paints. If a payload is thin,
 `unread` names the call that would thicken it rather than a stored row filling it in quietly.
 
-Measured today: a `design_get` on `2652:2628` answers
-`facts: ['tokens'], how: 'uncarried', designSource: 'the Figma REST API', call: '/v1/files/:key/variables/local'`,
-because Figma refuses that call with `403 Invalid scope(s)… requires the file_variables:read scope`, so all 35
-variables the 39 binding nodes of that design state are unnamed and the design is read as binding nothing at
-all. Its `instead` names `plugin:figma:figma`, the three calls, that file and node, and `document`.
+**A REST 403 for `file_variables:read` is a Figma access limitation.** The `tokens` entry with
+`how: 'uncarried'` counts variables and binding nodes that this read could not name. Do not file
+those counts as an instrument defect. To close the gap, call `get_metadata`, `get_design_context`
+and `get_variable_defs` on your Figma MCP for `instead.file` and `instead.node`. Repeat the read
+with the three answers in `document`, check `served` and assess the new `unread`. If the denial
+appears on `external_design_check`, use `external_design_query` with `from: 'stated'` to inspect the
+bindings. The check reads the configured source again and cannot take `document`.
 
 **Why all three calls and not just `get_variable_defs`.** The REST API states a binding on a node as a
 variable **id** (`boundVariables: {fills: {id: 'VariableID:…'}}`) and resolves it through a table keyed by
@@ -309,8 +312,8 @@ const got = await external_design_get({
   `}SUPER CRITICAL: The generated React+Tailwind code…`), and the reader expects it: it reads the module
   before the prose, and it reads the prose too, because the last clause of a code answer is where the text
   style the design names is written out (`These styles are contained in the design: Extra/4xl: Font(…)`).
-- A single answer on its own is accepted, so `document: context` works. What it then carries is what that
-  one call carries, and `unread` names the rest.
+- A single `get_metadata` answer is enough for a structure-only read. Add the answers named by
+  `instead.calls` to that metadata when retrying.
 - **`get_metadata` is not optional.** A design states where every node is laid out and only that call carries
   it, so answers handed back without it are refused by naming the call that would complete them. A payload
   of a code answer alone cannot make a design, however complete that answer is.
