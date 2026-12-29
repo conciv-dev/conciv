@@ -41,7 +41,11 @@ export function makePageIntrospector(log: BaseContext['log']): PageIntrospector 
     held.resolving = resolving
     const framework = await resolving
     if (framework === null && held.resolving === resolving) held.resolving = null
-    if (framework?.kind === 'solid' && rootFibers().length > 0) return REACT_PAGE
-    return framework
+    if (framework?.kind !== 'solid' || rootFibers().length === 0) return framework
+    if (held.resolving === resolving) {
+      held.resolving = null
+      framework.dispose()
+    }
+    return REACT_PAGE
   }
 }
