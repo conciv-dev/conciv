@@ -10,7 +10,8 @@ The tool description explains the order of `readings` and which call comes befor
 
 `measured` lists the sampled widths whose readings reached the check. As `sampling` explains, get and
 check select the same widths when the page layout, viewport and design frame widths are unchanged.
-Both sample all the frames in the target. The check compares only readings in the selected frame’s
+Both request each known frame’s own width, even after a get names just one frame of that target.
+The check compares only readings in the selected frame’s
 band, so a width in `measured` can belong to a sibling frame. A layout change can move the sample
 even when the stored pairing revision stays the same.
 

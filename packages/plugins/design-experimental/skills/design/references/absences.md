@@ -169,6 +169,8 @@ is a question about which siblings it has and never evidence that it has none. T
 lone desktop frame and answered ten intervals, all ten `unevaluable`; nothing was wrong with the tool.
 
 Pass every frame in the `design` array. Each governs from its own width up to just under the next.
+A later get for one of those frames on the same route still requests each sibling’s stated width.
+It pairs only the named frame. The next check still knows the siblings.
 
 ## A length the design states is not a length to write
 

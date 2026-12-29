@@ -38,6 +38,8 @@ const NO_EDGES: readonly Edge[] = []
 
 const NOTHING_COMPARED = 0
 
+const ONE_FRAME = 1
+
 const readCssomOfPage = (frames: readonly SettledFrame[]): readonly CssomNode[] =>
   frames.flatMap((frame) => frame.readings.flatMap((reading) => Object.values(reading.cssom.byKey)))
 
@@ -89,9 +91,13 @@ export const designGetTool = (input: {
       const [primary] = designs
       if (primary === undefined) return yield* Effect.fail(designErrors.NAMED_NO_FRAME())
       const page = yield* readPageRef({page: args.page, tabId: context.browserTabId, tabs: input.tabs})
+      const known = designs.length === ONE_FRAME ? yield* input.targets.recall(page.route) : []
+      const named = (ref: DesignRef) => ref.file === primary.file && ref.node === primary.node
+      const siblings = known.some(named) ? known.filter((ref) => !named(ref)) : []
       const settled = yield* settleTarget({
         session: context.sessionId,
         designs,
+        siblings,
         document: args.document,
         page,
         region: args.region,
@@ -100,7 +106,7 @@ export const designGetTool = (input: {
         reread: args.reread === true,
         repair: args.repair === true,
       })
-      yield* input.targets.remember({route: page.route, designs})
+      yield* input.targets.remember({route: page.route, designs: [...designs, ...siblings]})
       const store = yield* MappingStore
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver

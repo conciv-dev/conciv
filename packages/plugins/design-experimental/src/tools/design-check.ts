@@ -159,6 +159,7 @@ const readPairedSide = (input: {
   readonly pin: boolean
   readonly settle: {
     readonly session: CallerSession
+    readonly siblings: readonly DesignRef[]
     readonly page: PageRef
     readonly region: Region
     readonly boundaries: readonly number[]
@@ -173,6 +174,7 @@ const readPairedSide = (input: {
       settleTarget({
         session: input.settle.session,
         designs: [input.target.design],
+        siblings: input.settle.siblings,
         document: null,
         page: input.settle.page,
         region: input.settle.region,
@@ -428,6 +430,7 @@ const measureRegion = (input: RegionInput) =>
     return {
       ...selected,
       at,
+      siblings: input.designs.filter((design) => design !== selected.design),
       frame,
       measured,
       complete: measured.complete && first !== undefined,
@@ -577,7 +580,7 @@ export const designCheckTool = (input: {
         target,
         sides: {built, styles: read.styles, tree, region: regionKeys},
         pin,
-        settle: read.at,
+        settle: {...read.at, siblings: read.siblings},
       })
       const {related, stored, moved, mapping, held} = side
       const correspondence = related?.edges ?? NO_EDGES
