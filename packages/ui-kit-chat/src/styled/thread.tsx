@@ -724,7 +724,7 @@ function ThreadViewport(props: ParentProps<{ref?: (element: HTMLElement) => void
           setParts('viewport', element)
           props.ref?.(element)
         }}
-        class="py-3 flex flex-1 flex-col min-h-0 scrollbar-hidden items-center relative overflow-x-clip overflow-y-auto"
+        class="pbe-3 pbs-[calc(var(--thread-inset-block-start,0px)+var(--spacing)*3)] flex flex-1 flex-col min-h-0 scrollbar-hidden items-center relative overflow-x-clip overflow-y-auto"
         role="log"
         tabindex="-1"
         aria-live="off"

@@ -7,7 +7,7 @@ import {prefersReducedMotion} from '@conciv/ui-kit-system'
 const MIN_THUMB_PX = 24
 
 const TRACK =
-  'absolute top-[var(--thread-scrollbar-inset,0px)] bottom-0 end-0 w-3 z-raised opacity-0 pointer-events-none [transition:opacity_120ms_var(--ease-out)] motion-reduce:transition-none data-[shown]:opacity-100 data-[shown]:pointer-events-auto'
+  'absolute top-[var(--thread-inset-block-start,0px)] bottom-0 end-0 w-3 z-raised opacity-0 pointer-events-none [transition:opacity_120ms_var(--ease-out)] motion-reduce:transition-none data-[shown]:opacity-100 data-[shown]:pointer-events-auto'
 
 const THUMB =
   'absolute top-0 end-[3px] w-1.5 rounded-pill touch-none bg-hover trans-bg motion-reduce:transition-none hover:bg-active data-[dragging]:bg-active'
