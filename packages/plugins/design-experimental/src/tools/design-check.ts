@@ -607,24 +607,28 @@ export const designCheckTool = (input: {
       yield* sayUnevaluable(withHints.map((one) => one.at))
       const compared = comparedWidths(withHints.map((one) => one.at))
       const perInterval = yield* Effect.sync(() =>
-        withHints.map(({at, read: {hints, unexpressible}}) => ({
-          tree: at.design,
-          interval: at.interval,
-          width: at.width,
-          unevaluable: at.unevaluable,
-          hints,
-          unexpressible,
-          deltas:
-            at.design === null || held === null
-              ? NO_DELTAS
-              : readDeltas({
-                  mapping: held.mapping,
-                  hints,
-                  design: at.design,
-                  page: at.measured,
-                  region: args.region,
-                }),
-        })),
+        withHints.map((one) => {
+          const {at} = one
+          const expressed = readExpressible(one.read.hints)
+          return {
+            tree: at.design,
+            interval: at.interval,
+            width: at.width,
+            unevaluable: at.unevaluable,
+            hints: expressed.hints,
+            unexpressible: [...one.read.unexpressible, ...expressed.unexpressible],
+            deltas:
+              at.design === null || held === null
+                ? NO_DELTAS
+                : readDeltas({
+                    mapping: held.mapping,
+                    hints: expressed.hints,
+                    design: at.design,
+                    page: at.measured,
+                    region: args.region,
+                  }),
+          }
+        }),
       ).pipe(Effect.withSpan('design.deltas'))
       const deltas = perInterval.flatMap((at) => at.deltas)
       const intervals: readonly IntervalFindings[] = perInterval.map((at) => {
@@ -636,7 +640,7 @@ export const designCheckTool = (input: {
           width: at.width,
           unevaluable: [...at.unevaluable],
           hints: [...readExpressible(violated.hints).hints],
-          unexpressible: [...at.unexpressible, ...readExpressible(at.hints).unexpressible, ...violated.unexpressible],
+          unexpressible: [...at.unexpressible, ...violated.unexpressible],
         }
       })
       const unexpressible = unionOfUnexpressible(intervals)
