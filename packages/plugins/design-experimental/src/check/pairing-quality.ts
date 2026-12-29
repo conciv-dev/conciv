@@ -1,4 +1,4 @@
-import type {Edge} from '../model/edge.js'
+import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {readUnpaired, type Mapping} from '../model/mapping.js'
 import {DOCUMENT_SOURCES, type Served} from '../model/tree.js'
 import {MEASURED_BAND} from '../pairing/tolerances.js'
@@ -33,10 +33,15 @@ const readFit = (edge: Edge, floors: Floors): number => aboveFloor(edge.confiden
 
 const readDecided = (edge: Edge, floors: Floors): number => aboveFloor(edge.margin, floors.margin)
 
-const seatedEdges = (mapping: Mapping): readonly Edge[] =>
-  mapping.standings.flatMap((entry) =>
-    entry.standing.state === 'matched' || entry.standing.state === 'tentative' ? [entry.standing.edge] : [],
-  )
+const seatedEdges = (mapping: Mapping): readonly Edge[] => {
+  const byDesign = new Map<string, Edge>()
+  for (const {standing} of mapping.standings) {
+    if (standing.state !== 'matched' && standing.state !== 'tentative') continue
+    const {edge} = standing
+    if (anchorsItsPair(edge) || !byDesign.has(edge.left.key)) byDesign.set(edge.left.key, edge)
+  }
+  return [...byDesign.values()]
+}
 
 const summed = (values: readonly number[]): number => values.reduce((total, value) => total + value, NOTHING)
 

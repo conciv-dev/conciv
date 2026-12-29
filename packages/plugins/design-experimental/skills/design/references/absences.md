@@ -14,6 +14,11 @@ however many paths it holds, `surface` for a node that paints of its own, `group
 nothing and only holds — and `units`, the accounting units at or under that node including itself, so the
 region root carries the total.
 
+An instance can appear in `stated` and have a seat in `quality` while leaving no row in `accounted`.
+For example, MCP can give a Logo instance a name and a box but no children or paint. That leaves
+zero units even after the matcher finds the logo on the page. Use `stated` for the full design tree
+and `edges` for the pairing of a particular key.
+
 | state       | what it says                                                                                                                                                                                                                                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `on-page`   | a stored pairing names the node.                                                                                                                                                                                                                                                                                    |
@@ -384,4 +389,4 @@ scores 0, so a change that fills `unpaired` by seating what it cannot tell apart
 down, and that disagreement between the two is the thing worth reading. `references/check-answer.md` states the
 field in full, including what it does not claim: it measures the pairing's evidence about itself and never its
 truth, and `nodes` there is the design nodes the pairing stood on, so a node it never considered is absent from
-both the seats and the refusals and is read off `accounted` instead.
+both the seats and the refusals and can still appear in `accounted` if it is or holds a unit.
