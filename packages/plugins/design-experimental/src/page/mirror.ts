@@ -1,3 +1,4 @@
+import {familiesLeftUndrawn} from './faces.js'
 import type {MirrorLimits} from './measurement.js'
 import {CONCIV_UI} from './walk.js'
 
@@ -246,16 +247,12 @@ const mirrorLimits = (input: {
   readonly scripts: number
   readonly stylesheets: number
 }): MirrorLimits => {
-  const mirrored = new Set(Array.from(input.doc.fonts, (face) => face.family))
-  const missing = Array.from(document.fonts)
-    .filter((face) => face.status === 'loaded' && !mirrored.has(face.family))
-    .map((face) => face.family)
   const sized = Array.from(document.querySelectorAll<HTMLElement>(INLINE_SIZED)).filter(
     (element) =>
       element.closest(CONCIV_UI) === null && (element.style.width !== UNSET || element.style.height !== UNSET),
   )
   return {
-    fonts: Array.from(new Set(missing)),
+    fonts: familiesLeftUndrawn({drew: input.doc.fonts, asked: document.fonts}),
     canvases: document.querySelectorAll('canvas').length,
     inlineSizes: sized.length,
     scripts: input.scripts,
