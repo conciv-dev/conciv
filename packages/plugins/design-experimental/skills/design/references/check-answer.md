@@ -82,10 +82,18 @@ show the children of an instance that MCP metadata gives as a single node. Even 
 keys, MCP metadata alone can omit text and paint that design context supplies. Pass the same
 `document` on each call and check `unread` and the widths compared.
 
-- All of `quality` depends on the region’s pairing. `seated` counts matched and tentative standings.
-  `unpaired` lists distinct orphaned or lost design nodes with no current seat. `nodes` adds those
-  refusals to `seated`. `missed` adds seats with zero fit to the refusals. Use the full counts
-  before pagination (see `unsent`).
+Older checks counted each matched or tentative cover member separately. Even with the same source
+and document, that could inflate `nodes` and change the score. Recompute those readings from the
+stored pairing before comparing them with current checks.
+
+- `seated` counts distinct design nodes with a matched or tentative seat. A design node paired to four
+  page elements counts once. Four design nodes sharing one page element count four times. For each
+  node, `quality` uses the cover anchor’s confidence and margin when that node has an anchor, or the
+  joined edge’s evidence when that is its only seat. This keeps extra page elements from changing
+  the weight of a node in the score, `fit` or `decided`.
+- `unpaired` lists distinct orphaned or lost design nodes with no current seat. `nodes` adds those
+  refusals to `seated`. `missed` adds seats with zero fit to the refusals. Use the full counts before
+  pagination (see `unsent`). For individual cover members, query `edges` with `kind == "fom-dom"`.
 - The same source restriction applies to `departures` (distinct violated hints across widths),
   `readings` (statements grouped by cause) and `unexplained` (differing regions checked against
   pairs and violations at the pictured width). Even the same pictures can yield different findings.

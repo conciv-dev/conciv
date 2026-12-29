@@ -67,6 +67,28 @@ describe('a pairing says how good it is, not just how many it seated', () => {
     expect(seatedWeakly.score).toBeCloseTo(0.625, 3)
     expect(seatedWeakly.score).toBeLessThan(right.score)
 
+    const anchor = took({...seat(1, certain), relation: 'contains', cover: {id: 'fom:408:1', level: 0}})
+    const members = [5, 6, 7].map((node) =>
+      took({
+        ...seat(node, atTheFloor),
+        left: anchor.at.left,
+        relation: 'contains',
+        cover: {id: 'fom:408:1', level: 1},
+      }),
+    )
+    const shared = took({...seat(2, certain), relation: 'part-of', cover: {id: 'dom:2', level: 0}})
+    const joined = took({
+      ...seat(3, certain),
+      right: {model: 'dom', key: '2'},
+      relation: 'part-of',
+      cover: {id: 'dom:2', level: 1},
+    })
+    const covered = [anchor, shared, joined, refused(4)]
+    const quality = readQuality(paired(covered), rest)
+    expect(quality).toMatchObject({nodes: 4, seated: 3, missed: 1, score: 0.875})
+    expect(readQuality(paired([...members, ...covered]), rest)).toEqual(quality)
+    expect(readQuality(paired([...covered, ...members]), rest)).toEqual(quality)
+
     const barelyDecided = readQuality(paired(nodes.map((node) => took(seat(node, {confidence: 1, margin: 0.2})))), rest)
     expect(barelyDecided).toMatchObject({score: 1, kept: 4, invented: 0, fit: 1})
     expect(barelyDecided.decided).toBeCloseTo(0, 10)
