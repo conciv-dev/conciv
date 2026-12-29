@@ -291,14 +291,26 @@ const seatWithParentSupport = (input: {
   if (parentSupport === undefined || pending.length === NOTHING) return {edges, refused}
   const support = parentSupport(anchors)
   const held = readSeats(edges)
+  const credits = new Map<string, number>()
   for (const {edge, shortfall} of pending) {
     if (held.byLeft.has(seenAt(edge.left)) || held.byRight.has(seenAt(edge.right))) continue
-    if (support(edge.left, edge.right) <= shortfall) continue
+    const credit = support(edge.left, edge.right)
+    if (credit <= shortfall) {
+      credits.set(seenAt(edge.left), credit)
+      continue
+    }
     edges.push(edge)
     held.byLeft.set(seenAt(edge.left), edge)
     held.byRight.set(seenAt(edge.right), edge)
   }
-  return {edges, refused: refused.filter((entry) => !held.byLeft.has(seenAt(entry.node)))}
+  const remaining = refused.flatMap((entry) => {
+    const key = seenAt(entry.node)
+    if (held.byLeft.has(key)) return []
+    const parentCredit = credits.get(key)
+    if (parentCredit === undefined || entry.prices === undefined) return [entry]
+    return [{...entry, prices: {...entry.prices, parentCredit}}]
+  })
+  return {edges, refused: remaining}
 }
 
 export const coverResidue = (input: CoverInput): Pairings => {

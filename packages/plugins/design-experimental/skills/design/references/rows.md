@@ -19,13 +19,14 @@ Each row identifies a design node by `kind` and `leftKey` and reports `rightKey`
 
 `runs` counts consecutive pairings of this target that kept the same kind, left key and right key, including tentative matches. It resets to zero on a loss. `missing` counts consecutive pairings of the target without that pair. Other frames and routes do not advance either count. A `lost` row describes a previous pair. Its `revision` records the loss, and `reasonDetail.lastPairedRevision` identifies the last revision that held the pair, when known. The relation, confidence, margin and reason come from that earlier pairing. Either node can still be present.
 
-On a row that holds a pair, including a lost pair, `reason` names how the pair was made. `reasonDetail` can hold the name term, the node a carried pair came from, or the measured score gap in population standard deviations (`eccentricity`). An orphan omits `reason`. Its `reasonDetail` can hold `eccentricity`, including zero, and the candidates another node took. An orphan with neither detail omits the field.
+On a row that holds a pair, including a lost pair, `reason` names how the pair was made. `reasonDetail` can hold the name term, the node a carried pair came from, or the measured score gap in population standard deviations (`eccentricity`). An orphan omits `reason`. Its `reasonDetail` can hold `eccentricity`, including zero, the candidates another node took or the refusal prices. An orphan with no detail omits the field.
 
 An orphan’s `refusedWhy` says why it has no partner. It is null on rows that hold a pair and on orphans written before this column existed.
 
 - `unscored` means no candidate was scored. See `culled` for candidates dropped before scoring.
 - `contested` means another node took a top-scoring candidate in the assignment or the edge cover. Each entry in `reasonDetail.contestedBy` names the `candidateKey`, the other node’s `leftKey` and its edge `reason`. A `carried` candidate joined an existing pair and can have `chosen: false` on every ballot. The list includes every taken candidate tied for first. For a single leader in a flat assignment, it also names the closest distinct page object if another node took it and the gap falls below the margin threshold. A tree match lists the same-shape candidates already taken. Older rows can lack this detail.
-- `unjoined` means the node scored candidates and remained unpaired with no top candidate taken by another node. Older rows can still say `unjoined` when a cover later took the candidate.
+- `priced-out` means the assignment left a top candidate free because its score did not beat the sum of the two refusal prices. `reasonDetail.prices` gives its `candidateKey`, `score`, `left` and `right`. The assignment’s `gain` is the score minus the sum of those prices. The cover compares the score to each price separately. When the cover checks parent support, `parentCredit` gives the credit toward the left price, including zero. Older rows can lack the prices.
+- `unjoined` means the node scored candidates and remained unpaired without a recorded contest or price decision. Older rows can still say `unjoined` when a cover later took the candidate or the stored ballots cannot establish why the assignment left it free.
 - `inverted` means the design node would sit above its own parent’s partner.
 - `astray` means the chosen page node fell outside the page object paired to the nearest settled design ancestor.
 - `crowded` means the chosen pair’s margin over a different page object was too small.
@@ -45,6 +46,10 @@ can independently support an exact match.
 Each row gives `kind`, `leftKey`, `candidateKey`, `score`, `terms` and `chosen` for one candidate. A true `chosen` marks the candidate selected by a vote or a mutual match in the cover (`reason: "residue"`). Read `edges.state` for the outcome after stabilization.
 
 A mutual match must clear the margin against the original ballots. If a unique first choice in both directions clears the page refusal price but falls short on the design side, the cover checks again after its joins. When both nodes are still free, a newly paired parent can contribute its credit toward the design price. The ballot, confidence and margin keep their original scores.
+
+Compare scores and refusal prices within one revision. The flat assignment fits the weights across the two trees and prices each node against a sample of the opposite side. Changing other elements can move both the score and the price of an unchanged pair.
+
+For a flat vote or mutual match, `margin` compares the winner with its best rival outside its ancestor and descendant chain. With no such rival, the comparison uses zero, so a positive winner can have `margin: 1` without beating an independent rival.
 
 In a flat `fom-dom` assignment, `terms.extent` compares descendant counts. The smaller count divided by the larger gives the agreement, with full agreement for two leaves. The score weights this by how much better the candidates agree than random pairs.
 

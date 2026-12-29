@@ -170,6 +170,44 @@ describe('the edge cover', () => {
     expect(covered?.refused.map((entry) => entry.node)).toEqual([logo])
   })
 
+  it('keeps both refusal prices and the credit a free mutual winner received from its parent', async () => {
+    const {pairing} = await Effect.runPromise(composedPairing())
+    const image: Ref = {model: 'dom', key: 'image'}
+    const refuse = (node: Ref) => (node.model === 'fom' ? 3.26 : 0.5)
+    const costs = {
+      left: [frame],
+      right: [image],
+      of: (node: Ref) => (node.model === 'fom' ? [image] : [frame]),
+      at: () => score(3.08),
+      differs: everyNodeApart,
+    }
+    const {value: solved} = await Effect.runPromise(pairing.solver({costs, refuse, deadline: {ms: 30_000}}))
+    const covered = coverResidue({solved, costs, refuse, parentSupport: () => () => 0})
+    const mapping = await Effect.runPromise(
+      pairing.stabiliser({
+        kind: 'fom-dom',
+        fresh: covered.edges,
+        refused: covered.refused,
+        previous: null,
+        band: MEASURED_BAND,
+        revision: '1',
+        inverts: () => null,
+      }),
+    )
+    const edges = rowsOfMapping(mapping, {project: 'site', route: '/', design: {file: 'design', node: frame.key}})
+    const prices = {
+      candidateKey: image.key,
+      score: 3.08,
+      left: 3.26,
+      right: 0.5,
+      gain: 3.08 - (3.26 + 0.5),
+      parentCredit: 0,
+    }
+    expect(edges).toMatchObject([{state: 'orphan', refusedWhy: 'priced-out', reasonDetail: {prices, eccentricity: 0}}])
+    const saved = mappingOfRows({edges, ballots: [], revision: '1', fingerprints: null})
+    expect(saved.standings[0]?.standing).toMatchObject({why: 'priced-out', prices})
+  })
+
   it('leaves a one-to-one page exactly as the assignment settled it, refusal included', async () => {
     const left: readonly Ref[] = [frame, {model: 'fom', key: 'f2'}, {model: 'fom', key: 'f3'}]
     const right: readonly Ref[] = [
@@ -237,6 +275,10 @@ describe('the edge cover', () => {
 
     expect(solved.value.edges).toEqual([])
     expect(solved.value.refused.map((refusal) => refusal.node.key).toSorted()).toEqual(['thin', 'worth'])
+    expect(solved.value.refused.find((entry) => entry.node.key === 'worth')).toMatchObject({
+      why: 'priced-out',
+      prices: {candidateKey: 'badge', score: 1.5, left: price, right: price, gain: -0.5},
+    })
 
     const covered = coverResidue({solved: solved.value, costs, refuse: () => price})
     const [paired] = covered.edges
@@ -318,6 +360,18 @@ describe('what the cover will carry a leftover onto', () => {
         revision: 'r1',
       })
     })
+
+  it('pairs both nodes of identical two-node trees', async () => {
+    const outer = {...box, w: 100, h: 100}
+    const design = readTree({...fom('outer', 'frame', [fom('inner', 'frame')]), box: outer})
+    const page = readTree({...dom('panel', 'div', [dom('icon', 'span')]), box: outer})
+    const {value} = await Effect.runPromise(pair(design, page))
+
+    expect(value.edges.map((edge) => [edge.left.key, edge.right.key, edge.relation])).toEqual([
+      ['inner', 'icon', 'equivalent'],
+      ['outer', 'panel', 'equivalent'],
+    ])
+  })
 
   it('pairs a form across intervening button labels and remembers when a missing button was last paired', async () => {
     const form = {x: 0, y: 0, w: 428, h: 420}
