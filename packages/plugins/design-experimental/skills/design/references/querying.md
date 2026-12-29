@@ -14,6 +14,14 @@ playground on `/about-us`.
   near-identical rows per element and property. Always pass `where`. Note `width` does **not** narrow
   it — measured, 12 rows both with and without `width: 1440` — whereas it does narrow `observations`,
   from 5 rows to 1.
+- **The stored rows are per frame, not per route.** A route drawn at two device widths holds two
+  targets, and one answer holds the rows of one of them: measured on `/team` with the Team design's
+  desktop frame `2683:1097` and mobile frame `2683:1096` passed together, `from: 'runs'` answered one
+  run row per frame, each under its own frame, and a call naming neither frame answered the one the
+  route last paired. Pass `design` to read the other frame, or `revision`, which resolves the frame it
+  was written under; every answer says in `design` which frame its rows are of and in `unasked` the
+  frames it holds none of. A repair `external_design_check` made is a write of its own frame, so its
+  revision is read back by naming it or its frame, never by the route alone.
 - **`where` is CEL with no string helpers on these columns.** `startsWith(token, "--fore")` fails with
   `found no matching overload for 'startsWith(dyn, string)'`. Use `where` for equality and `grep` for
   substring.
