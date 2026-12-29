@@ -95,8 +95,27 @@ describe('the pairing inputs', () => {
     expect(solved.complete).toBe(true)
     expect(solved.value.edges).toEqual([])
     expect(solved.value.refused).toEqual([
-      {node: LEFT, tried: [{candidate: RIGHT, score: SCORE, chosen: false}], eccentricity: 0, unseparated: null},
+      {
+        node: LEFT,
+        tried: [{candidate: RIGHT, score: SCORE, chosen: false}],
+        eccentricity: 0,
+        unseparated: null,
+        why: 'unjoined',
+      },
     ])
+
+    const unscored = await Effect.runPromise(
+      assignmentSolver({
+        costs: {left: [LEFT], right: [RIGHT], of: () => [], at: () => null, differs: everyNodeApart},
+        refuse: () => REFUSED_PRICE,
+        deadline: {ms: 30_000},
+      }),
+    )
+
+    expect(
+      unscored.value.refused,
+      'a node the solve scored nothing against is refused for a different reason than one whose candidates it scored and did not take, and the two are told apart by the ballots each row carries',
+    ).toEqual([{node: LEFT, tried: [], unseparated: null, why: 'unscored'}])
 
     const mapping = await Effect.runPromise(
       bandStabiliser({
