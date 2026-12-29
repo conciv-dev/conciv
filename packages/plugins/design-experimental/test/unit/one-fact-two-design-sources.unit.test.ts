@@ -325,5 +325,38 @@ describe('a fact means one thing whichever design source read it', () => {
       [units(bothFrames(captured.coded), captured.coded), units(bothFrames(sibling.node), sibling.node)],
       'every responsive frame of one document is read from its own design context answer, so neither frame loses its units to the prose the server appended to the other frame’s answer',
     ).toEqual([3, 3])
+
+    const taggedPair = {
+      figma: 'mcp',
+      file: captured.file,
+      node: captured.coded,
+      metadata: [captured.metadata, sibling.metadata],
+      context: [captured.context, sibling.context],
+      variables: captured.variables,
+    }
+
+    const readTagged = (node: string) => {
+      const handed = readHandedInAnswers(taggedPair)
+      if (handed === null) throw new Error('these answers were not claimed by the handed-in design source')
+      const read = Effect.runSync(
+        Effect.result(figmaMcpPayloadSource(handed).read({pasted: taggedPair, ref: {file: captured.file, node}})),
+      )
+      if (Result.isFailure(read)) throw new Error(read.failure.message)
+      return read.success
+    }
+
+    expect(
+      [units(readTagged(captured.coded), captured.coded), units(readTagged(sibling.node), sibling.node)],
+      'a payload tagged with one file and node says which design its answers are about and never which design a caller asked for, so a call naming several frames reads each one from the answers that state it rather than reading the tagged frame over and over',
+    ).toEqual([3, 3])
+
+    const ANOTHER = '404:404'
+
+    const substituted = readTagged(ANOTHER)
+
+    expect(
+      (substituted.unreached ?? []).map((said) => said.reason),
+      'the tag still answers for a node these answers state nothing about, and the region that comes back is never silently another one: unreached names the node this design is evidence about',
+    ).toEqual([expect.stringContaining(captured.coded)])
   })
 })

@@ -28,6 +28,8 @@ const ONE_PIXEL = 1
 
 const ONE_FRAME = 1
 
+const ONE_WIDTH = 1
+
 const NO_WIDTHS = 0
 
 const UNBOUNDED = null
@@ -102,7 +104,7 @@ export const governFrames = (input: {
   const banded = input.frames.map((frame) => ({frame, width: frameWidth(frame.tree)}))
   const governed = banded.flatMap((one): readonly GovernedFrame[] => {
     if (one.width === null) return []
-    const band = readBand(one.width, widths)
+    const band = widths.length === ONE_WIDTH ? EVERY_WIDTH : readBand(one.width, widths)
     const readings = input.readings.filter((reading) => withinBand(band, Math.round(reading.width)))
     return [{frame: one.frame, band, readings: nearestFirst(readings, one.width)}]
   })
