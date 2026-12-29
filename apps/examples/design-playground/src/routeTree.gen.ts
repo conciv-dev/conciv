@@ -22,6 +22,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as NavbarRouteImport } from './routes/navbar'
 import { Route as Pricing01RouteImport } from './routes/pricing-01'
 import { Route as Pricing02RouteImport } from './routes/pricing-02'
+import { Route as ServicesRouteImport } from './routes/services'
 import { Route as TeamRouteImport } from './routes/team'
 import { Route as TestimonialsRouteImport } from './routes/testimonials'
 
@@ -90,6 +91,11 @@ const Pricing02Route = Pricing02RouteImport.update({
   path: '/pricing-02',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ServicesRoute = ServicesRouteImport.update({
+  id: '/services',
+  path: '/services',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TeamRoute = TeamRouteImport.update({
   id: '/team',
   path: '/team',
@@ -115,6 +121,7 @@ export interface FileRoutesByFullPath {
   '/navbar': typeof NavbarRoute
   '/pricing-01': typeof Pricing01Route
   '/pricing-02': typeof Pricing02Route
+  '/services': typeof ServicesRoute
   '/team': typeof TeamRoute
   '/testimonials': typeof TestimonialsRoute
 }
@@ -132,6 +139,7 @@ export interface FileRoutesByTo {
   '/navbar': typeof NavbarRoute
   '/pricing-01': typeof Pricing01Route
   '/pricing-02': typeof Pricing02Route
+  '/services': typeof ServicesRoute
   '/team': typeof TeamRoute
   '/testimonials': typeof TestimonialsRoute
 }
@@ -150,6 +158,7 @@ export interface FileRoutesById {
   '/navbar': typeof NavbarRoute
   '/pricing-01': typeof Pricing01Route
   '/pricing-02': typeof Pricing02Route
+  '/services': typeof ServicesRoute
   '/team': typeof TeamRoute
   '/testimonials': typeof TestimonialsRoute
 }
@@ -169,6 +178,7 @@ export interface FileRouteTypes {
     | '/navbar'
     | '/pricing-01'
     | '/pricing-02'
+    | '/services'
     | '/team'
     | '/testimonials'
   fileRoutesByTo: FileRoutesByTo
@@ -186,6 +196,7 @@ export interface FileRouteTypes {
     | '/navbar'
     | '/pricing-01'
     | '/pricing-02'
+    | '/services'
     | '/team'
     | '/testimonials'
   id:
@@ -203,6 +214,7 @@ export interface FileRouteTypes {
     | '/navbar'
     | '/pricing-01'
     | '/pricing-02'
+    | '/services'
     | '/team'
     | '/testimonials'
   fileRoutesById: FileRoutesById
@@ -221,6 +233,7 @@ export interface RootRouteChildren {
   NavbarRoute: typeof NavbarRoute
   Pricing01Route: typeof Pricing01Route
   Pricing02Route: typeof Pricing02Route
+  ServicesRoute: typeof ServicesRoute
   TeamRoute: typeof TeamRoute
   TestimonialsRoute: typeof TestimonialsRoute
 }
@@ -318,6 +331,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof Pricing02RouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/services': {
+      id: '/services'
+      path: '/services'
+      fullPath: '/services'
+      preLoaderRoute: typeof ServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/team': {
       id: '/team'
       path: '/team'
@@ -349,6 +369,7 @@ const rootRouteChildren: RootRouteChildren = {
   NavbarRoute: NavbarRoute,
   Pricing01Route: Pricing01Route,
   Pricing02Route: Pricing02Route,
+  ServicesRoute: ServicesRoute,
   TeamRoute: TeamRoute,
   TestimonialsRoute: TestimonialsRoute,
 }
