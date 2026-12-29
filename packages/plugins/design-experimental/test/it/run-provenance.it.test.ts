@@ -4,6 +4,7 @@ import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {promisify} from 'node:util'
 import * as NodeServices from '@effect/platform-node/NodeServices'
+import {eq} from 'drizzle-orm'
 import {Effect, Layer} from 'effect'
 import {describe, expect, it} from 'vitest'
 import type {AssetProducer} from '../../src/model/shot.js'
@@ -16,7 +17,8 @@ import {ChosenStrategies as RunningStrategies} from '../../src/services/chosen.j
 import {MappingStore} from '../../src/services/mapping-store.js'
 import {Cel, celLayer} from '../../src/store/cel.js'
 import {readSettledBy} from '../../src/store/checkouts.js'
-import {storeDbLayer} from '../../src/store/database.js'
+import {StoreDb, storeDbLayer} from '../../src/store/database.js'
+import {runs} from '../../src/store/store-schema.js'
 import {imageStoreLayer} from '../../src/store/images.js'
 import {mappingStoreLayer} from '../../src/store/mapping-store.js'
 import {observationOfWidth} from '../../src/store/seen.js'
@@ -46,7 +48,7 @@ describe('the strategies a stored run was settled by', () => {
 
   const inStore = <A>(
     input: {readonly directory: string; readonly running: ChosenStrategies},
-    use: (store: MappingStore) => Effect.Effect<A, unknown, Cel | ImageStore>,
+    use: (store: MappingStore) => Effect.Effect<A, unknown, Cel | ImageStore | StoreDb>,
   ): Promise<A> =>
     Effect.runPromise(
       Effect.gen(function* run() {
@@ -246,6 +248,43 @@ describe('the strategies a stored run was settled by', () => {
       ['current', 'unvouched'],
       'while the composition that settled it is served it back, whether or not the working copy running can vouch for its own code',
     ).toContain(asKept.state)
+  })
+
+  it('refuses to drop a run while a reading the store kept still names it, so no answer can read a revision the store holds no run for', async () => {
+    const directory = temporary('run-still-named')
+    const {chosen} = await Effect.runPromise(composedPairing())
+
+    const dropped = await inStore({directory, running: chosen}, (store) =>
+      Effect.gen(function* named() {
+        const revision = yield* store.write({
+          route: ROUTE,
+          design: DESIGN,
+          mapping: reviveMapping({edges: [], standings: [], revision: 'unwritten', fingerprints: null}),
+          culled: [],
+          observation: observationOfWidth(WIDE),
+          nodes: [],
+          run: facts(chosen),
+          said: {measured: [], unserved: [], probes: UNMEASURED},
+        })
+        const db = yield* StoreDb
+        const refused = yield* Effect.result(
+          Effect.gen(function* dropping() {
+            yield* db.delete(runs).where(eq(runs.id, Number.parseInt(revision, 10)))
+          }),
+        )
+        const recorded = yield* store.recorded({route: ROUTE})
+        return {revision, refused, recorded}
+      }),
+    )
+
+    expect(
+      dropped.refused._tag,
+      'the connection the plugin opens enforces the references the schema states, so a run a reading names cannot be deleted out from under it',
+    ).toBe('Failure')
+    expect(
+      dropped.recorded?.run,
+      'and the reading the run wrote still names that run, which is what a reader joining findings or readings through runs depends on',
+    ).toBe(dropped.revision)
   })
 
   it('compares two runs of one page under two strategies as the contest it is, and refuses the comparison once the design has moved under them', async () => {
