@@ -3,7 +3,7 @@ import type {Ballot, Edge, EdgeKind} from '../model/edge.js'
 import type {Ref} from '../model/ref.js'
 import type {Answer} from '../model/tree.js'
 import type {CostMatrix, Differs, Pairings, Refusal, RefusalPrice, Solver} from '../services/solver.js'
-import {readEdgeKind, readVoted} from './solver.js'
+import {readEdgeKind, readUnassigned, readVoted} from './solver.js'
 
 const address = (node: Ref) => `${node.model}:${node.key}`
 
@@ -79,7 +79,7 @@ const readPairings = (input: {readonly costs: CostMatrix; readonly kind: EdgeKin
   for (const left of input.costs.left) {
     const tried = asked.ballots.get(address(left)) ?? []
     const won = chosen.get(address(left))
-    if (won === undefined) refused.push({node: left, tried, unseparated: null})
+    if (won === undefined) refused.push(readUnassigned({node: left, tried, differs: input.costs.differs}))
     else edges.push(readEdge({kind: input.kind, left, won, tried, differs: input.costs.differs}))
   }
   return {edges, refused} satisfies Pairings

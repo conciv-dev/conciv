@@ -96,6 +96,7 @@ export const EdgeSchema = z
     reason: EdgeReasonSchema,
     confidence: z.number(),
     margin: z.number(),
+    eccentricity: z.number().optional(),
     moved: MovedSchema.nullable(),
     cover: CoverSchema.optional(),
   })
