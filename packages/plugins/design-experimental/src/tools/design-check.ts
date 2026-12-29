@@ -75,7 +75,7 @@ Every field of that answer is stated field by field in references/check-answer.m
 - pixels.pairs: the crops the pass cut at each pair, and what the two of them say about one another.
 - unexplained: one entry per region that differs with nothing in the vocabulary to account for it.
 - behind: the design_query calls this answer rests on, stated once for the whole answer.
-- unsent: every list this answer carries a page of, with what it holds, what it left and which route reaches the rest.
+- unsent: each list cut by the limit, with its total count, how many entries were held or left out and how to reach the rest.
 
 This answer is a page of itself. Whatever serves it holds one answer under a cap of its own, and a region of any size is read at more places than a cap of that order carries, so every list of this answer holds at most limit entries in that list's own order, readings holding whole causes in queue order until limit places are held between them, and unsent names every list that was cut, how many entries it holds, how many it left and which route reaches the rest. limit is ${String(ENTRIES_OF_A_PAGE)} where the call states none and ${String(MOST_ENTRIES)} at most; a list longer than that most is one no limit carries whole, and unsent says so in reach rather than leaving a reader to find it out at the cap. The rows design_query answers page under any cap by limit and cursor, which is why unsent names them and behind carries the calls that reach them. The verdict, finished and every tally this answer states are read off everything the check read and never off the page of it that came back, and the whole of what the check read is written to the store before this answer is narrowed, so the rows unsent names are the rows of this very run.
 

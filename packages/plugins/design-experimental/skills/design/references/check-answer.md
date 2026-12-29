@@ -42,9 +42,12 @@ departures names what the page departs from and nothing else: the hints the chec
 ## `unexpressible`
 
 Each entry names a hint the check could not give, its design node, page target and reason. For a paired
-auto-layout node, a `gap` entry says whether the design omitted the gap, fewer than two children paired,
-the page gap could not be compared, or the project had no name for a differing gap. These entries do
-not affect the verdict. A gap within tolerance stays silent. See `intervals[].unexpressible` for each width.
+auto-layout node with at least two design children, a `gap` entry says whether the design omitted the gap,
+fewer than two children paired, the page gap could not be compared, or the project had no name for a
+differing gap. These entries do not affect the verdict. If a child failed to pair, check `unpaired` and
+the corresponding edge before changing spacing. A gap within tolerance and a design with fewer than
+two children stay silent.
+See `intervals[].unexpressible` for each width.
 
 ## `readings`
 
@@ -100,7 +103,9 @@ What a row of assets opens is that row’s own answer and never a promise this f
 
 ## `unsent`
 
-unsent is what this answer left out and how to reach it, one row per list the answer carries a page of: field names that list in the answer’s own spelling, held how many entries the list holds, left how many of its entries this answer does not carry, and reach which of four routes reaches the rest of them, stated as the route rather than as a sentence per row because one route answers many lists and a sentence copied per row is the cost this field exists to cut.
+Each list cut by the limit has an `unsent` row. `field` names the list, `total` counts its entries before
+the cut, `held` counts the entries returned, and `left` counts the rest. `reach` tells you how to get more.
+For `unexpressible` and `unpaired`, raise `limit` up to the maximum. A complete list has no row.
 
 findings is the findings call behind states, one row per place a cause was read at, in a total order, paged by limit and cursor, so a list it names is read whole a page at a time under any cap; it is the route for departures, readings, readings.seen, places and honoured, each of which is a column of those rows or a grouping of them — cause is the identity readings groups by, the place columns are what places carries, and verdict is what tells the honoured causes from the rest. unexplained is the unexplained call behind states, for the list of the same name. limit is this call again with a higher limit, which is the route for the lists the check writes no rows of: the crops cut at a pair are reachable as rows in assets through behind, and what the pass measured there is not. unreachable is that same route run out — the list holds more entries than the highest limit this call takes, so a higher limit carries more of it and no call of this tool carries the whole of it, and a reader is told so here rather than left to find it out at the cap. It is named only for a list no row table carries, because a list findings or unexplained reaches is reached whole however long it is.
 

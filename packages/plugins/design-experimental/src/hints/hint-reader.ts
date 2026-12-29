@@ -457,22 +457,24 @@ const readGap = (input: {
   readonly parentGap: number | null
   readonly style: CssomNode | null
 }): readonly Hint[] => {
+  const {reading, target, design, node, dom, layout, style} = input
+  if (node.children.length < EDGES) return []
   const refuse = (reason: string): readonly Hint[] => {
-    input.unexpressible.push({kind: 'gap', design: input.design, target: input.target, reason})
+    input.unexpressible.push({kind: 'gap', design, target, reason})
     return []
   }
-  if (input.layout.gap === null) return refuse('the design states no gap')
+  if (layout.gap === null) return refuse('the design states no gap')
   if (input.children.length < EDGES) return refuse('fewer than two children are paired with the page')
-  const sides = readGapSides({node: input.node, dom: input.dom, style: input.style, axis: input.layout.axis})
+  const sides = readGapSides({node, dom, style, axis: layout.axis})
   if (sides === null) return refuse('the page gap could not be read for comparison with the design')
   if (Math.abs(sides.page - sides.design) <= lengthPx) return []
   const statesAGap = (amount: Spaced): readonly Hint[] => {
-    const gap: Gap = {kind: 'gap', target: input.target, design: input.design, amount, axis: sides.axis}
+    const gap: Gap = {kind: 'gap', target, design, amount, axis: sides.axis}
     return [gap]
   }
   if (sides.design === NO_LENGTH) return statesAGap(ABSENT)
   const value = {property: GAP_OF_AXIS[sides.axis], px: sides.design}
-  const amounted = askTheProject({...input, value})
+  const amounted = askTheProject({reading, target, design, style, value, node})
   if (amounted === null)
     return refuse(`the gap differs and the project has no name for the design’s ${sides.design}px gap`)
   if ('amount' in amounted) return statesAGap(amounted.amount)

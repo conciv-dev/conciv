@@ -841,6 +841,8 @@ const UnsentFieldSchema = z.enum([
   'readings',
   'readings.seen',
   'unexplained',
+  'unexpressible',
+  'unpaired',
   'intervals',
   'intervals.hints',
   'intervals.unexpressible',
@@ -858,6 +860,7 @@ export type UnsentField = z.infer<typeof UnsentFieldSchema>
 
 const UnsentSchema = z.strictObject({
   field: UnsentFieldSchema,
+  total: z.number().int().positive(),
   held: z.number().int().nonnegative(),
   left: z.number().int().positive(),
   reach: ReachedBySchema,

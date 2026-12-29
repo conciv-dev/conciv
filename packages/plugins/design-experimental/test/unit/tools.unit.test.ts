@@ -313,24 +313,34 @@ describe('the tool schemas', () => {
       seen: [readAt, readAt, readAt],
     }
     const page = narrowedToAPage({
-      answer: CheckOutputSchema.parse({...output, departures: [unset, unset, unset], readings: [cause, cause]}),
+      answer: CheckOutputSchema.parse({
+        ...output,
+        departures: [unset, unset, unset],
+        readings: [cause, cause],
+        unexpressible: [said, said, said],
+        unpaired: ['0:1', '0:2', '0:3', '0:4'].map((key) => ({model: 'fom', key})),
+      }),
       limit: 2,
     })
     expect(
       {
         departures: page.departures.length,
+        unexpressible: page.unexpressible.length,
+        unpaired: page.unpaired.length,
         causes: page.readings.length,
         places: page.readings.map((held) => held.seen.length),
       },
       'a page of an answer holds limit entries of each list, and the queue is cut by whole causes in its own order rather than by taking a cause apart',
-    ).toEqual({departures: 2, causes: 1, places: [2]})
+    ).toEqual({departures: 2, unexpressible: 2, unpaired: 2, causes: 1, places: [2]})
     expect(
-      page.unsent,
+      CheckOutputSchema.parse(page).unsent,
       'every list it cut says so, with what it holds, what it left and which route reaches the rest',
     ).toEqual([
-      {field: 'departures', held: 2, left: 1, reach: 'findings'},
-      {field: 'readings', held: 1, left: 1, reach: 'findings'},
-      {field: 'readings.seen', held: 2, left: 4, reach: 'findings'},
+      {field: 'departures', held: 2, left: 1, total: 3, reach: 'findings'},
+      {field: 'readings', held: 1, left: 1, total: 2, reach: 'findings'},
+      {field: 'readings.seen', held: 2, left: 4, total: 6, reach: 'findings'},
+      {field: 'unexpressible', held: 2, left: 1, total: 3, reach: 'limit'},
+      {field: 'unpaired', held: 2, left: 2, total: 4, reach: 'limit'},
     ])
     expect(
       narrowedToAPage({
@@ -344,7 +354,7 @@ describe('the tool schemas', () => {
         limit: 2,
       }).unsent,
       'a list longer than the highest limit this call takes is one no limit carries whole, and it says that rather than promising a route that runs out at the cap',
-    ).toEqual([{field: 'addressed', held: 2, left: MOST_ENTRIES, reach: 'unreachable'}])
+    ).toEqual([{field: 'addressed', held: 2, left: MOST_ENTRIES, total: MOST_ENTRIES + 2, reach: 'unreachable'}])
     expect(
       narrowedToAPage({answer: CheckOutputSchema.parse(output), limit: 2}).unsent,
       'an answer no list of which was cut names nothing unsent, so an empty unsent says it carries every list whole',
