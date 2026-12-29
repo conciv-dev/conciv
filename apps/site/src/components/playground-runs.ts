@@ -85,7 +85,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     tellPlayground(id === undefined ? undefined : elements[id], instruction)
   }
 
-  const held = (): boolean => state.paused || hidden || readerTyping || (!state.started && !visible)
+  const held = (): boolean => state.paused || !visible || hidden || readerTyping
   const start = (id: number): void => {
     waitingStart = held() ? id : undefined
     if (held()) return
