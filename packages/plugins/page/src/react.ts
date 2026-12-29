@@ -23,6 +23,7 @@ import type {TreeNode, HookNode, InspectResult, TreeResult} from './page-introsp
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {causeFrom, pageErrors} from './errors/errors.js'
 import {isElement} from './elements.js'
+import {outsideConcivUi} from './conciv-ui.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- bippy fibers are untyped internals
 type Fiber = any
@@ -324,7 +325,9 @@ function attachTreeNode(byFiber: Map<Fiber, TreeNode>, out: TreeNode[], node: Fi
 function knownRootFibers(): Fiber[] {
   const roots: Fiber[] = []
   try {
-    for (const r of _fiberRoots as Iterable<{current?: Fiber}>) if (r?.current) roots.push(r.current)
+    for (const r of _fiberRoots as Iterable<{current?: Fiber; containerInfo?: unknown}>) {
+      if (r?.current && outsideConcivUi(r.containerInfo)) roots.push(r.current)
+    }
   } catch {}
   return roots
 }
@@ -366,7 +369,11 @@ function nextRenderedRoots(roots: ReadonlySet<Fiber>, root: Fiber): ReadonlySet<
 
 function renderedKnownRoots(): ReadonlySet<Fiber> {
   try {
-    return new Set(Array.from(_fiberRoots as Iterable<Fiber>).filter(isRenderedRoot))
+    return new Set(
+      Array.from(_fiberRoots as Iterable<Fiber>).filter(
+        (root) => isRenderedRoot(root) && outsideConcivUi(root?.containerInfo),
+      ),
+    )
   } catch {
     return new Set()
   }
@@ -376,6 +383,7 @@ export function followRootFibers(log: BaseContext['log']): () => Fiber[] {
   const hook = {ok: false}
   const roots = from<ReadonlySet<Fiber>>((set) => {
     const subscribed = subscribeCommits(log, (root) => {
+      if (!outsideConcivUi(root?.containerInfo)) return
       const current = roots()
       const next = nextRenderedRoots(current, root)
       if (next !== current) set(next)
