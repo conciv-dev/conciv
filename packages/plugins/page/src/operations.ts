@@ -64,6 +64,7 @@ type Call = {
   queued?: Queued
   signal?: AbortSignal
   page: Page
+  framework: PageFramework
   inspectable: boolean
   hidden: Hidden
   read: (locator: Locator) => Element
@@ -98,9 +99,6 @@ const NO_COMPONENT: Record<PageFramework['kind'], string> = {
 }
 
 const NAMED_BY: Record<PageFramework['kind'], string> = {react: 'React', solid: 'Solid'}
-
-const targetsByName = (action: Action): boolean =>
-  'name' in action && typeof action.name === 'string' && action.name.length > 0
 
 const readingPage = async (introspect: PageIntrospector): Promise<PageFramework> => (await introspect()) ?? REACT_PAGE
 
@@ -352,7 +350,6 @@ function perform(
   call: Call,
   effects: readonly PageEffect[],
   signal: AbortSignal | undefined,
-  introspect: PageIntrospector,
 ): Answer | Promise<Answer> {
   switch (action.type) {
     case 'route':
@@ -396,13 +393,13 @@ function perform(
       return touchingAsync(call, () => waitForHotUpdate(action.timeout))
     case 'locate':
       return touchingAsync(call, async () => {
-        const {kind, introspector} = await readingPage(introspect)
+        const {kind, introspector} = call.framework
         const located = await introspector.locate(call.read(action), call.addRef)
         return located ?? fail(NO_OWNER[kind])
       })
     case 'inspect':
       return touchingAsync(call, async () => {
-        const {kind, introspector} = await readingPage(introspect)
+        const {kind, introspector} = call.framework
         const inspected = await introspector.inspect(call.read(action))
         if (!inspected) fail(NO_COMPONENT[kind])
         const root = {props: inspected.props, state: inspected.state, hooks: inspected.hooks}
@@ -429,7 +426,7 @@ function perform(
           badArgs(`--json is not valid JSON: ${action.json}`)
         }
         const path = action.path ? action.path.split('.') : []
-        const {introspector} = await readingPage(introspect)
+        const {introspector} = call.framework
         const overridden = await introspector.override(el, action.target, path, value, action.hookId)
         const refusal = OverrideRefusal.safeParse(overridden)
         if (refusal.success) fail(refusal.data.error)
@@ -439,12 +436,12 @@ function perform(
       return touchingAsync(call, async () => {
         const root = resolveRoot(call, action.selector)
         if (!root) return badArgs('no root element')
-        const {introspector} = await readingPage(introspect)
+        const {introspector} = call.framework
         return await introspector.tree(root, call.addRef)
       })
     case 'find':
       return touchingAsync(call, async () => {
-        const {introspector} = await readingPage(introspect)
+        const {introspector} = call.framework
         return introspector.find(action.name, call.addRef, (el) => pageOwned(call.page, el, call.hidden) !== null)
       })
     case 'track':
@@ -691,6 +688,7 @@ function callCtx(
     ...(queued === undefined ? {} : {queued}),
     ...(signal === undefined ? {} : {signal}),
     page,
+    framework,
     inspectable,
     hidden,
     resolve,
@@ -879,7 +877,7 @@ export function makePageOperations(
     const slot: TargetSlot = {el: null}
     const shown = inspectable()
     const captures = makeCaptureCollector(action.type, page, shown, snapshots.loaded, log)
-    const framework = targetsByName(action) ? yield* Effect.promise(() => readingPage(introspect)) : REACT_PAGE
+    const framework = yield* Effect.promise(() => readingPage(introspect))
     const call = callCtx(
       simulator,
       tracker,
@@ -895,7 +893,7 @@ export function makePageOperations(
       framework,
     )
     const answer = yield* Effect.tryPromise({
-      try: async () => perform(action, capturingCall(call, mode, captures), effects, signal, introspect),
+      try: async () => perform(action, capturingCall(call, mode, captures), effects, signal),
       catch: toPageFailure,
     })
     const record = readPlainRecord(answer.value)

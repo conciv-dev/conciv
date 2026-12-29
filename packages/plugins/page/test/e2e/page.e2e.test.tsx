@@ -691,7 +691,11 @@ describe('the page plugin in the widget', () => {
       )
     }
 
-    test('exists, query, text and markup answer for the host section, a selector that also matches the widget picks the host element only, and the component name of this Solid host targets its element', async ({
+    function Coupon() {
+      return <input aria-label="Coupon" />
+    }
+
+    test('exists, query, text and markup answer for the host section, a selector that also matches the widget picks the host element only, and the component name of this Solid host targets its element, nested in a form field too', async ({
       createEngine,
     }) => {
       const engine = await openPage(createEngine)
@@ -701,6 +705,7 @@ describe('the page plugin in the widget', () => {
         <>
           <style>{'#buy {background-color: rgb(0, 128, 0); font-size: 20px}'}</style>
           <Plants />
+          <Coupon />
         </>
       ))
 
@@ -731,6 +736,12 @@ describe('the page plugin in the widget', () => {
       })
       expect(await screen.findByRole('button', {name: 'Send message'})).toBeVisible()
       expect(await engine.session.tool('page_text').call({tabId, selector: 'button'})).toEqual({text: 'Buy the fern'})
+      expect(
+        await engine.session
+          .tool('page_fill_form')
+          .call({tabId, fields: [{type: 'text', name: 'Coupon', value: 'FERNS10'}]}),
+      ).toMatchObject({ok: true})
+      expect(screen.getByRole('textbox', {name: 'Coupon'})).toHaveValue('FERNS10')
     })
   })
 
