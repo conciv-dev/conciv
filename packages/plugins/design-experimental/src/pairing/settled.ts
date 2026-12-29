@@ -70,18 +70,39 @@ export const readInverts = (input: {
 
 export const NOTHING_INVERTS: Inverts = () => null
 
+const agreesApartFromExtent = (edge: Edge, other: Ref): boolean => {
+  if (edge.reason.by !== 'vote') return false
+  const chosen = edge.reason.ballots.find((ballot) => ballot.chosen)?.score.terms
+  const alternative = edge.reason.ballots.find((ballot) => ballot.candidate.key === other.key)?.score.terms
+  if (chosen === undefined || alternative === undefined) return false
+  return Object.entries(chosen).every(([term, value]) => term === 'extent' || alternative[term] === value)
+}
+
 export const readSettled = (input: {
   readonly left: Lineage
   readonly right: Lineage
   readonly edges: readonly Edge[]
 }): Settled => {
   const shared = new Map<string, number>()
-  for (const edge of input.edges)
-    for (const above of readAncestors(input.left, edge.left.key))
-      for (const over of readAncestors(input.right, edge.right.key)) {
-        const cell = `${above}|${over}`
-        shared.set(cell, (shared.get(cell) ?? 0) + 1)
-      }
+  const partnered = new Map(
+    input.edges.map((edge) => [edge.left.key, {edge, ancestors: readAncestors(input.right, edge.right.key)}]),
+  )
+  const count = (above: string, over: string) => {
+    const cell = `${above}|${over}`
+    shared.set(cell, (shared.get(cell) ?? 0) + 1)
+  }
+  for (const {edge, ancestors} of partnered.values()) {
+    for (const above of readAncestors(input.left, edge.left.key)) {
+      for (const over of ancestors) count(above, over)
+      const outer = partnered.get(above)
+      if (
+        outer?.ancestors.includes(edge.right.key) &&
+        agreesApartFromExtent(edge, outer.edge.right) &&
+        agreesApartFromExtent(outer.edge, edge.right)
+      )
+        count(above, edge.right.key)
+    }
+  }
   return {
     below: (left: Ref, right: Ref) => ({
       shared: shared.get(`${left.key}|${right.key}`) ?? 0,

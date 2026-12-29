@@ -296,6 +296,59 @@ describe('what the cover will carry a leftover onto', () => {
     return {root, byKey}
   }
 
+  const pair = (left: Tree<FomNode>, right: Tree<DomNode>) =>
+    Effect.gen(function* () {
+      const {pairing} = yield* composedPairing()
+      return yield* runPairing({
+        kind: 'fom-dom',
+        left,
+        right,
+        pairing,
+        seeds: [],
+        previous: null,
+        explained: null,
+        carried: null,
+        deadline: {ms: 30_000},
+        rules: MEASURED_TOLERANCES,
+        dialect: NO_DIALECT,
+        band: MEASURED_BAND,
+        keep: CANDIDATES_KEPT,
+        revision: 'r1',
+      })
+    })
+
+  it('anchors nested frames on their own elements when the page draws more descendants inside the same boxes', async () => {
+    const frame = {x: 0, y: 0, w: 375, h: 732}
+    const nav = {...frame, h: 76}
+    const banner = {...frame, y: 76, h: 656}
+    const rows = Array.from({length: 4}, (_, at) => ({x: 16, y: 80 + at * 30, w: 340, h: 25}))
+    const items = rows.map((bounds, at) => ({...fom(`item${at}`, 'frame'), box: bounds}))
+    const parts = rows.map((bounds, at) => ({
+      ...dom(`part${at}`, 'div', [{...dom(`icon${at}`, 'span'), box: {...bounds, w: 18}}]),
+      box: bounds,
+    }))
+    const wrapper = fom('wrapper', 'frame', [
+      {...fom('nav', 'frame'), box: nav},
+      {...fom('banner', 'frame', items), box: banner},
+    ])
+    const div = dom('div', 'div', [
+      {...dom('header', 'header'), box: nav},
+      {...dom('section', 'section', parts), box: banner},
+    ])
+    const left = readTree({...fom('root', 'frame', [{...wrapper, box: frame}]), box: frame})
+    const main = {...dom('main', 'main', [{...div, box: frame}]), box: frame}
+    const right = readTree({...dom('body', 'body', [main]), box: frame})
+    const {value} = await Effect.runPromise(pair(left, right))
+    const seats = value.edges.filter(
+      (edge) => edge.kind === 'fom-dom' && ['root', 'wrapper', 'banner'].includes(edge.left.key),
+    )
+    expect(seats.map((edge) => [edge.left.key, edge.right.key, edge.relation])).toEqual([
+      ['banner', 'section', 'equivalent'],
+      ['root', 'main', 'equivalent'],
+      ['wrapper', 'div', 'equivalent'],
+    ])
+  })
+
   it('pairs a wide row by its icons and names their owners when the page omits the row', async () => {
     const footer = {x: 0, y: 0, w: 368, h: 160}
     const logo = {x: 0, y: 0, w: 147, h: 40}
@@ -321,28 +374,10 @@ describe('what the cover will carry a leftover onto', () => {
       ]),
       box: footer,
     })
-    const {pairing} = await Effect.runPromise(composedPairing())
-    const pair = (right: Tree<DomNode>) =>
-      runPairing({
-        kind: 'fom-dom',
-        left,
-        right,
-        pairing,
-        seeds: [],
-        previous: null,
-        explained: null,
-        carried: null,
-        deadline: {ms: 30_000},
-        rules: MEASURED_TOLERANCES,
-        dialect: NO_DIALECT,
-        band: MEASURED_BAND,
-        keep: CANDIDATES_KEPT,
-        revision: 'r1',
-      })
     const bar = {...dom('bar', 'div', svgs), box: {...row, w: footer.w}}
     const grouped = readTree({...dom('container', 'div', [bar]), box: footer})
     const target = {project: 'site', route: '/', design: {file: 'design', node: 'footer'}}
-    const matched = await Effect.runPromise(pair(grouped))
+    const matched = await Effect.runPromise(pair(left, grouped))
     const seated = rowsOfMapping(matched.value, target).find((edge) => edge.leftKey === 'row')
     expect(seated?.rightKey).toBe('bar')
     const geometry = (key: string) =>
@@ -353,7 +388,7 @@ describe('what the cover will carry a leftover onto', () => {
       ...dom('container', 'div', [{...dom('svg', 'svg', [{...dom('g', 'g', paths), box: word}]), box: logo}, ...svgs]),
       box: footer,
     })
-    const {value} = await Effect.runPromise(pair(ungrouped))
+    const {value} = await Effect.runPromise(pair(left, ungrouped))
     const edges = rowsOfMapping(value, target)
     const orphan = (key: string) => edges.find((edge) => edge.state === 'orphan' && edge.leftKey === key)
     const iconsHeld = [
