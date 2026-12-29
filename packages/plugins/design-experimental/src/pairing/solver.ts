@@ -87,11 +87,13 @@ const readBallots = (candidates: readonly Candidate[], chosen: Ref | null): Ball
     chosen: chosen !== null && address(candidate.node) === address(chosen),
   }))
 
-const buildMatrix = (input: {
+type BlockInput = {
   readonly block: Block
   readonly refuse: RefusalPrice
   readonly blocked: number
-}): Float64Array[] => {
+}
+
+const buildMatrix = (input: BlockInput): Float64Array[] => {
   const {block, refuse, blocked} = input
   const rows = block.seats.length
   const columns = block.columns.length
@@ -249,21 +251,83 @@ const readEdge = (input: {
     differs: input.differs,
   })
 
+const SMALLEST_EXPONENT = Math.log2(Number.MIN_VALUE)
+
+const exactUnits = (cost: number) => {
+  let value = cost
+  let exponent = 0
+  while (Number.isFinite(value) && !Number.isInteger(value)) {
+    value *= 2
+    exponent -= 1
+  }
+  return BigInt(value) << BigInt(exponent - SMALLEST_EXPONENT)
+}
+
+type Match = {readonly seat: Seat; readonly candidate: Candidate}
+
+type Path = {readonly seat: Seat; readonly gain: bigint; readonly replacements: readonly Match[]}
+
+const readAugmentingPath = (chosen: ReadonlyMap<Seat, Candidate>, input: BlockInput): readonly Match[] | null => {
+  const held = new Map([...chosen].map(([seat, candidate]) => [candidate.column, {seat, candidate}]))
+  const queue: Path[] = input.block.seats
+    .filter((seat) => !chosen.has(seat))
+    .map((seat) => ({seat, gain: -exactUnits(input.refuse(seat.node)), replacements: []}))
+  const best = new Map(queue.map(({seat, gain}) => [seat, gain]))
+  const extend = ({seat, gain, replacements}: Path) => {
+    for (const candidate of seat.candidates) {
+      if (candidate.score.total < input.refuse(seat.node) + input.refuse(candidate.node)) continue
+      const owner = held.get(candidate.column)
+      const before = owner?.candidate.score.total ?? input.refuse(candidate.node)
+      const change = gain + exactUnits(candidate.score.total) - exactUnits(before)
+      if (owner === undefined) {
+        if (change === 0n) return [...replacements, {seat, candidate}]
+        continue
+      }
+      const previous = best.get(owner.seat)
+      if (previous !== undefined && change <= previous) continue
+      if (replacements.some((match) => match.seat === owner.seat)) continue
+      best.set(owner.seat, change)
+      queue.push({seat: owner.seat, gain: change, replacements: [...replacements, {seat, candidate}]})
+    }
+    return null
+  }
+  for (const path of queue) {
+    if (path.gain !== best.get(path.seat)) continue
+    const matches = extend(path)
+    if (matches !== null) return matches
+  }
+  return null
+}
+
+const assignMostPairs = (input: BlockInput) => {
+  const {block} = input
+  const {rowAssignments} = linearSumAssignment(buildMatrix(input), {maximaze: false})
+  const chosen = new Map<Seat, Candidate>()
+  for (const [row, seat] of block.seats.entries()) {
+    const taken = block.columns[rowAssignments[row] ?? UNASSIGNED]
+    const match = seat.candidates.find((candidate) => candidate.column === taken?.column)
+    if (match !== undefined) chosen.set(seat, match)
+  }
+  while (chosen.size < Math.min(block.seats.length, block.columns.length)) {
+    const path = readAugmentingPath(chosen, input)
+    if (path === null) break
+    for (const {seat, candidate} of path) chosen.set(seat, candidate)
+  }
+  return chosen
+}
+
 const solveBlock = (
-  input: {readonly block: Block; readonly refuse: RefusalPrice; readonly blocked: number} & {
+  input: BlockInput & {
     readonly kind: EdgeKind
     readonly differs: Differs
   },
 ): Pairings => {
   const {block} = input
-  const assigned = linearSumAssignment(buildMatrix(input), {maximaze: false}).rowAssignments
+  const assigned = assignMostPairs(input)
   const edges: Edge[] = []
   const unassigned: Pick<Refusal, 'node' | 'tried'>[] = []
-  for (const [row, seat] of block.seats.entries()) {
-    const at = assigned[row] ?? UNASSIGNED
-    const taken = at >= NOTHING ? block.columns[at] : undefined
-    const chosen =
-      taken === undefined ? undefined : seat.candidates.find((candidate) => candidate.column === taken.column)
+  for (const seat of block.seats) {
+    const chosen = assigned.get(seat)
     if (chosen === undefined) unassigned.push({node: seat.node, tried: readBallots(seat.candidates, null)})
     else edges.push(readEdge({seat, chosen, kind: input.kind, differs: input.differs}))
   }

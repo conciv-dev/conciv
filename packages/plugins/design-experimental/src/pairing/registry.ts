@@ -120,7 +120,7 @@ export const designStrategies = (): Strategies =>
         {
           slot: 'assignment',
           name: 'jonker-volgenant',
-          does: 'solves each connected block of the cost matrix to the optimal one-to-one assignment, refusals priced as their own columns',
+          does: 'minimizes the cost of each connected block, including refusals, and breaks ties in favor of more one-to-one pairs',
           cites:
             'Jonker and Volgenant, A shortest augmenting path algorithm for dense and sparse linear assignment problems, Computing 38(4):325-340 (1987)',
           use: assignmentSolver,

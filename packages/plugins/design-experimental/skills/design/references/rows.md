@@ -47,6 +47,8 @@ Each row gives `kind`, `leftKey`, `candidateKey`, `score`, `terms` and `chosen` 
 
 For flat `fom-dom` pairing, each node’s refusal price starts with its mean score against sampled partners. When the sample has a second-highest score, it caps that mean so one strong match cannot push the chance estimate above every alternative. With at least twice as many sampled partners as the candidate limit, the design price adds `2 × ln(3)` nats and the page price adds `2 × ln(1)`, or zero.
 
+The default flat assignment minimizes total cost, including refusals. Among equal-cost assignments it takes the one with the most pairs. A pair that ties the cost of refusing both free endpoints therefore wins the vote. The usual margin and confidence checks still apply.
+
 A mutual match must clear the margin against the original ballots. If a unique first choice in both directions clears the page refusal price but falls short on the design side, the cover checks again after its joins. When both nodes are still free, a newly paired parent can contribute its credit toward the design price. The ballot, confidence and margin keep their original scores.
 
 Compare scores and refusal prices within one revision. The flat assignment fits the weights across the two trees and prices each node against a sample of the opposite side. Changing other elements can move both the score and the price of an unchanged pair.
