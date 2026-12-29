@@ -2,6 +2,9 @@ import {describe, expect, it} from 'vitest'
 import {FigmaNodesDocumentSchema, readVariableNames} from '../../src/figma/figma-schema.js'
 import {pickFrame, readFomTree, type BoundNames} from '../../src/figma/fom-reader.js'
 import {readMcpFacts} from '../../src/figma/mcp-facts.js'
+import {NO_DIALECT} from '../../src/pairing/tolerances.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {readStatedRows, StatedRowSchema} from '../../src/tools/stated.js'
 
 describe('a reading the Figma answer carries states what it read and no more', () => {
   const framed = (node: Record<string, unknown>) =>
@@ -26,6 +29,11 @@ describe('a reading the Figma answer carries states what it read and no more', (
   }
 
   const read = (node: Record<string, unknown>) => grown(node).root
+
+  const stated = (node: Record<string, unknown>) => {
+    const [row] = readStatedRows({tree: grown(node), spoken: {dialect: NO_DIALECT, resolver: ladderResolver}})
+    return StatedRowSchema.parse(row)
+  }
 
   it('states the words of a text node whose font size it could not read, with the size unread beside them', () => {
     const label = read({
@@ -62,6 +70,77 @@ describe('a reading the Figma answer carries states what it read and no more', (
     expect(unnamed?.text?.content).toBe('Per seat')
     expect(unnamed?.text?.typography.size).toBe(12)
     expect(unnamed?.text?.typography.family).toBeNull()
+  })
+
+  it('states each run of a mixed headline and restores the default style after the last override', () => {
+    const first = 'Building bold brands\nwith '
+    const second = 'thoughtful design'
+    const headline = {
+      type: 'TEXT',
+      characters: first + second,
+      style: {fontFamily: 'Google Sans', fontStyle: 'Medium', fontWeight: 500, fontSize: 96, lineHeightPx: 96},
+      characterStyleOverrides: [...Array.from(first, () => 0), ...Array.from(second, () => 7)],
+      styleOverrideTable: {
+        7: {
+          fontFamily: 'Instrument Serif',
+          fontStyle: 'Italic',
+          fontPostScriptName: 'InstrumentSerif-Italic',
+          fontWeight: 400,
+          italic: true,
+        },
+      },
+    }
+    const base = {content: first, family: 'Google Sans', style: 'Medium', weight: 500, italic: null}
+    const accent = {
+      content: second,
+      family: 'Instrument Serif',
+      style: 'Italic',
+      postScript: 'InstrumentSerif-Italic',
+      weight: 400,
+      italic: true,
+      size: {px: 96},
+      lineHeight: {px: 96},
+    }
+    expect(stated(headline).text).toMatchObject({content: first + second, runs: [base, accent]})
+    expect(stated({...headline, characters: first + second + '!'}).text).toMatchObject({
+      runs: [base, accent, {...base, content: '!'}],
+    })
+    expect(stated({...headline, characterStyleOverrides: []}).text).not.toHaveProperty('runs')
+    expect(stated({...headline, styleOverrideTable: {}}).text).toMatchObject({
+      runs: [base, {content: second, family: null, italic: null}],
+    })
+  })
+
+  it('states distinct gradient kinds for identical handles and leaves an unread stroke radius null', () => {
+    const gradient = {
+      gradientHandlePositions: [
+        {x: 0, y: 0.5},
+        {x: 1, y: 0.5},
+        {x: 0, y: 1.5},
+      ],
+      gradientStops: [{position: 0.13294, color: {r: 56 / 255, g: 189 / 255, b: 248 / 255, a: 0.1}}],
+    }
+    const glow = {...gradient, type: 'GRADIENT_RADIAL'}
+    const row = stated({
+      fills: [glow, {...gradient, type: 'GRADIENT_LINEAR'}],
+      strokes: [
+        {
+          ...glow,
+          gradientHandlePositions: [
+            {x: 0.25, y: 0.5},
+            {x: 0.25, y: 1},
+          ],
+        },
+      ],
+      strokeWeight: 1,
+    })
+    const stops = [{at: 13, color: '#38bdf81a', alpha: 0.1, named: {names: 'unnamed'}}]
+    expect(row.fills).toMatchObject([
+      {layer: 'gradient', kind: 'radial', center: {x: 0, y: 0.5}, radiusX: {x: 1, y: 0}, radiusY: {x: 0, y: 1}, stops},
+      {layer: 'gradient', kind: 'linear', angle: 0, stops},
+    ])
+    expect(row.fills[0]).not.toHaveProperty('angle')
+    expect(row.stroke?.paints).toMatchObject([{kind: 'radial', radiusX: {x: 0, y: 0.5}, radiusY: null}])
   })
 
   const FAMILY = "font-[family-name:var(--font\\/font-name\\/font-name,'Google_Sans:Medium')]"

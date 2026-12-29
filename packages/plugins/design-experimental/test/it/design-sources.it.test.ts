@@ -153,14 +153,14 @@ describe('the agent reads a design and the answer names the design source that s
         {env: {FIGMA_API_KEY: NOT_A_SAVED_TOKEN}},
       )
       const read = (reread = false) => engine.session.tool('design_get').call({...asked(null), reread})
-      const fresh = {designSource: 'the Figma REST API', readerFormat: 1, readerStatus: 'current'}
+      const fresh = {designSource: 'the Figma REST API', readerFormat: 2, readerStatus: 'current'}
       expect(await read()).toMatchObject({served: {...fresh, read: 'fresh'}})
       expect(await read()).toMatchObject({served: {...fresh, read: 'stored'}})
       const [file] = globSync('**/mapping.db', {cwd: engine.home})
       if (!file) throw new Error('no design store')
       using db = new DatabaseSync(join(engine.home, file))
-      db.exec('UPDATE designs SET reader_format = 0')
-      expect(await read()).toMatchObject({served: {...fresh, read: 'stored', readerFormat: 0, readerStatus: 'older'}})
+      db.exec('UPDATE designs SET reader_format = 1')
+      expect(await read()).toMatchObject({served: {...fresh, read: 'stored', readerFormat: 1, readerStatus: 'older'}})
       refused = true
       expect(await read(true)).toMatchObject({served: {read: 'stored', readerStatus: 'older'}})
       refused = false

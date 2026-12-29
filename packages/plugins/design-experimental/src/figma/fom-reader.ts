@@ -26,7 +26,7 @@ import {
   type StatedFacts,
 } from '../model/nodes.js'
 import {EFFECT_SLOT, FILL_SLOT, GRID_SLOT, STROKE_SLOT, TEXT_SLOT} from '../model/naming.js'
-import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop} from '../model/paint.js'
+import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop, type GradientGeometry} from '../model/paint.js'
 import {keepUnread, type Instead, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
 import {readTextCase, type TextAlign, type TextRun, type Typography} from '../model/typography.js'
 import {
@@ -176,10 +176,21 @@ const readNodeBindings = (node: FigmaNode, names: VariableNames): NodeBindings =
 
 const boundTo = (bindings: NodeBindings, property: string): string | null => bindings.named[property] ?? UNBOUND
 
-const readAngle = (paint: FigmaPaint): number => {
-  const [from, to] = paint.gradientHandlePositions ?? []
-  if (from === undefined || to === undefined) return 0
-  return (Math.atan2(to.y - from.y, to.x - from.x) * DEGREES) / Math.PI
+const CENTERED_GRADIENTS: Readonly<Record<string, Exclude<GradientGeometry['kind'], 'linear'>>> = {
+  GRADIENT_RADIAL: 'radial',
+  GRADIENT_ANGULAR: 'angular',
+  GRADIENT_DIAMOND: 'diamond',
+}
+
+const readGradient = (paint: FigmaPaint): GradientGeometry | null => {
+  const [start, end, width] = paint.gradientHandlePositions ?? []
+  const radius = (handle: typeof end) =>
+    start === undefined || handle === undefined ? UNREAD : {x: handle.x - start.x, y: handle.y - start.y}
+  const axis = radius(end)
+  if (paint.type === 'GRADIENT_LINEAR')
+    return {kind: 'linear', angle: axis === null ? UNREAD : (Math.atan2(axis.y, axis.x) * DEGREES) / Math.PI}
+  const kind = CENTERED_GRADIENTS[paint.type]
+  return typeof kind === 'string' ? {kind, center: start ?? UNREAD, radiusX: axis, radiusY: radius(width)} : null
 }
 
 const readStops = (paint: FigmaPaint): readonly FomPaintStop[] =>
@@ -202,9 +213,9 @@ const readPaint = (paint: FigmaPaint, bound: string | null): readonly FomPaint[]
             repeat: paint.scaleMode === 'TILE',
           },
         ]
-  if (paint.type.startsWith('GRADIENT_') && paint.gradientStops !== undefined)
-    return [{layer: 'gradient', angle: readAngle(paint), stops: readStops(paint)}]
-  return []
+  if (paint.gradientStops === undefined) return []
+  const geometry = readGradient(paint)
+  return geometry === null ? [] : [{layer: 'gradient', ...geometry, stops: readStops(paint)}]
 }
 
 const readStrokeSides = (node: FigmaNode): Insets | null => {
@@ -271,12 +282,12 @@ const readTextAlign = (style: FigmaStyle): TextAlign | null => {
   return horizontal === null && vertical === null ? null : {horizontal, vertical}
 }
 
-const readTypography = (style: FigmaStyle, size: number | null): Typography => ({
+const readTypography = (style: FigmaStyle): Typography => ({
   family: style.fontFamily ?? UNREAD,
   style: style.fontStyle ?? UNREAD,
   postScript: style.fontPostScriptName ?? UNREAD,
   weight: style.fontWeight ?? UNREAD,
-  size,
+  size: style.fontSize ?? UNREAD,
   lineHeight: style.lineHeightPx ?? UNREAD,
   letterSpacing: style.letterSpacing ?? UNREAD,
   italic: style.italic ?? UNREAD,
@@ -284,15 +295,36 @@ const readTypography = (style: FigmaStyle, size: number | null): Typography => (
   baseline: UNREAD,
 })
 
-const readTextRun = (node: FigmaNode): TextRun | null => {
+const readTextRun = (content: string, style: FigmaStyle): TextRun => ({
+  content,
+  case: readTextCase(style.textCase),
+  align: readTextAlign(style),
+  typography: readTypography(style),
+})
+
+const readText = (node: FigmaNode): FomNode['text'] => {
   const style = node.style
   if (node.type !== 'TEXT' || style === undefined) return null
-  return {
-    content: node.characters ?? '',
-    case: readTextCase(style.textCase),
-    align: readTextAlign(style),
-    typography: readTypography(style, style.fontSize ?? UNREAD),
+  const content = node.characters ?? ''
+  const text = readTextRun(content, style)
+  const overrides = node.characterStyleOverrides
+  if (!overrides?.some((id) => id !== 0)) return text
+  const idAt = (index: number) => overrides[index] ?? 0
+  const runStyle = (id: number): FigmaStyle => {
+    if (id === 0) return style
+    const override = node.styleOverrideTable?.[id]
+    return override === undefined ? {} : {...style, ...override}
   }
+  const runs: TextRun[] = []
+  let start = 0
+  while (start < content.length) {
+    const id = idAt(start)
+    let end = start + 1
+    while (end < content.length && idAt(end) === id) end += 1
+    runs.push(readTextRun(content.slice(start, end), runStyle(id)))
+    start = end
+  }
+  return {...text, runs}
 }
 
 const CORNER_AT: Readonly<Record<Corner, number>> = {'top-left': 0, 'top-right': 1, 'bottom-right': 2, 'bottom-left': 3}
@@ -412,7 +444,7 @@ const fomNodes = (node: FigmaNode, growing: Growing): readonly FomNode[] => {
     kind,
     clips: readClipping(kind, node.clipsContent),
     radius: drawnCorners(readCorners(node), box),
-    text: readTextRun(node),
+    text: readText(node),
     fills: readFills(node, bindings),
     stroke: readStroke(node, bindings),
     effects: readEffects(node),

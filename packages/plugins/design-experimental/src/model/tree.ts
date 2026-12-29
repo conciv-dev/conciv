@@ -106,7 +106,7 @@ export type Served = z.infer<typeof ServedSchema>
 
 export const JUST_READ = 0
 
-export const READER_FORMAT = 1
+export const READER_FORMAT = 2
 
 export const freshlyRead = (designSource: string): Served => ({
   designSource,
