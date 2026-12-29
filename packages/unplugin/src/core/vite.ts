@@ -25,63 +25,18 @@ import {makeOpenInEditor} from './open-editor.js'
 import {makeViteBridge} from '../vite-bridge.js'
 import {createShutdownTracker, install as installShutdownDeadline, type ShutdownTracker} from './shutdown-deadline.js'
 import type {Builtins} from './boot.js'
-import {addSourceToJsx} from '@tanstack/devtools-bundler-core'
-import {AnyMap, decodedMap, encodedMappings, originalPositionFor, TraceMap} from '@jridgewell/trace-mapping'
+import {AnyMap, originalPositionFor, type TraceMap} from '@jridgewell/trace-mapping'
+import {stampSource} from './stamp.js'
+import type {Place} from './stamp-machine.js'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
 
 const STAMPED_SOURCES = {include: /\.[jt]sx(?:$|\?)/, exclude: [/\?raw/, /\/dist\//, /\/build\//, /node_modules/]}
 
-const STAMPED_PLACE = /(data-tsd-source=")([^"]*):(\d+):(\d+)(")/gu
-
-const FIRST_COLUMN = 1
-
 const MAP_VERSION = 3
 
-type CombinedMap = {mappings: string; names: string[]; sources: string[]}
-
-type StampedMap = {file: string; mappings: string; names: string[]; sources: string[]; sourcesContent?: string[]}
-
-type ColumnMove = {from: number; delta: number}
-
-type StampRewrite = {code: string; moves: ReadonlyMap<number, readonly ColumnMove[]>}
-
-function placeInSource(traced: TraceMap, line: string, column: string): string | null {
-  const found = originalPositionFor(traced, {line: Number(line), column: Number(column) - FIRST_COLUMN})
-  return found.line === null || found.column === null ? null : `${found.line}:${found.column + FIRST_COLUMN}`
-}
-
-function stampsFromSource(given: string, stamped: string, combined: CombinedMap): StampRewrite {
-  const authored = new Set([...given.matchAll(STAMPED_PLACE)].map((match) => match[0]))
-  const traced = new AnyMap({version: MAP_VERSION, ...combined})
-  const moves = new Map<number, ColumnMove[]>()
-  const lines = stamped.split('\n').map((text, index) => {
-    let delta = 0
-    return text.replace(
-      STAMPED_PLACE,
-      (whole: string, open: string, file: string, line: string, column: string, close: string, at: number) => {
-        const place = authored.has(whole) ? null : placeInSource(traced, line, column)
-        if (place === null) return whole
-        const rewritten = `${open}${file}:${place}${close}`
-        const grew = rewritten.length - whole.length
-        delta += grew
-        if (grew !== 0) moves.set(index, [...(moves.get(index) ?? []), {from: at + whole.length, delta}])
-        return rewritten
-      },
-    )
-  })
-  return {code: lines.join('\n'), moves}
-}
-
-function movedColumn(moves: readonly ColumnMove[], column: number): number {
-  const move = moves.findLast((candidate) => candidate.from <= column)
-  return move === undefined ? column : column + move.delta
-}
-
-function mapOfRewrite(map: StampedMap, moves: ReadonlyMap<number, readonly ColumnMove[]>): string {
-  const decoded = decodedMap(new TraceMap({...map, version: MAP_VERSION}))
-  for (const [line, onLine] of moves)
-    for (const segment of decoded.mappings[line] ?? []) segment[0] = movedColumn(onLine, segment[0])
-  return encodedMappings(new TraceMap(decoded))
+function authoredPlace(traced: TraceMap, place: Place): Place | null {
+  const found = originalPositionFor(traced, place)
+  return found.line === null || found.column === null ? null : {line: found.line, column: found.column}
 }
 
 const SOLID_SINGLETONS = [
@@ -612,11 +567,8 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       filter: {id: STAMPED_SOURCES},
       handler(code, id) {
         if (options.enabled === false || options.widget === false || testing) return null
-        const stamped = addSourceToJsx(code, id)
-        if (stamped === undefined) return null
-        const rewrite = stampsFromSource(code, stamped.code, this.getCombinedSourcemap())
-        const mappings = rewrite.moves.size === 0 ? stamped.map.mappings : mapOfRewrite(stamped.map, rewrite.moves)
-        return {code: rewrite.code, map: {...stamped.map, mappings}}
+        const traced = new AnyMap({...this.getCombinedSourcemap(), version: MAP_VERSION})
+        return stampSource({code, id, cwd: process.cwd(), authored: (place) => authoredPlace(traced, place)})
       },
     },
     transformIndexHtml: {
