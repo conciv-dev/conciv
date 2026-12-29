@@ -64,6 +64,9 @@ const browserMeasurer = (designSource: MeasureHost): Measurer => ({
       const reading: Reading = {...grown, said: said.data}
       yield* Log.debug('design measured the page across the widths its intervals were established at', {
         route: input.page.route,
+        tab: input.page.tab,
+        asked: input.widths,
+        boundaries: input.boundaries,
         widths: reading.value.map((one) => one.width),
         intervals: reading.value.length,
         probes: reading.probes,
