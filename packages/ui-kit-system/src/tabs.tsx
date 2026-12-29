@@ -1,10 +1,13 @@
 import {createMemo, splitProps, type ComponentProps} from 'solid-js'
 import {Tabs as Ark, type TabsRootProps, type TabsValueChangeDetails} from '@ark-ui/solid/tabs'
 import * as tabs from '@zag-js/tabs'
+import {describeAnatomy} from './agent/anatomy.js'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {CapText} from './cap-text.js'
 import {cn} from './utils/cn.js'
+
+const tabsMachine = {...tabs, described: describeAnatomy(tabs.anatomy.build())}
 
 const LIST = 'relative flex items-center gap-1 border-b border-base'
 const TRIGGER =
@@ -21,7 +24,7 @@ type RootProps = Omit<TabsRootProps, 'onValueChange'> & {
 function Root(props: RootProps & {readonly getRootNode?: never}) {
   const [machine, local, rest] = splitProps(props, tabs.props, ['class'])
   const service = useMachine({
-    machine: tabs,
+    machine: tabsMachine,
     props: machine,
     agent: {actions: ['setValue'], closed: true, reveals: true},
   })

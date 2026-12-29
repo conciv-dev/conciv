@@ -2,12 +2,15 @@ import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import {ColorPicker as Ark, parseColor} from '@ark-ui/solid/color-picker'
 import * as colorPicker from '@zag-js/color-picker'
+import {describeAnatomy} from './agent/anatomy.js'
 import {useMachine, type ChangeDetails, type CommitDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import Check from 'lucide-solid/icons/check'
 import {INPUT_FRAME} from './input-frame.js'
 import {POPUP_IN} from './popup-classes.js'
 import {cn} from './utils/cn.js'
+
+const colorPickerMachine = {...colorPicker, described: describeAnatomy(colorPicker.anatomy.build())}
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
 const AreaThumb = nativeFocusPart(Ark.AreaThumb, 'div')
@@ -67,7 +70,7 @@ export function ColorPicker(props: ColorPickerProps): JSX.Element {
   const field = useFieldContext()
   const invalid = () => local.invalid ?? field?.().invalid
   const service = useMachine({
-    machine: colorPicker,
+    machine: colorPickerMachine,
     props: {
       get value() {
         return HEX.test(local.value) ? parseColor(local.value) : undefined

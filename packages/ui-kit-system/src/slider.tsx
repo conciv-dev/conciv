@@ -1,9 +1,12 @@
 import {createMemo, splitProps, type ComponentProps} from 'solid-js'
 import {Slider as Ark, type SliderRootProps} from '@ark-ui/solid/slider'
 import * as slider from '@zag-js/slider'
+import {describeAnatomy} from './agent/anatomy.js'
 import {useMachine, type CommitDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {cn} from './utils/cn.js'
+
+const sliderMachine = {...slider, described: describeAnatomy(slider.anatomy.build())}
 
 const ROOT = 'flex flex-col gap-1.5 w-full data-disabled:opacity-50 data-disabled:cursor-not-allowed'
 const CONTROL = 'relative flex items-center h-4.5 cursor-pointer data-disabled:cursor-not-allowed'
@@ -21,7 +24,7 @@ type RootProps = Omit<SliderRootProps, 'onValueChangeEnd'> & {
 
 function Root(props: RootProps & {readonly getRootNode?: never}) {
   const [local, machine, rest] = splitProps(props, ['class'], slider.props)
-  const service = useMachine({machine: slider, props: machine, agent: {actions: ['setValue']}})
+  const service = useMachine({machine: sliderMachine, props: machine, agent: {actions: ['setValue']}})
   const api = createMemo(() => slider.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} class={cn(ROOT, local.class)} />
 }

@@ -7,6 +7,7 @@ import {createDebouncer, type SolidDebouncer} from '@tanstack/solid-pacer'
 import * as zagTooltip from '@zag-js/tooltip'
 import {createMemo, createSelector, createUniqueId, mergeProps, type Accessor, type ComponentProps} from 'solid-js'
 import {createStore, type SetStoreFunction} from 'solid-js/store'
+import {describeAnatomy} from './agent/anatomy.js'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {prefersReducedMotion, sideFromPlacement, type PlacementSide} from './motion.js'
 import {swapTravel, type SwapTravel} from './tooltip-motion.js'
@@ -83,6 +84,7 @@ const {closing: zagClosing} = zagTooltip.machine.states
 
 const tooltipPlacedOnlyByTheStateItIsIn = {
   ...zagTooltip,
+  described: describeAnatomy(zagTooltip.anatomy.build()),
   machine: {
     ...zagTooltip.machine,
     on: {...zagTooltip.machine.on, 'triggerValue.set': {actions: ['setTriggerValue']}},
