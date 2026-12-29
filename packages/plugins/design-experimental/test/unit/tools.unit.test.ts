@@ -328,7 +328,7 @@ describe('the tool schemas', () => {
     const sample = readWidths([{width: 375}, {width: 1440}], [cut, refused])
     expect(sample).toEqual({
       measured: [375, 1440],
-      sampling: expect.stringContaining('not comparable between calls'),
+      sampling: expect.stringContaining('get and check select the same widths'),
       transportCut: [cut],
       unserved: [refused],
     })

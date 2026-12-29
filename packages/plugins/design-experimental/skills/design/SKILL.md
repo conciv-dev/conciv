@@ -182,8 +182,11 @@ Read `external_design_check`'s `verdict` over the whole region, even when `unsen
 
 - `not-yet` means the check compared no width or had no pairs.
 - `broken` means at least one entry in `departures` has `suspect: "page"` or `suspect: "undecided"`.
-  Inspect the page first. An undecided departure leaves the cause open.
-- `disputed` means every departure has `suspect: "design"`. Take those disagreements to the design.
+  Inspect the page first. A violated `escape` with `departure: null` counts as `undecided`.
+  The check measured a difference and could not attribute it to either side. Check the
+  observation in `readings` even when `read: null` indicates no token reference was recorded.
+- `disputed` means there is at least one departure and all have `suspect: "design"`.
+  Take those disagreements to the design.
 - `unsettled` means there are no departures and the pairing still has open questions. Look in
   `unpaired` for design nodes without a current match, `tentative` for provisional pairs and `lost`
   for previous pairs the stabiliser still tracks, even if a replacement exists.
@@ -196,10 +199,10 @@ A `growth` or `reach` with `hint.discriminates: false` cannot be a departure. Pi
 never changes the score. Read the observation and pixel evidence together in `readings`.
 Check `unexplained` and the measured widths before deciding whether the work is complete.
 
-`measured` lists the sample of widths returned to this call. As `sampling` warns, even on an unchanged
-page you cannot compare counts from `measured`, `unserved` or `transportCut` between calls. Compare
-readings at the same width. `transportCut` names readings the page reply could not fit. Raising
-`limit` cannot recover them. `unserved` names other gaps, including widths no frame governs in a get.
+`measured` lists the sampled widths returned to this call. As `sampling` explains, get and check
+select the same widths for the same layout, viewport and design frame widths. A check compares
+only the selected frame’s band. `transportCut` names readings the page reply could not fit. Raising
+`limit` cannot recover them. `unserved` names other gaps, including measured widths no frame governs.
 `unanswered` (get only) names frames whose page pairing never answered. A pairing can answer with
 every node unpaired. Look in `pending` and `unreached` for partial work.
 

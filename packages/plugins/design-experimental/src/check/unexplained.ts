@@ -1,6 +1,5 @@
 import type {Hint} from '../hints/hint.js'
 import type {Delta} from '../model/check.js'
-import type {Ref} from '../model/ref.js'
 import type {Cause, Looked, LookedDifference, LookedPair, Registered, Unexplained} from '../tools/schemas.js'
 import {causeOfDelta} from '../tools/departures.js'
 import {NO_PAIR_READ, readShift} from './displaced.js'
@@ -17,7 +16,7 @@ const UNNAMED =
   'these pixels differ inside the region and no node of either tree owns a box that covers them, so the vocabulary does not reach them at all: nothing states what should be here'
 
 const UNSTATED =
-  'this node differs and the vocabulary states nothing about it at this width, so no channel was in a position to call it right or wrong'
+  'these pixels differ and the vocabulary states nothing about this design node on this page element at this width'
 
 const HONOURED =
   'this node differs although every statement the vocabulary makes about it was honoured, so what differs here is something none of those statements describes'
@@ -69,18 +68,8 @@ const countedAt = (pair: LookedPair | undefined): Pick<Found, 'pixels' | 'differ
   registered: pair?.registered ?? NOTHING_REGISTERED,
 })
 
-type Named = {readonly design: string | null; readonly target: string | null}
-
-const named = (one: {readonly design: Ref | null; readonly target: Ref | null}): Named => ({
-  design: one.design?.key ?? null,
-  target: one.target?.key ?? null,
-})
-
-const theSameNode = (one: Named, other: Named): boolean =>
-  one.design !== null && one.design === other.design && (one.target === null || one.target === other.target)
-
-const statedAbout = (input: {readonly hint: Hint; readonly design: string}): boolean =>
-  'design' in input.hint && input.hint.design.key === input.design
+const samePair = (one: Pick<LookedPair, 'design' | 'target'>, difference: LookedDifference): boolean =>
+  one.design.key === difference.design?.key && one.target.key === difference.target?.key
 
 type Reads = {readonly says: Found['says']; readonly contradicts: readonly Cause[]; readonly left: Unverdicted}
 
@@ -94,13 +83,13 @@ const contradictedBy = (held: readonly Delta[]): readonly Cause[] => {
 }
 
 const whatTheVocabularySays = (input: {
-  readonly design: string
+  readonly difference: LookedDifference
   readonly hints: readonly Hint[]
   readonly deltas: readonly Delta[]
 }): Reads | null => {
-  const states = input.hints.filter((hint) => statedAbout({hint, design: input.design}))
+  const states = input.hints.filter((hint) => 'target' in hint && samePair(hint, input.difference))
   if (states.length === NOTHING) return {says: 'unstated', contradicts: NO_CAUSE, left: NOTHING_LEFT}
-  const answered = input.deltas.filter((delta) => statedAbout({hint: delta.hint, design: input.design}))
+  const answered = input.deltas.filter(({pair}) => samePair({design: pair.left, target: pair.right}, input.difference))
   if (answered.some((delta) => delta.honoured === VIOLATED)) return null
   const held = answered.filter((delta) => delta.honoured === HELD)
   const honoured = new Set(held.map((delta) => JSON.stringify(delta.hint)))
@@ -133,20 +122,19 @@ const unexplainedBy = (input: {
   readonly deltas: readonly Delta[]
 }): readonly Found[] => {
   const {difference} = input
-  const at = named(difference)
   const stands = {
     design: difference.design,
     target: difference.target,
     box: difference.box,
     expectedByChance: difference.expectedByChance,
   }
-  const pair = input.pairs.find((one) => theSameNode(named(one), at))
+  const pair = input.pairs.find((one) => samePair(one, difference))
   const counted = countedAt(pair)
-  if (at.design === null) return [{...stands, ...counted, says: 'unnamed', why: UNNAMED, contradicts: []}]
+  if (difference.design === null) return [{...stands, ...counted, says: 'unnamed', why: UNNAMED, contradicts: []}]
   const shift = readShift(pair)
   if (shift.read === 'shifted')
     return [{...stands, ...counted, says: 'moved', why: sayItMoved(shift.by), contradicts: []}]
-  const reads = whatTheVocabularySays({design: at.design, hints: input.hints, deltas: input.deltas})
+  const reads = whatTheVocabularySays(input)
   if (reads === null) return []
   return [{...stands, ...counted, says: reads.says, why: sayWhy(reads), contradicts: [...reads.contradicts]}]
 }

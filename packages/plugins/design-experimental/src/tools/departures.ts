@@ -229,17 +229,16 @@ const picturesKept = (input: {
 }
 
 const saidBy = (delta: Delta): Said => {
-  const {address} = delta
-  const scored = {
+  const {address, pair} = delta
+  return {
     answered: 'scored',
-    page: delta.pair.right,
+    page: pair.right,
+    cover: pair.cover === undefined ? undefined : {...pair.cover, scope: 'member'},
+    address: address.names === 'unit' ? {...address, members: [...address.members]} : address,
     stands: delta.stands,
     verdict: delta.honoured,
     observed: delta.observed,
-  } as const
-  return address.names === 'unit'
-    ? {...scored, address: {...address, members: [...address.members]}}
-    : {...scored, address}
+  }
 }
 
 const pairedAt = (hint: Hint): string | null =>

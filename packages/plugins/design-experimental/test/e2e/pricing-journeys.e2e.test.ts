@@ -85,6 +85,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   })
 
   const CheckedSchema = z.looseObject({
+    measured: GotSchema.shape.measured,
     departures: z.array(GroupSchema),
     declinedGaps: z.record(z.string(), z.string().min(1)),
     evaluated: z.array(EvaluatedSchema),
@@ -181,8 +182,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     return result
   }
 
-  async function readGet(journey: Journey) {
-    const asked = {design: DESIGN, page: journey.page, region: {model: 'fom', key: FRAME}, document: null}
+  async function readGet(journey: Journey, design: string | readonly string[] = DESIGN) {
+    const asked = {design, page: journey.page, region: {model: 'fom', key: FRAME}, document: null}
     const program = [
       `const got = await external_design_get(${JSON.stringify(asked)})`,
       'const read = got.intervals.flatMap((one) => one.hints)',
@@ -217,6 +218,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       `const checked = await external_design_check(${JSON.stringify(asked)})`,
       `const cards = ${JSON.stringify(CARDS)}`,
       'return {',
+      '  measured: checked.measured,',
       "  declinedGaps: Object.fromEntries(checked.unexpressible.filter(one => one.kind === 'gap').map(one => [one.design.key, one.reason])),",
       '  evaluated: checked.intervals.map((one) => ({width: one.width, unevaluable: one.unevaluable})),',
       "  departures: checked.readings.filter((group) => group.cause.answer?.verdict !== 'honoured').map((group) => ({",
@@ -456,6 +458,14 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(catalog.components).toBe(NOTHING)
       expect(catalog.total).toBe(NOTHING)
       expect(catalog.unresolved).toBe(NOTHING)
+
+      const narrow = `https://www.figma.com/design/${DESIGN_FILE}/Pricing?node-id=2-1`
+      const both = await readGet(journey, [DESIGN, narrow])
+      const again = await readCheck(journey)
+      expect(both.measured).toContain(DESIGN_WIDTH)
+      expect(both.measured).toContain(375)
+      expect(again.measured).toEqual(both.measured)
+      expect(again.evaluated).toEqual(checked.evaluated)
     })
   })
 

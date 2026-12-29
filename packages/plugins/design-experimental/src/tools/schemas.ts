@@ -4,7 +4,7 @@ import {FomRefusalSchema} from '../identity/fom-sites.js'
 import {HintKindSchema, HintSchema, type Hint} from '../hints/hint.js'
 import {StandsSchema} from '../model/check.js'
 import {ComponentRankSchema} from '../model/component.js'
-import {EdgeRelationSchema} from '../model/edge.js'
+import {CoverSchema, EdgeRelationSchema} from '../model/edge.js'
 import {PropShapeSchema} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
 import {
@@ -193,7 +193,7 @@ export type Unanswered = z.infer<typeof UnansweredSchema>
 const NOTHING = 0
 
 const SAMPLING =
-  'measured is a sample of widths. Even on an unchanged page, counts from measured, unserved and transportCut are not comparable between calls.'
+  'measured lists the sampled widths returned. With the same layout, viewport and design frame widths, get and check select the same widths. See unserved for gaps and transportCut for readings that did not fit.'
 
 const WidthsSchema = z.object({
   measured: z.array(z.number().int().positive()),
@@ -711,6 +711,7 @@ const SaidSchema = z.discriminatedUnion('answered', [
   z.strictObject({
     answered: z.literal('scored'),
     page: RefSchema,
+    cover: CoverSchema.extend({scope: z.literal('member')}).optional(),
     address: AddressSchema,
     stands: StandsSchema,
     verdict: HonouredSchema,

@@ -5,7 +5,7 @@ import {designErrors} from '../errors/errors.js'
 import type {Edge} from '../model/edge.js'
 import type {CssomNode, FomNode} from '../model/nodes.js'
 import {NOTHING_UNREAD, type Tree} from '../model/tree.js'
-import {GET_DEADLINE, PAGE_WIDTHS} from '../pairing/tolerances.js'
+import {GET_DEADLINE} from '../pairing/tolerances.js'
 import {CheckScorer} from '../services/check-scorer.js'
 import {MappingStore} from '../services/mapping-store.js'
 import {Resolver} from '../services/resolver.js'
@@ -67,7 +67,7 @@ declared is what the page itself says about which design node an element was bui
 
 limit is how many entries of each list this answer carries, four by default, and unsent is one row per list it cut, naming it in field, what it holds in held, what it left out in left, and in reach that raising limit reaches the rest. What each row states, which lists are cut and which are never cut, are in references/absences.md.
 
-measured lists the sampled widths returned to this call. sampling explains why counts cannot be compared across calls. transportCut lists readings omitted by the page reply size limit. Raising limit cannot recover them. unserved names widths the page could not serve, including measured widths no frame governs. unanswered names only frames whose page pairing did not answer, with the band and reason. pending lists outstanding widths or nodes. When a page pairing times out, pending includes every design node in that frame. Read unread separately for facts missing from the design source.`
+measured lists the sampled widths returned to this call. sampling explains when get and check select the same widths. transportCut lists readings omitted by the page reply size limit. Raising limit cannot recover them. unserved names widths the page could not serve, including measured widths no frame governs. unanswered names only frames whose page pairing did not answer, with the band and reason. pending lists outstanding widths or nodes. When a page pairing times out, pending includes every design node in that frame. Read unread separately for facts missing from the design source.`
 
 export const designGetTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
@@ -95,7 +95,6 @@ export const designGetTool = (input: {
         document: args.document,
         page,
         region: args.region,
-        widths: PAGE_WIDTHS,
         boundaries: declared.viewport.map((boundary) => boundary.px),
         deadline: GET_DEADLINE,
         reread: args.reread === true,

@@ -51,7 +51,7 @@ so a refused `reread` at least costs nothing.
 | `unreached`               | a source or pairing could not be reached in full. Measured: `"the design at OeGlUQ32uOTCQS1uxqMzTL/2547:18347: Figma answered 429: Rate limit exceeded could not be reached"`. A frame that does not arrive is named here rather than silently dropped, so read it before concluding a frame states nothing.                                                                                                                |
 | `unread`                  | the design source answered and does not carry a fact, one entry per reason, each naming the facts it covers. Measured: `facts: ['tokens'], how: 'uncarried'`, because Figma refused `/v1/files/:key/variables/local` with a 403 missing-scope error, so every bound variable in that design reads as unnamed. An empty list means it carried everything it is asked for — silence and agreement are different answers here. |
 | `transportCut`            | a reading the page reply size limit kept out. Raising `limit` cannot retrieve it.                                                                                                                                                                                                                                                                                                                                           |
-| `unserved`                | a width or interval the page could not serve for another reason, or a width no frame governs in a get.                                                                                                                                                                                                                                                                                                                      |
+| `unserved`                | a width or interval the page could not serve for another reason, or a measured width no frame governs.                                                                                                                                                                                                                                                                                                                      |
 | `pending`                 | widths or nodes still outstanding, including nodes left over by a pairing that answered only in part.                                                                                                                                                                                                                                                                                                                       |
 | `intervals[].unevaluable` | the design states nothing at that width — a frame drawn at that size would; see the width trap.                                                                                                                                                                                                                                                                                                                             |
 | `unexpressible`           | hints the reader could not give. A `gap` entry identifies the design node, page target and reason. Check `intervals[].unexpressible` for the width it applies to.                                                                                                                                                                                                                                                           |
@@ -190,12 +190,16 @@ report, not one to pin.
 
 ## No field says the answer is whole
 
-Both tools list the widths whose readings reached them in `measured`. As `sampling` warns, this is a
-sample. Even on an unchanged page, counts from `measured`, `unserved` and `transportCut` are not
-comparable between calls. Compare readings at a shared width. `transportCut` lists readings that did
-not fit in the page reply, with their width, the live width in `instead` when known, and the reason.
-`unserved` gives other reasons a width or interval could not be served. In a get it also names
-measured widths that no frame governs, so a width can occur in both `measured` and `unserved`.
+Both tools list the widths whose readings reached them in `measured`. As `sampling` explains, get and
+check select the same widths for the same page layout, viewport and design frame widths. They ask for
+all the frame widths first. In each remaining established interval they use the live width if it
+falls there, otherwise the midpoint. A check compares only the band of the frame that owns the region.
+
+`transportCut` lists readings that did not fit in the page reply, with their width, the live width in
+`instead` when known, and the reason. `unserved` gives other reasons a width or interval could not be
+served, including a timeout. Both tools also list measured widths that no frame governs in `unserved`,
+so a width can occur in both `measured` and `unserved`. Compare the widths themselves before comparing
+counts, especially if a call ran out of time or the reply hit its size limit.
 
 `external_design_get` carries `unanswered` for a frame whose page pairing did not answer, with its
 band and the reason. A band with no reading to pair against or a pairing that timed out can appear
