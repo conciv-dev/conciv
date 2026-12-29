@@ -41,6 +41,14 @@ the answers. Use `document: null` when you have no answers to supply.
 Every design tool is a Code Mode capability, so you call it as an `external_design_*` function inside a
 Code Mode program and never as a tool of its own. There is no `design_get` to call.
 
+Put the MCP answers directly in the program as JSON string literals and pass them whole as shown
+below. Direct arguments need no chunking.
+
+If you read an answer through `external_page_eval`, its result is a preview. Return one flat array
+per call with at most 50 pieces of up to 200 UTF-16 code units each. Longer arrays and strings get
+clipped. Rejoin the pieces in order in Code Mode and verify the answer against the original before
+passing it as `document`.
+
 ```ts
 const got = await external_design_get({
   design: '<the figma url>',
