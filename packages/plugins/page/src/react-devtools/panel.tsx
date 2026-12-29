@@ -1,113 +1,87 @@
-import {createMemo, from, onCleanup, onMount, Show, type Accessor, type JSX} from 'solid-js'
-import {createKeyed, usePlugin} from '@conciv/frontend-plugin-api'
-import type {ReactFiber} from '@conciv/frontend-plugin-api/page'
-import {pageErrors} from '../errors/errors.js'
-import {DevtoolsReport, type PanelReport} from './report.js'
-import {createReading, useDevtoolsSession} from './session.js'
-import {showTheme} from './theme.js'
-import {createWall, WAITING} from './wall.js'
-import type {Negotiation} from './slot.js'
+import {For, onMount, Show, type JSX} from 'solid-js'
+import {
+  describeAction,
+  describeSlot,
+  panelDecision,
+  panelFacts,
+  panelObserved,
+  type PanelState,
+  type Reader,
+} from './panel-machine.js'
+import {useDevtoolsSession} from './session.js'
 
-export type PaneProps = {
-  readonly roots: () => readonly ReactFiber[]
+const READERS: Readonly<Record<Reader, string>> = {
+  hook: 'read through the renderer the hook on the page already carries',
+  'page-react': "read through the page's own React module",
+  none: 'none of them readable',
 }
 
-function buildFrame(): HTMLIFrameElement {
-  const frame = document.createElement('iframe')
-  frame.title = 'React DevTools'
-  frame.src = 'about:blank'
-  frame.className = 'border-none flex-1 min-h-0 w-full'
-  return frame
+function counts(state: PanelState): string {
+  const observed = panelObserved(state)
+  const found = `${observed?.counts.readable ?? 0} of ${observed?.counts.registered ?? 0} registered are readable`
+  const facts = panelFacts(state)
+  return facts === undefined ? found : `${found}, ${READERS[facts.through]}`
 }
 
-function runInFrame(frame: HTMLIFrameElement, code: string): void {
-  const framed = frame.contentDocument
-  if (framed === null) throw pageErrors.DEVTOOLS_FRAME_UNAVAILABLE()
-  const script = framed.createElement('script')
-  script.textContent = code
-  framed.head.append(script)
+function frameState(state: PanelState): string {
+  if (state.status === 'framing') return 'loaded, waiting for its ready message'
+  return state.status === 'showing' ? 'ready, and the tree has arrived' : 'ready, and no tree has arrived yet'
 }
 
-function createMounted(): Accessor<boolean | undefined> {
-  return from<boolean>((set) => {
-    onMount(() => set(true))
-    return () => {}
-  })
+function headline(state: PanelState): string {
+  if (state.status === 'failed' && state.failure.where === 'frame')
+    return `React DevTools failed while reading a component: ${state.failure.because} — the panel stayed open. Select another component, or reopen the tab to rebuild the tree.`
+  if (state.status === 'declined') return state.because
+  if (state.status === 'failed')
+    return `The panel could not reach a renderer it may run a component under: ${state.failure.because}`
+  if (panelFacts(state)?.through === 'none')
+    return "Neither the hook on this page nor the page's own React module gives the panel a renderer it may run a component under, so it has not attached."
+  return 'React DevTools has no tree yet. What the panel found:'
 }
 
-function DevtoolsFrame(props: PaneProps & {readonly negotiation: Negotiation}): JSX.Element {
-  const ctx = usePlugin()
-  const session = useDevtoolsSession()
-  const frame = buildFrame()
-  const wall = createWall(frame)
-  const mounted = createMounted()
-  const reading = createReading({
-    negotiation: () => props.negotiation,
-    ready: () => wall().ready,
-    roots: () => props.roots(),
-  })
+function lines(state: PanelState): readonly (readonly [string, string])[] {
+  const observed = panelObserved(state)
+  const decision = panelDecision(state)
+  const hook: readonly [string, string] = [
+    'Hook on the page',
+    observed === undefined ? 'unreadable' : describeSlot(observed.slot),
+  ]
+  if (decision === undefined) return [hook, ['Renderers', counts(state)]]
+  return [
+    hook,
+    ['What conciv did', describeAction(decision.action)],
+    ['Renderers', counts(state)],
+    ['Roots handed over', String(panelFacts(state)?.roots ?? 0)],
+    ['Frame', frameState(state)],
+  ]
+}
 
-  createKeyed(
-    () => (mounted() === true ? session.code() : undefined),
-    (code) => runInFrame(frame, code),
-  )
-  createKeyed(reading.value, (value) => onCleanup(value.stop))
-  createKeyed(
-    () => ctx.appearance.mode(),
-    (mode) => showTheme(frame, mode, ctx.log),
-  )
-
-  const report = createMemo<PanelReport>(() => ({
-    slot: props.negotiation.slot,
-    plan: props.negotiation.plan,
-    wall: wall(),
-    reading: reading.value(),
-    unreachable: reading.failure(),
-  }))
-  const showing = () => report().wall.tree && report().reading !== undefined
-
+function DevtoolsReport(props: {readonly state: PanelState}): JSX.Element {
   return (
-    <div class="flex flex-col h-full min-h-0 w-full">
-      {frame}
-      <Show when={!showing() || report().wall.failure !== undefined}>
-        <DevtoolsReport report={report()} />
-      </Show>
+    <div class="text-sm color-base font-mono p-2.5 border-t border-base border-solid flex flex-col gap-1">
+      <span class="color-muted">{headline(props.state)}</span>
+      <For each={lines(props.state)}>
+        {([label, value]) => (
+          <span>
+            <span class="color-muted">{label}: </span>
+            {value}
+          </span>
+        )}
+      </For>
     </div>
   )
 }
 
-export function ReactDevtoolsPane(props: PaneProps): JSX.Element {
-  const ctx = usePlugin()
+export function ReactDevtoolsPane(): JSX.Element {
   const session = useDevtoolsSession()
+  onMount(() => session.send({type: 'frame.mounted'}))
 
   return (
-    <Show
-      when={session.current()}
-      keyed
-      fallback={
-        <ctx.ui.Callout title="The React DevTools panel could not start" tone="danger">
-          Its backend did not load. Reopen the tab to try again.
-        </ctx.ui.Callout>
-      }
-    >
-      {(negotiation) => (
-        <Show
-          when={negotiation.plan.action !== 'decline'}
-          fallback={
-            <DevtoolsReport
-              report={{
-                slot: negotiation.slot,
-                plan: negotiation.plan,
-                wall: WAITING,
-                reading: undefined,
-                unreachable: undefined,
-              }}
-            />
-          }
-        >
-          <DevtoolsFrame roots={props.roots} negotiation={negotiation} />
-        </Show>
-      )}
-    </Show>
+    <div class="flex flex-col h-full min-h-0 w-full">
+      <Show when={session.state().status !== 'declined'}>{session.frame}</Show>
+      <Show when={session.state().status !== 'showing'}>
+        <DevtoolsReport state={session.state()} />
+      </Show>
+    </div>
   )
 }

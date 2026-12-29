@@ -1,8 +1,7 @@
 import {instrument} from 'bippy'
+import * as ourReact from 'react'
 import type {ReactFiber} from '@conciv/frontend-plugin-api/page'
-import backendSource from '../../dist/devtools/backend.iife.js?raw'
-import {findPageReact, type PageReact} from './page-react.js'
-import {BACKEND_UNAVAILABLE, planFor, type HookPlan, type HookSlot, type SlotCounts} from './slot-machine.js'
+import type {HookSlot, Observed, PanelAction, Reader, ReadingFacts, RendererCounts} from './panel-machine.js'
 
 const HOOK_KEY = '__REACT_DEVTOOLS_GLOBAL_HOOK__'
 
@@ -10,9 +9,15 @@ const AGENT_KEY = 'reactDevtoolsAgent'
 
 const BACKEND_GLOBAL = 'concivReactDevtoolsBackend'
 
-const BACKEND_MISSING: HookPlan = {action: 'decline', because: BACKEND_UNAVAILABLE}
-
 const SOURCE_KEY = '_instrumentationSource'
+
+const CLIENT_INTERNALS = '__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE'
+
+const SCRIPT_LIKE: readonly string[] = ['script', 'fetch', 'link', 'xmlhttprequest']
+
+const REACT_MODULE = /\/deps\/react\.js(\?|$)/
+
+const OUR_INTERNALS: unknown = Reflect.get(ourReact, CLIENT_INTERNALS)
 
 const COPIED: readonly string[] = [
   'listeners',
@@ -40,19 +45,17 @@ type Backend = {
   start(wall: DevtoolsWall): () => void
 }
 
-export type Reader = 'hook' | 'page-react' | 'none'
+export type PageReact = {readonly internals: object; readonly version: string}
 
-export type Reading = {
-  readonly renderers: number
-  readonly through: Reader
-  readonly roots: number
-  stop(): void
+export type ResourceEntry = {
+  readonly entryType: string
+  readonly name: string
+  readonly initiatorType?: string
 }
 
-export type Negotiation = {
-  readonly slot: HookSlot
-  readonly plan: HookPlan
-  read(rootFibers: readonly ReactFiber[]): Promise<Reading>
+export type Reading = {
+  readonly facts: ReadingFacts
+  stop(): void
 }
 
 function member(holder: unknown, name: string): unknown {
@@ -88,27 +91,29 @@ function readRenderers(hook: object | undefined): readonly unknown[] {
   return renderers instanceof Map ? [...renderers.values()] : []
 }
 
-function readCounts(hook: object | undefined): SlotCounts {
+function readCounts(hook: object | undefined): RendererCounts {
   const renderers = readRenderers(hook)
-  const interfaces = member(hook, 'rendererInterfaces')
-  return {
-    renderers: renderers.length,
-    readable: renderers.filter(isReadable).length,
-    interfaces: interfaces instanceof Map ? interfaces.size : 0,
-  }
+  return {registered: renderers.length, readable: renderers.filter(isReadable).length}
 }
 
-function observeSlot(): HookSlot {
-  const hook = pageHook()
-  if (hook === undefined) return {kind: 'absent'}
-  const counts = readCounts(hook)
+function interfaceCount(hook: object | undefined): number {
+  const interfaces = member(hook, 'rendererInterfaces')
+  return interfaces instanceof Map ? interfaces.size : 0
+}
+
+function readSlot(hook: object): HookSlot {
   if (callable(hook, 'sub') !== undefined && member(hook, 'rendererInterfaces') !== undefined)
-    return {kind: 'devtools', agent: member(hook, AGENT_KEY) != null, ...counts}
+    return {kind: 'devtools', agent: member(hook, AGENT_KEY) != null, interfaces: interfaceCount(hook)}
   const source = member(hook, SOURCE_KEY)
-  if (typeof source === 'string') return {kind: 'instrumented', source, ...counts}
-  if (member(hook, 'renderers') instanceof Map && callable(hook, 'inject') !== undefined)
-    return {kind: 'refresh-stub', ...counts}
-  return {kind: 'unrecognised', ...counts}
+  if (typeof source === 'string') return {kind: 'instrumented', source}
+  if (member(hook, 'renderers') instanceof Map && callable(hook, 'inject') !== undefined) return {kind: 'refresh-stub'}
+  return {kind: 'unrecognised'}
+}
+
+export function observeSlot(): Observed {
+  const hook = pageHook()
+  if (hook === undefined) return {slot: {kind: 'absent'}, counts: {registered: 0, readable: 0}}
+  return {slot: readSlot(hook), counts: readCounts(hook)}
 }
 
 function readBackend(): Backend | undefined {
@@ -129,14 +134,14 @@ function readBackend(): Backend | undefined {
   }
 }
 
-function installBackend(): Backend | undefined {
-  const installed = readBackend()
-  if (installed !== undefined) return installed
+export async function installBackend(): Promise<boolean> {
+  if (readBackend() !== undefined) return true
+  const {default: source} = await import('../../dist/devtools/backend.iife.js?raw')
   const script = document.createElement('script')
-  script.textContent = backendSource
+  script.textContent = source
   document.head.append(script)
   script.remove()
-  return readBackend()
+  return readBackend() !== undefined
 }
 
 function backendHook(backend: Backend, target: object): object | undefined {
@@ -197,7 +202,7 @@ function readableRenderers(hook: object | undefined): readonly unknown[] {
 }
 
 function idle(): Reading {
-  return {renderers: 0, through: 'none', roots: 0, stop: () => {}}
+  return {facts: {renderers: 0, through: 'none', roots: 0}, stop: () => {}}
 }
 
 function pageWall(): DevtoolsWall {
@@ -232,9 +237,7 @@ function injectInto(
   const stopForwarding = forward ? forwardCommits(target, ids[0]) : () => {}
   const stopAgent = startAgent(backend)
   return {
-    renderers: ids.length,
-    through,
-    roots: Math.max(...seeded),
+    facts: {renderers: ids.length, through, roots: Math.max(...seeded)},
     stop: () => {
       stopForwarding()
       stopAgent()
@@ -257,34 +260,59 @@ async function readThroughRenderers(
   return injectInto(backend, target, [pageRenderer(react)], roots, 'page-react', forward)
 }
 
-export function negotiate(): Negotiation {
-  const slot = observeSlot()
-  const backend = installBackend()
-  const plan = backend === undefined ? BACKEND_MISSING : planFor(slot)
+export async function read(action: PanelAction, rootFibers: readonly ReactFiber[]): Promise<Reading> {
+  const backend = readBackend()
+  if (backend === undefined) return idle()
   const incumbent = pageHook()
 
-  if (backend === undefined || plan.action === 'decline') return {slot, plan, read: async () => idle()}
-
-  if (plan.action === 'join' && incumbent !== undefined) {
+  if (action === 'agent')
     return {
-      slot,
-      plan,
-      read: async (roots) => {
-        if (slot.kind === 'devtools' && slot.interfaces > 0)
-          return {renderers: slot.interfaces, through: 'hook', roots: 0, stop: startAgent(backend)}
-        return readThroughRenderers(backend, incumbent, incumbent, roots, false)
-      },
+      facts: {renderers: interfaceCount(incumbent), through: 'hook', roots: 0},
+      stop: startAgent(backend),
     }
-  }
 
-  if (plan.action === 'install') {
+  if (action === 'join')
+    return incumbent === undefined ? idle() : readThroughRenderers(backend, incumbent, incumbent, rootFibers, false)
+
+  if (action === 'install') {
     const installed = backendHook(backend, window)
-    if (installed === undefined) return {slot, plan, read: async () => idle()}
-    return {slot, plan, read: async (roots) => readThroughRenderers(backend, pageHook(), installed, roots, false)}
+    return installed === undefined ? idle() : readThroughRenderers(backend, pageHook(), installed, rootFibers, false)
   }
 
   const upgraded = backendHook(backend, {})
-  if (upgraded === undefined || incumbent === undefined) return {slot, plan, read: async () => idle()}
+  if (upgraded === undefined || incumbent === undefined) return idle()
   copyMembers(incumbent, upgraded)
-  return {slot, plan, read: async (roots) => readThroughRenderers(backend, incumbent, upgraded, roots, true)}
+  return readThroughRenderers(backend, incumbent, upgraded, rootFibers, true)
+}
+
+function servedByThisOrigin(url: string): boolean {
+  try {
+    return new URL(url, location.href).origin === location.origin
+  } catch {
+    return false
+  }
+}
+
+export function reactModuleUrl(entries: readonly ResourceEntry[]): string | undefined {
+  return entries
+    .filter((entry) => entry.entryType === 'resource')
+    .filter((entry) => SCRIPT_LIKE.includes(entry.initiatorType ?? '') && servedByThisOrigin(entry.name))
+    .map((entry) => entry.name)
+    .filter((name) => REACT_MODULE.test(name))
+    .at(-1)
+}
+
+export function pageReactFrom(loaded: unknown): PageReact | undefined {
+  const exported = member(loaded, CLIENT_INTERNALS) === undefined ? member(loaded, 'default') : loaded
+  const internals = member(exported, CLIENT_INTERNALS)
+  const version = member(exported, 'version')
+  if (typeof internals !== 'object' || internals === null) return undefined
+  if (internals === OUR_INTERNALS || typeof version !== 'string') return undefined
+  return {internals, version}
+}
+
+async function findPageReact(): Promise<PageReact | undefined> {
+  const url = reactModuleUrl(performance.getEntriesByType('resource'))
+  if (url === undefined || !servedByThisOrigin(url)) return undefined
+  return pageReactFrom(await import(/* webpackIgnore: true */ /* @vite-ignore */ url))
 }

@@ -2,7 +2,7 @@ import {createElement, type ReactNode} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ErrorBoundary, type FallbackProps} from 'react-error-boundary'
 import {initialize} from 'react-devtools-inline/frontend'
-import {FRAME_FAILED, FRAME_READY} from './messages.js'
+import {FRAME_FAILED, FRAME_READY} from './panel-machine.js'
 
 const FAILURE = {
   font: '12px/1.5 ui-monospace, monospace',

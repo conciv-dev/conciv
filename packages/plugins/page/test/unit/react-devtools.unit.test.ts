@@ -1,22 +1,34 @@
 // @vitest-environment happy-dom
 import * as ourReact from 'react'
 import {describe, expect, test} from 'vitest'
-import {pageReactFrom, reactModuleUrl} from '../../src/react-devtools/page-react.js'
-import {describeSlot, planFor} from '../../src/react-devtools/slot-machine.js'
+import {describeSlot, startPanel, transitionPanel, type HookSlot} from '../../src/react-devtools/panel-machine.js'
+import {pageReactFrom, reactModuleUrl} from '../../src/react-devtools/slot.js'
 
 describe('what the panel may do with the hook slot it finds', () => {
   test('it installs where the page has no hook, upgrades a stub or an instrumented hook, joins a devtools hook nobody drives, and declines one whose agent is already running', () => {
-    const counts = {renderers: 1, readable: 1, interfaces: 0}
+    const counts = {registered: 1, readable: 1}
+    const decide = (slot: HookSlot) => {
+      const observed = {slot, counts}
+      const seen = transitionPanel(startPanel(), {type: 'slot.observed', observed})
+      expect(seen.effects).toEqual([{type: 'backend.install'}])
+      return transitionPanel(seen.state, {type: 'backend.installed'}).state
+    }
 
-    expect(planFor({kind: 'absent'})).toEqual({action: 'install'})
-    expect(planFor({kind: 'refresh-stub', ...counts})).toEqual({action: 'upgrade'})
-    expect(planFor({kind: 'instrumented', source: 'bippy-0.6.1', ...counts})).toEqual({action: 'upgrade'})
-    expect(planFor({kind: 'unrecognised', ...counts})).toEqual({action: 'upgrade'})
-    expect(planFor({kind: 'devtools', agent: false, ...counts})).toEqual({action: 'join'})
-    expect(planFor({kind: 'devtools', agent: true, ...counts, interfaces: 2})).toMatchObject({action: 'decline'})
+    expect(decide({kind: 'absent'})).toMatchObject({status: 'framing', decision: {action: 'install'}})
+    expect(decide({kind: 'refresh-stub'})).toMatchObject({status: 'framing', decision: {action: 'upgrade'}})
+    expect(decide({kind: 'instrumented', source: 'bippy-0.6.1'})).toMatchObject({
+      status: 'framing',
+      decision: {action: 'upgrade'},
+    })
+    expect(decide({kind: 'unrecognised'})).toMatchObject({status: 'framing', decision: {action: 'upgrade'}})
+    expect(decide({kind: 'devtools', agent: false, interfaces: 0})).toMatchObject({
+      status: 'framing',
+      decision: {action: 'join'},
+    })
+    expect(decide({kind: 'devtools', agent: true, interfaces: 2})).toMatchObject({status: 'declined'})
 
-    expect(describeSlot({kind: 'instrumented', source: 'bippy-0.6.1', ...counts})).toContain('bippy-0.6.1')
-    expect(describeSlot({kind: 'devtools', agent: true, ...counts})).toContain('agent')
+    expect(describeSlot({kind: 'instrumented', source: 'bippy-0.6.1'})).toContain('bippy-0.6.1')
+    expect(describeSlot({kind: 'devtools', agent: true, interfaces: 1})).toContain('agent')
   })
 })
 
