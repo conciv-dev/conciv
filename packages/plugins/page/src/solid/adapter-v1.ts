@@ -323,9 +323,9 @@ function overrideSignal(
   return {ok: true}
 }
 
-export function makeV1Introspector(mod: unknown, owners: readonly unknown[]): SolidIntrospector {
+export function makeV1Introspector(mod: unknown, owners: () => readonly unknown[]): SolidIntrospector {
   const write = readWriteSignal(mod)
-  const graphNow = (): Graph => buildGraph(owners)
+  const graphNow = (): Graph => buildGraph(owners())
 
   const locateNow = (el: Element, addRef: RefAdder): SolidLocateResult | null => {
     const graph = graphNow()

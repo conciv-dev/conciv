@@ -297,9 +297,9 @@ function slotKey(path: readonly (string | number)[], slots: readonly SignalSlot[
 
 const slotNames = (slots: readonly SignalSlot[]): string => slots.map((slot) => slot.key).join(', ')
 
-export function makeV2Introspector(mod: unknown, owners: readonly unknown[]): SolidIntrospector {
+export function makeV2Introspector(mod: unknown, owners: () => readonly unknown[]): SolidIntrospector {
   const dev = devSurface(mod)
-  const reachable = (): SolidOwner[] => allOwners(dev, owners)
+  const reachable = (): SolidOwner[] => allOwners(dev, owners())
   const ownerAt = (element: Element): SolidOwner | null => ownerForElement(elementOwners(reachable()), element)
   const componentAt = (element: Element): SolidOwner | null => {
     const owner = ownerAt(element)
@@ -308,7 +308,7 @@ export function makeV2Introspector(mod: unknown, owners: readonly unknown[]): So
 
   const tree = async (root: Element, addRef: RefAdder): Promise<SolidTreeResult> => {
     if (dev.children === null || dev.parent === null) return {nodes: [], truncated: 0, reason: NO_GETTERS}
-    const roots = rootOwners(dev, owners)
+    const roots = rootOwners(dev, owners())
     if (roots.length === 0) return {nodes: [], truncated: 0, reason: NO_OWNERS}
     const walk: TreeWalk = {dev, root, addRef, nodes: [], counters: {count: 0, truncated: 0}}
     for (const owner of roots) walkOwners(walk, owner, null, 0)

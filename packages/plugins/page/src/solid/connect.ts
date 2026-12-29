@@ -17,7 +17,7 @@ const isDisposedReader = (value: unknown): value is (owner: Record<string, unkno
 
 type OwnerGone = (owner: unknown) => boolean
 
-type OwnerBuffer = {readonly owners: unknown[]; readonly dispose: () => void}
+type OwnerBuffer = {readonly live: () => readonly unknown[]; readonly dispose: () => void}
 
 function readDev(mod: unknown): Record<string, unknown> | null {
   if (!isRecord(mod)) return null
@@ -78,7 +78,7 @@ function bufferOwners(
   }
   hooks[hook] = wrapper
   return {
-    owners,
+    live: () => owners.filter((owner) => !gone(owner)),
     dispose: () => {
       held.buffering = false
       owners.length = 0
@@ -103,11 +103,11 @@ export async function connectSolid(host: SolidHost, log: BaseContext['log']): Pr
     const gone = goneOnV2(mod)
     if (gone === null) log.warn({message: NO_DISPOSAL_SIGNAL, url: host.url})
     const buffer = bufferOwners(hooks, 'onOwner', gone ?? keptForever)
-    return {introspector: makeV2Introspector(mod, buffer.owners), major: 2, dispose: buffer.dispose}
+    return {introspector: makeV2Introspector(mod, buffer.live), major: 2, dispose: buffer.dispose}
   }
   if (typeof dev.writeSignal !== 'function') throw pageErrors.SOLID_READ_UNAVAILABLE()
   const buffer = bufferOwners(hooks, 'afterCreateOwner', goneOnV1)
-  return {introspector: makeV1Introspector(mod, buffer.owners), major: 1, dispose: buffer.dispose}
+  return {introspector: makeV1Introspector(mod, buffer.live), major: 1, dispose: buffer.dispose}
 }
 
 export async function connectDetectedSolid(log: BaseContext['log']): Promise<
