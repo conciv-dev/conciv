@@ -14,6 +14,7 @@ import { Route as AboutUsRouteImport } from './routes/about-us'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as FaqRouteImport } from './routes/faq'
 import { Route as FeaturesRouteImport } from './routes/features'
+import { Route as FooterRouteImport } from './routes/footer'
 import { Route as HeroRouteImport } from './routes/hero'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as NavbarRouteImport } from './routes/navbar'
@@ -44,6 +45,11 @@ const FaqRoute = FaqRouteImport.update({
 const FeaturesRoute = FeaturesRouteImport.update({
   id: '/features',
   path: '/features',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FooterRoute = FooterRouteImport.update({
+  id: '/footer',
+  path: '/footer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HeroRoute = HeroRouteImport.update({
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/features': typeof FeaturesRoute
+  '/footer': typeof FooterRoute
   '/hero': typeof HeroRoute
   '/login': typeof LoginRoute
   '/navbar': typeof NavbarRoute
@@ -96,6 +103,7 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/features': typeof FeaturesRoute
+  '/footer': typeof FooterRoute
   '/hero': typeof HeroRoute
   '/login': typeof LoginRoute
   '/navbar': typeof NavbarRoute
@@ -110,6 +118,7 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/faq': typeof FaqRoute
   '/features': typeof FeaturesRoute
+  '/footer': typeof FooterRoute
   '/hero': typeof HeroRoute
   '/login': typeof LoginRoute
   '/navbar': typeof NavbarRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/faq'
     | '/features'
+    | '/footer'
     | '/hero'
     | '/login'
     | '/navbar'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/faq'
     | '/features'
+    | '/footer'
     | '/hero'
     | '/login'
     | '/navbar'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/faq'
     | '/features'
+    | '/footer'
     | '/hero'
     | '/login'
     | '/navbar'
@@ -165,6 +177,7 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   FaqRoute: typeof FaqRoute
   FeaturesRoute: typeof FeaturesRoute
+  FooterRoute: typeof FooterRoute
   HeroRoute: typeof HeroRoute
   LoginRoute: typeof LoginRoute
   NavbarRoute: typeof NavbarRoute
@@ -208,6 +221,13 @@ declare module '@tanstack/react-router' {
       path: '/features'
       fullPath: '/features'
       preLoaderRoute: typeof FeaturesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/footer': {
+      id: '/footer'
+      path: '/footer'
+      fullPath: '/footer'
+      preLoaderRoute: typeof FooterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/hero': {
@@ -261,6 +281,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   FaqRoute: FaqRoute,
   FeaturesRoute: FeaturesRoute,
+  FooterRoute: FooterRoute,
   HeroRoute: HeroRoute,
   LoginRoute: LoginRoute,
   NavbarRoute: NavbarRoute,
