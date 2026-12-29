@@ -286,18 +286,10 @@ describe('the check reads a built region against the design it came from', () =>
   }) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
     const mapping = mappedTo(edges)
-    const built: Measured = {
-      width: 1280,
-      interval: {from: 1280, to: 1280, fromEdge: 'range', toEdge: 'range'},
-      taken: 'live',
-      dom: one.page,
-      cssom: {root: one.style, byKey: {'0': one.style, '1': bare('1'), '2': bare('2')}},
-      stamps: STAMPS,
-    }
     return readHints({
       design: one.design,
       page: one.page,
-      cssom: built.cssom,
+      cssom: measure(one.style).cssom,
       mapping,
       dialect: one.dialect ?? DIALECT,
       resolver: ladderResolver,
@@ -356,7 +348,7 @@ describe('the check reads a built region against the design it came from', () =>
     ])
   })
 
-  it('writes fitted gaps and pads in the project spacing step and names that step once across page and file readings', () => {
+  it('writes fitted gaps and pads in the project spacing step and measures distributed gaps from the children', () => {
     const css = ':root { --spacing: 0.25rem } .p-2 { padding: calc(var(--spacing) * 2) } .w-1 { width: var(--spacing) }'
     const style = {...styled({...FLEX_ROW, 'padding-right': '16px'}), variables: {'--spacing': '0.25rem'}}
     const dialect = readDialect(
@@ -372,6 +364,17 @@ describe('the check reads a built region against the design it came from', () =>
       {left: {fitted: 'calc(var(--spacing) * 18.5)'}, right: {token: '--spacing', as: 'calc(var(--spacing) * 25)'}},
     ])
     expect(hints.filter((hint) => hint.kind === 'escape')).toEqual([])
+    const marks = [slot('one', 0, 252), slot('two', 348, 252)]
+    const strip = framed({...STATES_NOTHING, justify: 'between', gap: 120}, marks)
+    const distributed = (gap: number) =>
+      readsFrom({
+        design: strip,
+        page: showing([element('1', 0, 252), element('2', 252 + gap, 252)]),
+        style: styled({...FLEX_ROW, 'justify-content': 'space-between', 'column-gap': '24px'}),
+        dialect,
+      }).filter((hint) => hint.kind === 'gap' || hint.kind === 'escape')
+    expect(distributed(96)).toEqual([])
+    expect(distributed(120)).toMatchObject([{kind: 'gap', amount: {as: 'calc(var(--spacing) * 24)'}}])
     expect(
       ladderResolver.resolve({value: {property: 'width', px: 70}, dialect, unit: null, element: null}),
     ).toMatchObject({

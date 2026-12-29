@@ -4,8 +4,7 @@ import {
   along,
   castShadow,
   cornerProperty,
-  laidOutGap,
-  readDeclaredGap,
+  readGapLength,
   readGapSides,
   readPageCorners,
   type GapSides,
@@ -245,9 +244,8 @@ const statedGapLength = (input: {
 }): readonly Stated[] => {
   const layout = input.node.autoLayout
   if (layout === null || layout.gap === null) return []
-  const declared = readDeclaredGap({style: input.style ?? null, axis: layout.axis})
-  const page = declared ?? laidOutGap(input.dom, layout.axis)
-  if (page === null) return []
+  const size = readGapLength({...input, style: input.style ?? null, axis: layout.axis})
+  if (size === null) return []
   return [
     {
       design: input.design,
@@ -256,7 +254,7 @@ const statedGapLength = (input: {
       property: STATED_GAP,
       spacing: null,
       inset: null,
-      size: {design: layout.gap, page, read: declared === null ? MEASURED : DECLARED},
+      size,
       separation: null,
       paint: null,
       words: null,

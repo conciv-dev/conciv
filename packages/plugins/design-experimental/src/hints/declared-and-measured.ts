@@ -11,6 +11,7 @@ import {
   type Insets,
 } from '../model/geometry.js'
 import type {AutoLayout, CssomNode, DomNode, FomNode} from '../model/nodes.js'
+import type {Stated} from '../model/stated.js'
 import {FONT_SIZE} from '../model/typography.js'
 import {hasArea} from '../pairing/placement.js'
 import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
@@ -77,7 +78,7 @@ const BOTH_AXES: readonly Axis[] = ['row', 'column']
 
 const axesTheLayoutSpans = (layout: AutoLayout): readonly Axis[] => (layout.wrap ? BOTH_AXES : [layout.axis])
 
-export const readDeclaredGap = (input: {readonly style: CssomNode | null; readonly axis: Axis}): number | null => {
+const readDeclaredGap = (input: {readonly style: CssomNode | null; readonly axis: Axis}): number | null => {
   const value = input.style?.properties[GAP_OF_AXIS[input.axis]]
   return value === undefined ? null : readLengthPx(value)
 }
@@ -92,49 +93,38 @@ const readSmallestGap = (sides: readonly Span[]): number | null => {
   return apart.length === 0 ? null : Math.min(...apart)
 }
 
-export const laidOutGap = (node: {readonly children: readonly {readonly box: Box}[]}, axis: Axis): number | null =>
+const laidOutGap = (node: {readonly children: readonly {readonly box: Box}[]}, axis: Axis): number | null =>
   readSmallestGap(node.children.map((child) => along(child.box, axis)))
-
-const distributesItsChildren = (layout: AutoLayout): boolean =>
-  layout.justify === 'between' || layout.justify === 'around'
 
 export type GapSides = {readonly design: number; readonly page: number; readonly axis: Axis}
 
 const apartBy = (sides: GapSides): number => Math.abs(sides.design - sides.page)
 
-const gapSidesOn = (input: {
+type GapReading = {
   readonly node: FomNode
   readonly dom: DomNode
   readonly style: CssomNode | null
-  readonly layout: AutoLayout
   readonly axis: Axis
-}): GapSides | null => {
-  const {axis} = input
-  const stated = axis === input.layout.axis ? input.layout.gap : null
-  const declared = stated === null ? null : readDeclaredGap({style: input.style, axis})
-  if (stated !== null && declared !== null) return {design: stated, page: declared, axis}
-  const laid = laidOutGap(input.dom, axis)
-  if (laid === null) return null
-  const keeps = stated !== null && !distributesItsChildren(input.layout)
-  const design = keeps ? stated : laidOutGap(input.node, axis)
-  return design === null ? null : {design, page: laid, axis}
 }
 
-export const readGapSides = (input: {
-  readonly node: FomNode
-  readonly dom: DomNode
-  readonly style: CssomNode | null
-  readonly axis: Axis
-}): GapSides | null => {
+export const readGapLength = (input: GapReading): Stated['size'] => {
+  const {node, dom, axis} = input
+  const layout = node.autoLayout
+  const stated = layout?.axis === axis && layout.justify !== 'between' ? layout.gap : null
+  const declared = stated === null ? null : readDeclaredGap(input)
+  if (stated !== null && declared !== null) return {design: stated, page: declared, read: 'declared'}
+  const page = laidOutGap(dom, axis)
+  if (page === null) return null
+  const design = stated !== null && layout?.justify !== 'around' ? stated : laidOutGap(node, axis)
+  return design === null ? null : {design, page, read: 'measured'}
+}
+
+export const readGapSides = (input: GapReading): GapSides | null => {
   const layout = input.node.autoLayout
-  if (layout === null) {
-    const laid = laidOutGap(input.dom, input.axis)
-    const design = laidOutGap(input.node, input.axis)
-    return laid === null || design === null ? null : {design, page: laid, axis: input.axis}
-  }
-  const read = axesTheLayoutSpans(layout).flatMap((axis): readonly GapSides[] => {
-    const sides = gapSidesOn({...input, layout, axis})
-    return sides === null ? [] : [sides]
+  const axes = layout === null ? [input.axis] : axesTheLayoutSpans(layout)
+  const read = axes.flatMap((axis): readonly GapSides[] => {
+    const sides = readGapLength({...input, axis})
+    return sides === null ? [] : [{design: sides.design, page: sides.page, axis}]
   })
   const [first, ...rest] = read
   if (first === undefined) return null

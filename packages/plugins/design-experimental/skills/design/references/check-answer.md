@@ -124,6 +124,12 @@ the corresponding edge before changing spacing. A gap within tolerance and a des
 two children stay silent.
 See `intervals[].unexpressible` for each width.
 
+When the design states `justify: "between"`, the check compares the smallest gap between children
+along the main axis in the design and on the page. The `layout.gap` in `stated` still shows the
+stored value. Distribution can draw a different distance, so copying that value into CSS can cause
+overflow. If the drawn gaps agree within tolerance, there is no `gap` hint. The `flow` reading
+still checks `justify`.
+
 ## `readings`
 
 readings is everything the check read instead, an agreement as much as a departure, so a page that matches earns more entries there and not fewer, and a reader after the faults alone reads departures or keeps the readings whose answer says violated. readings is the join over the signals the other fields carry raw, grouped by the cause behind them: one entry per cause, which is the hint kind, what the design states in it and what the check answered about that statement, because one family in the theme is one fix however many nodes it reaches, and a reader that counts nodes cannot see that.
