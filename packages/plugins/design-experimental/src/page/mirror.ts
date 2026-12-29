@@ -51,6 +51,8 @@ const QUIET_SPINS = 120
 
 const FRAME_MS = 100
 
+const SETTLE_MS = 2_000
+
 const NONE = 0
 
 const NEXT = 1
@@ -137,6 +139,39 @@ const quiet = async (root: HTMLElement): Promise<boolean> => {
   } finally {
     observer.disconnect()
   }
+}
+
+const settledWithin = (input: {readonly view: Window; readonly done: Promise<unknown>}): Promise<boolean> =>
+  Promise.race([
+    input.done.then(
+      () => true,
+      () => true,
+    ),
+    new Promise<boolean>((resolve) => {
+      input.view.setTimeout(() => {
+        resolve(false)
+      }, SETTLE_MS)
+    }),
+  ])
+
+const ends = (animation: Animation): boolean =>
+  Number.isFinite(animation.effect?.getComputedTiming().iterations ?? Number.POSITIVE_INFINITY)
+
+const animationsEnded = async (doc: Document): Promise<boolean> => {
+  const view = doc.defaultView
+  if (view === null) return true
+  const played = doc.getAnimations().filter(ends)
+  if (played.length === NONE) return true
+  return settledWithin({view, done: Promise.all(played.map((animation) => animation.finished))})
+}
+
+const rested = async (doc: Document): Promise<boolean> => {
+  const view = doc.defaultView
+  if (view === null) return true
+  const ran = await animationsEnded(doc)
+  const drew = await settledWithin({view, done: doc.fonts.ready})
+  const quieted = await quiet(doc.body)
+  return ran && drew && quieted
 }
 
 const ruleTexts = (sheet: CSSStyleSheet): readonly string[] | null => {
@@ -267,7 +302,7 @@ const openFrame = async (input: {
   readonly height: number
   readonly signal: AbortSignal
 }): Promise<Held | MirrorRefusal> => {
-  const settled = await quiet(document.body)
+  const stillWhenCloned = await quiet(document.body)
   const page = laidOut()
   const host = document.createElement('div')
   host.setAttribute(MIRROR_ATTRIBUTE, UNSET)
@@ -301,6 +336,7 @@ const openFrame = async (input: {
     host.remove()
     return {reason: UNREADABLE}
   }
+  const settled = stillWhenCloned && (await rested(doc))
   return {route: input.route, frame, settled, html: page.html, scripts: page.scripts, stylesheets: page.stylesheets}
 }
 
@@ -326,8 +362,9 @@ export const openMirror = async (input: {
   if (kept !== null) sizeFrame({frame: held.frame, width, height})
   const doc = frameDocument(held.frame)
   if (doc === null) return {reason: UNREADABLE}
+  const settled = held.settled && (await animationsEnded(doc))
   return {
     root: doc.body,
-    limits: mirrorLimits({doc, settled: held.settled, scripts: held.scripts, stylesheets: held.stylesheets}),
+    limits: mirrorLimits({doc, settled, scripts: held.scripts, stylesheets: held.stylesheets}),
   }
 }
