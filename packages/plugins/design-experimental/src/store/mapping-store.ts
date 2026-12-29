@@ -87,6 +87,8 @@ const NO_OTHER_REGION = 0
 
 const SAID_REGIONS = 3
 
+const NO_LOSS = 0
+
 type RunTally = {
   readonly deltasReported: number | null
   readonly deltasHonoured: number | null
@@ -1400,6 +1402,24 @@ export const mappingStoreLayer = (project: string) =>
                 examples: heldElsewhere.slice(NO_OTHER_REGION, SAID_REGIONS),
                 deltasReported: input.scored.deltasReported,
                 deltasViolated: input.scored.deltasViolated,
+              },
+            )
+          if (
+            heldElsewhere.length === NO_OTHER_REGION &&
+            input.scored.deltasReported !== concluded.rows.length &&
+            concluded.repeated === NO_LOSS
+          )
+            yield* Log.warn(
+              'design store wrote a run tally counting more readings than the findings rows it wrote beside it, and nothing dropped a row, so the check answered two readings the store holds as one: from runs and from findings answer different numbers for this revision',
+              {
+                route: input.route,
+                revision: input.revision,
+                region: input.region,
+                deltasReported: input.scored.deltasReported,
+                findingRows: concluded.rows.length,
+                deltasHonoured: input.scored.deltasHonoured,
+                deltasViolated: input.scored.deltasViolated,
+                deltasAdvisory: input.scored.deltasAdvisory,
               },
             )
           if (concluded.repeated > 0 || regions.repeated > 0)
