@@ -131,6 +131,20 @@ name. Folding the call's frames jointly would have changed a single-design answe
 remembered siblings, which the brief ruled out, so the divergence is stated in `absences.md` instead.
 It is read off the code and not measured.
 
+**The measurement that would settle it.** `/features` with both designs in the store is already the
+case: `src/routes/features.tsx:36:7` is claimed by `2570:1506`, `2570:1720` and `2570:1723` of the
+Features design and by `2662:1012` of the Team design, so the stamper's fold over that route makes the
+site ambiguous and writes nothing there, while a Features-only `external_design_get` plans it from its
+own mapping alone. Call `external_design_get` on the Features design alone, read what `declared` says
+about those three nodes, then reload the page and read `data-conciv-fom` off the element rendered from
+that opening. A `corroborated` row, or a node absent from `unclaimed`, beside an element that carries
+no `data-conciv-fom` is the divergence measured: the answer promised a claim the pass refused. An
+element that does carry the id means the fold is not reaching that site and the divergence is
+theoretical. The controls that make it a measurement rather than one reading: the same two calls on a
+route whose store holds one design only, where the two plans cannot differ, and the `unclaimed` count
+with the `node-shared` rows tallied before and after the second design is first paired on that route
+— `Targets.recall` is what puts it in the fold, so that transition is where the number must move.
+
 ## The calls, in order
 
 1. `pnpm install`; branch clean at `7cf15a1fb9`.
