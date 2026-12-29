@@ -192,6 +192,9 @@ Read `external_design_check`'s `verdict` over the whole region, even when `unsen
   for previous pairs the stabiliser still tracks, even if a replacement exists.
 - `done` means the check compared the region, found no departures and every standing was matched.
 
+A `bleed` departure has `suspect: "design"`. Its `why` names where the design extends past its
+clipping frame. Check whether that overflow is intentional before changing the page.
+
 A `growth` or `reach` with `hint.discriminates: false` cannot be a departure. Pixel evidence alone
 never changes the score. Read the observation and pixel evidence together in `readings`.
 Check `unexplained` and the measured widths before deciding whether the work is complete.

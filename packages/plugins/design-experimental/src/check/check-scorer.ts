@@ -1,4 +1,5 @@
 import {Layer} from 'effect'
+import {BLEED_SIDE} from '../hints/flow.js'
 import type {Hint} from '../hints/hint.js'
 import type {Delta, Scored} from '../model/check.js'
 import {CheckScorer} from '../services/check-scorer.js'
@@ -8,8 +9,11 @@ const NOTHING = 0
 
 const VIOLATED: Delta['honoured'] = 'violated'
 
-export const readSuspect = (hint: Hint): Departure['suspect'] =>
-  hint.kind === 'escape' ? (hint.departure?.suspect ?? 'undecided') : 'page'
+export const readSuspect = (hint: Hint): Departure['suspect'] => {
+  if (hint.kind === 'bleed') return BLEED_SIDE
+  if (hint.kind === 'escape') return hint.departure?.suspect ?? 'undecided'
+  return 'page'
+}
 
 const readVerdict = (input: Scored): Verdict => {
   if (input.readings === NOTHING || input.coverage.paired.length === NOTHING) return 'not-yet'

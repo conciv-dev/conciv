@@ -39,6 +39,7 @@ import {
   type TokenRead,
 } from './escape.js'
 import {
+  BLEED_SIDE,
   statesAnAmount,
   type Align,
   type Bleed,
@@ -1646,7 +1647,7 @@ const readBleed = (input: {
     frame: input.frame.ref,
     edge: readBleedEdge(sides),
     to,
-    why: `the design runs past the ${sides.join(' and the ')} of the ${to === 'viewport' ? 'root frame' : 'frame'} it sits in, by a measure this finding does not repeat`,
+    why: `the ${BLEED_SIDE} runs past the ${sides.join(' and the ')} of the ${to === 'viewport' ? 'root frame' : 'frame'} it sits in, by a measure this finding does not repeat`,
   }
   return [bleed]
 }
