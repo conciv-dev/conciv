@@ -12,7 +12,7 @@ const SAID_EXAMPLES = 3
 
 const olderThanTheVocabulary = () =>
   or(
-    notInArray(findings.kind, HINT_KINDS),
+    notInArray(findings.kind, [...HINT_KINDS]),
     ...FIELDS_A_STORED_HINT_MAY_PREDATE.map((added) =>
       and(eq(findings.kind, added.kind), sql`json_type(${findings.hint}, ${`$.${added.field}`}) is null`),
     ),
