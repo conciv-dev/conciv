@@ -401,7 +401,11 @@ describe('the check reads a built region against the design it came from', () =>
       observed: 'axis=row, wrap=none, align=start, justify=center',
       expectedByChance: 1 / 5,
     })
-    expect(flow({...row, 'align-items': 'normal'})).toMatchObject({honoured: 'violated', expectedByChance: 1 / 5})
+    expect(flow({...row, 'align-items': 'normal'})).toMatchObject({
+      honoured: 'violated',
+      observed: 'axis=row, wrap=none, align=stretch, justify=between',
+      expectedByChance: 1 / 5,
+    })
     expect(flow({...row, 'flex-wrap': 'wrap'})).toMatchObject({honoured: 'violated', expectedByChance: 1 / 3})
     expect(flow({...FLEX_ROW, 'flex-direction': 'column', 'flex-wrap': 'wrap-reverse'})).toMatchObject({
       honoured: 'violated',
