@@ -71,6 +71,14 @@ return {served: got.served, accounted: got.accounted.length, unpaired: got.unpai
   page to the tab you called from, so `page: null` is the ordinary case and you name a page only to
   reach one you are not in. `external_design_get` also defaults the region to the node the URL names;
   `external_design_check` does not, and wants an explicit `region`.
+- A call over several designs answers about all of them, and every row of a pooled list says which one
+  it belongs to: `accounted[].frame`, `unpaired[].frame`, `unread[].frame` and `declared[].frame` each
+  name the file and node of the design that owes the row, so an element two designs both state appears
+  once under each of them rather than once with no column to tell them apart. `overclaimed` names those
+  double claims directly, one row per page element or source opening several designs seat a node on,
+  and it resolves none of them — a page composed of a navbar document and a landing-page document is
+  described twice over on purpose. `served` is still one read for the whole call, so a second design
+  answered through a different door is not described by it; read a region at a time when that matters.
 - Pass every responsive frame in one array. A section is drawn once per device, the frames side by side
   on the same Figma page: a URL names one of them and `get_metadata` on their parent lists the rest by
   name. A frame is evidence only at the width it was drawn at, so one frame short is a band of widths
@@ -182,7 +190,8 @@ The normal state of a page you have not built yet. Do not read this plugin's sou
 the answer does not already carry.
 
 1. `accounted` is the inventory of what the page owes. It is read off the design alone, so it answers
-   on an empty page. One row per design node that is an accounting unit or holds one, naming the `key`
+   on an empty page. One row per design node that is an accounting unit or holds one, naming the
+   `frame` of the design that owes it, the `key`
    to pass back as `region`, the `parent`, the layer `name`, the `role` (`text`, `graphic`, `surface`
    or `group`), `units` — those at or under it, so the root row carries the total — and `state`.
 2. Build the `unmatched` rows: of the four states (`on-page`, `covered`, `unmatched`, `unchecked`) that

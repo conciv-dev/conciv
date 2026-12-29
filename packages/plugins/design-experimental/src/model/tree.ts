@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import type {Ref} from './ref.js'
+import {DesignRefSchema, type Ref} from './ref.js'
 
 const UnreadFactSchema = z.enum([
   'text',
@@ -30,6 +30,7 @@ const InsteadSchema = z.object({
 export type Instead = z.infer<typeof InsteadSchema>
 
 const UNREAD_BY_A_DESIGN_SOURCE = {
+  frame: DesignRefSchema.optional(),
   facts: z.array(UnreadFactSchema).min(1),
   reason: z.string().min(1),
   designSource: z.string().min(1),

@@ -71,6 +71,7 @@ export const narrowedReadToAPage = (input: {
     accounted: narrowList(at, 'accounted', answer.accounted),
     declared: narrowList(at, 'declared', answer.declared),
     unpaired: narrowList(at, 'unpaired', answer.unpaired),
+    overclaimed: narrowList(at, 'overclaimed', answer.overclaimed),
   }
   return {...narrowed, unsent: at.unsent}
 }

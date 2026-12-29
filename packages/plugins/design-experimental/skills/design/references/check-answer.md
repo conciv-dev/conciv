@@ -365,7 +365,7 @@ For the inventory and declarations see the [get field index](absences.md#field-i
 - **Skipped** — `key`, `reason`
 - **Gap** — `width`, `instead`, `reason`
 - **Failure** — `designSource`, `reason`
-- **Missing** — `facts` [text | fills | autoLayout | clips | stroke | effects | opacity | reflow | sizing | constraints | tokens | ink], `reason`, `designSource`, `call`, `instead` (Retry), `how`, `deadline`, `shape`, `detail`, `nodes`
+- **Missing** — `frame` (Frame), `facts` [text | fills | autoLayout | clips | stroke | effects | opacity | reflow | sizing | constraints | tokens | ink], `reason`, `designSource`, `call`, `instead` (Retry), `how`, `deadline`, `shape`, `detail`, `nodes`
 - **Retry** — `mcp`, `calls`, `file`, `node`, `pass`, `tools`
 - **Document** — **Supplement**, `supplement` (Supplement)
 - **Supplement** — `readerFormat`, `readerStatus` [current | older | newer | unknown], `designSource`, `age`, `read`, `why`

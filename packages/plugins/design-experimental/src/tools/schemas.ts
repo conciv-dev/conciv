@@ -135,6 +135,7 @@ const COVERS_STANDS_ON_A_PICTURE =
 
 const AccountedSchema = z
   .strictObject({
+    frame: DesignRefSchema,
     key: z.string().min(1),
     parent: z.string().min(1).nullable(),
     name: z.string(),
@@ -150,45 +151,86 @@ const AccountedSchema = z
 
 export type Accounted = z.infer<typeof AccountedSchema>
 
-const DeclaredSchema = z.discriminatedUnion('says', [
-  z.strictObject({
-    says: z.literal('corroborated'),
-    design: z.string().min(1),
-    node: z.string().min(1),
-    confidence: z.number(),
-    margin: z.number(),
-  }),
-  z.strictObject({
-    says: z.literal('contradicted'),
-    design: z.string().min(1),
-    node: z.string().min(1),
-    paired: z.string().min(1).nullable(),
-    elsewhere: z.string().min(1).nullable(),
-    reason: z.string().min(1),
-  }),
-  z.strictObject({
-    says: z.literal('absent'),
-    design: z.string().min(1),
-    node: z.string().min(1),
-    reason: z.string().min(1),
-  }),
-  z.strictObject({
-    says: z.literal('unrendered'),
-    design: z.string().min(1),
-    site: z.string().min(1),
-    reason: z.string().min(1),
-  }),
-  z.strictObject({
-    says: z.literal('unclaimed'),
-    design: z.string().min(1),
-    node: z.string().min(1),
-    place: z.string().min(1).nullable(),
-    failed: FomRefusalSchema,
-    why: z.string().min(1),
-  }),
-])
+const A_DECLARATION_OF_A_FRAME = {frame: DesignRefSchema.nullable()}
+
+const onlyWhatNoDesignStatesNamesNoFrame = (row: {says: string; frame: DesignRef | null}) =>
+  (row.frame === null) === (row.says === 'absent')
+
+const A_DECLARATION_NAMES_THE_FRAME_IT_WAS_READ_AGAINST =
+  'a declaration names the frame whose design it was read against, and only absent names none, because absent is what no design this call read holds a node for'
+
+const DeclaredSchema = z
+  .discriminatedUnion('says', [
+    z.strictObject({
+      ...A_DECLARATION_OF_A_FRAME,
+      says: z.literal('corroborated'),
+      design: z.string().min(1),
+      node: z.string().min(1),
+      confidence: z.number(),
+      margin: z.number(),
+    }),
+    z.strictObject({
+      ...A_DECLARATION_OF_A_FRAME,
+      says: z.literal('contradicted'),
+      design: z.string().min(1),
+      node: z.string().min(1),
+      paired: z.string().min(1).nullable(),
+      elsewhere: z.string().min(1).nullable(),
+      reason: z.string().min(1),
+    }),
+    z.strictObject({
+      ...A_DECLARATION_OF_A_FRAME,
+      says: z.literal('absent'),
+      design: z.string().min(1),
+      node: z.string().min(1),
+      reason: z.string().min(1),
+    }),
+    z.strictObject({
+      ...A_DECLARATION_OF_A_FRAME,
+      says: z.literal('unrendered'),
+      design: z.string().min(1),
+      site: z.string().min(1),
+      reason: z.string().min(1),
+    }),
+    z.strictObject({
+      ...A_DECLARATION_OF_A_FRAME,
+      says: z.literal('unclaimed'),
+      design: z.string().min(1),
+      node: z.string().min(1),
+      place: z.string().min(1).nullable(),
+      failed: FomRefusalSchema,
+      why: z.string().min(1),
+    }),
+  ])
+  .refine(onlyWhatNoDesignStatesNamesNoFrame, A_DECLARATION_NAMES_THE_FRAME_IT_WAS_READ_AGAINST)
 
 export type Declared = z.infer<typeof DeclaredSchema>
+
+const UnpairedSchema = RefSchema.extend({frame: DesignRefSchema})
+
+const ClaimantSchema = z.strictObject({
+  frame: DesignRefSchema,
+  design: z.string().min(1),
+  confidence: z.number(),
+})
+
+const ONE_FRAME = 1
+
+const anOverclaimedSeatNamesMoreThanOneFrame = (row: {by: readonly {frame: DesignRef}[]}) =>
+  new Set(row.by.map((one) => `${one.frame.file}|${one.frame.node}`)).size > ONE_FRAME
+
+const AN_OVERCLAIMED_SEAT_NAMES_THE_FRAMES_THAT_CLAIM_IT =
+  'an overclaimed seat names at least two frames, because one frame claiming an element twice is a node-shared refusal of that frame and not a contest between designs'
+
+const OverclaimedSchema = z
+  .strictObject({
+    at: RefSchema,
+    by: z.array(ClaimantSchema),
+    reason: z.string().min(1),
+  })
+  .refine(anOverclaimedSeatNamesMoreThanOneFrame, AN_OVERCLAIMED_SEAT_NAMES_THE_FRAMES_THAT_CLAIM_IT)
+
+export type Overclaimed = z.infer<typeof OverclaimedSchema>
 
 const UnansweredSchema = z.strictObject({
   design: DesignRefSchema,
@@ -283,6 +325,7 @@ const ReadUnsentFieldSchema = z.enum([
   'accounted',
   'declared',
   'unpaired',
+  'overclaimed',
 ])
 
 export type ReadUnsentField = z.infer<typeof ReadUnsentFieldSchema>
@@ -304,6 +347,12 @@ export const GetInputSchema = z.object({
   limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),
 })
 
+const everyFactUnreadNamesItsFrame = (answer: {unread: readonly {frame?: DesignRef}[]}) =>
+  answer.unread.every((one) => one.frame !== undefined)
+
+const AN_UNREAD_FACT_NAMES_THE_FRAME_IT_WAS_ASKED_OF =
+  'an entry of unread names the frame whose design source could not read it, because one call reads several frames and a pooled list of reasons says nothing about which of them wants its own calls'
+
 export const GetOutputSchema = z
   .object({
     design: DesignRefSchema,
@@ -314,7 +363,8 @@ export const GetOutputSchema = z
     places: z.array(SourcedTargetSchema),
     accounted: z.array(AccountedSchema),
     declared: z.array(DeclaredSchema),
-    unpaired: z.array(RefSchema),
+    unpaired: z.array(UnpairedSchema),
+    overclaimed: z.array(OverclaimedSchema),
     ...WidthsSchema.shape,
     unanswered: z.array(UnansweredSchema),
     pending: z.array(RefSchema),
@@ -330,6 +380,7 @@ export const GetOutputSchema = z
     'a page pairing that timed out leaves design nodes pending',
   )
   .refine(getHintsNameNoCallOfTheirOwn, A_HINT_NAMES_WHAT_TO_DO_NEXT)
+  .refine(everyFactUnreadNamesItsFrame, AN_UNREAD_FACT_NAMES_THE_FRAME_IT_WAS_ASKED_OF)
 
 export type GetOutput = z.infer<typeof GetOutputSchema>
 

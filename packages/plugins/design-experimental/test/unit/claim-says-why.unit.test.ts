@@ -22,6 +22,8 @@ describe('a claim that is not made says which precondition the node failed', () 
 
   const CROWDED_SITE = 'src/routes/team.tsx:130:9'
 
+  const FRAME = {file: 'OeGlUQ32uOTCQS1uxqMzTL', node: 'header'}
+
   const SCORED = 0.99
 
   const UNDER_THE_FLOOR = 0.5
@@ -107,10 +109,7 @@ describe('a claim that is not made says which precondition the node failed', () 
 
     const rows = readDeclared({
       claims: [{node: '/header', fom: 'header'}],
-      design: designed(),
-      mapping,
-      planned: plan.planned,
-      refused: plan.refused,
+      frames: [{design: FRAME, tree: designed(), mapping, planned: plan.planned, refused: plan.refused}],
       stamps: stamps(),
     })
     const unclaimed = rows.flatMap((row) => (row.says === 'unclaimed' ? [row] : []))
@@ -140,5 +139,9 @@ describe('a claim that is not made says which precondition the node failed', () 
       rows.filter((row) => row.design === 'header').map((row) => row.says),
       'the node that earned its claim is reported as that claim and not also as a refusal',
     ).toEqual(['corroborated'])
+    expect(
+      new Set(rows.map((row) => row.frame?.node ?? null)),
+      'every entry names the frame of the design it was read against',
+    ).toEqual(new Set([FRAME.node]))
   })
 })
