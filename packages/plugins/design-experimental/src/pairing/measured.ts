@@ -285,7 +285,7 @@ export const measuredPairing: Matcher = (input) =>
     const solve = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>) =>
       input.pairing.solver({costs: matrix(settled, above, claimed), refuse, deadline: input.deadline})
     const blind = yield* solve(NOTHING_SETTLED, new Map(), new Set())
-    const settled = readSettled({...lineage, edges: blind.value.edges})
+    const settled = readSettled({...lineage, ...blind.value})
     yield* Log.debug('design pairing solved blind', {
       blindEdges: blind.value.edges.length,
       blindRefused: blind.value.refused.length,

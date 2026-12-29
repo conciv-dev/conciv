@@ -322,18 +322,18 @@ describe('what the cover will carry a leftover onto', () => {
     const nav = {...frame, h: 76}
     const banner = {...frame, y: 76, h: 656}
     const rows = Array.from({length: 4}, (_, at) => ({x: 16, y: 80 + at * 30, w: 340, h: 25}))
-    const items = rows.map((bounds, at) => ({...fom(`item${at}`, 'frame'), box: bounds}))
-    const parts = rows.map((bounds, at) => ({
+    const item = (bounds: typeof frame, at: number) => ({...fom(`item${at}`, 'frame'), box: bounds})
+    const part = (bounds: typeof frame, at: number) => ({
       ...dom(`part${at}`, 'div', [{...dom(`icon${at}`, 'span'), box: {...bounds, w: 18}}]),
       box: bounds,
-    }))
+    })
     const wrapper = fom('wrapper', 'frame', [
       {...fom('nav', 'frame'), box: nav},
-      {...fom('banner', 'frame', items), box: banner},
+      {...fom('banner', 'frame', rows.map(item)), box: banner},
     ])
     const div = dom('div', 'div', [
       {...dom('header', 'header'), box: nav},
-      {...dom('section', 'section', parts), box: banner},
+      {...dom('section', 'section', rows.map(part)), box: banner},
     ])
     const left = readTree({...fom('root', 'frame', [{...wrapper, box: frame}]), box: frame})
     const main = {...dom('main', 'main', [{...div, box: frame}]), box: frame}
@@ -347,6 +347,29 @@ describe('what the cover will carry a leftover onto', () => {
       ['root', 'main', 'equivalent'],
       ['wrapper', 'div', 'equivalent'],
     ])
+
+    for (const w of [80, 48]) {
+      const card = {x: 16, y: 32, w, h: 636}
+      const fields = Array.from({length: 13}, (_, at) => ({...card, y: card.y + at * 32, h: 24}))
+      const design = {...frame, h: 700}
+      const page = {...frame, h: 702}
+      const band = {...wrapper, box: design, children: [{...fom('banner', 'frame', fields.map(item)), box: card}]}
+      const content = {...div, box: page, children: [{...dom('section', 'section', fields.map(part)), box: card}]}
+      const nested = readTree<FomNode>({...left.root, box: design, children: [band]})
+      const rendered = readTree<DomNode>({
+        ...right.root,
+        box: page,
+        children: [{...main, box: page, children: [content]}],
+      })
+      const paired = await Effect.runPromise(pair(nested, rendered))
+      const anchors = paired.value.edges.filter(
+        (edge) => edge.kind === 'fom-dom' && ['root', 'wrapper'].includes(edge.left.key),
+      )
+      expect(anchors.map((edge) => [edge.left.key, edge.right.key, edge.relation])).toEqual([
+        ['root', 'main', 'equivalent'],
+        ['wrapper', 'div', 'equivalent'],
+      ])
+    }
   })
 
   it('pairs a wide row by its icons and names their owners when the page omits the row', async () => {

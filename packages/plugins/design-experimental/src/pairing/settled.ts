@@ -1,10 +1,11 @@
-import type {Edge} from '../model/edge.js'
+import type {Ballot, Edge} from '../model/edge.js'
 import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
 import type {Settled} from '../services/scorer.js'
-import type {Differs, Inverts} from '../services/solver.js'
+import type {Differs, Inverts, Pairings} from '../services/solver.js'
 import {readChildren} from './placement.js'
+import {bestBallot} from './solver.js'
 
 export type Lineage = {
   readonly parents: ReadonlyMap<string, string>
@@ -70,19 +71,47 @@ export const readInverts = (input: {
 
 export const NOTHING_INVERTS: Inverts = () => null
 
-const agreesApartFromExtent = (edge: Edge, other: Ref): boolean => {
-  if (edge.reason.by !== 'vote') return false
-  const chosen = edge.reason.ballots.find((ballot) => ballot.chosen)?.score.terms
-  const alternative = edge.reason.ballots.find((ballot) => ballot.candidate.key === other.key)?.score.terms
+const agreesApartFromExtent = (ballots: readonly Ballot[], other: string): boolean => {
+  const chosen = (ballots.find((ballot) => ballot.chosen) ?? bestBallot(ballots))?.score.terms
+  const alternative = ballots.find((ballot) => ballot.candidate.key === other)?.score.terms
   if (chosen === undefined || alternative === undefined) return false
   return Object.entries(chosen).every(([term, value]) => term === 'extent' || alternative[term] === value)
 }
 
-export const readSettled = (input: {
-  readonly left: Lineage
-  readonly right: Lineage
-  readonly edges: readonly Edge[]
-}): Settled => {
+type FirstPass = Pairings & {readonly left: Lineage; readonly right: Lineage}
+
+const parentOfOnlyChild = (lineage: Lineage, key: string): string | undefined => {
+  const parent = lineage.parents.get(key)
+  return parent !== undefined && lineage.descendants.get(parent) === (lineage.descendants.get(key) ?? 0) + 1
+    ? parent
+    : undefined
+}
+
+const readNestedSupport = (input: FirstPass, shared: ReadonlyMap<string, number>) => {
+  const unseated = new Map(input.refused.map(({node, tried}) => [node.key, tried]))
+  const claimed = new Set(input.edges.map((edge) => edge.right.key))
+  const supported = new Set<string>()
+  const freeParent = (right: string) => {
+    const over = parentOfOnlyChild(input.right, right)
+    return over === undefined || claimed.has(right) || claimed.has(over) ? undefined : over
+  }
+  for (const [left, tried] of unseated) {
+    const right = bestBallot(tried)?.candidate.key
+    if (right === undefined || !shared.has(`${left}|${right}`)) continue
+    const above = parentOfOnlyChild(input.left, left)
+    const over = freeParent(right)
+    if (above === undefined || over === undefined) continue
+    const outer = unseated.get(above) ?? []
+    if (bestBallot(outer)?.candidate.key !== right) continue
+    if ([tried, outer].every((ballots) => agreesApartFromExtent(ballots, over))) {
+      supported.add(`${above}|${over}`)
+      supported.add(`${left}|${right}`)
+    }
+  }
+  return supported
+}
+
+export const readSettled = (input: FirstPass): Settled => {
   const shared = new Map<string, number>()
   const partnered = new Map(
     input.edges.map((edge) => [edge.left.key, {edge, ancestors: readAncestors(input.right, edge.right.key)}]),
@@ -97,12 +126,15 @@ export const readSettled = (input: {
       const outer = partnered.get(above)
       if (
         outer?.ancestors.includes(edge.right.key) &&
-        agreesApartFromExtent(edge, outer.edge.right) &&
-        agreesApartFromExtent(outer.edge, edge.right)
+        edge.reason.by === 'vote' &&
+        outer.edge.reason.by === 'vote' &&
+        agreesApartFromExtent(edge.reason.ballots, outer.edge.right.key) &&
+        agreesApartFromExtent(outer.edge.reason.ballots, edge.right.key)
       )
         count(above, edge.right.key)
     }
   }
+  for (const cell of readNestedSupport(input, shared)) shared.set(cell, (shared.get(cell) ?? 0) + 1)
   return {
     below: (left: Ref, right: Ref) => ({
       shared: shared.get(`${left.key}|${right.key}`) ?? 0,
