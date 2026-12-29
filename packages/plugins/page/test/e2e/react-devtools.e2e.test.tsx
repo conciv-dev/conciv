@@ -17,7 +17,7 @@ describe('the React DevTools panel on a page that renders no React', () => {
 
     await user.click(await screen.findByRole('link', {name: 'Settings'}))
 
-    expect(await screen.findByRole('heading', {name: 'Settings'})).toBeVisible()
+    await expect.element(page.getByRole('heading', {name: 'Settings'})).toBeVisible()
     await expect.element(page.getByRole('switch', {name: 'React DevTools panel'})).not.toBeInTheDocument()
   })
 })
