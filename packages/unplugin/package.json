@@ -60,6 +60,7 @@
     "@conciv/home": "workspace:^",
     "@conciv/protocol": "workspace:*",
     "@conciv/types": "workspace:^",
+    "@jridgewell/trace-mapping": "catalog:",
     "@orpc/server": "catalog:",
     "@tanstack/devtools-bundler-core": "catalog:",
     "effect": "catalog:",
@@ -107,6 +108,6 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 22
+    "testBudget": 23
   }
 }

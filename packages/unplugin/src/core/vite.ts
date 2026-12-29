@@ -26,9 +26,36 @@ import {makeViteBridge} from '../vite-bridge.js'
 import {createShutdownTracker, install as installShutdownDeadline, type ShutdownTracker} from './shutdown-deadline.js'
 import type {Builtins} from './boot.js'
 import {addSourceToJsx} from '@tanstack/devtools-bundler-core'
+import {AnyMap, originalPositionFor, type TraceMap} from '@jridgewell/trace-mapping'
 import {causeFrom, unpluginErrors} from '@conciv/errors'
 
 const STAMPED_SOURCES = {include: /\.[jt]sx(?:$|\?)/, exclude: [/\?raw/, /\/dist\//, /\/build\//, /node_modules/]}
+
+const STAMPED_PLACE = /(data-tsd-source=")([^"]*):(\d+):(\d+)(")/gu
+
+const FIRST_COLUMN = 1
+
+const MAP_VERSION = 3
+
+type CombinedMap = {mappings: string; names: string[]; sources: string[]}
+
+function placeInSource(traced: TraceMap, line: string, column: string): string | null {
+  const found = originalPositionFor(traced, {line: Number(line), column: Number(column) - FIRST_COLUMN})
+  return found.line === null || found.column === null ? null : `${found.line}:${found.column + FIRST_COLUMN}`
+}
+
+function stampsFromSource(given: string, stamped: string, combined: CombinedMap): string {
+  const authored = new Set([...given.matchAll(STAMPED_PLACE)].map((match) => match[0]))
+  const traced = new AnyMap({version: MAP_VERSION, ...combined})
+  return stamped.replace(
+    STAMPED_PLACE,
+    (whole: string, open: string, file: string, line: string, column: string, close: string) => {
+      if (authored.has(whole)) return whole
+      const place = placeInSource(traced, line, column)
+      return place === null ? whole : `${open}${file}:${place}${close}`
+    },
+  )
+}
 
 const SOLID_SINGLETONS = [
   'solid-js',
@@ -558,7 +585,9 @@ export function makeViteHook(options: ConcivConfig = {}, builtins: Builtins = {}
       filter: {id: STAMPED_SOURCES},
       handler(code, id) {
         if (options.enabled === false || options.widget === false || testing) return null
-        return addSourceToJsx(code, id) ?? null
+        const stamped = addSourceToJsx(code, id)
+        if (stamped === undefined) return null
+        return {...stamped, code: stampsFromSource(code, stamped.code, this.getCombinedSourcemap())}
       },
     },
     transformIndexHtml: {

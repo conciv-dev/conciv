@@ -7401,6 +7401,9 @@ importers:
       '@conciv/types':
         specifier: workspace:^
         version: link:../types
+      '@jridgewell/trace-mapping':
+        specifier: 'catalog:'
+        version: 0.3.31
       '@orpc/server':
         specifier: 'catalog:'
         version: 2.0.0-beta.53(crossws@0.4.17(srvx@1.0.8))

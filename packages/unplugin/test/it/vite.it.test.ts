@@ -199,6 +199,41 @@ describe.concurrent('the vite dev server', () => {
     await browser.rpc.settings.set({scope: 'project', namespace: 'conciv', key: 'logRedact', value: true})
     await expect.poll(widgetModule).toContain('logRedact: true')
   })
+  test('a source stamp names the line the jsx is on in the file, not the line an earlier transform moved it to', async ({
+    project,
+    serve,
+    expect,
+  }) => {
+    const root = realpathSync(project('app'))
+    mkdirSync(join(root, 'home'))
+    const shifted = 6
+    const moved: string[] = []
+    const server = await serve({
+      root,
+      oxc: {jsx: {runtime: 'classic'}},
+      plugins: [
+        {
+          name: 'moves-the-jsx-down',
+          enforce: 'pre',
+          transform(code, id) {
+            if (!id.endsWith('.jsx')) return null
+            moved.push(id)
+            const lines = code.split('\n').map((_line, index) => (index === 0 ? 'AAAA' : 'AACA'))
+            const mappings = `${';'.repeat(shifted)}${lines.join(';')}`
+            return {code: `${'\n'.repeat(shifted)}${code}`, map: {version: 3, sources: [id], names: [], mappings}}
+          },
+        },
+        conciv({homeDir: join(root, 'home')}),
+      ],
+    })
+
+    const transformed = await server.transformRequest('/src/app.jsx')
+
+    const stamped = join(root, 'src', 'app.jsx')
+    expect(moved).toContain(stamped)
+    expect(transformed?.code).toContain(`${stamped}:4:`)
+    expect(transformed?.code).not.toContain(`${stamped}:${4 + shifted}:`)
+  })
   test("a dependency of the project that a plugin's bundler part claims is inlined in every server environment, served from the plugin in a server render, and pre-bundled by the client's optimizer", async ({
     project,
     serve,
