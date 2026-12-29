@@ -8,14 +8,17 @@ The tool description explains the order of `readings` and which call comes befor
 
 ## `measured`, `sampling`, `transportCut` and `unserved`
 
-`measured` lists the sampled widths whose readings reached the check. `sampling` warns that the
-sample can change even on an unchanged page. Counts from these width lists are not comparable
-between calls. Compare readings at a shared width.
+`measured` lists the sampled widths whose readings reached the check. As `sampling` explains, get and
+check select the same widths when the page layout, viewport and design frame widths are unchanged.
+Both sample all the frames in the target. The check compares only readings in the selected frame’s
+band, so a width in `measured` can belong to a sibling frame. A layout change can move the sample
+even when the stored pairing revision stays the same.
 
 `transportCut` lists readings omitted by the page reply size limit. Each entry names the width,
 the live width in `instead` when known, and the reason. The tool never received those readings,
 so raising `limit` cannot retrieve them. `unserved` gives other reasons a width or interval
-could not be served. The check returns all three lists in full.
+could not be served, including a timeout. It also names measured widths no frame governs.
+The check returns all three lists in full. Compare the widths themselves before comparing counts.
 
 ## `verdict`
 

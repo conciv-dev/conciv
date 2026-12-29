@@ -42,7 +42,7 @@ import {
 import {absorbedUnits, designUnits, pageUnits, unitKeys} from './canonical.js'
 import {readClaims, declaredSeeds} from './declared.js'
 import {
-  frameWidths,
+  framesToMeasure,
   governFrames,
   NOTHING_IN_THE_BAND,
   PAST_THE_DEADLINE,
@@ -75,7 +75,6 @@ export type SettleInput = {
   readonly document: Pasted | null
   readonly page: PageRef
   readonly region: Region | null
-  readonly widths: readonly number[]
   readonly boundaries: readonly number[]
   readonly deadline: Deadline
   readonly reread?: boolean
@@ -871,17 +870,14 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     deadline: input.deadline,
     startedAt,
   })
-  const frames: readonly DesignFrame[] = read.flatMap((one) =>
-    one.tree === null ? [] : [{design: one.design, tree: one.tree}],
-  )
+  const {frames, widths} = framesToMeasure(read)
   const unreached = read.flatMap((one) => one.unreached)
   yield* sayUnreached(target, frames, unreached)
   const readAt = yield* Clock.currentTimeMillis
-  const stated = frameWidths(frames)
   const measured = yield* measurer.read({
     session: input.session,
     page: input.page,
-    widths: stated.length === NOTHING_READ ? input.widths : stated,
+    widths,
     boundaries: input.boundaries,
     region: input.region,
     deadline: {ms: yield* remainingMs(input.deadline, startedAt)},
@@ -898,7 +894,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     yield* Log.warn('design settled nothing because the page measured empty', {
       route: input.page.route,
       design: input.designs.map((ref) => ref.file),
-      widths: input.widths.length,
+      widths: widths.length,
     })
     return measuredNothing({measured, answered, designSources, frames})
   }

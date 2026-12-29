@@ -193,7 +193,7 @@ export type Unanswered = z.infer<typeof UnansweredSchema>
 const NOTHING = 0
 
 const SAMPLING =
-  'measured is a sample of widths. Even on an unchanged page, counts from measured, unserved and transportCut are not comparable between calls.'
+  'measured lists the sampled widths returned. With the same layout, viewport and design frame widths, get and check select the same widths. See unserved for gaps and transportCut for readings that did not fit.'
 
 const WidthsSchema = z.object({
   measured: z.array(z.number().int().positive()),

@@ -196,10 +196,10 @@ A `growth` or `reach` with `hint.discriminates: false` cannot be a departure. Pi
 never changes the score. Read the observation and pixel evidence together in `readings`.
 Check `unexplained` and the measured widths before deciding whether the work is complete.
 
-`measured` lists the sample of widths returned to this call. As `sampling` warns, even on an unchanged
-page you cannot compare counts from `measured`, `unserved` or `transportCut` between calls. Compare
-readings at the same width. `transportCut` names readings the page reply could not fit. Raising
-`limit` cannot recover them. `unserved` names other gaps, including widths no frame governs in a get.
+`measured` lists the sampled widths returned to this call. As `sampling` explains, get and check
+select the same widths for the same layout, viewport and design frame widths. A check compares
+only the selected frame’s band. `transportCut` names readings the page reply could not fit. Raising
+`limit` cannot recover them. `unserved` names other gaps, including measured widths no frame governs.
 `unanswered` (get only) names frames whose page pairing never answered. A pairing can answer with
 every node unpaired. Look in `pending` and `unreached` for partial work.
 
