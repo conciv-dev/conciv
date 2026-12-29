@@ -106,30 +106,6 @@ function readerBusy(parent: Document): boolean {
   return TEXT_FIELDS.includes(active.tagName) || active.isContentEditable
 }
 
-function frameInView(frame: Element, signal: AbortSignal): Promise<void> {
-  const realm = frame.ownerDocument.defaultView
-  if (realm === null) return Promise.resolve()
-  return new Promise((resolve) => {
-    const observer = new realm.IntersectionObserver(
-      ([entry]) => {
-        if (entry === undefined || entry.intersectionRatio < FRAME_IN_VIEW) return
-        observer.disconnect()
-        resolve()
-      },
-      {threshold: [0, FRAME_IN_VIEW]},
-    )
-    observer.observe(frame)
-    signal.addEventListener(
-      'abort',
-      () => {
-        observer.disconnect()
-        resolve()
-      },
-      {once: true},
-    )
-  })
-}
-
 function pageLock(name: string, page: Window): string {
   return `${name}:${page.performance.timeOrigin}`
 }
@@ -142,18 +118,20 @@ function frameShown(frame: Element): boolean {
 
 async function mayTakeFocus(signal: AbortSignal): Promise<void> {
   const parent = window.parent === window ? undefined : window.parent.document
-  const frame = window.frameElement
-  if (parent === undefined || frame === null || signal.aborted) return
-  await frameInView(frame, signal)
-  if (signal.aborted || !readerBusy(parent)) return
+  if (parent === undefined || window.frameElement === null || signal.aborted || !readerBusy(parent)) return
   await focusChange(parent, signal)
   return mayTakeFocus(signal)
 }
 
 function focusFree(): boolean {
+  if (window.parent === window || window.frameElement === null) return true
+  return !readerBusy(window.parent.document)
+}
+
+function handFocusBack(): void {
   const frame = window.frameElement
-  if (window.parent === window || frame === null) return true
-  return frameShown(frame) && !readerBusy(window.parent.document)
+  if (frame === null || frameShown(frame)) return
+  window.parent.focus()
 }
 
 function widgetFrames(): Promise<void> {
@@ -171,6 +149,7 @@ export async function withFocus<Value>(signal: AbortSignal, run: () => Promise<V
       if (!focusFree()) return {taken: false}
       const value = await run()
       await widgetFrames()
+      handFocusBack()
       return {taken: true, value}
     },
   )
