@@ -32,7 +32,7 @@ import {Resolver} from '../services/resolver.js'
 import type {CallerSession} from '../services/session.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import {settleTarget, type SettleServices} from '../pairing/settle.js'
-import {behindTheReadings, groupedByCause, placedAtTheNode, readEveryReading} from './departures.js'
+import {behindTheReadings, groupedByCause, placedAtTheNode, readEveryReading, readViolations} from './departures.js'
 import {readExpressible, sayUnexpressible, unionOfUnexpressible, type Expressible} from './expressible.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {narrowedToAPage} from './narrowed.js'
@@ -71,7 +71,7 @@ Every field of that answer is stated field by field in references/check-answer.m
 - quality: one number for how good this pairing is, GOSPA over the seats it took and the ones it refused, which a count of seats cannot answer.
 - departures lists violations and names the suspect side of each in suspect.
 - unpaired names the design nodes without a current match. tentative names each provisional pair. lost names each previous pair the stabiliser still tracks.
-- unexpressible lists hints the check could not give, including each gap it declined to read and the reason.
+- unexpressible explains declined hints and violated escapes where the reader could name neither value.
 - readings: one entry per cause the check read, an agreement as much as a departure, with its cause, the places it was read at in seen, and the weighs its place in the order rests on.
 - addressed: every finding whose page address is not the node the pairing happened to pick.
 - pictures: once for the whole answer, where the bytes every digest of it names are kept.
@@ -378,9 +378,6 @@ const addressedBy = (deltas: readonly Delta[]): readonly Addressed[] =>
     return [{design: delta.pair.left, address: {...address, members: [...address.members]}}]
   })
 
-const violatedHints = (deltas: readonly Delta[]): readonly Hint[] =>
-  deltas.flatMap((delta) => (delta.honoured === 'violated' ? [delta.hint] : []))
-
 const honouredRefs = (deltas: readonly Delta[]): readonly Ref[] => {
   const held = new Map<string, Ref>()
   for (const delta of deltas) if (delta.honoured === 'honoured') held.set(delta.pair.left.key, delta.pair.left)
@@ -633,15 +630,18 @@ export const designCheckTool = (input: {
         })),
       ).pipe(Effect.withSpan('design.deltas'))
       const deltas = perInterval.flatMap((at) => at.deltas)
-      const intervals: readonly IntervalFindings[] = perInterval.map((at) => ({
-        design,
-        governs: frame?.band ?? EVERY_WIDTH,
-        interval: at.interval,
-        width: at.width,
-        unevaluable: [...at.unevaluable],
-        hints: [...readExpressible(violatedHints(at.deltas)).hints],
-        unexpressible: [...at.unexpressible, ...readExpressible(at.hints).unexpressible],
-      }))
+      const intervals: readonly IntervalFindings[] = perInterval.map((at) => {
+        const violated = readViolations(at.deltas)
+        return {
+          design,
+          governs: frame?.band ?? EVERY_WIDTH,
+          interval: at.interval,
+          width: at.width,
+          unevaluable: [...at.unevaluable],
+          hints: [...readExpressible(violated.hints).hints],
+          unexpressible: [...at.unexpressible, ...readExpressible(at.hints).unexpressible, ...violated.unexpressible],
+        }
+      })
       const unexpressible = unionOfUnexpressible(intervals)
       yield* sayUnexpressible(unexpressible)
       const pictured = yield* pixelsOfTheRegion({

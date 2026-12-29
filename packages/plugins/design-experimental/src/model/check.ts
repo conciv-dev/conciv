@@ -19,6 +19,7 @@ export type Delta = {
   readonly stands: Stands
   readonly honoured: 'honoured' | 'violated' | 'advisory'
   readonly observed: string | null
+  readonly statedPx?: number
   readonly commonRegion: Ref | null
   readonly expectedByChance: number
 }
