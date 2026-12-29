@@ -103,12 +103,21 @@ function sourceUnchanged(
   )
 }
 
-function turnKey(prev: Turn | undefined, bound: TurnBounds, messages: ReadonlyArray<ChatMessage>): string {
-  const before = prev?.messages[0]
-  if (!prev || !before || prev.start !== bound.start || before.role !== bound.first.role) return bound.first.id
-  if (before.id === bound.first.id) return prev.key
-  const renamed = bound.first.role === 'assistant' && !messages.some(({id}) => id === before.id)
-  return renamed ? prev.key : bound.first.id
+function carriedKeys(
+  prevTurns: ReadonlyArray<Turn>,
+  messages: ReadonlyArray<ChatMessage>,
+): ReadonlyMap<string, string> {
+  const live = new Set(messages.map((message) => message.id))
+  const carried = new Map<string, string>()
+  for (const turn of prevTurns) {
+    const opener = turn.messages[0]
+    if (!opener) continue
+    carried.set(opener.id, turn.key)
+    if (live.has(opener.id) || turn.role !== 'assistant') continue
+    const heir = turn.messages.find((message) => message.id !== opener.id && live.has(message.id))
+    if (heir) carried.set(heir.id, turn.key)
+  }
+  return carried
 }
 
 function buildTurn(messages: ReadonlyArray<ChatMessage>, bound: TurnBounds, key: string): Turn {
@@ -131,11 +140,12 @@ export function diffTurns(
 ): Turn[] {
   const prevMessages = turnMessages(prevAll)
   const messages = turnMessages(all)
+  const carried = carriedKeys(prevTurns, messages)
   return turnBounds(messages).map((bound, index) => {
     const prev = prevTurns[index]
     if (prev && prev.start === bound.start && prev.end === bound.end && sourceUnchanged(bound, prevMessages, messages))
       return prev
-    return buildTurn(messages, bound, turnKey(prev, bound, messages))
+    return buildTurn(messages, bound, carried.get(bound.first.id) ?? bound.first.id)
   })
 }
 
