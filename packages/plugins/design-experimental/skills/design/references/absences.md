@@ -175,9 +175,12 @@ Frames state behaviour, not size: what fills, what hugs, what the gap is and whi
 a narrow size and at a wide one. The page runs continuously between them and past both ends, so the width a
 frame was drawn at belongs to the frame.
 
-That is why a `growth` departure is often the page being right. The design states `fixed` — a length pinned
-at the node — where the page fills what its parent leaves it, and the reading says itself that it hands over
-no instruction to fix the length. What closes it is the padding, the gap or the children that length is a sum
+That is why a `growth` or a `reach` departure is often the page being right. The design states `fixed` — a
+length pinned at the node — where the page fills what its parent leaves it, or reaches that length from what
+it holds and the padding at each end, and the reading says itself that it hands over no instruction to fix
+the length. Both say in `discriminates` whether they tell the two sides apart at all, and one that tells them
+apart nowhere — a fixed length that is the length a filling child is left, a page that pads what it holds by
+the step the design's own length comes to — is answered `advisory` and is no departure. What closes it is the padding, the gap or the children that length is a sum
 of, each of which has a reading of its own beside this one, or the design's own side of the disagreement.
 Never the number: a page told to carry its design's length is hand-sizing one part to fit another, which the
 root `AGENTS.md` forbids, and the number itself is one the spacing and size lists of
@@ -355,3 +358,15 @@ the work it did. `accounted` is cut from the bottom: its first row is the region
 `limit` and a cut inventory never reads as a smaller design. The verdict in `regions` is read off
 everything the pairing read rather than off the page of it that came back, so narrowing the answer
 never moves it. Nothing is left out without a row of its own.
+
+## A refusal is not a hole in the score
+
+`unpaired` counts the design nodes the pairing refused to seat, and a reader counting seats reads a refusal as
+a loss. `quality` does not. It is GOSPA over the same standings, so an unseated node costs half a cut-off and a
+node seated on evidence at the floor costs a whole one — half for the node still missed and half for the element
+wrongly taken. A pairing that refuses everything scores 0.5 and one that seats everything on floor-grade evidence
+scores 0, so a change that fills `unpaired` by seating what it cannot tell apart moves the count up and the score
+down, and that disagreement between the two is the thing worth reading. `references/check-answer.md` states the
+field in full, including what it does not claim: it measures the pairing's evidence about itself and never its
+truth, and `nodes` there is the design nodes the pairing stood on, so a node it never considered is absent from
+both the seats and the refusals and is read off `accounted` instead.
