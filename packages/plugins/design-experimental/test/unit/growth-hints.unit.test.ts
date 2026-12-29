@@ -117,7 +117,7 @@ describe('a column whose width the page fixes where the design fills, and the si
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,
@@ -390,7 +390,7 @@ describe('a width the project states as a count of its own spacing token', () =>
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,

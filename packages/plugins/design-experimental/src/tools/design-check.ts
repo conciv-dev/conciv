@@ -32,7 +32,7 @@ import type {CallerSession} from '../services/session.js'
 import {Vocabulary} from '../services/vocabulary.js'
 import {settleTarget, type SettleServices} from '../pairing/settle.js'
 import {behindTheReadings, groupedByCause, placedAtTheNode, readEveryReading} from './departures.js'
-import {readExpressible, sayUnexpressible, unionOfUnexpressible} from './expressible.js'
+import {readExpressible, sayUnexpressible, unionOfUnexpressible, type Expressible} from './expressible.js'
 import {readPageRef, type OpenTabs} from './page.js'
 import {narrowedToAPage} from './narrowed.js'
 import {
@@ -68,6 +68,7 @@ Every field of that answer is stated field by field in references/check-answer.m
 - pairing: which stored pairing this call read back, and on what terms it was served, repair among them.
 - quality: one number for how good this pairing is, GOSPA over the seats it took and the ones it refused, which a count of seats cannot answer.
 - departures: what the page departs from and nothing else.
+- unexpressible: hints the check could not give, including each gap it declined to read and the reason.
 - readings: one entry per cause the check read, an agreement as much as a departure, with its cause, the places it was read at in seen, and the weighs its place in the order rests on.
 - addressed: every finding whose page address is not the node the pairing happened to pick.
 - pictures: once for the whole answer, where the bytes every digest of it names are kept.
@@ -295,7 +296,7 @@ const readPairing = (input: {
 
 const NO_DELTAS: readonly Delta[] = []
 
-const NO_HINTS: readonly Hint[] = []
+const NO_HINTS: Expressible = {hints: [], unexpressible: []}
 
 const NO_STAMPS: readonly PageStamp[] = []
 
@@ -580,11 +581,11 @@ export const designCheckTool = (input: {
           ? []
           : designAtIntervals({design: held.tree, readings: measured.value}).map((at) => ({
               at,
-              hints:
+              read:
                 at.design === null
                   ? NO_HINTS
                   : comparedAt({
-                      hints: readHints({
+                      ...readHints({
                         design: at.design,
                         page: at.measured.dom,
                         cssom: at.measured.cssom,
@@ -601,11 +602,12 @@ export const designCheckTool = (input: {
       yield* sayUnevaluable(withHints.map((one) => one.at))
       const compared = comparedWidths(withHints.map((one) => one.at))
       const perInterval = yield* Effect.sync(() =>
-        withHints.map(({at, hints}) => ({
+        withHints.map(({at, read: {hints, unexpressible}}) => ({
           interval: at.interval,
           width: at.width,
           unevaluable: at.unevaluable,
           hints,
+          unexpressible,
           deltas:
             at.design === null || held === null
               ? NO_DELTAS
@@ -626,7 +628,7 @@ export const designCheckTool = (input: {
         width: at.width,
         unevaluable: [...at.unevaluable],
         hints: [...readExpressible(violatedHints(at.deltas)).hints],
-        unexpressible: [...readExpressible(at.hints).unexpressible],
+        unexpressible: [...at.unexpressible, ...readExpressible(at.hints).unexpressible],
       }))
       const unexpressible = unionOfUnexpressible(intervals)
       yield* sayUnexpressible(unexpressible)

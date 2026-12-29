@@ -105,7 +105,7 @@ describe('a share the design states for a child of an auto layout, read against 
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,

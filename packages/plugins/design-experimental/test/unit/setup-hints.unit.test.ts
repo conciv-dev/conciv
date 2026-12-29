@@ -84,7 +84,7 @@ describe('a region the check could not set up', () => {
       resolver: ladderResolver,
       unit: null,
       region: input.region,
-    })
+    }).hints
 
   it('says the key names no node of the design that was read, rather than reporting nothing about a region nobody looked at', () => {
     const hints = read({region: {model: 'fom', key: 'nowhere'}, edges: [pairedTo('panel', '0')]})

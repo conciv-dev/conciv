@@ -166,7 +166,8 @@ describe('the design is read at every interval the page established', () => {
       axis: 'row',
     })
 
-    const compared = comparedAt({
+    const {hints: compared} = comparedAt({
+      unexpressible: [],
       hints: [gap('placed'), gap('unplaced')],
       unevaluable: [{key: 'unplaced', reason: 'it states no sizing'}],
     })

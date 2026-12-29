@@ -39,6 +39,13 @@ addressed names every finding whose page address is not the node the pairing hap
 
 departures names what the page departs from and nothing else: the hints the check answered violated, which is the field to count the faults of a page in and the field a page that matches the design empties. A departure the check suspects the design of is listed here with the rest and counted with them: an escape carries departure with renders, the colour the page draws, and suspect, which is design where the design states a value through no variable of its own against a page that renders one the project names, and undecided where nothing establishes either side, so a reader counting the page's own faults counts the departures whose suspect is not design, and verdict says which of the two the region as a whole is.
 
+## `unexpressible`
+
+Each entry names a hint the check could not give, its design node, page target and reason. For a paired
+auto-layout node, a `gap` entry says whether the design omitted the gap, fewer than two children paired,
+the page gap could not be compared, or the project had no name for a differing gap. These entries do
+not affect the verdict. A gap within tolerance stays silent. See `intervals[].unexpressible` for each width.
+
 ## `readings`
 
 readings is everything the check read instead, an agreement as much as a departure, so a page that matches earns more entries there and not fewer, and a reader after the faults alone reads departures or keeps the readings whose answer says violated. readings is the join over the signals the other fields carry raw, grouped by the cause behind them: one entry per cause, which is the hint kind, what the design states in it and what the check answered about that statement, because one family in the theme is one fix however many nodes it reaches, and a reader that counts nodes cannot see that.

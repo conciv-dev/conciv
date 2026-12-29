@@ -136,7 +136,7 @@ describe('the floor a length is read at follows what the two sides of it are', (
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,

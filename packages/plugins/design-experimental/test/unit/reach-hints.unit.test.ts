@@ -190,7 +190,7 @@ describe('a length the design fixes is answered with the padding step that comes
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,

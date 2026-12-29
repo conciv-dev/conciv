@@ -117,7 +117,7 @@ describe('a design edge that runs past its frame is read against the page that w
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,
@@ -199,7 +199,7 @@ describe('a design edge that runs past its frame is read against the page that w
     const cssom = styled()
     const edges = [anchoredOn('0:1', '0'), anchoredOn('0:2', '1'), carriedFrom({fom: '0:2', dom: '3', anchor: '1'})]
     const mapping = mappedTo(edges)
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom: {root: cssom.root, byKey: {...cssom.byKey, '3': cssom.byKey['1'] ?? cssom.root}},
