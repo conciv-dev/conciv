@@ -1,5 +1,6 @@
 import {Effect, Result} from 'effect'
 import {z} from 'zod'
+import {imageReference, nameRefusal, type NameEvidence} from '../components/name-evidence.js'
 import type {DesignError} from '../errors/errors.js'
 import {
   AN_IMAGE_FILL_EXPIRES,
@@ -8,13 +9,10 @@ import {
   FIGMA_REST_DESIGN_SOURCE,
   type FigmaApi,
 } from '../figma/figma-api.js'
-import {namesLayerKind} from '../figma/mcp-metadata.js'
 import {accountedNodes} from '../model/inventory.js'
 import {canonicalName, type AvailableComponent, type Component, type RankedCatalog} from '../model/component.js'
 import type {FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
-import {beyondChance, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
-import {readLogRatio} from '../pairing/weights.js'
 import type {ImageStore} from '../services/images.js'
 import {AssetOpensSchema, type AssetOpens, type DesignRef} from './schemas.js'
 import {StatedRowSchema} from './stated.js'
@@ -93,8 +91,6 @@ const READ_FROM_THE_DESIGN = 'design' as const
 
 const GRAPHIC = 'graphic'
 
-const IMAGE_LAYER = 'image'
-
 const NOTHING = 0
 
 const A_NODE_THE_RENDER_DID_NOT_PRODUCE =
@@ -123,32 +119,16 @@ const byCanonicalName = (catalog: RankedCatalog): ReadonlyMap<string, Component>
   return held
 }
 
-const NAME_FLOOR = beyondChance(MEASURED_TOLERANCES.asymmetry.missingCost)
-
-const localEquivalent = (input: {
-  readonly candidate: Component | AvailableComponent | undefined
-  readonly canonical: string
-  readonly draws: DrawnRow['draws']
-  readonly occurrences: number
-  readonly total: number
-}): Pick<DrawnRow, 'local' | 'refusedLocal'> => {
-  const {candidate, canonical, draws, occurrences, total} = input
+const localEquivalent = (
+  candidate: Component | AvailableComponent | undefined,
+  evidence: NameEvidence,
+): Pick<DrawnRow, 'local' | 'refusedLocal'> => {
   if (candidate === undefined) return {local: null, refusedLocal: null}
   const {name, pkg, version, exported, importLine} = candidate
   const inUse = candidate.standing === 'in-use'
   const names = inUse ? 'component' : 'export'
-  const refuse = (reason: string): Pick<DrawnRow, 'local' | 'refusedLocal'> => ({
-    local: null,
-    refusedLocal: {names, name, pkg, reason},
-  })
-  if (namesLayerKind(canonical)) return refuse('A Figma layer type alone does not identify a component.')
-  if (draws === 'image' && pkg === 'lucide-react')
-    return refuse('The design uses an image fill and this package supplies vector icons.')
-  const chance = total > 1 ? (occurrences - 1) / (total - 1) : 0
-  if (readLogRatio(1, chance) <= NAME_FLOOR)
-    return refuse(
-      `${String(occurrences)} of ${String(total)} assets share this name, so a match by name alone is too common.`,
-    )
+  const reason = nameRefusal(evidence, pkg)
+  if (reason !== null) return {local: null, refusedLocal: {names, name, pkg, reason}}
   return {
     local: {
       names,
@@ -164,13 +144,6 @@ const localEquivalent = (input: {
     },
     refusedLocal: null,
   }
-}
-
-const imageReference = (node: FomNode): string | null => {
-  const filled = node.fills.find((paint) => paint.layer === IMAGE_LAYER)
-  if (filled !== undefined) return filled.source
-  const stroked = node.stroke?.paints.find((paint) => paint.layer === IMAGE_LAYER)
-  return stroked === undefined ? null : stroked.source
 }
 
 type Drawable = {
@@ -277,10 +250,9 @@ export const readDrawnRows = (input: {
             boxW: one.node.box.w,
             boxH: one.node.box.h,
             obtains,
-            ...localEquivalent({
-              candidate: named.get(canonical) ?? available.get(canonical),
+            ...localEquivalent(named.get(canonical) ?? available.get(canonical), {
               canonical,
-              draws,
+              imageRef: one.imageRef,
               occurrences: byName.get(canonical)?.length ?? 1,
               total: drawn.length,
             }),
