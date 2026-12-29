@@ -167,13 +167,13 @@ describe('the check reads a built region against the design it came from', () =>
     },
   ]
 
-  const check = (style: CssomNode) => {
+  const check = (style: CssomNode, tree: Tree<FomNode> = design) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
     const mapping = mappedTo(edges)
     const built = measure(style)
     const {hints} = readHints({
-      design,
-      page: {root, byKey: {'0': root, '1': left, '2': right}},
+      design: tree,
+      page: built.dom,
       cssom: built.cssom,
       mapping,
       dialect: DIALECT,
@@ -184,18 +184,28 @@ describe('the check reads a built region against the design it came from', () =>
     return {
       measured: built,
       hints,
-      deltas: readDeltas({design, hints, mapping, page: built, region: REGION}),
+      deltas: readDeltas({design: tree, hints, mapping, page: built, region: REGION}),
     }
   }
 
+  const styled = (properties: Readonly<Record<string, string>>): CssomNode => ({
+    key: '0',
+    fingerprint: null,
+    declarations: Object.entries(properties).map(([property, value]) => declared(property, value)),
+    properties,
+    container: null,
+  })
+
+  const FLEX_ROW = {
+    display: 'flex',
+    'flex-direction': 'row',
+    'flex-wrap': 'nowrap',
+    'align-items': 'center',
+    'justify-content': 'normal',
+  }
+
   it('asks for the gap as the token the project names rather than a pixel, keeps the gap of a region root advisory because no distance one level up competes with it, holds the agreeing flow honoured, and says which file, line and column the element it asks about was written at, or, when the run read no stamp at all, that nothing was looked up rather than that the element carries none', () => {
-    const built = check({
-      key: '0',
-      fingerprint: null,
-      declarations: [declared('display', 'flex'), declared('flex-direction', 'row'), declared('column-gap', '140px')],
-      properties: {display: 'flex', 'flex-direction': 'row', 'column-gap': '140px'},
-      container: null,
-    })
+    const built = check(styled({...FLEX_ROW, 'column-gap': '140px'}))
 
     expect(built.hints.filter((hint) => hint.kind === 'escape')).toEqual([])
     expect(built.hints.filter((hint) => hint.kind === 'gap')).toMatchObject([
@@ -206,7 +216,11 @@ describe('the check reads a built region against the design it came from', () =>
       {hint: {kind: 'gap'}, observed: '140px', pair: {left: {key: '0:1'}}},
     ])
     expect(built.deltas.filter((delta) => delta.honoured === 'honoured')).toMatchObject([
-      {hint: {kind: 'flow', axis: 'row'}, observed: 'row'},
+      {
+        hint: {kind: 'flow', axis: 'row'},
+        observed: 'axis=row, wrap=none, align=center, justify=start',
+        expectedByChance: 1 / 225,
+      },
     ])
 
     expect(
@@ -262,17 +276,7 @@ describe('the check reads a built region against the design it came from', () =>
     return {root: top, byKey: {'0': top, ...Object.fromEntries(children.map((child) => [child.key, child]))}}
   }
 
-  const styled = (properties: Readonly<Record<string, string>>): CssomNode => ({
-    key: '0',
-    fingerprint: null,
-    declarations: Object.entries(properties).map(([property, value]) => declared(property, value)),
-    properties,
-    container: null,
-  })
-
   const PAGE: Tree<DomNode> = {root, byKey: {'0': root, '1': left, '2': right}}
-
-  const FLEX_ROW = {display: 'flex', 'flex-direction': 'row'} as const
 
   const readsFrom = (one: {
     readonly design: Tree<FomNode>
@@ -376,34 +380,53 @@ describe('the check reads a built region against the design it came from', () =>
   })
 
   const flowing = (key: string, children: readonly FomNode[]): FomNode => ({
+    ...card,
     key,
-    fingerprint: null,
     name: key,
-    kind: 'frame',
-    box: {x: 0, y: 0, w: 600, h: 72},
-    text: null,
-    fills: [],
-    stroke: null,
-    effects: [],
-    opacity: null,
-    autoLayout: {
-      axis: 'row',
-      gap: null,
-      padding: null,
-      align: 'center',
-      justify: 'start',
-      wrap: false,
-      grow: false,
-    },
-    reflow: null,
-    sizing: null,
-    constraints: null,
-    variables: {},
-    ink: null,
-    variants: {},
-    clips: null,
-    radius: null,
+    autoLayout: {...STATES_NOTHING, gap: null, padding: null},
     children: [...children],
+  })
+
+  const COLUMN_READING = 'axis=column, wrap=unread, align=unread, justify=unread'
+
+  it('weighs the parts of a flow that depart and requires every part to agree before honouring it', () => {
+    const row = {...FLEX_ROW, 'align-items': 'flex-start', 'justify-content': 'space-between'}
+    const footer = framed({...STATES_NOTHING, align: 'start', justify: 'between'}, [first, second])
+    const flow = (properties: Readonly<Record<string, string>>) =>
+      check(styled(properties), footer).deltas.find((delta) => delta.hint.kind === 'flow')
+
+    expect(flow(row)).toMatchObject({honoured: 'honoured', expectedByChance: 1 / 225})
+    expect(flow({...row, 'justify-content': 'center'})).toMatchObject({
+      honoured: 'violated',
+      observed: 'axis=row, wrap=none, align=start, justify=center',
+      expectedByChance: 1 / 5,
+    })
+    expect(flow({...row, 'align-items': 'normal'})).toMatchObject({honoured: 'violated', expectedByChance: 1 / 5})
+    expect(flow({...row, 'flex-wrap': 'wrap'})).toMatchObject({honoured: 'violated', expectedByChance: 1 / 3})
+    expect(flow({...FLEX_ROW, 'flex-direction': 'column', 'flex-wrap': 'wrap-reverse'})).toMatchObject({
+      honoured: 'violated',
+      observed: 'axis=column, wrap=at-child-min, align=center, justify=start',
+      expectedByChance: 1 / 225,
+    })
+    expect(flow({display: 'inline-flex', 'justify-content': 'center'})).toMatchObject({
+      honoured: 'violated',
+      observed: 'axis=unread, wrap=unread, align=unread, justify=center',
+      expectedByChance: 1 / 5,
+    })
+    expect(flow({...row, display: 'grid'})).toMatchObject({
+      honoured: 'advisory',
+      observed: 'axis=unread, wrap=unread, align=unread, justify=unread',
+      expectedByChance: 1,
+    })
+    expect(flow({...row, display: 'block'})).toMatchObject({
+      honoured: 'violated',
+      observed: COLUMN_READING,
+      expectedByChance: 1 / 3,
+    })
+    expect(flow({display: 'flex', 'flex-direction': 'row'})).toMatchObject({
+      honoured: 'advisory',
+      expectedByChance: 1 / 3,
+    })
   })
 
   it('says which design node each hint was read from, so two design nodes naming one element answer with one delta each rather than every hint against both', () => {
@@ -413,14 +436,7 @@ describe('the check reads a built region against the design it came from', () =>
     const region: Region = {model: 'fom', key: '0:4'}
     const edges = [pairedTo('0:4', '0'), pairedTo('0:5', '0')]
     const mapping = mappedTo(edges)
-    const style: CssomNode = {
-      key: '0',
-      fingerprint: null,
-      declarations: [declared('display', 'flex'), declared('flex-direction', 'row')],
-      properties: {display: 'flex', 'flex-direction': 'row'},
-      container: null,
-    }
-    const built = measure(style)
+    const built = measure(styled(FLEX_ROW))
     const {hints} = readHints({
       design: fanned,
       page: {root, byKey: {'0': root, '1': left, '2': right}},
@@ -506,7 +522,7 @@ describe('the check reads a built region against the design it came from', () =>
     ).toEqual(['f1', '2', 'never-measured'])
   })
 
-  const COLUMN = {display: 'flex', 'flex-direction': 'column'} as const
+  const COLUMN = {display: 'flex', 'flex-direction': 'column'}
 
   const CONFIDENT_ENOUGH_TO_SCORE = 0.9933
 
@@ -537,7 +553,7 @@ describe('the check reads a built region against the design it came from', () =>
     expect(
       deltas.map((delta) => delta.observed),
       'the reading is kept on the unconfident one too, so a departure the pairing cannot be read against is still there to be read and is not filtered out of existence',
-    ).toEqual(['column', 'column'])
+    ).toEqual([COLUMN_READING, COLUMN_READING])
   })
 
   it('rests no verdict on a pair the cover joined to a page node another design node already anchors, because that design node is part of the element and not the element itself', () => {
@@ -571,7 +587,7 @@ describe('the check reads a built region against the design it came from', () =>
     expect(
       deltas.map((delta) => delta.observed),
       'the joined reading is kept, so a design node the page element only holds a part of is still reported and is not filtered out of existence',
-    ).toEqual(['column', 'column'])
+    ).toEqual([COLUMN_READING, COLUMN_READING])
   })
 
   const A_NEAR_TIE_THE_ASSIGNMENT_FORCED = 0
@@ -732,7 +748,7 @@ describe('the check reads a built region against the design it came from', () =>
       'a departure on a doubted pair is qualified and never hidden, because a real departure can sit on a doubted pair too and dropping it would buy a quieter false count with a true finding',
     ).toEqual([
       ...Array.from({length: edges.length}, () => 'PICK THE PLAN THAT FITS'),
-      ...Array.from({length: edges.length}, () => 'column'),
+      ...Array.from({length: edges.length}, () => COLUMN_READING),
     ])
   })
 

@@ -128,6 +128,27 @@ weighs is what that order rests on and the only thing it rests on, and it names 
 
 cause names that identity, with states carrying the design statement without the nodes it names and answer carrying the verdict and what the page was observed to render, or absent with why no verdict was reached.
 
+For `flow`, both `cause.answer.observed` and `seen[].says.observed` name all four parts in design
+terms. For example, `axis=row, wrap=none, align=start, justify=center` violates a statement that
+asks for `justify=between` even when the other three parts agree.
+
+| Page layout                   | Axis             | Wrap        | Align         | Justify           |
+| ----------------------------- | ---------------- | ----------- | ------------- | ----------------- |
+| Flex or inline flex           | `flex-direction` | `flex-wrap` | `align-items` | `justify-content` |
+| Grid or inline grid           | unread           | unread      | unread        | unread            |
+| Block, flow-root or list-item | column           | unread      | unread        | unread            |
+
+The check looks for a flow declaration on the element and reads the computed values. A missing
+or unsupported value reads `unread`. Grid track placement supplies no flex axis. On flex containers,
+reverse directions keep their axis, `nowrap` reads `none` and either wrapping direction reads
+`at-child-min`. The flex defaults for `normal` are `stretch` for alignment and `start` for justification.
+`space-between` and `space-around` read `between` and `around`.
+
+On a confident pair, any readable difference yields `violated`. Four agreements yield `honoured`.
+If only some parts agree and the rest are unread, or all four are unread, the answer is `advisory`.
+Unread parts add no evidence. The check combines the alternatives for the differing parts when
+reporting a violation and for the readable parts otherwise.
+
 ## `readings[].seen`
 
 For a scored reading on a cover, `says.cover.id` identifies the cover and `says.cover.level` gives

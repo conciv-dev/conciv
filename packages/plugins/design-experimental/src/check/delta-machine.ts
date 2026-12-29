@@ -4,7 +4,7 @@ import {shareAt} from './stated-tree.js'
 import {pageCouldTake, readPageRole, ROLES_THE_PAGE_CAN_TAKE, type Control} from '../hints/control.js'
 import type {Effect} from '../hints/effect.js'
 import type {Escape} from '../hints/escape.js'
-import {statesAnAmount, type Bleed, type Fill, type Flow, type Gap, type Pad} from '../hints/flow.js'
+import {FlowSchema, statesAnAmount, type Bleed, type Fill, type Flow, type Gap, type Pad} from '../hints/flow.js'
 import {GROWTH_WORDS, readBuiltGrowth, saysGrowth, type Growth} from '../hints/growth.js'
 import {
   bleedingSides,
@@ -222,8 +222,6 @@ const readAddress = (input: {readonly node: Ref; readonly units: Units}): Addres
 
 const BOTH_EDGES = 2
 
-const AXES = 3
-
 const GROUPINGS = 2
 
 type Outcome = {readonly verdict: Delta['honoured']; readonly observed: string | null; readonly alternatives: number}
@@ -242,7 +240,9 @@ const FAMILY: Readonly<Record<string, readonly string[]>> = {
   ...Object.fromEntries(CORNERS.map((corner) => [cornerProperty(corner), [BORDER_RADIUS, cornerProperty(corner)]])),
 }
 
-const FLOWS: readonly string[] = ['display', 'flex-direction', 'grid-auto-flow']
+const FLOWS: readonly string[] = ['display', 'flex-direction', 'flex-wrap', 'align-items', 'justify-content']
+
+const FLEX_DISPLAYS: readonly string[] = ['flex', 'inline-flex']
 
 const COLUMNS: readonly string[] = ['block', 'flow-root', 'list-item']
 
@@ -257,17 +257,73 @@ const readPixels = (value: string | undefined): number | null => {
   return read === undefined ? null : Number.parseFloat(read)
 }
 
-const readAxis = (properties: Readonly<Record<string, string>>): Flow['axis'] | null => {
+type FlowPart = Exclude<keyof Flow, 'kind' | 'target' | 'design'>
+
+type PageFlow = {readonly [Part in FlowPart]?: Flow[Part] | undefined}
+
+const FLOW_PARTS: readonly FlowPart[] = ['axis', 'wrap', 'align', 'justify']
+
+const DIRECTIONS: Readonly<Record<string, Flow['axis']>> = {
+  row: 'row',
+  'row-reverse': 'row',
+  column: 'column',
+  'column-reverse': 'column',
+}
+
+const WRAPS: Readonly<Record<string, Flow['wrap']>> = {
+  nowrap: 'none',
+  wrap: 'at-child-min',
+  'wrap-reverse': 'at-child-min',
+}
+
+const POSITIONS: Readonly<Record<string, Flow['align'] & Flow['justify']>> = {
+  start: 'start',
+  'flex-start': 'start',
+  center: 'center',
+  end: 'end',
+  'flex-end': 'end',
+}
+
+const ALIGNS: Readonly<Record<string, Flow['align']>> = {
+  ...POSITIONS,
+  normal: 'stretch',
+  stretch: 'stretch',
+  baseline: 'baseline',
+  'first baseline': 'baseline',
+}
+
+const JUSTIFIES: Readonly<Record<string, Flow['justify']>> = {
+  ...POSITIONS,
+  normal: 'start',
+  stretch: 'start',
+  'space-between': 'between',
+  'space-around': 'around',
+}
+
+const readFlow = (style: CssomNode): PageFlow => {
+  if (!declares(style, FLOWS)) return {}
+  const {properties} = style
   const display = properties['display'] ?? ''
-  if (display.includes('flex')) return (properties['flex-direction'] ?? 'row').startsWith('column') ? 'column' : 'row'
-  return COLUMNS.includes(display) ? 'column' : null
+  if (COLUMNS.includes(display)) return {axis: 'column'}
+  if (!FLEX_DISPLAYS.includes(display)) return {}
+  return {
+    axis: DIRECTIONS[properties['flex-direction'] ?? ''],
+    wrap: WRAPS[properties['flex-wrap'] ?? ''],
+    align: ALIGNS[properties['align-items'] ?? ''],
+    justify: JUSTIFIES[properties['justify-content'] ?? ''],
+  }
 }
 
 const scoreFlow = (hint: Flow, style: CssomNode): Outcome => {
-  if (!declares(style, FLOWS)) return ABSENT
-  const axis = readAxis(style.properties)
-  if (axis === null) return ABSENT
-  return {verdict: axis === hint.axis ? 'honoured' : 'violated', observed: axis, alternatives: AXES}
+  const page = readFlow(style)
+  const observed = FLOW_PARTS.map((part) => `${part}=${page[part] ?? 'unread'}`).join(', ')
+  const read = FLOW_PARTS.filter((part) => page[part] !== undefined)
+  const differences = read.filter((part) => page[part] !== hint[part])
+  const violated = differences.length > NOTHING
+  const evidence = violated ? differences : read
+  const alternatives = evidence.reduce((count, part) => count * FlowSchema.shape[part].options.length, ONE)
+  const verdict = violated ? 'violated' : read.length === FLOW_PARTS.length ? 'honoured' : 'advisory'
+  return {verdict, observed, alternatives}
 }
 
 const scoreReflow = (input: {

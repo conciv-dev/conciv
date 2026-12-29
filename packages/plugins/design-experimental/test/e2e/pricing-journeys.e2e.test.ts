@@ -73,6 +73,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   })
 
   const GroupSchema = z.looseObject({
+    answer: z.looseObject({verdict: z.string().optional(), observed: z.string().nullable().optional()}),
     kind: z.string().min(1),
     keys: z.array(z.string().min(1)),
     hint: HintSchema,
@@ -225,6 +226,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       '  evaluated: checked.intervals.map((one) => ({width: one.width, unevaluable: one.unevaluable})),',
       "  departures: checked.readings.filter((group) => group.cause.answer?.verdict !== 'honoured').map((group) => ({",
       '    kind: group.cause.kind,',
+      '    answer: group.cause.answer,',
       '    keys: [...new Set(group.seen.map((departure) => departure.design.key))],',
       '    hint: group.seen[0].hint,',
       '    saw: group.seen[0].pixels.saw,',
@@ -393,8 +395,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     })
   })
 
-  describe('a pricing page that matches the design it was built from', () => {
-    test('every tool answers from the fixture design source: the design is read, nothing is left pending, no departure is reported, and the store holds a paired edge for every design node the tools name', async ({
+  describe('the complete pricing page', () => {
+    test('every tool answers from the fixture design source: the store pairs every node and the check finds the flex containers that stretch where the design states start', async ({
       createEngine,
     }) => {
       const journey = await openPricing({createEngine, build: buildCompletePricing})
@@ -412,7 +414,13 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
       const checked = await readCheck(journey)
       expect(checked.evaluated).toEqual([{width: DESIGN_WIDTH, unevaluable: []}])
-      expect(checked.departures).toEqual([])
+      const flows = readCauses({checked, kind: 'flow'})
+      expect(checked.departures).toEqual(flows)
+      expect(flows.map(({answer, keys}) => [answer.verdict, answer.observed, keys.length]).toSorted()).toEqual([
+        ['violated', 'axis=column, wrap=none, align=stretch, justify=start', 11],
+        ['violated', 'axis=row, wrap=at-child-min, align=stretch, justify=start', 3],
+        ['violated', 'axis=row, wrap=none, align=stretch, justify=start', 22],
+      ])
       expect(checked.declinedGaps[BADGE]).toBeUndefined()
       expect(checked.declinedGaps[HEADER]).toBeUndefined()
       expect(checked.pairing).not.toBe('unpaired')
@@ -554,7 +562,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
         kind: 'radius',
         corners: {token: BADGE_RADIUS, as: `var(${BADGE_RADIUS})`},
       })
-      expect(checked.departures).toEqual(rounded)
+      expect(checked.departures.filter((group) => group.kind !== 'flow')).toEqual(rounded)
       expect(rounded[0]?.hint).not.toHaveProperty('discriminates')
       expect(rounded[0]?.evidence).toMatchObject({saw: 'undistinguished', differing: BADGE_CORNERS_DIFFER})
       const weighed = WeighedSchema.parse(rounded[0]?.evidence)
@@ -605,7 +613,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   })
 
   describe('a pricing page whose badge is filled with another colour', () => {
-    test('one cause is reported at the badge and nowhere else, naming the colour the design states beside the colour the page renders, the page names no source for it, and its pictures carry a difference image that is not an empty mask', async ({
+    test('one colour departure is reported at the badge and nowhere else, naming the colour the design states beside the colour the page renders, the page names no source for it, and its pictures carry a difference image that is not an empty mask', async ({
       createEngine,
     }) => {
       const journey = await openPricing({createEngine, build: buildColourPricing})
@@ -620,14 +628,18 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(got.painted[0]?.why ?? '').toContain(PAGE_FILL)
 
       const checked = await readCheck(journey)
-      const atTheBadge = checked.departures.filter((group) => group.keys.includes(BADGE))
-      expect(atTheBadge).toHaveLength(1)
-      expect(atTheBadge[0]?.keys).toEqual([BADGE])
-      expect(atTheBadge[0]?.hint).toMatchObject({kind: 'escape', property: 'background-color'})
-      expect(atTheBadge[0]?.hint.why ?? '').toContain(DESIGN_FILL)
-      expect(atTheBadge[0]?.hint.why ?? '').toContain(PAGE_FILL)
-      expect(atTheBadge[0]?.saw).toBe('differences')
-      expect(atTheBadge[0]?.pictures).toMatchObject({pictured: 'crops', alike: false})
+      const atTheBadge = checked.departures.filter((group) => group.kind !== 'flow' && group.keys.includes(BADGE))
+      expect(atTheBadge).toMatchObject([
+        {
+          keys: [BADGE],
+          hint: {kind: 'escape', property: 'background-color'},
+          saw: 'differences',
+          pictures: {pictured: 'crops', alike: false},
+        },
+      ])
+      const why = atTheBadge[0]?.hint.why
+      expect(why).toContain(DESIGN_FILL)
+      expect(why).toContain(PAGE_FILL)
       expect(await differingPixels({held: checked.pictures, digest: readDifference(atTheBadge[0])})).toBeGreaterThan(
         NOTHING,
       )
