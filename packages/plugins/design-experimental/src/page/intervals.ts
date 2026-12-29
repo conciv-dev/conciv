@@ -188,9 +188,9 @@ export const establishIntervals = async (input: {
     const before = taken.count
     const {cuts, through, exhausted} = await cutsOfRun({run, held, probe: sparely({probe, held, taken, share, before})})
     if (exhausted) {
-      const from = cuts.length === NONE ? run.from : through + ONE_PIXEL
+      const from = through + ONE_PIXEL
       unestablished.push({from, to: run.to, reason: gaveUpBecause({taken, budget: input.budget, share, before})})
-      if (from === run.from) continue
+      if (through < run.from) continue
     }
     intervals.push(
       ...cutRun({

@@ -105,6 +105,22 @@ describe('the widths a page is measured at are the intervals it actually has', (
     expect(search.probes).toBeLessThanOrEqual(PROBE_BUDGET)
   })
 
+  it.each([
+    {budget: 1, intervals: [], gap: 360},
+    {budget: 2, intervals: [[360, 360, 'range', 'unestablished']], gap: 361},
+    {budget: 3, intervals: [[360, 500, 'range', 'unestablished']], gap: 501},
+  ])('keeps the established widths even without a cut after $budget probes', async ({budget, intervals, gap}) => {
+    const search = await establishIntervals({
+      range: {from: 360, to: 640},
+      boundaries: [],
+      budget,
+      print: printing((width) => (width <= 500 ? 'narrow' : 'wide')).print,
+    })
+
+    expect(bounds(search)).toEqual(intervals)
+    expect(search.unestablished).toMatchObject([{from: gap, to: 640}])
+  })
+
   it('keeps proved cuts when probes run out, reads requested widths in the gap, and saves later runs their share', async () => {
     const restless = printing((width) => {
       if (width >= 373) return 'wide2'
