@@ -315,6 +315,13 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   })
 
   const instance = new Virtualizer(resolveOptions())
+  const isLastTurn = (index: number): boolean => untrack(() => index === config.count() - 1)
+  instance.shouldAdjustScrollPositionOnItemSizeChange = (item) => {
+    const offset = instance.scrollOffset ?? 0
+    if (item.end <= offset) return true
+    if (item.start >= offset) return false
+    return !instance.itemSizeCache.has(item.key) || !isLastTurn(item.index)
+  }
 
   const [items, setItems] = createStore(instance.getVirtualItems())
   const [totalSize, setTotalSize] = createSignal(instance.getTotalSize())
