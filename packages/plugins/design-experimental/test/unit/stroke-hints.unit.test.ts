@@ -349,6 +349,18 @@ describe('a border and a shadow the design states are read against the page', ()
     expect(same.deltas).toMatchObject([{honoured: 'honoured', observed: renders}])
     expect(readViolations(same.deltas)).toEqual({hints: [], unexpressible: []})
 
+    const inset = read({
+      stroke: {...stroke, align: 'inside'},
+      dialect,
+      properties: {...bordered('0px', BLUE_A_NOTATION_OFF), 'box-shadow': `${renders} 0px 0px 0px 1px inset`},
+      declarations: [
+        {property: 'border-color', value: 'var(--edge)', authored: 'var(--edge)', specificity: [0, 1, 0], order: 1},
+      ],
+    })
+    expect(inset.deltas).toMatchObject([
+      {honoured: 'honoured', observed: renders, hint: {property: 'border-color', read: null}},
+    ])
+
     const other = 'rgb(51, 102, 204)'
     const changed = read({stroke, dialect, properties: {...bordered('1px', renders), 'border-bottom-color': other}})
     expect(changed.deltas).toMatchObject([
@@ -425,6 +437,26 @@ describe('a border and a shadow the design states are read against the page', ()
     expect(read({effects: [shadow], properties: {'box-shadow': ring}}).hints).toEqual([])
     expect(read({effects: [SHADOW], properties: {'box-shadow': ring}}).hints).toMatchObject([{property: 'box-shadow'}])
     expect(read({stroke, properties: bordered('2px', colour)}).hints).toEqual([])
+
+    const inside: FomStroke = {...stroke, align: 'inside'}
+    const inset = `${ring} inset`
+    const cast = `${colour} 0px 2px 8px 0px`
+    const layered = `rgba(0, 0, 0, 0) 0px 0px 0px 0px, ${inset}, ${cast}`
+    const painted = (value: string) => ({...properties, 'box-shadow': value})
+    expect(read({stroke: inside, effects: [SHADOW], properties: painted(layered)}).hints).toEqual([])
+    expect(read({stroke: inside, declarations, properties: painted(ring)}).deltas).toMatchObject([
+      {honoured: 'violated'},
+    ])
+    const wrong = 'rgb(220, 38, 38)'
+    const thin = `${colour} 0px 0px 0px 1px inset`
+    const ringedCard = (layer: string) => read({stroke: EDGE, properties: painted(layer)}).deltas
+    expect(ringedCard(thin.replace(colour, wrong))).toMatchObject([{honoured: 'violated', observed: wrong}])
+    expect(ringedCard(thin.replace('0px', '1px'))).toMatchObject([{honoured: 'violated', observed: '0px'}])
+    expect(ringedCard('rgba(0, 0, 0, 0) 0px 0px 0px 1px inset')).toMatchObject([{honoured: 'violated'}])
+    expect(read({stroke: EDGE, properties: {...bordered('2px', colour), 'box-shadow': thin}}).deltas).toMatchObject([
+      {honoured: 'violated', observed: '2px'},
+    ])
+    expect(ringedCard(inset)).toMatchObject([{honoured: 'violated', observed: '2px'}])
   })
 
   it('lets a border and a shadow one notation of one token off pass where the design binds a variable, and reports both where it binds nothing', () => {

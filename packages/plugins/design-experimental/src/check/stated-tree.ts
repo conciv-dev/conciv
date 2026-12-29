@@ -12,6 +12,8 @@ import {
 import {FIXED_AXES, fixesTheAxis} from '../hints/reach.js'
 import {
   borderColourProperty,
+  borderWidthProperty,
+  readEdgeStyle,
   drawsItsEdgeAsAVector,
   readBorderColour,
   readVectorStroke,
@@ -127,8 +129,6 @@ export const GAP_PROPERTY = 'gap'
 export const BOX_SHADOW_PROPERTY = 'box-shadow'
 
 export const padProperty = (side: InsetSide): string => `padding-${side}`
-
-export const borderWidthProperty = (side: InsetSide): string => `border-${side}-width`
 
 export const BORDER_PROPERTIES: readonly string[] = INSET_SIDES.flatMap((side) => [
   borderWidthProperty(side),
@@ -636,11 +636,12 @@ export const readStated = (reading: StatedReading): StatedTree => {
     const dom = reading.page.dom.byKey[edge.right.key]
     if (node === undefined || dom === undefined) return []
     const style = reading.page.cssom.byKey[edge.right.key]
+    const edgeStyle = readEdgeStyle(style, {node, tag: dom.tag})
     const typed = [
       ...statedType({design: edge.left, page: edge.right, node, style}),
       ...statedPaint({design: edge.left, page: edge.right, node, style}),
       ...statedWords({design: edge.left, page: edge.right, node, dom, parents: pageParents}),
-      ...statedStroke({design: edge.left, page: edge.right, node, dom, style}),
+      ...statedStroke({design: edge.left, page: edge.right, node, dom, style: edgeStyle}),
       ...statedRadius({design: edge.left, page: edge.right, node, style}),
       ...statedShare({
         design: edge.left,
@@ -657,7 +658,7 @@ export const readStated = (reading: StatedReading): StatedTree => {
         parent: designParents.get(edge.left.key) ?? null,
         dom,
       }),
-      ...statedShadow({design: edge.left, page: edge.right, node, style}),
+      ...statedShadow({design: edge.left, page: edge.right, node, style: edgeStyle}),
       ...statedSmallestChild({design: edge.left, page: edge.right, node, dom}),
       ...statedGapLength({design: edge.left, page: edge.right, node, dom, style}),
     ]

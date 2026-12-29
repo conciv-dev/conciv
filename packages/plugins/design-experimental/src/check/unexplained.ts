@@ -1,4 +1,6 @@
 import type {Hint} from '../hints/hint.js'
+import {FIXED_AXES} from '../hints/reach.js'
+import type {Size} from '../model/geometry.js'
 import type {Delta} from '../model/check.js'
 import type {Cause, Looked, LookedDifference, LookedPair, Registered, Unexplained} from '../tools/schemas.js'
 import {causeOfDelta} from '../tools/departures.js'
@@ -18,14 +20,26 @@ const UNNAMED =
 const UNSTATED =
   'these pixels differ and the vocabulary states nothing about this design node on this page element at this width'
 
-const HONOURED =
-  'this node differs although every statement the vocabulary makes about it was honoured, so what differs here is something none of those statements describes'
+type Boxes = Readonly<Record<string, {readonly box: Size}>>
+
+type PicturedBoxes = {readonly design: Boxes; readonly page: Boxes} | null
+
+const saySizeDifference = (boxes: PicturedBoxes, difference: LookedDifference): string => {
+  if (!boxes || !difference.design || !difference.target) return ''
+  const design = boxes.design[difference.design.key]?.box
+  const page = boxes.page[difference.target.key]?.box
+  if (!design || !page) return ''
+  const sizes = FIXED_AXES.filter(({dim}) => design[dim] !== page[dim]).map(
+    ({axis, dim}) => `the ${axis} is ${design[dim]}px in the design and ${page[dim]}px on the page`,
+  )
+  return sizes.length === NOTHING ? '' : `. Check the layout and its children because ${sizes.join(', and ')}`
+}
 
 const underTheirKinds = (contradicts: readonly Cause[]): string =>
   [...new Set(contradicts.map((cause) => cause.kind))].toSorted().join(', ')
 
 const sayWhatItContradicts = (contradicts: readonly Cause[]): string =>
-  `${HONOURED}: the pixels of this region contradict what the check answered honoured over them, which contradicts names in full and readings holds the places each was read at, under ${underTheirKinds(contradicts)}. It is no departure, because no statement was violated and the page is scored no worse for it; it is evidence that these channels are blind at this node, and the statements they answer for are not the ones to trust here`
+  `The ${underTheirKinds(contradicts)} statements listed in contradicts held, but the pixels still differ. This finding does not change the verdict`
 
 type Unverdicted = {readonly advisory: number; readonly unanswered: number}
 
@@ -117,6 +131,7 @@ const sayWhy = (reads: Reads): string => {
 
 const unexplainedBy = (input: {
   readonly difference: LookedDifference
+  readonly boxes: PicturedBoxes
   readonly pairs: readonly LookedPair[]
   readonly hints: readonly Hint[]
   readonly deltas: readonly Delta[]
@@ -136,16 +151,19 @@ const unexplainedBy = (input: {
     return [{...stands, ...counted, says: 'moved', why: sayItMoved(shift.by), contradicts: []}]
   const reads = whatTheVocabularySays(input)
   if (reads === null) return []
-  return [{...stands, ...counted, says: reads.says, why: sayWhy(reads), contradicts: [...reads.contradicts]}]
+  const size = reads.says === 'honoured' ? saySizeDifference(input.boxes, difference) : ''
+  return [{...stands, ...counted, says: reads.says, why: sayWhy(reads) + size, contradicts: [...reads.contradicts]}]
 }
 
 export const readUnexplained = (input: {
   readonly pixels: Looked
+  readonly boxes: PicturedBoxes
   readonly stated: {readonly hints: readonly Hint[]; readonly deltas: readonly Delta[]}
 }): readonly Found[] =>
   [...input.pixels.differences, ...input.pixels.unattributed].flatMap((difference) =>
     unexplainedBy({
       difference,
+      boxes: input.boxes,
       pairs: input.pixels.pairs,
       hints: input.stated.hints,
       deltas: input.stated.deltas,
