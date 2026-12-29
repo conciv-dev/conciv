@@ -262,6 +262,14 @@ every node unpaired. Look in `pending` and `unreached` for partial work.
   leave it where it stood or to move it in the fourth decimal either way. `departures`, `readings`,
   `unexplained` and `unpaired` are what a repair closes. A score that moves on a page you did not edit is
   a statement about what was measured, not noise: `references/check-answer.md` says where the record is.
+- Using `quality.score` to judge whether a seat is right. It is a confidence figure and not a correctness
+  one, and the one labelled measurement of it says so: over 39 labelled seats on six frames, the frame with
+  the most wrong seats scored the second-highest of the six and the frame with none ranked fourth, every
+  wrong seat outranked at least one right seat of its own frame, and an irrelevant wrapper that moved no
+  seat at all moved the score from 0.9348 to 0.7894. So neither reading a caller reaches for is available
+  here: not whether a seat is right, and not whether a page edit changed anything. The labelled sets, the
+  probe behind each one and the score per frame are in
+  `docs/design-the-remaining-families-are-labelled-2026-12-29.md`.
 - `external_design_check` without a `region`. It does not default to the node the design names the way
   `external_design_get` does.
 - Closing a `growth` or a `reach` departure by pinning the page. A length the design fixes at the node,
