@@ -25,6 +25,9 @@ const named = (family: string): string => (defersToTheSystem(family) ? family : 
 const stillArriving = (family: string): string =>
   `this document declares a face for ${family} that it has not finished loading, so which face drew here is not settled and no face is named as absent: a width measured now would read a face that is on its way as one that is not there`
 
+const notYetDrawn = (family: string): string =>
+  `this document declares a face for ${family} and no face it declares has loaded, so nothing here has drawn it and these glyphs measure the width of the fallback: whether that face would draw once something asks for it is not established, and no face is named as absent`
+
 const measureWidth = (input: {readonly context: CanvasRenderingContext2D; readonly font: string}): number => {
   input.context.font = input.font
   return input.context.measureText(SAMPLE).width
@@ -53,18 +56,21 @@ export const createFaceProbe = (view: View): FaceProbe => {
       return []
     }
   }
+  const resting = (family: string): boolean => declaredFaces(family).some((face) => face.status === 'unloaded')
   const arriving = (family: string): boolean => declaredFaces(family).some((face) => face.status === 'loading')
-  const declared = (family: string): boolean => declaredFaces(family).some((face) => face.status !== 'error')
-  const supplies = (family: string): boolean => declared(family) || canSupply({context, family, baselines})
+  const loaded = (family: string): boolean => declaredFaces(family).some((face) => face.status === 'loaded')
+  const supplies = (family: string): boolean => loaded(family) || canSupply({context, family, baselines})
+  const unsettled = (family: string): boolean => !supplies(family) && (arriving(family) || resting(family))
   const read = (stack: string): Drawn => {
     const asked = stackFamilies(stack)
-    const absent = asked.filter((family) => !defersToTheSystem(family) && !arriving(family) && !supplies(family))
+    const absent = asked.filter((family) => !defersToTheSystem(family) && !unsettled(family) && !supplies(family))
     for (const family of asked) {
       if (defersToTheSystem(family)) {
         if (supplies(family)) return {drew: 'deferred', to: family, absent}
         continue
       }
-      if (arriving(family)) return {drew: 'unread', why: stillArriving(family)}
+      if (unsettled(family))
+        return {drew: 'unread', why: arriving(family) ? stillArriving(family) : notYetDrawn(family)}
       if (!absent.includes(family)) return {drew: 'family', family, absent}
     }
     return {drew: 'default', absent}
