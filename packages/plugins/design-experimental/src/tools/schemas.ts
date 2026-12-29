@@ -370,7 +370,7 @@ export const GetOutputSchema = z
     pending: z.array(RefSchema),
     unreached: z.array(UnreachedSchema),
     unread: z.array(UnreadSchema),
-    served: z.array(ServedFrameSchema),
+    served: z.array(ServedFrameSchema).readonly(),
   })
   .refine(nothingPendingWhenNothingIsOutstanding, NOTHING_OUTSTANDING_MEANS_NOTHING_PENDING)
   .refine(
@@ -1003,7 +1003,7 @@ export const CheckOutputSchema = z
     pending: z.array(RefSchema),
     unreached: z.array(UnreachedSchema),
     unread: z.array(UnreadSchema),
-    served: z.array(ServedFrameSchema),
+    served: z.array(ServedFrameSchema).readonly(),
   })
   .refine(nothingPendingWhenNothingIsOutstanding, NOTHING_OUTSTANDING_MEANS_NOTHING_PENDING)
   .refine(checkHintsNameNoCallOfTheirOwn, A_HINT_NAMES_WHAT_TO_DO_NEXT)

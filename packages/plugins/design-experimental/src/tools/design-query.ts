@@ -139,7 +139,7 @@ export const QueryOutputSchema = z.object({
   unread: z.array(UnreadSchema).nullish(),
   design: DesignRefSchema.nullish(),
   unasked: z.array(DesignRefSchema).nullish(),
-  served: z.array(ServedFrameSchema).nullish(),
+  served: z.array(ServedFrameSchema).readonly().nullish(),
   unreached: z.array(UnreachedSchema).nullish(),
 })
 
