@@ -42,6 +42,7 @@ export type Unseparated = z.infer<typeof UnseparatedSchema>
 export const RefusedWhySchema = z.enum([
   'unscored',
   'unjoined',
+  'priced-out',
   'contested',
   'inverted',
   'astray',
@@ -58,6 +59,17 @@ export const ContestedBySchema = z
   .readonly()
 
 export type ContestedBy = z.infer<typeof ContestedBySchema>
+
+export const RefusalPricesSchema = z.strictObject({
+  candidateKey: z.string().min(1),
+  score: z.number(),
+  left: z.number(),
+  right: z.number(),
+  gain: z.number(),
+  parentCredit: z.number().optional(),
+})
+
+export type RefusalPrices = z.infer<typeof RefusalPricesSchema>
 
 export const RevisionSchema = z.string().min(1)
 
@@ -77,6 +89,7 @@ export const StandingSchema = z.discriminatedUnion('state', [
     tried: z.array(BallotSchema),
     eccentricity: z.number().optional(),
     contestedBy: ContestedBySchema.optional(),
+    prices: RefusalPricesSchema.optional(),
     unseparated: UnseparatedSchema.nullable(),
     why: RefusedWhySchema.nullable(),
   }),

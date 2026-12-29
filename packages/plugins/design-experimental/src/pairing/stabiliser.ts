@@ -92,6 +92,7 @@ export const bandStabiliser: Stabiliser = (input) =>
                 unseparated: refusal.unseparated,
                 why: refusal.why,
                 contestedBy: refusal.why === 'contested' ? refusal.contestedBy : undefined,
+                prices: refusal.why === 'priced-out' ? refusal.prices : undefined,
               },
             },
           ],

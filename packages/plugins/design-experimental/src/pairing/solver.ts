@@ -175,7 +175,7 @@ export const readContests = (
     if (!held.has(key)) held.set(key, edge)
   }
   return (refusal: Refusal): Refusal => {
-    if (refusal.why !== 'unjoined' && refusal.why !== 'contested') return refusal
+    if (!['unjoined', 'contested', 'priced-out'].includes(refusal.why)) return refusal
     const best = bestBallot(refusal.tried)
     if (best === undefined) return refusal
     const top = best.score.total
@@ -197,6 +197,7 @@ export const readUnassigned = (input: {
   readonly edges: readonly Edge[]
   readonly unassigned: readonly Pick<Refusal, 'node' | 'tried'>[]
   readonly differs: Differs
+  readonly refuse?: RefusalPrice
 }): readonly Refusal[] => {
   const explain = readContests(input.edges)
   return input.unassigned.map(({node, tried}): Refusal => {
@@ -208,7 +209,17 @@ export const readUnassigned = (input: {
       total: best.score.total,
       differs: input.differs,
     })
-    return explain({node, tried, eccentricity, unseparated: null, why: 'unjoined'})
+    const refusal = explain({node, tried, eccentricity, unseparated: null, why: 'unjoined'})
+    if (refusal.why !== 'unjoined' || input.refuse === undefined) return refusal
+    const left = input.refuse(node)
+    const right = input.refuse(best.candidate)
+    const gain = best.score.total - (left + right)
+    if (gain > NOTHING) return refusal
+    return {
+      ...refusal,
+      why: 'priced-out',
+      prices: {candidateKey: best.candidate.key, score: best.score.total, left, right, gain},
+    }
   })
 }
 
@@ -256,7 +267,7 @@ const solveBlock = (
     if (chosen === undefined) unassigned.push({node: seat.node, tried: readBallots(seat.candidates, null)})
     else edges.push(readEdge({seat, chosen, kind: input.kind, differs: input.differs}))
   }
-  return {edges, refused: readUnassigned({edges, unassigned, differs: input.differs})}
+  return {edges, refused: readUnassigned({edges, unassigned, differs: input.differs, refuse: input.refuse})}
 }
 
 export const assignmentSolver: Solver = (input) =>

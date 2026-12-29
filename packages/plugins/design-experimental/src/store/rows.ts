@@ -9,6 +9,7 @@ import {
 } from '../model/edge.js'
 import {
   ContestedBySchema,
+  RefusalPricesSchema,
   RevisionSchema,
   countPrints,
   seenAt,
@@ -88,11 +89,15 @@ const readDetail = (reason: EdgeReason): Readonly<Record<string, unknown>> | nul
   return rest
 }
 
+const orphanDetail = (standing: Extract<Standing, {state: 'orphan'}>) => {
+  if (standing.contestedBy !== undefined) return {contestedBy: standing.contestedBy}
+  return standing.prices === undefined ? null : {prices: standing.prices}
+}
+
 const readReasonDetail = (standing: Standing, edge: Edge | null) => {
   const eccentricity = standing.state === 'orphan' ? standing.eccentricity : edge?.eccentricity
-  const contest = standing.state === 'orphan' ? standing.contestedBy : undefined
   const detail = edge === null ? null : readDetail(edge.reason)
-  const facts = contest === undefined ? detail : {contestedBy: contest}
+  const facts = standing.state === 'orphan' ? orphanDetail(standing) : detail
   const measured = eccentricity === undefined ? facts : {...facts, eccentricity}
   return standing.state === 'lost' && standing.lastPairedRevision !== undefined
     ? {...measured, lastPairedRevision: standing.lastPairedRevision}
@@ -250,6 +255,7 @@ const standingOfRow = (row: EdgeRow, edge: Edge | null, ballots: readonly Ballot
       unseparated: refusalOfRow(row),
       why: row.refusedWhy,
       contestedBy: ContestedBySchema.optional().parse(row.reasonDetail?.contestedBy),
+      prices: RefusalPricesSchema.optional().parse(row.reasonDetail?.prices),
     }
   }
   if (edge === null) return null

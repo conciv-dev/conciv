@@ -565,5 +565,14 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1798511115000,
     "hash": "4150f2b8640aa04f4c70201af1fdc1ae757f7480725a48a5ee456253c2d353c1",
     "name": "20261229022515_an_orphan_lost_a_contested_candidate"
+  },
+  {
+    "sql": [
+      "UPDATE edges AS orphan\nSET refused_why = 'priced-out'\nWHERE orphan.state = 'orphan' AND orphan.refused_why = 'unjoined' AND orphan.kind = 'fom-dom'\n  AND EXISTS (\n    SELECT 1\n    FROM runs\n    JOIN settings USING (settings_id)\n    JOIN objects AS node ON node.object_id = orphan.left_object\n    JOIN ballots AS best ON best.target_id = orphan.target_id AND best.revision = orphan.revision\n      AND best.kind = orphan.kind AND best.left_key = node.key\n    WHERE runs.run_id = orphan.revision AND runs.ballots_reclaimed IS NULL\n      AND settings.strategy_structure = 'flat-assignment'\n      AND settings.strategy_assignment IN ('jonker-volgenant', 'jonker-volgenant>minimum-weight-edge-cover')\n      AND best.chosen = 0\n      AND NOT EXISTS (\n        SELECT 1 FROM ballots AS other\n        WHERE other.target_id = best.target_id AND other.revision = best.revision AND other.kind = best.kind\n          AND other.seq <> best.seq\n          AND ((other.left_key = best.left_key AND other.score >= best.score)\n            OR other.candidate_key = best.candidate_key)\n      )\n      AND NOT EXISTS (\n        SELECT 1 FROM edges AS held\n        JOIN objects AS partner ON partner.object_id = held.right_object\n        WHERE held.target_id = best.target_id AND held.revision = best.revision AND held.kind = best.kind\n          AND held.state IN ('matched', 'tentative') AND partner.key = best.candidate_key\n      )\n  );\n"
+    ],
+    "bps": true,
+    "folderMillis": 1798547819000,
+    "hash": "4f8003365b1b5b1a2ccf0c971b25ef9a5eefe32005b093b7173bae44894743eb",
+    "name": "20261229123659_a_free_candidate_did_not_clear_the_assignment_price"
   }
 ]

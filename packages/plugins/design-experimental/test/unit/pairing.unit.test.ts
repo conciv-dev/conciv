@@ -100,7 +100,8 @@ describe('the pairing inputs', () => {
         tried: [{candidate: RIGHT, score: SCORE, chosen: false}],
         eccentricity: 0,
         unseparated: null,
-        why: 'unjoined',
+        why: 'priced-out',
+        prices: {candidateKey: RIGHT.key, score: SCORE.total, left: REFUSED_PRICE, right: REFUSED_PRICE, gain: -19},
       },
     ])
 
@@ -130,7 +131,12 @@ describe('the pairing inputs', () => {
     )
     const standing = mapping.at({kind: 'fom-dom', left: LEFT, right: null})
 
-    expect(standing?.state).toBe('orphan')
+    expect(standing).toMatchObject({
+      state: 'orphan',
+      why: 'priced-out',
+      tried: [{candidate: RIGHT, score: SCORE, chosen: false}],
+      prices: {gain: -19},
+    })
     const ABOVE: Ref = {model: 'dom', key: 'e0'}
     const incumbent: Edge = {
       kind: 'fom-dom',
@@ -165,9 +171,6 @@ describe('the pairing inputs', () => {
 
     expect(underTheBand.edges.map((edge) => edge.right)).toEqual([ABOVE])
     expect(inverting.edges.map((edge) => edge.right)).toEqual([RIGHT])
-    expect(standing !== null && standing.state === 'orphan' ? standing.tried : []).toEqual([
-      {candidate: RIGHT, score: SCORE, chosen: false},
-    ])
     const composed = await Effect.runPromise(composedPairing())
     const PAIRING = {...composed.pairing, matchers: testMatchers()}
 
