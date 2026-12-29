@@ -96,12 +96,13 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
 
     const siblings = LabelledSetSchema.parse(read('bento-3678-5042.json'))
     expect(new Set(siblings.labels.map((label) => label.line)).size).toBe(1)
-    const shifted = siblings.labels.map((label, index) => ({
-      design: label.design,
-      line: label.line,
-      key: `row@${siblings.labels[(index + 1) % siblings.labels.length].mark}`,
-      also: [],
-    }))
+    const marks = siblings.labels.flatMap((label) => (label.mark === null ? [] : [label.mark]))
+    expect(marks).toHaveLength(siblings.labels.length)
+    const shifted = siblings.labels.map((label, index) => {
+      const neighbour = marks[(index + 1) % marks.length]
+      if (neighbour === undefined) throw new Error('a rotation over a non-empty list has a neighbour for every row')
+      return {design: label.design, line: label.line, key: `row@${neighbour}`, also: []}
+    })
     expect(scoreSeats({labels: siblings.labels, seats: shifted})).toMatchObject({right: 0, wrong: 3})
   })
 })
