@@ -743,11 +743,14 @@ describe('the page plugin in the widget', () => {
           .call({tabId, fields: [{type: 'text', name: 'FernCoupon', value: 'FERNS10'}]}),
       ).toMatchObject({ok: true})
       expect(screen.getByRole('textbox', {name: 'Fern coupon'})).toHaveValue('FERNS10')
-      expect(
-        await engine.session
-          .tool('page_fill_form')
-          .failure({tabId, fields: [{type: 'text', name: 'NoSuchPart', value: 'x'}]}),
-      ).toMatchObject({message: expect.stringContaining('no Solid component named "NoSuchPart"')})
+      const refused = await engine.session
+        .tool('page_fill_form')
+        .failure({tabId, fields: [{type: 'text', name: 'NoSuchPart', value: 'x'}]})
+      expect(refused).toMatchObject({
+        tool: 'page_fill_form',
+        message: expect.stringContaining('[page.invalid-args] no Solid component named'),
+      })
+      expect(refused.message).toContain('NoSuchPart')
     })
   })
 
