@@ -130,31 +130,27 @@ const readAbsorbs = (input: {
   }
 }
 
-type Unjoined = {
-  readonly node: string
-  readonly price: number
-  readonly offered: number
-  readonly carriable: number
-  readonly seated: number
-  readonly best: {readonly key: string; readonly total: number} | null
-}
-
-const readUnjoined = (input: {
-  readonly refused: readonly Refusal[]
+const logUnjoined = (input: {
+  readonly kind: Edge['kind']
+  readonly covered: Pairings
   readonly costs: CostMatrix
   readonly carried: CostMatrix
   readonly refuse: RefusalPrice
-  readonly seats: ReadonlySet<string>
-}): readonly Unjoined[] =>
-  input.refused.map((refusal): Unjoined => {
+}): Effect.Effect<void> => {
+  if (input.covered.refused.length === NOTHING_UNJOINED) return Effect.void
+  const seats = new Set(input.covered.edges.map((edge) => address(edge.right)))
+  const byReason: Partial<Record<RefusedWhy, number>> = {}
+  const unjoined = input.covered.refused.map((refusal) => {
+    byReason[refusal.why] = (byReason[refusal.why] ?? NOTHING_UNJOINED) + 1
     const carriable = input.carried.of(refusal.node)
     const seated = carriable.flatMap((partner) => {
       const score = input.costs.at(refusal.node, partner)
-      return score === null || !input.seats.has(address(partner)) ? [] : [{key: partner.key, total: score.total}]
+      return score === null || !seats.has(address(partner)) ? [] : [{key: partner.key, total: score.total}]
     })
     const [best] = seated.toSorted((one, other) => other.total - one.total)
     return {
       node: refusal.node.key,
+      refusedWhy: refusal.why,
       price: input.refuse(refusal.node),
       offered: input.costs.of(refusal.node).length,
       carriable: carriable.length,
@@ -162,11 +158,14 @@ const readUnjoined = (input: {
       best: best ?? null,
     }
   })
-
-const sayUnjoined = (one: Unjoined): string =>
-  one.best === null
-    ? `${one.node} has no candidate the cover could seat it on: ${one.offered} were offered to the solve, ${one.carriable} of those may be carried, and none of those holds a pair`
-    : `${one.node} would join ${one.best.key} at ${one.best.total}, which does not beat its refusal price of ${one.price}`
+  return Log.info('design pairing left nodes outside the edge cover', {
+    kind: input.kind,
+    outsideCover: unjoined.length,
+    byReason,
+    withoutASeat: unjoined.filter((one) => one.best === null).length,
+    examples: unjoined.slice(NOTHING_UNJOINED, UNJOINED_SHOWN),
+  })
+}
 
 const readAbove = (input: {
   readonly parents: ReadonlyMap<string, string>
@@ -424,24 +423,7 @@ export const measuredPairing: Matcher = (input) =>
           (edge) => edge.cover?.level === COVER_JOINED && invertedAt.has(address(edge.left)),
         ).length,
       })
-    if (covered.refused.length > NOTHING_UNJOINED) {
-      const unjoined = readUnjoined({
-        refused: covered.refused,
-        costs,
-        carried,
-        refuse,
-        seats: new Set(joined.edges.map((edge) => address(edge.right))),
-      })
-      yield* Log.info(
-        'design left a design node out of the edge cover because no pair it could join beat its own refusal price',
-        {
-          kind: input.kind,
-          unjoined: unjoined.length,
-          withoutASeat: unjoined.filter((one) => one.best === null).length,
-          examples: unjoined.slice(NOTHING_UNJOINED, UNJOINED_SHOWN).map(sayUnjoined),
-        },
-      )
-    }
+    yield* logUnjoined({kind: input.kind, covered, costs, carried, refuse})
     const settledMapping = yield* input.pairing.stabiliser({
       kind: input.kind,
       fresh: covered.edges,
