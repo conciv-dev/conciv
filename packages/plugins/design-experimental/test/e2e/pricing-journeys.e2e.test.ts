@@ -57,6 +57,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     design: z.object({file: z.string().min(1), node: z.string().min(1)}),
     served: z.looseObject({designSource: z.string().min(1), read: z.string().min(1)}).nullable(),
     measured: z.array(z.number().int().positive()),
+    regions: z.array(z.string()),
     unanswered: z.array(z.looseObject({design: z.looseObject({node: z.string().min(1)}), reason: z.string().min(1)})),
     pending: z.array(z.string()),
     unpaired: z.array(z.string()),
@@ -191,6 +192,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       '  design: got.design,',
       '  served: got.served,',
       '  measured: got.measured,',
+      '  regions: got.regions.map((one) => one.region.key),',
       '  unanswered: got.unanswered,',
       '  pending: got.pending.map((ref) => ref.key),',
       '  unpaired: got.unpaired.map((ref) => ref.key),',
@@ -212,8 +214,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     return GotSchema.parse(await runProgram({journey, program}))
   }
 
-  async function readCheck(journey: Journey) {
-    const asked = {region: {model: 'fom', key: FRAME}, page: journey.page, limit: EVERY_ROW}
+  async function readCheck(journey: Journey, pin = false) {
+    const asked = {region: {model: 'fom', key: FRAME}, page: journey.page, limit: EVERY_ROW, pin}
     const program = [
       `const checked = await external_design_check(${JSON.stringify(asked)})`,
       `const cards = ${JSON.stringify(CARDS)}`,
@@ -461,11 +463,18 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
       const narrow = `https://www.figma.com/design/${DESIGN_FILE}/Pricing?node-id=2-1`
       const both = await readGet(journey, [DESIGN, narrow])
-      const again = await readCheck(journey)
+      const again = await readCheck(journey, true)
       expect(both.measured).toContain(DESIGN_WIDTH)
       expect(both.measured).toContain(375)
       expect(again.measured).toEqual(both.measured)
       expect(again.evaluated).toEqual(checked.evaluated)
+
+      const single = await readGet(journey)
+      expect(single.regions).toEqual([FRAME])
+      expect(single.measured).toEqual(again.measured)
+      const pinned = await readCheck(journey, true)
+      expect(pinned.measured).toEqual(again.measured)
+      expect(pinned.evaluated).toEqual(again.evaluated)
     })
   })
 

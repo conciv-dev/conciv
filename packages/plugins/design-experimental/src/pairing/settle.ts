@@ -72,6 +72,7 @@ import type {DesignRef, PageRef, Pasted, Region, Unanswered} from '../tools/sche
 export type SettleInput = {
   readonly session: CallerSession
   readonly designs: readonly DesignRef[]
+  readonly siblings: readonly DesignRef[]
   readonly document: Pasted | null
   readonly page: PageRef
   readonly region: Region | null
@@ -863,16 +864,18 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     stabiliser: yield* Stabiliser,
   }
   const target = {route: input.page.route, designs: input.designs}
+  const scope = {source, deadline: input.deadline, startedAt}
   const read = yield* readFrames({
+    ...scope,
     designs: input.designs,
     document: input.document,
     reread: input.reread === true,
-    source,
-    deadline: input.deadline,
-    startedAt,
   })
-  const {frames, widths} = framesToMeasure(read)
-  const unreached = read.flatMap((one) => one.unreached)
+  const siblings = yield* readFrames({...scope, designs: input.siblings, document: null, reread: false})
+  const all = [...read, ...siblings]
+  const {frames: targetFrames, widths} = framesToMeasure(all)
+  const frames = targetFrames.filter((frame) => input.designs.includes(frame.design))
+  const unreached = all.flatMap((one) => one.unreached)
   yield* sayUnreached(target, frames, unreached)
   const readAt = yield* Clock.currentTimeMillis
   const measured = yield* measurer.read({
@@ -889,7 +892,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
   const answered = mappingOfKinds(recorded, ANSWERED_KINDS)
   const [firstReading] = measured.value
   if (frames.length === NOTHING_READ) return answeredWithoutDesign({answered, measured, unreached})
-  const governing = governFrames({frames, readings: measured.value})
+  const governing = governFrames({frames: targetFrames, readings: measured.value})
   const designSources = [...unreached, ...widthlessFrames(governing.widthless)]
   if (firstReading === undefined) {
     yield* Log.warn('design settled nothing because the page measured empty', {
@@ -899,7 +902,8 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
     })
     return measuredNothing({measured, answered, designSources, frames})
   }
-  const settled = yield* Effect.forEach(governing.governed, (governed) =>
+  const requested = governing.governed.filter((one) => frames.includes(one.frame))
+  const settled = yield* Effect.forEach(requested, (governed) =>
     settleFrame({
       frame: governed.frame,
       band: governed.band,
