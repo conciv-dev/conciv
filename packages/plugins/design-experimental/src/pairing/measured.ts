@@ -1,7 +1,7 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
 import {COVER_JOINED, type Ballot, type Edge} from '../model/edge.js'
-import type {Mapping, Standing} from '../model/mapping.js'
+import type {Band, Mapping, Standing} from '../model/mapping.js'
 import type {AnyNode, Tolerances} from '../model/nodes.js'
 import type {Matcher} from '../model/pairing.js'
 import type {Ref} from '../model/ref.js'
@@ -10,7 +10,7 @@ import type {Candidacy} from '../services/candidates.js'
 import type {Scorer, Settled} from '../services/scorer.js'
 import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {carriableCosts, countUncarried, readCarriable, unbuiltLeftovers, type CoverInput} from './cover.js'
-import {NOTHING_SETTLED, readInverts, readLineage, readSettled} from './settled.js'
+import {NOTHING_SETTLED, readDiffers, readInverts, readLineage, readSettled} from './settled.js'
 import {address, readPlaced, type Sided} from './sides.js'
 import {beyondChance} from './tolerances.js'
 import {explainedWrappers, keepExplained, readNesting} from './wrappers.js'
@@ -28,6 +28,10 @@ const NOTHING_UNCARRIED = 0
 const NOTHING_INVERTED = 0
 
 const INVERTED_SHOWN = 5
+
+const NOTHING_CROWDED = 0
+
+const CROWDED_SHOWN = 5
 
 const NO_BALLOTS = 0
 
@@ -74,14 +78,38 @@ const scoreCandidates = (input: {
 
 type Inverted = {readonly edge: Edge; readonly says: string}
 
+type Crowded = {readonly edge: Edge; readonly margin: number}
+
+const sayCrowded = (one: Crowded): string =>
+  `${one.edge.left.key} would pair to ${one.edge.right.key} at a margin of ${one.margin} over its nearest candidate from a different page object`
+
 const castBallots = (reason: Edge['reason']): readonly Ballot[] =>
   reason.by === 'vote' || reason.by === 'residue' ? reason.ballots : []
 
 const refusedPair = (edge: Edge): Refusal => ({
   node: edge.left,
+  eccentricity: edge.eccentricity,
   tried: castBallots(edge.reason).map((ballot) => ({...ballot, chosen: false})),
   unseparated: null,
 })
+
+const refusedCrowded = (one: Crowded): Refusal => ({
+  ...refusedPair(one.edge),
+  unseparated: {failed: ['margin'], confidence: one.edge.confidence, margin: one.edge.margin},
+})
+
+const crowdedPairs = (input: {
+  readonly edges: readonly Edge[]
+  readonly apart: ReadonlySet<string>
+  readonly band: Band
+}): readonly Crowded[] =>
+  input.edges.flatMap((edge): readonly Crowded[] =>
+    input.apart.has(address(edge.left)) ||
+    castBallots(edge.reason).length === NO_BALLOTS ||
+    edge.margin >= input.band.margin
+      ? []
+      : [{edge, margin: edge.margin}],
+  )
 
 const readAbsorbs = (input: {
   readonly dropped: ReadonlySet<string>
@@ -239,11 +267,13 @@ export const measuredPairing: Matcher = (input) =>
     yield* Log.debug('design pairing built its scorer', {scoredPairs: kept})
     const refuse = measuredRefusal({left, right, scorer, rules: input.rules, keep: input.keep})
     const lineage = {left: readLineage(input.left), right: readLineage(input.right)}
+    const differs = readDiffers(lineage.right)
     const matrix = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>): CostMatrix => ({
       left: leftRefs,
       right: rightRefs,
       of: (node) => candidacy.of(node),
       at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, seeds: input.seeds, above, claimed}),
+      differs,
     })
     const solve = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>) =>
       input.pairing.solver({costs: matrix(settled, above, claimed), refuse, deadline: input.deadline})
@@ -269,10 +299,29 @@ export const measuredPairing: Matcher = (input) =>
       return says === null ? [] : [{edge, says}]
     })
     const invertedAt = new Set(inverted.map((one) => address(one.edge.left)))
+    const crowded = crowdedPairs({edges: grounded.value.edges, apart: invertedAt, band: input.band})
+    const crowdedAt = new Set(crowded.map((one) => address(one.edge.left)))
     const assigned: Pairings = {
-      edges: grounded.value.edges.filter((edge) => !invertedAt.has(address(edge.left))),
-      refused: [...grounded.value.refused, ...inverted.map((one) => refusedPair(one.edge))],
+      edges: grounded.value.edges.filter(
+        (edge) => !invertedAt.has(address(edge.left)) && !crowdedAt.has(address(edge.left)),
+      ),
+      refused: [
+        ...grounded.value.refused,
+        ...inverted.map((one) => refusedPair(one.edge)),
+        ...crowded.map(refusedCrowded),
+      ],
     }
+    if (crowded.length > NOTHING_CROWDED)
+      yield* Log.info(
+        'design refused a pair because its nearest candidate from a different page object did not separate from the one it chose',
+        {
+          kind: input.kind,
+          crowded: crowded.length,
+          assigned: grounded.value.edges.length,
+          separatedByMargin: input.band.margin,
+          examples: crowded.slice(NOTHING_CROWDED, CROWDED_SHOWN).map(sayCrowded),
+        },
+      )
     if (inverted.length > NOTHING_INVERTED)
       yield* Log.info(
         'design left a pair out of its assignment because the design node would sit above its own parent partner',
@@ -286,7 +335,8 @@ export const measuredPairing: Matcher = (input) =>
       )
     const unbuilt = unbuiltLeftovers({refused: assigned.refused, left: input.left, right: input.right})
     const unbuiltAt = new Set(unbuilt.map((one) => address(one.node)))
-    const standsOut = (refusal: {readonly node: Ref}) => unbuiltAt.has(address(refusal.node))
+    const standsOut = (refusal: {readonly node: Ref}) =>
+      unbuiltAt.has(address(refusal.node)) || crowdedAt.has(address(refusal.node))
     if (unbuilt.length > NOTHING_UNBUILT)
       yield* Log.info('design left a design node out of the edge cover because the page renders nothing it states', {
         kind: input.kind,
@@ -327,6 +377,7 @@ export const measuredPairing: Matcher = (input) =>
       refuse,
       carriable: carriableWith,
       absorbs,
+      band: input.band,
     })
     const joined = input.pairing.covers.reduce((solved, cover) => cover(stage(solved)), offered)
     const covered: Pairings = {
