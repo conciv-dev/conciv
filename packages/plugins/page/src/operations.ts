@@ -42,7 +42,7 @@ import {
   type SnapshotLibrary,
 } from './capture.js'
 import {reactIntrospector, type Tracker} from './react.js'
-import type {PageFramework, PageIntrospector} from './framework.js'
+import {REACT_PAGE, type PageFramework, type PageIntrospector} from './framework.js'
 import {actionable, fill, focusedElement, hover, isDisabled, press, select, setChecked} from './act.js'
 import {screenshot} from './screenshot.js'
 import {redactedResourceUrl, redactedUrl} from './redacted-url.js'
@@ -86,8 +86,6 @@ export type PageEffect = {
 }
 
 const OverrideRefusal = z.object({error: z.string()})
-
-const REACT_PAGE: PageFramework = {kind: 'react', introspector: reactIntrospector}
 
 const NO_OWNER: Record<PageFramework['kind'], string> = {
   react: 'no React fiber: element may be outside a React tree or not hydrated yet',

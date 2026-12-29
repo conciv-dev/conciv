@@ -15,13 +15,15 @@ export type PageFramework = ReactPage | SolidPage
 
 export type PageIntrospector = () => Promise<PageFramework | null>
 
+export const REACT_PAGE: PageFramework = {kind: 'react', introspector: reactIntrospector}
+
 const SOLID_UNLOADABLE = 'the Solid introspector could not be loaded, so this page is read as a React page'
 
 export function makePageIntrospector(log: BaseContext['log']): PageIntrospector {
   const held: {resolving: Promise<PageFramework | null> | null; warned: boolean} = {resolving: null, warned: false}
 
   const resolve = async (): Promise<PageFramework | null> => {
-    if (rootFibers().length > 0) return {kind: 'react', introspector: reactIntrospector}
+    if (rootFibers().length > 0) return REACT_PAGE
     try {
       const {connectDetectedSolid} = await import('./solid/index.js')
       const connected = await connectDetectedSolid(log)
@@ -39,6 +41,7 @@ export function makePageIntrospector(log: BaseContext['log']): PageIntrospector 
     held.resolving = resolving
     const framework = await resolving
     if (framework === null && held.resolving === resolving) held.resolving = null
+    if (framework?.kind === 'solid' && rootFibers().length > 0) return REACT_PAGE
     return framework
   }
 }
