@@ -80,6 +80,11 @@ export const pageErrors = /* @__PURE__ */ defineErrorCatalog('page', {
     message: 'The react devtools hook is unavailable',
     why: 'Another devtools hook took the slot first, or the page runs no React.',
   },
+  SOLID_FOREIGN_MODULE: {
+    message: ({url}: {url: string}) => `${url} is not served by this page's own origin, so it is never imported`,
+    why: "A host's Solid module is same-origin by construction; anything else is a resource the page merely fetched.",
+    fix: 'Serve the host app and its Solid module from one origin.',
+  },
   SOLID_DEV_UNAVAILABLE: {
     message: "The host page's Solid exposes no dev surface",
     why: 'Solid defines DEV only in a development build, and only a development build can be introspected.',

@@ -2,7 +2,7 @@ import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {pageErrors} from '../errors/errors.js'
 import {makeV1Introspector} from './adapter-v1.js'
 import {makeV2Introspector} from './adapter-v2.js'
-import {detectSolidHost} from './detect.js'
+import {detectSolidHost, servedByThisOrigin} from './detect.js'
 import type {SolidHost, SolidIntrospector} from './types.js'
 
 const OWNER_BUFFER_CAP = 5_000
@@ -91,6 +91,7 @@ export type SolidConnection = {
 }
 
 export async function connectSolid(host: SolidHost, log: BaseContext['log']): Promise<SolidConnection> {
+  if (!servedByThisOrigin(host.url)) throw pageErrors.SOLID_FOREIGN_MODULE({url: host.url})
   const mod: unknown = await import(/* webpackIgnore: true */ /* @vite-ignore */ host.url)
   const dev = readDev(mod)
   const hooks = dev === null ? null : dev.hooks
