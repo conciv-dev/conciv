@@ -83,7 +83,7 @@ test.describe('the React DevTools tab on the vite react host page', () => {
     await settings.click()
     const toggle = page.getByRole('switch', {name: 'React DevTools panel'})
     await expect(toggle).toBeChecked()
-    await toggle.click()
+    await toggle.press(' ')
     await expect(toggle).not.toBeChecked()
     await settings.click()
     await expect(composer).toBeVisible()
