@@ -48,10 +48,11 @@ so a refused `reread` at least costs nothing.
 
 | field                     | what it says                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `unreached`               | a design source could not be reached at all. Measured: `"the design at OeGlUQ32uOTCQS1uxqMzTL/2547:18347: Figma answered 429: Rate limit exceeded could not be reached"`. A frame that does not arrive is named here rather than silently dropped, so read it before concluding a frame states nothing.                                                                                                                     |
+| `unreached`               | a source or pairing could not be reached in full. Measured: `"the design at OeGlUQ32uOTCQS1uxqMzTL/2547:18347: Figma answered 429: Rate limit exceeded could not be reached"`. A frame that does not arrive is named here rather than silently dropped, so read it before concluding a frame states nothing.                                                                                                                |
 | `unread`                  | the design source answered and does not carry a fact, one entry per reason, each naming the facts it covers. Measured: `facts: ['tokens'], how: 'uncarried'`, because Figma refused `/v1/files/:key/variables/local` with a 403 missing-scope error, so every bound variable in that design reads as unnamed. An empty list means it carried everything it is asked for — silence and agreement are different answers here. |
-| `unserved`                | a width no measurement came back for. Empty in every call made while writing this.                                                                                                                                                                                                                                                                                                                                          |
-| `pending`                 | page nodes still outstanding. Empty wherever `measured` names a width, `unserved` is empty and `unanswered` is empty.                                                                                                                                                                                                                                                                                                       |
+| `transportCut`            | a reading the page reply size limit kept out. Raising `limit` cannot retrieve it.                                                                                                                                                                                                                                                                                                                                           |
+| `unserved`                | a width or interval the page could not serve for another reason, or a width no frame governs in a get.                                                                                                                                                                                                                                                                                                                      |
+| `pending`                 | widths or nodes still outstanding, including nodes left over by a pairing that answered only in part.                                                                                                                                                                                                                                                                                                                       |
 | `intervals[].unevaluable` | the design states nothing at that width — a frame drawn at that size would; see the width trap.                                                                                                                                                                                                                                                                                                                             |
 | `unexpressible`           | hints the reader could not give. A `gap` entry identifies the design node, page target and reason. Check `intervals[].unexpressible` for the width it applies to.                                                                                                                                                                                                                                                           |
 
@@ -189,15 +190,18 @@ report, not one to pin.
 
 ## No field says the answer is whole
 
-Both tools state what they measured and leave the conclusion to you. `measured` names the widths a
-measurement came back at, and it is the positive of `unserved`, which names each width none came back
-for, and in a get the widths every frame of the target left ungoverned too, each with its own reason.
-`external_design_get` also carries `unanswered`, one entry per design frame whose pairing did not
-answer, with the band it governs and why: the page measured nothing in that band, the pairing ran past
-the time the call had, the page was read at fewer widths than the call asked for, a design source
-answered for part of the nodes, or the pairing answered for part of the design nodes it was given.
-`external_design_check` starts no pairing of its own, so it carries no `unanswered`; `pairing` says
-which stored one it read back.
+Both tools list the widths whose readings reached them in `measured`. As `sampling` warns, this is a
+sample. Even on an unchanged page, counts from `measured`, `unserved` and `transportCut` are not
+comparable between calls. Compare readings at a shared width. `transportCut` lists readings that did
+not fit in the page reply, with their width, the live width in `instead` when known, and the reason.
+`unserved` gives other reasons a width or interval could not be served. In a get it also names
+measured widths that no frame governs, so a width can occur in both `measured` and `unserved`.
+
+`external_design_get` carries `unanswered` for a frame whose page pairing did not answer, with its
+band and the reason. A band with no reading to pair against or a pairing that timed out can appear
+here. Transport cuts belong in `transportCut` alone. A frame that answered stays out of `unanswered`
+even if a source was only partly read. See `pending` for outstanding nodes and `unreached` for the
+affected sources. `external_design_check` reports the pairing it used in `pairing`.
 
 None of them says how much the design source carried. Measured: an `external_design_get` against a
 design the page does not implement answered every width in `measured`, nothing in `unanswered` and
@@ -350,7 +354,7 @@ it holds, `places`, `accounted`, `declared` and `unpaired`. `intervals.hints`,
 `intervals.unexpressible` and `intervals.unevaluable` count over the intervals the answer holds, not
 over the ones it cut, whose entries are counted by the `intervals` row above them.
 
-What the answer says about itself is never cut: `measured`, `unserved`, `unanswered`, `pending`,
+The fields `measured`, `sampling`, `transportCut`, `unserved`, `unanswered`, `pending`,
 `unreached`, `unread`, `served` and `regions` come back whole at every `limit`, because they are what a
 reader judges the answer's wholeness by and a page of them would make the answer lie about how much of
 the work it did. `accounted` is cut from the bottom: its first row is the region's own, carrying in

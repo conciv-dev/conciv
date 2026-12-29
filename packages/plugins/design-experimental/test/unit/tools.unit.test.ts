@@ -9,6 +9,7 @@ import {
   CheckOutputSchema,
   GetOutputSchema,
   MOST_ENTRIES,
+  readWidths,
   RegionSchema,
 } from '../../src/tools/schemas.js'
 
@@ -34,9 +35,8 @@ describe('the tool schemas', () => {
       places: [],
       honoured: [],
       unpaired: [],
-      measured: [],
+      ...readWidths([], []),
       pending: [{model: 'fom', key: '100-1114'}],
-      unserved: [],
       unreached: [],
       unread: [],
       served: freshlyRead('the Figma REST API'),
@@ -266,14 +266,47 @@ describe('the tool schemas', () => {
       declared: [],
       unpaired: [],
       pins: 0,
-      measured: [1440],
+      ...readWidths([{width: 1440}], []),
       unanswered: [],
       pending: [],
-      unserved: [],
       unreached: [],
       unread: [],
       served: freshlyRead('the Figma REST API'),
     }
+    const cut = {
+      width: 657,
+      instead: 375,
+      reason: 'the reading at this width did not fit in what one page reply may carry, so the page never sent it',
+    }
+    const refused = {width: 360, instead: null, reason: 'no frame governs this width'}
+    const sample = readWidths([{width: 375}, {width: 1440}], [cut, refused])
+    expect(sample).toEqual({
+      measured: [375, 1440],
+      sampling: expect.stringContaining('not comparable between calls'),
+      transportCut: [cut],
+      unserved: [refused],
+    })
+    const sampled = GetOutputSchema.parse({...readAnswer, ...sample})
+    expect(narrowedReadToAPage({answer: sampled, limit: 1})).toMatchObject({...sample, unanswered: []})
+    expect(GetOutputSchema.safeParse({...sampled, unserved: [cut]}).success).toBe(false)
+    expect(GetOutputSchema.safeParse({...sampled, sampling: undefined}).success).toBe(false)
+    const frame = {design: sampled.design, governs: {from: 1440, to: null}}
+    const missed = {
+      ...frame,
+      reason:
+        'the page was not measured at every width this call asked for, so the pairing was read back over fewer readings than it asked for, and the widths are in unserved',
+    }
+    expect(GetOutputSchema.safeParse({...sampled, unanswered: [missed]}).success).toBe(false)
+    const absent = {
+      ...frame,
+      reason: 'the page measured nothing in the band this frame governs, so there was no page side to pair it against',
+    }
+    expect(GetOutputSchema.safeParse({...sampled, measured: [375], unanswered: [absent]}).success).toBe(true)
+    const checked = CheckOutputSchema.parse({...output, ...sample, pending: []})
+    expect(narrowedToAPage({answer: checked, limit: 1})).toMatchObject(sample)
+    expect(CheckOutputSchema.safeParse({...checked, transportCut: [refused]}).success).toBe(false)
+    expect(CheckOutputSchema.safeParse({...checked, sampling: undefined}).success).toBe(false)
+
     const readInterval = {
       design: {file: 'figma3-tagged-nodes', node: '0:1'},
       governs: {from: 360, to: 899},
@@ -458,9 +491,8 @@ describe('what an answer that measured every width it asked for does and does no
     places: [],
     honoured: [],
     unpaired: [],
-    measured: [1440],
+    ...readWidths([{width: 1440}], []),
     pending: [],
-    unserved: [],
     unreached: [],
     unread: [THIN_DESIGN_SOURCE],
     served: freshlyRead(THIN_DESIGN_SOURCE.designSource),

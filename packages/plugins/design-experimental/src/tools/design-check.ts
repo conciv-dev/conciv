@@ -41,6 +41,7 @@ import {
   CheckOutputSchema,
   ENTRIES_OF_A_PAGE,
   MOST_ENTRIES,
+  readWidths,
   type Addressed,
   type CheckOutput,
   type Looked,
@@ -83,7 +84,7 @@ The readings entries are ordered as a queue of what to edit next and not in the 
 
 The order is the whole of what this answer says about one cause explaining another: no entry claims that fixing it resolves a second, because nothing the check reads establishes that. unexplained is ordered the same way, by the differing pixels of each region and then by the pixels it weighed there.
 
-measured names the widths a measurement came back at, and unserved names each width no measurement came back for, the widths left ungoverned among them; between the two a reader sees what the page was read at and concludes for itself whether the work is done, which rests on the departures, the unpaired and the unexplained and on an intent this tool cannot see. Neither says anything about how much the design source carried, so a region whose text, fills and autoLayout were never read is measured all the same, with those facts named in unread.
+measured lists the sampled widths returned to this call. sampling explains why counts cannot be compared across calls. transportCut lists readings omitted by the page reply size limit. Raising limit cannot recover them. unserved names widths the page could not serve. Read unread separately for facts missing from the design source.
 
 Call design_get first; a region outside a pairing it made comes back unpaired, because this call makes no first pairing of a route and a design the store holds none for.
 
@@ -198,7 +199,7 @@ const DESIGN_UNREAD =
   'the design source answered no design for this region, so there was no design side to read a stored pairing back against; what the design source could not read is named in unread and unreached'
 
 const PAGE_UNREAD =
-  'the page was measured at no width this call could read a dom from, so there was no page side to read a stored pairing back against; what was left unmeasured is named in unserved and pending'
+  'this call received no page reading to check a stored pairing against. See transportCut, unserved and pending for missing widths'
 
 const KEYS_MOVED =
   'the pairing the store holds names page nodes this page no longer has, so it was not read back and this call carries no reading taken through it'
@@ -710,9 +711,8 @@ export const designCheckTool = (input: {
         pixels,
         pictures,
         unpaired: mapping === null ? [] : [...readUnpaired(mapping)],
-        measured: measured.value.map((reading) => Math.round(reading.width)),
+        ...readWidths(measured.value, measured.unserved),
         pending: [...measured.pending],
-        unserved: [...measured.unserved],
         unreached: [...read.unreached],
         unread: [...(tree?.unread ?? NOTHING_UNREAD)],
         served: tree?.served ?? null,

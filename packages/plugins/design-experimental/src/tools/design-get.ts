@@ -22,6 +22,7 @@ import {
   GET_TOOL,
   GetInputSchema,
   GetOutputSchema,
+  readWidths,
   type DesignRef,
   type GetOutput,
   type IntervalFindings,
@@ -66,7 +67,7 @@ declared is what the page itself says about which design node an element was bui
 
 limit is how many entries of each list this answer carries, four by default, and unsent is one row per list it cut, naming it in field, what it holds in held, what it left out in left, and in reach that raising limit reaches the rest. What each row states, which lists are cut and which are never cut, are in references/absences.md.
 
-measured names the widths a measurement came back at, unserved each width no measurement came back for, and unanswered each design frame whose pairing did not answer, with the band it governs and the reason; between them a reader sees what was read and what was not, and concludes for itself rather than being told the work is done. None of them says anything about how much the design source carried: a region whose text, fills and autoLayout were never read is measured all the same, with those facts named in unread. Read the two together; neither one on its own says the answer is whole.`
+measured lists the sampled widths returned to this call. sampling explains why counts cannot be compared across calls. transportCut lists readings omitted by the page reply size limit. Raising limit cannot recover them. unserved names widths the page could not serve, including measured widths no frame governs. unanswered names only frames whose page pairing did not answer, with the band and reason. Read unread separately for facts missing from the design source.`
 
 export const designGetTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
@@ -164,10 +165,9 @@ export const designGetTool = (input: {
         accounted: accounted.flat(),
         declared: [...claimed],
         unpaired: [...readUnpaired(settled.value)],
-        measured: settled.readings.map((reading) => Math.round(reading.width)),
+        ...readWidths(settled.readings, settled.unserved),
         unanswered: [...settled.unanswered],
         pending: [...settled.pending],
-        unserved: [...settled.unserved],
         unreached: [...settled.unreached],
         unread: [...(settled.design?.unread ?? NOTHING_UNREAD)],
         served: settled.design?.served ?? null,

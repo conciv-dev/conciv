@@ -3,9 +3,19 @@
 One section per field of the answer. Read the section of the field you are holding; this file is not read
 end to end.
 
-What is true of the answer as a whole is stated in the tool's own description and not repeated here: the
-order the `readings` entries are in and what that order does and does not claim, what `measured` and `unserved` state,
-and which call comes before this one. `weighs` below is what that order rests on.
+The tool description explains the order of `readings` and which call comes before this one.
+`weighs` below is what that order rests on.
+
+## `measured`, `sampling`, `transportCut` and `unserved`
+
+`measured` lists the sampled widths whose readings reached the check. `sampling` warns that the
+sample can change even on an unchanged page. Counts from these width lists are not comparable
+between calls. Compare readings at a shared width.
+
+`transportCut` lists readings omitted by the page reply size limit. Each entry names the width,
+the live width in `instead` when known, and the reason. The tool never received those readings,
+so raising `limit` cannot retrieve them. `unserved` gives other reasons a width or interval
+could not be served. The check returns all three lists in full.
 
 ## `verdict`
 
