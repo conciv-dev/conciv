@@ -7,6 +7,7 @@ import {
   type ListCollection,
 } from '@ark-ui/solid/listbox'
 import * as zagListbox from '@zag-js/listbox'
+import {describeAnatomy} from './agent/anatomy.js'
 import {useMachine} from './agent/use-machine.js'
 import {
   LIST_PANEL_GROUP_LABEL,
@@ -16,6 +17,8 @@ import {
   LIST_PANEL_MESSAGE,
 } from './list-panel.js'
 import {Popover} from './popover.js'
+
+const zagListboxMachine = {...zagListbox, described: describeAnatomy(zagListbox.anatomy.build())}
 
 declare module 'solid-js' {
   namespace JSX {
@@ -52,7 +55,7 @@ function Root(props: {
   const listboxId = createUniqueId()
   const labelId = `${listboxId}-label`
   const service = useMachine({
-    machine: zagListbox,
+    machine: zagListboxMachine,
     props: {
       get collection() {
         return props.collection

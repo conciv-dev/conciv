@@ -1,6 +1,8 @@
 import {createEffect, type Accessor} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 
+const THREAD_CHROME = '[data-thread-chrome]'
+
 export type ReaderInputHandle = {
   holding: () => boolean
 }
@@ -8,6 +10,12 @@ export type ReaderInputHandle = {
 export type ReaderInputOptions = {
   onInput?: (event: Event) => void
   onWheel?: (event: WheelEvent, element: HTMLElement) => void
+}
+
+function besideScrollport(scrollElement: HTMLElement, event: Event): boolean {
+  const target = event.target
+  if (!(target instanceof Element)) return false
+  return target.closest(THREAD_CHROME)?.parentElement === scrollElement.parentElement
 }
 
 export function createReaderInput(
@@ -35,10 +43,24 @@ export function createReaderInput(
   createEffect(() => {
     const element = scrollElement()
     if (!element) return
+    const onlyBeside =
+      <TEvent extends Event>(handle: (event: TEvent) => void) =>
+      (event: TEvent): void => {
+        if (besideScrollport(element, event)) handle(event)
+      }
+    const root = element.getRootNode()
     makeEventListener(element, 'pointerdown', hold, {passive: true})
     makeEventListener(element, 'wheel', (event: WheelEvent) => noteWheel(event, element), {passive: true})
     makeEventListener(element, 'touchmove', note, {passive: true})
     makeEventListener(element, 'keydown', note, {passive: true})
+    makeEventListener<{pointerdown: PointerEvent}>(root, 'pointerdown', onlyBeside(hold), {passive: true})
+    makeEventListener<{wheel: WheelEvent}>(
+      root,
+      'wheel',
+      onlyBeside((event: WheelEvent) => noteWheel(event, element)),
+      {passive: true},
+    )
+    makeEventListener<{touchmove: TouchEvent}>(root, 'touchmove', onlyBeside(note), {passive: true})
     makeEventListener(element.ownerDocument, 'pointerup', release, {passive: true})
     makeEventListener(element.ownerDocument, 'pointercancel', release, {passive: true})
   })

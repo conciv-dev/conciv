@@ -19,6 +19,7 @@ import {useFieldsetContext} from '@ark-ui/solid/fieldset'
 import {useLocaleContext} from '@ark-ui/solid/locale'
 import {isHTMLElement} from '../realm.js'
 import {useAgentContext} from './agent-context.js'
+import {readAnatomy, type DescribedAnatomy} from './anatomy.js'
 import {
   createHeldState,
   selectHeldValue,
@@ -77,6 +78,7 @@ type AgentPackage<Schema extends MachineSchema, Api extends object> = {
   readonly machine: Machine<Schema>
   readonly connect: (service: Service<Schema>, normalize: typeof normalizeProps) => Api
   readonly anatomy: {build: () => Record<string, AnatomyPart>}
+  readonly described?: DescribedAnatomy
   readonly props: readonly PropKey<Schema>[]
 }
 
@@ -263,23 +265,6 @@ function skipFocus<Schema extends MachineSchema>(
   }
 }
 
-// oxlint-disable-next-line conciv/no-module-state
-const described = new WeakMap<object, {readonly name: string; readonly selector: string}>()
-
-function describeAnatomy(anatomy: {build: () => Record<string, AnatomyPart>}) {
-  const known = described.get(anatomy)
-  if (known) {
-    return known
-  }
-  const parts = Object.values(anatomy.build())
-  const facts = {
-    name: parts[0]?.attrs['data-scope'] ?? '',
-    selector: parts.map((part) => part.selector).join(', '),
-  }
-  described.set(anatomy, facts)
-  return facts
-}
-
 function withFocusSkipped<Schema extends MachineSchema>(machine: Machine<Schema>): Machine<Schema> {
   const implementations = machine.implementations
   return implementations ? {...machine, implementations: skipFocus(implementations)} : machine
@@ -356,7 +341,7 @@ function useMachine<Schema extends MachineSchema, Api extends AgentApi>({
   props: AgentProps<Schema['props']>
   agent?: AgentKey<Api>
 }): RecordingService<Schema> {
-  const {name, selector} = describeAnatomy(zag.anatomy)
+  const {name, selector} = readAnatomy(zag)
   const wiring = fieldWiring[name]
   const machine = withFocusSkipped(zag.machine)
   const locale = useLocaleContext()

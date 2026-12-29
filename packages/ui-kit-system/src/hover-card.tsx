@@ -14,6 +14,7 @@ import {HoverCard as Ark, useHoverCardContext, type UseHoverCardProps} from '@ar
 import {mergeProps as chainProps} from '@zag-js/solid'
 import * as hoverCard from '@zag-js/hover-card'
 import type {EventObject} from '@zag-js/core'
+import {describeAnatomy} from './agent/anatomy.js'
 import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {popIn, popOut, prefersReducedMotion, sideFromPlacement} from './motion.js'
@@ -39,6 +40,7 @@ type HoverCardParams = Parameters<NonNullable<hoverCard.Machine['watch']>>[0]
 
 const agentHoverCard = {
   ...hoverCard,
+  described: describeAnatomy(hoverCard.anatomy.build()),
   machine: {
     ...hoverCard.machine,
     watch: (params: HoverCardParams) => {

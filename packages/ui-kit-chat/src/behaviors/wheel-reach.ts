@@ -6,10 +6,12 @@ export function wheelReachesEnd(event: WheelEvent, scroller: HTMLElement): boole
   const distance = wheelPixels(event, scroller)
   if (distance <= 0 || distance < remainingBelow(scroller)) return false
   const path = event.composedPath()
-  return !path.slice(0, path.indexOf(scroller)).some(takesDownwardWheel)
+  const reached = path.indexOf(scroller)
+  if (reached < 0) return true
+  return !path.slice(0, reached).some(takesDownwardWheel)
 }
 
-function wheelPixels(event: WheelEvent, scroller: HTMLElement): number {
+export function wheelPixels(event: WheelEvent, scroller: HTMLElement): number {
   if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return event.deltaY * scroller.clientHeight
   if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return event.deltaY * measureLineHeight(scroller)
   return event.deltaY

@@ -3,6 +3,7 @@ import {createStore} from 'solid-js/store'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {createEventListener} from '@solid-primitives/event-listener'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
+import {wheelPixels} from '../behaviors/wheel-reach.js'
 
 const MIN_THUMB_PX = 24
 
@@ -83,6 +84,15 @@ export function ThreadScrollbar(props: ThreadScrollbarProps): JSX.Element {
     setDrag({mode: 'idle'})
   }
 
+  const rollWheel = (event: WheelEvent): void => {
+    const element = props.viewport()
+    if (!element) return
+    event.preventDefault()
+    element.scrollBy({top: wheelPixels(event, element), behavior: 'auto'})
+  }
+
+  createEventListener(() => track, 'wheel', rollWheel, {passive: false})
+
   const pageTrack = (event: PointerEvent): void => {
     const element = props.viewport()
     if (!element || event.target !== track || event.button !== 0) return
@@ -100,6 +110,7 @@ export function ThreadScrollbar(props: ThreadScrollbarProps): JSX.Element {
       ref={(element) => (track = element)}
       aria-hidden="true"
       data-thread-scrollbar
+      data-thread-chrome
       data-shown={shown() ? '' : undefined}
       class={TRACK}
       onPointerDown={pageTrack}

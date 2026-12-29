@@ -2,10 +2,13 @@ import {ariaAttr, dataAttr, getNativeEvent, isLeftClick, isVirtualClick} from '@
 import type {normalizeProps} from '@zag-js/solid'
 import {typingProps} from '../input/input.dom.js'
 import {anatomy} from '@zag-js/password-input'
+import {describeAnatomy} from '../../agent/anatomy.js'
 import * as dom from './password-field.dom.js'
 import type {PasswordFieldApi, PasswordFieldService} from './password-field.types.js'
 
 const parts = anatomy.build()
+
+export const described = describeAnatomy(parts)
 
 const defaultTrigger = (visible: boolean) => (visible ? 'Hide password' : 'Show password')
 

@@ -1,9 +1,12 @@
 import {createMemo, createUniqueId, For, Show, splitProps, type JSX} from 'solid-js'
 import {RadioGroup as Ark, type RadioGroupRootProps, type RadioGroupValueChangeDetails} from '@ark-ui/solid/radio-group'
 import * as radioGroup from '@zag-js/radio-group'
+import {describeAnatomy} from './agent/anatomy.js'
 import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {cn} from './utils/cn.js'
+
+const radioGroupMachine = {...radioGroup, described: describeAnatomy(radioGroup.anatomy.build())}
 
 const ROOT = 'flex flex-col gap-1.5 min-w-0'
 const ITEM =
@@ -21,7 +24,7 @@ type RootProps = Omit<RadioGroupRootProps, 'onValueChange'> & {
 
 function Root(props: RootProps & {readonly getRootNode?: never}) {
   const [machine, rest] = splitProps(props, radioGroup.props)
-  const service = useMachine({machine: radioGroup, props: machine, agent: {actions: ['setValue'], closed: true}})
+  const service = useMachine({machine: radioGroupMachine, props: machine, agent: {actions: ['setValue'], closed: true}})
   const api = createMemo(() => radioGroup.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} />
 }
