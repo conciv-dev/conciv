@@ -167,15 +167,16 @@ function VirtualMessages(props: {
   const thread = useThread()
   const items = () => thread.turns
   const itemsByKey = createMemo(() => keyBy(items(), (item) => item.key))
-  const turnCount = createMemo(
+  const turnKeys = createMemo<readonly string[]>(
     () => {
       const list = items()
       for (const item of list.slice(0, -1)) item.turn()
-      return list.length
+      return list.map((item) => item.key)
     },
-    0,
+    [],
     {equals: false},
   )
+  const turnCount = (): number => turnKeys().length
   const estimator = useTurnEstimator()
   const [spacer, setSpacer] = createSignal<HTMLDivElement>()
   const [metrics, setMetrics] = createStore({scrollMargin: 0})
@@ -196,8 +197,7 @@ function VirtualMessages(props: {
   const virtualizer = createThreadVirtualizer({
     scrollElement: () => props.internal.element(),
     rowList: () => spacer(),
-    count: turnCount,
-    keyAt: (index) => items()[index]?.key,
+    turnKeys,
     estimateSizeAt: (index) => settledEstimate(index)?.height ?? ROW_ESTIMATE_PX,
     exactAt: (index) => settledEstimate(index)?.exact === true,
     scrollMargin: () => metrics.scrollMargin,

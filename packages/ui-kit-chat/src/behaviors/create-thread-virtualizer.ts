@@ -27,6 +27,7 @@ import {
 const NEAR_START_VIEWPORTS = 3
 const THREAD_END_THRESHOLD_PX = 80
 const GLIDE_VIEWPORTS = 2
+const ROW_WITHOUT_A_TURN = 'thread-row-without-a-turn'
 
 type ReaderOwnership = 'untouched' | 'touched' | 'aiming-at-end' | 'gliding-to-end'
 
@@ -75,8 +76,7 @@ function observeAncestry(observer: MutationObserver, element: HTMLElement, obser
 export type ThreadVirtualizerConfig = {
   scrollElement: Accessor<HTMLElement | undefined>
   rowList: Accessor<HTMLElement | undefined>
-  count: Accessor<number>
-  keyAt: (index: number) => string | undefined
+  turnKeys: Accessor<readonly string[]>
   estimateSizeAt: (index: number) => number
   exactAt: (index: number) => boolean
   scrollMargin: Accessor<number>
@@ -153,7 +153,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const landOnEnd = (): void => {
     if (readerWentSomewhere() || ownership === 'gliding-to-end') return
     const element = config.scrollElement()
-    if (!element?.isConnected || config.count() === 0 || !pinsToEnd(element)) return
+    if (!element?.isConnected || config.turnKeys().length === 0 || !pinsToEnd(element)) return
     pinToEnd(element)
   }
 
@@ -161,7 +161,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     instance.cancelScroll()
     unlessHeld('untouched')
     const element = config.scrollElement()
-    if (element?.isConnected && config.count() > 0) pinToEnd(element)
+    if (element?.isConnected && config.turnKeys().length > 0) pinToEnd(element)
   }
 
   const glideToEnd = (): void => {
@@ -178,7 +178,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   const jumpNearEnd = (): void => {
     const element = config.scrollElement()
-    const target = instance.getOffsetForIndex(config.count() - 1, 'end')
+    const target = instance.getOffsetForIndex(config.turnKeys().length - 1, 'end')
     if (!element?.isConnected || !target) return
     const nearEnd = target[0] - element.clientHeight * GLIDE_VIEWPORTS
     if (element.scrollTop >= nearEnd) return
@@ -291,31 +291,34 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     restoreViewport(anchor)
   }
 
-  const resolveOptions = (): VirtualizerOptions<HTMLElement, Element> => ({
-    count: config.count(),
-    getScrollElement: () => {
-      const element = config.scrollElement()
-      return element?.isConnected ? element : null
-    },
-    estimateSize: (index) => untrack(() => Math.round(config.estimateSizeAt(index))),
-    getItemKey: (index) => untrack(() => config.keyAt(index) ?? index),
-    scrollMargin: config.scrollMargin(),
-    overscan: config.overscan(),
-    anchorTo: 'end',
-    followOnAppend: true,
-    scrollEndThreshold: THREAD_END_THRESHOLD_PX,
-    observeElementRect,
-    observeElementOffset,
-    scrollToFn,
-    onChange: () => {
-      update()
-      reachStart()
-    },
-    useAnimationFrameWithResizeObserver: true,
-  })
+  const resolveOptions = (): VirtualizerOptions<HTMLElement, Element> => {
+    const turnKeys = config.turnKeys()
+    return {
+      count: turnKeys.length,
+      getScrollElement: () => {
+        const element = config.scrollElement()
+        return element?.isConnected ? element : null
+      },
+      estimateSize: (index) => untrack(() => Math.round(config.estimateSizeAt(index))),
+      getItemKey: (index) => turnKeys[index] ?? ROW_WITHOUT_A_TURN,
+      scrollMargin: config.scrollMargin(),
+      overscan: config.overscan(),
+      anchorTo: 'end',
+      followOnAppend: true,
+      scrollEndThreshold: THREAD_END_THRESHOLD_PX,
+      observeElementRect,
+      observeElementOffset,
+      scrollToFn,
+      onChange: () => {
+        update()
+        reachStart()
+      },
+      useAnimationFrameWithResizeObserver: true,
+    }
+  }
 
   const instance = new Virtualizer(resolveOptions())
-  const isLastTurn = (index: number): boolean => untrack(() => index === config.count() - 1)
+  const isLastTurn = (index: number): boolean => untrack(() => index === config.turnKeys().length - 1)
   instance.shouldAdjustScrollPositionOnItemSizeChange = (item) => {
     const offset = instance.scrollOffset ?? 0
     if (item.end <= offset) return true
@@ -348,7 +351,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   }
 
   const reachStart = (): void => {
-    const start = untrack(() => (liveNearStart() ? config.keyAt(0) : undefined))
+    const start = untrack(() => (liveNearStart() ? config.turnKeys()[0] : undefined))
     if (start === edges.start) return
     setEdges('start', start)
     if (start !== undefined) untrack(config.onNearStart)
@@ -417,8 +420,8 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     lastKey: undefined,
   })
 
-  const firstTurnKey = createMemo(() => config.keyAt(0))
-  const lastTurnKey = createMemo(() => config.keyAt(config.count() - 1))
+  const firstTurnKey = createMemo(() => config.turnKeys()[0])
+  const lastTurnKey = createMemo(() => config.turnKeys().at(-1))
 
   const isSameThread = (element: HTMLElement, firstKey: string | undefined, lastKey: string | undefined): boolean => {
     if (landing.element !== element) return false
@@ -428,7 +431,7 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
 
   createEffect(() => {
     const element = config.scrollElement()
-    const total = config.count()
+    const total = config.turnKeys().length
     totalSize()
     measured()
     if (!element?.isConnected || total === 0) return
