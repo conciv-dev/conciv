@@ -41,7 +41,7 @@ import {
   type PendingCssText,
   type SnapshotLibrary,
 } from './capture.js'
-import {reactIntrospector, type Tracker} from './react.js'
+import type {Tracker} from './react.js'
 import {REACT_PAGE, type PageFramework, type PageIntrospector} from './framework.js'
 import {actionable, fill, focusedElement, hover, isDisabled, press, select, setChecked} from './act.js'
 import {screenshot} from './screenshot.js'
@@ -96,6 +96,11 @@ const NO_COMPONENT: Record<PageFramework['kind'], string> = {
   react: 'no React fiber for element',
   solid: 'no Solid owner for element',
 }
+
+const NAMED_BY: Record<PageFramework['kind'], string> = {react: 'React', solid: 'Solid'}
+
+const targetsByName = (action: Action): boolean =>
+  'name' in action && typeof action.name === 'string' && action.name.length > 0
 
 const readingPage = async (introspect: PageIntrospector): Promise<PageFramework> => (await introspect()) ?? REACT_PAGE
 
@@ -620,7 +625,13 @@ function pageOwned(page: Page, el: Element | null | undefined, hidden: Hidden): 
   return el && !hidden(el) && insidePage(page, el) ? el : null
 }
 
-function locatorTarget(locator: Locator, refs: Refs, page: Page, hidden: Hidden): Element | null {
+function locatorTarget(
+  locator: Locator,
+  refs: Refs,
+  page: Page,
+  hidden: Hidden,
+  framework: PageFramework,
+): Element | null {
   if (locator.ref !== undefined) {
     const el = refs.map.get(locator.ref)?.deref()
     return el?.isConnected ? pageOwned(page, el, hidden) : null
@@ -629,14 +640,14 @@ function locatorTarget(locator: Locator, refs: Refs, page: Page, hidden: Hidden)
     return selectDeep(page.scope, locator.selector, hidden)[0] ?? null
   }
   if (locator.name !== undefined) {
-    return reactIntrospector.elementByName(locator.name, (el) => pageOwned(page, el, hidden) !== null)
+    return framework.introspector.elementByName(locator.name, (el) => pageOwned(page, el, hidden) !== null)
   }
   return null
 }
 
-function missingTarget(locator: Locator): never {
+function missingTarget(locator: Locator, framework: PageFramework): never {
   if (locator.ref !== undefined) badArgs(`stale ref ${locator.ref}; re-run page snapshot`)
-  if (locator.name !== undefined) badArgs(`no React component named "${locator.name}" found`)
+  if (locator.name !== undefined) badArgs(`no ${NAMED_BY[framework.kind]} component named "${locator.name}" found`)
   if (locator.selector !== undefined) badArgs(`no element for selector ${locator.selector}`)
   badArgs('no target: pass ref, selector, or name')
 }
@@ -664,13 +675,14 @@ function callCtx(
   queued: Queued | undefined,
   signal: AbortSignal | undefined,
   snapdom: Call['snapdom'],
+  framework: PageFramework,
 ): Call {
   const remember = (el: Element | null): Element | null => {
     if (el !== null) slot.el = el
     return el
   }
   const hidden = readHidden(inspectable)
-  const resolve = (locator: Locator): Element | null => remember(locatorTarget(locator, refs, page, hidden))
+  const resolve = (locator: Locator): Element | null => remember(locatorTarget(locator, refs, page, hidden, framework))
   return {
     simulator,
     tracker,
@@ -684,14 +696,14 @@ function callCtx(
     resolve,
     read: (locator) => {
       const el = resolve(locator)
-      if (!el) missingTarget(locator)
+      if (!el) missingTarget(locator, framework)
       return el
     },
     target: (locator) => {
-      const el = remember(locatorTarget(locator, refs, page, insideConciv))
+      const el = remember(locatorTarget(locator, refs, page, insideConciv, framework))
       if (el) return el
-      if (locatorTarget(locator, refs, page, nothingHidden)) throw pageErrors.CONCIV_UI_READ_ONLY()
-      return missingTarget(locator)
+      if (locatorTarget(locator, refs, page, nothingHidden, framework)) throw pageErrors.CONCIV_UI_READ_ONLY()
+      return missingTarget(locator, framework)
     },
     addRef: (el) => addRef(el, refs),
     resetRefs: () => refs.map.clear(),
@@ -867,6 +879,7 @@ export function makePageOperations(
     const slot: TargetSlot = {el: null}
     const shown = inspectable()
     const captures = makeCaptureCollector(action.type, page, shown, snapshots.loaded, log)
+    const framework = targetsByName(action) ? yield* Effect.promise(() => readingPage(introspect)) : REACT_PAGE
     const call = callCtx(
       simulator,
       tracker,
@@ -879,6 +892,7 @@ export function makePageOperations(
       command.queued,
       signal,
       () => Effect.runPromise(snapdom),
+      framework,
     )
     const answer = yield* Effect.tryPromise({
       try: async () => perform(action, capturingCall(call, mode, captures), effects, signal, introspect),
