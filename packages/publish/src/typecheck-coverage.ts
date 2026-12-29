@@ -27,6 +27,7 @@ const OFF_PRESET_PACKAGES = [
   'e2e/vite-react-component',
   'e2e/vite-solid',
   'e2e/vite-solid-component',
+  'e2e/vite-solid2',
   'e2e/vite-vanilla',
   'native/swift',
 ]

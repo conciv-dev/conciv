@@ -158,6 +158,8 @@ the descriptor), so a click that renames its button still reads `Clicked  button
 - Reads project files and fetches source maps over loopback HTTP (`symbolicate.ts`).
 - Instruments React through `bippy` (`react.ts`), sets `window.__REACT_GRAB_DISABLED__ = true` and loads `react-grab`
   with the `conciv` react-grab plugin (`grab.ts`).
+- On a Solid dev host the plugin imports the host's own `solid-js` module and installs `DEV` hooks on it
+  (`solid/connect.ts`).
 - Loads `rrweb-snapshot` and `@zumer/snapdom` on first use; a failed load is retried on the next call and shows an
   error toast once (`capture.ts`, `operations.ts`).
 - Appends toast elements to the page (`toast.ts`), and a temporary `<iframe>` and holder element to `document.body`

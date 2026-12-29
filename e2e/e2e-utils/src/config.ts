@@ -7,6 +7,7 @@ export type E2EApp =
   | 'vite-vanilla'
   | 'vite-react'
   | 'vite-solid'
+  | 'vite-solid2'
   | 'svelte'
   | 'solid-start'
   | 'tanstack-start'

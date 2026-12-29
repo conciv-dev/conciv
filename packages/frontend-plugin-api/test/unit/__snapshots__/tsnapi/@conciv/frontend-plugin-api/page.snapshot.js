@@ -6,4 +6,5 @@ export var BrowserTabUrl /* const */
 export var Page /* const */
 export var PageOperation /* const */
 export var ReactTree /* const */
+export var SolidTree /* const */
 // #endregion
