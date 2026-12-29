@@ -5,6 +5,7 @@ import type {Tree} from '../model/tree.js'
 import type {Candidacy} from '../services/candidates.js'
 import {
   measureOverlap,
+  measureSiblingOverlap,
   measureSpread,
   NO_SHIFT,
   readDelta,
@@ -90,11 +91,10 @@ export const readRaw = (input: {
 }): Raw => {
   const left = input.left.placement
   const right = input.right.placement
+  const near = input.nearness({left: left.box, right: right.box, shift: input.shift, scale: input.scale})
+  const overlap = measureOverlap(left.box, shiftBox(right.box, input.shift))
   return {
-    geometry:
-      (input.nearness({left: left.box, right: right.box, shift: input.shift, scale: input.scale}) +
-        measureOverlap(left.box, shiftBox(right.box, input.shift))) /
-      READINGS,
+    geometry: (near + Math.max(overlap, measureSiblingOverlap(input, input.shift))) / READINGS,
     text: input.reading.text(input.left, input.right),
     label: input.reading.label(input.left, input.right),
     family: left.family === right.family ? AGREES : 0,
