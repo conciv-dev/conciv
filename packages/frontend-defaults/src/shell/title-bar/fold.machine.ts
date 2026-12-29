@@ -4,7 +4,7 @@ import {clamp} from 'es-toolkit'
 import {MIN_DELAY} from '@conciv/types/min-delay'
 import type {ReaderScroll} from '@conciv/ui-kit-chat'
 import * as dom from './fold.dom.js'
-import type {FoldSchema} from './fold.types.js'
+import type {FoldMotion, FoldSchema} from './fold.types.js'
 
 const INTENT_MS = MIN_DELAY.ms
 const PAUSE_MS = 160
@@ -68,7 +68,7 @@ const machine = createMachine<FoldSchema>({
     return {
       fold: bindable(() => ({defaultValue: 0})),
       rest: bindable(() => ({defaultValue: 0})),
-      smooth: bindable(() => ({defaultValue: true})),
+      motion: bindable<FoldMotion>(() => ({defaultValue: 'settle'})),
       holds: bindable<string[]>(() => ({defaultValue: []})),
       pointerInside: bindable(() => ({defaultValue: false})),
       focusInside: bindable(() => ({defaultValue: false})),
@@ -227,28 +227,27 @@ const machine = createMachine<FoldSchema>({
         const {context, refs} = params
         const reach = refs.get('reach')
         if (reach <= 0) return
-        if (context.get('smooth')) dom.cancelFoldMotion(params.scope)
-        context.set('smooth', false)
+        context.set('motion', 'track')
         context.set('fold', clamp(context.get('fold') + readTravel(params) / reach, 0, 1))
       },
       clearFold({context}) {
-        context.set('smooth', true)
+        context.set('motion', 'settle')
         context.set('fold', 0)
         context.set('rest', 0)
       },
       foldFully({context}) {
-        context.set('smooth', true)
+        context.set('motion', 'settle')
         context.set('fold', 1)
       },
       rememberFold({context}) {
         context.set('rest', context.get('fold'))
       },
       peek({context}) {
-        context.set('smooth', true)
+        context.set('motion', 'settle')
         context.set('fold', 0)
       },
       restoreFold({context}) {
-        context.set('smooth', true)
+        context.set('motion', 'settle')
         context.set('fold', context.get('rest'))
       },
       addHold({context, event}) {

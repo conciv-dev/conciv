@@ -3,10 +3,11 @@ import type {normalizeProps} from '@zag-js/solid'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
 import {parts} from './fold.anatomy.js'
 import * as dom from './fold.dom.js'
-import type {FoldApi, FoldService} from './fold.types.js'
+import type {FoldApi, FoldMotion, FoldService} from './fold.types.js'
 import {TITLEBAR_FADE} from './title-bar-classes.js'
 
-const FOLD_MOTION = '--fold 300ms var(--ease-expo)'
+const FOLD_SETTLE = '--fold 300ms var(--ease-expo)'
+const FOLD_TRACK = '--fold 150ms linear'
 const FADED = `${TITLEBAR_FADE} pointer-events-none`
 const FADED_AT = 0.5
 const LINE = '[&_*]:pointer-events-none'
@@ -15,7 +16,7 @@ function connect(service: FoldService, normalize: typeof normalizeProps): FoldAp
   const {context, prop, scope, send, state} = service
   const fold = context.get('fold')
   const folded = fold >= 1
-  const smooth = context.get('smooth')
+  const motion = context.get('motion')
   const roomy = context.get('roomy')
   const statusShown = context.get('statusShown')
 
@@ -43,7 +44,7 @@ function connect(service: FoldService, normalize: typeof normalizeProps): FoldAp
         ...parts.root.attrs,
         id: dom.getRootId(scope),
         'data-folded': folded ? '' : undefined,
-        style: {'--fold': String(fold), transition: smooth && !prefersReducedMotion() ? FOLD_MOTION : undefined},
+        style: {'--fold': String(fold), transition: readFoldTransition(motion)},
       })
     },
     getBarProps() {
@@ -87,6 +88,11 @@ function connect(service: FoldService, normalize: typeof normalizeProps): FoldAp
 }
 
 export {connect}
+
+function readFoldTransition(motion: FoldMotion): string | undefined {
+  if (prefersReducedMotion()) return undefined
+  return motion === 'track' ? FOLD_TRACK : FOLD_SETTLE
+}
 
 function readRoom(room: {roomy: boolean; statusShown: boolean}): 'roomy' | 'snug' | 'tight' {
   if (room.roomy) return 'roomy'
