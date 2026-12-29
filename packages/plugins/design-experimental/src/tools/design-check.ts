@@ -200,16 +200,16 @@ const PAGE_UNREAD =
   'the page was measured at no width this call could read a dom from, so there was no page side to read a stored pairing back against; what was left unmeasured is named in unserved and pending'
 
 const KEYS_MOVED =
-  'the pairing the store holds names page nodes this page no longer has, so it was not read back and this call carries no reading taken through it; call design_get to pair the page as it stands now'
+  'the pairing the store holds names page nodes this page no longer has, so it was not read back and this call carries no reading taken through it'
 
 const PAGE_MOVED =
-  'the pairing the store holds names page nodes that now render different content at the same key, so it was not read back and this call carries no reading taken through it; call design_get to pair the page as it stands now'
+  'the pairing the store holds names page nodes that now render different content at the same key, so it was not read back and this call carries no reading taken through it'
 
 const DESIGN_MOVED =
-  'the design states different content at a node this pairing names, so the pairing names a partner the design no longer has there and it was not read back; call design_get to pair this design as it stands now'
+  'the design states different content at a node this pairing names, so the pairing names a partner the design no longer has there and it was not read back'
 
 const CONTENT_MOVED =
-  'content the pairing was settled against is no longer rendered anywhere in this reading, so it was not read back; call design_get to pair the page as it stands now'
+  'content the pairing was settled against is no longer rendered anywhere in this reading, so it was not read back'
 
 const MOVED_REASONS: Readonly<Record<Moved, string>> = {
   keys: KEYS_MOVED,
@@ -218,11 +218,24 @@ const MOVED_REASONS: Readonly<Record<Moved, string>> = {
   content: CONTENT_MOVED,
 }
 
+const PAIR_THE_PAGE = 'call design_get to pair the page as it stands now'
+
+const PAIR_THE_DESIGN = 'call design_get to pair this design as it stands now'
+
+const MOVED_CALLS: Readonly<Record<Moved, string>> = {
+  keys: PAIR_THE_PAGE,
+  page: PAIR_THE_PAGE,
+  design: PAIR_THE_DESIGN,
+  content: PAIR_THE_PAGE,
+}
+
+const sayItWasNotReadBack = (moved: Moved): string => `${MOVED_REASONS[moved]}; ${MOVED_CALLS[moved]}`
+
 const sayPinned = (why: string): string =>
   `${why}; this call was made with pin, which refuses to re-pair rather than repairing the pairing it finds stale, so the stored pairing stands as it was and a call without pin is the one that repairs it`
 
 const sayItWasRepaired = (moved: Moved): string =>
-  `the pairing the store held was settled against a page or a design that has moved since, which moved names, so this call paired this region again and read everything in this answer back through the pairing it made; the revision in from is the one it replaced and nothing here rests on it, so a departure held at that revision is a departure of a pairing no call reads any more. ${MOVED_REASONS[moved]}`
+  `the pairing the store held was settled against a page or a design that has moved since, which moved names, so this call paired this region again and read everything in this answer back through the pairing it made; the revision in from is the one it replaced and nothing here rests on it, so a departure held at that revision is a departure of a pairing no call reads any more. What had moved: ${MOVED_REASONS[moved]}, and this call has already paired it again, so there is nothing left to call for it.`
 
 const sayRepairDidNotTake = (input: {readonly moved: Moved; readonly why: string}): string =>
   `${MOVED_REASONS[input.moved]}; this call paired the region again rather than refusing it and that repair answered no pairing of this region either, so there was none to read back: ${input.why}`
@@ -250,7 +263,7 @@ const whyUnpaired = (input: WhyUnpaired): string => {
   const moved = input.moved ?? MOVED_WITHOUT_SAYING
   if (input.repair !== null)
     return sayRepairDidNotTake({moved: input.repair.moved, why: input.repair.why ?? MOVED_REASONS[moved]})
-  return input.pin ? sayPinned(MOVED_REASONS[moved]) : MOVED_REASONS[moved]
+  return input.pin ? sayPinned(MOVED_REASONS[moved]) : sayItWasNotReadBack(moved)
 }
 
 const readPairing = (input: {

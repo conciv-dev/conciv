@@ -30,6 +30,18 @@ const UnseparatedSchema = z.strictObject({
 
 export type Unseparated = z.infer<typeof UnseparatedSchema>
 
+export const RefusedWhySchema = z.enum([
+  'unscored',
+  'unjoined',
+  'inverted',
+  'astray',
+  'crowded',
+  'unseparated',
+  'unbuilt',
+])
+
+export type RefusedWhy = z.infer<typeof RefusedWhySchema>
+
 export const StandingSchema = z.discriminatedUnion('state', [
   z.strictObject({state: z.literal('matched'), edge: EdgeSchema, runs: RunsSchema}),
   z.strictObject({state: z.literal('tentative'), edge: EdgeSchema, runs: RunsSchema}),
@@ -39,6 +51,7 @@ export const StandingSchema = z.discriminatedUnion('state', [
     tried: z.array(BallotSchema),
     eccentricity: z.number().optional(),
     unseparated: UnseparatedSchema.nullable(),
+    why: RefusedWhySchema.nullable(),
   }),
 ])
 
@@ -219,9 +232,11 @@ export const readUnpaired = (mapping: Mapping): readonly Ref[] => {
   const paired = new Set(
     mapping.standings.flatMap((entry) => (PAIRED_STATES.includes(entry.standing.state) ? [pairedAs(entry.at)] : [])),
   )
-  return mapping.standings.flatMap((entry) =>
-    UNPAIRED_STATES.includes(entry.standing.state) && !paired.has(pairedAs(entry.at)) ? [entry.at.left] : [],
-  )
+  const unpaired = new Map<string, Ref>()
+  for (const entry of mapping.standings)
+    if (UNPAIRED_STATES.includes(entry.standing.state) && !paired.has(pairedAs(entry.at)))
+      unpaired.set(seenAt(entry.at.left), entry.at.left)
+  return [...unpaired.values()]
 }
 
 const treeMoved = (side: {readonly model: Model; readonly tree: Tree<Identified>; readonly seen: Seen}): boolean =>

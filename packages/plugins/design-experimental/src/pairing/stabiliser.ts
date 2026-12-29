@@ -88,6 +88,7 @@ export const bandStabiliser: Stabiliser = (input) =>
                 tried: [...refusal.tried],
                 eccentricity: refusal.eccentricity,
                 unseparated: refusal.unseparated,
+                why: refusal.why,
               },
             },
           ],

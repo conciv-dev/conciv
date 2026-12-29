@@ -76,6 +76,13 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'The tool validates the answer it assembled itself, so a breach here is a defect in this plugin and not anything the call carried: no argument of the call can avoid it, and a retry re-renders the region and rewrites the same rows.',
     fix: 'Report this with the message above, which names the invariant that broke and the revision already on disk. Do not retry the call; the rows it names are written and a reader can reach them while the answer says it failed.',
   },
+  ROUTE_UNRENDERED: {
+    status: 409,
+    message: ({tab, named, rendered}: {tab: string; named: string; rendered: string}) =>
+      `the call names the route ${named} and the tab ${tab} is rendering ${rendered}`,
+    why: 'A pairing is filed under the route it was measured on, and naming a route the tab is not on would file a measurement of the page that is open under a route this call never rendered. The tool reads the page the tab shows and never navigates it, so it refuses rather than recording a reading it did not take.',
+    fix: "Navigate the tab to the route you mean and call again, or pass the route the tab is already on; the route a tab is on is in the page tool's own answer.",
+  },
   PAGE_GONE: {
     status: 409,
     message: ({page}: {page: string}) => `the page ${page} is no longer open`,

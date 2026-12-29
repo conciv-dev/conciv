@@ -123,6 +123,12 @@ without a second `external_design_get` between them. What that costs and what it
 - Pass `pin: true` to refuse instead: it answers `unpaired`, says it was pinned, and leaves the stored
   pairing standing. Pass it when the question is whether your edit closed a departure _at a revision you
   name_, and a fresh pairing would answer a different question than the one you asked.
+- A pairing is read back when the page's tree and the paint of its paired nodes are the ones it was
+  settled against, and neither of those is where the page lays things out. So a style-only edit that
+  moves a node — a padding, a gap, a width, anything that changes geometry and nothing else — leaves the
+  stored pairing standing, and a check answers through it at the revision from before your edit.
+  `external_design_get({repair: true})` pairs the region again whatever the stored pairing says; call it
+  after an edit that moved where things sit rather than what they are, then check the revision it wrote.
 
 `region` is required on `external_design_check` — it never defaults to the node the design names, the
 way `external_design_get` does. `page` defaults to the calling tab as the others do, so pass it only
@@ -143,7 +149,10 @@ Raise `limit` to carry more of one answer, or follow `reach` — `behind` holds 
 calls for the lists the check writes rows of, which page under any cap where this answer cannot.
 
 To check a page you are not in, name it: `page: {tab: '<tab id>', route: '/about-us'}`, with the id
-from `external_browser_tabs_list({})`.
+from `external_browser_tabs_list({})`. The route you name is the route that tab is rendering, and no
+call navigates it for you: name a route the tab is not on and the call is refused rather than filing a
+reading of the page that is open under a route it never rendered. Navigate the tab first, or read the
+route it is on from `external_browser_tabs_list({})` and name that.
 
 ## A region that pairs to nothing
 

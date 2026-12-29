@@ -56,6 +56,8 @@ The design and the page are paired once, the pairing is stored, and a later call
 
 served.readerFormat names the document reader revision and readerStatus compares it with the current reader. A cached read that supplied missing facts is named in supplement. served.designSource says which design source answered the design, whether it came from a fresh read or the one the store held, and how old that one is in milliseconds; pass reread to drop the design the store held and read it again, which is what to do when served reports an age the design may have moved on in.
 
+The stored pairing is read back on a page whose tree and whose paint are the ones it was settled against; neither of those is the geometry the page lays out, so a style-only edit that moves a node by any distance without changing the tree or the paint of a paired node leaves the stored pairing standing and this call answers through it. Pass repair to pair the region again whatever the stored pairing says, which is what to do after an edit that moved where things sit rather than what they are; pin on design_check is the opposite of it and refuses to re-pair at all.
+
 unread says what the design source that answered could not read, one entry per reason and each naming the facts it covers, so a reader can tell a design that states nothing from a design source that states nothing about it. An entry carrying instead names calls the caller can make that read what this design source could not, with the MCP server, every tool to call, the file and node, and the field to hand the answers back in, which is document: it takes one answer or an array of them, each verbatim, and sorts them by shape, and design_query with from stated takes it too, which is the call to hand them to when reading what a design states rather than pairing it. A document is preferred over the design the store holds for that frame, and served names which of the two answered. accounted is what the page owes, read off the design alone and informative before a page exists, one row per design node that is an accounting unit or holds one, with the key to pass back as region and what is owed there in state.
 
 What each entry of unread says in how, and what each column of an accounted row states, are in references/absences.md of this plugin's design skill, with the four states a reader acts on and the ones that are facts about this tool rather than about the page.
@@ -96,6 +98,7 @@ export const designGetTool = (input: {
         boundaries: declared.viewport.map((boundary) => boundary.px),
         deadline: GET_DEADLINE,
         reread: args.reread === true,
+        repair: args.repair === true,
       })
       yield* input.targets.remember({route: page.route, designs})
       const store = yield* MappingStore

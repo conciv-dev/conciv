@@ -54,6 +54,7 @@ describe('the layers tree a reader walks the five models by', () => {
     refusedTests: null,
     refusedConfidence: null,
     refusedMargin: null,
+    refusedWhy: null,
     seq: 1,
     revision: '7',
     at: 1,

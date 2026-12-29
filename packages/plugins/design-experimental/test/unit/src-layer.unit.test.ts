@@ -81,6 +81,7 @@ describe('the source layer draws on the element the page built from it', () => {
     refusedTests: null,
     refusedConfidence: null,
     refusedMargin: null,
+    refusedWhy: null,
     seq: 1,
     revision: '7',
     at: 1,

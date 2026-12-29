@@ -19,7 +19,7 @@ describe('a pairing says how good it is, not just how many it seated', () => {
 
   const refused = (node: number): StandingEntry => ({
     at: {kind: 'fom-dom', left: {model: 'fom', key: `408:${String(node)}`}, right: null},
-    standing: {state: 'orphan', tried: [], unseparated: null},
+    standing: {state: 'orphan', tried: [], unseparated: null, why: 'unscored'},
   })
 
   const paired = (standings: readonly StandingEntry[]): Mapping =>
