@@ -240,10 +240,13 @@ describe('a fact means one thing whichever design source read it', () => {
     const structure = readDesign(captured.metadata)
     const units = (tree: Tree<FomNode>, region: string) => accountedNodes({tree, region})[0]?.units ?? 0
     expect(Object.keys(structure.byKey)).toEqual(Object.keys(whole.byKey))
-    expect(units(structure, captured.coded)).toBe(0)
+    expect(
+      units(structure, captured.coded),
+      'get_metadata states the instance, its name and its box and nothing beneath it, which no code answer would have expanded either, so the page owes whatever that instance draws whether or not one was handed in',
+    ).toBe(1)
     expect(
       units(whole, captured.coded),
-      'the same nodes gain a painted surface, its words and the instance beside it from design context',
+      'the code answer is what gives the frame its paint and the text node its words, so the same three nodes owe those two units with it and neither without',
     ).toBe(3)
 
     expect(
