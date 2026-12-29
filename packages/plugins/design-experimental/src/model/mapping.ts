@@ -30,7 +30,15 @@ const UnseparatedSchema = z.strictObject({
 
 export type Unseparated = z.infer<typeof UnseparatedSchema>
 
-export const RefusedWhySchema = z.enum(['unscored', 'unjoined', 'inverted', 'crowded', 'unseparated', 'unbuilt'])
+export const RefusedWhySchema = z.enum([
+  'unscored',
+  'unjoined',
+  'inverted',
+  'astray',
+  'crowded',
+  'unseparated',
+  'unbuilt',
+])
 
 export type RefusedWhy = z.infer<typeof RefusedWhySchema>
 

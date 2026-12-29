@@ -317,7 +317,7 @@ export const measuredPairing: Matcher = (input) =>
         ...grounded.value.refused,
         ...inverted.map((one) => refusedPair(one.edge, 'inverted')),
         ...crowded.map(refusedCrowded),
-        ...astray.map((one) => refusedPair(one.edge)),
+        ...astray.map((one) => refusedPair(one.edge, 'astray')),
       ],
     }
     if (astray.length > NOTHING_ASTRAY)
