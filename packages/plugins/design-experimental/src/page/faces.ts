@@ -10,6 +10,10 @@ const PROBE_SIZE = '72px'
 
 const BASELINES: readonly string[] = ['monospace', 'serif', 'sans-serif']
 
+const FAILED = 'error'
+
+const DRAWN = 'loaded'
+
 const NO_CANVAS = 'this document gave the reader no canvas to measure a face on, so which face drew here was never read'
 
 const NO_STACK = 'the page names no font-family here, so which face drew here was never read'
@@ -18,7 +22,22 @@ const QUOTES = /["']/gu
 
 const quoted = (family: string): string => `"${family.replaceAll(QUOTES, '')}"`
 
-const spelledAs = (family: string): string => family.replaceAll(QUOTES, '').trim().toLowerCase()
+const plainly = (family: string): string => family.replaceAll(QUOTES, '').trim()
+
+const spelledAs = (family: string): string => plainly(family).toLowerCase()
+
+export const familiesLeftUndrawn = (input: {
+  readonly drew: Iterable<FontFace>
+  readonly asked: Iterable<FontFace>
+}): readonly string[] => {
+  const faces = Array.from(input.drew)
+  const declared = new Set(faces.map((face) => spelledAs(face.family)))
+  const failed = faces.filter((face) => face.status === FAILED).map((face) => plainly(face.family))
+  const undeclared = Array.from(input.asked)
+    .filter((face) => face.status === DRAWN && !declared.has(spelledAs(face.family)))
+    .map((face) => plainly(face.family))
+  return Array.from(new Set([...failed, ...undeclared]))
+}
 
 const named = (family: string): string => (defersToTheSystem(family) ? family : quoted(family))
 
