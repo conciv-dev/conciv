@@ -295,7 +295,11 @@ function childrenByParent(kept: readonly Owner[]): {children: Map<Owner, Owner[]
     const up = owner.owner
     const parent = isOwner(up) ? nearestKept(up, inside) : null
     if (parent === null) roots.push(owner)
-    else children.set(parent, [...(children.get(parent) ?? []), owner])
+    else {
+      const held = children.get(parent)
+      if (held === undefined) children.set(parent, [owner])
+      else held.push(owner)
+    }
   }
   return {children, roots}
 }
