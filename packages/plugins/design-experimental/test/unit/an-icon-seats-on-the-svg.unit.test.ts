@@ -113,12 +113,20 @@ describe('a design icon against the page that draws it as an inline svg', () => 
         ).toBeLessThan(svg?.score.total ?? 0)
       }
 
-      expect(
-        cast
-          .filter((ballot) => [...PATHS, 'svg'].includes(ballot.candidate.key))
-          .flatMap((ballot) => Object.keys(ballot.score.terms)),
-        `the nodes under an svg are drawing instructions and not structure, so under ${door} extent reads neither side of a pair holding one and states nothing rather than agreeing with every childless node`,
-      ).not.toContain('extent')
+      const overTheGraphic = cast
+        .filter((ballot) => [...PATHS, 'svg'].includes(ballot.candidate.key))
+        .flatMap((ballot) => Object.keys(ballot.score.terms))
+
+      if (spends === 'one node')
+        expect(
+          overTheGraphic,
+          `${door} left the instance unexpanded, so how many nodes the design spends on this icon is a fact about the reader and not about the design: extent states nothing rather than agreeing with every childless node`,
+        ).not.toContain('extent')
+      else
+        expect(
+          overTheGraphic,
+          `${door} states the vector under the instance, so the design does say how many nodes it spends on this icon and extent still reads it`,
+        ).toContain('extent')
     }
   })
 })

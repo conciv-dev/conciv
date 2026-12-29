@@ -1,7 +1,8 @@
+import {drawsWhatThisDesignSourceDidNotExpand} from '../model/inventory.js'
 import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
-import {hasArea, readChildren, readLabel, readModel, readPlacement, type Placement} from './placement.js'
+import {hasArea, readLabel, readModel, readPlacement, type Placement} from './placement.js'
 import {readLineage} from './settled.js'
 import {normaliseText, readBigrams} from './text.js'
 
@@ -19,26 +20,11 @@ export type AnySided = Omit<Sided, 'placement'> & {readonly placement: Placement
 
 const STATES_NO_EXTENT = null
 
-const DRAWS_ITS_OWN_INK = 'svg'
-
-const drawsItsOwnInk = (node: AnyNode): boolean => 'tag' in node && node.tag === DRAWS_ITS_OWN_INK
-
-const spentOnOneGraphic = (tree: Tree<AnyNode>): ReadonlySet<string> => {
-  const keyed = new Map<AnyNode, string>(Object.entries(tree.byKey).map(([key, node]) => [node, key]))
-  const spent = new Set<string>()
-  const mark = (node: AnyNode): void => {
-    const key = keyed.get(node)
-    if (key === undefined || spent.has(key)) return
-    spent.add(key)
-    for (const child of readChildren(node)) mark(child)
-  }
-  for (const node of keyed.keys()) if (drawsItsOwnInk(node)) mark(node)
-  return spent
-}
+const wasLeftUnexpanded = (node: AnyNode): boolean =>
+  !('tag' in node) && 'kind' in node && drawsWhatThisDesignSourceDidNotExpand(node)
 
 export const readSide = (tree: Tree<AnyNode>): readonly AnySided[] => {
   const {descendants} = readLineage(tree)
-  const graphic = spentOnOneGraphic(tree)
   return Object.entries(tree.byKey).flatMap(([key, node]) => {
     const model = readModel(node)
     if (model === null) return []
@@ -52,7 +38,7 @@ export const readSide = (tree: Tree<AnyNode>): readonly AnySided[] => {
         text,
         words: readBigrams(text),
         named: readBigrams(normaliseText(readLabel(node))),
-        extent: graphic.has(key) ? STATES_NO_EXTENT : (descendants.get(key) ?? 0),
+        extent: wasLeftUnexpanded(node) ? STATES_NO_EXTENT : (descendants.get(key) ?? 0),
       },
     ]
   })
