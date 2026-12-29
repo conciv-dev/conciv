@@ -28,8 +28,6 @@ const PLAYGROUND_SHELL_URL = '/playground-shell/start-playground.js'
 
 const PLAYGROUND_SOURCE = 'conciv-playground'
 
-const FRAME_IN_VIEW = 0.25
-
 const FOCUS_LOCK = 'conciv-playground-focus'
 
 const PlaygroundSpeed = z.literal([0.5, 1, 2])
@@ -106,54 +104,20 @@ function readerBusy(parent: Document): boolean {
   return TEXT_FIELDS.includes(active.tagName) || active.isContentEditable
 }
 
-function frameInView(frame: Element, signal: AbortSignal): Promise<void> {
-  const realm = frame.ownerDocument.defaultView
-  if (realm === null) return Promise.resolve()
-  return new Promise((resolve) => {
-    const observer = new realm.IntersectionObserver(
-      ([entry]) => {
-        if (entry === undefined || entry.intersectionRatio < FRAME_IN_VIEW) return
-        observer.disconnect()
-        resolve()
-      },
-      {threshold: [0, FRAME_IN_VIEW]},
-    )
-    observer.observe(frame)
-    signal.addEventListener(
-      'abort',
-      () => {
-        observer.disconnect()
-        resolve()
-      },
-      {once: true},
-    )
-  })
-}
-
 function pageLock(name: string, page: Window): string {
   return `${name}:${page.performance.timeOrigin}`
 }
 
-function frameShown(frame: Element): boolean {
-  const rect = frame.getBoundingClientRect()
-  const shown = Math.min(rect.bottom, window.parent.innerHeight) - Math.max(rect.top, 0)
-  return rect.height > 0 && shown / rect.height >= FRAME_IN_VIEW
-}
-
 async function mayTakeFocus(signal: AbortSignal): Promise<void> {
   const parent = window.parent === window ? undefined : window.parent.document
-  const frame = window.frameElement
-  if (parent === undefined || frame === null || signal.aborted) return
-  await frameInView(frame, signal)
-  if (signal.aborted || !readerBusy(parent)) return
+  if (parent === undefined || signal.aborted || !readerBusy(parent)) return
   await focusChange(parent, signal)
   return mayTakeFocus(signal)
 }
 
 function focusFree(): boolean {
-  const frame = window.frameElement
-  if (window.parent === window || frame === null) return true
-  return frameShown(frame) && !readerBusy(window.parent.document)
+  if (window.parent === window) return true
+  return !readerBusy(window.parent.document)
 }
 
 function widgetFrames(): Promise<void> {
