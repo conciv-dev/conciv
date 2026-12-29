@@ -69,6 +69,10 @@ describe('reading a Solid 1 host', () => {
 
     expect(await introspector.override(button, 'state', [0], 4242)).toEqual({ok: true})
     await expect.element(page.getByRole('button', {name: 'Count is 4242'})).toBeVisible()
+
+    const second = within(container).getByText('second of the pair')
+    expect(await introspector.locate(second, addRef)).toMatchObject({component: 'Pair'})
+    expect(componentNames((await introspector.tree(second, addRef)).nodes)).toContain('Pair')
   })
 
   it('answers an empty tree, with a reason, before any owner has been created', async () => {

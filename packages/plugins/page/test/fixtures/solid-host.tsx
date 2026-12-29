@@ -36,12 +36,22 @@ function Note(props: {text: string}) {
   )
 }
 
+function Pair() {
+  return (
+    <>
+      <p>first of the pair</p>
+      <p>second of the pair</p>
+    </>
+  )
+}
+
 function App(props: {labels: readonly string[]}) {
   return (
     <section>
       <Panel labels={props.labels} />
       <Note text="a note beside the panel" />
       <footer>rendered by App itself</footer>
+      <Pair />
     </section>
   )
 }
