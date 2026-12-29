@@ -158,10 +158,10 @@ without a second `external_design_get` between them. What that costs and what it
 
 **Never delete rows from the store to force a fresh pairing.** `repair: true` is the one way to make a
 pairing again, and `reread: true` is the one way to drop the design the store held. One store file under
-`plugin-storage` serves every checkout on the machine, so a `sqlite3` wipe scoped to your own project still
-removes rows every other lane is reading, and `sqlite3` enforces none of the references the schema states:
-it will drop a run that findings, assets and readings still name and leave them naming nothing. That is how
-the 266 orphaned rows at revisions 180-194 and 205-213 were made
+`plugin-storage` serves every checkout on the machine, so a wipe by hand scoped to your own project still
+removes rows every other lane is reading, and the sqlite3 CLI enforces none of the references the schema
+states: it will drop a run that findings, assets and readings still name and leave them naming nothing.
+That is how the 266 orphaned rows at revisions 180-194 and 205-213 were made
 (`docs/design-a-run-row-is-not-removed-after-commit-2026-12-30.md`). The connection the plugin opens does
 enforce them and refuses the same delete.
 
