@@ -94,10 +94,14 @@ function pointAt(found: Element, x: number, y: number): MouseEventInit {
   return {bubbles: true, composed: true, cancelable: true, clientX: rect.x + x, clientY: rect.y + y, button: 0}
 }
 
+function focusWithoutStealing(element: HTMLElement): void {
+  if (element.ownerDocument.hasFocus()) element.focus({preventScroll: true})
+}
+
 function clickAt(found: Element, at: MouseEventInit): void {
   found.dispatchEvent(new PointerEvent('pointerdown', {...at, pointerType: 'mouse', isPrimary: true}))
   found.dispatchEvent(new MouseEvent('mousedown', at))
-  if (found instanceof HTMLElement && found.matches(FOCUSABLE)) found.focus({preventScroll: true})
+  if (found instanceof HTMLElement && found.matches(FOCUSABLE)) focusWithoutStealing(found)
   found.dispatchEvent(new PointerEvent('pointerup', {...at, pointerType: 'mouse', isPrimary: true}))
   found.dispatchEvent(new MouseEvent('mouseup', at))
   found.dispatchEvent(new MouseEvent('click', at))
@@ -281,7 +285,7 @@ export function createWidgetDom(root: DriveRoot): WidgetDom {
   const focus = (target: number): void => {
     const found = find(target)
     if (!(found instanceof HTMLElement)) throw driveErrors.TARGET_NOT_FOCUSABLE({target})
-    found.focus({preventScroll: true})
+    focusWithoutStealing(found)
   }
 
   const confirmSemantic = (params: ClickParams): void => {
