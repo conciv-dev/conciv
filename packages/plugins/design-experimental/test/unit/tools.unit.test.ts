@@ -56,7 +56,7 @@ describe('the page measurement reply', () => {
 })
 
 describe('the tool schemas', () => {
-  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that lists pending work although it measured a width and left none unserved, says which intervals it read even when it established none, states every hint its vocabulary could not express rather than dropping it, refuses an answer whose hint names the call that carried it, names the design every row of a pooled list belongs to, and reports an element several designs claim without picking one of them', () => {
+  it('takes a region that is a figma node and no other model, refuses a check with no region, answers partially with what is pending, refuses an answer that lists a design node pending although it measured a width and left none unserved, says which intervals it read even when it established none, states every hint its vocabulary could not express rather than dropping it, refuses an answer whose hint names the call that carried it, names the design every row of a pooled list belongs to, and reports an element several designs claim without picking one of them', () => {
     expect(RegionSchema.safeParse({model: 'fom', key: '100-1110'}).success).toBe(true)
     expect(RegionSchema.safeParse({model: 'com', key: 'abc'}).success).toBe(false)
     expect(CheckInputSchema.safeParse({page: null}).success).toBe(false)
@@ -215,7 +215,7 @@ describe('the tool schemas', () => {
     ).toBe(false)
     expect(
       CheckOutputSchema.safeParse({...output, measured: [1440]}).success,
-      'an answer that measured a width and served every width it asked for still lists pending work, which is refused',
+      'an answer that measured a width and served every width it asked for still lists a design node pending, which is refused, because a node outstanding does follow from the widths where the pixel pass does not',
     ).toBe(false)
     expect(CheckOutputSchema.safeParse({...output, intervals: undefined}).success).toBe(false)
     expect(
@@ -365,7 +365,7 @@ describe('the tool schemas', () => {
     const nodes = [frame.design.node, '0:2'].map((key) => ({model: 'fom', key}))
     const late = GetOutputSchema.parse({...timedOut, pending: nodes})
     expect(narrowedReadToAPage({answer: late, limit: 1}).pending).toEqual(nodes)
-    const checked = CheckOutputSchema.parse({...output, ...sample, pending: []})
+    const checked = CheckOutputSchema.parse({...output, ...sample})
     expect(narrowedToAPage({answer: checked, limit: 1})).toMatchObject(sample)
     expect(CheckOutputSchema.safeParse({...checked, transportCut: [refused]}).success).toBe(false)
     expect(CheckOutputSchema.safeParse({...checked, sampling: undefined}).success).toBe(false)
