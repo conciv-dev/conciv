@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
+import type {InsetSide} from '../model/geometry.js'
 import {readLengthPx} from '../model/length.js'
 import {AmountSchema, authoredAs, TokenSchema} from './amount.js'
 
@@ -30,6 +31,13 @@ export const StrokeSchema = z.strictObject({
 })
 
 export type Stroke = z.infer<typeof StrokeSchema>
+
+export const BORDER_COLOR = 'border-color'
+
+export const borderColourProperty = (side: InsetSide): string => `border-${side}-color`
+
+export const readBorderColour = (properties: Readonly<Record<string, string>>, side: InsetSide): string | null =>
+  properties[borderColourProperty(side)] ?? properties[BORDER_COLOR] ?? null
 
 export const STROKE_WIDTH = 'stroke-width'
 

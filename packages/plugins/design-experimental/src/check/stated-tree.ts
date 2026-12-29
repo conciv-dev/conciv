@@ -11,7 +11,14 @@ import {
   type GapSides,
 } from '../hints/declared-and-measured.js'
 import {FIXED_AXES, fixesTheAxis} from '../hints/reach.js'
-import {drawsItsEdgeAsAVector, readVectorStroke, STROKE_PAINT, STROKE_WIDTH} from '../hints/stroke.js'
+import {
+  borderColourProperty,
+  drawsItsEdgeAsAVector,
+  readBorderColour,
+  readVectorStroke,
+  STROKE_PAINT,
+  STROKE_WIDTH,
+} from '../hints/stroke.js'
 import type {Declaration} from '../model/declaration.js'
 import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {CORNERS, INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
@@ -123,8 +130,6 @@ export const BOX_SHADOW_PROPERTY = 'box-shadow'
 export const padProperty = (side: InsetSide): string => `padding-${side}`
 
 export const borderWidthProperty = (side: InsetSide): string => `border-${side}-width`
-
-const borderColourProperty = (side: InsetSide): string => `border-${side}-color`
 
 export const BORDER_PROPERTIES: readonly string[] = INSET_SIDES.flatMap((side) => [
   borderWidthProperty(side),
@@ -480,7 +485,7 @@ const statedBorder = (input: {
       colourProperty: borderColourProperty(side),
       weight: input.stroke.sides?.[side] ?? input.stroke.weight,
       width,
-      painted: input.style?.properties[borderColourProperty(side)] ?? null,
+      painted: input.style === undefined ? null : readBorderColour(input.style.properties, side),
     })
   })
 
