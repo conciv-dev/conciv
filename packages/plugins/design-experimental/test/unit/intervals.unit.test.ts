@@ -105,7 +105,7 @@ describe('the widths a page is measured at are the intervals it actually has', (
     expect(search.probes).toBeLessThanOrEqual(PROBE_BUDGET)
   })
 
-  it('gives each run its share of the probes so a band it cannot pin leaves the later bands established, and says it was the share that ran out rather than the page refusing the width', async () => {
+  it('gives each run its share of the probes so a band it cannot pin leaves the later bands established, says it was the share that ran out rather than the page refusing the width, and still reads that band at the width the caller asked for', async () => {
     const restless = printing((width) => {
       if (width >= 1500) return 'wide2'
       if (width >= 1024) return 'wide'
@@ -127,5 +127,15 @@ describe('the widths a page is measured at are the intervals it actually has', (
     expect(search.unestablished[0]?.reason).toContain('share of the probes')
     expect(search.probes).toBeLessThan(PROBE_BUDGET)
     expect(search.intervals.flatMap((one) => [one.fromEdge, one.toEdge])).not.toContain('unestablished')
+
+    const plan = readingPlan({intervals: search.intervals, asked: [375, 1440], live: 1440})
+
+    expect(plan.map((one) => one.width)).toEqual([375, 1440, 1710])
+    expect(plan.find((one) => one.width === 375)?.interval).toEqual({
+      from: 375,
+      to: 375,
+      fromEdge: 'unestablished',
+      toEdge: 'unestablished',
+    })
   })
 })
