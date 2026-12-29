@@ -4,6 +4,7 @@ import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
 import {Context, Effect, FileSystem, Layer} from 'effect'
 import {designErrors} from '../errors/errors.js'
+import {carryStoredHintsForward} from './hint-shapes.js'
 import {migrations} from './migrations.gen.js'
 
 const makeStoreDb = makeWithDefaults()
@@ -32,6 +33,7 @@ export const storeDbLayer = (directory: string) =>
       )
       const db = yield* makeStoreDb.pipe(Effect.provide(client))
       yield* migrate(migrations, db._.session).pipe(Effect.mapError(storeFailed))
+      yield* carryStoredHintsForward(db).pipe(Effect.mapError(storeFailed))
       return db
     }),
   )
