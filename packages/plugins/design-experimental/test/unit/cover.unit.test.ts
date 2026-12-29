@@ -220,6 +220,56 @@ describe('the edge cover', () => {
     ).toMatchObject([{left: logo, right: link}])
   })
 
+  it('seats a design frame and the frame inside it on the two page elements that draw them, in that order', async () => {
+    const outer: Ref = {model: 'fom', key: '2071:11929'}
+    const inner: Ref = {model: 'fom', key: '2071:11930'}
+    const card: Ref = {model: 'dom', key: '/S0QHjA/-zU27w/496jZQ/_uii0Q/X1lxzg/UcQc4A'}
+    const rule: Ref = {model: 'dom', key: '/S0QHjA/-zU27w/496jZQ/_uii0Q/X1lxzg/UcQc4A/RPq3fg'}
+    const totals: Readonly<Record<string, number>> = {
+      [`${outer.key}|${card.key}`]: 3.70383619896844,
+      [`${outer.key}|${rule.key}`]: 3.8208484260915,
+      [`${inner.key}|${card.key}`]: 3.62253304270038,
+      [`${inner.key}|${rule.key}`]: 3.72491808957565,
+    }
+    const left = [outer, inner]
+    const right = [card, rule]
+    const nested = (one: Ref, other: Ref) => one.key.startsWith(`${other.key}/`) || other.key.startsWith(`${one.key}/`)
+    const costs = {
+      left,
+      right,
+      of: (node: Ref) => (node.model === 'fom' ? right : left),
+      at: (one: Ref, other: Ref) => score(totals[`${one.key}|${other.key}`] ?? 0),
+      differs: (one: Ref, other: Ref) => one.key !== other.key && !nested(one, other),
+    }
+    const refuse = (node: Ref) => (node.model === 'fom' ? 3.6 : 0.9)
+    const {value: solved} = await Effect.runPromise(assignmentSolver({costs, refuse, deadline: {ms: 30_000}}))
+    const under = (node: Ref) => (node.key === inner.key ? 1 : 0)
+    const encloses = (over: Ref, node: Ref) => over.key === outer.key && node.key === inner.key
+    const above = (over: Ref, node: Ref) => node.key.startsWith(`${over.key}/`)
+    const covered = coverResidue({solved, costs, refuse, under, encloses, above, band: MEASURED_BAND})
+
+    expect(solved.edges, 'both nodes cost more to seat than to refuse, so the residue is what seats them').toEqual([])
+    expect(
+      covered.edges.map((edge) => [edge.left.key, edge.right.key, edge.cover?.level ?? null]),
+      'features /features revision 411. Both design nodes state the same 368x304 box, so only the nesting tells ' +
+        'them apart: the page draws the outer card 369.34x310 and the inner rule 367.34x308, and both design nodes ' +
+        'score the inner higher — 3.8208484260915 against 3.70383619896844 for 2071:11929, 3.72491808957565 ' +
+        'against 3.62253304270038 for 2071:11930. Taking the best pair first gives the parent the inner element ' +
+        '(3.8208484260915 − 3.72491808957565 = 0.09593033651585 over its own child) and leaves the child the ' +
+        'outer, which is an inversion, and it is also the richer assignment: 3.8208484260915 + 3.62253304270038 ' +
+        '= 7.44338146879188 against 7.42875428854409 for the order-preserving one, a margin of ' +
+        '0.01462718024779. Score alone therefore picks the inversion, and only the nesting refuses it. At ' +
+        'revision 401 neither seat was taken: 2071:11929 held the inner element and 2071:11930 was carried onto ' +
+        'it at cover level 1, the page card seated nothing, and the check read that card\u2019s 1px --border, its ' +
+        '12px radius and its 40px padding off the inner element, three violated departures placed at ' +
+        'features.tsx:68 instead of features.tsx:67.',
+    ).toEqual([
+      [inner.key, rule.key, null],
+      [outer.key, card.key, null],
+    ])
+    expect(covered.refused).toEqual([])
+  })
+
   it('keeps both refusal prices and the credit a free mutual winner received from its parent', async () => {
     const {pairing} = await Effect.runPromise(composedPairing())
     const image: Ref = {model: 'dom', key: 'image'}

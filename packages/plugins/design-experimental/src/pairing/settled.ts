@@ -48,6 +48,11 @@ const readAncestors = (lineage: Lineage, key: string): readonly string[] => {
 export const sitsUnder = (input: {readonly lineage: Lineage; readonly key: string; readonly over: string}): boolean =>
   readAncestors(input.lineage, input.key).includes(input.over)
 
+export const readDepth =
+  (lineage: Lineage) =>
+  (key: string): number =>
+    readAncestors(lineage, key).length
+
 export const readDiffers =
   (lineage: Lineage): Differs =>
   (one, other) =>
