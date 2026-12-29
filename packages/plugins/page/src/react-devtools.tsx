@@ -1,8 +1,16 @@
 import {createMemo, onCleanup, onMount, Show, type Accessor, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {Panel, type BaseContext, type Context, type PanelTab} from '@conciv/frontend-plugin-api'
-import {prepareDevtoolsHook, type DevtoolsHook} from './react-devtools-hook.js'
+import {
+  createKeyed,
+  Panel,
+  SettingsPage,
+  type BaseContext,
+  type Context,
+  type PanelTab,
+} from '@conciv/frontend-plugin-api'
+import type {DevtoolsHook} from './react-devtools-hook.js'
 import {DevtoolsReport, type PanelReport} from './react-devtools-report.js'
+import {DEVTOOLS_CHOICE_KEY, DevtoolsChoiceSchema, devtoolsChoiceInitial, devtoolsWanted} from './stores.js'
 
 const THEME_KEY = 'React::DevTools::theme'
 
@@ -10,14 +18,9 @@ const FRAME_READY = 'conciv-devtools-frame-ready'
 
 const FRAME_FAILED = 'conciv-devtools-frame-failed'
 
-export function installReactDevtools(log: BaseContext['log']): DevtoolsHook {
-  const hook = prepareDevtoolsHook()
-  log.info({
-    message: `react devtools hook: ${hook.report().incumbent}, ${hook.state}`,
-    action: 'page',
-  })
-  return hook
-}
+const ROW = 'react-devtools-panel'
+
+const LABEL = 'React DevTools panel'
 
 function writeTheme(mode: 'light' | 'dark'): void {
   try {
@@ -85,7 +88,7 @@ function mountReactDevtools(
   const announce = () => {
     const found = hook.report()
     log.info({
-      message: `react devtools attached: hook ${found.incumbent}, ${found.renderers} renderers, ${found.roots} roots, page react ${report.frame.pageReact ? 'found' : 'not reachable'}`,
+      message: `react devtools attached: hook ${found.incumbent}, ${found.renderers} renderers, ${found.roots} roots`,
       action: 'page',
     })
   }
@@ -174,18 +177,88 @@ function makeDevtoolsPane(hook: DevtoolsHook, log: BaseContext['log']) {
   }
 }
 
-export function addReactDevtoolsPanel(ctx: Context, hasReact: Accessor<boolean>, hook: DevtoolsHook): void {
-  const tab: PanelTab = {id: 'react-devtools', title: 'React', pinned: true}
+export function addReactDevtools(ctx: Context, hasReact: Accessor<boolean>): void {
+  const ui = ctx.ui
+  const stored = ctx.storage.store(DEVTOOLS_CHOICE_KEY, {
+    schema: DevtoolsChoiceSchema,
+    initial: devtoolsChoiceInitial,
+  })
+  const choice = () => stored.value?.enabled ?? null
   const sawReact = createMemo((seen: boolean) => seen || hasReact(), false)
-  const DevtoolsPane = makeDevtoolsPane(hook, ctx.log)
+  const [prepared, setPrepared] = createStore<{hook: DevtoolsHook | undefined}>({hook: undefined})
+  const running = () => prepared.hook !== undefined
+  const enabled = () => devtoolsWanted(choice(), sawReact())
+  const pending = () => enabled() && !running()
+  const listed = () => sawReact() && running() && choice() !== false
 
+  const wanted = createMemo((once: boolean) => once || enabled(), false)
+
+  createKeyed(
+    () => (wanted() ? true : undefined),
+    () =>
+      void import('./react-devtools-hook.js').then(({prepareDevtoolsHook}) => {
+        const hook = prepareDevtoolsHook()
+        ctx.log.info({
+          message: 'react devtools hook prepared',
+          action: 'page',
+          hook: hook.report().incumbent,
+          state: hook.state,
+        })
+        setPrepared('hook', hook)
+      }),
+  )
+
+  ctx.add(SettingsPage, {
+    id: ROW,
+    page: 'general',
+    section: 'general',
+    title: LABEL,
+    entries: [{id: ROW, title: LABEL, keywords: 'react devtools components panel'}],
+    render: () => (
+      <Show when={sawReact()}>
+        <ui.SettingsRow
+          id={ROW}
+          title={LABEL}
+          description="On, conciv shows a React tab beside Chat and Terminal and installs the React DevTools hook on this page. Off, none of it runs."
+        >
+          <div class="flex gap-2 items-center">
+            <Show when={pending()}>
+              <span class="text-sm color-muted">Starts on the next page load</span>
+              <ui.Button variant="neutral" onClick={() => window.location.reload()}>
+                Reload now
+              </ui.Button>
+            </Show>
+            <ui.Switch
+              label={LABEL}
+              hideLabel
+              checked={enabled()}
+              onChange={(checked: boolean) =>
+                stored.update((draft: {enabled: boolean | null}) => {
+                  draft.enabled = checked
+                })
+              }
+            />
+          </div>
+        </ui.SettingsRow>
+      </Show>
+    ),
+  })
+
+  const tab: PanelTab = {id: 'react-devtools', title: 'React', pinned: true}
   ctx.add(Panel, {
     id: tab.id,
     region: 'pane',
-    list: () => (sawReact() ? [tab] : []),
+    list: () => (listed() ? [tab] : []),
     render: () => (
-      <Show when={ctx.appearance.mode()} keyed>
-        {(mode) => <DevtoolsPane mode={mode} />}
+      <Show when={prepared.hook} keyed>
+        {(hook) => {
+          const Pane = makeDevtoolsPane(hook, ctx.log)
+          return (
+            <Show when={ctx.appearance.mode()} keyed>
+              {(mode) => <Pane mode={mode} />}
+            </Show>
+          )
+        }}
       </Show>
     ),
   })
