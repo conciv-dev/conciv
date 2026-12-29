@@ -185,6 +185,12 @@ does not implement measures every width it asked for with every node unpaired.
   `repaired`.
 - Reading `pairing.read: 'repaired'` as a fault. It is this call pairing the page as it now stands,
   which is what an edited page needs; what it costs and what it resets is above, and `pin: true` refuses it.
+- Reading `quality.score` as a count, or as a verdict. It counts nothing: it is the GOSPA distance of the
+  pairing read back as a score between 0 and 1, where seating every node on evidence beyond doubt is 1,
+  refusing every node is 0.5 and seating every node on evidence at the floor is 0, because a wrong seat is
+  charged twice and a refusal once. It says how well evidenced the pairing is and never how true, nothing is
+  gated on it, and against a page that implements none of the design it says how much of the design the page
+  carried and how much the pairing invented, never whether this is the right page.
 - `external_design_check` without a `region`. It does not default to the node the design names the way
   `external_design_get` does.
 - Closing a `growth` departure by pinning the page. A length the design fixes at the node, against a page
@@ -206,5 +212,6 @@ Read one when you have the thing in hand, never before:
 - `references/rows.md` — the columns `external_design_query` answers, one section per `from`: what one row is and
   what each of its columns states. Read the section of the `from` you asked for.
 - `references/check-answer.md` — what `external_design_check`'s answer states, one section per field: `pairing`,
+  `quality`,
   `readings` with its `cause`, `seen` and `weighs`, `behind`, `unsent`, `pictures`, `pixels.pairs`, `displaced` and
   `unexplained`.

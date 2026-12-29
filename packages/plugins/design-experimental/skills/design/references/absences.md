@@ -355,3 +355,15 @@ the work it did. `accounted` is cut from the bottom: its first row is the region
 `limit` and a cut inventory never reads as a smaller design. The verdict in `regions` is read off
 everything the pairing read rather than off the page of it that came back, so narrowing the answer
 never moves it. Nothing is left out without a row of its own.
+
+## A refusal is not a hole in the score
+
+`unpaired` counts the design nodes the pairing refused to seat, and a reader counting seats reads a refusal as
+a loss. `quality` does not. It is GOSPA over the same standings, so an unseated node costs half a cut-off and a
+node seated on evidence at the floor costs a whole one — half for the node still missed and half for the element
+wrongly taken. A pairing that refuses everything scores 0.5 and one that seats everything on floor-grade evidence
+scores 0, so a change that fills `unpaired` by seating what it cannot tell apart moves the count up and the score
+down, and that disagreement between the two is the thing worth reading. `references/check-answer.md` states the
+field in full, including what it does not claim: it measures the pairing's evidence about itself and never its
+truth, and `nodes` there is the design nodes the pairing stood on, so a node it never considered is absent from
+both the seats and the refusals and is read off `accounted` instead.

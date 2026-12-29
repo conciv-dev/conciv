@@ -209,6 +209,21 @@ export type Seen = Readonly<Record<string, string>>
 
 export const seenAt = (ref: Ref): string => address(ref)
 
+const UNPAIRED_STATES: readonly Standing['state'][] = ['orphan', 'lost']
+
+export const PAIRED_STATES: readonly Standing['state'][] = ['matched', 'tentative']
+
+const pairedAs = (at: StandingAt): string => `${at.kind}|${seenAt(at.left)}`
+
+export const readUnpaired = (mapping: Mapping): readonly Ref[] => {
+  const paired = new Set(
+    mapping.standings.flatMap((entry) => (PAIRED_STATES.includes(entry.standing.state) ? [pairedAs(entry.at)] : [])),
+  )
+  return mapping.standings.flatMap((entry) =>
+    UNPAIRED_STATES.includes(entry.standing.state) && !paired.has(pairedAs(entry.at)) ? [entry.at.left] : [],
+  )
+}
+
 const treeMoved = (side: {readonly model: Model; readonly tree: Tree<Identified>; readonly seen: Seen}): boolean =>
   Object.entries(side.tree.byKey).some(([key, node]) => {
     const now = node.fingerprint
