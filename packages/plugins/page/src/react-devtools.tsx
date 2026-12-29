@@ -81,6 +81,7 @@ function mountReactDevtools(
   mode: 'light' | 'dark',
   report: PanelReport,
   update: (next: Partial<PanelReport['frame']>) => void,
+  tick: (waitedMs: number) => void,
 ): () => void {
   writeTheme(mode)
   let live = true
@@ -114,7 +115,10 @@ function mountReactDevtools(
   })
 
   const started = performance.now()
-  const ticking = setInterval(() => update({waitedMs: performance.now() - started}), 500)
+  const ticking = setInterval(() => {
+    if (report.frame.operations > 0 || report.frame.failed !== '') clearInterval(ticking)
+    else tick(performance.now() - started)
+  }, 500)
 
   void Promise.all([import('react-dom/client'), import('./.generated/devtools-frame.js')]).then(
     ([, {default: source}]) => {
@@ -152,12 +156,13 @@ function makeDevtoolsPane(hook: DevtoolsHook, log: BaseContext['log']) {
       setReport('frame', next)
       setReport('hook', hook.report())
     }
+    const tick = (waitedMs: number) => setReport('frame', 'waitedMs', waitedMs)
     const refused = () =>
       hook.state === 'conflict' || (report.frame.ready && (report.frame.renderers === 0 || !report.frame.pageReact))
     let frame: HTMLIFrameElement | undefined
     onMount(() => {
       if (frame === undefined || hook.state === 'conflict') return
-      onCleanup(mountReactDevtools(frame, hook, log, props.mode, report, update))
+      onCleanup(mountReactDevtools(frame, hook, log, props.mode, report, update, tick))
     })
     return (
       <div class="flex flex-col h-full min-h-0 w-full">
