@@ -43,11 +43,11 @@ so a refused `reread` at least costs nothing.
 
 ## Yours to act on
 
-| field                     | what it says                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `unpaired`                | design nodes with no page partner, one entry per node however many kinds of pairing left it unpaired, so a capped page of it holds that many distinct nodes. Build them, or read why each was refused from the `refusedWhy` of its `from: 'edges'` row.                                                                                                                                    |
-| `intervals[].hints`       | the candidates a check weighs, not faults. One entry per property of a design node the pairing already paired, read against the page's computed style at that interval's width; a `flow` per paired auto-layout node, a `media` per paired image node and one `unit` per region are written with no comparison to the page at all. An unbuilt page answers zero because nothing is paired. |
-| `departures` (check only) | the hints the check answered violated. The field to count a page's faults in; a page that matches empties it. A hint the deltas answered `honoured`, or left `advisory` because its pair is not confidently matched, is not here, which is why `intervals[].hints` runs well ahead of `departures` on one region at one moment.                                                            |
+| field                     | what it says                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unpaired`                | design nodes with no page partner, one entry per node however many kinds of pairing left it unpaired, so a capped page of it holds that many distinct nodes. Build them, or read why each was refused from the `refusedWhy` of its `from: 'edges'` row.                                                                                                                                                                                        |
+| `intervals[].hints`       | the candidates a check weighs, not faults. One entry per property of a design node the pairing already paired, read against the page's computed style at that interval's width; a `flow` per paired auto-layout node, a `media` per paired image node and one `escape` proposing `--space` per region with a fitted base and no project step are written with no comparison to the page at all. With no pairs, look for `setup` hints instead. |
+| `departures` (check only) | the hints the check answered violated. The field to count a page's faults in; a page that matches empties it. A hint the deltas answered `honoured`, or left `advisory` because its pair is not confidently matched, is not here, which is why `intervals[].hints` runs well ahead of `departures` on one region at one moment.                                                                                                                |
 
 ## Facts about the instrument, not about your page
 
@@ -227,14 +227,15 @@ every node of the design in `unpaired`. A region is yours to judge from `departu
 The pixel pass's own finding: a region that differs with nothing in the vocabulary to account for it.
 It carries no verdict and names no hint, so it never closes or blocks a region on its own.
 
-`says: 'honoured'` is the one of the four to read first: every statement the vocabulary makes about
+Of the five cases, read `says: 'honoured'` first. Here every statement the vocabulary makes about
 that node was honoured and the pixels differ anyway. That combination is not a departure and scores
 nothing worse — it says the channels are blind at that node, not that the page is wrong there.
 Measured: a pill row 750px wide against the design's 674px, with the type channel answering
 `honoured` because the page's font stack names the face it never drew. `contradicts` names those
 honoured statements, in the same `cause` shape `readings` groups by, so the claim the pixels
-contradict is in the entry and the places it was read at are one lookup away in `readings`. The other
-three `says` carry an empty `contradicts`, and a node with no region over it says nothing at all.
+contradict is in the entry and the places it was read at are one lookup away in `readings`. When `says` is
+`unscored`, `contradicts` still lists any statements that were honoured. It is empty for `unstated`,
+`unnamed` and `moved`. A node with no region over it says nothing at all.
 
 ## `unread[].instead` — the call you can make
 
@@ -390,3 +391,18 @@ down, and that disagreement between the two is the thing worth reading. `referen
 field in full, including what it does not claim: it measures the pairing's evidence about itself and never its
 truth, and `nodes` there is the design nodes the pairing stood on, so a node it never considered is absent from
 both the seats and the refusals and can still appear in `accounted` if it is or holds a unit.
+
+## Field index for external_design_get
+
+Start with **Get**. Square brackets list possible words for a field.
+Parentheses point to the fields of a nested object or one list entry.
+See the [check field index](check-answer.md#field-index-for-external_design_check) for shared records.
+The index includes optional fields and alternatives. Read the state before using a field.
+
+- **Get** — `design` (Frame), `regions` (Region), `accounted` (Account), `declared` (Claim), `unpaired` (Ref), `unexpressible` (Declined), `intervals` (Interval), `places` (Target), `measured`, `sampling`, `transportCut` (Gap), `unserved` (Gap), `unanswered` (Unanswered), `pending` (Ref), `unreached` (Failure), `unread` (Missing), `served` (Document), `unsent` (Remainder)
+- **Region** — `region` (Ref), `verdict` [broken | disputed | unsettled | not-yet | done]
+- **Account** — `key`, `parent`, `name`, `role` [text | graphic | surface | group], `units`, `state`, `identity` [paired | unmatched | unchecked], `at`, `covers` (Coverage)
+- **Coverage** — `units`, `interval` (Run), `width`
+- **Claim** — `says`, `design`, `node`, `confidence`, `margin`, `paired`, `elsewhere`, `reason`, `site`, `place`, `failed`, `why`
+- **Unanswered** — `design` (Frame), `governs` (Band), `reason`
+- **Remainder** — `field` [unexpressible | intervals | intervals.hints | intervals.unexpressible | intervals.unevaluable | places | accounted | declared | unpaired], `held`, `left`, `reach`
