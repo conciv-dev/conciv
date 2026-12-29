@@ -31,22 +31,22 @@ describe('the answers the design store holds', () => {
     }
 
     const reads: Readonly<Record<string, number>> = {
-      'a count of nodes counts design nodes': 7,
-      'a cause names the cause it was minted from': 194,
-      'a statement names the statement it was minted from': 190,
-      'a reading was taken at widths its own interval holds': 194,
-      'a reading states one page pairing': 194,
-      'a cover a row names is a cover that row sits in': 48,
-      'a stored row names a run the store holds': 292,
-      'a reported tally counts the readings the store kept': 7,
-      'an unexplained region has something unexplained in it': 66,
+      'a count of nodes counts design nodes': 8,
+      'a cause names the cause it was minted from': 250,
+      'a statement names the statement it was minted from': 250,
+      'a reading was taken at widths its own interval holds': 250,
+      'a reading states one page pairing': 250,
+      'a cover a row names is a cover that row sits in': 109,
+      'a stored row names a run the store holds': 379,
+      'a reported tally counts the readings the store kept': 8,
+      'an unexplained region has something unexplained in it': 96,
     }
 
     const stored = StoredAnswersSchema.parse(
       JSON.parse(readFileSync('test/fixtures/stored-answers/corpus.json', 'utf8')),
     )
 
-    expect(stored.revisions).toEqual([205, 372, 382, 396, 398, 432, 454, 456])
+    expect(stored.revisions).toEqual([205, 372, 382, 396, 398, 432, 454, 456, 523])
     expect({
       runs: stored.runs.length,
       edges: stored.edges.length,
@@ -54,7 +54,7 @@ describe('the answers the design store holds', () => {
       unexplained: stored.unexplained.length,
       readings: stored.readings.length,
       assets: stored.assets.length,
-    }).toEqual({runs: 7, edges: 263, findings: 194, unexplained: 66, readings: 31, assets: 1})
+    }).toEqual({runs: 8, edges: 381, findings: 250, unexplained: 96, readings: 32, assets: 1})
 
     const names = STORED_ANSWER_INVARIANTS.map((invariant) => invariant.name)
     expect(new Set(names)).toEqual(new Set(Object.keys(reads)))
@@ -73,16 +73,17 @@ describe('the answers the design store holds', () => {
       findings: stored.findings.map((row, index) => (index === at ? change(row) : row)),
     })
 
-    const [fitting] = hintsThatStillFit(stored)
-    expect(fitting, 'no stored hint fits the current HintSchema, so the statement check reads nothing').toBeDefined()
-    const readableHint = fitting === undefined ? FIRST_ROW : stored.findings.indexOf(fitting.row)
+    expect(
+      hintsThatStillFit(stored).length,
+      'a stored hint the current HintSchema cannot read is a reading the statement check skips in silence',
+    ).toBe(stored.findings.length)
 
     const breaks: Readonly<Record<string, StoredAnswers>> = {
       'a cause names the cause it was minted from': editedFinding(FIRST_ROW, (row) => ({
         ...row,
         verdict: 'honoured-but-not-the-verdict-it-was-minted-with',
       })),
-      'a statement names the statement it was minted from': editedFinding(readableHint, (row) => ({
+      'a statement names the statement it was minted from': editedFinding(FIRST_ROW, (row) => ({
         ...row,
         statedKey: 'a-node-the-statement-was-not-minted-from',
       })),
@@ -118,10 +119,9 @@ describe('the answers the design store holds', () => {
     expect(
       rowsOutnumberTheirNodes,
       'no corpus revision seats one design node on several page elements, so counting rows instead of design nodes would pass',
-    ).toEqual([372, 396, 432, 454, 456])
+    ).toEqual([372, 396, 432, 454, 456, 523])
 
-    expect(hintsThatStillFit(stored).length).toBe(190)
     expect(stored.findings.filter((row) => row.answered === 'absent')).toEqual([])
-    expect(stored.findings.filter((row) => row.pictured === 'crops').length).toBe(161)
+    expect(stored.findings.filter((row) => row.pictured === 'crops').length).toBe(194)
   })
 })
