@@ -17,8 +17,11 @@ import type {Tree} from '../../src/model/tree.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import type {Spacing, Stated, StatedTree} from '../../src/model/stated.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {fitUnit, readStatedSpacings} from '../../src/resolve/unit-fit.js'
 import type {Region} from '../../src/tools/schemas.js'
 import {readSourcePlaces} from '../../src/tools/source-place.js'
+import {harvestCss, joinHarvests, readDialect} from '../../src/vocabulary/css-harvest.js'
+import {readReading} from '../../src/vocabulary/reading-harvest.js'
 import {mappedTo, pairedTo, standing} from '../utils/paired.js'
 
 describe('the check reads a built region against the design it came from', () => {
@@ -275,6 +278,7 @@ describe('the check reads a built region against the design it came from', () =>
     readonly design: Tree<FomNode>
     readonly page: Tree<DomNode>
     readonly style: CssomNode
+    readonly dialect?: Dialect
   }) => {
     const edges = [pairedTo('0:1', '0'), pairedTo('0:2', '1'), pairedTo('0:3', '2')]
     const mapping = mappedTo(edges)
@@ -291,9 +295,9 @@ describe('the check reads a built region against the design it came from', () =>
       page: one.page,
       cssom: built.cssom,
       mapping,
-      dialect: DIALECT,
+      dialect: one.dialect ?? DIALECT,
       resolver: ladderResolver,
-      unit: null,
+      unit: fitUnit(readStatedSpacings(one.design)),
       region: REGION,
     }).hints
   }
@@ -346,6 +350,29 @@ describe('the check reads a built region against the design it came from', () =>
     expect(mixed.filter((hint) => hint.kind === 'gap')).toMatchObject([
       {amount: {token: '--space-4', as: 'var(--space-4)'}},
     ])
+  })
+
+  it('writes fitted gaps and pads in the project spacing step and names that step once across page and file readings', () => {
+    const css = ':root { --spacing: 0.25rem } .p-2 { padding: calc(var(--spacing) * 2) } .w-1 { width: var(--spacing) }'
+    const style = {...styled({...FLEX_ROW, 'padding-right': '16px'}), variables: {'--spacing': '0.25rem'}}
+    const dialect = readDialect(
+      joinHarvests([readReading({nodes: [style]}).harvest, harvestCss({source: 'styles.css', css, from: 'parsed'})]),
+    )
+    const layout = {...STATES_NOTHING, gap: 86, padding: {top: 16, right: 100, bottom: 16, left: 74}}
+    const hints = readsFrom({design: framed(layout, [first, second]), page: PAGE, style, dialect})
+
+    expect(hints.filter((hint) => hint.kind === 'gap')).toMatchObject([
+      {amount: {fitted: 'calc(var(--spacing) * 21.5)'}},
+    ])
+    expect(hints.filter((hint) => hint.kind === 'pad')).toMatchObject([
+      {left: {fitted: 'calc(var(--spacing) * 18.5)'}, right: {token: '--spacing', as: 'calc(var(--spacing) * 25)'}},
+    ])
+    expect(hints.filter((hint) => hint.kind === 'escape')).toEqual([])
+    expect(
+      ladderResolver.resolve({value: {property: 'width', px: 70}, dialect, unit: null, element: null}),
+    ).toMatchObject({
+      why: 'the project names size with --spacing, the nearest of them further from the 70px the design states than one step of the scale it belongs to, so no token of the project names it',
+    })
   })
 
   const flowing = (key: string, children: readonly FomNode[]): FomNode => ({

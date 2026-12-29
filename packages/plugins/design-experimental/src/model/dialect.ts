@@ -125,7 +125,7 @@ export type Resolved =
   | {readonly tier: 'utility'; readonly className: string; readonly color: string; readonly deltaE: number}
   | {readonly tier: 'intrinsic'; readonly value: IntrinsicValue}
   | {readonly tier: 'unit'; readonly multiple: number; readonly declaration: UnitDeclaration}
-  | {readonly tier: 'fitted'; readonly px: number; readonly fittedBase: number; readonly counts: number}
+  | {readonly tier: 'fitted'; readonly fittedBase: number; readonly counts: number; readonly scale: ScaleEntry | null}
   | {
       readonly tier: 'escape'
       readonly states: Authored

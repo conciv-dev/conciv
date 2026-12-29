@@ -402,8 +402,9 @@ const readScale = (input: {
   const ranked = [...counted].toSorted(([, left], [, right]) => right - left)
   for (const [name] of ranked) {
     const token = input.tokens.find((entry) => entry.name === name && entry.roles.includes('spacing'))
-    const pixels = token === undefined ? null : readLengthPx(token.value)
-    if (token !== undefined && pixels !== null) return {name, value: token.value, px: pixels}
+    if (token === undefined) continue
+    const pixels = readLengthPx(token.value)
+    if (pixels !== null && pixels > NOTHING) return {name, value: token.value, px: pixels}
   }
   return null
 }
