@@ -7,6 +7,7 @@ import type {FigmaNodesDocument} from '../figma/figma-schema.js'
 import {FACTS_THE_STORE_SUPPLIES, pickFrame, pickStyleNames, readFilledTree, readFomTree} from '../figma/fom-reader.js'
 import type {FomNode} from '../model/nodes.js'
 import {
+  DOCUMENT_SOURCES,
   freshlyRead,
   JUST_READ,
   READER_FORMAT,
@@ -90,7 +91,7 @@ const whyUnchecked = (asked: Result.Result<string | null, DesignError>): string 
 }
 
 const agedBy = (held: HeldDesign, now: number, unchecked: string | null): Served => ({
-  designSource: held.designSource ?? 'unknown',
+  designSource: held.designSource ?? DOCUMENT_SOURCES.unknown,
   readerFormat: held.readerFormat ?? 'unknown',
   readerStatus: readerStatus(held.readerFormat),
   ...(unchecked === null ? {read: 'stored'} : {read: 'unchecked', why: unchecked}),

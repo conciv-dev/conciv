@@ -5,6 +5,7 @@ import {designErrors, type DesignError} from '../errors/errors.js'
 import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
 import {
+  DOCUMENT_SOURCES,
   freshlyRead,
   keepServed,
   keepUnread,
@@ -34,7 +35,7 @@ import type {McpStyles} from './mcp-context.js'
 import {pickShape, readMcpDesign} from './mcp-fom.js'
 import {readMcpShapes} from './mcp-metadata.js'
 
-const FIGMA_AGENT_DESIGN_SOURCE = 'the Figma MCP the agent holds'
+const FIGMA_AGENT_DESIGN_SOURCE = DOCUMENT_SOURCES.agent
 
 export const PASTED_FIELD = 'document'
 
