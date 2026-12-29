@@ -7,8 +7,17 @@ import {ComponentRankSchema} from '../model/component.js'
 import {EdgeRelationSchema} from '../model/edge.js'
 import {PropShapeSchema} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
-import {ServedSchema, UnreachedSchema, UnreadSchema, UnservedSchema} from '../model/tree.js'
+import {
+  cutByTransport,
+  PAGE_REPLY_LIMIT,
+  ServedSchema,
+  UnreachedSchema,
+  UnreadSchema,
+  UnservedSchema,
+  type Unserved,
+} from '../model/tree.js'
 import {WidthBandSchema, WidthRunSchema} from '../page/intervals.js'
+import {NOTHING_IN_THE_BAND, PAST_THE_DEADLINE} from '../pairing/governs.js'
 import {UnexpressibleSchema} from './unexpressible.js'
 
 export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
@@ -176,29 +185,49 @@ export type Declared = z.infer<typeof DeclaredSchema>
 const UnansweredSchema = z.strictObject({
   design: DesignRefSchema,
   governs: WidthBandSchema,
-  reason: z.string().min(1),
+  reason: z.enum([NOTHING_IN_THE_BAND, PAST_THE_DEADLINE]),
 })
 
 export type Unanswered = z.infer<typeof UnansweredSchema>
 
 const NOTHING = 0
 
-const nothingOutstanding = (answer: {
-  measured: readonly number[]
-  unserved: readonly unknown[]
-  unanswered?: readonly unknown[]
-}) =>
-  answer.measured.length > NOTHING && answer.unserved.length === NOTHING && (answer.unanswered ?? []).length === NOTHING
+const SAMPLING =
+  'measured is a sample of widths. Even on an unchanged page, counts from measured, unserved and transportCut are not comparable between calls.'
+
+const WidthsSchema = z.object({
+  measured: z.array(z.number().int().positive()),
+  sampling: z.literal(SAMPLING),
+  transportCut: z.array(UnservedSchema.extend({reason: z.literal(PAGE_REPLY_LIMIT)})),
+  unserved: z.array(UnservedSchema.refine((one) => !cutByTransport(one))),
+})
+
+export const readWidths = (
+  readings: readonly {readonly width: number}[],
+  unserved: readonly Unserved[],
+): z.infer<typeof WidthsSchema> => ({
+  measured: readings.map((reading) => Math.round(reading.width)),
+  sampling: SAMPLING,
+  transportCut: unserved.filter(cutByTransport),
+  unserved: unserved.filter((one) => !cutByTransport(one)),
+})
 
 const nothingPendingWhenNothingIsOutstanding = (answer: {
   measured: readonly number[]
   unserved: readonly unknown[]
+  transportCut: readonly unknown[]
   unanswered?: readonly unknown[]
+  unreached: readonly unknown[]
   pending: readonly unknown[]
-}) => !nothingOutstanding(answer) || answer.pending.length === NOTHING
+}) =>
+  answer.pending.length === NOTHING ||
+  answer.measured.length === NOTHING ||
+  answer.unserved.length > NOTHING ||
+  answer.transportCut.length > NOTHING ||
+  (answer.unanswered !== undefined && (answer.unanswered.length > NOTHING || answer.unreached.length > NOTHING))
 
 const NOTHING_OUTSTANDING_MEANS_NOTHING_PENDING =
-  'an answer that measured a width, left none of the widths it asked for unserved and left no pairing unanswered lists nothing pending'
+  'an answer with readings and no outstanding widths or pairings lists nothing pending'
 
 export const GET_TOOL = 'design_get'
 
@@ -278,10 +307,9 @@ export const GetOutputSchema = z
     accounted: z.array(AccountedSchema),
     declared: z.array(DeclaredSchema),
     unpaired: z.array(RefSchema),
-    measured: z.array(z.number().int().positive()),
+    ...WidthsSchema.shape,
     unanswered: z.array(UnansweredSchema),
     pending: z.array(RefSchema),
-    unserved: z.array(UnservedSchema),
     unreached: z.array(UnreachedSchema),
     unread: z.array(UnreadSchema),
     served: ServedSchema.nullable(),
@@ -884,9 +912,8 @@ export const CheckOutputSchema = z
     pixels: LookedSchema,
     pictures: PicturesHeldSchema,
     unpaired: z.array(RefSchema),
-    measured: z.array(z.number().int().positive()),
+    ...WidthsSchema.shape,
     pending: z.array(RefSchema),
-    unserved: z.array(UnservedSchema),
     unreached: z.array(UnreachedSchema),
     unread: z.array(UnreadSchema),
     served: ServedSchema.nullable(),

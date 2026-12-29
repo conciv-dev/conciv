@@ -33,6 +33,12 @@ const UNBOUNDED = null
 
 export const EVERY_WIDTH: WidthBand = {from: NO_WIDTHS, to: UNBOUNDED}
 
+export const NOTHING_IN_THE_BAND =
+  'the page measured nothing in the band this frame governs, so there was no page side to pair it against'
+
+export const PAST_THE_DEADLINE =
+  'the pairing ran past the time this call had for it and kept what it had reached, so the design nodes it never answered for are in pending'
+
 const FRAME_WIDTH_DESIGN_SOURCE = 'the design frame width'
 
 const WIDTHLESS =
@@ -56,11 +62,11 @@ const readBand = (width: number, widths: readonly number[]): WidthBand => {
   return {from: width, to: after === undefined ? UNBOUNDED : after - ONE_PIXEL}
 }
 
-const within = (band: WidthBand, width: number): boolean =>
+export const withinBand = (band: WidthBand, width: number): boolean =>
   width >= band.from && (band.to === UNBOUNDED || width <= band.to)
 
 export const governingWidth = (input: {readonly widths: readonly number[]; readonly width: number}): number | null =>
-  input.widths.find((frame) => within(readBand(frame, input.widths), input.width)) ?? null
+  input.widths.find((frame) => withinBand(readBand(frame, input.widths), input.width)) ?? null
 
 const statedWidths = (widths: readonly number[]): string => widths.map((width) => `${String(width)}px`).join(', ')
 
@@ -90,7 +96,7 @@ export const governFrames = (input: {
   const governed = banded.flatMap((one): readonly GovernedFrame[] => {
     if (one.width === null) return []
     const band = readBand(one.width, widths)
-    const readings = input.readings.filter((reading) => within(band, Math.round(reading.width)))
+    const readings = input.readings.filter((reading) => withinBand(band, Math.round(reading.width)))
     return [{frame: one.frame, band, readings: nearestFirst(readings, one.width)}]
   })
   const taken = new Set(governed.flatMap((one) => one.readings.map((reading) => Math.round(reading.width))))

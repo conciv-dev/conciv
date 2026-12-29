@@ -50,6 +50,9 @@ export const UnreadSchema = z.discriminatedUnion('how', [
 
 export type Unread = z.infer<typeof UnreadSchema>
 
+export const PAGE_REPLY_LIMIT =
+  'the reading at this width did not fit in what one page reply may carry, so the page never sent it'
+
 export const UnservedSchema = z.object({
   width: z.number().int().positive(),
   instead: z.number().int().positive().nullable(),
@@ -57,6 +60,9 @@ export const UnservedSchema = z.object({
 })
 
 export type Unserved = z.infer<typeof UnservedSchema>
+
+export const cutByTransport = (one: Unserved): one is Unserved & {reason: typeof PAGE_REPLY_LIMIT} =>
+  one.reason === PAGE_REPLY_LIMIT
 
 export const UnreachedSchema = z.object({designSource: z.string().min(1), reason: z.string().min(1)})
 

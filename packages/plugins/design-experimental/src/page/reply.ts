@@ -2,7 +2,7 @@ import type {ContainerContext, Declaration} from '../model/declaration.js'
 import type {Box} from '../model/geometry.js'
 import type {Drawn} from '../hints/typeface.js'
 import type {CssomNode, DomNode, Mark} from '../model/nodes.js'
-import type {Fingerprint, Unserved} from '../model/tree.js'
+import {PAGE_REPLY_LIMIT, type Fingerprint, type Unserved} from '../model/tree.js'
 import {
   WholeCssomSchema,
   UNSTATED_BEFORE_ANY_INTERVAL_SAYS_SO,
@@ -54,8 +54,6 @@ const ONE = 1
 const SEPARATOR = 1
 
 const NOTHING = 0
-
-const OVERFLOWING = 'the reading at this width did not fit in what one page reply may carry, so the page never sent it'
 
 const UNSAID = 'the page sent a width stating only part of a node it had never stated whole'
 
@@ -194,7 +192,7 @@ export const statedIntervals = (input: {
     stated: stated.slice(NOTHING, fits),
     unserved: input.readings
       .slice(fits)
-      .map((one) => ({width: one.width, instead: input.instead, reason: OVERFLOWING})),
+      .map((one) => ({width: one.width, instead: input.instead, reason: PAGE_REPLY_LIMIT})),
   }
 }
 

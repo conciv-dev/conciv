@@ -187,17 +187,21 @@ least one of those departures is one the page is the suspect side of), `disputed
 stands names the design as the side more likely wrong, so the page is not the side to edit and the
 disagreement is still real), `unsettled` (something unrendered, or a pair still tentative) or `done`. A
 `disputed` region is not done and is not the page's fault to fix: take its `departures` to the design,
-and read each one's `departure.suspect` for the side the check suspects. No other field claims the work
-is over: `measured` says which widths a measurement came back at, `unserved` which it did not, and
-`unanswered` (get only) which design frame's pairing never answered — a get against a design the page
-does not implement measures every width it asked for with every node unpaired.
+and read each one's `departure.suspect` for the side the check suspects.
+
+`measured` lists the sample of widths returned to this call. As `sampling` warns, even on an unchanged
+page you cannot compare counts from `measured`, `unserved` or `transportCut` between calls. Compare
+readings at the same width. `transportCut` names readings the page reply could not fit. Raising
+`limit` cannot recover them. `unserved` names other gaps, including widths no frame governs in a get.
+`unanswered` (get only) names frames whose page pairing never answered. A pairing can answer with
+every node unpaired. Look in `pending` and `unreached` for partial work.
 
 ## Red flags
 
 - Repeating `external_design_get` without having touched the page. It pairs again when the page's own tree has
   changed and otherwise reads the stored pairing back, so calling it after you edit is right and
   calling it twice over on an unchanged page buys nothing: after an empty answer, build something.
-  It measures the page at every width either way, so it is no cheaper the second time. Keep the answer
+  It samples the page again either way, so it is no cheaper the second time. Keep the answer
   rather than calling again to page through its fields: `intervals[].hints` and `accounted` are read at
   the moment of the call and stored nowhere, so no `from` of `external_design_query` answers either. What a check
   concluded is stored and is re-readable without calling it again — `from: 'findings'` with that
@@ -234,7 +238,7 @@ does not implement measures every width it asked for with every node unpaired.
 Read one when you have the thing in hand, never before:
 
 - `references/absences.md` — the four `accounted` states, the three `served.read` states, `unsent` and
-  what `unpaired`, `intervals[].hints`, `departures`, `unread`, `unreached`, `unserved`, `pending` and
+  what `unpaired`, `intervals[].hints`, `departures`, `unread`, `unreached`, `unserved`, `transportCut`, `pending` and
   `unevaluable` each mean, and which are yours to act on rather than facts about the instrument, the width
   trap and its sibling frames, and why a `growth` departure's length is not a length to write.
 - `references/querying.md` — `external_design_query` without drowning: revisions, the live-page `tokens` source,
