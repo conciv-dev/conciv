@@ -5,6 +5,7 @@ import {designErrors, type DesignError} from '../errors/errors.js'
 import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
 import {
+  DOCUMENT_SOURCES,
   freshlyRead,
   keepServed,
   keepUnread,
@@ -17,6 +18,7 @@ import {
 import type {DesignSource} from '../services/design-source.js'
 import {unreachedShot} from '../shots/design-shots.js'
 import type {DesignRef, Pasted} from '../tools/schemas.js'
+import {AnswersSchema, TaggedSchema, type AnswerSchema} from './figma-schema.js'
 import {FIGMA_AGENT_MCP_NAME} from './agent-mcp.js'
 import {
   CONTEXT_CALL,
@@ -33,28 +35,15 @@ import type {McpStyles} from './mcp-context.js'
 import {pickShape, readMcpDesign} from './mcp-fom.js'
 import {readMcpShapes} from './mcp-metadata.js'
 
-const FIGMA_AGENT_DESIGN_SOURCE = 'the Figma MCP the agent holds'
+const FIGMA_AGENT_DESIGN_SOURCE = DOCUMENT_SOURCES.agent
 
 export const PASTED_FIELD = 'document'
 
 export const THE_THREE_CALLS: readonly string[] = [METADATA_CALL, CONTEXT_CALL, DEFS_CALL]
 
-export const THE_TOOLS_THAT_TAKE_IT: readonly string[] = ['design_get', "design_query from: 'stated'"]
+export const THE_TOOLS_THAT_TAKE_IT: readonly string[] = ['design_get', 'design_check', "design_query from: 'stated'"]
 
 const NOTHING_HANDED_IN = 0
-
-const AnswerSchema = z.union([z.string().min(1), z.record(z.string(), z.string())])
-
-const AnswersSchema = z.union([AnswerSchema, z.array(AnswerSchema).min(1)])
-
-const TaggedSchema = z.object({
-  figma: z.literal('mcp'),
-  file: z.string().trim().min(1).optional(),
-  node: z.string().trim().min(1).optional(),
-  metadata: AnswersSchema.nullish(),
-  context: AnswersSchema.nullish(),
-  variables: AnswersSchema.nullish(),
-})
 
 const spoken = (answer: z.infer<typeof AnswerSchema>): string =>
   typeof answer === 'string' ? answer : JSON.stringify(answer)

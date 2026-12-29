@@ -84,6 +84,55 @@ describe('the agent reads a design and the answer names the design source that s
 
   const servedFresh = {served: {designSource: PASTED_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}}
 
+  test('drawn distinguishes a refused name from a missing candidate and keeps distinctive artwork', async ({
+    createEngine,
+    expect,
+  }) => {
+    const designSource = 'artwork.json'
+    const engine = await createEngine({plugins: [[PLUGIN, {designSource}]]}, {})
+    await engine.write(
+      'src/artwork.tsx',
+      "import {Frame, Check, Camera, WandSparkles} from 'lucide-react'\nexport const Logo55 = () => <svg />",
+    )
+    const bounds = {x: 0, y: 0, width: 40, height: 40}
+    const box = {absoluteBoundingBox: bounds, absoluteRenderBounds: bounds}
+    const vector = (id: string, name: string) => ({id, name, type: 'VECTOR', ...box})
+    const children = [
+      {id: '2560:679', name: 'Frame', type: 'FRAME', ...box, children: [vector('1:9', 'Vector')]},
+      vector('1:10', 'Check'),
+      vector('1:11', 'check'),
+      {...vector('1:12', 'Camera'), fills: [{type: 'IMAGE', imageRef: 'photo'}]},
+      vector('1:13', 'wand-sparkles'),
+      vector('1:14', 'Logo 55'),
+      vector('1:15', 'Other artwork'),
+    ]
+    const document = {...FRAME.nodes['1:8'].document, ...box, children}
+    await engine.write(designSource, JSON.stringify({nodes: {'1:8': {document}}}))
+
+    const common = {local: null, refusedLocal: {name: 'Check', reason: expect.stringContaining('2 of 7 assets')}}
+    expect(await engine.session.tool('design_query').call({from: 'drawn', design: DESIGN})).toMatchObject({
+      results: [
+        {
+          key: '2560:679',
+          draws: 'vector',
+          local: null,
+          refusedLocal: {
+            names: 'component',
+            name: 'Frame',
+            pkg: 'lucide-react',
+            reason: expect.stringContaining('Figma layer type'),
+          },
+        },
+        common,
+        common,
+        {draws: 'image', local: null, refusedLocal: {name: 'Camera', reason: expect.stringContaining('image fill')}},
+        {local: {name: 'WandSparkles', matched: 'name'}, refusedLocal: null},
+        {local: {name: 'Logo55', tier: 'app', file: 'src/artwork.tsx'}, refusedLocal: null},
+        {local: null, refusedLocal: null},
+      ],
+    })
+  })
+
   test('a cached document keeps the reader that wrote it until a successful reread', async ({createEngine, expect}) => {
     let refused = false
     let unversioned = false
@@ -104,14 +153,14 @@ describe('the agent reads a design and the answer names the design source that s
         {env: {FIGMA_API_KEY: NOT_A_SAVED_TOKEN}},
       )
       const read = (reread = false) => engine.session.tool('design_get').call({...asked(null), reread})
-      const fresh = {designSource: 'the Figma REST API', readerFormat: 1, readerStatus: 'current'}
+      const fresh = {designSource: 'the Figma REST API', readerFormat: 2, readerStatus: 'current'}
       expect(await read()).toMatchObject({served: {...fresh, read: 'fresh'}})
       expect(await read()).toMatchObject({served: {...fresh, read: 'stored'}})
       const [file] = globSync('**/mapping.db', {cwd: engine.home})
       if (!file) throw new Error('no design store')
       using db = new DatabaseSync(join(engine.home, file))
-      db.exec('UPDATE designs SET reader_format = 0')
-      expect(await read()).toMatchObject({served: {...fresh, read: 'stored', readerFormat: 0, readerStatus: 'older'}})
+      db.exec('UPDATE designs SET reader_format = 1')
+      expect(await read()).toMatchObject({served: {...fresh, read: 'stored', readerFormat: 1, readerStatus: 'older'}})
       refused = true
       expect(await read(true)).toMatchObject({served: {read: 'stored', readerStatus: 'older'}})
       refused = false
@@ -139,6 +188,9 @@ describe('the agent reads a design and the answer names the design source that s
   }) => {
     const engine = await createEngine({plugins: [[PLUGIN, {pageFromStore: true}]]}, {})
     expect(await engine.session.tool('design_get').call(asked(FRAME))).toMatchObject(servedFresh)
+    const check = {page: PAGE, region: {model: 'fom', key: '1:8'}}
+    expect(await engine.session.tool('design_check').call({...check, document: FRAME})).toMatchObject(servedFresh)
+    expect(await engine.session.tool('design_check').call(check)).toMatchObject({served: null})
 
     expect(await engine.session.tool('design_get').call(asked(null))).toMatchObject({
       served: null,
@@ -176,7 +228,7 @@ describe('the agent reads a design and the answer names the design source that s
       expect(
         readOffered(key),
         'and the call that could not spell it names every tool that takes the answers, so a caller reading what a design states is told to hand them to this call and not only to the one that pairs a design',
-      ).toEqual(['design_get', "design_query from: 'stated'"])
+      ).toEqual(['design_get', 'design_check', "design_query from: 'stated'"])
 
       const pasted = (await engine.session
         .tool('design_get')
@@ -185,7 +237,7 @@ describe('the agent reads a design and the answer names the design source that s
       expect(
         readOffered(pasted),
         'a design source that cannot name the variables offers the route whichever source it is: a nodes document pasted in holds no variables table either, and the fact and the reason are the same as the refused key, so the answer it gets is too',
-      ).toEqual(['design_get', "design_query from: 'stated'"])
+      ).toEqual(['design_get', 'design_check', "design_query from: 'stated'"])
 
       const paired = await engine.session.tool('design_get').call({design, page: PAGE, region: null, document: answers})
 
@@ -193,6 +245,15 @@ describe('the agent reads a design and the answer names the design source that s
         paired,
         'the answers handed in are read as a design source of their own, over a key that answers for this frame, because a caller that hands answers in for this call meant them to be read',
       ).toMatchObject({served: {designSource: AGENT_DESIGN_SOURCE, read: 'fresh', age: JUST_READ}})
+
+      const check = {page: PAGE, region: {model: 'fom', key: handed.coded}}
+      expect(await engine.session.tool('design_check').call({...check, document: answers})).toMatchObject({
+        served: {designSource: AGENT_DESIGN_SOURCE, read: 'fresh', age: JUST_READ},
+        unread: expect.arrayContaining([expect.objectContaining({designSource: AGENT_DESIGN_SOURCE})]),
+      })
+      expect(await engine.session.tool('design_check').call({...check, document: null})).toMatchObject({
+        served: {designSource: 'the Figma REST API', read: 'stored'},
+      })
 
       const states = await stated(answers)
 

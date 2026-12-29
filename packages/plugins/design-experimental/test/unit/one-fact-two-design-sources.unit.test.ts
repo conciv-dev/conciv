@@ -12,6 +12,7 @@ import {readMcpShapes} from '../../src/figma/mcp-metadata.js'
 import {figmaMcpPayloadSource, readHandedInAnswers} from '../../src/figma/mcp-payload.js'
 import {FIGMA_DESKTOP_DESIGN_SOURCE} from '../../src/figma/mcp-server.js'
 import {INSET_SIDES} from '../../src/model/geometry.js'
+import {accountedNodes} from '../../src/model/inventory.js'
 import type {FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 
@@ -234,6 +235,11 @@ describe('a fact means one thing whichever design source read it', () => {
     ).toBe(null)
 
     const whole = readDesign([captured.metadata, captured.context, captured.variables])
+    const structure = readDesign(captured.metadata)
+    const units = (tree: Tree<FomNode>) => accountedNodes({tree, region: captured.coded})[0]?.units ?? 0
+    expect(Object.keys(structure.byKey)).toEqual(Object.keys(whole.byKey))
+    expect(units(structure)).toBe(0)
+    expect(units(whole), 'the same nodes gain a painted surface and its words from design context').toBe(2)
 
     expect(
       fillToken(whole),

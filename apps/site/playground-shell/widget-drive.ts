@@ -146,9 +146,8 @@ export function createDrive(
   }
   const send = async (text: string, signal: AbortSignal): Promise<void> => {
     const node = await find('textbox', COMPOSER, signal)
-    await ask({type: 'ui.focus', target: node.element}, signal)
-    await ask({type: 'ui.type', text}, signal)
-    await ask({type: 'ui.enter'}, signal)
+    await ask({type: 'ui.type', text, target: node.element}, signal)
+    await ask({type: 'ui.press', key: 'enter', target: node.element}, signal)
   }
   const hover = async (role: string, label: string, signal: AbortSignal): Promise<void> => {
     const element = await pageElement(role, label, signal)

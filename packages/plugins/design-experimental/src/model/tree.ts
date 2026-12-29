@@ -50,6 +50,9 @@ export const UnreadSchema = z.discriminatedUnion('how', [
 
 export type Unread = z.infer<typeof UnreadSchema>
 
+export const PAGE_REPLY_LIMIT =
+  'the reading at this width did not fit in what one page reply may carry, so the page never sent it'
+
 export const UnservedSchema = z.object({
   width: z.number().int().positive(),
   instead: z.number().int().positive().nullable(),
@@ -57,6 +60,9 @@ export const UnservedSchema = z.object({
 })
 
 export type Unserved = z.infer<typeof UnservedSchema>
+
+export const cutByTransport = (one: Unserved): one is Unserved & {reason: typeof PAGE_REPLY_LIMIT} =>
+  one.reason === PAGE_REPLY_LIMIT
 
 export const UnreachedSchema = z.object({designSource: z.string().min(1), reason: z.string().min(1)})
 
@@ -67,6 +73,16 @@ export const THE_DESIGN_SOURCE = 'the design source'
 export const NOTHING_UNREACHED: readonly Unreached[] = []
 
 export const NOTHING_UNREAD: readonly Unread[] = []
+
+export const DOCUMENT_SOURCES = Object.freeze({
+  rest: 'the Figma REST API',
+  browser: 'the Figma editor in a browser',
+  file: 'the design document on disk',
+  pasted: 'the pasted design',
+  desktop: 'the Figma desktop server',
+  agent: 'the Figma MCP the agent holds',
+  unknown: 'unknown',
+})
 
 const A_READ_OF_A_DOCUMENT = {
   readerFormat: z.union([z.number().int().nonnegative(), z.literal('unknown')]),
@@ -100,7 +116,7 @@ export type Served = z.infer<typeof ServedSchema>
 
 export const JUST_READ = 0
 
-export const READER_FORMAT = 1
+export const READER_FORMAT = 2
 
 export const freshlyRead = (designSource: string): Served => ({
   designSource,

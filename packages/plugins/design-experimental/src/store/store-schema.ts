@@ -1,9 +1,11 @@
 import {sql} from 'drizzle-orm'
 import {check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 import type {EdgeKind, EdgeRelation, EdgeReason, Score} from '../model/edge.js'
-import type {BandTest, Culled, Standing} from '../model/mapping.js'
+import type {BandTest, Culled, RefusedWhy, Standing} from '../model/mapping.js'
+import type {ImageFormat} from '../model/image.js'
 import type {KeyedOpening} from '../model/opening.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
+import type {IntervalEdge} from '../page/intervals.js'
 import type {StatedInterval} from '../page/measurement.js'
 import type {CheckoutState} from '../model/checkout.js'
 import type {Model, Ref} from '../model/ref.js'
@@ -61,8 +63,8 @@ export const observations = sqliteTable(
     width: integer('width').notNull(),
     widthFrom: integer('width_from').notNull(),
     widthTo: integer('width_to').notNull(),
-    widthFromEdge: text('width_from_edge').notNull().default('range'),
-    widthToEdge: text('width_to_edge').notNull().default('range'),
+    widthFromEdge: text('width_from_edge').$type<IntervalEdge>().notNull().default('range'),
+    widthToEdge: text('width_to_edge').$type<IntervalEdge>().notNull().default('range'),
     parentKey: text('parent_key'),
     name: text('name'),
     boxX: real('box_x'),
@@ -228,6 +230,7 @@ export const edges = sqliteTable(
     refusedTests: text('refused_tests', {mode: 'json'}).$type<readonly BandTest[]>(),
     refusedConfidence: real('refused_confidence'),
     refusedMargin: real('refused_margin'),
+    refusedWhy: text('refused_why').$type<RefusedWhy>(),
   },
   (table) => [
     uniqueIndex('edges_pair').on(
@@ -312,6 +315,7 @@ export const images = sqliteTable('images', {
   bytes: integer('bytes').notNull(),
   width: integer('width').notNull(),
   height: integer('height').notNull(),
+  format: text('format').$type<ImageFormat>().notNull().default('png'),
   reclaimed: integer('reclaimed'),
   at: integer('at').notNull(),
 })
@@ -364,7 +368,7 @@ export const assets = sqliteTable(
     uniqueIndex('assets_of_node')
       .on(table.run, table.region, table.role, table.picturedNode)
       .where(sql`${table.picturedNode} is not null`),
-    uniqueIndex('assets_exported').on(table.file, table.node, table.render, table.scale),
+    uniqueIndex('assets_exported').on(table.file, table.node, table.render, table.scale, table.role),
     index('assets_digest').on(table.digest),
     check('assets_of_a_run', sql`(${table.run} is null) = (${table.region} is null)`),
     check(
@@ -469,6 +473,7 @@ export const unexplained = sqliteTable(
     boxH: real('box_h').notNull(),
     pixels: integer('pixels').notNull(),
     differing: integer('differing').notNull(),
+    registered: text('registered', {mode: 'json'}).$type<NonNullable<UnexplainedFacts['registered']>>(),
     expectedByChance: real('expected_by_chance').notNull(),
     placed: text('placed').$type<UnexplainedFacts['placed']>().notNull(),
     sourceFile: text('source_file'),

@@ -4,7 +4,7 @@ import type {Ref} from '../model/ref.js'
 import type {Culled} from '../model/mapping.js'
 import type {Seed} from '../model/seed.js'
 import type {Candidacy, Candidates} from '../services/candidates.js'
-import {measureSpread, readDelta} from './geometry.js'
+import {measureSiblingOverlap, measureSpread, NO_SHIFT, readDelta} from './geometry.js'
 import {readChildren, readPlacement, type Placement} from './placement.js'
 import {address, readPlaced, type Sided} from './sides.js'
 import {measureDice, normaliseText, readBigrams} from './text.js'
@@ -50,7 +50,7 @@ const measureTerms = (input: {
   readonly right: Sided
   readonly scale: number
 }): Culled['terms'] => ({
-  near: measureNear(input),
+  near: Math.max(measureNear(input), measureSiblingOverlap(input, NO_SHIFT)),
   dice: measureDice(readsThrough(input.left).words, readsThrough(input.right).words),
   family: measureFamily(input.left, input.right),
 })

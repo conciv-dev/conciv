@@ -94,7 +94,7 @@ export type FomNode = Identified & {
   readonly ink: Box | null
   readonly clips: boolean | null
   readonly radius: Corners | null
-  readonly text: TextRun | null
+  readonly text: (TextRun & {readonly runs?: readonly TextRun[]}) | null
   readonly fills: readonly FomPaint[]
   readonly stroke: FomStroke | null
   readonly effects: readonly FomEffect[]

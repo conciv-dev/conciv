@@ -15,10 +15,22 @@ const sameFile = (one: string, other: string): boolean => {
   return left === right || left.endsWith(`${PATH_MARK}${right}`) || right.endsWith(`${PATH_MARK}${left}`)
 }
 
+const topComponents = (module: ModuleComponents): readonly string[] =>
+  module.declared.map((each) => identityName(each)).filter((name) => !module.rendered.includes(name))
+
 const declaredIn = (modules: readonly ModuleComponents[], file: string): readonly string[] =>
-  modules
-    .filter((module) => sameFile(file, module.file))
-    .flatMap((module) => module.declared.map((each) => identityName(each)))
+  modules.filter((module) => sameFile(file, module.file)).flatMap(topComponents)
+
+export const routeModuleFiles = (input: {
+  readonly modules: readonly ModuleComponents[]
+  readonly reading: RouteReading
+}): ReadonlySet<string> => {
+  if (input.reading.source !== 'declared') return new Set()
+  const stated = input.reading.declared.flatMap((route) => (route.file === null ? [] : [route.file]))
+  return new Set(
+    input.modules.filter((module) => stated.some((file) => sameFile(file, module.file))).map((module) => module.file),
+  )
+}
 
 const fromDeclared = (input: {
   readonly modules: readonly ModuleComponents[]

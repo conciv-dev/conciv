@@ -9,12 +9,13 @@ import type {Tree} from '../../src/model/tree.js'
 import {nearestCandidates} from '../../src/pairing/candidates.js'
 import {CANDIDATES_KEPT, CARRIED_SEEDS, IDENTICAL_KEYS, SCORED_LABEL, runPairing} from '../../src/pairing/pair.js'
 import {designStrategies, GUMTREE} from '../../src/pairing/registry.js'
-import {assignmentSolver, readMargin} from '../../src/pairing/solver.js'
+import {assignmentSolver, readMargin, readVoted} from '../../src/pairing/solver.js'
 import {NOTHING_INVERTS} from '../../src/pairing/settled.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {FLAT_ASSIGNMENT, testMatchers} from '../utils/matchers.js'
 import {element, framed} from '../utils/nodes.js'
+import {everyNodeApart} from '../utils/paired.js'
 import {composedPairing} from '../utils/pairing.js'
 
 describe('the pairing inputs', () => {
@@ -32,6 +33,30 @@ describe('the pairing inputs', () => {
       alone,
     )
     expect(readMargin({best: 0, second: -1}), 'with no positive best there is no ratio to read').toBe(0)
+  })
+
+  it('uses every score for the spread and only another object for the runner-up', () => {
+    const vote = ([best, ...others]: [number, ...number[]]) =>
+      readVoted({
+        kind: 'fom-dom',
+        left: {model: 'fom', key: 'card'},
+        right: {model: 'dom', key: '0'},
+        total: best,
+        ballots: [best, ...others].map((total, index) => ({
+          candidate: {model: 'dom', key: String(index)},
+          score: {total, terms: {}},
+          chosen: index === 0,
+        })),
+        differs: (candidate) => candidate.key !== '1',
+      })
+
+    const edge = vote([5, 4, 3, 0])
+
+    expect(edge.margin).toBeCloseTo(0.4)
+    expect(edge.eccentricity).toBeCloseTo(2 / Math.sqrt(3.5))
+    expect(vote([15, 13, 11, 5]).eccentricity).toBeCloseTo(2 / Math.sqrt(3.5))
+    expect(vote([3, 4, 5, 0]).eccentricity).toBeCloseTo(-2 / Math.sqrt(3.5))
+    expect(vote([4, 4, 4]).eccentricity).toBe(0)
   })
 
   it('weighs a seed in range, counts a band in whole runs, names its terms, and keeps what a refusal beat', async () => {
@@ -61,7 +86,7 @@ describe('the pairing inputs', () => {
     const REFUSED_PRICE = 10
     const solved = await Effect.runPromise(
       assignmentSolver({
-        costs: {left: [LEFT], right: [RIGHT], of: () => [RIGHT], at: () => SCORE},
+        costs: {left: [LEFT], right: [RIGHT], of: () => [RIGHT], at: () => SCORE, differs: everyNodeApart},
         refuse: () => REFUSED_PRICE,
         deadline: {ms: 30_000},
       }),
@@ -70,8 +95,28 @@ describe('the pairing inputs', () => {
     expect(solved.complete).toBe(true)
     expect(solved.value.edges).toEqual([])
     expect(solved.value.refused).toEqual([
-      {node: LEFT, tried: [{candidate: RIGHT, score: SCORE, chosen: false}], unseparated: null},
+      {
+        node: LEFT,
+        tried: [{candidate: RIGHT, score: SCORE, chosen: false}],
+        eccentricity: 0,
+        unseparated: null,
+        why: 'priced-out',
+        prices: {candidateKey: RIGHT.key, score: SCORE.total, left: REFUSED_PRICE, right: REFUSED_PRICE, gain: -19},
+      },
     ])
+
+    const unscored = await Effect.runPromise(
+      assignmentSolver({
+        costs: {left: [LEFT], right: [RIGHT], of: () => [], at: () => null, differs: everyNodeApart},
+        refuse: () => REFUSED_PRICE,
+        deadline: {ms: 30_000},
+      }),
+    )
+
+    expect(
+      unscored.value.refused,
+      'a node the solve scored nothing against is refused for a different reason than one whose candidates it scored and did not take, and the two are told apart by the ballots each row carries',
+    ).toEqual([{node: LEFT, tried: [], unseparated: null, why: 'unscored'}])
 
     const mapping = await Effect.runPromise(
       bandStabiliser({
@@ -86,7 +131,12 @@ describe('the pairing inputs', () => {
     )
     const standing = mapping.at({kind: 'fom-dom', left: LEFT, right: null})
 
-    expect(standing?.state).toBe('orphan')
+    expect(standing).toMatchObject({
+      state: 'orphan',
+      why: 'priced-out',
+      tried: [{candidate: RIGHT, score: SCORE, chosen: false}],
+      prices: {gain: -19},
+    })
     const ABOVE: Ref = {model: 'dom', key: 'e0'}
     const incumbent: Edge = {
       kind: 'fom-dom',
@@ -121,9 +171,6 @@ describe('the pairing inputs', () => {
 
     expect(underTheBand.edges.map((edge) => edge.right)).toEqual([ABOVE])
     expect(inverting.edges.map((edge) => edge.right)).toEqual([RIGHT])
-    expect(standing !== null && standing.state === 'orphan' ? standing.tried : []).toEqual([
-      {candidate: RIGHT, score: SCORE, chosen: false},
-    ])
     const composed = await Effect.runPromise(composedPairing())
     const PAIRING = {...composed.pairing, matchers: testMatchers()}
 
@@ -321,6 +368,84 @@ describe('the pairing inputs', () => {
   })
 })
 
+describe('distinct fills on otherwise identical siblings', () => {
+  it('recovers the shifted row only when the colours agree in sibling order', async () => {
+    const colors = [
+      {r: 246, g: 66, b: 78},
+      {r: 255, g: 197, b: 81},
+      {r: 21, g: 131, b: 72},
+    ]
+    const row = {x: 0, y: 0, w: 177, h: 4}
+    const shapes = colors.map((color, at): FomNode => ({
+      ...framed({
+        key: `shape${at}`,
+        kind: 'vector',
+        box: {x: 5.38 + 6.69 * at, y: 0, w: 4.46, h: 4.46},
+        text: null,
+        children: [],
+      }),
+      fills: [{layer: 'solid', color: {...color, a: 1, token: null}}],
+    }))
+    const spans = colors.map((_, at) =>
+      element({key: `span${at}`, tag: 'span', box: {x: 6 * at, y: 0, w: 4, h: 4}, text: null, children: []}),
+    )
+    const withChildren = (root: DomNode | FomNode) => ({
+      root,
+      byKey: Object.fromEntries([root, ...root.children].map((node) => [node.key, node])),
+    })
+    const left = withChildren(framed({key: 'row', kind: 'frame', box: row, text: null, children: shapes}))
+    const right = withChildren(element({key: 'bar', tag: 'div', box: row, text: null, children: spans}))
+    const style: CssomNode = {key: 'bar', fingerprint: null, declarations: [], properties: {}, container: null}
+    const {pairing} = await Effect.runPromise(composedPairing())
+    const pairRow = async (backgrounds: typeof colors) => {
+      const painted = backgrounds.map(({r, g, b}, at) => ({
+        ...style,
+        key: `span${at}`,
+        properties: {'background-color': `rgb(${r}, ${g}, ${b})`},
+      }))
+      const paired = await Effect.runPromise(
+        runPairing({
+          kind: 'fom-dom',
+          left,
+          right,
+          styles: {root: style, byKey: Object.fromEntries([style, ...painted].map((node) => [node.key, node]))},
+          seeds: [],
+          previous: null,
+          explained: null,
+          carried: null,
+          pairing,
+          deadline: {ms: 30_000},
+          rules: MEASURED_TOLERANCES,
+          dialect: NO_DIALECT,
+          band: MEASURED_BAND,
+          keep: CANDIDATES_KEPT,
+          revision: 'r1',
+        }),
+      )
+      return paired.value.edges.filter((edge) => edge.left.key !== 'row')
+    }
+    const seats = (edges: readonly Edge[]) => edges.map((edge) => [edge.left.key, edge.right.key])
+    const unpainted = await pairRow([])
+    expect(seats(unpainted)).toEqual([
+      ['shape0', 'span1'],
+      ['shape1', 'span2'],
+    ])
+    expect(await pairRow(colors.map(() => ({r: 246, g: 66, b: 78})))).toEqual(unpainted)
+    expect(await pairRow([...colors.slice(1), ...colors.slice(0, 1)])).toEqual(unpainted)
+    const painted = await pairRow(colors)
+    expect(seats(painted)).toEqual([
+      ['shape0', 'span0'],
+      ['shape1', 'span1'],
+      ['shape2', 'span2'],
+    ])
+    for (const edge of painted) {
+      expect(edge.margin).toBeGreaterThanOrEqual(MEASURED_BAND.margin)
+      const winner = edge.reason.by === 'vote' ? edge.reason.ballots.find((ballot) => ballot.chosen) : null
+      expect(winner?.score.terms.color).toBeGreaterThan(0)
+    }
+  })
+})
+
 describe('a seeded pair the nearness stage would have culled', () => {
   it('survives the cull when the geometry no longer agrees, because a seed is evidence and not a constraint the stage may overrule', async () => {
     const HERE = {x: 0, y: 0, w: 120, h: 40}
@@ -455,5 +580,336 @@ describe('what the nearness stage dropped', () => {
     expect(missed?.dropped).toBe(Object.keys(right.byKey).length - kept.length)
     expect(missed?.promise).toBeLessThan(missed?.cutoff ?? 0)
     expect(missed?.rank).toBeGreaterThan(KEEP)
+  })
+})
+
+describe('a design the page does not implement', () => {
+  it('seats nothing against an unrelated page and still seats every node against the page built from it', async () => {
+    const MEMBERS = [
+      {at: 'logan', name: 'Logan Dang', role: 'WordPress Developer', tall: 168},
+      {at: 'ana', name: 'Ana Belic', role: 'Social Media Specialist', tall: 336},
+      {at: 'brian', name: 'Brian Hanley', role: 'Product Designer', tall: 280},
+      {at: 'darko', name: 'Darko Stankovic', role: 'UI Designer', tall: 112},
+      {at: 'mira', name: 'Mira Fontaine', role: 'Brand Strategist', tall: 224},
+      {at: 'noah', name: 'Noah Whitfield', role: 'Motion Designer', tall: 196},
+      {at: 'priya', name: 'Priya Raman', role: 'Frontend Engineer', tall: 308},
+      {at: 'tomas', name: 'Tomas Alvarez', role: 'Copywriter', tall: 140},
+    ]
+
+    const COLUMN = 300
+
+    const card = (at: number) => ({x: at * COLUMN, y: 80, w: 280, h: 420})
+
+    const design = (): Tree<FomNode> => {
+      const cards = MEMBERS.map((member, at) =>
+        framed({
+          key: member.at,
+          kind: 'frame',
+          box: card(at),
+          text: null,
+          children: [
+            framed({
+              key: `${member.at}-shape`,
+              kind: 'vector',
+              box: {x: at * COLUMN, y: 80, w: 280, h: member.tall},
+              text: null,
+              children: [],
+            }),
+            framed({
+              key: `${member.at}-name`,
+              kind: 'text',
+              box: {x: at * COLUMN, y: 380, w: 280, h: 32},
+              text: member.name,
+              children: [],
+            }),
+            framed({
+              key: `${member.at}-role`,
+              kind: 'text',
+              box: {x: at * COLUMN, y: 420, w: 280, h: 24},
+              text: member.role,
+              children: [],
+            }),
+          ],
+        }),
+      )
+      const heading = framed({
+        key: 'heading',
+        kind: 'text',
+        box: {x: 0, y: 16, w: 600, h: 48},
+        text: 'Meet the creative minds behind our success',
+        children: [],
+      })
+      const root = framed({
+        key: 'section',
+        kind: 'frame',
+        box: {x: 0, y: 0, w: 1200, h: 520},
+        text: null,
+        children: [heading, ...cards],
+      })
+      const held = [heading, ...cards, ...cards.flatMap((one) => one.children)]
+      return {root, byKey: Object.fromEntries([['section', root], ...held.map((one) => [one.key, one])])}
+    }
+
+    const built = (): Tree<DomNode> => {
+      const cards = MEMBERS.map((member, at) =>
+        element({
+          key: member.at,
+          tag: 'div',
+          box: card(at),
+          text: null,
+          children: [
+            element({
+              key: `${member.at}-shape`,
+              tag: 'div',
+              box: {x: at * COLUMN, y: 80, w: 280, h: member.tall},
+              text: null,
+              children: [],
+            }),
+            element({
+              key: `${member.at}-name`,
+              tag: 'h3',
+              box: {x: at * COLUMN, y: 380, w: 280, h: 32},
+              text: member.name,
+              children: [],
+            }),
+            element({
+              key: `${member.at}-role`,
+              tag: 'p',
+              box: {x: at * COLUMN, y: 420, w: 280, h: 24},
+              text: member.role,
+              children: [],
+            }),
+          ],
+        }),
+      )
+      const heading = element({
+        key: 'heading',
+        tag: 'h2',
+        box: {x: 0, y: 16, w: 600, h: 48},
+        text: 'Meet the creative minds behind our success',
+        children: [],
+      })
+      const root = element({
+        key: 'section',
+        tag: 'section',
+        box: {x: 0, y: 0, w: 1200, h: 520},
+        text: null,
+        children: [heading, ...cards],
+      })
+      const held = [heading, ...cards, ...cards.flatMap((one) => one.children)]
+      return {root, byKey: Object.fromEntries([['section', root], ...held.map((one) => [one.key, one])])}
+    }
+
+    const DISCIPLINES = ['Creativity', 'Innovation', 'Strategy', 'Research', 'Craft', 'Systems', 'Clarity', 'Rigour']
+
+    const STATS = [
+      {value: '40', label: 'Total Projects Completed'},
+      {value: '15', label: 'Years of Experience'},
+      {value: '12', label: 'Design Awards'},
+      {value: '96', label: 'Client Satisfaction Score'},
+      {value: '28', label: 'Countries Served'},
+      {value: '64', label: 'Workshops Delivered'},
+      {value: '11', label: 'Published Case Studies'},
+      {value: '73', label: 'Repeat Engagements'},
+    ]
+
+    const unrelated = (): Tree<DomNode> => {
+      const PILL = 128
+
+      const disciplines = DISCIPLINES.flatMap((label, at) => [
+        element({
+          key: `discipline${at}`,
+          tag: 'div',
+          box: {x: 64 + at * PILL, y: 220, w: 112, h: 44},
+          text: null,
+          children: [],
+        }),
+        element({
+          key: `discipline${at}-label`,
+          tag: 'span',
+          box: {x: 72 + at * PILL, y: 230, w: 96, h: 24},
+          text: label,
+          children: [],
+        }),
+      ])
+      const stats = STATS.flatMap((stat, at) => [
+        element({
+          key: `stat${at}`,
+          tag: 'div',
+          box: {x: 40 + at * 380, y: 320, w: 120, h: 140},
+          text: stat.value,
+          children: [],
+        }),
+        element({
+          key: `stat${at}-label`,
+          tag: 'span',
+          box: {x: 40 + at * 380, y: 476, w: 240, h: 24},
+          text: stat.label,
+          children: [],
+        }),
+      ])
+      const lede = element({
+        key: 'lede',
+        tag: 'h2',
+        box: {x: 160, y: 96, w: 880, h: 96},
+        text: 'Crafting exceptional, well experienced and technology driven strategies',
+        children: [],
+      })
+      const held = [lede, ...disciplines, ...stats]
+      const root = element({
+        key: 'about',
+        tag: 'main',
+        box: {x: 0, y: 0, w: 1200, h: 2400},
+        text: null,
+        children: held,
+      })
+      return {root, byKey: Object.fromEntries([['about', root], ...held.map((one) => [one.key, one])])}
+    }
+
+    const pairAgainst = (right: Tree<DomNode>) =>
+      Effect.gen(function* pair() {
+        const composed = yield* composedPairing()
+        return yield* runPairing({
+          kind: 'fom-dom',
+          left: design(),
+          right,
+          seeds: [],
+          previous: null,
+          explained: null,
+          carried: null,
+          pairing: {...composed.pairing, matchers: testMatchers()},
+          deadline: {ms: 30_000},
+          rules: MEASURED_TOLERANCES,
+          dialect: NO_DIALECT,
+          band: MEASURED_BAND,
+          keep: CANDIDATES_KEPT,
+          revision: 'r1',
+        })
+      })
+
+    const against = await Effect.runPromise(pairAgainst(unrelated()))
+    const onItsOwnPage = await Effect.runPromise(pairAgainst(built()))
+
+    expect(
+      against.value.edges,
+      'the page states none of what this design says and draws none of its shapes, so no pair is worth more than what an arbitrary partner on that page is worth and the whole design is refused rather than seated on whatever happens to be nearest',
+    ).toEqual([])
+    expect(
+      [...new Set(onItsOwnPage.value.edges.map((edge) => edge.left.key))].toSorted(),
+      'and the same floor seats every node of the design on the page that was built from it',
+    ).toEqual(Object.keys(design().byKey).toSorted())
+  })
+})
+
+describe('a pair the page nests under another card than the one its own parent settled on', () => {
+  it('refuses that pair and keeps every other, and pairs the whole design where the page nests it where its parent sits', async () => {
+    const CARD = {w: 400, h: 400}
+
+    const design = (): Tree<FomNode> => {
+      const card = (at: string, x: number, named: string) =>
+        framed({
+          key: at,
+          kind: 'frame',
+          box: {x, y: 0, ...CARD},
+          text: null,
+          children: [
+            framed({key: `${at}-shape`, kind: 'vector', box: {x, y: 0, w: 400, h: 200}, text: null, children: []}),
+            framed({key: `${at}-name`, kind: 'text', box: {x, y: 220, w: 400, h: 40}, text: named, children: []}),
+          ],
+        })
+      const alpha = card('alpha', 0, 'Logan Dang')
+      const beta = card('beta', 400, 'Ana Belic')
+      const root = framed({
+        key: 'section',
+        kind: 'frame',
+        box: {x: 0, y: 0, w: 800, h: 400},
+        text: null,
+        children: [alpha, beta],
+      })
+      const held = [alpha, beta, ...alpha.children, ...beta.children]
+      return {root, byKey: Object.fromEntries([['section', root], ...held.map((one) => [one.key, one])])}
+    }
+
+    const page = (nested: 'where-its-parent-sits' | 'under-the-other-card'): Tree<DomNode> => {
+      const shape = (at: string, x: number) =>
+        element({key: `${at}-shape`, tag: 'div', box: {x, y: 0, w: 400, h: 200}, text: null, children: []})
+      const name = (at: string, x: number, named: string) =>
+        element({key: `${at}-name`, tag: 'p', box: {x, y: 220, w: 400, h: 40}, text: named, children: []})
+      const strayed = nested === 'under-the-other-card'
+      const alpha = element({
+        key: 'alpha',
+        tag: 'div',
+        box: {x: 0, y: 0, ...CARD},
+        text: null,
+        children: strayed ? [shape('alpha', 0)] : [shape('alpha', 0), name('alpha', 0, 'Logan Dang')],
+      })
+      const beta = element({
+        key: 'beta',
+        tag: 'div',
+        box: {x: 400, y: 0, ...CARD},
+        text: null,
+        children: strayed
+          ? [shape('beta', 400), name('beta', 400, 'Ana Belic'), name('alpha', 0, 'Logan Dang')]
+          : [shape('beta', 400), name('beta', 400, 'Ana Belic')],
+      })
+      const root = element({
+        key: 'section',
+        tag: 'section',
+        box: {x: 0, y: 0, w: 800, h: 400},
+        text: null,
+        children: [alpha, beta],
+      })
+      const held = [alpha, beta, ...alpha.children, ...beta.children]
+      return {root, byKey: Object.fromEntries([['section', root], ...held.map((one) => [one.key, one])])}
+    }
+
+    const pairAgainst = (right: Tree<DomNode>) =>
+      Effect.gen(function* pair() {
+        const composed = yield* composedPairing()
+        return yield* runPairing({
+          kind: 'fom-dom',
+          left: design(),
+          right,
+          seeds: [],
+          previous: null,
+          explained: null,
+          carried: null,
+          pairing: {...composed.pairing, matchers: testMatchers()},
+          deadline: {ms: 30_000},
+          rules: MEASURED_TOLERANCES,
+          dialect: NO_DIALECT,
+          band: MEASURED_BAND,
+          keep: CANDIDATES_KEPT,
+          revision: 'r1',
+        })
+      })
+
+    const strayed = await Effect.runPromise(pairAgainst(page('under-the-other-card')))
+    const settled = await Effect.runPromise(pairAgainst(page('where-its-parent-sits')))
+    const seatedIn = (one: typeof strayed) =>
+      one.value.edges.map((edge) => `${edge.left.key}->${edge.right.key}:${edge.relation}`).toSorted()
+    const strayedSeats = seatedIn(strayed)
+    const settledSeats = seatedIn(settled)
+
+    expect(
+      settledSeats.filter((seat) => !strayedSeats.includes(seat)),
+      'the page draws Logan Dang where the design states it and holds that text inside the other card, so the pair every other reading would take is the one pair the rest of the page contradicts, and it is the only seat the page that nests it correctly holds and this one does not',
+    ).toEqual(['alpha-name->alpha-name:equivalent'])
+    expect(
+      strayedSeats.filter((seat) => !settledSeats.includes(seat)),
+      'and refusing it costs no other pair and moves none of them onto another partner: every other seat of the page that nests it correctly stands here unchanged',
+    ).toEqual([])
+    expect(
+      strayed.value.at({kind: 'fom-dom', left: {model: 'fom', key: 'alpha-name'}, right: null})?.state,
+      'the design node it refused stands as an orphan rather than being carried back onto the card it is no part of',
+    ).toBe('orphan')
+    expect(
+      settled.value.at({
+        kind: 'fom-dom',
+        left: {model: 'fom', key: 'alpha-name'},
+        right: {model: 'dom', key: 'alpha-name'},
+      })?.state,
+      'while the same two nodes are matched where the page holds that text in the card its own parent settled on, so the nesting is what the refusal reads and not the text or where it is drawn',
+    ).toBe('matched')
   })
 })

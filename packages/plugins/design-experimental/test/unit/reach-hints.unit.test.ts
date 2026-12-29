@@ -166,6 +166,7 @@ describe('a length the design fixes is answered with the padding step that comes
     readonly within?: Box
     readonly type?: Typography | null
     readonly dialect?: Dialect
+    readonly holds?: readonly Box[]
   }) => {
     const edges = [pairedTo('0:1', '0')]
     const mapping = mappedTo(edges)
@@ -177,8 +178,9 @@ describe('a length the design fixes is answered with the padding step that comes
     const holder = input.within === undefined ? null : holding(input.within, column)
     const design: Tree<FomNode> =
       holder === null ? {root: column, byKey: {'0:1': column}} : {root: holder, byKey: {'0:0': holder, '0:1': column}}
-    const root = laidOut(input.lays)
-    const page = {root, byKey: {'0': root}}
+    const held = (input.holds ?? []).map((box, at): DomNode => ({...laidOut(box), key: `held-${String(at)}`}))
+    const root = {...laidOut(input.lays), children: held}
+    const page = {root, byKey: Object.fromEntries([root, ...held].map((node) => [node.key, node] as const))}
     const cssom = styled(input.properties ?? {})
     const measured: Measured = {
       width: 375,
@@ -188,7 +190,7 @@ describe('a length the design fixes is answered with the padding step that comes
       cssom,
       stamps: NO_STAMPS,
     }
-    const hints = readHints({
+    const {hints} = readHints({
       design,
       page,
       cssom,
@@ -217,6 +219,12 @@ describe('a length the design fixes is answered with the padding step that comes
   const LAYS_140_BY_48: Box = {x: 0, y: 0, w: 140, h: 48}
 
   const TALLER: Box = {x: 0, y: 0, w: 116, h: 48}
+
+  const LAYS_140_BY_36: Box = {x: 0, y: 0, w: 140, h: 36}
+
+  const HELD_INSIDE_140: Box = {x: 8, y: 8, w: 124, h: 20}
+
+  const HELD_INSIDE_140_BY_ANOTHER_STEP: Box = {x: 20, y: 8, w: 100, h: 20}
 
   it('says nothing about a column the page lays out at the length the design fixes', () => {
     const built = read({states: PADDED_TO_116_BY_36, lays: LAYS_116_BY_36, sizing: FIXED_BOTH})
@@ -341,6 +349,50 @@ describe('a length the design fixes is answered with the padding step that comes
       ['reach', 'violated', NOTHING_TO_SUM],
       ['reach', 'violated', NOTHING_TO_SUM],
     ])
+  })
+
+  it('answers advisory where both sides arrive at the length from what they hold and the same padding, and keeps the departure where the page leaves another padding around it', () => {
+    const sameStep = read({
+      states: PADDED_TO_116_BY_36,
+      lays: LAYS_140_BY_36,
+      sizing: FIXED_BOTH,
+      holds: [HELD_INSIDE_140],
+    })
+
+    expect(
+      sameStep.hints,
+      'the reading is reported and never dropped, and says in discriminates that it tells the two sides apart nowhere',
+    ).toMatchObject([
+      {
+        kind: 'reach',
+        axis: 'width',
+        pads: {names: 'stated', amount: {token: '--space-2', as: 'var(--space-2)'}},
+        discriminates: false,
+      },
+    ])
+    expect(
+      sameStep.hints.flatMap((hint) => (hint.kind === 'reach' ? [hint.why] : [])),
+      'the reading says why it tells them apart nowhere, so a reader is never sent to write the length at the node',
+    ).toEqual([
+      "the design fixes a width at the node itself that what it holds does not fill, and the padding at each end that comes to it is what this project calls var(--space-2), so the length follows from what it holds and that padding instead of being pinned at the node; the padding at each end the page leaves around what it holds is the padding the design's own length comes to, so both sides arrive at that width from what they hold and the same padding and this reading tells them apart nowhere: it is reported and is no departure, and nothing here asks a page to write that length at the node, because what differs between the two is the length of what each holds and the reading at that child is where it is answered",
+    ])
+    expect(
+      sameStep.deltas,
+      'a reading that tells the two sides apart nowhere is advisory, so it is no departure and no region stays unfinished on it',
+    ).toMatchObject([{honoured: 'advisory'}])
+    expect(namesALength(sameStep.hints)).toEqual([])
+
+    const otherStep = read({
+      states: PADDED_TO_116_BY_36,
+      lays: LAYS_140_BY_36,
+      sizing: FIXED_BOTH,
+      holds: [HELD_INSIDE_140_BY_ANOTHER_STEP],
+    })
+    expect(
+      otherStep.hints,
+      'a page that leaves another padding around what it holds arrives at that width another way, so the reading tells the two apart and stays a departure',
+    ).toMatchObject([{kind: 'reach', axis: 'width', discriminates: true}])
+    expect(otherStep.deltas).toMatchObject([{honoured: 'violated'}])
   })
 
   it('says nothing about a group, a vector or a text run, whose box is what is inside it rather than a length an author fixed', () => {

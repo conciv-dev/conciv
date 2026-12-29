@@ -4,14 +4,22 @@ import {
   along,
   castShadow,
   cornerProperty,
-  laidOutGap,
-  readDeclaredGap,
+  readGapLength,
   readGapSides,
   readPageCorners,
   type GapSides,
 } from '../hints/declared-and-measured.js'
 import {FIXED_AXES, fixesTheAxis} from '../hints/reach.js'
-import {drawsItsEdgeAsAVector, readVectorStroke, STROKE_PAINT, STROKE_WIDTH} from '../hints/stroke.js'
+import {
+  borderColourProperty,
+  borderWidthProperty,
+  readEdgeStyle,
+  drawsItsEdgeAsAVector,
+  readBorderColour,
+  readVectorStroke,
+  STROKE_PAINT,
+  STROKE_WIDTH,
+} from '../hints/stroke.js'
 import type {Declaration} from '../model/declaration.js'
 import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {CORNERS, INSET_SIDES, type Axis, type Box, type InsetSide} from '../model/geometry.js'
@@ -121,10 +129,6 @@ export const GAP_PROPERTY = 'gap'
 export const BOX_SHADOW_PROPERTY = 'box-shadow'
 
 export const padProperty = (side: InsetSide): string => `padding-${side}`
-
-export const borderWidthProperty = (side: InsetSide): string => `border-${side}-width`
-
-const borderColourProperty = (side: InsetSide): string => `border-${side}-color`
 
 export const BORDER_PROPERTIES: readonly string[] = INSET_SIDES.flatMap((side) => [
   borderWidthProperty(side),
@@ -240,9 +244,8 @@ const statedGapLength = (input: {
 }): readonly Stated[] => {
   const layout = input.node.autoLayout
   if (layout === null || layout.gap === null) return []
-  const declared = readDeclaredGap({style: input.style ?? null, axis: layout.axis})
-  const page = declared ?? laidOutGap(input.dom, layout.axis)
-  if (page === null) return []
+  const size = readGapLength({...input, style: input.style ?? null, axis: layout.axis})
+  if (size === null) return []
   return [
     {
       design: input.design,
@@ -251,7 +254,7 @@ const statedGapLength = (input: {
       property: STATED_GAP,
       spacing: null,
       inset: null,
-      size: {design: layout.gap, page, read: declared === null ? MEASURED : DECLARED},
+      size,
       separation: null,
       paint: null,
       words: null,
@@ -480,7 +483,7 @@ const statedBorder = (input: {
       colourProperty: borderColourProperty(side),
       weight: input.stroke.sides?.[side] ?? input.stroke.weight,
       width,
-      painted: input.style?.properties[borderColourProperty(side)] ?? null,
+      painted: input.style === undefined ? null : readBorderColour(input.style.properties, side),
     })
   })
 
@@ -633,11 +636,12 @@ export const readStated = (reading: StatedReading): StatedTree => {
     const dom = reading.page.dom.byKey[edge.right.key]
     if (node === undefined || dom === undefined) return []
     const style = reading.page.cssom.byKey[edge.right.key]
+    const edgeStyle = readEdgeStyle(style, {node, tag: dom.tag})
     const typed = [
       ...statedType({design: edge.left, page: edge.right, node, style}),
       ...statedPaint({design: edge.left, page: edge.right, node, style}),
       ...statedWords({design: edge.left, page: edge.right, node, dom, parents: pageParents}),
-      ...statedStroke({design: edge.left, page: edge.right, node, dom, style}),
+      ...statedStroke({design: edge.left, page: edge.right, node, dom, style: edgeStyle}),
       ...statedRadius({design: edge.left, page: edge.right, node, style}),
       ...statedShare({
         design: edge.left,
@@ -654,7 +658,7 @@ export const readStated = (reading: StatedReading): StatedTree => {
         parent: designParents.get(edge.left.key) ?? null,
         dom,
       }),
-      ...statedShadow({design: edge.left, page: edge.right, node, style}),
+      ...statedShadow({design: edge.left, page: edge.right, node, style: edgeStyle}),
       ...statedSmallestChild({design: edge.left, page: edge.right, node, dom}),
       ...statedGapLength({design: edge.left, page: edge.right, node, dom, style}),
     ]

@@ -14,6 +14,11 @@ however many paths it holds, `surface` for a node that paints of its own, `group
 nothing and only holds — and `units`, the accounting units at or under that node including itself, so the
 region root carries the total.
 
+An instance can appear in `stated` and have a seat in `quality` while leaving no row in `accounted`.
+For example, MCP can give a Logo instance a name and a box but no children or paint. That leaves
+zero units even after the matcher finds the logo on the page. Use `stated` for the full design tree
+and `edges` for the pairing of a particular key.
+
 | state       | what it says                                                                                                                                                                                                                                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `on-page`   | a stored pairing names the node.                                                                                                                                                                                                                                                                                    |
@@ -38,22 +43,23 @@ so a refused `reread` at least costs nothing.
 
 ## Yours to act on
 
-| field                     | what it says                                                                                                                                                                                 |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `unpaired`                | design nodes with no page partner. Build them, or find why the match failed.                                                                                                                 |
-| `hints`                   | what the design states and the page does not honour. Emitted only for a design node the pairing already paired, and only where the page departs — which is why an unbuilt page answers zero. |
-| `departures` (check only) | the hints the check answered violated. The field to count a page's faults in; a page that matches empties it.                                                                                |
+| field                     | what it says                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unpaired`                | design nodes with no page partner, one entry per node however many kinds of pairing left it unpaired, so a capped page of it holds that many distinct nodes. Build them, or read why each was refused from the `refusedWhy` of its `from: 'edges'` row.                                                                                                                                                                                        |
+| `intervals[].hints`       | the candidates a check weighs, not faults. One entry per property of a design node the pairing already paired, read against the page's computed style at that interval's width; a `flow` per paired auto-layout node, a `media` per paired image node and one `escape` proposing `--space` per region with a fitted base and no project step are written with no comparison to the page at all. With no pairs, look for `setup` hints instead. |
+| `departures` (check only) | the hints the check answered violated. The field to count a page's faults in; a page that matches empties it. A hint the deltas answered `honoured`, or left `advisory` because its pair is not confidently matched, is not here, which is why `intervals[].hints` runs well ahead of `departures` on one region at one moment.                                                                                                                |
 
 ## Facts about the instrument, not about your page
 
 | field                     | what it says                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `unreached`               | a design source could not be reached at all. Measured: `"the design at OeGlUQ32uOTCQS1uxqMzTL/2547:18347: Figma answered 429: Rate limit exceeded could not be reached"`. A frame that does not arrive is named here rather than silently dropped, so read it before concluding a frame states nothing.                                                                                                                     |
+| `unreached`               | a source or pairing could not be reached in full. Measured: `"the design at OeGlUQ32uOTCQS1uxqMzTL/2547:18347: Figma answered 429: Rate limit exceeded could not be reached"`. A frame that does not arrive is named here rather than silently dropped, so read it before concluding a frame states nothing.                                                                                                                |
 | `unread`                  | the design source answered and does not carry a fact, one entry per reason, each naming the facts it covers. Measured: `facts: ['tokens'], how: 'uncarried'`, because Figma refused `/v1/files/:key/variables/local` with a 403 missing-scope error, so every bound variable in that design reads as unnamed. An empty list means it carried everything it is asked for — silence and agreement are different answers here. |
-| `unserved`                | a width no measurement came back for. Empty in every call made while writing this.                                                                                                                                                                                                                                                                                                                                          |
-| `pending`                 | page nodes still outstanding. Empty wherever `measured` names a width, `unserved` is empty and `unanswered` is empty.                                                                                                                                                                                                                                                                                                       |
-| `intervals[].unevaluable` | the design states nothing at that width.                                                                                                                                                                                                                                                                                                                                                                                    |
-| `unexpressible`           | carried nothing in any call made while writing this, so it is not described here. Read its own entries if you get any.                                                                                                                                                                                                                                                                                                      |
+| `transportCut`            | a reading the page reply size limit kept out. Raising `limit` cannot retrieve it.                                                                                                                                                                                                                                                                                                                                           |
+| `unserved`                | a width or interval the page could not serve for another reason, or a measured width no frame governs.                                                                                                                                                                                                                                                                                                                      |
+| `pending`                 | widths or nodes still outstanding, including nodes left over by a pairing that answered only in part.                                                                                                                                                                                                                                                                                                                       |
+| `intervals[].unevaluable` | the design states nothing at that width — a frame drawn at that size would; see the width trap.                                                                                                                                                                                                                                                                                                                             |
+| `unexpressible`           | declined hints and their reasons. In a check, an `escape` entry also flags a violation with no authored name on either side. The violation remains in `departures`. Check `intervals[].unexpressible` for the width it applies to.                                                                                                                                                                                          |
 
 ## The three `served.read` states
 
@@ -125,14 +131,29 @@ One entry of `unread` names the facts it covers and how the design source came t
 ## What `declared` says
 
 `declared` is what the page itself says about which design node an element was built from, and whether the
-evidence agrees. Each entry says which of four it is.
+evidence agrees. Each entry says which of five it is.
 
 - `corroborated` names the design node and the page node the pairing joined them at, with the confidence and margin of that pair, because a declaration that held is worth saying and not only a silence.
 - `contradicted` names the same two and does not substitute what the solve preferred for what the page claimed: paired is the design node the solve put on that element, elsewhere the page node it put that design node on, and either is null where the solve named none, which is the pair being refused rather than reassigned.
 - `absent` is a claim naming a key the design the call read holds no node under, which is an id that named nothing or no longer does.
 - `unrendered` is a design node a settled pairing named at a source place whose element carries no stamp on this page, so what was written there was swallowed before it reached the DOM, which is this plugin’s own bug and is reported rather than resolved by falling back to matching.
+- `unclaimed` is a design node a settled pairing paired onto an element and the stamp pass refused to claim, naming in `failed` the precondition it failed, in `place` the source opening the id would have been written on where one is known, and in `why` the step that would close it. Its values are `not-equivalent` (the pair joins the two as a containment rather than as an equivalence, so it names no one element), `below-floor` (the pair scores under the confidence a check verdict rests on), `tentative` (the standing has not held for a second run), `no-source-place` (no stamped component names a source place for that element), `place-shared` (one opening renders several elements, as a list or a map does, so one id written there would stand for every row) and `node-shared` (several design nodes name one place, so an id written there would silence the rest). A node that earned no claim is one of these rows rather than an absence, so a reader never has to read this plugin's source to tell why a node it expected is missing.
 
-An empty list means the page carried no claim and no settled pairing had written one, which is what every page answered before this existed. It names no version: the design a key names can have moved on since the pairing that earned it, and nothing here detects that.
+An empty list means the page carried no claim and no settled pairing had written one, which is what every page answered before this existed, and on a page that paired at all it also means no pairing was refused. `unclaimed` is as long as the pairing is wide, so `limit` cuts it like any other list and `unsent` says how many rows it held back. It names no version: the design a key names can have moved on since the pairing that earned it, and nothing here detects that.
+
+## What a null in the component catalog says
+
+| field                       | what it says                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `exported` and `importLine` | both null on a component a route file declares inside itself. A file route names its page in the same file and never exports it, so the catalog lists it to know it, and there is no export name to write and no import line that would work. `why` carries the file it is declared in and the step that would make it importable. They are null together or not at all; nine such rows measured on the playground. |
+| `why`                       | null on every row that is importable, so a reader checks one field rather than joining two.                                                                                                                                                                                                                                                                                                                         |
+| `unresolved`                | the specifier an import could not be placed as a package or as a path, null where it was placed. A row carrying one also carries a null `tier`.                                                                                                                                                                                                                                                                     |
+| `seeds.unseeded`            | why no route seeded the order, and null wherever `seeds.routes` holds any. It is one of two silences and says which: no plugin declared the routes and no page was measured, or the routes were stated and named no component the catalog knows.                                                                                                                                                                    |
+| `rank.routes`               | null wherever the routes were never known, and a count otherwise — `0` meaning no route reaches that component, which is a different answer from never having looked.                                                                                                                                                                                                                                               |
+
+Measured with `@conciv/plugin-tanstack` loaded: `seeds` `{mode: 'personalized', source: 'declared',
+routes: ['/about-us', '/pricing-01', '/pricing-02', '/team'], unseeded: null}` over 27 components,
+`role` `page` on four and `part` on 23.
 
 ## The width trap
 
@@ -146,19 +167,55 @@ The intervals themselves come from the page's own declared breakpoints, so both 
 widths move when the page's CSS does — two readings a day apart gave seven intervals and then six, at
 different widths. Read `intervals[].width`, never a list from a document.
 
-Pass both frames in the `design` array. Each governs from its own width up to just under the next.
+The other frames are in the file. A section is drawn once per device, the frames side by side on the same
+Figma page: measured, Team Section is `2683:1097` (Desktop) beside `2683:1096` (Mobile), and About Us and
+Contact are drawn the same way. `get_metadata` on their parent lists them by name, so a URL naming one frame
+is a question about which siblings it has and never evidence that it has none. Three runs in a row read a
+lone desktop frame and answered ten intervals, all ten `unevaluable`; nothing was wrong with the tool.
+
+Pass every frame in the `design` array. Each governs from its own width up to just under the next.
+A later get for one of those frames on the same route still requests each sibling’s stated width.
+It pairs only the named frame. The next check still knows the siblings.
+
+## A length the design states is not a length to write
+
+Frames state behaviour, not size: what fills, what hugs, what the gap is and which way the children stack, at
+a narrow size and at a wide one. The page runs continuously between them and past both ends, so the width a
+frame was drawn at belongs to the frame.
+
+That is why a `growth` or a `reach` departure is often the page being right. The design states `fixed` — a
+length pinned at the node — where the page fills what its parent leaves it, or reaches that length from what
+it holds and the padding at each end, and the reading says itself that it hands over no instruction to fix
+the length. Both say in `discriminates` whether they tell the two sides apart at all, and one that tells them
+apart nowhere — a fixed length that is the length a filling child is left, a page that pads what it holds by
+the step the design's own length comes to — is answered `advisory` and is no departure. What closes it is the padding, the gap or the children that length is a sum
+of, each of which has a reading of its own beside this one, or the design's own side of the disagreement.
+Never the number: a page told to carry its design's length is hand-sizing one part to fit another, which the
+root `AGENTS.md` forbids, and the number itself is one the spacing and size lists of
+`packages/uno-preset/README.md` need not hold. A departure that can be closed no other way is one to
+report, not one to pin.
 
 ## No field says the answer is whole
 
-Both tools state what they measured and leave the conclusion to you. `measured` names the widths a
-measurement came back at, and it is the positive of `unserved`, which names each width none came back
-for, and in a get the widths every frame of the target left ungoverned too, each with its own reason.
-`external_design_get` also carries `unanswered`, one entry per design frame whose pairing did not
-answer, with the band it governs and why: the page measured nothing in that band, the pairing ran past
-the time the call had, the page was read at fewer widths than the call asked for, a design source
-answered for part of the nodes, or the pairing answered for part of the design nodes it was given.
-`external_design_check` starts no pairing of its own, so it carries no `unanswered`; `pairing` says
-which stored one it read back.
+Both tools list the widths whose readings reached them in `measured`. As `sampling` explains, get and
+check select the same widths for the same page layout, viewport and design frame widths. They ask for
+all the frame widths first. In each remaining established interval they use the live width if it
+falls there, otherwise the midpoint. A check compares only the band of the frame that owns the region.
+
+`transportCut` lists readings that did not fit in the page reply, with their width, the live width in
+`instead` when known, and the reason. `unserved` gives other reasons a width or interval could not be
+served, including a timeout. Both tools also list measured widths that no frame governs in `unserved`,
+so a width can occur in both `measured` and `unserved`. Compare the widths themselves before comparing
+counts, especially if a call ran out of time or the reply hit its size limit.
+
+`external_design_get` carries `unanswered` for a frame whose page pairing did not answer, with its
+band and the reason. A band with no reading to pair against or a pairing that timed out can appear
+here. When a page pairing times out, `pending` includes a `fom` reference for every design node in
+that frame. Any pairing shown for it comes from an earlier call. Outstanding measurements appear
+in `pending` as `dom` references with keys like `width:1280`.
+Transport cuts belong in `transportCut` alone. A frame that answered stays out of `unanswered`
+even if a source was only partly read. See `pending` for outstanding nodes and `unreached` for the
+affected sources. `external_design_check` reports the pairing it used in `pairing`.
 
 None of them says how much the design source carried. Measured: an `external_design_get` against a
 design the page does not implement answered every width in `measured`, nothing in `unanswered` and
@@ -170,19 +227,21 @@ every node of the design in `unpaired`. A region is yours to judge from `departu
 The pixel pass's own finding: a region that differs with nothing in the vocabulary to account for it.
 It carries no verdict and names no hint, so it never closes or blocks a region on its own.
 
-`says: 'honoured'` is the one of the four to read first: every statement the vocabulary makes about
+Of the five cases, read `says: 'honoured'` first. Here every statement the vocabulary makes about
 that node was honoured and the pixels differ anyway. That combination is not a departure and scores
 nothing worse — it says the channels are blind at that node, not that the page is wrong there.
 Measured: a pill row 750px wide against the design's 674px, with the type channel answering
 `honoured` because the page's font stack names the face it never drew. `contradicts` names those
 honoured statements, in the same `cause` shape `readings` groups by, so the claim the pixels
-contradict is in the entry and the places it was read at are one lookup away in `readings`. The other
-three `says` carry an empty `contradicts`, and a node with no region over it says nothing at all.
+contradict is in the entry and the places it was read at are one lookup away in `readings`. When `says` is
+`unscored`, `contradicts` still lists any statements that were honoured. It is empty for `unstated`,
+`unnamed` and `moved`. A node with no region over it says nothing at all.
 
 ## `unread[].instead` — the call you can make
 
-An entry carries `instead` when a design source the **caller** holds reads what the one that answered
-cannot. It is an instruction, not a diagnosis:
+Use your Figma MCP on the first read when available. The agent owns the connection. The plugin can
+declare the server for the agent but cannot invoke it. If a read returns `unread[].instead`, use
+these fields to supply the missing answers.
 
 | field   | what it says                                                                            |
 | ------- | --------------------------------------------------------------------------------------- |
@@ -200,10 +259,9 @@ does. The fact and the reason are the same in each, so the answer is too. It is 
 of the caller's would help: a design read from a Figma MCP already has the defs table, and its tokens entry
 says that table names no collection, scope or owning node, which no further call changes.
 
-`tools` is what makes this actionable for the two things an agent does with a design. `design_get` pairs a
-design to a page and answers hints; `design_query` with `from: 'stated'` answers what the design **states**,
-which is what a caller building a page reads. Both take `document`, so the answers are handed to whichever
-one you are calling. They are handed per call and kept nowhere: nothing is stored under the design ref, so a
+`tools` lists the calls that take `document`. Pass the same answers to `design_get` to pair the page,
+`design_check` to check it and `design_query` with `from: 'stated'` to read what the design states.
+The plugin keeps no copy of those answers under the design reference, so a
 later call without them reads the design source again and says so in `served`. That is deliberate — an answer
 handed in carries no Figma version, so a stored copy could never be told that the file had moved on.
 
@@ -219,11 +277,13 @@ supply — `text`, `fills`, `autoLayout` — would then arrive from one source w
 another, at two ages, with the alpha of one fill possibly older than the node it paints. If a payload is thin,
 `unread` names the call that would thicken it rather than a stored row filling it in quietly.
 
-Measured today: a `design_get` on `2652:2628` answers
-`facts: ['tokens'], how: 'uncarried', designSource: 'the Figma REST API', call: '/v1/files/:key/variables/local'`,
-because Figma refuses that call with `403 Invalid scope(s)… requires the file_variables:read scope`, so all 35
-variables the 39 binding nodes of that design state are unnamed and the design is read as binding nothing at
-all. Its `instead` names `plugin:figma:figma`, the three calls, that file and node, and `document`.
+**A REST 403 for `file_variables:read` is a Figma access limitation.** The `tokens` entry with
+`how: 'uncarried'` counts variables and binding nodes that this read could not name. Do not file
+those counts as an instrument defect. To close the gap, call `get_metadata`, `get_design_context`
+and `get_variable_defs` on your Figma MCP for `instead.file` and `instead.node`. Repeat the read
+with the three answers in `document`, check `served` and assess the new `unread`. If the denial
+appears on `external_design_check`, repeat the check with the same `document` you gave
+`external_design_get`. To inspect the bindings, pass it to `external_design_query` with `from: 'stated'`.
 
 **Why all three calls and not just `get_variable_defs`.** The REST API states a binding on a node as a
 variable **id** (`boundVariables: {fills: {id: 'VariableID:…'}}`) and resolves it through a table keyed by
@@ -234,9 +294,9 @@ read as a design source of its own, not as a patch on the REST read.
 
 ## Handing the answers back as `document`
 
-`document` is taken by `design_get` and by `design_query` with `from: 'stated'`, and takes **what the MCP
-answered, as you received it**: one answer, or several in an array. The
-reader sorts them by shape — a tree to the structure reader, a table of names to the defs reader, anything
+For `design_get`, `design_check` and `design_query` with `from: 'stated'`, pass **what the MCP
+answered, as you received it** in `document`. Pass one answer or several in an array.
+The reader sorts them by shape — a tree to the structure reader, a table of names to the defs reader, anything
 else to the code reader — and reads them into the same `FomNode` shape every other design source is read
 into. Nothing bypasses the model, and `served.designSource` answers `the Figma MCP the agent holds`.
 
@@ -257,8 +317,8 @@ const got = await external_design_get({
   `}SUPER CRITICAL: The generated React+Tailwind code…`), and the reader expects it: it reads the module
   before the prose, and it reads the prose too, because the last clause of a code answer is where the text
   style the design names is written out (`These styles are contained in the design: Extra/4xl: Font(…)`).
-- A single answer on its own is accepted, so `document: context` works. What it then carries is what that
-  one call carries, and `unread` names the rest.
+- A single `get_metadata` answer is enough for a structure-only read. Add the answers named by
+  `instead.calls` to that metadata when retrying.
 - **`get_metadata` is not optional.** A design states where every node is laid out and only that call carries
   it, so answers handed back without it are refused by naming the call that would complete them. A payload
   of a code answer alone cannot make a design, however complete that answer is.
@@ -269,9 +329,9 @@ const got = await external_design_get({
   is evidence about, so the region you get back is never silently a different one than you think.
 - An object is read as a Figma REST nodes document, as before. To be explicit instead, pass
   `{figma: 'mcp', file, node, metadata, context, variables}`; every field but `figma` is optional.
-- The answers carry no picture, so `external_design_check`'s pixel pass and `from: 'drawn'` have nothing to
-  export from them, and neither takes `document`. A `document` passed beside any other `from` is refused
-  rather than accepted and quietly ignored.
+- The answers carry no picture. `external_design_check` reads the design from `document` and requests
+  the picture separately. Only `from: 'stated'` accepts a document on a query. Other sources, including
+  `from: 'drawn'`, refuse it.
 - Reading what the design states, with the answers handed to that call:
 
 ```ts
@@ -306,12 +366,12 @@ the answer carries every list of it whole.
 The cap belongs to whatever serves the answer rather than to this tool, so a reader after one list in
 full raises `limit` until `unsent` names it no longer. `limit` governs every list at once, so a reader
 after a long one raises it on a call narrowed by `region` rather than on the whole frame. The lists it
-cuts are `hints`, `unexpressible`, `intervals`, the `hints`, `unexpressible` and `unevaluable` of each
-interval it holds, `places`, `accounted`, `declared` and `unpaired`. `intervals.hints`,
+cuts are `unexpressible`, `intervals`, the `hints`, `unexpressible` and `unevaluable` of each interval
+it holds, `places`, `accounted`, `declared` and `unpaired`. `intervals.hints`,
 `intervals.unexpressible` and `intervals.unevaluable` count over the intervals the answer holds, not
 over the ones it cut, whose entries are counted by the `intervals` row above them.
 
-What the answer says about itself is never cut: `measured`, `unserved`, `unanswered`, `pending`,
+The fields `measured`, `sampling`, `transportCut`, `unserved`, `unanswered`, `pending`,
 `unreached`, `unread`, `served` and `regions` come back whole at every `limit`, because they are what a
 reader judges the answer's wholeness by and a page of them would make the answer lie about how much of
 the work it did. `accounted` is cut from the bottom: its first row is the region's own, carrying in
@@ -319,3 +379,30 @@ the work it did. `accounted` is cut from the bottom: its first row is the region
 `limit` and a cut inventory never reads as a smaller design. The verdict in `regions` is read off
 everything the pairing read rather than off the page of it that came back, so narrowing the answer
 never moves it. Nothing is left out without a row of its own.
+
+## A refusal is not a hole in the score
+
+`unpaired` counts the design nodes the pairing refused to seat, and a reader counting seats reads a refusal as
+a loss. `quality` does not. It is GOSPA over the same standings, so an unseated node costs half a cut-off and a
+node seated on evidence at the floor costs a whole one — half for the node still missed and half for the element
+wrongly taken. A pairing that refuses everything scores 0.5 and one that seats everything on floor-grade evidence
+scores 0, so a change that fills `unpaired` by seating what it cannot tell apart moves the count up and the score
+down, and that disagreement between the two is the thing worth reading. `references/check-answer.md` states the
+field in full, including what it does not claim: it measures the pairing's evidence about itself and never its
+truth, and `nodes` there is the design nodes the pairing stood on, so a node it never considered is absent from
+both the seats and the refusals and can still appear in `accounted` if it is or holds a unit.
+
+## Field index for external_design_get
+
+Start with **Get**. Square brackets list possible words for a field.
+Parentheses point to the fields of a nested object or one list entry.
+See the [check field index](check-answer.md#field-index-for-external_design_check) for shared records.
+The index includes optional fields and alternatives. Read the state before using a field.
+
+- **Get** — `design` (Frame), `regions` (Region), `accounted` (Account), `declared` (Claim), `unpaired` (Ref), `unexpressible` (Declined), `intervals` (Interval), `places` (Target), `measured`, `sampling`, `transportCut` (Gap), `unserved` (Gap), `unanswered` (Unanswered), `pending` (Ref), `unreached` (Failure), `unread` (Missing), `served` (Document), `unsent` (Remainder)
+- **Region** — `region` (Ref), `verdict` [broken | disputed | unsettled | not-yet | done]
+- **Account** — `key`, `parent`, `name`, `role` [text | graphic | surface | group], `units`, `state`, `identity` [paired | unmatched | unchecked], `at`, `covers` (Coverage)
+- **Coverage** — `units`, `interval` (Run), `width`
+- **Claim** — `says`, `design`, `node`, `confidence`, `margin`, `paired`, `elsewhere`, `reason`, `site`, `place`, `failed`, `why`
+- **Unanswered** — `design` (Frame), `governs` (Band), `reason`
+- **Remainder** — `field` [unexpressible | intervals | intervals.hints | intervals.unexpressible | intervals.unevaluable | places | accounted | declared | unpaired], `held`, `left`, `reach`

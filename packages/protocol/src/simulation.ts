@@ -130,13 +130,17 @@ export const MouseParamsSchema = z.discriminatedUnion('action', [
 ])
 export type MouseParams = z.infer<typeof MouseParamsSchema>
 
-export const TypeParamsSchema = z.object({text: z.string()})
+export const TypeParamsSchema = z.object({text: z.string(), target: z.number().optional()})
 export type TypeParams = z.infer<typeof TypeParamsSchema>
 
 export const MatchesParamsSchema = z.object({text: z.string()})
 export type MatchesParams = z.infer<typeof MatchesParamsSchema>
 
-export const PressParamsSchema = z.object({key: z.string(), modifiers: KeyModifiersSchema.optional()})
+export const PressParamsSchema = z.object({
+  key: z.string(),
+  modifiers: KeyModifiersSchema.optional(),
+  target: z.number().optional(),
+})
 export type PressParams = z.infer<typeof PressParamsSchema>
 
 export function pressParams(key: string, modifiers?: KeyModifiers): PressParams {

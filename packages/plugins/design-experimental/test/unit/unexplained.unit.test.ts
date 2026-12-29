@@ -2,11 +2,12 @@ import {describe, expect, it} from 'vitest'
 import {readDisplaced} from '../../src/check/displaced.js'
 import {readUnexplained} from '../../src/check/unexplained.js'
 import type {Delta} from '../../src/model/check.js'
-import type {Hint} from '../../src/hints/hint.js'
+import type {Radius} from '../../src/hints/radius.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {DomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
-import type {Looked, LookedDifference, LookedPair} from '../../src/tools/schemas.js'
+import {groupedByCause, readEveryReading} from '../../src/tools/departures.js'
+import {CheckOutputSchema, type Looked, type LookedDifference, type LookedPair} from '../../src/tools/schemas.js'
 
 describe('a region that differs and no statement explains is a finding of its own, which a verdict of a channel is not', () => {
   const NONE = 0
@@ -48,15 +49,19 @@ describe('a region that differs and no statement explains is a finding of its ow
         : {put: 'measured', dx: input.dx, dy: input.dy, atZero: 400, atOffset: 900},
   })
 
-  const radius = (key: string): Hint => ({
+  const radius = (key: string, token = 'radius.md'): Radius => ({
     kind: 'radius',
     target: page(key),
     design: design(key),
-    corners: {token: 'radius.md', as: 'rounded-md'},
+    corners: {token, as: 'rounded-md'},
   })
 
-  const scored = (input: {readonly key: string; readonly honoured: Delta['honoured']}): Delta => ({
-    hint: radius(input.key),
+  const scored = (input: {
+    readonly key: string
+    readonly honoured: Delta['honoured']
+    readonly token?: string
+  }): Delta => ({
+    hint: radius(input.key, input.token),
     pair: {
       kind: 'fom-dom',
       left: design(input.key),
@@ -97,22 +102,29 @@ describe('a region that differs and no statement explains is a finding of its ow
     unread: [],
   })
 
-  it('says of each region whether nothing states anything about it, whether what was stated was honoured, or whether no node owns it at all, and reports none that a violated statement already explains', () => {
+  it('says of each region whether nothing states anything about it, whether what was stated was honoured, whether some of it was honoured and the rest reached no verdict, or whether no node owns it at all, and reports none that a violated statement already explains', () => {
     const unnamed: LookedDifference = {level: 'shot', target: null, design: null, box: BOX, expectedByChance: CERTAIN}
 
     const found = readUnexplained({
+      boxes: {design: {honoured: {box: BOX}}, page: {honoured: {box: {...BOX, h: 22}}}},
       pixels: looked({
-        differences: [differs('unstated'), differs('honoured'), differs('violated')],
+        differences: [differs('unstated'), differs('honoured'), differs('violated'), differs('partly')],
         unattributed: [unnamed],
         pairs: [
           cropped({key: 'unstated', dx: NONE, dy: NONE}),
           cropped({key: 'honoured', dx: NONE, dy: NONE}),
           cropped({key: 'violated', dx: NONE, dy: NONE}),
+          cropped({key: 'partly', dx: NONE, dy: NONE}),
         ],
       }),
       stated: {
-        hints: [radius('honoured'), radius('violated')],
-        deltas: [scored({key: 'honoured', honoured: 'honoured'}), scored({key: 'violated', honoured: 'violated'})],
+        hints: [radius('honoured'), radius('violated'), radius('partly'), radius('partly', 'radius.lg')],
+        deltas: [
+          scored({key: 'honoured', honoured: 'honoured'}),
+          scored({key: 'violated', honoured: 'violated'}),
+          scored({key: 'partly', honoured: 'honoured'}),
+          scored({key: 'partly', honoured: 'advisory', token: 'radius.lg'}),
+        ],
       },
     })
 
@@ -122,24 +134,81 @@ describe('a region that differs and no statement explains is a finding of its ow
     ).toEqual([
       ['unstated', 'unstated'],
       ['honoured', 'honoured'],
+      ['partly', 'unscored'],
       [null, 'unnamed'],
     ])
+    expect(found.find((one) => one.says === 'honoured')?.why).toContain(
+      'height is 20px in the design and 22px on the page',
+    )
     expect(
       found.map((one) => one.why.length > NONE),
       'each says in words what it is, because a reader of one finding is owed more than a word of jargon',
-    ).toEqual([true, true, true])
+    ).toEqual([true, true, true, true])
     expect(
       found.map((one) => one.contradicts.map((cause) => [cause.kind, cause.answer])),
-      'the region whose every statement held names them, as the cause readings groups by, so a reader of it sees the claim its own pixels contradict, and the other two name none, there being no statement over them to contradict',
-    ).toEqual([[], [['radius', {answered: 'scored', verdict: 'honoured', observed: '4px'}]], []])
+      'the region whose every statement held names them, as the cause readings groups by, so a reader of it sees the claim its own pixels contradict; the region where one statement held and a sibling reached no verdict names the one that held, because the pixels contradict it whether or not the sibling was in a position to answer; and a region nothing was stated about names none, there being no statement over it to contradict',
+    ).toEqual([
+      [],
+      [['radius', {answered: 'scored', verdict: 'honoured', observed: '4px'}]],
+      [['radius', {answered: 'scored', verdict: 'honoured', observed: '4px'}]],
+      [],
+    ])
+    expect(
+      found.find((one) => one.says === 'unscored')?.why,
+      'and the region that holds both says so in words, naming what reached no verdict beside what the pixels contradict, so unscored is not read as nothing was scored here',
+    ).toContain('one statement about it was answered advisory rather than with a verdict')
     expect(
       found.map((one) => one.differing),
       'and carries the count the comparison weighed at that node, so the reader can tell a region that differs everywhere from one that differs in a corner',
-    ).toEqual([120, 120, NONE])
+    ).toEqual([120, 120, 120, NONE])
+  })
+
+  it('checks each member of a cover against the statements read there', () => {
+    const key = '2560:871'
+    const cover = {id: `fom:${key}`, level: 0}
+    const base = scored({key, honoured: 'honoured'})
+    const div: Delta = {
+      ...base,
+      pair: {...base.pair, right: page('div'), relation: 'contains', cover},
+      address: {names: 'node', node: page('div')},
+      hint: {...radius(key), target: page('div')},
+    }
+    const targets = [page('div'), page('svg')]
+    const pixels = looked({
+      differences: targets.map((target) => ({...differs(key), target})),
+      pairs: targets.map((target) => ({...cropped({key, dx: NONE, dy: NONE}), target})),
+    })
+    const stated = {hints: [div.hint], deltas: [div]}
+    const found = readUnexplained({pixels, boxes: null, stated})
+    expect(found).toMatchObject([
+      {target: page('div'), says: 'honoured', contradicts: [{kind: 'radius'}]},
+      {target: page('svg'), says: 'unstated', contradicts: []},
+    ])
+    const violated: Delta = {...div, honoured: 'violated'}
+    expect(readUnexplained({pixels, boxes: null, stated: {...stated, deltas: [violated]}})).toMatchObject([
+      {target: page('svg'), says: 'unstated', contradicts: []},
+    ])
+    const svg = {...radius(key), target: page('svg')}
+    expect(readUnexplained({pixels, boxes: null, stated: {...stated, hints: [div.hint, svg]}})).toMatchObject([
+      {target: page('div'), says: 'honoured'},
+      {target: page('svg'), says: 'unscored', contradicts: []},
+    ])
+    const readings = readEveryReading({
+      intervals: [{...stated, width: 1440, interval: {from: 360, to: 1440, fromEdge: 'range', toEdge: 'range'}}],
+      pairs: [div.pair],
+      named: [],
+      places: [],
+      pixels,
+      dom: null,
+    })
+    const [group] = CheckOutputSchema.shape.readings.parse(groupedByCause({readings, pixels}))
+    expect(group?.seen[0]?.says).toMatchObject({page: page('div'), cover: {...cover, scope: 'member'}})
+    expect(found[0]?.contradicts).toEqual([group?.cause])
   })
 
   it('demotes a node whose two crops agree better displaced than where each sits, because what it draws is intact and something else moved it', () => {
     const found = readUnexplained({
+      boxes: null,
       pixels: looked({
         differences: [differs('moved')],
         pairs: [cropped({key: 'moved', dx: NONE, dy: 12})],

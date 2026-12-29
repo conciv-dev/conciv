@@ -36,7 +36,7 @@ export function makePendingAttachmentQueue(): PendingAttachmentQueue {
 }
 
 export function threadScroll(viewport: ViewportContextValue): TitleBarScroll {
-  return {reader: viewport.readerScroll, atEnd: viewport.isAtBottom}
+  return {reader: viewport.readerScroll}
 }
 
 export function createChatScrollSlot(): Pick<PaneContextValue, 'chatScroll' | 'showChatScroll'> {

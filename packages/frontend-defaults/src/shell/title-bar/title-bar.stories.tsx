@@ -442,9 +442,9 @@ async function seesText(canvasElement: HTMLElement, text: RegExp | string): Prom
   return row === null ? false : readable(canvasElement, row)
 }
 
-async function readerAnchor(canvasElement: HTMLElement): Promise<string> {
+async function readerAnchor(canvasElement: HTMLElement, resized: RegExp): Promise<string> {
   const c = within(canvasElement)
-  const rows = c.getAllByText(MESSAGE)
+  const rows = c.getAllByText(MESSAGE).filter((row) => !resized.test(row.textContent ?? ''))
   const shown = await Promise.all(rows.map((row) => readable(canvasElement, row)))
   const anchor = rows.find((_row, index) => shown[index] === true)
   if (!anchor) throw storyErrors.ELEMENT_MISSING({element: 'visible message'})
@@ -459,18 +459,20 @@ async function expectSeen(canvasElement: HTMLElement, text: RegExp | string): Pr
   )
 }
 
-async function expectReaderStill(canvasElement: HTMLElement, anchor: string): Promise<void> {
+async function expectReaderStill(canvasElement: HTMLElement, anchor: string, resized: RegExp): Promise<void> {
   await expectOpen(canvasElement)
   await expectSeen(canvasElement, anchor)
   await waitFor(async () =>
-    expect(await readerAnchor(canvasElement), 'the reader stays on the message they were reading').toBe(anchor),
+    expect(await readerAnchor(canvasElement, resized), 'the reader stays on the message they were reading').toBe(
+      anchor,
+    ),
   )
 }
 
 async function expectAtEnd(canvasElement: HTMLElement): Promise<void> {
   const c = within(canvasElement)
   await waitFor(() => expect(c.getByRole('button', {name: LATEST})).not.toBeVisible())
-  await expectOpen(canvasElement)
+  await atRest(canvasElement)
   await expectSeen(canvasElement, LAST_REPLY)
 }
 
@@ -531,6 +533,7 @@ export const FoldJourney: Story = {
     const c = within(canvasElement)
     const page = within(canvasElement.ownerDocument.body)
     await expectAtEnd(canvasElement)
+    await expectOpen(canvasElement)
 
     await movesBy(canvasElement, HOME)
     await waitFor(() => expect(c.getByText('Question 1')).toBeVisible())
@@ -546,13 +549,13 @@ export const FoldJourney: Story = {
     ).toBe(true)
     await movesBy(canvasElement, ARROW_UP)
     await expectOpen(canvasElement)
-    const anchor = await readerAnchor(canvasElement)
+    const anchor = await readerAnchor(canvasElement, FIRST_REPLY)
     await userEvent.click(c.getByRole('button', {name: 'Expand the first reply'}))
     await waitFor(() => expect(c.getByText(GREW, {exact: false}), 'the first reply is longer').toBeInTheDocument())
-    await expectReaderStill(canvasElement, anchor)
+    await expectReaderStill(canvasElement, anchor, FIRST_REPLY)
     await userEvent.click(c.getByRole('button', {name: 'Load older messages'}))
     await waitFor(() => expect(c.getByText(OLDER_REPLY)).toBeInTheDocument())
-    await expectReaderStill(canvasElement, anchor)
+    await expectReaderStill(canvasElement, anchor, FIRST_REPLY)
 
     await movesBy(canvasElement, PAGE_DOWN)
     await expectFolded(canvasElement)
@@ -607,5 +610,6 @@ export const FoldJourney: Story = {
     await waitFor(() => expect(c.getByRole('button', {name: LATEST})).toBeVisible())
     await userEvent.click(c.getByRole('button', {name: LATEST}))
     await expectAtEnd(canvasElement)
+    await expectFolded(canvasElement)
   },
 }

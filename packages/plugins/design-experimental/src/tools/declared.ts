@@ -1,4 +1,5 @@
 import {anchorsItsPair, SOLVED_KIND, type Edge} from '../model/edge.js'
+import type {FomRefusal, FomRefused} from '../identity/fom-sites.js'
 import type {Mapping} from '../model/mapping.js'
 import type {FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
@@ -13,6 +14,33 @@ const PAIRED_ELSEWHERE =
 
 const SWALLOWED =
   'a settled pairing named this design node at this source place, no element on the page claims it, and no element the page stamps names that place, so either a component swallowed what was written there before it reached the DOM or that place has moved since the pairing was settled'
+
+const NOT_EQUIVALENT =
+  'a settled pairing joins this design node to that element without saying the two are the same thing, and only an equivalence names one element an id belongs to, so what would close it is a pairing that settles the two as equivalent rather than as a containment'
+
+const BELOW_FLOOR =
+  'a settled pairing joins this design node to that element below the confidence a check verdict rests on, so an id written there would be asserted on a pair the check itself would not rest on, and what would close it is a pair that scores at or above that floor'
+
+const TENTATIVE =
+  'a settled pairing joins this design node to that element and the standing is tentative rather than matched, which is a pair that has not held for a second run yet, so what would close it is that same pair surviving another run'
+
+const NO_SOURCE_PLACE =
+  'no stamped component names a source place for the element this design node paired onto, so there is no opening for an id to be carried on, and what would close it is that element being rendered from a place the stamp pass reaches'
+
+const PLACE_SHARED =
+  'the source place that renders this element renders more than one element on this page, the way a list or a map does, so one opening would have to carry one id for every row of it, and what would close it is an id carried per row rather than per opening, which this plugin cannot do yet'
+
+const NODE_SHARED =
+  'the source place that renders this element is named by more than one design node, so an id written there would name one of them and silence the rest, and what would close it is a pairing that settles one design node on that place'
+
+const WHY_IT_WAS_NOT_MADE: Readonly<Record<FomRefusal, string>> = {
+  'not-equivalent': NOT_EQUIVALENT,
+  'below-floor': BELOW_FLOOR,
+  tentative: TENTATIVE,
+  'no-source-place': NO_SOURCE_PLACE,
+  'place-shared': PLACE_SHARED,
+  'node-shared': NODE_SHARED,
+}
 
 const solvedPairs = (mapping: Mapping): readonly Edge[] => mapping.edges.filter((edge) => edge.kind === SOLVED_KIND)
 
@@ -56,6 +84,7 @@ export const readDeclared = (input: {
   readonly design: Tree<FomNode> | null
   readonly mapping: Mapping
   readonly planned: ReadonlyMap<string, string>
+  readonly refused: readonly FomRefused[]
   readonly stamps: readonly PageStamp[]
 }): readonly Declared[] => {
   const pairs = solvedPairs(input.mapping)
@@ -68,5 +97,19 @@ export const readDeclared = (input: {
     const [site, node] = entry
     return stamped.has(site) || arrived.has(node) ? [] : [{says: 'unrendered', design: node, site, reason: SWALLOWED}]
   })
-  return [...claimed, ...unrendered]
+  const unclaimed = input.refused.flatMap((one): readonly Declared[] =>
+    arrived.has(one.design)
+      ? []
+      : [
+          {
+            says: 'unclaimed',
+            design: one.design,
+            node: one.node,
+            place: one.place,
+            failed: one.failed,
+            why: WHY_IT_WAS_NOT_MADE[one.failed],
+          },
+        ],
+  )
+  return [...claimed, ...unrendered, ...unclaimed]
 }

@@ -3629,6 +3629,14 @@
           }
         ]
       }
+    },
+    "2:1": {
+      "document": {
+        "id": "2:1",
+        "name": "Pricing / Narrow",
+        "type": "FRAME",
+        "absoluteBoundingBox": {"x": 0, "y": 0, "width": 375, "height": 1907}
+      }
     }
   }
 }

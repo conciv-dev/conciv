@@ -13,6 +13,7 @@ import type {Model} from '../model/ref.js'
 import {
   boxlessBecause,
   NOTHING_UNEVALUABLE,
+  StoredRowSchemas,
   ordered,
   paged,
   type AssetFacts,
@@ -32,7 +33,7 @@ import {findingFacts, findingWrites, unexplainedFacts, unexplainedWrites} from '
 import type {CheckoutTree, ComparabilityOutput, MeasuredAgainst} from '../model/checkout.js'
 import type {SettledBy} from '../model/code.js'
 import type {ChosenStrategies as Chosen, RunFacts, RunPairs, RunScored} from '../model/run.js'
-import {IntervalEdgeSchema, type WidthInterval} from '../page/intervals.js'
+import type {WidthInterval} from '../page/intervals.js'
 import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETENTION} from '../pairing/retention.js'
 import {ChosenStrategies} from '../services/chosen.js'
 import {MappingStore} from '../services/mapping-store.js'
@@ -49,7 +50,14 @@ import {
 } from './checkouts.js'
 import {readReclaimedRows, sweepKeptRows} from './keeping.js'
 import {objectId, type ObjectTarget} from './objects.js'
-import {carriedFingerprints, mappingOfRows, rowsOfMapping, type EdgeWrite, type SeenPrint} from './rows.js'
+import {
+  carriedFingerprints,
+  mappingOfRows,
+  reasonColumns,
+  rowsOfMapping,
+  type EdgeWrite,
+  type SeenPrint,
+} from './rows.js'
 import {readRecordedReading, readingValues, sweepReadings} from './readings.js'
 import {intervalOfObservation, observationOfWidth} from './seen.js'
 import {
@@ -272,8 +280,7 @@ const edgeFacts = (row: StoredEdge): EdgeFacts => ({
   relation: row.edge.relation,
   confidence: row.edge.confidence,
   margin: row.edge.margin,
-  reason: row.edge.reason,
-  reasonDetail: row.edge.reasonDetail,
+  ...reasonColumns(row.edge.reason, row.edge.reasonDetail),
   movedFrom: row.edge.movedFrom,
   movedWhy: row.edge.movedWhy,
   coverId: row.edge.coverId,
@@ -281,6 +288,7 @@ const edgeFacts = (row: StoredEdge): EdgeFacts => ({
   refusedTests: row.edge.refusedTests,
   refusedConfidence: row.edge.refusedConfidence,
   refusedMargin: row.edge.refusedMargin,
+  refusedWhy: row.edge.refusedWhy,
 })
 
 const ballotFacts = (row: StoredBallot): BallotFacts => ({
@@ -329,8 +337,8 @@ const observationFacts = (input: {
   width: input.row.width,
   widthFrom: input.row.widthFrom,
   widthTo: input.row.widthTo,
-  widthFromEdge: IntervalEdgeSchema.parse(input.row.widthFromEdge),
-  widthToEdge: IntervalEdgeSchema.parse(input.row.widthToEdge),
+  widthFromEdge: input.row.widthFromEdge,
+  widthToEdge: input.row.widthToEdge,
   parentKey: input.row.parentKey,
   name: input.row.name,
   boxX: input.row.boxX,
@@ -879,8 +887,8 @@ export const mappingStoreLayer = (project: string) =>
             width: row.width,
             from: row.from,
             to: row.to,
-            fromEdge: IntervalEdgeSchema.parse(row.fromEdge),
-            toEdge: IntervalEdgeSchema.parse(row.toEdge),
+            fromEdge: row.fromEdge,
+            toEdge: row.toEdge,
           }))
         })
 
@@ -1107,19 +1115,6 @@ export const mappingStoreLayer = (project: string) =>
             .pipe(Effect.asVoid, Effect.mapError(storeFailed)),
         )
 
-      const compiled = (where: string | undefined) =>
-        where === undefined || where.trim() === ''
-          ? Effect.succeed<CelProgram | null>(null)
-          : cel.compile('where', where)
-
-      const scope = (input: MappingTarget & Query) =>
-        Effect.gen(function* () {
-          const target = yield* findTarget(db, project, input)
-          if (target === null) return null
-          const program = yield* compiled(input.where)
-          return {target, program}
-        })
-
       const paging = <Row extends Readonly<Record<string, unknown>>>(input: {
         readonly rows: readonly Row[]
         readonly program: CelProgram | null
@@ -1141,18 +1136,22 @@ export const mappingStoreLayer = (project: string) =>
         )
 
       const rowsWhere = <Row extends Readonly<Record<string, unknown>>>(input: {
+        readonly from: keyof typeof StoredRowSchemas
         readonly query: MappingTarget & Query
         readonly read: (target: number) => Effect.Effect<readonly Row[], DesignError>
       }) =>
         Effect.gen(function* () {
-          const found = yield* scope(input.query)
-          if (found === null) return {results: [], total: 0, next: null, unevaluable: NOTHING_UNEVALUABLE}
-          const rows = yield* input.read(found.target)
-          return yield* paging({rows, program: found.program, query: input.query})
+          const {from, query} = input
+          const program = yield* cel.compile({part: 'where', from, schema: StoredRowSchemas[from]}, query.where)
+          const target = yield* findTarget(db, project, query)
+          if (target === null) return {results: [], total: 0, next: null, unevaluable: NOTHING_UNEVALUABLE}
+          const rows = yield* input.read(target)
+          return yield* paging({rows, program, query})
         })
 
       const edgesWhere: MappingStore['edgesWhere'] = (input) =>
         rowsWhere({
+          from: 'edges',
           query: input,
           read: (target) =>
             selectEdges(db, and(eq(edges.target, target), ...window(input, edges.at, edges.revision))).pipe(
@@ -1163,6 +1162,7 @@ export const mappingStoreLayer = (project: string) =>
 
       const ballotsWhere: MappingStore['ballotsWhere'] = (input) =>
         rowsWhere({
+          from: 'ballots',
           query: input,
           read: (target) =>
             db
@@ -1177,6 +1177,7 @@ export const mappingStoreLayer = (project: string) =>
 
       const culledWhere: MappingStore['culledWhere'] = (input) =>
         rowsWhere({
+          from: 'culled',
           query: input,
           read: (target) =>
             db
@@ -1191,6 +1192,7 @@ export const mappingStoreLayer = (project: string) =>
 
       const runsWhere: MappingStore['runsWhere'] = (input) =>
         rowsWhere({
+          from: 'runs',
           query: input,
           read: (target) =>
             db
@@ -1206,6 +1208,7 @@ export const mappingStoreLayer = (project: string) =>
 
       const observationsWhere: MappingStore['observationsWhere'] = (input) =>
         rowsWhere({
+          from: 'observations',
           query: input,
           read: (target) =>
             Effect.gen(function* () {
@@ -1238,6 +1241,7 @@ export const mappingStoreLayer = (project: string) =>
 
       const assetsWhere: MappingStore['assetsWhere'] = (input) =>
         rowsWhere({
+          from: 'assets',
           query: input,
           read: (target) =>
             db
@@ -1254,6 +1258,7 @@ export const mappingStoreLayer = (project: string) =>
 
       const findingsWhere: MappingStore['findingsWhere'] = (input) =>
         rowsWhere({
+          from: 'findings',
           query: input,
           read: (target) =>
             db
@@ -1269,6 +1274,7 @@ export const mappingStoreLayer = (project: string) =>
 
       const unexplainedWhere: MappingStore['unexplainedWhere'] = (input) =>
         rowsWhere({
+          from: 'unexplained',
           query: input,
           read: (target) =>
             db

@@ -527,5 +527,52 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1798446890000,
     "hash": "8a492eb747f6df4364dbbbe69568d43decd41f41224fee77553a49595517b739",
     "name": "20261228083450_the_dead_seams_go"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `unexplained` ADD `registered` text;"
+    ],
+    "bps": true,
+    "folderMillis": 1798486158000,
+    "hash": "cce59bf57f589c2dcf3827495027a92bb9f77faf82de868e1aaee2df768ba5f2",
+    "name": "20261228192918_a_region_states_its_registration"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `images` ADD `format` text DEFAULT 'png' NOT NULL;",
+      "\nDROP INDEX IF EXISTS `assets_exported`;",
+      "\nCREATE UNIQUE INDEX `assets_exported` ON `assets` (`file`,`node`,`render`,`scale`,`role`);"
+    ],
+    "bps": true,
+    "folderMillis": 1798496400000,
+    "hash": "64fbda65ccff9be24dc3d887a982ba559f72e5c6e76ad18a468082c7c50e2af2",
+    "name": "20261228222000_a_drawing_is_kept_as_bytes"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `edges` ADD `refused_why` text;"
+    ],
+    "bps": true,
+    "folderMillis": 1798505473000,
+    "hash": "0f2722a9c9ca1b9003e5fb7b48194b12cbeeaa3db02a9704e89670afa0685cdb",
+    "name": "20261229005113_an_orphan_says_why_it_was_refused"
+  },
+  {
+    "sql": [
+      "UPDATE edges AS orphan\nSET refused_why = 'contested'\nWHERE orphan.state = 'orphan' AND orphan.refused_why = 'unjoined'\n  AND EXISTS (\n    SELECT 1\n    FROM objects AS node\n    JOIN ballots AS tried ON tried.left_key = node.key\n    JOIN ballots AS winner ON winner.target_id = tried.target_id\n      AND winner.revision = tried.revision AND winner.kind = tried.kind\n      AND winner.candidate_key = tried.candidate_key AND winner.left_key <> tried.left_key\n      AND winner.chosen = 1\n    WHERE node.object_id = orphan.left_object\n      AND tried.target_id = orphan.target_id AND tried.revision = orphan.revision AND tried.kind = orphan.kind\n      AND tried.score = (\n        SELECT max(score) FROM ballots\n        WHERE target_id = tried.target_id AND revision = tried.revision\n          AND kind = tried.kind AND left_key = tried.left_key\n      )\n  );\n"
+    ],
+    "bps": true,
+    "folderMillis": 1798511115000,
+    "hash": "4150f2b8640aa04f4c70201af1fdc1ae757f7480725a48a5ee456253c2d353c1",
+    "name": "20261229022515_an_orphan_lost_a_contested_candidate"
+  },
+  {
+    "sql": [
+      "UPDATE edges AS orphan\nSET refused_why = 'priced-out'\nWHERE orphan.state = 'orphan' AND orphan.refused_why = 'unjoined' AND orphan.kind = 'fom-dom'\n  AND EXISTS (\n    SELECT 1\n    FROM runs\n    JOIN settings USING (settings_id)\n    JOIN objects AS node ON node.object_id = orphan.left_object\n    JOIN ballots AS best ON best.target_id = orphan.target_id AND best.revision = orphan.revision\n      AND best.kind = orphan.kind AND best.left_key = node.key\n    WHERE runs.run_id = orphan.revision AND runs.ballots_reclaimed IS NULL\n      AND settings.strategy_structure = 'flat-assignment'\n      AND settings.strategy_assignment IN ('jonker-volgenant', 'jonker-volgenant>minimum-weight-edge-cover')\n      AND best.chosen = 0\n      AND NOT EXISTS (\n        SELECT 1 FROM ballots AS other\n        WHERE other.target_id = best.target_id AND other.revision = best.revision AND other.kind = best.kind\n          AND other.seq <> best.seq\n          AND ((other.left_key = best.left_key AND other.score >= best.score)\n            OR other.candidate_key = best.candidate_key)\n      )\n      AND NOT EXISTS (\n        SELECT 1 FROM edges AS held\n        JOIN objects AS partner ON partner.object_id = held.right_object\n        WHERE held.target_id = best.target_id AND held.revision = best.revision AND held.kind = best.kind\n          AND held.state IN ('matched', 'tentative') AND partner.key = best.candidate_key\n      )\n  );\n"
+    ],
+    "bps": true,
+    "folderMillis": 1798547819000,
+    "hash": "4f8003365b1b5b1a2ccf0c971b25ef9a5eefe32005b093b7173bae44894743eb",
+    "name": "20261229123659_a_free_candidate_did_not_clear_the_assignment_price"
   }
 ]

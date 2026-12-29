@@ -1,4 +1,5 @@
 import type {Box} from '../model/geometry.js'
+import type {Sided} from './sides.js'
 
 export type Shift = {readonly x: number; readonly y: number}
 
@@ -23,6 +24,21 @@ export const measureOverlap = (left: Box, right: Box): number => {
   const shared = width * height
   const union = left.w * left.h + right.w * right.h - shared
   return union <= 0 ? 0 : shared / union
+}
+
+export const measureSiblingOverlap = (input: {readonly left: Sided; readonly right: Sided}, shift: Shift): number => {
+  const left = input.left.node
+  const right = input.right.node
+  if (!('box' in left) || !('box' in right)) return 0
+  if (left.children.length < 2 || left.children.length !== right.children.length) return 0
+  let overlap = 1
+  for (const [at, child] of left.children.entries()) {
+    const other = right.children[at]
+    if (other === undefined) return 0
+    overlap = Math.min(overlap, measureOverlap(child.box, shiftBox(other.box, shift)))
+    if (overlap === 0) break
+  }
+  return overlap
 }
 
 export const measureSpread = (boxes: readonly Box[]): number => {

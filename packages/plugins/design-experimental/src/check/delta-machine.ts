@@ -4,7 +4,7 @@ import {shareAt} from './stated-tree.js'
 import {pageCouldTake, readPageRole, ROLES_THE_PAGE_CAN_TAKE, type Control} from '../hints/control.js'
 import type {Effect} from '../hints/effect.js'
 import type {Escape} from '../hints/escape.js'
-import {statesAnAmount, type Bleed, type Fill, type Flow, type Gap, type Pad} from '../hints/flow.js'
+import {FlowSchema, statesAnAmount, type Bleed, type Fill, type Flow, type Gap, type Pad} from '../hints/flow.js'
 import {GROWTH_WORDS, readBuiltGrowth, saysGrowth, type Growth} from '../hints/growth.js'
 import {
   bleedingSides,
@@ -18,7 +18,15 @@ import {
 } from '../hints/declared-and-measured.js'
 import {readOwnPaint, type PaintedBy} from '../hints/painted-by.js'
 import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
-import {drawsItsEdgeAsAVector, STROKE_PAINT, STROKE_WIDTH} from '../hints/stroke.js'
+import {
+  BORDER_COLOR,
+  borderColourProperty,
+  borderWidthProperty,
+  readEdgeStyle,
+  drawsItsEdgeAsAVector,
+  STROKE_PAINT,
+  STROKE_WIDTH,
+} from '../hints/stroke.js'
 import type {Type} from '../hints/type.js'
 import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, type FaceRead} from '../hints/typeface.js'
 import {
@@ -49,7 +57,6 @@ import {scoreLength} from './spacing-scorer.js'
 import {
   agreementStatedAt,
   BORDER_PROPERTIES,
-  borderWidthProperty,
   BOX_SHADOW_PROPERTY,
   designLengthAt,
   type DesignLength,
@@ -222,11 +229,14 @@ const readAddress = (input: {readonly node: Ref; readonly units: Units}): Addres
 
 const BOTH_EDGES = 2
 
-const AXES = 3
-
 const GROUPINGS = 2
 
-type Outcome = {readonly verdict: Delta['honoured']; readonly observed: string | null; readonly alternatives: number}
+type Outcome = {
+  readonly verdict: Delta['honoured']
+  readonly observed: string | null
+  readonly statedPx?: number
+  readonly alternatives: number
+}
 
 const ABSENT: Outcome = {verdict: 'advisory', observed: null, alternatives: ONE}
 
@@ -242,7 +252,9 @@ const FAMILY: Readonly<Record<string, readonly string[]>> = {
   ...Object.fromEntries(CORNERS.map((corner) => [cornerProperty(corner), [BORDER_RADIUS, cornerProperty(corner)]])),
 }
 
-const FLOWS: readonly string[] = ['display', 'flex-direction', 'grid-auto-flow']
+const FLOWS: readonly string[] = ['display', 'flex-direction', 'flex-wrap', 'align-items', 'justify-content']
+
+const FLEX_DISPLAYS: readonly string[] = ['flex', 'inline-flex']
 
 const COLUMNS: readonly string[] = ['block', 'flow-root', 'list-item']
 
@@ -257,17 +269,73 @@ const readPixels = (value: string | undefined): number | null => {
   return read === undefined ? null : Number.parseFloat(read)
 }
 
-const readAxis = (properties: Readonly<Record<string, string>>): Flow['axis'] | null => {
+type FlowPart = Exclude<keyof Flow, 'kind' | 'target' | 'design'>
+
+type PageFlow = {readonly [Part in FlowPart]?: Flow[Part] | undefined}
+
+const FLOW_PARTS: readonly FlowPart[] = ['axis', 'wrap', 'align', 'justify']
+
+const DIRECTIONS: Readonly<Record<string, Flow['axis']>> = {
+  row: 'row',
+  'row-reverse': 'row',
+  column: 'column',
+  'column-reverse': 'column',
+}
+
+const WRAPS: Readonly<Record<string, Flow['wrap']>> = {
+  nowrap: 'none',
+  wrap: 'at-child-min',
+  'wrap-reverse': 'at-child-min',
+}
+
+const POSITIONS: Readonly<Record<string, Flow['align'] & Flow['justify']>> = {
+  start: 'start',
+  'flex-start': 'start',
+  center: 'center',
+  end: 'end',
+  'flex-end': 'end',
+}
+
+const ALIGNS: Readonly<Record<string, Flow['align']>> = {
+  ...POSITIONS,
+  normal: 'stretch',
+  stretch: 'stretch',
+  baseline: 'baseline',
+  'first baseline': 'baseline',
+}
+
+const JUSTIFIES: Readonly<Record<string, Flow['justify']>> = {
+  ...POSITIONS,
+  normal: 'start',
+  stretch: 'start',
+  'space-between': 'between',
+  'space-around': 'around',
+}
+
+const readFlow = (style: CssomNode): PageFlow => {
+  if (!declares(style, FLOWS)) return {}
+  const {properties} = style
   const display = properties['display'] ?? ''
-  if (display.includes('flex')) return (properties['flex-direction'] ?? 'row').startsWith('column') ? 'column' : 'row'
-  return COLUMNS.includes(display) ? 'column' : null
+  if (COLUMNS.includes(display)) return {axis: 'column'}
+  if (!FLEX_DISPLAYS.includes(display)) return {}
+  return {
+    axis: DIRECTIONS[properties['flex-direction'] ?? ''],
+    wrap: WRAPS[properties['flex-wrap'] ?? ''],
+    align: ALIGNS[properties['align-items'] ?? ''],
+    justify: JUSTIFIES[properties['justify-content'] ?? ''],
+  }
 }
 
 const scoreFlow = (hint: Flow, style: CssomNode): Outcome => {
-  if (!declares(style, FLOWS)) return ABSENT
-  const axis = readAxis(style.properties)
-  if (axis === null) return ABSENT
-  return {verdict: axis === hint.axis ? 'honoured' : 'violated', observed: axis, alternatives: AXES}
+  const page = readFlow(style)
+  const observed = FLOW_PARTS.map((part) => `${part}=${page[part] ?? 'unread'}`).join(', ')
+  const read = FLOW_PARTS.filter((part) => page[part] !== undefined)
+  const differences = read.filter((part) => page[part] !== hint[part])
+  const violated = differences.length > NOTHING
+  const evidence = violated ? differences : read
+  const alternatives = evidence.reduce((count, part) => count * FlowSchema.shape[part].options.length, ONE)
+  const verdict = violated ? 'violated' : read.length === FLOW_PARTS.length ? 'honoured' : 'advisory'
+  return {verdict, observed, alternatives}
 }
 
 const scoreReflow = (input: {
@@ -347,11 +415,11 @@ const filled = (input: {readonly hint: Fill; readonly asked: Asked}): Outcome =>
 const grown = (input: {readonly hint: Growth; readonly style: CssomNode}): Outcome => {
   const built = readBuiltGrowth({style: input.style, axis: input.hint.axis})
   if (built === null) return ABSENT
-  return {
-    verdict: built.growth === input.hint.states ? 'honoured' : 'violated',
-    observed: `a ${input.hint.axis} that ${saysGrowth[built.growth]}`,
-    alternatives: GROWTH_WORDS.length,
-  }
+  const observed = `a ${input.hint.axis} that ${saysGrowth[built.growth]}`
+  if (built.growth === input.hint.states) return {verdict: 'honoured', observed, alternatives: GROWTH_WORDS.length}
+  return input.hint.discriminates
+    ? {verdict: 'violated', observed, alternatives: GROWTH_WORDS.length}
+    : {verdict: 'advisory', observed, alternatives: ONE}
 }
 
 const scoreBleed = (input: {
@@ -403,6 +471,7 @@ const scoreEscape = (input: {
   readonly asked: Asked
 }): Outcome => {
   const {hint, reading} = input
+  if (hint.property === BORDER_COLOR) return paintedBorder({asked: input.asked, style: reading.style})
   const family = FAMILY[hint.property] ?? [hint.property]
   if (!declares(reading.style, family)) return ABSENT
   const px = readFamilyPixels(reading.style, family)
@@ -411,6 +480,7 @@ const scoreEscape = (input: {
   if (design === null) return {verdict: 'advisory', observed: `${px}px`, alternatives: ONE}
   return {
     verdict: Math.abs(px - design.px) <= lengthFloor(design.read) ? 'honoured' : 'violated',
+    statedPx: design.px,
     observed: `${px}px`,
     alternatives: bandsAcross(reading.extent),
   }
@@ -648,6 +718,16 @@ const painted = (input: {readonly asked: Asked; readonly style: CssomNode}): Out
   }
 }
 
+const paintedBorder = (input: {readonly asked: Asked; readonly style: CssomNode}): Outcome =>
+  worst(
+    INSET_SIDES.flatMap((side) => {
+      const property = borderColourProperty(side)
+      const agreement = agreedOn({asked: input.asked, property})
+      if (agreement === 'unstated') return []
+      return [grouping({agreement, style: input.style, properties: [property, BORDER_COLOR]})]
+    }),
+  )
+
 const said = (input: {readonly agreement: Agreement; readonly renders: string | null}): Outcome => ({
   verdict: VERDICTS[input.agreement],
   observed: input.renders,
@@ -804,6 +884,15 @@ const laidOut = (input: {
     : worst(read)
 }
 
+const TELLS_THE_TWO_SIDES_APART_NOWHERE: Delta['honoured'] = 'advisory'
+
+const STOOD_BEHIND: Delta['honoured'] = 'violated'
+
+const apartNowhere = (input: {readonly hint: Hint; readonly outcome: Outcome}): Outcome =>
+  input.hint.kind === 'reach' && !input.hint.discriminates && input.outcome.verdict === STOOD_BEHIND
+    ? {...input.outcome, verdict: TELLS_THE_TWO_SIDES_APART_NOWHERE, alternatives: ONE}
+    : input.outcome
+
 const BOTH_AXES: readonly SizeAxis[] = FIXED_AXES.map((one) => one.axis)
 
 const axesReadAgainstTheBox = (hint: Hint): readonly SizeAxis[] | null => {
@@ -902,21 +991,14 @@ const score = (input: {
     })
   const axes = axesReadAgainstTheBox(hint)
   if (axes !== null)
-    return laidOut({
-      asked,
-      style,
-      dom,
-      node,
-      paired: input.paired,
-      axes,
-      extent,
-    })
+    return apartNowhere({hint, outcome: laidOut({asked, style, dom, node, paired: input.paired, axes, extent})})
   if (hint.kind === 'growth') return grown({hint, style})
+  const edgeStyle = readEdgeStyle(style, {node, tag: dom.tag})
   if (hint.kind === 'escape')
     return PAINT_PROPERTIES.includes(hint.property)
       ? painted({asked, style})
-      : scoreEscape({hint, reading: {style, extent}, asked})
-  return scoreStated({hint, asked, style, node, dom, extent})
+      : scoreEscape({hint, reading: {style: edgeStyle, extent}, asked})
+  return scoreStated({hint, asked, style: edgeStyle, node, dom, extent})
 }
 
 export const deltaMachine: DeltaMachine = (input) => {
@@ -961,6 +1043,7 @@ export const deltaMachine: DeltaMachine = (input) => {
         hint,
         stands,
         honoured: undistinguished || stands !== CONFIDENT ? 'advisory' : outcome.verdict,
+        ...(outcome.statedPx === undefined ? {} : {statedPx: outcome.statedPx}),
         observed: outcome.observed,
         commonRegion: input.region,
         expectedByChance,

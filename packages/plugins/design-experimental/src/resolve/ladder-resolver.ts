@@ -460,7 +460,9 @@ const resolveMultiple = (input: Length): Resolved | null => {
   const {unit} = input
   if (unit === null) return null
   const counts = countsWhole({spacing: input.px, base: unit.base})
-  return counts === null || counts < ONE_COUNT ? null : {tier: 'fitted', px: input.px, fittedBase: unit.base, counts}
+  return counts === null || counts < ONE_COUNT
+    ? null
+    : {tier: 'fitted', fittedBase: unit.base, counts, scale: input.dialect.scale}
 }
 
 const UNNAMED_ROLE = 'matching'
@@ -475,8 +477,9 @@ const NO_NAMED_TOKENS = 0
 const NAMED_EXAMPLES = 3
 
 const sayTokens = (named: readonly TokenEntry[]): string => {
-  const shown = named.slice(NO_NAMED_TOKENS, NAMED_EXAMPLES).map((entry) => entry.name)
-  const rest = named.length - shown.length
+  const names = [...new Set(named.map((entry) => entry.name))]
+  const shown = names.slice(NO_NAMED_TOKENS, NAMED_EXAMPLES)
+  const rest = names.length - shown.length
   return rest > NO_NAMED_TOKENS ? `${shown.join(', ')} and ${rest} more` : shown.join(', ')
 }
 
