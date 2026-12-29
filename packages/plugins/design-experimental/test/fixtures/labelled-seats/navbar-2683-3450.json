@@ -1,0 +1,81 @@
+{
+  "head": "dbb1d8f17ca30cc83ad2f6a2af81bf2a759d57bb",
+  "design": {"file": "OeGlUQ32uOTCQS1uxqMzTL", "node": "2683:3450"},
+  "page": {
+    "project": "design-playground-example",
+    "route": "/navbar",
+    "file": "src/routes/navbar.tsx",
+    "width": 375
+  },
+  "wrongPage": {
+    "route": "/about-us",
+    "why": "the about-us route implements a different design, so every labelled design node of this frame has no element on it and a refusal is the whole of the right answer"
+  },
+  "labels": [
+    {
+      "design": "2683:3450",
+      "line": 22,
+      "mark": null,
+      "element": "the bar itself",
+      "states": "component, box 375x76 at 0,0, fill #ffffff, auto-layout axis row, align center, justify between",
+      "builds": "<header className=\"flex w-full items-center justify-between bg-background px-4 pt-4 pb-5 xl:px-20 xl:py-5\">, whose px-4 is 16px and pt-4/pb-5 the 16 and 20 the design states",
+      "probe": {
+        "changed": "justify-between to justify-around on this line alone, a change the layout does not show because the bar holds one growing child",
+        "followed": true,
+        "reading": "the flow reading of 2683:3450 read justify=around at revision 571 and turned honoured into violated, while 2683:3428 and 2683:4525 kept their own values and every seat stayed where it was"
+      }
+    },
+    {
+      "design": "2683:3428",
+      "line": 23,
+      "mark": null,
+      "element": "the row inside the bar",
+      "states": "frame named Frame 17, box 343x40 at 16,16, no fill, auto-layout axis row, align center, justify between",
+      "builds": "<div className=\"flex flex-1 items-center justify-between xl:px-16\">, which the page lays out at exactly 16,16,343,40",
+      "probe": {
+        "changed": "nothing on this line that the pairing survived: justify-between to justify-around at revision 573, and items-center to items-baseline at revision 569, each lose every seat of this frame, so this label has no positive probe",
+        "followed": true,
+        "reading": "this seat stayed on this element through the bar's own probe at revision 571, through the button's at revision 575 and through the paint probe at revision 577, its reading keeping justify=between while the bar's moved"
+      }
+    },
+    {
+      "design": "2821:4511",
+      "line": 25,
+      "mark": null,
+      "element": "the logo artwork",
+      "states": "instance named Logo, box 147x40 at 16,16, no fill of its own, two vector children; accounted gives it role graphic with units 1, so the design's accounting unit is the artwork and not its fragments",
+      "builds": "<img src=\"/navbar/logo.svg\" width={147} height={40} alt=\"shadcnspace\" />, the one element of the page that draws that artwork; the anchor that wraps it on line 24 draws nothing and the design holds no link node",
+      "probe": {
+        "changed": "bg-destructive written on the anchor of line 24, the element this node is seated on, which the page was read to render as oklch(0.577 0.245 27.325)",
+        "followed": false,
+        "reading": "revision 577 carries no finding naming 2821:4511 and no reading of that revision names the painted colour; the design states no fill at this node, so this frame reports no colour reading at it. The pairing holds it on the anchor of line 24 while its own wordmark fragment holds the img, which carries a painted-by advisory reading rgba(0, 0, 0, 0) on that img"
+      }
+    },
+    {
+      "design": "2683:4525",
+      "line": 43,
+      "mark": null,
+      "element": "the menu button",
+      "states": "instance named Icons, box 36x36 at 323,18, fill #ffffff, stroke 1px, auto-layout axis row, align center, justify center",
+      "builds": "<Button variant=\"outline\" size=\"icon\" className=\"rounded-full xl:hidden\" aria-label=\"Open menu\">, which the page lays out at exactly 323,18,36,36",
+      "probe": {
+        "changed": "justify-start added on this line alone",
+        "followed": true,
+        "reading": "the flow reading of 2683:4525 read justify=start at revision 575, where the design states justify center, and the bar and the row kept their own values; the same probe cost I2683:4525;2523:10789 its seat on the svg, so it is positive for this label and destructive for the next"
+      }
+    },
+    {
+      "design": "I2683:4525;2523:10789",
+      "line": 44,
+      "mark": null,
+      "element": "the menu icon",
+      "states": "instance named menu, box 16x16 at 333,28, accounted role graphic with units 1",
+      "builds": "<Menu className=\"text-foreground\" />, which renders the svg the page lays out at 333,28,16,16",
+      "probe": {
+        "changed": "nothing on this line that the pairing survived: the button's own probe at revision 575 moves this node off the svg altogether, so this label has no positive probe",
+        "followed": true,
+        "reading": "this seat stayed on the svg through the bar's probe at revision 571 and the paint probe at revision 577. Step one of the protocol cannot be run on this frame at all: at 375 the frame holds only the logo and this button, so there is no subtree outside the labelled set to wrap, and wrapping this icon at revision 565 moved it onto the button"
+      }
+    }
+  ]
+}

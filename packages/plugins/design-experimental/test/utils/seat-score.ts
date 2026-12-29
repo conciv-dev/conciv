@@ -3,6 +3,7 @@ import {z} from 'zod'
 const LabelledSeatSchema = z.strictObject({
   design: z.string().min(1),
   line: z.number().int().positive(),
+  mark: z.string().min(1).nullable().default(null),
   element: z.string().min(1),
   states: z.string().min(1),
   builds: z.string().min(1),
@@ -26,7 +27,12 @@ export const LabelledSetSchema = z.strictObject({
   labels: z.array(LabelledSeatSchema).min(1),
 })
 
-export const SeatSchema = z.strictObject({design: z.string().min(1), line: z.number().int().positive().nullable()})
+export const SeatSchema = z.strictObject({
+  design: z.string().min(1),
+  line: z.number().int().positive().nullable(),
+  key: z.string().min(1).nullable().default(null),
+  also: z.array(z.number().int().positive()).default([]),
+})
 
 export type LabelledSeat = z.infer<typeof LabelledSeatSchema>
 
@@ -36,6 +42,7 @@ export type ScoredSeat = {
   readonly design: string
   readonly labelled: number
   readonly seated: number | null
+  readonly also: readonly number[]
   readonly answer: 'right' | 'wrong' | 'refused' | 'absent'
 }
 
@@ -46,12 +53,16 @@ export type SeatScore = {
   readonly wrong: number
   readonly refused: number
   readonly absent: number
+  readonly shared: number
 }
 
-const readAnswer = (labelled: number, seat: Seat | undefined): ScoredSeat['answer'] => {
+const addressed = (label: LabelledSeat, seat: Seat): boolean =>
+  seat.line === label.line && (label.mark === null || (seat.key ?? '').includes(label.mark))
+
+const readAnswer = (label: LabelledSeat, seat: Seat | undefined): ScoredSeat['answer'] => {
   if (seat === undefined) return 'absent'
   if (seat.line === null) return 'refused'
-  return seat.line === labelled ? 'right' : 'wrong'
+  return addressed(label, seat) ? 'right' : 'wrong'
 }
 
 export const scoreSeats = (input: {
@@ -65,7 +76,8 @@ export const scoreSeats = (input: {
       design: label.design,
       labelled: label.line,
       seated: seat?.line ?? null,
-      answer: readAnswer(label.line, seat),
+      also: seat?.also ?? [],
+      answer: readAnswer(label, seat),
     }
   })
   const count = (answer: ScoredSeat['answer']): number => rows.filter((row) => row.answer === answer).length
@@ -76,5 +88,6 @@ export const scoreSeats = (input: {
     wrong: count('wrong'),
     refused: count('refused'),
     absent: count('absent'),
+    shared: rows.filter((row) => row.also.length > 0).length,
   }
 }

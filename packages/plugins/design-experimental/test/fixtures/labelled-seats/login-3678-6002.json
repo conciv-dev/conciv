@@ -1,0 +1,120 @@
+{
+  "head": "dbb1d8f17ca30cc83ad2f6a2af81bf2a759d57bb",
+  "design": {"file": "OeGlUQ32uOTCQS1uxqMzTL", "node": "3678:6002"},
+  "page": {
+    "project": "design-playground-example",
+    "route": "/login",
+    "file": "src/routes/login.tsx",
+    "width": 1440
+  },
+  "wrongPage": {
+    "route": "/about-us",
+    "why": "the about-us route implements a different design, so every labelled design node of this frame has no element on it and a refusal is the whole of the right answer"
+  },
+  "labels": [
+    {
+      "design": "3427:26759",
+      "line": 66,
+      "mark": null,
+      "element": "the dark band the card sits on",
+      "states": "frame named main-content, box 1440x780 at 0,0, fill #030712, auto-layout axis column, align center, justify start, padding 80 at 1440",
+      "builds": "<div className=\"relative flex w-full flex-col items-center justify-center gap-8 bg-foreground px-4 py-8 lg:gap-12 lg:p-20\">: the dark fill and lg:p-20, which is the 80px the design states",
+      "probe": {
+        "changed": "justify-center to justify-between on this line alone, a change the layout does not show because the column is content-sized",
+        "followed": true,
+        "reading": "the flow reading of 3427:26759 read justify=between at revision 542 and turned honoured into violated, while 3448:8861 one level in kept reading justify=center"
+      }
+    },
+    {
+      "design": "3448:8861",
+      "line": 72,
+      "mark": null,
+      "element": "the row inside the band",
+      "states": "frame, box 1280x620 at 80,80, no fill, auto-layout axis row, align center, justify center, gap 24, padding 64 left and right",
+      "builds": "<div className=\"contents lg:relative lg:flex lg:w-full lg:items-center lg:justify-center lg:gap-6 lg:px-16\">, whose lg:px-16 is the 64px and lg:gap-6 the 24px the design states",
+      "probe": {
+        "changed": "nothing on this line that the pairing survived: lg:justify-center to lg:justify-start loses this seat and the band's together at revision 544, so this label has no positive probe",
+        "followed": true,
+        "reading": "this seat stayed on this element through the wrapper control at revision 534 and through the band's own probe at revision 542, where its reading kept justify=center while the band's moved"
+      }
+    },
+    {
+      "design": "3448:8862",
+      "line": 73,
+      "mark": null,
+      "element": "the column that holds the card and pads it",
+      "states": "frame, box 564x620 at 438,80, no fill, auto-layout axis row, align center, padding 20 left and right; 564 less twice 20 is the 524 the card is drawn at",
+      "builds": "<div className=\"contents lg:flex lg:items-center lg:px-5\">, whose lg:px-5 is the 20px, and which the page lays out at exactly 564 wide",
+      "probe": {
+        "changed": "lg:items-center to lg:items-start on this line",
+        "followed": false,
+        "reading": "no finding of revision 536 names 3448:8862 at all; the node stayed orphan with refusedWhy contested, and the align=start written here was read for 3448:8863 instead"
+      }
+    },
+    {
+      "design": "3448:8863",
+      "line": 74,
+      "mark": null,
+      "element": "the card itself",
+      "states": "frame, box 524x620 at 458,80, fill #ffffff, stroke 1px #e5e7eb, auto-layout axis column, align start",
+      "builds": "<form className=\"flex w-full flex-col items-start rounded-[12px] border bg-card px-6 py-8 shadow-xs lg:min-w-px lg:flex-1 lg:p-12\">: the card paint, the border and the column that starts its children",
+      "probe": {
+        "changed": "items-start to items-end on this line, while lg:items-start went on line 73 and items-center on line 75 in the same edit",
+        "followed": false,
+        "reading": "at revision 536 the flow reading of 3448:8863 read align=start, the value written on line 73, and nothing anywhere read the align=end written on this line; the pairing holds this node on the element of line 73 at cover level 0 and on this element at level 1"
+      }
+    },
+    {
+      "design": "3448:8864",
+      "line": 75,
+      "mark": null,
+      "element": "the column of the card's own sections",
+      "states": "frame, box 428x524 at 506,128, no fill, auto-layout axis column, align start, gap 24",
+      "builds": "<div className=\"flex w-full flex-col items-start gap-6\">, whose gap-6 is the 24px the design states",
+      "probe": {
+        "changed": "items-start to items-center on this line, in the same edit",
+        "followed": true,
+        "reading": "the flow reading of 3448:8864 read align=center at revision 536, the value written on this line and on no other"
+      }
+    },
+    {
+      "design": "3448:8871",
+      "line": 39,
+      "mark": "Sign in with Google",
+      "element": "the Google social button",
+      "states": "instance named Social button groups, box 208x36 at 506,272, fill #ffffff, stroke 1px #e5e7eb, auto-layout axis row, align center, and a text descendant reading 'Sign in with Google'",
+      "builds": "<Button type=\"button\" variant=\"outline\" className=\"w-full gap-2 px-4 py-0 lg:flex-1\"> rendered by SocialButton for the call at line 86, whose label is 'Sign in with Google'",
+      "probe": {
+        "changed": "border-destructive appended to the SocialButton class, which the page was read to render as oklch(0.577 0.245 27.325) on both social buttons before the answer was taken",
+        "followed": false,
+        "reading": "revision 546 carries no finding naming 3448:8871 and no reading of it names the painted colour; the node stayed orphan with refusedWhy contested"
+      }
+    },
+    {
+      "design": "3448:8872",
+      "line": 39,
+      "mark": "Sign in with Github",
+      "element": "the Github social button",
+      "states": "instance named Social button groups, box 208x36 at 726,272, fill #ffffff, stroke 1px #e5e7eb, auto-layout axis row, align center, and a text descendant reading 'Sign in with Github'",
+      "builds": "the same element rendered by SocialButton for the call at line 87, whose label is 'Sign in with Github'",
+      "probe": {
+        "changed": "the same border-destructive, which the page was read to render on this button too",
+        "followed": false,
+        "reading": "revision 546 carries no finding naming 3448:8872 and no reading of it names the painted colour; the node stayed orphan with refusedWhy contested"
+      }
+    },
+    {
+      "design": "3448:8884",
+      "line": 120,
+      "mark": "Sign in",
+      "element": "the submit button",
+      "states": "instance named Buttons, box 428x40 at 506,576, fill #030712, auto-layout axis row, align center, and a text descendant reading 'Sign in'",
+      "builds": "<Button type=\"submit\" size=\"lg\" className=\"w-full gap-2 px-5\">Sign in</Button>",
+      "probe": {
+        "changed": "bg-ring appended to this line, which the page was read to render as oklch(0.708 0 0) on the submit button before the answer was taken",
+        "followed": false,
+        "reading": "revision 546 carries no finding naming 3448:8884 and no reading of it names the painted colour; the node stayed orphan with refusedWhy contested"
+      }
+    }
+  ]
+}
