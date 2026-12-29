@@ -24,6 +24,7 @@ export type Absorbs = (node: Ref) => Ref | null
 export type Refusal = {
   readonly node: Ref
   readonly tried: readonly Ballot[]
+  readonly eccentricity?: number | undefined
   readonly unseparated: Unseparated | null
 }
 

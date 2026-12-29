@@ -92,6 +92,7 @@ const castBallots = (reason: Edge['reason']): readonly Ballot[] =>
 
 const refusedPair = (edge: Edge): Refusal => ({
   node: edge.left,
+  eccentricity: edge.eccentricity,
   tried: castBallots(edge.reason).map((ballot) => ({...ballot, chosen: false})),
   unseparated: null,
 })

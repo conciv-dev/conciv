@@ -6,7 +6,7 @@ import type {Tree} from '../model/tree.js'
 import type {Absorbs, CostMatrix, Differs, Inverts, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {readChildren, readPlacement} from './placement.js'
 import {sitsUnder, type Lineage} from './settled.js'
-import {readConfidence, readEdgeKind, readMargin, readVoted} from './solver.js'
+import {readConfidence, readEdgeKind, readMargin, readSeparation, readVoted} from './solver.js'
 import {normaliseText} from './text.js'
 import type {Nesting} from './wrappers.js'
 
@@ -63,6 +63,7 @@ const joinedEdge = (input: {
   readonly right: Ref
   readonly relation: EdgeRelation
   readonly carried: Ref
+  readonly tried: Refusal['tried'] | undefined
   readonly scored: readonly Scored[]
   readonly differs: Differs
 }): Edge => ({
@@ -72,6 +73,15 @@ const joinedEdge = (input: {
   relation: input.relation,
   reason: {by: 'carried', from: input.carried},
   confidence: readConfidence(input.join.chosen.score.total),
+  eccentricity:
+    input.tried === undefined
+      ? undefined
+      : readSeparation({
+          ballots: input.tried,
+          right: input.right,
+          total: input.join.chosen.score.total,
+          differs: input.differs,
+        }).eccentricity,
   margin: readMargin({
     best: input.join.chosen.score.total,
     second: readSecond({scored: input.scored, chosen: input.join.chosen.partner, differs: input.differs}),
@@ -150,6 +160,7 @@ type Carried = {readonly at: string; readonly cover: Edge; readonly joined: Edge
 const coverJoin = (input: {
   readonly leftover: Ref
   readonly lefts: boolean
+  readonly tried?: Refusal['tried']
   readonly costs: CostMatrix
   readonly refuse: RefusalPrice
   readonly seated: {readonly held: ReadonlyMap<string, Edge>; readonly covers: ReadonlyMap<string, Edge>}
@@ -172,6 +183,7 @@ const coverJoin = (input: {
       left: lefts ? join.chosen.partner : leftover,
       right: lefts ? leftover : join.chosen.partner,
       relation: joins,
+      tried: input.tried,
       carried: lefts ? join.anchor.right : join.anchor.left,
       scored,
       differs: costs.differs,
@@ -257,7 +269,7 @@ export const coverResidue = (input: CoverInput): Pairings => {
     if (byLeft.has(seenAt(refusal.node))) continue
     const seated = {held: byRight, covers}
     const joinedIn =
-      take(coverJoin({leftover: refusal.node, lefts: false, costs, refuse, seated, carriable})) ||
+      take(coverJoin({leftover: refusal.node, lefts: false, tried: refusal.tried, costs, refuse, seated, carriable})) ||
       take(absorbedInto({leftover: refusal.node, onto: input.absorbs?.(refusal.node) ?? null, seated}))
     if (!joinedIn) refused.push(refusal)
   }

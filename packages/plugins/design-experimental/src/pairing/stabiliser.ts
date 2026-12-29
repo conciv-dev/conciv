@@ -83,7 +83,12 @@ export const bandStabiliser: Stabiliser = (input) =>
         : [
             {
               at: {kind: input.kind, left: refusal.node, right: null},
-              standing: {state: 'orphan', tried: [...refusal.tried], unseparated: refusal.unseparated},
+              standing: {
+                state: 'orphan',
+                tried: [...refusal.tried],
+                eccentricity: refusal.eccentricity,
+                unseparated: refusal.unseparated,
+              },
             },
           ],
     )
