@@ -53,7 +53,7 @@ return {served: got.served, accounted: got.accounted.length, unpaired: got.unpai
 - A REST 403 for `file_variables:read` means Figma withheld the variable names from that read.
   Do not file the denial or the resulting unnamed bindings as an instrument defect.
 - Follow `unread[].instead` for the specified file and node. Add the requested answers to any you
-  already supplied and repeat the read. Verify `served.designSource` is `the Figma MCP the agent holds`
+  already supplied and repeat the read. Verify `served.designSource` is `the pasted design`
   and inspect the new `unread`. If your MCP is unavailable, report the access limitation.
   See `references/absences.md` for partial answers and the fields of `instead`.
 - `design` takes one URL or an array of them; its `node-id` is the region. Every call defaults its

@@ -261,7 +261,7 @@ later call without them reads the design source again and says so in `served`. T
 handed in carries no Figma version, so a stored copy could never be told that the file had moved on.
 
 **When both a payload and a stored design exist for the same frame, the payload wins**, and `served` says which
-was read: `designSource: 'the Figma MCP the agent holds'` with `read: 'fresh'` for the answers, against the
+was read: `designSource: 'the pasted design'` with `read: 'fresh'` for the answers, against the
 design source's own name with `read: 'stored'` or `'unchecked'` for the store. The payload wins because a
 caller that hands answers to a call meant them to be read, and because preferring the store would reinstate
 the very gap these answers close. A call that hands nothing in is unchanged: it reads the design source
@@ -293,7 +293,7 @@ read as a design source of its own, not as a patch on the REST read.
 answered, as you received it**: one answer, or several in an array. The
 reader sorts them by shape — a tree to the structure reader, a table of names to the defs reader, anything
 else to the code reader — and reads them into the same `FomNode` shape every other design source is read
-into. Nothing bypasses the model, and `served.designSource` answers `the Figma MCP the agent holds`.
+into. Nothing bypasses the model, and `served.designSource` answers `the pasted design`.
 
 ```ts
 const metadata = /* the get_metadata answer, verbatim */
