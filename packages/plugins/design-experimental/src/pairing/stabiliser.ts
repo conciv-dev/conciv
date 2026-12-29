@@ -14,9 +14,14 @@ const address = (ref: Ref) => `${ref.model}:${ref.key}`
 
 const sortKey = (edge: Edge) => `${address(edge.left)}|${address(edge.right)}`
 
-const standsOn = (standing: Standing): Edge | null => {
-  if (standing.state === 'matched' || standing.state === 'tentative') return standing.edge
-  return standing.state === 'lost' ? standing.was : null
+const outsideItsCover = (edge: Edge): Edge => {
+  const {cover: _minted, ...carried} = edge
+  return carried
+}
+
+const carriedOut = (standing: Standing): Edge | null => {
+  if (standing.state === 'matched' || standing.state === 'tentative') return outsideItsCover(standing.edge)
+  return standing.state === 'lost' ? outsideItsCover(standing.was) : null
 }
 
 const readRuns = (standing: Standing | null): number =>
@@ -25,7 +30,7 @@ const readRuns = (standing: Standing | null): number =>
 const incumbents = (previous: Mapping | null): ReadonlyMap<string, Edge> => {
   const held = new Map<string, Edge>()
   for (const entry of previous?.standings ?? []) {
-    const edge = standsOn(entry.standing)
+    const edge = carriedOut(entry.standing)
     if (edge === null || held.has(address(entry.at.left))) continue
     held.set(address(entry.at.left), edge)
   }
@@ -71,7 +76,7 @@ export const bandStabiliser: Stabiliser = (input) =>
     const stood = new Set(standings.map((entry) => standsAt(entry.at)))
     const lost: StandingEntry[] = (input.previous?.standings ?? []).flatMap((entry) => {
       if (stood.has(standsAt(entry.at))) return []
-      const was = standsOn(entry.standing)
+      const was = carriedOut(entry.standing)
       const missing = (entry.standing.state === 'lost' ? entry.standing.missing : NO_RUNS) + FIRST_RUN
       if (was === null || missing > input.band.retire) return []
       const lastPairedRevision =

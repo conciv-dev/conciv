@@ -1,6 +1,6 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {EdgeKindSchema, ScoreSchema, type Edge, type Score} from '../../src/model/edge.js'
+import {COVER_JOINED, EdgeKindSchema, ScoreSchema, type Edge, type Score} from '../../src/model/edge.js'
 import {BandSchema, edgeStanding, reviveMapping} from '../../src/model/mapping.js'
 import type {Ref} from '../../src/model/ref.js'
 import {SeedSchema} from '../../src/model/seed.js'
@@ -13,6 +13,7 @@ import {assignmentSolver, readMargin, readVoted} from '../../src/pairing/solver.
 import {NOTHING_INVERTS} from '../../src/pairing/settled.js'
 import {bandStabiliser} from '../../src/pairing/stabiliser.js'
 import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
+import {rowsOfMapping} from '../../src/store/rows.js'
 import {FLAT_ASSIGNMENT, testMatchers} from '../utils/matchers.js'
 import {element, framed} from '../utils/nodes.js'
 import {everyNodeApart} from '../utils/paired.js'
@@ -171,6 +172,48 @@ describe('the pairing inputs', () => {
 
     expect(underTheBand.edges.map((edge) => edge.right)).toEqual([ABOVE])
     expect(inverting.edges.map((edge) => edge.right)).toEqual([RIGHT])
+
+    const MEMBER: Ref = {model: 'fom', key: 'badge'}
+    const covered: Edge = {
+      kind: 'fom-dom',
+      left: MEMBER,
+      right: ABOVE,
+      relation: 'part-of',
+      reason: {by: 'carried', from: LEFT},
+      confidence: 1,
+      margin: 1,
+      moved: null,
+      cover: {id: `dom:${ABOVE.key}`, level: COVER_JOINED},
+    }
+    const settleOver = (fresh: readonly Edge[]) =>
+      Effect.runPromise(
+        bandStabiliser({
+          kind: 'fom-dom',
+          fresh,
+          refused: [],
+          previous: reviveMapping({
+            edges: [covered],
+            standings: [{at: edgeStanding(covered), standing: {state: 'matched', edge: covered, runs: 2}}],
+            revision: 'r1',
+            fingerprints: null,
+          }),
+          band: {...band, mint: 2},
+          revision: 'r2',
+          inverts: NOTHING_INVERTS,
+        }),
+      )
+    const COVERLESS = {project: 'site', route: '/', design: {file: 'design', node: 'frame'}}
+    const retired = await settleOver([])
+    const held = await settleOver([{...covered, right: RIGHT, margin: 0, reason: {by: 'vote', ballots: []}}])
+
+    expect(
+      rowsOfMapping(retired, COVERLESS),
+      'a pair that retires leaves the cover it was decided in behind, because a cover groups the seats of one run and a lost pair sits in none of them',
+    ).toMatchObject([{state: 'lost', missing: 1, coverId: null, coverLevel: null}])
+    expect(
+      rowsOfMapping(held, COVERLESS),
+      'and an incumbent kept over a challenger under the band is seated again in this run, not in the cover it was decided in last run',
+    ).toMatchObject([{state: 'matched', rightKey: ABOVE.key, coverId: null, coverLevel: null}])
     const composed = await Effect.runPromise(composedPairing())
     const PAIRING = {...composed.pairing, matchers: testMatchers()}
 
