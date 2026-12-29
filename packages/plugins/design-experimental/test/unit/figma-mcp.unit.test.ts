@@ -396,8 +396,8 @@ describe('the payloads Figma itself answers with', () => {
       })
       expect(
         headline?.text?.content,
-        'the words of this headline sit in paragraphs the code nests inside the node, nowhere a reader of the node can see them',
-      ).toBeNull()
+        'the words of this headline sit in paragraphs and spans the code nests inside the node, which is how this design source writes any text of more than one line, so they are read from there rather than counted as words it states nowhere',
+      ).toBe('Pick the plan that fits your start-up')
       expect(
         headline?.text?.typography.family,
         'and the type it is set in is still stated, because the two are read from different places and one of them answered',
@@ -410,10 +410,10 @@ describe('the payloads Figma itself answers with', () => {
 
       expect(
         design.tree.unread?.map((said) => said.how),
-        'this design source states two facts it carries for no node at all and two it carries for some nodes and not for others, in that order',
-      ).toEqual(['uncarried', 'uncarried', 'unspoken', 'unspoken'])
+        'this design source states two facts it carries for no node at all and one it carries for some nodes and not for others, in that order, and it states nothing about words it could not read because it read the words of every text node of this frame',
+      ).toEqual(['uncarried', 'uncarried', 'unspoken'])
 
-      const [unexpressed, unnamed, unspoken, unsized] = design.tree.unread ?? []
+      const [unexpressed, unnamed, unsized] = design.tree.unread ?? []
 
       expect(
         unexpressed?.facts,
@@ -431,10 +431,9 @@ describe('the payloads Figma itself answers with', () => {
       ).toEqual(['tokens'])
       expect(unnamed?.reason).toContain('the REST API reads the style a node was given')
       expect(
-        unspoken?.how === 'unspoken' && unspoken.nodes,
-        'the text nodes whose words it could not read are named, so a reader knows which ones state a type and no words',
-      ).toContain('2785:1723')
-      expect(unspoken?.reason).toContain('of this design and the words of')
+        design.absence.textWithoutContent,
+        'a node whose words the code writes anywhere under it, in nested paragraphs or in a template the reader resolves, is not a node whose words it could not read',
+      ).toBe(0)
       expect(
         unsized?.facts,
         'the growth word it writes on some nodes and not on others is said of those nodes, so a node that states no growth is not read as one that grows at a fixed size',
