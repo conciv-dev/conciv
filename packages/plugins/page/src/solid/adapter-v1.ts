@@ -62,11 +62,6 @@ function readOwned(owner: Owner): Owner[] {
   return Array.isArray(owned) ? owned.filter(isOwner) : []
 }
 
-function ownerChain(owner: Owner): Owner[] {
-  const up = owner.owner
-  return isOwner(up) ? [owner, ...ownerChain(up)] : [owner]
-}
-
 function ownerDepth(owner: Owner): number {
   const up = owner.owner
   return isOwner(up) ? ownerDepth(up) + 1 : 0
@@ -81,8 +76,11 @@ function walkOwned(owner: Owner, seen: Set<Owner>): void {
 function collectOwners(buffer: readonly unknown[]): Owner[] {
   const seen = new Set<Owner>()
   for (const raw of buffer) {
-    if (!isOwner(raw)) continue
-    for (const owner of ownerChain(raw)) walkOwned(owner, seen)
+    let node: unknown = raw
+    while (isOwner(node)) {
+      walkOwned(node, seen)
+      node = node.owner
+    }
   }
   return [...seen]
 }
