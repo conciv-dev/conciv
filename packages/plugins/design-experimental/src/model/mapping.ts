@@ -30,6 +30,10 @@ const UnseparatedSchema = z.strictObject({
 
 export type Unseparated = z.infer<typeof UnseparatedSchema>
 
+export const RefusedWhySchema = z.enum(['unscored', 'unjoined', 'inverted', 'crowded', 'unseparated', 'unbuilt'])
+
+export type RefusedWhy = z.infer<typeof RefusedWhySchema>
+
 export const StandingSchema = z.discriminatedUnion('state', [
   z.strictObject({state: z.literal('matched'), edge: EdgeSchema, runs: RunsSchema}),
   z.strictObject({state: z.literal('tentative'), edge: EdgeSchema, runs: RunsSchema}),
@@ -39,6 +43,7 @@ export const StandingSchema = z.discriminatedUnion('state', [
     tried: z.array(BallotSchema),
     eccentricity: z.number().optional(),
     unseparated: UnseparatedSchema.nullable(),
+    why: RefusedWhySchema.nullable(),
   }),
 ])
 

@@ -1,7 +1,7 @@
 import {sql} from 'drizzle-orm'
 import {check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 import type {EdgeKind, EdgeRelation, EdgeReason, Score} from '../model/edge.js'
-import type {BandTest, Culled, Standing} from '../model/mapping.js'
+import type {BandTest, Culled, RefusedWhy, Standing} from '../model/mapping.js'
 import type {ImageFormat} from '../model/image.js'
 import type {KeyedOpening} from '../model/opening.js'
 import type {FigmaNodesDocument} from '../figma/figma-schema.js'
@@ -230,6 +230,7 @@ export const edges = sqliteTable(
     refusedTests: text('refused_tests', {mode: 'json'}).$type<readonly BandTest[]>(),
     refusedConfidence: real('refused_confidence'),
     refusedMargin: real('refused_margin'),
+    refusedWhy: text('refused_why').$type<RefusedWhy>(),
   },
   (table) => [
     uniqueIndex('edges_pair').on(

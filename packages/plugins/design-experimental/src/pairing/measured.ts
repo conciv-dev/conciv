@@ -1,7 +1,7 @@
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
 import {COVER_JOINED, type Ballot, type Edge} from '../model/edge.js'
-import type {Band, Mapping, Standing} from '../model/mapping.js'
+import type {Band, Mapping, RefusedWhy, Standing} from '../model/mapping.js'
 import type {AnyNode, Tolerances} from '../model/nodes.js'
 import type {Matcher} from '../model/pairing.js'
 import type {Ref} from '../model/ref.js'
@@ -86,15 +86,16 @@ const sayCrowded = (one: Crowded): string =>
 const castBallots = (reason: Edge['reason']): readonly Ballot[] =>
   reason.by === 'vote' || reason.by === 'residue' ? reason.ballots : []
 
-const refusedPair = (edge: Edge): Refusal => ({
+const refusedPair = (edge: Edge, why: RefusedWhy): Refusal => ({
   node: edge.left,
   eccentricity: edge.eccentricity,
   tried: castBallots(edge.reason).map((ballot) => ({...ballot, chosen: false})),
   unseparated: null,
+  why,
 })
 
 const refusedCrowded = (one: Crowded): Refusal => ({
-  ...refusedPair(one.edge),
+  ...refusedPair(one.edge, 'crowded'),
   unseparated: {failed: ['margin'], confidence: one.edge.confidence, margin: one.edge.margin},
 })
 
@@ -307,7 +308,7 @@ export const measuredPairing: Matcher = (input) =>
       ),
       refused: [
         ...grounded.value.refused,
-        ...inverted.map((one) => refusedPair(one.edge)),
+        ...inverted.map((one) => refusedPair(one.edge, 'inverted')),
         ...crowded.map(refusedCrowded),
       ],
     }
@@ -382,7 +383,12 @@ export const measuredPairing: Matcher = (input) =>
     const joined = input.pairing.covers.reduce((solved, cover) => cover(stage(solved)), offered)
     const covered: Pairings = {
       edges: joined.edges,
-      refused: [...joined.refused, ...assigned.refused.filter(standsOut)],
+      refused: [
+        ...joined.refused,
+        ...assigned.refused
+          .filter(standsOut)
+          .map((refusal): Refusal => (unbuiltAt.has(address(refusal.node)) ? {...refusal, why: 'unbuilt'} : refusal)),
+      ],
     }
     if (covered.edges.length !== assigned.edges.length)
       yield* Log.info('design pairing completed its assignment into an edge cover', {

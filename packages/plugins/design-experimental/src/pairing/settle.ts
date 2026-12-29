@@ -63,6 +63,7 @@ export type SettleInput = {
   readonly boundaries: readonly number[]
   readonly deadline: Deadline
   readonly reread?: boolean
+  readonly repair?: boolean
 }
 
 export type SettledFrame = Answer<Mapping> & {
@@ -406,6 +407,7 @@ type FrameInput = {
   readonly startedAt: number
   readonly designMs: number
   readonly measureMs: number
+  readonly repair: boolean
 }
 
 const keptFrame = (input: {
@@ -460,6 +462,7 @@ const servesWhatItStored = (input: {
   }
   readonly stored: Mapping | null
   readonly moved: Moved | Unseen | null
+  readonly repair: boolean
 }): Effect.Effect<Serving, DesignError> =>
   Effect.gen(function* servedStored() {
     const {at, stored} = input
@@ -475,13 +478,14 @@ const servesWhatItStored = (input: {
         'design re-pairs a target because the pairing it stored was settled under strategies this call does not run, and it carries none of that pairing into the run it makes instead',
         {...at, revision: stored.revision, why: vouched.why},
       )
-    if (input.moved !== null) {
+    if (input.moved !== null || input.repair) {
       yield* Log.info(
-        'design re-pairs a target because the page or the design it holds a pairing for is no longer the one that pairing was settled against, which moved names',
+        'design re-pairs a target because the page or the design it holds a pairing for is no longer the one that pairing was settled against, which moved names, or because the call asked for it whatever the pairing it holds says, which asked names',
         {
           ...at,
           revision: stored.revision,
           moved: input.moved,
+          asked: input.repair,
         },
       )
       return refused
@@ -542,6 +546,7 @@ const settleFrame = Effect.fn('design.settle.frame')(function* settleOne(input: 
     },
     stored,
     moved,
+    repair: input.repair,
   })
   if (serving.serves) {
     const designSources = [
@@ -903,6 +908,7 @@ export const settleTarget = Effect.fn('design.settle')(function* settle(input: S
       startedAt,
       designMs: readAt - startedAt,
       measureMs: measuredAt - readAt,
+      repair: input.repair === true,
     }),
   )
   return joinedFrames({

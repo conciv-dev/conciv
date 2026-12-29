@@ -281,6 +281,7 @@ const edgeFacts = (row: StoredEdge): EdgeFacts => ({
   refusedTests: row.edge.refusedTests,
   refusedConfidence: row.edge.refusedConfidence,
   refusedMargin: row.edge.refusedMargin,
+  refusedWhy: row.edge.refusedWhy,
 })
 
 const ballotFacts = (row: StoredBallot): BallotFacts => ({

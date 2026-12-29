@@ -18,7 +18,7 @@ import {
   type Unexplained,
 } from '../tools/schemas.js'
 import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema, type EdgeRelation} from './edge.js'
-import {BandTestSchema, RevisionSchema} from './mapping.js'
+import {BandTestSchema, RefusedWhySchema, RevisionSchema} from './mapping.js'
 import {AssetProducerSchema} from './shot.js'
 import {StandsSchema} from './check.js'
 import {RefSchema, type Model} from './ref.js'
@@ -54,6 +54,9 @@ const holdsAWholeRefusal = (row: RefusalColumns) =>
 const refusalStandsOnNoEdge = (row: RefusalColumns & {rightKey: string | null}) =>
   row.refusedTests === null || row.rightKey === null
 
+const onlyAnOrphanSaysWhyItWasRefused = (row: {refusedWhy: string | null; state: string}) =>
+  row.refusedWhy === null || row.state === 'orphan'
+
 export const EdgeRowSchema = z
   .object({
     kind: EdgeKindSchema,
@@ -76,6 +79,7 @@ export const EdgeRowSchema = z
     refusedTests: z.array(BandTestSchema).min(1).readonly().nullable(),
     refusedConfidence: z.number().nullable(),
     refusedMargin: z.number().nullable(),
+    refusedWhy: RefusedWhySchema.nullable(),
   })
   .refine(holdsAWholeCover, 'a row names its cover by an id and a level, or by neither')
   .refine(
@@ -87,6 +91,10 @@ export const EdgeRowSchema = z
     'a reading the band refused belongs to a row that holds no edge, because the pair it priced was not accepted',
   )
   .refine(coveredRowSaysHowItJoins, 'a row decided inside a cover says how it joins, and that is never an equivalence')
+  .refine(
+    onlyAnOrphanSaysWhyItWasRefused,
+    'only a row that holds no edge says why the solve refused the node, every other row holding the pair it decided',
+  )
   .refine(
     (row) => (row.state === 'orphan' ? holdsNoEdge(row) : holdsWholeEdge(row)),
     'an orphan row holds no edge, and every other row holds a whole one',

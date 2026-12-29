@@ -25,7 +25,7 @@ describe('every verdict the tools declare is one a run can reach', () => {
 
   const orphaned: StandingEntry = {
     at: {kind: 'fom-dom', left: {model: 'fom', key: '408:1244'}, right: null},
-    standing: {state: 'orphan', tried: [], unseparated: null},
+    standing: {state: 'orphan', tried: [], unseparated: null, why: 'unscored'},
   }
 
   const says: Hint = {
@@ -137,19 +137,27 @@ describe('what the tools call unpaired', () => {
   const gone = edge({kind: 'fom-dom', left: '2547:18051', right: 'card/button', model: 'dom'})
   const placed = edge({kind: 'fom-dom', left: '408:1243', right: '18', model: 'dom'})
 
-  it('drops a node whose pair moved, keeps one whose only standing is lost, keeps an orphan, and keeps a node unpaired in one kind although another kind pairs it', () => {
+  it('drops a node whose pair moved, keeps one whose only standing is lost, keeps an orphan once however many kinds leave it unpaired, and keeps a node unpaired in one kind although another kind pairs it', () => {
     const standings: readonly StandingEntry[] = [
       {at: edgeStanding(held), standing: {state: 'matched', edge: held, runs: 2}},
       {at: edgeStanding(away), standing: {state: 'lost', was: away, missing: 1}},
       {at: edgeStanding(gone), standing: {state: 'lost', was: gone, missing: 1}},
       {
         at: {kind: 'fom-dom', left: {model: 'fom', key: '408:1244'}, right: null},
-        standing: {state: 'orphan', tried: [], unseparated: null},
+        standing: {state: 'orphan', tried: [], unseparated: null, why: 'unjoined'},
+      },
+      {
+        at: {kind: 'fom-src', left: {model: 'fom', key: '408:1244'}, right: null},
+        standing: {state: 'orphan', tried: [], unseparated: null, why: 'unscored'},
+      },
+      {
+        at: {kind: 'fom-fom', left: {model: 'fom', key: '408:1244'}, right: null},
+        standing: {state: 'orphan', tried: [], unseparated: null, why: 'unbuilt'},
       },
       {at: edgeStanding(placed), standing: {state: 'matched', edge: placed, runs: 2}},
       {
         at: {kind: 'fom-src', left: {model: 'fom', key: '408:1243'}, right: null},
-        standing: {state: 'orphan', tried: [], unseparated: null},
+        standing: {state: 'orphan', tried: [], unseparated: null, why: 'unscored'},
       },
     ]
     const read = readUnpaired(reviveMapping({edges: [held, placed], standings, revision: '9', fingerprints: null}))

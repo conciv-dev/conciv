@@ -14,9 +14,11 @@ const stillPaired = (standings: readonly StandingEntry[]): ReadonlySet<string> =
 
 export const readUnpaired = (mapping: Mapping): readonly Ref[] => {
   const paired = stillPaired(mapping.standings)
-  return mapping.standings.flatMap((entry) =>
-    UNPAIRED.includes(entry.standing.state) && !paired.has(pairedAs(entry.at)) ? [entry.at.left] : [],
-  )
+  const unpaired = new Map<string, Ref>()
+  for (const entry of mapping.standings)
+    if (UNPAIRED.includes(entry.standing.state) && !paired.has(pairedAs(entry.at)))
+      unpaired.set(seenAt(entry.at.left), entry.at.left)
+  return [...unpaired.values()]
 }
 
 const counted = (deltas: readonly Delta[], honoured: Delta['honoured']): number =>

@@ -94,7 +94,10 @@ describe('the inventory a design read states', () => {
       reason: {by: 'declared'},
     }
     if (input.state === 'orphan')
-      return {at: {kind: 'fom-dom', left, right: null}, standing: {state: 'orphan', tried: [], unseparated: null}}
+      return {
+        at: {kind: 'fom-dom', left, right: null},
+        standing: {state: 'orphan', tried: [], unseparated: null, why: 'unscored'},
+      }
     if (input.state === 'lost')
       return {at: {kind: 'fom-dom', left, right}, standing: {state: 'lost', was: edge, missing: 1}}
     return {at: {kind: 'fom-dom', left, right}, standing: {state: input.state, edge, runs: 1}}

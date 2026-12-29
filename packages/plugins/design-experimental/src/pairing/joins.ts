@@ -125,7 +125,7 @@ export const joinPairing: Matcher = (input) =>
     )
     const refused = keys
       .filter((key) => !right.has(key))
-      .map((key): Refusal => ({node: {model: leftModel, key}, tried: [], unseparated: null}))
+      .map((key): Refusal => ({node: {model: leftModel, key}, tried: [], unseparated: null, why: 'unscored'}))
     yield* Log.debug('design pairing joined two readings of the same element', {
       kind: input.kind,
       joined: edges.length,
@@ -150,7 +150,7 @@ export const namePairing: Matcher = (input) =>
       const found = named.get(term) ?? []
       const [only] = found
       if (term === '' || only === undefined || found.length !== ALONE)
-        refused.push({node: one.ref, tried: [], unseparated: null})
+        refused.push({node: one.ref, tried: [], unseparated: null, why: 'unscored'})
       else
         edges.push(
           certainEdge({
@@ -348,6 +348,7 @@ const keepSeparated = (input: {readonly solved: Pairings; readonly band: Band}):
                 tried: readTried(one.edge),
                 eccentricity: one.edge.eccentricity,
                 unseparated: one.unseparated,
+                why: 'unseparated',
               },
             ],
       ),

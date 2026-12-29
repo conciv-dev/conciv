@@ -1,0 +1,1 @@
+ALTER TABLE `edges` ADD `refused_why` text;

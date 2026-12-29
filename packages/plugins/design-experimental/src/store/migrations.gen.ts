@@ -547,5 +547,14 @@ export const migrations: MigrationMeta[] = [
     "folderMillis": 1798496400000,
     "hash": "64fbda65ccff9be24dc3d887a982ba559f72e5c6e76ad18a468082c7c50e2af2",
     "name": "20261228222000_a_drawing_is_kept_as_bytes"
+  },
+  {
+    "sql": [
+      "ALTER TABLE `edges` ADD `refused_why` text;"
+    ],
+    "bps": true,
+    "folderMillis": 1798505473000,
+    "hash": "0f2722a9c9ca1b9003e5fb7b48194b12cbeeaa3db02a9704e89670afa0685cdb",
+    "name": "20261229005113_an_orphan_says_why_it_was_refused"
   }
 ]

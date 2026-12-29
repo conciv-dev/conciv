@@ -159,6 +159,7 @@ export const rowsOfMapping = (mapping: Mapping, target: ObjectTarget): readonly 
       missing: entry.standing.state === 'lost' ? entry.standing.missing : 0,
       ...edgeColumns(edge, target),
       reasonDetail: readReasonDetail(entry.standing, edge),
+      refusedWhy: entry.standing.state === 'orphan' ? entry.standing.why : null,
       ...refusalColumns(entry.standing),
       ballots: readBallots({at: entry.at, standing: entry.standing, edge, voted}),
     }
@@ -231,6 +232,7 @@ const standingOfRow = (row: EdgeRow, edge: Edge | null, ballots: readonly Ballot
       tried: [...ballots],
       eccentricity: typeof eccentricity === 'number' ? eccentricity : undefined,
       unseparated: refusalOfRow(row),
+      why: row.refusedWhy,
     }
   }
   if (edge === null) return null

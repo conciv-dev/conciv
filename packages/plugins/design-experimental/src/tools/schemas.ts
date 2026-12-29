@@ -263,6 +263,7 @@ export const GetInputSchema = z.object({
   region: RegionSchema.nullable(),
   document: PastedSchema.nullable(),
   reread: z.boolean().nullable().default(null),
+  repair: z.boolean().nullable().default(null),
   limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),
 })
 

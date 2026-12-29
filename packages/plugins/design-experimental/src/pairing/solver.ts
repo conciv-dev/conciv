@@ -166,9 +166,9 @@ export const readUnassigned = (input: {
 }): Refusal => {
   const {node, tried, differs} = input
   const [best] = tried.toSorted((one, other) => other.score.total - one.score.total)
-  if (best === undefined) return {node, tried, unseparated: null}
+  if (best === undefined) return {node, tried, unseparated: null, why: 'unscored'}
   const {eccentricity} = readSeparation({ballots: tried, right: best.candidate, total: best.score.total, differs})
-  return {node, tried, eccentricity, unseparated: null}
+  return {node, tried, eccentricity, unseparated: null, why: 'unjoined'}
 }
 
 export const readVoted = (input: Contest & {readonly kind: EdgeKind; readonly left: Ref}): Edge => ({
