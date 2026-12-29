@@ -16,9 +16,9 @@ import {mappingOfKind, pairingMoved, type Mapping, type Moved, type Revision, ty
 import type {CssomNode, DomNode, FomNode, Measured, TakenFrom} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {PageStamp} from '../page/stamps.js'
-import {JUST_READ, NOTHING_UNREAD, type Tree, type Unreached} from '../model/tree.js'
-import {EVERY_WIDTH, frameWidths, type DesignFrame} from '../pairing/governs.js'
-import {CHECK_DEADLINE, MEASURED_TOLERANCES, PAGE_WIDTHS, PIXELS_DEADLINE} from '../pairing/tolerances.js'
+import {JUST_READ, NOTHING_UNREAD, type Tree} from '../model/tree.js'
+import {EVERY_WIDTH, framesToMeasure, governFrames} from '../pairing/governs.js'
+import {CHECK_DEADLINE, MEASURED_TOLERANCES, PIXELS_DEADLINE} from '../pairing/tolerances.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {ImageStore} from '../services/images.js'
@@ -86,7 +86,7 @@ The readings entries are ordered as a queue of what to edit next and not in the 
 
 The order is the whole of what this answer says about one cause explaining another: no entry claims that fixing it resolves a second, because nothing the check reads establishes that. unexplained is ordered the same way, by the differing pixels of each region and then by the pixels it weighed there.
 
-measured lists the sampled widths returned to this call. sampling explains why counts cannot be compared across calls. transportCut lists readings omitted by the page reply size limit. Raising limit cannot recover them. unserved names widths the page could not serve. Read unread separately for facts missing from the design source.
+measured lists the sampled widths returned to this call. sampling explains when get and check select the same widths. transportCut lists readings omitted by the page reply size limit. Raising limit cannot recover them. unserved names widths the page could not serve, including measured widths no frame governs. The check compares only readings in the selected frame’s band. Read unread separately for facts missing from the design source.
 
 Call design_get first; a region outside a pairing it made comes back unpaired, because this call makes no first pairing of a route and a design the store holds none for.
 
@@ -176,7 +176,6 @@ const readPairedSide = (input: {
         document: null,
         page: input.settle.page,
         region: input.settle.region,
-        widths: PAGE_WIDTHS,
         boundaries: input.settle.boundaries,
         deadline: CHECK_DEADLINE,
       }),
@@ -188,11 +187,7 @@ const readPairedSide = (input: {
 
 const ONE_RUN = 1
 
-const NOTHING_STATED = 0
-
 const NOTHING_READ = 0
-
-const NO_FRAMES: readonly DesignFrame[] = []
 
 const NOTHING_STORED =
   'the store holds no pairing of this route and this design, so this call read none back and nothing in this answer rests on one; call design_get to make one'
@@ -201,7 +196,7 @@ const DESIGN_UNREAD =
   'the design source answered no design for this region, so there was no design side to read a stored pairing back against; what the design source could not read is named in unread and unreached'
 
 const PAGE_UNREAD =
-  'this call received no page reading to check a stored pairing against. See transportCut, unserved and pending for missing widths'
+  'this call received no page reading in the band this frame governs. See transportCut, unserved and pending for missing widths'
 
 const KEYS_MOVED =
   'the pairing the store holds names page nodes this page no longer has, so it was not read back and this call carries no reading taken through it'
@@ -313,14 +308,6 @@ const regionTarget = (mapping: Mapping, region: Region): Ref | null =>
 const statedWidth = (tree: Tree<FomNode>, region: Region): number | null =>
   (tree.root.key === region.key ? tree.root : tree.byKey[region.key])?.box.w ?? null
 
-const widthsTheDesignStates = (input: {
-  readonly design: DesignRef
-  readonly tree: Tree<FomNode> | null
-}): readonly number[] => {
-  const stated = frameWidths(input.tree === null ? NO_FRAMES : [{design: input.design, tree: input.tree}])
-  return stated.length === NOTHING_STATED ? PAGE_WIDTHS : stated
-}
-
 const LIVE: TakenFrom = 'live'
 
 const readCssomOfPage = (readings: readonly Measured[]): readonly CssomNode[] =>
@@ -398,19 +385,57 @@ const honouredRefs = (deltas: readonly Delta[]): readonly Ref[] => {
   return [...held.values()]
 }
 
-const frameOfRegion = (input: {
-  readonly source: DesignSource
+type RegionInput = {
+  readonly session: CallerSession
+  readonly page: PageRef
   readonly designs: readonly DesignRef[]
   readonly region: Region
-}): Effect.Effect<{design: DesignRef; tree: Tree<FomNode> | null; unreached: readonly Unreached[]} | null> =>
+}
+
+const frameOfRegion = (input: RegionInput) =>
   Effect.gen(function* readFrame() {
+    const source = yield* DesignSource
     const read = yield* Effect.forEach(input.designs, (design) =>
-      Effect.map(readDesignTree(input.source.read({ref: design})), (answered) => ({design, ...answered})),
+      Effect.map(readDesignTree(source.read({ref: design})), (answered) => ({design, ...answered})),
     )
-    const states = read.find((one) => one.tree !== null && input.region.key in one.tree.byKey)
-    if (states !== undefined) return states
-    const [first] = read
-    return first ?? null
+    const selected = read.find((one) => one.tree !== null && input.region.key in one.tree.byKey) ?? read[0]
+    if (selected === undefined) return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: input.page.route}))
+    const {tree} = selected
+    return {
+      ...selected,
+      ...framesToMeasure(read),
+      regionKeys: tree === null ? new Set<string>() : readRegionKeys(tree, input.region),
+      unread: tree?.unread ?? NOTHING_UNREAD,
+      served: tree?.served ?? null,
+    }
+  })
+
+const measureRegion = (input: RegionInput) =>
+  Effect.gen(function* measure() {
+    const {frames, widths, ...selected} = yield* frameOfRegion(input)
+    const declared = yield* (yield* Vocabulary).boundaries()
+    const at = {
+      session: input.session,
+      page: input.page,
+      region: input.region,
+      boundaries: declared.viewport.map((boundary) => boundary.px),
+      deadline: CHECK_DEADLINE,
+    }
+    const measured = yield* (yield* Measurer).read({...at, widths})
+    const governing = governFrames({frames, readings: measured.value})
+    const frame = governing.governed.find((one) => one.frame.design === selected.design)
+    const first = frame?.readings[0]
+    return {
+      ...selected,
+      at,
+      frame,
+      measured,
+      complete: measured.complete && first !== undefined,
+      built: first?.dom ?? null,
+      styles: first?.cssom ?? null,
+      stamps: first?.stamps ?? NO_STAMPS,
+      widths: readWidths(measured.value, [...measured.unserved, ...governing.ungoverned]),
+    }
   })
 
 const NO_CROP_OF_ITS_OWN =
@@ -537,41 +562,22 @@ export const designCheckTool = (input: {
   execute: (args, context) =>
     Effect.gen(function* () {
       const page = yield* readPageRef({page: args.page, tabId: context.browserTabId, tabs: input.tabs})
-      const framed = yield* input.targets.recall(page.route)
-      const source = yield* DesignSource
-      const measurer = yield* Measurer
-      const store = yield* MappingStore
-      const read = yield* frameOfRegion({source, designs: framed, region: args.region})
-      if (read === null) return yield* Effect.fail(designErrors.SOURCE_UNREACHABLE({ref: page.route}))
-      const design = read.design
-      const tree = read.tree
-      const declared = yield* (yield* Vocabulary).boundaries()
-      const measured = yield* measurer.read({
+      const read = yield* measureRegion({
         session: context.sessionId,
         page,
-        widths: widthsTheDesignStates({design, tree}),
-        boundaries: declared.viewport.map((boundary) => boundary.px),
+        designs: yield* input.targets.recall(page.route),
         region: args.region,
-        deadline: CHECK_DEADLINE,
       })
-      const complete = measured.complete && measured.value.length > 0
-      const [first] = measured.value
-      const built = first?.dom ?? null
-      const styles = first?.cssom ?? null
-      const regionKeys = tree === null ? new Set<string>() : readRegionKeys(tree, args.region)
+      const {design, tree, measured, frame, built, regionKeys} = read
+      const store = yield* MappingStore
       const target = {route: page.route, design}
       const pin = args.pin === true
       const {side, repair} = yield* readPairedSide({
         store,
         target,
-        sides: {built, styles, tree, region: regionKeys},
+        sides: {built, styles: read.styles, tree, region: regionKeys},
         pin,
-        settle: {
-          session: context.sessionId,
-          page,
-          region: args.region,
-          boundaries: declared.viewport.map((boundary) => boundary.px),
-        },
+        settle: read.at,
       })
       const {related, stored, moved, mapping, held} = side
       const correspondence = related?.edges ?? NO_EDGES
@@ -580,9 +586,9 @@ export const designCheckTool = (input: {
       const dialect = yield* (yield* Vocabulary).spokenAt({nodes: readCssomOfPage(measured.value)})
       const unit = held === null ? null : fitUnit(readStatedSpacings(held.tree))
       const withHints = yield* Effect.sync(() =>
-        held === null
+        held === null || frame === undefined
           ? []
-          : designAtIntervals({design: held.tree, readings: measured.value}).map((at) => ({
+          : designAtIntervals({design: held.tree, readings: frame.readings}).map((at) => ({
               at,
               read:
                 at.design === null
@@ -626,7 +632,7 @@ export const designCheckTool = (input: {
       const deltas = perInterval.flatMap((at) => at.deltas)
       const intervals: readonly IntervalFindings[] = perInterval.map((at) => ({
         design,
-        governs: EVERY_WIDTH,
+        governs: frame?.band ?? EVERY_WIDTH,
         interval: at.interval,
         width: at.width,
         unevaluable: [...at.unevaluable],
@@ -636,13 +642,7 @@ export const designCheckTool = (input: {
       const unexpressible = unionOfUnexpressible(intervals)
       yield* sayUnexpressible(unexpressible)
       const pictured = yield* pixelsOfTheRegion({
-        at: {
-          session: context.sessionId,
-          page,
-          region: args.region,
-          boundaries: declared.viewport.map((boundary) => boundary.px),
-          deadline: CHECK_DEADLINE,
-        },
+        at: read.at,
         read: {design, held, readings: measured.value},
       })
       const pixels = pictured.looked
@@ -653,7 +653,7 @@ export const designCheckTool = (input: {
       const violated = unionOfIntervals(intervals)
       const places = yield* readPlaces({
         hints: violated,
-        stamps: first?.stamps ?? NO_STAMPS,
+        stamps: read.stamps,
         route: page.route,
         correspondence,
         openings: store.openings,
@@ -685,7 +685,7 @@ export const designCheckTool = (input: {
         region: args.region.key,
         regionKeys,
         mapping,
-        complete,
+        complete: read.complete,
         compared,
         deltas,
         concluded: {readings: grouped, unexplained: regions},
@@ -716,11 +716,11 @@ export const designCheckTool = (input: {
         unpaired: [...coverage.missing],
         tentative: [...coverage.tentative],
         lost: [...coverage.lost],
-        ...readWidths(measured.value, measured.unserved),
+        ...read.widths,
         pending: [...measured.pending],
         unreached: [...read.unreached],
-        unread: [...(tree?.unread ?? NOTHING_UNREAD)],
-        served: tree?.served ?? null,
+        unread: [...read.unread],
+        served: read.served,
       }
       return {
         output: yield* parsedAnswer({

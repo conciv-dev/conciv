@@ -2,6 +2,7 @@ import type {FomNode, Measured} from '../model/nodes.js'
 import type {WidthBand} from '../page/intervals.js'
 import type {Tree, Unreached, Unserved} from '../model/tree.js'
 import type {DesignRef} from '../tools/schemas.js'
+import {PAGE_WIDTHS} from './tolerances.js'
 
 export type DesignFrame = {readonly design: DesignRef; readonly tree: Tree<FomNode>}
 
@@ -54,8 +55,14 @@ const frameWidth = (tree: Tree<FomNode>): number | null => {
 
 const ascending = (left: number, right: number): number => left - right
 
-export const frameWidths = (frames: readonly DesignFrame[]): readonly number[] =>
+const frameWidths = (frames: readonly DesignFrame[]): readonly number[] =>
   [...new Set(frames.map((frame) => frameWidth(frame.tree)).filter((width) => width !== null))].toSorted(ascending)
+
+export const framesToMeasure = (read: readonly {readonly design: DesignRef; readonly tree: Tree<FomNode> | null}[]) => {
+  const frames = read.flatMap(({design, tree}) => (tree === null ? [] : [{design, tree}]))
+  const stated = frameWidths(frames)
+  return {frames, widths: stated.length === NO_WIDTHS ? PAGE_WIDTHS : stated}
+}
 
 const readBand = (width: number, widths: readonly number[]): WidthBand => {
   const after = widths[widths.indexOf(width) + NEXT]
