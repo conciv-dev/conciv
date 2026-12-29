@@ -137,7 +137,7 @@ import {readOwnPaint, readPainter, type PaintedBy} from './painted-by.js'
 import {readSetup} from './setup.js'
 import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
-import {countsWhole, type Unit} from '../resolve/unit-fit.js'
+import type {Unit} from '../resolve/unit-fit.js'
 import type {Resolver} from '../services/resolver.js'
 import type {Expressible, Unexpressible} from '../tools/expressible.js'
 import type {Region} from '../tools/schemas.js'
@@ -253,6 +253,13 @@ const escapes = (input: {
 const authoredCount = (input: {readonly name: string; readonly multiple: number}): string =>
   input.multiple === ONCE ? `var(${input.name})` : `calc(var(${input.name}) * ${input.multiple})`
 
+const authoredFit = (resolved: Extract<Resolved, {tier: 'fitted'}>): string => {
+  const {scale, counts, fittedBase} = resolved
+  return scale === null
+    ? authoredCount({name: PROPOSED_UNIT, multiple: counts})
+    : authoredCount({name: scale.name, multiple: (counts * fittedBase) / scale.px})
+}
+
 const written = (form: string): boolean => form.trim() !== ''
 
 const saidInstead = (amount: Spaced): string => {
@@ -306,8 +313,7 @@ const readAmounted = (input: {
     if (resolved.multiple === NOTHING) return null
     return names({token: name, as: authoredCount({name, multiple: resolved.multiple})})
   }
-  if (resolved.tier === 'fitted')
-    return {amount: {fitted: authoredCount({name: PROPOSED_UNIT, multiple: resolved.counts})}}
+  if (resolved.tier === 'fitted') return {amount: {fitted: authoredFit(resolved)}}
   if (resolved.tier === 'escape') {
     if (!('px' in value) || value.px === NO_LENGTH) return null
     return {
@@ -357,9 +363,6 @@ const countsFromTheUnit = (hint: Hint): boolean => {
     })
   return false
 }
-
-const namesTheBaseAlready = (input: {readonly scale: Dialect['scale']; readonly base: number}): boolean =>
-  input.scale !== null && countsWhole({spacing: input.base, base: input.scale.px}) !== null
 
 const declareUnit = (input: {
   readonly unit: Unit
@@ -1751,8 +1754,7 @@ export const readHints = (reading: HintReading): Expressible => {
     return found === undefined ? [] : [found]
   })
   const at = partnered.get(reading.region.key) ?? shallowest
-  if (unit === null || at === undefined || namesTheBaseAlready({scale: reading.dialect.scale, base: unit.base}))
-    return {hints, unexpressible}
+  if (unit === null || at === undefined || reading.dialect.scale !== null) return {hints, unexpressible}
   const declaration = declareUnit({unit, target: at.ref, design: at.design, counted: hints.some(countsFromTheUnit)})
   return {hints: [declaration, ...hints], unexpressible}
 }

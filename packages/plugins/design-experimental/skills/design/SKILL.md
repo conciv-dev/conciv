@@ -61,17 +61,17 @@ return {accounted: got.accounted.length, unpaired: got.unpaired.length, unread: 
   against the page's computed style at the width of each interval and unioned over the intervals, so
   a property whose entry differs from width to width is held once per width. A property the two
   agree on, under a name they both use, writes no entry, so a paired node every read property of
-  which agrees states nothing at all, and a region whose pairs are all such nodes answers the `unit`
-  declaration below where one is owed and an empty list where it is not — an empty `hints` on a
+  which agrees states nothing at all, and a region whose pairs are all such nodes answers the spacing
+  proposal below where one is owed and an empty list where it is not — an empty `hints` on a
   region with pairs is the page answering the design, not the reader failing to run, and `unpaired`
   beside it is where to look for what was never read at all. Three kinds are written with no
   comparison to the page at all: a `flow` for every paired auto-layout node, a `media` for every
-  paired image node, and one `unit` declaration per region whose own spacings fit a base the
-  project's spacing unit does not already count — whatever that region's nodes state about the
-  page, and whether or not any pad or gap of this width counts from that base. A project that
-  declares its own spacing unit is asked for no second one: where the design's base is a whole
-  multiple of it, every count of that base already has the name the project gave it, and the
-  region declares nothing. A region the pairing paired nothing under answers `setup` entries
+  paired image node, and one `escape` proposing `--space` per region whose spacings fit a base
+  when the project has no spacing step, even if no pad or gap counts from it at this width.
+  With a project step, a gap or pad that counts whole steps names it in `token` and `as`.
+  A `fitted` amount counts the design's fitted base and writes the same length in the project's
+  step, which can take a fractional multiplier. Only a project without a step needs the proposed
+  `--space` declaration. A region the pairing paired nothing under answers `setup` entries
   naming what to do about that instead, and nothing else. Only
   `external_design_check` weighs a hint: its `departures` are the hints its deltas answered
   `violated`, and a hint whose pair is not confidently matched, or whose reading distinguishes
