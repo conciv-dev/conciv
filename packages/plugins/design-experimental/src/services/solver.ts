@@ -5,11 +5,14 @@ import type {Unseparated} from '../model/mapping.js'
 import type {Ref} from '../model/ref.js'
 import type {Answer, Deadline} from '../model/tree.js'
 
+export type Differs = (one: Ref, other: Ref) => boolean
+
 export type CostMatrix = {
   readonly left: readonly Ref[]
   readonly right: readonly Ref[]
   readonly of: (left: Ref) => readonly Ref[]
   readonly at: (left: Ref, right: Ref) => Score | null
+  readonly differs: Differs
 }
 
 export type RefusalPrice = (node: Ref) => number
@@ -21,6 +24,7 @@ export type Absorbs = (node: Ref) => Ref | null
 export type Refusal = {
   readonly node: Ref
   readonly tried: readonly Ballot[]
+  readonly eccentricity?: number | undefined
   readonly unseparated: Unseparated | null
 }
 

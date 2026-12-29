@@ -10,6 +10,7 @@ import {readInverts, readLineage} from '../../src/pairing/settled.js'
 import {readPlaced} from '../../src/pairing/sides.js'
 import {assignmentSolver} from '../../src/pairing/solver.js'
 import {readNesting} from '../../src/pairing/wrappers.js'
+import {everyNodeApart} from '../utils/paired.js'
 
 describe('the canonicalization', () => {
   it('absorbs an icon into one unit, joins a split text run, looks through a group that paints nothing, and records every member under its unit', () => {
@@ -103,7 +104,7 @@ describe('the edge cover', () => {
     readonly of: (node: Ref) => readonly Ref[]
     readonly at: (left: Ref, right: Ref) => Score | null
   }) => {
-    const costs = {left: input.left, right: input.right, of: input.of, at: input.at}
+    const costs = {left: input.left, right: input.right, of: input.of, at: input.at, differs: everyNodeApart}
     return Effect.runPromise(assignmentSolver({costs, refuse: () => price, deadline: {ms: 30_000}})).then((solved) => ({
       solved,
       costs,
