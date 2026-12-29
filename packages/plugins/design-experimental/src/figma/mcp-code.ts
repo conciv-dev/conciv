@@ -87,7 +87,7 @@ export const namesInTheProse = (code: string): Readonly<Record<string, string>> 
     }),
   )
 
-export type Styled =
+type Styled =
   | {readonly read: 'styles'; readonly styles: Readonly<Record<string, McpStyles>>}
   | {readonly read: 'nothing'}
   | {readonly read: 'shape'; readonly shape: string}
@@ -114,7 +114,7 @@ const styledBeforeTheProse = (code: string): Styled | null => {
   return Object.keys(module.styles).length === NOTHING_STYLED ? null : module
 }
 
-export const styledBy = (code: string): Styled => {
+const styledBy = (code: string): Styled => {
   if (code.trim() === '') return {read: 'nothing'}
   if (code.trimStart().startsWith(XML_ANSWER)) return {read: 'shape', shape: readShapeName(code)}
   const whole = styledByModule(code) ?? styledBeforeTheProse(code)
@@ -123,7 +123,7 @@ export const styledBy = (code: string): Styled => {
   return detail === undefined ? {read: 'nothing'} : {read: 'unparsed', detail}
 }
 
-export const nothingItCouldRead = (styled: Exclude<Styled, {read: 'styles'}>, designSource: string): Unread => {
+const nothingItCouldRead = (styled: Exclude<Styled, {read: 'styles'}>, designSource: string): Unread => {
   const said = unreadBy(designSource, CONTEXT_CALL)
   if (styled.read === 'nothing') return {...said, how: 'unreadable', reason: UNREADABLE}
   if (styled.read === 'shape') return {...said, how: 'unshaped', shape: styled.shape, reason: sayUnshaped(styled.shape)}
@@ -132,12 +132,19 @@ export const nothingItCouldRead = (styled: Exclude<Styled, {read: 'styles'}>, de
 
 export type Coded = {
   readonly styles: Readonly<Record<string, McpStyles>> | null
-  readonly unread: Unread | null
+  readonly unread: readonly Unread[]
 }
 
-export const readCodedStyles = (code: string, designSource: string): Coded => {
-  const styled = styledBy(code)
-  return styled.read === 'styles'
-    ? {styles: styled.styles, unread: null}
-    : {styles: null, unread: nothingItCouldRead(styled, designSource)}
+const NOTHING_ANSWERED = 0
+
+const mergedStyles = (styled: readonly Readonly<Record<string, McpStyles>>[]): Readonly<Record<string, McpStyles>> =>
+  styled.reduce<Record<string, McpStyles>>((held, one) => ({...held, ...one}), {})
+
+export const readCodedStyles = (answers: readonly string[], designSource: string): Coded => {
+  const read = answers.map((code) => styledBy(code))
+  const styled = read.flatMap((one) => (one.read === 'styles' ? [one.styles] : []))
+  return {
+    styles: styled.length === NOTHING_ANSWERED ? null : mergedStyles(styled),
+    unread: read.flatMap((one) => (one.read === 'styles' ? [] : [nothingItCouldRead(one, designSource)])),
+  }
 }

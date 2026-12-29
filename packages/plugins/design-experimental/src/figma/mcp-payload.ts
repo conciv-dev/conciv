@@ -45,6 +45,8 @@ export const THE_TOOLS_THAT_TAKE_IT: readonly string[] = ['design_get', 'design_
 
 const NOTHING_HANDED_IN = 0
 
+const NOTHING_REFUSED: readonly Unread[] = []
+
 const spoken = (answer: z.infer<typeof AnswerSchema>): string =>
   typeof answer === 'string' ? answer : JSON.stringify(answer)
 
@@ -155,16 +157,15 @@ const whatWasHandedIn = (parts: readonly string[], ref: DesignRef): Handed => {
   return {
     ref,
     sorted,
-    coded: sorted.code.length === NOTHING_HANDED_IN ? null : readCodedStyles(code, FIGMA_AGENT_DESIGN_SOURCE),
+    coded: sorted.code.length === NOTHING_HANDED_IN ? null : readCodedStyles(sorted.code, FIGMA_AGENT_DESIGN_SOURCE),
     named: {...spelling(sorted.defs), ...namesInTheProse(code)},
   }
 }
 
 const whatItDoesNotCarry = (handed: Handed): readonly Unread[] => {
   const {ref, sorted} = handed
-  const refused = handed.coded?.unread ?? null
   return [
-    ...(refused === null ? [] : [refused]),
+    ...(handed.coded?.unread ?? NOTHING_REFUSED),
     ...(sorted.code.length === NOTHING_HANDED_IN
       ? [unhanded({facts: CODE_FACTS, call: CONTEXT_CALL, reason: UNHANDED_CONTEXT, ref})]
       : []),

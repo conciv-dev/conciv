@@ -196,6 +196,8 @@ describe('a fact means one thing whichever design source read it', () => {
     ).toEqual([])
   })
 
+  const ANOTHER_FRAME = 900_000
+
   const HandedFixtureSchema = z.object({
     file: z.string(),
     node: z.string(),
@@ -206,7 +208,7 @@ describe('a fact means one thing whichever design source read it', () => {
     rested: z.unknown(),
   })
 
-  it('names the fill the REST key cannot, off the answers an agent hands back exactly as the Figma MCP wrote them, trailing prose and all, whether it hands back one answer or three, and turns a payload too thin to make a design into the call that would complete it', async () => {
+  it('names the fill the REST key cannot, off the answers an agent hands back exactly as the Figma MCP wrote them, trailing prose and all, whether it hands back one answer or three or a pair of responsive frames, and turns a payload too thin to make a design into the call that would complete it', async () => {
     const captured = HandedFixtureSchema.parse(await readFixture('figma-mcp/handed-in.json'))
     const design = {file: captured.file, node: captured.coded}
 
@@ -236,10 +238,13 @@ describe('a fact means one thing whichever design source read it', () => {
 
     const whole = readDesign([captured.metadata, captured.context, captured.variables])
     const structure = readDesign(captured.metadata)
-    const units = (tree: Tree<FomNode>) => accountedNodes({tree, region: captured.coded})[0]?.units ?? 0
+    const units = (tree: Tree<FomNode>, region: string) => accountedNodes({tree, region})[0]?.units ?? 0
     expect(Object.keys(structure.byKey)).toEqual(Object.keys(whole.byKey))
-    expect(units(structure)).toBe(0)
-    expect(units(whole), 'the same nodes gain a painted surface and its words from design context').toBe(2)
+    expect(units(structure, captured.coded)).toBe(0)
+    expect(
+      units(whole, captured.coded),
+      'the same nodes gain a painted surface and its words from design context',
+    ).toBe(2)
 
     expect(
       fillToken(whole),
@@ -288,5 +293,34 @@ describe('a fact means one thing whichever design source read it', () => {
       namesInTheProse(captured.context),
       'the server writes the text style the design names into the prose it appends after the code, so the reader takes the name from there rather than truncating the answer at the first line that is not code',
     ).toHaveProperty(['extra/4xl'], 'Extra/4xl')
+
+    const renumbered = (text: string) =>
+      text.replaceAll(
+        /(?<page>\d+):(?<layer>\d+)/gu,
+        (_whole, page: string, layer: string) => `${String(Number(page) + ANOTHER_FRAME)}:${layer}`,
+      )
+
+    const sibling = {
+      metadata: renumbered(captured.metadata),
+      context: renumbered(captured.context),
+      node: renumbered(captured.coded),
+    }
+
+    const pair = [captured.metadata, sibling.metadata, captured.context, sibling.context, captured.variables]
+
+    const bothFrames = (ref: string): Tree<FomNode> => {
+      const handed = readHandedInAnswers(pair)
+      if (handed === null) throw new Error('these answers were not claimed by the handed-in design source')
+      const read = Effect.runSync(
+        Effect.result(figmaMcpPayloadSource(handed).read({pasted: pair, ref: {file: captured.file, node: ref}})),
+      )
+      if (Result.isFailure(read)) throw new Error(read.failure.message)
+      return read.success
+    }
+
+    expect(
+      [units(bothFrames(captured.coded), captured.coded), units(bothFrames(sibling.node), sibling.node)],
+      'every responsive frame of one document is read from its own design context answer, so neither frame loses its units to the prose the server appended to the other frame’s answer',
+    ).toEqual([2, 2])
   })
 })
