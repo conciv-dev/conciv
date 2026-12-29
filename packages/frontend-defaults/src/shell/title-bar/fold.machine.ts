@@ -4,8 +4,10 @@ import {clamp} from 'es-toolkit'
 import {MIN_DELAY} from '@conciv/types/min-delay'
 import type {ReaderScroll} from '@conciv/ui-kit-chat'
 import * as dom from './fold.dom.js'
-import type {FoldMotion, FoldSchema} from './fold.types.js'
+import type {FoldSchema} from './fold.types.js'
 
+const SETTLE_MS = 300
+const FRAME_MS = 1000 / 60
 const INTENT_MS = MIN_DELAY.ms
 const PAUSE_MS = 160
 const GRACE_MS = 100
@@ -68,7 +70,7 @@ const machine = createMachine<FoldSchema>({
     return {
       fold: bindable(() => ({defaultValue: 0})),
       rest: bindable(() => ({defaultValue: 0})),
-      motion: bindable<FoldMotion>(() => ({defaultValue: 'settle'})),
+      motion: bindable(() => ({defaultValue: SETTLE_MS})),
       holds: bindable<string[]>(() => ({defaultValue: []})),
       pointerInside: bindable(() => ({defaultValue: false})),
       focusInside: bindable(() => ({defaultValue: false})),
@@ -227,27 +229,30 @@ const machine = createMachine<FoldSchema>({
         const {context, refs} = params
         const reach = refs.get('reach')
         if (reach <= 0) return
-        context.set('motion', 'track')
-        context.set('fold', clamp(context.get('fold') + readTravel(params) / reach, 0, 1))
+        const fold = context.get('fold')
+        const next = clamp(fold + readTravel(params) / reach, 0, 1)
+        const span = Math.abs(next - fold) * SETTLE_MS
+        context.set('motion', span < FRAME_MS ? 0 : Math.round(span))
+        context.set('fold', next)
       },
       clearFold({context}) {
-        context.set('motion', 'settle')
+        context.set('motion', SETTLE_MS)
         context.set('fold', 0)
         context.set('rest', 0)
       },
       foldFully({context}) {
-        context.set('motion', 'settle')
+        context.set('motion', SETTLE_MS)
         context.set('fold', 1)
       },
       rememberFold({context}) {
         context.set('rest', context.get('fold'))
       },
       peek({context}) {
-        context.set('motion', 'settle')
+        context.set('motion', SETTLE_MS)
         context.set('fold', 0)
       },
       restoreFold({context}) {
-        context.set('motion', 'settle')
+        context.set('motion', SETTLE_MS)
         context.set('fold', context.get('rest'))
       },
       addHold({context, event}) {

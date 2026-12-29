@@ -18,14 +18,12 @@ interface FoldProps {
 
 type FoldState = 'open' | 'following' | 'settling' | 'folded' | 'aiming' | 'peeking' | 'leaving'
 
-type FoldMotion = 'track' | 'settle'
-
 interface FoldSchema {
   props: FoldProps
   context: {
     fold: number
     rest: number
-    motion: FoldMotion
+    motion: number
     holds: string[]
     pointerInside: boolean
     focusInside: boolean
@@ -86,4 +84,4 @@ interface FoldApi<T extends PropTypes = PropTypes> {
   getFadeProps(): T['element']
 }
 
-export type {FoldApi, FoldMotion, FoldProps, FoldSchema, FoldService, TitleBarScroll}
+export type {FoldApi, FoldProps, FoldSchema, FoldService, TitleBarScroll}
