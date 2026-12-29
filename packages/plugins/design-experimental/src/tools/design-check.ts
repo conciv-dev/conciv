@@ -76,7 +76,7 @@ Every field of that answer is stated field by field in references/check-answer.m
 - addressed: every finding whose page address is not the node the pairing happened to pick.
 - pictures: once for the whole answer, where the bytes every digest of it names are kept.
 - pixels.pairs: the crops the pass cut at each pair, and what the two of them say about one another.
-- unexplained: one entry per region that differs with nothing in the vocabulary to account for it.
+- unexplained lists differing regions that no violated statement explains at the pictured width. A statement read on one cover member applies only to that member.
 - behind: the design_query calls this answer rests on, stated once for the whole answer.
 - unsent: each list cut by the limit, with its total count, how many entries were held or left out and how to reach the rest.
 

@@ -4,7 +4,7 @@ import {FomRefusalSchema} from '../identity/fom-sites.js'
 import {HintKindSchema, HintSchema, type Hint} from '../hints/hint.js'
 import {StandsSchema} from '../model/check.js'
 import {ComponentRankSchema} from '../model/component.js'
-import {EdgeRelationSchema} from '../model/edge.js'
+import {CoverSchema, EdgeRelationSchema} from '../model/edge.js'
 import {PropShapeSchema} from '../model/nodes.js'
 import {RefSchema} from '../model/ref.js'
 import {
@@ -711,6 +711,7 @@ const SaidSchema = z.discriminatedUnion('answered', [
   z.strictObject({
     answered: z.literal('scored'),
     page: RefSchema,
+    cover: CoverSchema.extend({scope: z.literal('member')}).optional(),
     address: AddressSchema,
     stands: StandsSchema,
     verdict: HonouredSchema,

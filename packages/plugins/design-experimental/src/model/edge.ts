@@ -33,7 +33,7 @@ export const EdgeRelationSchema = z.enum(['equivalent', 'contains', 'part-of', '
 
 export type EdgeRelation = z.infer<typeof EdgeRelationSchema>
 
-const CoverSchema = z.strictObject({
+export const CoverSchema = z.strictObject({
   id: z.string().min(1),
   level: z.number().int().nonnegative(),
 })
