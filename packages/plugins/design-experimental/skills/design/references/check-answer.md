@@ -99,6 +99,11 @@ of 12px and a resolved page radius of 14px still differ. Likewise, the check can
 box widths even when it cannot interpret the sizing rule. See `readings[].seen[].says.observed`
 for the observation and `readings[].seen[].hint.why` for what the reader could interpret.
 
+When a violated escape says `nothing-nameable` in both `states.authored` and `built.authored`,
+the check found a difference but could name neither value. For a length compared in pixels,
+`why` gives the two values it compared. For example, a design stroke of 2px against a page
+border of 0px still departs even if a box shadow paints a ring around the element.
+
 An escape with colour evidence also carries the original `departure.renders` and
 `departure.suspect` inside the hint. Its suspect agrees with the one on the list entry.
 
@@ -116,8 +121,11 @@ gives the reason in other cases. Read the observation alongside this evidence.
 
 ## `unexpressible`
 
-Each entry names a hint the check could not give, its design node, page target and reason. For a paired
-auto-layout node with at least two design children, a `gap` entry says whether the design omitted the gap,
+Each entry names a hint kind, design node, page target and reason. A violated `escape` with no
+authored name on either side appears here with its `why` as the reason. It still counts once in
+`departures`. An unread property or an agreement alone produces no such entry.
+
+For a paired auto-layout node with at least two design children, a `gap` entry says whether the design omitted the gap,
 fewer than two children paired, the page gap could not be compared, or the project had no name for a
 differing gap. These entries do not affect the verdict. If a child failed to pair, check `unpaired` and
 the corresponding edge before changing spacing. A gap within tolerance and a design with fewer than

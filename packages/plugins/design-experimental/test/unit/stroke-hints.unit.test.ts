@@ -1,4 +1,6 @@
+import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
+import {checkScorerLayer, readSuspect} from '../../src/check/check-scorer.js'
 import {readDeltas} from '../../src/check/read-deltas.js'
 import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
 import {pickFrame, readFilledTree, readFomTree} from '../../src/figma/fom-reader.js'
@@ -9,7 +11,10 @@ import type {Dialect} from '../../src/model/dialect.js'
 import type {CssomNode, DomNode, FomEffect, FomNode, FomShadow, FomStroke, Measured} from '../../src/model/nodes.js'
 import type {Color} from '../../src/model/paint.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {CheckScorer} from '../../src/services/check-scorer.js'
+import {readViolations} from '../../src/tools/departures.js'
 import type {Region} from '../../src/tools/schemas.js'
+import {readScored} from '../../src/tools/standings.js'
 import {mappedTo, pairedTo} from '../utils/paired.js'
 
 describe('the stroke hint', () => {
@@ -231,6 +236,7 @@ describe('a border and a shadow the design states are read against the page', ()
     readonly stroke?: FomStroke | null
     readonly effects?: readonly FomEffect[]
     readonly properties: Readonly<Record<string, string>>
+    readonly declarations?: CssomNode['declarations']
     readonly dialect?: Dialect
     readonly tag?: string
   }) => {
@@ -241,7 +247,7 @@ describe('a border and a shadow the design states are read against the page', ()
     const style: CssomNode = {
       key: '0',
       fingerprint: null,
-      declarations: [],
+      declarations: input.declarations ?? [],
       properties: input.properties,
       container: null,
     }
@@ -265,7 +271,7 @@ describe('a border and a shadow the design states are read against the page', ()
       region: REGION,
     })
     const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
-    return {hints, deltas}
+    return {hints, deltas, mapping}
   }
 
   it('asks for the stroke the design states where the page draws a wider border, naming the width utility and the colour token', () => {
@@ -341,6 +347,7 @@ describe('a border and a shadow the design states are read against the page', ()
 
     const same = read({stroke, dialect, properties: bordered('1px', renders)})
     expect(same.deltas).toMatchObject([{honoured: 'honoured', observed: renders}])
+    expect(readViolations(same.deltas)).toEqual({hints: [], unexpressible: []})
 
     const other = 'rgb(51, 102, 204)'
     const changed = read({stroke, dialect, properties: {...bordered('1px', renders), 'border-bottom-color': other}})
@@ -358,9 +365,11 @@ describe('a border and a shadow the design states are read against the page', ()
     ])
   })
 
-  it('says the stroke was unread where the page was never read for a border, rather than reporting an agreement', () => {
-    const built = read({stroke: EDGE, properties: {}})
+  it('distinguishes an unread border, a ring with zero border width and a matching border', () => {
+    const stroke: FomStroke = {...EDGE, align: 'outside', weight: 2}
+    const built = read({stroke, properties: {}})
 
+    expect(readViolations(built.deltas)).toEqual({hints: [], unexpressible: []})
     expect(built.hints).toMatchObject([
       {
         kind: 'escape',
@@ -369,6 +378,53 @@ describe('a border and a shadow the design states are read against the page', ()
         why: 'the design states a stroke and the page was not read for border-width or border-color, so neither a departure nor an agreement is established here',
       },
     ])
+
+    const colour = 'rgb(51, 102, 204)'
+    const ring = `${colour} 0px 0px 0px 2px`
+    const properties = {...bordered('0px', colour), 'border-width': '0px'}
+    const declarations: CssomNode['declarations'] = [
+      {property: 'border-width', value: '0px', authored: '0px', specificity: [0, 0, 0], order: 0},
+    ]
+    const ringed = read({stroke, declarations, properties: {...properties, 'box-shadow': ring}})
+    expect(ringed.deltas).toEqual(read({stroke, declarations, properties}).deltas)
+    expect(ringed.deltas).toMatchObject([{honoured: 'violated', observed: '0px'}])
+    const answer = readViolations(ringed.deltas)
+    const why =
+      'The design states border-width: 2px and the page computes 0px. The reader found no authored name on either side (the project names no border token, so border-width has none to use).'
+    const at = {design: REGION, target: {model: 'dom', key: '0'}}
+    expect(answer.hints).toEqual([
+      {
+        ...at,
+        kind: 'escape',
+        property: 'border-width',
+        states: {authored: 'nothing-nameable'},
+        built: {authored: 'nothing-nameable'},
+        read: null,
+        departure: null,
+        why,
+      },
+    ])
+    expect(answer.hints.map(readSuspect)).toEqual(['undecided'])
+    expect(answer.unexpressible).toEqual([{...at, kind: 'escape', reason: why}])
+    const scorer = Effect.runSync(Effect.provide(CheckScorer, checkScorerLayer))
+    expect(scorer.verdict(readScored({...ringed, complete: true, readings: 1}))).toBe('broken')
+
+    const named = read({
+      stroke,
+      properties,
+      declarations: [
+        {property: 'border-width', value: 'var(--edge)', authored: 'var(--edge)', specificity: [0, 1, 0], order: 1},
+      ],
+    })
+    expect(readViolations(named.deltas)).toMatchObject({
+      hints: [{kind: 'escape', built: {authored: 'token', token: '--edge'}, departure: null}],
+      unexpressible: [],
+    })
+
+    const shadow = {...SHADOW, y: 0, blur: 0, spread: 2}
+    expect(read({effects: [shadow], properties: {'box-shadow': ring}}).hints).toEqual([])
+    expect(read({effects: [SHADOW], properties: {'box-shadow': ring}}).hints).toMatchObject([{property: 'box-shadow'}])
+    expect(read({stroke, properties: bordered('2px', colour)}).hints).toEqual([])
   })
 
   it('lets a border and a shadow one notation of one token off pass where the design binds a variable, and reports both where it binds nothing', () => {

@@ -224,7 +224,12 @@ const BOTH_EDGES = 2
 
 const GROUPINGS = 2
 
-type Outcome = {readonly verdict: Delta['honoured']; readonly observed: string | null; readonly alternatives: number}
+type Outcome = {
+  readonly verdict: Delta['honoured']
+  readonly observed: string | null
+  readonly statedPx?: number
+  readonly alternatives: number
+}
 
 const ABSENT: Outcome = {verdict: 'advisory', observed: null, alternatives: ONE}
 
@@ -468,6 +473,7 @@ const scoreEscape = (input: {
   if (design === null) return {verdict: 'advisory', observed: `${px}px`, alternatives: ONE}
   return {
     verdict: Math.abs(px - design.px) <= lengthFloor(design.read) ? 'honoured' : 'violated',
+    statedPx: design.px,
     observed: `${px}px`,
     alternatives: bandsAcross(reading.extent),
   }
@@ -1029,6 +1035,7 @@ export const deltaMachine: DeltaMachine = (input) => {
         hint,
         stands,
         honoured: undistinguished || stands !== CONFIDENT ? 'advisory' : outcome.verdict,
+        ...(outcome.statedPx === undefined ? {} : {statedPx: outcome.statedPx}),
         observed: outcome.observed,
         commonRegion: input.region,
         expectedByChance,
