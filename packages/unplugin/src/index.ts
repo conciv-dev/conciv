@@ -9,9 +9,9 @@ import {causeFrom, unpluginErrors} from '@conciv/errors'
 import {widgetStarterPath} from './core/widget-module.js'
 import {existsSync, mkdirSync, writeFileSync} from 'node:fs'
 import {type Builtins, makeEngineBooter} from './core/boot.js'
+import {createUnplugin, type UnpluginInstance} from 'unplugin'
 import type {ConcivConfig, EffectiveLogs} from '@conciv/types/config-types'
 import {isScriptModule, makePluginBundlerHooks} from './core/plugin-bundlers.js'
-import {createUnplugin, type UnpluginInstance, type UnpluginOptions} from 'unplugin'
 import {chooseEnginePort, CONCIV_DEFAULT_PORT, WIDGET_START_SPECIFIER} from './core/nextjs.js'
 
 const STYLESHEET = /\.css(?:$|[?#])/
@@ -103,7 +103,7 @@ function reportStartFailure(error: unknown): never {
 }
 
 export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<ConcivConfig | undefined> {
-  return createUnplugin<ConcivConfig | undefined>((options = {}) => {
+  return createUnplugin<ConcivConfig | undefined>((options = {}, meta) => {
     const hostLog = startHostLog(options, process.cwd())
     const askedPort = options.port ?? CONCIV_DEFAULT_PORT
     const state: {slot: EngineSlot} = {slot: {stage: 'idle'}}
@@ -166,14 +166,34 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
       new compiler.webpack.EntryPlugin(compiler.context, client, {name: undefined}).apply(compiler)
     }
 
-    const [vite, serverGate] = makeViteHook(options, builtins)
+    if (meta.framework === 'vite') {
+      const [vite, serverGate] = makeViteHook(options, builtins)
+      const engineHooks = makePluginBundlerHooks(vite.api.engine)
+      return [
+        {name: 'conciv', vite},
+        {
+          name: 'conciv:plugins',
+          vite: {
+            apply: 'serve',
+            enforce: 'pre',
+            ...engineHooks,
+            transform: {filter: {id: {exclude: STYLESHEET}}, handler: engineHooks.transform},
+          },
+        },
+        {
+          name: 'conciv:styles',
+          vite: {
+            apply: 'serve',
+            transform: {filter: {id: {include: STYLESHEET}}, handler: engineHooks.transform},
+          },
+        },
+        {name: 'conciv:server-gate', vite: serverGate},
+      ]
+    }
     const claims = (id: string) => state.slot.stage === 'running' && isScriptModule(id)
-    const engineHooks = makePluginBundlerHooks(vite.api.engine)
     return [
       {
         name: 'conciv',
-
-        vite: vite as UnpluginOptions['vite'],
         webpack: serveWidgetInDevelopment,
         rspack: serveWidgetInDevelopment,
         rollup: {},
@@ -184,21 +204,7 @@ export function createConcivUnplugin(builtins: Builtins = {}): UnpluginInstance<
         transformInclude: claims,
         loadInclude: claims,
         ...makePluginBundlerHooks(() => (state.slot.stage === 'running' ? state.slot.engine : undefined)),
-        vite: {
-          apply: 'serve',
-          enforce: 'pre',
-          ...engineHooks,
-          transform: {filter: {id: {exclude: STYLESHEET}}, handler: engineHooks.transform},
-        },
       },
-      {
-        name: 'conciv:styles',
-        vite: {
-          apply: 'serve',
-          transform: {filter: {id: {include: STYLESHEET}}, handler: engineHooks.transform},
-        },
-      },
-      {name: 'conciv:server-gate', vite: serverGate},
     ]
   })
 }

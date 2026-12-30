@@ -5,6 +5,10 @@ contract helpers, and the tool and context types a plugin author imports. The br
 against `@conciv/frontend-plugin-api`. Public and stable, no implementation: the machinery behind it is
 `@conciv/backend-app-api`.
 
+Register bundler hooks with `ctx.bundler.transform((editor) => editor.add(hooks))`. Pass
+`{enforce: 'pre'}` or `{enforce: 'post'}` as the second argument to `add` to run the hooks before or after
+unmarked registrations. Both the Promise and Effect APIs accept the same options.
+
 Part of [conciv](https://github.com/conciv-dev/conciv).
 
 - Source, examples and details: [src](./src/README.md).

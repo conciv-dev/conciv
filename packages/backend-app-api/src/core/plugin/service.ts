@@ -27,10 +27,10 @@ export interface Interface {
 
 export type TransformedCode = Exclude<BundlerCode, string | null | undefined>
 
-export type BundlerRegistration = {readonly plugin: string; readonly hooks: BundlerHooks}
+export type BundlerRegistration = {readonly plugin: string; readonly hooks: BundlerHooks; readonly order: number}
 
 export interface BundlerRegistry {
-  add(hooks: BundlerHooks, plugin: string): void
+  add(registration: BundlerRegistration): void
 }
 
 export type BundlerHook = 'transform' | 'resolveId' | 'load'

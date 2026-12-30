@@ -1,7 +1,7 @@
 import type {Transform} from './registration.js'
-import type {BundlerCode, BundlerConfig, BundlerResolved, BundlerUrls} from '../effect/bundler.js'
+import type {BundlerCode, BundlerConfig, BundlerHookOptions, BundlerResolved, BundlerUrls} from '../effect/bundler.js'
 
-export type {BundlerCode, SourceMap} from '../effect/bundler.js'
+export type {BundlerCode, BundlerHookOptions, SourceMap} from '../effect/bundler.js'
 
 export interface BundlerHooks {
   readonly transform?: (code: string, id: string) => BundlerCode | Promise<BundlerCode>
@@ -13,7 +13,7 @@ export interface BundlerHooks {
 }
 
 export interface BundlerEditor {
-  add(hooks: BundlerHooks): void
+  add(hooks: BundlerHooks, options?: BundlerHookOptions): void
 }
 
 export interface BundlerDomain {

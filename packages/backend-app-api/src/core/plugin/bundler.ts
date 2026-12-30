@@ -1,0 +1,104 @@
+import * as State from '../state.js'
+import type {EvlogError} from 'evlog'
+import {Cause, Effect, type Latch, PubSub, Stream} from 'effect'
+import {catalogError, causeFrom, pluginHostErrors} from '@conciv/errors'
+import type {BundlerCode} from '@conciv/backend-plugin-api/effect/plugin'
+import type {BundlerHook, BundlerRegistration, BundlerRegistry, TransformedCode} from './service.js'
+
+export const makeBundler = Effect.fnUntraced(function* (ready: Latch.Latch) {
+  const bundlerChanges = yield* Effect.acquireRelease(PubSub.unbounded<void>(), (pubsub) => PubSub.shutdown(pubsub))
+  const bundler = State.create<BundlerRegistration[], BundlerRegistry>({
+    name: 'bundler',
+    initial: () => [],
+    notify: () => PubSub.publish(bundlerChanges, undefined).pipe(Effect.asVoid),
+    editor: (registrations) => ({
+      add: (registration) => {
+        registrations.push(registration)
+        registrations.sort((a, b) => a.order - b.order)
+      },
+    }),
+  })
+  const transform = Effect.fn('Plugin.transform')(function* (code: string, id: string) {
+    yield* ready.await
+    const chain = yield* Effect.reduce(
+      bundler.get(),
+      (): TransformChain => ({result: undefined, changes: 0}),
+      (done: TransformChain, registration) => {
+        const hook = registration.hooks.transform
+        if (hook === undefined) return Effect.succeed(done)
+        return runHook('transform', registration.plugin, id, () => hook(done.result?.code ?? code, id)).pipe(
+          Effect.map((answer) => {
+            const next = readCode(answer)
+            return next === undefined ? done : {result: next, changes: done.changes + 1}
+          }),
+        )
+      },
+    )
+    if (chain.result === undefined) return null
+    return chain.changes === 1 ? chain.result : {code: chain.result.code}
+  })
+  const resolveId = Effect.fn('Plugin.resolveId')(function* (id: string, importer: string | undefined) {
+    yield* ready.await
+    return yield* firstAnswer(bundler.get(), (registration) => {
+      const hook = registration.hooks.resolveId
+      return hook === undefined
+        ? Effect.succeed(null)
+        : runHook('resolveId', registration.plugin, id, () => hook(id, importer))
+    })
+  })
+  const loadModule = Effect.fn('Plugin.loadModule')(function* (id: string) {
+    yield* ready.await
+    return yield* firstAnswer(bundler.get(), (registration) => {
+      const hook = registration.hooks.load
+      return hook === undefined
+        ? Effect.succeed(null)
+        : runHook('load', registration.plugin, id, () => hook(id)).pipe(Effect.map(readCode))
+    })
+  })
+  return {
+    register: bundler.transform,
+    transform,
+    resolveId,
+    loadModule,
+    bundlerChanges: Stream.fromPubSub(bundlerChanges),
+  }
+})
+
+type TransformChain = {readonly result: TransformedCode | undefined; readonly changes: number}
+
+function readCode(answer: BundlerCode): TransformedCode | undefined {
+  if (answer === null || answer === undefined) return undefined
+  return typeof answer === 'string' ? {code: answer} : answer
+}
+
+function runHook<Answer>(hook: BundlerHook, plugin: string, module: string, run: () => Effect.Effect<Answer, unknown>) {
+  return Effect.suspend(run).pipe(
+    Effect.catchCause((cause) => {
+      const failure = Cause.squash(cause)
+      const known = catalogError(failure)
+      if (known) return Effect.fail(known)
+      const reason = failure instanceof Error ? failure.message : String(failure)
+      return Effect.fail(
+        pluginHostErrors.BUNDLER_HOOK_FAILED({
+          hook,
+          plugin,
+          module,
+          reason,
+          ...causeFrom(failure),
+        }),
+      )
+    }),
+  )
+}
+
+function firstAnswer<Answer>(
+  registrations: readonly BundlerRegistration[],
+  ask: (registration: BundlerRegistration) => Effect.Effect<Answer | null | undefined, EvlogError>,
+) {
+  return Effect.reduce(
+    registrations,
+    (): Answer | null => null,
+    (found, registration) =>
+      found === null ? ask(registration).pipe(Effect.map((answer) => answer ?? null)) : Effect.succeed(found),
+  )
+}

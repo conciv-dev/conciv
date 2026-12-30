@@ -10,6 +10,7 @@ export { AssertInput }
 export { BundlerCode }
 export { BundlerDomain }
 export { BundlerEditor }
+export { BundlerHookOptions }
 export { BundlerHooks }
 export { ConnectionInfo }
 export { Credential }

@@ -76,6 +76,29 @@ function decodeBundlerPart(part: unknown, plugin: string): typeof BundlerPart.Ty
   )
 }
 
+const decodeBundlerOptions = Schema.decodeUnknownSync(
+  Schema.Struct({enforce: Schema.optional(Schema.Literals(['pre', 'post']))}),
+)
+
+export function bundlerTransform(
+  register: State.Transform<BundlerRegistry>,
+  plugin: string,
+): Plugin.Context['bundler']['transform'] {
+  return (callback) =>
+    register((editor) =>
+      callback({
+        add: (part, options = {}) => {
+          const {enforce} = decodeBundlerOptions(options)
+          editor.add({
+            plugin,
+            hooks: decodeBundlerPart(part, plugin),
+            order: enforce === 'pre' ? -1 : enforce === 'post' ? 1 : 0,
+          })
+        },
+      }),
+    )
+}
+
 export const ServersSource = Context.Service<Servers>('@conciv/ServersSource')
 export const BundlerSource = Context.Service<Bundler.BundlerBridge | undefined>('@conciv/BundlerSource')
 export const EditorSource =
@@ -187,10 +210,7 @@ export const make = Effect.fn('PluginHost.make')(function* (
         }),
     },
     bundler: {
-      transform: (callback) =>
-        plugin.bundler((editor) => {
-          callback({add: (part) => editor.add(decodeBundlerPart(part, pluginId), pluginId)})
-        }),
+      transform: bundlerTransform(plugin.bundler, pluginId),
       config: () => readBundler(bundler, 'Unable to read the dev server config', (current) => current.config()),
       resolve: (spec, importer) =>
         readBundler(bundler, `Unable to resolve ${spec}`, (current) => current.resolve(spec, importer)),

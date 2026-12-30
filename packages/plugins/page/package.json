@@ -67,6 +67,8 @@
     "evlog": "catalog:",
     "js-beautify": "^1.15.4",
     "lucide-solid": "catalog:",
+    "magic-string": "catalog:",
+    "oxc-parser": "catalog:",
     "react-grab": "catalog:",
     "rrweb-snapshot": "catalog:",
     "zod": "catalog:"
@@ -117,6 +119,6 @@
   },
   "conciv": {
     "builtin": true,
-    "testBudget": 47
+    "testBudget": 48
   }
 }

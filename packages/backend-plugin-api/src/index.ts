@@ -18,7 +18,14 @@ export type {Hooks, Registration, Transform} from './promise/registration.js'
 export type {Rule, Ruleset} from '@conciv/protocol/schema/permission'
 
 export type {AgentDomain, AgentEditor} from './promise/agent.js'
-export type {BundlerCode, BundlerDomain, BundlerEditor, BundlerHooks, SourceMap} from './promise/bundler.js'
+export type {
+  BundlerCode,
+  BundlerDomain,
+  BundlerEditor,
+  BundlerHookOptions,
+  BundlerHooks,
+  SourceMap,
+} from './promise/bundler.js'
 export type {EventDomain} from './promise/event.js'
 export type {
   ConnectionInfo,
