@@ -320,6 +320,13 @@
       "rules": {"conciv/no-node-import": "error"}
     },
     {
+      "files": ["**/test/fixtures/config-shapes/**", "**/test/fixtures/*-shop/**"],
+      "rules": {
+        "conciv/imports-by-length": "off",
+        "sort-imports": "off"
+      }
+    },
+    {
       "files": ["apps/site/src/components/mermaid.tsx"],
       "rules": {"react/no-danger": "off"}
     },
