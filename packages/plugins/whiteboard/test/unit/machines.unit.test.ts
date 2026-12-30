@@ -1,6 +1,10 @@
-import {assert, describe, expect, it} from 'vitest'
+import {createCollection} from '@tanstack/solid-db'
+import {log} from 'evlog'
+import {assert, describe, expect, it, vi} from 'vitest'
+import type {ChangeMessage} from '../../src/change-feed.js'
 import {WhiteboardChangeFeedMachine} from '../../src/change-feed-machine.js'
 import {WhiteboardDrainMachine} from '../../src/drain-machine.js'
+import {whiteboardCollectionOptions} from '../../src/whiteboard-collection.js'
 import type {PendingRow} from '../../src/rows.js'
 
 describe('a stopped subscription reopens the feed without restarting the head read', () => {
@@ -20,7 +24,7 @@ describe('a stopped subscription reopens the feed without restarting the head re
     )
   }
 
-  it('subscribes again, leaves the outstanding read alone, and still reports opened so the tables unblock', () => {
+  it('keeps the outstanding read and reopens an exhausted table when the recovered feed requests a reload', async () => {
     const start = WhiteboardChangeFeedMachine.startChangeFeed()
 
     expect(start.effects).toEqual([{type: 'readPosition', attempt: 0}, {type: 'subscribe'}])
@@ -56,6 +60,67 @@ describe('a stopped subscription reopens the feed without restarting the head re
 
     expect(dropped.state).toMatchObject({status: 'reloading', attempt: 3})
     expect(dropped.effects).toEqual([{type: 'readPosition', attempt: 3}])
+
+    const followers = new Set<(message: ChangeMessage) => void>()
+    let attempts = 0
+    const reads: string[] = []
+    const unexpected = () => assert.fail('opening a table should only list rows')
+    const comments = createCollection(
+      whiteboardCollectionOptions({
+        room: 'r1',
+        table: 'comments',
+        log,
+        signal: new AbortController().signal,
+        feed: {
+          opened: Promise.resolve(),
+          follow: (_table, apply) => {
+            followers.add(apply)
+            return () => followers.delete(apply)
+          },
+        },
+        ops: {
+          list: async () => {
+            attempts += 1
+            if (attempts < 6) throw new Error('offline')
+            return [{id: 'c1'}]
+          },
+          get: async (id) => {
+            reads.push(id)
+            return {id}
+          },
+          insert: unexpected,
+          update: unexpected,
+          remove: unexpected,
+        },
+        toInsert: (row) => row,
+        onWriteFailed: unexpected,
+      }),
+    )
+    vi.useFakeTimers()
+    try {
+      await expect(comments.preload()).rejects.toThrow()
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(attempts).toBe(3)
+      expect(comments.status).toBe('error')
+      expect(followers.size).toBe(1)
+      for (const apply of followers) apply({type: 'upsert', key: 'c1'})
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(attempts).toBe(3)
+      expect(reads).toEqual([])
+
+      const recovered = playFeed(dropped.state, [{type: 'positionRead', attempt: 3, cursor: 8}])
+      const reload = recovered.effects.find((effect) => effect.type === 'reload')
+      assert(reload)
+      for (const apply of followers) apply(reload)
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(attempts).toBe(6)
+      expect(comments.status).toBe('ready')
+      expect(comments.has('c1')).toBe(true)
+    } finally {
+      vi.useRealTimers()
+      await comments.cleanup()
+    }
+    expect(followers.size).toBe(0)
   })
 })
 

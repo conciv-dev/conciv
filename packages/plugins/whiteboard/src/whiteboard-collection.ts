@@ -68,6 +68,7 @@ const buildSync = <Row extends object>(deps: {
   return {
     rowUpdateMode: 'full',
     sync: (params) => {
+      if (failedOpens >= OPEN_TRIES) failedOpens = 0
       onReady(params)
       const closing = new AbortController()
       const stopped = AbortSignal.any([deps.signal, closing.signal])
@@ -75,7 +76,7 @@ const buildSync = <Row extends object>(deps: {
       const restart = async (error: unknown): Promise<void> => {
         if (failedOpens >= OPEN_TRIES)
           return log.error({
-            message: 'the whiteboard rows would not load, so this table stops reloading',
+            message: 'the whiteboard rows would not load, so this table waits for a feed reload',
             action: 'whiteboard',
             table,
             tries: failedOpens,
@@ -112,10 +113,12 @@ const buildSync = <Row extends object>(deps: {
         })
         if (!stopped.aborted) write(message.key, row)
       }
-      const inOrder = async (step: () => Promise<void>): Promise<void> => {
+      const inOrder = async (message: ChangeMessage): Promise<void> => {
         await order.acquire()
         try {
-          if (!stopped.aborted && failedOpens === 0) await step()
+          if (stopped.aborted) return
+          if (failedOpens >= OPEN_TRIES && message.type === 'reload') await params.collection.reload()
+          else if (failedOpens === 0) await apply(message)
         } finally {
           order.release()
         }
@@ -123,7 +126,7 @@ const buildSync = <Row extends object>(deps: {
       const opened = Promise.withResolvers<void>()
       const unfollow = feed.follow(table, (message) => {
         void opened.promise
-          .then(() => inOrder(() => apply(message)))
+          .then(() => inOrder(message))
           .catch((error: unknown) => {
             if (stopped.aborted) return
             log.error({message: 'a whiteboard change could not be applied', action: 'whiteboard', table, error})
@@ -138,7 +141,6 @@ const buildSync = <Row extends object>(deps: {
           params.markReady()
           failedOpens = 0
         } catch (error) {
-          unfollow()
           params.fail(error)
           if (stopped.aborted) return
           failedOpens += 1
