@@ -74,7 +74,7 @@ The check reads the stored pairing, measures the page again and reports a verdic
 
 Every field of that answer is stated field by field in references/check-answer.md of this plugin's design skill, one section per field. Read the section of the field you are holding; this description states what is true of the answer as a whole and nothing of any one field. The fields it states there:
 - pairing: which stored pairing this call read back, and on what terms it was served, repair among them.
-- quality: one number for how good this pairing is, GOSPA over the seats it took and the ones it refused, which a count of seats cannot answer.
+- quality: how much of the design this pairing seated and how sure it was of each seat, GOSPA over the seats it took and the ones it refused, which a count of seats cannot answer. It measures coverage and confidence and never correctness, which measures states in the answer itself: no field of it says whether a seat is on the element the design states.
 - departures lists violations and names the suspect side of each in suspect.
 - unpaired names the design nodes without a current match. tentative names each provisional pair. lost names each previous pair the stabiliser still tracks.
 - unexpressible explains declined hints and violated escapes where the reader could name neither value.
