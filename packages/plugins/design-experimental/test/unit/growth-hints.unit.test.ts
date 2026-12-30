@@ -128,7 +128,7 @@ describe('a column whose width the page fixes where the design fills, and the si
       region: REGION,
     })
     const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
-    return {hints: grownIn(hints), deltas: deltas.filter((delta) => delta.hint.kind === 'growth')}
+    return {hints: grownIn(hints), all: hints, deltas: deltas.filter((delta) => delta.hint.kind === 'growth')}
   }
 
   const FILLS: FomSizing = {h: 'fill', v: null}
@@ -222,6 +222,16 @@ describe('a column whose width the page fixes where the design fills, and the si
       'a fixed length that is not what the parent leaves a filling width states other pixels than the rule does, so it discriminates',
     ).toMatchObject([{states: 'fixed', builds: 'fill', discriminates: true}])
     expect(shared.deltas).toMatchObject([{honoured: 'violated'}])
+    expect(
+      shared.all.filter((hint) => hint.kind === 'reach' || hint.kind === 'pad' || hint.kind === 'gap'),
+      'the page draws the length the design fixes, so no term of that sum is read as differing and no reading sits beside this one',
+    ).toEqual([])
+    expect(
+      shared.hints.flatMap((hint) => (hint.kind === 'growth' ? [hint.why] : [])),
+      'so the reading names where each term is read instead of promising a reading beside it that was never minted',
+    ).toEqual([
+      'the design states a width that is a length fixed at the node itself and the page states a width that fills what its parent leaves it, so the two arrive at that width differently and a length compared at one width would not say so; a length fixed at the node is one no page can be told to reproduce without transcribing it, so this reports the difference and hands over no instruction to fix the length: what the page changes is the padding, the gaps or the children that length is a sum of, and each of those terms is read at the node it is written on rather than here, as a departure of its own where it differs, so this reading names none of them and a term no departure names was read as differing nowhere',
+    ])
   })
 
   it('says nothing where either side states nothing, because an unread growth and an unauthored width establish neither a departure nor an agreement', () => {
