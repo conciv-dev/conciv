@@ -79,7 +79,7 @@ type Uncommitted = ReadonlyMap<string, {details: Details; from: unknown}>
 
 type RegistryState = {
   readonly status: 'listening'
-  readonly count: number
+  count: number
   readonly entries: Map<string, Entry>
   readonly byId: Map<string, string>
   readonly byToken: Map<symbol, string>
@@ -168,7 +168,7 @@ type RegistryEffect =
       readonly details: Details
     }
 
-type RegistryTransition = {
+type RegistryStep = {
   readonly state: RegistryState
   readonly effects: readonly RegistryEffect[]
 }
@@ -243,7 +243,7 @@ function pruneOffPage(state: RegistryState) {
   keptOnPage(state.leftFrom, state.offPage)
 }
 
-function step(state: RegistryState, effects: readonly RegistryEffect[] = []): RegistryTransition {
+function step(state: RegistryState, effects: readonly RegistryEffect[] = []): RegistryStep {
   return {state, effects}
 }
 
@@ -271,7 +271,8 @@ function added(state: RegistryState, instance: AgentInstance, definition: AgentD
   state.entries.set(entry.ref, entry)
   state.byId.set(entry.id, entry.ref)
   state.byToken.set(token, entry.ref)
-  return step({...state, count})
+  state.count = count
+  return step(state)
 }
 
 function selectEntryByToken(state: RegistryState, token: symbol) {
@@ -518,7 +519,7 @@ function forgotten(state: RegistryState, ref: string) {
   return step(state)
 }
 
-function transitionRegistry(state: RegistryState, event: RegistryEvent): RegistryTransition {
+function advanceRegistry(state: RegistryState, event: RegistryEvent): RegistryStep {
   if (event.type === 'added') return added(state, event.instance, event.definition, event.token)
   if (event.type === 'retired') return retired(state, event.token)
   if (event.type === 'keptOffPage') return keptOffPage(state, event.entry, event.seen)
@@ -550,8 +551,8 @@ export {
   retiredLimit,
   selectEntryByToken,
   selectRegistryEntry,
+  advanceRegistry,
   stateKeys,
-  transitionRegistry,
   type AgentDefinition,
   type AgentInstance,
   type Bound,

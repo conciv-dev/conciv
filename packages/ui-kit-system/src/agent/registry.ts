@@ -3,11 +3,11 @@ import {labelElements} from './accessible-name.js'
 import {checkMarks, isOffLimits, isSecret, nameOf, textOf, unread} from './marks.js'
 import type {ChangeSource} from './modality.js'
 import {
+  advanceRegistry,
   createRegistryState,
   selectEntryByToken,
   selectRegistryEntry,
   stateKeys,
-  transitionRegistry,
   type AgentDefinition,
   type AgentInstance,
   type Bound,
@@ -232,7 +232,7 @@ function createRegistry(): Registry {
   const marked = new WeakSet<Element>()
 
   function dispatch(event: RegistryEvent) {
-    const {state, effects} = transitionRegistry(owner.state, event)
+    const {state, effects} = advanceRegistry(owner.state, event)
     owner.state = state
     effects.forEach(run)
   }
@@ -378,7 +378,7 @@ function createRegistry(): Registry {
   function commitStep(step?: Step) {
     const entry = step && current(step.entry)
     const instance = step?.entry.instance.deref()
-    const {effects, state} = transitionRegistry(owner.state, {
+    const {effects, state} = advanceRegistry(owner.state, {
       type: 'stepCommitted',
       entry: step?.entry,
       state: instance?.get(),
