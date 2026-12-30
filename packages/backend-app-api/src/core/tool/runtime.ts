@@ -9,6 +9,8 @@ import {Effect, JsonPointer, JsonSchema, Result, Schema, SchemaIssue, SchemaRepr
 
 type StandardValueSchema = Extract<Tool.ValueSchema, {readonly '~standard': unknown}>
 
+type ToolArguments = {readonly tool: string; readonly value: unknown}
+
 const formatEffectIssues = SchemaIssue.makeFormatterStandardSchemaV1()
 
 const codecFor = (schema: JsonSchema.JsonSchema) => Result.try(() => jsonSchema(schema)).pipe(Result.getOrUndefined)
@@ -58,17 +60,15 @@ export const execute = (
 
 const decodeInput = (tool: Tool.Info<Tool.ValueSchema, Tool.ValueSchema | undefined>, value: unknown) =>
   Effect.gen(function* () {
-    const name = effectiveName(tool)
-    const result = yield* validateInput(tool.input, value, name)
-    if (result.issues)
-      return yield* Effect.fail(Tool.makeError({message: formatInputIssues(name, result.issues, value)}))
+    const provided: ToolArguments = {tool: effectiveName(tool), value}
+    const result = yield* validateInput(tool.input, provided)
+    if (result.issues) return yield* Effect.fail(Tool.makeError({message: formatInputIssues(result.issues, provided)}))
     return result.value
   })
 
 const validateInput = (
   schema: Tool.ValueSchema,
-  value: unknown,
-  tool: string,
+  {tool, value}: ToolArguments,
 ): Effect.Effect<StandardSchemaV1.Result<unknown>> => {
   if (isStandardSchema(schema)) return validateStandard(schema, value)
   return Effect.gen(function* () {
@@ -88,7 +88,7 @@ const validateInput = (
   })
 }
 
-const formatInputIssues = (tool: string, issues: ReadonlyArray<StandardSchemaV1.Issue>, value: unknown) => {
+const formatInputIssues = (issues: ReadonlyArray<StandardSchemaV1.Issue>, {tool, value}: ToolArguments) => {
   const details = issues.slice(0, 5).map((issue) => {
     const path =
       issue.path?.reduce<string>((joined, segment) => {
