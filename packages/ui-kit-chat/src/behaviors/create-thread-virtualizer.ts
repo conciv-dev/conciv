@@ -11,9 +11,18 @@ import {
 import {createStore, reconcile} from 'solid-js/store'
 import {createResizeObserver} from '@solid-primitives/resize-observer'
 import {makeEventListener} from '@solid-primitives/event-listener'
-import {prefersReducedMotion} from '@conciv/ui-kit-system'
+import {prefersReducedMotion, useEnvironmentContext} from '@conciv/ui-kit-system'
+import {createSharedMutationObserver, getAncestorElements, raf} from '@zag-js/dom-query'
 import {createReaderInput} from './create-reader-input.js'
+import {createReaderTravel, type ReaderScroll} from './reader-travel.js'
 import {SCROLL_END_THRESHOLD_PX} from './scroll-end.js'
+import {
+  restsAtTheEnd,
+  transitionScroll,
+  type ScrollEffect,
+  type ScrollEvent,
+  type ScrollPlace,
+} from './follow-the-end-machine.js'
 import {wheelReachesEnd} from './wheel-reach.js'
 import {
   Virtualizer,
@@ -27,51 +36,10 @@ import {
 const NEAR_START_VIEWPORTS = 3
 const THREAD_END_THRESHOLD_PX = 80
 const GLIDE_VIEWPORTS = 2
+const GLIDE_WHOLE_WAY_VIEWPORTS = 12
 const ROW_WITHOUT_A_TURN = 'thread-row-without-a-turn'
 
-type ReaderOwnership = 'untouched' | 'touched' | 'aiming-at-end' | 'gliding-to-end'
-
-const READER_OWNED: ReaderOwnership[] = ['touched', 'aiming-at-end']
-
-type ViewportAnchor = {mode: 'resume-following'} | {mode: 'preserve-reader-anchor'; offset: number}
-
-export type ReaderScroll = {
-  readonly travel: number
-  readonly direction: 'forward' | 'backward' | null
-  readonly scrolling: boolean
-}
-
-type OffsetRecovery =
-  | {phase: 'viewport-attached'}
-  | {phase: 'offset-discarded'; anchor: ViewportAnchor}
-  | {phase: 'deferred-behind-gesture'; anchor: ViewportAnchor}
-
-function ancestorParents(element: HTMLElement): Node[] {
-  const parents: Node[] = []
-  let node: Node = element
-  for (;;) {
-    const parent = node.parentNode
-    if (!parent) return parents
-    parents.push(parent)
-    node = parent instanceof ShadowRoot ? parent.host : parent
-  }
-}
-
-function sameAncestry(left: Node[], right: Node[]): boolean {
-  return left.length === right.length && left.every((node, index) => node === right[index])
-}
-
-function wraps(nodes: NodeList, element: HTMLElement): boolean {
-  return Array.from(nodes).some((node) => node === element || node.contains(element))
-}
-
-function observeAncestry(observer: MutationObserver, element: HTMLElement, observed: Node[]): Node[] {
-  const parents = ancestorParents(element)
-  if (sameAncestry(parents, observed)) return observed
-  observer.disconnect()
-  for (const parent of parents) observer.observe(parent, {childList: true})
-  return parents
-}
+export type {ReaderScroll}
 
 export type ThreadVirtualizerConfig = {
   scrollElement: Accessor<HTMLElement | undefined>
@@ -104,192 +72,148 @@ export type ThreadVirtualizer = {
 }
 
 export function createThreadVirtualizer(config: ThreadVirtualizerConfig): ThreadVirtualizer {
-  let ownership: ReaderOwnership = 'untouched'
-  let landedOffset: number | undefined
-  let lastReaderTop = 0
-  const [reader, setReader] = createStore<ReaderScroll>({travel: 0, direction: null, scrolling: false})
+  const [scroll, setScroll] = createSignal<ScrollPlace>(restsAtTheEnd)
+  const state = (): ScrollPlace => untrack(scroll)
+  const environment = useEnvironmentContext()
+  const travel = createReaderTravel()
+
+  const distanceFromEnd = (element: HTMLElement): number =>
+    element.scrollHeight - element.clientHeight - element.scrollTop
+
+  const takeOver = (element: HTMLElement): void => {
+    travel.follows(element.scrollTop)
+  }
 
   const writeScroll = (offset: number, behavior: ScrollBehavior | undefined): void => {
     elementScroll(offset, {adjustments: undefined, behavior}, instance)
-    lastReaderTop = instance.scrollElement?.scrollTop ?? lastReaderTop
-  }
-
-  const followReader = (element: HTMLElement): void => {
-    const step = element.scrollTop - lastReaderTop
-    lastReaderTop = element.scrollTop
-    if (step === 0 || !READER_OWNED.includes(ownership)) return
-    setReader({travel: reader.travel + step, direction: step > 0 ? 'forward' : 'backward', scrolling: true})
+    const element = instance.scrollElement
+    if (element) travel.follows(element.scrollTop)
   }
 
   const endReaderScroll = (): void => {
-    setReader({scrolling: false})
+    travel.settled()
+    if (state().type === 'travelling') dispatch({type: 'command-settled'})
   }
 
-  const pinToEnd = (element: HTMLElement): void => {
-    if (element.scrollHeight - element.clientHeight - element.scrollTop > SCROLL_END_THRESHOLD_PX) {
-      element.scrollTop = element.scrollHeight
-    }
-    landedOffset = element.scrollTop
-    lastReaderTop = landedOffset
-    instance.scrollOffset = landedOffset
-    restingAnchor = {mode: 'resume-following'}
-    syncAtEnd()
-  }
-
-  const readerWentSomewhere = (): boolean =>
-    landedOffset === undefined &&
-    ownership === 'touched' &&
-    (!liveAtEnd() || untrack(() => reader.direction) === 'backward')
-
-  const pinsToEnd = (element: HTMLElement): boolean =>
-    liveAtEnd() || stillOnTheLanding(element) || (landedOffset === undefined && untrack(() => reader.travel) === 0)
-
-  const endIsBelow = (): boolean => {
+  const writeTheEnd = (): void => {
     const element = config.scrollElement()
-    if (!element?.isConnected) return false
-    return element.scrollHeight - element.clientHeight - element.scrollTop > THREAD_END_THRESHOLD_PX
-  }
-
-  const landOnEnd = (): void => {
-    if (readerWentSomewhere() || ownership === 'gliding-to-end') return
-    const element = config.scrollElement()
-    if (!element?.isConnected || config.turnKeys().length === 0 || !pinsToEnd(element)) return
-    pinToEnd(element)
-  }
-
-  const returnToEnd = (): void => {
-    instance.cancelScroll()
-    unlessHeld('untouched')
-    const element = config.scrollElement()
-    if (element?.isConnected && config.turnKeys().length > 0) pinToEnd(element)
-  }
-
-  const glideToEnd = (): void => {
-    if (prefersReducedMotion()) {
-      returnToEnd()
-      return
-    }
-    unlessHeld('gliding-to-end')
-    landedOffset = undefined
-    restingAnchor = {mode: 'resume-following'}
-    jumpNearEnd()
-    instance.scrollToEnd({behavior: 'smooth'})
+    if (!element?.isConnected || config.turnKeys().length === 0) return
+    if (distanceFromEnd(element) > SCROLL_END_THRESHOLD_PX) element.scrollTop = element.scrollHeight
+    takeOver(element)
   }
 
   const jumpNearEnd = (): void => {
     const element = config.scrollElement()
     const target = instance.getOffsetForIndex(config.turnKeys().length - 1, 'end')
     if (!element?.isConnected || !target) return
-    const nearEnd = target[0] - element.clientHeight * GLIDE_VIEWPORTS
+    const end = element.scrollHeight - element.clientHeight
+    if (distanceFromEnd(element) <= element.clientHeight * GLIDE_WHOLE_WAY_VIEWPORTS) return
+    const nearEnd = Math.min(target[0], end) - element.clientHeight * GLIDE_VIEWPORTS
     if (element.scrollTop >= nearEnd) return
     writeScroll(nearEnd, 'auto')
-    instance.scrollOffset = element.scrollTop
+    takeOver(element)
     update()
   }
 
-  const stillOnTheLanding = (element: HTMLElement): boolean =>
-    landedOffset !== undefined && Math.abs(element.scrollTop - landedOffset) < 1
-
-  const landingIsOurs = (): boolean => landedOffset !== undefined && !readerInput.holding()
-
-  const scrollToFn: VirtualizerOptions<HTMLElement, Element>['scrollToFn'] = (offset, options) => {
-    const element = config.scrollElement()
-    const correction = options.adjustments ?? 0
-    if (correction === 0 && readerInput.holding()) return
-    if (element?.isConnected && stillOnTheLanding(element)) {
-      landOnEnd()
-      return
-    }
-    const base = correction !== 0 && element?.isConnected ? element.scrollTop : offset
-    writeScroll(base + correction, options.behavior)
+  const glide = (): void => {
+    jumpNearEnd()
+    instance.scrollToEnd({behavior: 'smooth'})
   }
 
-  let recovery: OffsetRecovery = {phase: 'viewport-attached'}
-  let restingAnchor: ViewportAnchor = {mode: 'resume-following'}
-  const unlessHeld = (next: ReaderOwnership): void => {
-    if (!readerInput.holding()) ownership = next
+  const writeOffset = (offset: number): void => {
+    const element = config.scrollElement()
+    if (!element?.isConnected) return
+    writeScroll(offset, 'auto')
+    takeOver(element)
+  }
+
+  const endWrite = {frame: undefined as VoidFunction | undefined}
+  const writeTheEndOnce = (): void => {
+    if (endWrite.frame) return
+    endWrite.frame = raf(() => {
+      endWrite.frame = undefined
+      if (state().type !== 'following') return
+      writeTheEnd()
+    })
+  }
+
+  const apply = (effect: ScrollEffect): void => {
+    if (effect.type === 'write-the-end') writeTheEndOnce()
+    if (effect.type === 'glide-to-the-end') glide()
+    if (effect.type === 'write-offset') writeOffset(effect.offset)
+    if (effect.type === 'cancel-the-command') instance.cancelScroll()
+  }
+
+  const dispatch = (event: ScrollEvent): void => {
+    const step = transitionScroll(state(), event)
+    setScroll(step.state)
+    for (const effect of step.effects) apply(effect)
+    syncAtEnd()
   }
 
   const readerInput = createReaderInput(config.scrollElement, {
-    onInput: () => {
-      unlessHeld('touched')
-      instance.cancelScroll()
-      landedOffset = undefined
+    onInput: (event) => {
+      const element = config.scrollElement()
+      const offset = element?.scrollTop ?? 0
+      if (element?.isConnected === true && event instanceof KeyboardEvent) {
+        dispatch({
+          type: 'key-pressed',
+          key: event.key,
+          shift: event.shiftKey,
+          offset,
+          distanceFromEnd: distanceFromEnd(element),
+        })
+        return
+      }
+      dispatch({type: 'reader-took-it', offset})
     },
     onWheel: (event, element) => {
-      if (wheelReachesEnd(event, element)) unlessHeld('aiming-at-end')
+      if (wheelReachesEnd(event, element)) dispatch({type: 'wheel-reached-the-end'})
     },
   })
 
-  const rememberAnchor = (element: HTMLElement): void => {
-    restingAnchor =
-      landedOffset === undefined && !edges.atEnd
-        ? {mode: 'preserve-reader-anchor', offset: element.scrollTop}
-        : {mode: 'resume-following'}
-  }
-
-  const restoreViewport = (anchor: ViewportAnchor): void => {
-    update()
+  const endIsBelow = (): boolean => {
     const element = config.scrollElement()
-    if (!element?.isConnected) return
-    if (anchor.mode === 'resume-following') {
-      landOnEnd()
+    return element?.isConnected === true && distanceFromEnd(element) > SCROLL_END_THRESHOLD_PX
+  }
+
+  const askForTheEnd = (): void => {
+    dispatch({type: 'asked-for-the-end', animate: !prefersReducedMotion() && endIsBelow()})
+  }
+
+  const scrollToFn: VirtualizerOptions<HTMLElement, Element>['scrollToFn'] = (offset, options) => {
+    const correction = options.adjustments ?? 0
+    if (correction === 0 && readerInput.holding()) return
+    if (state().type === 'following') {
+      writeTheEnd()
       return
     }
-    writeScroll(anchor.offset, 'auto')
-    landedOffset = undefined
-    instance.scrollOffset = element.scrollTop
-    syncAtEnd()
-    rememberAnchor(element)
-  }
-
-  const releaseOrReland = (): void => {
-    if (landingIsOurs()) {
-      landOnEnd()
-      return
-    }
-    landedOffset = undefined
-  }
-
-  const settleLanding = (element: HTMLElement): void => {
-    if (!readerInput.holding() && liveAtEnd() && !readerWentSomewhere()) takeLanding(element)
-    if (!stillOnTheLanding(element)) releaseOrReland()
-  }
-
-  const takeLanding = (element: HTMLElement): void => {
-    landedOffset = element.scrollTop
-    if (ownership === 'gliding-to-end') ownership = 'untouched'
+    writeScroll(offset + correction, options.behavior)
   }
 
   const onScrolled = (): void => {
     const element = config.scrollElement()
-    if (element) followReader(element)
-    if (recovery.phase === 'deferred-behind-gesture') {
-      const {anchor} = recovery
-      recovery = {phase: 'viewport-attached'}
-      if (!readerInput.holding()) {
-        restoreViewport(anchor)
-        return
-      }
+    if (!element) return
+    travel.moved(element.scrollTop, state().type.startsWith('holding'))
+    if (state().type === 'detached') {
+      if (element.isConnected) dispatch({type: 'viewport-attached', pointerHeld: readerInput.holding()})
+      return
     }
-    if (element) settleLanding(element)
-    syncAtEnd()
-    if (element?.isConnected) rememberAnchor(element)
+    dispatch({
+      type: 'scrolled',
+      offset: element.scrollTop,
+      distanceFromEnd: distanceFromEnd(element),
+      pointerHeld: readerInput.holding(),
+    })
     reachStart()
   }
 
   const onAncestryMutated = (records: MutationRecord[], element: HTMLElement): void => {
-    if (recovery.phase === 'viewport-attached' && records.some((record) => wraps(record.removedNodes, element))) {
-      recovery = {phase: 'offset-discarded', anchor: restingAnchor}
-    }
-    if (recovery.phase === 'viewport-attached' || !element.isConnected) return
-    const {anchor} = recovery
-    if (readerInput.holding()) {
-      recovery = {phase: 'deferred-behind-gesture', anchor}
-      return
-    }
-    recovery = {phase: 'viewport-attached'}
-    restoreViewport(anchor)
+    const holds = (nodes: NodeList) => Array.from(nodes).some((node) => node === element || node.contains(element))
+    if (records.some((record) => holds(record.removedNodes))) dispatch({type: 'viewport-detached'})
+    if (!element.isConnected || state().type !== 'detached') return
+    update()
+    dispatch({type: 'viewport-attached', pointerHeld: readerInput.holding()})
   }
 
   const resolveOptions = (): VirtualizerOptions<HTMLElement, Element> => {
@@ -330,37 +254,26 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
   const [items, setItems] = createStore(instance.getVirtualItems())
   const [totalSize, setTotalSize] = createSignal(instance.getTotalSize())
   const [measured, setMeasured] = createSignal(false)
-  const [edges, setEdges] = createStore<{atEnd: boolean; start: string | undefined}>({atEnd: true, start: undefined})
-
-  const liveAtEnd = (): boolean => {
-    const element = config.scrollElement()
-    return !element || element.scrollHeight - element.scrollTop - element.clientHeight <= THREAD_END_THRESHOLD_PX
-  }
-
-  const followingReader = (): boolean => {
-    const element = config.scrollElement()
-    return liveAtEnd() || ownership === 'aiming-at-end' || (element !== undefined && stillOnTheLanding(element))
-  }
+  const [endGap, setEndGap] = createSignal(0)
+  const [startKey, setStartKey] = createSignal<string | undefined>(undefined)
 
   const liveNearStart = (): boolean => {
     const element = config.scrollElement()
     return element?.isConnected === true && element.scrollTop <= element.clientHeight * NEAR_START_VIEWPORTS
   }
 
-  const syncAtEnd = () => {
-    setEdges('atEnd', followingReader())
+  const syncAtEnd = (): void => {
+    const element = config.scrollElement()
+    setEndGap(element ? distanceFromEnd(element) : 0)
   }
+
+  const atEnd = createMemo(() => scroll().type === 'travelling' || endGap() <= THREAD_END_THRESHOLD_PX)
 
   const reachStart = (): void => {
     const start = untrack(() => (liveNearStart() ? config.turnKeys()[0] : undefined))
-    if (start === edges.start) return
-    setEdges('start', start)
+    if (start === startKey()) return
+    setStartKey(start)
     if (start !== undefined) untrack(config.onNearStart)
-  }
-
-  const onThreadResized = (): void => {
-    if (landingIsOurs()) landOnEnd()
-    syncAtEnd()
   }
 
   const sync = () => {
@@ -378,37 +291,50 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     sync()
   }
 
-  createComputed(() => {
+  createComputed((previousCount: number) => {
+    const nextCount = config.turnKeys().length
     instance.setOptions(resolveOptions())
-    sync()
-  })
+    if (nextCount <= previousCount) {
+      sync()
+      return nextCount
+    }
+    update()
+    dispatch({type: 'content-grew'})
+    return nextCount
+  }, 0)
 
   createEffect(() => {
     const element = config.scrollElement()
-    createResizeObserver(() => [element, config.rowList()], onThreadResized)
+    createResizeObserver(
+      () => [element, config.rowList()],
+      () => dispatch({type: 'content-grew'}),
+    )
     if (element) {
-      lastReaderTop = element.scrollTop
+      travel.follows(element.scrollTop)
       makeEventListener(element, 'scroll', onScrolled, {passive: true})
       makeEventListener(element, 'scrollend', endReaderScroll, {passive: true})
     }
     update()
   })
 
+  const ancestorChanges = createSharedMutationObserver({childList: true})
+
   createEffect(() => {
     const element = config.scrollElement()
     if (!element) return
-    let observed: Node[] = []
-    const observer = new MutationObserver((records) => {
-      onAncestryMutated(records, element)
-      if (element.isConnected) observed = observeAncestry(observer, element, observed)
+    const root = environment().getRootNode()
+    const watching = getAncestorElements(element)
+      .filter((ancestor) => ancestor === root || root.contains(ancestor))
+      .map((ancestor) => ancestorChanges.observe(ancestor, (records) => onAncestryMutated([...records], element)))
+    onCleanup(() => {
+      for (const stop of watching) stop()
     })
-    observed = observeAncestry(observer, element, observed)
-    onCleanup(() => observer.disconnect())
   })
 
   createEffect(() => {
     totalSize()
     update()
+    dispatch({type: 'content-grew'})
   })
 
   onMount(() => {
@@ -439,13 +365,10 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     const firstKey = firstTurnKey()
     const lastKey = lastTurnKey()
     const sameThread = isSameThread(element, firstKey, lastKey)
-    const prependedMidGlide = ownership === 'gliding-to-end' && landing.firstKey !== firstKey
+    const prependedMidGlide = state().type === 'travelling' && landing.firstKey !== firstKey
     setLanding({element, firstKey, lastKey})
-    if (!sameThread || prependedMidGlide) {
-      returnToEnd()
-      return
-    }
-    if (followingReader() || landingIsOurs()) landOnEnd()
+    if (!sameThread || prependedMidGlide) dispatch({type: 'content-replaced'})
+    else dispatch({type: 'content-grew'})
   })
 
   const recordEstimateThatMatched = (element: Element): void => {
@@ -456,31 +379,39 @@ export function createThreadVirtualizer(config: ThreadVirtualizerConfig): Thread
     }
   }
 
+  const heldRow = (element: HTMLElement): {key: string; offsetInRow: number} | undefined => {
+    const held = instance.getVirtualItemForOffset(element.scrollTop)
+    if (!held) return undefined
+    return {key: String(held.key), offsetInRow: element.scrollTop - held.start}
+  }
+
   return {
     items,
     totalSize,
     measured,
-    atEnd: () => edges.atEnd,
-    nearStart: () => edges.start !== undefined,
-    readerScroll: () => reader,
-    landOnEnd: () => {
-      if (endIsBelow()) glideToEnd()
-      else returnToEnd()
-    },
-    glideToEnd,
+    atEnd,
+    nearStart: () => startKey() !== undefined,
+    readerScroll: travel.report,
+    landOnEnd: askForTheEnd,
+    glideToEnd: askForTheEnd,
     measureRow: (element) => {
       instance.measureElement(element)
       recordEstimateThatMatched(element)
     },
     remeasure: () => {
+      const element = config.scrollElement()
+      const anchor = element?.isConnected === true ? heldRow(element) : undefined
       instance.measureElement(null)
       instance.measure()
-      for (const element of instance.elementsCache.values()) {
-        const index = instance.indexFromElement(element)
+      for (const row of instance.elementsCache.values()) {
+        const index = instance.indexFromElement(row)
         if (index < 0) continue
-        instance.resizeItem(index, instance.options.measureElement(element, undefined, instance))
-        recordEstimateThatMatched(element)
+        instance.resizeItem(index, instance.options.measureElement(row, undefined, instance))
+        recordEstimateThatMatched(row)
       }
+      if (!anchor) return
+      const landed = instance.getVirtualItems().find((item) => String(item.key) === anchor.key)
+      if (landed) writeScroll(landed.start + anchor.offsetInRow, 'auto')
     },
   }
 }
