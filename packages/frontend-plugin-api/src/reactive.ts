@@ -16,7 +16,7 @@ import type {Live} from './core.js'
 import {isLiveAccessor, LifetimeContext, useLog, WidgetLogContext} from './internal.js'
 import {usePlugin} from './solid.js'
 
-export {createSimpleContext} from './simple-context.js'
+export {createSimpleContext} from './reactive/simple-context.js'
 
 type Falsy = undefined | null | false
 
