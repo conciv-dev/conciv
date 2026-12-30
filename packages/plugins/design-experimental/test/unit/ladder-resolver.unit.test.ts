@@ -221,19 +221,11 @@ describe('a length the design states is named by a token only where the token st
 
     expect(
       sized(120),
-      'a token of that name at another number is no name for this one, so the answer carries the design word and what the project lacks',
+      'a token of that name at another number is no name for this one, so the answer carries the design word and what the project lacks: the token is declared under no role at all, which is the one shape only the style rung can read, and it read it and rejected the number, so the role lookup behind named and nearest never sees it and the project names no font-size token to be near',
     ).toEqual({
       tier: 'bound',
       binds: {rung: 'style', name: '9xl/medium'},
-      refused: {
-        reads: 'length',
-        px: 120,
-        roles: ['font-size'],
-        named: ['--text-9xl'],
-        nearest: {token: '--text-9xl', px: 128, off: 8},
-        step: 128,
-        base: null,
-      },
+      refused: {reads: 'length', px: 120, roles: ['font-size'], named: [], nearest: null, step: null, base: null},
     })
   })
 })

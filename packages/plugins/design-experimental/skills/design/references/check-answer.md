@@ -580,8 +580,9 @@ when the value is an object, even if another case accepts a string.
 - **Attribution** — `renders`, `suspect` [design | undecided]
 - **Refused** — `reads` [colour | length | word | spelled | unit | unanswered | otherwise | unsized | two-axes | padding | unreadable | unread | unmeasured | unstatable | other-layer]
 - **Refused** — `agreement` [agrees | differs | unstated], `states`, `renders`, `tolerance`, `bound` (Nearness), `rendered` (Nearness), `nearest` (Nearness), `tokens`, `alpha` (Alpha), `unread` [design | page | both]
-- **Refused** — `px`, `roles` [spacing | color | font-size | line-height | letter-spacing | radius | size | border | shadow], `named`, `step`, `base`
+- **Refused** — `px`, `roles` [spacing | color | font-size | line-height | letter-spacing | radius | size | border | shadow], `named`, `nearest` (Span), `step`, `base`
 - **Refused** — `said`, `names`, `answers` (Spacing), `across`, `along`, `axis` [width | height], `built`, `properties`, `layer`, `painted`
 - **Refused** — `stated`, `explained`, `residuals`, `counted`
-- **Nearness** — `token`, `deltaE`, `px`, `off`
+- **Nearness** — `token`, `deltaE`
+- **Span** — `token`, `px`, `off`
 - **Alpha** — `design`, `page`

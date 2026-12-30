@@ -33,7 +33,7 @@ describe('the answers the design store holds', () => {
     const reads: Readonly<Record<string, number>> = {
       'a count of nodes counts design nodes': 8,
       'a cause names the cause it was minted from': 250,
-      'a statement names the statement it was minted from': 244,
+      'a statement names the statement it was minted from': 232,
       'a reading was taken at widths its own interval holds': 250,
       'a reading states one page pairing': 250,
       'a cover a row names is a cover that row sits in': 109,
@@ -73,11 +73,12 @@ describe('the answers the design store holds', () => {
       findings: stored.findings.map((row, index) => (index === at ? change(row) : row)),
     })
 
-    const BLEEDS_FILED_UNDER_AN_EDGE = 6
+    const BLEEDS_FILED_UNDER_AN_EDGE = 3
+    const ESCAPES_FILED_UNDER_A_SENTENCE = 15
     expect(
       hintsThatStillFit(stored).length,
-      'a stored hint the current vocabulary cannot read is a reading the statement check skips in silence, and the bleeds filed under the edge it coarsened are the only ones it cannot carry',
-    ).toBe(stored.findings.length - BLEEDS_FILED_UNDER_AN_EDGE)
+      'a stored hint the current vocabulary cannot read is a reading the statement check skips in silence, and the two the vocabulary cannot carry are the bleeds filed under the edge it coarsened, an axis naming no sides, and the escapes filed under a sentence, a sentence being no reading: both are refiled away by the store and re-read on the next check of their regions',
+    ).toBe(stored.findings.length - BLEEDS_FILED_UNDER_AN_EDGE - ESCAPES_FILED_UNDER_A_SENTENCE)
 
     const breaks: Readonly<Record<string, StoredAnswers>> = {
       'a cause names the cause it was minted from': editedFinding(FIRST_ROW, (row) => ({
