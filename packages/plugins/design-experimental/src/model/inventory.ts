@@ -67,8 +67,10 @@ const isGraphicUnit = (node: FomNode): boolean =>
   carriesAnImage(node) ||
   (node.children.length > NOTHING && node.children.every(drawsOnlyVectors))
 
+export const standsForANodeOfItsOwn = (node: FomNode): boolean => STANDS_FOR_A_NODE_OF_ITS_OWN.includes(node.kind)
+
 export const drawsWhatThisDesignSourceDidNotExpand = (node: FomNode): boolean =>
-  STANDS_FOR_A_NODE_OF_ITS_OWN.includes(node.kind) && node.children.length === NOTHING
+  standsForANodeOfItsOwn(node) && node.children.length === NOTHING
 
 const accountingRole = (node: FomNode): AccountedRole => {
   if (isGraphicUnit(node)) return GRAPHIC
