@@ -1,5 +1,6 @@
 import {createEffect, type Accessor} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
+import {isHTMLElement} from '@zag-js/dom-query'
 
 const THREAD_CHROME = '[data-thread-chrome]'
 const BEFORE_THE_CHROME: AddEventListenerOptions = {passive: true, capture: true}
@@ -15,7 +16,7 @@ export type ReaderInputOptions = {
 
 function besideScrollport(scrollElement: HTMLElement, event: Event): boolean {
   const target = event.target
-  if (!(target instanceof Element)) return false
+  if (!isHTMLElement(target)) return false
   return target.closest(THREAD_CHROME)?.parentElement === scrollElement.parentElement
 }
 

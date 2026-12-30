@@ -1,3 +1,4 @@
+import {isHTMLElement} from '@zag-js/dom-query'
 import {SCROLL_END_THRESHOLD_PX} from './scroll-end.js'
 
 const SCROLLABLE_OVERFLOW = ['auto', 'scroll']
@@ -27,7 +28,7 @@ function remainingBelow(element: Element): number {
 }
 
 function takesDownwardWheel(target: EventTarget): boolean {
-  if (!(target instanceof Element) || target.scrollHeight <= target.clientHeight) return false
+  if (!isHTMLElement(target) || target.scrollHeight <= target.clientHeight) return false
   const style = getComputedStyle(target)
   if (!SCROLLABLE_OVERFLOW.includes(style.overflowY)) return false
   return remainingBelow(target) > SCROLL_END_THRESHOLD_PX || style.overscrollBehaviorY !== 'auto'
