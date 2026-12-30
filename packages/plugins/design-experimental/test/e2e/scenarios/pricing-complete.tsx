@@ -53,7 +53,7 @@ export const PRICING_CSS = [
   '.dx-button-label {font-size: 14px; font-weight: 500; line-height: 20px; color: #ffffff}',
 ].join('\n')
 
-export type PricingScenario = {readonly badge: boolean; readonly css: string}
+export type PricingScenario = {readonly badge: boolean; readonly css: string; readonly built?: boolean}
 
 type Plan = {
   readonly name: string
@@ -169,9 +169,9 @@ function PlanCard(props: {readonly plan: Plan}) {
   )
 }
 
-function PricingPage(props: {readonly badge: boolean}) {
+function PricingPage(props: {readonly badge: boolean; readonly built: boolean}) {
   return (
-    <>
+    <Show when={props.built}>
       <header class="dx-header dx-gap-8">
         <Show when={props.badge}>
           <span class={`${BADGE_INSET} dx-badge-pricing`}>
@@ -183,7 +183,7 @@ function PricingPage(props: {readonly badge: boolean}) {
       <div class="dx-plans dx-gap-12">
         <For each={PLANS}>{(plan) => <PlanCard plan={plan} />}</For>
       </div>
-    </>
+    </Show>
   )
 }
 
@@ -192,13 +192,19 @@ export function buildPricingPage(scenario: PricingScenario): HTMLElement {
   style.textContent = scenario.css
   document.head.append(style)
   document.body.classList.add(...PAGE_FRAME)
-  const rendered = render(() => <PricingPage badge={scenario.badge} />, {container: document.body})
+  const rendered = render(() => <PricingPage badge={scenario.badge} built={scenario.built !== false} />, {
+    container: document.body,
+  })
   onTestFinished(() => {
     rendered.unmount()
     style.remove()
     document.body.classList.remove(...PAGE_FRAME)
   })
   return document.body
+}
+
+export function buildUnbuiltPricing(): HTMLElement {
+  return buildPricingPage({badge: true, built: false, css: PRICING_CSS})
 }
 
 export function buildCompletePricing(): HTMLElement {

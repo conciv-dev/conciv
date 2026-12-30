@@ -67,7 +67,6 @@ import {
   seenAt,
   type StandingEntry,
   UNSEEN,
-  type Unseen,
 } from '../model/mapping.js'
 
 export type SettleInput = {
@@ -447,7 +446,7 @@ const whyItWouldPairAgain = (sides: {
   readonly right: Tree<DomNode>
   readonly styles: Tree<CssomNode>
   readonly seen: Seen
-}): Moved | Unseen | null => {
+}): Moved | null => {
   const {mapping} = sides
   if (mapping === null) return null
   const moved = pairingMoved({...sides, mapping})
@@ -466,7 +465,7 @@ const servesWhatItStored = (input: {
     readonly pageNodes: number
   }
   readonly stored: Mapping | null
-  readonly moved: Moved | Unseen | null
+  readonly moved: Moved | null
   readonly repair: boolean
 }): Effect.Effect<Serving, DesignError> =>
   Effect.gen(function* servedStored() {

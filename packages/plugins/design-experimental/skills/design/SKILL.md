@@ -182,6 +182,12 @@ without a second `external_design_get` between them. What that costs and what it
   stored pairing standing, and a check answers through it at the revision from before your edit.
   `external_design_get({repair: true})` pairs the region again whatever the stored pairing says; call it
   after an edit that moved where things sit rather than what they are, then check the revision it wrote.
+- Those are its own paired nodes, so a pairing that paired **nothing** has none of them, and the page it
+  was settled against is the only thing left to compare: a pairing made before you built the region is
+  stale as soon as the page renders nodes that run never saw, and the first check after you build it
+  answers `repaired` with `moved: 'unseen'`. A pairing that did pair something and a page that merely grew
+  a node beside it is not stale — a page can gain a footer without making the pairing of its header
+  wrong — so that case is the `repair: true` call above and not a check.
 
 **Never delete rows from the store to force a fresh pairing.** `repair: true` is the one way to make a
 pairing again, and `reread: true` is the one way to drop the design the store held. One store file under
@@ -225,7 +231,9 @@ route it is on from `external_browser_tabs_list({})` and name that.
 ## A region that pairs to nothing
 
 The normal state of a page you have not built yet. Do not read this plugin's source: it adds no fact
-the answer does not already carry.
+the answer does not already carry. Build it and check: the pairing made here seated nothing, so the
+first `external_design_check` after you build the region answers `pairing.read: 'repaired'` with
+`moved: 'unseen'` and the pairing it made, rather than reading the empty one back.
 
 1. `accounted` is the inventory of what the page owes. It is read off the design alone, so it answers
    on an empty page. One row per design node that is an accounting unit or holds one, naming the

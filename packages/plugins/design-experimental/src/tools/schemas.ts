@@ -916,7 +916,7 @@ const ReadingGroupSchema = z.strictObject({
 
 export type ReadingGroup = z.infer<typeof ReadingGroupSchema>
 
-const MovedSchema = z.enum(['keys', 'page', 'design', 'content'])
+const MovedSchema = z.enum(['keys', 'page', 'design', 'content', 'unseen'])
 
 const PairingReadSchema = z.discriminatedUnion('read', [
   z.strictObject({

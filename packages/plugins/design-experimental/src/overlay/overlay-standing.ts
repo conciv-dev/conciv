@@ -47,6 +47,8 @@ const MOVED_REASONS: Readonly<Record<Moved, string>> = {
   design:
     'the design states different content at a node this pairing names, so its boxes rest on a partner the design no longer has',
   content: 'content this pairing was settled against is no longer rendered anywhere on this page',
+  unseen:
+    'this pairing seats no node of the design anywhere on this page, so it has no box to draw, and the page now renders nodes the run that settled it never saw',
 }
 
 const sayItWasSuperseded = (input: {readonly asked: string; readonly held: string}): string =>
