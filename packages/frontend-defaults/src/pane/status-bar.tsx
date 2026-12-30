@@ -1,5 +1,6 @@
 import {opensElsewhere} from '../lib/modified-click.js'
 import type {IconName} from '@conciv/frontend-plugin-api'
+import {makeEventListener} from '@solid-primitives/event-listener'
 import {Icon, type SessionStatus, type SessionStatusKind} from '@conciv/ui-kit-chat'
 import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {ScrollArea, TabsPrimitive as Tabs, Tooltip, TruncatedText} from '@conciv/ui-kit-system'
@@ -93,11 +94,13 @@ function hiddenPastStripEdge(element: HTMLElement, strip: HTMLElement): number {
 }
 
 function revealWhenShown(element: HTMLElement, shown: () => boolean): void {
-  createEffect(() => {
+  const reveal = () => {
     if (!shown()) return
     const strip = element.closest<HTMLElement>(STRIP)
     if (strip) strip.scrollBy({left: hiddenPastStripEdge(element, strip)})
-  })
+  }
+  createEffect(reveal)
+  makeEventListener(element.ownerDocument.fonts, 'loadingdone', reveal)
 }
 
 function chipStatus(status: SessionStatus): ChipStatus | undefined {

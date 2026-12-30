@@ -1,5 +1,7 @@
 import {onTestFinished} from 'vitest'
 import {render} from '@solidjs/testing-library'
+import {registerFonts} from '../../src/lib/shadow.js'
+import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import type {EngineConnectionTimings} from '@conciv/client'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
@@ -168,6 +170,19 @@ export async function mountShell(options: MountShellOptions): Promise<PanelProxy
   render(() => <ConcivApp platform={platform} />, {container})
   await panel.ready
   return panel
+}
+
+export function holdFonts(): () => Promise<void> {
+  const held = document.createElement('style')
+  held.setAttribute('data-conciv-fonts', '')
+  document.head.append(held)
+  onTestFinished(() => document.querySelector('style[data-conciv-fonts]')?.remove())
+  return async () => {
+    held.remove()
+    registerFonts(CHAT_FONTS)
+    await Promise.all(CHAT_FONTS.map((face) => document.fonts.load(`${face.weight} 1rem '${face.family}'`)))
+    await document.fonts.ready
+  }
 }
 
 const QUICK_HEIGHT_KEY = 'conciv-qt-height'
