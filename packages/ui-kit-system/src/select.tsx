@@ -1,10 +1,10 @@
 import {cn} from './utils/cn.js'
 import * as select from '@zag-js/select'
 import {POPUP_IN} from './popup-classes.js'
-import {LayerPortal} from './layer-portal.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
+import {layeredPositioner} from './layered-positioner.js'
 import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
 import {
@@ -56,13 +56,7 @@ function Trigger(props: ComponentProps<typeof Ark.Trigger>) {
   return <NativeTrigger {...rest} class={cn(TRIGGER, local.class)} />
 }
 
-function Positioner(props: ComponentProps<typeof Ark.Positioner>) {
-  return (
-    <LayerPortal>
-      <Ark.Positioner {...props} />
-    </LayerPortal>
-  )
-}
+const Positioner = layeredPositioner(Ark.Positioner)
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])

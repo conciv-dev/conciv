@@ -11,6 +11,9 @@ nothing in the kit stood between a caller and the defect; each namespace now car
 `Positioner` part and every call site gets the layer without changing. A surface keeps its box and
 its placement; only its paint order changes.
 
+One wrapper does the portalling, so the next surface added to the kit cannot forget it: a namespace's
+`Positioner` part is that wrapper applied to its Ark component, and no file repeats the portal by hand.
+
 The layer is now a place the widget owns rather than the page's body. Mounted in a shadow root it
 already was; mounted into a page it is the widget's own root, so a surface sits above whatever the
 widget sits above and a click inside one is a click inside the widget — with "Close on outside

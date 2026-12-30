@@ -2,8 +2,8 @@ import {cn} from './utils/cn.js'
 import * as popover from '@zag-js/popover'
 import {LIST_PANEL} from './list-panel.js'
 import {POPUP_IN} from './popup-classes.js'
-import {LayerPortal} from './layer-portal.js'
 import {describeAnatomy} from './agent/anatomy.js'
+import {layeredPositioner} from './layered-positioner.js'
 import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
 import {
@@ -46,14 +46,7 @@ export function usePopover(props: UsePopoverProps = {}): PopoverMachine {
   return createMemo(() => popover.connect(service, service.normalize))
 }
 
-function Positioner(props: ComponentProps<typeof Ark.Positioner>) {
-  const [local, rest] = splitProps(props, ['class'])
-  return (
-    <LayerPortal>
-      <Ark.Positioner {...rest} class={cn(POSITIONER, local.class)} />
-    </LayerPortal>
-  )
-}
+const Positioner = layeredPositioner(Ark.Positioner, POSITIONER)
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])

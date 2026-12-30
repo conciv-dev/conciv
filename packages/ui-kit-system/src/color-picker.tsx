@@ -2,11 +2,11 @@ import {cn} from './utils/cn.js'
 import {POPUP_IN} from './popup-classes.js'
 import Check from 'lucide-solid/icons/check'
 import {INPUT_FRAME} from './input-frame.js'
-import {LayerPortal} from './layer-portal.js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import * as colorPicker from '@zag-js/color-picker'
+import {layeredPositioner} from './layered-positioner.js'
 import {createMemo, For, type JSX, Show, splitProps} from 'solid-js'
 import {ColorPicker as Ark, parseColor} from '@ark-ui/solid/color-picker'
 import {type ChangeDetails, type CommitDetails, useMachine} from './agent/use-machine.js'
@@ -14,6 +14,7 @@ import {type ChangeDetails, type CommitDetails, useMachine} from './agent/use-ma
 const colorPickerMachine = {...colorPicker, described: describeAnatomy(colorPicker.anatomy.build())}
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
+const Positioner = layeredPositioner(Ark.Positioner)
 const AreaThumb = nativeFocusPart(Ark.AreaThumb, 'div')
 const ChannelSliderThumb = nativeFocusPart(Ark.ChannelSliderThumb, 'div')
 const ChannelInput = nativeFocusPart(Ark.ChannelInput, 'input')
@@ -132,20 +133,18 @@ export function ColorPicker(props: ColorPickerProps): JSX.Element {
           </For>
         </Ark.SwatchGroup>
       </Show>
-      <LayerPortal>
-        <Ark.Positioner>
-          <Ark.Content class={CONTENT}>
-            <Ark.Area class={AREA}>
-              <Ark.AreaBackground class="size-full" />
-              <AreaThumb class={THUMB} />
-            </Ark.Area>
-            <Ark.ChannelSlider channel="hue" class={SLIDER}>
-              <Ark.ChannelSliderTrack class={SLIDER_TRACK} />
-              <ChannelSliderThumb class={SLIDER_THUMB} />
-            </Ark.ChannelSlider>
-          </Ark.Content>
-        </Ark.Positioner>
-      </LayerPortal>
+      <Positioner>
+        <Ark.Content class={CONTENT}>
+          <Ark.Area class={AREA}>
+            <Ark.AreaBackground class="size-full" />
+            <AreaThumb class={THUMB} />
+          </Ark.Area>
+          <Ark.ChannelSlider channel="hue" class={SLIDER}>
+            <Ark.ChannelSliderTrack class={SLIDER_TRACK} />
+            <ChannelSliderThumb class={SLIDER_THUMB} />
+          </Ark.ChannelSlider>
+        </Ark.Content>
+      </Positioner>
       <Ark.HiddenInput aria-hidden="true" />
     </Ark.RootProvider>
   )
