@@ -1,4 +1,6 @@
-import {describe, it} from 'vitest'
+import {describe, expect, it} from 'vitest'
+import {transitionScroll, type ScrollPlace} from '../../src/behaviors/follow-the-end-machine.js'
+import {SCROLL_END_THRESHOLD_PX} from '../../src/behaviors/scroll-end.js'
 import {walkScroll} from '../utils/walk-scroll.js'
 
 describe('a reader takes a scroller that is following its end, and gives it back', () => {
@@ -158,4 +160,32 @@ describe('a scroller leaves the document, or its content is replaced', () => {
       {type: 'holding', offset: 260},
     )
   })
+})
+
+describe('a reader presses a key in a scroller that follows an end', () => {
+  const OFFSET = 700
+  const HOLDING: ScrollPlace = {type: 'holding', offset: OFFSET}
+  const FOLLOWING: ScrollPlace = {type: 'following'}
+  const handedOver = {state: {type: 'holding-once-more', offset: OFFSET}, effects: []}
+  const keepsTheEnd = {state: {type: 'following'}, effects: []}
+
+  it.each([
+    {key: 'End', shift: false, asks: true},
+    {key: 'PageDown', shift: false, asks: true},
+    {key: 'ArrowDown', shift: false, asks: true},
+    {key: ' ', shift: false, asks: true},
+    {key: ' ', shift: true, asks: false},
+    {key: 'Home', shift: false, asks: false},
+    {key: 'PageUp', shift: false, asks: false},
+    {key: 'ArrowUp', shift: false, asks: false},
+  ])(
+    '$key with shift $shift asks for the end: $asks, takes it back from a hold only while the hold rests on the end, and never drops an end it already follows',
+    ({key, shift, asks}) => {
+      const press = (state: ScrollPlace, distanceFromEnd: number) =>
+        transitionScroll(state, {type: 'key-pressed', key, shift, offset: OFFSET, distanceFromEnd})
+      expect(press(HOLDING, SCROLL_END_THRESHOLD_PX)).toEqual(asks ? keepsTheEnd : handedOver)
+      expect(press(HOLDING, 200)).toEqual(handedOver)
+      expect(press(FOLLOWING, 200)).toEqual(asks ? keepsTheEnd : handedOver)
+    },
+  )
 })
