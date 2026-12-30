@@ -14,6 +14,13 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'A design states where every node is laid out, and only get_metadata carries that, so answers handed in without it state names and classes with no node to put them on.',
     fix: 'Call get_metadata on the same file and node, and pass its answer in document beside the ones already there; unread names every call still missing in instead.',
   },
+  DOCUMENT_UNHELD: {
+    status: 400,
+    message: ({frames}: {frames: string}) =>
+      `the call asked for the design document this run holds for ${frames} and it holds none`,
+    why: 'A run holds the document a call hands it in document, one per design frame, for as long as the engine serving it runs. Nothing was handed in for these frames in this session, or the engine was restarted since it was.',
+    fix: 'Pass the answers again in document on this call; every later call of this run on the same frame can then pass recall: true instead of re-sending them.',
+  },
   LINK_UNREAD: {
     status: 400,
     message: ({design}: {design: string}) => `the design ${design} is a link no Figma node can be read from`,
@@ -24,7 +31,7 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     status: 400,
     message: ({from}: {from: string}) => `a query of ${from} reads the rows of one route and the call named none`,
     why: 'Every table this tool answers from is filed under the route the pairing was made on, so a query of one names it. Only a query of what a design states reads no table and needs no route.',
-    fix: 'Pass the route the page is served at, e.g. route: "/about-us", then call design_query again.',
+    fix: 'Pass the route the page is served at, e.g. route: "/about-us", or the page it was paired on, e.g. page: {tab: "<tab id>", route: "/about-us"}, then call design_query again.',
   },
   NAMED_NO_FRAME: {
     status: 400,

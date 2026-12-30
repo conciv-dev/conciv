@@ -1,17 +1,18 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
-import {codeComponentKey} from '../components/fom-com.js'
-import {CATALOGUED} from '../components/rank.js'
-import type {DesignError} from '../errors/errors.js'
+import type {Ref} from '../model/ref.js'
 import type {Hint} from '../hints/hint.js'
-import {readSrcTree} from '../identity/trees.js'
-import type {Component} from '../model/component.js'
 import type {Edge} from '../model/edge.js'
-import type {KeyedFile} from '../model/opening.js'
+import {CATALOGUED} from '../components/rank.js'
+import {readSrcTree} from '../identity/trees.js'
 import type {PropShape} from '../model/nodes.js'
 import type {PageStamp} from '../page/stamps.js'
+import type {KeyedFile} from '../model/opening.js'
+import type {DesignError} from '../errors/errors.js'
+import type {Component} from '../model/component.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {codeComponentKey} from '../components/fom-com.js'
 import {ProjectComponents} from '../services/components.js'
-import type {PlacedComponent, SourcePlace, SourcedTarget} from './schemas.js'
+import type {PlacedComponent, SourcedTarget, SourcePlace} from './schemas.js'
 
 const NOTHING = 0
 
@@ -77,8 +78,21 @@ const placedComponent = (input: {
   }
 }
 
+type Sought = {readonly target: Ref; readonly design: Ref | null}
+
+const soughtBy = (input: {readonly hints: readonly Hint[]; readonly also: readonly Ref[]}): readonly Sought[] => {
+  const held = new Map<string, Sought>()
+  for (const hint of input.hints) {
+    if (!('target' in hint) || held.has(hint.target.key)) continue
+    held.set(hint.target.key, {target: hint.target, design: hint.design})
+  }
+  for (const target of input.also) if (!held.has(target.key)) held.set(target.key, {target, design: null})
+  return [...held.values()]
+}
+
 export const readSourcePlaces = (input: {
   readonly hints: readonly Hint[]
+  readonly also: readonly Ref[]
   readonly stamps: readonly PageStamp[]
   readonly openings: readonly KeyedFile[]
   readonly route: string
@@ -89,11 +103,10 @@ export const readSourcePlaces = (input: {
   const src = readSrcTree({stamps: input.stamps, openings: input.openings, route: input.route})
   const named = namedByDesign(input.correspondence)
   const catalogued = new Map(input.components.map((component) => [codeComponentKey(component), component] as const))
-  const targets = new Map(input.hints.flatMap((hint) => ('target' in hint ? [[hint.target.key, hint] as const] : [])))
   const unread = input.stamps.length === NOTHING ? UNSTAMPED_PAGE : null
-  return [...targets.values()].map((hint): SourcedTarget => {
-    const target = hint.target
-    const edge = named.get(hint.design.key)
+  return soughtBy(input).map((sought): SourcedTarget => {
+    const {target} = sought
+    const edge = sought.design === null ? undefined : named.get(sought.design.key)
     const component = edge === undefined ? null : placedComponent({edge, components: catalogued})
     const stamp = byNode.get(target.key)
     const at = stamp === undefined ? null : readSitePosition(stamp.site)
@@ -126,13 +139,14 @@ const sayStale = (places: readonly SourcedTarget[], route: string): Effect.Effec
 
 export const readPlaces = (input: {
   readonly hints: readonly Hint[]
+  readonly also: readonly Ref[]
   readonly stamps: readonly PageStamp[]
   readonly route: string
   readonly correspondence: readonly Edge[]
   readonly openings: (file: string) => Effect.Effect<KeyedFile | null, DesignError>
 }): Effect.Effect<readonly SourcedTarget[], DesignError, ProjectComponents> =>
   Effect.gen(function* () {
-    if (input.hints.length === NOTHING) return NO_PLACES
+    if (input.hints.length === NOTHING && input.also.length === NOTHING) return NO_PLACES
     const files = [
       ...new Set(
         input.stamps.flatMap((stamp) => {
@@ -146,6 +160,7 @@ export const readPlaces = (input: {
     const catalogue = related ? yield* (yield* ProjectComponents).listed({limit: CATALOGUED}) : null
     const places = readSourcePlaces({
       hints: input.hints,
+      also: input.also,
       stamps: input.stamps,
       openings: read.filter((file) => file !== null),
       route: input.route,

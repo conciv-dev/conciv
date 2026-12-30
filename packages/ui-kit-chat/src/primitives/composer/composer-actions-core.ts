@@ -1,5 +1,5 @@
-import {createMemo, createSignal, createUniqueId, onCleanup, type JSX} from 'solid-js'
 import {orderBy} from 'es-toolkit'
+import {createMemo, createSignal, createUniqueId, type JSX, onCleanup} from 'solid-js'
 
 const ACTION_SLOT_PX = 38
 const REGION_GAP_PX = 4

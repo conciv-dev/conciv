@@ -1,14 +1,14 @@
 import type {JSX} from 'solid-js'
+import {cn} from '@conciv/ui-kit-system'
+import {codeTheme} from '../../theme/code-theme.js'
+import {FILE_HEADER_CSS} from '../primitives/tool-presentation.js'
 import {
+  type FileDiffOptions,
+  type FileOptions,
   SolidCodeBlock,
   SolidCodeStream,
   SolidFileDiff,
-  type FileDiffOptions,
-  type FileOptions,
 } from '@conciv/solid-diffs'
-import {FILE_HEADER_CSS} from '../primitives/tool-presentation.js'
-import {codeTheme} from '../../theme/code-theme.js'
-import {cn} from '@conciv/ui-kit-system'
 
 type CodeFile = {name: string; lang?: string; contents: string}
 

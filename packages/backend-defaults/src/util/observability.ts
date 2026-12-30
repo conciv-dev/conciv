@@ -1,11 +1,12 @@
-import * as OtelTracer from '@effect/opentelemetry/OtelTracer'
-import {Effect, Layer, Option, Result, Schema} from 'effect'
+import {Log} from '@internal/log'
 import type {DrainContext} from 'evlog'
 import {observabilityErrors} from '@conciv/errors'
-import {engineLogLayer, makeRunId, Otlp, type LogSettings} from '@internal/log/server'
-import {effectiveLogs, parseRetention, type EffectiveLogs, type Retention} from '@conciv/types/config-types'
-import * as LogStore from './observability/log-store.js'
 import {forkRetentionCleanup} from './retention.js'
+import * as LogStore from './observability/log-store.js'
+import {Effect, Layer, Option, Result, Schema} from 'effect'
+import * as OtelTracer from '@effect/opentelemetry/OtelTracer'
+import {engineLogLayer, type LogSettings, makeRunId, Otlp} from '@internal/log/server'
+import {effectiveLogs, type EffectiveLogs, parseRetention, type Retention} from '@conciv/types/config-types'
 
 export const Options = Schema.Struct({
   endpoint: Schema.optional(Schema.String),
@@ -39,6 +40,11 @@ export function layer(
   }
   const run = makeRunId()
   const tracing = Layer.unwrap(Otlp.tracingLayer(options, app, run)).pipe(Layer.catchCause(() => Layer.empty))
+  const metrics = Layer.unwrap(Otlp.metricsLayer(options, app, run)).pipe(
+    Layer.catchCause((cause) =>
+      Layer.effectDiscard(Log.warn('[logs] the metrics exporter could not start, so no metrics are exported', {cause})),
+    ),
+  )
   const store = LogStore.Service.pipe(Effect.map((current) => current.drain))
   const retained = retention ?? defaultRetention()
   const cleanup = Layer.effectDiscard(
@@ -48,7 +54,10 @@ export function layer(
     Layer.provideMerge(engineLogLayer({otlp: options, app, run, logs, store, logDrain})),
     Layer.provideMerge(LogStore.layer(retained)),
     Layer.provideMerge(tracing),
+    Layer.provideMerge(metrics),
   )
 }
 
 export const tracer = Effect.serviceOption(OtelTracer.OtelTracer).pipe(Effect.map(Option.getOrUndefined))
+
+export const meter = Effect.serviceOption(Otlp.OtelMeter).pipe(Effect.map(Option.getOrUndefined))

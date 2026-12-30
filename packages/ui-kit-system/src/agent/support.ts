@@ -97,11 +97,14 @@ function composedContains(container: Node, node: Node) {
   return composedHops(node).some((hop) => container.contains(hop))
 }
 
-function composedClosest<T extends Element>(node: Node, selector: string) {
+function composedClosest<T extends Element>(node: Node, selector: string, fits?: (found: T) => boolean) {
   for (const hop of composedHops(node)) {
-    const found = isElement(hop) ? hop.closest<T>(selector) : null
-    if (found) {
-      return found
+    let found = isElement(hop) ? hop.closest<T>(selector) : null
+    while (found) {
+      if (!fits || fits(found)) {
+        return found
+      }
+      found = found.parentElement?.closest<T>(selector) ?? null
     }
   }
   return null

@@ -1,19 +1,19 @@
+import {keyBy} from 'es-toolkit'
+import {Log} from '@internal/log'
 import type {EvlogError} from 'evlog'
 import {Effect, Ref, Schema} from 'effect'
-import {keyBy} from 'es-toolkit'
-import {Bus, Permission} from '@conciv/backend-app-api'
-import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
-import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {SessionId} from '@conciv/types/chat-types'
+import {Bus, Permission} from '@conciv/backend-app-api'
+import type {ChatMessage} from '@conciv/types/chat-message-types'
+import {type ChatEvent, ChatEventType} from '@conciv/types/chat-event-types'
 import {
   permissionActivity,
+  type PermissionEvent,
   PermissionRowContentSchema,
   permissionRowId,
-  transitionPermission,
-  type PermissionEvent,
   type PermissionRows,
+  transitionPermission,
 } from '@conciv/types/permission-rows'
-import {Log} from '@internal/log'
 
 const TITLE_LIMIT = 200
 

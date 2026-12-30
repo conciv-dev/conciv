@@ -1,16 +1,16 @@
+import {observe} from './observe.js'
 import type {Agent} from './agent.js'
+import {sameValue} from './support.js'
 import type {GuardedAct} from './guard.js'
 import {
   createHistoryState,
-  idOf,
-  selectValueAt,
-  transitionHistory,
   type HistoryEffect,
   type HistoryEntry,
   type HistoryEvent,
+  idOf,
+  selectValueAt,
+  transitionHistory,
 } from './history-machine.js'
-import {observe} from './observe.js'
-import {sameValue} from './support.js'
 
 type HistoryOptions = {
   within?: Element | (() => Element | null | undefined)

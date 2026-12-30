@@ -1,12 +1,12 @@
-import {Effect, Schema} from 'effect'
 import type {Scope} from 'effect'
+import {Effect, Schema} from 'effect'
 import {promiseInUnit} from '@internal/log/server'
-import * as Credential from '@conciv/protocol/schema/credential'
 import * as Form from '@conciv/protocol/schema/form'
-import * as Integration from '@conciv/protocol/schema/integration'
 import * as Location from '@conciv/protocol/schema/location'
-import type {Context as EffectContext, IntegrationMethodRegistration as EffectRegistration} from '../effect/plugin.js'
+import * as Credential from '@conciv/protocol/schema/credential'
+import * as Integration from '@conciv/protocol/schema/integration'
 import type {CredentialDomain, IntegrationDomain, IntegrationMethodRegistration} from './integration.js'
+import type {Context as EffectContext, IntegrationMethodRegistration as EffectRegistration} from '../effect/plugin.js'
 
 export const LocationQuery = Schema.Struct({
   location: Schema.optional(

@@ -1,4 +1,4 @@
-import {preloadHighlighter, type HighlighterTypes} from '@pierre/diffs'
+import {type HighlighterTypes, preloadHighlighter} from '@pierre/diffs'
 
 type OnHighlights = {preferredHighlighter: 'highlights'}
 

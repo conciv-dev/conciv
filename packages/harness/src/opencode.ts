@@ -1,10 +1,10 @@
-import {Effect, type ConfigProvider} from 'effect'
-import {readOptionalConfig} from './_shared/optional-config.js'
-import {opencode as opencodeAdapter} from './adapters.js'
-import {type HarnessChatDeps} from '@conciv/types/harness-types'
-import {defineHarness, modelQueries, defineChatConfig} from './_shared/contract.js'
-import {opencodeHistory, storagePath} from './opencode/history.js'
+import {type ConfigProvider, Effect} from 'effect'
 import {opencodeModels} from './opencode/models.js'
+import {opencode as opencodeAdapter} from './adapters.js'
+import {readOptionalConfig} from './_shared/optional-config.js'
+import {type HarnessChatDeps} from '@conciv/types/harness-types'
+import {opencodeHistory, storagePath} from './opencode/history.js'
+import {defineChatConfig, defineHarness, modelQueries} from './_shared/contract.js'
 
 const opencodeChatConfig = defineChatConfig((deps: HarnessChatDeps) =>
   Effect.sync(() => ({

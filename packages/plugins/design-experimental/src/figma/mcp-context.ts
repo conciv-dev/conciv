@@ -1,15 +1,34 @@
 import {Visitor} from 'oxc-parser'
-import type {Expression, JSXAttribute, JSXAttributeValue, JSXElement, JSXExpressionContainer, Program} from 'oxc-parser'
+import type {
+  Expression,
+  JSXAttribute,
+  JSXAttributeValue,
+  JSXElement,
+  JSXExpressionContainer,
+  ObjectPropertyKind,
+  Program,
+} from 'oxc-parser'
 
-export type McpStyles = {readonly classes: readonly string[]; readonly text: string | null}
+export type McpStyles = {
+  readonly classes: readonly string[]
+  readonly text: string | null
+  readonly backgroundImage: string | null
+  readonly draws: boolean
+}
 
 const ID_ATTRIBUTES: readonly string[] = ['id', 'data-node-id']
 
 const CLASS_ATTRIBUTE = 'className'
 
+const STYLE_ATTRIBUTE = 'style'
+
+const BACKGROUND_IMAGE = 'backgroundImage'
+
+const DRAWING_TAGS: readonly string[] = ['img', 'svg']
+
 const NODE_PREFIX = 'node-'
 
-const NODE_ID = /^\d+[:_-]\d+$/u
+const NODE_ID = /^[IT]?\d+[:_-]\d+(?:;\d+[:_-]\d+)*$/u
 
 type Branch = string | null
 
@@ -100,6 +119,35 @@ const writtenIn = (element: JSXElement, code: string): string | null => {
   return written === '' ? null : written
 }
 
+const namedProperty = (property: ObjectPropertyKind, name: string): Expression | null => {
+  if (property.type !== 'Property' || property.computed) return null
+  if (property.key.type !== 'Identifier' || property.key.name !== name) return null
+  return property.value
+}
+
+const writtenAt = (held: Expression): string | null =>
+  held.type === 'Literal' && typeof held.value === 'string' ? held.value : null
+
+const styledAt = (element: JSXElement, name: string): string | null => {
+  const attribute = attributeNamed(element, STYLE_ATTRIBUTE)
+  if (attribute?.value?.type !== 'JSXExpressionContainer') return null
+  const held = attribute.value.expression
+  if (held.type !== 'ObjectExpression') return null
+  for (const property of held.properties) {
+    const found = namedProperty(property, name)
+    if (found !== null) return writtenAt(found)
+  }
+  return null
+}
+
+const drawsAnAsset = (element: JSXElement): boolean =>
+  element.children.some((child) => {
+    if (child.type !== 'JSXElement') return false
+    const {name} = child.openingElement
+    if (name.type === 'JSXIdentifier' && DRAWING_TAGS.includes(name.name)) return true
+    return !carriesANodeOfItsOwn(child) && drawsAnAsset(child)
+  })
+
 const classesFor = (id: Spoken, classes: readonly Spoken[]): readonly string[] =>
   classes.flatMap((spoken) => (spoken.branch === null || spoken.branch === id.branch ? [spoken.text] : []))
 
@@ -111,9 +159,11 @@ const styledNodes = (element: JSXElement, code: string, into: Record<string, Mcp
   if (ids.length === 0) return
   const classes = spokenAt(element, CLASS_ATTRIBUTE, code)
   const text = writtenIn(element, code)
+  const backgroundImage = styledAt(element, BACKGROUND_IMAGE)
+  const draws = drawsAnAsset(element)
   for (const id of ids) {
     const key = nodeKey(id.text)
-    if (key !== null) into[key] = {classes: classWords(classesFor(id, classes)), text}
+    if (key !== null) into[key] = {classes: classWords(classesFor(id, classes)), text, backgroundImage, draws}
   }
 }
 

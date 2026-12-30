@@ -1,11 +1,11 @@
-import {Effect, Queue, Stream, SubscriptionRef} from 'effect'
 import {IosBridge} from '../../src/bridge.js'
+import {Effect, Queue, Stream, SubscriptionRef} from 'effect'
 import type {IosBridgeMachine} from '../../src/bridge-machine.js'
 import {
-  NativeToPageSchema,
-  PageToNativeSchema,
   type NativeToPageMessage,
+  NativeToPageSchema,
   type PageToNativeMessage,
+  PageToNativeSchema,
 } from '../../src/rpc.js'
 
 type NativePeer = {

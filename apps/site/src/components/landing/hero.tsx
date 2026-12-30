@@ -1,9 +1,9 @@
-import {Suspense, lazy} from 'react'
-import {ClientOnly, Link} from '@tanstack/react-router'
+import {lazy, Suspense} from 'react'
+import {InstallChip} from './install-chip'
 import {Badge} from '@/components/ui/badge'
 import {useIsMobile} from '@/lib/use-is-mobile'
 import {TryLiveButton} from './try-live-button'
-import {InstallChip} from './install-chip'
+import {ClientOnly, Link} from '@tanstack/react-router'
 
 const Demo = lazy(() => import('./demo/demo').then((module) => ({default: module.Demo})))
 

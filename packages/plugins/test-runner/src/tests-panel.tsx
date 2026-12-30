@@ -1,20 +1,20 @@
-import {createUniqueId, For, Match, Show, Switch, type JSX} from 'solid-js'
-import type {IconName, Ui} from '@conciv/frontend-plugin-api'
+import {testRunnerErrors} from './errors/errors.js'
 import type {Summary, TestError, TestRow} from './events.js'
+import type {IconName, Ui} from '@conciv/frontend-plugin-api'
+import {createUniqueId, For, type JSX, Match, Show, Switch} from 'solid-js'
+import {type RunView, type RunViewStatus, selectEndedFiles, selectSummary, selectTests} from './run-state.js'
 import {
   counts,
   duration,
-  failingLabel,
   failedCount,
+  failingLabel,
   failureLocation,
   fileGroup,
+  type FileGroup,
   relativePath,
   STATE_LABEL,
   testFiles,
-  type FileGroup,
 } from './view.js'
-import {testRunnerErrors} from './errors/errors.js'
-import {selectEndedFiles, selectSummary, selectTests, type RunView, type RunViewStatus} from './run-state.js'
 
 type TestsPanelProps = {
   readonly ui: Ui

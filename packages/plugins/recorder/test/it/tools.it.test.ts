@@ -1,9 +1,9 @@
-import {describe} from 'vitest'
 import {z} from 'zod'
-import {TestLLM} from '@conciv/backend-test-utils'
-import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
-import {BrowserTabId} from '@conciv/types/chat-types'
+import {describe} from 'vitest'
 import {test} from '../utils/clients.js'
+import {TestLLM} from '@conciv/backend-test-utils'
+import {BrowserTabId} from '@conciv/types/chat-types'
+import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 
 describe.concurrent('the agent is told about the recorder', () => {
   test('the model request lists the recorder skill and the recording tool namespace', async ({

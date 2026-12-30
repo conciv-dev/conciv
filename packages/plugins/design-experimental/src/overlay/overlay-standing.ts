@@ -1,17 +1,17 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
-import type {DesignError} from '../errors/errors.js'
-import {mappingOfKind, pairingMoved, type Moved} from '../model/mapping.js'
 import {SOLVED_KIND} from '../model/edge.js'
 import type {Measured} from '../model/nodes.js'
-import {CHECK_DEADLINE} from '../pairing/tolerances.js'
-import {intervalOfObservation} from '../store/seen.js'
-import {readDesignTree, type DesignSource} from '../services/design-source.js'
+import type {DesignError} from '../errors/errors.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 import type {Measurer} from '../services/measurer.js'
-import type {MappingStore} from '../services/mapping-store.js'
+import type {OverlayStanding} from './overlay-rpc.js'
+import {intervalOfObservation} from '../store/seen.js'
+import {CHECK_DEADLINE} from '../pairing/tolerances.js'
 import type {CallerSession} from '../services/session.js'
 import type {DesignRef, PageRef} from '../tools/schemas.js'
-import type {OverlayStanding} from './overlay-rpc.js'
+import type {MappingStore} from '../services/mapping-store.js'
+import {mappingOfKind, type Moved, pairingMoved} from '../model/mapping.js'
+import {type DesignSource, readDesignTree} from '../services/design-source.js'
 
 const NO_WIDTHS: readonly number[] = []
 
@@ -47,6 +47,8 @@ const MOVED_REASONS: Readonly<Record<Moved, string>> = {
   design:
     'the design states different content at a node this pairing names, so its boxes rest on a partner the design no longer has',
   content: 'content this pairing was settled against is no longer rendered anywhere on this page',
+  unseen:
+    'this pairing seats no node of the design anywhere on this page, so it has no box to draw, and the page now renders nodes the run that settled it never saw',
 }
 
 const sayItWasSuperseded = (input: {readonly asked: string; readonly held: string}): string =>

@@ -1,5 +1,38 @@
 import {abort} from './abort'
+import {useDialog} from './dialog-stack'
+import {PluginArea} from './plugin-area'
+import {createStore} from 'solid-js/store'
+import {PluginLoader} from './plugin-loader'
+import type {QueryClient} from '@conciv/client'
+import type {ConcivClient} from '@conciv/client'
+import {widgetPluginErrors} from '@conciv/errors'
+import {assertStoreDefinition} from '../persistence/schema'
+import {createStartupGate, type InstalledSource} from './startup'
+import {type IconRegistry, useIconRegistry} from '@conciv/ui-kit-chat'
+import {selectDisabled, selectHostReady, selectInstalled, selectServersReady} from './machine'
+import {createSessionStore, loadedHandle, type StoreLoads, storeName, whenLoaded} from './stores'
+import {PluginAlertDialog, PluginConfirmDialog, PluginPromptDialog, PluginSelectDialog} from './dialogs'
+import {type Entry, LifetimeContext, liveAccessor, PluginContext, useLog} from '@conciv/frontend-plugin-api/host'
 import {
+  createPluginDialogState,
+  type PluginDialogEffect,
+  type PluginDialogEvent,
+  transitionPluginDialog,
+} from './dialog-machine'
+import {
+  createPluginHostState,
+  type PluginHostEffect,
+  type PluginHostEvent,
+  selectPluginDefinitions,
+  selectPluginFailure,
+  selectPluginInstance,
+  selectPluginInstances,
+  selectPluginSettled,
+  selectPluginStatus,
+  transitionPluginHost,
+} from './instance-machine'
+import {
+  type Accessor,
   batch,
   catchError,
   createContext,
@@ -9,23 +42,17 @@ import {
   createSignal,
   ErrorBoundary,
   getOwner,
+  type JSX,
   onCleanup,
   onMount,
+  type Owner,
+  type ParentProps,
   runWithOwner,
   Suspense,
   untrack,
   useContext,
-  type Accessor,
-  type JSX,
-  type Owner,
-  type ParentProps,
 } from 'solid-js'
-import {createStore} from 'solid-js/store'
-import {LifetimeContext, liveAccessor, PluginContext, useLog, type Entry} from '@conciv/frontend-plugin-api/host'
-import {useIconRegistry, type IconRegistry} from '@conciv/ui-kit-chat'
-import {useDialog} from './dialog-stack'
 import {
-  LinkHandler,
   type BaseContext,
   type Cleanup,
   type Context,
@@ -33,9 +60,11 @@ import {
   type DialogHandle,
   type Dialogs,
   type Link,
+  LinkHandler,
   type Links,
   type Live,
   type Persisted,
+  type PluginIconName,
   type PluginOptions,
   type Registry,
   type SelectOptions,
@@ -43,36 +72,7 @@ import {
   type SetupContext,
   type Token,
   type TokenValue,
-  type PluginIconName,
 } from '@conciv/frontend-plugin-api'
-import type {QueryClient} from '@conciv/client'
-import type {ConcivClient} from '@conciv/client'
-import {
-  createPluginDialogState,
-  transitionPluginDialog,
-  type PluginDialogEffect,
-  type PluginDialogEvent,
-} from './dialog-machine'
-import {PluginArea} from './plugin-area'
-import {PluginLoader} from './plugin-loader'
-import {PluginAlertDialog, PluginConfirmDialog, PluginPromptDialog, PluginSelectDialog} from './dialogs'
-import {selectDisabled, selectHostReady, selectInstalled, selectServersReady} from './machine'
-import {
-  createPluginHostState,
-  selectPluginDefinitions,
-  selectPluginFailure,
-  selectPluginInstance,
-  selectPluginInstances,
-  selectPluginSettled,
-  selectPluginStatus,
-  transitionPluginHost,
-  type PluginHostEffect,
-  type PluginHostEvent,
-} from './instance-machine'
-import {createStartupGate, type InstalledSource} from './startup'
-import {assertStoreDefinition} from '../persistence/schema'
-import {createSessionStore, loadedHandle, storeName, whenLoaded, type StoreLoads} from './stores'
-import {widgetPluginErrors} from '@conciv/errors'
 
 type Contribution = {key: string; registry: string; plugin: string; value: Accessor<unknown>}
 

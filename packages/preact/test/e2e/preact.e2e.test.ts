@@ -1,12 +1,12 @@
 import {describe, expect} from 'vitest'
-import {page, userEvent} from 'vitest/browser'
-import {createContext, createElement, render} from 'preact'
 import {useContext} from 'preact/hooks'
 import {createStore} from 'solid-js/store'
-import {Panel, ToolRegistry, type PanelProps, type Plugin, type ToolProps} from '@conciv/frontend-plugin-api'
-import type {Entry} from '@conciv/frontend-plugin-api/host'
+import {page, userEvent} from 'vitest/browser'
 import {test, TestLLM} from '@conciv/backend-test-utils'
+import {createContext, createElement, render} from 'preact'
+import type {Entry} from '@conciv/frontend-plugin-api/host'
 import {ConcivWidget, preactRender} from '../../src/index.js'
+import {Panel, type PanelProps, type Plugin, type ToolProps, ToolRegistry} from '@conciv/frontend-plugin-api'
 
 describe('a Preact app draws plugin UI in Preact', () => {
   const Team = createContext('nobody')

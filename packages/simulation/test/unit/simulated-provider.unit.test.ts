@@ -1,7 +1,7 @@
 import {it} from '@effect/vitest'
-import {Deferred, Effect, Fiber, Stream} from 'effect'
 import {describe, expect} from 'vitest'
 import {request} from '../utils/model-request.js'
+import {Deferred, Effect, Fiber, Stream} from 'effect'
 import {attached, handshake, nextRequest, openDriver, withProvider} from '../utils/websocket.js'
 
 describe('simulated provider', () => {

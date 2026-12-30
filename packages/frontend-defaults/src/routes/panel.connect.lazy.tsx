@@ -1,12 +1,12 @@
-import {createLazyFileRoute} from '@tanstack/solid-router'
-import {Show, type JSX} from 'solid-js'
-import {createKeyed} from '@conciv/frontend-plugin-api'
-import {useConnected, useEngine} from '../app/engine-provider.js'
+import {type JSX, Show} from 'solid-js'
 import {Icon} from '@conciv/ui-kit-chat'
 import {Empty} from '@conciv/ui-kit-system'
-import {LoadingState} from '@internal/frontend-app-api/plugin/plugin-loader'
-import {usePluginServers} from '@internal/frontend-app-api/plugin/servers'
 import {useWidgetAddress} from '../lib/navigate.js'
+import {createKeyed} from '@conciv/frontend-plugin-api'
+import {createLazyFileRoute} from '@tanstack/solid-router'
+import {useConnected, useEngine} from '../app/engine-provider.js'
+import {usePluginServers} from '@internal/frontend-app-api/plugin/servers'
+import {LoadingState} from '@internal/frontend-app-api/plugin/plugin-loader'
 
 export const Route = createLazyFileRoute('/panel/connect')({component: ConnectRoute})
 

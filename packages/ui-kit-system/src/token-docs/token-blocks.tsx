@@ -1,9 +1,9 @@
-import {createContext, createMemo, For, on, Show, useContext, type JSX} from 'solid-js'
+import Color from 'colorjs.io'
 import {createStore} from 'solid-js/store'
 import {createIsMounted} from '@solid-primitives/lifecycle'
-import {createMutationObserver} from '@solid-primitives/mutation-observer'
-import Color from 'colorjs.io'
 import {ClipboardCopyButton} from '../clipboard-copy-button.js'
+import {createMutationObserver} from '@solid-primitives/mutation-observer'
+import {createContext, createMemo, For, type JSX, on, Show, useContext} from 'solid-js'
 import {
   colorGroups,
   easeRows,

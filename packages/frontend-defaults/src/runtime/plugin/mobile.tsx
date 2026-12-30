@@ -1,15 +1,15 @@
-import {createEffect, createMemo, For, on, Show, type JSX, type ParentProps} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {Panel, type MountedSession, type PanelTab, type SessionScreen} from '@conciv/frontend-plugin-api'
-import {DrawerContext} from '@conciv/frontend-plugin-api/host'
 import {Button} from '@conciv/ui-kit-system'
-import ChevronLeft from 'lucide-solid/icons/chevron-left'
-import {viewTabPanelAttributes} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {usePluginAttachment} from './attachment'
+import ChevronLeft from 'lucide-solid/icons/chevron-left'
+import {usePageHost} from '../../app/page-host-provider.js'
+import {DrawerContext} from '@conciv/frontend-plugin-api/host'
 import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
+import {viewTabPanelAttributes} from '@internal/frontend-app-api/lib/view-tab-ids'
+import {createEffect, createMemo, For, type JSX, on, type ParentProps, Show} from 'solid-js'
 import {MobilePanel, type Region, type RegionEntry} from '@internal/frontend-app-api/plugin/panels'
-import {usePageHost} from '../../app/page-host-provider.js'
+import {type MountedSession, Panel, type PanelTab, type SessionScreen} from '@conciv/frontend-plugin-api'
 
 export type MobileEntry = RegionEntry & {readonly mobile: NonNullable<Panel['mobile']>}
 

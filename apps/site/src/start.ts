@@ -1,9 +1,9 @@
-import {sentryGlobalFunctionMiddleware, sentryGlobalRequestMiddleware} from '@sentry/tanstackstart-react'
-import {createMiddleware, createCsrfMiddleware, createStart} from '@tanstack/react-start'
-import {isMarkdownPreferred} from 'fumadocs-core/negotiation'
-import {redirect} from '@tanstack/react-router'
 import {docsRoute} from '@/lib/shared'
+import {redirect} from '@tanstack/react-router'
 import {slugsToMarkdownPath} from './lib/docs-paths'
+import {isMarkdownPreferred} from 'fumadocs-core/negotiation'
+import {createCsrfMiddleware, createMiddleware, createStart} from '@tanstack/react-start'
+import {sentryGlobalFunctionMiddleware, sentryGlobalRequestMiddleware} from '@sentry/tanstackstart-react'
 
 const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === 'serverFn',

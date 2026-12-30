@@ -1,12 +1,12 @@
-import {Show, type Component, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
-import {Attachment, useAttachment} from '../primitives/attachment/attachment.js'
+import {type Component, type JSX, Show} from 'solid-js'
 import {AttachmentUI, type RemoveAttachment} from './attachment-ui.js'
+import {Attachment, useAttachment} from '../primitives/attachment/attachment.js'
 import {
-  attachmentId,
-  fileToDataSource,
-  type Attachment as AttachmentState,
   type AttachmentAdapter,
+  attachmentId,
+  type Attachment as AttachmentState,
+  fileToDataSource,
 } from '../primitives/attachment/attachment-adapter.js'
 
 export type AttachmentCardProps = {onRemove?: RemoveAttachment}

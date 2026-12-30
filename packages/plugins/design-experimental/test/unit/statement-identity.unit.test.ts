@@ -1,11 +1,11 @@
 import {describe, expect, it} from 'vitest'
 import type {Hint} from '../../src/hints/hint.js'
-import type {Delta} from '../../src/model/check.js'
 import type {Edge} from '../../src/model/edge.js'
+import type {Delta} from '../../src/model/check.js'
 import type {WidthRun} from '../../src/page/intervals.js'
 import {findingWrites} from '../../src/store/findings.js'
-import {groupedByCause, placedAtTheNode, readEveryReading} from '../../src/tools/departures.js'
 import type {Looked, SourcedTarget} from '../../src/tools/schemas.js'
+import {groupedByCause, placedAtTheNode, readEveryReading} from '../../src/tools/departures.js'
 
 describe('a statement is named by what the design states and says where it could not be placed', () => {
   const REGION = '2547:18348'
@@ -50,6 +50,7 @@ describe('a statement is named by what the design states and says where it could
     says: design,
     renders,
     difference: 'different-words',
+    otherwise: [],
   })
 
   const scored = (hint: Hint, observed: string): Delta => ({

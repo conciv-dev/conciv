@@ -1,10 +1,10 @@
-import {createMachine, type Params} from '@zag-js/core'
-import {resizeObserverBorderBox} from '@zag-js/dom-query'
 import {clamp} from 'es-toolkit'
-import {MIN_DELAY} from '@conciv/types/min-delay'
-import type {ReaderScroll} from '@conciv/ui-kit-chat'
 import * as dom from './fold.dom.js'
 import type {FoldSchema} from './fold.types.js'
+import {MIN_DELAY} from '@conciv/types/min-delay'
+import type {ReaderScroll} from '@conciv/ui-kit-chat'
+import {createMachine, type Params} from '@zag-js/core'
+import {resizeObserverBorderBox} from '@zag-js/dom-query'
 
 const SETTLE_MS = 300
 const FRAME_MS = 1000 / 60

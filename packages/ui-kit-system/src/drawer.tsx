@@ -1,15 +1,26 @@
+import {cn} from './utils/cn.js'
+import {Button} from './button.js'
+import X from 'lucide-solid/icons/x'
+import * as zagDrawer from '@zag-js/drawer'
+import {LayerPortal} from './layer-portal.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {placedPositioner} from './layered-positioner.js'
+import {getActiveElement, whenNode} from '@zag-js/dom-query'
+import {useEnvironmentContext} from '@ark-ui/solid/environment'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {mergeProps as mergePartProps, normalizeProps} from '@zag-js/solid'
 import {
+  type ComponentProps,
   createContext,
   createMemo,
   createSignal,
   from,
+  type JSX,
   mergeProps,
   on,
   Show,
   splitProps,
   useContext,
-  type ComponentProps,
-  type JSX,
 } from 'solid-js'
 import {
   Drawer as Ark,
@@ -19,16 +30,6 @@ import {
   type UseDrawerProps,
   type UseDrawerReturn,
 } from '@ark-ui/solid/drawer'
-import * as zagDrawer from '@zag-js/drawer'
-import {getActiveElement, whenNode} from '@zag-js/dom-query'
-import {useEnvironmentContext} from '@ark-ui/solid/environment'
-import {mergeProps as mergePartProps, normalizeProps} from '@zag-js/solid'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import X from 'lucide-solid/icons/x'
-import {Button} from './button.js'
-import {LayerPortal} from './layer-portal.js'
-import {cn} from './utils/cn.js'
 
 const DRAWER_EASE = 'ease-[cubic-bezier(0.32,0.72,0,1)]'
 const PLACE = {page: 'fixed', contained: 'absolute'}
@@ -160,10 +161,12 @@ function Backdrop(props: ComponentProps<typeof Ark.Backdrop> & {contained?: bool
   return <Ark.Backdrop {...rest} class={cn(local.contained ? PLACE.contained : PLACE.page, BACKDROP, local.class)} />
 }
 
+const Placed = placedPositioner(Ark.Positioner)
+
 function Positioner(props: ComponentProps<typeof Ark.Positioner> & {contained?: boolean}): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'contained'])
   return (
-    <Ark.Positioner
+    <Placed
       data-layer="drawer"
       {...rest}
       class={cn(local.contained ? PLACE.contained : PLACE.page, POSITIONER, local.class)}

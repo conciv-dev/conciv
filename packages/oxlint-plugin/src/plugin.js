@@ -1,32 +1,34 @@
-import {isIdentifier} from './ast-walk.js'
-import lucidePerIcon from './lucide-per-icon.js'
-import opticalTextBox from './optical-text-box.js'
-import noAwaitEffectQuery from './no-await-effect-query.js'
-import noColorLiteral from './no-color-literal.js'
-import noComments from './no-comments.js'
-import noForcedClick from './no-forced-click.js'
-import noHandMadeTempDir from './no-hand-made-temp-dir.js'
-import noInnerHtml from './no-inner-html.js'
-import {isDomTestFile} from '@internal/vitest-config/test-layout'
-import noGeometryInTests from './no-geometry-in-tests.js'
-import noLocatorPoll from './no-locator-poll.js'
-import maxTestTimeout from './max-test-timeout.js'
 import noMocks from './no-mocks.js'
-import noModuleState from './no-module-state.js'
-import noNodeImport from './no-node-import.js'
-import noPredicateWaits from './no-predicate-waits.js'
-import noQueryExistenceAssert from './no-query-existence-assert.js'
+import noComments from './no-comments.js'
+import {isIdentifier} from './ast-walk.js'
+import noInnerHtml from './no-inner-html.js'
 import noSignalRef from './no-signal-ref.js'
-import noSuppressHydrationWarning from './no-suppress-hydration-warning.js'
-import noTeardownHooks from './no-teardown-hooks.js'
 import oneWayToLog from './one-way-to-log.js'
-import playwrightTestInE2e from './playwright-test-in-e2e.js'
-import pluginViewReadsThroughQuery from './plugin-view-reads-through-query.js'
 import routerIdioms from './router-idioms.js'
+import noNodeImport from './no-node-import.js'
+import lucidePerIcon from './lucide-per-icon.js'
+import noForcedClick from './no-forced-click.js'
+import noLocatorPoll from './no-locator-poll.js'
+import noModuleState from './no-module-state.js'
+import opticalTextBox from './optical-text-box.js'
+import noColorLiteral from './no-color-literal.js'
+import maxTestTimeout from './max-test-timeout.js'
 import testFileBudget from './test-file-budget.js'
+import importsByLength from './imports-by-length.js'
+import noRawPositioner from './no-raw-positioner.js'
+import noTeardownHooks from './no-teardown-hooks.js'
+import noPredicateWaits from './no-predicate-waits.js'
 import testFileTopLevel from './test-file-top-level.js'
+import noGeometryInTests from './no-geometry-in-tests.js'
+import noHandMadeTempDir from './no-hand-made-temp-dir.js'
+import noAwaitEffectQuery from './no-await-effect-query.js'
+import playwrightTestInE2e from './playwright-test-in-e2e.js'
 import {noInlineTimeouts, noTimersInTests} from './test-time.js'
+import {isDomTestFile} from '@internal/vitest-config/test-layout'
+import noQueryExistenceAssert from './no-query-existence-assert.js'
 import {bannedVocabulary, corePurity, noOfSuffix} from './vocabulary.js'
+import noSuppressHydrationWarning from './no-suppress-hydration-warning.js'
+import pluginViewReadsThroughQuery from './plugin-view-reads-through-query.js'
 
 const DELEGATED_FOCUS = ['onfocusin', 'onfocusout']
 
@@ -256,6 +258,7 @@ export default {
   rules: {
     'banned-vocabulary': bannedVocabulary,
     'core-purity': corePurity,
+    'imports-by-length': importsByLength,
     'lucide-per-icon': lucidePerIcon,
     'max-test-timeout': maxTestTimeout,
     'optical-text-box': opticalTextBox,
@@ -276,6 +279,7 @@ export default {
     'no-of-suffix': noOfSuffix,
     'no-predicate-waits': noPredicateWaits,
     'no-query-existence-assert': noQueryExistenceAssert,
+    'no-raw-positioner': noRawPositioner,
     'no-signal-ref': noSignalRef,
     'no-suppress-hydration-warning': noSuppressHydrationWarning,
     'no-teardown-hooks': noTeardownHooks,

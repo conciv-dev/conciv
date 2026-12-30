@@ -1,4 +1,4 @@
-import {defersToTheSystem, stackFamilies, type Drawn} from '../hints/typeface.js'
+import {defersToTheSystem, type Drawn, stackFamilies} from '../hints/typeface.js'
 
 type View = Window & typeof globalThis
 

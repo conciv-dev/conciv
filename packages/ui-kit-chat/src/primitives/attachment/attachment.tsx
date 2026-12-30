@@ -1,10 +1,10 @@
-import {createMemo, createContext, splitProps, useContext, type JSX} from 'solid-js'
-import {button, useMachine} from '@conciv/ui-kit-system/agent'
+import {chatKitErrors} from '@conciv/errors'
 import {runClick} from '../util/run-click.js'
 import {Primitive} from '../util/primitive.js'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {useComposerContext} from '../composer/composer-context.js'
 import type {Attachment as AttachmentState} from './attachment-adapter.js'
-import {chatKitErrors} from '@conciv/errors'
+import {createContext, createMemo, type JSX, splitProps, useContext} from 'solid-js'
 
 const AttachmentContext = createContext<AttachmentState>()
 

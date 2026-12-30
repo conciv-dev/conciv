@@ -1,5 +1,5 @@
-import {ComposerPill, Plugin} from '@conciv/frontend-plugin-api'
 import {Page} from '@conciv/frontend-plugin-api/page'
+import {ComposerPill, Plugin} from '@conciv/frontend-plugin-api'
 
 export default Plugin.define({
   setup(ctx) {

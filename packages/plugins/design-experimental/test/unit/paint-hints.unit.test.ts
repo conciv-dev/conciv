@@ -1,15 +1,15 @@
 import {describe, expect, it} from 'vitest'
-import {deltaE2000, readComponents, readLab, type Lab} from '../../src/model/paint.js'
-import {readDeltas} from '../../src/check/read-deltas.js'
-import {readHints} from '../../src/hints/hint-reader.js'
-import type {Dialect} from '../../src/model/dialect.js'
-import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
-import type {Color, FomPaint} from '../../src/model/paint.js'
-import type {PageStamp} from '../../src/page/stamps.js'
-import {MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
-import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import type {Region} from '../../src/tools/schemas.js'
 import {mappedTo, pairedTo} from '../utils/paired.js'
+import type {Region} from '../../src/tools/schemas.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import type {PageStamp} from '../../src/page/stamps.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
+import type {Color, FomPaint} from '../../src/model/paint.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
+import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
+import {deltaE2000, type Lab, readComponents, readLab} from '../../src/model/paint.js'
 
 describe('a colour the design states is read against the colour the page paints', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -159,7 +159,18 @@ describe('a colour the design states is read against the colour the page paints'
         design: {model: 'fom', key: '0:1'},
         property: 'background-color',
         departure: {renders: 'rgb(255, 255, 255)', suspect: 'undecided'},
-        why: 'the design states #111111 for background-color and the page renders rgb(255, 255, 255), which the project names no color token for either; the project names no color tokens at all, so the step that states #111111 here is a color token of #111111 the theme does not name yet, so the two depart and which of them is wrong is not established here',
+        refused: {
+          reads: 'colour',
+          agreement: 'differs',
+          states: '#111111',
+          renders: 'rgb(255, 255, 255)',
+          rendered: null,
+          nearest: null,
+          tokens: 0,
+          bound: null,
+          alpha: null,
+          unread: null,
+        },
       },
     ])
     expect(built.deltas).toMatchObject([
@@ -202,27 +213,19 @@ describe('a colour the design states is read against the colour the page paints'
       },
     ])
     const [escaped] = built.hints
-    const why = escaped !== undefined && escaped.kind === 'escape' ? escaped.why : ''
+    const refused = escaped?.kind === 'escape' && escaped.refused.reads === 'colour' ? escaped.refused : null
     expect(
-      why,
+      {states: refused?.states, renders: refused?.renders},
       'a departure is between what the design states and what the page renders, so the answer names both',
-    ).toContain(RENDERED)
-    expect(why, 'the token the page already renders is the remedy to leave in place, so the answer names it').toContain(
-      '--foreground',
-    )
+    ).toEqual({states: '#252525', renders: RENDERED})
     expect(
-      why,
-      'the design states a colour outside any variable of its own against a page that renders a token, so the design is the side the answer suspects',
-    ).toContain('the design is the side more likely wrong')
+      refused?.rendered?.token,
+      'the token the page already renders is the remedy to leave in place, so the answer names it',
+    ).toBe('--foreground')
     expect(
-      why,
-      'a reader is told the step that closes it on the project side, not merely what the project is missing',
-    ).toContain('so the step that states #252525 here is a color token of #252525 the theme does not name yet')
-    expect(
-      why,
-      'and the design is not offered the nearest token as a second step, because that token is further than one notation from what the design states',
-    ).not.toContain('two steps that close it')
-    expect(why, 'and the answer never tells a reader to wait for the design to be checked').not.toContain('leave')
+      (refused?.nearest?.deltaE ?? Number.POSITIVE_INFINITY) > MEASURED_TOLERANCES.color.boundNotationDeltaE2000,
+      'and the design is not offered the nearest token as a step it could take, because that token is further than one notation from what the design states, so the step that closes it is a token of what the design states that the theme does not name yet',
+    ).toBe(true)
     expect(built.deltas).toMatchObject([{honoured: 'violated', observed: RENDERED, pair: {left: {key: '0:1'}}}])
   })
 
@@ -240,22 +243,15 @@ describe('a colour the design states is read against the colour the page paints'
       },
     ])
     const [escaped] = built.hints
-    const why = escaped !== undefined && escaped.kind === 'escape' ? escaped.why : ''
+    const refused = escaped?.kind === 'escape' && escaped.refused.reads === 'colour' ? escaped.refused : null
     expect(
       escaped !== undefined && escaped.kind === 'escape' ? escaped.states : null,
       'the variable the design binds is what the design authored, because it is the thing the two sides disagree about',
     ).toEqual({authored: 'variable', variable: 'ink/900'})
     expect(
-      why,
-      'and the sentence names a variable without naming which, because the places of one family are bound by variables of their own',
-    ).toContain('binds background-color to a variable')
-    expect(
-      why,
-      'the design states the colour as deliberately as the page states its token, so neither side is called the suspect',
-    ).toContain('which of them is wrong is not established here')
-    expect(why, 'and nothing claims the design is the side more likely wrong').not.toContain(
-      'the design is the side more likely wrong',
-    )
+      refused?.tolerance,
+      'and the answer says the two were weighed at the floor a binding is read at, without naming which variable carried it, because the places of one family are bound by variables of their own',
+    ).toBe(MEASURED_TOLERANCES.color.boundNotationDeltaE2000)
     expect(built.deltas).toMatchObject([{honoured: 'violated', observed: RENDERED, pair: {left: {key: '0:1'}}}])
   })
 
@@ -267,22 +263,19 @@ describe('a colour the design states is read against the colour the page paints'
     const built = read({fills: WITHIN_ONE_NOTATION, properties: {'background-color': UNNAMED_PAGE}, dialect: SHADCN})
 
     const [escaped] = built.hints
-    const why = escaped !== undefined && escaped.kind === 'escape' ? escaped.why : ''
+    const refused = escaped?.kind === 'escape' && escaped.refused.reads === 'colour' ? escaped.refused : null
     expect(
       escaped?.kind === 'escape' ? escaped.departure : null,
       'a token the project happens to hold near what the design states is no evidence about which side is wrong, so neither side is called the suspect',
     ).toMatchObject({renders: UNNAMED_PAGE, suspect: 'undecided'})
     expect(
-      why,
-      'both ways to close the departure are named, because the design taking a token this near is a renaming the reader can weigh against adding one',
-    ).toContain('two steps that close it')
-    expect(why, 'the token the design would take is named with what taking it does').toContain(
-      'or the design taking --foreground, which sits within one notation of #141414 and renames the value rather than repainting it',
-    )
+      {token: refused?.nearest?.token, states: refused?.states},
+      'the token the design could take instead is named beside what the design states, because taking one this near renames the value rather than repainting it',
+    ).toEqual({token: '--foreground', states: '#141414'})
     expect(
-      why,
-      'and naming the second step establishes no verdict: which side is wrong is still unestablished',
-    ).toContain('which of them is wrong is not established here')
+      (refused?.nearest?.deltaE ?? Number.POSITIVE_INFINITY) <= MEASURED_TOLERANCES.color.boundNotationDeltaE2000,
+      'and it sits within one notation of it, which is what makes that a second way to close the departure rather than a nearness only',
+    ).toBe(true)
     expect(built.deltas).toMatchObject([{honoured: 'violated', observed: UNNAMED_PAGE, pair: {left: {key: '0:1'}}}])
   })
 
@@ -398,7 +391,7 @@ describe('a colour the design states is read against the colour the page paints'
       dialect: TAILWIND_FOUR,
     })
     const [escaped] = built.hints
-    const why = escaped !== undefined && escaped.kind === 'escape' ? escaped.why : ''
+    const refused = escaped?.kind === 'escape' && escaped.refused.reads === 'colour' ? escaped.refused : null
     const bound = escaped !== undefined && escaped.kind === 'escape' ? escaped.states : null
 
     expect(bound, 'the remedy is the variable the design bound, not the hex it happens to state').toEqual({
@@ -406,13 +399,9 @@ describe('a colour the design states is read against the colour the page paints'
       variable: GRAY_VARIABLE,
     })
     expect(
-      why,
-      'and the sentence names a variable without naming which, because one family of places is one fix however many variables carried it',
-    ).toContain('binds background-color to a variable')
-    expect(
-      why,
+      refused?.tolerance,
       'and the answer says which floor the two were measured at, so the reader can tell a binding was read',
-    ).toContain(`compared at ${String(boundNotationDeltaE2000)} delta E`)
+    ).toBe(boundNotationDeltaE2000)
     expect(built.deltas).toMatchObject([{honoured: 'violated', observed: RENDERED_MUTED}])
   })
 

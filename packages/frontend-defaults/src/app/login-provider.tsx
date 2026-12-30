@@ -1,14 +1,14 @@
-import {useLog} from '@conciv/frontend-plugin-api/host'
-import {consumeMagicLinkCode} from '@conciv/client/magic-link'
-import {createMemo, from, onCleanup, untrack} from 'solid-js'
-import {mutationOptions, QueryMutationObserver, useQueryClient} from '@conciv/client'
-import {redirect, type ParsedLocation} from '@tanstack/solid-router'
+import {usePlatform} from './platform.js'
+import {engineLock} from './reachability.js'
 import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {ConcivRouterContext} from '../router.js'
 import {useEngine, useRpc} from './engine-provider.js'
-import {usePlatform} from './platform.js'
-import {engineLock} from './reachability.js'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import {createMemo, from, onCleanup, untrack} from 'solid-js'
+import {consumeMagicLinkCode} from '@conciv/client/magic-link'
 import {createSimpleContext} from '@conciv/frontend-plugin-api'
+import {type ParsedLocation, redirect} from '@tanstack/solid-router'
+import {mutationOptions, QueryMutationObserver, useQueryClient} from '@conciv/client'
 
 const loginContext = createSimpleContext({
   name: 'Login',

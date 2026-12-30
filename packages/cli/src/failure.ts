@@ -1,7 +1,7 @@
 import {z} from 'zod'
-import {createError, type EvlogError} from 'evlog'
 import {cliErrors} from '@conciv/errors'
 import {isCatalogError} from '@conciv/protocol'
+import {createError, type EvlogError} from 'evlog'
 
 type EnvelopeError = {
   kind: 'user' | 'unexpected'

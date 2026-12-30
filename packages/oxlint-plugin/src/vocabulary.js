@@ -1,5 +1,5 @@
-import {isIdentifier, isNode, walk} from './ast-walk.js'
 import {repoPath} from './file-place.js'
+import {isIdentifier, isNode, walk} from './ast-walk.js'
 
 const CAMEL_BOUNDARY = /(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/
 const NON_ALPHANUMERIC = /[^A-Za-z0-9]+/

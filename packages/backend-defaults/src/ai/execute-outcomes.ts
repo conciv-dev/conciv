@@ -1,7 +1,7 @@
 import {z} from 'zod'
-import {defineChatMiddleware, withTanstackMetadata, type ModelMessage} from '@tanstack/ai'
-import {ChatEventType, codeModeErrorEvent} from '@conciv/types/chat-event-types'
 import {isOutsideCallMessageId} from '@conciv/types/chat-message-types'
+import {ChatEventType, codeModeErrorEvent} from '@conciv/types/chat-event-types'
+import {defineChatMiddleware, type ModelMessage, withTanstackMetadata} from '@tanstack/ai'
 
 const StoppedSchema = z.object({conciv: z.object({stopped: z.literal(true)})})
 

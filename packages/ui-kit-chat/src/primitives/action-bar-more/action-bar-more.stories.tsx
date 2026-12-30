@@ -1,7 +1,7 @@
 import {createSignal} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {ActionBarMore} from './action-bar-more.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/ActionBarMore'}
 export default meta
@@ -30,9 +30,10 @@ export const OverflowMenu: Story = {
   },
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     await userEvent.click(c.getByText('⋯'))
-    await waitFor(() => expect(c.getByText('Export markdown')).toBeVisible())
-    await userEvent.click(c.getByText('Export markdown'))
+    await waitFor(() => expect(page.getByRole('menuitem', {name: 'Export markdown'})).toBeVisible())
+    await userEvent.click(page.getByRole('menuitem', {name: 'Export markdown'}))
     await waitFor(() => expect(c.getByText(/Picked: export/)).toBeVisible())
   },
 }

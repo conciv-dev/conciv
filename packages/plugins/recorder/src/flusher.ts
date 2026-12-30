@@ -1,9 +1,9 @@
-import {onCleanup, untrack, type Accessor} from 'solid-js'
-import {makeTimer} from '@solid-primitives/timer'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
 import type {RrwebEvent} from './rpc.js'
-import {RecorderFlusherMachine} from './flusher-machine.js'
+import {makeTimer} from '@solid-primitives/timer'
 import {makeMachineDriver} from './browser-driver.js'
+import {type Accessor, onCleanup, untrack} from 'solid-js'
+import {RecorderFlusherMachine} from './flusher-machine.js'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
 
 const IDLE_FLUSH_MS = 5000
 

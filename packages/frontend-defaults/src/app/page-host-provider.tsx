@@ -1,15 +1,17 @@
-import {createContext, onCleanup, untrack, useContext, type Accessor, type JSX, type ParentProps} from 'solid-js'
 import {insert} from 'solid-js/web'
-import {makeEventListener} from '@solid-primitives/event-listener'
-import {createElementSize, createWindowSize, getElementSize, getWindowSize} from '@solid-primitives/resize-observer'
+import {createStore} from 'solid-js/store'
 import {widgetErrors} from '@conciv/errors'
-import type {ConcivSurface} from '@conciv/types/config-types'
-import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
-import {isPhoneBox} from '@internal/frontend-app-api/lib/media-query'
-import {registerFonts, registerWind4Properties} from '../lib/shadow.js'
 import {widgetSheet} from '../lib/widget-styles.js'
 import {WIDGET_LAYER} from '../lib/widget-layer.js'
-import {usePlatform, type Platform} from './platform.js'
+import {LayerHostContext} from '@conciv/ui-kit-system'
+import {type Platform, usePlatform} from './platform.js'
+import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
+import type {ConcivSurface} from '@conciv/types/config-types'
+import {makeEventListener} from '@solid-primitives/event-listener'
+import {isPhoneBox} from '@internal/frontend-app-api/lib/media-query'
+import {registerFonts, registerWind4Properties} from '../lib/shadow.js'
+import {type Accessor, createContext, type JSX, onCleanup, type ParentProps, untrack, useContext} from 'solid-js'
+import {createElementSize, createWindowSize, getElementSize, getWindowSize} from '@solid-primitives/resize-observer'
 
 type PageHost = {
   readonly root: ShadowRoot | Document
@@ -116,17 +118,24 @@ function pageHost(root: ShadowRoot | Document): PageHost {
 
 export function PageHostProvider(props: ParentProps): JSX.Element {
   const host = usePlatform().host
+  const [slot, setSlot] = createStore<{layer: HTMLElement | undefined}>({layer: undefined})
+  const layer = () => slot.layer
+  const widgetAndItsLayer = (page: PageHost): JSX.Element => (
+    <PageHostContext.Provider value={page}>
+      <LayerHostContext.Provider value={layer}>
+        {props.children}
+        <div class="contents font-sans color-base" ref={(element) => setSlot('layer', element)} />
+      </LayerHostContext.Provider>
+    </PageHostContext.Provider>
+  )
   registerFonts(CHAT_FONTS)
-  if (host.kind === 'document') {
-    const page = pageHost(document)
-    return <PageHostContext.Provider value={page}>{props.children}</PageHostContext.Provider>
-  }
+  if (host.kind === 'document') return widgetAndItsLayer(pageHost(document))
   onCleanup(removePageTagsOnceNoWidgetIsLeft)
   const root = host.kind === 'shadow' ? host.root : openHostElement(host)
   root.adoptedStyleSheets = [widgetSheet()]
   registerWind4Properties()
   const page = pageHost(root)
-  insert(root, () => <PageHostContext.Provider value={page}>{props.children}</PageHostContext.Provider>)
+  insert(root, () => widgetAndItsLayer(page))
   return undefined
 }
 

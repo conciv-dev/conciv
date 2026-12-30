@@ -1,9 +1,9 @@
-import {Show, type JSX} from 'solid-js'
+import {type JSX, Show} from 'solid-js'
 import FilePen from 'lucide-solid/icons/file-pen'
-import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
-import {FileEdit, useFileEdit} from '../../primitives/tools/file-edit.js'
 import {DiffBlock, ToolCard} from '@conciv/ui-kit-chat/tools'
+import type {ToolCardProps} from '@conciv/types/tool-view-types'
+import {FileEdit, useFileEdit} from '../../primitives/tools/file-edit.js'
 
 function Icon(): JSX.Element {
   return <FilePen />

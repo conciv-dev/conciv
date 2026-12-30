@@ -1,12 +1,13 @@
-import {createMemo, Show, splitProps, type ComponentProps, type JSX} from 'solid-js'
-import {Dialog as Ark, type DialogOpenChangeDetails} from '@ark-ui/solid/dialog'
-import * as dialog from '@zag-js/dialog'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import X from 'lucide-solid/icons/x'
-import {Button} from './button.js'
-import {LayerPortal} from './layer-portal.js'
 import {cn} from './utils/cn.js'
+import {Button} from './button.js'
+import X from 'lucide-solid/icons/x'
+import * as dialog from '@zag-js/dialog'
+import {LayerPortal} from './layer-portal.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {placedPositioner} from './layered-positioner.js'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {Dialog as Ark, type DialogOpenChangeDetails} from '@ark-ui/solid/dialog'
+import {type ComponentProps, createMemo, type JSX, Show, splitProps} from 'solid-js'
 
 const dialogMachine = {...dialog, described: describeAnatomy(dialog.anatomy.build())}
 
@@ -48,9 +49,10 @@ function Backdrop(props: ComponentProps<typeof Ark.Backdrop>): JSX.Element {
   return <Ark.Backdrop {...rest} class={cn(BACKDROP, local.class)} />
 }
 
+const Placed = placedPositioner(Ark.Positioner, POSITIONER)
+
 function Positioner(props: ComponentProps<typeof Ark.Positioner>): JSX.Element {
-  const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Positioner data-layer="modal" {...rest} class={cn(POSITIONER, local.class)} />
+  return <Placed data-layer="modal" {...props} />
 }
 
 function Content(props: ComponentProps<typeof Ark.Content> & {size?: 'md' | 'lg' | 'xl'}): JSX.Element {

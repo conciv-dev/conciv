@@ -1,11 +1,11 @@
-import {spawn, type ChildProcessWithoutNullStreams} from 'node:child_process'
+import {z} from 'zod'
 import {once} from 'node:events'
 import {createRequire} from 'node:module'
 import {createInterface} from 'node:readline'
-import {z} from 'zod'
+import {stdioTransport} from '@tanstack/ai-mcp/stdio'
 import {test as base} from '@conciv/backend-test-utils'
 import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
-import {stdioTransport} from '@tanstack/ai-mcp/stdio'
+import {type ChildProcessWithoutNullStreams, spawn} from 'node:child_process'
 
 type RawHub = {
   request: (method: string, params: Record<string, unknown>) => Promise<unknown>

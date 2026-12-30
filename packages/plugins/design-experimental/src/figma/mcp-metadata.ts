@@ -1,6 +1,6 @@
-import {canonicalName} from '../model/component.js'
 import type {Box} from '../model/geometry.js'
 import type {FomKind} from '../model/nodes.js'
+import {canonicalName} from '../model/component.js'
 
 export type McpShape = {
   readonly id: string
@@ -69,7 +69,37 @@ const opened = (tag: string, held: Readonly<Record<string, string>>, children: M
   return {shape: {id, kind: KINDS[tag] ?? 'group', name: held.name ?? '', box, children}, children}
 }
 
-export const readMcpShapes = (xml: string): readonly McpShape[] => {
+const STANDS_FOR_A_NODE_OF_ITS_OWN: readonly FomKind[] = ['instance', 'component']
+
+const NOTHING_UNDER_IT = 0
+
+export const unexpandedUnder = (shape: McpShape): readonly string[] => {
+  if (shape.children.length > NOTHING_UNDER_IT) return shape.children.flatMap(unexpandedUnder)
+  return STANDS_FOR_A_NODE_OF_ITS_OWN.includes(shape.kind) ? [shape.id] : []
+}
+
+const idsUnder = (shapes: readonly McpShape[]): readonly string[] =>
+  shapes.flatMap((shape) => [shape.id, ...idsUnder(shape.children)])
+
+const statedChildren = (shapes: readonly McpShape[], into: Map<string, readonly McpShape[]>): void => {
+  for (const shape of shapes) {
+    if (shape.children.length > NOTHING_UNDER_IT && !into.has(shape.id)) into.set(shape.id, shape.children)
+    statedChildren(shape.children, into)
+  }
+}
+
+const grafted = (
+  shape: McpShape,
+  held: ReadonlyMap<string, readonly McpShape[]>,
+  above: ReadonlySet<string>,
+): McpShape => {
+  if (above.has(shape.id)) return shape
+  const own = shape.children.length > NOTHING_UNDER_IT ? shape.children : (held.get(shape.id) ?? shape.children)
+  const within = new Set([...above, shape.id])
+  return {...shape, children: own.map((child) => grafted(child, held, within))}
+}
+
+const parsedShapes = (xml: string): readonly McpShape[] => {
   const roots: McpShape[] = []
   const stack: Open[] = []
   const hold = (open: Open): void => {
@@ -93,4 +123,12 @@ export const readMcpShapes = (xml: string): readonly McpShape[] => {
     if (done !== undefined) hold(done)
   }
   return roots
+}
+
+export const readMcpShapes = (xml: string): readonly McpShape[] => {
+  const roots = parsedShapes(xml)
+  const held = new Map<string, readonly McpShape[]>()
+  statedChildren(roots, held)
+  const inside = new Set(roots.flatMap((root) => idsUnder(root.children)))
+  return roots.filter((root) => !inside.has(root.id)).map((root) => grafted(root, held, new Set()))
 }

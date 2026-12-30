@@ -1,15 +1,10 @@
 import {z} from 'zod'
-import type {Declaration} from '../model/declaration.js'
-import type {CssomNode} from '../model/nodes.js'
-import {RefSchema} from '../model/ref.js'
-import {AuthoredSchema, NOTHING_NAMEABLE, type Authored} from './escape.js'
 import type {SizeAxis} from './reach.js'
-
-const GROWTHS = ['fill', 'hug', 'fixed'] as const
-
-const GrowthWordSchema = z.enum(GROWTHS)
-
-export type GrowthWord = z.infer<typeof GrowthWordSchema>
+import {RefSchema} from '../model/ref.js'
+import type {CssomNode} from '../model/nodes.js'
+import type {Declaration} from '../model/declaration.js'
+import {type GrowthWord, GrowthWordSchema} from './refused.js'
+import {type Authored, AuthoredSchema, NOTHING_NAMEABLE} from './escape.js'
 
 const growthFields = z.strictObject({
   kind: z.literal('growth'),
@@ -20,7 +15,6 @@ const growthFields = z.strictObject({
   builds: GrowthWordSchema,
   discriminates: z.boolean(),
   authored: AuthoredSchema,
-  why: z.string().trim().min(1),
 })
 
 const arrivesDifferently = (growth: {readonly states: GrowthWord; readonly builds: GrowthWord}) =>
@@ -32,24 +26,6 @@ export const GrowthSchema = growthFields.refine(
 )
 
 export type Growth = z.infer<typeof GrowthSchema>
-
-export const GROWTH_WORDS: readonly GrowthWord[] = GROWTHS
-
-const PINNED_AT_THE_NODE: GrowthWord = 'fixed'
-
-export const sayGrowth = (input: {
-  readonly axis: SizeAxis
-  readonly states: GrowthWord
-  readonly builds: GrowthWord
-  readonly discriminates: boolean
-}): string => {
-  const arrive = `the design states a ${input.axis} that ${saysGrowth[input.states]} and the page states a ${input.axis} that ${saysGrowth[input.builds]}, so the two arrive at that ${input.axis} differently and a length compared at one width would not say so`
-  if (!input.discriminates)
-    return `${arrive}; the length the design fixes is the length its parent's layout leaves a ${input.axis} that ${saysGrowth[input.builds]}, so at the width this design was drawn at the two state the same pixels and this reading tells them apart nowhere: it is reported and is no departure, and nothing here asks a page to transcribe that length onto a child of a parent already that long`
-  return input.states === PINNED_AT_THE_NODE
-    ? `${arrive}; a length fixed at the node is one no page can be told to reproduce without transcribing it, so this reports the difference and hands over no instruction to fix the length: what the page changes is the padding, the gaps or the children that length is a sum of, and the reading beside this one says which of those terms differs`
-    : arrive
-}
 
 export const saysGrowth: Readonly<Record<GrowthWord, string>> = {
   fill: 'fills what its parent leaves it',

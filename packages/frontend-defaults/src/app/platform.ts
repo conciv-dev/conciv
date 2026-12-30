@@ -1,15 +1,15 @@
-import {untrack, type Accessor} from 'solid-js'
-import type {RouterHistory} from '@tanstack/solid-router'
-import type {BrowserEngineConnection, EngineConnectionTimings, PageSource} from '@conciv/client'
 import type {GrabProvider} from '@conciv/grab'
+import {type Accessor, untrack} from 'solid-js'
 import type {PanelProxy} from '@conciv/protocol/widget'
+import type {RouterHistory} from '@tanstack/solid-router'
+import type {ComposedPlugin} from '../runtime/plugin/root.js'
+import {createSimpleContext} from '@conciv/frontend-plugin-api'
+import type {DraftStore} from '../runtime/persistence/drafts.js'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
+import type {BuiltinPlugins} from '../runtime/plugin/builtins.js'
 import type {ConcivSettingsInit, ConcivSurface} from '@conciv/types/config-types'
 import {DOCK_REVEAL_EVENT, type WidgetDockRevealDetail} from '@conciv/types/event-bus'
-import type {ComposedPlugin} from '../runtime/plugin/root.js'
-import type {BuiltinPlugins} from '../runtime/plugin/builtins.js'
-import type {DraftStore} from '../runtime/persistence/drafts.js'
-import {createSimpleContext} from '@conciv/frontend-plugin-api'
+import type {BrowserEngineConnection, EngineConnectionTimings, PageSource} from '@conciv/client'
 
 export function hostEvents(host: Platform['host']): EventTarget {
   return host.kind === 'element' ? host.el : window

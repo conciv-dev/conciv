@@ -1,5 +1,5 @@
-import {render} from '@solidjs/web'
 import App from './App.tsx'
+import {render} from '@solidjs/web'
 
 const root = document.getElementById('root')
 

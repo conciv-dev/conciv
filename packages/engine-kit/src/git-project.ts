@@ -1,7 +1,7 @@
-import {execFile} from 'node:child_process'
-import {appendFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {promisify} from 'node:util'
+import {execFile} from 'node:child_process'
+import {appendFile} from 'node:fs/promises'
 
 const run = promisify(execFile)
 

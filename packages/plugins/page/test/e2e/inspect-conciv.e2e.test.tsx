@@ -1,11 +1,11 @@
-import {describe, expect} from 'vitest'
-import {page} from 'vitest/browser'
-import {render, screen, within} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
 import {z} from 'zod'
-import {test, TestLLM} from '@conciv/backend-test-utils'
-import {openTab} from '../utils/page-attachment.js'
+import {page} from 'vitest/browser'
+import {describe, expect} from 'vitest'
 import {openPage} from '../utils/widget-page.js'
+import userEvent from '@testing-library/user-event'
+import {openTab} from '../utils/page-attachment.js'
+import {test, TestLLM} from '@conciv/backend-test-utils'
+import {render, screen, within} from '@solidjs/testing-library'
 
 describe('the agent inspects conciv itself', () => {
   test('with the switch off the snapshot leaves conciv out, with it on the snapshot lists the composer and the permission card, and an action inside conciv is refused either way', async ({

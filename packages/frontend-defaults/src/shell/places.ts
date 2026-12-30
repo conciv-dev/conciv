@@ -1,12 +1,12 @@
 import {createMemo} from 'solid-js'
 import {kebabCase} from 'es-toolkit'
-import {linkOptions, useMatchRoute, useRouter, type NavigateOptions} from '@tanstack/solid-router'
-import {createSettingsPages} from '@internal/frontend-app-api/plugin/settings-pages'
-import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
-import type {StatusBarView} from '../pane/status-bar.js'
 import type {AddressItem} from './address-item.js'
 import {viewLinkOptions} from '../lib/view-link.js'
 import {useWidgetAddress} from '../lib/navigate.js'
+import type {StatusBarView} from '../pane/status-bar.js'
+import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
+import {createSettingsPages} from '@internal/frontend-app-api/plugin/settings-pages'
+import {linkOptions, type NavigateOptions, useMatchRoute, useRouter} from '@tanstack/solid-router'
 
 type Place = {item: AddressItem; open: () => boolean}
 

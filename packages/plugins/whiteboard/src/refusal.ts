@@ -1,7 +1,7 @@
-import type * as Permission from '@conciv/protocol/schema/permission'
-import * as Tool from '@conciv/protocol/schema/tool'
 import {Effect} from 'effect'
 import {EvlogError} from 'evlog'
+import * as Tool from '@conciv/protocol/schema/tool'
+import type * as Permission from '@conciv/protocol/schema/permission'
 
 const CONFIRMED_TOOLS = [
   'whiteboard_canvas_delete',

@@ -1,21 +1,21 @@
-import {describe, expect, test} from 'vitest'
-import {cleanup, screen, within, render} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
-import {createORPCClient} from '@orpc/client'
 import type {Log as EvlogLog} from 'evlog'
-import {createFakeEngine, type FakePluginInfo} from '@internal/test-utils'
+import {describe, expect, test} from 'vitest'
+import {createORPCClient} from '@orpc/client'
 import type {EngineClient} from '@conciv/client'
-import {Plugin, TitlebarItem} from '@conciv/frontend-plugin-api'
-import {pressSettings} from '../utils/connection-card.js'
-import {launcherGroup} from '../utils/launcher-place.js'
-import {mountShell, shellEngine} from '../utils/mount-shell.js'
+import userEvent from '@testing-library/user-event'
 import {addSession} from '../utils/engine-client.js'
-import {localBundle, statusItemsPlugin} from '../utils/sample-plugins.js'
-import releaseTrain from '../fixtures/plugins/release-train/plugin-experimental.js?raw'
-import shellBoard from '../fixtures/plugins/shell-board/plugin-experimental.js?raw'
-import terminal from '../fixtures/plugins/terminal/plugin-experimental.js?raw'
-import {page, userEvent as browserInput, userEvent as browserUserEvent} from 'vitest/browser'
+import {launcherGroup} from '../utils/launcher-place.js'
+import {pressSettings} from '../utils/connection-card.js'
 import {createMemoryHistory} from '@tanstack/solid-router'
+import {mountShell, shellEngine} from '../utils/mount-shell.js'
+import {Plugin, TitlebarItem} from '@conciv/frontend-plugin-api'
+import {cleanup, render, screen, within} from '@solidjs/testing-library'
+import {localBundle, statusItemsPlugin} from '../utils/sample-plugins.js'
+import {createFakeEngine, type FakePluginInfo} from '@internal/test-utils'
+import terminal from '../fixtures/plugins/terminal/plugin-experimental.js?raw'
+import shellBoard from '../fixtures/plugins/shell-board/plugin-experimental.js?raw'
+import releaseTrain from '../fixtures/plugins/release-train/plugin-experimental.js?raw'
+import {userEvent as browserInput, userEvent as browserUserEvent, page} from 'vitest/browser'
 
 describe('moving around settings', () => {
   test('settings open on General, also after the user left another section and when an agent opens them, and only what the agent changed is logged as info', async () => {
@@ -248,7 +248,7 @@ describe('letting the agent inspect conciv', () => {
     expect(within(status).getAllByRole('button')).toEqual([eyeButton])
     await user.hover(eyeButton)
     await expect
-      .element(page.getByRole('group', {name: 'Status'}).getByRole('group'))
+      .element(page.getByRole('group', {name: 'Status detail'}))
       .toHaveTextContent('The agent can inspect conciv')
     expect(screen.getAllByText('The agent can inspect conciv')).toHaveLength(1)
 

@@ -1,6 +1,6 @@
 import {describe, expect} from 'vitest'
-import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
+import {test} from '../utils/engine-test.js'
 
 describe('ui questions', () => {
   const ASK = "return await external_conciv_ui({kind: 'confirm', question: 'Ship the release?'})"

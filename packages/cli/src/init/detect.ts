@@ -1,7 +1,7 @@
 import {join} from 'node:path'
-import {detectPackageManager, type PackageManagerName} from 'nypm'
 import {pathExists} from './interrupt.js'
 import {hasDependency, readManifest} from './steps/manifest.js'
+import {detectPackageManager, type PackageManagerName} from 'nypm'
 
 export type Framework = 'nextjs' | 'astro' | 'vite' | 'webpack' | 'rspack' | 'rollup' | 'esbuild' | 'unknown'
 export type Detected = {framework: Framework; configFile: string | null; packageManager: string}

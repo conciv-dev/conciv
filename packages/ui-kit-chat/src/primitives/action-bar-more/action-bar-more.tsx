@@ -1,6 +1,6 @@
-import {onCleanup, splitProps, type ComponentProps, type JSX} from 'solid-js'
 import {Menu} from '@conciv/ui-kit-system'
 import {useActionBarInteraction} from '../action-bar/interaction-context.js'
+import {type ComponentProps, type JSX, onCleanup, splitProps} from 'solid-js'
 
 type RootProps = ComponentProps<typeof Menu.Root>
 

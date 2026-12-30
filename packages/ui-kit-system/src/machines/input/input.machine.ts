@@ -1,7 +1,7 @@
-import {createMachine} from '@zag-js/core'
-import {trackFormControl} from '@zag-js/dom-query'
 import * as dom from './input.dom.js'
+import {createMachine} from '@zag-js/core'
 import type {InputSchema} from './input.types.js'
+import {trackFormControl} from '@zag-js/dom-query'
 
 const machine = createMachine<InputSchema>({
   props({props}) {

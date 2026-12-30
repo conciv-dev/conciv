@@ -1,13 +1,13 @@
 import {once} from 'node:events'
 import {Server} from 'node:http'
-import {Deferred, Effect, Result} from 'effect'
-import type {EvlogError} from 'evlog'
-import {causeFrom, serveErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
+import type {EvlogError} from 'evlog'
+import {Deferred, Effect, Result} from 'effect'
 import {outsideUnit} from '@internal/log/server'
-import {serve, upgradeWebSocket, type Http2Bindings, type HttpBindings, type ServerType} from '@hono/node-server'
-import {WebSocketServer, type WebSocket} from 'ws'
+import {type WebSocket, WebSocketServer} from 'ws'
+import {causeFrom, serveErrors} from '@conciv/errors'
 import {WS_MAX_PAYLOAD_BYTES} from '@conciv/types/rpc-types'
+import {type Http2Bindings, type HttpBindings, serve, type ServerType, upgradeWebSocket} from '@hono/node-server'
 
 export {upgradeWebSocket}
 const GRACEFUL_SOCKET_CLOSE_MS = 2_000

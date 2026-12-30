@@ -1,7 +1,7 @@
 import {join} from 'node:path'
-import {fileURLToPath, pathToFileURL} from 'node:url'
-import {describe, expect, it} from 'vitest'
 import {resolve} from '../../src/host.js'
+import {describe, expect, it} from 'vitest'
+import {fileURLToPath, pathToFileURL} from 'node:url'
 
 describe('resolving a plugin', () => {
   it.each([

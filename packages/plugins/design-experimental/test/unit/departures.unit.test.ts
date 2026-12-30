@@ -1,14 +1,14 @@
-import {describe, expect, it} from 'vitest'
 import {element} from '../utils/nodes.js'
+import {describe, expect, it} from 'vitest'
 import type {Hint} from '../../src/hints/hint.js'
-import type {Delta} from '../../src/model/check.js'
-import type {DomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
 import type {Edge} from '../../src/model/edge.js'
+import type {Delta} from '../../src/model/check.js'
+import type {DomNode} from '../../src/model/nodes.js'
 import type {Revision} from '../../src/model/mapping.js'
 import type {WidthRun} from '../../src/page/intervals.js'
-import {behindTheReadings, readEveryReading} from '../../src/tools/departures.js'
 import type {Looked, SourcedTarget} from '../../src/tools/schemas.js'
+import {behindTheReadings, readEveryReading} from '../../src/tools/departures.js'
 
 describe('a departure that says nothing says it in its own shape', () => {
   const ROUTE = '/chal1-figma'

@@ -13,7 +13,8 @@ Use the same region when comparing two checks.
 
 ## `served`
 
-Pass the same `document` you gave `external_design_get` on every check, including one with `pin: true`.
+Pass the same `document` you gave `external_design_get` on every check, including one with `pin: true`, or
+`recall: true` in its place to read the document the run already holds for that frame.
 The pairing does not store it. A repair uses the frames the check just read.
 
 `served` is a list, one entry per design ref the call read, each naming in `frame` the file and node
@@ -25,7 +26,9 @@ two shapes to handle.
   `served[].designSource` to be `the Figma MCP the agent holds`.
 - For a Figma nodes document, expect `the pasted design`. Both kinds of input report
   `served[].read: 'fresh'` and `served[].age: 0`, even if you collected the answers earlier.
-- With `document` omitted or null, `served` names the configured source or its cached read.
+- With `recall: true`, expect the designSource of the document the run holds, which is the one the paste
+  that filled it answered with.
+- With `document` and `recall` both omitted or null, `served` names the configured source or its cached read.
   If no design arrived, `served` is empty. Check `unreached` for the reason.
 
 `served` describes the selected frame. Read `unread` for missing facts and `pairing` for the revision.
@@ -83,8 +86,9 @@ The check scores the whole region before applying `limit`. Read the first condit
 2. `broken` means at least one departure names `page` or `undecided` in `suspect`, including a
    violated `escape` with no attribution.
 3. `disputed` means there are departures and every one names `design` in `suspect`.
-4. `unsettled` means `unpaired`, `tentative` or `lost` has entries.
-5. `done` means the check found no departures and every standing was matched.
+4. `unsettled` means `outscored`, `unpaired`, `tentative` or `lost` has entries.
+5. `done` means the check found no departures, seated no design node on an element another candidate
+   fits better, and every standing was matched.
 
 The verdict covers what the check could compare. Review `unexplained`, `unread` and `unserved` against
 the intended result before deciding whether the work is complete.
@@ -111,9 +115,21 @@ in `lost`.
 
 pairing says which stored pairing this call read back, because that pairing and not this call is what the pictures of this answer are filed under: stored with the revision it was read back from and age, the milliseconds since the run that wrote that pairing, so a reader cannot take served, which names the document’s designSource, readerFormat and readerStatus relative to this reader, plus any cached supplement, as a word about the pictures too; unaged with that revision and the reason where no run row names it, since a revision whose age could not be read must not be shaped like one that was read as new; unvouched with that revision, its age and why, where the code that settled the pairing is not the code this call runs, or cannot be shown to be: another version of this plugin settled it, another commit of this plugin’s own files settled it, or it was settled or is being read by a working copy of this plugin carrying uncommitted changes, which names no code any commit holds. It is served rather than refused, because a person editing a page is the common case and an answer withheld mid-edit helps nobody, and it is named rather than served as stored, because a pairing the running code did not make must not be shaped like one it did; repaired with the revision this call made, the revision it replaced in from, what had moved and why, where the pairing the store held was settled against a page or a design that has moved since and this call paired the region again rather than refusing it, which is the one answer of the five that names a pairing this call wrote instead of one it only read; and unpaired with the reason no pairing was read back at all, which is what every picture field of this answer then rests on. A revision is the identity of a pairing and not of a call, and a later call on an unchanged page reads the same revision back, so two runs a day apart file their pictures under one revision and only the at of a row and the took of the query that reaches it tell them apart. It is not a reading’s pairing, which says how sure the pair behind that one finding was.
 
-repaired is the one of them this call brought about, so read what it does and does not claim. A pairing that names page nodes the page no longer has, or a node either side now states different content at, is one no call can judge the named revision through: the choice there is not between judging that revision and judging another, it is between an answer at a revision this call names and no answer at all, and the second is a deterministic step left to the caller. So the check takes it, and says it took it: the revision in from is named rather than dropped, moved says which of the four moved, and nothing else in this answer rests on that older revision. What it does not claim is that a departure closed. Every delta of the older revision is reset by the repair, and a departure read at it is a departure of a pairing no call reads any more, so an edit is shown to have closed a departure only by this answer no longer stating it at the revision this answer names, never by the departure going missing across two revisions. A caller whose question is the revision itself — whether one edit closed one departure at a pairing it names — passes pin, which refuses to re-pair, answers unpaired saying it was pinned, and leaves the stored pairing standing for a later call to repair.
+repaired is the one of them this call brought about, so read what it does and does not claim. A pairing that names page nodes the page no longer has, or a node either side now states different content at, or one that names no page node at all while the page renders nodes the run that settled it never saw, is one no call can judge the named revision through: the choice there is not between judging that revision and judging another, it is between an answer at a revision this call names and no answer at all, and the second is a deterministic step left to the caller. So the check takes it, and says it took it: the revision in from is named rather than dropped, moved says which of the five moved, and nothing else in this answer rests on that older revision. What it does not claim is that a departure closed. Every delta of the older revision is reset by the repair, and a departure read at it is a departure of a pairing no call reads any more, so an edit is shown to have closed a departure only by this answer no longer stating it at the revision this answer names, never by the departure going missing across two revisions. A caller whose question is the revision itself — whether one edit closed one departure at a pairing it names — passes pin, which refuses to re-pair, answers unpaired saying it was pinned, and leaves the stored pairing standing for a later call to repair.
 
 ## `quality`
+
+**This field measures coverage and confidence, never correctness, and `quality.measures` says so in
+the answer itself.** Score, `fit` and `decided` are every one of them read off the same ballots that
+chose the seats, so no arithmetic over them can say whether a seat is on the element the design
+states, and a seat on the wrong element scores as a seat on the right one does. Measured over the 39
+labelled seats of `test/fixtures/labelled-seats` (28 right, 5 wrong, 6 refused): `score` separates
+the right seats from the wrong ones no better than chance, and `decided` reads its maximum of 1.000
+on three of the five wrong seats, because `margin` compares the winner against the best rival
+outside its own ancestor and descendant chain, and a wrong seat is most often the ancestor, the
+descendant or the sibling of the right one, so it has no such rival and the comparison uses zero.
+Judge a seat through `outscored`, `tentative`, the departures and the readings, which name the
+element they describe; judge how much of the design is seated through these counts.
 
 **Compare counts only for the same region read from the same design source.** `quality.comparison`
 names the source from `served.designSource` and warns when a comparison would mislead. REST can
@@ -146,7 +162,7 @@ stored pairing before comparing them with current checks.
 
 The localisation error of a kept seat is read off the confidence the pairing already carries for it against the confidence floor it already refuses below, and off nothing else: fit is how far that confidence stands above the floor as a share of the distance from the floor to certainty, and the error is one minus it. A seat at the floor has fit 0, which is the cut-off, so it is no part of the assignment and is charged as a miss and a false seat together. The margin of a seat — how far it beat the runner-up — is reported as decided and is not charged, for two reasons. The pairer already refuses a seat whose margin is under its own margin floor, so a margin is a hard decision taken before this field is read and the seats left are the ones that passed it, which is where a false accept belongs: counted after the decision, not before it, so a refusal is credited rather than counted as a miss. And a near-tie is ambiguity in the assignment and not distance between a node and the element it was seated on, which GOSPA answers by optimising over assignments rather than by charging the localisation term twice for it.
 
-fit and decided are both reported as their means over every seat, because they answer the two different questions a count mixes — whether a design node found a partner at all and how close that partner is, against whether it found the right one rather than beating a rival by nothing — and a pairing can be strong on one and poor on the other. They are the whole of the detection-and-association split this field carries: HOTA's own split (arXiv 2009.07736) needs identities held across frames, and a check pairs one page once, so every association set there is a singleton, HOTA reduces to the plain Jaccard of its single-object case (its Eq. 31), and that is the count again. Read decided on its own: a pairing of high fit and low decided is one whose seats sit where the design says and whose rivals were nearly as good, which is the pairing most likely to move between two runs of an unchanged page, and the score will not show that because the score does not charge for it.
+fit and decided are both reported as their means over every seat, because they answer the two different questions a count mixes — whether a design node found a partner at all and how close that partner is, against whether it beat an independent rival rather than beating one by nothing — and a pairing can be strong on one and poor on the other. Neither of them answers whether the partner is the element the design states, and decided answers least of all where that question is hardest: the rival it is measured against is the best candidate outside the seated element's own ancestor and descendant chain, so a contest every rival of which is kin to the winner leaves no rival at all and reads 1. They are the whole of the detection-and-association split this field carries: HOTA's own split (arXiv 2009.07736) needs identities held across frames, and a check pairs one page once, so every association set there is a singleton, HOTA reduces to the plain Jaccard of its single-object case (its Eq. 31), and that is the count again. Read decided on its own: a pairing of high fit and low decided is one whose seats sit where the design says and whose rivals were nearly as good, which is the pairing most likely to move between two runs of an unchanged page, and the score will not show that because the score does not charge for it. What a low decided says is that the assignment was close, which is a claim about stability between runs and not a claim about correctness: over the 39 labelled seats, decided reads 1.000 on three of the five wrong seats and separates right from wrong no better than chance.
 
 What quality does not say is whether the pairing is right. Nothing in this answer establishes a correct pairing to measure against, so the localisation error is read off the pairing's own evidence about itself and a pairing confidently wrong throughout scores as a pairing confidently right. It says how well evidenced the pairing is and never how true, and the way to read a high score is that the seats are well separated from their rivals and well clear of the floors, not that a person looking at the page would seat them the same way.
 
@@ -166,24 +182,90 @@ addressed names every finding whose page address is not the node the pairing hap
 
 Each entry is a violated hint with a `suspect` field. Read `departures[].suspect` for every hint kind.
 
-- `page` applies to violations of hint kinds other than `escape` and `bleed`.
+- `page` applies to violations of hint kinds other than `escape` and `bleed`, and to a `text` whose
+  `otherwise` is empty or holds nothing the page renders.
 - `design` on a `bleed` identifies the side that extends past its own clipping frame. The check
   compares box geometry. It cannot tell whether the overflow is intentional or how the page clips it.
   On an `escape`, `design` means the project names the page colour and the design states its colour
-  without a variable of its own.
+  without a variable of its own. On a `text`, it means another design frame this call read
+  seats a node on the same page element whose words are the ones the page renders: `otherwise` holds
+  them, two frames of a responsive pair govern no width in common, and no one string satisfies both,
+  so the design disagrees with itself and the page is not the side to change.
 - `undecided` means the escape could not establish which side was wrong. This includes
   `departure: null`. The design remains the reference for the verdict.
+
+A `text` reading's `otherwise` holds the words every other design frame of this call states at the node
+it seats on this same page element, and nothing else: it is empty on a call over one frame, and empty
+where those frames state the same words this one does. It is read from the pairings the store holds for
+them at this route, so a frame no pairing was ever made for says nothing here. The frames of a
+responsive pair are the ordinary case; where two different designs claim one element, `overclaimed` in
+`external_design_get` names the double claim itself.
 
 An escape's `read` records a token reference from the winning declaration. Both `read` and
 `departure` can be null when the check measures a difference. For example, a design radius
 of 12px and a resolved page radius of 14px still differ. Likewise, the check can compare
 box widths even when it cannot interpret the sizing rule. See `readings[].seen[].says.observed`
-for the observation and `readings[].seen[].hint.why` for what the reader could interpret.
+for the observation and `readings[].seen[].hint.refused` for what the reader could not name.
 
 When a violated escape says `nothing-nameable` in both `states.authored` and `built.authored`,
-the check found a difference but could name neither value. For a length compared in pixels,
-`why` gives the two values it compared. For example, a design stroke of 2px aligned outside against a
-page border of 0px still departs even if a box shadow paints an outer ring.
+the check found a difference but could name neither value. For example, a design stroke of 2px
+aligned outside against a page border of 0px still departs even if a box shadow paints an outer ring.
+
+`refused` is the reading itself and carries no sentence, so it is read here once rather than at every
+escape. `reads` says which refusal it is.
+
+An escape is the one hint that carries a measure: `px` on a `length` and `states` on a `colour` are
+the value the project has no name for. Every other hint names an amount and never measures one, so
+only here does a reader get a number, and only because closing it means adding a token or writing a
+literal and both need the number that token would hold. It is the value to put behind a name, not a
+value to write at the node: where the length belongs to a size the design fixed, the `growth` and
+`reach` readings beside it still hand over no length at all.
+
+`colour` is a paint the ladder named nothing for. `states` is the colour the design states and
+`renders` the colour the page renders, `null` where the page was never read for it. `agreement` says
+what weighing them found — `agrees` within `tolerance`, `differs` past it, or `unstated` where a side
+could not be read as a colour at all, which `unread` then names as `design`, `page` or `both`.
+`tolerance` is the delta E the two were compared at, which is the flat or text floor where the design
+binds nothing and the wider notation floor where it binds a variable of its own, so a reader can tell
+a binding was read without being told. `bound` is the token the project names for that same variable,
+with how far apart the two state it, and is how a design and a theme that name one token and state two
+colours is told from a design that names nothing. `rendered` is the token the project names for what
+the page renders, which is the remedy to leave in place, and `nearest` the token it names closest to
+what the design states — each with its `deltaE`, with `authored` naming how that token is written in
+this project, which is the text to put in the code rather than another name to look up, and `null`
+past the distance beyond which two colours are not one colour to a reader. `tokens` counts the colour
+tokens the project names at all, so a theme with no palette is told from one whose palette is far
+off. A `nearest` within one notation is a second way to close it, the design taking that token and
+renaming the value rather than the theme repainting it; further off, or absent, and the step that
+closes it is a token of `states` the theme does not name yet. `alpha` is the transparency each side
+states where the two differ, which the weighing does not read, so nothing there rules a difference in
+transparency in or out.
+
+`length` is a number no token of the project names. `px` is the length the design states, `roles` the
+token roles that property takes, and `named` every token the project has in those roles. `nearest` is
+the nearest of them that states a length, with its own `px` and how far `off` it is, and `step` is one
+step of the scale that token belongs to: an `off` at or under `step` is the design stating a length
+beside a token the project has, and above it the project names nothing near this number at all.
+`base` is the base the design's own spacings fit, where this property counts spacings, and a length
+that is no whole multiple of it is named by no count of that base. An empty `named` with a `nearest`
+of `null` is a project that names no token of that role to use.
+
+The rest name what the reader met instead: `word` with the `said` the design gave, which is neither a
+relation nor a length; `spelled` with the name the project writes, which spells a length rather than
+naming one; `unit` with the `base` the design's own spacings fit, how many spacings it `stated`,
+how many it `explained`, how many `residuals` it did not, and whether a pad or a gap of this width
+`counted` from it; `unanswered` where the project answered with no name at all; `otherwise` with the
+`answers` it gave instead of a token; `unsized` for the square nothing inside it sizes, with the
+`answers` the project gave for its one axis or `null` where it gave none; `two-axes` with the names
+the project states `across` and `along` that square, which size one axis each and neither the square;
+`padding` with the `axis` whose fixed length a padding reaches and the `answers` the project has for
+that padding; `unreadable` with the growth the design `states` and the `built` value the cascade left
+standing, which reads as no fill, hug or length; `unread` with the `properties` the page was never
+read for, so neither a departure nor an agreement is established; `unmeasured` with what the page
+`answers` instead, from which no measured offset could be read; `unstatable` with the `layer` the
+project writes no token or utility for; and `other-layer` with the `layer` the design paints and the
+flat colour the page `painted` on the edge, which depart in kind and which no colour comparison
+stands in for.
 
 For an inside-aligned stroke on a non-vector element with all four border widths at zero,
 the check also reads the first visible inset `box-shadow` layer with zero offsets, zero blur
@@ -199,7 +281,7 @@ An escape with colour evidence also carries the original `departure.renders` and
 For an unnamed solid stroke, look for a `border-color` escape in `readings[].seen[].hint`.
 The check compares the colours of sides with positive stroke widths. If one differs, the
 reading shows that side’s colour. An agreement has `departure: null` and stays out of
-`departures`. The `why` explains the comparison and the available token choices.
+`departures`. The `refused` carries the comparison and the token choices.
 A `design_query` row from `stated` describes the design alone and has no page reading.
 
 Pixel evidence alone never changes a verdict. In `readings[].seen[].pixels`, `undistinguished`
@@ -208,11 +290,59 @@ layout fault can give that result. `nothing` means all the pixels weighed at the
 When the pass weighed no pixels, `excluded` means text boxes covered them all and `unweighed`
 gives the reason in other cases. Read the observation alongside this evidence.
 
+A size reading carries the two ways the sides arrive and no sentence of its own, so it is read here once
+rather than at every departure. `growth` names in `states` and `builds` how each side arrives at its
+`axis` — `fill` takes what its parent leaves it, `hug` is as big as what it holds, `fixed` is a length
+written at the node itself — and a `fixed` the design states is a length no page is asked to transcribe:
+what closes it is the padding, the gap or the children that length is a sum of, each read at the node it is
+written on and reported as a departure of its own where it differs, so a term no departure names was read as
+differing nowhere. `reach` is that same design statement read through the padding it comes to, and `pads`
+says which: `stated` with the `amount` this project names for the padding at each end, so the length follows
+from what it holds and that padding instead of being pinned at the node; `holds-more-than-it-fixes` where
+what it holds already fills or overruns that length, so no padding comes to it and the length to change is
+the length of what it holds, at the child that differs; or `unread` where the design source carried nothing
+inside the node with an area, so neither what it holds along that axis nor the padding that would come to it
+was read. A text node whose design fixes an axis reads `unread` for that reason too — it holds words and no
+element with an area — and what the design fixed there is the measure those words are set in, so what closes
+it is the measure and never a padding this reading could name. Every kind the design states a fixed axis on
+is read this way: the axis is the design's statement and the layer kind it is written on is not. `square` is that reading where the design draws a square holding no text, which is the one shape
+nothing inside it sizes, and `step` is the single name this project states for both of its axes. `reflow`
+says in `holds` what the width this run read establishes: `under-it` where a child would go under the
+smallest width the design states for one, so `becomes` is the arrangement the design states and `arranges`
+the one the page laid out; `keeps-it` where every child still keeps that width, so the width read is
+consistent with `becomes` and does not establish it; and `states-no-smallest-child` where the design states
+the rule without the width it holds from, so no measured width tells the arrangements apart at all.
+
+## `outscored`
+
+Each entry names a seat the pairing made and the answer does not stand behind: `design` is the design
+node, `page` is the element it was seated on, and `candidate` is an element the pairing did not take
+that agrees with the box the design states better than the seated one does — `fits` against `seated`,
+the two scores of that one term, both read off the ballots of this seat. A seat is listed when the
+candidate scores more than twice the seated element there and the seated element leads on neither of
+the two terms that say which element it is, the words it draws and the name it carries: a seat won on
+`family` or on tree position alone, against the box, is the shape of a design node seated on a
+neighbour, a child or an ancestor of the element it states.
+
+`why` says it in one sentence, and it is the whole of what this answer claims. It does not say the
+page is wrong: the page is often the proximate cause, a subtree one level shallower than the design
+states it, and that is a fair thing for a matcher to struggle with. What it says is that nothing read
+through this seat describes the element the design states, so a reading taken at it is not a statement
+about the page. Every reading at such a seat answers `stands: "outscored"` and is held to `advisory`,
+so it is no departure, and the verdict is never `done` while one stands. Read `candidate` first: its
+own `places` entry names the file and line of the element the pairing passed over, and the seated
+element's does the same for the one it took, so which two elements these are is in this answer rather
+than in a query behind it. Fix the seat — by expanding the design's instances so the pairing reads
+every level the design states, or by giving the page the levels the design states — and read the
+region again; the readings at that seat say nothing until you do.
+
 ## `unexpressible`
 
 Each entry names a hint kind, design node, page target and reason. A violated `escape` with no
-authored name on either side appears here with its `why` as the reason. It still counts once in
-`departures`. An unread property or an agreement alone produces no such entry.
+authored name on either side appears here with its `refused` and the length the design states in
+`statedPx`, and `reason` says that both sides authored nothing the project names. It still counts
+once in `departures`. An unread property or an agreement alone produces no such entry. A `gap` the
+vocabulary declined carries `refused: null` and `statedPx: null`, because nothing was read for it.
 
 For a paired auto-layout node with at least two design children, a `gap` entry says whether the design omitted the gap,
 fewer than two children paired, the page gap could not be compared, or the project had no name for a
@@ -271,7 +401,7 @@ statement on `says.page`. This applies to the anchor too. Every current scorer r
 page element. Neither cover membership nor a canonical unit in `says.address` establishes a
 verdict for the whole cover.
 
-seen lists every place that cause was read at, so nothing a node-by-node answer reported stops being reported and a reader can confirm a fix landed at each of them: naming the design node, the run of widths that reading holds over in interval and the widths it was actually read at in widths, the hint itself, what the check said about it (scored with the page node, the address, stands saying whether the pair the reading was taken against is one a verdict can rest on at all, and where it is not, which of four it is, because they are four different doubts and not one word. A doubt only qualifies a reading where it bears on that reading, which the two boxes of the pair are what decides: confident; unconfident for a pair whose confidence sits under the floor and for a box reading on a pair the cover joined to a page node another design node already anchors; covered for a design node the cover joined as a part of its partner, where the page node holds several design nodes, the margin separated none of them, and the two boxes are not the same box, so this design node is a part being read against the whole, which disqualifies any reading of it and not only a reading of its box, since a part shares neither the geometry nor the paint of the thing that holds it, and never for the node that anchors that cover, which carries the same relation and the same boxes and is nonetheless the pair the assignment decided rather than a part joined to it, so it keeps its verdict as it did before anything was joined to it; and tentative for a reading taken against a pair the stabiliser never settled whose two boxes are different sizes of thing, which is one box holding the other on both axes in either direction: the page box holding the design box is the signature of a node the assignment gave an ancestor of its own, and the design box holding the page box the signature of one it gave a descendant, and the two are one defect seen from two sides. That doubt reaches every reading taken through the pair and not only a reading of the element’s box, because whether the hint reads a box and whether the pair is the right element are two questions: a paint reading compares what the design node states to what the element the pairing chose renders, so an element four times the size of the node it was paired to makes that comparison the wrong one whatever is being read off it. A doubt whose boxes say it does not bear is not raised at all: a cover join sitting on its page node’s own box states the paint and the words of that element as much as the pair the assignment decided does, and a near-tie against a page node of its own size is reading the right box, so both keep their verdicts. Each of the three doubts reaches no verdict beyond advisory, because a design node the assignment put on a page node it does not correspond to makes a departure and an agreement equally unfounded, and a pair the tool was itself unsure of is not the same claim as a pair it scored too low. The reading is reported either way and is never dropped: a real departure can sit on a doubted pair too, and hiding it would buy a quieter false count with a true finding, the verdict and what was observed, or absent with why no verdict was reached: unpaired when no pair names the design node and the page node together, untargeted when the hint names no page node, unscored when a pair names both and no width could be read), where it lives in source (source with the file, line, column and the component the import line names, unresolved when the page node carries no stamp although the run read stamps elsewhere on the page, unread with the reason when the run read no stamp anywhere on the page, so that a page the stamping step never ran over says that once per finding instead of reporting every node as one that carries no stamp, unsought when no place was looked up because the hint was not violated, untargeted when the hint names no page node), what the pixel pass saw at that node (differences; nothing when the pass compared and found none there, which a node part of whose pixels were left out of the comparison still answers, since what was weighed there agreed and the count it was weighed on is the pixels and excluded of that pair in pixels.pairs; excluded with excluded, how many pixels of that pair the comparison left out, pixels, which is then none, and reason, where the boxes of text-bearing nodes covered every pixel of the pair, so the pass weighed none of it and neither reports a difference there nor rules one out, which is a different fact from nothing and was read as it before this case existed; or unread with the reason it never compared) together with pictures, the crops of that one node the pass kept whatever it saw there: crops naming the digest of the page crop, the design crop and the crop of the difference between them, which design_query reaches in assets, together with alike, which says whether the two crops are the same bytes, since content addressing gives two identical crops one digest and a departure whose two sides picture the same is evidence against itself, or sides naming the digest of the page crop and of the design crop alone, each cut at its own box in its own picture and grown the same way, with its own grew, which is what a finding carries when the two pictures could not be compared at one scale, with the reason they were not, or unread with the reason no crop was taken at all, because a reader looking at one finding should be able to look at the node it is about rather than at a picture of the whole region, how sure the pairing behind it was in pairing, which says for the fom-dom pair the verdict was read through in page and the fom-src pair its design node was named through in source what the confidence and margin of that pair were and whether it was scored, naming the test that decided it, or carried, naming the node it passed through and bounding the confidence at that hop, with null where no such pair names the design node at all, so a reader can sort the findings resting on a weak pair from the ones resting on a strong one without re-deriving them from edges, and in assets whether the crops of this one finding are there to ask for at all: asked where a pair names a page node for it, with took saying which run the rows behind it are of, in the words served uses of the design — fresh where this call cut the crops of that node itself and wrote them, and stored where it cut none there, so every row the query answers was kept by an earlier run of the same pairing and the at of each row says when, which is the one thing a picture read back and a picture taken now do not otherwise differ in — or none where no pair names a page node for the finding, so a reader is never sent after pictures no run cut. The queries those rows are read by are one fact about this run rather than a fact about any one place, so they are stated once in behind and no longer copied into every place a cause was read at.
+seen lists every place that cause was read at, so nothing a node-by-node answer reported stops being reported and a reader can confirm a fix landed at each of them: naming the design node, the run of widths that reading holds over in interval and the widths it was actually read at in widths, the hint itself, what the check said about it (scored with the page node, the address, stands saying whether the pair the reading was taken against is one a verdict can rest on at all, and where it is not, which of five it is, because they are five different doubts and not one word. A doubt only qualifies a reading where it bears on that reading, which the two boxes of the pair are what decides: confident; unconfident for a pair whose confidence sits under the floor and for a box reading on a pair the cover joined to a page node another design node already anchors; covered for a design node the cover joined as a part of its partner, where the page node holds several design nodes, the margin separated none of them, and the two boxes are not the same box, so this design node is a part being read against the whole, which disqualifies any reading of it and not only a reading of its box, since a part shares neither the geometry nor the paint of the thing that holds it, and never for the node that anchors that cover, which carries the same relation and the same boxes and is nonetheless the pair the assignment decided rather than a part joined to it, so it keeps its verdict as it did before anything was joined to it;; outscored for a seat a candidate the pairing passed over agrees with the stated box more than twice as well as the seated element does, where the seated element led on neither the words it draws nor the name it carries, which the outscored list of this answer states in full and which disqualifies every reading taken through that seat, since what the reading describes is the element the pairing chose and the question it was asked about is the one the design states; and tentative for a reading taken against a pair the stabiliser never settled whose two boxes are different sizes of thing, which is one box holding the other on both axes in either direction: the page box holding the design box is the signature of a node the assignment gave an ancestor of its own, and the design box holding the page box the signature of one it gave a descendant, and the two are one defect seen from two sides. That doubt reaches every reading taken through the pair and not only a reading of the element’s box, because whether the hint reads a box and whether the pair is the right element are two questions: a paint reading compares what the design node states to what the element the pairing chose renders, so an element four times the size of the node it was paired to makes that comparison the wrong one whatever is being read off it. A doubt whose boxes say it does not bear is not raised at all: a cover join sitting on its page node’s own box states the paint and the words of that element as much as the pair the assignment decided does, and a near-tie against a page node of its own size is reading the right box, so both keep their verdicts. Each of the four doubts reaches no verdict beyond advisory, because a design node the assignment put on a page node it does not correspond to makes a departure and an agreement equally unfounded, and a pair the tool was itself unsure of is not the same claim as a pair it scored too low. The reading is reported either way and is never dropped: a real departure can sit on a doubted pair too, and hiding it would buy a quieter false count with a true finding, the verdict and what was observed, or absent with why no verdict was reached: unpaired when no pair names the design node and the page node together, untargeted when the hint names no page node, unscored when a pair names both and no width could be read), where it lives in source (source with the file, line, column and the component the import line names, unresolved when the page node carries no stamp although the run read stamps elsewhere on the page, unread with the reason when the run read no stamp anywhere on the page, so that a page the stamping step never ran over says that once per finding instead of reporting every node as one that carries no stamp, unsought when no place was looked up because the hint was not violated, untargeted when the hint names no page node), what the pixel pass saw at that node (differences; nothing when the pass compared and found none there, which a node part of whose pixels were left out of the comparison still answers, since what was weighed there agreed and the count it was weighed on is the pixels and excluded of that pair in pixels.pairs; excluded with excluded, how many pixels of that pair the comparison left out, pixels, which is then none, and reason, where the boxes of text-bearing nodes covered every pixel of the pair, so the pass weighed none of it and neither reports a difference there nor rules one out, which is a different fact from nothing and was read as it before this case existed; or unread with the reason it never compared) together with pictures, the crops of that one node the pass kept whatever it saw there: crops naming the digest of the page crop, the design crop and the crop of the difference between them, which design_query reaches in assets, together with alike, which says whether the two crops are the same bytes, since content addressing gives two identical crops one digest and a departure whose two sides picture the same is evidence against itself, or sides naming the digest of the page crop and of the design crop alone, each cut at its own box in its own picture and grown the same way, with its own grew, which is what a finding carries when the two pictures could not be compared at one scale, with the reason they were not, or unread with the reason no crop was taken at all, because a reader looking at one finding should be able to look at the node it is about rather than at a picture of the whole region, how sure the pairing behind it was in pairing, which says for the fom-dom pair the verdict was read through in page and the fom-src pair its design node was named through in source what the confidence and margin of that pair were and whether it was scored, naming the test that decided it, or carried, naming the node it passed through and bounding the confidence at that hop, with null where no such pair names the design node at all, so a reader can sort the findings resting on a weak pair from the ones resting on a strong one without re-deriving them from edges, and in assets whether the crops of this one finding are there to ask for at all: asked where a pair names a page node for it, with took saying which run the rows behind it are of, in the words served uses of the design — fresh where this call cut the crops of that node itself and wrote them, and stored where it cut none there, so every row the query answers was kept by an earlier run of the same pairing and the at of each row says when, which is the one thing a picture read back and a picture taken now do not otherwise differ in — or none where no pair names a page node for the finding, so a reader is never sent after pictures no run cut. The queries those rows are read by are one fact about this run rather than a fact about any one place, so they are stated once in behind and no longer copied into every place a cause was read at.
 
 ## `pictures`
 
@@ -358,15 +488,16 @@ Parentheses point to the fields of a nested object or one list entry.
 Each record lists the fields you can encounter across cases. Some are optional or mutually exclusive.
 For the inventory and declarations see the [get field index](absences.md#field-index-for-external_design_get).
 
-- **Check** — `region` (Ref), `verdict`, `pairing` (Revision), `quality` (Quality), `behind` (Queries), `unsent` (Cut), `departures` (Departure), `tentative` (Pair), `lost` (Pair), `addressed` (Addressed), `readings` (Reading), `unexplained` (Difference), `unexpressible` (Declined), `intervals` (Interval), `places` (Target), `honoured` (Ref), `pixels` (Pixels), `pictures` (Folder), `unpaired` (Ref), `measured`, `sampling`, `transportCut` (Gap), `unserved` (Gap), `pending` (Ref), `unreached` (Failure), `unread` (Missing), `served` (Document)
+- **Check** — `region` (Ref), `verdict`, `pairing` (Revision), `quality` (Quality), `behind` (Queries), `unsent` (Cut), `departures` (Departure), `outscored` (Outscored), `tentative` (Pair), `lost` (Pair), `addressed` (Addressed), `readings` (Reading), `unexplained` (Difference), `unexpressible` (Declined), `intervals` (Interval), `places` (Target), `honoured` (Ref), `pixels` (Pixels), `pictures` (Folder), `unpaired` (Ref), `measured`, `sampling`, `transportCut` (Gap), `unserved` (Gap), `pending` (Ref), `unreached` (Failure), `unread` (Missing), `served` (Document)
 - **Ref** — `model`, `key`
-- **Revision** — `read` [stored | repaired | unaged | unvouched | unpaired], `revision`, `age`, `from`, `moved` [keys | page | design | content], `why`, `reason`
-- **Quality** — `comparison`, `score`, `distance`, `nodes`, `seated`, `kept`, `localisation`, `missed`, `invented`, `fit`, `decided`
+- **Revision** — `read` [stored | repaired | unaged | unvouched | unpaired], `revision`, `age`, `from`, `moved` [keys | page | design | content | unseen], `why`, `reason`
+- **Quality** — `comparison`, `measures`, `score`, `distance`, `nodes`, `seated`, `kept`, `localisation`, `missed`, `invented`, `fit`, `decided`
 - **Queries** — `ballots` (Query), `assets` (Query), `findings` (Query), `unexplained` (Query)
 - **Query** — `from`, `route`, `revision`, `where`
-- **Cut** — `field` [departures | tentative | lost | addressed | readings | readings.seen | unexplained | unexpressible | unpaired | intervals | intervals.hints | intervals.unexpressible | intervals.unevaluable | places | honoured | pixels.differences | pixels.unattributed | pixels.pairs | pixels.sides | pixels.unweighed], `total`, `held`, `left`, `reach` [findings | unexplained | limit | unreachable]
+- **Cut** — `field` [departures | outscored | tentative | lost | addressed | readings | readings.seen | unexplained | unexpressible | unpaired | intervals | intervals.hints | intervals.unexpressible | intervals.unevaluable | places | honoured | pixels.differences | pixels.unattributed | pixels.pairs | pixels.sides | pixels.unweighed], `total`, `held`, `left`, `reach` [findings | unexplained | limit | unreachable]
 - **Pair** — `design` (Ref), `page` (Ref)
 - **Addressed** — `design` (Ref), `address` (Address)
+- **Outscored** — `design` (Ref), `page` (Ref), `candidate` (Ref), `seated`, `fits`, `why`
 - **Address** — `names` [node | unit | unread], `node` (Ref), `unit` (Ref), `members` (Ref)
 
 ### Widths and design sources
@@ -375,11 +506,11 @@ For the inventory and declarations see the [get field index](absences.md#field-i
 - **Frame** — `file`, `node`
 - **Band** — `from`, `to`
 - **Run** — `from`, `to`, `fromEdge` [range | declared | declared-unproved | bisected | unestablished], `toEdge` [range | declared | declared-unproved | bisected | unestablished]
-- **Declined** — `kind`, `target` (Ref), `design` (Ref), `reason`
+- **Declined** — `kind`, `target` (Ref), `design` (Ref), `refused` (Refused), `statedPx`, `reason`
 - **Skipped** — `key`, `reason`
 - **Gap** — `width`, `instead`, `reason`
 - **Failure** — `designSource`, `reason`
-- **Missing** — `frame` (Frame), `facts` [text | fills | autoLayout | clips | stroke | effects | opacity | reflow | sizing | constraints | tokens | ink], `reason`, `designSource`, `call`, `instead` (Retry), `how`, `deadline`, `shape`, `detail`, `nodes`
+- **Missing** — `frame` (Frame), `facts` [text | fills | autoLayout | clips | stroke | effects | opacity | reflow | sizing | constraints | tokens | ink | children], `reason`, `designSource`, `call`, `instead` (Retry), `how`, `deadline`, `shape`, `detail`, `nodes`
 - **Retry** — `mcp`, `calls`, `file`, `node`, `pass`, `tools`
 - **Document** — **Supplement**, `frame` (Frame), `supplement` (Supplement)
 - **Supplement** — `readerFormat`, `readerStatus` [current | older | newer | unknown], `designSource`, `age`, `read`, `why`
@@ -394,7 +525,7 @@ For the inventory and declarations see the [get field index](absences.md#field-i
 - **Shift** — `moved` [by | unattributed], `shifted` (Ref), `mover` (Pair), `by` (Offset), `why`, `unread` (UnreadShift)
 - **Offset** — `dx`, `dy`
 - **UnreadShift** — `node` (Ref), `reason`
-- **Finding** — **Answer**, `page` (Ref), `cover` (Cover), `address` (Address), `stands` [confident | unconfident | tentative | covered]
+- **Finding** — **Answer**, `page` (Ref), `cover` (Cover), `address` (Address), `stands` [confident | unconfident | tentative | covered | outscored]
 - **Cover** — `id`, `level`, `scope` [member]
 - **Pairing** — `page` (Match), `source` (Match)
 - **Match** — `read` [scored | carried], `by` [stamp | cascade | vote | name | declared | residue], `confidence`, `margin`, `through` (Ref)
@@ -439,22 +570,22 @@ when the value is an object, even if another case accepts a string.
 - **Hint** (`pad`) — `top` (Spacing), `right` (Spacing), `bottom` (Spacing), `left` (Spacing)
 - **Hint** (`fill`) — `share`, `basis`
 - **Hint** (`align`) — `push`
-- **Hint** (`bleed`) — `frame` (Ref), `edge`, `to`, `why`
-- **Hint** (`reflow`) — `on`, `holds`, `becomes`, `arranges`, `order` (Ref), `why`
+- **Hint** (`bleed`) — `frame` (Ref), `sides` [top | right | bottom | left], `to`
+- **Hint** (`reflow`) — `on`, `holds`, `becomes`, `arranges`, `order` (Ref)
 - **Hint** (`media`) — `as`, `ratio`, `size`, `fit`, `decorative`
 - **Hint** (`type`) — `token` (Token), `leading` (Token), `tracking` (Token), `typeface` (Typeface), `slant`, `weight`, `measure`, `lines` (Lines), `trim`
-- **Hint** (`text`) — `says`, `renders`, `difference`
+- **Hint** (`text`) — `says`, `renders`, `difference`, `otherwise`
 - **Hint** (`paint`) — `stack` (Paint)
 - **Hint** (`stroke`) — `align`, `weight` (Token), `color` (Token), `sides` (Stroke)
 - **Hint** (`radius`) — `corners` (Corner)
-- **Hint** (`reach`) — `axis`, `pads` (Padding), `discriminates`, `why`
-- **Hint** (`square`) — `step` (Token), `why`
-- **Hint** (`growth`) — `axis`, `states`, `builds`, `discriminates`, `authored` (Name), `why`
+- **Hint** (`reach`) — `axis`, `pads` (Padding), `discriminates`
+- **Hint** (`square`) — `step` (Token)
+- **Hint** (`growth`) — `axis`, `states`, `builds`, `discriminates`, `authored` (Name)
 - **Hint** (`effect`) — `layers` (Effect)
 - **Hint** (`control`) — `role`, `behaviours`
 - **Hint** (`painted-by`) — `parent` (Ref), `layer`
-- **Hint** (`setup`) — `kind`, `need`, `run`, `why`
-- **Hint** (`escape`) — `property`, `states` (Name), `built` (Name), `read` (Declaration), `departure` (Attribution), `why`
+- **Hint** (`setup`) — `kind`, `need`, `run`
+- **Hint** (`escape`) — `property`, `states` (Name), `built` (Name), `read` (Declaration), `departure` (Attribution), `refused` (Refused)
 
 ### Values inside hints
 
@@ -475,3 +606,11 @@ when the value is an object, even if another case accepts a string.
 - **Effect** — `layer` [inner-shadow | drop-shadow | layer-blur | background-blur], `x` (Token), `y` (Token), `blur` (Token), `spread` (Token), `color` (Token), `radius` (Token)
 - **Declaration** — `token`, `property`, `declared`
 - **Attribution** — `renders`, `suspect` [design | undecided]
+- **Refused** — `reads` [colour | length | word | spelled | unit | unanswered | otherwise | unsized | two-axes | padding | unreadable | unread | unmeasured | unstatable | other-layer]
+- **Refused** — `agreement` [agrees | differs | unstated], `states`, `renders`, `tolerance`, `bound` (Nearness), `rendered` (Nearness), `nearest` (Nearness), `tokens`, `alpha` (Alpha), `unread` [design | page | both]
+- **Refused** — `px`, `roles` [spacing | color | font-size | line-height | letter-spacing | radius | size | border | shadow], `named`, `nearest` (Span), `step`, `base`
+- **Refused** — `said`, `names`, `answers` (Spacing), `across`, `along`, `axis` [width | height], `built`, `properties`, `layer`, `painted`
+- **Refused** — `stated`, `explained`, `residuals`, `counted`
+- **Nearness** — `token`, `authored`, `deltaE`
+- **Span** — `token`, `px`, `off`
+- **Alpha** — `design`, `page`

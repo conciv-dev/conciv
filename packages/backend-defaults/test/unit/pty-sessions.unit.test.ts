@@ -1,6 +1,6 @@
 import {describe, expect, vi} from 'vitest'
-import {tempDir} from '@internal/vitest-config/temp-dir'
 import {test} from '../utils/engine-parts.js'
+import {tempDir} from '@internal/vitest-config/temp-dir'
 
 describe('idle terminals', () => {
   test('a watched terminal stays open, and closes once nobody has watched it for the idle time', async ({

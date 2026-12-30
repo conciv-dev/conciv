@@ -1,7 +1,7 @@
 import {createStore} from 'solid-js/store'
-import type {FakeBundle} from '@internal/test-utils'
-import {Command, ComposerPill, mountRender, Plugin, Slot, TitlebarItem, type SlotMap} from '@conciv/frontend-plugin-api'
 import type {ShellPlugin} from './mount-shell.js'
+import type {FakeBundle} from '@internal/test-utils'
+import {Command, ComposerPill, mountRender, Plugin, Slot, type SlotMap, TitlebarItem} from '@conciv/frontend-plugin-api'
 
 type JsonOption = string | number | boolean
 

@@ -1,9 +1,11 @@
-import {Effect, Layer, Scope} from 'effect'
+import {Log} from '../effect-api.js'
+import {makeRunId} from './shared.js'
 import type {DrainContext} from 'evlog'
 import {createOTLPDrain} from 'evlog/otlp'
+import type {Meter} from '@opentelemetry/api'
 import {createDrainPipeline} from 'evlog/pipeline'
-import {makeRunId} from './shared.js'
 import {observabilityErrors} from '@conciv/errors'
+import {Context, Effect, Layer, Scope} from 'effect'
 
 export interface Options {
   readonly endpoint?: string
@@ -111,4 +113,38 @@ export const tracingLayer = Effect.fnUntraced(function* (options: Options | unde
       Effect.flatMap((scope) => Layer.buildWithScope(tracing, scope)),
     ),
   )
+})
+
+export const OtelMeter = Context.Service<Meter>('@conciv/OtelMeter')
+
+export const metricsLayer = Effect.fnUntraced(function* (options: Options | undefined, app: App, run: string) {
+  if (!options?.endpoint) return Layer.empty
+  const [{MeterProvider, PeriodicExportingMetricReader}, {OTLPMetricExporter}, otelResource] = yield* Effect.all(
+    [
+      Effect.promise(() => import('@opentelemetry/sdk-metrics')),
+      Effect.promise(() => import('@opentelemetry/exporter-metrics-otlp-http')),
+      Effect.promise(() => import('@effect/opentelemetry/Resource')),
+    ],
+    {concurrency: 'unbounded'},
+  )
+  const url = `${options.endpoint}/v1/metrics`
+  const headers = parseHeaders(options.headers)
+  const meter = Effect.gen(function* () {
+    const built = yield* otelResource.Resource
+    const provider = yield* Effect.acquireRelease(
+      Effect.sync(
+        () =>
+          new MeterProvider({
+            resource: built,
+            readers: [new PeriodicExportingMetricReader({exporter: new OTLPMetricExporter({url, headers})})],
+          }),
+      ),
+      (open) =>
+        Effect.promise(() => open.shutdown()).pipe(
+          Effect.catchCause((cause) => Log.warn('[logs] the metrics exporter did not shut down cleanly', {cause})),
+        ),
+    )
+    return provider.getMeter('conciv', app.version)
+  })
+  return Layer.effect(OtelMeter, meter).pipe(Layer.provide(otelResource.layer(resource(app, run))))
 })

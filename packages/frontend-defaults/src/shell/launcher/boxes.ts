@@ -1,3 +1,8 @@
+import type {Box, Size} from './layout.js'
+import type {Bend} from '../panel/bend.js'
+import {type Drag, pullBend} from './place/place.drag.js'
+import {panelMinSize, sheetHeight} from '../panel/size.js'
+import {type Docked, type Place, readHome, type Side, type Spot} from './place.js'
 import {
   GUTTER,
   isSideEdge,
@@ -9,11 +14,6 @@ import {
   tabBox,
   type TriggerEdge,
 } from './geometry.js'
-import type {Box, Size} from './layout.js'
-import {panelMinSize, sheetHeight} from '../panel/size.js'
-import type {Bend} from '../panel/bend.js'
-import {readHome, type Docked, type Place, type Side, type Spot} from './place.js'
-import {pullBend, type Drag} from './place/place.drag.js'
 
 export {GUTTER}
 const FOOT_HEIGHT = 54

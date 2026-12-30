@@ -1,5 +1,5 @@
-import {describe, expect, it} from 'vitest'
 import {cli} from '../utils/cli.js'
+import {describe, expect, it} from 'vitest'
 
 describe('mistakes', () => {
   it.each([

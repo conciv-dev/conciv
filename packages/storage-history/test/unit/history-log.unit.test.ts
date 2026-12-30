@@ -1,8 +1,8 @@
-import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
 import {expect, test} from 'vitest'
-import {commandsBetween, replay, snapshotCommands} from '../../src/history-log.js'
 import {emptyStack, step} from '../../src/stack.js'
 import {go, push, replace} from '../utils/stack-events.js'
+import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
+import {commandsBetween, replay, snapshotCommands} from '../../src/history-log.js'
 
 test('the engine’s snapshot plus the diff replays to the live stack, past the cap too, and a log that does not fit replays to what fits', () => {
   const rows = [

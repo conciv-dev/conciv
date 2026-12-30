@@ -1,7 +1,7 @@
-import {anchorsItsPair, type Edge} from '../model/edge.js'
-import {readUnpaired, type Mapping} from '../model/mapping.js'
-import {DOCUMENT_SOURCES, type Served} from '../model/tree.js'
 import {MEASURED_BAND} from '../pairing/tolerances.js'
+import {anchorsItsPair, type Edge} from '../model/edge.js'
+import {type Mapping, readUnpaired} from '../model/mapping.js'
+import {DOCUMENT_SOURCES, type Served} from '../model/tree.js'
 
 const CERTAIN = 1
 
@@ -9,10 +9,14 @@ const NOTHING = 0
 
 const UNASSIGNED_COST = 0.5
 
+const MEASURED =
+  'This is coverage and confidence — how much of the design was seated and how far each seat stood above the floors it is refused below — and it does not say whether a seat is on the element the design states. Every term of it, score, fit and decided alike, is read off the same ballots that chose those seats, so a seat on the wrong element scores as a seat on the right one does; decided in particular reads 1 on a seat whose only rivals were the ancestors and descendants of the seated element, because the runner-up it compares against is the best rival outside that chain and there was none, which is the shape a wrong seat most often takes. To judge whether a seat is right read outscored, tentative, the departures and the readings, each of which names the element it describes; read these counts to judge how much of the design is seated at all.'
+
 export type Floors = {readonly confidence: number; readonly margin: number}
 
 export type Quality = {
   readonly comparison: string
+  readonly measures: string
   readonly score: number
   readonly distance: number
   readonly nodes: number
@@ -59,6 +63,7 @@ export const readQuality = (mapping: Mapping, served: Served | null, floors: Flo
   const missed = refused + invented
   const distance = localisation + UNASSIGNED_COST * (missed + invented)
   return {
+    measures: MEASURED,
     comparison: `The design source is ${served?.designSource ?? DOCUMENT_SOURCES.unknown}. Do not compare these counts or the score across design sources. Different sources can report different nodes and facts for the same frame, changing unpaired, departures, readings and unexplained too.`,
     score: nodes === NOTHING ? CERTAIN : clamped(CERTAIN - distance / nodes),
     distance,

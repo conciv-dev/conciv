@@ -1,7 +1,7 @@
-import {execa} from 'execa'
 import {z} from 'zod'
-import {readWorkspacePackages} from './workspace.ts'
+import {execa} from 'execa'
 import {publishErrors} from './errors/errors.ts'
+import {readWorkspacePackages} from './workspace.ts'
 
 export type RegistryState = 'missing' | 'trusted' | 'untrusted' | 'unknown'
 

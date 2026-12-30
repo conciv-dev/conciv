@@ -1,10 +1,10 @@
 import type {Hint} from '../hints/hint.js'
 import {FIXED_AXES} from '../hints/reach.js'
-import type {Size} from '../model/geometry.js'
 import type {Delta} from '../model/check.js'
-import type {Cause, Looked, LookedDifference, LookedPair, Registered, Unexplained} from '../tools/schemas.js'
+import type {Size} from '../model/geometry.js'
 import {causeOfDelta} from '../tools/departures.js'
 import {NO_PAIR_READ, readShift} from './displaced.js'
+import type {Cause, Looked, LookedDifference, LookedPair, Registered, Unexplained} from '../tools/schemas.js'
 
 const NOTHING = 0
 

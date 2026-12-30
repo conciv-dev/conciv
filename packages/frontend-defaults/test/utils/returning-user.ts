@@ -1,5 +1,5 @@
-import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 import {forgetPlace, shellEngine} from './mount-shell.js'
+import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
 
 export const PLACED_SIZE = {'panel-size': {width: 500, height: 600}}
 

@@ -1,10 +1,10 @@
-import {createMemo, splitProps, type ComponentProps, type JSX} from 'solid-js'
+import {cn} from './utils/cn.js'
 import {cva} from 'class-variance-authority'
-import {useMachine} from './agent/use-machine.js'
 import {callHandler} from './call-handler.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
+import {useMachine} from './agent/use-machine.js'
 import * as zagButton from './machines/button/button.js'
-import {cn} from './utils/cn.js'
+import {type ComponentProps, createMemo, type JSX, splitProps} from 'solid-js'
 
 export type ButtonVariant =
   | 'solid'

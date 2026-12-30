@@ -1,16 +1,16 @@
+import {delegateEvents} from 'solid-js/web'
 import {page, userEvent} from 'vitest/browser'
 import {render} from '@solidjs/testing-library'
-import {createMemo, createSignal, For, Show, type ComponentProps, type JSX} from 'solid-js'
-import {delegateEvents} from 'solid-js/web'
+import {type ComponentProps, createMemo, createSignal, For, type JSX, Show} from 'solid-js'
+import {Button, createListCollection, Empty, EnvironmentProvider, Select, Slider, Tooltip} from '../../src/index.js'
 import {
   AgentRegistryProvider,
   button,
   createAgent,
   createRegistry,
-  useMachine,
   type ObservedChange,
+  useMachine,
 } from '../../src/agent.js'
-import {Button, createListCollection, Empty, EnvironmentProvider, Select, Slider, Tooltip} from '../../src/index.js'
 
 export type ChangeDetails = Parameters<NonNullable<ComponentProps<typeof Select.Root>['onValueChange']>>[1]
 
@@ -124,6 +124,29 @@ export function mountWithRegistry(ui: () => JSX.Element) {
 export async function pick(label: string, name = 'Region') {
   await userEvent.click(page.getByRole('combobox', {name}))
   await userEvent.click(page.getByRole('option', {name: label}))
+}
+
+export function mountThroughSlot({around, ui}: {around: string; ui: () => JSX.Element}) {
+  const registry = createRegistry()
+  const {agent} = createAgent({registry})
+  const host = document.createElement('div')
+  document.body.append(host)
+  const shadow = host.attachShadow({mode: 'open'})
+  const wrapping = document.createElement('div')
+  wrapping.setAttribute('data-agent-confirm', around)
+  wrapping.append(document.createElement('slot'))
+  shadow.append(wrapping)
+  const container = document.createElement('div')
+  host.append(container)
+  const {unmount} = render(() => <AgentRegistryProvider registry={registry}>{ui()}</AgentRegistryProvider>, {container})
+  return {
+    agent,
+    unmount: () => {
+      unmount()
+      agent.destroy()
+      host.remove()
+    },
+  }
 }
 
 export function mountWithAgent(ui: () => JSX.Element) {

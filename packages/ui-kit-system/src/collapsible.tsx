@@ -1,13 +1,13 @@
-import {createMemo, splitProps, type ComponentProps} from 'solid-js'
+import {cn} from './utils/cn.js'
+import * as collapsible from '@zag-js/collapsible'
+import {describeAnatomy} from './agent/anatomy.js'
+import {type ComponentProps, createMemo, splitProps} from 'solid-js'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {
   Collapsible as Ark,
   type CollapsibleOpenChangeDetails,
   type CollapsibleRootProps,
 } from '@ark-ui/solid/collapsible'
-import * as collapsible from '@zag-js/collapsible'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {cn} from './utils/cn.js'
 
 const collapsibleMachine = {...collapsible, described: describeAnatomy(collapsible.anatomy.build())}
 

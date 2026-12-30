@@ -1,6 +1,6 @@
-import {BACKGROUND_COLOR, deltaE2000, readLab, type ColorValue, type Surface} from '../model/paint.js'
 import type {Agreement} from '../model/stated.js'
 import {MEASURED_TOLERANCES} from './tolerances.js'
+import {BACKGROUND_COLOR, type ColorValue, deltaE2000, readLab, type Surface} from '../model/paint.js'
 
 const {flatAreaDeltaE2000, provisionalTextAndEdgeDeltaE2000, boundNotationDeltaE2000} = MEASURED_TOLERANCES.color
 
@@ -34,6 +34,9 @@ export const scorePaint = (input: PaintComparison): Agreement =>
 const SURFACE_PER_PAINTED_PROPERTY: Readonly<Record<string, Surface>> = {[BACKGROUND_COLOR]: 'flat'}
 
 const paintSurface = (property: string): Surface => SURFACE_PER_PAINTED_PROPERTY[property] ?? 'text-or-edge'
+
+export const readPaintTolerance = (input: {readonly property: string; readonly variable: string | null}): number =>
+  colourTolerance({surface: paintSurface(input.property), variable: input.variable})
 
 export const readPaintAgreement = (input: {
   readonly design: ColorValue

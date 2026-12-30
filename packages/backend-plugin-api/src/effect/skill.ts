@@ -1,7 +1,7 @@
-import type * as Location from '@conciv/protocol/schema/location'
-import * as Skill from '@conciv/protocol/schema/skill'
 import type {Effect, Types} from 'effect'
 import type {Transform} from './registration.js'
+import * as Skill from '@conciv/protocol/schema/skill'
+import type * as Location from '@conciv/protocol/schema/location'
 
 export interface SkillEditor {
   list(): readonly Types.DeepMutable<Skill.Info>[]

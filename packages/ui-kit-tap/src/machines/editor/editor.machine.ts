@@ -1,6 +1,6 @@
 import {createMachine} from '@zag-js/core'
-import {buildDocument, projectDocument} from '../../lowering.js'
 import type {EditorSchema} from './editor.types.js'
+import {buildDocument, projectDocument} from '../../lowering.js'
 
 const machine = createMachine<EditorSchema>({
   props({props}) {

@@ -1,11 +1,11 @@
-import {createContext, Show, useContext, type Accessor, type JSX, type ParentProps} from 'solid-js'
-import ChevronDown from 'lucide-solid/icons/chevron-down'
-import Loader from 'lucide-solid/icons/loader'
-import {Collapsible} from '@conciv/ui-kit-system'
-import {createSettleFold} from '../primitives/util/create-settle-fold.js'
-import {useScrollLock} from '../behaviors/use-scroll-lock.js'
 import {SHIMMER} from './shimmer.js'
 import {FOCUS, SPIN} from './classes.js'
+import Loader from 'lucide-solid/icons/loader'
+import {Collapsible} from '@conciv/ui-kit-system'
+import ChevronDown from 'lucide-solid/icons/chevron-down'
+import {useScrollLock} from '../behaviors/use-scroll-lock.js'
+import {createSettleFold} from '../primitives/util/create-settle-fold.js'
+import {type Accessor, createContext, type JSX, type ParentProps, Show, useContext} from 'solid-js'
 
 const ANIMATION_DURATION_MS = 200
 

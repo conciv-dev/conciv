@@ -1,7 +1,7 @@
 import type {JSX} from 'solid-js'
-import ChevronRight from 'lucide-solid/icons/chevron-right'
-import {VirtualJsonTree} from '@conciv/ui-kit-system'
 import {SUNKEN_SURFACE} from './code-block.js'
+import {VirtualJsonTree} from '@conciv/ui-kit-system'
+import ChevronRight from 'lucide-solid/icons/chevron-right'
 
 const JSON_TREE_ROOT = `font-mono text-xs leading-normal max-h-56 w-full ${SUNKEN_SURFACE} overflow-auto p-1.5`
 

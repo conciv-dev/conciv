@@ -1,16 +1,22 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
-import {COVER_JOINED, type Ballot, type Edge} from '../model/edge.js'
-import type {Band, Mapping, RefusedWhy, Standing} from '../model/mapping.js'
-import type {AnyNode, Tolerances} from '../model/nodes.js'
-import type {Matcher} from '../model/pairing.js'
 import type {Ref} from '../model/ref.js'
 import type {Seed} from '../model/seed.js'
-import type {Candidacy} from '../services/candidates.js'
-import type {Scorer, Settled} from '../services/scorer.js'
-import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
+import type {Tree} from '../model/tree.js'
+import {beyondChance} from './tolerances.js'
+import type {Matcher} from '../model/pairing.js'
 import {pageUnits, unitKeys} from './canonical.js'
-import {carriableCosts, countUncarried, readCarriable, unbuiltLeftovers, type CoverInput} from './cover.js'
+import {bestBallot, readContests} from './solver.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import type {Candidacy} from '../services/candidates.js'
+import type {AnyNode, Tolerances} from '../model/nodes.js'
+import type {Scorer, Settled} from '../services/scorer.js'
+import {standsForANodeOfItsOwn} from '../model/inventory.js'
+import {address, readPlaced, readSide, type Sided} from './sides.js'
+import {type Ballot, COVER_JOINED, type Edge} from '../model/edge.js'
+import type {Band, Mapping, RefusedWhy, Standing} from '../model/mapping.js'
+import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
+import {explainedWrappers, keepExplained, parentCredit, readExplained, readNesting} from './wrappers.js'
+import {carriableCosts, countUncarried, type CoverInput, readCarriable, unbuiltLeftovers} from './cover.js'
 import {
   NOTHING_SETTLED,
   readAstray,
@@ -21,12 +27,10 @@ import {
   readSettled,
   sitsUnder,
 } from './settled.js'
-import {address, readPlaced, type Sided} from './sides.js'
-import {readContests} from './solver.js'
-import {beyondChance} from './tolerances.js'
-import {explainedWrappers, keepExplained, parentCredit, readExplained, readNesting} from './wrappers.js'
 
 const NO_EVIDENCE = 0
+
+const ONE_PART = 1
 
 const PAIR_ENDS = 2
 
@@ -54,6 +58,16 @@ const NOTHING_UNJOINED = 0
 
 const UNJOINED_SHOWN = 5
 
+const refusedForStatingNoArea = (input: {
+  readonly left: Tree<AnyNode>
+  readonly placed: readonly Sided[]
+}): readonly Refusal[] => {
+  const contested = new Set(input.placed.map((one) => address(one.ref)))
+  return readSide(input.left).flatMap((one): readonly Refusal[] =>
+    contested.has(address(one.ref)) ? [] : [{node: one.ref, tried: [], unseparated: null, why: 'zero-area'}],
+  )
+}
+
 const countStanding = (mapping: Mapping, state: Standing['state']) =>
   mapping.standings.filter((entry) => entry.standing.state === state).length
 
@@ -67,7 +81,7 @@ const scoreCandidates = (input: {
   readonly nodes: ReadonlyMap<string, AnyNode>
   readonly settled: Settled
   readonly seeds: readonly Seed[]
-  readonly above: ReadonlyMap<string, Edge>
+  readonly above: ReadonlyMap<string, Ref>
   readonly claimed: ReadonlySet<string>
 }): CostMatrix['at'] => {
   const scored = new Map<string, ReturnType<Scorer>>()
@@ -177,15 +191,24 @@ const logUnjoined = (input: {
   })
 }
 
+const readLeads = (solved: Pairings): ReadonlyMap<string, Ref> => {
+  const leads = new Map<string, Ref>(solved.edges.map((edge) => [edge.left.key, edge.right]))
+  for (const refusal of solved.refused) {
+    const best = bestBallot(refusal.tried)
+    if (best !== undefined && !leads.has(refusal.node.key)) leads.set(refusal.node.key, best.candidate)
+  }
+  return leads
+}
+
 const readAbove = (input: {
   readonly parents: ReadonlyMap<string, string>
-  readonly edges: readonly Edge[]
-}): ReadonlyMap<string, Edge> => {
-  const byLeft = new Map(input.edges.map((edge) => [edge.left.key, edge]))
-  const above = new Map<string, Edge>()
+  readonly solved: Pairings
+}): ReadonlyMap<string, Ref> => {
+  const leads = readLeads(input.solved)
+  const above = new Map<string, Ref>()
   for (const [key, parent] of input.parents) {
-    const edge = byLeft.get(parent)
-    if (edge !== undefined) above.set(key, edge)
+    const lead = leads.get(parent)
+    if (lead !== undefined) above.set(key, lead)
   }
   return above
 }
@@ -286,14 +309,14 @@ export const measuredPairing: Matcher = (input) =>
     const lineage = {left: readLineage(input.left), right: readLineage(input.right)}
     const differs = readDiffers(lineage.right)
     const depthOfDesign = readDepth(lineage.left)
-    const matrix = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>): CostMatrix => ({
+    const matrix = (settled: Settled, above: ReadonlyMap<string, Ref>, claimed: ReadonlySet<string>): CostMatrix => ({
       left: leftRefs,
       right: rightRefs,
       of: (node) => candidacy.of(node),
       at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, seeds: input.seeds, above, claimed}),
       differs,
     })
-    const solve = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>) =>
+    const solve = (settled: Settled, above: ReadonlyMap<string, Ref>, claimed: ReadonlySet<string>) =>
       input.pairing.solver({costs: matrix(settled, above, claimed), refuse, deadline: input.deadline})
     const blind = yield* solve(NOTHING_SETTLED, new Map(), new Set())
     const settled = readSettled({...lineage, ...blind.value})
@@ -302,7 +325,7 @@ export const measuredPairing: Matcher = (input) =>
       blindRefused: blind.value.refused.length,
       blindComplete: blind.complete,
     })
-    const above = readAbove({parents: lineage.left.parents, edges: blind.value.edges})
+    const above = readAbove({parents: lineage.left.parents, solved: blind.value})
     const claimed = new Set(blind.value.edges.map((edge) => edge.right.key))
     const grounded = yield* solve(settled, above, claimed)
     yield* Log.debug('design pairing solved against what settled', {
@@ -409,9 +432,19 @@ export const measuredPairing: Matcher = (input) =>
       edges: assigned.edges,
     })
     const units = unitKeys(pageUnits(input.right))
+    const expandsIntoOne = (node: Ref): boolean => {
+      const held = nodes.get(address(node))
+      return (
+        held !== undefined &&
+        'kind' in held &&
+        standsForANodeOfItsOwn(held) &&
+        lineage.left.descendants.get(node.key) === ONE_PART
+      )
+    }
     const stage = (solved: Pairings): CoverInput => ({
       solved,
       units,
+      expandsIntoOne,
       costs: carried,
       refuse,
       carriable: carriableWith,
@@ -419,11 +452,11 @@ export const measuredPairing: Matcher = (input) =>
       encloses: (over, node) => sitsUnder({lineage: lineage.left, key: node.key, over: over.key}),
       above: (over, node) => sitsUnder({lineage: lineage.right, key: node.key, over: over.key}),
       parentSupport: (edges) => {
-        const parents = readAbove({parents: lineage.left.parents, edges})
+        const parents = readAbove({parents: lineage.left.parents, solved: {edges, refused: []}})
         const previous = readExplained(input.explained?.edges ?? [])
         const held = new Set(edges.map((edge) => edge.right.key))
         return (node, candidate) => {
-          const upTo = parents.get(node.key)?.right.key
+          const upTo = parents.get(node.key)?.key
           if (upTo === undefined || above.has(node.key)) return NO_EVIDENCE
           return parentCredit({
             nesting,
@@ -446,6 +479,7 @@ export const measuredPairing: Matcher = (input) =>
         ...assigned.refused
           .filter(standsOut)
           .map((refusal): Refusal => (unbuiltAt.has(address(refusal.node)) ? {...refusal, why: 'unbuilt'} : refusal)),
+        ...refusedForStatingNoArea({left: input.left, placed: left}),
       ],
     }
     if (covered.edges.length !== assigned.edges.length)

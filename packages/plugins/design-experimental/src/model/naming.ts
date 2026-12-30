@@ -1,5 +1,5 @@
-import type {DesignNaming} from './rung.js'
 import type {FomNode} from './nodes.js'
+import type {DesignNaming} from './rung.js'
 
 export const FILL_SLOT = 'fill'
 
@@ -101,6 +101,3 @@ export const countRungs = (node: FomNode): RungCount => {
     }
   }, own)
 }
-
-export const sayRung = (naming: DesignNaming): string =>
-  naming.rung === 'variable' ? `the design binds this to ${naming.name}` : `the design styles this with ${naming.name}`

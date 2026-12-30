@@ -1,40 +1,40 @@
-import type {ToolComponent, ToolProps} from '@conciv/frontend-plugin-api'
+import {z} from 'zod'
+import {html} from 'js-beautify'
 import {Dynamic} from 'solid-js/web'
+import type {TrackReport} from './react.js'
+import {RawFrameSchema} from '@conciv/protocol'
+import type {buildSnapshot} from './snapshot.js'
+import {For, type JSX, Match, Show, Switch} from 'solid-js'
+import type {ToolComponent, ToolProps} from '@conciv/frontend-plugin-api'
 import {PAGE_TOOL_PREFIX, pageOperation, pageVerbOfTool} from './page-helpers.js'
-import {Show, type JSX, For, Match, Switch} from 'solid-js'
+import {StatusDot, type StatusDotTone, TruncatedText} from '@conciv/ui-kit-system'
 import {
-  DANGER_TEXT_CLASS,
-  JsonTree,
-  SUNKEN_SURFACE,
-  ResultImage,
+  ChipRow,
+  countLabel,
+  ELEMENT_TARGET_KEYS,
+  elementTarget,
+  LIST_ROW_CLASS,
+  outputChips,
+  outputImageUrl,
+  outputPayload,
+  pageTitle,
+  PageTool,
+  QUIET_TEXT_CLASS,
+} from './shared.js'
+import {
+  Chip,
   CodeBlock,
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
   CodeBlockHeader,
   CodeBlockTitle,
-  Chip,
+  DANGER_TEXT_CLASS,
   GenericTool,
+  JsonTree,
+  ResultImage,
+  SUNKEN_SURFACE,
 } from '@conciv/ui-kit-chat/tools'
-import {
-  ELEMENT_TARGET_KEYS,
-  PageTool,
-  elementTarget,
-  LIST_ROW_CLASS,
-  QUIET_TEXT_CLASS,
-  countLabel,
-  outputPayload,
-  ChipRow,
-  outputChips,
-  outputImageUrl,
-  pageTitle,
-} from './shared.js'
-import {z} from 'zod'
-import {StatusDot, type StatusDotTone, TruncatedText} from '@conciv/ui-kit-system'
-import type {TrackReport} from './react.js'
-import {RawFrameSchema} from '@conciv/protocol'
-import type {buildSnapshot} from './snapshot.js'
-import {html} from 'js-beautify'
 
 export function ActCard(props: ToolProps): JSX.Element {
   return <PageTool {...props} subtitle={elementTarget(props.input)} skip={ELEMENT_TARGET_KEYS} hasContent={false} />

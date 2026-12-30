@@ -1,12 +1,12 @@
-import {canonicalName, type Component} from '../model/component.js'
-import type {Edge, EdgeRelation} from '../model/edge.js'
-import {edgeStanding, seenAt, standsAt, type StandingEntry} from '../model/mapping.js'
-import type {FomKind, FomNode} from '../model/nodes.js'
-import type {SeenNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
+import type {SeenNode} from '../model/nodes.js'
 import {normaliseText} from '../pairing/text.js'
 import {seenCodeComponents} from '../store/seen.js'
-import {imageReference, nameRefusal, type NameEvidence} from './name-evidence.js'
+import type {FomKind, FomNode} from '../model/nodes.js'
+import type {Edge, EdgeRelation} from '../model/edge.js'
+import {canonicalName, type Component} from '../model/component.js'
+import {imageReference, type NameEvidence, nameRefusal} from './name-evidence.js'
+import {edgeStanding, seenAt, type StandingEntry, standsAt} from '../model/mapping.js'
 
 const NOTHING = 0
 

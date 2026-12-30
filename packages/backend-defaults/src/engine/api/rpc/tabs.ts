@@ -1,11 +1,11 @@
-import {handlerGen} from '@orpc/effect'
-import type {ContractedRouter} from '@orpc/server'
 import {Effect, Stream} from 'effect'
-import type {contract} from '@conciv/protocol'
-import * as Tab from '@conciv/backend-app-api/core/tab'
+import {handlerGen} from '@orpc/effect'
 import {tabErrors} from '@conciv/errors'
-import {callerHolder, os, type EngineRpcContext} from './mount.js'
 import {relayEvents} from './relay-events.js'
+import type {contract} from '@conciv/protocol'
+import type {ContractedRouter} from '@orpc/server'
+import * as Tab from '@conciv/backend-app-api/core/tab'
+import {callerHolder, type EngineRpcContext, os} from './mount.js'
 
 export function tabsRouter(): ContractedRouter<typeof contract.tabs, EngineRpcContext> {
   return {

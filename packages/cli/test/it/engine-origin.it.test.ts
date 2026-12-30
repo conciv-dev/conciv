@@ -1,8 +1,8 @@
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {cli} from '../utils/cli.js'
 import {describe, expect} from 'vitest'
 import {test as it} from '@conciv/backend-test-utils'
-import {cli} from '../utils/cli.js'
 
 describe('discovery', () => {
   it('the engine in the environment wins, then server.json found from a subfolder, else the no-server hint', async ({

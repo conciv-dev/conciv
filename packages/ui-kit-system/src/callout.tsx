@@ -1,10 +1,10 @@
-import {createContext, Show, splitProps, useContext, type ComponentProps, type JSX} from 'solid-js'
-import {Dynamic} from 'solid-js/web'
-import CircleCheck from 'lucide-solid/icons/circle-check'
-import CircleX from 'lucide-solid/icons/circle-x'
-import Info from 'lucide-solid/icons/info'
-import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {cn} from './utils/cn.js'
+import {Dynamic} from 'solid-js/web'
+import Info from 'lucide-solid/icons/info'
+import CircleX from 'lucide-solid/icons/circle-x'
+import CircleCheck from 'lucide-solid/icons/circle-check'
+import TriangleAlert from 'lucide-solid/icons/triangle-alert'
+import {type ComponentProps, createContext, type JSX, Show, splitProps, useContext} from 'solid-js'
 
 export type CalloutTone = 'info' | 'success' | 'warn' | 'danger'
 

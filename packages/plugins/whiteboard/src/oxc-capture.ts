@@ -1,6 +1,6 @@
-import {isPlainObject} from 'es-toolkit'
-import {parseSync} from 'oxc-parser'
 import {Effect} from 'effect'
+import {parseSync} from 'oxc-parser'
+import {isPlainObject} from 'es-toolkit'
 import {isSecretPath, readSource, redactSnippet} from './anchor-confine.js'
 
 export type SourceAnchor = {

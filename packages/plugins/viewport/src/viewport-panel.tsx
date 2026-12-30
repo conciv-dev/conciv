@@ -1,10 +1,10 @@
-import {createMemo, onCleanup, type JSX} from 'solid-js'
-import {createStore} from 'solid-js/store'
-import {createEventSignal} from '@solid-primitives/event-listener'
-import {Debouncer} from '@tanstack/pacer'
 import {z} from 'zod'
-import type {IconName, Ui, UiSegmentGroupItem} from '@conciv/frontend-plugin-api'
 import type {Size} from './rpc.js'
+import {Debouncer} from '@tanstack/pacer'
+import {createStore} from 'solid-js/store'
+import {createMemo, type JSX, onCleanup} from 'solid-js'
+import {createEventSignal} from '@solid-primitives/event-listener'
+import type {IconName, Ui, UiSegmentGroupItem} from '@conciv/frontend-plugin-api'
 
 const Side = z.int().min(200).max(4000)
 

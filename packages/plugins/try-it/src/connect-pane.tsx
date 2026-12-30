@@ -1,8 +1,8 @@
-import type {Ui} from '@conciv/frontend-plugin-api'
-import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
-import {autofocus} from '@solid-primitives/autofocus'
-import {Show, type JSX} from 'solid-js'
+import {type JSX, Show} from 'solid-js'
 import {useConnect} from './connect.js'
+import type {Ui} from '@conciv/frontend-plugin-api'
+import {autofocus} from '@solid-primitives/autofocus'
+import {type InternalUi, OpaqueUi} from '@internal/frontend-app-api'
 
 type TryStep = 'copy' | 'run' | 'approve'
 type StepState = 'pending' | 'active' | 'done'

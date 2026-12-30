@@ -1,11 +1,11 @@
-import {createMemo, For, Show, untrack, type JSX} from 'solid-js'
 import {mergeProps} from '@zag-js/solid'
-import type {TitlebarItem} from '@conciv/frontend-plugin-api'
-import {useLog} from '@conciv/frontend-plugin-api/host'
-import {Popover} from '@conciv/ui-kit-system'
 import {Icon} from '@conciv/ui-kit-chat'
-import {orderTitlebarItems, runTitlebarItem, toneClass} from '../status-group.js'
 import {useTitleBar} from './title-bar.js'
+import {Popover} from '@conciv/ui-kit-system'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import type {TitlebarItem} from '@conciv/frontend-plugin-api'
+import {createMemo, For, type JSX, Show, untrack} from 'solid-js'
+import {orderTitlebarItems, runTitlebarItem, toneClass} from '../status-group.js'
 
 const ROW =
   'flex items-start gap-2.5 w-full px-2.5 py-2 rounded-sm bg-transparent border-none text-start text-sm color-base cursor-pointer focus-ring trans-color-bg hover:bg-hover disabled:opacity-40 disabled:cursor-default svg:block svg:shrink-0'

@@ -1,5 +1,5 @@
-import {mintFingerprint} from './fingerprint.js'
 import type {CssomNode} from './nodes.js'
+import {mintFingerprint} from './fingerprint.js'
 import type {Fingerprint, Tree} from './tree.js'
 
 const SCORED_PROPERTIES: readonly string[] = [

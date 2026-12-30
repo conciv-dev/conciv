@@ -1,5 +1,5 @@
-import {createMemo, type Accessor} from 'solid-js'
 import type {ChatSession} from '@conciv/client'
+import {type Accessor, createMemo} from 'solid-js'
 import {coalesceTurns, createSessionStatus, turnRollup, type TurnRollup} from '@conciv/ui-kit-chat'
 
 export function createPaneStatus(input: {chat: Accessor<ChatSession>; ranBefore: Accessor<boolean>}) {

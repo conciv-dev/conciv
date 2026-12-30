@@ -1,27 +1,27 @@
-import {agentErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
+import {observable} from 'solid-js'
+import {withSource} from './modality.js'
+import {agentErrors} from '@conciv/errors'
+import type {GuardedAct} from './guard.js'
+import {readPrimitiveOptions} from './primitives.js'
+import {isDocument, isShadowRoot} from '../realm.js'
 import {agentTools, malformed} from '@conciv/protocol/ui-agent'
 import {isListCollection, TreeCollection} from '@zag-js/collection'
-import {observable} from 'solid-js'
+import {confirmOf, isOffLimits, isSecret, nameOf, textOf} from './marks.js'
+import type {AgentInstance, Bound, Entry, ObservedChange, Registry} from './registry.js'
+import {createFolder, documentOrder, inDocumentOrder, isDisabledElement, userLocale} from './support.js'
 import {
-  createAgentState,
-  transitionAgent,
   type AgentAction,
   type AgentComponent,
   type AgentEffect,
   type AgentEvent,
   type Allow,
+  createAgentState,
   type Found,
   type Item,
   type Place,
+  transitionAgent,
 } from './agent-machine.js'
-import type {GuardedAct} from './guard.js'
-import {readPrimitiveOptions} from './primitives.js'
-import {withSource} from './modality.js'
-import {isDocument, isShadowRoot} from '../realm.js'
-import {confirmOf, isOffLimits, isSecret, nameOf, textOf} from './marks.js'
-import type {AgentInstance, Bound, Entry, ObservedChange, Registry} from './registry.js'
-import {createFolder, documentOrder, inDocumentOrder, isDisabledElement, userLocale} from './support.js'
 
 type AgentChange = {
   component: string
@@ -471,7 +471,9 @@ const guesses = [
 
 const isGuess = (thrown: unknown) => EvlogError.isEvlogError(thrown) && guesses.some((guess) => guess === thrown.code)
 
-const isUnanswered = (thrown: unknown) => EvlogError.isEvlogError(thrown) && thrown.code === agentErrors.UNANSWERED.code
+const unaided = [agentErrors.UNANSWERED.code, agentErrors.CALL_ENDED.code]
+
+const isUnaided = (thrown: unknown) => EvlogError.isEvlogError(thrown) && unaided.some((code) => code === thrown.code)
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -749,7 +751,10 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     if (text.length) {
       out.text = text
     }
-    const confirm = confirmOf(ownParts(parts).map((part) => part.el))
+    const confirm = confirmOf(
+      ownParts(parts).map((part) => part.el),
+      [...actionsOf(entry, api), 'press'],
+    )
     if (confirm) {
       out.confirm = confirm
     }
@@ -1710,7 +1715,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
     }
     const asked = new Set<string>()
     const ask = async (askedArgs: unknown[], targets: Element[], what: string) => {
-      const confirm = confirmOf(targets)
+      const confirm = confirmOf(targets, [action])
       const key = JSON.stringify([askedArgs, confirm])
       if (asked.has(key)) {
         return false
@@ -2400,7 +2405,7 @@ function createAgent({registry, allow, timeout}: {registry: Registry; allow?: Al
       } catch (thrown) {
         const rest = steps.length - index - 1
         const closed = isGuess(thrown) ? await outline() : ''
-        const silent = isUnanswered(thrown)
+        const silent = isUnaided(thrown)
         error = {
           step: index,
           message: `${messageOf(thrown)}${closed}${index ? ' The steps before this one stay done.' : ''}${rest && !callerSignal()?.aborted && !silent ? ` Send it again with the ${rest === 1 ? 'step' : `${rest} steps`} after it, ${rest + 1} steps in one call.` : ''}`,

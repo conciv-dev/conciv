@@ -1,10 +1,10 @@
+import {FakeLLM} from '@internal/test-utils'
 import {describe, expect, test} from 'vitest'
 import {screen} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
-import {FakeLLM} from '@internal/test-utils'
-import {PANE_SESSION, SESSION_ADDRESS} from '../utils/sample-data.js'
-import {paneEngine} from '../utils/sample-engines.js'
 import {mountShell} from '../utils/mount-shell.js'
+import userEvent from '@testing-library/user-event'
+import {paneEngine} from '../utils/sample-engines.js'
+import {PANE_SESSION, SESSION_ADDRESS} from '../utils/sample-data.js'
 
 describe('a notice from a plugin', () => {
   test('a notice shows in the thread: one with a description is its own row under that label and its turn answers, not a message from the user; one with no description, or only spaces, shows no row; and a failed one with no description shows its text as its row', async () => {

@@ -1,10 +1,10 @@
-import type {ToolCardProps} from '@conciv/types/tool-view-types'
-import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
-import {UiCard} from './conciv-cards/ui-card.js'
-import type {JSX} from 'solid-js'
-import FileText from 'lucide-solid/icons/file-text'
-import {parseInput, QUIET_TEXT_CLASS, toolStatus, ToolCard, type ToolStatus} from '@conciv/ui-kit-chat/tools'
 import {z} from 'zod'
+import type {JSX} from 'solid-js'
+import {UiCard} from './conciv-cards/ui-card.js'
+import FileText from 'lucide-solid/icons/file-text'
+import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
+import type {ToolCardProps} from '@conciv/types/tool-view-types'
+import {parseInput, QUIET_TEXT_CLASS, ToolCard, toolStatus, type ToolStatus} from '@conciv/ui-kit-chat/tools'
 
 const OpenInput = z.object({
   file: z.string().min(1).describe('the file to open'),

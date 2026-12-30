@@ -1,17 +1,17 @@
 import {describe, expect, it} from 'vitest'
-import {readDeltas} from '../../src/check/read-deltas.js'
-import {readHints} from '../../src/hints/hint-reader.js'
 import type {Hint} from '../../src/hints/hint.js'
-import {ReachSchema, SquareSchema} from '../../src/hints/reach.js'
-import type {Dialect} from '../../src/model/dialect.js'
-import type {Box} from '../../src/model/geometry.js'
-import type {CssomNode, DomNode, FomKind, FomNode, FomSizing, Measured} from '../../src/model/nodes.js'
-import type {PageStamp} from '../../src/page/stamps.js'
 import type {Tree} from '../../src/model/tree.js'
-import type {Typography} from '../../src/model/typography.js'
-import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import type {Region} from '../../src/tools/schemas.js'
+import type {Box} from '../../src/model/geometry.js'
 import {mappedTo, pairedTo} from '../utils/paired.js'
+import type {Region} from '../../src/tools/schemas.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import type {PageStamp} from '../../src/page/stamps.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
+import type {Typography} from '../../src/model/typography.js'
+import {ReachSchema, SquareSchema} from '../../src/hints/reach.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import type {CssomNode, DomNode, FomKind, FomNode, FomSizing, Measured} from '../../src/model/nodes.js'
 
 describe('a length the design fixes is answered with the padding step that comes to it, and a box as big as its contents states nothing', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -167,13 +167,14 @@ describe('a length the design fixes is answered with the padding step that comes
     readonly type?: Typography | null
     readonly dialect?: Dialect
     readonly holds?: readonly Box[]
+    readonly childless?: boolean
   }) => {
     const edges = [pairedTo('0:1', '0')]
     const mapping = mappedTo(edges)
     const type = input.type === undefined ? TYPE : input.type
     const column: FomNode = {
       ...drawn(input.states, input.sizing, input.kind ?? 'frame'),
-      children: [saying(type)],
+      children: input.childless === true ? [] : [saying(type)],
     }
     const holder = input.within === undefined ? null : holding(input.within, column)
     const design: Tree<FomNode> =
@@ -371,11 +372,11 @@ describe('a length the design fixes is answered with the padding step that comes
       },
     ])
     expect(
-      sameStep.hints.flatMap((hint) => (hint.kind === 'reach' ? [hint.why] : [])),
-      'the reading says why it tells them apart nowhere, so a reader is never sent to write the length at the node',
-    ).toEqual([
-      "the design fixes a width at the node itself that what it holds does not fill, and the padding at each end that comes to it is what this project calls var(--space-2), so the length follows from what it holds and that padding instead of being pinned at the node; the padding at each end the page leaves around what it holds is the padding the design's own length comes to, so both sides arrive at that width from what they hold and the same padding and this reading tells them apart nowhere: it is reported and is no departure, and nothing here asks a page to write that length at the node, because what differs between the two is the length of what each holds and the reading at that child is where it is answered",
-    ])
+      sameStep.hints.flatMap((hint) =>
+        Object.entries(hint).filter(([, said]) => typeof said === 'string' && said.includes(' ')),
+      ),
+      'the reading is the values it carries and no sentence of its own, so what discriminates false means is read once in the skill rather than at every departure',
+    ).toEqual([])
     expect(
       sameStep.deltas,
       'a reading that tells the two sides apart nowhere is advisory, so it is no departure and no region stays unfinished on it',
@@ -395,11 +396,11 @@ describe('a length the design fixes is answered with the padding step that comes
     expect(otherStep.deltas).toMatchObject([{honoured: 'violated'}])
   })
 
-  it('says nothing about a group, a vector or a text run, whose box is what is inside it rather than a length an author fixed', () => {
+  it('says nothing about a group, a vector or an image, whose box is what is inside it rather than a length an author fixed, and reads the measure a design fixes on a text run', () => {
     const sizedIn = (hints: readonly Hint[]): readonly Hint[] =>
       hints.filter((hint) => hint.kind === 'reach' || hint.kind === 'square')
 
-    for (const kind of ['group', 'vector', 'text', 'image'] as const) {
+    for (const kind of ['group', 'vector', 'image'] as const) {
       const built = read({states: PADDED_TO_116_BY_36, lays: LAYS_140_BY_48, sizing: FIXED_BOTH, kind})
       expect(
         sizedIn(built.hints),
@@ -407,6 +408,33 @@ describe('a length the design fixes is answered with the padding step that comes
       ).toEqual([])
       expect(built.deltas.filter((delta) => sizedIn([delta.hint]).length > 0)).toEqual([])
     }
+
+    const kept = read({
+      states: {x: 0, y: 0, w: 368, h: 96},
+      lays: {x: 0, y: 0, w: 368, h: 48},
+      sizing: {h: 'fixed', v: null},
+      kind: 'text',
+      childless: true,
+    })
+
+    expect(
+      kept.hints,
+      'a page that lays the measure out at the width the design fixes states nothing about that width, however tall the words come out',
+    ).toEqual([])
+
+    const broken = read({
+      states: {x: 0, y: 0, w: 368, h: 96},
+      lays: {x: 0, y: 0, w: 737, h: 48},
+      sizing: {h: 'fixed', v: null},
+      kind: 'text',
+      childless: true,
+    })
+
+    expect(
+      broken.hints,
+      'while a page twice that wide is read: a design source states a width on a text box only where an author fixed one, and a box as wide as its words states none',
+    ).toMatchObject([{kind: 'reach', axis: 'width', pads: {names: 'unread'}, discriminates: true}])
+    expect(broken.deltas).toMatchObject([{honoured: 'violated'}])
   })
 
   it('says nothing about a box the design does not hold itself, because a design that overruns its own parent asks the page for a length no page can lay out', () => {
@@ -477,7 +505,7 @@ describe('a length the design fixes is answered with the padding step that comes
         design: {model: 'fom', key: '0:1'},
         axis: 'height',
         pads: {names: 'stated', amount: {utility: 'py-[13px]'}},
-        why: 'the padding comes to it',
+        discriminates: true,
       }).success,
       'a class that spells a length is a length wearing a name, and the vocabulary refuses it as it refuses the number',
     ).toBe(false)
@@ -487,7 +515,6 @@ describe('a length the design fixes is answered with the padding step that comes
         target: {model: 'dom', key: '0'},
         design: {model: 'fom', key: '0:1'},
         step: {utility: 'size-[24px]'},
-        why: 'one name sizes both axes',
       }).success,
     ).toBe(false)
   })

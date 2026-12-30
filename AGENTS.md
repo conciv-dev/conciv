@@ -58,6 +58,10 @@ in a tool that does not.
 - Root `e2e/` suites load the prebuilt widget bundle: run `pnpm turbo run build --filter=@conciv/app` first.
 - If the commit hook aborts with a `next-index-*.lock.lock` error, run `pnpm format:fix`, then
   `git commit --no-verify`.
+- A branch cut before the import reorder (`d03fd98725`) conflicts with main in its import blocks. Do not resolve
+  those by hand: take main's side, then run `pnpm exec oxlint --fix .` over the rebased tree, which reproduces the
+  ordering for every file including the ones your branch adds. `oxlint .` must exit 0 before you commit. The same
+  applies to any later mechanical reformat: regenerate it, never merge it.
 - Kill only a process you started, by the pid you kept when you started it. Several conciv dev servers run at
   once, one per worktree, each belonging to a different session. Never `pkill -f vite`, `pkill -f node`,
   `killall node`, or any kill of a pid you did not start: broad enough to match yours, the pattern stops every
@@ -100,6 +104,12 @@ in a tool that does not.
 - Functions, not classes (sole exception: `DelegatingTextAdapter` in `packages/harness/src/adapters.ts`).
   No IIFEs unless explicitly required.
 - Avoid `any`, `as` and `@ts-ignore`.
+- Import declarations are ordered by length, shortest line first, and the names inside each brace are ordered
+  by oxc's `sort-imports`. Both are lint errors, both have a fixer, so `pnpm lint:fix` writes them for you.
+  An import with no specifiers (`import './x.css'`) is pinned where it stands and nothing moves across it, so a
+  stylesheet keeps its place in the cascade; a blank line ends a block, which is how a group keeps an order of its
+  own. A file that stands in for code someone else wrote — a fixture the product reads or edits — is exempt in
+  `.oxlintrc.json`, by directory and with a reason, never file by file.
 - Solid: no raw `createSignal`/`createEffect` in new code; use `createMemo`, `createResource`, solid-query or
   `@solid-primitives/*`, and if none fits, say why in the PR and get maintainer sign-off. React (`apps/site`): no
   `useEffect`/`useLayoutEffect`.

@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest'
 import {comparePixels} from '../../src/raster/compare.js'
-import {createRaster, readPng, writePng} from '../../src/raster/raster.js'
 import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
-import {FILL, INK, OTHER_INK, WHITE, markedPixels, painted, softEdgedBox} from '../utils/raster-fixture.js'
+import {createRaster, readPng, writePng} from '../../src/raster/raster.js'
+import {FILL, INK, markedPixels, OTHER_INK, painted, softEdgedBox, WHITE} from '../utils/raster-fixture.js'
 
 describe('comparing what the page rendered with what the design renders', () => {
   const deltaE2000 = MEASURED_TOLERANCES.color.provisionalTextAndEdgeDeltaE2000

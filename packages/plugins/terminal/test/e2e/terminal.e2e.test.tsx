@@ -1,14 +1,14 @@
 import {describe, expect} from 'vitest'
-import {page, userEvent as browserUserEvent} from 'vitest/browser'
-import {cleanup, render, screen, within} from '@solidjs/testing-library'
+import terminal from '../../src/client.js'
+import {test} from '@conciv/backend-test-utils'
 import userEvent from '@testing-library/user-event'
 import {createFakeEngine} from '@internal/test-utils'
-import {test} from '@conciv/backend-test-utils'
+import type {ChatModels} from '@conciv/types/chat-types'
 import {useFakeEngine} from '@internal/frontend-test-utils'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
-import type {ChatModels} from '@conciv/types/chat-types'
 import {pageTestPlugin} from '@internal/plugin-page/test-utils'
-import terminal from '../../src/client.js'
+import {userEvent as browserUserEvent, page} from 'vitest/browser'
+import {cleanup, render, screen, within} from '@solidjs/testing-library'
 
 describe('view tabs', () => {
   test('the user switches from the chat to the built-in Terminal tab and back, and hears each switch, and Escape in the terminal goes to the pty and leaves the panel open', async () => {

@@ -1,10 +1,10 @@
+import {join} from 'node:path'
+import {describe} from 'vitest'
 import {once} from 'node:events'
 import {globSync} from 'node:fs'
-import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
-import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
-import {describe} from 'vitest'
+import {readFile} from 'node:fs/promises'
 import {test} from '@conciv/backend-test-utils'
 
 describe('the agent reads a design and the answer names the design source that served it', () => {
@@ -14,6 +14,7 @@ describe('the agent reads a design and the answer names the design source that s
   const PASTED_DESIGN_SOURCE = 'the pasted design'
   const THE_DESIGN_SOURCE = 'the design source'
   const KEY_REFUSED = 'the saved Figma key was refused'
+  const THE_FLAT_FLOOR = 1
   const NOT_A_SAVED_TOKEN = 'placeholder-for-a-token-no-server-will-be-shown'
   const JUST_READ = 0
   const AGENT_DESIGN_SOURCE = 'the Figma MCP the agent holds'
@@ -33,7 +34,10 @@ describe('the agent reads a design and the answer names the design source that s
 
   const asked = (document: unknown) => ({design: DESIGN, page: PAGE, region: null, document})
 
-  type Painted = {readonly variable: string | null; readonly named: {readonly why?: string}}
+  type Painted = {
+    readonly variable: string | null
+    readonly named: {readonly refused?: {readonly reads: string; readonly tolerance?: number}}
+  }
 
   type Stated = {
     readonly results: readonly {readonly fills: readonly Painted[]}[]
@@ -53,7 +57,8 @@ describe('the agent reads a design and the answer names the design source that s
     variable: readPainted(answered)?.variable ?? null,
   })
 
-  const readWhy = (answered: Stated): string => readPainted(answered)?.named.why ?? 'it named no reason'
+  const readFloor = (answered: Stated): number | string =>
+    readPainted(answered)?.named.refused?.tolerance ?? 'it named no floor the two were weighed at'
 
   const readOffered = (answered: Pick<Stated, 'unread'>): readonly string[] =>
     answered.unread.find((said) => said.facts.includes('tokens'))?.instead?.tools ?? []
@@ -228,7 +233,7 @@ describe('the agent reads a design and the answer names the design source that s
       expect(
         readOffered(key),
         'and the call that could not spell it names every tool that takes the answers, so a caller reading what a design states is told to hand them to this call and not only to the one that pairs a design',
-      ).toEqual(['design_get', 'design_check', "design_query from: 'stated'"])
+      ).toEqual(['design_get', 'design_check', "design_query from: 'stated'", "design_query from: 'drawn'"])
 
       const pasted = (await engine.session
         .tool('design_get')
@@ -237,7 +242,7 @@ describe('the agent reads a design and the answer names the design source that s
       expect(
         readOffered(pasted),
         'a design source that cannot name the variables offers the route whichever source it is: a nodes document pasted in holds no variables table either, and the fact and the reason are the same as the refused key, so the answer it gets is too',
-      ).toEqual(['design_get', 'design_check', "design_query from: 'stated'"])
+      ).toEqual(['design_get', 'design_check', "design_query from: 'stated'", "design_query from: 'drawn'"])
 
       const paired = await engine.session.tool('design_get').call({design, page: PAGE, region: null, document: answers})
 
@@ -263,9 +268,23 @@ describe('the agent reads a design and the answer names the design source that s
       ).toEqual({source: AGENT_DESIGN_SOURCE, read: 'fresh', variable: 'Other colors/blue/blue-500-10'})
 
       expect(
-        readWhy(states),
-        'and the binding reaches the resolver, which weighs a colour the design binds against the token it names rather than against any colour that happens to sit near it; whether a project token answers is the project vocabulary own business and this engine declares none',
-      ).toContain('the design binds')
+        readFloor(states),
+        'and the binding reaches the resolver, which weighs a colour the design binds at the floor a binding is read at rather than at the flat one a fill is otherwise weighed at; whether a project token answers is the project vocabulary own business and this engine declares none',
+      ).toBeGreaterThan(THE_FLAT_FLOOR)
+
+      const drawn = (document: unknown) =>
+        engine.session.tool('design_query').call({from: 'drawn', design, limit: 10, document}) as Promise<
+          Pick<Stated, 'served'>
+        >
+
+      expect(
+        await drawn(answers),
+        'drawn takes the answers the caller already holds and reads the design through that door, instead of answering about whatever the store last kept for this frame',
+      ).toMatchObject({served: [{designSource: AGENT_DESIGN_SOURCE, read: 'fresh'}]})
+      expect(
+        await drawn(null),
+        'and with no answers handed in it reads the design source exactly as it did before, so the door is the caller’s choice and not a change of default',
+      ).toMatchObject({served: [{designSource: 'the Figma REST API', read: 'stored'}]})
 
       const stored = await stated(null)
 

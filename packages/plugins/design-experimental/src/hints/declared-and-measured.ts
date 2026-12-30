@@ -1,23 +1,22 @@
+import type {Arrangement} from './reflow.js'
+import type {Stated} from '../model/stated.js'
+import {hasArea} from '../pairing/placement.js'
+import {readLengthPx} from '../model/length.js'
+import {FONT_SIZE} from '../model/typography.js'
 import {readLab, statesTransparent} from '../model/paint.js'
+import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import type {AutoLayout, CssomNode, DomNode, FomNode} from '../model/nodes.js'
 import {
-  INSET_SIDES,
-  readCornersBy,
-  statesACorner,
   type Axis,
   type Box,
   type Corner,
   type Corners,
-  type InsetSide,
+  INSET_SIDES,
   type Insets,
+  type InsetSide,
+  readCornersBy,
+  statesACorner,
 } from '../model/geometry.js'
-import type {AutoLayout, CssomNode, DomNode, FomNode} from '../model/nodes.js'
-import type {Stated} from '../model/stated.js'
-import {FONT_SIZE} from '../model/typography.js'
-import {hasArea} from '../pairing/placement.js'
-import {MEASURED_TOLERANCES} from '../pairing/tolerances.js'
-import {readLengthPx} from '../model/length.js'
-import type {Bleed} from './flow.js'
-import type {Arrangement} from './reflow.js'
 
 const {lengthPx} = MEASURED_TOLERANCES
 
@@ -229,7 +228,9 @@ const INLINE_SIDES: readonly InsetSide[] = ['left', 'right']
 
 const BLOCK_SIDES: readonly InsetSide[] = ['top', 'bottom']
 
-export const readBleedEdge = (sides: readonly InsetSide[]): Bleed['edge'] => {
+export type BleedAxis = 'inline' | 'block' | 'both'
+
+export const readBleedEdge = (sides: readonly InsetSide[]): BleedAxis => {
   const inline = sides.some((side) => INLINE_SIDES.includes(side))
   const block = sides.some((side) => BLOCK_SIDES.includes(side))
   if (inline && block) return 'both'

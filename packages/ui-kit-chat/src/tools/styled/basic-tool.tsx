@@ -1,6 +1,15 @@
-import {createMemo, Match, Show, Switch, type Accessor, type JSX} from 'solid-js'
 import {z} from 'zod'
+import {ShapedText} from './shaped-content.js'
+import {SHIMMER} from '../../styled/shimmer.js'
+import type {IconProps} from '../../icons/icon.js'
+import {formatDuration} from '../primitives/tool-util.js'
+import {stoppedMessage} from '../primitives/tool-util.js'
+import type {ToolRowMark} from '../primitives/tool-row.js'
 import {Collapsible, TruncatedText} from '@conciv/ui-kit-system'
+import {TraceBodyFrame} from '../../styled/trace/output-block.js'
+import {QUIET_TEXT_CLASS} from '../primitives/tool-presentation.js'
+import {type Accessor, createMemo, type JSX, Match, Show, Switch} from 'solid-js'
+import {useToolCallAnswer, useToolCallDuration, useToolCallTag} from './card-chrome.js'
 import {
   BLOCK,
   FOLD_ROW,
@@ -13,15 +22,6 @@ import {
   TraceLead,
   TraceTail,
 } from '../../styled/trace/trace-row.js'
-import {TraceBodyFrame} from '../../styled/trace/output-block.js'
-import {SHIMMER} from '../../styled/shimmer.js'
-import {formatDuration} from '../primitives/tool-util.js'
-import type {ToolRowMark} from '../primitives/tool-row.js'
-import {useToolCallAnswer, useToolCallDuration, useToolCallTag} from './card-chrome.js'
-import type {IconProps} from '../../icons/icon.js'
-import {ShapedText} from './shaped-content.js'
-import {QUIET_TEXT_CLASS} from '../primitives/tool-presentation.js'
-import {stoppedMessage} from '../primitives/tool-util.js'
 
 export type TriggerTitle = {
   title: string

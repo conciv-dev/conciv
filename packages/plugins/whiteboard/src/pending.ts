@@ -1,9 +1,9 @@
 export * as WhiteboardPending from './pending.js'
-import {Clock, Deferred, Effect, Option, Stream} from 'effect'
 import type {EvlogError} from 'evlog'
 import {toolErrors} from './errors/tool-errors.js'
 import type {Store, WhiteboardEvent} from './store.js'
 import {WhiteboardPendingMachine} from './pending-machine.js'
+import {Clock, Deferred, Effect, Option, Stream} from 'effect'
 
 export const pendingDrained =
   (room: string, id: string) =>

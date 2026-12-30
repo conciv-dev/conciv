@@ -1,10 +1,10 @@
 import {Effect} from 'effect'
-import type {Edge} from '../model/edge.js'
-import type {Band, Mapping, Standing, StandingEntry} from '../model/mapping.js'
-import {edgeStanding, reviveMapping, standsAt} from '../model/mapping.js'
 import type {Ref} from '../model/ref.js'
+import type {Edge} from '../model/edge.js'
 import type {Inverts} from '../services/solver.js'
 import type {Stabiliser} from '../services/stabiliser.js'
+import {edgeStanding, reviveMapping, standsAt} from '../model/mapping.js'
+import type {Band, Mapping, Standing, StandingEntry} from '../model/mapping.js'
 
 const FIRST_RUN = 1
 

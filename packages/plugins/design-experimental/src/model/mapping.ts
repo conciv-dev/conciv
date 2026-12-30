@@ -1,18 +1,18 @@
 import {z} from 'zod'
+import type {CssomNode} from './nodes.js'
 import {readAppearance} from './appearance.js'
+import {type Model, type Ref, RefSchema} from './ref.js'
+import type {Fingerprint, Identified, Tree} from './tree.js'
 import {
   BallotSchema,
-  EdgeKindSchema,
-  EdgeSchema,
-  edgeModels,
-  ReasonTagSchema,
-  SOLVED_KIND,
   type Edge,
   type EdgeKind,
+  EdgeKindSchema,
+  edgeModels,
+  EdgeSchema,
+  ReasonTagSchema,
+  SOLVED_KIND,
 } from './edge.js'
-import type {CssomNode} from './nodes.js'
-import {RefSchema, type Model, type Ref} from './ref.js'
-import type {Fingerprint, Identified, Tree} from './tree.js'
 
 const RunsSchema = z.number().int().nonnegative()
 
@@ -49,6 +49,7 @@ export const RefusedWhySchema = z.enum([
   'crowded',
   'unseparated',
   'unbuilt',
+  'zero-area',
 ])
 
 export type RefusedWhy = z.infer<typeof RefusedWhySchema>
@@ -288,20 +289,24 @@ const printsMoved = (sides: PairedSides & {readonly seen: Seen}): boolean =>
     return was !== undefined && now !== null && was !== now
   })
 
-export type Moved = 'keys' | 'page' | 'design' | 'content'
+export const UNSEEN = 'unseen'
+
+export type Unseen = typeof UNSEEN
+
+export type Moved = 'keys' | 'page' | 'design' | 'content' | Unseen
 
 const [DESIGN_MODEL, PAGE_MODEL] = edgeModels(SOLVED_KIND)
+
+export const pageOutgrew = (side: {readonly right: Tree<Identified>; readonly seen: Seen}): boolean =>
+  treeMoved({model: PAGE_MODEL, tree: side.right, seen: side.seen})
+
+const seatsNothingOnThePage = (mapping: Mapping): boolean =>
+  !mapping.edges.some((edge) => edge.right.model === PAGE_MODEL)
 
 export const pairingMoved = (sides: PaintedSides & {readonly seen: Seen}): Moved | null => {
   if (!keysKnown(sides)) return 'keys'
   if (printsMoved(sides)) return 'page'
   if (treeMoved({model: DESIGN_MODEL, tree: sides.left, seen: sides.seen})) return 'design'
-  return contentMoved(sides) ? 'content' : null
+  if (contentMoved(sides)) return 'content'
+  return seatsNothingOnThePage(sides.mapping) && pageOutgrew(sides) ? UNSEEN : null
 }
-
-export const UNSEEN = 'unseen'
-
-export type Unseen = typeof UNSEEN
-
-export const pageOutgrew = (side: {readonly right: Tree<Identified>; readonly seen: Seen}): boolean =>
-  treeMoved({model: PAGE_MODEL, tree: side.right, seen: side.seen})

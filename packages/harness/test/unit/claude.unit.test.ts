@@ -2,9 +2,9 @@ import {delimiter} from 'node:path'
 import {ConfigProvider} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
+import {claude, claudeTtyCommand} from '../../src/claude.js'
 import {HarnessSessionId, SessionId} from '@conciv/types/chat-types'
 import {hungClaudeOnPath, recordedClaudeOnPath} from '../utils/claude-sdk-env.js'
-import {claude, claudeTtyCommand} from '../../src/claude.js'
 
 describe('claude', () => {
   const ID = '5b1c2d3e-0000-4000-8000-000000000001'

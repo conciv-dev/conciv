@@ -1,7 +1,7 @@
-import adapter from '@sveltejs/adapter-auto'
-import {sveltekit} from '@sveltejs/kit/vite'
 import {defineConfig} from 'vite'
 import conciv from '@conciv/it/plugin/vite'
+import adapter from '@sveltejs/adapter-auto'
+import {sveltekit} from '@sveltejs/kit/vite'
 import {e2eDevEndpointDir} from '@internal/e2e-utils/dev-endpoint'
 
 export default defineConfig({

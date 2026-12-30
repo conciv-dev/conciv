@@ -1,7 +1,7 @@
-import {readFile} from 'node:fs/promises'
-import {dirname, relative, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {readFile} from 'node:fs/promises'
 import {describe, expect, it} from 'vitest'
+import {dirname, relative, resolve} from 'node:path'
 
 describe('loading the Solid introspector only on a Solid page', () => {
   const dist = fileURLToPath(new URL('../../dist/', import.meta.url))

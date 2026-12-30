@@ -1,5 +1,5 @@
-import type {HistoryCommand, WidgetHistoryAppend, WidgetHistoryRead} from '@conciv/protocol/schema/browser-tab'
 import type {FakeEngineHandlers} from './fake-types.js'
+import type {HistoryCommand, WidgetHistoryAppend, WidgetHistoryRead} from '@conciv/protocol/schema/browser-tab'
 
 type Row = {commands: HistoryCommand[]; writer: string}
 

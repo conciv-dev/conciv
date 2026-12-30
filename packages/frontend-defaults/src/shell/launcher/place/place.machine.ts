@@ -1,4 +1,19 @@
+import {isEqual} from 'es-toolkit'
+import * as dom from './place.dom.js'
+import type {PlaceSchema} from './place.types.js'
 import {createMachine, type Params} from '@zag-js/core'
+import {prefersReducedMotion} from '@conciv/ui-kit-system'
+import {type Place, readHome, type Spot} from '../place.js'
+import {type Drag, hotCorner, isDrawerPull, moveDrag, releasePlace, startDrag} from './place.drag.js'
+import {
+  labelGrowsLeft,
+  LAUNCHER_SIZE,
+  mascotBox,
+  pointSpot,
+  readSide,
+  spotBox,
+  type TriggerCorner,
+} from '../geometry.js'
 import {
   addDomEvent,
   createSharedMutationObserver,
@@ -7,21 +22,6 @@ import {
   resizeObserverBorderBox,
   trackPointerMove,
 } from '@zag-js/dom-query'
-import {isEqual} from 'es-toolkit'
-import {prefersReducedMotion} from '@conciv/ui-kit-system'
-import {
-  LAUNCHER_SIZE,
-  labelGrowsLeft,
-  mascotBox,
-  pointSpot,
-  readSide,
-  spotBox,
-  type TriggerCorner,
-} from '../geometry.js'
-import {readHome, type Place, type Spot} from '../place.js'
-import * as dom from './place.dom.js'
-import {hotCorner, isDrawerPull, moveDrag, releasePlace, startDrag, type Drag} from './place.drag.js'
-import type {PlaceSchema} from './place.types.js'
 
 const HOLD_MS = 2000
 const FRAME_MS = 1000 / 60

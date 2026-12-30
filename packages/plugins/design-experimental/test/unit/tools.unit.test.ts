@@ -1,14 +1,15 @@
+import {element} from '../utils/nodes.js'
 import {describe, expect, it} from 'vitest'
-import {freshlyRead, PAGE_REPLY_LIMIT} from '../../src/model/tree.js'
-import {unestablishedAt} from '../../src/page/intervals.js'
-import {MeasurementSchema, type WholeReading} from '../../src/page/measurement.js'
 import {statedIntervals} from '../../src/page/reply.js'
-import {PAST_THE_DEADLINE} from '../../src/pairing/governs.js'
-import {MEASURE_REPLY_CEILING} from '../../src/pairing/tolerances.js'
-import {QueryOutputSchema} from '../../src/tools/design-query.js'
-import {readTokenRows, TokenRowSchema} from '../../src/tools/tokens.js'
+import {unestablishedAt} from '../../src/page/intervals.js'
 import {narrowedToAPage} from '../../src/tools/narrowed.js'
+import {PAST_THE_DEADLINE} from '../../src/pairing/governs.js'
+import {QueryOutputSchema} from '../../src/tools/design-query.js'
 import {narrowedReadToAPage} from '../../src/tools/narrowed-read.js'
+import {freshlyRead, PAGE_REPLY_LIMIT} from '../../src/model/tree.js'
+import {MEASURE_REPLY_CEILING} from '../../src/pairing/tolerances.js'
+import {readTokenRows, TokenRowSchema} from '../../src/tools/tokens.js'
+import {MeasurementSchema, type WholeReading} from '../../src/page/measurement.js'
 import {
   CheckInputSchema,
   CheckOutputSchema,
@@ -17,7 +18,6 @@ import {
   readWidths,
   RegionSchema,
 } from '../../src/tools/schemas.js'
-import {element} from '../utils/nodes.js'
 
 describe('the page measurement reply', () => {
   it('fits the longest prefix that leaves room for every omitted width', () => {
@@ -74,6 +74,7 @@ describe('the tool schemas', () => {
       behind: null,
       unsent: [],
       departures: [],
+      outscored: [],
       tentative: [],
       lost: [],
       addressed: [],
@@ -239,6 +240,8 @@ describe('the tool schemas', () => {
       kind: 'gap',
       target: {model: 'dom', key: '4'},
       design: {model: 'fom', key: '100-1114'},
+      refused: null,
+      statedPx: null,
       reason:
         'the vocabulary cannot express what this gap hint names: amount an authored form carries no absolute length',
     }
@@ -279,7 +282,6 @@ describe('the tool schemas', () => {
       kind: 'setup',
       need: 'page',
       run: 'build the region into the page before any pairing can exist',
-      why: 'the region holds 50 design nodes and the page pairs to none of them',
     }
     const departure = {...unset, suspect: 'page'}
     expect(
@@ -586,6 +588,8 @@ describe('what an answer that measured every width it asked for does and does no
     quality: {
       comparison:
         'The design source is the Figma desktop server. Do not compare these counts or the score across design sources.',
+      measures:
+        'This is coverage and confidence, and it does not say whether a seat is on the element the design states.',
       score: 1,
       distance: 0,
       nodes: 1,
@@ -600,6 +604,7 @@ describe('what an answer that measured every width it asked for does and does no
     behind: null,
     unsent: [],
     departures: [],
+    outscored: [],
     tentative: [],
     lost: [],
     addressed: [],
@@ -714,6 +719,7 @@ describe('a check whose pixel pass has not landed', () => {
     behind: null,
     unsent: [],
     departures: [],
+    outscored: [],
     tentative: [],
     lost: [],
     addressed: [],

@@ -1,16 +1,14 @@
 import {agentErrors} from '@conciv/errors'
-import {labelElements} from './accessible-name.js'
-import {checkMarks, isOffLimits, isSecret, nameOf, textOf, unread} from './marks.js'
 import type {ChangeSource} from './modality.js'
+import {labelElements} from './accessible-name.js'
+import {composedClosest, inDocumentOrder} from './support.js'
+import {checkMarks, isOffLimits, isSecret, nameOf, textOf, unread} from './marks.js'
 import {
   advanceRegistry,
-  createRegistryState,
-  selectEntryByToken,
-  selectRegistryEntry,
-  stateKeys,
   type AgentDefinition,
   type AgentInstance,
   type Bound,
+  createRegistryState,
   type Details,
   type Entry,
   type Listener,
@@ -18,8 +16,10 @@ import {
   type OffPageComponent,
   type RegistryEffect,
   type RegistryEvent,
+  selectEntryByToken,
+  selectRegistryEntry,
+  stateKeys,
 } from './registry-machine.js'
-import {composedClosest, inDocumentOrder} from './support.js'
 
 const secret = /\b(password|current-password|new-password|one-time-code|cc-[a-z-]+)\b/i
 

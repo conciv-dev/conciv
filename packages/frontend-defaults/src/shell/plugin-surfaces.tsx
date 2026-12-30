@@ -1,24 +1,26 @@
 import type {Log} from 'evlog'
-import {useLog} from '@conciv/frontend-plugin-api/host'
 import {usePanelOpen} from '../lib/panel.js'
-import {createMemo, For, onCleanup, Show, untrack, type Accessor} from 'solid-js'
-import {Navigate, getRouteApi, useRouter} from '@tanstack/solid-router'
-import {Panel, Slot, type MountedSession, type SessionScreen} from '@conciv/frontend-plugin-api'
-import {FocusTrap} from '@conciv/ui-kit-system'
+import {usePluginsKnown} from '../runtime/plugin/root'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import {usePageHost} from '../app/page-host-provider.js'
 import {useLayers} from '@internal/frontend-app-api/lib/layers'
 import {usePluginAttachment} from '../runtime/plugin/attachment'
-import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
-import {createMobileViews, MobileViewContent, type MobileViews} from '../runtime/plugin/mobile'
-import {createMountedSession} from '../runtime/plugin/mounted-session'
-import {isPluginView, panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
-import {PanelTrigger} from '@internal/frontend-app-api/plugin/panel-trigger'
-import {createRegion, panelInput, RegionContent} from '@internal/frontend-app-api/plugin/panels'
-import {PluginSlot} from '@internal/frontend-app-api/plugin/render'
 import {createTabCrash} from '../runtime/plugin/plugin-boundary'
-import {usePluginsKnown} from '../runtime/plugin/root'
-import {usePageHost} from '../app/page-host-provider.js'
+import {FocusTrap, LayerHostContext} from '@conciv/ui-kit-system'
+import {PluginSlot} from '@internal/frontend-app-api/plugin/render'
+import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
+import {createMountedSession} from '../runtime/plugin/mounted-session'
+import {getRouteApi, Navigate, useRouter} from '@tanstack/solid-router'
+import {PanelTrigger} from '@internal/frontend-app-api/plugin/panel-trigger'
+import {isPluginView, panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
+import {type Accessor, createMemo, For, onCleanup, Show, untrack, useContext} from 'solid-js'
+import {createMobileViews, MobileViewContent, type MobileViews} from '../runtime/plugin/mobile'
+import {type MountedSession, Panel, type SessionScreen, Slot} from '@conciv/frontend-plugin-api'
+import {createRegion, panelInput, RegionContent} from '@internal/frontend-app-api/plugin/panels'
 
 type RouteTabs = Parameters<typeof createRegion>[0]['tabs']
+
+const AUTOFOCUS = '[autofocus], [data-autofocus]'
 
 const viewRoute = getRouteApi('/panel/_authed/$sessionId/$view')
 
@@ -210,14 +212,23 @@ export function PluginPanelKeys() {
 }
 
 export function PluginOverlay() {
+  let trap: HTMLElement | undefined
   const host = usePluginHost()
   const layers = useLayers()
+  const layerHost = useContext(LayerHostContext)
   const overlays = createMemo(() =>
     host
       .items(Slot)
       .flatMap((item) => (item.value.at === 'page.overlay' && item.value.hides !== false ? [item.value] : [])),
   )
   const trapped = createMemo(() => overlays().length > 0)
+  const layerKeepsFocus = (): Element | null => {
+    const layer = layerHost?.()
+
+    return layer instanceof Element ? layer : null
+  }
+  const takesFocusFirst = (): HTMLElement | undefined =>
+    trap?.querySelector<HTMLElement>(AUTOFOCUS) ?? layerKeepsFocus()?.querySelector<HTMLElement>(AUTOFOCUS) ?? undefined
 
   return (
     <Show when={host.ready()}>
@@ -228,7 +239,13 @@ export function PluginOverlay() {
           return null
         }}
       </For>
-      <FocusTrap class="contents pointer-events-auto" disabled={!trapped()}>
+      <FocusTrap
+        ref={(element) => (trap = element)}
+        class="contents pointer-events-auto"
+        disabled={!trapped()}
+        initialFocus={takesFocusFirst}
+        persistentElements={[layerKeepsFocus]}
+      >
         <PluginSlot at="page.overlay" input={{}} />
       </FocusTrap>
     </Show>

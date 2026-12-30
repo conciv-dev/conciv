@@ -1,15 +1,15 @@
 import {m} from 'motion/react'
 import {Tabs as TabsPrimitive} from 'radix-ui'
 import {ShikiMagicMovePrecompiled} from '@shikijs/magic-move/react'
-import {createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode} from 'react'
+import {createContext, type ReactNode, useCallback, useContext, useLayoutEffect, useRef, useState} from 'react'
 import '@shikijs/magic-move/style.css'
+import {useSound} from '@/lib/sounds'
+import {CopyButton} from './copy-button'
+import {siteErrors} from '@conciv/errors'
+import {cleanSnippet, type FrameworkSnippet} from 'site-snippets'
 import {HoverCard, HoverCardContent, HoverCardTrigger} from '@/components/ui/hover-card'
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger} from '@/components/ui/select'
-import {CopyButton} from './copy-button'
-import {cleanSnippet, type FrameworkSnippet} from 'site-snippets'
 import {MAGIC_MOVE_STEP_IDS, MAGIC_MOVE_STEPS, SNIPPET_TWOSLASH, type SnippetHover} from 'site-snippets/generated'
-import {siteErrors} from '@conciv/errors'
-import {useSound} from '@/lib/sounds'
 
 type Anchor = {left: number; top: number; width: number; height: number; hover?: SnippetHover; caret?: boolean}
 

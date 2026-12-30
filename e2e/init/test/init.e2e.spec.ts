@@ -1,11 +1,11 @@
-import {execFileSync, spawn, spawnSync, type ChildProcessWithoutNullStreams} from 'node:child_process'
+import {join} from 'node:path'
 import {once} from 'node:events'
+import {constants} from 'node:os'
+import {createRequire} from 'node:module'
+import {expect, test} from '@playwright/test'
 import {createServer, type ServerResponse} from 'node:http'
 import {existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync} from 'node:fs'
-import {createRequire} from 'node:module'
-import {constants} from 'node:os'
-import {join} from 'node:path'
-import {expect, test} from '@playwright/test'
+import {type ChildProcessWithoutNullStreams, execFileSync, spawn, spawnSync} from 'node:child_process'
 
 test.describe('conciv init on a real project', () => {
   const initTest = test.extend<{

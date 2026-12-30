@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import {BrowserTabId} from '@conciv/types/chat-types'
 import {define as defineRpc} from './schema/rpc.js'
+import {BrowserTabId} from '@conciv/types/chat-types'
 
 export const ChangeSourceSchema = z.enum(['mouse', 'touch', 'pen', 'keyboard', 'virtual', 'programmatic', 'agent'])
 export type ChangeSource = z.infer<typeof ChangeSourceSchema>
@@ -78,6 +78,7 @@ export const AgentAllowAnswerSchema = z.discriminatedUnion('answer', [
   z.object({answer: z.literal('yes')}),
   z.object({answer: z.literal('no'), by: z.enum(['person', 'app'])}),
   z.object({answer: z.literal('failed'), message: z.string()}),
+  z.object({answer: z.literal('ended'), ended: z.enum(['gone', 'stopped', 'interrupted'])}),
 ])
 export type AgentAllowAnswer = z.infer<typeof AgentAllowAnswerSchema>
 

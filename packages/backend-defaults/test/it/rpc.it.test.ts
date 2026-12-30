@@ -1,8 +1,8 @@
 import {describe, expect} from 'vitest'
+import {test} from '../utils/engine-test.js'
 import {Conciv, makeRpcClient} from '@conciv/client'
 import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 import {Pictures, pixel} from '../fixtures/plugins/pictures/server.js'
-import {test} from '../utils/engine-test.js'
 
 describe('plugin rpc', () => {
   test('an outside client calls a registered method and each call sees the state the last one left', async ({

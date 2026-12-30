@@ -1,7 +1,7 @@
+import type {HostPage} from './platform.js'
 import {createMemo, createSignal} from 'solid-js'
 import {createEventSignal} from '@solid-primitives/event-listener'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
-import type {HostPage} from './platform.js'
 
 const HEAD_MUTATIONS = {childList: true, subtree: true, characterData: true}
 

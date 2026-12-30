@@ -1,9 +1,9 @@
-import {Environment, type ASTNode, type ParseResult} from '@marcbachmann/cel-js'
+import {z} from 'zod'
 import {Result} from 'effect'
 import type {EvlogError} from 'evlog'
-import {z} from 'zod'
-import {engineErrors} from '@conciv/errors'
 import {LogEvent} from '@conciv/protocol'
+import {engineErrors} from '@conciv/errors'
+import {type ASTNode, Environment, type ParseResult} from '@marcbachmann/cel-js'
 
 export const LOG_FIELDS: readonly string[] = LogEvent.keyof()
   .options.filter((field) => field !== 'createdAt')

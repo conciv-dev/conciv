@@ -1,5 +1,5 @@
-import {createContext, createSignal, useContext, type Accessor} from 'solid-js'
 import type {ComposerInputHandle} from '../pane/composer-input-adapter.js'
+import {type Accessor, createContext, createSignal, useContext} from 'solid-js'
 
 export type PanelComposerFocus = {
   handle: Accessor<ComposerInputHandle | undefined>

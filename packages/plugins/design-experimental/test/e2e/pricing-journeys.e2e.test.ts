@@ -1,17 +1,17 @@
+import {z} from 'zod'
 import {describe, expect} from 'vitest'
 import {commands} from 'vitest/browser'
-import {z} from 'zod'
 import {BrowserTabId} from '@conciv/types/chat-types'
-import {test, type EngineFixtures} from '@conciv/backend-test-utils'
+import {buildTypePricing} from './scenarios/pricing-type.js'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import {buildColourPricing} from './scenarios/pricing-colour.js'
-import {buildCompletePricing} from './scenarios/pricing-complete.js'
 import {buildCornerPricing} from './scenarios/pricing-corner.js'
-import {buildIncompletePricing} from './scenarios/pricing-incomplete.js'
 import {buildRadiusPricing} from './scenarios/pricing-radius.js'
-import {buildTypePricing} from './scenarios/pricing-type.js'
 import pricingDocument from '../fixtures/figma/pricing.json?raw'
+import {type EngineFixtures, test} from '@conciv/backend-test-utils'
+import {buildIncompletePricing} from './scenarios/pricing-incomplete.js'
+import {buildCompletePricing, buildUnbuiltPricing} from './scenarios/pricing-complete.js'
 
 describe('the design tools are asked about a pricing page a browser renders', () => {
   const DESIGN_SOURCE = 'design/pricing.json'
@@ -26,6 +26,9 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   const CARDS: readonly string[] = ['1:14', '1:53', '1:96']
   const EVERY_ROW = 1000
   const DESIGN_WIDTH = 390
+  const NARROW_WIDTH = 375
+  const NOTHING_BEYOND_THE_ROOT = 'the page read nothing of this model beyond its root, so there was nothing to pair'
+  const REFUSED_ON_AN_UNBUILT_PAGE: readonly string[] = ['1:33', 'I1:35;1:6', 'I1:35;1:5', 'I1:39;1:6']
   const PAGE_PLUGIN = '@internal/plugin-page'
   const NOTHING = 0
   const ALPHA_OF_A_PIXEL = 3
@@ -49,7 +52,13 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     z.looseObject({pictured: z.literal('unread'), reason: z.string().min(1)}),
   ])
 
-  const HintSchema = z.looseObject({kind: z.string().min(1), why: z.string().optional()})
+  const RefusedSchema = z.looseObject({
+    reads: z.string().min(1),
+    states: z.string().optional(),
+    renders: z.string().nullable().optional(),
+  })
+
+  const HintSchema = z.looseObject({kind: z.string().min(1), refused: RefusedSchema.optional()})
 
   const WeighedSchema = z.looseObject({pixels: z.number().int().nonnegative()})
 
@@ -61,6 +70,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     unanswered: z.array(z.looseObject({design: z.looseObject({node: z.string().min(1)}), reason: z.string().min(1)})),
     pending: z.array(z.string()),
     unpaired: z.array(z.string()),
+    overclaimed: z.array(z.looseObject({at: z.string().min(1), by: z.array(z.string().min(1))})),
     unserved: z.array(z.looseObject({width: z.number(), reason: z.string().min(1)})),
     unreached: z.array(z.looseObject({designSource: z.string().min(1), reason: z.string().min(1)})),
     unreadDesignSources: z.array(z.string().min(1)),
@@ -68,7 +78,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     typeHints: z.array(
       z.looseObject({design: z.string().min(1), states: z.string().nullable(), asks: z.string().nullable()}),
     ),
-    painted: z.array(z.looseObject({design: z.string().min(1), target: z.string().min(1), why: z.string().min(1)})),
+    painted: z.array(z.looseObject({design: z.string().min(1), target: z.string().min(1), refused: RefusedSchema})),
     places: z.array(z.looseObject({source: z.unknown(), unread: z.string().nullable()})),
   })
 
@@ -196,6 +206,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       '  unanswered: got.unanswered,',
       '  pending: got.pending.map((ref) => ref.key),',
       '  unpaired: got.unpaired.map((ref) => ref.key),',
+      '  overclaimed: got.overclaimed.map((row) => ({at: row.at.key, by: row.by.map((one) => one.frame.node)})),',
       '  unserved: got.unserved,',
       '  unreached: got.unreached,',
       '  unreadDesignSources: got.unread.map((one) => one.designSource),',
@@ -207,7 +218,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       '  })),',
       '  painted: read',
       "    .filter((hint) => hint.property === 'background-color')",
-      '    .map((hint) => ({design: hint.design.key, target: hint.target.key, why: hint.why})),',
+      '    .map((hint) => ({design: hint.design.key, target: hint.target.key, refused: hint.refused})),',
       '  places: got.places.map((place) => ({source: place.source, unread: place.unread})),',
       '}',
     ].join('\n')
@@ -243,8 +254,35 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     return CheckedSchema.parse(await runProgram({journey, program}))
   }
 
-  async function readEdges(journey: Journey) {
-    const asked = {from: 'edges', route: journey.page.route, limit: EVERY_ROW}
+  const PairingSchema = z.looseObject({
+    read: z.string().min(1),
+    revision: z.string().min(1).optional(),
+    from: z.string().min(1).optional(),
+    moved: z.string().min(1).optional(),
+    reason: z.string().min(1).optional(),
+  })
+
+  const RepairedSchema = z.looseObject({
+    pairing: PairingSchema,
+    departures: z.number().int().nonnegative(),
+  })
+
+  async function readPairingBack(input: {readonly journey: Journey; readonly pin: boolean}) {
+    const asked = {
+      region: {model: 'fom', key: FRAME},
+      page: input.journey.page,
+      limit: EVERY_ROW,
+      pin: input.pin,
+    }
+    const program = [
+      `const checked = await external_design_check(${JSON.stringify(asked)})`,
+      'return {pairing: checked.pairing, departures: checked.departures.length}',
+    ].join('\n')
+    return RepairedSchema.parse(await runProgram({journey: input.journey, program}))
+  }
+
+  async function readEdges(journey: Journey, names: Record<string, unknown> = {route: journey.page.route}) {
+    const asked = {from: 'edges', ...names, limit: EVERY_ROW}
     const program = [
       `const edges = await external_design_query(${JSON.stringify(asked)})`,
       'return {',
@@ -456,6 +494,16 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(edges.unpairedLeft).toEqual([])
       for (const key of [FRAME, BADGE, BADGE_TEXT, HEADLINE, ...CARDS]) expect(edges.leftKeys).toContain(key)
 
+      expect(
+        await readEdges(journey, {page: journey.page}),
+        'the edges of a route are read by the page reference the calls that pair it take, so an agent holding a tab and a route asks the question that says why a seat went the way it did without rewriting its arguments',
+      ).toEqual(edges)
+
+      expect(
+        await readEdges(journey, {}),
+        'and a call from inside that page names neither and reads the route that page is on',
+      ).toEqual(edges)
+
       const catalog = await readComponents(journey)
       expect(catalog.components).toBe(NOTHING)
       expect(catalog.total).toBe(NOTHING)
@@ -465,7 +513,11 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       const both = await readGet(journey, [DESIGN, narrow])
       const again = await readCheck(journey, true)
       expect(both.measured).toContain(DESIGN_WIDTH)
-      expect(both.measured).toContain(375)
+      expect(both.measured).toContain(NARROW_WIDTH)
+      expect(
+        both.overclaimed,
+        'the two frames of this section are one design drawn at two widths, each governing a band the other does not, so an element both of them seat on is no contest between designs',
+      ).toEqual([])
       expect(again.measured).toEqual(both.measured)
       expect(again.evaluated).toEqual(checked.evaluated)
 
@@ -616,16 +668,16 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(got.places.filter((place) => place.unread === null)).toEqual([])
       expect(got.painted).toHaveLength(1)
       expect(got.painted[0]?.design).toBe(BADGE)
-      expect(got.painted[0]?.why ?? '').toContain(DESIGN_FILL)
-      expect(got.painted[0]?.why ?? '').toContain(PAGE_FILL)
+      expect(got.painted[0]?.refused.states).toBe(DESIGN_FILL)
+      expect(got.painted[0]?.refused.renders).toBe(PAGE_FILL)
 
       const checked = await readCheck(journey)
       const atTheBadge = checked.departures.filter((group) => group.keys.includes(BADGE))
       expect(atTheBadge).toHaveLength(1)
       expect(atTheBadge[0]?.keys).toEqual([BADGE])
       expect(atTheBadge[0]?.hint).toMatchObject({kind: 'escape', property: 'background-color'})
-      expect(atTheBadge[0]?.hint.why ?? '').toContain(DESIGN_FILL)
-      expect(atTheBadge[0]?.hint.why ?? '').toContain(PAGE_FILL)
+      expect(atTheBadge[0]?.hint.refused?.states).toBe(DESIGN_FILL)
+      expect(atTheBadge[0]?.hint.refused?.renders).toBe(PAGE_FILL)
       expect(atTheBadge[0]?.saw).toBe('differences')
       expect(atTheBadge[0]?.pictures).toMatchObject({pictured: 'crops', alike: false})
       expect(await differingPixels({held: checked.pictures, digest: readDifference(atTheBadge[0])})).toBeGreaterThan(
@@ -641,33 +693,6 @@ describe('the design tools are asked about a pricing page a browser renders', ()
   })
 
   describe('a page that loses a node the pairing it is checked through named', () => {
-    const PairingSchema = z.looseObject({
-      read: z.string().min(1),
-      revision: z.string().min(1).optional(),
-      from: z.string().min(1).optional(),
-      moved: z.string().min(1).optional(),
-      reason: z.string().min(1).optional(),
-    })
-
-    const RepairedSchema = z.looseObject({
-      pairing: PairingSchema,
-      departures: z.number().int().nonnegative(),
-    })
-
-    async function readPairingBack(input: {readonly journey: Journey; readonly pin: boolean}) {
-      const asked = {
-        region: {model: 'fom', key: FRAME},
-        page: input.journey.page,
-        limit: EVERY_ROW,
-        pin: input.pin,
-      }
-      const program = [
-        `const checked = await external_design_check(${JSON.stringify(asked)})`,
-        'return {pairing: checked.pairing, departures: checked.departures.length}',
-      ].join('\n')
-      return RepairedSchema.parse(await runProgram({journey: input.journey, program}))
-    }
-
     function dropFromThePage(selector: string): void {
       const element = document.querySelector(selector)
       if (element === null) throw new Error(`the page renders no ${selector} to drop`)
@@ -697,6 +722,40 @@ describe('the design tools are asked about a pricing page a browser renders', ()
 
       const after = await readPairingBack({journey, pin: false})
       expect(after.pairing).toMatchObject({read: 'repaired', from: remade})
+    })
+  })
+
+  describe('a page built after it was paired with nothing on it', () => {
+    test('the first check after the region is built repairs the pairing that seated nothing and says the page renders nodes that run never saw, rather than reading the empty pairing back', async ({
+      createEngine,
+    }) => {
+      const journey = await openPricing({createEngine, build: buildUnbuiltPricing})
+
+      const empty = await readGet(journey)
+      expect(
+        empty.unreached.map((one) => one.reason),
+        'the route renders its own frame and nothing of the section, so the page side holds no node to pair the design against and the pairing this call settles seats nothing at all',
+      ).toContain(NOTHING_BEYOND_THE_ROOT)
+      expect(
+        empty.unpaired,
+        'what a page with no node under its root refuses is what the solve could write a standing for, and the region is not among them because nothing was refused against anything',
+      ).toEqual(REFUSED_ON_AN_UNBUILT_PAGE)
+
+      buildCompletePricing()
+
+      const built = await readPairingBack({journey, pin: false})
+      expect(
+        built.pairing,
+        'the pairing seated nothing, so it has no pair the page could have moved under and the page it was settled against is what the check compares: it renders nodes that run never saw, so the check pairs the region again itself',
+      ).toMatchObject({read: 'repaired', moved: 'unseen'})
+      expect(built.pairing.revision).not.toBe(z.string().parse(built.pairing.from))
+
+      const seated = await readCheck(journey)
+      expect(
+        seated.unpaired,
+        'the pairing the repair made is read back as it stands, and it seats the region that the pairing settled against the unbuilt route never had a page node for',
+      ).not.toContain(FRAME)
+      expect(['stored', 'unvouched']).toContain(seated.pairing)
     })
   })
 })

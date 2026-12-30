@@ -1,9 +1,9 @@
+import {parseSync} from 'oxc-parser'
 import {Effect, FileSystem} from 'effect'
 import {join, relative, sep} from 'node:path'
-import {parseSync} from 'oxc-parser'
+import {type ModuleComponents, readModuleComponents} from './read-module.js'
 import {learnFiles, learnVersions, type ModuleResolve} from '../identity/stamper.js'
 import {parseOpenings, readImports, readOpenings} from '../identity/stamp-machine.js'
-import {readModuleComponents, type ModuleComponents} from './read-module.js'
 
 const JSX_EXTENSIONS: readonly string[] = ['.jsx', '.tsx']
 

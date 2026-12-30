@@ -1,8 +1,8 @@
-import {Context, Effect, type Deferred, type Scope, type Stream} from 'effect'
 import type {EvlogError} from 'evlog'
+import {aiErrors} from '@conciv/errors'
+import {Context, type Deferred, Effect, type Scope, type Stream} from 'effect'
 import type {BrowserTabHolder, BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import type {BrowserTab, BrowserTabActing, BrowserTabList, BrowserTabsChange} from '@conciv/protocol/schema/browser-tab'
-import {aiErrors} from '@conciv/errors'
 
 export type ActingCall = {
   readonly callId: string

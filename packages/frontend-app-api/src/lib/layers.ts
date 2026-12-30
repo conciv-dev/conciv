@@ -1,5 +1,5 @@
-import {createContext, createSignal, useContext} from 'solid-js'
 import {widgetErrors} from '@conciv/errors'
+import {createContext, createSignal, useContext} from 'solid-js'
 
 type Layer = {isOpen: () => boolean; hides: () => boolean}
 

@@ -1,8 +1,8 @@
-import {createContext, createMemo, useContext, type Accessor, type JSX} from 'solid-js'
-import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
-import type {ToolViewCtx} from '@conciv/types/tool-view-types'
-import {toolStatus, type ToolStatus} from './tool-status.js'
 import {chatKitErrors} from '@conciv/errors'
+import {toolStatus, type ToolStatus} from './tool-status.js'
+import type {ToolViewCtx} from '@conciv/types/tool-view-types'
+import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
+import {type Accessor, createContext, createMemo, type JSX, useContext} from 'solid-js'
 
 function argsText(part: ToolCallPart): string {
   const raw = part.arguments?.trim() ?? ''

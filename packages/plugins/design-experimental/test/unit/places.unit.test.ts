@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest'
 import type {Hint} from '../../src/hints/hint.js'
-import type {Component} from '../../src/model/component.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {PageStamp} from '../../src/page/stamps.js'
+import type {Component} from '../../src/model/component.js'
 import {SourcedTargetSchema} from '../../src/tools/schemas.js'
 import {readSourcePlaces} from '../../src/tools/source-place.js'
 
@@ -65,6 +65,7 @@ describe('a place names the component a finding sits in', () => {
   it('carries the component a fom-com edge names with the import line and rank an agent fixing the finding needs, keeps the strongest edge when a node relates to several components, says a relation is stale rather than dropping it when the catalog no longer exports that key, and leaves a node with no edge exactly as it was', () => {
     const places = readSourcePlaces({
       hints: [hintOn('0:1', '0'), hintOn('0:2', '1'), hintOn('0:3', '2')],
+      also: [],
       stamps: [stamped({node: '0', site: 'app/page.tsx:12:4'})],
       openings: [],
       route: '/',
@@ -112,6 +113,7 @@ describe('a place names the component a finding sits in', () => {
   it('says the run read no stamp anywhere rather than reporting every node as one that carries no stamp, and still names the component the design relates to', () => {
     const asked = {
       hints: [hintOn('0:1', '0'), hintOn('0:2', '1')],
+      also: [],
       openings: [],
       route: '/',
       correspondence: [relatedTo({design: '0:1', key: '@/components/ui/button#Button', confidence: 0.9, margin: 0.4})],

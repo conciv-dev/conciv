@@ -1,10 +1,10 @@
-import {describe} from 'vitest'
-import {makeRpcClient} from '@conciv/client'
-import {test, TestLLM} from '@conciv/backend-test-utils'
-import {sumBy, uniq} from 'es-toolkit'
-import {IR} from '@tanstack/db'
 import {z} from 'zod'
+import {describe} from 'vitest'
+import {IR} from '@tanstack/db'
+import {sumBy, uniq} from 'es-toolkit'
+import {makeRpcClient} from '@conciv/client'
 import {logsWhere} from '../../src/logs-where.js'
+import {test, TestLLM} from '@conciv/backend-test-utils'
 
 describe('the insights engine part answers from the store and keeps watched views live', () => {
   test('totals equal their buckets, rows page once, a written error upserts only the open bucket, identical watches share a key, run and session changes arrive as rows, a session that never ran is left out titled or not while the session the user is in stays listed after its terminal opens, an unrenewed lease is dropped while a renewed one is kept, and a TanStack DB where reaches the engine as one CEL where that hides the engine and dev server plumbing unless asked', async ({

@@ -1,10 +1,10 @@
 import {expect} from 'vitest'
 import {
   restsAtTheEnd,
-  transitionScroll,
   type ScrollEffect,
   type ScrollEvent,
   type ScrollPlace,
+  transitionScroll,
 } from '../../src/behaviors/follow-the-end-machine.js'
 
 type Step = {

@@ -1,6 +1,7 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
-import {RelationSchema, SpacedSchema, type Spaced} from './amount.js'
+import {INSET_SIDES} from '../model/geometry.js'
+import {RelationSchema, type Spaced, SpacedSchema} from './amount.js'
 
 const PAD_SIDE_WORDS = ['agreed', 'unstated', 'unread', 'unnamed'] as const
 
@@ -74,9 +75,8 @@ export const BleedSchema = z.strictObject({
   target: RefSchema,
   design: RefSchema,
   frame: RefSchema,
-  edge: z.enum(['inline', 'block', 'both']),
+  sides: z.array(z.enum(INSET_SIDES)).min(1).readonly(),
   to: z.enum(['container', 'viewport']),
-  why: z.string().trim().min(1),
 })
 
 export type Bleed = z.infer<typeof BleedSchema>

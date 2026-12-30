@@ -1,6 +1,6 @@
-import {readFile, readdir} from 'node:fs/promises'
 import {describe, expect, it} from 'vitest'
-import {HINT_KINDS, type Hint} from '../../src/hints/hint.js'
+import {readdir, readFile} from 'node:fs/promises'
+import {type Hint, HINT_KINDS} from '../../src/hints/hint.js'
 
 describe('a hint kind nothing emits', () => {
   it('is named on the list of kinds not emitted yet, with a reason, and the list names no kind that is emitted', async () => {

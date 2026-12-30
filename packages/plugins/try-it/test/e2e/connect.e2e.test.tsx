@@ -1,10 +1,10 @@
+import {page} from 'vitest/browser'
+import tryIt from '../../src/index.js'
 import {describe, expect} from 'vitest'
 import {test} from '@conciv/backend-test-utils'
-import {page} from 'vitest/browser'
 import {screen} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
-import tryIt from '../../src/index.js'
 
 describe('connecting the widget to a local engine', () => {
   test('with no engine starting, the cover shows the three steps, copies the connect command and the agent prompt, and points to the quickstart once the slow wait has passed', async () => {

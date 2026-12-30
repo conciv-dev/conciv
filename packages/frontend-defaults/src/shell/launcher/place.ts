@@ -1,14 +1,14 @@
-import type {TriggerPosition} from '@conciv/types/config-types'
 import {z} from 'zod'
+import type {Size} from './layout.js'
+import type {TriggerPosition} from '@conciv/types/config-types'
 import {
   mascotBox,
   readSide,
-  TriggerCornerSchema,
-  TriggerEdgeSchema,
   type TriggerCorner,
+  TriggerCornerSchema,
   type TriggerEdge,
+  TriggerEdgeSchema,
 } from './geometry.js'
-import type {Size} from './layout.js'
 
 export type Spot = {kind: 'point'; x: number; y: number} | {kind: 'corner'; corner: TriggerCorner}
 export type Side = {vertical: 'above' | 'below'; horizontal: 'left' | 'right'}

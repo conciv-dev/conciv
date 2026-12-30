@@ -16,7 +16,6 @@ export const ReflowSchema = z.strictObject({
   becomes: ArrangementSchema,
   arranges: ArrangementSchema,
   order: z.array(RefSchema).nullable(),
-  why: z.string().trim().min(1),
 })
 
 export type Reflow = z.infer<typeof ReflowSchema>

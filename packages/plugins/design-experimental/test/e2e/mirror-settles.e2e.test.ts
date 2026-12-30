@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
-import {createMirrorSlot, openMirror, releaseMirror} from '../../src/page/mirror.js'
 import {printStructure} from '../../src/page/print.js'
+import {createMirrorSlot, openMirror, releaseMirror} from '../../src/page/mirror.js'
 
 describe('a mirror is read once its own layout has settled', () => {
   const MOTION_MS = 800

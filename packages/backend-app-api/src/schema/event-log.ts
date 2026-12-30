@@ -1,6 +1,6 @@
 import {Schema} from 'effect'
-import * as Event from '@conciv/protocol/schema/event'
 import {optional} from '@conciv/protocol/schema'
+import * as Event from '@conciv/protocol/schema/event'
 
 export const Synced = Schema.Struct({
   type: Schema.Literal('log.synced'),

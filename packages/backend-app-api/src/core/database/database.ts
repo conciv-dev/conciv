@@ -1,5 +1,5 @@
+import {Context, type Effect, Schema} from 'effect'
 import type {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
-import {Context, Schema, type Effect} from 'effect'
 
 type DatabaseShape = Effect.Success<ReturnType<typeof makeWithDefaults>>
 

@@ -1,12 +1,12 @@
 import {log} from 'evlog'
-import {describe, expect, it} from 'vitest'
 import {page} from 'vitest/browser'
+import {describe, expect, it} from 'vitest'
 import {screen, within} from '@solidjs/testing-library'
-import type {TreeNode} from '../../src/page-introspect-types.js'
 import {connectSolid} from '../../src/solid/connect.js'
-import {detectSolidHost} from '../../src/solid/detect.js'
 import type {SolidHost} from '../../src/solid/types.js'
 import {mountSolidHost} from '../fixtures/solid-host.js'
+import {detectSolidHost} from '../../src/solid/detect.js'
+import type {TreeNode} from '../../src/page-introspect-types.js'
 
 describe('reading a Solid 1 host', () => {
   const solidHost = (): SolidHost => {

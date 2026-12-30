@@ -1,11 +1,11 @@
 import {expect} from 'vitest'
 import {page} from 'vitest/browser'
-import type {Engine, EngineFixtures} from '@conciv/backend-test-utils'
 import {makeRpcClient} from '@conciv/client'
-import {Panel, Plugin, Slot} from '@conciv/frontend-plugin-api'
 import {BrowserTabId} from '@conciv/types/chat-types'
 import {Button, TextField} from '@conciv/ui-kit-system'
 import {mountShell, type ShellPlugin} from './mount-shell.js'
+import {Panel, Plugin, Slot} from '@conciv/frontend-plugin-api'
+import type {Engine, EngineFixtures} from '@conciv/backend-test-utils'
 
 export const shipSentence = 'Ships the release to every customer'
 

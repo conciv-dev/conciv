@@ -1,15 +1,15 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
-import type {Score} from '../model/edge.js'
-import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Scorer, ScorerFactory} from '../services/scorer.js'
-import type {Framing, Nearness} from './geometry.js'
 import {readLineage} from './settled.js'
-import {parentCredit, readExplained, readNesting} from './wrappers.js'
-import {readPlaced, type Sided} from './sides.js'
+import type {Score} from '../model/edge.js'
 import type {TextStrategy} from './text.js'
+import type {AnyNode} from '../model/nodes.js'
+import {readPlaced, type Sided} from './sides.js'
+import type {Framing, Nearness} from './geometry.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 import {fitTermsWith, readRaw, TERM_NAMES} from './weights.js'
+import type {Scorer, ScorerFactory} from '../services/scorer.js'
+import {parentCredit, readExplained, readNesting} from './wrappers.js'
 
 const STRUCTURE_WEIGHT = 1
 
@@ -85,7 +85,7 @@ export const chosenScorer =
             : parentCredit({
                 nesting,
                 from: scoredRight.ref.key,
-                upTo: above.right.key,
+                upTo: above.key,
                 claimed: context.claimed,
                 explained,
                 rules: input.rules,

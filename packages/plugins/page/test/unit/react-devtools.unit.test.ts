@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import * as ourReact from 'react'
 import {describe, expect, test} from 'vitest'
-import {describeSlot, startPanel, transitionPanel, type HookSlot} from '../../src/react-devtools/panel-machine.js'
 import {pageReactFrom, reactModuleUrl} from '../../src/react-devtools/slot.js'
+import {describeSlot, type HookSlot, startPanel, transitionPanel} from '../../src/react-devtools/panel-machine.js'
 
 describe('what the panel may do with the hook slot it finds', () => {
   test('it installs where the page has no hook, upgrades a stub or an instrumented hook, joins a devtools hook nobody drives, and declines one whose agent is already running', () => {

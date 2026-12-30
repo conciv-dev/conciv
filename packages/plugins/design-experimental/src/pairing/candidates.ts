@@ -1,14 +1,14 @@
 import {Effect} from 'effect'
-import type {FomKind} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Culled} from '../model/mapping.js'
 import type {Seed} from '../model/seed.js'
-import type {Candidacy, Candidates} from '../services/candidates.js'
-import {measureSiblingOverlap, measureSpread, NO_SHIFT, readDelta} from './geometry.js'
-import {readChildren, readPlacement, type Placement} from './placement.js'
+import type {FomKind} from '../model/nodes.js'
+import type {Culled} from '../model/mapping.js'
+import {carriesNothingOfItsOwn} from './wrappers.js'
 import {address, readPlaced, type Sided} from './sides.js'
 import {measureDice, normaliseText, readBigrams} from './text.js'
-import {carriesNothingOfItsOwn} from './wrappers.js'
+import type {Candidacy, Candidates} from '../services/candidates.js'
+import {type Placement, readChildren, readPlacement} from './placement.js'
+import {measureSiblingOverlap, measureSpread, NO_SHIFT, readDelta} from './geometry.js'
 
 const FAMILY_AGREES = 1
 

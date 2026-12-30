@@ -1,5 +1,5 @@
-import {createRoot, getOwner, type Accessor} from 'solid-js'
 import {makeTimer} from '@solid-primitives/timer'
+import {type Accessor, createRoot, getOwner} from 'solid-js'
 
 const SCROLLABLE_OVERFLOW = ['auto', 'scroll']
 

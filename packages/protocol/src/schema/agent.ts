@@ -1,9 +1,9 @@
 import {Schema} from 'effect'
-import {ephemeral, inventory} from './event.js'
-import {optional} from '../schema.js'
 import * as Model from './model.js'
-import * as Permission from './permission.js'
+import {optional} from '../schema.js'
 import * as Provider from './provider.js'
+import * as Permission from './permission.js'
+import {ephemeral, inventory} from './event.js'
 import {PositiveInt, statics} from '../schema.js'
 
 const Updated = ephemeral({type: 'agent.updated', schema: {}})

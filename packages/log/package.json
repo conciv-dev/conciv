@@ -39,7 +39,9 @@
     "@effect/opentelemetry": "catalog:",
     "@opentelemetry/api": "catalog:",
     "@opentelemetry/context-async-hooks": "catalog:",
+    "@opentelemetry/exporter-metrics-otlp-http": "catalog:",
     "@opentelemetry/exporter-trace-otlp-http": "catalog:",
+    "@opentelemetry/sdk-metrics": "catalog:",
     "@opentelemetry/sdk-trace-base": "catalog:",
     "@orpc/effect": "catalog:",
     "@orpc/evlog": "catalog:",
@@ -60,6 +62,6 @@
     "vitest": "catalog:"
   },
   "conciv": {
-    "testBudget": 2
+    "testBudget": 3
   }
 }

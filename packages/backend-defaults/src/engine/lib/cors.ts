@@ -1,7 +1,7 @@
 import {cors} from 'hono/cors'
 import type {MiddlewareHandler} from 'hono'
-import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 import {CONCIV_VERSION_HEADER} from '@conciv/types/rpc-types'
+import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
 import coreManifest from '../../../package.json' with {type: 'json'}
 
 const LOOPBACK_HOSTNAMES = ['localhost', '127.0.0.1', '[::1]'] as const

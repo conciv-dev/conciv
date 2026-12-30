@@ -1,15 +1,15 @@
-import {createMemo, type Accessor} from 'solid-js'
-import {useRouter} from '@tanstack/solid-router'
+import {useRpc} from './engine-provider.js'
 import {useQueryClient} from '@conciv/client'
+import {useRouter} from '@tanstack/solid-router'
 import type {SessionMeta} from '@conciv/protocol'
-import {createRunClock, formatElapsed, createSessionTotals} from '@conciv/ui-kit-chat'
+import {createPaneStatus} from './pane-status.js'
+import {type Accessor, createMemo} from 'solid-js'
+import {useWidgetAddress} from '../lib/navigate.js'
 import {useAnnounce} from '../shell/notice-context.js'
 import {useLiveSessions, usePaneChat} from './live-sessions.js'
-import {useRpc} from './engine-provider.js'
-import {createChatScrollSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
-import {createPaneStatus} from './pane-status.js'
 import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
-import {useWidgetAddress} from '../lib/navigate.js'
+import {createRunClock, createSessionTotals, formatElapsed} from '@conciv/ui-kit-chat'
+import {createChatScrollSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
 
 export function createPaneSession(input: {
   sessionId: Accessor<string>

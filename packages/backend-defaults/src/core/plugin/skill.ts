@@ -1,11 +1,11 @@
-import {define, type Context} from '@conciv/backend-plugin-api/effect/plugin'
-import {Effect} from 'effect'
-import {AbsolutePath} from '@conciv/protocol/schema'
-import * as Skill from '@conciv/backend-app-api/core/skill'
-import * as ConfigPluginSource from '@conciv/backend-app-api/core/config/plugin/source'
 import os from 'os'
+import {Effect} from 'effect'
 import concivContent from './skill/conciv.md'
 import reportContent from './skill/report.md'
+import {AbsolutePath} from '@conciv/protocol/schema'
+import * as Skill from '@conciv/backend-app-api/core/skill'
+import {type Context, define} from '@conciv/backend-plugin-api/effect/plugin'
+import * as ConfigPluginSource from '@conciv/backend-app-api/core/config/plugin/source'
 
 const CONCIV_DESCRIPTION =
   'Use this skill for any question about conciv itself, including how conciv works, installing or configuring it, choosing a harness, using the widget, the conciv CLI, extending conciv with tools and widget UI, and troubleshooting it.'

@@ -1,6 +1,6 @@
 import {Effect, Ref} from 'effect'
-import type {MappingStore} from '../services/mapping-store.js'
 import type {DesignRef} from './schemas.js'
+import type {MappingStore} from '../services/mapping-store.js'
 
 export type FramedTarget = {readonly route: string; readonly designs: readonly DesignRef[]}
 

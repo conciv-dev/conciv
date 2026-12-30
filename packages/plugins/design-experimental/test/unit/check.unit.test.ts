@@ -1,28 +1,28 @@
 import {describe, expect, it} from 'vitest'
-import {deltaMachine} from '../../src/check/delta-machine.js'
-import {readDeltas} from '../../src/check/read-deltas.js'
-import {agreementAt, GAP_PROPERTY, scoreAgreements} from '../../src/check/stated-tree.js'
-import type {Spaced} from '../../src/hints/amount.js'
 import type {Hint} from '../../src/hints/hint.js'
-import {readHints} from '../../src/hints/hint-reader.js'
-import type {Delta} from '../../src/model/check.js'
-import type {Declaration} from '../../src/model/declaration.js'
-import type {Dialect} from '../../src/model/dialect.js'
-import {COVER_ANCHOR, COVER_JOINED, type Edge} from '../../src/model/edge.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
-import type {Box} from '../../src/model/geometry.js'
-import type {AutoLayout, CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
-import type {KeyedFile} from '../../src/model/opening.js'
 import type {Tree} from '../../src/model/tree.js'
-import type {PageStamp} from '../../src/page/stamps.js'
-import type {Spacing, Stated, StatedTree} from '../../src/model/stated.js'
-import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import {fitUnit, readStatedSpacings} from '../../src/resolve/unit-fit.js'
+import type {Delta} from '../../src/model/check.js'
+import type {Box} from '../../src/model/geometry.js'
+import type {Spaced} from '../../src/hints/amount.js'
 import type {Region} from '../../src/tools/schemas.js'
-import {readSourcePlaces} from '../../src/tools/source-place.js'
-import {harvestCss, joinHarvests, readDialect} from '../../src/vocabulary/css-harvest.js'
-import {readReading} from '../../src/vocabulary/reading-harvest.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import type {PageStamp} from '../../src/page/stamps.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import type {KeyedFile} from '../../src/model/opening.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
+import {deltaMachine} from '../../src/check/delta-machine.js'
+import type {Declaration} from '../../src/model/declaration.js'
 import {mappedTo, pairedTo, standing} from '../utils/paired.js'
+import {readSourcePlaces} from '../../src/tools/source-place.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {readReading} from '../../src/vocabulary/reading-harvest.js'
+import {fitUnit, readStatedSpacings} from '../../src/resolve/unit-fit.js'
+import type {Spacing, Stated, StatedTree} from '../../src/model/stated.js'
+import {agreementAt, GAP_PROPERTY, scoreAgreements} from '../../src/check/stated-tree.js'
+import {harvestCss, joinHarvests, readDialect} from '../../src/vocabulary/css-harvest.js'
+import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
+import {type Ballot, COVER_ANCHOR, COVER_JOINED, type Edge} from '../../src/model/edge.js'
+import type {AutoLayout, CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 
 describe('the check reads a built region against the design it came from', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -223,16 +223,8 @@ describe('the check reads a built region against the design it came from', () =>
       },
     ])
 
-    expect(
-      readSourcePlaces({
-        hints: built.hints,
-        stamps: built.measured.stamps,
-        openings: AUTHORED,
-        route: '/',
-        correspondence: [],
-        components: [],
-      }),
-    ).toEqual([
+    const asked = {hints: built.hints, also: [], route: '/', correspondence: [], components: []}
+    expect(readSourcePlaces({...asked, stamps: built.measured.stamps, openings: AUTHORED})).toEqual([
       {
         target: {model: 'dom', key: '0'},
         component: null,
@@ -247,7 +239,7 @@ describe('the check reads a built region against the design it came from', () =>
       },
     ])
     expect(
-      readSourcePlaces({hints: built.hints, stamps: [], openings: [], route: '/', correspondence: [], components: []}),
+      readSourcePlaces({...asked, stamps: [], openings: []}),
       'a run that read no stamp table says it looked nothing up, rather than saying this element carries no stamp',
     ).toEqual([
       {
@@ -378,7 +370,7 @@ describe('the check reads a built region against the design it came from', () =>
     expect(
       ladderResolver.resolve({value: {property: 'width', px: 70}, dialect, unit: null, element: null}),
     ).toMatchObject({
-      why: 'the project names size with --spacing, the nearest of them further from the 70px the design states than one step of the scale it belongs to, so no token of the project names it',
+      refused: {reads: 'length', px: 70, roles: ['size'], named: ['--spacing']},
     })
   })
 
@@ -535,10 +527,17 @@ describe('the check reads a built region against the design it came from', () =>
 
   const THE_ROOT_THE_ASSIGNMENT_FORCED = 0.5162
 
-  it('states a departure only where the pairing is confident enough to be read against, so a reading taken on a pair the assignment forced says it is unconfident and reaches no verdict while the reading itself is kept', () => {
+  const SEATED = {structure: 0.5, geometry: 0.278, family: 0.748}
+
+  const FITTER = {geometry: 0.696}
+
+  it('states a departure only where the pairing is confident enough to be read against, so a reading taken on a pair the assignment forced says it is unconfident and reaches no verdict while the reading itself is kept, and says a seat another candidate fits the stated box better than twice as well is outscored however confident the edge was', () => {
     const confidently = {...pairedTo('0:1', '0'), confidence: CONFIDENT_ENOUGH_TO_SCORE}
     const forced = {...pairedTo('0:2', '0'), confidence: THE_ROOT_THE_ASSIGNMENT_FORCED}
-    const edges: readonly Edge[] = [confidently, forced]
+    const seated: Ballot = {candidate: {model: 'dom', key: '0'}, score: {total: 1.526, terms: SEATED}, chosen: true}
+    const fitter: Ballot = {candidate: {model: 'dom', key: '2'}, score: {total: 0.696, terms: FITTER}, chosen: false}
+    const outscored: Edge = {...pairedTo('0:3', '0'), reason: {by: 'vote', ballots: [seated, fitter]}}
+    const edges: readonly Edge[] = [confidently, forced, outscored]
     const hints = edges.map((edge) => flows({design: edge.left.key, target: '0'}))
     const deltas = deltaMachine({
       design,
@@ -552,15 +551,16 @@ describe('the check reads a built region against the design it came from', () =>
 
     expect(
       deltas.map((delta) => [delta.pair.left.key, delta.stands, delta.honoured]),
-      'a page laid out as a column departs from both design nodes stating a row, and the only thing between the one that reports it and the one that does not is the confidence the edge already carried',
+      'a page laid out as a column departs from all three design nodes stating a row; between the one that reports it and the two that do not stand the confidence the edge already carried and, on the third, the newsletter run\u2019s own ballots, where the <path> the pairing seated the Buttons node on agreed with its box at 0.278 against the <button> at 0.696 and won on family alone',
     ).toEqual([
       ['0:1', 'confident', 'violated'],
       ['0:2', 'unconfident', 'advisory'],
+      ['0:3', 'outscored', 'advisory'],
     ])
     expect(
       deltas.map((delta) => delta.observed),
-      'the reading is kept on the unconfident one too, so a departure the pairing cannot be read against is still there to be read and is not filtered out of existence',
-    ).toEqual([COLUMN_READING, COLUMN_READING])
+      'the reading is kept on the unconfident and the outscored one too, so a departure the pairing cannot be read against is still there to be read and is not filtered out of existence',
+    ).toEqual([COLUMN_READING, COLUMN_READING, COLUMN_READING])
   })
 
   it('rests no verdict on either end of a cover that seats two design nodes on one page element, because the paint of that element answers both statements and neither is the element itself', () => {
@@ -608,6 +608,7 @@ describe('the check reads a built region against the design it came from', () =>
     says: 'Pick the plan that fits',
     renders: 'PICK THE PLAN THAT FITS',
     difference: 'different-words',
+    otherwise: [],
   })
 
   const tentatively = (edge: Edge): StandingEntry => ({
@@ -953,7 +954,7 @@ describe('the check reads a built region against the design it came from', () =>
       built: {authored: 'nothing-nameable'},
       read: null,
       departure: null,
-      why: 'no token the project names carries what the design states here',
+      refused: {reads: 'unanswered'},
     },
   ]
 

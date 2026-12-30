@@ -1,22 +1,22 @@
-import {createUniqueId, Show, type JSX} from 'solid-js'
-import Check from 'lucide-solid/icons/check'
 import Copy from 'lucide-solid/icons/copy'
-import Download from 'lucide-solid/icons/download'
-import MoreHorizontal from 'lucide-solid/icons/ellipsis'
-import Pencil from 'lucide-solid/icons/pencil'
-import RefreshCw from 'lucide-solid/icons/refresh-cw'
-import TriangleAlert from 'lucide-solid/icons/triangle-alert'
-import {Button, buttonClass, Swap, Tooltip, type ClipboardCopyStatus} from '@conciv/ui-kit-system'
-import {ActionBar, useCopyStatus, useExportMarkdown} from '../primitives/action-bar/action-bar.js'
-import {ActionBarMore} from '../primitives/action-bar-more/action-bar-more.js'
+import Check from 'lucide-solid/icons/check'
 import {FOCUS, HIGHLIGHT} from './classes.js'
+import Pencil from 'lucide-solid/icons/pencil'
+import Download from 'lucide-solid/icons/download'
+import RefreshCw from 'lucide-solid/icons/refresh-cw'
+import {createUniqueId, type JSX, Show} from 'solid-js'
+import MoreHorizontal from 'lucide-solid/icons/ellipsis'
+import TriangleAlert from 'lucide-solid/icons/triangle-alert'
+import {ActionBarMore} from '../primitives/action-bar-more/action-bar-more.js'
+import {Button, buttonClass, type ClipboardCopyStatus, Swap, Tooltip} from '@conciv/ui-kit-system'
+import {ActionBar, useCopyStatus, useExportMarkdown} from '../primitives/action-bar/action-bar.js'
 
 const MORE_LABEL = 'More message actions'
 
 const TRIGGER = `inline-flex items-center justify-center pad-optical-1.5 text-xs leading-4 rounded-sm color-muted cursor-pointer transition-colors duration-140 ease-out hover:color-base hover:bg-active data-open:bg-active ${FOCUS}`
 const ICON_BUTTON = buttonClass({variant: 'ghost', size: 'icon-xs'})
-const MENU = 'p-1.5 rounded-lg border border-base bg-base shadow-lg anim-presence-in'
-const ITEM = `flex items-center pad-optical-2 text-sm rounded-md cursor-pointer select-none color-muted hover:bg-active hover:color-base outline-none ${HIGHLIGHT}`
+const MENU = 'p-1 rounded-lg border border-base bg-base shadow-lg anim-presence-in'
+const ITEM = `flex items-center pad-optical-1.5 icon-lg text-sm rounded-md cursor-pointer select-none color-muted hover:bg-active hover:color-base outline-none ${HIGHLIGHT}`
 
 function ExportMarkdownItem(): JSX.Element {
   const exportMarkdown = useExportMarkdown()

@@ -1,6 +1,6 @@
+import {range} from 'es-toolkit'
 import {concivHome} from '@conciv/home'
 import {Config, ConfigProvider, Effect, Option} from 'effect'
-import {range} from 'es-toolkit'
 
 type EnvEntry = readonly [string, string]
 

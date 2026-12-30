@@ -1,7 +1,7 @@
 import {Schema, Struct} from 'effect'
-import {AbsolutePath, optional} from '../schema.js'
 import {ProjectId} from './project-id.js'
 import {WorkspaceId} from './workspace-id.js'
+import {AbsolutePath, optional} from '../schema.js'
 
 export interface Ref extends Schema.Schema.Type<typeof Ref> {}
 export const Ref = Schema.Struct({

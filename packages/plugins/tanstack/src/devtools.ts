@@ -1,7 +1,7 @@
+import {Effect} from 'effect'
 import {access, readFile} from 'node:fs/promises'
 import {dirname, isAbsolute, join, relative, sep} from 'node:path'
-import {Effect} from 'effect'
-import {DEVTOOLS, type Devtool} from './devtools-flight-machine.js'
+import {type Devtool, DEVTOOLS} from './devtools-flight-machine.js'
 
 const WRAPPER_PREFIX = '\0virtual:conciv-tanstack-devtools/wrapper/'
 

@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   BookOpen,
   FlaskConical,
+  type LucideIcon,
   PanelRight,
   Puzzle,
   Settings,
@@ -9,7 +10,6 @@ import {
   ShieldCheck,
   TextCursorInput,
   Wrench,
-  type LucideIcon,
 } from 'lucide-react'
 
 const DOCS = 'https://conciv.dev/docs'

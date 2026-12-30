@@ -1,11 +1,12 @@
 import {join} from 'node:path'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import * as NodePath from '@effect/platform-node/NodePath'
+import {sql} from 'drizzle-orm'
 import {SqliteClient} from '@effect/sql-sqlite-node'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import {sql} from 'drizzle-orm'
-import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
+import * as NodePath from '@effect/platform-node/NodePath'
 import {Effect, Layer, Redacted, type Scope} from 'effect'
+import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import * as IntegrationSchema from '@conciv/protocol/schema/integration'
 import {
   Bus,
   Credential,
@@ -16,7 +17,6 @@ import {
   Global,
   Identifier,
 } from '../../src/index.js'
-import * as IntegrationSchema from '@conciv/protocol/schema/integration'
 
 export const integrationId = IntegrationSchema.Id.make('figma')
 

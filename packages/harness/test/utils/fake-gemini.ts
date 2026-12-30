@@ -1,8 +1,8 @@
 import {writeFileSync} from 'node:fs'
 import {delimiter, join} from 'node:path'
-import type {SandboxProvider} from '@tanstack/ai-sandbox'
-import {tempDir} from '@internal/vitest-config/temp-dir'
 import {localSandbox} from '../../src/local-sandbox.js'
+import {tempDir} from '@internal/vitest-config/temp-dir'
+import type {SandboxProvider} from '@tanstack/ai-sandbox'
 
 const FAKE_AGENT = join(import.meta.dirname, '..', 'fixtures', 'acp', 'agent.mjs')
 

@@ -1,12 +1,12 @@
-import {useCallback, useState} from 'react'
-import {createFileRoute, notFound} from '@tanstack/react-router'
 import {RotateCcw} from 'lucide-react'
-import {App} from '@/playground/pages/vite-react/vite-react-page'
-import {isPlaygroundPage, isPlaygroundScriptId} from '@/playground/playground-scripts'
-import {PlaygroundPanes} from '@/components/playground-panes'
-import {INITIAL_PAGE, type PageEdit, type PageState} from '@/playground/script'
+import {useCallback, useState} from 'react'
 import {Button} from '@/components/ui/button'
+import {PlaygroundPanes} from '@/components/playground-panes'
 import {createFrameWidgets} from '@/playground/frame-widgets'
+import {createFileRoute, notFound} from '@tanstack/react-router'
+import {App} from '@/playground/pages/vite-react/vite-react-page'
+import {INITIAL_PAGE, type PageEdit, type PageState} from '@/playground/script'
+import {isPlaygroundPage, isPlaygroundScriptId} from '@/playground/playground-scripts'
 
 export const Route = createFileRoute('/playground/$page/$')({
   loader: ({params}) => {

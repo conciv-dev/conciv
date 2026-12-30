@@ -1,12 +1,12 @@
-import {createMemo, onCleanup} from 'solid-js'
-import {createStore} from 'solid-js/store'
 import type {EvlogError} from 'evlog'
-import {createKeyed, type MountedSession, type SetupContext} from '@conciv/frontend-plugin-api'
-import type {Grab} from '@conciv/frontend-plugin-api/grab'
+import {createStore} from 'solid-js/store'
+import {createMemo, onCleanup} from 'solid-js'
 import type {terminalDeclarations} from './stores.js'
-import {followDeletedSessions, runTerminal} from './terminal-driver.js'
 import type {LiveTerminal} from './terminal-machine.js'
-import {rpcTerminalTransport, type HeldPty, type PtyClient} from './terminal-transport.js'
+import type {Grab} from '@conciv/frontend-plugin-api/grab'
+import {followDeletedSessions, runTerminal} from './terminal-driver.js'
+import {type HeldPty, type PtyClient, rpcTerminalTransport} from './terminal-transport.js'
+import {createKeyed, type MountedSession, type SetupContext} from '@conciv/frontend-plugin-api'
 
 export const PANEL_KEY = 'terminal:terminal'
 

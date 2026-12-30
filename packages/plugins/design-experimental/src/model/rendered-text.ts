@@ -1,6 +1,6 @@
-import type {Ancestry, DomNode, FomNode} from './nodes.js'
 import type {Words} from './stated.js'
 import type {TextCase} from './typography.js'
+import type {Ancestry, DomNode, FomNode} from './nodes.js'
 
 export const TEXT_PROPERTY = 'content'
 

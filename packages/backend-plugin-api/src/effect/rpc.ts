@@ -1,8 +1,8 @@
 import type {EffectRpcApi as RpcApi} from '@conciv/client'
 export type {EffectRpcClient as RpcClient} from '@conciv/client'
-import type * as Rpc from '@conciv/protocol/schema/rpc'
 import type {Effect, Scope} from 'effect'
 import type {Registration} from './registration.js'
+import type * as Rpc from '@conciv/protocol/schema/rpc'
 
 export interface RpcCallContext<M extends Rpc.Method> {
   readonly error: Rpc.ErrorFactory<M>

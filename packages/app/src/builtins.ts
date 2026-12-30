@@ -1,10 +1,10 @@
-import {compose, type Entry} from '@conciv/frontend-plugin-api/host'
 import type {Plugin} from '@conciv/frontend-plugin-api'
-import {builtins as pageBuiltins} from '@internal/plugin-page/builtins'
-import {builtins as terminalBuiltins} from '@internal/plugin-terminal/builtins'
-import {BUILTINS_UPDATED} from '@internal/frontend-app-api/plugin/hmr'
 import type {ToolGroup} from '@internal/frontend-app-api'
 import type {BuiltinPlugins} from '@internal/frontend-defaults'
+import {compose, type Entry} from '@conciv/frontend-plugin-api/host'
+import {BUILTINS_UPDATED} from '@internal/frontend-app-api/plugin/hmr'
+import {builtins as pageBuiltins} from '@internal/plugin-page/builtins'
+import {builtins as terminalBuiltins} from '@internal/plugin-terminal/builtins'
 
 type Builtin = {
   readonly id: string

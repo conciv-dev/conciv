@@ -1,11 +1,11 @@
-import {createRoot, For, type Accessor} from 'solid-js'
-import {PLUGIN_OVERLAY_ATTR} from '@conciv/types/ui-types'
-import type {HostTheme} from '../../lib/color-scheme'
-import {createStyleSheet} from '@internal/frontend-app-api/lib/style-sheet'
+import {widgetPluginErrors} from '@conciv/errors'
 import {widgetSheet} from '../../lib/widget-styles'
 import {WIDGET_LAYER} from '../../lib/widget-layer'
+import type {HostTheme} from '../../lib/color-scheme'
+import {type Accessor, createRoot, For} from 'solid-js'
+import {PLUGIN_OVERLAY_ATTR} from '@conciv/types/ui-types'
 import {AdoptedStyle} from '@internal/frontend-app-api/plugin/render'
-import {widgetPluginErrors} from '@conciv/errors'
+import {createStyleSheet} from '@internal/frontend-app-api/lib/style-sheet'
 
 function placeHost(host: HTMLElement): void {
   host.setAttribute(PLUGIN_OVERLAY_ATTR, '')

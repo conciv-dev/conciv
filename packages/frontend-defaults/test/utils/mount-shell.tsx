@@ -1,14 +1,14 @@
-import {render} from '@solidjs/testing-library'
 import {onTestFinished} from 'vitest'
-import {createPanelProxy, type PanelProxy} from '@conciv/protocol/widget'
+import {render} from '@solidjs/testing-library'
 import type {BrowserTabId} from '@conciv/types/chat-types'
-import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
-import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
-import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {EngineConnectionTimings} from '@conciv/client'
-import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
-import {ConcivApp, createDraftStore, WIDGET_LAYER, type DraftStore, type Platform} from '../../src/frontend-defaults.js'
+import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
+import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
+import {createPanelProxy, type PanelProxy} from '@conciv/protocol/widget'
+import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
+import {ConcivApp, createDraftStore, type DraftStore, type Platform, WIDGET_LAYER} from '../../src/frontend-defaults.js'
 
 const TIMINGS: NonNullable<Platform['timings']> = {
   engine: {offlineGraceMs: 10},
@@ -76,6 +76,7 @@ type MountShellOptions = {
   readonly browserTab?: BrowserTabId
   readonly drafts?: DraftStore | 'browser'
   readonly loginCode?: string
+  readonly host?: 'document' | 'element'
 }
 
 function shellEngineSource(options: MountShellOptions): Pick<Platform, 'engine' | 'timings'> {
@@ -111,6 +112,21 @@ function shellEntry(plugin: ShellPlugin): Entry {
   return {...declarations, id: plugin.id, windowEntry: setup && (async () => ({default: setup}))}
 }
 
+function shellContainer(options: MountShellOptions): HTMLElement {
+  const container = document.createElement('div')
+  if (options.host !== 'element') container.setAttribute('data-conciv-root', '')
+  if (typeof options.id === 'string') {
+    container.setAttribute('role', 'group')
+    container.setAttribute('aria-label', options.id)
+  }
+  container.style.position = 'fixed'
+  container.style.inset = '0'
+  container.style.pointerEvents = 'none'
+  container.style.zIndex = String(WIDGET_LAYER)
+  document.body.append(container)
+  return container
+}
+
 function seedBrowserTab(options: MountShellOptions): void {
   if (typeof options.id !== 'string') return
   const key = `conciv-tab-id:${options.id}`
@@ -124,12 +140,13 @@ export async function mountShell(options: MountShellOptions): Promise<PanelProxy
   const panel = createPanelProxy()
   const plugins = options.plugins ?? []
   const builtins = plugins.filter((plugin) => plugin.builtin === true)
+  const container = shellContainer(options)
   const platform: Platform = {
     ...shellEngineSource(options),
     id: options.id ?? 'conciv',
     tab: typeof options.id === 'string' ? 'claim' : 'fresh',
     navigation: shellNavigation(options),
-    host: {kind: 'document'},
+    host: options.host === 'element' ? {kind: 'element', el: container, surface: 'page'} : {kind: 'document'},
     settings: options.settings,
     plugins: plugins
       .filter((plugin) => plugin.builtin !== true)
@@ -142,17 +159,6 @@ export async function mountShell(options: MountShellOptions): Promise<PanelProxy
     loginCode: options.loginCode,
     panel,
   }
-  const container = document.createElement('div')
-  container.setAttribute('data-conciv-root', '')
-  if (typeof options.id === 'string') {
-    container.setAttribute('role', 'group')
-    container.setAttribute('aria-label', options.id)
-  }
-  container.style.position = 'fixed'
-  container.style.inset = '0'
-  container.style.pointerEvents = 'none'
-  container.style.zIndex = String(WIDGET_LAYER)
-  document.body.append(container)
   onTestFinished(() => container.remove())
   render(() => <ConcivApp platform={platform} />, {container})
   await panel.ready

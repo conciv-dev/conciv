@@ -1,23 +1,23 @@
+import {createStore} from 'solid-js/store'
+import {makeResizeObserver} from '@solid-primitives/resize-observer'
+import {Button, buttonClass, Menu, Tooltip} from '@conciv/ui-kit-system'
 import {
   batch,
   createContext,
   createUniqueId,
   For,
+  type JSX,
   onCleanup,
   Show,
   splitProps,
   untrack,
   useContext,
-  type JSX,
 } from 'solid-js'
-import {createStore} from 'solid-js/store'
-import {makeResizeObserver} from '@solid-primitives/resize-observer'
-import {Button, buttonClass, Menu, Tooltip} from '@conciv/ui-kit-system'
 import {
-  createActionsCoordinator,
   type ActionMenuEntry,
   type ActionsCoordinator,
   type ActionSource,
+  createActionsCoordinator,
   type RegionWidths,
   type RegisteredAction,
   type SlotName,

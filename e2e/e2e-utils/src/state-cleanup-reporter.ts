@@ -1,6 +1,6 @@
-import {existsSync, readdirSync} from 'node:fs'
-import {rm, rmdir} from 'node:fs/promises'
 import {dirname} from 'node:path'
+import {rm, rmdir} from 'node:fs/promises'
+import {existsSync, readdirSync} from 'node:fs'
 import type {Reporter} from '@playwright/test/reporter'
 
 async function removeFolderIfEmpty(folder: string): Promise<void> {

@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest'
-import {codeComponentKey, heldCorrespondence} from '../../src/components/fom-com.js'
-import type {Component, ComponentProp} from '../../src/model/component.js'
 import type {FomNode} from '../../src/model/nodes.js'
 import {readFingerprint, type Tree} from '../../src/model/tree.js'
+import type {Component, ComponentProp} from '../../src/model/component.js'
+import {codeComponentKey, heldCorrespondence} from '../../src/components/fom-com.js'
 
 describe('a design frame is related to the component the code renders', () => {
   const prop = (name: string): ComponentProp => ({name, kind: 'enum', uses: 3})

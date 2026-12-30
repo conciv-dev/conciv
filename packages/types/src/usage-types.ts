@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {fromSpecTokenUsage, type SpecTokenUsage, type TokenUsage as LibraryTokenUsage} from '@tanstack/ai'
+import {fromSpecTokenUsage, type TokenUsage as LibraryTokenUsage, type SpecTokenUsage} from '@tanstack/ai'
 
 export type TokenUsage = LibraryTokenUsage
 

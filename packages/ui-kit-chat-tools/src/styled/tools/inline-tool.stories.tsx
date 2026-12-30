@@ -1,8 +1,8 @@
 import {type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, within} from 'storybook/test'
-import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {INERT_ADD_RESULT, INERT_TOOL_CTX} from '@conciv/ui-kit-chat/tools'
+import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import {EditInline, GrepInline, ReadInline, ToolCallInline} from './inline-tool.js'
 
 const meta: Meta = {title: 'ui-kit-chat-tools/styled/tools/InlineTool'}

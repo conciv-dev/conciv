@@ -1,5 +1,5 @@
-import type {PluginOptions} from '@conciv/protocol/options'
 import type {StoreDeclaration} from './core.js'
+import type {PluginOptions} from '@conciv/protocol/options'
 
 export type Stores = Readonly<Record<string, StoreDeclaration>>
 

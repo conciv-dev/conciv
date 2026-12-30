@@ -1,11 +1,11 @@
+import {unitStorage} from './unit.js'
+import * as LogSettings from './log-settings.js'
 import {
   bindStreamingResponseLifecycle,
   defineFrameworkIntegration,
   shouldDeferEmitForResponse,
   type StreamCompleteMeta,
 } from 'evlog/toolkit'
-import * as LogSettings from './log-settings.js'
-import {unitStorage} from './unit.js'
 
 export type RequestUnit = (action: string, request: Request, handle: () => Promise<Response>) => Promise<Response>
 

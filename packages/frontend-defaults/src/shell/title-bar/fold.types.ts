@@ -1,9 +1,9 @@
 import type {Accessor} from 'solid-js'
 import type {Service} from '@zag-js/core'
-import type {PropTypes} from '@zag-js/solid'
-import type {ReaderScroll} from '@conciv/ui-kit-chat'
-import type {Point} from '@conciv/ui-kit-system'
 import type {FoldEase} from './fold.dom.js'
+import type {PropTypes} from '@zag-js/solid'
+import type {Point} from '@conciv/ui-kit-system'
+import type {ReaderScroll} from '@conciv/ui-kit-chat'
 
 interface TitleBarScroll {
   reader: Accessor<ReaderScroll>

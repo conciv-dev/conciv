@@ -1,4 +1,28 @@
+import {isEqual} from 'es-toolkit'
+import {bentBox} from './panel/bend.js'
+import {useRpc} from '../app/engine-provider.js'
+import * as place from './launcher/place/place.js'
+import {createPlaceStores} from './place-stores.js'
+import * as dom from './launcher/place/place.dom.js'
+import {hostFocusTarget} from '../lib/host-focus.js'
+import {type Band, createBand} from './panel/band.js'
+import {useMachine} from '@conciv/ui-kit-system/agent'
+import {type Place, seedPlace} from './launcher/place.js'
+import {createDock, type DockHost} from './panel/dock.js'
+import {prefersReducedMotion} from '@conciv/ui-kit-system'
+import type {PlaceApi} from './launcher/place/place.types.js'
+import {tabBox, type TriggerEdge} from './launcher/geometry.js'
+import {createSimpleContext} from '@conciv/frontend-plugin-api'
+import {type MorphPart, playMorphBetween} from '../lib/morph.js'
+import {createEventListener} from '@solid-primitives/event-listener'
+import {type Drag, isDrawerPull} from './launcher/place/place.drag.js'
+import {type Boxes, layoutBoxes, type PartBox} from './launcher/boxes.js'
+import {createPanelSize, panelMinSize, type PanelSize} from './panel/size.js'
+import {usePanel, usePanelOpen, usePanelShown, useShellLanding} from '../lib/panel.js'
+import {useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
+import {createLauncherLayout, type LauncherLayout, remToPx, type Size} from './launcher/layout.js'
 import {
+  type Accessor,
   createEffect,
   createMemo,
   createReaction,
@@ -7,31 +31,7 @@ import {
   createSignal,
   on,
   onCleanup,
-  type Accessor,
 } from 'solid-js'
-import {isEqual} from 'es-toolkit'
-import {useMachine} from '@conciv/ui-kit-system/agent'
-import {playMorphBetween, type MorphPart} from '../lib/morph.js'
-import {layoutBoxes, type Boxes, type PartBox} from './launcher/boxes.js'
-import {bentBox} from './panel/bend.js'
-import {createBand, type Band} from './panel/band.js'
-import {prefersReducedMotion} from '@conciv/ui-kit-system'
-import {createPanelSize, panelMinSize, type PanelSize} from './panel/size.js'
-import {tabBox, type TriggerEdge} from './launcher/geometry.js'
-import {createLauncherLayout, remToPx, type LauncherLayout, type Size} from './launcher/layout.js'
-import {seedPlace, type Place} from './launcher/place.js'
-import * as place from './launcher/place/place.js'
-import * as dom from './launcher/place/place.dom.js'
-import {isDrawerPull, type Drag} from './launcher/place/place.drag.js'
-import type {PlaceApi} from './launcher/place/place.types.js'
-import {createDock, type DockHost} from './panel/dock.js'
-import {createPlaceStores} from './place-stores.js'
-import {createEventListener} from '@solid-primitives/event-listener'
-import {createSimpleContext} from '@conciv/frontend-plugin-api'
-import {usePanel, usePanelOpen, usePanelShown, useShellLanding} from '../lib/panel.js'
-import {hostFocusTarget} from '../lib/host-focus.js'
-import {useRpc} from '../app/engine-provider.js'
-import {useLocalPersistence, usePreferences, useSettings} from '../app/preferences-provider.js'
 
 export type Placement = {
   frame: (element: HTMLElement | undefined) => void
@@ -205,7 +205,7 @@ function createPlacement(): Placement {
         const keepsFocus = panel.takeCloseKeepsFocus()
         const widget = panel.widget()
         if (shown) {
-          held = (widget && hostFocusTarget(widget)) ?? held
+          held = (widget && hostFocusTarget(widget, panel.layer())) ?? held
           return
         }
         if (keepsFocus || landingKeepsFocus()) return

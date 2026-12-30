@@ -1,10 +1,10 @@
-import {describe, expect} from 'vitest'
-import {test as it} from '@conciv/backend-test-utils'
 import {z} from 'zod'
-import {TestLLM} from '@conciv/backend-test-utils'
-import {makeRpcClient} from '@conciv/client'
-import {BrowserTabId, CONCIV_SESSION_HEADER, SessionId} from '@conciv/types/chat-types'
 import page from '../../src/page.js'
+import {describe, expect} from 'vitest'
+import {makeRpcClient} from '@conciv/client'
+import {TestLLM} from '@conciv/backend-test-utils'
+import {test as it} from '@conciv/backend-test-utils'
+import {BrowserTabId, CONCIV_SESSION_HEADER, SessionId} from '@conciv/types/chat-types'
 import {answerCommands, nextCommand, openPage, REDACTED_URL, SHOT, TAB, widgetClient} from '../utils/page-attachment.js'
 
 describe('with no page open, the agent is offered the page tools and every way in answers the same refusal', () => {

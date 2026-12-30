@@ -1,6 +1,6 @@
-import {existsSync, readFileSync, readdirSync} from 'node:fs'
-import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path'
 import {stripVTControlCharacters} from 'node:util'
+import {existsSync, readdirSync, readFileSync} from 'node:fs'
+import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path'
 
 type Failure = {test: string; message: string}
 

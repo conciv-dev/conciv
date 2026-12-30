@@ -1,12 +1,12 @@
-import {For, createSignal} from 'solid-js'
+import {Menu} from './menu.js'
+import {createSignal, For} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import Check from 'lucide-solid/icons/check'
-import PanelBottom from 'lucide-solid/icons/panel-bottom'
 import PanelTop from 'lucide-solid/icons/panel-top'
-import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
+import PanelBottom from 'lucide-solid/icons/panel-bottom'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {Menu} from './menu.js'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import PictureInPicture2 from 'lucide-solid/icons/picture-in-picture-2'
 
 const meta: Meta = {title: 'ui-kit-system/Menu'}
 export default meta
@@ -34,9 +34,10 @@ export const Default: Story = {
   },
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     await userEvent.click(c.getByText('Actions'))
-    await waitFor(() => expect(c.getByText('Archive')).toBeVisible())
-    await userEvent.click(c.getByText('Archive'))
+    await waitFor(() => expect(page.getByRole('menuitem', {name: 'Archive'})).toBeVisible())
+    await userEvent.click(page.getByRole('menuitem', {name: 'Archive'}))
     await waitFor(() => expect(c.getByText(/Picked: archive/)).toBeVisible())
   },
 }
@@ -97,15 +98,16 @@ export const CheckableRows: Story = {
   },
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     const check = (role: 'menuitemradio' | 'menuitemcheckbox', name: RegExp) =>
-      within(c.getByRole(role, {name})).getByLabelText('Checked')
+      within(page.getByRole(role, {name})).getByLabelText('Checked')
     await userEvent.click(c.getByText('Layout'))
     await waitFor(() => expect(check('menuitemradio', /^Floating/)).toBeVisible())
     await expect(check('menuitemradio', /^Top/)).not.toBeVisible()
     await expect(check('menuitemradio', /^Bottom/)).not.toBeVisible()
     await expect(check('menuitemcheckbox', /^Show grid/)).toBeVisible()
     await expect(check('menuitemcheckbox', /^Snap to edges/)).not.toBeVisible()
-    await userEvent.click(c.getByRole('menuitemradio', {name: /^Top/}))
+    await userEvent.click(page.getByRole('menuitemradio', {name: /^Top/}))
     await userEvent.click(c.getByText('Layout'))
     await waitFor(() => expect(check('menuitemradio', /^Top/)).toBeVisible())
     await expect(check('menuitemradio', /^Floating/)).not.toBeVisible()
@@ -129,11 +131,12 @@ export const LongMenu: Story = {
   ),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     await userEvent.click(c.getByRole('button', {name: 'Many'}))
-    await waitFor(() => expect(c.getByText('Item 1')).toBeVisible())
+    await waitFor(() => expect(page.getByRole('menuitem', {name: 'Item 1'})).toBeVisible())
     await userEvent.keyboard('{End}')
-    await waitFor(() => expect(c.getByText('Item 40')).toBeVisible())
-    await userEvent.click(c.getByText('Item 40'))
-    await waitFor(() => expect(c.queryByRole('menu')).not.toBeInTheDocument())
+    await waitFor(() => expect(page.getByRole('menuitem', {name: 'Item 40'})).toBeVisible())
+    await userEvent.click(page.getByRole('menuitem', {name: 'Item 40'}))
+    await waitFor(() => expect(page.queryByRole('menu')).not.toBeInTheDocument())
   },
 }

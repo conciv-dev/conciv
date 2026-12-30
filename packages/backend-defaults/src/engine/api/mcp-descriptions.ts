@@ -1,5 +1,5 @@
-import {CodeModeCatalog, CodeModeInstructions} from '../../index.js'
 import {DISCOVER_DESCRIPTION} from '../../ai.js'
+import {CodeModeCatalog, CodeModeInstructions} from '../../index.js'
 
 const EXECUTE_DESCRIPTION =
   'Run TypeScript in a secure sandbox wired to this project. Every capability is an async external_* function; call discover_tools first for their typed signatures. Return a value to pass results back; console.log output is captured.'

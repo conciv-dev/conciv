@@ -1,14 +1,14 @@
-import {movedTo, readDisplaced} from '../check/displaced.js'
-import type {Escape} from '../hints/escape.js'
-import {HintSchema, type Hint} from '../hints/hint.js'
-import type {Delta} from '../model/check.js'
-import type {Edge} from '../model/edge.js'
-import type {Revision} from '../model/mapping.js'
-import type {DomNode} from '../model/nodes.js'
-import type {Tree} from '../model/tree.js'
 import type {Ref} from '../model/ref.js'
-import type {WidthRun} from '../page/intervals.js'
+import type {Edge} from '../model/edge.js'
+import type {Tree} from '../model/tree.js'
+import type {Delta} from '../model/check.js'
+import type {Escape} from '../hints/escape.js'
+import type {DomNode} from '../model/nodes.js'
+import type {Revision} from '../model/mapping.js'
 import type {Expressible} from './expressible.js'
+import type {WidthRun} from '../page/intervals.js'
+import {type Hint, HintSchema} from '../hints/hint.js'
+import {movedTo, readDisplaced} from '../check/displaced.js'
 import type {
   Behind,
   Cause,
@@ -282,20 +282,19 @@ const runsHeldOver = (read: readonly Read[]): readonly Over[] => {
 const unnamed = (hint: Hint): hint is Escape =>
   hint.kind === 'escape' && hint.states.authored === 'nothing-nameable' && hint.built.authored === 'nothing-nameable'
 
-const reportedHint = ({hint, honoured, statedPx, observed}: Delta): Hint => {
-  if (honoured !== VIOLATED || !unnamed(hint)) return hint
-  const difference =
-    statedPx === undefined || observed === null
-      ? `The check found a difference in ${hint.property}`
-      : `The design states ${hint.property}: ${statedPx}px and the page computes ${observed}`
-  return {...hint, why: `${difference}. The reader found no authored name on either side (${hint.why}).`}
-}
+const NO_AUTHORED_NAME =
+  'the check found a difference and the reader found no authored name on either side, so this hint names what the design states and no name the project has for it'
 
 export const readViolations = (deltas: readonly Delta[]): Expressible => {
-  const hints = deltas.filter((delta) => delta.honoured === VIOLATED).map(reportedHint)
+  const violated = deltas.filter((delta) => delta.honoured === VIOLATED)
   return {
-    hints,
-    unexpressible: hints.filter(unnamed).map(({kind, design, target, why}) => ({kind, design, target, reason: why})),
+    hints: violated.map((delta) => delta.hint),
+    unexpressible: violated.flatMap((delta) => {
+      const {hint} = delta
+      if (!unnamed(hint)) return []
+      const {kind, design, target, refused} = hint
+      return [{kind, design, target, refused, statedPx: delta.statedPx ?? null, reason: NO_AUTHORED_NAME}]
+    }),
   }
 }
 
@@ -342,7 +341,6 @@ const statedAt = (input: {
       const pixels = whatThePixelsSaw({looked: input.pixels, design: design.key, page: delta.pair.right.key})
       return {
         ...common,
-        hint: reportedHint(delta),
         design: mover?.design ?? design,
         displaced,
         says: saidBy(delta),
@@ -393,8 +391,8 @@ const READ_FROM_THE_PAGE: readonly string[] = [
   'layer',
   'parent',
   'read',
+  'refused',
   'renders',
-  'why',
 ]
 
 const READ_FROM_THE_PAGE_WITHIN: Readonly<Record<string, readonly string[]>> = {typeface: ['asks', 'draws']}
@@ -441,7 +439,7 @@ const readCause = (reading: {readonly hint: Hint; readonly says: Said}): Cause =
   answer: readAnswer(reading.says),
 })
 
-export const causeOfDelta = (delta: Delta): Cause => readCause({hint: reportedHint(delta), says: saidBy(delta)})
+export const causeOfDelta = (delta: Delta): Cause => readCause({hint: delta.hint, says: saidBy(delta)})
 
 const WEIGHED_AT_THE_PAIR: readonly PixelEvidence['saw'][] = ['differences', 'nothing', 'undistinguished']
 

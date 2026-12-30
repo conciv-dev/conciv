@@ -3,6 +3,8 @@ import type {OtelMiddlewareOptions} from '@tanstack/ai/middlewares/otel'
 
 export type Tracer = OtelMiddlewareOptions['tracer']
 
+export type Meter = NonNullable<OtelMiddlewareOptions['meter']>
+
 type Span = ReturnType<Tracer['startSpan']>
 
 export type SpanAttributes = Record<string, string | number | boolean>

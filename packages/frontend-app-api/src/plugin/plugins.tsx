@@ -1,18 +1,18 @@
-import {onCleanup, untrack} from 'solid-js'
-import type {PluginOptions} from '@conciv/frontend-plugin-api'
-import {useLog, type Entry} from '@conciv/frontend-plugin-api/host'
-import type {BridgePluginExperimental, BridgePluginExperimentals} from './startup'
-import type {ConcivClient} from '@conciv/client'
 import {pluginDefinition} from './module'
+import {onCleanup, untrack} from 'solid-js'
+import type {ConcivClient} from '@conciv/client'
+import {widgetPluginErrors} from '@conciv/errors'
+import type {PluginOptions} from '@conciv/frontend-plugin-api'
+import {type Entry, useLog} from '@conciv/frontend-plugin-api/host'
+import type {BridgePluginExperimental, BridgePluginExperimentals} from './startup'
 import {
   createPluginExperimentalState,
-  PLUGIN_EXPERIMENTAL_INITIAL_TIMEOUT_MS,
-  transitionPluginExperimental,
   type LoadedPluginExperimental,
+  PLUGIN_EXPERIMENTAL_INITIAL_TIMEOUT_MS,
   type PluginExperimentalEffect,
   type PluginExperimentalEvent,
+  transitionPluginExperimental,
 } from './plugin-experimental-machine'
-import {widgetPluginErrors} from '@conciv/errors'
 
 export type PluginExperimentalSource = {
   readonly pluginExperimentals: () => Promise<BridgePluginExperimentals>

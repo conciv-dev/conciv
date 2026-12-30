@@ -1,5 +1,5 @@
-import type {Box} from '../model/geometry.js'
 import type {Sided} from './sides.js'
+import type {Box} from '../model/geometry.js'
 
 export type Shift = {readonly x: number; readonly y: number}
 

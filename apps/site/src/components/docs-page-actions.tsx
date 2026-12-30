@@ -1,6 +1,6 @@
-import {EditOnGitHub, MarkdownCopyButton, ViewOptionsPopover} from 'fumadocs-ui/layouts/notebook/page'
-import {SITE} from '@/lib/site-urls'
 import {cn} from 'cn'
+import {SITE} from '@/lib/site-urls'
+import {EditOnGitHub, MarkdownCopyButton, ViewOptionsPopover} from 'fumadocs-ui/layouts/notebook/page'
 
 export function DocsPageActions({
   markdownUrl,

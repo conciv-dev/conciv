@@ -1,13 +1,13 @@
+import {cn} from 'cn'
 import type {ReactNode} from 'react'
-import {CircleCheck, PenLine, type LucideIcon} from 'lucide-react'
+import {PLAYGROUND_LABELS} from '@/playground/script'
+import {CircleCheck, type LucideIcon, PenLine} from 'lucide-react'
 import {
   playgroundHosts,
-  playgroundScripts,
   type PlaygroundPage,
   type PlaygroundScriptId,
+  playgroundScripts,
 } from '@/playground/playground-scripts'
-import {PLAYGROUND_LABELS} from '@/playground/script'
-import {cn} from 'cn'
 
 const LABEL_ROW =
   'flex h-4 items-center gap-2 px-4 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase'

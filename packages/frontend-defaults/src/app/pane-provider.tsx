@@ -1,14 +1,14 @@
 import type {JSX} from 'solid-js'
-import {useRouter} from '@tanstack/solid-router'
-import {useQueryClient} from '@conciv/client'
-import type {SessionMeta} from '@conciv/protocol'
-import {useAnnounce} from '../shell/notice-context.js'
-import {useLiveSessions, usePaneChat} from './live-sessions.js'
 import {useRpc} from './engine-provider.js'
-import {PaneContext, createChatScrollSlot, makePendingAttachmentQueue, type PaneContextValue} from './pane-context.js'
-import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
+import {useQueryClient} from '@conciv/client'
+import {useRouter} from '@tanstack/solid-router'
+import type {SessionMeta} from '@conciv/protocol'
 import {createPaneStatus} from './pane-status.js'
 import {useWidgetAddress} from '../lib/navigate.js'
+import {useAnnounce} from '../shell/notice-context.js'
+import {useLiveSessions, usePaneChat} from './live-sessions.js'
+import {makeRefreshCoordinator} from '../pane/refresh-coordinator.js'
+import {createChatScrollSlot, makePendingAttachmentQueue, PaneContext, type PaneContextValue} from './pane-context.js'
 
 export function PaneProvider(props: {
   sessionId: string

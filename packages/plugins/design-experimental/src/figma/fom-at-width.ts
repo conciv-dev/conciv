@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import type {Axis, Insets, InsetSide, Padding, Size} from '../model/geometry.js'
 import type {AutoLayout, FomGrowth, FomNode} from '../model/nodes.js'
+import type {Axis, Insets, InsetSide, Padding, Size} from '../model/geometry.js'
 import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
 
 export const UnevaluableSchema = z.strictObject({key: z.string().min(1), reason: z.string().min(1)})

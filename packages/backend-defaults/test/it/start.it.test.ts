@@ -1,17 +1,17 @@
-import {execFile} from 'node:child_process'
-import {mkdirSync, symlinkSync} from 'node:fs'
 import {join} from 'node:path'
 import {promisify} from 'node:util'
 import {describe, expect} from 'vitest'
-import {tempDir} from '@internal/vitest-config/temp-dir'
+import {TestLLM} from '../utils/engine.js'
+import {execFile} from 'node:child_process'
 import {test} from '../utils/engine-test.js'
 import {makeRpcClient} from '@conciv/client'
+import {mkdirSync, symlinkSync} from 'node:fs'
 import {browserClient} from '@internal/engine-kit'
-import {TestLLM} from '../utils/engine.js'
+import {tempDir} from '@internal/vitest-config/temp-dir'
 import {CONTEXT_OVERFLOW_CODE} from '@conciv/types/chat-event-types'
 
 describe('start', () => {
-  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the logs at error with redaction off by default, follows the logLevel and logRedact settings saved for all projects live over the config, masks an email a caller sent while keeping a Vite dep path intact, stores a widget event only at the level of the engine, each as its own row, masking an email in a path while keeping a pnpm store path intact, keeps the Effect logs of a plugin only at the level and masked with no line below the level inside a kept event, reads the saved settings from the settings file before it logs so every line stored after a restart is masked from the first, stores no row for an MCP request that logged nothing (its answer streamed), lets a project value override, lets CONCIV_LOG_LEVEL and CONCIV_LOG_REDACT beat the settings and the config, and fails to start with a config error naming a CONCIV_LOG_LEVEL or CONCIV_LOG_REDACT that does not decode', async ({
+  test('a malformed access token is refused at start, a started engine answers its token on http and the socket only, keeps the logs at error with redaction off by default, follows the logLevel and logRedact settings saved for all projects live over the config, masks an email a caller sent while keeping a Vite dep path intact, stores a widget event only at the level of the engine, each as its own row, masking an email in a path while keeping a pnpm store path intact, keeps the Effect logs of a plugin only at the level and masked with no line below the level inside a kept event, reads the saved settings from the settings file before it logs so every line stored after a restart is masked from the first, stores one row for every MCP request at debug, each naming the method and the tool it carried, and no row for an MCP request that logged nothing once the level is above that line (its answer streamed), lets a project value override, lets CONCIV_LOG_LEVEL and CONCIV_LOG_REDACT beat the settings and the config, and fails to start with a config error naming a CONCIV_LOG_LEVEL or CONCIV_LOG_REDACT that does not decode', async ({
     createEngine,
   }) => {
     await expect(createEngine({}, {port: 'connect', token: 'not-a-uuid'})).rejects.toThrow(
@@ -182,19 +182,27 @@ describe('start', () => {
     const atDebug = new Date().toISOString()
     const greetedAtDebug = expect.objectContaining({
       data: expect.objectContaining({
+        mcp: {method: 'tools/call', tool: 'execute_typescript'},
         requestLogs: expect.arrayContaining([
           expect.objectContaining({level: 'debug', message: 'greeter-effect is about to greet'}),
         ]),
       }),
     })
-    const greetsAtDebug = await after.logs.tail({where: 'message == "mcp.request"'})
+    const greetsAtDebug = await after.logs.tail({where: 'message == "mcp.request" && has(data.mcp.tool)'})
     const greetedAtDebugLogged = greetsAtDebug.next()
     await logged.session.tool('greet_effect').call({name: 'grace'})
     expect((await greetedAtDebugLogged).value).toEqual(greetedAtDebug)
     await greetsAtDebug.return()
-    expect((await after.logs.query({where: 'message == "mcp.request"', since: atDebug, limit: 10})).events).toEqual([
-      greetedAtDebug,
-    ])
+    const mcpAtDebug = (await after.logs.query({where: 'message == "mcp.request"', since: atDebug, limit: 50})).events
+    expect(mcpAtDebug).toContainEqual(greetedAtDebug)
+    expect(mcpAtDebug.map((row) => row.data?.['mcp'])).toEqual(
+      expect.arrayContaining([
+        {method: 'tools/call', tool: 'execute_typescript'},
+        {method: 'tools/list'},
+        {method: 'notifications/initialized', notification: true},
+        {method: 'initialize'},
+      ]),
+    )
     await logged.setting({scope: 'project', namespace: 'conciv', key: 'logLevel', value: 'warn'})
     await expect
       .poll(() => readLevels(after))
@@ -218,6 +226,9 @@ describe('start', () => {
     await greetsAtWarn.return()
     const keptAtWarn = (await after.logs.query({text: 'greeter-effect', since: atWarn, limit: 10})).events
     expect(keptAtWarn).toEqual([greetedAtWarn])
+    expect((await after.logs.query({where: 'message == "mcp.request"', since: atWarn, limit: 10})).events).toEqual([
+      greetedAtWarn,
+    ])
     expect(JSON.stringify(keptAtWarn)).not.toContain('greeter-effect is about to greet')
     expect(JSON.stringify(keptAtWarn)).not.toMatch(/"level":"(?:trace|debug|info)"/)
 

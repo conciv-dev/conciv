@@ -1,6 +1,6 @@
-import {Environment, type ParseResult} from '@marcbachmann/cel-js'
 import {Context, Effect, Layer} from 'effect'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import {Environment, type ParseResult} from '@marcbachmann/cel-js'
+import {type DesignError, designErrors} from '../errors/errors.js'
 import {NOTHING_UNEVALUABLE, type Unevaluable} from '../model/row.js'
 
 export type CelPart = 'where' | 'select'

@@ -1,8 +1,8 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {Effect} from 'effect'
 import {z} from 'zod'
-import {HintSchema, type Hint} from '../hints/hint.js'
+import {Effect} from 'effect'
+import {Log} from '@conciv/backend-plugin-api/effect'
 import type {Unexpressible} from './unexpressible.js'
+import {type Hint, HintSchema} from '../hints/hint.js'
 
 export type {Unexpressible}
 
@@ -33,6 +33,8 @@ const sayUnexpressed = (hint: Hint, error: z.ZodError): Unexpressible => ({
   kind: hint.kind,
   target: 'target' in hint ? hint.target : null,
   design: 'design' in hint ? hint.design : null,
+  refused: null,
+  statedPx: null,
   reason: `the vocabulary cannot express what this ${hint.kind} hint names: ${whyRefused(error)}`,
 })
 

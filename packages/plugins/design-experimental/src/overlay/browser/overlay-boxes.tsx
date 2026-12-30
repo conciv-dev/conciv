@@ -1,21 +1,21 @@
-import {createMemo, For, Match, onCleanup, Show, Switch as Choose, type JSX} from 'solid-js'
-import {createStore} from 'solid-js/store'
 import {render} from 'solid-js/web'
-import {createKeyed, Panel, Slot, type Context, type IconName, type PanelTab} from '@conciv/frontend-plugin-api'
-import {followLivePage, type LiveRects} from './live-page.js'
-import {overlayBoxes, saidAbout, type DrawnBox} from '../overlay-boxes-machine.js'
-import {readBoxesScene, type SceneHeld} from './overlay-boxes-scene.js'
-import {
-  pictureHeld,
-  readNodePicture,
-  releasePicture,
-  type PictureHeld,
-  type PictureTaken,
-} from './overlay-picture-held.js'
+import {createStore} from 'solid-js/store'
 import {openInItems} from './overlay-open-in.js'
-import {overlayPlaces, type NodePlaces} from '../overlay-place-machine.js'
+import {followLivePage, type LiveRects} from './live-page.js'
+import {readBoxesScene, type SceneHeld} from './overlay-boxes-scene.js'
 import {revisedByRoute, revisionOnThisRoute} from './overlay-revised.js'
 import {type Box, type FomNodeView, type Scene} from '../overlay-rpc.js'
+import {type NodePlaces, overlayPlaces} from '../overlay-place-machine.js'
+import {type DrawnBox, overlayBoxes, saidAbout} from '../overlay-boxes-machine.js'
+import {Switch as Choose, createMemo, For, type JSX, Match, onCleanup, Show} from 'solid-js'
+import {type Context, createKeyed, type IconName, Panel, type PanelTab, Slot} from '@conciv/frontend-plugin-api'
+import {
+  pictureHeld,
+  type PictureHeld,
+  type PictureTaken,
+  readNodePicture,
+  releasePicture,
+} from './overlay-picture-held.js'
 
 const BOXES_PANEL = 'design-boxes'
 

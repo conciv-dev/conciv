@@ -1,5 +1,5 @@
-import {onTestFinished} from 'vitest'
 import type {ReactNode} from 'react'
+import {onTestFinished} from 'vitest'
 import type {AnyRouter} from '@tanstack/react-router'
 
 export async function importDevtools() {

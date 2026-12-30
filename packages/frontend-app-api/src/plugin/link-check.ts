@@ -1,11 +1,11 @@
-import {createComputed, getOwner, onCleanup, untrack, type Accessor} from 'solid-js'
+import {type Accessor, createComputed, getOwner, onCleanup, untrack} from 'solid-js'
 import {
   createLinkCheckState,
+  type LinkCheckEffect,
+  type LinkCheckEvent,
   selectLinkCheckActive,
   selectLinkCheckDisposed,
   transitionLinkCheck,
-  type LinkCheckEffect,
-  type LinkCheckEvent,
 } from './link-check-machine'
 
 export function createLinkCheck(active: Accessor<boolean>, check: (href: string) => boolean | Promise<boolean>) {

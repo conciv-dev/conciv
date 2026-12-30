@@ -1,6 +1,6 @@
-import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
-import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {dirname, join} from 'node:path'
+import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
 import {bridgeFixtures, nativeEncodeFixtures} from './bridge.fixtures.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))

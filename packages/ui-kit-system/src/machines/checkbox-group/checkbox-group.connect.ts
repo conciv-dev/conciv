@@ -1,7 +1,7 @@
-import {ariaAttr, dataAttr} from '@zag-js/dom-query'
-import type {normalizeProps} from '@zag-js/solid'
-import {checkboxGroupAnatomy} from './checkbox-group.anatomy.js'
 import * as dom from './checkbox-group.dom.js'
+import type {normalizeProps} from '@zag-js/solid'
+import {ariaAttr, dataAttr} from '@zag-js/dom-query'
+import {checkboxGroupAnatomy} from './checkbox-group.anatomy.js'
 import type {CheckboxGroupApi, CheckboxGroupService} from './checkbox-group.types.js'
 
 const parts = checkboxGroupAnatomy.build()

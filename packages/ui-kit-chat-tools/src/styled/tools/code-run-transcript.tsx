@@ -1,17 +1,18 @@
-import {createMemo, Match, Show, splitProps, Switch, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
-import {Key} from '@solid-primitives/keyed'
 import {compact, sortBy} from 'es-toolkit'
-import ChevronRight from 'lucide-solid/icons/chevron-right'
-import CircleAlert from 'lucide-solid/icons/circle-alert'
-import TriangleAlert from 'lucide-solid/icons/triangle-alert'
+import {Key} from '@solid-primitives/keyed'
 import type {LucideIcon} from 'lucide-solid'
-import type {CodeModeCall} from '@conciv/types/chat-event-types'
+import CircleAlert from 'lucide-solid/icons/circle-alert'
+import ChevronRight from 'lucide-solid/icons/chevron-right'
+import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import type {RunTranscript} from '@conciv/types/code-mode-rows'
+import type {CodeModeCall} from '@conciv/types/chat-event-types'
+import {createMemo, type JSX, Match, Show, splitProps, Switch} from 'solid-js'
 import {
   countLabel,
   formatDuration,
   StatusVisual,
+  type ToolStatus,
   Transcript,
   TranscriptActions,
   TranscriptCopyButton,
@@ -25,9 +26,8 @@ import {
   TranscriptStamp,
   TranscriptText,
   TranscriptTitle,
-  TranscriptViewport,
-  type ToolStatus,
   type TranscriptTone,
+  TranscriptViewport,
 } from '@conciv/ui-kit-chat/tools'
 
 const STAMP_FORMAT = /* @__PURE__ */ new Intl.DateTimeFormat(undefined, {

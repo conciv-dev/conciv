@@ -1,8 +1,8 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, waitFor} from 'storybook/test'
-import {SolidCodeBlock, type FileOptions} from '@conciv/solid-diffs'
-import {codeTheme} from '../../theme/code-theme.js'
 import {SUNKEN_SURFACE} from './code-block.js'
+import {codeTheme} from '../../theme/code-theme.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {type FileOptions, SolidCodeBlock} from '@conciv/solid-diffs'
 
 const meta: Meta<typeof SolidCodeBlock> = {title: 'solid-diffs/CodeBlock', component: SolidCodeBlock}
 export default meta

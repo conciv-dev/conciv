@@ -1,36 +1,31 @@
 #!/usr/bin/env node
-import {chmod, mkdtemp, rm, writeFile} from 'node:fs/promises'
+import {z} from 'zod'
+import {execa} from 'execa'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {defineCommand, runCommand, runMain} from 'citty'
 import * as clack from '@clack/prompts'
 import {Duration, Effect} from 'effect'
-import {execa} from 'execa'
-import {z} from 'zod'
-import {
-  assertBootstrappable,
-  assertChangesetsResolve,
-  assertNoDependencyLoop,
-  assertPublicDepsPublic,
-  assertPublicTypesPublic,
-  assertPublicSet,
-  assertPublishedChangesCovered,
-  assertSharedDependenciesCatalogued,
-  assertValidTag,
-  assertVersioned,
-  assertWorkspaceRoot,
-  readPublishedNames,
-} from './guards.ts'
+import {checkNodeFloor} from './node-floor.ts'
+import {publishErrors} from './errors/errors.ts'
+import {formatCliError} from './errors/format.ts'
+import {defineCommand, runCommand, runMain} from 'citty'
 import {assertTestsWithinBudget} from './test-budget.ts'
-import {assertTypecheckCoversTrackedFiles} from './typecheck-coverage.ts'
 import {assertNoBlockedUnoClasses} from './uno-blocklist.ts'
+import {chmod, mkdtemp, rm, writeFile} from 'node:fs/promises'
+import {flaggedLogLevel, logFlags, publishLogs} from './log.ts'
+import {assertTypecheckCoversTrackedFiles} from './typecheck-coverage.ts'
+import {
+  assembleMirrorTree,
+  extractCommitSubtree,
+  readBridgeVersion,
+  resolveVersionCommit,
+  treesMatch,
+} from './swift-mirror.ts'
 import {
   assertPluginsDrawThroughContextUi,
   assertTasksDependOnUpstreamBuilds,
   assertTypeTasksDependOnDistReads,
 } from './workspace-imports.ts'
-import {flaggedLogLevel, logFlags, publishLogs} from './log.ts'
-import {checkNodeFloor} from './node-floor.ts'
 import {
   buildSyncPlan,
   pushMissingTags,
@@ -41,14 +36,19 @@ import {
   type SyncPlanEntry,
 } from './sync.ts'
 import {
-  assembleMirrorTree,
-  extractCommitSubtree,
-  readBridgeVersion,
-  resolveVersionCommit,
-  treesMatch,
-} from './swift-mirror.ts'
-import {publishErrors} from './errors/errors.ts'
-import {formatCliError} from './errors/format.ts'
+  assertBootstrappable,
+  assertChangesetsResolve,
+  assertNoDependencyLoop,
+  assertPublicDepsPublic,
+  assertPublicSet,
+  assertPublicTypesPublic,
+  assertPublishedChangesCovered,
+  assertSharedDependenciesCatalogued,
+  assertValidTag,
+  assertVersioned,
+  assertWorkspaceRoot,
+  readPublishedNames,
+} from './guards.ts'
 
 const REPOSITORY = 'conciv-dev/conciv'
 const RELEASE_WORKFLOW = 'release.yml'

@@ -1,7 +1,7 @@
-import type {Matcher} from '../model/pairing.js'
-import type {CoverStage, Solver} from '../services/solver.js'
-import type {Framing, Nearness} from './geometry.js'
 import type {TextStrategy} from './text.js'
+import type {Matcher} from '../model/pairing.js'
+import type {Framing, Nearness} from './geometry.js'
+import type {CoverStage, Solver} from '../services/solver.js'
 
 const SLOTS = ['nearness', 'assignment', 'text', 'structure', 'naming'] as const
 

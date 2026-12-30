@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import {EdgeReasonSchema} from './edge.js'
 import {RefSchema} from './ref.js'
+import {EdgeReasonSchema} from './edge.js'
 
 export const SeedSchema = z.strictObject({
   left: RefSchema,

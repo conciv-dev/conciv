@@ -74,6 +74,7 @@ type ChatPlaneDeps = TurnDeps & {
   driver: CodeDriver | null;
   openPermissions: (_: SessionId) => Effect.Effect<ReadonlySet<string>>;
   tracer: Tracer$1 | undefined;
+  meter: Meter | undefined;
   inbox: {
     promote: (_: SessionId) => Effect.Effect<number | undefined, EvlogError>;
   };

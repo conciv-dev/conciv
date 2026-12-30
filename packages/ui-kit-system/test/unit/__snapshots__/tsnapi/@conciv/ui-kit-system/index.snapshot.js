@@ -63,6 +63,7 @@ export var FieldPrimitive /* const */
 export var FloatingPanel /* const */
 export var HoverCard /* const */
 export var LayerAreaContext /* const */
+export var LayerHostContext /* const */
 export var LIST_PANEL /* const */
 export var LIST_PANEL_GROUP_LABEL /* const */
 export var LIST_PANEL_ITEM /* const */

@@ -1,14 +1,14 @@
-import {createLazyFileRoute} from '@tanstack/solid-router'
-import {Show, type JSX} from 'solid-js'
+import {type JSX, Show} from 'solid-js'
 import {SKIN_NAMES} from '@conciv/ui-kit-system'
-import type {LogLevel} from '@conciv/types/config-types'
-import {useHostTheme, usePreferences} from '../app/preferences-provider.js'
 import {usePlacement} from '../shell/placement.js'
-import {POSITIONS, chooseDock, readPosition} from '../shell/panel/position-menu.js'
 import {SelectRow} from '../settings/setting-fields.js'
+import type {LogLevel} from '@conciv/types/config-types'
+import {createLazyFileRoute} from '@tanstack/solid-router'
 import {PreferencesForm} from '../settings/preferences-form.js'
 import {Group} from '@internal/frontend-app-api/plugin/settings-layout'
+import {useHostTheme, usePreferences} from '../app/preferences-provider.js'
 import {PluginSettingsSections} from '../runtime/plugin/settings-page-view.js'
+import {chooseDock, POSITIONS, readPosition} from '../shell/panel/position-menu.js'
 
 const COLOR_MODES = [
   {value: 'page', label: 'Auto'},

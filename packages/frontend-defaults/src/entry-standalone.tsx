@@ -1,7 +1,7 @@
 import {render} from 'solid-js/web'
-import {createPanelProxy} from '@conciv/protocol/widget'
 import {ConcivApp} from './frontend-defaults.js'
 import {readSettingsInit} from './data/settings.js'
+import {createPanelProxy} from '@conciv/protocol/widget'
 
 function start(root: HTMLElement): void {
   const params = new URLSearchParams(window.location.search)

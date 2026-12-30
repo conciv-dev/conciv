@@ -1,8 +1,8 @@
-import {index, sqliteTable, text} from 'drizzle-orm/sqlite-core'
-import {Timestamps} from '../database/timestamps.js'
 import type * as Job from '../job.js'
-import type * as SessionMessage from '@conciv/protocol/schema/session-message'
+import {Timestamps} from '../database/timestamps.js'
+import {index, sqliteTable, text} from 'drizzle-orm/sqlite-core'
 import type {SessionId} from '@conciv/protocol/schema/session-id'
+import type * as SessionMessage from '@conciv/protocol/schema/session-message'
 
 export const JobTable = sqliteTable(
   'job',

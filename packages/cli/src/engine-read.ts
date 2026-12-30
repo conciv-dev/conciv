@@ -1,12 +1,12 @@
-import {log, type EvlogError} from 'evlog'
-import {checkEngines, type EngineRow} from '@conciv/home'
 import {z} from 'zod'
-import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
+import {type EvlogError, log} from 'evlog'
 import {isDefinedError, safe} from '@orpc/client'
-import {makeRpcClient, type EngineClient} from '@conciv/client'
-import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
-import {ListedServer} from '@conciv/protocol/schema/browser-tab'
+import {checkEngines, type EngineRow} from '@conciv/home'
 import {aiErrors, causeFrom, cliErrors} from '@conciv/errors'
+import {type EngineClient, makeRpcClient} from '@conciv/client'
+import {createMCPClient, type MCPClient} from '@tanstack/ai-mcp'
+import {ListedServer} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 
 export const ENGINE_READ_MS = 2_000
 

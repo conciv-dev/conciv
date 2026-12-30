@@ -1,8 +1,8 @@
+import {EvlogError} from 'evlog'
 import {isEqual, sortBy} from 'es-toolkit'
+import {widgetPluginErrors} from '@conciv/errors'
 import type {Cleanup} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
-import {EvlogError} from 'evlog'
-import {widgetPluginErrors} from '@conciv/errors'
 
 export type PluginStatus = 'loading' | 'active' | 'failed' | 'disabled'
 

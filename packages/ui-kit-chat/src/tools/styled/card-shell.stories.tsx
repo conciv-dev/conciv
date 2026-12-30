@@ -1,8 +1,8 @@
 import {type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within} from 'storybook/test'
-import type {ToolCallPart} from '@conciv/types/chat-message-types'
 import {CardShell} from './card-shell.js'
+import {expect, within} from 'storybook/test'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import type {ToolCallPart} from '@conciv/types/chat-message-types'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/CardShell'}
 export default meta

@@ -1,6 +1,7 @@
-import {test as base, type TestAPI} from 'vitest'
 import {commands} from 'vitest/browser'
-import {hang, type Gate, type Reply} from '@conciv/simulation/test-llm'
+import {testKitErrors} from '@conciv/errors'
+import {test as base, type TestAPI} from 'vitest'
+import {type Gate, hang, type Reply} from '@conciv/simulation/test-llm'
 import {advanceUntil, refuseRealClock} from '@internal/engine-kit/clock-steps'
 import type {
   Engine,
@@ -11,7 +12,6 @@ import type {
   EngineSession,
   EngineStart,
 } from '@internal/engine-kit'
-import {testKitErrors} from '@conciv/errors'
 
 declare module 'vitest/browser' {
   interface BrowserCommands extends EngineCommands {}

@@ -1,5 +1,5 @@
-import {Show, splitProps, type JSX, type Ref} from 'solid-js'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
+import {type JSX, type Ref, Show, splitProps} from 'solid-js'
 import {cn, Collapsible, Tooltip} from '@conciv/ui-kit-system'
 import {useScrollLock} from '../../behaviors/use-scroll-lock.js'
 

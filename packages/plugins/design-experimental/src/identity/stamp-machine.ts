@@ -1,9 +1,9 @@
-import {createHash} from 'node:crypto'
 import {Visitor} from 'oxc-parser'
-import type {Expression, JSXAttribute, JSXElementName, JSXOpeningElement, Program} from 'oxc-parser'
-import type {PropShape, Props, Source} from '../model/nodes.js'
+import {createHash} from 'node:crypto'
 import type {Opening} from '../model/opening.js'
+import type {Props, PropShape, Source} from '../model/nodes.js'
 import {FOM_ATTRIBUTE, KEY_ATTRIBUTE, LIST_ATTRIBUTE, SITE_ATTRIBUTE} from '../page/stamps.js'
+import type {Expression, JSXAttribute, JSXElementName, JSXOpeningElement, Program} from 'oxc-parser'
 
 const JSX_EXTENSIONS: readonly string[] = ['.jsx', '.tsx']
 

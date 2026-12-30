@@ -1,11 +1,11 @@
-import {writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {describe} from 'vitest'
-import {makeRpcClient} from '@conciv/client'
-import {TRUSTED_BROWSERS_FILE} from '@conciv/home/engine-trust'
-import {concivStateDir} from '@conciv/home/state-dir'
-import {test} from '../utils/engine-test.js'
+import {writeFile} from 'node:fs/promises'
 import {TestLLM} from '../utils/engine.js'
+import {makeRpcClient} from '@conciv/client'
+import {test} from '../utils/engine-test.js'
+import {concivStateDir} from '@conciv/home/state-dir'
+import {TRUSTED_BROWSERS_FILE} from '@conciv/home/engine-trust'
 
 describe('the engine logs in units', () => {
   test('a start, an rpc call, a plugin activation with a unit of the plugin named after it, a background job and a chat turn store only rpc events, named units and the lines of the places that stay outside units, each message a constant sentence, a handled event whose handler logs nothing stores no row while one that logs a line stores its unit with the line, the logs cleanup runs once at start, a watcher callback the start registered stores its line on its own unit after the start ended, the level the test pins outranks a CONCIV_LOG_LEVEL set in the shell, and an engine that pins no level logs at the level the shell asks for', async ({

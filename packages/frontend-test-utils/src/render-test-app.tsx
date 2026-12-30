@@ -1,15 +1,15 @@
-import {render} from '@solidjs/testing-library'
+import {z} from 'zod'
 import {onTestFinished} from 'vitest'
+import {testKitErrors} from '@conciv/errors'
+import {render} from '@solidjs/testing-library'
 import {createPanelProxy} from '@conciv/protocol/widget'
 import {createMemoryHistory} from '@tanstack/solid-router'
-import {z} from 'zod'
 import type {PluginOptions} from '@conciv/frontend-plugin-api'
-import type {FakeBundle, FakeEngine, FakeEngineOptions} from '@internal/test-utils'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
-import {ConcivApp, createDraftStore, WIDGET_LAYER, type DraftStore, type Platform} from '@internal/frontend-defaults'
 import {pluginIdAvailable} from '@internal/frontend-app-api/plugin/installed'
-import {engineToken, testEntry, useFakeEngine, type RealEngine, type TestPlugin} from './frontend-test-utils.js'
-import {testKitErrors} from '@conciv/errors'
+import type {FakeBundle, FakeEngine, FakeEngineOptions} from '@internal/test-utils'
+import {engineToken, type RealEngine, testEntry, type TestPlugin, useFakeEngine} from './frontend-test-utils.js'
+import {ConcivApp, createDraftStore, type DraftStore, type Platform, WIDGET_LAYER} from '@internal/frontend-defaults'
 
 const SHELL_TIMINGS: NonNullable<Platform['timings']> = {
   engine: {offlineGraceMs: 10},

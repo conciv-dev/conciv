@@ -1,6 +1,6 @@
+import {cli} from '../utils/cli.js'
 import {describe, expect} from 'vitest'
 import {test as it} from '@conciv/backend-test-utils'
-import {cli} from '../utils/cli.js'
 
 describe('session', () => {
   it('a bad CONCIV_SESSION_ID is refused, and an asking tool run in the named session waits until it is approved', async ({

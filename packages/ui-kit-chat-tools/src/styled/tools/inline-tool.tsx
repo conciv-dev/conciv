@@ -1,7 +1,7 @@
 import type {JSX} from 'solid-js'
-import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import type {ToolUIComponent} from '@conciv/ui-kit-chat/tools'
 import {InlineRow, toolStatus} from '@conciv/ui-kit-chat/tools'
+import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import {basename, inlineValue, shortenPath, SUMMARY_KEYS, truncate} from '../../primitives/tools/inline-tool.js'
 
 /* @__NO_SIDE_EFFECTS__ */

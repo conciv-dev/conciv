@@ -1,10 +1,10 @@
-import {createMemo, Match, splitProps, Switch, type JSX} from 'solid-js'
 import {z} from 'zod'
 import {Dynamic} from 'solid-js/web'
-import type {ToolComponent, ToolProps, ToolRegistry} from '@conciv/frontend-plugin-api'
-import {BasicTool, GenericTool} from './basic-tool.js'
-import {ToolErrorCard} from './tool-error-card.js'
 import {ToolPartProvider} from './card-chrome.js'
+import {ToolErrorCard} from './tool-error-card.js'
+import {BasicTool, GenericTool} from './basic-tool.js'
+import {createMemo, type JSX, Match, splitProps, Switch} from 'solid-js'
+import type {ToolComponent, ToolProps, ToolRegistry} from '@conciv/frontend-plugin-api'
 import {toolErrorSubtitle, webSearchProviderLabel} from '../primitives/tool-error-subtitle.js'
 
 export type ToolDisplayProps = ToolProps & {

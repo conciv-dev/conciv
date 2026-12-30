@@ -1,7 +1,7 @@
-import type {RpcCallOptions} from '@conciv/client'
-import type {PublicRef} from '@conciv/protocol/schema/location'
-import type * as Skill from '@conciv/protocol/schema/skill'
 import type {Transform} from './registration.js'
+import type {RpcCallOptions} from '@conciv/client'
+import type * as Skill from '@conciv/protocol/schema/skill'
+import type {PublicRef} from '@conciv/protocol/schema/location'
 
 type MutableInfo = {-readonly [Key in keyof Skill.Info]: Skill.Info[Key]}
 

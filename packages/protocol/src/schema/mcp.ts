@@ -1,6 +1,6 @@
 import {Schema} from 'effect'
-import {optional, PositiveInt} from '../schema.js'
 import {IntegrationId} from './integration-id.js'
+import {optional, PositiveInt} from '../schema.js'
 
 export const RESERVED_NAME = 'conciv'
 

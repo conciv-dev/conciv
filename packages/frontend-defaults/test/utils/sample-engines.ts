@@ -1,8 +1,8 @@
-import {createFakeEngine, type FakeEngine, type FakeEngineOptions} from '@internal/test-utils'
-import shellBoard from '../fixtures/plugins/shell-board/plugin-experimental.js?raw'
 import {shellEngine} from './mount-shell.js'
-import {ENGINE_HARNESS, PANE_SESSION} from './sample-data.js'
 import {localBundle} from './sample-plugins.js'
+import {ENGINE_HARNESS, PANE_SESSION} from './sample-data.js'
+import shellBoard from '../fixtures/plugins/shell-board/plugin-experimental.js?raw'
+import {createFakeEngine, type FakeEngine, type FakeEngineOptions} from '@internal/test-utils'
 
 const SHIP = {release_ship: {ask: {always: true}, run: () => ({shipped: true})}}
 

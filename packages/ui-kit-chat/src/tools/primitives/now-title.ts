@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import type {ToolCallPart} from '@conciv/types/chat-message-types'
 import {parseInput} from './tool-util.js'
+import type {ToolCallPart} from '@conciv/types/chat-message-types'
 
 const Hint = z.object({
   command: z.string().optional(),

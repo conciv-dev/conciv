@@ -1,8 +1,8 @@
 import {useRef} from 'react'
-import VariableProximity from '@/components/VariableProximity'
 import {RobotFab} from './robot-fab'
 import {ConcivMark} from '@internal/brand-react'
 import {InstallStep, InstallSteps} from './install-steps'
+import VariableProximity from '@/components/VariableProximity'
 
 export function HowItWorks() {
   const railRef = useRef<HTMLDivElement>(null)

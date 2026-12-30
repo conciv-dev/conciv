@@ -1,8 +1,8 @@
 import {createMachine} from '@zag-js/core'
-import {trackFormControl} from '@zag-js/dom-query'
-import {refusesValue, revertControl, syncControl, valueTransitions, writeControl} from '../input/input.dom.js'
 import * as dom from './password-field.dom.js'
+import {trackFormControl} from '@zag-js/dom-query'
 import type {PasswordFieldSchema} from './password-field.types.js'
+import {refusesValue, revertControl, syncControl, valueTransitions, writeControl} from '../input/input.dom.js'
 
 const machine = createMachine<PasswordFieldSchema>({
   props({props}) {

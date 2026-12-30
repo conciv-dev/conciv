@@ -1,18 +1,18 @@
 import {Effect, Result} from 'effect'
 import {describe, expect, it} from 'vitest'
+import {TokenRowSchema} from '../../src/tools/tokens.js'
+import {Cel, celLayer, sift} from '../../src/store/cel.js'
 import {
   AssetFactsSchema,
   BallotFactsSchema,
   NOTHING_UNEVALUABLE,
   ObservationFactsSchema,
-  StoredRowSchemas,
-  StoredRunSchema,
+  type Order,
   ordered,
   paged,
-  type Order,
+  StoredRowSchemas,
+  StoredRunSchema,
 } from '../../src/model/row.js'
-import {TokenRowSchema} from '../../src/tools/tokens.js'
-import {Cel, celLayer, sift} from '../../src/store/cel.js'
 
 describe('a predicate the query could not evaluate against a row', () => {
   const sifting = <Row extends Readonly<Record<string, unknown>>>(input: {

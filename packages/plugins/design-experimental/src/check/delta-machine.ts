@@ -1,34 +1,36 @@
-import {BACKGROUND_COLOR, TEXT_COLOR} from '../model/paint.js'
-import {FILLED_SHARE_BAND, scoreShare} from './spacing-scorer.js'
 import {shareAt} from './stated-tree.js'
-import {pageCouldTake, readPageRole, ROLES_THE_PAGE_CAN_TAKE, type Control} from '../hints/control.js'
+import type {Ref} from '../model/ref.js'
+import type {Type} from '../hints/type.js'
+import type {Hint} from '../hints/hint.js'
+import type {Tree} from '../model/tree.js'
+import type {Media} from '../hints/media.js'
 import type {Effect} from '../hints/effect.js'
 import type {Escape} from '../hints/escape.js'
-import {FlowSchema, statesAnAmount, type Bleed, type Fill, type Flow, type Gap, type Pad} from '../hints/flow.js'
-import {GROWTH_WORDS, readBuiltGrowth, saysGrowth, type Growth} from '../hints/growth.js'
-import {
-  bleedingSides,
-  BORDER_RADIUS,
-  castShadow,
-  cornerProperty,
-  readArrangement,
-  readBleedEdge,
-  readInsets,
-  spokenBleed,
-} from '../hints/declared-and-measured.js'
-import {readOwnPaint, type PaintedBy} from '../hints/painted-by.js'
+import type {Spaced} from '../hints/amount.js'
+import type {Region} from '../tools/schemas.js'
+import {scoreLength} from './spacing-scorer.js'
+import type {Machine} from '../model/machine.js'
+import {GROWTH_WORDS} from '../hints/refused.js'
+import {pageUnits} from '../pairing/canonical.js'
+import {TEXT_PROPERTY} from '../model/rendered-text.js'
+import {FIXED_AXES, type SizeAxis} from '../hints/reach.js'
+import {type Outscored, readOutscored} from './outscored.js'
 import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
-import {
-  BORDER_COLOR,
-  borderColourProperty,
-  borderWidthProperty,
-  readEdgeStyle,
-  drawsItsEdgeAsAVector,
-  STROKE_PAINT,
-  STROKE_WIDTH,
-} from '../hints/stroke.js'
-import type {Type} from '../hints/type.js'
-import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, type FaceRead} from '../hints/typeface.js'
+import type {Address, Delta, Stands} from '../model/check.js'
+import type {Agreement, StatedTree} from '../model/stated.js'
+import {BACKGROUND_COLOR, TEXT_COLOR} from '../model/paint.js'
+import {readWidthTerms, sayWidthTerms} from './width-terms.js'
+import {FILLED_SHARE_BAND, scoreShare} from './spacing-scorer.js'
+import {type PaintedBy, readOwnPaint} from '../hints/painted-by.js'
+import {type Growth, readBuiltGrowth, saysGrowth} from '../hints/growth.js'
+import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
+import {anchorsItsPair, type Edge, type EdgeRelation} from '../model/edge.js'
+import {type Box, CORNERS, INSET_SIDES, type InsetSide} from '../model/geometry.js'
+import {lengthFloor, MEASURED_BAND, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import {edgeStanding, type Standing, type StandingEntry, standsAt} from '../model/mapping.js'
+import {type Control, pageCouldTake, readPageRole, ROLES_THE_PAGE_CAN_TAKE} from '../hints/control.js'
+import {type FaceRead, FONT_FAMILY, readDrawn, readFace, readRenderedFamily} from '../hints/typeface.js'
+import {type Bleed, type Fill, type Flow, FlowSchema, type Gap, type Pad, statesAnAmount} from '../hints/flow.js'
 import {
   FONT_SIZE,
   FONT_STYLE,
@@ -38,40 +40,41 @@ import {
   readRenderedSlant,
   readRenderedWeight,
 } from '../model/typography.js'
-import type {Spaced} from '../hints/amount.js'
-import type {Hint} from '../hints/hint.js'
-import type {Media} from '../hints/media.js'
-import {FIXED_AXES, type SizeAxis} from '../hints/reach.js'
-import type {Address, Delta, Stands} from '../model/check.js'
-import {anchorsItsPair, type Edge, type EdgeRelation} from '../model/edge.js'
-import {edgeStanding, standsAt, type Standing, type StandingEntry} from '../model/mapping.js'
-import {CORNERS, INSET_SIDES, type Box, type InsetSide} from '../model/geometry.js'
-import type {Machine} from '../model/machine.js'
-import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
-import type {Ref} from '../model/ref.js'
-import type {Tree} from '../model/tree.js'
-import {pageUnits} from '../pairing/canonical.js'
-import {lengthFloor, MEASURED_BAND, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
-import type {Region} from '../tools/schemas.js'
-import {scoreLength} from './spacing-scorer.js'
 import {
+  BORDER_COLOR,
+  borderColourProperty,
+  borderWidthProperty,
+  drawsItsEdgeAsAVector,
+  readEdgeStyle,
+  STROKE_PAINT,
+  STROKE_WIDTH,
+} from '../hints/stroke.js'
+import {
+  type BleedAxis,
+  bleedingSides,
+  BORDER_RADIUS,
+  castShadow,
+  cornerProperty,
+  readArrangement,
+  readBleedEdge,
+  readInsets,
+  spokenBleed,
+} from '../hints/declared-and-measured.js'
+import {
+  type Agreements,
   agreementStatedAt,
   BORDER_PROPERTIES,
   BOX_SHADOW_PROPERTY,
-  designLengthAt,
   type DesignLength,
+  designLengthAt,
   GAP_PROPERTY,
   keepsItsSmallestChild,
   lengthAt,
+  type Lengths,
   padProperty,
   scoreAgreements,
   STATED_GAP,
-  type Agreements,
-  type Lengths,
 } from './stated-tree.js'
-import {TEXT_PROPERTY} from '../model/rendered-text.js'
-import {readWidthTerms, sayWidthTerms} from './width-terms.js'
-import type {Agreement, StatedTree} from '../model/stated.js'
 
 export type DeltaInput = {
   readonly design: Tree<FomNode>
@@ -180,8 +183,10 @@ const standsOn = (input: {
   readonly pair: Edge
   readonly hint: Hint
   readonly shared: number
+  readonly outscored: Outscored | null
   readonly doubt: {readonly settled: ReadonlySet<string>; readonly boxes: Boxes | null}
 }): Stands => {
+  if (input.outscored !== null) return 'outscored'
   if (input.pair.confidence < scoredFrom) return 'unconfident'
   if (input.shared > SHARES_IT_WITH_NOBODY) return 'covered'
   if (readsAnotherElement({pair: input.pair, boxes: input.doubt.boxes})) return 'covered'
@@ -402,7 +407,7 @@ const scoreMedia = (hint: Media, style: CssomNode): Outcome => {
   return {verdict: observed === hint.fit ? 'honoured' : 'violated', observed, alternatives: OBJECT_FITS}
 }
 
-const runsPastTheSameAxis = (stated: Bleed['edge'], observed: Bleed['edge']): boolean =>
+const runsPastTheSameAxis = (stated: BleedAxis, observed: BleedAxis): boolean =>
   stated === 'both' || observed === 'both' || stated === observed
 
 const bandsAcross = (extent: number): number => Math.max(ONE, Math.round(extent / (BOTH_EDGES * lengthPx)))
@@ -448,7 +453,7 @@ const scoreBleed = (input: {
   const alternatives = bandsAcross(input.extent)
   if (sides.length === NOTHING) return {verdict: 'violated', observed: 'inside the box it is laid out in', alternatives}
   return {
-    verdict: runsPastTheSameAxis(input.hint.edge, readBleedEdge(sides)) ? 'honoured' : 'violated',
+    verdict: runsPastTheSameAxis(readBleedEdge(input.hint.sides), readBleedEdge(sides)) ? 'honoured' : 'violated',
     observed: spokenBleed(insets, sides),
     alternatives,
   }
@@ -1021,8 +1026,11 @@ export const deltaMachine: DeltaMachine = (input) => {
   const pairs = new Map<string, readonly Edge[]>()
   const paired = new Map<string, string>()
   const seating = new Map<string, Set<string>>()
+  const outscored = new Map<Edge, Outscored>()
   for (const edge of input.pairs) {
     if (edge.kind !== 'fom-dom') continue
+    const seat = readOutscored(edge)
+    if (seat !== null) outscored.set(edge, seat)
     const at = namedBy({target: edge.right.key, design: edge.left.key})
     pairs.set(at, [...(pairs.get(at) ?? []), edge])
     paired.set(edge.left.key, edge.right.key)
@@ -1053,6 +1061,7 @@ export const deltaMachine: DeltaMachine = (input) => {
         pair,
         hint,
         shared: sharesItsCover({pair, seating}),
+        outscored: outscored.get(pair) ?? null,
         doubt: {settled, boxes: readPairBoxes({pair, read: {design: input.design, observed: input.observed}})},
       })
       return {

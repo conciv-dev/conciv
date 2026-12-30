@@ -1,11 +1,11 @@
 import {type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createChat} from '@conciv/client/chat'
-import {ChatProvider, useComposer} from '../../store/chat-context.js'
-import {storyConnection} from '@internal/test-utils'
 import {Composer} from '../composer/composer.js'
+import {storyConnection} from '@internal/test-utils'
 import {SelectionToolbar} from './selection-toolbar.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {ChatProvider, useComposer} from '../../store/chat-context.js'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/SelectionToolbar'}
 export default meta

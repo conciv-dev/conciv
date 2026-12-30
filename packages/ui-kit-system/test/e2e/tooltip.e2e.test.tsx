@@ -1,8 +1,8 @@
-import {render} from '@solidjs/testing-library'
-import {Show, type JSX} from 'solid-js'
+import {type JSX, Show} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {describe, expect, onTestFinished, test} from 'vitest'
+import {render} from '@solidjs/testing-library'
 import {cdp, page, userEvent} from 'vitest/browser'
+import {describe, expect, onTestFinished, test} from 'vitest'
 import {EnvironmentProvider, Tooltip, TruncatedText} from '../../src/index.js'
 
 describe('the one tooltip waits when cold and not when warm', () => {

@@ -1,7 +1,7 @@
-import {isBuiltin} from 'node:module'
 import path from 'node:path'
-import type {Environment, Plugin} from 'vite'
+import {isBuiltin} from 'node:module'
 import solid from 'vite-plugin-solid'
+import type {Environment, Plugin} from 'vite'
 import {pluginSharedModules, pluginWindowModules} from './modules.js'
 
 export interface ExperimentalOptions {

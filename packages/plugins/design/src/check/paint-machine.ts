@@ -1,12 +1,12 @@
 export * as PaintMachine from './paint-machine.js'
-import type {Box} from '../model/design.js'
 import type {Row} from '../model/check.js'
-import type {Live, LiveStyles} from '../model/live.js'
-import {BoxMachine} from '../geometry/box-machine.js'
-import {ColorMachine} from '../geometry/color-machine.js'
+import type {Box} from '../model/design.js'
+import type {Look} from './look-machine.js'
 import type {Tolerances} from '../tolerances.js'
 import type {IdReads} from './id-tree-machine.js'
-import type {Look} from './look-machine.js'
+import {BoxMachine} from '../geometry/box-machine.js'
+import type {Live, LiveStyles} from '../model/live.js'
+import {ColorMachine} from '../geometry/color-machine.js'
 
 type PaintKind =
   | 'fill'

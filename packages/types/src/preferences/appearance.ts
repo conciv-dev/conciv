@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import {DEFAULT_SKIN_NAME, isSkinName, type SkinName} from '../skins.js'
 import {preference} from './preference.js'
+import {DEFAULT_SKIN_NAME, isSkinName, type SkinName} from '../skins.js'
 
 const SkinSchema = z.custom<SkinName>((value) => typeof value === 'string' && isSkinName(value))
 

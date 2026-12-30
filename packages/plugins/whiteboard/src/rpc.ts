@@ -1,5 +1,5 @@
-import * as Rpc from '@conciv/protocol/schema/rpc'
 import {z} from 'zod'
+import * as Rpc from '@conciv/protocol/schema/rpc'
 import {
   commentRow,
   commentRowInsert,
@@ -113,6 +113,7 @@ export const Whiteboard = Rpc.define({
         cursor: Cursor,
       }),
     },
+    position: {input: RoomInput, output: z.object({cursor: Cursor})},
   },
   events: {
     cursor: {schema: cursorEvent},

@@ -1,7 +1,7 @@
-import {Context, Effect, FileSystem, Layer, Path} from 'effect'
-import type {PlatformError} from 'effect/PlatformError'
 import type {EvlogError} from 'evlog'
+import type {PlatformError} from 'effect/PlatformError'
 import {causeFrom, filesystemErrors} from '@conciv/errors'
+import {Context, Effect, FileSystem, Layer, Path} from 'effect'
 
 export namespace FSUtil {
   export type Error = PlatformError | EvlogError

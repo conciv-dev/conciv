@@ -1,11 +1,11 @@
-import {For, Show, type Accessor, type JSX} from 'solid-js'
-import DatabaseIcon from 'lucide-solid/icons/database'
-import LayersIcon from 'lucide-solid/icons/layers'
 import RouteIcon from 'lucide-solid/icons/route'
-import {SettingsPage, type Context, type IconName, type Ui} from '@conciv/frontend-plugin-api'
+import LayersIcon from 'lucide-solid/icons/layers'
+import DatabaseIcon from 'lucide-solid/icons/database'
+import {type Accessor, For, type JSX, Show} from 'solid-js'
 import * as FlightMachine from './devtools-flight-machine.js'
-import {DevtoolsFlightProvider, useDevtoolsFlight, type DevtoolsFlight} from './devtools-flight.js'
-import {findWrapper, type Announced} from './devtools-wrappers.js'
+import {type Announced, findWrapper} from './devtools-wrappers.js'
+import {type Context, type IconName, SettingsPage, type Ui} from '@conciv/frontend-plugin-api'
+import {type DevtoolsFlight, DevtoolsFlightProvider, useDevtoolsFlight} from './devtools-flight.js'
 
 type Devtool = FlightMachine.Devtool
 

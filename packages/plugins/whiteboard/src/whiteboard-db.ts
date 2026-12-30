@@ -1,36 +1,34 @@
-import {createCollection} from '@tanstack/solid-db'
-import {Log, usePlugin, type Context} from '@conciv/frontend-plugin-api'
 import {Whiteboard} from './rpc.js'
+import {useWhiteboardRoom} from './room.js'
+import {whiteboardStores} from './stores.js'
+import {createCollection} from '@tanstack/solid-db'
+import {usePlugin} from '@conciv/frontend-plugin-api'
+import {createChangeFeed, rpcChangeSource} from './change-feed.js'
+import {whiteboardCollectionOptions, whiteboardElementOptions} from './whiteboard-collection.js'
 import {
-  elementRowToInsert,
   type CommentRow,
   type ElementRow,
+  elementRowToInsert,
   type PendingRow,
   type PinRow,
   type ReadRow,
   type ReplyRow,
 } from './rows.js'
-import {makeChangeFeed, rpcChangeSource} from './change-feed.js'
-import {whiteboardStores} from './stores.js'
-import {whiteboardCollectionOptions, whiteboardElementOptions} from './whiteboard-collection.js'
-import {runInOwnerScope, type WhiteboardRuntime} from './solid-runtime.js'
 
 const withoutRoom = <Row extends {room: string}>({room: _room, ...row}: Row): Omit<Row, 'room'> => row
 const withoutSession = <Row extends {sessionId: string}>({sessionId: _session, ...row}: Row): Omit<Row, 'sessionId'> =>
   row
 
-export function createWhiteboardDb(
-  runtime: WhiteboardRuntime,
-  client: Context['client'],
-  room: string,
-  catchUpRetryMs: number,
-) {
+export function createWhiteboardDb() {
+  const {client, room, catchUpRetryMs} = useWhiteboardRoom()
   const whiteboard = client.rpc(Whiteboard)
-  const feed = runInOwnerScope(runtime, makeChangeFeed(rpcChangeSource(client, room), {retryMs: catchUpRetryMs}))
   const plugin = usePlugin<{stores: typeof whiteboardStores}>()
+  const log = plugin.log
+  const feed = createChangeFeed(rpcChangeSource(client, room, log), {retryMs: catchUpRetryMs, log})
   const account = plugin.stores.account
+  const closing = new AbortController()
   const onWriteFailed = (error: unknown): void => {
-    runtime.runFork(Log.error('a change could not be saved', {plugin: 'whiteboard', room, cause: error}))
+    log.error({message: 'a whiteboard change could not be saved', action: 'whiteboard', room, error})
     void plugin.toast.show({title: 'Could not save your whiteboard change. Try again.', variant: 'error'})
   }
   const fresh = account.value.id ?? crypto.randomUUID()
@@ -38,102 +36,107 @@ export function createWhiteboardDb(
 
   const comments = createCollection(
     whiteboardCollectionOptions<CommentRow, Omit<CommentRow, 'sessionId'>>({
-      runtime,
       feed,
       room,
+      signal: closing.signal,
       table: 'comments',
       ops: {
-        list: () => whiteboard['comments.list']({room}),
-        get: (id) => whiteboard['comments.get']({room, id}),
+        list: (signal) => whiteboard['comments.list']({room}, {signal}),
+        get: (id, signal) => whiteboard['comments.get']({room, id}, {signal}),
         insert: (row) => whiteboard['comments.insert']({room, row}),
         update: (id, patch) => whiteboard['comments.update']({room, id, patch}),
         remove: (id) => whiteboard['comments.remove']({room, id}),
       },
       toInsert: withoutSession,
+      log,
       onWriteFailed,
     }),
   )
   const pins = createCollection(
     whiteboardCollectionOptions<PinRow, Omit<PinRow, 'room'>>({
-      runtime,
       feed,
       room,
+      signal: closing.signal,
       table: 'pins',
       ops: {
-        list: () => whiteboard['pins.list']({room}),
-        get: (id) => whiteboard['pins.get']({room, id}),
+        list: (signal) => whiteboard['pins.list']({room}, {signal}),
+        get: (id, signal) => whiteboard['pins.get']({room, id}, {signal}),
         insert: (row) => whiteboard['pins.insert']({room, row}),
         update: (id, patch) => whiteboard['pins.update']({room, id, patch}),
         remove: (id) => whiteboard['pins.remove']({room, id}),
       },
       toInsert: withoutRoom,
+      log,
       onWriteFailed,
     }),
   )
   const reads = createCollection(
     whiteboardCollectionOptions<ReadRow, Omit<ReadRow, 'sessionId'>>({
-      runtime,
       feed,
       room,
+      signal: closing.signal,
       table: 'reads',
       ops: {
-        list: () => whiteboard['reads.list']({room}),
-        get: (id) => whiteboard['reads.get']({room, id}),
+        list: (signal) => whiteboard['reads.list']({room}, {signal}),
+        get: (id, signal) => whiteboard['reads.get']({room, id}, {signal}),
         insert: (row) => whiteboard['reads.insert']({room, row}),
         update: (id, patch) => whiteboard['reads.update']({room, id, patch}),
         remove: (id) => whiteboard['reads.remove']({room, id}),
       },
       toInsert: withoutSession,
+      log,
       onWriteFailed,
     }),
   )
   const canvasPending = createCollection(
     whiteboardCollectionOptions<PendingRow, Omit<PendingRow, 'room'>>({
-      runtime,
       feed,
       room,
+      signal: closing.signal,
       table: 'canvasPending',
       ops: {
-        list: () => whiteboard['canvasPending.list']({room}),
-        get: (id) => whiteboard['canvasPending.get']({room, id}),
+        list: (signal) => whiteboard['canvasPending.list']({room}, {signal}),
+        get: (id, signal) => whiteboard['canvasPending.get']({room, id}, {signal}),
         insert: (row) => whiteboard['canvasPending.insert']({room, row}),
         update: (id, patch) => whiteboard['canvasPending.update']({room, id, patch}),
         remove: (id) => whiteboard['canvasPending.remove']({room, id}),
       },
       toInsert: withoutRoom,
+      log,
       onWriteFailed,
     }),
   )
   const canvasReplies = createCollection(
     whiteboardCollectionOptions<ReplyRow, Omit<ReplyRow, 'room'>>({
-      runtime,
       feed,
       room,
+      signal: closing.signal,
       table: 'canvasReplies',
       ops: {
-        list: () => whiteboard['canvasReplies.list']({room}),
-        get: (id) => whiteboard['canvasReplies.get']({room, id}),
+        list: (signal) => whiteboard['canvasReplies.list']({room}, {signal}),
+        get: (id, signal) => whiteboard['canvasReplies.get']({room, id}, {signal}),
         insert: (row) => whiteboard['canvasReplies.insert']({room, row}),
         update: (id, patch) => whiteboard['canvasReplies.update']({room, id, patch}),
         remove: (id) => whiteboard['canvasReplies.remove']({room, id}),
       },
       toInsert: withoutRoom,
+      log,
       onWriteFailed,
     }),
   )
   const elementOps = (scope: 'live' | 'draft') => ({
-    list: () => whiteboard['elements.list']({room, scope}),
-    get: (elementId: string) => whiteboard['elements.get']({room, scope, elementId}),
+    list: (signal: AbortSignal) => whiteboard['elements.list']({room, scope}, {signal}),
+    get: (elementId: string, signal: AbortSignal) => whiteboard['elements.get']({room, scope, elementId}, {signal}),
     upsert: (row: ElementRow) => whiteboard['elements.upsert']({room, scope, row: elementRowToInsert(row)}),
     bulkUpsert: (rows: ElementRow[]) =>
       whiteboard['elements.bulkUpsert']({room, scope, rows: rows.map(elementRowToInsert)}),
     bulkDelete: (elementIds: string[]) => whiteboard['elements.bulkDelete']({room, scope, elementIds}),
   })
   const canvasElements = createCollection(
-    whiteboardElementOptions({runtime, feed, room, scope: 'live', ops: elementOps('live')}),
+    whiteboardElementOptions({feed, room, scope: 'live', log, signal: closing.signal, ops: elementOps('live')}),
   )
   const canvasDraftElements = createCollection(
-    whiteboardElementOptions({runtime, feed, room, scope: 'draft', ops: elementOps('draft')}),
+    whiteboardElementOptions({feed, room, scope: 'draft', log, signal: closing.signal, ops: elementOps('draft')}),
   )
 
   return {
@@ -145,12 +148,13 @@ export function createWhiteboardDb(
     canvasElements,
     canvasDraftElements,
     bulkUpsertElements: (scope: 'live' | 'draft', rows: ElementRow[]) => elementOps(scope).bulkUpsert(rows),
-    claimPending: (id: string) => whiteboard['canvasPending.claim']({room, id}),
-    listElements: (scope: 'live' | 'draft') => elementOps(scope).list(),
+    claimPending: (id: string, signal: AbortSignal) => whiteboard['canvasPending.claim']({room, id}, {signal}),
+    listElements: (scope: 'live' | 'draft', signal: AbortSignal) => elementOps(scope).list(signal),
     bulkDeleteElements: (scope: 'live' | 'draft', elementIds: string[]) => elementOps(scope).bulkDelete(elementIds),
     accountId: (): string => account.value.id ?? fresh,
     room,
     dispose: () => {
+      closing.abort()
       canvasElements.utils.cleanupStrategy()
       canvasDraftElements.utils.cleanupStrategy()
     },

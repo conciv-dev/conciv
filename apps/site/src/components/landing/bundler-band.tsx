@@ -1,4 +1,4 @@
-import {LogoLoop, type LogoItem} from '@/components/LogoLoop'
+import {type LogoItem, LogoLoop} from '@/components/LogoLoop'
 
 const BUNDLERS = [
   {icon: '/icons/vite.svg', name: 'Vite', href: '/docs/bundlers/vite'},

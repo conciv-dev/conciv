@@ -1,13 +1,13 @@
 import {describe, expect, it} from 'vitest'
-import {readHints} from '../../src/hints/hint-reader.js'
-import type {Dialect} from '../../src/model/dialect.js'
 import type {Edge} from '../../src/model/edge.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
-import type {Box, Padding} from '../../src/model/geometry.js'
-import type {CssomNode, DomNode, FomNode} from '../../src/model/nodes.js'
-import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import {fitUnit, type Unit} from '../../src/resolve/unit-fit.js'
 import type {Region} from '../../src/tools/schemas.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import type {Box, Padding} from '../../src/model/geometry.js'
+import {fitUnit, type Unit} from '../../src/resolve/unit-fit.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import type {CssomNode, DomNode, FomNode} from '../../src/model/nodes.js'
+import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 
 describe('a padding is read from what the page states, side by side', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -222,11 +222,9 @@ describe('a padding is read from what the page states, side by side', () => {
     ])
 
     expect(
-      counted.flatMap((hint) => (hint.kind === 'escape' ? [hint.why] : [])),
-      'and the answer names the unit those multiples count, and asks for it to be declared at the base the design\u2019s own spacings fit, without spelling that base as a length anywhere a reader could take the number instead',
-    ).toEqual([
-      "the design states 6 spacings and 6 of them are whole multiples of one base its own spacings fit; that base is fitted from the design's own numbers and is no token either side names, so every pad and gap below states its count of it as a multiple of --space, which nothing declares yet, and declaring --space once at the root, at the base the design's own spacings fit, is what turns those multiples into a name the project has",
-    ])
+      counted.flatMap((hint) => (hint.kind === 'escape' ? [hint.refused] : [])),
+      'and the answer names the unit those multiples count and how many of the design\u2019s own spacings fit it, so a reader knows what declaring it once at the root would name',
+    ).toEqual([{reads: 'unit', base: 4, stated: 6, explained: 6, residuals: 0, counted: true}])
   })
 
   it('declares the unit of a region whose own spacings fit a base even where no pad or gap of this width counts from it, because the declaration is a statement about the design and not about any one amount', () => {

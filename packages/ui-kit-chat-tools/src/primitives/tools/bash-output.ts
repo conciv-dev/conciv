@@ -1,5 +1,5 @@
-import type {ToolResultPart} from '@conciv/types/chat-message-types'
 import {z} from 'zod'
+import type {ToolResultPart} from '@conciv/types/chat-message-types'
 
 const BashOutputSchema = z
   .object({stdout: z.string().optional(), stderr: z.string().optional(), exitCode: z.number().optional()})

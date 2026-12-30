@@ -1,12 +1,12 @@
-import {onCleanup, onMount, type JSX} from 'solid-js'
+import {Link} from '../lib/link.js'
 import {useMutation} from '@conciv/client'
-import {Button, ButtonLabel, Dialog, PinInput, buttonClass, type PinInputControls} from '@conciv/ui-kit-system'
 import {widgetErrors} from '@conciv/errors'
+import type {Login} from './login-provider.js'
+import {useWidgetAddress} from '../lib/navigate.js'
+import {type JSX, onCleanup, onMount} from 'solid-js'
 import type {LinkOptions} from '@tanstack/solid-router'
 import {useLayers} from '@internal/frontend-app-api/lib/layers'
-import type {Login} from './login-provider.js'
-import {Link} from '../lib/link.js'
-import {useWidgetAddress} from '../lib/navigate.js'
+import {Button, buttonClass, ButtonLabel, Dialog, PinInput, type PinInputControls} from '@conciv/ui-kit-system'
 
 const CODE_LENGTH = 6
 

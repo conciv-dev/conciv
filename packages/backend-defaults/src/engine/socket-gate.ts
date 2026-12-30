@@ -1,11 +1,11 @@
-import type {EngineRuntime} from './lib/logging.js'
 import {Effect, Match} from 'effect'
-import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
-import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
+import type {EngineRuntime} from './lib/logging.js'
 import type {RpcShownPage} from '@conciv/types/rpc-types'
 import type {Holder} from '@conciv/backend-app-api/core/tab'
 import type {Showing, ShowPage} from '../core/tab/show-page.js'
-import {AUTH_PROCEDURE_PATHS, connectToken, type ConnectionTrust, type EngineSocket} from './engine-login.js'
+import {RPC_PREFIX, type RpcSocketGate} from '@conciv/serve/rpc'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import {AUTH_PROCEDURE_PATHS, type ConnectionTrust, connectToken, type EngineSocket} from './engine-login.js'
 
 type Acquired =
   | {readonly state: 'acquiring'; readonly settled: Effect.Effect<Holder | null>}

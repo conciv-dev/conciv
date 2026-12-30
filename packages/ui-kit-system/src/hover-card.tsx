@@ -1,25 +1,26 @@
+import {cn} from './utils/cn.js'
+import {resolveView} from './realm.js'
+import {createStore} from 'solid-js/store'
+import type {EventObject} from '@zag-js/core'
+import * as hoverCard from '@zag-js/hover-card'
+import {useMachine} from './agent/use-machine.js'
+import {nativeFocusPart} from './native-focus.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {mergeProps as chainProps} from '@zag-js/solid'
+import {layeredPositioner} from './layered-positioner.js'
+import {popIn, popOut, prefersReducedMotion, sideFromPlacement} from './motion.js'
+import {HoverCard as Ark, useHoverCardContext, type UseHoverCardProps} from '@ark-ui/solid/hover-card'
 import {
   createContext,
   createMemo,
+  type JSX,
   mergeProps,
   onCleanup,
   onMount,
   Show,
   splitProps,
   useContext,
-  type JSX,
 } from 'solid-js'
-import {createStore} from 'solid-js/store'
-import {HoverCard as Ark, useHoverCardContext, type UseHoverCardProps} from '@ark-ui/solid/hover-card'
-import {mergeProps as chainProps} from '@zag-js/solid'
-import * as hoverCard from '@zag-js/hover-card'
-import type {EventObject} from '@zag-js/core'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
-import {popIn, popOut, prefersReducedMotion, sideFromPlacement} from './motion.js'
-import {resolveView} from './realm.js'
-import {cn} from './utils/cn.js'
 
 const CONTENT =
   'not-data-open:hidden data-open:block relative box-content z-dropdown rounded-lg overflow-hidden bg-base color-base border border-base shadow-lg text-sm font-sans focus-visible:outline-none'
@@ -33,6 +34,7 @@ const FADE_EASING = 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'
 const FADE_FROM = 0.2
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
+const Positioner = layeredPositioner(Ark.Positioner)
 
 const {closed, open} = hoverCard.machine.states
 
@@ -234,7 +236,7 @@ function Content(props: JSX.HTMLAttributes<HTMLDivElement> & {children: JSX.Elem
     'pointer-events': exit.closing ? 'none' : undefined,
   })
   return (
-    <Ark.Positioner
+    <Positioner
       style={{transition: card.motion.gliding ? glideTransition(['transform']) : undefined}}
       onTransitionEnd={(event) => {
         if (event.target === event.currentTarget && event.propertyName === 'transform') card.settle()
@@ -251,7 +253,7 @@ function Content(props: JSX.HTMLAttributes<HTMLDivElement> & {children: JSX.Elem
       <Show when={glideFrom()} keyed>
         {(from) => <Swapped onSwap={() => glide(from)} />}
       </Show>
-    </Ark.Positioner>
+    </Positioner>
   )
 }
 

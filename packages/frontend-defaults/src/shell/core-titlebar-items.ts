@@ -1,14 +1,14 @@
-import {createMemo, type Accessor} from 'solid-js'
-import {getRouteApi, linkOptions, useParams, useRouter, type LinkOptions} from '@tanstack/solid-router'
 import {useQuery} from '@conciv/client'
 import {widgetErrors} from '@conciv/errors'
+import {useLogin} from '../app/login-provider.js'
+import {type Accessor, createMemo} from 'solid-js'
+import {lockedMessage} from './engine-lock-messages.js'
+import {useSettingsReturnView} from '../lib/view-link.js'
 import type {TitlebarItem} from '@conciv/frontend-plugin-api'
 import {usePreferences} from '../app/preferences-provider.js'
-import {useSettingsReturnView} from '../lib/view-link.js'
-import {lockedMessage} from './engine-lock-messages.js'
+import {useConnected, useEngine, useEngineReachability} from '../app/engine-provider.js'
+import {getRouteApi, linkOptions, type LinkOptions, useParams, useRouter} from '@tanstack/solid-router'
 import {ENGINE_OUTDATED_MESSAGE, engineOlderThanWidget, engineVersionQueryOptions} from './engine-notice.js'
-import {useEngine, useConnected, useEngineReachability} from '../app/engine-provider.js'
-import {useLogin} from '../app/login-provider.js'
 
 const sessionRoute = getRouteApi('/panel/_authed/$sessionId')
 

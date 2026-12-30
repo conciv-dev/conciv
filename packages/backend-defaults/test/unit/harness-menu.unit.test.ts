@@ -1,9 +1,9 @@
-import {Effect, Stream} from 'effect'
 import {expect, test} from 'vitest'
-import {defineHarness, type HarnessAdapter} from '@conciv/harness'
-import type {HarnessCapabilities, HarnessModel} from '@conciv/types/harness-types'
+import {Effect, Stream} from 'effect'
 import type {HarnessLoginStatus} from '@conciv/types/chat-types'
+import {defineHarness, type HarnessAdapter} from '@conciv/harness'
 import {streamHarnessMenu} from '../../src/engine/api/rpc/sessions.js'
+import type {HarnessCapabilities, HarnessModel} from '@conciv/types/harness-types'
 
 test('the menu sends each harness as it settles, in the engine’s order, a failing one degraded, and leaving it aborts a listing still running', async () => {
   const capabilities = {

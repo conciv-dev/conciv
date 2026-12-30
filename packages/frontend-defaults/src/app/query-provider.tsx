@@ -1,6 +1,6 @@
-import {onCleanup, type JSX, type ParentProps} from 'solid-js'
-import {QueryClient, QueryClientProvider} from '@conciv/client'
 import {usePlatform} from './platform.js'
+import {type JSX, onCleanup, type ParentProps} from 'solid-js'
+import {QueryClient, QueryClientProvider} from '@conciv/client'
 
 export function QueryProvider(props: ParentProps): JSX.Element {
   const retryDelay = usePlatform().timings?.queryRetryDelayMs

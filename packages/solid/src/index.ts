@@ -1,6 +1,6 @@
-import {createEffect, onCleanup, type JSX} from 'solid-js'
 import {isServer} from 'solid-js/web'
-import {mountConciv, type ConcivInit} from '@conciv/app'
+import {type ConcivInit, mountConciv} from '@conciv/app'
+import {createEffect, type JSX, onCleanup} from 'solid-js'
 
 export type {ConcivInit, ConcivSettingsInit} from '@conciv/app'
 

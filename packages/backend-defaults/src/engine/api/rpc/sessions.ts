@@ -1,20 +1,24 @@
-import {historyOperations} from '@conciv/harness'
 import {platform} from 'node:os'
-import {handlerGen} from '@orpc/effect'
-import {Effect, Stream} from 'effect'
-import {and, eq, isNull} from 'drizzle-orm'
 import {uniqBy} from 'es-toolkit'
+import {Effect, Stream} from 'effect'
+import {handlerGen} from '@orpc/effect'
+import {hubOrigin} from '../call-trace.js'
+import {and, eq, isNull} from 'drizzle-orm'
+import {historyOperations} from '@conciv/harness'
+import {rpcHeader} from '@conciv/types/rpc-types'
 import type {ContractedRouter} from '@orpc/server'
+import {deletedSessionError} from '../../../turn.js'
 import {type contract, type SessionHit} from '@conciv/protocol'
+import {sessions} from '@conciv/backend-app-api/core/session/sql'
+import type {SessionSearch} from '../../sessions/session-search.js'
+import {type ChatContext, type EngineRpcContext, os, type RpcDeps} from './mount.js'
+import {createChatSession, deleteSession, renameSession} from '../../sessions/session-actions.js'
 import {
-  SessionId,
-  type HarnessLoginStatus,
-  type HarnessMenuEntry,
-  type HarnessSessionId,
-  type HarnessMeta,
-  type ReasoningEffort,
-  type SessionRecord,
-} from '@conciv/types/chat-types'
+  type HarnessAdapter,
+  resolveDefaultModel,
+  resolveHarnessLogin,
+  resolveHarnessModelsEffect,
+} from '@conciv/harness'
 import type {
   HarnessListCursor,
   HarnessListPage,
@@ -22,35 +26,31 @@ import type {
   TranscriptPage,
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
-import {rpcHeader} from '@conciv/types/rpc-types'
 import {
-  resolveDefaultModel,
-  resolveHarnessModelsEffect,
-  resolveHarnessLogin,
-  type HarnessAdapter,
-} from '@conciv/harness'
-import {sessions} from '@conciv/backend-app-api/core/session/sql'
+  type HarnessLoginStatus,
+  type HarnessMenuEntry,
+  type HarnessMeta,
+  type HarnessSessionId,
+  type ReasoningEffort,
+  SessionId,
+  type SessionRecord,
+} from '@conciv/types/chat-types'
 import {
+  buildSessionMeta,
   ensureRow,
   listSessionMetas,
+  type NativePage,
   openNativeRow,
-  buildSessionMeta,
   resolveRow,
   restoreRow,
   rowById,
   rowByNativeRef,
   switchRowHarness,
-  type NativePage,
 } from '../../sessions/session-rows.js'
-import {createChatSession, deleteSession, renameSession} from '../../sessions/session-actions.js'
-import {deletedSessionError} from '../../../turn.js'
-import type {SessionSearch} from '../../sessions/session-search.js'
-import {os, type ChatContext, type EngineRpcContext, type RpcDeps} from './mount.js'
-import {hubOrigin} from '../call-trace.js'
 
-import {causeFrom, engineErrors} from '@conciv/errors'
-import type {EvlogError} from 'evlog'
 import {Log} from '@internal/log'
+import type {EvlogError} from 'evlog'
+import {causeFrom, engineErrors} from '@conciv/errors'
 
 const loadNativePage = Effect.fn('core.sessions.listNative')(function* (
   chat: ChatContext,

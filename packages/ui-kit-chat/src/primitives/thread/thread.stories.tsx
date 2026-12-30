@@ -1,19 +1,19 @@
-import {createSignal, onMount, untrack, type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {createChat, type Chat} from '@conciv/client/chat'
-import type {ToolCardProps} from '@conciv/types/tool-view-types'
-import {ChatProvider} from '../../store/chat-context.js'
-import {
-  storyConnection,
-  createTextChunks,
-  createReasoningChunks,
-  createToolCallChunks,
-  type StoryConnectionOptions,
-} from '@internal/test-utils'
 import {Thread} from './thread.js'
 import {Message} from '../message/message.js'
+import {ChatProvider} from '../../store/chat-context.js'
+import {type Chat, createChat} from '@conciv/client/chat'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import type {ToolCardProps} from '@conciv/types/tool-view-types'
+import {createSignal, type JSX, onMount, untrack} from 'solid-js'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 import {Suggestion, type SuggestionData} from '../suggestion/suggestion.js'
+import {
+  createReasoningChunks,
+  createTextChunks,
+  createToolCallChunks,
+  storyConnection,
+  type StoryConnectionOptions,
+} from '@internal/test-utils'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/Thread'}
 export default meta

@@ -1,6 +1,6 @@
 import gsap from 'gsap'
-import type {EmitterAnchor} from './path.js'
 import type {MascotSkin} from './skin.js'
+import type {EmitterAnchor} from './path.js'
 
 type LayerTransform = {
   translateX: number

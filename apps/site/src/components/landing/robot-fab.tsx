@@ -1,5 +1,5 @@
-import {Mascot, type MascotState} from '@conciv/mascot-react'
 import {useState} from 'react'
+import {Mascot, type MascotState} from '@conciv/mascot-react'
 
 type RobotMood = {state: MascotState; working: boolean; follow: boolean}
 

@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest'
-import {EVERY_WIDTH, governFrames, type DesignFrame} from '../../src/pairing/governs.js'
-import type {CssomNode, DomNode, Measured} from '../../src/model/nodes.js'
-import type {PageStamp} from '../../src/page/stamps.js'
 import type {Tree} from '../../src/model/tree.js'
 import {element, framed} from '../utils/nodes.js'
+import type {PageStamp} from '../../src/page/stamps.js'
+import type {CssomNode, DomNode, Measured} from '../../src/model/nodes.js'
+import {type DesignFrame, EVERY_WIDTH, governFrames} from '../../src/pairing/governs.js'
 
 describe('several designs drawn at one width keep every width of the page between them', () => {
   const NO_STAMPS: readonly PageStamp[] = []

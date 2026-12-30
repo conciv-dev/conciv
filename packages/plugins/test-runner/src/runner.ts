@@ -1,7 +1,7 @@
-import type {Effect, Scope, Stream} from 'effect'
 import type {EvlogError} from 'evlog'
-import type {ChildProcessSpawner} from 'effect/process/ChildProcessSpawner'
+import type {Effect, Scope, Stream} from 'effect'
 import type {TestEvent, TestRunResult} from './events.js'
+import type {ChildProcessSpawner} from 'effect/process/ChildProcessSpawner'
 
 export type RunArgs = {patterns?: string[]; testNamePattern?: string; failedOnly?: boolean}
 

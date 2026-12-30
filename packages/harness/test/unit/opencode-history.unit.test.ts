@@ -1,13 +1,13 @@
-import {once} from 'node:events'
-import {mkdirSync, realpathSync} from 'node:fs'
 import {join} from 'node:path'
+import {once} from 'node:events'
+import {ConfigProvider} from 'effect'
 import {DatabaseSync} from 'node:sqlite'
 import {Worker} from 'node:worker_threads'
-import {ConfigProvider} from 'effect'
 import {describe, expect, it} from 'vitest'
+import {opencode} from '../../src/opencode.js'
+import {mkdirSync, realpathSync} from 'node:fs'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {HarnessSessionId} from '@conciv/types/chat-types'
-import {opencode} from '../../src/opencode.js'
 
 describe('history', () => {
   const LOCK_HOLDER = `

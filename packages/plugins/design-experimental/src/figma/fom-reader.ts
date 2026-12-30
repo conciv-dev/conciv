@@ -1,16 +1,29 @@
+import {EFFECT_SLOT, FILL_SLOT, GRID_SLOT, STROKE_SLOT, TEXT_SLOT} from '../model/naming.js'
+import {type Instead, keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
+import {readTextCase, type TextAlign, type TextRun, type Typography} from '../model/typography.js'
+import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop, type GradientGeometry} from '../model/paint.js'
 import {
-  drawnCorners,
-  readCornersBy,
-  statesACorner,
   type Box,
   type Corner,
   type Corners,
+  drawnCorners,
   type Insets,
+  readCornersBy,
+  statesACorner,
 } from '../model/geometry.js'
 import {
-  mintFomIdentity,
-  readClipping,
-  readReflowStatement,
+  boundAliases,
+  type FigmaBounds,
+  type FigmaColor,
+  type FigmaEffect,
+  type FigmaNode,
+  type FigmaNodesDocument,
+  type FigmaPaint,
+  type FigmaStyle,
+  NO_VARIABLE_NAMES,
+  type VariableNames,
+} from './figma-schema.js'
+import {
   type AutoLayout,
   type FomAnchor,
   type FomBlur,
@@ -23,24 +36,11 @@ import {
   type FomSizing,
   type FomStroke,
   type FomStrokeAlign,
+  mintFomIdentity,
+  readClipping,
+  readReflowStatement,
   type StatedFacts,
 } from '../model/nodes.js'
-import {EFFECT_SLOT, FILL_SLOT, GRID_SLOT, STROKE_SLOT, TEXT_SLOT} from '../model/naming.js'
-import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop, type GradientGeometry} from '../model/paint.js'
-import {keepUnread, type Instead, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
-import {readTextCase, type TextAlign, type TextRun, type Typography} from '../model/typography.js'
-import {
-  boundAliases,
-  NO_VARIABLE_NAMES,
-  type FigmaBounds,
-  type FigmaColor,
-  type FigmaEffect,
-  type FigmaNode,
-  type FigmaNodesDocument,
-  type FigmaPaint,
-  type FigmaStyle,
-  type VariableNames,
-} from './figma-schema.js'
 
 const UNREAD = null
 

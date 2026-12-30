@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import {CODE_MODE_TIMEOUT_MS} from '@conciv/types/chat-types'
 import {PageRaisedErrorSchema} from '@conciv/protocol/page'
+import {CODE_MODE_TIMEOUT_MS} from '@conciv/types/chat-types'
 
 export const PAGE_QUEUE_SYNC_MS = CODE_MODE_TIMEOUT_MS - 30_000
 export const PAGE_QUEUE_STOPPED = 'QUEUE_STOPPED'

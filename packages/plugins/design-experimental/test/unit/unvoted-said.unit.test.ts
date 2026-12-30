@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
-import {fellBackSaid} from '../../src/overlay/overlay-unvoted.js'
 import type {Unvoted, Vote} from '../../src/pairing/geometry.js'
+import {fellBackSaid} from '../../src/overlay/overlay-unvoted.js'
 import type {Placed, Sizing} from '../../src/overlay/overlay-placing.js'
 
 describe('the panel says which bar the vote missed', () => {

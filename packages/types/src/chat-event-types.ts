@@ -1,14 +1,14 @@
 import {z} from 'zod'
 import {sessionErrors} from '@conciv/errors'
+import type {ToolCallPart} from './chat-message-types.js'
 import {
+  type CustomEvent,
   defineActivityType,
   EventType,
   isToolResultOutcome,
-  type CustomEvent,
   type StreamChunk,
   type ToolResultOutcome,
 } from '@tanstack/ai'
-import type {ToolCallPart} from './chat-message-types.js'
 
 export type ChatEvent = StreamChunk
 

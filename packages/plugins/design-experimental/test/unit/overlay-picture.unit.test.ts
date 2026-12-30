@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest'
 import {
-  overlayPicture,
   type CutNothing,
   type KeptPicture,
+  overlayPicture,
   type PairedToPage,
 } from '../../src/overlay/overlay-picture-machine.js'
 

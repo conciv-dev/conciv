@@ -1,7 +1,7 @@
-import {Show, splitProps, type JSX} from 'solid-js'
+import {cn} from '@conciv/ui-kit-system'
+import {type JSX, Show, splitProps} from 'solid-js'
 import type {ToolResultPart} from '@conciv/types/chat-message-types'
 import {DANGER_TEXT_CLASS, OUTCOME_LABEL, OUTCOME_TONE} from '../primitives/tool-presentation.js'
-import {cn} from '@conciv/ui-kit-system'
 
 const LABEL_CLASS = 'text-cap-box uppercase text-xs leading-none tracking-chat-caps font-mono'
 const OUTCOME_TEXT_CLASS = 'text-xs leading-chat-gutter whitespace-pre-wrap wrap-anywhere color-muted font-mono'

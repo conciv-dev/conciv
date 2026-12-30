@@ -1,9 +1,9 @@
-import {MascotAntenna} from './solid/mascot-antenna.js'
-import {MascotBinary} from './solid/mascot-binary.js'
-import {MascotEffect} from './solid/mascot-effect.js'
 import {MascotEyes} from './solid/mascot-eyes.js'
 import {MascotHead} from './solid/mascot-head.js'
 import {MascotRoot} from './solid/mascot-root.js'
+import {MascotBinary} from './solid/mascot-binary.js'
+import {MascotEffect} from './solid/mascot-effect.js'
+import {MascotAntenna} from './solid/mascot-antenna.js'
 
 export type {MascotContextValue, MascotPartName} from './solid/mascot-context.js'
 export {useMascotContext} from './solid/mascot-context.js'

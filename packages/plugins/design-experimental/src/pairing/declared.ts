@@ -1,8 +1,8 @@
-import {edgeModels, SOLVED_KIND} from '../model/edge.js'
-import type {AnyNode} from '../model/nodes.js'
 import type {Seed} from '../model/seed.js'
 import type {Tree} from '../model/tree.js'
+import type {AnyNode} from '../model/nodes.js'
 import type {PageClaim} from '../page/stamps.js'
+import {edgeModels, SOLVED_KIND} from '../model/edge.js'
 
 const [DESIGN_MODEL, PAGE_MODEL] = edgeModels(SOLVED_KIND)
 

@@ -1,8 +1,8 @@
-import {describe, expect, test} from 'vitest'
 import {ORPCError} from '@orpc/client'
+import {widgetErrors} from '@conciv/errors'
+import {describe, expect, test} from 'vitest'
 import {engineUnreachable} from '@conciv/client'
 import {classifyRpcError} from '../../src/shell/rpc-error-message.js'
-import {widgetErrors} from '@conciv/errors'
 
 describe('an error screen picks what to tell the user', () => {
   const unreachable = "conciv couldn't reach the engine. Check that the dev server is still running."

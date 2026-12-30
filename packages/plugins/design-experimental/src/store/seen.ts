@@ -1,9 +1,9 @@
+import type {Model} from '../model/ref.js'
+import type {Tree} from '../model/tree.js'
 import type {PlacedStamp} from '../identity/trees.js'
 import type {Appearance} from '../model/appearance.js'
-import type {CssomNode, DomNode, FomNode, SeenNode, SrcNode} from '../model/nodes.js'
-import type {Model} from '../model/ref.js'
 import type {WidthInterval} from '../page/intervals.js'
-import type {Tree} from '../model/tree.js'
+import type {CssomNode, DomNode, FomNode, SeenNode, SrcNode} from '../model/nodes.js'
 
 export const observationOfWidth = (width: number): string => `w${String(Math.round(width))}`
 

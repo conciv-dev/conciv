@@ -1,11 +1,11 @@
 import {Effect, Schema} from 'effect'
-import type * as Tool from '@conciv/protocol/schema/tool'
-import type {CelShape} from '../store/cel.js'
-import type {CheckStoreShape} from '../store/check-store.js'
-import {LogMachine} from '../store/log-machine.js'
-import {QueryMachine} from '../store/query-machine.js'
 import {toToolError} from './tool-error.js'
+import type {CelShape} from '../store/cel.js'
+import {LogMachine} from '../store/log-machine.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
+import {QueryMachine} from '../store/query-machine.js'
+import type * as Tool from '@conciv/protocol/schema/tool'
+import type {CheckStoreShape} from '../store/check-store.js'
 
 const Expression = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(2000))
 

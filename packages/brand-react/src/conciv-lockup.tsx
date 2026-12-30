@@ -1,5 +1,5 @@
-import {useCallback, useEffect, useRef} from 'react'
 import type {PointerEvent, Ref} from 'react'
+import {useCallback, useEffect, useRef} from 'react'
 import {animate, useReducedMotion} from 'motion/react'
 import type {AnimationPlaybackControls} from 'motion/react'
 

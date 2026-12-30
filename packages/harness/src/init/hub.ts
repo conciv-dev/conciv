@@ -1,28 +1,28 @@
-import {Effect, FileSystem, Result, Deferred, Scope} from 'effect'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
-import {Log, evlogLoggerLayer} from '@internal/log'
+import {z} from 'zod'
+import {execa} from 'execa'
 import type {EvlogError} from 'evlog'
 import {isAbsolute, join} from 'node:path'
-import {execa} from 'execa'
-import {z} from 'zod'
+import {initContributions} from './registry.js'
+import {evlogLoggerLayer, Log} from '@internal/log'
+import {Deferred, Effect, FileSystem, Result, Scope} from 'effect'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
 import {
+  acquireHomeDb,
   endHubOperation,
+  type HomeDb,
   hubConnections,
+  type HubOperation,
   lastHubRevocation,
   markHubOperationChild,
+  type PreparedHome,
   prepareRegistry,
   readHomeDb,
   recordHubConnection,
   removeHubConnection,
   takeHubOperation,
-  acquireHomeDb,
-  type HomeDb,
-  type HubOperation,
-  type PreparedHome,
 } from '@conciv/home'
-import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
-import {initContributions} from './registry.js'
 
 const RUN_TIMEOUT_MS = 30_000
 const NPM_ROOT_TIMEOUT_MS = 10_000

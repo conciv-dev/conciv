@@ -1,7 +1,7 @@
-import type {ReactNode} from 'react'
 import {useState} from 'react'
-import {createFileRoute} from '@tanstack/react-router'
+import type {ReactNode} from 'react'
 import {useForm} from '@tanstack/react-form'
+import {createFileRoute} from '@tanstack/react-router'
 
 export const Route = createFileRoute('/form')({component: FormDemo})
 

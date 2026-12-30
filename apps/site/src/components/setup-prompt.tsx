@@ -1,14 +1,14 @@
-import {ChevronDown, SquareTerminal} from 'lucide-react'
-import {useRef, useState, type ReactNode} from 'react'
-import {Button} from '@/components/ui/button'
-import ClickSpark from '@/components/ClickSpark'
-import ClaudeLogoIcon from '@/components/ui/claude-logo-icon'
-import CopyIcon from '@/components/ui/copy-icon'
-import CursorLogoIcon from '@/components/ui/cursor-logo-icon'
-import {useAnimatedIcon} from '@/components/ui/use-animated-icon'
 import {cn} from 'cn'
 import {useSound} from '@/lib/sounds'
-import {readAgentPrompt, type AgentPromptId} from '@/lib/agent-prompts'
+import {Button} from '@/components/ui/button'
+import ClickSpark from '@/components/ClickSpark'
+import CopyIcon from '@/components/ui/copy-icon'
+import {type ReactNode, useRef, useState} from 'react'
+import {ChevronDown, SquareTerminal} from 'lucide-react'
+import ClaudeLogoIcon from '@/components/ui/claude-logo-icon'
+import CursorLogoIcon from '@/components/ui/cursor-logo-icon'
+import {useAnimatedIcon} from '@/components/ui/use-animated-icon'
+import {type AgentPromptId, readAgentPrompt} from '@/lib/agent-prompts'
 import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
 import {
   DropdownMenu,
@@ -17,16 +17,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
-  FRAMEWORKS,
-  HARNESSES,
-  PLUGINS,
   findFramework,
   findHarness,
-  writeSetupPrompt,
   type FrameworkId,
+  FRAMEWORKS,
+  HARNESSES,
   type HarnessId,
   type PluginId,
+  PLUGINS,
   type SetupChoice,
+  writeSetupPrompt,
 } from '@/lib/setup-prompt'
 
 export function useSetupChoice(framework: FrameworkId = 'vite') {

@@ -1,6 +1,6 @@
-import type {ToolCallPart, ToolResultPart} from './chat-message-types.js'
-import type {PermissionReply} from './chat-types.js'
 import type {UiAnswerValue} from './ui-types.js'
+import type {PermissionReply} from './chat-types.js'
+import type {ToolCallPart, ToolResultPart} from './chat-message-types.js'
 
 export type ToolViewError = {code: string; message: string}
 

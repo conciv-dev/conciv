@@ -1,5 +1,5 @@
-import type {Declaration} from '../model/declaration.js'
 import type {CssomNode} from '../model/nodes.js'
+import type {Declaration} from '../model/declaration.js'
 import type {CssHarvest, DeclaredToken, Use, Utility} from './css-harvest.js'
 
 const CUSTOM_PROPERTY = '--'

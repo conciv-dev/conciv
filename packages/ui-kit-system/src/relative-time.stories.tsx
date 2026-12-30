@@ -1,6 +1,6 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, waitFor, within} from 'storybook/test'
 import {RelativeTime} from './relative-time.js'
+import {expect, waitFor, within} from 'storybook/test'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 
 const meta: Meta<typeof RelativeTime> = {
   title: 'ui-kit-system/RelativeTime',

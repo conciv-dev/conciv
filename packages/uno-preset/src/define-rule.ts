@@ -1,5 +1,5 @@
-import type {DefaultClassGroupIds} from 'tailwind-merge'
 import type {CSSObject} from 'unocss'
+import type {DefaultClassGroupIds} from 'tailwind-merge'
 
 interface RuleShape {
   readonly name: string

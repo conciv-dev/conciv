@@ -1,6 +1,6 @@
-import type {Accessor} from 'solid-js'
-import {clamp} from 'es-toolkit'
 import {z} from 'zod'
+import {clamp} from 'es-toolkit'
+import type {Accessor} from 'solid-js'
 import type {Kept} from '../launcher/kept.js'
 import {remToPx, type Size} from '../launcher/layout.js'
 import {isSideEdge, type TriggerEdge} from '../launcher/geometry.js'

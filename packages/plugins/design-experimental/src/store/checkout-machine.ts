@@ -1,5 +1,5 @@
-import type {ComparabilityInput, ComparabilityMachine, MeasuredAgainst} from '../model/checkout.js'
 import {strategiesApart} from '../model/run.js'
+import type {ComparabilityInput, ComparabilityMachine, MeasuredAgainst} from '../model/checkout.js'
 
 const NOTHING = 0
 

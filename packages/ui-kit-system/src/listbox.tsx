@@ -1,16 +1,16 @@
-import {createMemo, splitProps, type ComponentProps} from 'solid-js'
+import {cn} from './utils/cn.js'
+import * as listbox from '@zag-js/listbox'
+import {CAP_TEXT, CapText} from './cap-text.js'
+import {nativeFocusPart} from './native-focus.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {type ComponentProps, createMemo, splitProps} from 'solid-js'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {
   Listbox as Ark,
   type CollectionItem,
   type ListboxRootComponentProps,
   type ListboxValueChangeDetails,
 } from '@ark-ui/solid/listbox'
-import * as listbox from '@zag-js/listbox'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
-import {CAP_TEXT, CapText} from './cap-text.js'
-import {cn} from './utils/cn.js'
 
 const listboxMachine = {...listbox, described: describeAnatomy(listbox.anatomy.build())}
 

@@ -1,0 +1,3 @@
+[
+  "export default function Rectangle() {\n  return <div className=\"bg-gradient-to-r from-[10%] from-[var(--border,#e5e7eb)] overflow-clip relative rounded-[var(--radius\\/radius-999,999px)] size-full to-[var(--other-colors\\/white\\/white-0,#ffffff00)]\" data-node-id=\"2262:8854\" />;\n}\n"
+]

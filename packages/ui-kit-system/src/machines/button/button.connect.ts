@@ -1,9 +1,9 @@
-import {ariaAttr, dataAttr} from '@zag-js/dom-query'
-import type {normalizeProps} from '@zag-js/solid'
-import {changeSource} from '../../agent/modality.js'
-import {runAction} from '../run-action.js'
-import {parts} from './button.anatomy.js'
 import * as dom from './button.dom.js'
+import {parts} from './button.anatomy.js'
+import {runAction} from '../run-action.js'
+import type {normalizeProps} from '@zag-js/solid'
+import {ariaAttr, dataAttr} from '@zag-js/dom-query'
+import {changeSource} from '../../agent/modality.js'
 import type {ButtonApi, ButtonClickEvent, ButtonService} from './button.types.js'
 
 function connect(service: ButtonService, normalize: typeof normalizeProps): ButtonApi {

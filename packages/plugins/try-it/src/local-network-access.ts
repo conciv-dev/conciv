@@ -1,8 +1,8 @@
-import {createMemo, type Accessor} from 'solid-js'
-import {createEventSignal} from '@solid-primitives/event-listener'
 import {useQuery} from '@conciv/client'
-import {createKeyed, type BaseContext} from '@conciv/frontend-plugin-api'
+import {type Accessor, createMemo} from 'solid-js'
 import {causeFrom, tryItErrors} from './errors/errors.js'
+import {createEventSignal} from '@solid-primitives/event-listener'
+import {type BaseContext, createKeyed} from '@conciv/frontend-plugin-api'
 
 declare global {
   interface Permissions {

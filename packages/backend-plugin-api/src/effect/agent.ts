@@ -1,6 +1,6 @@
-import type * as Agent from '@conciv/protocol/schema/agent'
 import type {Types} from 'effect'
 import type {Transform} from './registration.js'
+import type * as Agent from '@conciv/protocol/schema/agent'
 
 export interface AgentEditor {
   list(): readonly Types.DeepMutable<Agent.Info>[]

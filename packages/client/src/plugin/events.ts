@@ -1,5 +1,5 @@
-import type {ServerEvent} from '@conciv/protocol/schema/event-manifest'
 import type {PublicRef} from '@conciv/protocol/schema/location'
+import type {ServerEvent} from '@conciv/protocol/schema/event-manifest'
 
 export type RpcEvent = {
   id: string

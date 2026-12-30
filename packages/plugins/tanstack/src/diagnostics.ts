@@ -1,6 +1,6 @@
-import type * as Bundler from '@conciv/protocol/schema/bundler'
-import {Context, Effect, Layer, Ref} from 'effect'
 import type {AppError} from './rpc.js'
+import {Context, Effect, Layer, Ref} from 'effect'
+import type * as Bundler from '@conciv/protocol/schema/bundler'
 
 type BuildErrorDiagnostic = Extract<Bundler.Diagnostic, {kind: 'build-error'}>
 

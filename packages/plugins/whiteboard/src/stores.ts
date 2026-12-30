@@ -1,5 +1,5 @@
-import {Store} from '@conciv/frontend-plugin-api'
 import {z} from 'zod'
+import {Store} from '@conciv/frontend-plugin-api'
 
 export const whiteboardStores = {
   account: Store.global(z.object({id: z.string().nullable()}), {id: null}),

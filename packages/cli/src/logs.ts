@@ -1,8 +1,13 @@
-import {once} from 'node:events'
 import {z} from 'zod'
-import {argument, command, description, name, option, schema, toggle, type ModelOf} from '@bomb.sh/router'
-import {LogLevelSchema} from '@conciv/types/config-types'
+import {once} from 'node:events'
+import {cliErrors} from '@conciv/errors'
+import {handler} from './router/handler.js'
 import type {EngineClient} from '@conciv/client'
+import {type CliTarget, runRpc} from './request.js'
+import {LogLevelSchema} from '@conciv/types/config-types'
+import {present, renderFields, renderQuery} from './logs-view.js'
+import {type CliOutcome, envelopeFlag, viewFlag} from './envelope.js'
+import {argument, command, description, type ModelOf, name, option, schema, toggle} from '@bomb.sh/router'
 import {
   EventLevel,
   LogBucket,
@@ -12,11 +17,6 @@ import {
   LogsQueryInput,
   ROW_ORDER,
 } from '@conciv/protocol'
-import {cliErrors} from '@conciv/errors'
-import {envelopeFlag, viewFlag, type CliOutcome} from './envelope.js'
-import {present, renderFields, renderQuery} from './logs-view.js'
-import {runRpc, type CliTarget} from './request.js'
-import {handler} from './router/handler.js'
 
 async function currentLevels(rpc: EngineClient): Promise<unknown> {
   const levels = await rpc.logs.level()

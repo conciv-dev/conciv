@@ -1,7 +1,7 @@
 import type {Deferred} from 'effect'
-import type * as Tool from '@conciv/protocol/schema/tool'
 import {RESULT_CAP_CHARS} from '@conciv/protocol'
 import type {SessionId} from '@conciv/types/chat-types'
+import type * as Tool from '@conciv/protocol/schema/tool'
 import {type PageQueueOutcome, type PageQueueProgress, type PageQueueResult} from '@conciv/protocol/page'
 
 export type Landed = 'played' | 'stopped' | 'lost'

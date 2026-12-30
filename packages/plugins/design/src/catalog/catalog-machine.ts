@@ -3,7 +3,6 @@ import {createHash} from 'node:crypto'
 import {basename, extname, isAbsolute, relative, resolve} from 'node:path'
 import {countBy, groupBy, minBy, omit, orderBy, pascalCase, takeRightWhile, uniq, uniqBy} from 'es-toolkit'
 import {
-  SEE_FILE,
   type Component,
   type Counted,
   type Flag,
@@ -12,6 +11,7 @@ import {
   type PropSketch,
   type Ranked,
   type Scan,
+  SEE_FILE,
   type Tier,
 } from '../model/catalog.js'
 

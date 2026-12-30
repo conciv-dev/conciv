@@ -1,14 +1,14 @@
+import {log} from 'evlog'
 import {ConfigProvider} from 'effect'
 import {describe, expect} from 'vitest'
-import {test} from '../utils/engine-parts.js'
-import {resolveHarnessModels} from '@conciv/harness'
 import {codex} from '@conciv/harness/codex'
-import {log} from 'evlog'
+import {test} from '../utils/engine-parts.js'
+import {linesRuntime} from '../utils/runtime.js'
+import {resolveHarnessModels} from '@conciv/harness'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import {makeApp, withSavedModels} from '../../src/engine/app.js'
 import {resolveConfig} from '../../src/engine/config.js'
 import {makeMaker} from '@conciv/protocol/schema/identifier'
-import {linesRuntime} from '../utils/runtime.js'
+import {makeApp, withSavedModels} from '../../src/engine/app.js'
 
 describe('the saved model list', () => {
   test('a model probe that fails after a good listing keeps answering the last good list, across restarts, and logs the failed refresh on its harness.models-refresh event, the error carrying the sentence and the failure of the CLI as its cause', async ({

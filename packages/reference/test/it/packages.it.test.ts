@@ -1,8 +1,8 @@
-import {execFile} from 'node:child_process'
-import {readFile} from 'node:fs/promises'
-import {promisify} from 'node:util'
-import {expect, it} from 'vitest'
 import {z} from 'zod'
+import {expect, it} from 'vitest'
+import {promisify} from 'node:util'
+import {readFile} from 'node:fs/promises'
+import {execFile} from 'node:child_process'
 
 it('documents every published package, their own exports in full and re-exports as references', async () => {
   const {stdout} = await promisify(execFile)('pnpm', ['ls', '--recursive', '--depth', '-1', '--json'])

@@ -1,5 +1,5 @@
 import type {Box} from '../model/geometry.js'
-import {readDelta, votedOffset, type Shift, type Unvoted, type Vote} from '../pairing/geometry.js'
+import {readDelta, type Shift, type Unvoted, type Vote, votedOffset} from '../pairing/geometry.js'
 
 export type Placing = {readonly scale: number; readonly x: number; readonly y: number}
 

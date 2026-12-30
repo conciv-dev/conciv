@@ -1,7 +1,7 @@
-import {createMemo, Show, type JSX} from 'solid-js'
-import {createEventSignal} from '@solid-primitives/event-listener'
-import {createKeyed} from '@conciv/frontend-plugin-api'
 import type {Box} from './runtime.js'
+import {createMemo, type JSX, Show} from 'solid-js'
+import {createKeyed} from '@conciv/frontend-plugin-api'
+import {createEventSignal} from '@solid-primitives/event-listener'
 
 const SURROUND = 'fixed inset-0 pointer-events-none z-under [--flip:200ms] motion-reduce:[--flip:0.01ms]'
 

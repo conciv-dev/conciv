@@ -1,11 +1,11 @@
-import type {AnyTextAdapter, TextOptions} from '@tanstack/ai'
-import {BaseTextAdapter, type StructuredOutputOptions, type StructuredOutputResult} from '@tanstack/ai/adapters'
-import {acpCompatible, type AcpCompatibleConfig} from '@tanstack/ai-acp'
-import {claudeCodeText, type ClaudeCodeTextConfig} from '@tanstack/ai-claude-code'
-import {codexText, CODEX_MODELS, type CodexTextConfig} from '@tanstack/ai-codex'
-import {opencodeText, type OpencodeTextConfig} from '@tanstack/ai-opencode'
-import type {ChatEvent} from '@conciv/types/chat-event-types'
 import {harnessErrors} from '@conciv/errors'
+import type {AnyTextAdapter, TextOptions} from '@tanstack/ai'
+import type {ChatEvent} from '@conciv/types/chat-event-types'
+import {acpCompatible, type AcpCompatibleConfig} from '@tanstack/ai-acp'
+import {opencodeText, type OpencodeTextConfig} from '@tanstack/ai-opencode'
+import {CODEX_MODELS, codexText, type CodexTextConfig} from '@tanstack/ai-codex'
+import {claudeCodeText, type ClaudeCodeTextConfig} from '@tanstack/ai-claude-code'
+import {BaseTextAdapter, type StructuredOutputOptions, type StructuredOutputResult} from '@tanstack/ai/adapters'
 
 export type TextAdapter = AnyTextAdapter
 

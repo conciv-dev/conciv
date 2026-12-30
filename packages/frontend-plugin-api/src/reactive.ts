@@ -1,4 +1,9 @@
+import type {Live} from './core.js'
+import {usePlugin} from './solid.js'
+import {Exit, Layer, ManagedRuntime, Scope} from 'effect'
+import {isLiveAccessor, LifetimeContext, useLog, WidgetLogContext} from './internal.js'
 import {
+  type Accessor,
   createMemo,
   createRenderEffect,
   createRoot,
@@ -9,12 +14,7 @@ import {
   runWithOwner,
   untrack,
   useContext,
-  type Accessor,
 } from 'solid-js'
-import {Exit, Layer, ManagedRuntime, Scope} from 'effect'
-import type {Live} from './core.js'
-import {isLiveAccessor, LifetimeContext, useLog, WidgetLogContext} from './internal.js'
-import {usePlugin} from './solid.js'
 
 export {createSimpleContext} from './reactive/simple-context.js'
 

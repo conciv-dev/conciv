@@ -1,10 +1,10 @@
-import {describe, expect, onTestFinished, test} from 'vitest'
-import {page, userEvent as browserInput} from 'vitest/browser'
 import {screen} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
 import {mountShell} from '../utils/mount-shell.js'
+import userEvent from '@testing-library/user-event'
 import {pressSettings} from '../utils/connection-card.js'
 import {composerEngine} from '../utils/sample-engines.js'
+import {describe, expect, onTestFinished, test} from 'vitest'
+import {userEvent as browserInput, page} from 'vitest/browser'
 
 describe('stopping the run with its own key', () => {
   test('the Stop button shows the key that stops the run, that key stops it, a selected draft is copied instead, and clearing the binding takes the hint away and leaves Escape', async () => {

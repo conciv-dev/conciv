@@ -1,6 +1,6 @@
-import {Show, type JSX} from 'solid-js'
-import Plug from 'lucide-solid/icons/plug'
 import {Clawd} from './clawd/clawd.js'
+import {type JSX, Show} from 'solid-js'
+import Plug from 'lucide-solid/icons/plug'
 
 export function AgentIcon(props: {harnessId: string}): JSX.Element {
   return (

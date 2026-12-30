@@ -1,16 +1,16 @@
-import {runWithProvider} from '../lib/engine-env.js'
-import type {Tracer} from '../../ai.js'
-import {Global} from '@conciv/backend-app-api'
-import {Observability} from '../../index.js'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {Config, ConfigProvider, Effect, Layer, ManagedRuntime, Option, type Context} from 'effect'
-import corePackage from '../../../package.json' with {type: 'json'}
-import {provideGlobalRoots} from './plugin-runtime.js'
-import type {DrainContext} from 'evlog'
-import type {EffectiveLogs, Retention} from '@conciv/types/config-types'
-import {type LogSettings} from '@internal/log/server'
-import type {Interface as LogStoreInterface} from '../../util/observability/log-store.js'
 import {Log} from '@internal/log'
+import type {DrainContext} from 'evlog'
+import {Observability} from '../../index.js'
+import type {Meter, Tracer} from '../../ai.js'
+import {Global} from '@conciv/backend-app-api'
+import {runWithProvider} from '../lib/engine-env.js'
+import {type LogSettings} from '@internal/log/server'
+import {provideGlobalRoots} from './plugin-runtime.js'
+import corePackage from '../../../package.json' with {type: 'json'}
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import type {EffectiveLogs, Retention} from '@conciv/types/config-types'
+import type {Interface as LogStoreInterface} from '../../util/observability/log-store.js'
+import {Config, ConfigProvider, type Context, Effect, Layer, ManagedRuntime, Option} from 'effect'
 
 const OtlpExporterConfig = Config.all({
   endpoint: Config.option(Config.String('OTEL_EXPORTER_OTLP_ENDPOINT')),
@@ -71,6 +71,7 @@ type ObservabilityServices = Global.Interface | LogSettings.Interface | LogStore
 export type EngineObservability = {
   context: Context.Context<ObservabilityServices>
   tracer: Tracer | undefined
+  meter: Meter | undefined
   dispose: () => Promise<void>
   disposeEffect: Effect.Effect<void>
 }
@@ -83,6 +84,7 @@ export const openObservability = Effect.fn('Engine.startObservability')(function
   return yield* Effect.gen(function* () {
     const context = yield* runtime.contextEffect
     const tracer = yield* Observability.tracer.pipe(Effect.provide(context))
-    return {context, tracer, dispose: runtime.dispose, disposeEffect: runtime.disposeEffect}
+    const meter = yield* Observability.meter.pipe(Effect.provide(context))
+    return {context, tracer, meter, dispose: runtime.dispose, disposeEffect: runtime.disposeEffect}
   }).pipe(Effect.onError(() => runtime.disposeEffect))
 })

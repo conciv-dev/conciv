@@ -1,6 +1,6 @@
-import {Children, createContext, use, type ComponentProps, type ReactNode} from 'react'
-import Link from 'fumadocs-core/link'
 import {cn} from 'cn'
+import Link from 'fumadocs-core/link'
+import {Children, type ComponentProps, createContext, type ReactNode, use} from 'react'
 
 const InComparison = createContext(false)
 const InComparisonCell = createContext(false)

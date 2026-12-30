@@ -1,9 +1,9 @@
-import {randomUUID} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {randomUUID} from 'node:crypto'
 import {CONCIV_SESSION_HEADER} from '@conciv/types/chat-types'
-import type {HarnessConnectContext, HarnessMcpServer} from '@conciv/types/harness-types'
 import type {TtyCommandFile} from '@conciv/types/terminal-types'
+import type {HarnessConnectContext, HarnessMcpServer} from '@conciv/types/harness-types'
 
 export const CLAUDE_BIN = 'claude'
 

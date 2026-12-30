@@ -1,8 +1,8 @@
 import {log} from 'evlog'
-import {describe, expect, it, onTestFinished} from 'vitest'
-import {makePageIntrospector, type PageFramework, type SolidPage} from '../../src/framework.js'
-import type {TreeNode} from '../../src/page-introspect-types.js'
 import {mountSolidHost} from '../fixtures/solid-host.js'
+import {describe, expect, it, onTestFinished} from 'vitest'
+import type {TreeNode} from '../../src/page-introspect-types.js'
+import {makePageIntrospector, type PageFramework, type SolidPage} from '../../src/framework.js'
 
 describe('choosing the framework a page operation reads', () => {
   const oneRef = (): string => 'e1'

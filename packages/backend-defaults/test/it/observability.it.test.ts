@@ -1,17 +1,17 @@
-import {join} from 'node:path'
-import {isEqual} from 'es-toolkit'
-import {Cause, ConfigProvider, Effect, Stream, type Context} from 'effect'
-import {describe, expect} from 'vitest'
 import {z} from 'zod'
-import {tempDir} from '@internal/vitest-config/temp-dir'
-import {askingToolProvisioner} from '../../src/ai.js'
-import {startObservability} from '../../src/engine/runtime/observability.js'
-import {LogSettings} from '@internal/log/server'
-import {effectiveLogs, type EffectiveLogs, type LogLevel as Level} from '@conciv/types/config-types'
-import {test} from '../utils/engine-parts.js'
-import {startCollector} from '../utils/otlp-collector.js'
+import {join} from 'node:path'
 import {Log} from '@internal/log'
+import {isEqual} from 'es-toolkit'
+import {describe, expect} from 'vitest'
+import {test} from '../utils/engine-parts.js'
+import {LogSettings} from '@internal/log/server'
 import {linesRuntime} from '../utils/runtime.js'
+import {askingToolProvisioner} from '../../src/ai.js'
+import {tempDir} from '@internal/vitest-config/temp-dir'
+import {startCollector} from '../utils/otlp-collector.js'
+import {Cause, ConfigProvider, type Context, Effect, Stream} from 'effect'
+import {startObservability} from '../../src/engine/runtime/observability.js'
+import {effectiveLogs, type EffectiveLogs, type LogLevel as Level} from '@conciv/types/config-types'
 
 describe('engine spans', () => {
   const JsonRpcErrorSchema = z.object({error: z.object({code: z.number()})})
@@ -24,7 +24,7 @@ describe('engine spans', () => {
     })
   }
 
-  test('without an OTLP endpoint the engine has no tracer, a log level set before the engine database is open applies at once, an Error logged while redaction is on leaves over OTLP with its email masked, also nested in an array inside an object, a circular value leaves with the cycle marked, a nested secret logged while redaction is on leaves over OTLP masked even when redaction is off by the flush, a line logged inside a span leaves over OTLP with the trace id of that span, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
+  test('without an OTLP endpoint the engine has neither a tracer nor a meter and with one it has both, a log level set before the engine database is open applies at once, an Error logged while redaction is on leaves over OTLP with its email masked, also nested in an array inside an object, a circular value leaves with the cycle marked, a nested secret logged while redaction is on leaves over OTLP masked even when redaction is off by the flush, a line logged inside a span leaves over OTLP with the trace id of that span, and a traced tool bridge answers a body that is not an object with a JSON-RPC error', async ({
     otlpEndpoint,
   }) => {
     const project = (level: Level, redact: boolean) =>
@@ -49,6 +49,7 @@ describe('engine spans', () => {
       engineId: 'spans-untraced-engine',
     })
     const untracedTracer = untraced.tracer
+    const untracedMeter = untraced.meter
     await saved(untraced.context, project('debug', false))
     const levels = await Effect.runPromiseWith(untraced.context)(
       LogSettings.Service.use((settings) => Effect.sync(settings.read)),
@@ -61,6 +62,7 @@ describe('engine spans', () => {
       config: {},
     })
     expect(untracedTracer).toBeUndefined()
+    expect(untracedMeter).toBeUndefined()
 
     const observability = await startObservability({
       home: tempDir('conciv-spans-home-'),
@@ -70,6 +72,7 @@ describe('engine spans', () => {
     })
     try {
       expect(observability.tracer).toBeDefined()
+      expect(typeof observability.meter?.createHistogram).toBe('function')
       const bridge = await askingToolProvisioner(
         async () => ({allowed: false, message: 'no asks here'}),
         observability.tracer,

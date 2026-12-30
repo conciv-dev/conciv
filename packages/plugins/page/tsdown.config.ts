@@ -1,6 +1,6 @@
 import {fileURLToPath} from 'node:url'
-import {defineConfig, type UserConfig} from 'tsdown'
 import solid from 'unplugin-solid/rolldown'
+import {defineConfig, type UserConfig} from 'tsdown'
 
 const DEVTOOLS_FRONTEND = 'react-devtools-inline/dist/frontend.js'
 

@@ -1,14 +1,14 @@
-import {createMemo, For, onCleanup, Show, type JSX} from 'solid-js'
-import {createStore} from 'solid-js/store'
-import {createEventListener} from '@solid-primitives/event-listener'
-import type {ComposerPillTone, TitlebarItem} from '@conciv/frontend-plugin-api'
-import {useLog} from '@conciv/frontend-plugin-api/host'
-import {HoverCard, prefersReducedMotion} from '@conciv/ui-kit-system'
-import {Icon} from '@conciv/ui-kit-chat'
-import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
-import {backOut, POWER2_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
-import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../lib/badge.js'
 import {TONE} from '../lib/tone.js'
+import {Icon} from '@conciv/ui-kit-chat'
+import {createStore} from 'solid-js/store'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import {TitleBar, useTitleBar} from './title-bar/title-bar.js'
+import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../lib/badge.js'
+import {createMemo, For, type JSX, onCleanup, Show} from 'solid-js'
+import {createEventListener} from '@solid-primitives/event-listener'
+import {HoverCard, prefersReducedMotion} from '@conciv/ui-kit-system'
+import type {ComposerPillTone, TitlebarItem} from '@conciv/frontend-plugin-api'
+import {backOut, POWER2_OUT, POWER3_IN_OUT, POWER3_OUT} from '../lib/easing.js'
 
 const FOOTPRINT =
   'w-[clamp(0px,calc((100cqi_-_400px)_*_1.15),46px)] [clip-path:inset(-100vh_min(0px,calc((46px_-_100%)_*_100000_-_100vw))_-100vh_-100vw)] leading-[clamp(14px,4cqi,16px)] icon-xl relative z-raised h-7 shrink-0'
@@ -271,7 +271,7 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
             <span class={COUNT_BADGE_DIGITS}>{count()}</span>
           </span>
         </Show>
-        <HoverCard.Content role="group">
+        <HoverCard.Content role="group" aria-label="Status detail">
           <Show when={shown()}>
             {(item) => (
               <div class={CARD}>

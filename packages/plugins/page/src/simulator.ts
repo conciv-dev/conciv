@@ -1,29 +1,29 @@
-import {Motion, type CSSRgbString} from 'ai-motion'
-import {Effect, FiberMap, Option, type Scope} from 'effect'
-import {createComponent} from 'solid-js'
 import {render} from 'solid-js/web'
+import {isHtml} from './elements.js'
+import {createComponent} from 'solid-js'
+import {type CSSRgbString, Motion} from 'ai-motion'
 import {prefersReducedMotion} from '@conciv/ui-kit-system'
+import {Effect, FiberMap, Option, type Scope} from 'effect'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
+import {cannotAnimate, CursorLook, type Cursors, makeCursors, pageAt, type Point, windowAt} from './cursors.js'
+import {
+  initialSimulatorState,
+  isQueueStopped,
+  type SimulatorEffect,
+  type SimulatorEvent,
+  transitionSimulator,
+} from './simulator-machine.js'
 import {
   AGENT_BLUE,
   AGENT_PURPLE,
+  AimedCursors,
   HINT_CLASS,
   HINT_SHOWN_CLASS,
   MASK_CLASS,
   SHAKE_CLASS,
   SIMULATOR_CSS,
   VISIBLE_CLASS,
-  AimedCursors,
 } from './cursor.js'
-import {CursorLook, cannotAnimate, makeCursors, pageAt, windowAt, type Cursors, type Point} from './cursors.js'
-import {
-  initialSimulatorState,
-  isQueueStopped,
-  transitionSimulator,
-  type SimulatorEffect,
-  type SimulatorEvent,
-} from './simulator-machine.js'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
-import {isHtml} from './elements.js'
 
 const TASK_TIMEOUT_MS = 60_000
 const MOVE_MS = 300

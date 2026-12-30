@@ -1,7 +1,7 @@
-import {Show, createUniqueId, type JSX} from 'solid-js'
-import {CONTEXT_OVERFLOW_CODE, SESSION_DELETED_CODE} from '@conciv/types/chat-event-types'
 import {Button} from '@conciv/ui-kit-system'
+import {createUniqueId, type JSX, Show} from 'solid-js'
 import {errorFix, rpcErrorCode} from '../shell/rpc-error-message.js'
+import {CONTEXT_OVERFLOW_CODE, SESSION_DELETED_CODE} from '@conciv/types/chat-event-types'
 
 const ERROR = 'flex gap-2 items-center color-error text-sm leading-inherit anim-msg'
 const ACTION = 'pad-optical-1.75 rounded-md color-error font-semibold text-sm leading-5 shrink-0 hover:bg-error-soft'

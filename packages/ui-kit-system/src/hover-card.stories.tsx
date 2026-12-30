@@ -1,8 +1,8 @@
-import {createStore} from 'solid-js/store'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {Button} from './button.js'
 import {HoverCard} from './hover-card.js'
+import {createStore} from 'solid-js/store'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta<typeof HoverCard.Root> = {title: 'ui-kit-system/HoverCard', component: HoverCard.Root}
 export default meta
@@ -24,10 +24,12 @@ export const Default: Story = {
   ),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     const trigger = c.getByText('Hover me')
     await expect(trigger).toBeVisible()
     await userEvent.hover(trigger)
-    await waitFor(() => expect(c.getByText(/42% of the window/)).toBeVisible())
+    const card = await page.findByRole('group', {name: 'Context usage'})
+    await waitFor(() => expect(within(card).getByText(/42% of the window/)).toBeVisible())
   },
 }
 
@@ -95,7 +97,8 @@ export const ControlledTrigger: Story = {
   },
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
-    const card = c.getByRole('group', {name: 'Status'})
+    const page = within(canvasElement.ownerDocument.body)
+    const card = page.getByRole('group', {name: 'Status'})
     await userEvent.click(c.getByRole('button', {name: 'Show Tests'}))
     await waitFor(() => {
       expect(card).toHaveTextContent('Tests pass')

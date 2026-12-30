@@ -1,9 +1,9 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
-import {INSET_SIDES, type InsetSide} from '../model/geometry.js'
-import type {CssomNode, FomNode} from '../model/nodes.js'
-import {readInsetRing} from './declared-and-measured.js'
 import {readLengthPx} from '../model/length.js'
+import {readInsetRing} from './declared-and-measured.js'
+import type {CssomNode, FomNode} from '../model/nodes.js'
+import {INSET_SIDES, type InsetSide} from '../model/geometry.js'
 import {AmountSchema, authoredAs, TokenSchema} from './amount.js'
 
 const AUTHORED_ZERO = /^0(\.0+)?$/

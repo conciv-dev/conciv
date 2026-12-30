@@ -1,10 +1,10 @@
-import {stripVTControlCharacters} from 'node:util'
 import stringWidth from 'string-width'
 import {describe, expect} from 'vitest'
-import {test as it} from '@conciv/backend-test-utils'
 import {makeRpcClient} from '@conciv/client'
-import {renderFields, renderQuery} from '../../src/logs-view.js'
+import {stripVTControlCharacters} from 'node:util'
 import {cli, cliInTerminal} from '../utils/cli.js'
+import {test as it} from '@conciv/backend-test-utils'
+import {renderFields, renderQuery} from '../../src/logs-view.js'
 
 describe('reading the stored logs from the terminal', () => {
   it("conciv logs query passes its predicate, --grep, --since, --sort, --limit and --cursor to the engine, counts with --group-by and --bucket, lists a field's top values with fields --key, points at a bad predicate, prints JSON off a terminal and a table on one, and a predicate cannot be followed, and logs level and logs redact save the setting for all projects and print the effective value with where it comes from", async ({

@@ -1,35 +1,35 @@
+import {EvlogError} from 'evlog'
 import type {Scope} from 'effect'
-import type {Caller} from '@conciv/protocol/schema/tool'
 import {Cause, Effect, Exit} from 'effect'
+import type {TabRowsAnswer} from './tab-rows.js'
+import type {EngineRuntime} from '../lib/logging.js'
+import {aiErrors, declaredText} from '@conciv/errors'
+import type {RequestUnit} from '@internal/log/server'
+import type {Caller} from '@conciv/protocol/schema/tool'
+import type {SessionScope} from '../runtime/scope-types.js'
 import type {Maker} from '@conciv/protocol/schema/identifier'
+import type {CallEnd, callTrace, HubOrigin} from './call-trace.js'
+import {type OutsideCalls, readHeldExit} from '../runtime/outside-calls.js'
+import type {BrowserTabId, HarnessSessionId, NativeSessionRef, SessionId} from '@conciv/types/chat-types'
+import {EXECUTE_TOOL_NAME, type ExecuteResult, ExecuteResultSchema} from '@conciv/protocol/execute-schemas'
 import {
+  type ChatEvent,
   codeModeActivity,
   codeModeCallEvent,
   codeModeErrorEvent,
   codeModeRowId,
-  type ChatEvent,
 } from '@conciv/types/chat-event-types'
 import {
-  cappedText,
-  cappedValue,
-  codeDiscoverReply,
-  codeExecuteReply,
-  failureText,
-  safeStringify,
-  toolValueReply,
-  type CodeExecuteResult,
-  type CodeReply,
-} from '@conciv/protocol'
-import type {BrowserTabId, HarnessSessionId, NativeSessionRef, SessionId} from '@conciv/types/chat-types'
-import {EXECUTE_TOOL_NAME, ExecuteResultSchema, type ExecuteResult} from '@conciv/protocol/execute-schemas'
-import {aiErrors, declaredText} from '@conciv/errors'
-import {EvlogError} from 'evlog'
-import type {SessionScope} from '../runtime/scope-types.js'
-import type {EngineRuntime} from '../lib/logging.js'
-import type {RequestUnit} from '@internal/log/server'
+  type CodeModeJob,
+  type CodeModeWait,
+  handedOffReply,
+  type ProgramEmit,
+  type ProgramSink,
+  waitedReply,
+} from '../../code-mode-job.js'
 import {
-  CodeModeCatalog,
   type ChatPlane,
+  CodeModeCatalog,
   type CodeRunner,
   type CodeSandbox,
   type CodeTool,
@@ -37,16 +37,16 @@ import {
   type UnavailableTool,
 } from '../../index.js'
 import {
-  handedOffReply,
-  waitedReply,
-  type CodeModeJob,
-  type CodeModeWait,
-  type ProgramEmit,
-  type ProgramSink,
-} from '../../code-mode-job.js'
-import type {callTrace, CallEnd, HubOrigin} from './call-trace.js'
-import {readHeldExit, type OutsideCalls} from '../runtime/outside-calls.js'
-import type {TabRowsAnswer} from './tab-rows.js'
+  cappedText,
+  cappedValue,
+  codeDiscoverReply,
+  codeExecuteReply,
+  type CodeExecuteResult,
+  type CodeReply,
+  failureText,
+  safeStringify,
+  toolValueReply,
+} from '@conciv/protocol'
 
 export type CallDeps = {
   codeRunner: (

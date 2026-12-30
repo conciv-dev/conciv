@@ -1,8 +1,8 @@
-import {createMemo, createSignal, onCleanup, untrack} from 'solid-js'
-import {createTimer} from '@solid-primitives/timer'
 import {Debouncer} from '@tanstack/pacer'
-import {isSheetBox} from '@internal/frontend-app-api/lib/media-query'
+import {createTimer} from '@solid-primitives/timer'
 import {usePageHost} from '../../app/page-host-provider.js'
+import {createMemo, createSignal, onCleanup, untrack} from 'solid-js'
+import {isSheetBox} from '@internal/frontend-app-api/lib/media-query'
 
 export type Size = {width: number; height: number}
 export type Box = {left: number; top: number; width: number; height: number}

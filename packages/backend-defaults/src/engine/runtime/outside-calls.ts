@@ -1,6 +1,6 @@
-import {Effect, Exit, Fiber, FiberMap, type Scope} from 'effect'
-import type {ChatEvent} from '@conciv/types/chat-event-types'
 import type {SessionId} from '@conciv/types/chat-types'
+import type {ChatEvent} from '@conciv/types/chat-event-types'
+import {Effect, Exit, Fiber, FiberMap, type Scope} from 'effect'
 
 const MIRROR_RUN_PREFIX = 'mirror-'
 

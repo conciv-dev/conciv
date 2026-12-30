@@ -1,8 +1,8 @@
-import {Bus, EventJournalDrizzle, EventJournalMemory, Identifier, KV, PermissionSaved} from '@conciv/backend-app-api'
+import {openDb} from '../../src/db/connection.js'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {Cause, Effect, Exit, Layer, Stream} from 'effect'
 import {configuredClient} from '../../src/core/database/layer.js'
-import {openDb} from '../../src/db/connection.js'
+import {Bus, EventJournalDrizzle, EventJournalMemory, Identifier, KV, PermissionSaved} from '@conciv/backend-app-api'
 
 const ids = () => Layer.sync(Identifier.Service, Identifier.makeMaker)
 

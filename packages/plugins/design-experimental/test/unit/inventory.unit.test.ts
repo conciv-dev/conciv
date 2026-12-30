@@ -1,12 +1,18 @@
+import {Effect} from 'effect'
+import {element} from '../utils/nodes.js'
 import {describe, expect, it} from 'vitest'
-import type {Edge} from '../../src/model/edge.js'
-import {reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
-import type {FomNode} from '../../src/model/nodes.js'
 import type {Ref} from '../../src/model/ref.js'
-import type {FindingFacts} from '../../src/model/row.js'
+import type {Edge} from '../../src/model/edge.js'
 import type {Tree} from '../../src/model/tree.js'
+import {composedPairing} from '../utils/pairing.js'
+import {readPlaced} from '../../src/pairing/sides.js'
+import type {FindingFacts} from '../../src/model/row.js'
 import {accountedFrom} from '../../src/tools/inventory.js'
+import type {DomNode, FomNode} from '../../src/model/nodes.js'
 import type {Accounted, Region} from '../../src/tools/schemas.js'
+import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
+import {readUnpaired, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
+import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 
 describe('the inventory a design read states', () => {
   const FRAME = {file: 'OeGlUQ32uOTCQS1uxqMzTL', node: 'page'}
@@ -167,7 +173,15 @@ describe('the inventory a design read states', () => {
   const readRow = (rows: readonly Accounted[], key: string): Accounted | undefined =>
     rows.find((row) => row.key === key)
 
-  it('names every unit the design owes against a page nothing was paired on', () => {
+  const NOTHING_RENDERED = {x: 0, y: 0, w: 1440, h: 0}
+
+  const unbuiltRoute = (): Tree<DomNode> => {
+    const main = element({key: '1', tag: 'main', box: NOTHING_RENDERED, text: null, children: []})
+    const root = element({key: '0', tag: 'body', box: NOTHING_RENDERED, text: null, children: [main]})
+    return {root, byKey: {'0': root, '1': main}}
+  }
+
+  it('names every unit the design owes, and calls them unmatched once a page with nothing built has been paired against', async () => {
     const rows = accountedFrom({
       frame: FRAME,
       tree: design,
@@ -191,6 +205,55 @@ describe('the inventory a design read states', () => {
     expect(readRow(rows, 'icon')).toMatchObject({role: 'graphic', units: 1})
     expect(readRow(rows, 'title')).toMatchObject({role: 'text', units: 1})
     expect(readRow(rows, 'divider')).toMatchObject({role: 'surface', units: 1})
+
+    const page = unbuiltRoute()
+    expect(
+      readPlaced(page).length,
+      'an empty route renders elements that enclose no area, which is why the page side of the solve holds nothing to pair against',
+    ).toBe(0)
+    const composed = await Effect.runPromise(composedPairing())
+    const paired = await Effect.runPromise(
+      runPairing({
+        kind: 'fom-dom',
+        left: design,
+        right: page,
+        seeds: [],
+        previous: null,
+        explained: null,
+        carried: null,
+        pairing: composed.pairing,
+        deadline: {ms: 30_000},
+        rules: MEASURED_TOLERANCES,
+        dialect: NO_DIALECT,
+        band: MEASURED_BAND,
+        revision: REVISION,
+        keep: CANDIDATES_KEPT,
+      }),
+    )
+
+    expect(paired.value.edges).toStrictEqual([])
+    expect(
+      readUnpaired(paired.value)
+        .map((ref) => ref.key)
+        .toSorted(),
+      'every node the design states is a node the matcher found no counterpart for, so it is refused by name rather than left out of the answer',
+    ).toStrictEqual(['card', 'divider', 'icon', 'page', 'price', 'title', 'wrap'])
+
+    const owed = accountedFrom({
+      frame: FRAME,
+      tree: design,
+      region: readRegion('page'),
+      mapping: paired.value,
+      findings: [],
+      width: WIDTH,
+    })
+
+    expect(owed.map((row) => row.key)).toStrictEqual(rows.map((row) => row.key))
+    expect(
+      owed.every((row) => row.state === 'unmatched' && row.identity === 'unmatched'),
+      'the state the skill sends a caller to build is the state an unbuilt page answers, so the inventory is the work list on the one page that most needs one',
+    ).toBe(true)
+    expect(owed.every((row) => row.at.length === 1 && row.at[0] === WIDTH)).toBe(true)
   })
 
   it('turns a section whose markup was deleted from on-page to unmatched and keeps its units', () => {

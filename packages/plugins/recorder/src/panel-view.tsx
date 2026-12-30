@@ -1,15 +1,15 @@
-import {Match, Show, Suspense, Switch, onCleanup, untrack, type JSX} from 'solid-js'
-import {useMutation, useQuery, useQueryClient} from '@conciv/client'
-import {usePlugin, type PanelProps} from '@conciv/frontend-plugin-api'
-import {Page} from '@conciv/frontend-plugin-api/page'
-import {REPLAY_MIN_EVENTS, Recorder} from './rpc.js'
-import {saveFileToDisk, videoPieceReader} from './download.js'
-import {RecorderErrorNotice} from './notices.js'
 import {followPage} from './page-capture.js'
-import {openPanel, recorderPanelCalls} from './panel.js'
+import {RecorderErrorNotice} from './notices.js'
+import {Recorder, REPLAY_MIN_EVENTS} from './rpc.js'
 import type {ReplaySource} from './player-follow.js'
-import {streamPlayer, type PlayerKit} from './player.js'
+import {Page} from '@conciv/frontend-plugin-api/page'
+import {openPanel, recorderPanelCalls} from './panel.js'
+import {type PlayerKit, streamPlayer} from './player.js'
 import {PlayerKitSwitch, usePlayerKit} from './player-kit.js'
+import {saveFileToDisk, videoPieceReader} from './download.js'
+import {useMutation, useQuery, useQueryClient} from '@conciv/client'
+import {type PanelProps, usePlugin} from '@conciv/frontend-plugin-api'
+import {createMemo, type JSX, Match, onCleanup, Show, Suspense, Switch, untrack} from 'solid-js'
 
 function recordingWithEnoughEvents(recording: ReplaySource | undefined): ReplaySource | undefined {
   if (!recording || recording.events.length < REPLAY_MIN_EVENTS) return undefined
@@ -63,7 +63,7 @@ export function RecorderPanel(props: {
     report: (title) => void ctx.toast.show({title, variant: 'error'}),
     log: ctx.log,
   })
-  const panelState = panel.state
+  const panelStatus = createMemo(() => panel.state().status)
   const live = panel.live
 
   const recording = useQuery(() => ({
@@ -133,8 +133,8 @@ export function RecorderPanel(props: {
                   <ctx.ui.Button
                     variant="contrast"
                     size="small"
-                    disabled={panelState().status !== 'idle'}
-                    busy={panelState().status === 'sending'}
+                    disabled={panelStatus() !== 'idle'}
+                    busy={panelStatus() === 'sending'}
                     onClick={() => panel.requestSend()}
                   >
                     Send to agent
@@ -142,8 +142,8 @@ export function RecorderPanel(props: {
                   <ctx.ui.Button
                     variant="neutral"
                     size="small"
-                    disabled={panelState().status !== 'idle'}
-                    busy={panelState().status === 'resetting'}
+                    disabled={panelStatus() !== 'idle'}
+                    busy={panelStatus() === 'resetting'}
                     onClick={() => panel.requestReset()}
                   >
                     New recording
@@ -151,11 +151,11 @@ export function RecorderPanel(props: {
                   <ctx.ui.Button
                     variant="neutral"
                     size="small"
-                    disabled={panelState().status !== 'idle'}
-                    busy={panelState().status === 'exporting'}
+                    disabled={panelStatus() !== 'idle'}
+                    busy={panelStatus() === 'exporting'}
                     onClick={() => panel.requestExport()}
                   >
-                    {panelState().status === 'exporting' ? 'Exporting…' : 'Export video'}
+                    {panelStatus() === 'exporting' ? 'Exporting…' : 'Export video'}
                   </ctx.ui.Button>
                   <div class="ml-auto flex gap-2 items-center">
                     <Show

@@ -1,22 +1,22 @@
-import {EvlogError} from 'evlog'
-import type {Log} from 'evlog'
-import {useLog} from '@conciv/frontend-plugin-api/host'
-import {agentErrors, toolErrors} from '@conciv/errors'
 import {z} from 'zod'
+import type {Log} from 'evlog'
+import {EvlogError} from 'evlog'
 import {Effect, Semaphore} from 'effect'
-import {createContext, onCleanup, useContext, type ParentProps} from 'solid-js'
+import {agentErrors, toolErrors} from '@conciv/errors'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import {usePluginClient} from '../app/engine-provider.js'
+import {usePluginAttachment} from '../runtime/plugin/attachment.js'
+import {createContext, onCleanup, type ParentProps, useContext} from 'solid-js'
+import {AgentActionSchema, type AgentOutcome, type AgentRequest, UiAgent} from '@conciv/protocol/ui-agent'
 import {
+  type ActResult,
   AgentRegistryProvider,
   createAgent,
   createHistory,
   createRegistry,
-  type ActResult,
   type HistoryEntry,
   type ObservedChange,
 } from '@conciv/ui-kit-system/agent'
-import {AgentActionSchema, UiAgent, type AgentOutcome, type AgentRequest} from '@conciv/protocol/ui-agent'
-import {usePluginAttachment} from '../runtime/plugin/attachment.js'
-import {usePluginClient} from '../app/engine-provider.js'
 
 type HistoryRequest = Extract<AgentRequest, {type: 'history'}>
 
@@ -148,6 +148,15 @@ export function UiAgentHost(props: ParentProps) {
       }
       if (answer.answer === 'no' && answer.by === 'person') return false
       if (answer.answer === 'no') throw new Error(`The app refused ${action.action} on ${action.ref}.`)
+      if (answer.answer === 'ended') {
+        log.warn({
+          message: 'the call that asked about an agent step ended before the person answered',
+          action: 'agent',
+          ref: action.ref,
+          ended: answer.ended,
+        })
+        throw agentErrors.CALL_ENDED({action: action.action, ref: action.ref, ended: answer.ended})
+      }
       throw new Error(answer.message)
     },
   })

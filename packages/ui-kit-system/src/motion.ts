@@ -1,7 +1,7 @@
-import {createMediaQuery} from '@solid-primitives/media'
-import {createRoot, onCleanup, type Accessor} from 'solid-js'
-import {REDUCED_MOTION_QUERY} from '@internal/uno-preset/media'
 import {resolveView} from './realm.js'
+import {createMediaQuery} from '@solid-primitives/media'
+import {type Accessor, createRoot, onCleanup} from 'solid-js'
+import {REDUCED_MOTION_QUERY} from '@internal/uno-preset/media'
 
 export type Spring = {value: number; velocity: number}
 

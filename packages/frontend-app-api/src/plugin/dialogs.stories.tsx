@@ -1,8 +1,8 @@
+import {ui} from './ui'
 import {onMount} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import {DialogProvider, useDialog} from './dialog-stack'
 import {PluginSelectDialog} from './dialogs'
-import {ui} from './ui'
+import {DialogProvider, useDialog} from './dialog-stack'
 
 function PluginSelectStory() {
   const dialog = useDialog()

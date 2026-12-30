@@ -1,6 +1,6 @@
-import type {AnyRoute, ModelOf} from '@bomb.sh/router'
-import type {CliOutcome} from '../envelope.js'
 import type {CliTarget} from '../request.js'
+import type {CliOutcome} from '../envelope.js'
+import type {AnyRoute, ModelOf} from '@bomb.sh/router'
 
 type Run<Model> = (model: Model, target: CliTarget) => Promise<CliOutcome> | CliOutcome
 

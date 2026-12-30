@@ -1,8 +1,8 @@
-import {createComponent, useContext, type Accessor, type Component} from 'solid-js'
-import type {Context, SetupContext} from './context.js'
-import type {Declarations} from './declarations.js'
-import {DrawerContext, PanelContext, PluginContext} from './internal.js'
 import {widgetPluginErrors} from '@conciv/errors'
+import type {Declarations} from './declarations.js'
+import type {Context, SetupContext} from './context.js'
+import {DrawerContext, PanelContext, PluginContext} from './internal.js'
+import {type Accessor, type Component, createComponent, useContext} from 'solid-js'
 
 /**
  * The plugin's context inside a contribution: the same object setup receives. Pass the definition for the typed

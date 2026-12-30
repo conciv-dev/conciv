@@ -1,10 +1,10 @@
-import {cpSync, readdirSync, readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
+import {cpSync, readdirSync, readFileSync} from 'node:fs'
 import type {InitContext} from '../../src/init/pipeline.js'
-import {nextjsStep} from '../../src/init/steps/framework/nextjs.js'
 import {viteStep} from '../../src/init/steps/framework/vite.js'
+import {nextjsStep} from '../../src/init/steps/framework/nextjs.js'
 import {webpackFamilyStep} from '../../src/init/steps/framework/webpack-family.js'
 
 describe('config shapes', () => {

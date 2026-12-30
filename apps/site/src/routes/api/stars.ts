@@ -1,5 +1,5 @@
-import {createFileRoute} from '@tanstack/react-router'
 import {readStarCount} from '@/lib/star-count.server'
+import {createFileRoute} from '@tanstack/react-router'
 
 const SUCCESS_CACHE_CONTROL = 'public, max-age=1800, stale-while-revalidate=86400'
 const FAILURE_CACHE_CONTROL = 'public, max-age=60'

@@ -1,4 +1,4 @@
-import React, {useState, useEffect, useRef, type ReactNode, type HTMLAttributes} from 'react'
+import React, {type HTMLAttributes, type ReactNode, useEffect, useRef, useState} from 'react'
 
 interface MagnetProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode

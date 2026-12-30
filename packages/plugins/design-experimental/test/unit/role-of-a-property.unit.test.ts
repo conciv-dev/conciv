@@ -1,7 +1,8 @@
 import {describe, expect, it} from 'vitest'
-import {readRoles, type Dialect, type Resolved} from '../../src/model/dialect.js'
-import {harvestCss, readDialect} from '../../src/vocabulary/css-harvest.js'
+import {readRoles} from '../../src/model/roles.js'
+import type {Dialect, Resolved} from '../../src/model/dialect.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {harvestCss, readDialect} from '../../src/vocabulary/css-harvest.js'
 
 describe('a property the project states carries a role, so rung three has something to look its value up by', () => {
   const readProjectDialect = (css: string): Dialect =>
@@ -102,7 +103,7 @@ describe('a property the project states carries a role, so rung three has someth
       built: {authored: 'nothing-nameable'},
       read: null,
       departure: null,
-      why: 'the project names no border token, so border-width has none to use',
+      refused: {reads: 'length', px: 2, roles: ['border'], named: [], nearest: null, step: null, base: null},
     })
 
     const cast = readProjectDialect(CAST)
@@ -115,7 +116,15 @@ describe('a property the project states carries a role, so rung three has someth
       built: {authored: 'nothing-nameable'},
       read: null,
       departure: null,
-      why: 'the project names shadow with --shadow-sm, --shadow-lg, none of which states a length, so no token of the project states a number box-shadow could take',
+      refused: {
+        reads: 'length',
+        px: 16,
+        roles: ['shadow'],
+        named: ['--shadow-sm', '--shadow-lg'],
+        nearest: null,
+        step: null,
+        base: null,
+      },
     })
   })
 })

@@ -1,9 +1,9 @@
-import {createFileRoute, redirect, stripSearchParams} from '@tanstack/solid-router'
-import {SYSTEM_MOVE} from '@internal/storage-history'
 import type {z} from 'zod'
-import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
 import {ORPCError} from '@orpc/client'
+import {SYSTEM_MOVE} from '@internal/storage-history'
 import {ensureLoggedIn} from '../app/login-provider.js'
+import {sessionPickerSearchSchema} from '../lib/session-search-schemas.js'
+import {createFileRoute, redirect, stripSearchParams} from '@tanstack/solid-router'
 
 export const Route = createFileRoute('/pip/$sessionId')({
   staticData: {shell: 'pip'},

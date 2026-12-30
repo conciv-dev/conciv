@@ -1,9 +1,9 @@
 import {describe} from 'vitest'
+import {TestLLM} from '../utils/engine.js'
 import {makeRpcClient} from '@conciv/client'
+import {test} from '../utils/engine-test.js'
 import {browserClient} from '@internal/engine-kit'
 import {BrowserTabId} from '@conciv/types/chat-types'
-import {test} from '../utils/engine-test.js'
-import {TestLLM} from '../utils/engine.js'
 
 describe.concurrent('sessions and events', () => {
   test('the experimental.idle hook runs once a turn has ended', async ({createEngine, expect}) => {

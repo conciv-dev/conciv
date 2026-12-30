@@ -1,6 +1,6 @@
-import {DEFAULT_DESCRIPTION, DEFAULT_TITLE, docsOgImageUrl, docsPageUrl, SITE} from './site-urls'
 import {seo} from './seo'
-import {buildDocsPageJsonLd, type BreadcrumbItem} from './structured-data'
+import {type BreadcrumbItem, buildDocsPageJsonLd} from './structured-data'
+import {DEFAULT_DESCRIPTION, DEFAULT_TITLE, docsOgImageUrl, docsPageUrl, SITE} from './site-urls'
 
 type DocsHeadInput = {
   splat: string | undefined

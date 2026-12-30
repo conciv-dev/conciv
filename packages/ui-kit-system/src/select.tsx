@@ -1,4 +1,12 @@
-import {createMemo, mergeProps, splitProps, type ComponentProps} from 'solid-js'
+import {cn} from './utils/cn.js'
+import * as select from '@zag-js/select'
+import {POPUP_IN} from './popup-classes.js'
+import {CAP_TEXT, CapText} from './cap-text.js'
+import {nativeFocusPart} from './native-focus.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {layeredPositioner} from './layered-positioner.js'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
 import {
   Select as Ark,
   type CollectionItem,
@@ -6,13 +14,6 @@ import {
   type SelectRootComponentProps,
   type SelectValueChangeDetails,
 } from '@ark-ui/solid/select'
-import * as select from '@zag-js/select'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
-import {CAP_TEXT, CapText} from './cap-text.js'
-import {POPUP_IN} from './popup-classes.js'
-import {cn} from './utils/cn.js'
 
 const selectMachine = {...select, described: describeAnatomy(select.anatomy.build())}
 
@@ -55,6 +56,8 @@ function Trigger(props: ComponentProps<typeof Ark.Trigger>) {
   return <NativeTrigger {...rest} class={cn(TRIGGER, local.class)} />
 }
 
+const Positioner = layeredPositioner(Ark.Positioner)
+
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])
   return <Ark.Content data-layer="dropdown" {...rest} class={cn(CONTENT, local.class)} />
@@ -89,5 +92,5 @@ function Label(props: ComponentProps<typeof Ark.Label>) {
   return <Ark.Label {...rest} class={cn(LABEL, local.class)} />
 }
 
-export const Select = {...Ark, Root, Trigger, ValueText, Content, Item, ItemText, ItemGroupLabel, Label}
+export const Select = {...Ark, Root, Trigger, Positioner, ValueText, Content, Item, ItemText, ItemGroupLabel, Label}
 export {createListCollection} from '@ark-ui/solid/select'

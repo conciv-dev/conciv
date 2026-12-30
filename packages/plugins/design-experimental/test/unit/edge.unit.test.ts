@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
-import {EdgeKindSchema, EdgeSchema, edgeModels} from '../../src/model/edge.js'
-import {EdgeRowSchema} from '../../src/model/row.js'
 import {RefSchema} from '../../src/model/ref.js'
+import {EdgeRowSchema} from '../../src/model/row.js'
+import {EdgeKindSchema, edgeModels, EdgeSchema} from '../../src/model/edge.js'
 
 describe('an edge', () => {
   it('refuses a model outside the five', () => {

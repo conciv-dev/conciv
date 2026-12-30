@@ -1,5 +1,6 @@
-import {Effect, Layer, Ref} from 'effect'
 import {partition} from 'es-toolkit'
+import * as LogRows from './log-rows.js'
+import {Effect, Layer, Ref} from 'effect'
 import {
   attributeKeys,
   compareRows,
@@ -8,13 +9,12 @@ import {
   matchesText,
   orderGroups,
   rankCounts,
+  type StoredLogEvent,
   tally,
   toGroupCounts,
   toRecord,
   toValueCounts,
-  type StoredLogEvent,
 } from './rows.js'
-import * as LogRows from './log-rows.js'
 
 function narrowed(rows: readonly StoredLogEvent[], narrow: LogRows.Narrow): StoredLogEvent[] {
   return rows.filter(

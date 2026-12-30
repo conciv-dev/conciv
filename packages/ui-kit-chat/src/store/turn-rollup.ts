@@ -1,12 +1,12 @@
-import {createMemo, type Accessor} from 'solid-js'
-import {countBy} from 'es-toolkit'
 import {z} from 'zod'
-import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
+import {countBy} from 'es-toolkit'
 import type {Turn} from './grouping.js'
 import {pairResults} from './grouping.js'
+import {type Accessor, createMemo} from 'solid-js'
+import {parseInput} from '../tools/primitives/tool-util.js'
 import {toolStatus} from '../tools/primitives/tool-status.js'
 import {countLabel, shortToolLabel} from '../tools/primitives/tool-row.js'
-import {parseInput} from '../tools/primitives/tool-util.js'
+import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 
 export type TurnRollup = {
   files: string[]

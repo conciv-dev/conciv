@@ -1,7 +1,7 @@
-import {mkdir, writeFile} from 'node:fs/promises'
-import {join} from 'node:path'
 import {execa} from 'execa'
+import {join} from 'node:path'
 import {expect, test} from 'vitest'
+import {mkdir, writeFile} from 'node:fs/promises'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {assertTestsWithinBudget} from '../../src/test-budget.ts'
 

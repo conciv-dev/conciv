@@ -1,9 +1,9 @@
-import {createMemo, For, Show, type JSX} from 'solid-js'
-import {createStore} from 'solid-js/store'
 import {z} from 'zod'
-import {usePlugin} from '@conciv/frontend-plugin-api'
 import type {CommentRow} from './rows.js'
 import {useComments} from './comments.js'
+import {createStore} from 'solid-js/store'
+import {usePlugin} from '@conciv/frontend-plugin-api'
+import {createMemo, For, type JSX, Show} from 'solid-js'
 
 const PANEL =
   'flex-1 min-h-0 w-sm max-w-full pointer-events-auto flex flex-col bg-base color-base border border-base rounded-xl shadow-lg overflow-hidden anim-presence-in'

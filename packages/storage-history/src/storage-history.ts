@@ -1,21 +1,21 @@
 import {EvlogError, type Log} from 'evlog'
+import type {HistoryAdapter} from './adapter.js'
+import {emptyStack, type StackEvent, step} from './stack.js'
+import {commandsBetween, replay, snapshotCommands} from './history-log.js'
+import type {WidgetHistoryBatch} from '@conciv/protocol/schema/browser-tab'
 import {
   createHistory,
-  parseHref,
   type NavigationBlocker,
   type ParsedHistoryState,
+  parseHref,
   type RouterHistory,
 } from '@tanstack/history'
-import type {WidgetHistoryBatch} from '@conciv/protocol/schema/browser-tab'
-import type {HistoryAdapter} from './adapter.js'
-import {commandsBetween, replay, snapshotCommands} from './history-log.js'
 import {
-  startHistoryPersist,
-  transitionHistoryPersist,
   type HistoryPersistEffect,
   type HistoryPersistEvent,
+  startHistoryPersist,
+  transitionHistoryPersist,
 } from './history-persist-machine.js'
-import {emptyStack, step, type StackEvent} from './stack.js'
 
 export {engineHistoryAdapter, memoryHistoryAdapter, type HistoryAdapter, type HistoryTrust} from './adapter.js'
 

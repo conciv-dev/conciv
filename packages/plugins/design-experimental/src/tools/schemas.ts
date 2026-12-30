@@ -1,25 +1,25 @@
 import {z} from 'zod'
-import {AnswersSchema, FigmaNodesDocumentSchema, TaggedSchema} from '../figma/figma-schema.js'
-import {UnevaluableSchema} from '../figma/fom-at-width.js'
-import {FomRefusalSchema} from '../identity/fom-sites.js'
-import {HintKindSchema, HintSchema, type Hint} from '../hints/hint.js'
 import {StandsSchema} from '../model/check.js'
-import {ComponentRankSchema} from '../model/component.js'
-import {CoverSchema, EdgeRelationSchema} from '../model/edge.js'
 import {PropShapeSchema} from '../model/nodes.js'
-import {DesignRefSchema, RefSchema, type DesignRef, type Ref} from '../model/ref.js'
+import {UnexpressibleSchema} from './unexpressible.js'
+import {FomRefusalSchema} from '../identity/fom-sites.js'
+import {ComponentRankSchema} from '../model/component.js'
+import {UnevaluableSchema} from '../figma/fom-at-width.js'
+import {CoverSchema, EdgeRelationSchema} from '../model/edge.js'
+import {WidthBandSchema, WidthRunSchema} from '../page/intervals.js'
+import {type Hint, HintKindSchema, HintSchema} from '../hints/hint.js'
+import {NOTHING_IN_THE_BAND, PAST_THE_DEADLINE} from '../pairing/governs.js'
+import {type DesignRef, DesignRefSchema, type Ref, RefSchema} from '../model/ref.js'
+import {AnswersSchema, FigmaNodesDocumentSchema, TaggedSchema} from '../figma/figma-schema.js'
 import {
   cutByTransport,
   PAGE_REPLY_LIMIT,
   ServedFrameSchema,
   UnreachedSchema,
   UnreadSchema,
-  UnservedSchema,
   type Unserved,
+  UnservedSchema,
 } from '../model/tree.js'
-import {WidthBandSchema, WidthRunSchema} from '../page/intervals.js'
-import {NOTHING_IN_THE_BAND, PAST_THE_DEADLINE} from '../pairing/governs.js'
-import {UnexpressibleSchema} from './unexpressible.js'
 
 export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
 
@@ -220,7 +220,7 @@ const anOverclaimedSeatNamesMoreThanOneFrame = (row: {by: readonly {frame: Desig
   new Set(row.by.map((one) => `${one.frame.file}|${one.frame.node}`)).size > ONE_FRAME
 
 const AN_OVERCLAIMED_SEAT_NAMES_THE_FRAMES_THAT_CLAIM_IT =
-  'an overclaimed seat names at least two frames, because one frame claiming an element twice is a node-shared refusal of that frame and not a contest between designs'
+  'an overclaimed seat names at least two frames, because one frame claiming an element twice is a node-shared refusal of that frame and not a contest between designs, and two frames of one design drawn at two widths govern no width in common and contest nothing'
 
 const OverclaimedSchema = z
   .strictObject({
@@ -356,7 +356,8 @@ export const GetInputSchema = z.object({
   design: z.union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)]),
   page: PageRefSchema.nullable(),
   region: RegionSchema.nullable(),
-  document: PastedSchema.nullable(),
+  document: PastedSchema.nullish(),
+  recall: z.boolean().nullable().default(null),
   reread: z.boolean().nullable().default(null),
   repair: z.boolean().nullable().default(null),
   limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),
@@ -657,6 +658,7 @@ export type Looked = z.infer<typeof LookedSchema>
 
 export const CheckInputSchema = z.object({
   document: PastedSchema.nullish(),
+  recall: z.boolean().nullish(),
   region: RegionSchema,
   page: PageRefSchema.nullable(),
   limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),
@@ -670,6 +672,15 @@ const AddressSchema = z.discriminatedUnion('names', [
 ])
 
 const AddressedSchema = z.strictObject({design: RefSchema, address: AddressSchema})
+
+const OutscoredSchema = z.strictObject({
+  design: RefSchema,
+  page: RefSchema,
+  candidate: RefSchema,
+  seated: z.number(),
+  fits: z.number(),
+  why: z.string().min(1),
+})
 
 export type Addressed = z.infer<typeof AddressedSchema>
 
@@ -905,7 +916,7 @@ const ReadingGroupSchema = z.strictObject({
 
 export type ReadingGroup = z.infer<typeof ReadingGroupSchema>
 
-const MovedSchema = z.enum(['keys', 'page', 'design', 'content'])
+const MovedSchema = z.enum(['keys', 'page', 'design', 'content', 'unseen'])
 
 const PairingReadSchema = z.discriminatedUnion('read', [
   z.strictObject({
@@ -934,6 +945,7 @@ export type PairingRead = z.infer<typeof PairingReadSchema>
 
 const QualitySchema = z.strictObject({
   comparison: z.string().min(1),
+  measures: z.string().min(1),
   score: z.number().min(0).max(1),
   distance: z.number().nonnegative(),
   nodes: z.number().int().nonnegative(),
@@ -948,6 +960,7 @@ const QualitySchema = z.strictObject({
 
 const UnsentFieldSchema = z.enum([
   'departures',
+  'outscored',
   'tentative',
   'lost',
   'addressed',
@@ -1002,6 +1015,7 @@ export const CheckOutputSchema = z
     behind: BehindSchema.nullable(),
     unsent: z.array(UnsentSchema),
     departures: z.array(DepartureSchema),
+    outscored: z.array(OutscoredSchema),
     tentative: z.array(PairSchema),
     lost: z.array(PairSchema),
     addressed: z.array(AddressedSchema),

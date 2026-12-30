@@ -1,6 +1,6 @@
-import {createEffect, type Accessor} from 'solid-js'
-import {makeEventListener} from '@solid-primitives/event-listener'
 import {isHTMLElement} from '@zag-js/dom-query'
+import {type Accessor, createEffect} from 'solid-js'
+import {makeEventListener} from '@solid-primitives/event-listener'
 
 const THREAD_CHROME = '[data-thread-chrome]'
 const BEFORE_THE_CHROME: AddEventListenerOptions = {passive: true, capture: true}

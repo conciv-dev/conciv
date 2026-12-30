@@ -1,5 +1,5 @@
-import type {Mutable} from '@conciv/frontend-plugin-api'
 import {widgetPluginErrors} from '@conciv/errors'
+import type {Mutable} from '@conciv/frontend-plugin-api'
 
 export type StoreWrite<T> =
   | {readonly kind: 'update'; readonly mutate: (draft: Mutable<T>) => undefined}

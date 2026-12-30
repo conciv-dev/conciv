@@ -1,8 +1,8 @@
-import {Outlet, createLazyFileRoute} from '@tanstack/solid-router'
-import {Show, type JSX} from 'solid-js'
-import {CHAT_VIEW_ID} from '@internal/frontend-app-api/lib/view-tab-ids'
-import {usePane} from '../app/pane-context.js'
+import {type JSX, Show} from 'solid-js'
 import {ChatPane} from '../pane/chat-pane.js'
+import {usePane} from '../app/pane-context.js'
+import {createLazyFileRoute, Outlet} from '@tanstack/solid-router'
+import {CHAT_VIEW_ID} from '@internal/frontend-app-api/lib/view-tab-ids'
 
 export const Route = createLazyFileRoute('/panel/_authed/$sessionId/_chat')({component: ChatPaneRoute})
 

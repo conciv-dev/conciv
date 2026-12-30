@@ -1,6 +1,6 @@
+import type {Model} from '../model/ref.js'
 import type {Box} from '../model/geometry.js'
 import type {AnyNode} from '../model/nodes.js'
-import type {Model} from '../model/ref.js'
 
 export type Family = 'container' | 'text' | 'graphic'
 

@@ -1,10 +1,10 @@
-import {edgeModels, type Edge, type EdgeKind} from '../model/edge.js'
-import {edgeStanding, reviveMapping, type Mapping, type StandingEntry} from '../model/mapping.js'
-import type {Tolerances} from '../model/nodes.js'
+import type {Sided} from './sides.js'
+import type {Lineage} from './settled.js'
 import type {Model} from '../model/ref.js'
 import {readChildren} from './placement.js'
-import type {Lineage} from './settled.js'
-import type {Sided} from './sides.js'
+import type {Tolerances} from '../model/nodes.js'
+import {type Edge, type EdgeKind, edgeModels} from '../model/edge.js'
+import {edgeStanding, type Mapping, reviveMapping, type StandingEntry} from '../model/mapping.js'
 
 const NO_WRAPPER = 0
 

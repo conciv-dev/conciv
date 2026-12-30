@@ -1,9 +1,9 @@
 import {lazy} from 'solid-js'
-import TerminalIcon from 'lucide-solid/icons/terminal'
-import {Panel, Plugin, Style, type PanelTab} from '@conciv/frontend-plugin-api'
-import {terminalDeclarations} from './stores.js'
-import {createTerminalState} from './terminal-state.js'
 import pluginCss from './.generated/css.js'
+import {terminalDeclarations} from './stores.js'
+import TerminalIcon from 'lucide-solid/icons/terminal'
+import {createTerminalState} from './terminal-state.js'
+import {Panel, type PanelTab, Plugin, Style} from '@conciv/frontend-plugin-api'
 
 const TAB_ID = 'terminal'
 

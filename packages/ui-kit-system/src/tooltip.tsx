@@ -1,12 +1,21 @@
-import {ark} from '@ark-ui/solid/factory'
-import {Tooltip as Ark} from '@ark-ui/solid/tooltip'
-import {dataAttr} from '@zag-js/dom-query'
+import {cn} from './utils/cn.js'
+import {Portal} from 'solid-js/web'
+import {CapText} from './cap-text.js'
 import {mergeProps} from '@zag-js/solid'
+import {ark} from '@ark-ui/solid/factory'
+import {dataAttr} from '@zag-js/dom-query'
+import {LayerAreaContext} from './layer-portal.js'
+import {Tooltip as Ark} from '@ark-ui/solid/tooltip'
+import {type FocusArgument, nativeFocusPart} from './native-focus.js'
+import {TooltipProvider, type TooltipProviderValue, useTooltipProvider} from './tooltip-provider.js'
+import type {TooltipApi, TooltipMember, TooltipRootProps, ZagTriggerProps} from './tooltip-machine.js'
 import {
+  type ComponentProps,
   createContext,
   createMemo,
   createRenderEffect,
   createUniqueId,
+  type JSX,
   on,
   onCleanup,
   onMount,
@@ -14,16 +23,7 @@ import {
   splitProps,
   untrack,
   useContext,
-  type ComponentProps,
-  type JSX,
 } from 'solid-js'
-import {Portal} from 'solid-js/web'
-import {CapText} from './cap-text.js'
-import {LayerAreaContext} from './layer-portal.js'
-import {nativeFocusPart, type FocusArgument} from './native-focus.js'
-import type {TooltipApi, TooltipMember, TooltipRootProps, ZagTriggerProps} from './tooltip-machine.js'
-import {TooltipProvider, useTooltipProvider, type TooltipProviderValue} from './tooltip-provider.js'
-import {cn} from './utils/cn.js'
 
 type MemberScope = {provider: TooltipProviderValue; key: string}
 

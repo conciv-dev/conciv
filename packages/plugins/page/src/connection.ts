@@ -1,4 +1,20 @@
 export * as PageConnection from './connection.js'
+import {z} from 'zod'
+import {EvlogError} from 'evlog'
+import {PageQueue} from './queue.js'
+import type {GrabStore} from './grabs.js'
+import {pageErrors} from './errors/errors.js'
+import {TABS_LIST_TOOLS} from '@conciv/errors'
+import type {Symbolicator} from './symbolicate.js'
+import * as Tool from '@conciv/protocol/schema/tool'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {ACCESS, disconnectedBeforeDispatch} from './machine.js'
+import type {StorageEntry} from '@conciv/backend-plugin-api/effect'
+import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
+import type {RpcRegistration} from '@conciv/backend-plugin-api/effect/rpc'
+import {PAGE_QUEUE_REFUSED, PAGE_QUEUE_STOPPED, PAGE_QUEUE_SYNC_MS} from './page-types.js'
+import {type PageChangeEntry, PageChangeEntrySchema, queueNotice} from './page-helpers.js'
 import {
   Array as Arr,
   Cause,
@@ -14,36 +30,20 @@ import {
   Scope,
   Semaphore,
 } from 'effect'
-import {z} from 'zod'
-import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
-import type {RpcRegistration} from '@conciv/backend-plugin-api/effect/rpc'
-import * as Tool from '@conciv/protocol/schema/tool'
-import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
-import {PAGE_QUEUE_REFUSED, PAGE_QUEUE_STOPPED, PAGE_QUEUE_SYNC_MS} from './page-types.js'
 import {
-  PageRaisedErrorSchema,
-  type PageQueueHandle,
-  type PageQueueResult,
-  Definition,
   type Action,
   type Command,
+  Definition,
   type Outcome,
-  type Result,
-  type Work,
-  PageCaptureBundleSchema,
   type PageCaptureBundle,
+  PageCaptureBundleSchema,
+  type PageQueueHandle,
+  type PageQueueResult,
+  PageRaisedErrorSchema,
+  type Result,
   type SessionCaptures,
+  type Work,
 } from '@conciv/protocol/page'
-import {TABS_LIST_TOOLS} from '@conciv/errors'
-import {PageChangeEntrySchema, type PageChangeEntry, queueNotice} from './page-helpers.js'
-import {ACCESS, disconnectedBeforeDispatch} from './machine.js'
-import {PageQueue} from './queue.js'
-import type {GrabStore} from './grabs.js'
-import type {Symbolicator} from './symbolicate.js'
-import {pageErrors} from './errors/errors.js'
-import {EvlogError} from 'evlog'
-import type {StorageEntry} from '@conciv/backend-plugin-api/effect'
-import {Log} from '@conciv/backend-plugin-api/effect'
 
 const TAB_RETURN_MS = 5000
 

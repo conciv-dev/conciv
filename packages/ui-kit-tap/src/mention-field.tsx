@@ -1,22 +1,22 @@
-import {Show, createEffect, createSignal, onCleanup, onMount, type JSX} from 'solid-js'
-import {whenHostIsInPage} from './host-in-page.js'
 import {Editor} from '@tiptap/core'
-import {focusEditor} from './focus-editor.js'
-import {Document} from '@tiptap/extension-document'
-import {Paragraph} from '@tiptap/extension-paragraph'
 import {Text} from '@tiptap/extension-text'
-import {HardBreak} from '@tiptap/extension-hard-break'
-import {Mention} from '@tiptap/extension-mention'
-import {cn, AnchoredListbox, Avatar} from '@conciv/ui-kit-system'
-import {useEditorAgent} from './machines/editor/editor.agent.js'
-import {createEditorInput} from './editor-input.js'
+import {focusEditor} from './focus-editor.js'
 import {projectDocument} from './lowering.js'
-import {TriggerMenu, createTriggerMenu, triggerPopupAttributes} from './trigger-menu.js'
+import {Mention} from '@tiptap/extension-mention'
+import {whenHostIsInPage} from './host-in-page.js'
+import {Document} from '@tiptap/extension-document'
+import {createEditorInput} from './editor-input.js'
+import {Paragraph} from '@tiptap/extension-paragraph'
+import {HardBreak} from '@tiptap/extension-hard-break'
+import {useEditorAgent} from './machines/editor/editor.agent.js'
+import {AnchoredListbox, Avatar, cn} from '@conciv/ui-kit-system'
+import {createEffect, createSignal, type JSX, onCleanup, onMount, Show} from 'solid-js'
+import {createTriggerMenu, TriggerMenu, triggerPopupAttributes} from './trigger-menu.js'
 import {
   dismissTrigger,
+  type RichTextFieldTriggerSource,
   triggerMenuKeyDown,
   triggerSuggestion,
-  type RichTextFieldTriggerSource,
 } from './trigger-suggestions.js'
 
 export type MentionItem = {id: string; label: string}

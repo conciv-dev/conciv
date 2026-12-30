@@ -1,11 +1,11 @@
 export * as ProgressMachine from './progress-machine.js'
 import {isEqual, range} from 'es-toolkit'
-import type {Box, DesignNode} from '../model/design.js'
-import type {ChangedRegion, Coverage, Progress, Round, Row} from '../model/check.js'
+import type {Tolerances} from '../tolerances.js'
 import {walkTree} from '../model/tree-machine.js'
 import {BoxMachine} from '../geometry/box-machine.js'
-import type {Tolerances} from '../tolerances.js'
-import {walkIds, type IdNode} from './id-tree-machine.js'
+import type {Box, DesignNode} from '../model/design.js'
+import {type IdNode, walkIds} from './id-tree-machine.js'
+import type {ChangedRegion, Coverage, Progress, Round, Row} from '../model/check.js'
 
 export type ChangedPixels = {
   readonly mismatch: number

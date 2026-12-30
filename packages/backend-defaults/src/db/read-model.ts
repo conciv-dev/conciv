@@ -1,8 +1,8 @@
 import {Effect} from 'effect'
-import {causeFrom, engineErrors} from '@conciv/errors'
-import {sessions} from '@conciv/backend-app-api/core/session/sql'
 import {eq} from 'drizzle-orm'
 import type {RowStore} from './connection.js'
+import {causeFrom, engineErrors} from '@conciv/errors'
+import {sessions} from '@conciv/backend-app-api/core/session/sql'
 
 export const readModel = Effect.fn('core.sessions.readModel')(function* (store: RowStore, id: string) {
   const rows = yield* store.db

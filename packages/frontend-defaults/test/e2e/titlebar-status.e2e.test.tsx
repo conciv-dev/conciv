@@ -1,11 +1,11 @@
-import {describe, expect, test} from 'vitest'
 import {page} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
+import {describe, expect, test} from 'vitest'
 import userEvent from '@testing-library/user-event'
 import {createFakeEngine} from '@internal/test-utils'
-import {mountShell, shellEngine} from '../utils/mount-shell.js'
-import {statusItemsPlugin} from '../utils/sample-plugins.js'
+import {screen, within} from '@solidjs/testing-library'
 import {recordResizeLoops} from '../utils/resize-loops.js'
+import {statusItemsPlugin} from '../utils/sample-plugins.js'
+import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {ENGINE_OUTDATED_MESSAGE} from '../../src/shell/engine-notice.js'
 
 describe('status items in the address bar', () => {
@@ -17,7 +17,7 @@ describe('status items in the address bar', () => {
     await mountShell({engine, plugins: [statusItemsPlugin]})
 
     const status = await screen.findByRole('group', {name: 'Status'})
-    const card = page.getByRole('group', {name: 'Status'}).getByRole('group')
+    const card = page.getByRole('group', {name: 'Status detail'})
     const outdated = await within(status).findByRole('button', {name: ENGINE_OUTDATED_MESSAGE})
     const recording = await within(status).findByRole('button', {name: 'Recording the page'})
     const tests = await within(status).findByRole('button', {name: 'Tests pass'})

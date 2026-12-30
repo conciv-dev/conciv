@@ -1,10 +1,10 @@
-import {execFile} from 'node:child_process'
-import {mkdirSync, statSync, symlinkSync, writeFileSync} from 'node:fs'
+import {promisify} from 'node:util'
 import {join, parse} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
-import {promisify} from 'node:util'
+import {execFile} from 'node:child_process'
 import {describe, expect, it} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
+import {mkdirSync, statSync, symlinkSync, writeFileSync} from 'node:fs'
 import {isHomeFolderRefused, listEngines, prepareHome, registerEngine, withHomeDb} from '../../src/index.js'
 
 describe('home folder', () => {

@@ -1,9 +1,9 @@
 import {type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
-import {INERT_ADD_RESULT, INERT_TOOL_CTX} from '@conciv/ui-kit-chat/tools'
 import {FileEditCard} from './file-edit-card.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {INERT_ADD_RESULT, INERT_TOOL_CTX} from '@conciv/ui-kit-chat/tools'
+import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
 
 const meta: Meta = {title: 'ui-kit-chat-tools/styled/tools/FileEditCard'}
 export default meta

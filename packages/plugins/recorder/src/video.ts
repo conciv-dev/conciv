@@ -1,5 +1,5 @@
-import {Effect, FileSystem, Option} from 'effect'
 import type {RrwebEvent} from './rpc.js'
+import {Effect, FileSystem, Option} from 'effect'
 import {RendererCache} from './renderer-cache.js'
 import {causeFrom, recorderErrors} from './errors/errors.js'
 

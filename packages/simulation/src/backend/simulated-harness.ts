@@ -1,14 +1,14 @@
-import {randomUUID} from 'node:crypto'
-import {Effect, Stream} from 'effect'
 import {z} from 'zod'
-import {makeTextAdapter} from '@conciv/harness/adapters'
-import type {HarnessAdapter} from '@conciv/harness'
-import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
-import type {HarnessChatDeps} from '@conciv/types/harness-types'
+import {Effect, Stream} from 'effect'
+import {randomUUID} from 'node:crypto'
 import {failureText} from '@conciv/protocol'
-import {type FinishReason, type Item, type ModelRequest} from '@conciv/protocol/simulation'
-import type * as SimulatedProvider from './simulated-provider.js'
 import {simulationErrors} from '@conciv/errors'
+import type {HarnessAdapter} from '@conciv/harness'
+import {makeTextAdapter} from '@conciv/harness/adapters'
+import type {HarnessChatDeps} from '@conciv/types/harness-types'
+import type * as SimulatedProvider from './simulated-provider.js'
+import {type ChatEvent, ChatEventType} from '@conciv/types/chat-event-types'
+import {type FinishReason, type Item, type ModelRequest} from '@conciv/protocol/simulation'
 
 type StreamOptions = Parameters<Parameters<typeof makeTextAdapter>[1]>[0]
 

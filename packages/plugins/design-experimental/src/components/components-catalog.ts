@@ -1,21 +1,21 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {Effect, FileSystem, Layer, Ref, type Schema} from 'effect'
 import {z} from 'zod'
+import {readObtain} from './obtain.js'
+import {availableExports} from './available.js'
+import {projectModules} from './project-modules.js'
+import type {RouteReader} from './route-sources.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import type {ModuleComponents} from './read-module.js'
+import type {ModuleResolve} from '../identity/stamper.js'
+import {ProjectComponents} from '../services/components.js'
+import {Effect, FileSystem, Layer, Ref, type Schema} from 'effect'
+import {type ComponentMarks, listedCatalog, readUnresolved, shownComponent} from './rank.js'
 import {
-  canonicalName,
-  ComponentMarkSchema,
   type AvailableComponent,
+  canonicalName,
   type ComponentMark,
+  ComponentMarkSchema,
   type Ranking,
 } from '../model/component.js'
-import {ProjectComponents} from '../services/components.js'
-import type {ModuleResolve} from '../identity/stamper.js'
-import {availableExports} from './available.js'
-import {readObtain} from './obtain.js'
-import {projectModules} from './project-modules.js'
-import {listedCatalog, shownComponent, readUnresolved, type ComponentMarks} from './rank.js'
-import type {ModuleComponents} from './read-module.js'
-import type {RouteReader} from './route-sources.js'
 
 const MARKS_KEY = 'components/marks'
 

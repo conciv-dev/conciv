@@ -1,10 +1,10 @@
 import {type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createChat} from '@conciv/client/chat'
-import {ChatProvider} from '../../store/chat-context.js'
-import {storyConnection, createTextChunks} from '@internal/test-utils'
 import {AssistantModal} from './assistant-modal.js'
+import {ChatProvider} from '../../store/chat-context.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {createTextChunks, storyConnection} from '@internal/test-utils'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/AssistantModal'}
 export default meta
@@ -21,8 +21,10 @@ export const TriggerOpensPanel: Story = {
   ),
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     await userEvent.click(c.getByText('AI'))
-    await waitFor(() => expect(c.getByText('The chat panel lives here.')).toBeVisible())
+    const surface = await page.findByRole('dialog', {name: 'Assistant'})
+    await waitFor(() => expect(within(surface).getByText('The chat panel lives here.')).toBeVisible())
   },
 }
 
@@ -52,10 +54,11 @@ export const OpensOnRunStart: Story = {
   render: () => <RunStartFrame />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
 
-    await expect(c.getByText('Panel opened by the run.')).not.toBeVisible()
+    await expect(page.getByText('Panel opened by the run.')).not.toBeVisible()
     await userEvent.click(c.getByText('start run'))
 
-    await waitFor(() => expect(c.getByText('Panel opened by the run.')).toBeVisible())
+    await waitFor(() => expect(page.getByText('Panel opened by the run.')).toBeVisible())
   },
 }

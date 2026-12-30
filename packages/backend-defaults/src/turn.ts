@@ -1,45 +1,45 @@
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {Log} from '@internal/log'
+import {isEqual} from 'es-toolkit'
+import type {EvlogError} from 'evlog'
+import type {Turn, TurnHooks} from './ai.js'
+import type {UiChannel} from './approvals.js'
 import {Effect, FileSystem, Result} from 'effect'
-import {ChatEventType, sessionRunEvent, type ChatEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
+import type {TurnPlan} from './ai/chat-server.js'
+import type {HarnessAdapter} from '@conciv/harness'
+import type {PluginHooks} from '@conciv/backend-app-api'
+import * as McpSchema from '@conciv/protocol/schema/mcp'
+import type {EngineRuntime} from './engine/lib/logging.js'
+import {chatToolSet, type CodeCapability} from './code-mode.js'
+import type * as CodeModeCatalog from './core/codemode/catalog.js'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import type {DeclaredMcpServer} from './engine/runtime/mcp-servers.js'
+import {aiErrors, causeFrom, engineErrors, sessionErrors} from '@conciv/errors'
+import {normalizedChunk, toolNameNormalizer, type TranscriptImporter} from './transcript.js'
+import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 import {tokenUsageToSnapshot, toTokenUsage, type UsageSnapshot} from '@conciv/types/usage-types'
+import {type ChatEvent, ChatEventType, type RunLifecycle, sessionRunEvent} from '@conciv/types/chat-event-types'
 import {
-  PromptPresentationSchema,
-  SyntheticMetadataSchema,
   type ContentPart,
   type ModelMessage,
+  PromptPresentationSchema,
+  SyntheticMetadataSchema,
 } from '@conciv/types/chat-message-types'
-import type {TurnPlan} from './ai/chat-server.js'
-import type {Turn, TurnHooks} from './ai.js'
 import {
-  resolveChatConfig,
-  prepareChatMessages,
-  resolveDefaultModel,
+  ChatContentPartSchema,
+  type HarnessSessionId,
+  isHarnessSessionId,
+  type ReasoningEffort,
+  SessionId,
+} from '@conciv/types/chat-types'
+import {
   foldJsonlFileEffect,
   historyOperations,
+  prepareChatMessages,
+  resolveChatConfig,
+  resolveDefaultModel,
   resolveHarnessLogin,
   transcriptPathWithin,
 } from '@conciv/harness'
-import {isEqual} from 'es-toolkit'
-import {
-  ChatContentPartSchema,
-  isHarnessSessionId,
-  SessionId,
-  type HarnessSessionId,
-  type ReasoningEffort,
-} from '@conciv/types/chat-types'
-import type {HarnessAdapter} from '@conciv/harness'
-import type {EngineRuntime} from './engine/lib/logging.js'
-import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
-import type {DeclaredMcpServer} from './engine/runtime/mcp-servers.js'
-import type * as CodeModeCatalog from './core/codemode/catalog.js'
-import type {PluginHooks} from '@conciv/backend-app-api'
-import type {UiChannel} from './approvals.js'
-import {chatToolSet, type CodeCapability} from './code-mode.js'
-import {normalizedChunk, toolNameNormalizer, type TranscriptImporter} from './transcript.js'
-import {aiErrors, sessionErrors, causeFrom, engineErrors} from '@conciv/errors'
-import type {EvlogError} from 'evlog'
-import {Log} from '@internal/log'
-import * as McpSchema from '@conciv/protocol/schema/mcp'
 
 export type SessionRow = {
   model: string | null

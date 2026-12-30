@@ -1,40 +1,40 @@
-import {For, Show, splitProps, type JSX} from 'solid-js'
-import {isPlainObject, keyBy, mapKeys, sumBy} from 'es-toolkit'
 import {z} from 'zod'
+import {execute} from './operations.js'
+import pluginCss from './.generated/css.js'
+import {createErrorRing} from './error-ring.js'
+import {tanstackLogo} from './tanstack-logo.js'
+import {tanstackErrors} from './errors/errors.js'
+import {addDevtoolsPanels} from './devtools-panel.js'
+import {addDevtoolsFlight} from './devtools-flight.js'
+import {For, type JSX, Show, splitProps} from 'solid-js'
+import {addDevtoolsSettings} from './devtools-settings.js'
+import {isPlainObject, keyBy, mapKeys, sumBy} from 'es-toolkit'
+import {createFlightTargets} from './devtools-flight-animation.js'
+import {type InternalUi, OpaqueUi} from '@internal/frontend-app-api'
+import {PageOperation, ReactTree} from '@conciv/frontend-plugin-api/page'
+import {tanstackToolLabel, tanstackToolName, type TanstackToolName} from './tool-labels.js'
 import {
+  type IconName,
   Plugin,
   Slot,
   Style,
-  ToolRegistry,
-  type IconName,
   type ToolComponent,
   type ToolProps,
+  ToolRegistry,
   type Ui,
 } from '@conciv/frontend-plugin-api'
-import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
-import {PageOperation, ReactTree} from '@conciv/frontend-plugin-api/page'
-import {tanstackToolLabel, tanstackToolName, type TanstackToolName} from './tool-labels.js'
-import {createFlightTargets} from './devtools-flight-animation.js'
-import {addDevtoolsFlight} from './devtools-flight.js'
-import {addDevtoolsPanels} from './devtools-panel.js'
-import {addDevtoolsSettings} from './devtools-settings.js'
-import {createErrorRing} from './error-ring.js'
-import {tanstackErrors} from './errors/errors.js'
-import {execute} from './operations.js'
 import {
   AppError,
   CacheEntry,
+  type Method,
+  type Operation,
   Operations,
   RouteInfo,
   RouteMatch,
   RouteNode,
   RouterCurrent,
   ServerFnTraces,
-  type Method,
-  type Operation,
 } from './rpc.js'
-import {tanstackLogo} from './tanstack-logo.js'
-import pluginCss from './.generated/css.js'
 
 const LABEL = 'TanStack inspector active'
 

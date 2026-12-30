@@ -1,6 +1,6 @@
-import {mkdirSync, mkdtempSync, rmSync} from 'node:fs'
-import {homedir, tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {homedir, tmpdir} from 'node:os'
+import {mkdirSync, mkdtempSync, rmSync} from 'node:fs'
 import {isolatedEnv} from '@internal/vitest-config/isolated-env'
 
 function playwrightCacheDirectory(env: NodeJS.ProcessEnv): string {

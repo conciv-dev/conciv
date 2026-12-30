@@ -1,6 +1,6 @@
+import {CONCIV_UI} from './walk.js'
 import {familiesLeftUndrawn} from './faces.js'
 import type {MirrorLimits} from './measurement.js'
-import {CONCIV_UI} from './walk.js'
 
 type Held = {
   readonly route: string

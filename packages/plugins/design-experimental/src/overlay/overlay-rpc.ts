@@ -1,5 +1,5 @@
-import * as Rpc from '@conciv/protocol/schema/rpc'
 import {z} from 'zod'
+import * as Rpc from '@conciv/protocol/schema/rpc'
 import {FindingFactsSchema} from '../model/row.js'
 import {RevisionSchema} from '../model/mapping.js'
 import {DesignRefSchema, PageRefSchema} from '../tools/schemas.js'
@@ -184,7 +184,7 @@ const OverlayStandingSchema = z.discriminatedUnion('stands', [
     stands: z.literal('moved'),
     revision: RevisionSchema,
     at: z.number().int().positive(),
-    what: z.enum(['keys', 'page', 'design', 'content']),
+    what: z.enum(['keys', 'page', 'design', 'content', 'unseen']),
     reason: z.string().min(1),
   }),
   z.object({stands: z.literal('superseded'), revision: RevisionSchema, held: RevisionSchema, reason: z.string()}),

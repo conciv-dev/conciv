@@ -1,10 +1,10 @@
-import {mkdirSync, realpathSync, writeFileSync} from 'node:fs'
-import {dirname, join} from 'node:path'
 import {describe} from 'vitest'
+import {dirname, join} from 'node:path'
 import type {ViteDevServer} from 'vite'
+import {test} from '../utils/unplugin-test.js'
 import {makeViteHook} from '../../src/core/vite.js'
 import {WIDGET_ROUTE} from '../../src/core/widget-module.js'
-import {test} from '../utils/unplugin-test.js'
+import {mkdirSync, realpathSync, writeFileSync} from 'node:fs'
 
 describe('the solid the widget runs on', () => {
   function writeSolid(dir: string, version: string): string {

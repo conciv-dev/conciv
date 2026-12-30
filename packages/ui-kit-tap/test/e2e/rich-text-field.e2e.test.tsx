@@ -1,8 +1,8 @@
-import {describe, expect, test} from 'vitest'
 import {page} from 'vitest/browser'
+import {describe, expect, test} from 'vitest'
 import {render} from '@solidjs/testing-library'
-import {AgentRegistryProvider, createAgent, createRegistry} from '@conciv/ui-kit-system/agent'
 import {RichTextField, type RichTextFieldHandle} from '../../src/index.js'
+import {AgentRegistryProvider, createAgent, createRegistry} from '@conciv/ui-kit-system/agent'
 
 describe('an agent reads a rich text field', () => {
   test('the agent writes in an editable field, and a disabled field reads as disabled with nothing to do', async () => {

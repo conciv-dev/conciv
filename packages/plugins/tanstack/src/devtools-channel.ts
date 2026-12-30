@@ -1,8 +1,8 @@
 import type {createElement} from 'react'
 import type {createRoot} from 'react-dom/client'
-import type {TanStackRouterDevtoolsPanel} from '@tanstack/react-router-devtools'
-import type {ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools'
 import type {Devtool} from './devtools-flight-machine.js'
+import type {ReactQueryDevtoolsPanel} from '@tanstack/react-query-devtools'
+import type {TanStackRouterDevtoolsPanel} from '@tanstack/react-router-devtools'
 
 export const DEVTOOLS_ANNOUNCE_EVENT = 'conciv:tanstack-devtools-announce'
 export const DEVTOOLS_CORNERS = [

@@ -1,44 +1,22 @@
-import {useEnvironmentContext} from '@ark-ui/solid/environment'
-import {Tooltip as Ark} from '@ark-ui/solid/tooltip'
-import {ReactiveMap} from '@solid-primitives/map'
+import {cn} from './utils/cn.js'
+import {resolveView} from './realm.js'
 import {getPlacement} from '@zag-js/popper'
-import {
-  createContext,
-  createMemo,
-  createRenderEffect,
-  For,
-  mergeProps,
-  on,
-  onCleanup,
-  onMount,
-  Show,
-  splitProps,
-  untrack,
-  useContext,
-  type Accessor,
-  type JSX,
-} from 'solid-js'
-import {createStore, type SetStoreFunction} from 'solid-js/store'
 import {LayerPortal} from './layer-portal.js'
+import {ReactiveMap} from '@solid-primitives/map'
+import {Tooltip as Ark} from '@ark-ui/solid/tooltip'
+import {placedPositioner} from './layered-positioner.js'
+import {useEnvironmentContext} from '@ark-ui/solid/environment'
+import {createStore, type SetStoreFunction} from 'solid-js/store'
+import {createTriggerGestures, type TriggerGestures} from './tooltip-gestures.js'
 import {
   createFrameLoop,
+  type FrameLoop,
+  type FrameTick,
   popIn,
   popOut,
   sideFromPlacement,
-  type FrameLoop,
-  type FrameTick,
   type Spring,
 } from './motion.js'
-import {resolveView} from './realm.js'
-import {createTriggerGestures, type TriggerGestures} from './tooltip-gestures.js'
-import {
-  createTooltipMachine,
-  type TooltipApi,
-  type TooltipArming,
-  type TooltipGlide,
-  type TooltipMachine,
-  type TooltipTimings,
-} from './tooltip-machine.js'
 import {
   burnFuse,
   fuseOrientation,
@@ -50,7 +28,30 @@ import {
   swapIn,
   swapOut,
 } from './tooltip-motion.js'
-import {cn} from './utils/cn.js'
+import {
+  createTooltipMachine,
+  type TooltipApi,
+  type TooltipArming,
+  type TooltipGlide,
+  type TooltipMachine,
+  type TooltipTimings,
+} from './tooltip-machine.js'
+import {
+  type Accessor,
+  createContext,
+  createMemo,
+  createRenderEffect,
+  For,
+  type JSX,
+  mergeProps,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+  splitProps,
+  untrack,
+  useContext,
+} from 'solid-js'
 
 export type TooltipProviderProps = Partial<TooltipTimings & TooltipMotion> & {children: JSX.Element}
 
@@ -102,6 +103,8 @@ const LAYER = 'flex shrink-0 items-center justify-center data-[leaving]:absolute
 
 const FUSE =
   'fixed top-0 left-0 invisible data-[placed]:visible [transform:translate3d(var(--x),var(--y),0)] w-[var(--reference-width)] h-0.5 px-1 data-[orientation=vertical]:w-0.5 data-[orientation=vertical]:h-[var(--reference-height)] data-[orientation=vertical]:px-0 data-[orientation=vertical]:py-1 *:block *:size-full *:rounded-full *:bg-primary *:origin-top-left'
+
+const Positioner = placedPositioner(Ark.Positioner, POSITIONER)
 
 const ProviderContext = createContext<TooltipProviderValue>()
 
@@ -180,9 +183,9 @@ function OneTooltip(props: {stage: Stage}): JSX.Element {
   return (
     <>
       <Ark.RootProvider value={boxApi} lazyMount unmountOnExit>
-        <Ark.Positioner
+        <Positioner
           data-layer="tooltip"
-          class={cn(POSITIONER, machine.glide.current() && GLIDE)}
+          class={machine.glide.current() ? GLIDE : undefined}
           ref={(element) => mountPositioner(stage, element)}
           onTransitionRun={(event) => startLean({stage, loop: leanLoop, event})}
           onTransitionEnd={(event) => settleGlide(stage, event)}
@@ -193,7 +196,7 @@ function OneTooltip(props: {stage: Stage}): JSX.Element {
             </Ark.Arrow>
             <For each={layerKeys()}>{(key) => <Layer stage={stage} memberKey={key} />}</For>
           </Ark.Content>
-        </Ark.Positioner>
+        </Positioner>
       </Ark.RootProvider>
       <Show when={arming()} keyed>
         {(armed) => <Fuse arming={armed} />}

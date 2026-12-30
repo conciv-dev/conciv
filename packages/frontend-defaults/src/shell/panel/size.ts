@@ -1,14 +1,14 @@
-import {createMemo, type Accessor} from 'solid-js'
-import {createStore} from 'solid-js/store'
 import {z} from 'zod'
-import {useFloatingPanel, type FloatingPanelAxis} from '@conciv/ui-kit-system'
 import {clamp} from 'es-toolkit'
-import {PANEL} from '@internal/uno-preset/panel'
-import {besideLauncher, GUTTER, isSideEdge, stackRoom, type TriggerEdge} from '../launcher/geometry.js'
-import {DOCK_MAX_FRACTION, type DockHost} from './dock.js'
+import {createStore} from 'solid-js/store'
 import type {Kept} from '../launcher/kept.js'
-import {remToPx, type LauncherLayout, type Size} from '../launcher/layout.js'
 import type {Boxes} from '../launcher/boxes.js'
+import {PANEL} from '@internal/uno-preset/panel'
+import {type Accessor, createMemo} from 'solid-js'
+import {DOCK_MAX_FRACTION, type DockHost} from './dock.js'
+import {type LauncherLayout, remToPx, type Size} from '../launcher/layout.js'
+import {type FloatingPanelAxis, useFloatingPanel} from '@conciv/ui-kit-system'
+import {besideLauncher, GUTTER, isSideEdge, stackRoom, type TriggerEdge} from '../launcher/geometry.js'
 
 export const SHEET_DEFAULT = 0.7
 const PANEL_MIN: Size = {width: 22.5, height: 22.5}

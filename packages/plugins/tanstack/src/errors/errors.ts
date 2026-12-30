@@ -1,5 +1,5 @@
-import {TABS_LIST_TOOLS} from '@conciv/errors'
 import {defineErrorCatalog} from 'evlog'
+import {TABS_LIST_TOOLS} from '@conciv/errors'
 
 export const tanstackErrors = /* @__PURE__ */ defineErrorCatalog('tanstack', {
   INVALID_OPTIONS: {
