@@ -107,9 +107,9 @@ const NOTHING_LEFT_OPEN = 0
 
 const FROM_THE_FIRST_STILL_OPEN = 0
 
-const ANSWERED_NO_PARTS: readonly string[] = []
+const NOTHING_CAME_BACK: readonly string[] = []
 
-type Parts = {readonly answers: readonly string[]; readonly answered: readonly string[]}
+type Parts = {readonly answers: readonly string[]; readonly refused: readonly string[]}
 
 type Expanded = {readonly shape: McpShape; readonly unexpanded: readonly string[]}
 
@@ -118,26 +118,24 @@ const askedParts = (mcp: FigmaMcp, ids: readonly string[]): Effect.Effect<Parts>
     Effect.forEach(
       ids,
       (id) =>
-        mcp
-          .call(METADATA_CALL, id)
-          .pipe(
-            Effect.map((answers) => ({answers, answered: [id]})),
-            Effect.catch((cause) =>
-              Effect.as(
-                Log.warn('a Figma MCP server would not state the parts of a design node, it stays unexpanded', {
-                  designSource: mcp.designSource,
-                  node: id,
-                  reason: cause.message,
-                }),
-                {answers: ANSWERED_NO_PARTS, answered: ANSWERED_NO_PARTS},
-              ),
+        mcp.call(METADATA_CALL, id).pipe(
+          Effect.map((answers) => ({answers, refused: NOTHING_CAME_BACK})),
+          Effect.catch((cause) =>
+            Effect.as(
+              Log.warn('a Figma MCP server would not state the parts of a design node, it stays unexpanded', {
+                designSource: mcp.designSource,
+                node: id,
+                reason: cause.message,
+              }),
+              {answers: NOTHING_CAME_BACK, refused: [id]},
             ),
           ),
+        ),
       {concurrency: EXPANSION_AT_ONCE},
     ),
     (parts) => ({
       answers: parts.flatMap((one) => one.answers),
-      answered: parts.flatMap((one) => one.answered),
+      refused: parts.flatMap((one) => one.refused),
     }),
   )
 
@@ -146,33 +144,43 @@ const expanded = (input: {
   readonly node: string
   readonly answers: readonly string[]
   readonly asked: ReadonlySet<string>
+  readonly refused: readonly string[]
   readonly left: number
 }): Effect.Effect<Expanded | null> =>
   Effect.gen(function* () {
     const shape = pickShape(readMcpShapes(input.answers.join('\n')), input.node)
     if (shape === null) return null
     const open = unexpandedUnder(shape).filter((id) => !input.asked.has(id))
-    if (open.length === NOTHING_LEFT_OPEN || input.left <= NO_CALLS_LEFT) return {shape, unexpanded: open}
+    if (open.length === NOTHING_LEFT_OPEN || input.left <= NO_CALLS_LEFT)
+      return {shape, unexpanded: [...open, ...input.refused]}
     const ids = open.slice(FROM_THE_FIRST_STILL_OPEN, input.left)
     const parts = yield* askedParts(input.mcp, ids)
     return yield* expanded({
       mcp: input.mcp,
       node: input.node,
       answers: [...input.answers, ...parts.answers],
-      asked: new Set([...input.asked, ...parts.answered]),
+      asked: new Set([...input.asked, ...ids]),
+      refused: [...input.refused, ...parts.refused],
       left: input.left - ids.length,
     })
   })
 
-const sayUnexpanded = (left: number): string =>
-  `${THE_PARTS_ARE_A_CALL_AWAY}; this design source asks ${METADATA_CALL} again for every node it is left self-closing by, and the ceiling of ${String(EXPANSION_CALL_CEILING)} such calls this read puts on that expansion ran out with ${String(left)} of them still unasked`
+const sayUnexpanded = (input: {readonly left: number; readonly ceiling: number}): string =>
+  `${THE_PARTS_ARE_A_CALL_AWAY}; this design source asks ${METADATA_CALL} once for every node it is left self-closing by, and ${String(input.left)} of the nodes named here were refused that call or were still unasked when the ceiling of ${String(input.ceiling)} such calls this read puts on that expansion ran out`
 
 const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>, DesignError> =>
   Effect.gen(function* () {
     const node = readNodeId(ref)
     const metadata = yield* mcp.call('get_metadata', node)
     const defs = yield* mcp.call('get_variable_defs', node)
-    const grown = yield* expanded({mcp, node, answers: metadata, asked: new Set(), left: EXPANSION_CALL_CEILING})
+    const grown = yield* expanded({
+      mcp,
+      node,
+      answers: metadata,
+      asked: new Set(),
+      refused: NOTHING_CAME_BACK,
+      left: EXPANSION_CALL_CEILING,
+    })
     if (grown === null) return yield* Effect.fail(unreachable(ref, 'the open document holds no such node'))
     const shape = grown.shape
     const coded = yield* readCode(mcp, node)
@@ -207,7 +215,7 @@ const readDesign = (mcp: FigmaMcp, ref: DesignRef): Effect.Effect<Tree<FomNode>,
             unexpandedNodes({
               designSource: mcp.designSource,
               nodes: grown.unexpanded,
-              reason: sayUnexpanded(grown.unexpanded.length),
+              reason: sayUnexpanded({left: grown.unexpanded.length, ceiling: EXPANSION_CALL_CEILING}),
             }),
           ]),
     ]

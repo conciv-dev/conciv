@@ -111,12 +111,32 @@ self-closing as one `unread` entry — `facts: ['children']`, `how: 'unspoken'`,
 holds, so the reason text names the call and the field instead.
 
 **The desktop door expands itself**, since it holds the connection and leaving it alone would leave
-half the defect standing. It asks `get_metadata` again for every node it is left self-closing by,
+half the defect standing. It asks `get_metadata` **once** for every node it is left self-closing by,
 eight at a time, round after round, to a ceiling of 64 such calls per read; a node whose call is
-refused is logged and retried in the next round, and whatever is still open when the ceiling runs out
-is reported in the same `unread` entry. **That loop is unmeasured**: nothing was listening on
-`127.0.0.1:3845` on this machine (`curl` answered `000`), so no reading of that door was taken. The
-numbers below are all the agent's door.
+refused is logged, not asked again, and reported in the same `unread` entry beside whatever was still
+unasked when the ceiling ran out.
+
+### That loop, measured against a dev-mode server of its own
+
+Nothing is listening on `127.0.0.1:3845` on this machine (`curl` answers `000`), so the real Figma
+desktop app was never read. What was read is the loop itself, through `connectFigmaMcp` and
+`mcpDesignSource.read`, against a `McpServer` on a loopback port that names itself `Figma Dev Mode` —
+the same fixture shape `test/utils/figma-design-sources.ts` builds — holding one frame with one
+self-closing instance:
+
+| the server                   | `get_metadata` asked for | design nodes        | `unread`                         |
+| ---------------------------- | ------------------------ | ------------------- | -------------------------------- |
+| answers `get_metadata`       | `2:1`, `3:1`             | 3, incl. `I3:1;9:9` | no `children` entry              |
+| refuses it for the parts     | `2:1`, `3:1`             | 2                   | `children`                       |
+| serves `get_screenshot` only | — (no such tool)         | read fails          | falls back to the door behind it |
+
+**The middle row is the reason the loop changed shape.** The first version marked only an id that
+answered as asked and retried a refused one each round, so one refusing node spent the whole ceiling:
+`get_metadata` was asked for `3:1` **sixty-four times**. It now marks every id it attempts, so a
+refused node costs one call and is reported. That defect was found by this measurement and by nothing
+else; the row above is what it now reads.
+
+Everything below this section is the agent's door.
 
 ## Cost: one extra call per instance, and the ceiling that would refuse it
 
@@ -234,7 +254,9 @@ instance left over when a ceiling runs out.
 The rig is at `/Users/omri/measure-instances`, outside the repo, as the extent lane's was:
 `answers/` holds the 22 verbatim `get_metadata` answers and the one `get_design_context` answer,
 `rig.local.mjs` is the A‑B seat measurement, `control.local.mjs` the `origin/main` identity check,
-`styles.local.mjs` the styled-node count and `check.local.mjs` the assertions of the test. Each is run
+`styles.local.mjs` the styled-node count, `door1.local.mjs` the desktop-door loop against a dev-mode
+server it starts itself (`--shot-only` and `--refuse-parts` pick the other two rows of its table) and
+`check.local.mjs` the assertions of the test. Each is run
 as `node --import ./register.mjs <file>` **from the plugin package directory**, which is where its
 `./src/...` imports resolve from; `ts-hook.mjs` maps a `.js` specifier to its `.ts` file.
 `control.local.mjs` and `styles.local.mjs` need `git show origin/main:…` copies of `mcp-metadata.ts`
@@ -244,18 +266,64 @@ The eleven `/services` desktop answers and that code answer are committed as
 `test/fixtures/figma-mcp/an-instance-expands.json`, and the extended case in
 `test/unit/figma-mcp.unit.test.ts` asserts over them.
 
+## The two gate failures, and what each one was
+
+The first gate on this branch came back with two failures. They are recorded here because one of them
+found a real defect and the other did not.
+
+### `skill-values` — a new value, not a lost one
+
+`AssertionError: Check.unread.facts: expected Set{…10 more} to deeply equal Set{…11 more}`. The
+assertion reads `expect(documented).toEqual(schema)`, so the twelve-value side is the **documented**
+list and the thirteen-value side is the **enum**: the diff names `- "children"` missing from the
+documented set. Nothing disappeared. `children` is the fact this branch added, and the value list in
+`check-answer.md` was one short of the enum — the same class of defect the suite caught on
+[#1898](https://github.com/conciv-dev/conciv/pull/1898).
+
+**Decided: the skill documents it, the enum keeps it.** The absence it names still occurs, at both
+doors. At the agent's door a caller may hand in the frame's `get_metadata` answer alone, which the
+skill still names a valid structure-only payload, and every instance of that frame then arrives flat —
+eight per frame on `/services`, measured above. At the desktop door the same entry is what a read
+answers when a per-node `get_metadata` is refused or the ceiling runs out, which is the middle row of
+the dev-mode table above.
+
+### `pricing-journeys` — not reachable by this change, and flaky under load
+
+`test/e2e/pricing-journeys.e2e.test.ts > the REST API reads while it and the desktop server replace
+the same crop with identical and changed bytes` passes on this branch. Four runs of that file here:
+
+| run                                   | result                                                           |
+| ------------------------------------- | ---------------------------------------------------------------- |
+| the named test alone                  | pass                                                             |
+| the whole file, machine idle          | **9 / 9**                                                        |
+| the whole file, machine loaded (109s) | `VITEST_BROWSER_CONNECTION_CLOSED` — the page died, 6 ran at all |
+| the whole file, machine loaded (146s) | `Test timed out in 30000ms` on a **different** test              |
+| the whole file, machine idle (94s)    | **9 / 9**                                                        |
+
+No assertion of that file ever failed, and the two failures that did happen are the browser dying and
+a 30 s timeout on a file whose tests take 4–18 s each against real Chromium, a real engine and real
+http servers. `ENGINE_UNREACHABLE` noise appears in the passing runs too.
+
+**And the change cannot reach that test's design side**, which is the part worth proving rather than
+arguing. Its fixture server registers `get_screenshot` and nothing else, so the desktop door's very
+first `get_metadata` is refused — measured, third row of the dev-mode table: `get_metadata refused:
+MCP error -32602: Tool get_metadata not found` — and `localFirst` falls back to REST. The design tree
+in that test is the REST door's throughout, which this change does not touch, and the assertions are
+on the crop and region producers and digests, which are the picture path.
+
 ## The gates
 
-None was run: no test suite, no typecheck, no build, no lint, no quality. The one test file was not
-run either — `pnpm vitest run test/unit/figma-mcp.unit.test.ts` fails to start in a fresh worktree
-because the package's `vite.config.ts` imports `@conciv/frontend-plugin-api/vite` from a `dist` no
-build has written yet. Its assertions were instead run from source under plain `node`
-(`check.local.mjs`) and all hold. The gates to run are:
+Run on this branch, single files only, after building `@conciv/frontend-plugin-api`,
+`@conciv/backend-plugin-api` and `@conciv/plugin-design-experimental`:
 
-- `turbo run test --filter=@conciv/plugin-design-experimental`
-- `turbo run typecheck --filter=@conciv/plugin-design-experimental`
-- `pnpm test:affected`, `typecheck:affected`, `build:affected`
-- `pnpm lint`, `pnpm format`
+- `test/unit/figma-mcp.unit.test.ts` — 8 passed
+- `test/unit/skill-values.unit.test.ts` — 1 passed
+- `test/unit/one-fact-two-design-sources.unit.test.ts` — 2 passed
+- `test/e2e/pricing-journeys.e2e.test.ts` — 9 passed
+
+Still the maintainer's to run: `turbo run test --filter=@conciv/plugin-design-experimental`,
+`turbo run typecheck --filter=@conciv/plugin-design-experimental`, `pnpm test:affected`,
+`typecheck:affected`, `build:affected`, `pnpm lint`, `pnpm format`.
 
 The test budget is unchanged: the new assertions are consecutive steps of the existing case in
 `describe('the structure the metadata XML carries')`, and no test case was added.
