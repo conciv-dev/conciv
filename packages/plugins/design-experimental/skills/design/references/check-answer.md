@@ -212,6 +212,26 @@ layout fault can give that result. `nothing` means all the pixels weighed at the
 When the pass weighed no pixels, `excluded` means text boxes covered them all and `unweighed`
 gives the reason in other cases. Read the observation alongside this evidence.
 
+A size reading carries the two ways the sides arrive and no sentence of its own, so it is read here once
+rather than at every departure. `growth` names in `states` and `builds` how each side arrives at its
+`axis` — `fill` takes what its parent leaves it, `hug` is as big as what it holds, `fixed` is a length
+written at the node itself — and a `fixed` the design states is a length no page is asked to transcribe:
+what closes it is the padding, the gap or the children that length is a sum of, each read at the node it is
+written on and reported as a departure of its own where it differs, so a term no departure names was read as
+differing nowhere. `reach` is that same design statement read through the padding it comes to, and `pads`
+says which: `stated` with the `amount` this project names for the padding at each end, so the length follows
+from what it holds and that padding instead of being pinned at the node; `holds-more-than-it-fixes` where
+what it holds already fills or overruns that length, so no padding comes to it and the length to change is
+the length of what it holds, at the child that differs; or `unread` where the design source carried nothing
+inside the node with an area, so neither what it holds along that axis nor the padding that would come to it
+was read. `square` is that reading where the design draws a square holding no text, which is the one shape
+nothing inside it sizes, and `step` is the single name this project states for both of its axes. `reflow`
+says in `holds` what the width this run read establishes: `under-it` where a child would go under the
+smallest width the design states for one, so `becomes` is the arrangement the design states and `arranges`
+the one the page laid out; `keeps-it` where every child still keeps that width, so the width read is
+consistent with `becomes` and does not establish it; and `states-no-smallest-child` where the design states
+the rule without the width it holds from, so no measured width tells the arrangements apart at all.
+
 ## `outscored`
 
 Each entry names a seat the pairing made and the answer does not stand behind: `design` is the design
@@ -467,21 +487,21 @@ when the value is an object, even if another case accepts a string.
 - **Hint** (`pad`) — `top` (Spacing), `right` (Spacing), `bottom` (Spacing), `left` (Spacing)
 - **Hint** (`fill`) — `share`, `basis`
 - **Hint** (`align`) — `push`
-- **Hint** (`bleed`) — `frame` (Ref), `edge`, `to`, `why`
-- **Hint** (`reflow`) — `on`, `holds`, `becomes`, `arranges`, `order` (Ref), `why`
+- **Hint** (`bleed`) — `frame` (Ref), `sides` [top | right | bottom | left], `to`
+- **Hint** (`reflow`) — `on`, `holds`, `becomes`, `arranges`, `order` (Ref)
 - **Hint** (`media`) — `as`, `ratio`, `size`, `fit`, `decorative`
 - **Hint** (`type`) — `token` (Token), `leading` (Token), `tracking` (Token), `typeface` (Typeface), `slant`, `weight`, `measure`, `lines` (Lines), `trim`
 - **Hint** (`text`) — `says`, `renders`, `difference`
 - **Hint** (`paint`) — `stack` (Paint)
 - **Hint** (`stroke`) — `align`, `weight` (Token), `color` (Token), `sides` (Stroke)
 - **Hint** (`radius`) — `corners` (Corner)
-- **Hint** (`reach`) — `axis`, `pads` (Padding), `discriminates`, `why`
-- **Hint** (`square`) — `step` (Token), `why`
-- **Hint** (`growth`) — `axis`, `states`, `builds`, `discriminates`, `authored` (Name), `why`
+- **Hint** (`reach`) — `axis`, `pads` (Padding), `discriminates`
+- **Hint** (`square`) — `step` (Token)
+- **Hint** (`growth`) — `axis`, `states`, `builds`, `discriminates`, `authored` (Name)
 - **Hint** (`effect`) — `layers` (Effect)
 - **Hint** (`control`) — `role`, `behaviours`
 - **Hint** (`painted-by`) — `parent` (Ref), `layer`
-- **Hint** (`setup`) — `kind`, `need`, `run`, `why`
+- **Hint** (`setup`) — `kind`, `need`, `run`
 - **Hint** (`escape`) — `property`, `states` (Name), `built` (Name), `read` (Declaration), `departure` (Attribution), `why`
 
 ### Values inside hints

@@ -4,7 +4,7 @@ import {refiledFinding} from './findings.js'
 import type {StoreDatabase} from './database.js'
 import {Log} from '@conciv/backend-plugin-api/effect'
 import {and, eq, notInArray, or, sql} from 'drizzle-orm'
-import {FIELDS_A_STORED_HINT_MAY_PREDATE, HINT_KINDS} from '../hints/hint.js'
+import {FIELDS_A_STORED_HINT_MAY_PREDATE, FIELDS_A_STORED_HINT_MAY_STILL_CARRY, HINT_KINDS} from '../hints/hint.js'
 
 const NOTHING = 0
 
@@ -15,6 +15,9 @@ const olderThanTheVocabulary = () =>
     notInArray(findings.kind, [...HINT_KINDS]),
     ...FIELDS_A_STORED_HINT_MAY_PREDATE.map((added) =>
       and(eq(findings.kind, added.kind), sql`json_type(${findings.hint}, ${`$.${added.field}`}) is null`),
+    ),
+    ...FIELDS_A_STORED_HINT_MAY_STILL_CARRY.map((dropped) =>
+      and(eq(findings.kind, dropped.kind), sql`json_type(${findings.hint}, ${`$.${dropped.field}`}) is not null`),
     ),
   )
 

@@ -280,7 +280,6 @@ describe('the tool schemas', () => {
       kind: 'setup',
       need: 'page',
       run: 'build the region into the page before any pairing can exist',
-      why: 'the region holds 50 design nodes and the page pairs to none of them',
     }
     const departure = {...unset, suspect: 'page'}
     expect(

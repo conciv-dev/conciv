@@ -1,11 +1,9 @@
 import {z} from 'zod'
-import type {Ref} from '../model/ref.js'
 
 export const SetupSchema = z.strictObject({
   kind: z.literal('setup'),
   need: z.enum(['vocabulary', 'page', 'key']),
   run: z.string().trim().min(1),
-  why: z.string().trim().min(1),
 })
 
 export type Setup = z.infer<typeof SetupSchema>
@@ -19,7 +17,6 @@ const BUILD_THE_REGION_INTO_THE_PAGE =
 const NOTHING = 0
 
 export const readSetup = (input: {
-  readonly region: Ref
   readonly held: number
   readonly paired: number
 }): readonly Setup[] => {
@@ -30,7 +27,6 @@ export const readSetup = (input: {
         kind: 'setup',
         need: 'key',
         run: ASK_FOR_A_REGION_THE_DESIGN_HOLDS,
-        why: `the region names ${input.region.model} ${input.region.key}, which is no node of the design that was read, so nothing under it was looked at and the silence that follows says nothing about the page`,
       },
     ]
   return [
@@ -38,7 +34,6 @@ export const readSetup = (input: {
       kind: 'setup',
       need: 'page',
       run: BUILD_THE_REGION_INTO_THE_PAGE,
-      why: `the region ${input.region.key} holds ${String(input.held)} design nodes and the page pairs to none of them, so nothing under it was looked at and the silence that follows says nothing about the page`,
     },
   ]
 }

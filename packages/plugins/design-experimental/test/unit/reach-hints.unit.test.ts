@@ -371,11 +371,11 @@ describe('a length the design fixes is answered with the padding step that comes
       },
     ])
     expect(
-      sameStep.hints.flatMap((hint) => (hint.kind === 'reach' ? [hint.why] : [])),
-      'the reading says why it tells them apart nowhere, so a reader is never sent to write the length at the node',
-    ).toEqual([
-      "the design fixes a width at the node itself that what it holds does not fill, and the padding at each end that comes to it is what this project calls var(--space-2), so the length follows from what it holds and that padding instead of being pinned at the node; the padding at each end the page leaves around what it holds is the padding the design's own length comes to, so both sides arrive at that width from what they hold and the same padding and this reading tells them apart nowhere: it is reported and is no departure, and nothing here asks a page to write that length at the node, because what differs between the two is the length of what each holds and the reading at that child is where it is answered",
-    ])
+      sameStep.hints.flatMap((hint) =>
+        Object.entries(hint).filter(([, said]) => typeof said === 'string' && said.includes(' ')),
+      ),
+      'the reading is the values it carries and no sentence of its own, so what discriminates false means is read once in the skill rather than at every departure',
+    ).toEqual([])
     expect(
       sameStep.deltas,
       'a reading that tells the two sides apart nowhere is advisory, so it is no departure and no region stays unfinished on it',
@@ -477,7 +477,7 @@ describe('a length the design fixes is answered with the padding step that comes
         design: {model: 'fom', key: '0:1'},
         axis: 'height',
         pads: {names: 'stated', amount: {utility: 'py-[13px]'}},
-        why: 'the padding comes to it',
+        discriminates: true,
       }).success,
       'a class that spells a length is a length wearing a name, and the vocabulary refuses it as it refuses the number',
     ).toBe(false)
@@ -487,7 +487,6 @@ describe('a length the design fixes is answered with the padding step that comes
         target: {model: 'dom', key: '0'},
         design: {model: 'fom', key: '0:1'},
         step: {utility: 'size-[24px]'},
-        why: 'one name sizes both axes',
       }).success,
     ).toBe(false)
   })

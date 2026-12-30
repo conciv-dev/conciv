@@ -162,7 +162,6 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
         holds: 'under-it',
         becomes: 'column',
         arranges: 'row',
-        why: expect.stringContaining('under the smallest it states for one'),
       },
     ])
     expect(found.deltas).toMatchObject([{honoured: 'violated', observed: 'row', expectedByChance: 0.25}])
@@ -183,7 +182,6 @@ describe('a stated reflow is read against the arrangement the page lays out', ()
         holds: 'keeps-it',
         becomes: 'wrap',
         arranges: 'row',
-        why: expect.stringContaining('does not establish it'),
       },
     ])
     expect(found.deltas).toMatchObject([{honoured: 'advisory', observed: 'row', expectedByChance: 1}])

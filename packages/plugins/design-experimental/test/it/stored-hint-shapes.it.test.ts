@@ -180,6 +180,10 @@ describe('a finding written before the vocabulary that reads it', () => {
       {kind: 'reach', discriminates: true},
     ])
     expect(
+      read.results.flatMap((row) => Object.keys(row.hint).filter((field) => field === 'why')),
+      'and the sentence the vocabulary dropped is gone from every hint the store answers, rather than riding along unread',
+    ).toEqual([])
+    expect(
       read.results.every((row) => !filed.includes(row.statement)),
       'and each carries a statement minted from the hint it now holds rather than the one it was filed under',
     ).toBe(true)

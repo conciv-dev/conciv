@@ -265,8 +265,9 @@ Read `external_design_check`'s `verdict` over the whole region, even when `unsen
   tracks, even if a replacement exists.
 - `done` means the check compared the region, found no departures and every standing was matched.
 
-A `bleed` departure has `suspect: "design"`. Its `why` names where the design extends past its
-clipping frame. Check whether that overflow is intentional before changing the page.
+A `bleed` departure has `suspect: "design"`. Its `sides` names each side of its clipping frame the
+design extends past, and `to` whether that frame is the root one. Check whether that overflow is
+intentional before changing the page.
 
 A `growth` or `reach` with `hint.discriminates: false` cannot be a departure. Pixel evidence alone
 never changes the score. Read the observation and pixel evidence together in `readings`.
@@ -323,7 +324,7 @@ every node unpaired. Look in `pending` and `unreached` for partial work.
   `external_design_get` does.
 - Closing a `growth` or a `reach` departure by pinning the page. A length the design fixes at the node,
   against a page that fills or hugs, or that reaches that length from what it holds and its padding, is often
-  the page being right: the reading says in so many words that it hands over no instruction to fix the length,
+  the page being right: the reading hands over no length to write, which is why it carries no number at all,
   and where it tells the two sides apart nowhere it says that in `discriminates` and is no departure at all.
   Change the padding, the gap or the children that length is a sum of,
   or take it to the design; writing the number onto the page is the hand-sizing the root `AGENTS.md`

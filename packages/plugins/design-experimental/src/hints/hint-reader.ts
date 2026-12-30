@@ -12,13 +12,13 @@ import {readDifference, type Text} from './text.js'
 import {readWords} from '../model/rendered-text.js'
 import {namedByTheDesign} from '../model/naming.js'
 import type {Paint, Type, Typeface} from './type.js'
+import type {Arrangement, Reflow} from './reflow.js'
 import type {CornerRadius, Radius} from './radius.js'
 import type {Resolver} from '../services/resolver.js'
 import {scorePaint} from '../pairing/paint-agreement.js'
 import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
 import {edgeStanding, type Mapping} from '../model/mapping.js'
-import {type Arrangement, ARRANGEMENTS, type Reflow} from './reflow.js'
 import {type Effect, type Unstated, UNSTATED_SPREAD} from './effect.js'
 import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
 import type {Expressible, Unexpressible} from '../tools/expressible.js'
@@ -27,7 +27,7 @@ import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {type Control, readBehaviours, readDesignRole, readPageRole} from './control.js'
 import {readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from '../model/fill.js'
 import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, readStatedTypeface} from './typeface.js'
-import {type Growth, type GrowthWord, readStatedGrowth, sayGrowth, saysGrowth, statesAGrowthWord} from './growth.js'
+import {type Growth, type GrowthWord, readStatedGrowth, saysGrowth, statesAGrowthWord} from './growth.js'
 import {type Components, type FomPaint, paintProperty, readComponents, readLab, type Surface} from '../model/paint.js'
 import {
   type Authored,
@@ -50,7 +50,6 @@ import {
 import {
   type Align,
   type Bleed,
-  BLEED_SIDE,
   type Fill,
   type Flow,
   type Gap,
@@ -112,6 +111,22 @@ import {
   UNSTATED,
 } from '../model/nodes.js'
 import {
+  fillsTheSameLength,
+  FIXED_AXES,
+  type FixedAxis,
+  fixesTheAxis,
+  type Reach,
+  reachesTheSameWay,
+  readPaddingProperties,
+  readPaddingThatReaches,
+  sayNoNameForIt,
+  sayOneAxisOnly,
+  type SizeAxis,
+  type Square,
+  statesASquare,
+  statesTheAmount,
+} from './reach.js'
+import {
   along,
   bleedingSides,
   BORDER_RADIUS,
@@ -122,31 +137,12 @@ import {
   NOTHING_CAST,
   type PageShadow,
   readArrangement,
-  readBleedEdge,
   readGapSides,
   readInsets,
   readPageCorners,
   readTypeSize,
   SHADOW_PARTS,
 } from './declared-and-measured.js'
-import {
-  fillsTheSameLength,
-  FIXED_AXES,
-  type FixedAxis,
-  fixesTheAxis,
-  type Reach,
-  reachesTheSameWay,
-  readPaddingProperties,
-  readPaddingThatReaches,
-  sayASquare,
-  sayNoNameForIt,
-  sayOneAxisOnly,
-  sayReach,
-  type SizeAxis,
-  type Square,
-  statesASquare,
-  statesTheAmount,
-} from './reach.js'
 
 const NO_LENGTH = 0
 
@@ -407,20 +403,6 @@ const fitsEveryChild = (input: {readonly dom: DomNode; readonly minChildWidth: n
 
 const BECOMES: Readonly<Record<FomReflow['kind'], Arrangement>> = {stack: 'column', wrap: 'wrap', scroll: 'scroll'}
 
-const whyItReads = (input: {
-  readonly reflow: FomReflow
-  readonly arranges: Arrangement
-  readonly count: number
-  readonly roomy: boolean
-}): string => {
-  const {kind, minChildWidth} = input.reflow
-  if (!input.roomy)
-    return `the design states ${kind} once a child would go under the smallest it states for one, and at the width this run read the page lays its children out as a ${input.arranges}`
-  if (minChildWidth === null)
-    return `the design states ${kind} without the width it holds from, so no measured width tells ${kind} from the ${input.arranges} the page lays out`
-  return `every one of the ${input.count} children still keeps the smallest width the design states for one, so the width this run read is consistent with ${kind} and does not establish it, and the ${ARRANGEMENTS.length} arrangements are indistinguishable here`
-}
-
 const readReflow = (input: {
   readonly target: Ref
   readonly design: Ref
@@ -443,12 +425,6 @@ const readReflow = (input: {
     becomes,
     arranges,
     order: null,
-    why: whyItReads({
-      reflow: input.reflow,
-      arranges,
-      count: childrenWithArea(input.dom).length,
-      roomy,
-    }),
   }
   return [hint]
 }
@@ -1006,7 +982,6 @@ const readSquare = (input: {
     target: input.target,
     design: input.design,
     step: sizesAcross,
-    why: sayASquare(sizesAcross),
   }
   return [square]
 }
@@ -1045,7 +1020,6 @@ const readFixed = (input: {
           axis,
           pads: padding,
           discriminates,
-          why: sayReach({axis, pads: padding, discriminates}),
         } satisfies Reach,
       ]
     const asked = properties.map((property) => ({
@@ -1082,7 +1056,6 @@ const readFixed = (input: {
         axis,
         pads,
         discriminates,
-        why: sayReach({axis, pads, discriminates}),
       } satisfies Reach,
     ]
   })
@@ -1144,7 +1117,6 @@ const readGrowth = (input: {
       builds: built.growth,
       discriminates,
       authored: built.authored,
-      why: sayGrowth({axis: one.axis, states, builds: built.growth, discriminates}),
     }
     return [growth]
   })
@@ -1637,9 +1609,8 @@ const readBleed = (input: {
     target: input.target,
     design: input.design,
     frame: input.frame.ref,
-    edge: readBleedEdge(sides),
+    sides,
     to,
-    why: `the ${BLEED_SIDE} runs past the ${sides.join(' and the ')} of the ${to === 'viewport' ? 'root frame' : 'frame'} it sits in, by a measure this finding does not repeat`,
   }
   return [bleed]
 }
@@ -1682,7 +1653,6 @@ export const readHints = (reading: HintReading): Expressible => {
   const pageParents = readDomParents(reading.page)
   const held = readRegionKeys(reading.design, reading.region)
   const unset = readSetup({
-    region: reading.region,
     held: held.size,
     paired: [...held].filter((key) => partnered.has(key)).length,
   })

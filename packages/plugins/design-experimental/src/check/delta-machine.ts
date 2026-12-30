@@ -49,6 +49,7 @@ import {
   STROKE_WIDTH,
 } from '../hints/stroke.js'
 import {
+  type BleedAxis,
   bleedingSides,
   BORDER_RADIUS,
   castShadow,
@@ -405,7 +406,7 @@ const scoreMedia = (hint: Media, style: CssomNode): Outcome => {
   return {verdict: observed === hint.fit ? 'honoured' : 'violated', observed, alternatives: OBJECT_FITS}
 }
 
-const runsPastTheSameAxis = (stated: Bleed['edge'], observed: Bleed['edge']): boolean =>
+const runsPastTheSameAxis = (stated: BleedAxis, observed: BleedAxis): boolean =>
   stated === 'both' || observed === 'both' || stated === observed
 
 const bandsAcross = (extent: number): number => Math.max(ONE, Math.round(extent / (BOTH_EDGES * lengthPx)))
@@ -451,7 +452,7 @@ const scoreBleed = (input: {
   const alternatives = bandsAcross(input.extent)
   if (sides.length === NOTHING) return {verdict: 'violated', observed: 'inside the box it is laid out in', alternatives}
   return {
-    verdict: runsPastTheSameAxis(input.hint.edge, readBleedEdge(sides)) ? 'honoured' : 'violated',
+    verdict: runsPastTheSameAxis(readBleedEdge(input.hint.sides), readBleedEdge(sides)) ? 'honoured' : 'violated',
     observed: spokenBleed(insets, sides),
     alternatives,
   }
