@@ -2,12 +2,22 @@ import pixelmatch from 'pixelmatch'
 import type {Box} from '../model/geometry.js'
 import {CHANNELS, createRaster, type Pixels} from './raster.js'
 
+export type Uncompared = {
+  readonly pixels: number
+  readonly rows: number
+  readonly columns: number
+}
+
+export type Outside =
+  | {readonly left: 'nothing'}
+  | {readonly left: 'out'; readonly page: Uncompared; readonly design: Uncompared}
+
 export type Difference = {
   readonly differing: number
   readonly compared: number
   readonly share: number
   readonly region: Box
-  readonly outside: {readonly page: number; readonly design: number}
+  readonly outside: Outside
   readonly mask: Pixels
 }
 
@@ -36,7 +46,17 @@ export const overlapFromTheCorner = (input: {
 const withinRegion = (pixels: Pixels, region: Box): Pixels =>
   pixels.width === region.w && pixels.height === region.h ? pixels : createRaster(pixels).crop(region)
 
-const outsideRegion = (pixels: Pixels, region: Box): number => pixels.width * pixels.height - region.w * region.h
+const beyondRegion = (pixels: Pixels, region: Box): Uncompared => ({
+  pixels: pixels.width * pixels.height - region.w * region.h,
+  rows: pixels.height - region.h,
+  columns: pixels.width - region.w,
+})
+
+const whatFellOutside = (input: {readonly page: Pixels; readonly design: Pixels; readonly region: Box}): Outside => {
+  const page = beyondRegion(input.page, input.region)
+  const design = beyondRegion(input.design, input.region)
+  return page.pixels === NOTHING && design.pixels === NOTHING ? {left: 'nothing'} : {left: 'out', page, design}
+}
 
 export const comparePixels = (input: {
   readonly page: Pixels
@@ -61,7 +81,7 @@ export const comparePixels = (input: {
     compared,
     share: differing / compared,
     region,
-    outside: {page: outsideRegion(page, region), design: outsideRegion(design, region)},
+    outside: whatFellOutside({page, design, region}),
     mask,
   }
 }
