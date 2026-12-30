@@ -9,6 +9,13 @@ import type {BundlerHook, BundlerRegistration, BundlerRegistry, TransformedCode}
 
 export const INSTALL = 'conciv:install'
 
+const BARE_SPECIFIER = /(?:^|\n)\s*(?:import|export)[^'"\n]*['"]([^'"./][^'"]*)['"]/u
+
+function bareSpecifier(source: string): string | null {
+  const found = BARE_SPECIFIER.exec(source)?.[1]
+  return found === undefined || /^[a-z][a-z0-9+.-]*:/iu.test(found) ? null : found
+}
+
 const hookField = <Hook>() =>
   Schema.optional(Schema.declare<Hook>((input): input is Hook => typeof input === 'function'))
 const BundlerPart = Schema.Struct({
@@ -102,9 +109,15 @@ export const makeBundler = Effect.fnUntraced(function* (ready: Latch.Latch) {
       const hook = registration.hooks.load
       if (hook === undefined) return Effect.succeed(null)
       return runHook('load', registration.plugin, INSTALL, () => hook(INSTALL)).pipe(
-        Effect.map((answer) => {
+        Effect.flatMap((answer) => {
           const code = readCode(answer)
-          return code === undefined ? null : {plugin: registration.plugin, source: code.code}
+          if (code === undefined) return Effect.succeed(null)
+          const bare = bareSpecifier(code.code)
+          if (bare === null) return Effect.succeed({plugin: registration.plugin, source: code.code})
+          return Log.warn('a plugin put a module in the page that imports a name the page cannot resolve', {
+            plugin: registration.plugin,
+            specifier: bare,
+          }).pipe(Effect.as({plugin: registration.plugin, source: code.code}))
         }),
         Effect.catchCause((cause) =>
           Log.warn('a plugin could not give the module it puts in the page', {
