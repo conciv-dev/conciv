@@ -26,6 +26,7 @@
   },
   "rules": {
     "conciv/banned-vocabulary": "error",
+    "conciv/imports-by-length": "error",
     "conciv/lucide-per-icon": "error",
     "conciv/no-comments": "error",
     "conciv/no-forced-click": "error",
@@ -160,6 +161,13 @@
           "__concivNative",
           "__TANSTACK_EVENT_TARGET__"
         ]
+      }
+    ],
+    "sort-imports": [
+      "error",
+      {
+        "ignoreCase": true,
+        "ignoreDeclarationSort": true
       }
     ],
     "unocss/order": "error",
