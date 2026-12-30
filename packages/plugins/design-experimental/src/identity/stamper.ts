@@ -12,6 +12,7 @@ import {MappingStore} from '../services/mapping-store.js'
 import {Stamper, type SourceMap} from '../services/stamper.js'
 import {carryKeys} from './key-machine.js'
 import {fomsBySite} from './fom-sites.js'
+import {settledMappings} from './settled-plan.js'
 import {
   declinedKeys,
   declinedLists,
@@ -180,17 +181,6 @@ const planStamps = (input: {
     ]
   })
 
-const settledFoms = (store: MappingStore): Effect.Effect<ReadonlyMap<string, string>, DesignError> =>
-  Effect.gen(function* () {
-    const routes = yield* store.observedRoutes()
-    const read = yield* Effect.forEach(routes, (observed) =>
-      Effect.flatMap(store.designsFor(observed.route), (designs) =>
-        Effect.forEach(designs, (design) => store.read({route: observed.route, design})),
-      ),
-    )
-    return fomsBySite(read.flat())
-  })
-
 const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
   Effect.gen(function* () {
     const store = yield* MappingStore
@@ -234,7 +224,7 @@ const stamper = (bundler: {readonly resolve: ModuleResolve}) =>
               reminted: carried.reminted.length,
               examples: carried.reminted.slice(0, EXAMPLES),
             })
-          const foms = yield* settledFoms(store)
+          const foms = fomsBySite(yield* settledMappings(store))
           const stamps = planStamps({nodes, openings, keys: carried.keys, file: named, code: input.code, foms})
           if (stamps.length === NOTHING) return null
           const kept = declinedKeys(stamps)

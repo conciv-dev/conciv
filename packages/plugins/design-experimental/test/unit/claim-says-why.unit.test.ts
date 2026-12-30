@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {planFoms} from '../../src/identity/fom-sites.js'
+import {planAgainst, planFoms} from '../../src/identity/fom-sites.js'
 import {stampEdges} from '../../src/identity/trees.js'
 import type {Edge} from '../../src/model/edge.js'
 import {edgeStanding, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
@@ -99,7 +99,7 @@ describe('a claim that is not made says which precondition the node failed', () 
     return {root, byKey: {header: root}}
   }
 
-  it('plans the one unambiguous place, reports every design node it refused with the precondition it failed, and never reports a node twice', () => {
+  it('plans the one unambiguous place, reports every design node it refused with the precondition it failed, never reports a node twice, and refuses that place once a design the call did not name contests it', () => {
     const mapping = paired()
     const plan = planFoms([mapping])
 
@@ -143,5 +143,39 @@ describe('a claim that is not made says which precondition the node failed', () 
       new Set(rows.map((row) => row.frame?.node ?? null)),
       'every entry names the frame of the design it was read against',
     ).toEqual(new Set([FRAME.node]))
+
+    const sibling = reviveMapping({
+      edges: [solved({design: 'sibling-header', node: '/header'}), ...stampEdges(stamps())],
+      standings: [standing(solved({design: 'sibling-header', node: '/header'}))],
+      revision: 'r2',
+      fingerprints: null,
+    })
+    const folded = planFoms([mapping, sibling])
+
+    expect(folded.planned.get(HEADER_SITE), 'a second design naming that place leaves the pass nothing to write').toBe(
+      undefined,
+    )
+
+    const against = planAgainst({mapping, planned: folded.planned})
+    const contested = readDeclared({
+      claims: [],
+      frames: [{design: FRAME, tree: designed(), mapping, planned: against.planned, refused: against.refused}],
+      stamps: stamps(),
+    })
+
+    const forHeader = contested.filter((row) => row.design === 'header')
+
+    expect(
+      forHeader.map((row) => row.says),
+      'the design the call named answers for what the pass did, so its node is refused and not silently promised',
+    ).toEqual(['unclaimed'])
+    expect(
+      forHeader.flatMap((row) => (row.says === 'unclaimed' ? [row.failed] : [])),
+      'and the refusal is the place it lost to the design the call did not name',
+    ).toEqual(['node-shared'])
+    expect(
+      contested.every((row) => row.frame?.node === FRAME.node),
+      'a row of the contest still names the frame the call read',
+    ).toBe(true)
   })
 })
