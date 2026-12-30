@@ -1,8 +1,8 @@
 import * as combobox from '@zag-js/combobox'
 import {LayerPortal} from './layer-portal.js'
-import {type ComponentProps, createMemo, splitProps} from 'solid-js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
+import {type ComponentProps, createMemo, splitProps} from 'solid-js'
 import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {
   Combobox as Ark,

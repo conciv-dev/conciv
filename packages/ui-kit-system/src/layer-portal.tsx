@@ -13,8 +13,10 @@ export function LayerPortal(props: {children: JSX.Element}): JSX.Element {
   const layerHost = useContext(LayerHostContext)
   const mount = (): Node => {
     const root = environment().getRootNode()
+    const held = layerHost?.()
+    if (held && held.getRootNode() === root) return held
     if (isShadowRoot(root)) return root
-    return layerHost?.() ?? environment().getDocument().body
+    return environment().getDocument().body
   }
   return (
     <Portal mount={mount()}>

@@ -118,26 +118,24 @@ function pageHost(root: ShadowRoot | Document): PageHost {
 
 export function PageHostProvider(props: ParentProps): JSX.Element {
   const host = usePlatform().host
+  const [slot, setSlot] = createStore<{layer: HTMLElement | undefined}>({layer: undefined})
+  const layer = () => slot.layer
+  const widgetAndItsLayer = (page: PageHost): JSX.Element => (
+    <PageHostContext.Provider value={page}>
+      <LayerHostContext.Provider value={layer}>
+        {props.children}
+        <div class="contents" ref={(element) => setSlot('layer', element)} />
+      </LayerHostContext.Provider>
+    </PageHostContext.Provider>
+  )
   registerFonts(CHAT_FONTS)
-  if (host.kind === 'document') {
-    const [page, setPage] = createStore<{layer: HTMLElement | undefined}>({layer: undefined})
-    const layer = createMemo(() => page.layer)
-    return (
-      <PageHostContext.Provider value={pageHost(document)}>
-        <LayerHostContext.Provider value={layer}>
-          <div class="contents" ref={(element) => setPage('layer', element)}>
-            {props.children}
-          </div>
-        </LayerHostContext.Provider>
-      </PageHostContext.Provider>
-    )
-  }
+  if (host.kind === 'document') return widgetAndItsLayer(pageHost(document))
   onCleanup(removePageTagsOnceNoWidgetIsLeft)
   const root = host.kind === 'shadow' ? host.root : openHostElement(host)
   root.adoptedStyleSheets = [widgetSheet()]
   registerWind4Properties()
   const page = pageHost(root)
-  insert(root, () => <PageHostContext.Provider value={page}>{props.children}</PageHostContext.Provider>)
+  insert(root, () => widgetAndItsLayer(page))
   return undefined
 }
 

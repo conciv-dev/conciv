@@ -21,3 +21,10 @@ focus inside a layered surface as focus taken by the host page, so opening a dro
 trap off and closing it switched the trap back on — and arming the trap puts focus in the composer.
 It now counts the layer as the panel's own place, so a surface keeps focus while it is open and the
 composer is left alone when it closes.
+
+Which place that is only the host provider knows, and it told only the page-mounted path. Mounted in
+a shadow root — how the widget mounts in a host page — nothing named the layer, so the four focus
+predicates still read a surface's focus as the host page's: an armed trap pulled focus out of an open
+menu on the first Tab, and the keyboard could not reach the menu's own items. The shadow root is now
+the layer there, and the trap keeps its host element, so focus inside a surface is the panel's own in
+every host kind.
