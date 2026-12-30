@@ -99,7 +99,9 @@ export function Playground(props: {page: string; script: string}) {
         </PlaygroundStage>
         {state.failure !== undefined && (
           <div role="alert" className="flex flex-col items-start gap-3 border-t bg-fd-card p-4 text-sm">
-            <p className="font-medium text-fd-foreground">The playground stopped.</p>
+            <p className="font-medium text-fd-foreground">
+              {state.played ? 'The playground stopped partway through this demo.' : 'The playground did not start.'}
+            </p>
             <p className="text-fd-muted-foreground">{state.failure}</p>
             <Button type="button" variant="outline" onClick={runs.retry}>
               <RotateCcw aria-hidden="true" />

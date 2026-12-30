@@ -19,6 +19,7 @@ export type RunsState = {
   readonly failure: string | undefined
   readonly progress: PlaygroundProgress
   readonly started: boolean
+  readonly played: boolean
   readonly paused: boolean
   readonly speed: PlaygroundSpeed
   readonly seconds: number
@@ -37,6 +38,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     failure: undefined,
     progress: startValues,
     started: false,
+    played: false,
     paused: false,
     speed: 1,
     seconds: 0,
@@ -95,7 +97,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
     running = true
     begun = true
     runClock()
-    set({started: !still})
+    set({started: !still, played: true})
     tell({command: 'start', speed: state.speed, from: still ? startValues.steps : 0})
   }
   const clear = (): void => {
@@ -110,7 +112,7 @@ export function createPlaygroundRuns(script: PlaygroundScript) {
   }
   const openFrame = (): void => {
     lastId += 1
-    set({frame: {id: lastId, ready: false}, failure: undefined})
+    set({frame: {id: lastId, ready: false}, failure: undefined, played: false})
   }
   const mount = (): void => {
     dwell = undefined
