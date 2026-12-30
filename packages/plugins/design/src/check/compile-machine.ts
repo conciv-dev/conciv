@@ -1,8 +1,8 @@
 export * as CompileMachine from './compile-machine.js'
 import {relative} from 'node:path'
 import {stripVTControlCharacters} from 'node:util'
-import type * as Bundler from '@conciv/protocol/schema/bundler'
 import type {Transition} from '../machine-driver.js'
+import type * as Bundler from '@conciv/protocol/schema/bundler'
 
 export type CompileError = {
   readonly message: string

@@ -1,8 +1,8 @@
-import {describe, expect, onTestFinished} from 'vitest'
 import {page} from 'vitest/browser'
 import {test} from '@conciv/backend-test-utils'
-import {engineTokenStorageKey} from '@conciv/client'
 import {mountShell} from '../utils/mount-shell.js'
+import {engineTokenStorageKey} from '@conciv/client'
+import {describe, expect, onTestFinished} from 'vitest'
 
 describe('a scripted browser the engine granted a token', () => {
   test('a browser holding nothing but a granted token under the key the grant names opens the widget signed in, with no authorize dialog and no code to type, and loses it the moment the engine revokes that grant', async ({

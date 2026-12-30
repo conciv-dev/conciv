@@ -1,9 +1,9 @@
-import {command, description, name, toggle} from '@bomb.sh/router'
-import type {CliOutcome} from './envelope.js'
-import {handler} from './router/handler.js'
-import type {InitOptions, InitResult, InitRuntime} from './init/pipeline.js'
-import type {InitOutput} from './init/wizard.js'
 import {cliErrors} from '@conciv/errors'
+import {handler} from './router/handler.js'
+import type {CliOutcome} from './envelope.js'
+import type {InitOutput} from './init/wizard.js'
+import {command, description, name, toggle} from '@bomb.sh/router'
+import type {InitOptions, InitResult, InitRuntime} from './init/pipeline.js'
 
 function silentOutput(): InitOutput {
   const quiet = () => {}

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import {realpath} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
+import {realpath} from 'node:fs/promises'
 
 if (process.stdout.isTTY !== true && process.env.FORCE_COLOR === undefined) process.env.NO_COLOR = '1'
 

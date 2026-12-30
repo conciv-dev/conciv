@@ -1,10 +1,10 @@
-import {createMemo, splitProps, type ComponentProps} from 'solid-js'
-import {Slider as Ark, type SliderRootProps} from '@ark-ui/solid/slider'
-import * as slider from '@zag-js/slider'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type CommitDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
 import {cn} from './utils/cn.js'
+import * as slider from '@zag-js/slider'
+import {nativeFocusPart} from './native-focus.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {type ComponentProps, createMemo, splitProps} from 'solid-js'
+import {type CommitDetails, useMachine} from './agent/use-machine.js'
+import {Slider as Ark, type SliderRootProps} from '@ark-ui/solid/slider'
 
 const sliderMachine = {...slider, described: describeAnatomy(slider.anatomy.build())}
 

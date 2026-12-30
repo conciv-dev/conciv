@@ -1,19 +1,19 @@
-import type {ContainerContext, Declaration} from '../model/declaration.js'
 import type {Box} from '../model/geometry.js'
 import type {Drawn} from '../hints/typeface.js'
+import type {PageClaim, PageStamp} from './stamps.js'
 import type {CssomNode, DomNode, Mark} from '../model/nodes.js'
-import {PAGE_REPLY_LIMIT, type Fingerprint, type Unserved} from '../model/tree.js'
+import type {ContainerContext, Declaration} from '../model/declaration.js'
+import {type Fingerprint, PAGE_REPLY_LIMIT, type Unserved} from '../model/tree.js'
 import {
-  WholeCssomSchema,
-  UNSTATED_BEFORE_ANY_INTERVAL_SAYS_SO,
-  WholeDomSchema,
   type Measurement,
   type StatedCssom,
   type StatedDom,
   type StatedInterval,
+  UNSTATED_BEFORE_ANY_INTERVAL_SAYS_SO,
+  WholeCssomSchema,
+  WholeDomSchema,
   type WholeReading,
 } from './measurement.js'
-import type {PageClaim, PageStamp} from './stamps.js'
 
 type FlatDom = {
   readonly key: string

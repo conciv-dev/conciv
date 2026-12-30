@@ -1,14 +1,14 @@
 export * as ImageMachine from './image-machine.js'
-import {trim} from 'es-toolkit'
 import {parse} from 'culori'
-import type {Box} from '../model/design.js'
+import {trim} from 'es-toolkit'
 import type {Row} from '../model/check.js'
-import type {Live, ShotsInput} from '../model/live.js'
-import type {Transition} from '../machine-driver.js'
-import {RasterMachine, type Bitmap} from '../raster/raster-machine.js'
+import type {Box} from '../model/design.js'
 import type {Tolerances} from '../tolerances.js'
 import type {IdReads} from './id-tree-machine.js'
 import type {LookMachine} from './look-machine.js'
+import type {Transition} from '../machine-driver.js'
+import type {Live, ShotsInput} from '../model/live.js'
+import {type Bitmap, RasterMachine} from '../raster/raster-machine.js'
 
 type ShotNode = ShotsInput['nodes'][number]
 

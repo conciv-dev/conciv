@@ -1,5 +1,5 @@
-import type concivPlugin from '@conciv/unplugin/vite'
 import {unplugin} from '../plugin-instance.js'
+import type concivPlugin from '@conciv/unplugin/vite'
 
 const plugin: typeof concivPlugin = unplugin.vite
 

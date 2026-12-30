@@ -1,9 +1,9 @@
 import path from 'node:path'
 import {defineConfig} from 'vitest/config'
-import {storybookTest} from '@storybook/addon-vitest/vitest-plugin'
 import {playwright} from '@vitest/browser-playwright'
 import {browserOptimizeDeps} from '@internal/vitest-config'
 import {concivTest} from '@internal/vitest-config/conciv-test'
+import {storybookTest} from '@storybook/addon-vitest/vitest-plugin'
 
 const STORY_THEMES = [
   {name: 'storybook-light', theme: 'light'},

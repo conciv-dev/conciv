@@ -1,21 +1,39 @@
-import {join} from 'node:path'
-import * as Tool from '@conciv/protocol/schema/tool'
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {Context, Effect} from 'effect'
 import {z} from 'zod'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import {join} from 'node:path'
+import {Context, Effect} from 'effect'
+import type {Targets} from './targets.js'
+import {PageRefSchema} from './schemas.js'
+import type {Swept} from '../model/sweep.js'
+import {FigmaApi} from '../figma/figma-api.js'
+import {readDesignRefs} from './design-link.js'
+import {Cel, greps, sift} from '../store/cel.js'
+import {ImageStore} from '../services/images.js'
+import {Resolver} from '../services/resolver.js'
+import {Measurer} from '../services/measurer.js'
+import * as Tool from '@conciv/protocol/schema/tool'
+import {Vocabulary} from '../services/vocabulary.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
+import {CheckScorer} from '../services/check-scorer.js'
+import type {SettleServices} from '../pairing/settle.js'
+import {MappingStore} from '../services/mapping-store.js'
+import type {CallerSession} from '../services/session.js'
+import {parsedAnswer, toolFailure} from './tool-error.js'
+import {DesignSource} from '../services/design-source.js'
+import {ProjectComponents} from '../services/components.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import {type OpenTabId, type OpenTabs, readPageRef} from './page.js'
+import {type DrawnRow, DrawnRowSchema, readDrawnRows} from './drawn.js'
+import {readStatedRows, type StatedRow, StatedRowSchema} from './stated.js'
+import {type ReadTokens, readTokensOfReading, type TokenRow, TokenRowSchema} from './tokens.js'
 import {
-  ordered,
-  paged,
-  AssetFactsSchema,
-  OrderSchema,
-  StoredRowSchemas,
-  UnevaluableSchema,
-  type AssetFacts,
-  type MappingTarget,
-  type Page,
-  type Query,
-} from '../model/row.js'
+  type AssetOpens,
+  AssetOpensSchema,
+  type DesignRef,
+  DesignRefSchema,
+  PastedSchema,
+  type PicturesHeld,
+} from './schemas.js'
 import {
   NOTHING_UNREACHED,
   NOTHING_UNREAD,
@@ -24,36 +42,18 @@ import {
   UnreachedSchema,
   UnreadSchema,
 } from '../model/tree.js'
-import {Cel, greps, sift} from '../store/cel.js'
-import {CheckScorer} from '../services/check-scorer.js'
-import type {Swept} from '../model/sweep.js'
-import {ImageStore} from '../services/images.js'
-import {MappingStore} from '../services/mapping-store.js'
-import type {SettleServices} from '../pairing/settle.js'
-import type {CallerSession} from '../services/session.js'
-import {parsedAnswer, toolFailure} from './tool-error.js'
-import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import {
-  AssetOpensSchema,
-  DesignRefSchema,
-  PastedSchema,
-  type AssetOpens,
-  type DesignRef,
-  type PicturesHeld,
-} from './schemas.js'
-import {readDesignRefs} from './design-link.js'
-import {DesignSource} from '../services/design-source.js'
-import {Resolver} from '../services/resolver.js'
-import {Vocabulary} from '../services/vocabulary.js'
-import {readStatedRows, StatedRowSchema, type StatedRow} from './stated.js'
-import {DrawnRowSchema, readDrawnRows, type DrawnRow} from './drawn.js'
-import {FigmaApi} from '../figma/figma-api.js'
-import {ProjectComponents} from '../services/components.js'
-import {Measurer} from '../services/measurer.js'
-import {readPageRef, type OpenTabId, type OpenTabs} from './page.js'
-import {PageRefSchema} from './schemas.js'
-import {TokenRowSchema, readTokensOfReading, type ReadTokens, type TokenRow} from './tokens.js'
-import type {Targets} from './targets.js'
+  type AssetFacts,
+  AssetFactsSchema,
+  type MappingTarget,
+  ordered,
+  OrderSchema,
+  type Page,
+  paged,
+  type Query,
+  StoredRowSchemas,
+  UnevaluableSchema,
+} from '../model/row.js'
 
 const MAX_EXPRESSION = 2000
 

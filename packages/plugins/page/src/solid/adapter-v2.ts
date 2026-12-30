@@ -1,7 +1,7 @@
-import type {Owner as OwnerRef, RawFrame, SourceLoc} from '@conciv/frontend-plugin-api/page'
 import {isElement} from '../elements.js'
-import type {InspectResult, Rect, TreeNode} from '../page-introspect-types.js'
 import type {RefAdder} from '../snapshot.js'
+import type {InspectResult, Rect, TreeNode} from '../page-introspect-types.js'
+import type {Owner as OwnerRef, RawFrame, SourceLoc} from '@conciv/frontend-plugin-api/page'
 import type {
   SolidComponentInfo,
   SolidFindResult,

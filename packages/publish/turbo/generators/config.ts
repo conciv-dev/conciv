@@ -1,9 +1,9 @@
-import * as NodeServices from '@effect/platform-node/NodeServices'
 import type {PlopTypes} from '@turbo/gen'
-import {Effect, FileSystem, Path, Schema} from 'effect'
-import {ChildProcess, ChildProcessSpawner} from 'effect/process'
-import {readWorkspacePackages} from '../../src/workspace.ts'
 import {generatorErrors} from './errors.ts'
+import {Effect, FileSystem, Path, Schema} from 'effect'
+import {readWorkspacePackages} from '../../src/workspace.ts'
+import {ChildProcess, ChildProcessSpawner} from 'effect/process'
+import * as NodeServices from '@effect/platform-node/NodeServices'
 
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 const ONE_LINE = /^[^\n]*\S[^\n]*$/

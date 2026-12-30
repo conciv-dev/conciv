@@ -1,35 +1,35 @@
-import type {EvlogError} from 'evlog'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {randomInt, timingSafeEqual} from 'node:crypto'
-import {handlerGen} from '@orpc/effect'
-import {unwatchFile, watchFile} from 'node:fs'
-import {join} from 'node:path'
-import {Effect, FiberSet, Semaphore} from 'effect'
 import {Hono} from 'hono'
+import {join} from 'node:path'
+import {Log} from '@internal/log'
+import type {EvlogError} from 'evlog'
+import {os} from './api/rpc/mount.js'
 import type {WSContext} from 'hono/ws'
-import {REVOKED_SOCKET_CLOSE_CODE} from '@conciv/client'
+import {handlerGen} from '@orpc/effect'
+import {engineErrors} from '@conciv/errors'
+import {unwatchFile, watchFile} from 'node:fs'
+import {Effect, FiberSet, Semaphore} from 'effect'
+import type {EngineRuntime} from './lib/logging.js'
 import type {ExchangeRefusal} from '@conciv/protocol'
+import {WIDGET_PAGE_PATH} from './api/widget-page.js'
+import {randomInt, timingSafeEqual} from 'node:crypto'
+import {REVOKED_SOCKET_CLOSE_CODE} from '@conciv/client'
 import {magicLinkUrl} from '@conciv/protocol/magic-link'
-import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
-import {CONCIV_AUTH_TOKEN_QUERY_PARAM, rpcHeader, type RpcContext} from '@conciv/types/rpc-types'
 import {ensureStateDirectory} from '@conciv/home/state-dir'
+import {corsMiddleware, type CorsVars} from './lib/cors.js'
+import {type LogSettings, unit} from '@internal/log/server'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {browserGrantRequester} from '@conciv/protocol/schema/browser-grant'
+import {CONCIV_AUTH_TOKEN_QUERY_PARAM, type RpcContext, rpcHeader} from '@conciv/types/rpc-types'
 import {
-  TRUSTED_BROWSERS_FILE,
-  grantBrowser,
-  trustedBrowserEntries,
-  tokenHash,
   type BrowserGrant,
   type BrowserRequester,
+  grantBrowser,
   type GrantedBrowser,
+  tokenHash,
+  TRUSTED_BROWSERS_FILE,
+  trustedBrowserEntries,
 } from '@conciv/home/engine-trust'
-import {browserGrantRequester} from '@conciv/protocol/schema/browser-grant'
-import {WIDGET_PAGE_PATH} from './api/widget-page.js'
-import {os} from './api/rpc/mount.js'
-import {corsMiddleware, type CorsVars} from './lib/cors.js'
-import type {EngineRuntime} from './lib/logging.js'
-import {engineErrors} from '@conciv/errors'
-import {Log} from '@internal/log'
-import {unit, type LogSettings} from '@internal/log/server'
 
 export const AUTH_PROCEDURE_PATHS: readonly string[] = [
   '/rpc/auth/trust',

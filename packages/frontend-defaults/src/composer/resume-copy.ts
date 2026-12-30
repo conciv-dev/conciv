@@ -1,4 +1,4 @@
-import {createClipboardCopy, type ClipboardCopy} from '@conciv/ui-kit-system'
+import {type ClipboardCopy, createClipboardCopy} from '@conciv/ui-kit-system'
 
 const LABELS = {copied: 'Copied', failed: 'Copy failed'}
 

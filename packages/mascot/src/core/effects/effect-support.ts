@@ -1,9 +1,9 @@
 import gsap from 'gsap'
-import {ENTER_DURATION_S, ENTER_EASE, EXIT_DURATION_S, EXIT_EASE, TIP_SCALE} from '../config.js'
-import type {EmitterAnchor, EmitterPoint} from '../path.js'
-import {antennaTipAnchor} from '../tip-anchor.js'
-import type {EffectContext, EffectHandle} from './effect.js'
 import {mascotErrors} from '@conciv/errors'
+import {antennaTipAnchor} from '../tip-anchor.js'
+import type {EmitterAnchor, EmitterPoint} from '../path.js'
+import type {EffectContext, EffectHandle} from './effect.js'
+import {ENTER_DURATION_S, ENTER_EASE, EXIT_DURATION_S, EXIT_EASE, TIP_SCALE} from '../config.js'
 
 function enterFromTip(element: HTMLElement): gsap.core.Tween {
   return gsap.fromTo(

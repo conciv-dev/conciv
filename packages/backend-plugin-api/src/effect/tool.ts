@@ -1,9 +1,9 @@
+import type {Effect, Types} from 'effect'
 import * as Tool from '@conciv/protocol/schema/tool'
+import type {Hooks, Transform} from './registration.js'
 import type * as Agent from '@conciv/protocol/schema/agent'
 import type * as Session from '@conciv/protocol/schema/session'
 import type * as SessionMessage from '@conciv/protocol/schema/session-message'
-import type {Effect, Types} from 'effect'
-import type {Hooks, Transform} from './registration.js'
 
 export interface ToolEditor {
   list(): readonly (Tool.Info & {readonly id: string})[]

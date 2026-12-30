@@ -1,7 +1,7 @@
 import {createMemo} from 'solid-js'
+import * as editor from './editor.js'
 import type {Editor} from '@tiptap/core'
 import {useMachine} from '@conciv/ui-kit-system/agent'
-import * as editor from './editor.js'
 
 type EditorAgentProps = {
   readonly defaultValue?: string | undefined

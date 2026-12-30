@@ -1,6 +1,6 @@
-import {PromptPresentationSchema, type NoteComment, type SendContent} from '@conciv/types/chat-message-types'
 import type {ComposerDraft} from '@conciv/ui-kit-chat'
 import {decodeNotes, durableNote, type NoteContextItem} from './note-schema'
+import {type NoteComment, PromptPresentationSchema, type SendContent} from '@conciv/types/chat-message-types'
 
 export function readPromptPresentation(metadata: unknown) {
   return PromptPresentationSchema.safeParse(metadata).data

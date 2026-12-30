@@ -1,9 +1,9 @@
-import {createMemo, type Accessor} from 'solid-js'
-import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
-import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
-import type {BrowserTabId} from '@conciv/types/chat-types'
+import {type Accessor, createMemo} from 'solid-js'
 import {SECRET_KEY} from '@conciv/types/secret-key'
 import type {HostPage} from '../../app/platform.js'
+import type {BrowserTabId} from '@conciv/types/chat-types'
+import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
+import {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import type {RedactUrl} from '../../app/url-redactors-provider.js'
 
 const URL_MAX = BrowserTab.shape.url.maxLength ?? Number.POSITIVE_INFINITY

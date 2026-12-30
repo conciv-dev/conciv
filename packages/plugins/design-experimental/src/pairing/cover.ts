@@ -1,14 +1,14 @@
-import {COVER_ANCHOR, COVER_JOINED, type Edge, type EdgeRelation, type Score} from '../model/edge.js'
-import {seenAt, type Band} from '../model/mapping.js'
-import type {AnyNode} from '../model/nodes.js'
+import {normaliseText} from './text.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
-import type {Absorbs, CostMatrix, Differs, Inverts, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
-import {readChildren, readPlacement} from './placement.js'
-import {readInverts, sitsUnder, type Lineage} from './settled.js'
-import {readConfidence, readEdgeKind, readMargin, readSeparation, readVoted} from './solver.js'
-import {normaliseText} from './text.js'
 import type {Nesting} from './wrappers.js'
+import type {AnyNode} from '../model/nodes.js'
+import {type Band, seenAt} from '../model/mapping.js'
+import {readChildren, readPlacement} from './placement.js'
+import {type Lineage, readInverts, sitsUnder} from './settled.js'
+import {readConfidence, readEdgeKind, readMargin, readSeparation, readVoted} from './solver.js'
+import {COVER_ANCHOR, COVER_JOINED, type Edge, type EdgeRelation, type Score} from '../model/edge.js'
+import type {Absorbs, CostMatrix, Differs, Inverts, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 
 export type Carry = {readonly node: Ref; readonly partner: Ref}
 

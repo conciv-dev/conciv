@@ -1,6 +1,6 @@
 import {Context} from 'effect'
-import {Info, Ref} from '@conciv/protocol/schema/location'
 import type * as Project from '../schema/project.js'
+import {Info, Ref} from '@conciv/protocol/schema/location'
 
 export {Info, Ref}
 

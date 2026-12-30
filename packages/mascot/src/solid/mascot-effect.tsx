@@ -1,8 +1,8 @@
-import {createEffect, createUniqueId, type JSX, on, onCleanup, onMount, splitProps, untrack} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
-import type {EffectMount} from '../core/effects/effect.js'
 import {useMascotContext} from './mascot-context.js'
+import type {EffectMount} from '../core/effects/effect.js'
 import {composeRefs, type MascotLayerProps, mergeStyle} from './mascot-props.js'
+import {createEffect, createUniqueId, type JSX, on, onCleanup, onMount, splitProps, untrack} from 'solid-js'
 
 export type MascotEffectProps = MascotLayerProps & {mount: () => EffectMount}
 

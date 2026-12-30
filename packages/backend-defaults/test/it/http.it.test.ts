@@ -1,10 +1,10 @@
-import {once} from 'node:events'
-import {IncomingMessage, request as httpRequest} from 'node:http'
-import {text} from 'node:stream/consumers'
 import {z} from 'zod'
+import {once} from 'node:events'
 import {describe, expect} from 'vitest'
-import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
+import {text} from 'node:stream/consumers'
 import {test} from '../utils/engine-test.js'
+import {request as httpRequest, IncomingMessage} from 'node:http'
+import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 
 describe('http surface', () => {
   test('health answers, an untokened route is refused, a foreign origin or a Host that is not loopback is refused, and every reply carries the version', async ({

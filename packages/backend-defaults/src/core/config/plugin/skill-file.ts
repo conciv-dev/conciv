@@ -1,9 +1,9 @@
 import path from 'path'
-import {isRecord} from '@conciv/backend-app-api/util/record'
-import {Result, Schema, type SchemaIssue, SchemaParser} from 'effect'
 import * as ConfigMarkdown from '../markdown.js'
 import {AbsolutePath} from '@conciv/protocol/schema'
 import * as Skill from '@conciv/backend-app-api/core/skill'
+import {isRecord} from '@conciv/backend-app-api/util/record'
+import {Result, Schema, type SchemaIssue, SchemaParser} from 'effect'
 
 const Frontmatter = Schema.Struct({
   name: Schema.String.pipe(Schema.optional),

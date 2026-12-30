@@ -1,5 +1,5 @@
-import {createEffect, createSignal, For, on, splitProps, untrack, type JSX} from 'solid-js'
-import {cn, Presence, prefersReducedMotion} from '@conciv/ui-kit-system'
+import {cn, prefersReducedMotion, Presence} from '@conciv/ui-kit-system'
+import {createEffect, createSignal, For, type JSX, on, splitProps, untrack} from 'solid-js'
 
 const BOX = 'relative grid overflow-hidden'
 const CELL = 'row-start-1 col-start-1 block min-w-0 truncate tabular-nums'

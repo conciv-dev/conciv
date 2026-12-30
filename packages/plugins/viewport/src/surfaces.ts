@@ -1,7 +1,7 @@
 /* oxlint-disable conciv/no-comments -- the one comment this package carries, on the lines it is about */
-import {asProbeQuery, sizeish} from './rewrite.js'
-import {WIDGET, type FrameHandle} from './frame.js'
 import type {Ledger, Mutation} from './ledger.js'
+import {asProbeQuery, sizeish} from './rewrite.js'
+import {type FrameHandle, WIDGET} from './frame.js'
 
 type Place = {host: object; key: string}
 

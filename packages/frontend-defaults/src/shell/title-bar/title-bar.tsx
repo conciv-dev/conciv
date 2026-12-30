@@ -1,19 +1,19 @@
+import * as fold from './fold.js'
+import {parts} from './fold.anatomy.js'
+import {mergeProps} from '@zag-js/solid'
+import {TITLEBAR_FADE} from './title-bar-classes.js'
+import {useMachine} from '@conciv/ui-kit-system/agent'
+import type {FoldApi, TitleBarScroll} from './fold.types.js'
 import {
+  type Accessor,
+  type ComponentProps,
   createContext,
   createMemo,
+  type JSX,
   splitProps,
   untrack,
   useContext,
-  type Accessor,
-  type ComponentProps,
-  type JSX,
 } from 'solid-js'
-import {mergeProps} from '@zag-js/solid'
-import {useMachine} from '@conciv/ui-kit-system/agent'
-import * as fold from './fold.js'
-import {parts} from './fold.anatomy.js'
-import type {FoldApi, TitleBarScroll} from './fold.types.js'
-import {TITLEBAR_FADE} from './title-bar-classes.js'
 
 const SCOPE = 'title-bar'
 const FRAME =

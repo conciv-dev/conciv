@@ -1,6 +1,6 @@
+import {z} from 'zod'
 import {createServerFn} from '@tanstack/react-start'
 import {getCookie, setCookie} from '@tanstack/react-start/server'
-import {z} from 'zod'
 
 const TOKEN_COOKIE = 'conciv-try-token'
 const DISMISSED_COOKIE = 'conciv-try-dismissed'

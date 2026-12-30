@@ -1,7 +1,7 @@
 export * as ComponentsMachine from './components-machine.js'
+import {mapTree} from '../model/tree-machine.js'
 import type {DesignNode} from '../model/design.js'
 import type {FigmaNode, FigmaNodesEntry} from './figma-schema.js'
-import {mapTree} from '../model/tree-machine.js'
 
 const VARIANT_MARKS = ['/', '=']
 

@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
-import {AlignSchema, BleedSchema, FlowSchema, GapSchema, PadSchema} from '../../src/hints/flow.js'
 import {ReflowSchema} from '../../src/hints/reflow.js'
+import {AlignSchema, BleedSchema, FlowSchema, GapSchema, PadSchema} from '../../src/hints/flow.js'
 
 describe('the layout hints', () => {
   it("takes a row that wraps at its children's minimum", () => {

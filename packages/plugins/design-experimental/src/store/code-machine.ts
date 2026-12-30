@@ -1,6 +1,6 @@
-import type {ReuseOutput, SettledBy} from '../model/code.js'
 import type {Machine} from '../model/machine.js'
-import {strategiesApart, type ChosenStrategies} from '../model/run.js'
+import type {ReuseOutput, SettledBy} from '../model/code.js'
+import {type ChosenStrategies, strategiesApart} from '../model/run.js'
 
 type ReuseInput = {
   readonly revision: string

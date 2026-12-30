@@ -1,15 +1,15 @@
 export * as CatalogRoundMachine from './catalog-round-machine.js'
 import {groupBy, keyBy} from 'es-toolkit'
-import type {Design} from '../model/design.js'
 import type {Row} from '../model/check.js'
-import type {Ranked, Scheme, Token} from '../model/catalog.js'
-import type {IdReads} from '../check/id-tree-machine.js'
-import type {LogMachine} from '../store/log-machine.js'
+import {HintMachine} from './hint-machine.js'
+import type {Design} from '../model/design.js'
+import {TokenMachine} from './token-machine.js'
 import type {Tolerances} from '../tolerances.js'
 import {CatalogMachine} from './catalog-machine.js'
+import type {LogMachine} from '../store/log-machine.js'
+import type {IdReads} from '../check/id-tree-machine.js'
+import type {Ranked, Scheme, Token} from '../model/catalog.js'
 import {ComponentRowsMachine} from './component-rows-machine.js'
-import {HintMachine} from './hint-machine.js'
-import {TokenMachine} from './token-machine.js'
 
 export type StoredRelation = {
   readonly frames: string

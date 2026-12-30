@@ -1,40 +1,40 @@
-import type {EvlogError} from 'evlog'
 import {log} from 'evlog'
-import {drainHostLogToEngine, readHostLogs} from './host-log.js'
-import {Effect, Exit, Scope} from 'effect'
-import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
-import {access, readFile, writeFile} from 'node:fs/promises'
-import type {Plugin, Rolldown, ViteDevServer} from 'vite'
+import type {EvlogError} from 'evlog'
+import {stampSource} from './stamp.js'
+import type {Builtins} from './boot.js'
 import {crawlFrameworkPkgs} from 'vitefu'
 import {readPackageJSON} from 'pkg-types'
-import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
+import {Effect, Exit, Scope} from 'effect'
 import type {Engine} from '@conciv/backend'
+import type {Place} from './stamp-machine.js'
+import {makeViteBridge} from '../vite-bridge.js'
+import {makeOpenInEditor} from './open-editor.js'
+import {installConcivBinShim} from './bin-shim.js'
+import {causeFrom, unpluginErrors} from '@conciv/errors'
+import type {Plugin, Rolldown, ViteDevServer} from 'vite'
+import {access, readFile, writeFile} from 'node:fs/promises'
+import {drainHostLogToEngine, readHostLogs} from './host-log.js'
+import {concivStateDir, createConcivStateDir} from '@conciv/home/state-dir'
 import {browserGrantRequester} from '@conciv/protocol/schema/browser-grant'
 import type {ConcivConfig, ConcivSettingsInit} from '@conciv/types/config-types'
-import {installConcivBinShim} from './bin-shim.js'
+import {dirname, isAbsolute, join, posix, relative, resolve, sep} from 'node:path'
 import {htmlTags, makeWidgetInject, type Middleware} from './widget-middleware.js'
-import {
-  WIDGET_DOCK_ROUTE,
-  WIDGET_ROUTE,
-  isWidgetModule,
-  WIDGET_RESOLVED_IDS,
-  loadWidgetModule,
-  resolveWidgetModule,
-} from './widget-module.js'
-import {makeOpenInEditor} from './open-editor.js'
+import {AnyMap, originalPositionFor, type TraceMap} from '@jridgewell/trace-mapping'
+import {createShutdownTracker, install as installShutdownDeadline, type ShutdownTracker} from './shutdown-deadline.js'
 import {
   findPackageManifest,
   makeWidgetSolidResolver,
   standaloneWidgetEntry,
   type WidgetSolidResolver,
 } from './widget-solid.js'
-import {makeViteBridge} from '../vite-bridge.js'
-import {createShutdownTracker, install as installShutdownDeadline, type ShutdownTracker} from './shutdown-deadline.js'
-import type {Builtins} from './boot.js'
-import {AnyMap, originalPositionFor, type TraceMap} from '@jridgewell/trace-mapping'
-import {stampSource} from './stamp.js'
-import type {Place} from './stamp-machine.js'
-import {causeFrom, unpluginErrors} from '@conciv/errors'
+import {
+  isWidgetModule,
+  loadWidgetModule,
+  resolveWidgetModule,
+  WIDGET_DOCK_ROUTE,
+  WIDGET_RESOLVED_IDS,
+  WIDGET_ROUTE,
+} from './widget-module.js'
 
 const STAMPED_SOURCES = {include: /\.[jt]sx(?:$|\?)/, exclude: [/\?raw/, /\/dist\//, /\/build\//, /node_modules/]}
 

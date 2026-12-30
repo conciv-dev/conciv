@@ -1,10 +1,10 @@
-import {once} from 'node:events'
 import {join} from 'node:path'
-import {createInterface} from 'node:readline'
+import {once} from 'node:events'
 import {pathToFileURL} from 'node:url'
 import {describe, expect} from 'vitest'
-import {tempDir} from '@internal/vitest-config/temp-dir'
+import {createInterface} from 'node:readline'
 import {running, test} from '../utils/process-test.js'
+import {tempDir} from '@internal/vitest-config/temp-dir'
 
 describe('the local sandbox', () => {
   test('kills every agent process group still running when the engine process exits without stopping it', async ({

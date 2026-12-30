@@ -1,5 +1,5 @@
-import {viewportErrors} from './errors/errors.js'
 import type {Ledger} from './ledger.js'
+import {viewportErrors} from './errors/errors.js'
 
 const CLASS = 'conciv-vp'
 

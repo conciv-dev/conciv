@@ -1,13 +1,13 @@
 import {describe, expect, test} from 'vitest'
-import {page, userEvent as browserInput} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
-import {createFakeEngine, FakeLLM} from '@internal/test-utils'
-import {sendFromElsewhere} from '../utils/engine-client.js'
-import {SESSION_ADDRESS} from '../utils/sample-data.js'
 import {paneEngine} from '../utils/sample-engines.js'
-import {mountShell, shellEngine} from '../utils/mount-shell.js'
+import {screen, within} from '@solidjs/testing-library'
+import {SESSION_ADDRESS} from '../utils/sample-data.js'
+import {sendFromElsewhere} from '../utils/engine-client.js'
 import {reviewNotesPlugin} from '../utils/sample-plugins.js'
+import {userEvent as browserInput, page} from 'vitest/browser'
+import {createFakeEngine, FakeLLM} from '@internal/test-utils'
+import {mountShell, shellEngine} from '../utils/mount-shell.js'
 
 describe('a saved session that failed', () => {
   test('the run failure shows again when the user comes back to the session, with its Retry', async () => {

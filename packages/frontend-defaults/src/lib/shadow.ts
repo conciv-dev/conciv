@@ -1,5 +1,5 @@
-import type {ChatFontFace} from '@conciv/ui-kit-chat/theme/fonts'
 import {widgetStyles} from './widget-styles.js'
+import type {ChatFontFace} from '@conciv/ui-kit-chat/theme/fonts'
 
 const PROPERTY_RULE = /@property\s+--[\w-]+\s*\{[^}]*\}/g
 

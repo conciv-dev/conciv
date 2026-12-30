@@ -1,7 +1,7 @@
-import {readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {describe, expect, it} from 'vitest'
 import {cli} from '../utils/cli.js'
+import {describe, expect, it} from 'vitest'
+import {readFileSync, writeFileSync} from 'node:fs'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 
 describe('mcp', () => {

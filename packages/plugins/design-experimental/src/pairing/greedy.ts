@@ -1,9 +1,9 @@
 import {Effect} from 'effect'
-import type {Ballot, Edge, EdgeKind} from '../model/edge.js'
 import type {Ref} from '../model/ref.js'
 import type {Answer} from '../model/tree.js'
-import type {CostMatrix, Differs, Pairings, Refusal, RefusalPrice, Solver} from '../services/solver.js'
+import type {Ballot, Edge, EdgeKind} from '../model/edge.js'
 import {readEdgeKind, readUnassigned, readVoted} from './solver.js'
+import type {CostMatrix, Differs, Pairings, Refusal, RefusalPrice, Solver} from '../services/solver.js'
 
 const address = (node: Ref) => `${node.model}:${node.key}`
 

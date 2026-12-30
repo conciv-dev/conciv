@@ -1,7 +1,7 @@
 export * as FigmaTreeMachine from './tree-machine.js'
 import {createHash} from 'node:crypto'
+import {colorHex, flowing, type Origin, readFacts} from './facts-machine.js'
 import type {Align, Axis, Box, ChildSize, DesignNode, Direction, NodeLayout, Paint} from '../model/design.js'
-import {colorHex, flowing, readFacts, type Origin} from './facts-machine.js'
 import type {FigmaBounds, FigmaNode, FigmaNodesDocument, FigmaNodesEntry, FigmaPaint} from './figma-schema.js'
 
 const VECTORS = ['VECTOR', 'BOOLEAN_OPERATION', 'LINE', 'STAR', 'POLYGON', 'REGULAR_POLYGON']

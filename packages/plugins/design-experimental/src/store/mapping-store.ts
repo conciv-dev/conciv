@@ -1,45 +1,39 @@
-import {and, countDistinct, desc, eq, gte, isNotNull, isNull, lte, ne, sql} from 'drizzle-orm'
-import {alias} from 'drizzle-orm/sqlite-core'
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {Clock, Effect, Layer} from 'effect'
-import type {ObservedRoute} from '../model/route.js'
-import {designErrors, type DesignError} from '../errors/errors.js'
-import {edgeModels, SOLVED_KIND} from '../model/edge.js'
-import {mintFingerprint} from '../model/fingerprint.js'
-import {reviveMapping, seenAt, type Mapping, type Revision} from '../model/mapping.js'
-import type {KeyedFile} from '../model/opening.js'
-import type {SeenNode} from '../model/nodes.js'
 import type {Model} from '../model/ref.js'
-import {
-  boxlessBecause,
-  NOTHING_UNEVALUABLE,
-  StoredRowSchemas,
-  ordered,
-  paged,
-  type AssetFacts,
-  type BallotFacts,
-  type CulledFacts,
-  type Banded,
-  type Change,
-  type EdgeFacts,
-  type MappingTarget,
-  type ObservationFacts,
-  type Query,
-  type StoredFrame,
-  type StoredRun,
-} from '../model/row.js'
-import {StoreDb, storeFailed, type StoreDatabase} from './database.js'
-import {findingFacts, findingWrites, unexplainedFacts, unexplainedWrites} from './findings.js'
-import type {CheckoutTree, ComparabilityOutput, MeasuredAgainst} from '../model/checkout.js'
-import type {SettledBy} from '../model/code.js'
-import type {ChosenStrategies as Chosen, RunFacts, RunPairs, RunScored} from '../model/run.js'
-import type {WidthInterval} from '../page/intervals.js'
-import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETENTION} from '../pairing/retention.js'
-import {ChosenStrategies} from '../services/chosen.js'
-import {MappingStore} from '../services/mapping-store.js'
-import {Cel, greps, sift, type CelProgram} from './cel.js'
-import {comparabilityMachine} from './checkout-machine.js'
+import {Clock, Effect, Layer} from 'effect'
+import {alias} from 'drizzle-orm/sqlite-core'
 import {reuseMachine} from './code-machine.js'
+import type {SeenNode} from '../model/nodes.js'
+import type {SettledBy} from '../model/code.js'
+import type {KeyedFile} from '../model/opening.js'
+import type {ObservedRoute} from '../model/route.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {ChosenStrategies} from '../services/chosen.js'
+import {mintFingerprint} from '../model/fingerprint.js'
+import type {WidthInterval} from '../page/intervals.js'
+import {edgeModels, SOLVED_KIND} from '../model/edge.js'
+import {objectId, type ObjectTarget} from './objects.js'
+import {MappingStore} from '../services/mapping-store.js'
+import {Cel, type CelProgram, greps, sift} from './cel.js'
+import {comparabilityMachine} from './checkout-machine.js'
+import {readReclaimedRows, sweepKeptRows} from './keeping.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import {intervalOfObservation, observationOfWidth} from './seen.js'
+import {type StoreDatabase, StoreDb, storeFailed} from './database.js'
+import {readingValues, readRecordedReading, sweepReadings} from './readings.js'
+import {type Mapping, type Revision, reviveMapping, seenAt} from '../model/mapping.js'
+import type {CheckoutTree, ComparabilityOutput, MeasuredAgainst} from '../model/checkout.js'
+import {and, countDistinct, desc, eq, gte, isNotNull, isNull, lte, ne, sql} from 'drizzle-orm'
+import {findingFacts, findingWrites, unexplainedFacts, unexplainedWrites} from './findings.js'
+import type {ChosenStrategies as Chosen, RunFacts, RunPairs, RunScored} from '../model/run.js'
+import {BALLOT_RETENTION, DESIGN_RETENTION, OBSERVATION_RETENTION, READING_RETENTION} from '../pairing/retention.js'
+import {
+  carriedFingerprints,
+  type EdgeWrite,
+  mappingOfRows,
+  reasonColumns,
+  rowsOfMapping,
+  type SeenPrint,
+} from './rows.js'
 import {
   keepCheckout,
   markDormantCheckouts,
@@ -48,18 +42,6 @@ import {
   readSettledBy,
   treeValues,
 } from './checkouts.js'
-import {readReclaimedRows, sweepKeptRows} from './keeping.js'
-import {objectId, type ObjectTarget} from './objects.js'
-import {
-  carriedFingerprints,
-  mappingOfRows,
-  reasonColumns,
-  rowsOfMapping,
-  type EdgeWrite,
-  type SeenPrint,
-} from './rows.js'
-import {readRecordedReading, readingValues, sweepReadings} from './readings.js'
-import {intervalOfObservation, observationOfWidth} from './seen.js'
 import {
   assets,
   ballots,
@@ -76,6 +58,24 @@ import {
   targets,
   unexplained,
 } from './store-schema.js'
+import {
+  type AssetFacts,
+  type BallotFacts,
+  type Banded,
+  boxlessBecause,
+  type Change,
+  type CulledFacts,
+  type EdgeFacts,
+  type MappingTarget,
+  NOTHING_UNEVALUABLE,
+  type ObservationFacts,
+  ordered,
+  paged,
+  type Query,
+  type StoredFrame,
+  StoredRowSchemas,
+  type StoredRun,
+} from '../model/row.js'
 
 const readDetail = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 

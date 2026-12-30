@@ -1,9 +1,9 @@
-import {MascotAntenna} from './mascot-antenna.js'
-import {MascotBinary} from './mascot-binary.js'
-import {MascotEffect} from './mascot-effect.js'
 import {MascotEyes} from './mascot-eyes.js'
 import {MascotHead} from './mascot-head.js'
 import {MascotRoot} from './mascot-root.js'
+import {MascotBinary} from './mascot-binary.js'
+import {MascotEffect} from './mascot-effect.js'
+import {MascotAntenna} from './mascot-antenna.js'
 
 export type {MascotContextValue, MascotPartName} from './mascot-context.js'
 export {useMascotContext} from './mascot-context.js'

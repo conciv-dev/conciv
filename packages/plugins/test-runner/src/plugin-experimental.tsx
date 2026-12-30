@@ -1,23 +1,24 @@
+import {TestsPanel} from './tests-panel.js'
+import pluginCss from './.generated/css.js'
+import {testRunnerErrors} from './errors/errors.js'
 import {Effect, Layer, ManagedRuntime} from 'effect'
-import {createMemo, createUniqueId, For, Match, onCleanup, Show, Switch, type JSX} from 'solid-js'
-import {
-  Log,
-  Panel,
-  Plugin,
-  Style,
-  ToolRegistry,
-  type Context,
-  type PanelTab,
-  type SessionRef,
-  type SessionScreen,
-  type ToolComponent,
-} from '@conciv/frontend-plugin-api'
-import {OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
 import type {Summary, TestError, TestRow} from './events.js'
 import {followRunView, type TestRunnerRuntime} from './follow.js'
-import {initialRunView, selectSummary, selectTests, type RunView} from './run-state.js'
-import {TestsPanel} from './tests-panel.js'
-import {testRunnerErrors} from './errors/errors.js'
+import {type InternalUi, OpaqueUi} from '@internal/frontend-app-api'
+import {initialRunView, type RunView, selectSummary, selectTests} from './run-state.js'
+import {createMemo, createUniqueId, For, type JSX, Match, onCleanup, Show, Switch} from 'solid-js'
+import {
+  type Context,
+  Log,
+  Panel,
+  type PanelTab,
+  Plugin,
+  type SessionRef,
+  type SessionScreen,
+  Style,
+  type ToolComponent,
+  ToolRegistry,
+} from '@conciv/frontend-plugin-api'
 import {
   countLabel,
   counts,
@@ -25,6 +26,7 @@ import {
   failingLabel,
   failureLocation,
   fileGroup,
+  type FileGroup,
   fixPrompt,
   parseRunResult,
   pathTail,
@@ -32,9 +34,7 @@ import {
   shortDuration,
   STATE_LABEL,
   testFiles,
-  type FileGroup,
 } from './view.js'
-import pluginCss from './.generated/css.js'
 
 type Actions = {
   readonly ui: InternalUi

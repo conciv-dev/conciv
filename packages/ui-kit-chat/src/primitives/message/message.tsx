@@ -1,26 +1,26 @@
-import {createMemo, Index, Show, splitProps, type Component, type JSX, type ParentProps} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
-import type {ChatPart as Part, ThinkingPart, ToolCallPart} from '@conciv/types/chat-message-types'
-import type {ToolCardEntry, ToolUIComponent} from '../../tools/primitives/define-toolkit.js'
-import type {UiAnswerValue} from '@conciv/types/ui-types'
-import {Primitive, type Slottable} from '../util/primitive.js'
-import {MessagePart} from '../message-part/message-part.js'
-import {useChatContext} from '../../store/chat-context.js'
 import {useToolCtx} from '../../store/tool-context.js'
-import {
-  defaultGrouper,
-  groupParts,
-  type GroupByContext,
-  type GroupKey,
-  type GroupNode,
-  type GroupNodeGroup,
-  type Grouping,
-} from '../../store/grouping.js'
-import type {CompleteAttachment} from '../attachment/attachment-adapter.js'
+import type {UiAnswerValue} from '@conciv/types/ui-types'
+import {useChatContext} from '../../store/chat-context.js'
+import {MessagePart} from '../message-part/message-part.js'
+import {PartProvider, useMessage} from './message-context.js'
+import {Primitive, type Slottable} from '../util/primitive.js'
 import {AttachmentProvider} from '../attachment/attachment.js'
 import {partIsModelOnly} from '../message-part/part-visibility.js'
 import {findToolEntry} from '../../tools/primitives/define-toolkit.js'
-import {PartProvider, useMessage} from './message-context.js'
+import type {CompleteAttachment} from '../attachment/attachment-adapter.js'
+import type {ToolCardEntry, ToolUIComponent} from '../../tools/primitives/define-toolkit.js'
+import type {ChatPart as Part, ThinkingPart, ToolCallPart} from '@conciv/types/chat-message-types'
+import {type Component, createMemo, Index, type JSX, type ParentProps, Show, splitProps} from 'solid-js'
+import {
+  defaultGrouper,
+  type GroupByContext,
+  type Grouping,
+  type GroupKey,
+  type GroupNode,
+  type GroupNodeGroup,
+  groupParts,
+} from '../../store/grouping.js'
 
 type DivProps = JSX.HTMLAttributes<HTMLDivElement> & Slottable<JSX.HTMLAttributes<HTMLDivElement>>
 

@@ -1,13 +1,13 @@
-import {Show, splitProps, untrack, type JSX} from 'solid-js'
-import {createEventSignal} from '@solid-primitives/event-listener'
-import Check from 'lucide-solid/icons/check'
-import Copy from 'lucide-solid/icons/copy'
-import TriangleAlert from 'lucide-solid/icons/triangle-alert'
-import {createClipboardCopy, writeClipboardText, type ClipboardCopy, type ClipboardCopyLabels} from './clipboard.js'
-import {Button, type ButtonSize, type ButtonVariant} from './button.js'
-import type {PlacementSide} from './motion.js'
 import {Swap} from './swap.js'
 import {Tooltip} from './tooltip.js'
+import Copy from 'lucide-solid/icons/copy'
+import Check from 'lucide-solid/icons/check'
+import type {PlacementSide} from './motion.js'
+import {type JSX, Show, splitProps, untrack} from 'solid-js'
+import TriangleAlert from 'lucide-solid/icons/triangle-alert'
+import {createEventSignal} from '@solid-primitives/event-listener'
+import {Button, type ButtonSize, type ButtonVariant} from './button.js'
+import {type ClipboardCopy, type ClipboardCopyLabels, createClipboardCopy, writeClipboardText} from './clipboard.js'
 
 export type ClipboardCopyTooltips = {idle: string; copied: string; failed: string}
 

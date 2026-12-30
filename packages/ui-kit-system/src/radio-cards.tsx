@@ -1,10 +1,10 @@
-import {createMemo, createUniqueId, For, Show, splitProps, type JSX} from 'solid-js'
-import {RadioGroup as Ark, type RadioGroupRootProps, type RadioGroupValueChangeDetails} from '@ark-ui/solid/radio-group'
-import * as radioGroup from '@zag-js/radio-group'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
 import {cn} from './utils/cn.js'
+import * as radioGroup from '@zag-js/radio-group'
+import {nativeFocusPart} from './native-focus.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {createMemo, createUniqueId, For, type JSX, Show, splitProps} from 'solid-js'
+import {RadioGroup as Ark, type RadioGroupRootProps, type RadioGroupValueChangeDetails} from '@ark-ui/solid/radio-group'
 
 const radioGroupMachine = {...radioGroup, described: describeAnatomy(radioGroup.anatomy.build())}
 

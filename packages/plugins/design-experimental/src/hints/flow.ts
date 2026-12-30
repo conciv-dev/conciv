@@ -1,6 +1,6 @@
 import {z} from 'zod'
 import {RefSchema} from '../model/ref.js'
-import {RelationSchema, SpacedSchema, type Spaced} from './amount.js'
+import {RelationSchema, type Spaced, SpacedSchema} from './amount.js'
 
 const PAD_SIDE_WORDS = ['agreed', 'unstated', 'unread', 'unnamed'] as const
 

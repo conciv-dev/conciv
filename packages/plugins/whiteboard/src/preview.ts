@@ -1,8 +1,8 @@
-import {Renderer} from '@takumi-rs/core'
-import {container, image, percentage} from '@takumi-rs/helpers'
 import {Effect} from 'effect'
-import {toolErrors} from './errors/tool-errors.js'
+import {Renderer} from '@takumi-rs/core'
 import {causeFrom} from './errors/cause.js'
+import {toolErrors} from './errors/tool-errors.js'
+import {container, image, percentage} from '@takumi-rs/helpers'
 
 export const makeRenderer = Effect.sync(() => new Renderer())
 

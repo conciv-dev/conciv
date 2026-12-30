@@ -1,10 +1,10 @@
 import {Schema} from 'effect'
-import * as Connection from './connection.js'
-import {ephemeral, inventory} from './event.js'
 import * as Form from './form.js'
 import type {Maker} from './identifier.js'
-import {IntegrationId, IntegrationMethodId} from './integration-id.js'
+import * as Connection from './connection.js'
 import {optional, statics} from '../schema.js'
+import {ephemeral, inventory} from './event.js'
+import {IntegrationId, IntegrationMethodId} from './integration-id.js'
 
 export const Id = IntegrationId
 export type Id = typeof Id.Type

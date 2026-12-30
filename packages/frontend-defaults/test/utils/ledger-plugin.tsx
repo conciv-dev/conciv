@@ -1,6 +1,6 @@
 import {Show} from 'solid-js'
-import {Panel, Plugin, SettingsPage, Slot, usePanel} from '@conciv/frontend-plugin-api'
 import type {ShellPlugin} from './mount-shell.js'
+import {Panel, Plugin, SettingsPage, Slot, usePanel} from '@conciv/frontend-plugin-api'
 
 export const ledgerPlugin: ShellPlugin = {
   id: 'ledger',

@@ -1,5 +1,5 @@
-import type {normalizeProps} from '@zag-js/solid'
 import {parts} from './field.anatomy.js'
+import type {normalizeProps} from '@zag-js/solid'
 import type {FieldApi, FieldService} from './field.types.js'
 
 function connect(service: FieldService, normalize: typeof normalizeProps): FieldApi {

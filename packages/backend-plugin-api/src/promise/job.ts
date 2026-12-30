@@ -1,3 +1,4 @@
+import type {SessionId} from '@conciv/protocol/schema/session-id'
 import type {
   JobBlockInput,
   JobBlockResult,
@@ -7,7 +8,6 @@ import type {
   JobWaitInput,
   JobWaitResult,
 } from '../effect/job.js'
-import type {SessionId} from '@conciv/protocol/schema/session-id'
 
 export type JobStartInput = {
   readonly id: string

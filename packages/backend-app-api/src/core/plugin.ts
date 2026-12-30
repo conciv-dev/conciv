@@ -10,15 +10,20 @@ export {
 } from '@conciv/protocol/schema/plugin'
 
 import path from 'node:path'
-import {fileURLToPath} from 'node:url'
-import * as Plugin from '@conciv/protocol/schema/plugin'
-import * as NodeChildProcessSpawner from '@effect/platform-node/NodeChildProcessSpawner'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import * as NodePath from '@effect/platform-node/NodePath'
-import {Hash} from '../util/hash.js'
-import {catalogError, causeFrom, pluginHostErrors} from '@conciv/errors'
+import * as Bus from './bus.js'
 import {EvlogError} from 'evlog'
+import {Log} from '@internal/log'
+import * as State from './state.js'
+import {Hash} from '../util/hash.js'
+import {fileURLToPath} from 'node:url'
+import * as PluginHost from './plugin/host.js'
+import * as Plugin from '@conciv/protocol/schema/plugin'
+import * as NodePath from '@effect/platform-node/NodePath'
+import {logContext, LogSettings} from '@internal/log/server'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {catalogError, causeFrom, pluginHostErrors} from '@conciv/errors'
 import type {BundlerCode} from '@conciv/backend-plugin-api/effect/plugin'
+import * as NodeChildProcessSpawner from '@effect/platform-node/NodeChildProcessSpawner'
 import {
   Cause,
   Clock,
@@ -35,8 +40,6 @@ import {
   Semaphore,
   Stream,
 } from 'effect'
-import * as Bus from './bus.js'
-import * as PluginHost from './plugin/host.js'
 import {
   type BundlerHook,
   type BundlerRegistration,
@@ -44,12 +47,9 @@ import {
   type Chunks,
   type Failure,
   type Generation,
-  type TransformedCode,
   Service,
+  type TransformedCode,
 } from './plugin/service.js'
-import * as State from './state.js'
-import {Log} from '@internal/log'
-import {logContext, LogSettings} from '@internal/log/server'
 
 export {awaitActivation, type Failure, type Generation, type Interface, Service} from './plugin/service.js'
 

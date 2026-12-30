@@ -1,12 +1,12 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import favicon32 from '../assets/favicon/favicon-32.png'
-import appleTouchIcon from '../assets/favicon/apple-touch-icon.png'
 import icon192 from '../assets/favicon/icon-192.png'
+import favicon32 from '../assets/favicon/favicon-32.png'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import maskable512 from '../assets/favicon/maskable-512.png'
+import twitterCard from '../assets/social/twitter-1200x600.png'
+import ogDefault from '../assets/social/og-default-1200x630.png'
+import appleTouchIcon from '../assets/favicon/apple-touch-icon.png'
 import avatarCrimson from '../assets/social/avatar-crimson-500.png'
 import avatarCharcoal from '../assets/social/avatar-charcoal-500.png'
-import ogDefault from '../assets/social/og-default-1200x630.png'
-import twitterCard from '../assets/social/twitter-1200x600.png'
 import readmeBanner from '../assets/social/readme-banner-1280x320.png'
 
 const meta: Meta = {title: 'brand/Favicons & Social'}

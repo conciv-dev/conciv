@@ -1,6 +1,6 @@
-import type {FomKind, FomNode} from './nodes.js'
 import type {FomPaint} from './paint.js'
 import type {Tree, UnreadFact} from './tree.js'
+import type {FomKind, FomNode} from './nodes.js'
 import type {AccountedRole} from '../tools/schemas.js'
 
 export type AccountedNode = {

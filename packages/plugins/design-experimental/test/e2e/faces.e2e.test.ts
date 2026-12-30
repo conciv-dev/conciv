@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
-import interLatinVariable from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url'
 import {createFaceProbe, familiesLeftUndrawn} from '../../src/page/faces.js'
+import interLatinVariable from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url'
 
 describe('which face drew where a document declares one', () => {
   const FAMILY = 'A Face This Test Declares'

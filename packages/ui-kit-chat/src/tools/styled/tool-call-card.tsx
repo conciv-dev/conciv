@@ -1,26 +1,26 @@
-import {createMemo, createSignal, Show, splitProps, type JSX} from 'solid-js'
-import {Dynamic} from 'solid-js/web'
 import {isEqual} from 'es-toolkit'
-import {OutsideCallMetadataSchema, type ToolCallPart, type ToolResultPart} from '@conciv/types/chat-message-types'
-import type {ToolCardProps, ToolViewCtx} from '@conciv/types/tool-view-types'
-import type {EmbeddedBody, ToolCardEntry, ToolCardView, ToolUIComponent} from '../primitives/define-toolkit.js'
+import {Dynamic} from 'solid-js/web'
 import {ToolFallback} from './tool-fallback.js'
-import {findToolEntry} from '../primitives/define-toolkit.js'
-import {
-  genericRowProjection,
-  headerRowProjection,
-  type EmbeddedCardHeader,
-  type ToolRowProjection,
-} from '../primitives/tool-row.js'
-import {MetaToolCard, metaToolHasEmbeddedBody} from './meta-tool-card.js'
-import {toolFallbackHasEmbeddedBody} from './tool-fallback.js'
-import {genericToolRowProjection} from './generic-tool-headline.js'
-import {CardChromeProvider, ToolPartProvider, type EmbeddedHeaderChannel} from './card-chrome.js'
-import {TraceToolRow} from '../../styled/trace/trace-row.js'
 import {toolStatus} from '../primitives/tool-status.js'
 import {stoppedMessage} from '../primitives/tool-util.js'
+import {TraceToolRow} from '../../styled/trace/trace-row.js'
+import {findToolEntry} from '../primitives/define-toolkit.js'
+import {toolFallbackHasEmbeddedBody} from './tool-fallback.js'
+import {genericToolRowProjection} from './generic-tool-headline.js'
 import {QUIET_TEXT_CLASS} from '../primitives/tool-presentation.js'
+import {MetaToolCard, metaToolHasEmbeddedBody} from './meta-tool-card.js'
+import {createMemo, createSignal, type JSX, Show, splitProps} from 'solid-js'
+import type {ToolCardProps, ToolViewCtx} from '@conciv/types/tool-view-types'
 import {TraceBodyFrame, type TraceOutputTone} from '../../styled/trace/output-block.js'
+import {CardChromeProvider, type EmbeddedHeaderChannel, ToolPartProvider} from './card-chrome.js'
+import type {EmbeddedBody, ToolCardEntry, ToolCardView, ToolUIComponent} from '../primitives/define-toolkit.js'
+import {OutsideCallMetadataSchema, type ToolCallPart, type ToolResultPart} from '@conciv/types/chat-message-types'
+import {
+  type EmbeddedCardHeader,
+  genericRowProjection,
+  headerRowProjection,
+  type ToolRowProjection,
+} from '../primitives/tool-row.js'
 
 export type ToolCallCardProps = Omit<ToolCardProps, 'addResult'> & {
   tools?: () => ToolCardEntry[]

@@ -1,8 +1,8 @@
-import {basename} from 'node:path'
 import {defineConfig} from 'vite'
+import {basename} from 'node:path'
 import solid from 'vite-plugin-solid'
-import {concivTest} from '@internal/vitest-config/conciv-test'
 import manifest from './package.json' with {type: 'json'}
+import {concivTest} from '@internal/vitest-config/conciv-test'
 
 const external = Object.keys({...manifest.dependencies, ...manifest.peerDependencies}).map(
   (name) => new RegExp(`^${name}(/|$)(?!.*\\?)`),

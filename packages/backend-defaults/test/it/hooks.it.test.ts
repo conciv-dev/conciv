@@ -1,6 +1,6 @@
 import {describe} from 'vitest'
-import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
+import {test} from '../utils/engine-test.js'
 
 describe.concurrent('what the model is given', () => {
   test('the code-mode preface with the plugin tools reaches the model as a system prompt', async ({

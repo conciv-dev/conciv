@@ -1,10 +1,10 @@
+import {join} from 'node:path'
+import {describe} from 'vitest'
 import {once} from 'node:events'
 import {globSync} from 'node:fs'
-import {readFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
-import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
-import {describe} from 'vitest'
+import {readFile} from 'node:fs/promises'
 import {test} from '@conciv/backend-test-utils'
 
 describe('the agent reads a design and the answer names the design source that served it', () => {

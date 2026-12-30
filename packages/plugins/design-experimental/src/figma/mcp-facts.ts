@@ -1,9 +1,9 @@
 import type {Flow} from '../hints/flow.js'
-import {readCornersBy, readInsetsBy, type Axis, type Corners, type Insets, type InsetSide} from '../model/geometry.js'
-import type {AutoLayout, FomEffect, FomGrowth, FomShadow, FomSizing, FomStroke} from '../model/nodes.js'
-import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
-import {namesASlant, readTextCase, type TextAlign, type TextRun, type Typography} from '../model/typography.js'
 import type {McpStyles} from './mcp-context.js'
+import {CHANNEL_MAX, type Color, type FomPaint} from '../model/paint.js'
+import type {AutoLayout, FomEffect, FomGrowth, FomShadow, FomSizing, FomStroke} from '../model/nodes.js'
+import {namesASlant, readTextCase, type TextAlign, type TextRun, type Typography} from '../model/typography.js'
+import {type Axis, type Corners, type Insets, type InsetSide, readCornersBy, readInsetsBy} from '../model/geometry.js'
 
 export type McpFacts = {
   readonly clips: boolean

@@ -1,27 +1,36 @@
-import {IconRegistryProvider} from '@conciv/ui-kit-chat'
-import {createBrowserTabId} from '@conciv/types/chat-types'
-import {createMemo, For, mergeProps, onMount, Show, untrack, type JSX, type ParentProps} from 'solid-js'
-import {createStore, produce} from 'solid-js/store'
-import {render} from '@solidjs/testing-library'
 import {Dynamic} from 'solid-js/web'
 import {onTestFinished} from 'vitest'
+import {testKitErrors} from '@conciv/errors'
+import {render} from '@solidjs/testing-library'
+import {createStore, produce} from 'solid-js/store'
+import {startWidgetLog} from '@internal/log/client'
+import {AbsolutePath} from '@conciv/protocol/schema'
+import {ui} from '@internal/frontend-app-api/plugin/ui'
+import {IconRegistryProvider} from '@conciv/ui-kit-chat'
+import {Conciv, type ConcivClient} from '@conciv/client'
+import {createBrowserTabId} from '@conciv/types/chat-types'
+import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
+import {PanelTrigger} from '@internal/frontend-app-api/plugin/panel-trigger'
+import {type Entry, WidgetLogContext} from '@conciv/frontend-plugin-api/host'
+import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
+import {NoteCard, OpaqueNoteCard, type ToolGroup} from '@internal/frontend-app-api'
+import {Contribution, PluginStyles} from '@internal/frontend-app-api/plugin/render'
+import {createRegion, RegionContent} from '@internal/frontend-app-api/plugin/panels'
+import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
+import {persistedHandle, type StoreLoads, storeName} from '@internal/frontend-app-api/plugin/stores'
+import {createMemo, For, type JSX, mergeProps, onMount, type ParentProps, Show, untrack} from 'solid-js'
+import {type HostApiFactories, PluginHostProvider, usePluginHost} from '@internal/frontend-app-api/plugin/host'
 import {
+  type EngineConnection,
   makeBrowserEngineConnection,
   makeEngineRpcClient,
   makeQueryUtils,
-  type EngineConnection,
-  type QueryUtils,
   QueryClient,
   QueryClientProvider,
+  type QueryUtils,
   useQuery,
 } from '@conciv/client'
-import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
-import {Conciv, type ConcivClient} from '@conciv/client'
-import {AbsolutePath} from '@conciv/protocol/schema'
-import {WidgetLogContext, type Entry} from '@conciv/frontend-plugin-api/host'
-import {startWidgetLog} from '@internal/log/client'
 import {
-  ToolRegistry,
   type ComposerNote,
   type Layout,
   type MountedSession,
@@ -32,17 +41,8 @@ import {
   type StorageScope,
   type ToastOptions,
   type ToolProps,
+  ToolRegistry,
 } from '@conciv/frontend-plugin-api'
-import {NoteCard, OpaqueNoteCard, type ToolGroup} from '@internal/frontend-app-api'
-import {PluginHostProvider, usePluginHost, type HostApiFactories} from '@internal/frontend-app-api/plugin/host'
-import {DialogProvider} from '@internal/frontend-app-api/plugin/dialog-stack'
-import {createRegion, RegionContent} from '@internal/frontend-app-api/plugin/panels'
-import {PanelTrigger} from '@internal/frontend-app-api/plugin/panel-trigger'
-import {Contribution, PluginStyles} from '@internal/frontend-app-api/plugin/render'
-import {persistedHandle, storeName, type StoreLoads} from '@internal/frontend-app-api/plugin/stores'
-import {ui} from '@internal/frontend-app-api/plugin/ui'
-import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
-import {testKitErrors} from '@conciv/errors'
 
 export type TestPlugin = {
   readonly id: string

@@ -1,12 +1,12 @@
 import {describe, expect, it} from 'vitest'
 import type {Hint} from '../../src/hints/hint.js'
-import type {Delta} from '../../src/model/check.js'
 import type {Edge} from '../../src/model/edge.js'
+import type {Delta} from '../../src/model/check.js'
+import type {Looked} from '../../src/tools/schemas.js'
 import type {WidthRun} from '../../src/page/intervals.js'
 import {findingWrites} from '../../src/store/findings.js'
-import {groupedByCause, readEveryReading} from '../../src/tools/departures.js'
 import {readExpressible} from '../../src/tools/expressible.js'
-import type {Looked} from '../../src/tools/schemas.js'
+import {groupedByCause, readEveryReading} from '../../src/tools/departures.js'
 
 describe('a width a check read is a width the store keeps', () => {
   const REGION = '2547:18348'

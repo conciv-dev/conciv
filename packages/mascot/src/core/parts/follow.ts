@@ -1,4 +1,6 @@
 import gsap from 'gsap'
+import type {MascotSkin} from '../skin.js'
+import {antennaOriginOffset, gsapNumber} from '../tip-anchor.js'
 import {
   type FollowChannels,
   GAZE_ANTENNA_LEAN_DEG,
@@ -14,8 +16,6 @@ import {
   reduceMotion,
   sameFollowChannels,
 } from '../config.js'
-import type {MascotSkin} from '../skin.js'
-import {antennaOriginOffset, gsapNumber} from '../tip-anchor.js'
 
 export type FollowParts = {
   eyes: HTMLElement

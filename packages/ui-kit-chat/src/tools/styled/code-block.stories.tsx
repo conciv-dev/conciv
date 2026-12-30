@@ -1,6 +1,6 @@
 import {type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, waitFor} from 'storybook/test'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {CodeBlock, CodeBlockActions, CodeBlockContent, CodeBlockCopyButton, DiffBlock} from './code-block.js'
 
 function plainBlock(props: {

@@ -1,5 +1,5 @@
-import {createFileRoute} from '@tanstack/react-router'
 import {getLLMText, source} from '@/lib/source'
+import {createFileRoute} from '@tanstack/react-router'
 
 export const Route = createFileRoute('/llms-full.txt')({
   server: {

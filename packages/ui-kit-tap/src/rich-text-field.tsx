@@ -1,25 +1,25 @@
-import {Show, createEffect, onCleanup, onMount, type JSX} from 'solid-js'
-import {whenHostIsInPage} from './host-in-page.js'
-import {Editor, type CommandProps} from '@tiptap/core'
+import {UndoRedo} from '@tiptap/extensions'
 import {focusEditor} from './focus-editor.js'
 import type {EditorView} from '@tiptap/pm/view'
-import {UndoRedo} from '@tiptap/extensions'
-import {EditorState, Selection, TextSelection} from '@tiptap/pm/state'
-import {Slice, type Schema} from '@tiptap/pm/model'
-import {cn, ScrollArea} from '@conciv/ui-kit-system'
-import {useEditorAgent} from './machines/editor/editor.agent.js'
+import {whenHostIsInPage} from './host-in-page.js'
+import {type Schema, Slice} from '@tiptap/pm/model'
 import {createEditorInput} from './editor-input.js'
+import {cn, ScrollArea} from '@conciv/ui-kit-system'
+import {type CommandProps, Editor} from '@tiptap/core'
+import {useEditorAgent} from './machines/editor/editor.agent.js'
 import {chipExtension, documentExtensions} from './field-schema.js'
+import {EditorState, Selection, TextSelection} from '@tiptap/pm/state'
+import {createEffect, type JSX, onCleanup, onMount, Show} from 'solid-js'
+import {createTriggerMenu, TriggerMenu, triggerPopupAttributes} from './trigger-menu.js'
 import {buildDocument, offsetToPosition, paragraphFragment, positionToOffset, projectDocument} from './lowering.js'
-import {TriggerMenu, createTriggerMenu, triggerPopupAttributes} from './trigger-menu.js'
 import {
   ChipForwardDelete,
   dismissTrigger,
-  triggerMenuKeyDown,
-  triggerSuggestion,
   type RichTextFieldTriggerCategory,
   type RichTextFieldTriggerItem,
   type RichTextFieldTriggerSource,
+  triggerMenuKeyDown,
+  triggerSuggestion,
 } from './trigger-suggestions.js'
 
 export type {RichTextFieldTriggerCategory, RichTextFieldTriggerItem, RichTextFieldTriggerSource}

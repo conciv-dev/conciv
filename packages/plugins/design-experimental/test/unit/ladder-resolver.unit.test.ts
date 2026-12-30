@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest'
-import type {Dialect, TokenEntry, UtilityEntry} from '../../src/model/dialect.js'
 import type {Size} from '../../src/model/geometry.js'
-import {readComponents, type Components} from '../../src/model/paint.js'
 import type {DesignNaming} from '../../src/model/rung.js'
+import {type Components, readComponents} from '../../src/model/paint.js'
+import type {Dialect, TokenEntry, UtilityEntry} from '../../src/model/dialect.js'
 import {ladderResolver, nearestColourToken} from '../../src/resolve/ladder-resolver.js'
 
 describe('a length the design states is named by a token only where the token states the same number', () => {

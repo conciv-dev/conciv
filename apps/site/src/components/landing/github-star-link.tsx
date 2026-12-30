@@ -1,13 +1,13 @@
-import {useRef, type ReactNode} from 'react'
-import {useQuery} from '@tanstack/react-query'
-import {AnimatePresence, m, useReducedMotion, useSpring, useTransform} from 'motion/react'
 import {z} from 'zod'
 import {cn} from 'cn'
 import {repoUrl} from '@/lib/shared'
+import {type ReactNode, useRef} from 'react'
+import {useQuery} from '@tanstack/react-query'
 import {formatStarCount} from '@/lib/star-count'
-import GithubIcon from '@/components/ui/github-icon'
 import StarIcon from '@/components/ui/star-icon'
+import GithubIcon from '@/components/ui/github-icon'
 import type {AnimatedIconHandle} from '@/components/ui/types'
+import {AnimatePresence, m, useReducedMotion, useSpring, useTransform} from 'motion/react'
 
 function GithubMark({className}: {className?: string}) {
   return (

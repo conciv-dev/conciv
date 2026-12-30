@@ -1,5 +1,5 @@
-import type {FrameHandle} from './frame.js'
 import type {Ledger} from './ledger.js'
+import type {FrameHandle} from './frame.js'
 import {asProbeQuery, rewriteQuery, rewriteSizes, rewriteUnits, sizeish} from './rewrite.js'
 
 const WIDGET = '[data-conciv-root]'

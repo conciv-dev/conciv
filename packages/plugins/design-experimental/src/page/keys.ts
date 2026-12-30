@@ -1,5 +1,5 @@
+import {type PageElement, readChildren} from './walk.js'
 import {FOM_ATTRIBUTE, KEY_ATTRIBUTE, LIST_ATTRIBUTE, SITE_ATTRIBUTE} from './stamps.js'
-import {readChildren, type PageElement} from './walk.js'
 
 export type ElementStamp = {readonly opening: string; readonly site: string; readonly list: string | null}
 

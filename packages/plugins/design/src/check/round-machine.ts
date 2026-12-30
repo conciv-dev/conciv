@@ -1,5 +1,8 @@
 export * as RoundMachine from './round-machine.js'
 import {groupBy} from 'es-toolkit'
+import type {Measured} from '../model/live.js'
+import {NOTHING_MEASURED} from '../model/check.js'
+import {pageRowCount, readVerdict, type Status} from './verdict-machine.js'
 import type {
   Broken,
   CheckReply,
@@ -13,9 +16,6 @@ import type {
   Verdict,
   Width,
 } from '../model/check.js'
-import {NOTHING_MEASURED} from '../model/check.js'
-import type {Measured} from '../model/live.js'
-import {pageRowCount, readVerdict, type Status} from './verdict-machine.js'
 
 export const ROUTE_HINT =
   'pass route to design_get so the check measures the page you built, or open that page in the bound tab'

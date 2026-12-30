@@ -1,11 +1,11 @@
-import jetbrainsMonoRegular from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2?inline'
-import jetbrainsMonoMedium from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2?inline'
-import jetbrainsMonoBold from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2?inline'
 import archivoMedium from '@fontsource/archivo/files/archivo-latin-500-normal.woff2?inline'
 import archivoSemibold from '@fontsource/archivo/files/archivo-latin-600-normal.woff2?inline'
-import sourceSans3Regular from '@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2?inline'
 import sourceSans3Medium from '@fontsource/source-sans-3/files/source-sans-3-latin-500-normal.woff2?inline'
+import sourceSans3Regular from '@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2?inline'
+import jetbrainsMonoBold from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2?inline'
 import sourceSans3Semibold from '@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2?inline'
+import jetbrainsMonoMedium from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2?inline'
+import jetbrainsMonoRegular from '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2?inline'
 
 export type ChatFontFace = {
   family: string

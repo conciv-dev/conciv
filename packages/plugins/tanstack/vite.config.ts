@@ -1,8 +1,8 @@
-import {defineConfig, type Plugin} from 'vite'
 import {Effect} from 'effect'
+import {defineConfig, type Plugin} from 'vite'
+import {devtoolsHooks} from './src/devtools.js'
 import {experimental} from '@conciv/frontend-plugin-api/vite'
 import {concivTest} from '@internal/vitest-config/conciv-test'
-import {devtoolsHooks} from './src/devtools.js'
 
 function servedDevtools(): Plugin {
   const hooks = devtoolsHooks(import.meta.dirname)

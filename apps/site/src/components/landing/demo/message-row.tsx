@@ -1,7 +1,7 @@
-import {Badge} from '@/components/ui/badge'
 import {cn} from 'cn'
 import {SparkMark} from '../spark-mark'
 import type {Message} from './demo-data'
+import {Badge} from '@/components/ui/badge'
 
 const CHECK = '\u00A0\u2713'
 

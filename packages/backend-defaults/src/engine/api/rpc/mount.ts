@@ -1,49 +1,57 @@
-import type {Tracer} from '../../../ai.js'
-import type * as Identifier from '@conciv/protocol/schema/identifier'
-import {middlewareGen, type EffectWrapOptions, type WithEffectContext} from '@orpc/effect'
-import {implement, type ORPCError, type Implementer} from '@orpc/server'
-import {answerCatalogErrors, contract, isCatalogError} from '@conciv/protocol'
 import {z} from 'zod'
+import {Log} from '@internal/log'
+import type {McpVars} from '../mcp.js'
+import type {Tracer} from '../../../ai.js'
+import {hubOrigin} from '../call-trace.js'
+import type {ChatPlane} from '../../../index.js'
+import type {createHubInstaller} from './hub.js'
+import {resolveCaller} from '../call-session.js'
+import type {HarnessAdapter} from '@conciv/harness'
+import type {AuthRouter} from '../../engine-login.js'
+import type {ProjectDeps} from '../../lib/project.js'
+import type * as EventFeed from '../../event-feed.js'
+import type {ChatTool} from '@conciv/types/chat-types'
+import type {ConcivDb} from '../../../db/connection.js'
+import type {ConcivServerTool} from '../../../tools.js'
+import type {EngineRuntime} from '../../lib/logging.js'
+import type {RowScope} from '../../sessions/session-rows.js'
+import type * as Tab from '@conciv/backend-app-api/core/tab'
+import type * as Job from '@conciv/backend-app-api/core/job'
+import type * as History from '../../../core/history/history.js'
+import type {PersistentPtys} from '../../pty/persistent-ptys.js'
+import type {SessionSearch} from '../../sessions/session-search.js'
+import type * as Settings from '../../settings/settings-storage.js'
+import {Context, Effect, type ManagedRuntime, Option} from 'effect'
+import type * as Identifier from '@conciv/protocol/schema/identifier'
+import {implement, type Implementer, type ORPCError} from '@orpc/server'
+import type * as LogStore from '../../../util/observability/log-store.js'
+import {type AuditableLogger, EvlogError, type RequestLogger} from 'evlog'
+import type {CoreRuntime, SessionScope} from '../../runtime/scope-types.js'
+import {answerCatalogErrors, contract, isCatalogError} from '@conciv/protocol'
+import {causeFrom, engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
+import type {FileSystem, SessionInbox, SkillInstructions} from '../../../index.js'
+import {type EffectWrapOptions, middlewareGen, type WithEffectContext} from '@orpc/effect'
+import {type RpcContext, rpcHeader, type RpcShownPage, type RpcSocketTrust} from '@conciv/types/rpc-types'
+import {EvlogLogger, type EvlogLoggerContext, type LogSettings, type UnitRuntime} from '@internal/log/server'
 import {
   BrowserTabId,
   CONCIV_HARNESS_SESSION_HEADER,
   CONCIV_SESSION_HEADER,
+  type HarnessSessionId,
   isHarnessSessionId,
   isSessionId,
   SessionId,
-  type HarnessSessionId,
 } from '@conciv/types/chat-types'
-import {rpcHeader, type RpcContext, type RpcShownPage, type RpcSocketTrust} from '@conciv/types/rpc-types'
-import type {ChatTool} from '@conciv/types/chat-types'
-import type {ChatPlane} from '../../../index.js'
-import type {ConcivDb} from '../../../db/connection.js'
-import type {ConcivServerTool} from '../../../tools.js'
-import type {HarnessAdapter} from '@conciv/harness'
-import type {CoreRuntime, SessionScope} from '../../runtime/scope-types.js'
-import type {RowScope} from '../../sessions/session-rows.js'
-import {hubOrigin} from '../call-trace.js'
-import type {AuthRouter} from '../../engine-login.js'
-import type {SessionSearch} from '../../sessions/session-search.js'
-import type {createHubInstaller} from './hub.js'
-import type * as Settings from '../../settings/settings-storage.js'
-import {resolveCaller} from '../call-session.js'
-import type {McpVars} from '../mcp.js'
-import type {ProjectDeps} from '../../lib/project.js'
-import {Context, Effect, Option, type ManagedRuntime} from 'effect'
-import {EvlogError, type AuditableLogger, type RequestLogger} from 'evlog'
-import type * as Tab from '@conciv/backend-app-api/core/tab'
-import type * as Job from '@conciv/backend-app-api/core/job'
-import type * as History from '../../../core/history/history.js'
 import type {
   Agent,
   Bus,
-  Credential,
-  Form,
-  Integration,
   ConfigPolicy,
+  Credential,
   Database,
   EventJournal,
+  Form,
   InstructionEntry,
+  Integration,
   KV,
   Location,
   Mcp,
@@ -56,14 +64,6 @@ import type {
   Skill,
   Tool,
 } from '@conciv/backend-app-api'
-import type {FileSystem, SessionInbox, SkillInstructions} from '../../../index.js'
-import type * as EventFeed from '../../event-feed.js'
-import type {PersistentPtys} from '../../pty/persistent-ptys.js'
-import type {EngineRuntime} from '../../lib/logging.js'
-import {EvlogLogger, type EvlogLoggerContext, type LogSettings, type UnitRuntime} from '@internal/log/server'
-import type * as LogStore from '../../../util/observability/log-store.js'
-import {causeFrom, engineErrors, sessionErrors, tabErrors} from '@conciv/errors'
-import {Log} from '@internal/log'
 
 export type EngineServices =
   | Tool.Interface

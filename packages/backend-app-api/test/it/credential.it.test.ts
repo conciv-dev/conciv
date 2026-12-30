@@ -1,6 +1,6 @@
-import {Deferred, Effect, Fiber} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {Credential} from '../../src/index.js'
+import {Deferred, Effect, Fiber} from 'effect'
 import {activeLabel, integrationId, key, oauth, reveal, run} from '../utils/credential-store.js'
 
 describe('a user keeps several credentials for one integration', () => {

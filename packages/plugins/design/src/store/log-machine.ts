@@ -1,7 +1,7 @@
 export * as LogMachine from './log-machine.js'
-import type {Design, DesignNode} from '../model/design.js'
 import type {Round, Row} from '../model/check.js'
 import type {Mapping} from '../check/id-tree-machine.js'
+import type {Design, DesignNode} from '../model/design.js'
 
 export type Field = string | number | boolean | null | readonly string[]
 

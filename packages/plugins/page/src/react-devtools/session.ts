@@ -1,24 +1,24 @@
-import {onCleanup} from 'solid-js'
-import {createStore} from 'solid-js/store'
-import {makeEventListener} from '@solid-primitives/event-listener'
 import {z} from 'zod'
-import {createKeyed, createSimpleContext, usePlugin} from '@conciv/frontend-plugin-api'
-import type {ReactFiber} from '@conciv/frontend-plugin-api/page'
+import {onCleanup} from 'solid-js'
+import type {Reading} from './slot.js'
+import {createStore} from 'solid-js/store'
 import {pageErrors} from '../errors/errors.js'
+import type {ReactFiber} from '@conciv/frontend-plugin-api/page'
+import {makeEventListener} from '@solid-primitives/event-listener'
+import {createKeyed, createSimpleContext, usePlugin} from '@conciv/frontend-plugin-api'
 import {
   describeSlot,
   FRAME_FAILED,
   FRAME_READY,
-  panelDecision,
-  panelObserved,
-  startPanel,
-  transitionPanel,
   type PanelAction,
+  panelDecision,
   type PanelEffect,
   type PanelEvent,
+  panelObserved,
   type PanelState,
+  startPanel,
+  transitionPanel,
 } from './panel-machine.js'
-import type {Reading} from './slot.js'
 
 const THEME_KEY = 'React::DevTools::theme'
 

@@ -1,44 +1,44 @@
 import {Layer} from 'effect'
 import {sayRung} from '../model/naming.js'
 import type {Size} from '../model/geometry.js'
-import type {CssomNode} from '../model/nodes.js'
-import type {DesignNaming} from '../model/rung.js'
-import {
-  CHANNEL_MAX,
-  deltaE2000,
-  readLab,
-  statedAlpha,
-  writtenColor,
-  type ColorValue,
-  type Components,
-  type Lab,
-} from '../model/paint.js'
-import {readPaintAgreement} from '../pairing/paint-agreement.js'
-import type {Relation} from '../hints/amount.js'
 import type {Binding} from '../hints/amount.js'
+import {readLengthPx} from '../model/length.js'
+import type {CssomNode} from '../model/nodes.js'
+import type {Relation} from '../hints/amount.js'
+import {Resolver} from '../services/resolver.js'
+import type {DesignNaming} from '../model/rung.js'
+import {readDeclaredToken} from '../tools/tokens.js'
+import {countsWhole, type Unit} from './unit-fit.js'
+import {readUtilityColour} from '../vocabulary/css-harvest.js'
+import {readPaintAgreement} from '../pairing/paint-agreement.js'
+import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {
+  type EscapeDeparture,
   namedByTheDesignAs,
   namedVariable,
   NOTHING_NAMEABLE,
-  type EscapeDeparture,
   type TokenRead,
 } from '../hints/escape.js'
 import {
-  readRoles,
+  CHANNEL_MAX,
+  type ColorValue,
+  type Components,
+  deltaE2000,
+  type Lab,
+  readLab,
+  statedAlpha,
+  writtenColor,
+} from '../model/paint.js'
+import {
   type AuthoredForm,
-  type Dialect,
   type DesignValue,
+  type Dialect,
+  readRoles,
   type Resolved,
   type TokenEntry,
   type TokenRole,
   type UtilityEntry,
 } from '../model/dialect.js'
-import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
-import {Resolver} from '../services/resolver.js'
-import {readDeclaredToken} from '../tools/tokens.js'
-import {readLengthPx} from '../model/length.js'
-import {readUtilityColour} from '../vocabulary/css-harvest.js'
-import {countsWhole, type Unit} from './unit-fit.js'
 
 const NO_ROLES = 0
 

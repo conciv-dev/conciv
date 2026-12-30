@@ -1,7 +1,8 @@
 #!/usr/bin/env node
+import {testFileCounts} from './test-files.ts'
 import {execFileSync} from 'node:child_process'
-import {appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync} from 'node:fs'
 import {basename, dirname, join} from 'node:path'
+import {appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync} from 'node:fs'
 import {
   type AffectedSelection,
   readDryRunPackages,
@@ -15,26 +16,25 @@ import {
   hasDedicatedJob,
   parseTimings,
   planE2eShards,
-  planShards,
+  type PlannedPackage,
   plannedPackages,
+  planShards,
   readPackagePart,
   type ShardPlan,
-  type PlannedPackage,
   workspacePackages,
 } from './shards.ts'
-import {testFileCounts} from './test-files.ts'
 import {
-  findFiles,
-  loadSummaries,
-  manifestName,
   coverageByPackage,
   coverageOnlySummary,
+  findFiles,
   isWorkspaceSource,
+  loadSummaries,
+  manifestName,
   mergeLcov,
-  rebaseLcov,
   mergeSummaries,
   type PackageSummary,
   parseSummaries,
+  rebaseLcov,
   type RenderOptions,
   renderSummary,
 } from './summary.ts'

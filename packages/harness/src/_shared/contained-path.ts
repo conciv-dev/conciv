@@ -1,11 +1,11 @@
-import {historyOperations} from './history.js'
 import {Effect, FileSystem} from 'effect'
-import {causeFrom, engineErrors} from '@conciv/errors'
 import {whenMissing} from './when-missing.js'
+import {historyOperations} from './history.js'
+import {causeFrom, engineErrors} from '@conciv/errors'
+import type {HarnessSessionId} from '@conciv/types/chat-types'
+import type {HarnessHistory} from '@conciv/types/harness-types'
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {basename, dirname, isAbsolute, join, relative, resolve} from 'node:path'
-import type {HarnessHistory} from '@conciv/types/harness-types'
-import type {HarnessSessionId} from '@conciv/types/chat-types'
 
 export function resolveRealPath(path: string) {
   return Effect.flatMap(FileSystem.FileSystem, (fs) => fs.realPath(path).pipe(Effect.catch(whenMissing(resolve(path)))))

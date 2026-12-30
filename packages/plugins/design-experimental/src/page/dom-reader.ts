@@ -1,8 +1,8 @@
-import type {Box, Size} from '../model/geometry.js'
-import {mintDomIdentity, type DomNode, type Mark, type StatedElement} from '../model/nodes.js'
-import type {DomReader} from '../services/measurer.js'
-import {readKeyedElements, type KeyedElement} from './keys.js'
 import type {PageElement} from './walk.js'
+import type {Box, Size} from '../model/geometry.js'
+import type {DomReader} from '../services/measurer.js'
+import {type KeyedElement, readKeyedElements} from './keys.js'
+import {type DomNode, type Mark, mintDomIdentity, type StatedElement} from '../model/nodes.js'
 
 const NO_SCROLL = 0
 

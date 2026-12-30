@@ -1,17 +1,17 @@
+import {keepDraftImage} from './draft-storage.js'
+import {noteItem} from '../composer/note-schema.js'
 import type {QueuedMessage} from '@conciv/client/chat'
-import type {ContentPart, NoteComment} from '@conciv/types/chat-message-types'
 import type {DraftItem} from '@conciv/types/chat-types'
+import type {DraftStore} from '../runtime/persistence/drafts.js'
+import type {ContentPart, NoteComment} from '@conciv/types/chat-message-types'
+import {commentContextItem, formatNoteComment, readPromptPresentation} from '../composer/comment-note.js'
 import {
+  type AttachmentAdapter,
   composeAttachmentAdapters,
   createSimpleImageAttachmentAdapter,
   createTextAttachmentAdapter,
   partIsModelOnly,
-  type AttachmentAdapter,
 } from '@conciv/ui-kit-chat'
-import {commentContextItem, formatNoteComment, readPromptPresentation} from '../composer/comment-note.js'
-import {noteItem} from '../composer/note-schema.js'
-import type {DraftStore} from '../runtime/persistence/drafts.js'
-import {keepDraftImage} from './draft-storage.js'
 
 const IMAGE_ATTACHMENT_ADAPTER = createSimpleImageAttachmentAdapter()
 const TEXT_ATTACHMENT_ADAPTER = createTextAttachmentAdapter()

@@ -1,8 +1,8 @@
 import {Result} from 'effect'
-import {describe, expect, it} from 'vitest'
-import {acceptsRow, compileWhere, makeWhereEnvironment} from '../../src/where.js'
 import {toRecord} from '../../src/rows.js'
+import {describe, expect, it} from 'vitest'
 import {compiled, pushedHolds, rows} from '../utils/rows.js'
+import {acceptsRow, compileWhere, makeWhereEnvironment} from '../../src/where.js'
 
 describe('the logs where', () => {
   it.each([

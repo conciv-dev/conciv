@@ -1,11 +1,11 @@
 export * as CaptureControlModel from './capture-control.js'
-import {Clock, Context, Effect, Layer, Option, PubSub, Schedule, Stream, SubscriptionRef} from 'effect'
 import type {EvlogError} from 'evlog'
-import {makeMachineDriver} from './machine-driver.js'
-import {RecorderCaptureControlMachine} from './capture-control-machine.js'
 import {ClientRings} from './rings.js'
 import type {RecorderControl} from './rpc.js'
 import {recorderErrors} from './errors/errors.js'
+import {makeMachineDriver} from './machine-driver.js'
+import {RecorderCaptureControlMachine} from './capture-control-machine.js'
+import {Clock, Context, Effect, Layer, Option, PubSub, Schedule, Stream, SubscriptionRef} from 'effect'
 
 const CAPTURE_TICK = '5 seconds'
 

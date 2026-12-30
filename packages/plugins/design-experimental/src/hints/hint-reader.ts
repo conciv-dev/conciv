@@ -1,16 +1,116 @@
+import type {Hint} from './hint.js'
+import {readSetup} from './setup.js'
+import type {Media} from './media.js'
+import type {Ref} from '../model/ref.js'
+import type {Tree} from '../model/tree.js'
+import type {Read} from '../model/stated.js'
+import {hasArea} from '../pairing/placement.js'
+import type {Region} from '../tools/schemas.js'
+import {readLengthPx} from '../model/length.js'
+import type {Unit} from '../resolve/unit-fit.js'
+import {readDifference, type Text} from './text.js'
+import {readWords} from '../model/rendered-text.js'
+import {namedByTheDesign} from '../model/naming.js'
+import type {Paint, Type, Typeface} from './type.js'
+import type {CornerRadius, Radius} from './radius.js'
+import type {Resolver} from '../services/resolver.js'
+import {scorePaint} from '../pairing/paint-agreement.js'
+import {anchorsItsPair, type Edge} from '../model/edge.js'
+import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
+import {edgeStanding, type Mapping} from '../model/mapping.js'
+import {type Arrangement, ARRANGEMENTS, type Reflow} from './reflow.js'
+import {type Effect, type Unstated, UNSTATED_SPREAD} from './effect.js'
+import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
+import type {Expressible, Unexpressible} from '../tools/expressible.js'
+import {type PaintedBy, readOwnPaint, readPainter} from './painted-by.js'
+import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import {type Control, readBehaviours, readDesignRole, readPageRole} from './control.js'
+import {readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from '../model/fill.js'
+import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, readStatedTypeface} from './typeface.js'
+import {type Growth, type GrowthWord, readStatedGrowth, sayGrowth, saysGrowth, statesAGrowthWord} from './growth.js'
+import {type Components, type FomPaint, paintProperty, readComponents, readLab, type Surface} from '../model/paint.js'
 import {
+  type Authored,
+  type Escape,
+  type EscapeDeparture,
+  namedVariable,
+  NOTHING_NAMEABLE,
+  type TokenRead,
+} from './escape.js'
+import {
+  type Axis,
+  type Box,
+  type Corner,
+  CORNERS,
+  type Corners,
+  INSET_SIDES,
+  type Insets,
+  type InsetSide,
+} from '../model/geometry.js'
+import {
+  type Align,
+  type Bleed,
+  BLEED_SIDE,
+  type Fill,
+  type Flow,
+  type Gap,
+  type Pad,
+  type PadSide,
+  type PadSideWord,
+  statesAnAmount,
+} from './flow.js'
+import {
+  BORDER_COLOR,
+  borderWidthProperty,
+  drawsItsEdgeAsAVector,
+  readBorderColour,
+  readEdgeStyle,
+  readVectorStroke,
+  type Stroke,
+  STROKE_PAINT,
+  STROKE_WIDTH,
+  type StrokeSide,
+} from './stroke.js'
+import {
+  type Absent,
+  type Amount,
   authoredAs,
   countsAFittedBase,
   namesAToken,
   namesOnlyWhatTheDesignBinds,
-  statesNoRawLength,
-  RelationSchema,
-  type Absent,
-  type Amount,
   type Ratio,
+  RelationSchema,
   type Spaced,
+  statesNoRawLength,
   type Token,
 } from './amount.js'
+import {
+  FONT_SIZE,
+  FONT_STYLE,
+  FONT_WEIGHT,
+  LETTER_SPACING,
+  LINE_HEIGHT,
+  readRenderedSlant,
+  readRenderedWeight,
+  readStatedSlant,
+  readStyleWeight,
+  readTypeLength,
+  type Slant,
+} from '../model/typography.js'
+import {
+  type Ancestry,
+  type AutoLayout,
+  castPlaces,
+  type CssomNode,
+  type DomNode,
+  type FomEffect,
+  type FomNode,
+  type FomReflow,
+  type FomShadow,
+  type FomStroke,
+  readDomParents,
+  UNSTATED,
+} from '../model/nodes.js'
 import {
   along,
   bleedingSides,
@@ -20,6 +120,7 @@ import {
   cornerProperty,
   GAP_OF_AXIS,
   NOTHING_CAST,
+  type PageShadow,
   readArrangement,
   readBleedEdge,
   readGapSides,
@@ -27,126 +128,25 @@ import {
   readPageCorners,
   readTypeSize,
   SHADOW_PARTS,
-  type PageShadow,
 } from './declared-and-measured.js'
-import {readBehaviours, readDesignRole, readPageRole, type Control} from './control.js'
 import {
-  namedVariable,
-  NOTHING_NAMEABLE,
-  type Authored,
-  type Escape,
-  type EscapeDeparture,
-  type TokenRead,
-} from './escape.js'
-import {
-  BLEED_SIDE,
-  statesAnAmount,
-  type Align,
-  type Bleed,
-  type Fill,
-  type Flow,
-  type Gap,
-  type Pad,
-  type PadSide,
-  type PadSideWord,
-} from './flow.js'
-import {readStatedGrowth, sayGrowth, saysGrowth, statesAGrowthWord, type Growth, type GrowthWord} from './growth.js'
-import type {Hint} from './hint.js'
-import {ARRANGEMENTS, type Arrangement, type Reflow} from './reflow.js'
-import {UNSTATED_SPREAD, type Effect, type Unstated} from './effect.js'
-import type {Media} from './media.js'
-import type {CornerRadius, Radius} from './radius.js'
-import {
-  FIXED_AXES,
   fillsTheSameLength,
+  FIXED_AXES,
+  type FixedAxis,
   fixesTheAxis,
+  type Reach,
+  reachesTheSameWay,
   readPaddingProperties,
   readPaddingThatReaches,
-  reachesTheSameWay,
   sayASquare,
   sayNoNameForIt,
   sayOneAxisOnly,
   sayReach,
-  statesASquare,
-  statesTheAmount,
-  type FixedAxis,
-  type Reach,
   type SizeAxis,
   type Square,
+  statesASquare,
+  statesTheAmount,
 } from './reach.js'
-import {
-  BORDER_COLOR,
-  drawsItsEdgeAsAVector,
-  borderWidthProperty,
-  readBorderColour,
-  readEdgeStyle,
-  readVectorStroke,
-  STROKE_PAINT,
-  STROKE_WIDTH,
-  type Stroke,
-  type StrokeSide,
-} from './stroke.js'
-import {readDifference, type Text} from './text.js'
-import type {Paint, Type, Typeface} from './type.js'
-import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, readStatedTypeface} from './typeface.js'
-import {
-  FONT_SIZE,
-  FONT_STYLE,
-  FONT_WEIGHT,
-  LETTER_SPACING,
-  LINE_HEIGHT,
-  readRenderedSlant,
-  readStatedSlant,
-  type Slant,
-  readRenderedWeight,
-  readStyleWeight,
-  readTypeLength,
-} from '../model/typography.js'
-import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
-import {readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from '../model/fill.js'
-import {paintProperty, readComponents, readLab, type Components, type FomPaint, type Surface} from '../model/paint.js'
-import {scorePaint} from '../pairing/paint-agreement.js'
-import {readWords} from '../model/rendered-text.js'
-import {
-  CORNERS,
-  INSET_SIDES,
-  type Axis,
-  type Box,
-  type Corner,
-  type Corners,
-  type InsetSide,
-  type Insets,
-} from '../model/geometry.js'
-import {anchorsItsPair, type Edge} from '../model/edge.js'
-import type {Read} from '../model/stated.js'
-import {edgeStanding, type Mapping} from '../model/mapping.js'
-import {
-  castPlaces,
-  readDomParents,
-  UNSTATED,
-  type Ancestry,
-  type AutoLayout,
-  type CssomNode,
-  type DomNode,
-  type FomEffect,
-  type FomNode,
-  type FomReflow,
-  type FomShadow,
-  type FomStroke,
-} from '../model/nodes.js'
-import {namedByTheDesign} from '../model/naming.js'
-import type {Ref} from '../model/ref.js'
-import type {Tree} from '../model/tree.js'
-import {hasArea} from '../pairing/placement.js'
-import {readOwnPaint, readPainter, type PaintedBy} from './painted-by.js'
-import {readSetup} from './setup.js'
-import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
-import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
-import type {Unit} from '../resolve/unit-fit.js'
-import type {Resolver} from '../services/resolver.js'
-import type {Expressible, Unexpressible} from '../tools/expressible.js'
-import type {Region} from '../tools/schemas.js'
-import {readLengthPx} from '../model/length.js'
 
 const NO_LENGTH = 0
 

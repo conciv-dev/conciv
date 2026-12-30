@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest'
-import type {EdgeFacts, ObservationFacts} from '../../src/model/row.js'
 import {overlayDrawn} from '../../src/overlay/overlay-draw-machine.js'
+import type {EdgeFacts, ObservationFacts} from '../../src/model/row.js'
 import {overlayNodes} from '../../src/overlay/overlay-nodes-machine.js'
-import {OverlayNodeSchema, readSourceNode, type OverlayLayer} from '../../src/overlay/overlay-rpc.js'
+import {type OverlayLayer, OverlayNodeSchema, readSourceNode} from '../../src/overlay/overlay-rpc.js'
 
 describe('the source layer draws on the element the page built from it', () => {
   const WIDTH = 1440

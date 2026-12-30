@@ -1,9 +1,9 @@
 import {createEffect} from 'solid-js'
-import {clearDelegatedEvents, delegateEvents} from 'solid-js/web'
-import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
-import {createStyleSheet} from '@internal/frontend-app-api/lib/style-sheet'
 import {widgetStyles} from '../lib/widget-styles.js'
+import {CHAT_FONTS} from '@conciv/ui-kit-chat/theme/fonts'
+import {clearDelegatedEvents, delegateEvents} from 'solid-js/web'
 import {registerFonts, registerWind4Properties} from '../lib/shadow.js'
+import {createStyleSheet} from '@internal/frontend-app-api/lib/style-sheet'
 import {applySchemeClass, applySkin, type HostTheme} from '../lib/color-scheme.js'
 
 const DELEGATED = [

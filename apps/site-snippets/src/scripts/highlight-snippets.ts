@@ -1,7 +1,7 @@
-import {writeFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {createHighlighter} from 'shiki'
 import {createTwoslasher} from 'twoslash'
+import {writeFile} from 'node:fs/promises'
 import {codeToKeyedTokens} from '@shikijs/magic-move/core'
 import {cleanSnippet, FRAMEWORK_SNIPPETS} from '../framework-snippets.ts'
 

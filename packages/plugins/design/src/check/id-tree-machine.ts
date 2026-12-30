@@ -1,8 +1,8 @@
 export * as IdTreeMachine from './id-tree-machine.js'
 import {createHash} from 'node:crypto'
 import type {Box} from '../model/design.js'
-import type {Live, LiveStyles} from '../model/live.js'
 import {BoxMachine} from '../geometry/box-machine.js'
+import type {Live, LiveStyles} from '../model/live.js'
 
 export type Fom = {
   readonly nodeId: string

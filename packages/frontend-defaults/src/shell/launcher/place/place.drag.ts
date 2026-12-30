@@ -1,14 +1,18 @@
 import {clamp, isEqual} from 'es-toolkit'
+import type {Box, Size} from '../layout.js'
+import {type Floating, type Place, readHome, type Side} from '../place.js'
 import {
   besideBox,
+  type Bounds,
   cornerAt,
-  GUTTER,
   directionCorner,
+  GUTTER,
   isSideEdge,
   launcherAround,
   launcherBounds,
   mascotIn,
   panelBeside,
+  type Point,
   pointSpot,
   quadrantCorner,
   readSide,
@@ -16,16 +20,12 @@ import {
   stackedBox,
   stacks,
   tabPercent,
-  throwPath,
   thrownCorner,
+  throwPath,
   touchedEdge,
-  type Bounds,
-  type Point,
   type TriggerCorner,
   type TriggerEdge,
 } from '../geometry.js'
-import type {Box, Size} from '../layout.js'
-import {readHome, type Floating, type Place, type Side} from '../place.js'
 
 const DRAG_THRESHOLD = 4
 const BREAKAWAY = 80

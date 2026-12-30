@@ -1,8 +1,8 @@
-import {Config, ConfigProvider, Effect, Option} from 'effect'
-import type {HarnessInit, HarnessInitCard, HarnessInitCommand, HarnessInitPlan} from '@conciv/types/harness-types'
-import {claudeConfigDir, claudeConnectServesProject} from './claude/state.js'
 import {CONCIV_MCP_SERVER} from './claude/names.js'
-import {claudeConnectDir, claudeConnectPluginFiles, CLAUDE_CONNECT_INSTALL_TARGET} from './claude/files.js'
+import {Config, ConfigProvider, Effect, Option} from 'effect'
+import {claudeConfigDir, claudeConnectServesProject} from './claude/state.js'
+import {CLAUDE_CONNECT_INSTALL_TARGET, claudeConnectDir, claudeConnectPluginFiles} from './claude/files.js'
+import type {HarnessInit, HarnessInitCard, HarnessInitCommand, HarnessInitPlan} from '@conciv/types/harness-types'
 
 const ClaudeConfigDirConfig = Config.option(Config.String('CLAUDE_CONFIG_DIR')).pipe(Config.map(Option.getOrUndefined))
 

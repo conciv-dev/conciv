@@ -1,7 +1,7 @@
-import {createEffect, onCleanup, onMount, Show, untrack, type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {matrixEffect} from './effects/matrix.js'
-import {createMascot, robotLayers, type MascotConfig, type MascotFollow, type MascotState} from './index.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {createEffect, type JSX, onCleanup, onMount, Show, untrack} from 'solid-js'
+import {createMascot, type MascotConfig, type MascotFollow, type MascotState, robotLayers} from './index.js'
 
 const PRODUCT_FAB_ANTENNA_PX = 44
 

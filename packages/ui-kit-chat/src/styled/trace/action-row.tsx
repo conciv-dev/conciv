@@ -1,7 +1,7 @@
-import {Show, splitProps, type JSX} from 'solid-js'
-import {Button, TruncatedText} from '@conciv/ui-kit-system'
 import {FOCUS} from '../classes.js'
+import {type JSX, Show, splitProps} from 'solid-js'
 import {TRACE_INDENT, TRACE_LINE} from './trace-row.js'
+import {Button, TruncatedText} from '@conciv/ui-kit-system'
 
 const ROW = `${TRACE_LINE} ${TRACE_INDENT}`
 const BUTTON = `inline-flex flex-none items-center justify-center pad-optical-2.25 rounded-sm text-sm font-medium leading-none cursor-pointer font-sans trans-chip motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS}`

@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {
   FinishParamsSchema,
+  type HandshakeParams,
   HandshakeParamsSchema,
   NotificationSchema,
   SemanticSnapshotSchema,
@@ -9,7 +10,6 @@ import {
   ToolRegisterParamsSchema,
   ToolUpdateParamsSchema,
   UiActionSchema,
-  type HandshakeParams,
 } from '../../src/simulation.js'
 
 describe('simulation protocol', () => {

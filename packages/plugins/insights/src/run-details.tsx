@@ -1,14 +1,14 @@
-import {createMemo, For, Show, Suspense, type JSX} from 'solid-js'
+import {Stat} from './stat.js'
+import type {Run} from './rpc.js'
 import {partition} from 'es-toolkit'
 import {useQuery} from '@conciv/client'
-import type {InternalUi} from '@internal/frontend-app-api'
-import {sessionOptions, type KindProps} from './details-deps.js'
-import {Details, DetailsSection, Fact, LinkFact, formatExact, type StatusPart} from './details.js'
 import {Cost, Count} from './numbers.js'
 import {RelatedLogs} from './log-details.js'
-import type {Run} from './rpc.js'
 import {STATUS_LABEL, STATUS_TONE} from './run-rows.js'
-import {Stat} from './stat.js'
+import type {InternalUi} from '@internal/frontend-app-api'
+import {type KindProps, sessionOptions} from './details-deps.js'
+import {createMemo, For, type JSX, Show, Suspense} from 'solid-js'
+import {Details, DetailsSection, Fact, formatExact, LinkFact, type StatusPart} from './details.js'
 
 const RUNS_SHOWN = 50
 

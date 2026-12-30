@@ -1,8 +1,8 @@
 import type {JSX} from 'solid-js'
-import type {MascotActivity, MascotFollow, MascotState} from '../core/config.js'
-import type {CurveStyle, EmitterRect} from '../core/path.js'
 import type {MascotSkin} from '../core/skin.js'
 import {isGeometryProperty} from '../core/style-merge.js'
+import type {CurveStyle, EmitterRect} from '../core/path.js'
+import type {MascotActivity, MascotFollow, MascotState} from '../core/config.js'
 
 export type MascotLayerProps = JSX.HTMLAttributes<HTMLSpanElement>
 

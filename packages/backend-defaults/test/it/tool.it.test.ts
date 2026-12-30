@@ -1,11 +1,11 @@
 import {describe} from 'vitest'
-import {makeRpcClient} from '@conciv/client'
 import {aiErrors} from '@conciv/errors'
-import {browserClient, type BrowserClient} from '@internal/engine-kit'
-import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
-import {BrowserTabId, CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, SessionId} from '@conciv/types/chat-types'
-import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
+import {makeRpcClient} from '@conciv/client'
+import {test} from '../utils/engine-test.js'
+import {browserClient, type BrowserClient} from '@internal/engine-kit'
+import {type ChatEvent, ChatEventType} from '@conciv/types/chat-event-types'
+import {BrowserTabId, CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER, SessionId} from '@conciv/types/chat-types'
 
 describe.concurrent('plugin tools', () => {
   test.for([

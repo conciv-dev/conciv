@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest'
-import {readQuality} from '../../src/check/pairing-quality.js'
 import type {Edge} from '../../src/model/edge.js'
-import {edgeStanding, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
+import {readQuality} from '../../src/check/pairing-quality.js'
 import {DOCUMENT_SOURCES, freshlyRead} from '../../src/model/tree.js'
+import {edgeStanding, type Mapping, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 
 describe('a pairing says how good it is, not just how many it seated', () => {
   const seat = (node: number, evidence: {confidence: number; margin: number}): Edge => ({

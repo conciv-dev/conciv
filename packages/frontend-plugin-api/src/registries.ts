@@ -1,7 +1,7 @@
 import type {Component, JSX} from 'solid-js'
 import type {AppIconName} from './icon-name.js'
-import {Registry, type PluginIconName} from './core.js'
-import type {ComposerNote, SessionRef, MountedSession, SessionScreen} from './host-apis.js'
+import {type PluginIconName, Registry} from './core.js'
+import type {ComposerNote, MountedSession, SessionRef, SessionScreen} from './host-apis.js'
 
 export type {AppIconName}
 

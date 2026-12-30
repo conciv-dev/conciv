@@ -1,7 +1,7 @@
 import {lazy, Suspense} from 'react'
-import {ClientOnly, getRouteApi} from '@tanstack/react-router'
 import {useIsMobile} from '@/lib/use-is-mobile'
 import {useMediaQuery} from '@/lib/use-media-query'
+import {ClientOnly, getRouteApi} from '@tanstack/react-router'
 
 const LiveWidget = lazy(() => import('@/lib/live-widget'))
 const rootRoute = getRouteApi('__root__')

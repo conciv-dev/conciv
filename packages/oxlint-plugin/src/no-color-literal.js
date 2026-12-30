@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs'
-import {join, matchesGlob} from 'node:path'
 import {repoPath} from './file-place.js'
+import {join, matchesGlob} from 'node:path'
 
 const COLOR_LITERAL = /(?<![\w/])#[0-9a-f]{3,8}\b(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|color-mix)\(/i
 const TOKEN_NAME = /--(chat-[a-z0-9-]+)/g

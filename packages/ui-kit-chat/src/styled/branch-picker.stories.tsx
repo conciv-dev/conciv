@@ -1,8 +1,8 @@
 import {createSignal, type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {BranchProvider, type BranchState} from '../primitives/branch-picker/branch-picker.js'
 import {BranchPicker} from './branch-picker.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {BranchProvider, type BranchState} from '../primitives/branch-picker/branch-picker.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/BranchPicker'}
 export default meta

@@ -1,8 +1,8 @@
 import {z} from 'zod'
-import type {Ancestry, CssomNode, DomNode} from '../model/nodes.js'
-import {BACKGROUND_COLOR, readLab, statesTransparent} from '../model/paint.js'
 import {RefSchema} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
+import type {Ancestry, CssomNode, DomNode} from '../model/nodes.js'
+import {BACKGROUND_COLOR, readLab, statesTransparent} from '../model/paint.js'
 
 export const PaintedBySchema = z.strictObject({
   kind: z.literal('painted-by'),

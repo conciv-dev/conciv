@@ -1,4 +1,4 @@
-import {splitProps, type JSX} from 'solid-js'
+import {type JSX, splitProps} from 'solid-js'
 
 export type StatusDotTone = 'idle' | 'working' | 'accent' | 'success' | 'warn' | 'danger' | 'dim'
 

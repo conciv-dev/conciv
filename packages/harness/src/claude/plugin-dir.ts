@@ -1,8 +1,8 @@
-import {Effect, FileSystem} from 'effect'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {causeFrom, harnessErrors} from '@conciv/errors'
-import {dirname, join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {Effect, FileSystem} from 'effect'
+import {dirname, join, resolve} from 'node:path'
+import {causeFrom, harnessErrors} from '@conciv/errors'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 
 const MAX_LEVELS = 6
 

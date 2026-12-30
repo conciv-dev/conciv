@@ -1,12 +1,12 @@
-import {chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {DevTools} from '@vitejs/devtools'
 import {describe} from 'vitest'
 import {NormalModule} from 'webpack'
-import {concivStateDir} from '@conciv/home/state-dir'
 import conciv from '../../src/vite.js'
-import concivWebpack from '../../src/webpack.js'
+import {DevTools} from '@vitejs/devtools'
 import {test} from '../utils/unplugin-test.js'
+import concivWebpack from '../../src/webpack.js'
+import {concivStateDir} from '@conciv/home/state-dir'
+import {chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync} from 'node:fs'
 
 describe.concurrent('a vite server on a fixture project', () => {
   test.for([

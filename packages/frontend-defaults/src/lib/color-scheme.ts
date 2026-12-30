@@ -1,9 +1,9 @@
-import {useLog} from '@conciv/frontend-plugin-api/host'
-import {createEffect, createMemo, type Accessor} from 'solid-js'
 import {createStore} from 'solid-js/store'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import {createPrefersDark} from '@solid-primitives/media'
+import {type Accessor, createEffect, createMemo} from 'solid-js'
 import {createMutationObserver} from '@solid-primitives/mutation-observer'
 import {DEFAULT_SKIN_NAME, isSkinName, type SkinName} from '@conciv/ui-kit-system'
-import {createPrefersDark} from '@solid-primitives/media'
 
 type ColorScheme = 'light' | 'dark'
 

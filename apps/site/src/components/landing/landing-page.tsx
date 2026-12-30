@@ -1,11 +1,11 @@
-import ClickSpark from '@/components/ClickSpark'
-import {SiteNav} from './site-nav'
 import {Hero} from './hero'
-import {BundlerBand} from './bundler-band'
-import {FeaturesSection} from './features-section'
-import {HowItWorks} from './how-it-works'
+import {SiteNav} from './site-nav'
 import {SiteFooter} from './site-footer'
+import {HowItWorks} from './how-it-works'
+import {BundlerBand} from './bundler-band'
 import {SmoothScroll} from './smooth-scroll'
+import ClickSpark from '@/components/ClickSpark'
+import {FeaturesSection} from './features-section'
 
 export function LandingPage() {
   return (

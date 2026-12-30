@@ -1,7 +1,7 @@
-import {render} from '@solidjs/testing-library'
 import {createSignal, For} from 'solid-js'
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
+import {render} from '@solidjs/testing-library'
 import {CodeBlock, CodeBlockViewport} from '../../src/tools/styled/code-block.js'
 import '../fixtures/code-block-viewport.css'
 

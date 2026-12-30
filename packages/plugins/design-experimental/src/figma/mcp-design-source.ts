@@ -1,15 +1,20 @@
 import {Buffer} from 'node:buffer'
-import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect, Result} from 'effect'
-import {designErrors, type DesignError} from '../errors/errors.js'
 import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
-import {readPngSize, type Shot} from '../model/shot.js'
-import {freshlyRead, keepServed, keepUnread, type Tree, type Unread} from '../model/tree.js'
-import type {DesignSource, Exported} from '../services/design-source.js'
-import {unreachedShot} from '../shots/design-shots.js'
+import type {McpStyles} from './mcp-context.js'
 import type {DesignRef} from '../tools/schemas.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {pickShape, readMcpDesign} from './mcp-fom.js'
+import {unreachedShot} from '../shots/design-shots.js'
+import {readPngSize, type Shot} from '../model/shot.js'
+import {type FigmaMcp, readCallBound} from './mcp-server.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import type {DesignSource, Exported} from '../services/design-source.js'
+import {type McpShape, readMcpShapes, unexpandedUnder} from './mcp-metadata.js'
+import {freshlyRead, keepServed, keepUnread, type Tree, type Unread} from '../model/tree.js'
 import {
+  type Coded,
   CONTEXT_CALL,
   METADATA_CALL,
   readCodedStyles,
@@ -18,12 +23,7 @@ import {
   THE_PARTS_ARE_A_CALL_AWAY,
   unexpandedNodes,
   unreadBy,
-  type Coded,
 } from './mcp-code.js'
-import type {McpStyles} from './mcp-context.js'
-import {pickShape, readMcpDesign} from './mcp-fom.js'
-import {readMcpShapes, unexpandedUnder, type McpShape} from './mcp-metadata.js'
-import {readCallBound, type FigmaMcp} from './mcp-server.js'
 
 const CONTEXT_FILE = 'the design context the Figma desktop server sent'
 

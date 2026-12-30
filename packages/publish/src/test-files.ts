@@ -1,5 +1,5 @@
-import {execFileSync} from 'node:child_process'
 import {relative} from 'node:path'
+import {execFileSync} from 'node:child_process'
 
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/
 const FIXTURE_SEGMENT = /(^|\/)fixtures\//

@@ -1,15 +1,15 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect, Result} from 'effect'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import type {Shot} from '../model/shot.js'
 import {refName} from '../figma/figma-api.js'
-import type {FigmaNode, FigmaNodesDocument, FigmaPaint, FigmaStyle} from '../figma/figma-schema.js'
 import type {Box} from '../model/geometry.js'
 import {CHANNEL_MAX} from '../model/paint.js'
-import {CHANNELS, writePng, type Pixels} from '../raster/raster.js'
-import type {Shot} from '../model/shot.js'
-import type {Exported} from '../services/design-source.js'
 import type {DesignRef} from '../tools/schemas.js'
-import {unreachedShot, type Shoot} from './design-shots.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import type {Exported} from '../services/design-source.js'
+import {type Shoot, unreachedShot} from './design-shots.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import {CHANNELS, type Pixels, writePng} from '../raster/raster.js'
+import type {FigmaNode, FigmaNodesDocument, FigmaPaint, FigmaStyle} from '../figma/figma-schema.js'
 
 type Photon = typeof import('@silvia-odwyer/photon-node')
 

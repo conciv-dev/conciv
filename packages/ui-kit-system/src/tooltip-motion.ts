@@ -1,14 +1,14 @@
+import {resolveView} from './realm.js'
 import {
   clamp,
   isSpringSettled,
-  readEaseOut,
-  springEasing,
-  springStep,
   type PlacementSide,
   type Point,
+  readEaseOut,
   type Spring,
+  springEasing,
+  springStep,
 } from './motion.js'
-import {resolveView} from './realm.js'
 
 export type Orientation = 'horizontal' | 'vertical'
 

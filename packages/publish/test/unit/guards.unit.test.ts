@@ -1,7 +1,7 @@
 import {describe, expect, test} from 'vitest'
-import {findChangesetProblems, findDependencyLoops, findPublicTypeViolations} from '../../src/guards.ts'
 import {findUnpublished} from '../../src/sync.ts'
 import type {Manifest} from '../../src/workspace.ts'
+import {findChangesetProblems, findDependencyLoops, findPublicTypeViolations} from '../../src/guards.ts'
 
 describe('the workspace dependency loop check', () => {
   const workspacePackage = (manifest: Manifest) => ({

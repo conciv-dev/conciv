@@ -1,11 +1,11 @@
 export * as ReflowMachine from './reflow-machine.js'
+import type {Live} from '../model/live.js'
+import type {Tolerances} from '../tolerances.js'
+import {walkTree} from '../model/tree-machine.js'
+import type {IdReads} from './id-tree-machine.js'
+import {BoxMachine} from '../geometry/box-machine.js'
 import type {Box, DesignNode, ReflowTag} from '../model/design.js'
 import type {ReflowTagVerdict, ReflowWidth, Row} from '../model/check.js'
-import type {Live} from '../model/live.js'
-import {walkTree} from '../model/tree-machine.js'
-import {BoxMachine} from '../geometry/box-machine.js'
-import type {Tolerances} from '../tolerances.js'
-import type {IdReads} from './id-tree-machine.js'
 
 type Placed = {readonly element: Live; readonly clipped: boolean}
 

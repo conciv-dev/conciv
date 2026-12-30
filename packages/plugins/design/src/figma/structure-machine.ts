@@ -1,8 +1,8 @@
 export * as StructureMachine from './structure-machine.js'
-import type {Box, DesignNode, GateFacts} from '../model/design.js'
+import type {Tolerances} from '../tolerances.js'
 import {walkTree} from '../model/tree-machine.js'
 import {BoxMachine} from '../geometry/box-machine.js'
-import type {Tolerances} from '../tolerances.js'
+import type {Box, DesignNode, GateFacts} from '../model/design.js'
 
 type Rules = Tolerances['structure']
 

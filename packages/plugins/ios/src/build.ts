@@ -1,18 +1,18 @@
-import {join} from 'node:path'
-import {Clock, Effect, FileSystem, Option, Path, Schema, Semaphore, type PlatformError} from 'effect'
-import {uniq, uniqBy} from 'es-toolkit'
 import {z} from 'zod'
+import {join} from 'node:path'
+import {uniq, uniqBy} from 'es-toolkit'
 import {iosErrors} from './errors/errors.js'
+import {boundedCommandError, Simctl, stdoutText} from './simctl.js'
+import {Clock, Effect, FileSystem, Option, Path, type PlatformError, Schema, Semaphore} from 'effect'
 import {
   destination,
   developerEnv,
+  type IosConfig,
+  type IosRuntime,
   moduleName,
   NotConfiguredSchema,
   projectDir,
-  type IosConfig,
-  type IosRuntime,
 } from './config.js'
-import {Simctl, boundedCommandError, stdoutText} from './simctl.js'
 
 const DiagnosticSchema = z.object({
   file: z.string(),

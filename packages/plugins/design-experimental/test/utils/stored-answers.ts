@@ -1,11 +1,11 @@
 import {z} from 'zod'
-import {readQuality} from '../../src/check/pairing-quality.js'
 import {HintSchema} from '../../src/hints/hint.js'
-import {COVER_ANCHOR, EdgeKindSchema, EdgeRelationSchema, ReasonTagSchema, SOLVED_KIND} from '../../src/model/edge.js'
+import {readQuality} from '../../src/check/pairing-quality.js'
 import {mintFingerprint} from '../../src/model/fingerprint.js'
-import {BandTestSchema, RefusedWhySchema, mappingOfKind, readUnpaired, reviveMapping} from '../../src/model/mapping.js'
-import {mappingOfRows, reasonColumns} from '../../src/store/rows.js'
 import {statedByTheDesign} from '../../src/tools/departures.js'
+import {mappingOfRows, reasonColumns} from '../../src/store/rows.js'
+import {COVER_ANCHOR, EdgeKindSchema, EdgeRelationSchema, ReasonTagSchema, SOLVED_KIND} from '../../src/model/edge.js'
+import {BandTestSchema, mappingOfKind, readUnpaired, RefusedWhySchema, reviveMapping} from '../../src/model/mapping.js'
 
 const StoredRunSchema = z.strictObject({
   revision: z.number().int(),

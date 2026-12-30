@@ -1,8 +1,8 @@
-import {Show, createContext, createMemo, type JSX} from 'solid-js'
 import {useQuery} from '@conciv/client'
-import {usePlugin, type ServerRef} from '@conciv/frontend-plugin-api'
 import {Definition} from '@conciv/protocol/page'
-import {toolCaptureViews, type ToolCaptureView} from './element-capture-types.js'
+import {createContext, createMemo, type JSX, Show} from 'solid-js'
+import {type ServerRef, usePlugin} from '@conciv/frontend-plugin-api'
+import {type ToolCaptureView, toolCaptureViews} from './element-capture-types.js'
 
 export type CaptureLookup = (toolCallId: string) => ToolCaptureView | undefined
 

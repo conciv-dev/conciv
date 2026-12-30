@@ -1,5 +1,5 @@
-import {Show, splitProps, type JSX, type ValidComponent} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
+import {type JSX, Show, splitProps, type ValidComponent} from 'solid-js'
 
 export type Slottable<P> = {as?: ValidComponent; render?: (props: P) => JSX.Element}
 

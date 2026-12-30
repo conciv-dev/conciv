@@ -1,12 +1,12 @@
 import {Stream} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {runAdapterTurn} from '../../src/ai-testkit.js'
-import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
 import {SessionId} from '@conciv/types/chat-types'
+import {runAdapterTurn} from '../../src/ai-testkit.js'
 import {scriptedHarness} from '../../src/backend/scripted-harness.js'
 import * as SimulatedHarness from '../../src/backend/simulated-harness.js'
-import type {ProviderResponseEvent} from '../../src/backend/simulated-provider.js'
+import {type ChatEvent, ChatEventType} from '@conciv/types/chat-event-types'
 import type * as SimulatedProvider from '../../src/backend/simulated-provider.js'
+import type {ProviderResponseEvent} from '../../src/backend/simulated-provider.js'
 
 describe('simulated harness', () => {
   function encoded(events: readonly ProviderResponseEvent[]): ChatEvent[] {

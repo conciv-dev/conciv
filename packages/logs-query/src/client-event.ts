@@ -1,6 +1,6 @@
 import {partition} from 'es-toolkit'
-import {EventLevel, type ClientLogEvent, type LogLevels} from '@conciv/protocol'
 import type {StoredLogEvent} from './rows.js'
+import {type ClientLogEvent, EventLevel, type LogLevels} from '@conciv/protocol'
 
 const FUTURE_LEEWAY_MS = 60_000
 

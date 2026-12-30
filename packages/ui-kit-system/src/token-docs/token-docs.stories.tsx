@@ -1,5 +1,5 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import type {JSX} from 'solid-js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {Colors, Easing, Fonts, FontSizes, Radius, Shadows, TokenTheme} from './token-blocks.js'
 
 const meta: Meta = {title: 'Foundations/Tokens', parameters: {layout: 'fullscreen'}}

@@ -1,6 +1,6 @@
-import type {ToolResultPart} from '@conciv/types/chat-message-types'
-import type {StatusDotTone} from '@conciv/ui-kit-system'
 import type {ToolStatus} from './tool-status.js'
+import type {StatusDotTone} from '@conciv/ui-kit-system'
+import type {ToolResultPart} from '@conciv/types/chat-message-types'
 
 export type CardPhase = 'running' | 'done'
 

@@ -1,7 +1,7 @@
+import {Swap} from './swap.js'
 import {createSignal} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {Swap} from './swap.js'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-system/Swap'}
 export default meta

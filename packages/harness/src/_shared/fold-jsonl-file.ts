@@ -1,5 +1,5 @@
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 import {Effect, FileSystem, Stream} from 'effect'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
 
 const CHUNK_BYTES = 262_144
 const NEWLINE = 0x0a

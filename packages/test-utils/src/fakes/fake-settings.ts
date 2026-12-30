@@ -1,5 +1,5 @@
-import type {SettingsSnapshot} from '@conciv/protocol'
 import {channel} from './fake-channel.js'
+import type {SettingsSnapshot} from '@conciv/protocol'
 import type {Call, FakeEngineOptions} from './fake-types.js'
 
 export function createSettings(initial: FakeEngineOptions['settings'], written: () => void) {

@@ -1,6 +1,6 @@
-import {sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 import type {Brand} from 'effect'
 import {Timestamps} from '../database/timestamps.js'
+import {sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 
 export const PermissionTable = sqliteTable(
   'permission',

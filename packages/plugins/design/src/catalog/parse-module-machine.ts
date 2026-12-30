@@ -1,5 +1,6 @@
 export * as ParseModuleMachine from './parse-module-machine.js'
 import {Visitor} from 'oxc-parser'
+import type {PropSketch} from '../model/catalog.js'
 import type {
   Comment,
   Declaration,
@@ -15,7 +16,6 @@ import type {
   TSType,
   TSTypeName,
 } from 'oxc-parser'
-import type {PropSketch} from '../model/catalog.js'
 
 export type PropsFact =
   | {readonly kind: 'members'; readonly members: readonly PropSketch[]}

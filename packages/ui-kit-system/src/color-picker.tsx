@@ -1,14 +1,14 @@
-import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
-import {useFieldContext} from '@ark-ui/solid/field'
-import {ColorPicker as Ark, parseColor} from '@ark-ui/solid/color-picker'
-import * as colorPicker from '@zag-js/color-picker'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type ChangeDetails, type CommitDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
+import {cn} from './utils/cn.js'
+import {POPUP_IN} from './popup-classes.js'
 import Check from 'lucide-solid/icons/check'
 import {INPUT_FRAME} from './input-frame.js'
-import {POPUP_IN} from './popup-classes.js'
-import {cn} from './utils/cn.js'
+import {nativeFocusPart} from './native-focus.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {useFieldContext} from '@ark-ui/solid/field'
+import * as colorPicker from '@zag-js/color-picker'
+import {createMemo, For, type JSX, Show, splitProps} from 'solid-js'
+import {ColorPicker as Ark, parseColor} from '@ark-ui/solid/color-picker'
+import {type ChangeDetails, type CommitDetails, useMachine} from './agent/use-machine.js'
 
 const colorPickerMachine = {...colorPicker, described: describeAnatomy(colorPicker.anatomy.build())}
 

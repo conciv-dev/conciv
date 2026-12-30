@@ -1,7 +1,7 @@
 import {Context, type Effect} from 'effect'
-import type {DesignError} from '../errors/errors.js'
 import type {Dialect} from '../model/dialect.js'
 import type {CssomNode} from '../model/nodes.js'
+import type {DesignError} from '../errors/errors.js'
 import type {DeclaredBreakpoints} from '../vocabulary/declared-breakpoints.js'
 
 export type Vocabulary = {

@@ -1,14 +1,14 @@
-import {ORPCError, safe} from '@orpc/client'
 import {z} from 'zod'
-import {HarnessSessionId, isSessionId, type BrowserTabId, type SessionId} from '@conciv/types/chat-types'
-import {makeRpcClient, type EngineClient, type RpcClientContext} from '@conciv/client'
-import {contractCode, ENGINE_ERROR_STATUS, ErrorDetailSchema, WherePositionSchema} from '@conciv/protocol'
-import {initContributions} from '@conciv/harness/init/registry'
-import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
+import {ORPCError, safe} from '@orpc/client'
 import type {JsonOutcome} from './envelope.js'
 import {engineOrigin} from './engine-origin.js'
 import type {Rejection, RpcFields} from './failure.js'
 import {cliErrors, engineErrors} from '@conciv/errors'
+import {initContributions} from '@conciv/harness/init/registry'
+import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
+import {type EngineClient, makeRpcClient, type RpcClientContext} from '@conciv/client'
+import {type BrowserTabId, HarnessSessionId, isSessionId, type SessionId} from '@conciv/types/chat-types'
+import {contractCode, ENGINE_ERROR_STATUS, ErrorDetailSchema, WherePositionSchema} from '@conciv/protocol'
 
 const OFFLINE_CODES = [
   'ECONNREFUSED',

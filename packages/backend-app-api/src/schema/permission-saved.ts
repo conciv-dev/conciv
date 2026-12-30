@@ -1,6 +1,6 @@
 import {Schema} from 'effect'
-import type {Maker} from '@conciv/protocol/schema/identifier'
 import {ProjectId} from '@conciv/protocol/schema/project-id'
+import type {Maker} from '@conciv/protocol/schema/identifier'
 import {DateTimeUtcFromMillis, statics} from '@conciv/protocol/schema'
 
 export const Id = Schema.String.pipe(

@@ -1,24 +1,24 @@
-import {realpathSync, writeFileSync} from 'node:fs'
-import {delimiter, join} from 'node:path'
-import {ConfigProvider, Duration} from 'effect'
-import {UNREAD_HUB_JOB_KEEP} from '@conciv/backend-app-api/core/job/deliver'
-import {describe} from 'vitest'
 import {z} from 'zod'
-import {BROWSER_TAB, test} from '../utils/engine-test.js'
-import {makeRpcClient} from '@conciv/client'
-import {browserClient} from '@internal/engine-kit'
-import {claude} from '@conciv/harness/claude'
-import {tempDir} from '@internal/vitest-config/temp-dir'
-import {ChatEventType, outsideCallEvent, runLifecycleEvent, type ChatEvent} from '@conciv/types/chat-event-types'
-import {TestLLM} from '../utils/engine.js'
-import {askedCallIds, hydratedRows, isPendingAskRow} from '../utils/program-rows.js'
-import {pendingAsks} from '@conciv/types/permission-rows'
+import {describe} from 'vitest'
 import {aiErrors} from '@conciv/errors'
+import {delimiter, join} from 'node:path'
+import {TestLLM} from '../utils/engine.js'
+import {makeRpcClient} from '@conciv/client'
+import {claude} from '@conciv/harness/claude'
+import {ConfigProvider, Duration} from 'effect'
+import {browserClient} from '@internal/engine-kit'
+import {realpathSync, writeFileSync} from 'node:fs'
+import {tempDir} from '@internal/vitest-config/temp-dir'
+import {BROWSER_TAB, test} from '../utils/engine-test.js'
+import {pendingAsks} from '@conciv/types/permission-rows'
 import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
+import {UNREAD_HUB_JOB_KEEP} from '@conciv/backend-app-api/core/job/deliver'
+import {askedCallIds, hydratedRows, isPendingAskRow} from '../utils/program-rows.js'
+import {type ChatEvent, ChatEventType, outsideCallEvent, runLifecycleEvent} from '@conciv/types/chat-event-types'
 import {
   BrowserTabId,
-  CONCIV_HARNESS_SESSION_HEADER,
   CONCIV_CLIENT_HEADER,
+  CONCIV_HARNESS_SESSION_HEADER,
   CONCIV_ORIGIN_HEADER,
   CONCIV_SESSION_HEADER,
   SessionId,

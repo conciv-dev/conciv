@@ -1,4 +1,4 @@
-import {Show, type JSX} from 'solid-js'
+import {type JSX, Show} from 'solid-js'
 import type {InternalUi} from '@internal/frontend-app-api'
 import {COST_FLOOR, costOptions, durationOptions} from './format.js'
 

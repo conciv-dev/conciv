@@ -1,12 +1,12 @@
 import {createMemo, For, type JSX} from 'solid-js'
-import {createIntervalCounter} from '@solid-primitives/timer'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {codeModeActivity, codeModeRowId, type CodeModeCall, type CodeModeProgram} from '@conciv/types/chat-event-types'
-import {foldCodeModeRows} from '@conciv/types/code-mode-rows'
-import type {ChatMessage, ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
-import {INERT_ADD_RESULT, INERT_TOOL_CTX, Trace, ToolTraceRow} from '@conciv/ui-kit-chat/tools'
 import {CodeRunCard, codeRunTool} from './code-run-card.js'
+import {createIntervalCounter} from '@solid-primitives/timer'
+import {foldCodeModeRows} from '@conciv/types/code-mode-rows'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import type {ChatMessage, ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
+import {INERT_ADD_RESULT, INERT_TOOL_CTX, ToolTraceRow, Trace} from '@conciv/ui-kit-chat/tools'
+import {codeModeActivity, type CodeModeCall, type CodeModeProgram, codeModeRowId} from '@conciv/types/chat-event-types'
 
 const meta: Meta = {title: 'core/cards/CodeRunCard'}
 export default meta

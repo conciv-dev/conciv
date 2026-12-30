@@ -1,10 +1,10 @@
-import {ariaAttr, dataAttr, getNativeEvent, isLeftClick, isVirtualClick} from '@zag-js/dom-query'
+import {anatomy} from '@zag-js/password-input'
+import * as dom from './password-field.dom.js'
 import type {normalizeProps} from '@zag-js/solid'
 import {typingProps} from '../input/input.dom.js'
-import {anatomy} from '@zag-js/password-input'
 import {describeAnatomy} from '../../agent/anatomy.js'
-import * as dom from './password-field.dom.js'
 import type {PasswordFieldApi, PasswordFieldService} from './password-field.types.js'
+import {ariaAttr, dataAttr, getNativeEvent, isLeftClick, isVirtualClick} from '@zag-js/dom-query'
 
 const parts = anatomy.build()
 

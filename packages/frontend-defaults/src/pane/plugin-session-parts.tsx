@@ -1,12 +1,12 @@
-import {createMemo, onCleanup, Show, type Accessor, type JSX, type ParentProps} from 'solid-js'
-import {useComposer, useComposerContext} from '@conciv/ui-kit-chat'
-import type {MountedSession, SessionScreen} from '@conciv/frontend-plugin-api'
-import {usePluginAttachment} from '../runtime/plugin/attachment'
-import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
-import {PluginLinks, PluginSlot} from '@internal/frontend-app-api/plugin/render'
-import type {ComposerInputHandle} from './composer-input-adapter'
-import {PluginComposerPills} from './plugin-composer-pills'
 import {usePageHost} from '../app/page-host-provider.js'
+import {PluginComposerPills} from './plugin-composer-pills'
+import {usePluginAttachment} from '../runtime/plugin/attachment'
+import type {ComposerInputHandle} from './composer-input-adapter'
+import {useComposer, useComposerContext} from '@conciv/ui-kit-chat'
+import {usePluginHost} from '@internal/frontend-app-api/plugin/host'
+import type {MountedSession, SessionScreen} from '@conciv/frontend-plugin-api'
+import {PluginLinks, PluginSlot} from '@internal/frontend-app-api/plugin/render'
+import {type Accessor, createMemo, type JSX, onCleanup, type ParentProps, Show} from 'solid-js'
 
 type PaneSession = ReturnType<typeof createPaneSession>
 

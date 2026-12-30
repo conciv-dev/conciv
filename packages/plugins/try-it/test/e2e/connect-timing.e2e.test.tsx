@@ -1,9 +1,9 @@
-import {createRoot, untrack, type JSX} from 'solid-js'
-import {describe, expect, test, vi} from 'vitest'
 import {log} from 'evlog'
-import {QueryClient, QueryClientProvider} from '@conciv/client'
-import {ConnectProvider, createConnect, useConnect, type ConnectInput, type TryItConnect} from '../../src/connect.js'
+import {describe, expect, test, vi} from 'vitest'
+import {createRoot, type JSX, untrack} from 'solid-js'
 import {tryItErrors} from '../../src/errors/errors.js'
+import {QueryClient, QueryClientProvider} from '@conciv/client'
+import {type ConnectInput, ConnectProvider, createConnect, type TryItConnect, useConnect} from '../../src/connect.js'
 
 describe('the try-it plugin while no local engine answers', () => {
   const base = 'http://127.0.0.1:7357'

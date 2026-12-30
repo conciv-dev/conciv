@@ -1,16 +1,20 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
-import {COVER_JOINED, type Ballot, type Edge} from '../model/edge.js'
-import type {Band, Mapping, RefusedWhy, Standing} from '../model/mapping.js'
-import type {AnyNode, Tolerances} from '../model/nodes.js'
-import type {Matcher} from '../model/pairing.js'
 import type {Ref} from '../model/ref.js'
+import {readContests} from './solver.js'
 import type {Seed} from '../model/seed.js'
-import type {Candidacy} from '../services/candidates.js'
-import type {Scorer, Settled} from '../services/scorer.js'
-import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
+import {beyondChance} from './tolerances.js'
+import type {Matcher} from '../model/pairing.js'
 import {pageUnits, unitKeys} from './canonical.js'
-import {carriableCosts, countUncarried, readCarriable, unbuiltLeftovers, type CoverInput} from './cover.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import type {Candidacy} from '../services/candidates.js'
+import type {AnyNode, Tolerances} from '../model/nodes.js'
+import type {Scorer, Settled} from '../services/scorer.js'
+import {address, readPlaced, type Sided} from './sides.js'
+import {type Ballot, COVER_JOINED, type Edge} from '../model/edge.js'
+import type {Band, Mapping, RefusedWhy, Standing} from '../model/mapping.js'
+import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
+import {explainedWrappers, keepExplained, parentCredit, readExplained, readNesting} from './wrappers.js'
+import {carriableCosts, countUncarried, type CoverInput, readCarriable, unbuiltLeftovers} from './cover.js'
 import {
   NOTHING_SETTLED,
   readAstray,
@@ -21,10 +25,6 @@ import {
   readSettled,
   sitsUnder,
 } from './settled.js'
-import {address, readPlaced, type Sided} from './sides.js'
-import {readContests} from './solver.js'
-import {beyondChance} from './tolerances.js'
-import {explainedWrappers, keepExplained, parentCredit, readExplained, readNesting} from './wrappers.js'
 
 const NO_EVIDENCE = 0
 

@@ -1,8 +1,8 @@
-import {createFileRoute, linkOptions, redirect} from '@tanstack/solid-router'
-import {SYSTEM_MOVE} from '@internal/storage-history'
-import {Show, type JSX} from 'solid-js'
+import {type JSX, Show} from 'solid-js'
 import {LoginDialog} from '../app/login-dialog.js'
+import {SYSTEM_MOVE} from '@internal/storage-history'
 import {loggedIn, useLogin} from '../app/login-provider.js'
+import {createFileRoute, linkOptions, redirect} from '@tanstack/solid-router'
 
 export const Route = createFileRoute('/panel/_authed/$sessionId/_chat/login')({
   beforeLoad: async ({context, params}) => {

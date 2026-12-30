@@ -1,4 +1,7 @@
 export * as FillStackMachine from './fill-stack-machine.js'
+import {parse, rgb} from 'culori'
+import type {Layer, Stop} from '../model/design.js'
+import type {Bitmap} from '../raster/raster-machine.js'
 import {
   color,
   colorBurn,
@@ -17,9 +20,6 @@ import {
   screen,
   softLight,
 } from 'color-blend'
-import {parse, rgb} from 'culori'
-import type {Layer, Stop} from '../model/design.js'
-import type {Bitmap} from '../raster/raster-machine.js'
 
 type Rgba = {readonly r: number; readonly g: number; readonly b: number; readonly a: number}
 

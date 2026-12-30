@@ -1,5 +1,5 @@
-import {createContext, useContext, type Accessor} from 'solid-js'
 import {chatKitErrors} from '@conciv/errors'
+import {type Accessor, createContext, useContext} from 'solid-js'
 import type {ReaderScroll} from '../../behaviors/create-thread-virtualizer.js'
 
 export type ThreadScroller = {

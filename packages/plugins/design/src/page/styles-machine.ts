@@ -1,7 +1,7 @@
 export * as StylesMachine from './styles-machine.js'
+import {CascadeMachine} from './cascade-machine.js'
 import {ColorMachine} from '../geometry/color-machine.js'
 import type {LiveBorder, LiveStyles, Shadow, Side} from '../model/live.js'
-import {CascadeMachine} from './cascade-machine.js'
 import type {RawElement, RawLine, RawLines, RawPicture, RawPseudo} from './raw.js'
 
 type StrokeLine = Omit<LiveBorder, 'sides'>

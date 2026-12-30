@@ -1,12 +1,12 @@
 import {describe, expect, it} from 'vitest'
-import type {Edge} from '../../src/model/edge.js'
-import {reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
-import type {FomNode} from '../../src/model/nodes.js'
 import type {Ref} from '../../src/model/ref.js'
-import type {FindingFacts} from '../../src/model/row.js'
+import type {Edge} from '../../src/model/edge.js'
 import type {Tree} from '../../src/model/tree.js'
+import type {FomNode} from '../../src/model/nodes.js'
+import type {FindingFacts} from '../../src/model/row.js'
 import {accountedFrom} from '../../src/tools/inventory.js'
 import type {Accounted, Region} from '../../src/tools/schemas.js'
+import {reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 
 describe('the inventory a design read states', () => {
   const FRAME = {file: 'OeGlUQ32uOTCQS1uxqMzTL', node: 'page'}

@@ -1,7 +1,7 @@
-import {createContext, onMount, useContext, type JSX, type ParentProps} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {makeResizeObserver} from '@solid-primitives/resize-observer'
-import {transitionGlide, type GlideEffect, type GlideEvent, type GlideState} from './row-glide-machine.js'
+import {createContext, type JSX, onMount, type ParentProps, useContext} from 'solid-js'
+import {type GlideEffect, type GlideEvent, type GlideState, transitionGlide} from './row-glide-machine.js'
 
 const ROW = 'button[data-rail-line]:not(:disabled)'
 const NEAREST = `${ROW}, [data-row-body], [data-rail-line], [data-trace]`

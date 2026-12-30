@@ -1,14 +1,14 @@
 import type {ComponentProps, JSX} from 'solid-js'
-import {createOpaqueType, type OpaqueType} from '@internal/frontend-app-api/opaque'
-import type {GroupEntry, Grouper} from '@conciv/ui-kit-chat'
-import type {Drawer, Tabs} from '@conciv/ui-kit-system'
-import type {BrowserEngineConnection, PageSource} from '@conciv/client'
 import type {Engine} from '@conciv/protocol/widget'
+import type {Drawer, Tabs} from '@conciv/ui-kit-system'
+import type {GroupEntry, Grouper} from '@conciv/ui-kit-chat'
+import type {BrowserEngineConnection, PageSource} from '@conciv/client'
+import {createOpaqueType, type OpaqueType} from '@internal/frontend-app-api/opaque'
 import {
-  Registry,
   type IconName,
-  type NoteCard as PublicNoteCard,
   type NoteCardProps,
+  type NoteCard as PublicNoteCard,
+  Registry,
   type ToolProps,
   type Ui,
 } from '@conciv/frontend-plugin-api'

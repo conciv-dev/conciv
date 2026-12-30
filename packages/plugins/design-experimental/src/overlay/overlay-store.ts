@@ -1,14 +1,14 @@
 import {Effect} from 'effect'
-import type {DesignError} from '../errors/errors.js'
 import type {StoredRun} from '../model/row.js'
-import {readDesignTree, type DesignSource} from '../services/design-source.js'
-import type {MappingStore} from '../services/mapping-store.js'
-import type {WidthInterval} from '../page/intervals.js'
-import type {DesignRef} from '../tools/schemas.js'
 import type {Targets} from '../tools/targets.js'
+import type {DesignRef} from '../tools/schemas.js'
+import type {DesignError} from '../errors/errors.js'
+import type {WidthInterval} from '../page/intervals.js'
 import {overlayNodes} from './overlay-nodes-machine.js'
-import {readPositionsByKey, readStatedByKey} from './overlay-stated.js'
+import type {MappingStore} from '../services/mapping-store.js'
 import {chooseBand, chooseFrame} from './overlay-width-machine.js'
+import {readPositionsByKey, readStatedByKey} from './overlay-stated.js'
+import {type DesignSource, readDesignTree} from '../services/design-source.js'
 import {
   OVERLAY_ROW_CEILING,
   type OverlayRevision,

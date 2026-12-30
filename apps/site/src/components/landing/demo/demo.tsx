@@ -1,7 +1,21 @@
-import {useRef, useState} from 'react'
-import {useGSAP} from '@gsap/react'
 import gsap from 'gsap'
+import {useDemo} from './use-demo'
+import {useGSAP} from '@gsap/react'
+import {Composer} from './composer'
+import {useRef, useState} from 'react'
+import {Transcript} from './transcript'
+import {AppPreview} from './app-preview'
+import {Card} from '@/components/ui/card'
+import {GhostCursor} from './ghost-cursor'
+import {Badge} from '@/components/ui/badge'
 import {Check, RotateCcw} from 'lucide-react'
+import {Button} from '@/components/ui/button'
+import {type CssPatch, MODELS} from './models'
+import {useLocalModel} from './use-local-model'
+import {ConcivLockup} from '@internal/brand-react'
+import {useMeteredConnection} from './use-metered-connection'
+import {DEFAULT_SCENARIO, PICKABLES, pickScenario, type Scenario} from './demo-data'
+import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,20 +26,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import {Badge} from '@/components/ui/badge'
-import {Button} from '@/components/ui/button'
-import {Card} from '@/components/ui/card'
-import {Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
-import {Transcript} from './transcript'
-import {Composer} from './composer'
-import {AppPreview} from './app-preview'
-import {GhostCursor} from './ghost-cursor'
-import {ConcivLockup} from '@internal/brand-react'
-import {useDemo} from './use-demo'
-import {useLocalModel} from './use-local-model'
-import {useMeteredConnection} from './use-metered-connection'
-import {DEFAULT_SCENARIO, PICKABLES, pickScenario, type Scenario} from './demo-data'
-import {MODELS, type CssPatch} from './models'
 
 const kebab = (key: string) => key.replace(/[A-Z]/g, (match) => `-${match.toLowerCase()}`)
 

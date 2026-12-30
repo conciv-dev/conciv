@@ -1,11 +1,11 @@
 import type {ReactNode} from 'react'
+import {LogoPicker} from './logo-picker'
+import {DownloadButton} from './brand-actions'
 import {SiteNav} from '@/components/landing/site-nav'
+import {BrandBackdrop, BrandImage} from './brand-preview'
 import {SiteFooter} from '@/components/landing/site-footer'
 import {SmoothScroll} from '@/components/landing/smooth-scroll'
-import {BRAND_COLOURS, faviconIcons, fileLabel, socialAssets, type BrandFile} from '@/lib/brand-assets'
-import {BrandBackdrop, BrandImage} from './brand-preview'
-import {DownloadButton} from './brand-actions'
-import {LogoPicker} from './logo-picker'
+import {BRAND_COLOURS, type BrandFile, faviconIcons, fileLabel, socialAssets} from '@/lib/brand-assets'
 
 const USAGE = [
   {

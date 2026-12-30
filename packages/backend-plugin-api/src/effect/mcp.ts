@@ -1,7 +1,7 @@
-import type * as Location from '@conciv/protocol/schema/location'
-import type * as Mcp from '@conciv/protocol/schema/mcp'
 import type {Effect, Types} from 'effect'
 import type {Transform} from './registration.js'
+import type * as Mcp from '@conciv/protocol/schema/mcp'
+import type * as Location from '@conciv/protocol/schema/location'
 
 /**
  * @remarks The declared MCP servers of this engine. conciv holds no MCP connection: a declared server is passed

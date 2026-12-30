@@ -1,9 +1,9 @@
 import {type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {TracePermissionBlock} from './permission-block.js'
+import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
 import type {ToolCallPart} from '@conciv/types/chat-message-types'
-import type {ToolViewCtx} from '@conciv/types/tool-view-types'
-import {TracePermissionBlock} from './permission-block.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/trace/PermissionBlock'}
 export default meta

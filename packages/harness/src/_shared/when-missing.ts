@@ -1,5 +1,5 @@
-import {Effect, FileSystem, PlatformError} from 'effect'
 import {causeFrom, harnessErrors} from '@conciv/errors'
+import {Effect, FileSystem, PlatformError} from 'effect'
 
 export function readOptionalText(path: string) {
   return Effect.flatMap(FileSystem.FileSystem, (fs) =>

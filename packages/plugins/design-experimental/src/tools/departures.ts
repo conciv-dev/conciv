@@ -1,14 +1,14 @@
-import {movedTo, readDisplaced} from '../check/displaced.js'
-import type {Escape} from '../hints/escape.js'
-import {HintSchema, type Hint} from '../hints/hint.js'
-import type {Delta} from '../model/check.js'
-import type {Edge} from '../model/edge.js'
-import type {Revision} from '../model/mapping.js'
-import type {DomNode} from '../model/nodes.js'
-import type {Tree} from '../model/tree.js'
 import type {Ref} from '../model/ref.js'
-import type {WidthRun} from '../page/intervals.js'
+import type {Edge} from '../model/edge.js'
+import type {Tree} from '../model/tree.js'
+import type {Delta} from '../model/check.js'
+import type {Escape} from '../hints/escape.js'
+import type {DomNode} from '../model/nodes.js'
+import type {Revision} from '../model/mapping.js'
 import type {Expressible} from './expressible.js'
+import type {WidthRun} from '../page/intervals.js'
+import {type Hint, HintSchema} from '../hints/hint.js'
+import {movedTo, readDisplaced} from '../check/displaced.js'
 import type {
   Behind,
   Cause,

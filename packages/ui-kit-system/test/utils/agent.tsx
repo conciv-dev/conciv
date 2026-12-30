@@ -1,16 +1,16 @@
+import {delegateEvents} from 'solid-js/web'
 import {page, userEvent} from 'vitest/browser'
 import {render} from '@solidjs/testing-library'
-import {createMemo, createSignal, For, Show, type ComponentProps, type JSX} from 'solid-js'
-import {delegateEvents} from 'solid-js/web'
+import {type ComponentProps, createMemo, createSignal, For, type JSX, Show} from 'solid-js'
+import {Button, createListCollection, Empty, EnvironmentProvider, Select, Slider, Tooltip} from '../../src/index.js'
 import {
   AgentRegistryProvider,
   button,
   createAgent,
   createRegistry,
-  useMachine,
   type ObservedChange,
+  useMachine,
 } from '../../src/agent.js'
-import {Button, createListCollection, Empty, EnvironmentProvider, Select, Slider, Tooltip} from '../../src/index.js'
 
 export type ChangeDetails = Parameters<NonNullable<ComponentProps<typeof Select.Root>['onValueChange']>>[1]
 

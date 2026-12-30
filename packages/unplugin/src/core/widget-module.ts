@@ -1,9 +1,9 @@
-import {DOCK_REVEAL_EVENT} from '@conciv/types/event-bus'
 import {existsSync} from 'node:fs'
-import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {WIDGET_START_SPECIFIER} from './nextjs.js'
+import {dirname, join} from 'node:path'
 import {unpluginErrors} from '@conciv/errors'
+import {WIDGET_START_SPECIFIER} from './nextjs.js'
+import {DOCK_REVEAL_EVENT} from '@conciv/types/event-bus'
 
 export const WIDGET_ROUTE = '/@conciv/widget.js'
 export const WIDGET_DOCK_ROUTE = '/@conciv/widget-dock.js'

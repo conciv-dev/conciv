@@ -1,9 +1,9 @@
-import {createMemo, createContext, splitProps, useContext, type Accessor, type JSX} from 'solid-js'
+import {chatKitErrors} from '@conciv/errors'
+import {Primitive} from '../util/primitive.js'
 import {button, useMachine} from '@conciv/ui-kit-system/agent'
 import {useChatContext, useComposer} from '../../store/chat-context.js'
-import {Primitive} from '../util/primitive.js'
 import {reportUnsent, useComposerHandlers} from '../composer/composer-handlers.js'
-import {chatKitErrors} from '@conciv/errors'
+import {type Accessor, createContext, createMemo, type JSX, splitProps, useContext} from 'solid-js'
 
 export type SuggestionData = {title: string; label: string; prompt: string}
 

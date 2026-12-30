@@ -1,12 +1,12 @@
-import {describe, expect, test} from 'vitest'
-import {page, userEvent as browserInput} from 'vitest/browser'
-import {cleanup, screen, within} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
 import {FakeLLM} from '@internal/test-utils'
-import {approveFromElsewhere, sendFromElsewhere, uiAnswers} from '../utils/engine-client.js'
-import {PANE_SESSION, SESSION_ADDRESS} from '../utils/sample-data.js'
-import {paneEngine} from '../utils/sample-engines.js'
+import {describe, expect, test} from 'vitest'
 import {mountShell} from '../utils/mount-shell.js'
+import userEvent from '@testing-library/user-event'
+import {paneEngine} from '../utils/sample-engines.js'
+import {userEvent as browserInput, page} from 'vitest/browser'
+import {cleanup, screen, within} from '@solidjs/testing-library'
+import {PANE_SESSION, SESSION_ADDRESS} from '../utils/sample-data.js'
+import {approveFromElsewhere, sendFromElsewhere, uiAnswers} from '../utils/engine-client.js'
 
 describe('the agent asks for permission', () => {
   test('the ask is announced and listed with its target, the run waits, Allow once lets the tool run, and the answered card leaves the list', async () => {

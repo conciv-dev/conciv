@@ -1,5 +1,5 @@
-import {Plugin, type Rpc} from '@conciv/backend-plugin-api'
 import {z} from 'zod'
+import {Plugin, type Rpc} from '@conciv/backend-plugin-api'
 
 export default Plugin.define({
   id: 'invalid-route',

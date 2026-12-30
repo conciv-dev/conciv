@@ -1,8 +1,8 @@
-import {statesASide} from '../model/geometry.js'
-import type {AutoLayout, FomNode} from '../model/nodes.js'
-import {readPlacement, type Family} from '../pairing/placement.js'
 import type {Tree} from '../model/tree.js'
+import {statesASide} from '../model/geometry.js'
 import type {Positions, Stated} from './overlay-rpc.js'
+import type {AutoLayout, FomNode} from '../model/nodes.js'
+import {type Family, readPlacement} from '../pairing/placement.js'
 
 const NOTHING = 0
 

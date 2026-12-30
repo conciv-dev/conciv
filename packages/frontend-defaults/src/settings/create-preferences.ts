@@ -1,16 +1,16 @@
-import {useQuery, type QueryUtils} from '@conciv/client'
 import {createMemo} from 'solid-js'
 import {isEqual, pickBy} from 'es-toolkit'
-import {type Settings, latest} from '@conciv/client'
+import {latest, type Settings} from '@conciv/client'
+import {type QueryUtils, useQuery} from '@conciv/client'
+import type {ConcivSettings, Launcher} from '../data/settings.js'
 import {type SettingsScope, type SettingsSnapshot} from '@conciv/protocol'
 import {effectiveLogs, type EffectiveLogs} from '@conciv/types/config-types'
 import {decodePreferences, foldCommandShortcuts} from '@conciv/types/preferences'
-import type {PreferenceKey, PreferenceValue, Preferences} from '@conciv/types/preferences'
-import type {ConcivSettings, Launcher} from '../data/settings.js'
+import type {PreferenceKey, Preferences, PreferenceValue} from '@conciv/types/preferences'
 import {
-  SHORTCUT_DEFAULTS,
   type LauncherChoice,
   type PreferencesApi,
+  SHORTCUT_DEFAULTS,
   type ShortcutCommand,
 } from './preferences-schema.js'
 

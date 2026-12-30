@@ -1,8 +1,8 @@
-import {createMemo, createSelector, untrack, type Accessor} from 'solid-js'
-import {keyArray} from '@solid-primitives/keyed'
 import {keyBy} from 'es-toolkit'
-import type {ChatPart, ToolResultPart} from '@conciv/types/chat-message-types'
 import type {Turn} from './grouping.js'
+import {keyArray} from '@solid-primitives/keyed'
+import {type Accessor, createMemo, createSelector, untrack} from 'solid-js'
+import type {ChatPart, ToolResultPart} from '@conciv/types/chat-message-types'
 
 const CALL_PREFIX = 'call:'
 const RESULT_PREFIX = 'result:'

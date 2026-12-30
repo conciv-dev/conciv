@@ -1,6 +1,6 @@
-import {Context, Logger, References} from 'effect'
-import * as LogSettings from './log-settings.js'
 import {UnitPrefix} from './unit.js'
+import * as LogSettings from './log-settings.js'
+import {Context, Logger, References} from 'effect'
 
 export function logContext(
   from: Context.Context<LogSettings.Interface>,

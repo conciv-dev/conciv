@@ -1,9 +1,9 @@
 import {describe, expect, test} from 'vitest'
-import {snapshotCommands} from '../../src/history-log.js'
-import {SYSTEM_MOVE, createStoredHistory} from '../../src/storage-history.js'
-import {emptyStack, step, type Stack} from '../../src/stack.js'
-import {gatedHistoryAdapter} from '../utils/gated-adapter.js'
 import {push} from '../utils/stack-events.js'
+import {snapshotCommands} from '../../src/history-log.js'
+import {gatedHistoryAdapter} from '../utils/gated-adapter.js'
+import {emptyStack, type Stack, step} from '../../src/stack.js'
+import {createStoredHistory, SYSTEM_MOVE} from '../../src/storage-history.js'
 
 describe('a mounted widget keeps its history in the adapter', () => {
   const at = (href: string): Stack => step(emptyStack(), push(href))

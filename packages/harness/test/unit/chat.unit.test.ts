@@ -1,10 +1,10 @@
-import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
+import {readFileSync} from 'node:fs'
 import {describe, expect, it} from 'vitest'
-import {tempDir} from '@internal/vitest-config/temp-dir'
 import {SessionId} from '@conciv/types/chat-types'
-import {FILE_REF_PREFIX, type HarnessChatDeps} from '@conciv/types/harness-types'
+import {tempDir} from '@internal/vitest-config/temp-dir'
 import {claudeChatConfig, claudeExecutable} from '../../src/claude/chat.js'
+import {FILE_REF_PREFIX, type HarnessChatDeps} from '@conciv/types/harness-types'
 
 describe('preparing a turn', () => {
   it('Compact sends /compact, an image part becomes an @file ref to a file written in the project tmp, the CLI only pre-allows the conciv bridge and never offers its own AskUserQuestion, MCP calls get an hour unless the caller says otherwise, and a CLI path with whitespace is refused', async () => {

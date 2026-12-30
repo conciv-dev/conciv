@@ -1,12 +1,12 @@
-import {Show, type JSX, createSignal, onMount} from 'solid-js'
-import {createStore} from 'solid-js/store'
-import CornerDownRight from 'lucide-solid/icons/corner-down-right'
 import {useQuery} from '@conciv/client'
-import type {MountedSession, NoteCardProps} from '@conciv/frontend-plugin-api'
-import {Button, Dialog, Loader} from '@conciv/ui-kit-system'
 import {sourceLabel} from '@conciv/grab'
-import {Definition, type GrabId, type StoredGrab} from '@conciv/protocol/page'
+import {createStore} from 'solid-js/store'
 import {readGrabId} from './page-helpers.js'
+import {Button, Dialog, Loader} from '@conciv/ui-kit-system'
+import {createSignal, type JSX, onMount, Show} from 'solid-js'
+import CornerDownRight from 'lucide-solid/icons/corner-down-right'
+import type {MountedSession, NoteCardProps} from '@conciv/frontend-plugin-api'
+import {Definition, type GrabId, type StoredGrab} from '@conciv/protocol/page'
 
 type GrabPreview = NonNullable<StoredGrab['preview']>
 

@@ -1,5 +1,5 @@
-import {createSignal, onCleanup, untrack, type Accessor} from 'solid-js'
 import {ORPCError} from '@orpc/client'
+import {type Accessor, createSignal, onCleanup, untrack} from 'solid-js'
 import type {BaseContext, MountedSession} from '@conciv/frontend-plugin-api'
 import {initialTerminalRun, transitionTerminal} from './terminal-machine.js'
 import type {LiveTerminal, TerminalEffect, TerminalEvent, TerminalRun} from './terminal-machine.js'

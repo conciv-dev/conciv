@@ -1,4 +1,4 @@
-import {splitProps, type ComponentProps, type JSX} from 'solid-js'
+import {type ComponentProps, type JSX, splitProps} from 'solid-js'
 
 function Root(props: ComponentProps<'dl'>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])

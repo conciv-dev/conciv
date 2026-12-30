@@ -1,28 +1,28 @@
+import {Link} from '../lib/link.js'
+import {Icon} from '@conciv/ui-kit-chat'
+import {useQueryClient} from '@conciv/client'
+import {MICRO} from '../settings/settings-ui.js'
+import {useRpc} from '../app/engine-provider.js'
+import type {SettingsScope} from '@conciv/protocol'
+import {useWidgetAddress} from '../lib/navigate.js'
+import {CHAT_INSET_END} from '../pane/inset-classes.js'
+import {createMemo, For, type JSX, Show} from 'solid-js'
+import type {IconName} from '@conciv/frontend-plugin-api'
+import {usePluginListChange} from '../runtime/plugin/root.js'
+import {Switch, TabsPrimitive as Tabs} from '@conciv/ui-kit-system'
+import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
+import {Route as SettingsRoute} from './panel._authed.$sessionId.settings'
+import {SettingsHeader} from '@internal/frontend-app-api/plugin/settings-layout'
+import {createSettingsPages} from '@internal/frontend-app-api/plugin/settings-pages'
 import {
-  Outlet,
   createLazyFileRoute,
+  linkOptions,
+  Outlet,
   type RegisteredRouter,
   type RouteById,
-  linkOptions,
   useMatch,
   useRouter,
 } from '@tanstack/solid-router'
-import {Link} from '../lib/link.js'
-import {useQueryClient} from '@conciv/client'
-import {For, Show, createMemo, type JSX} from 'solid-js'
-import {Switch, TabsPrimitive as Tabs} from '@conciv/ui-kit-system'
-import {SettingsHeader} from '@internal/frontend-app-api/plugin/settings-layout'
-import {MICRO} from '../settings/settings-ui.js'
-import type {SettingsScope} from '@conciv/protocol'
-import {usePluginListChange} from '../runtime/plugin/root.js'
-import {createSettingsPages} from '@internal/frontend-app-api/plugin/settings-pages'
-import {panelKey} from '@internal/frontend-app-api/plugin/panel-keys'
-import type {IconName} from '@conciv/frontend-plugin-api'
-import {Icon} from '@conciv/ui-kit-chat'
-import {Route as SettingsRoute} from './panel._authed.$sessionId.settings'
-import {CHAT_INSET_END} from '../pane/inset-classes.js'
-import {useRpc} from '../app/engine-provider.js'
-import {useWidgetAddress} from '../lib/navigate.js'
 
 const PAGE = 'flex flex-1 flex-col min-h-0'
 const SCOPE = 'min-h-11 px-1.5'

@@ -1,16 +1,35 @@
+import {createStore} from 'solid-js/store'
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
 import {render} from '@solidjs/testing-library'
 import {createSignal, For, Show} from 'solid-js'
-import {createStore} from 'solid-js/store'
-import {AgentRegistryProvider, createHistory, createRegistry, type ObservedChange} from '../../src/agent.js'
 import {describeEntry} from '@conciv/protocol/ui-agent'
+import {AgentRegistryProvider, createHistory, createRegistry, type ObservedChange} from '../../src/agent.js'
+import {
+  type ChangeDetails,
+  ClipboardToolbar,
+  CopyForm,
+  EmptyLogs,
+  mountInFrame,
+  mountInShadow,
+  mountWithAgent,
+  mountWithRegistry,
+  pick,
+  plans,
+  Probe,
+  Region,
+  region,
+  regions,
+  type SelectApi,
+  type SliderCommit,
+  volume,
+} from '../utils/agent.js'
 import {
   AnchoredListbox,
   CheckboxGroup,
   CheckboxPrimitive,
-  ColorPicker,
   Collapsible,
+  ColorPicker,
   Combobox,
   createListCollection,
   Editable,
@@ -26,25 +45,6 @@ import {
   TextArea,
   TextField,
 } from '../../src/index.js'
-import {
-  ClipboardToolbar,
-  CopyForm,
-  mountInFrame,
-  mountInShadow,
-  mountWithAgent,
-  mountWithRegistry,
-  pick,
-  plans,
-  Probe,
-  Region,
-  region,
-  regions,
-  volume,
-  EmptyLogs,
-  type ChangeDetails,
-  type SelectApi,
-  type SliderCommit,
-} from '../utils/agent.js'
 
 describe('the person changes a select', () => {
   test('the person picks, an app cancels, a parent controls and follows the value, the same pick twice is one change, an app whose callback threw once hears its next change, and keys and Escape report the keyboard', async () => {

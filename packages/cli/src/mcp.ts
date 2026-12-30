@@ -1,11 +1,11 @@
 import {z} from 'zod'
-import {argument, command, description, name, option, route, schema} from '@bomb.sh/router'
 import {concivHome} from '@conciv/home'
-import {envelopeFlag, type CliOutcome} from './envelope.js'
-import {handler} from './router/handler.js'
-import {initContributions} from '@conciv/harness/init/registry'
-import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
 import {cliErrors} from '@conciv/errors'
+import {handler} from './router/handler.js'
+import {type CliOutcome, envelopeFlag} from './envelope.js'
+import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
+import {initContributions} from '@conciv/harness/init/registry'
+import {argument, command, description, name, option, route, schema} from '@bomb.sh/router'
 
 const HUB_AGENT_IDS = INIT_HARNESS_IDS.filter((id) => initContributions[id].hub !== undefined)
 

@@ -1,12 +1,12 @@
-import type {EvlogError} from 'evlog'
 import {homedir} from 'node:os'
-import {Config, Effect} from 'effect'
-import {discoverHarnesses} from '@conciv/harness/init/detect'
-import {hubOperations, makeChildRun} from '@conciv/harness/init/hub'
-import {initContributions} from '@conciv/harness/init/registry'
-import type {HubAgents} from '@conciv/types/chat-types'
-import {homeDbReads} from '../../lib/home-db-watch.js'
 import {Log} from '@internal/log'
+import type {EvlogError} from 'evlog'
+import {Config, Effect} from 'effect'
+import {homeDbReads} from '../../lib/home-db-watch.js'
+import type {HubAgents} from '@conciv/types/chat-types'
+import {discoverHarnesses} from '@conciv/harness/init/detect'
+import {initContributions} from '@conciv/harness/init/registry'
+import {hubOperations, makeChildRun} from '@conciv/harness/init/hub'
 
 const DetectionEnvConfig = Config.all({
   PATH: Config.String('PATH').pipe(Config.withDefault('')),

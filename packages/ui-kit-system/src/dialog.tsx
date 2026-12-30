@@ -1,12 +1,12 @@
-import {createMemo, Show, splitProps, type ComponentProps, type JSX} from 'solid-js'
-import {Dialog as Ark, type DialogOpenChangeDetails} from '@ark-ui/solid/dialog'
-import * as dialog from '@zag-js/dialog'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import X from 'lucide-solid/icons/x'
-import {Button} from './button.js'
-import {LayerPortal} from './layer-portal.js'
 import {cn} from './utils/cn.js'
+import {Button} from './button.js'
+import X from 'lucide-solid/icons/x'
+import * as dialog from '@zag-js/dialog'
+import {LayerPortal} from './layer-portal.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {Dialog as Ark, type DialogOpenChangeDetails} from '@ark-ui/solid/dialog'
+import {type ComponentProps, createMemo, type JSX, Show, splitProps} from 'solid-js'
 
 const dialogMachine = {...dialog, described: describeAnatomy(dialog.anatomy.build())}
 

@@ -1,6 +1,6 @@
-import type {DehydrateOptions} from '@conciv/frontend-plugin-api/page'
-import {SECRET_KEY} from '@conciv/types/secret-key'
 import {isElement, isHtml} from './elements.js'
+import {SECRET_KEY} from '@conciv/types/secret-key'
+import type {DehydrateOptions} from '@conciv/frontend-plugin-api/page'
 
 const REACT_ELEMENT = Symbol.for('react.element')
 const REACT_TRANSITIONAL_ELEMENT = Symbol.for('react.transitional.element')

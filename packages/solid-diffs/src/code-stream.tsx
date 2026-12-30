@@ -1,13 +1,13 @@
-import {createMemo, createRenderEffect, createResource, on, onCleanup, Show, untrack, type JSX} from 'solid-js'
+import {withHighlights} from './highlighter.js'
+import {createMemo, createRenderEffect, createResource, type JSX, on, onCleanup, Show, untrack} from 'solid-js'
 import {
+  type BaseCodeOptions,
+  type FileContents,
   FileStream,
   getFiletypeFromFileName,
   getHighlighterOptions,
   getSharedHighlighter,
-  type BaseCodeOptions,
-  type FileContents,
 } from '@pierre/diffs'
-import {withHighlights} from './highlighter.js'
 
 export type SolidCodeStreamProps = {
   file: FileContents

@@ -1,7 +1,7 @@
-import {delimiter, dirname, join} from 'node:path'
-import {defineConfig, devices, type PlaywrightTestConfig, type ReporterDescription} from '@playwright/test'
 import getPort from 'get-port'
+import {delimiter, dirname, join} from 'node:path'
 import {e2ePluginCopyDir, e2eStateDir} from './dev-endpoint.js'
+import {defineConfig, devices, type PlaywrightTestConfig, type ReporterDescription} from '@playwright/test'
 
 export type E2EApp =
   | 'vite-vanilla'

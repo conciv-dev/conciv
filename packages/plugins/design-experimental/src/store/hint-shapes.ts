@@ -1,10 +1,10 @@
-import {and, eq, notInArray, or, sql} from 'drizzle-orm'
-import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
-import {FIELDS_A_STORED_HINT_MAY_PREDATE, HINT_KINDS} from '../hints/hint.js'
-import type {StoreDatabase} from './database.js'
-import {refiledFinding} from './findings.js'
 import {findings} from './store-schema.js'
+import {refiledFinding} from './findings.js'
+import type {StoreDatabase} from './database.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {and, eq, notInArray, or, sql} from 'drizzle-orm'
+import {FIELDS_A_STORED_HINT_MAY_PREDATE, HINT_KINDS} from '../hints/hint.js'
 
 const NOTHING = 0
 

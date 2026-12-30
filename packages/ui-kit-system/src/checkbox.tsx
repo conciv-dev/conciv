@@ -1,16 +1,16 @@
-import {createMemo, mergeProps, splitProps, type JSX} from 'solid-js'
-import {
-  Checkbox as Ark,
-  useCheckboxGroupContext,
-  type CheckboxCheckedChangeDetails,
-  type CheckboxRootProps,
-} from '@ark-ui/solid/checkbox'
+import {cn} from './utils/cn.js'
 import * as checkbox from '@zag-js/checkbox'
 import Check from 'lucide-solid/icons/check'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
-import {cn} from './utils/cn.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {createMemo, type JSX, mergeProps, splitProps} from 'solid-js'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {
+  Checkbox as Ark,
+  type CheckboxCheckedChangeDetails,
+  type CheckboxRootProps,
+  useCheckboxGroupContext,
+} from '@ark-ui/solid/checkbox'
 
 const checkboxMachine = {...checkbox, described: describeAnatomy(checkbox.anatomy.build())}
 

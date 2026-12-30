@@ -1,32 +1,32 @@
-import {createEffect, For, type JSX, onCleanup, onMount, Show, untrack} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {Mascot} from '@conciv/mascot/solid'
 import {expect, within} from 'storybook/test'
+import {heartEffect} from '@conciv/mascot/effects/heart'
+import {notesEffect} from '@conciv/mascot/effects/notes'
+import {sparkEffect} from '@conciv/mascot/effects/spark'
+import {steamEffect} from '@conciv/mascot/effects/steam'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {matrixEffect} from '@conciv/mascot/effects/matrix'
+import {ledConeEffect} from '@conciv/mascot/effects/led-cone'
+import {tickRingEffect} from '@conciv/mascot/effects/tick-ring'
+import {satelliteEffect} from '@conciv/mascot/effects/satellite'
+import {configureBinaryEffect} from '@conciv/mascot/effects/binary'
+import {signalBarsEffect} from '@conciv/mascot/effects/signal-bars'
+import {sparkBurstEffect} from '@conciv/mascot/effects/spark-burst'
+import {signalRingsEffect} from '@conciv/mascot/effects/signal-rings'
+import {pixelBubblesEffect} from '@conciv/mascot/effects/pixel-bubbles'
+import {speechBubbleEffect} from '@conciv/mascot/effects/speech-bubble'
+import {thoughtCloudEffect} from '@conciv/mascot/effects/thought-cloud'
+import {sparkFountainEffect} from '@conciv/mascot/effects/spark-fountain'
+import {createEffect, For, type JSX, onCleanup, onMount, Show, untrack} from 'solid-js'
 import {
   createMascot,
-  robotLayers,
   type CurveStyle,
   type EffectMount,
   type MascotConfig,
   type MascotFollow,
   type MascotState,
+  robotLayers,
 } from '@conciv/mascot'
-import {configureBinaryEffect} from '@conciv/mascot/effects/binary'
-import {heartEffect} from '@conciv/mascot/effects/heart'
-import {ledConeEffect} from '@conciv/mascot/effects/led-cone'
-import {matrixEffect} from '@conciv/mascot/effects/matrix'
-import {notesEffect} from '@conciv/mascot/effects/notes'
-import {pixelBubblesEffect} from '@conciv/mascot/effects/pixel-bubbles'
-import {satelliteEffect} from '@conciv/mascot/effects/satellite'
-import {signalBarsEffect} from '@conciv/mascot/effects/signal-bars'
-import {signalRingsEffect} from '@conciv/mascot/effects/signal-rings'
-import {sparkEffect} from '@conciv/mascot/effects/spark'
-import {sparkBurstEffect} from '@conciv/mascot/effects/spark-burst'
-import {sparkFountainEffect} from '@conciv/mascot/effects/spark-fountain'
-import {speechBubbleEffect} from '@conciv/mascot/effects/speech-bubble'
-import {steamEffect} from '@conciv/mascot/effects/steam'
-import {thoughtCloudEffect} from '@conciv/mascot/effects/thought-cloud'
-import {tickRingEffect} from '@conciv/mascot/effects/tick-ring'
-import {Mascot} from '@conciv/mascot/solid'
 
 type EffectEntry =
   | {summary: string; travels: true; mount: (curve: CurveStyle) => EffectMount}

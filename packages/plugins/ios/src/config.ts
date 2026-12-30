@@ -1,5 +1,5 @@
-import {join} from 'node:path'
 import {z} from 'zod'
+import {join} from 'node:path'
 
 const DEFAULT_SIMULATOR = 'iPhone 17 Pro'
 const DEFAULT_DEVELOPER_DIR = '/Applications/Xcode.app/Contents/Developer'

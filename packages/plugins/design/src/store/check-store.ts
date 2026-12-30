@@ -1,14 +1,14 @@
 import {join} from 'node:path'
-import {SqliteClient} from '@effect/sql-sqlite-node'
-import {and, asc, eq} from 'drizzle-orm'
-import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
-import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
-import {Context, Effect, FileSystem, Layer} from 'effect'
 import type {EvlogError} from 'evlog'
+import {and, asc, eq} from 'drizzle-orm'
+import {checkLog} from './store-schema.js'
+import {migrations} from './migrations.gen.js'
 import {designErrors} from '../errors/errors.js'
 import type {LogMachine} from './log-machine.js'
-import {migrations} from './migrations.gen.js'
-import {checkLog} from './store-schema.js'
+import {SqliteClient} from '@effect/sql-sqlite-node'
+import {Context, Effect, FileSystem, Layer} from 'effect'
+import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
+import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 
 export type StoredRecord = {
   readonly seq: number

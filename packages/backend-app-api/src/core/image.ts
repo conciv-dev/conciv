@@ -1,6 +1,6 @@
-import {Context, Schema, type Effect} from 'effect'
-import type * as State from './state.js'
 import type {EvlogError} from 'evlog'
+import type * as State from './state.js'
+import {Context, type Effect, Schema} from 'effect'
 
 export const Content = Schema.Struct({
   uri: Schema.String,

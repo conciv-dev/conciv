@@ -1,13 +1,13 @@
-import {describe, expect, onTestFinished} from 'vitest'
 import {page} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
+import {install} from '../../src/runtime.js'
 import {test} from '@conciv/backend-test-utils'
+import userEvent from '@testing-library/user-event'
+import {describe, expect, onTestFinished} from 'vitest'
+import {screen, within} from '@solidjs/testing-library'
+import viewport from '../../src/plugin-experimental.js'
 import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {renderInTestApp, useFakeEngine} from '@internal/frontend-test-utils'
 import {renderTestApp, servePluginBundle} from '@internal/frontend-test-utils/app'
-import viewport from '../../src/plugin-experimental.js'
-import {install} from '../../src/runtime.js'
 import {
   buildPage,
   documentState,

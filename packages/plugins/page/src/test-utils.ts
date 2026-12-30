@@ -1,5 +1,5 @@
-import type {Plugin} from '@conciv/frontend-plugin-api'
 import {builtins} from './builtins.js'
+import type {Plugin} from '@conciv/frontend-plugin-api'
 import type {createPageSessionGrouper, pageSessionEntry} from './client.js'
 
 const [page] = builtins

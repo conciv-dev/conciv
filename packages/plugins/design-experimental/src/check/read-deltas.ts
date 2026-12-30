@@ -1,11 +1,11 @@
-import {deltaMachine} from './delta-machine.js'
-import {readStated} from './stated-tree.js'
 import type {Hint} from '../hints/hint.js'
+import type {Tree} from '../model/tree.js'
+import {readStated} from './stated-tree.js'
 import type {Delta} from '../model/check.js'
+import {deltaMachine} from './delta-machine.js'
+import type {Region} from '../tools/schemas.js'
 import type {Mapping} from '../model/mapping.js'
 import type {FomNode, Measured} from '../model/nodes.js'
-import type {Tree} from '../model/tree.js'
-import type {Region} from '../tools/schemas.js'
 
 export type DeltaReading = {
   readonly design: Tree<FomNode>

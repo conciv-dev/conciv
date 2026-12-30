@@ -1,10 +1,10 @@
+import {z} from 'zod'
 import {ORPCError} from '@orpc/client'
+import {mapValues, pick} from 'es-toolkit'
 import type {ErrorMap} from '@orpc/contract'
 import {Cause, Effect, Option, Result} from 'effect'
-import {mapValues, pick} from 'es-toolkit'
-import {EvlogError, type ErrorCatalogMap} from 'evlog'
+import {type ErrorCatalogMap, EvlogError} from 'evlog'
 import {engineErrorEntries, engineErrors} from '@conciv/errors'
-import {z} from 'zod'
 
 export const ErrorDetailSchema = z.object({why: z.string().optional(), fix: z.string().optional()})
 

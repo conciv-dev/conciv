@@ -1,5 +1,5 @@
-import {spawn, type ChildProcess} from 'node:child_process'
 import open, {type Options} from 'open'
+import {type ChildProcess, spawn} from 'node:child_process'
 
 type BrowserChoice =
   | {kind: 'none'}

@@ -1,4 +1,4 @@
-import {Show, children, createUniqueId, type JSX} from 'solid-js'
+import {children, createUniqueId, type JSX, Show} from 'solid-js'
 
 const CARD = 'flex flex-col rounded-lg border border-base bg-hover *:not-first:border-bs *:not-first:border-base'
 export const LABEL = 'flex items-center gap-2 text-sm leading-inherit font-medium color-base'

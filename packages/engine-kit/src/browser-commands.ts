@@ -1,6 +1,9 @@
-import type {Gate, ModelRequest, Reply} from '@conciv/simulation/test-llm'
+import type {EngineDrive} from './drive.js'
+import {testKitErrors} from '@conciv/errors'
 import {hang} from '@conciv/simulation/test-llm'
 import type {ConcivConfig} from '@conciv/types/config-types'
+import type {Gate, ModelRequest, Reply} from '@conciv/simulation/test-llm'
+import type {Outside, OutsideAgent, OutsideCallOptions, OutsideReply} from './outside.js'
 import type {
   CreateBackend,
   Engine,
@@ -11,9 +14,6 @@ import type {
   StartedEngine,
   ToolFailure,
 } from './engine.js'
-import type {Outside, OutsideAgent, OutsideCallOptions, OutsideReply} from './outside.js'
-import type {EngineDrive} from './drive.js'
-import {testKitErrors} from '@conciv/errors'
 
 export type EngineHandle = {id: string; sessionId: string; address: EngineAddress; root: string; home: string}
 

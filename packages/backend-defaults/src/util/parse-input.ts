@@ -1,7 +1,7 @@
-import {Effect} from 'effect'
 import {z} from 'zod'
-import {engineErrors} from '@conciv/errors'
+import {Effect} from 'effect'
 import type {EvlogError} from 'evlog'
+import {engineErrors} from '@conciv/errors'
 export function parseInput<Output>(schema: z.ZodType<Output>, input: unknown): Effect.Effect<Output, EvlogError> {
   const parsed = schema.safeParse(input)
   if (parsed.success) return Effect.succeed(parsed.data)

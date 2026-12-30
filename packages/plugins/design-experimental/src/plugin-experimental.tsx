@@ -1,14 +1,14 @@
-import {Plugin, SettingsPage, Style, ToolRegistry} from '@conciv/frontend-plugin-api'
-import {Page, PageOperation, type PageCapture} from '@conciv/frontend-plugin-api/page'
-import pluginCss from './.generated/css.js'
 import {figmaLogo} from './figma-logo.js'
-import {DESIGN_KEY_SETTINGS, DesignGetFailed, DesignKeySettings} from './identity/key-settings.js'
-import {installDesignBoxes} from './overlay/browser/overlay-boxes.js'
-import {MEASURE_OPERATION, MeasureInputSchema} from './page/measurement.js'
-import {SHOT_OPERATION, ShotInputSchema, shotPage} from './page/shot.js'
-import {createMirrorSlot, releaseMirror} from './page/mirror.js'
+import pluginCss from './.generated/css.js'
 import {measurePage, stampedPage} from './page/runtime.js'
+import {createMirrorSlot, releaseMirror} from './page/mirror.js'
 import {STAMPS_OPERATION, StampsInputSchema} from './page/stamps.js'
+import {installDesignBoxes} from './overlay/browser/overlay-boxes.js'
+import {SHOT_OPERATION, ShotInputSchema, shotPage} from './page/shot.js'
+import {MEASURE_OPERATION, MeasureInputSchema} from './page/measurement.js'
+import {Plugin, SettingsPage, Style, ToolRegistry} from '@conciv/frontend-plugin-api'
+import {Page, type PageCapture, PageOperation} from '@conciv/frontend-plugin-api/page'
+import {DESIGN_KEY_SETTINGS, DesignGetFailed, DesignKeySettings} from './identity/key-settings.js'
 
 const NO_CAPTURE: PageCapture = {exclude: '', plugins: []}
 

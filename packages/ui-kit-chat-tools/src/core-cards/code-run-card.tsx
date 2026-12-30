@@ -1,10 +1,19 @@
-import {Match, Show, Switch, untrack, type JSX} from 'solid-js'
-import {compact} from 'es-toolkit'
 import {z} from 'zod'
-import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
-import {readRunTranscript, type RunTranscript} from '@conciv/types/code-mode-rows'
+import {compact} from 'es-toolkit'
+import {type JSX, Match, Show, Switch, untrack} from 'solid-js'
 import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import type {EmbeddedBody, ToolCardEntry} from '@conciv/ui-kit-chat/tools'
+import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
+import {readRunTranscript, type RunTranscript} from '@conciv/types/code-mode-rows'
+import {CodeRunTranscript, failedCallCount, readShownTranscript} from '../styled/tools/code-run-transcript.js'
+import {
+  EXECUTE_TOOL_NAME,
+  type ExecuteError,
+  ExecuteErrorSchema,
+  ExecuteInputSchema,
+  type ExecuteResult,
+  ExecuteResultSchema,
+} from '@conciv/protocol/execute-schemas'
 import {
   clip,
   CodeBlock,
@@ -25,15 +34,6 @@ import {
   toolStatus,
   type ToolStatus,
 } from '@conciv/ui-kit-chat/tools'
-import {
-  ExecuteErrorSchema,
-  ExecuteInputSchema,
-  ExecuteResultSchema,
-  EXECUTE_TOOL_NAME,
-  type ExecuteError,
-  type ExecuteResult,
-} from '@conciv/protocol/execute-schemas'
-import {CodeRunTranscript, failedCallCount, readShownTranscript} from '../styled/tools/code-run-transcript.js'
 
 const FailedReplySchema = z.object({error: ExecuteErrorSchema, logs: z.array(z.string()).optional()})
 

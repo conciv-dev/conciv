@@ -1,10 +1,10 @@
 import {randomUUID} from 'node:crypto'
-import {ChatEventType, codeModeActivity, CodeModeProgramSchema, type ChatEvent} from '@conciv/types/chat-event-types'
-import type {ChatMessage} from '@conciv/types/chat-message-types'
-import type {ReasoningEffort} from '@conciv/types/chat-types'
 import type {EngineClient} from '@conciv/client'
-import {foldCodeModeRows, readRunTranscript, type RunTranscript} from '@conciv/types/code-mode-rows'
+import type {ReasoningEffort} from '@conciv/types/chat-types'
+import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {permissionActivity, PermissionRowContentSchema} from '@conciv/types/permission-rows'
+import {foldCodeModeRows, readRunTranscript, type RunTranscript} from '@conciv/types/code-mode-rows'
+import {type ChatEvent, ChatEventType, codeModeActivity, CodeModeProgramSchema} from '@conciv/types/chat-event-types'
 
 function programRows(messages: readonly ChatMessage[]) {
   return messages.flatMap((message) =>

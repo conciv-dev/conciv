@@ -1,9 +1,9 @@
-import {parseSync} from 'oxc-parser'
 import {z} from 'zod'
-import type {Unread, UnreadFact} from '../model/tree.js'
-import {readMcpStyles, type McpStyles} from './mcp-context.js'
+import {parseSync} from 'oxc-parser'
 import {variableKey} from './mcp-facts.js'
 import type {McpTool} from './mcp-server.js'
+import type {Unread, UnreadFact} from '../model/tree.js'
+import {type McpStyles, readMcpStyles} from './mcp-context.js'
 
 const CODE_TOOL_FACTS: readonly UnreadFact[] = ['text', 'fills', 'autoLayout']
 

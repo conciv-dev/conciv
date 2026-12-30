@@ -1,14 +1,14 @@
-import presetWind4, {type Theme} from '@unocss/preset-wind4'
-import {fileURLToPath} from 'node:url'
-import {toEscapedSelector, type CSSEntry, type Preflight, type Preset, type Rule, type UserConfig} from 'unocss'
-import {colors, colorShortcuts, theme, variablePrefix} from './theme.js'
 import {motion} from './motion.js'
-import {typography} from './typography.js'
-import {controls, effects, layers, shadows, shortcuts} from './shortcuts.js'
-import {ruleDefinitions} from './rules.js'
-import {isValueRule, type RuleDefinition} from './define-rule.js'
+import {fileURLToPath} from 'node:url'
 import {svgVariant} from './variants.js'
 import {blocklist} from './blocklist.js'
+import {typography} from './typography.js'
+import {ruleDefinitions} from './rules.js'
+import presetWind4, {type Theme} from '@unocss/preset-wind4'
+import {isValueRule, type RuleDefinition} from './define-rule.js'
+import {colors, colorShortcuts, theme, variablePrefix} from './theme.js'
+import {controls, effects, layers, shadows, shortcuts} from './shortcuts.js'
+import {type CSSEntry, type Preflight, type Preset, type Rule, toEscapedSelector, type UserConfig} from 'unocss'
 
 function toUnoRule(rule: RuleDefinition): Rule<Theme> {
   if (isValueRule(rule)) {

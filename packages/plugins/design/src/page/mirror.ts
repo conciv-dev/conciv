@@ -1,10 +1,10 @@
-import {Clock, Context, Effect, Layer, Option, Ref, Result, Semaphore} from 'effect'
 import type {EvlogError} from 'evlog'
-import {designErrors} from '../errors/errors.js'
-import {MIRROR_ATTRIBUTE, type MeasureInput} from '../model/live.js'
-import type {Tolerances} from '../tolerances.js'
-import {PageMachine} from './page-machine.js'
 import type {RawThrown} from './raw.js'
+import {PageMachine} from './page-machine.js'
+import {designErrors} from '../errors/errors.js'
+import type {Tolerances} from '../tolerances.js'
+import {type MeasureInput, MIRROR_ATTRIBUTE} from '../model/live.js'
+import {Clock, Context, Effect, Layer, Option, Ref, Result, Semaphore} from 'effect'
 
 type Slot = {readonly route: string; readonly frame: HTMLIFrameElement}
 

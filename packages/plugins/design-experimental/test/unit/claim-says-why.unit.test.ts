@@ -1,13 +1,13 @@
+import {framed} from '../utils/nodes.js'
 import {describe, expect, it} from 'vitest'
-import {planAgainst, planFoms} from '../../src/identity/fom-sites.js'
-import {stampEdges} from '../../src/identity/trees.js'
 import type {Edge} from '../../src/model/edge.js'
-import {edgeStanding, reviveMapping, type Mapping, type StandingEntry} from '../../src/model/mapping.js'
-import type {FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
+import type {FomNode} from '../../src/model/nodes.js'
+import {stampEdges} from '../../src/identity/trees.js'
 import type {PageStamp} from '../../src/page/stamps.js'
 import {readDeclared} from '../../src/tools/declared.js'
-import {framed} from '../utils/nodes.js'
+import {planAgainst, planFoms} from '../../src/identity/fom-sites.js'
+import {edgeStanding, type Mapping, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 
 describe('a claim that is not made says which precondition the node failed', () => {
   const HEADER_SITE = 'src/routes/team.tsx:92:9'

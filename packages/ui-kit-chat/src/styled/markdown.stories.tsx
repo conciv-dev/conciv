@@ -1,7 +1,7 @@
 import {createSignal, type JSX} from 'solid-js'
+import {Markdown, MarkdownProvider} from './markdown.js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
-import {Markdown, MarkdownProvider} from './markdown.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/Markdown'}
 export default meta

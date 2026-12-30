@@ -1,8 +1,8 @@
-import {children, createMemo, onCleanup, Show, untrack, type JSX} from 'solid-js'
-import {FileDiff, type FileContents, type FileDiffOptions} from '@pierre/diffs'
 import {syncRender} from './render-sync.js'
 import {withHighlights} from './highlighter.js'
 import {withScrollableCode} from './scrollable-code.js'
+import {type FileContents, FileDiff, type FileDiffOptions} from '@pierre/diffs'
+import {children, createMemo, type JSX, onCleanup, Show, untrack} from 'solid-js'
 
 export type SolidFileDiffProps = {
   oldFile: FileContents

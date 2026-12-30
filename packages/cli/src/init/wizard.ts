@@ -1,3 +1,9 @@
+import pc from 'picocolors'
+import type {Framework} from './detect.js'
+import type {HarnessId} from './harness-detect.js'
+import type {StepNote, StepStatus} from './ledger.js'
+import type {FoundHarness} from '@conciv/harness/init/detect'
+import {initContributions} from '@conciv/harness/init/registry'
 import {
   cancel,
   confirm,
@@ -12,12 +18,6 @@ import {
   spinner,
   taskLog,
 } from '@clack/prompts'
-import pc from 'picocolors'
-import type {Framework} from './detect.js'
-import type {FoundHarness} from '@conciv/harness/init/detect'
-import {initContributions} from '@conciv/harness/init/registry'
-import type {HarnessId} from './harness-detect.js'
-import type {StepNote, StepStatus} from './ledger.js'
 
 type FoundSelections = {framework: Framework; harnesses: FoundHarness[]; agents: HarnessId[]}
 export type ConfirmedSelections = {framework: boolean; harnesses: HarnessId[]; agents: HarnessId[]; docsPack: boolean}

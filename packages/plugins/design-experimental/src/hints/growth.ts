@@ -1,9 +1,9 @@
 import {z} from 'zod'
-import type {Declaration} from '../model/declaration.js'
-import type {CssomNode} from '../model/nodes.js'
-import {RefSchema} from '../model/ref.js'
-import {AuthoredSchema, NOTHING_NAMEABLE, type Authored} from './escape.js'
 import type {SizeAxis} from './reach.js'
+import {RefSchema} from '../model/ref.js'
+import type {CssomNode} from '../model/nodes.js'
+import type {Declaration} from '../model/declaration.js'
+import {type Authored, AuthoredSchema, NOTHING_NAMEABLE} from './escape.js'
 
 const GROWTHS = ['fill', 'hug', 'fixed'] as const
 

@@ -1,4 +1,10 @@
+import {cn} from 'cn'
 import * as React from 'react'
+import {Button} from '@/components/ui/button'
+import Volume2Icon from '@/components/ui/volume-2-icon'
+import VolumeXIcon from '@/components/ui/volume-x-icon'
+import {Video, videoFeatures} from '@videojs/react/video'
+import {MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon} from 'lucide-react'
 import {
   Container,
   Controls,
@@ -14,12 +20,6 @@ import {
   TimeSlider,
   useContainerAttach,
 } from '@videojs/react'
-import {Video, videoFeatures} from '@videojs/react/video'
-import {MaximizeIcon, MinimizeIcon, PauseIcon, PlayIcon} from 'lucide-react'
-import {Button} from '@/components/ui/button'
-import Volume2Icon from '@/components/ui/volume-2-icon'
-import VolumeXIcon from '@/components/ui/volume-x-icon'
-import {cn} from 'cn'
 
 const {Player} = createPlayer({features: videoFeatures})
 

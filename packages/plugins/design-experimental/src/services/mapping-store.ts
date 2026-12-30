@@ -1,26 +1,27 @@
 import {Context, type Effect} from 'effect'
+import type {SeenNode} from '../model/nodes.js'
+import type {ReuseOutput} from '../model/code.js'
+import type {Recorded} from '../model/reading.js'
+import type {KeyedFile} from '../model/opening.js'
+import type {DesignRef} from '../tools/schemas.js'
 import type {ObservedRoute} from '../model/route.js'
 import type {DesignError} from '../errors/errors.js'
-import type {ComparabilityOutput} from '../model/checkout.js'
-import type {ReuseOutput} from '../model/code.js'
-import type {Culled, Mapping, Revision, Seen} from '../model/mapping.js'
-import type {SeenNode} from '../model/nodes.js'
-import type {KeyedFile} from '../model/opening.js'
-import type {RunFacts, RunScored} from '../model/run.js'
 import type {Measurement} from '../page/measurement.js'
 import type {WidthInterval} from '../page/intervals.js'
-import type {Recorded} from '../model/reading.js'
+import type {RunFacts, RunScored} from '../model/run.js'
+import type {ComparabilityOutput} from '../model/checkout.js'
 import type {RevisionTable, StoreSwept, Swept} from '../model/sweep.js'
+import type {Culled, Mapping, Revision, Seen} from '../model/mapping.js'
 import type {
   AssetFacts,
   BallotFacts,
-  CulledFacts,
   Banded,
   Change,
   Concluded,
-  MappingTarget,
+  CulledFacts,
   EdgeFacts,
   FindingFacts,
+  MappingTarget,
   ObservationFacts,
   Page,
   Query,
@@ -28,7 +29,6 @@ import type {
   StoredRun,
   UnexplainedFacts,
 } from '../model/row.js'
-import type {DesignRef} from '../tools/schemas.js'
 
 export type MappingStore = {
   readonly read: (input: MappingTarget) => Effect.Effect<Mapping | null, DesignError>

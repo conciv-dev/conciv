@@ -1,9 +1,9 @@
 import {z} from 'zod'
 import {DrawnSchema} from '../hints/typeface.js'
-import {readFingerprint, UnservedSchema} from '../model/tree.js'
 import type {CssomNode, DomNode} from '../model/nodes.js'
-import {WidthRunSchema, type WidthRun} from './intervals.js'
-import {PageClaimSchema, PageStampSchema, type PageClaim, type PageStamp} from './stamps.js'
+import {type WidthRun, WidthRunSchema} from './intervals.js'
+import {readFingerprint, UnservedSchema} from '../model/tree.js'
+import {type PageClaim, PageClaimSchema, type PageStamp, PageStampSchema} from './stamps.js'
 
 export const MEASURE_OPERATION = 'design-experimental.measure'
 

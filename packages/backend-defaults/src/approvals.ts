@@ -1,7 +1,7 @@
 import {Log} from '@internal/log'
 import {Deferred, Effect} from 'effect'
 import type {EngineRuntime} from './engine/lib/logging.js'
-import {UiAnswerValueSchema, type UiAnswer} from '@conciv/types/ui-types'
+import {type UiAnswer, UiAnswerValueSchema} from '@conciv/types/ui-types'
 
 const UI_TOOL_NAME = 'conciv_ui'
 

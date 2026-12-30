@@ -1,44 +1,44 @@
+import {keyBy} from 'es-toolkit'
+import {Dynamic} from 'solid-js/web'
+import {createStore} from 'solid-js/store'
+import {runClick} from '../util/run-click.js'
+import type {Turn} from '../../store/grouping.js'
+import {createTurnParts} from '../../store/turn-parts.js'
+import {MessageProvider} from '../message/message-context.js'
+import {button, useMachine} from '@conciv/ui-kit-system/agent'
+import {Primitive, type Slottable} from '../util/primitive.js'
+import {VIRTUALIZE_THRESHOLD} from './virtualize-threshold.js'
+import {makeResizeObserver} from '@solid-primitives/resize-observer'
+import {type TurnEstimate, useTurnEstimator} from './turn-estimate.js'
+import {reportUnsent, useComposerHandlers} from '../composer/composer-handlers.js'
+import {type SuggestionData, SuggestionProvider} from '../suggestion/suggestion.js'
+import {type ChatMessage, SyntheticMetadataSchema} from '@conciv/types/chat-message-types'
+import {type TurnItem, useChatContext, useComposer, useThread} from '../../store/chat-context.js'
+import {createThreadVirtualizer, type ReaderScroll} from '../../behaviors/create-thread-virtualizer.js'
+import {useViewportInternal, ViewportInternalProvider, type ViewportInternalValue} from './viewport-internal.js'
 import {
+  type ThreadScroller,
+  useOptionalThreadViewport,
+  useSendFromUser,
+  useThreadViewport,
+  type ViewportContextValue,
+  ViewportProvider,
+} from './viewport-context.js'
+import {
+  type Accessor,
+  type Component,
   createMemo,
   createSignal,
   For,
   Index,
-  untrack,
+  type JSX,
   onCleanup,
   onMount,
+  type ParentProps,
   Show,
   splitProps,
-  type Accessor,
-  type Component,
-  type JSX,
-  type ParentProps,
+  untrack,
 } from 'solid-js'
-import {Dynamic} from 'solid-js/web'
-import {keyBy} from 'es-toolkit'
-import {createStore} from 'solid-js/store'
-import {makeResizeObserver} from '@solid-primitives/resize-observer'
-import {SyntheticMetadataSchema, type ChatMessage} from '@conciv/types/chat-message-types'
-import {button, useMachine} from '@conciv/ui-kit-system/agent'
-import {runClick} from '../util/run-click.js'
-import {Primitive, type Slottable} from '../util/primitive.js'
-import {useChatContext, useComposer, useThread, type TurnItem} from '../../store/chat-context.js'
-import type {Turn} from '../../store/grouping.js'
-import {createTurnParts} from '../../store/turn-parts.js'
-import {MessageProvider} from '../message/message-context.js'
-import {SuggestionProvider, type SuggestionData} from '../suggestion/suggestion.js'
-import {reportUnsent, useComposerHandlers} from '../composer/composer-handlers.js'
-import {
-  ViewportProvider,
-  useThreadViewport,
-  useOptionalThreadViewport,
-  useSendFromUser,
-  type ThreadScroller,
-  type ViewportContextValue,
-} from './viewport-context.js'
-import {ViewportInternalProvider, useViewportInternal, type ViewportInternalValue} from './viewport-internal.js'
-import {createThreadVirtualizer, type ReaderScroll} from '../../behaviors/create-thread-virtualizer.js'
-import {useTurnEstimator, type TurnEstimate} from './turn-estimate.js'
-import {VIRTUALIZE_THRESHOLD} from './virtualize-threshold.js'
 
 const ROW_ESTIMATE_PX = 72
 const EVICTING_OVERSCAN = 8

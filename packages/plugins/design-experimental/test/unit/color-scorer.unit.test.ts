@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {scorePaint} from '../../src/pairing/paint-agreement.js'
-import {deltaE2000, readLab, statesTransparent, type Lab} from '../../src/model/paint.js'
 import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
+import {deltaE2000, type Lab, readLab, statesTransparent} from '../../src/model/paint.js'
 
 describe('the scorer reproduces the published CIEDE2000 test vectors', () => {
   const SHARMA_PAIRS = [

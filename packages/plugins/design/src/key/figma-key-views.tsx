@@ -1,8 +1,8 @@
-import {Show, type JSX} from 'solid-js'
-import {usePlugin, type ToolProps} from '@conciv/frontend-plugin-api'
-import {FigmaKeyForm, FigmaKeys} from './figma-key-form.js'
-import {FIGMA_KEY_SETTINGS} from './figma-key-model.js'
+import {type JSX, Show} from 'solid-js'
 import {readFigmaKeyAsk} from './figma-key-text.js'
+import {FIGMA_KEY_SETTINGS} from './figma-key-model.js'
+import {FigmaKeyForm, FigmaKeys} from './figma-key-form.js'
+import {type ToolProps, usePlugin} from '@conciv/frontend-plugin-api'
 
 export function FigmaKeySettings(): JSX.Element {
   const ui = usePlugin().ui

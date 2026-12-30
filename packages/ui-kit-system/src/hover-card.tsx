@@ -1,25 +1,25 @@
+import {cn} from './utils/cn.js'
+import {resolveView} from './realm.js'
+import {createStore} from 'solid-js/store'
+import type {EventObject} from '@zag-js/core'
+import * as hoverCard from '@zag-js/hover-card'
+import {useMachine} from './agent/use-machine.js'
+import {nativeFocusPart} from './native-focus.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {mergeProps as chainProps} from '@zag-js/solid'
+import {popIn, popOut, prefersReducedMotion, sideFromPlacement} from './motion.js'
+import {HoverCard as Ark, useHoverCardContext, type UseHoverCardProps} from '@ark-ui/solid/hover-card'
 import {
   createContext,
   createMemo,
+  type JSX,
   mergeProps,
   onCleanup,
   onMount,
   Show,
   splitProps,
   useContext,
-  type JSX,
 } from 'solid-js'
-import {createStore} from 'solid-js/store'
-import {HoverCard as Ark, useHoverCardContext, type UseHoverCardProps} from '@ark-ui/solid/hover-card'
-import {mergeProps as chainProps} from '@zag-js/solid'
-import * as hoverCard from '@zag-js/hover-card'
-import type {EventObject} from '@zag-js/core'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
-import {popIn, popOut, prefersReducedMotion, sideFromPlacement} from './motion.js'
-import {resolveView} from './realm.js'
-import {cn} from './utils/cn.js'
 
 const CONTENT =
   'not-data-open:hidden data-open:block relative box-content z-dropdown rounded-lg overflow-hidden bg-base color-base border border-base shadow-lg text-sm font-sans focus-visible:outline-none'

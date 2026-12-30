@@ -1,10 +1,10 @@
-import {Effect, Exit, Scope} from 'effect'
 import {z} from 'zod'
+import {Effect, Exit, Scope} from 'effect'
 import {builtins} from '@conciv/plugin-ios/builtins'
+import {mountConciv, type PluginEntry} from './mount.js'
+import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 import type {PanelDefinition, WidgetApi} from '@conciv/protocol/widget'
 import {PANEL_EVENT, PANEL_TOGGLED_EVENT, type WidgetPanelCommand} from '@conciv/types/event-bus'
-import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
-import {mountConciv, type PluginEntry} from './mount.js'
 
 type EngineAddress = {apiBase: string; engineToken?: () => Promise<string>}
 

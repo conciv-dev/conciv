@@ -1,31 +1,31 @@
-import {describe, expect, onTestFinished, test} from 'vitest'
-import {cdp, page, userEvent as browserUserEvent} from 'vitest/browser'
-import {cleanup, screen} from '@solidjs/testing-library'
-import userEvent, {type UserEvent} from '@testing-library/user-event'
 import {mountShell} from '../utils/mount-shell.js'
+import {cleanup, screen} from '@solidjs/testing-library'
+import {returningUser} from '../utils/returning-user.js'
+import {recordResizeLoops} from '../utils/resize-loops.js'
+import {describe, expect, onTestFinished, test} from 'vitest'
+import userEvent, {type UserEvent} from '@testing-library/user-event'
+import {userEvent as browserUserEvent, cdp, page} from 'vitest/browser'
 import {
+  type Frame,
+  type FrameBox,
+  type FrameSample,
   probesIn,
   recordFrames,
   recordReadings,
   recordSettling,
-  type Frame,
-  type FrameBox,
-  type FrameSample,
 } from '../utils/frames.js'
-import {returningUser} from '../utils/returning-user.js'
-import {recordResizeLoops} from '../utils/resize-loops.js'
 import {
-  LEFT_TAB,
-  PANEL,
-  SETTINGS,
   boxOn,
   button,
   choosePlace,
+  LEFT_TAB,
   letGo,
+  PANEL,
   pointAway,
   pressAndMove,
-  reload,
   recordRulers,
+  reload,
+  SETTINGS,
 } from '../utils/launcher-place.js'
 
 describe.skipIf(!navigator.userAgent.includes('Chrome'))('moving between places', () => {

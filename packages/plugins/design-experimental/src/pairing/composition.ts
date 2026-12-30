@@ -1,10 +1,10 @@
-import {Effect} from 'effect'
 import {z} from 'zod'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import {Effect} from 'effect'
+import {type DesignError, designErrors} from '../errors/errors.js'
 import {
-  defaultCompositions,
   type Composed,
   type Compositions,
+  defaultCompositions,
   type Only,
   type Slot,
   type Step,

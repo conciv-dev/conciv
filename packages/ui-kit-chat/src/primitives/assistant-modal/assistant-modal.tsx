@@ -1,6 +1,6 @@
-import {createEffect, createMemo, createSignal, splitProps, untrack, type ComponentProps, type JSX} from 'solid-js'
 import {Popover} from '@conciv/ui-kit-system'
 import {useChatContextOptional} from '../../store/chat-context.js'
+import {type ComponentProps, createEffect, createMemo, createSignal, type JSX, splitProps, untrack} from 'solid-js'
 
 type RootProps = ComponentProps<typeof Popover.Root> & {openOnRunStart?: boolean}
 

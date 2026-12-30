@@ -1,5 +1,5 @@
-import {createContext, createMemo, Show, useContext, type ParentProps} from 'solid-js'
 import {widgetErrors} from '@conciv/errors'
+import {createContext, createMemo, type ParentProps, Show, useContext} from 'solid-js'
 
 /**
  * A context with its provider and its `use` hook, so a plugin does not hand-roll `createContext`, `useContext` and a

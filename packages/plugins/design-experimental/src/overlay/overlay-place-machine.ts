@@ -1,7 +1,7 @@
 import type {Machine} from '../model/machine.js'
-import {readDesignPlace, readSourcePlace, type DesignAt, type SourceAt} from '../model/place.js'
 import type {DesignRef} from '../tools/schemas.js'
 import type {FomNodeView, OverlayNode} from './overlay-rpc.js'
+import {type DesignAt, readDesignPlace, readSourcePlace, type SourceAt} from '../model/place.js'
 
 export type PlaceAsked = {
   readonly node: string

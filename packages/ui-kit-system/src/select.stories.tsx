@@ -1,11 +1,11 @@
 import {createMemo, For} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createStore} from 'solid-js/store'
-import Check from 'lucide-solid/icons/check'
-import ChevronDown from 'lucide-solid/icons/chevron-down'
 import {FieldShell} from './field-shell.js'
+import Check from 'lucide-solid/icons/check'
 import {createListCollection, Select} from './select.js'
+import ChevronDown from 'lucide-solid/icons/chevron-down'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-system/Select'}
 export default meta

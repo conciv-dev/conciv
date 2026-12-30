@@ -1,9 +1,9 @@
 import {countBy} from 'es-toolkit'
-import {afterAll, beforeAll, describe, expect} from 'vitest'
+import {TestLLM} from '../utils/engine.js'
 import {test} from '../utils/engine-test.js'
 import {makeRpcClient} from '@conciv/client'
-import {TestLLM} from '../utils/engine.js'
-import {startCollector, type Span} from '../utils/otlp-collector.js'
+import {afterAll, beforeAll, describe, expect} from 'vitest'
+import {type Span, startCollector} from '../utils/otlp-collector.js'
 
 describe('engine spans', () => {
   const CLIENT_CALL_STEPS = ['encode_input', 'send_request', 'decode_response']

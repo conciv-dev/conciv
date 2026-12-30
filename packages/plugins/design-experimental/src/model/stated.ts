@@ -1,5 +1,5 @@
-import type {Components, Surface} from './paint.js'
 import type {Ref} from './ref.js'
+import type {Components, Surface} from './paint.js'
 
 export type Agreement = 'agrees' | 'differs' | 'unstated'
 

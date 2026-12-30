@@ -3,11 +3,11 @@ import {devtools} from '@tanstack/devtools-vite'
 
 import {tanstackStart} from '@tanstack/react-start/plugin/vite'
 
-import viteReact from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
 import {nitro} from 'nitro/vite'
-import {redact} from '@tanstack/redact/vite'
+import tailwindcss from '@tailwindcss/vite'
 import conciv from '@conciv/it/plugin/vite'
+import viteReact from '@vitejs/plugin-react'
+import {redact} from '@tanstack/redact/vite'
 import {e2eDevEndpointDir} from '@internal/e2e-utils/dev-endpoint'
 
 const config = defineConfig({

@@ -1,4 +1,4 @@
-import {createMemo, type Accessor} from 'solid-js'
+import {type Accessor, createMemo} from 'solid-js'
 import {linkOptions, useLocation, useMatch, useRouter} from '@tanstack/solid-router'
 
 export function viewLinkOptions(sessionId: string, view: string) {

@@ -1,11 +1,52 @@
-import {BACKGROUND_COLOR, TEXT_COLOR} from '../model/paint.js'
-import {FILLED_SHARE_BAND, scoreShare} from './spacing-scorer.js'
 import {shareAt} from './stated-tree.js'
-import {pageCouldTake, readPageRole, ROLES_THE_PAGE_CAN_TAKE, type Control} from '../hints/control.js'
+import type {Ref} from '../model/ref.js'
+import type {Type} from '../hints/type.js'
+import type {Hint} from '../hints/hint.js'
+import type {Tree} from '../model/tree.js'
+import type {Media} from '../hints/media.js'
 import type {Effect} from '../hints/effect.js'
 import type {Escape} from '../hints/escape.js'
-import {FlowSchema, statesAnAmount, type Bleed, type Fill, type Flow, type Gap, type Pad} from '../hints/flow.js'
-import {GROWTH_WORDS, readBuiltGrowth, saysGrowth, type Growth} from '../hints/growth.js'
+import type {Spaced} from '../hints/amount.js'
+import type {Region} from '../tools/schemas.js'
+import {scoreLength} from './spacing-scorer.js'
+import type {Machine} from '../model/machine.js'
+import {pageUnits} from '../pairing/canonical.js'
+import {TEXT_PROPERTY} from '../model/rendered-text.js'
+import {FIXED_AXES, type SizeAxis} from '../hints/reach.js'
+import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
+import type {Address, Delta, Stands} from '../model/check.js'
+import type {Agreement, StatedTree} from '../model/stated.js'
+import {BACKGROUND_COLOR, TEXT_COLOR} from '../model/paint.js'
+import {readWidthTerms, sayWidthTerms} from './width-terms.js'
+import {FILLED_SHARE_BAND, scoreShare} from './spacing-scorer.js'
+import {type PaintedBy, readOwnPaint} from '../hints/painted-by.js'
+import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
+import {anchorsItsPair, type Edge, type EdgeRelation} from '../model/edge.js'
+import {type Box, CORNERS, INSET_SIDES, type InsetSide} from '../model/geometry.js'
+import {lengthFloor, MEASURED_BAND, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import {type Growth, GROWTH_WORDS, readBuiltGrowth, saysGrowth} from '../hints/growth.js'
+import {edgeStanding, type Standing, type StandingEntry, standsAt} from '../model/mapping.js'
+import {type Control, pageCouldTake, readPageRole, ROLES_THE_PAGE_CAN_TAKE} from '../hints/control.js'
+import {type FaceRead, FONT_FAMILY, readDrawn, readFace, readRenderedFamily} from '../hints/typeface.js'
+import {type Bleed, type Fill, type Flow, FlowSchema, type Gap, type Pad, statesAnAmount} from '../hints/flow.js'
+import {
+  FONT_SIZE,
+  FONT_STYLE,
+  FONT_WEIGHT,
+  LETTER_SPACING,
+  LINE_HEIGHT,
+  readRenderedSlant,
+  readRenderedWeight,
+} from '../model/typography.js'
+import {
+  BORDER_COLOR,
+  borderColourProperty,
+  borderWidthProperty,
+  drawsItsEdgeAsAVector,
+  readEdgeStyle,
+  STROKE_PAINT,
+  STROKE_WIDTH,
+} from '../hints/stroke.js'
 import {
   bleedingSides,
   BORDER_RADIUS,
@@ -16,62 +57,21 @@ import {
   readInsets,
   spokenBleed,
 } from '../hints/declared-and-measured.js'
-import {readOwnPaint, type PaintedBy} from '../hints/painted-by.js'
-import {ARRANGEMENTS, type Reflow} from '../hints/reflow.js'
 import {
-  BORDER_COLOR,
-  borderColourProperty,
-  borderWidthProperty,
-  readEdgeStyle,
-  drawsItsEdgeAsAVector,
-  STROKE_PAINT,
-  STROKE_WIDTH,
-} from '../hints/stroke.js'
-import type {Type} from '../hints/type.js'
-import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, type FaceRead} from '../hints/typeface.js'
-import {
-  FONT_SIZE,
-  FONT_STYLE,
-  FONT_WEIGHT,
-  LETTER_SPACING,
-  LINE_HEIGHT,
-  readRenderedSlant,
-  readRenderedWeight,
-} from '../model/typography.js'
-import type {Spaced} from '../hints/amount.js'
-import type {Hint} from '../hints/hint.js'
-import type {Media} from '../hints/media.js'
-import {FIXED_AXES, type SizeAxis} from '../hints/reach.js'
-import type {Address, Delta, Stands} from '../model/check.js'
-import {anchorsItsPair, type Edge, type EdgeRelation} from '../model/edge.js'
-import {edgeStanding, standsAt, type Standing, type StandingEntry} from '../model/mapping.js'
-import {CORNERS, INSET_SIDES, type Box, type InsetSide} from '../model/geometry.js'
-import type {Machine} from '../model/machine.js'
-import type {CssomNode, DomNode, FomNode, Measured} from '../model/nodes.js'
-import type {Ref} from '../model/ref.js'
-import type {Tree} from '../model/tree.js'
-import {pageUnits} from '../pairing/canonical.js'
-import {lengthFloor, MEASURED_BAND, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
-import type {Region} from '../tools/schemas.js'
-import {scoreLength} from './spacing-scorer.js'
-import {
+  type Agreements,
   agreementStatedAt,
   BORDER_PROPERTIES,
   BOX_SHADOW_PROPERTY,
-  designLengthAt,
   type DesignLength,
+  designLengthAt,
   GAP_PROPERTY,
   keepsItsSmallestChild,
   lengthAt,
+  type Lengths,
   padProperty,
   scoreAgreements,
   STATED_GAP,
-  type Agreements,
-  type Lengths,
 } from './stated-tree.js'
-import {TEXT_PROPERTY} from '../model/rendered-text.js'
-import {readWidthTerms, sayWidthTerms} from './width-terms.js'
-import type {Agreement, StatedTree} from '../model/stated.js'
 
 export type DeltaInput = {
   readonly design: Tree<FomNode>

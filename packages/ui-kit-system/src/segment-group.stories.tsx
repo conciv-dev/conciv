@@ -1,13 +1,13 @@
-import {createSignal, For, Show, type Component} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import Monitor from 'lucide-solid/icons/monitor'
-import Moon from 'lucide-solid/icons/moon'
 import Sun from 'lucide-solid/icons/sun'
+import Moon from 'lucide-solid/icons/moon'
 import {createStore} from 'solid-js/store'
-import {useFieldsetContext} from '@ark-ui/solid/fieldset'
 import {FieldShell} from './field-shell.js'
 import {SegmentGroup} from './segment-group.js'
+import Monitor from 'lucide-solid/icons/monitor'
+import {useFieldsetContext} from '@ark-ui/solid/fieldset'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {type Component, createSignal, For, Show} from 'solid-js'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-system/SegmentGroup'}
 export default meta

@@ -1,10 +1,10 @@
-import {drawnCorners, type Axis, type Box} from '../model/geometry.js'
-import {mintFomIdentity, readClipping, type FomNode, type StatedFacts} from '../model/nodes.js'
-import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
-import {CONTEXT_CALL, DEFS_CALL} from './mcp-code.js'
-import type {McpStyles} from './mcp-context.js'
 import {readMcpFacts} from './mcp-facts.js'
+import type {McpStyles} from './mcp-context.js'
 import type {McpShape} from './mcp-metadata.js'
+import {CONTEXT_CALL, DEFS_CALL} from './mcp-code.js'
+import {type Axis, type Box, drawnCorners} from '../model/geometry.js'
+import {keepUnread, type Tree, type Unread, type UnreadFact} from '../model/tree.js'
+import {type FomNode, mintFomIdentity, readClipping, type StatedFacts} from '../model/nodes.js'
 
 export type McpAbsence = {
   readonly nodes: number

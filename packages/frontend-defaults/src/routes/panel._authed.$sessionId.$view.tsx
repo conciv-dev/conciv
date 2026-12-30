@@ -1,5 +1,5 @@
-import {createFileRoute, redirect} from '@tanstack/solid-router'
 import {SYSTEM_MOVE} from '@internal/storage-history'
+import {createFileRoute, redirect} from '@tanstack/solid-router'
 import {isPluginView} from '@internal/frontend-app-api/plugin/panel-keys'
 
 export const Route = createFileRoute('/panel/_authed/$sessionId/$view')({

@@ -1,7 +1,7 @@
-import {readFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {describe, expect, test} from 'vitest'
+import {readdirSync, readFileSync} from 'node:fs'
 
 describe('the built mount chunk shares one Solid, one Ark and one copy of each ui kit with the plugins it mounts', () => {
   test('the mount chunk and every chunk it loads import solid-js, @ark-ui/solid and the ui kits as externals, and no built chunk carries a copy of them', () => {

@@ -1,13 +1,13 @@
-import {createMemo, mergeProps, splitProps, type ComponentProps} from 'solid-js'
-import {Menu as Ark, type MenuOpenChangeDetails} from '@ark-ui/solid/menu'
-import * as menu from '@zag-js/menu'
-import {describeAnatomy} from './agent/anatomy.js'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
-import {CAP_TEXT, CapText} from './cap-text.js'
-import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
-import {POPUP_IN} from './popup-classes.js'
 import {cn} from './utils/cn.js'
+import * as menu from '@zag-js/menu'
+import {POPUP_IN} from './popup-classes.js'
+import {CAP_TEXT, CapText} from './cap-text.js'
+import {nativeFocusPart} from './native-focus.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {Menu as Ark, type MenuOpenChangeDetails} from '@ark-ui/solid/menu'
+import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
+import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
 
 const menuMachine = {...menu, described: describeAnatomy(menu.anatomy.build())}
 

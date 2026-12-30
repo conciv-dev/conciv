@@ -1,8 +1,8 @@
-import {describe, expect, test} from 'vitest'
 import {z} from 'zod'
-import {defineTool} from '@conciv/types/chat-tool-types'
-import {askingToolProvisioner} from '../../src/ai.js'
+import {describe, expect, test} from 'vitest'
 import {linesRuntime} from '../utils/runtime.js'
+import {askingToolProvisioner} from '../../src/ai.js'
+import {defineTool} from '@conciv/types/chat-tool-types'
 
 describe('a tool Claude Code calls through the bridge', () => {
   test("sees the tool use id Claude Code names in _meta as the call id in its context, and null when none is named; Claude Code's permission prompt names the tool use it asks for", async () => {

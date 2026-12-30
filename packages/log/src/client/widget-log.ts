@@ -1,12 +1,12 @@
-import {createLogger, getEnvironment, type DrainContext, type Log, type LogLevel} from 'evlog'
-import {log as consoleLog} from 'evlog/client'
-import {createDrainPipeline} from 'evlog/pipeline'
-import {redactEvent, resolveRedactConfig} from 'evlog/toolkit'
 import type {Layer} from 'effect'
-import type {LogsWriteInput} from '@conciv/protocol'
-import {evlogLoggerLayer} from '../effect-log.js'
 import {evlogLog} from '../evlog-log.js'
+import {log as consoleLog} from 'evlog/client'
 import {LOG_REDACTION} from '../start-logger.js'
+import {evlogLoggerLayer} from '../effect-log.js'
+import {createDrainPipeline} from 'evlog/pipeline'
+import type {LogsWriteInput} from '@conciv/protocol'
+import {redactEvent, resolveRedactConfig} from 'evlog/toolkit'
+import {createLogger, type DrainContext, getEnvironment, type Log, type LogLevel} from 'evlog'
 
 const BATCH_SIZE = 25
 

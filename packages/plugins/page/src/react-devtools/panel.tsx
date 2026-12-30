@@ -1,6 +1,6 @@
-import {For, onMount, Show, type JSX} from 'solid-js'
 import * as machine from './panel-machine.js'
 import {useDevtoolsSession} from './session.js'
+import {For, type JSX, onMount, Show} from 'solid-js'
 
 const REPORT = 'text-sm color-base font-mono p-2.5 border-t border-base border-solid flex flex-col gap-1'
 

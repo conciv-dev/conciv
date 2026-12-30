@@ -1,7 +1,7 @@
+import {promisify} from 'node:util'
+import {dirname, join, relative} from 'node:path'
 import {execFile, execFileSync} from 'node:child_process'
 import {existsSync, readFileSync, writeFileSync} from 'node:fs'
-import {dirname, join, relative} from 'node:path'
-import {promisify} from 'node:util'
 
 const execFileAsync = promisify(execFile)
 

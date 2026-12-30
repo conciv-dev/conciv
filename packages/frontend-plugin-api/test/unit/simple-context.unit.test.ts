@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import {createComponent, createRoot} from 'solid-js'
 import {describe, expect, it} from 'vitest'
+import {createComponent, createRoot} from 'solid-js'
 import {createSimpleContext} from '../../src/reactive.js'
 
 describe('a plugin context', () => {

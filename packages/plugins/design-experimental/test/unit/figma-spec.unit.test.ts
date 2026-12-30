@@ -1,6 +1,6 @@
-import type {GetFileNodesResponse, SubcanvasNode} from '@figma/rest-api-spec'
 import {describe, expect, it} from 'vitest'
 import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
+import type {GetFileNodesResponse, SubcanvasNode} from '@figma/rest-api-spec'
 
 describe('the Figma schema keeps up with the API Figma publishes', () => {
   it('accepts the document shape the official typings describe, so a field we read cannot drift unnoticed', () => {

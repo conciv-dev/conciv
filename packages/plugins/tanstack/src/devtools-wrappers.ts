@@ -1,5 +1,5 @@
-import type {DevtoolsAnnounce} from './devtools-channel.js'
 import type {Devtool} from './devtools-flight-machine.js'
+import type {DevtoolsAnnounce} from './devtools-channel.js'
 
 export type Wrapper = DevtoolsAnnounce
 

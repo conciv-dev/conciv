@@ -1,5 +1,5 @@
-import {readKeyedElements, type KeyedElement} from './keys.js'
 import type {PageClaim, PageStamp} from './stamps.js'
+import {type KeyedElement, readKeyedElements} from './keys.js'
 
 export type PageStamping = {readonly stamps: readonly PageStamp[]; readonly claims: readonly PageClaim[]}
 

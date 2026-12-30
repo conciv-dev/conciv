@@ -1,8 +1,8 @@
 import type {ReactNode} from 'react'
-import AnimatedContent from '@/components/AnimatedContent'
-import {FRAMEWORK_SNIPPETS} from 'site-snippets'
 import {CopyButton} from './copy-button'
 import {FrameworkTabs} from './framework-tabs'
+import {FRAMEWORK_SNIPPETS} from 'site-snippets'
+import AnimatedContent from '@/components/AnimatedContent'
 
 export const INIT_COMMAND = 'npx @conciv/cli@latest init'
 

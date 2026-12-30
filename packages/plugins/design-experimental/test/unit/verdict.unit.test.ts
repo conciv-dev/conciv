@@ -1,13 +1,13 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {checkScorerLayer, readSuspect} from '../../src/check/check-scorer.js'
 import type {Hint} from '../../src/hints/hint.js'
-import type {Delta} from '../../src/model/check.js'
 import type {Edge} from '../../src/model/edge.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
+import type {Delta} from '../../src/model/check.js'
 import {CheckScorer} from '../../src/services/check-scorer.js'
-import {CheckOutputSchema, GetOutputSchema, type Verdict} from '../../src/tools/schemas.js'
 import {readScored, readUnpaired} from '../../src/tools/standings.js'
+import {checkScorerLayer, readSuspect} from '../../src/check/check-scorer.js'
+import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
+import {CheckOutputSchema, GetOutputSchema, type Verdict} from '../../src/tools/schemas.js'
 
 describe('every verdict the tools declare is one a run can reach', () => {
   const pair: Edge = {

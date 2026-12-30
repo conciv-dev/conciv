@@ -1,6 +1,6 @@
-import {chmodSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {describe, expect, it} from 'vitest'
+import {chmodSync, writeFileSync} from 'node:fs'
 import {tempDir} from '@internal/vitest-config/temp-dir'
 import {listOpencodeModelsInChild} from '../utils/claude-sdk-env.js'
 

@@ -1,9 +1,9 @@
+import {cli} from '../utils/cli.js'
 import {describe, expect} from 'vitest'
 import {makeRpcClient} from '@conciv/client'
-import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
-import {browserClient, test as it} from '@conciv/backend-test-utils'
 import {createBrowserTabId} from '@conciv/types/chat-types'
-import {cli} from '../utils/cli.js'
+import {browserClient, test as it} from '@conciv/backend-test-utils'
+import {prepareHome, recordHubConnection, withHomeDb} from '@conciv/home'
 
 describe('tools', () => {
   it("the plugin's group is listed, its verb runs with flags spelled from its schema, a mistyped verb gets a fix, a call from the session's own agent runs as that agent while one from outside runs as another agent, one run inside Codex runs as Codex in its own session, a plugin rpc method runs through plugin call, and a call that names an open page with --tab runs in that page", async ({

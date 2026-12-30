@@ -1,9 +1,9 @@
-import {Schema, SchemaTransformation} from 'effect'
-import {optional} from '../schema.js'
-import type {Maker} from './identifier.js'
-import * as Location from './location.js'
 import {statics} from '../schema.js'
+import {optional} from '../schema.js'
+import * as Location from './location.js'
+import type {Maker} from './identifier.js'
 import {engineErrors} from '@conciv/errors'
+import {Schema, SchemaTransformation} from 'effect'
 
 export const Id = Schema.String.check(Schema.isStartingWith('evt_')).pipe(
   Schema.brand('Event.ID'),

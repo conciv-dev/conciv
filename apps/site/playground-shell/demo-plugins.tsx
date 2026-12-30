@@ -1,5 +1,5 @@
-import {Panel, Plugin, ToolRegistry, type PanelTab} from '@conciv/frontend-plugin-api'
 import {z} from 'zod'
+import {Panel, type PanelTab, Plugin, ToolRegistry} from '@conciv/frontend-plugin-api'
 
 const Manifest = z.object({name: z.string(), version: z.string()})
 

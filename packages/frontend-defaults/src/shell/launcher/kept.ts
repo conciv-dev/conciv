@@ -1,7 +1,7 @@
-import {createMemo, untrack, type Accessor} from 'solid-js'
-import {createWritableMemo} from '@solid-primitives/memo'
-import {reconcile, type SetStoreFunction, type Store} from 'solid-js/store'
 import {cloneDeep, isEqual} from 'es-toolkit'
+import {createWritableMemo} from '@solid-primitives/memo'
+import {type Accessor, createMemo, untrack} from 'solid-js'
+import {reconcile, type SetStoreFunction, type Store} from 'solid-js/store'
 
 export type Kept<T> = {
   value: Accessor<T>

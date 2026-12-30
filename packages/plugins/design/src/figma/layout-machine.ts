@@ -1,8 +1,8 @@
 export * as LayoutMachine from './layout-machine.js'
 import {median} from 'es-toolkit'
-import type {Align, Box, ChildSize, DesignNode, Direction, Gap, NodeLayout, Run, Sides} from '../model/design.js'
-import {BoxMachine, type Axis} from '../geometry/box-machine.js'
 import {walkTree} from '../model/tree-machine.js'
+import {type Axis, BoxMachine} from '../geometry/box-machine.js'
+import type {Align, Box, ChildSize, DesignNode, Direction, Gap, NodeLayout, Run, Sides} from '../model/design.js'
 
 type Placed = {readonly node: DesignNode; readonly box: Box; readonly glyph: Box | null}
 

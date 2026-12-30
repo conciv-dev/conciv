@@ -1,7 +1,7 @@
-import type {PluginOptions} from '@conciv/frontend-plugin-api'
-import type {Entry} from '@conciv/frontend-plugin-api/host'
-import type {BridgePluginExperimental, BridgePluginExperimentals} from './startup'
 import {widgetPluginErrors} from '@conciv/errors'
+import type {Entry} from '@conciv/frontend-plugin-api/host'
+import type {PluginOptions} from '@conciv/frontend-plugin-api'
+import type {BridgePluginExperimental, BridgePluginExperimentals} from './startup'
 
 export const PLUGIN_EXPERIMENTAL_INITIAL_TIMEOUT_MS = 10_000
 

@@ -1,6 +1,6 @@
-import {Show, type JSX} from 'solid-js'
-import {useChatContext} from '../../store/chat-context.js'
+import {type JSX, Show} from 'solid-js'
 import {Primitive} from '../util/primitive.js'
+import {useChatContext} from '../../store/chat-context.js'
 
 function Root(props: JSX.HTMLAttributes<HTMLDivElement>): JSX.Element {
   const chat = useChatContext()

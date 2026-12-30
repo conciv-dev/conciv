@@ -1,10 +1,10 @@
-import {routePath, type Route} from '@conciv/protocol/schema/rpc'
-import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
-import {FetchLinkTransport} from '@orpc/client/fetch'
-import {StandardLink} from '@orpc/client/standard'
 import {oc} from '@orpc/contract'
 import {openapi} from '@orpc/openapi'
+import {StandardLink} from '@orpc/client/standard'
+import {FetchLinkTransport} from '@orpc/client/fetch'
 import {OpenAPILinkCodec} from '@orpc/openapi/standard'
+import {type Route, routePath} from '@conciv/protocol/schema/rpc'
+import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 
 export type RouteFetch = (path: string, init: RequestInit) => Promise<Response>
 

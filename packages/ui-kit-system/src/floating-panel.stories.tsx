@@ -1,14 +1,14 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
+import X from 'lucide-solid/icons/x'
 import {For, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
-import ArrowDownLeft from 'lucide-solid/icons/arrow-down-left'
-import GripVertical from 'lucide-solid/icons/grip-vertical'
-import Maximize2 from 'lucide-solid/icons/maximize-2'
 import Minus from 'lucide-solid/icons/minus'
-import X from 'lucide-solid/icons/x'
-import {FloatingPanel, useFloatingPanel} from './floating-panel.js'
 import {LayerPortal} from './layer-portal.js'
+import Maximize2 from 'lucide-solid/icons/maximize-2'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import GripVertical from 'lucide-solid/icons/grip-vertical'
+import ArrowDownLeft from 'lucide-solid/icons/arrow-down-left'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {FloatingPanel, useFloatingPanel} from './floating-panel.js'
 
 const meta: Meta = {title: 'ui-kit-system/FloatingPanel'}
 export default meta

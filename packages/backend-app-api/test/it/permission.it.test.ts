@@ -1,6 +1,6 @@
-import {Effect, Fiber, Queue, Schema} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {Bus, Permission} from '../../src/index.js'
+import {Effect, Fiber, Queue, Schema} from 'effect'
 import {run, sessionId} from '../utils/permission-service.js'
 
 describe('an ask that ends unanswered says so', () => {

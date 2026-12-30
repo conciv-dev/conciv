@@ -1,5 +1,5 @@
-import {integer, sqliteTable, text} from 'drizzle-orm/sqlite-core'
 import type {BrowserTabId} from '@conciv/types/chat-types'
+import {integer, sqliteTable, text} from 'drizzle-orm/sqlite-core'
 
 export const TabTable = sqliteTable('tabs', {
   id: text().$type<BrowserTabId>().primaryKey(),

@@ -1,7 +1,7 @@
-import {SOLVED_KIND, type Edge, type EdgeKind} from '../model/edge.js'
-import type {Mapping} from '../model/mapping.js'
 import type {Ref} from '../model/ref.js'
+import type {Mapping} from '../model/mapping.js'
 import type {DesignRef, Overclaimed} from './schemas.js'
+import {type Edge, type EdgeKind, SOLVED_KIND} from '../model/edge.js'
 
 const SEATED_ON_THE_PAGE: readonly EdgeKind[] = [SOLVED_KIND, 'fom-src']
 

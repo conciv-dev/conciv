@@ -1,8 +1,8 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, waitFor} from 'storybook/test'
-import {SolidFileDiff, type FileDiffOptions} from '@conciv/solid-diffs'
-import {codeTheme} from '../../theme/code-theme.js'
 import {SUNKEN_SURFACE} from './code-block.js'
+import {codeTheme} from '../../theme/code-theme.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {type FileDiffOptions, SolidFileDiff} from '@conciv/solid-diffs'
 
 const SHIPPED_THEME: FileDiffOptions<undefined, undefined> = {theme: codeTheme(), themeType: 'system'}
 

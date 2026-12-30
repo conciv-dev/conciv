@@ -1,7 +1,7 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import ChevronRight from 'lucide-solid/icons/chevron-right'
 import {VirtualJsonTree} from './virtual-json-tree.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import ChevronRight from 'lucide-solid/icons/chevron-right'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta<typeof VirtualJsonTree> = {
   title: 'ui-kit-system/VirtualJsonTree',

@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest'
 import type {Hint} from '../../src/hints/hint.js'
-import type {Component} from '../../src/model/component.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {PageStamp} from '../../src/page/stamps.js'
+import type {Component} from '../../src/model/component.js'
 import {SourcedTargetSchema} from '../../src/tools/schemas.js'
 import {readSourcePlaces} from '../../src/tools/source-place.js'
 

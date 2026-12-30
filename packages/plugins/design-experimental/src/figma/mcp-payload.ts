@@ -1,26 +1,30 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {Effect} from 'effect'
 import {z} from 'zod'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import {Effect} from 'effect'
 import {countRungs} from '../model/naming.js'
 import type {FomNode} from '../model/nodes.js'
+import type {McpStyles} from './mcp-context.js'
+import {FIGMA_AGENT_MCP_NAME} from './agent-mcp.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {unreachedShot} from '../shots/design-shots.js'
+import type {DesignRef, Pasted} from '../tools/schemas.js'
+import type {DesignSource} from '../services/design-source.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import {namesTheOpenDocument, pickShape, readMcpDesign} from './mcp-fom.js'
+import {type McpShape, readMcpShapes, unexpandedUnder} from './mcp-metadata.js'
+import {type AnswerSchema, AnswersSchema, TaggedSchema} from './figma-schema.js'
 import {
   DOCUMENT_SOURCES,
   freshlyRead,
-  keepServed,
-  keepUnread,
-  keepUnreached,
   type Instead,
+  keepServed,
+  keepUnreached,
+  keepUnread,
   type Tree,
-  type Unread,
   type Unreached,
+  type Unread,
 } from '../model/tree.js'
-import type {DesignSource} from '../services/design-source.js'
-import {unreachedShot} from '../shots/design-shots.js'
-import type {DesignRef, Pasted} from '../tools/schemas.js'
-import {AnswersSchema, TaggedSchema, type AnswerSchema} from './figma-schema.js'
-import {FIGMA_AGENT_MCP_NAME} from './agent-mcp.js'
 import {
+  type Coded,
   CONTEXT_CALL,
   DEFS_CALL,
   METADATA_CALL,
@@ -31,11 +35,7 @@ import {
   statesATable,
   THE_PARTS_ARE_A_CALL_AWAY,
   unexpandedNodes,
-  type Coded,
 } from './mcp-code.js'
-import type {McpStyles} from './mcp-context.js'
-import {namesTheOpenDocument, pickShape, readMcpDesign} from './mcp-fom.js'
-import {readMcpShapes, unexpandedUnder, type McpShape} from './mcp-metadata.js'
 
 const FIGMA_AGENT_DESIGN_SOURCE = DOCUMENT_SOURCES.agent
 

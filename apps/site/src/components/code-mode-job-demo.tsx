@@ -1,10 +1,10 @@
-import {Info, Timer} from 'lucide-react'
-import type {ReactNode} from 'react'
-import {Badge} from '@/components/ui/badge'
 import {cn} from 'cn'
-import {useTimedSequence} from '@/lib/use-timed-sequence'
+import type {ReactNode} from 'react'
+import {Info, Timer} from 'lucide-react'
+import {Badge} from '@/components/ui/badge'
 import {DemoFrame, DemoPane} from './demo-frame'
-import {DemoStats, type DemoStat} from './demo-stats'
+import {type DemoStat, DemoStats} from './demo-stats'
+import {useTimedSequence} from '@/lib/use-timed-sequence'
 
 type Stage = {readonly label: string; readonly hint: string; readonly detail: string}
 

@@ -1,12 +1,12 @@
-import {INSET_SIDES, readInsetsBy, type Box, type Insets, type InsetSide} from '../model/geometry.js'
+import {type Box, INSET_SIDES, type Insets, type InsetSide, readInsetsBy} from '../model/geometry.js'
 import {
-  UNSTATED,
   type FomBlur,
   type FomEffect,
   type FomNode,
   type FomShadow,
   type FomStroke,
   type FomStrokeAlign,
+  UNSTATED,
 } from '../model/nodes.js'
 
 const NOTHING = 0

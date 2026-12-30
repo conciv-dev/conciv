@@ -1,7 +1,7 @@
-import {lazy, Suspense, useContext, type JSX} from 'solid-js'
 import CodeXml from 'lucide-solid/icons/code-xml'
-import {PlainTextFallbackContext, type MarkdownProps} from './markdown-context.js'
+import {type JSX, lazy, Suspense, useContext} from 'solid-js'
 import {MARKDOWN_COMPACT_CLASS, MARKDOWN_PROSE_CLASS} from './turn-classes.js'
+import {type MarkdownProps, PlainTextFallbackContext} from './markdown-context.js'
 import {
   CodeBlock,
   CodeBlockActions,

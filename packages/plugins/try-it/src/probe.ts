@@ -1,5 +1,5 @@
-import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 import {causeFrom, tryItErrors} from './errors/errors.js'
+import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 
 export type TryItProbe = (signal: AbortSignal) => Promise<string>
 

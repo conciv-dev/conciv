@@ -1,9 +1,9 @@
-import {Effect, type ConfigProvider} from 'effect'
-import {readOptionalConfig} from './_shared/optional-config.js'
-import {defineHarness, defineChatConfig} from './_shared/contract.js'
-import {piHistory, piSessionsRoot} from './pi/history.js'
 import {makeTextAdapter} from './adapters.js'
-import {ChatEventType, type ChatEvent} from '@conciv/types/chat-event-types'
+import {type ConfigProvider, Effect} from 'effect'
+import {piHistory, piSessionsRoot} from './pi/history.js'
+import {readOptionalConfig} from './_shared/optional-config.js'
+import {defineChatConfig, defineHarness} from './_shared/contract.js'
+import {type ChatEvent, ChatEventType} from '@conciv/types/chat-event-types'
 function unsupportedChatConfig(id: string, binName: string) {
   return defineChatConfig(() =>
     Effect.sync(() => ({

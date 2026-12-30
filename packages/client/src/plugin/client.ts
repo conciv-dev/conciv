@@ -1,8 +1,8 @@
 import {z} from 'zod'
-import {rpcGroups, type EngineClient} from '../connection/rpc-client.js'
-import * as SharedEvents from './shared-events.js'
 import type {ConcivEvent} from './events.js'
 import {makeRpc, type RpcApi} from './rpc.js'
+import * as SharedEvents from './shared-events.js'
+import {type EngineClient, rpcGroups} from '../connection/rpc-client.js'
 
 export type ClientConnectionStatus = 'connected' | 'connecting' | 'reconnecting'
 

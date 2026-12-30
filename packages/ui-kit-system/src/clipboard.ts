@@ -1,6 +1,6 @@
-import {createEffect, createSignal, on, type Accessor} from 'solid-js'
-import {writeClipboard} from '@solid-primitives/clipboard'
 import {makeTimer} from '@solid-primitives/timer'
+import {writeClipboard} from '@solid-primitives/clipboard'
+import {type Accessor, createEffect, createSignal, on} from 'solid-js'
 
 export type ClipboardCopyStatus = 'idle' | 'copied' | 'failed'
 

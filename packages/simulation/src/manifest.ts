@@ -1,9 +1,9 @@
 import {homedir} from 'node:os'
-import {isAbsolute, join} from 'node:path'
-import {Config, Effect, FileSystem, Predicate, Schema} from 'effect'
 import type {EvlogError} from 'evlog'
-import {causeFrom, simulationErrors} from '@conciv/errors'
+import {isAbsolute, join} from 'node:path'
 import {failureText} from '@conciv/protocol'
+import {causeFrom, simulationErrors} from '@conciv/errors'
+import {Config, Effect, FileSystem, Predicate, Schema} from 'effect'
 
 const ENDPOINT = 'a loopback WebSocket endpoint with an explicit port'
 

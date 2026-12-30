@@ -1,13 +1,13 @@
-import {onMount, untrack, type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, fn, within, userEvent, waitFor} from 'storybook/test'
+import {QueueItem} from './queue-item.js'
 import {createChat} from '@conciv/client/chat'
-import type {SendContent} from '@conciv/types/chat-message-types'
+import {Composer} from '../composer/composer.js'
+import {type JSX, onMount, untrack} from 'solid-js'
 import {ChatProvider} from '../../store/chat-context.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import type {SendContent} from '@conciv/types/chat-message-types'
+import {expect, fn, userEvent, waitFor, within} from 'storybook/test'
 import {createTextChunks, storyConnection} from '@internal/test-utils'
 import {ComposerHandlersProvider} from '../composer/composer-handlers.js'
-import {Composer} from '../composer/composer.js'
-import {QueueItem} from './queue-item.js'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/QueueItem'}
 export default meta

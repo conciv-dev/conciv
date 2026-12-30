@@ -1,7 +1,7 @@
 import {getEventMeta} from '@orpc/client'
-import type {TerminalListener, TerminalTransport} from '@conciv/ui-kit-terminal'
-import type {BaseContext, ServerRef} from '@conciv/frontend-plugin-api'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
+import type {BaseContext, ServerRef} from '@conciv/frontend-plugin-api'
+import type {TerminalListener, TerminalTransport} from '@conciv/ui-kit-terminal'
 
 export type PtyClient = ServerRef['client']['experimental']['persistentPty']
 

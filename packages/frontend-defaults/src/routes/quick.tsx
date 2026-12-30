@@ -1,9 +1,9 @@
-import {createFileRoute, redirect, retainSearchParams, stripSearchParams} from '@tanstack/solid-router'
-import {SYSTEM_MOVE} from '@internal/storage-history'
-import {quickSearchSchema} from '../lib/quick-search-schemas.js'
-import {ensureLoggedIn} from '../app/login-provider.js'
-import {SessionId} from '@conciv/types/chat-types'
 import {ORPCError} from '@orpc/client'
+import {SessionId} from '@conciv/types/chat-types'
+import {SYSTEM_MOVE} from '@internal/storage-history'
+import {ensureLoggedIn} from '../app/login-provider.js'
+import {quickSearchSchema} from '../lib/quick-search-schemas.js'
+import {createFileRoute, redirect, retainSearchParams, stripSearchParams} from '@tanstack/solid-router'
 
 export const Route = createFileRoute('/quick')({
   validateSearch: quickSearchSchema,

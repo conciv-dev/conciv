@@ -1,9 +1,20 @@
-import {Effect} from 'effect'
-import {defineHistory} from '../_shared/history.js'
-import {join} from 'node:path'
 import {z} from 'zod'
-import type {ChatPart, ChatMessage} from '@conciv/types/chat-message-types'
+import {sdk} from './sdk.js'
+import {Effect} from 'effect'
+import {join} from 'node:path'
+import {pageAfter} from '../page.js'
+import {realpathOrSelf} from '../cwd.js'
+import {parseJsonOrNull} from '../init/json.js'
+import {tailLines} from '../_shared/tail-lines.js'
+import {defineHistory} from '../_shared/history.js'
+import {whenMissing} from '../_shared/when-missing.js'
 import {HarnessSessionId} from '@conciv/types/chat-types'
+import {CONCIV_MCP_SERVER} from '../init/claude/names.js'
+import {containedPath} from '../_shared/contained-path.js'
+import {foldJsonlFileEffect} from '../_shared/fold-jsonl-file.js'
+import type {SDKSessionInfo} from '@anthropic-ai/claude-agent-sdk'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
+import type {ChatMessage, ChatPart} from '@conciv/types/chat-message-types'
 import type {
   HarnessHistory,
   HarnessListPage,
@@ -11,17 +22,6 @@ import type {
   HarnessSessionMeta,
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
-import type {SDKSessionInfo} from '@anthropic-ai/claude-agent-sdk'
-import {parseJsonOrNull} from '../init/json.js'
-import {containedPath} from '../_shared/contained-path.js'
-import {realpathOrSelf} from '../cwd.js'
-import {pageAfter} from '../page.js'
-import {whenMissing} from '../_shared/when-missing.js'
-import {foldJsonlFileEffect} from '../_shared/fold-jsonl-file.js'
-import {tailLines} from '../_shared/tail-lines.js'
-import {CONCIV_MCP_SERVER} from '../init/claude/names.js'
-import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
-import {sdk} from './sdk.js'
 
 const TextBlock = z.object({type: z.literal('text'), text: z.string()})
 const ThinkingBlock = z.object({type: z.literal('thinking'), thinking: z.string()})

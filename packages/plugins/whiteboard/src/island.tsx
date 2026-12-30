@@ -1,9 +1,20 @@
-import {observable, onCleanup, onMount, untrack, type JSX} from 'solid-js'
 import {Portal} from 'solid-js/web'
-import {createElement, useSyncExternalStore, type ReactNode} from 'react'
-import {ErrorBoundary} from 'react-error-boundary'
+import {useWhiteboardDb} from './db.js'
+import type {Viewport} from './coords.js'
+import type {CursorEvent} from './rows.js'
 import {createRoot} from 'react-dom/client'
-import {Excalidraw, THEME, convertToExcalidrawElements, exportToBlob} from '@excalidraw/excalidraw'
+import {Log} from '@conciv/frontend-plugin-api'
+import type {CanvasBackground} from './stores.js'
+import {ErrorBoundary} from 'react-error-boundary'
+import type {LiveCursors} from './live-cursors.js'
+import {canvasErrors} from './errors/canvas-errors.js'
+import {useWhiteboardRuntime} from './solid-runtime.js'
+import {createElement, type ReactNode, useSyncExternalStore} from 'react'
+import type {CaptureUpdateActionType} from '@excalidraw/excalidraw/store'
+import {type JSX, observable, onCleanup, onMount, untrack} from 'solid-js'
+import type {OrderedExcalidrawElement} from '@excalidraw/excalidraw/element/types'
+import {Deferred, Effect, Exit, Ref, Scope, Stream, SubscriptionRef} from 'effect'
+import {convertToExcalidrawElements, Excalidraw, exportToBlob, THEME} from '@excalidraw/excalidraw'
 import type {
   AppState,
   Collaborator,
@@ -11,25 +22,14 @@ import type {
   ExcalidrawProps,
   SocketId,
 } from '@excalidraw/excalidraw/types'
-import type {OrderedExcalidrawElement} from '@excalidraw/excalidraw/element/types'
-import type {CaptureUpdateActionType} from '@excalidraw/excalidraw/store'
-import {Deferred, Effect, Exit, Ref, Scope, Stream, SubscriptionRef} from 'effect'
-import {useWhiteboardDb} from './db.js'
-import type {LiveCursors} from './live-cursors.js'
-import type {CursorEvent} from './rows.js'
-import type {Viewport} from './coords.js'
 import {
+  type CanvasPort,
+  elementsToRows,
   makeCanvasPending,
   makeSceneVersions,
-  elementsToRows,
   rowsToScene,
-  type CanvasPort,
   type SceneElement,
 } from './island-model.js'
-import type {CanvasBackground} from './stores.js'
-import {useWhiteboardRuntime} from './solid-runtime.js'
-import {canvasErrors} from './errors/canvas-errors.js'
-import {Log} from '@conciv/frontend-plugin-api'
 
 const CAPTURE_NEVER: CaptureUpdateActionType = 'NEVER'
 const PENDING_REMOVE_RETRY_MS = 100

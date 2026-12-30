@@ -1,6 +1,6 @@
+import type {AssetRole} from './row.js'
 import type {Revision} from './mapping.js'
 import type {AssetProducer} from './shot.js'
-import type {AssetRole} from './row.js'
 
 export type BytesRead =
   | {readonly state: 'read'; readonly ref: ImageRef; readonly bytes: Uint8Array}

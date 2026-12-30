@@ -1,8 +1,8 @@
 import {Schema} from 'effect'
 import {optional} from '../schema.js'
+import {SessionId} from './session-id.js'
 import * as EventDefinition from './event.js'
 import * as Instruction from './instruction.js'
-import {SessionId} from './session-id.js'
 import * as SessionInbox from './session-inbox.js'
 import * as SessionMessage from './session-message.js'
 

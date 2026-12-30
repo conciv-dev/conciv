@@ -1,6 +1,6 @@
-import {Match, Switch, type JSX} from 'solid-js'
-import {CodeBlock, CodeBlockActions, CodeBlockContent, CodeBlockCopyButton} from './code-block.js'
 import {JsonTree} from './json-tree.js'
+import {type JSX, Match, Switch} from 'solid-js'
+import {CodeBlock, CodeBlockActions, CodeBlockContent, CodeBlockCopyButton} from './code-block.js'
 
 type ContentShape = {kind: 'tree'; data: object} | {kind: 'code'; lang: string; contents: string}
 

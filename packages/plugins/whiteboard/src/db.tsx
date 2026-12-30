@@ -1,8 +1,8 @@
-import {createContext, onCleanup, untrack, useContext, type JSX} from 'solid-js'
+import {canvasErrors} from './errors/canvas-errors.js'
+import {useWhiteboardRuntime} from './solid-runtime.js'
 import type {Context} from '@conciv/frontend-plugin-api'
 import {createWhiteboardDb, type WhiteboardDb} from './whiteboard-db.js'
-import {useWhiteboardRuntime} from './solid-runtime.js'
-import {canvasErrors} from './errors/canvas-errors.js'
+import {createContext, type JSX, onCleanup, untrack, useContext} from 'solid-js'
 
 const WhiteboardDbContext = createContext<WhiteboardDb>()
 

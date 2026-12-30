@@ -1,8 +1,8 @@
+import * as dom from './button.dom.js'
 import {createMachine} from '@zag-js/core'
 import {trackFormControl} from '@zag-js/dom-query'
-import {createLiveRegion} from '@zag-js/live-region'
-import * as dom from './button.dom.js'
 import type {ButtonSchema} from './button.types.js'
+import {createLiveRegion} from '@zag-js/live-region'
 
 const pendingAnnounceDelay = 1000
 

@@ -1,7 +1,7 @@
-import {splitProps, type Component, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
 import {mergeProps} from '@zag-js/solid'
 import type {PolymorphicProps} from '@ark-ui/solid/factory'
+import {type Component, type JSX, splitProps} from 'solid-js'
 
 type FocusHandler = JSX.FocusEventHandlerUnion<Element, FocusEvent> | undefined
 export type FocusArgument = Parameters<JSX.FocusEventHandler<Element, FocusEvent>>[0]

@@ -1,6 +1,6 @@
 import {Effect, Schema} from 'effect'
-import {SessionId} from '@conciv/protocol/schema/session-id'
 import {isBrowserTabId} from '@conciv/types/chat-types'
+import {SessionId} from '@conciv/protocol/schema/session-id'
 import type {Caller as ToolCaller} from '@conciv/protocol/schema/tool'
 
 const Shell = Schema.Struct({

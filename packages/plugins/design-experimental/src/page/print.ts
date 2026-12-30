@@ -1,5 +1,5 @@
 import {mintFingerprint} from '../model/fingerprint.js'
-import {readChildren, type PageElement} from './walk.js'
+import {type PageElement, readChildren} from './walk.js'
 
 const ROW_GAP = 4
 

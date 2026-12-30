@@ -1,6 +1,6 @@
-import {canonicalName} from '../model/component.js'
 import type {Box} from '../model/geometry.js'
 import type {FomKind} from '../model/nodes.js'
+import {canonicalName} from '../model/component.js'
 
 export type McpShape = {
   readonly id: string

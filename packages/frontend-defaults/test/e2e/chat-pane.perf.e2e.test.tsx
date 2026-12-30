@@ -1,9 +1,9 @@
 import {describe, expect, test} from 'vitest'
 import {page, userEvent} from 'vitest/browser'
-import {createFakeEngine, FakeLLM} from '@internal/test-utils'
 import {watchCalm} from '../fixtures/calm-watch.js'
-import {mountShell, shellEngine} from '../utils/mount-shell.js'
 import {seededSession} from '../utils/sample-data.js'
+import {createFakeEngine, FakeLLM} from '@internal/test-utils'
+import {mountShell, shellEngine} from '../utils/mount-shell.js'
 
 describe('the calm chat plane', () => {
   test('a multi-tool run streams without dropped frames', async ({task}) => {

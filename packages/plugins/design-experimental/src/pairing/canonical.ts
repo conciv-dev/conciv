@@ -1,9 +1,9 @@
-import type {Edge, EdgeKind} from '../model/edge.js'
+import type {Tree} from '../model/tree.js'
 import {edgeModels} from '../model/edge.js'
 import type {Box} from '../model/geometry.js'
-import {edgeStanding, seenAt, standsAt, type StandingEntry} from '../model/mapping.js'
+import type {Edge, EdgeKind} from '../model/edge.js'
 import type {AnyNode, DomNode, FomNode} from '../model/nodes.js'
-import type {Tree} from '../model/tree.js'
+import {edgeStanding, seenAt, type StandingEntry, standsAt} from '../model/mapping.js'
 
 export type AbsorbedUnit = {readonly unit: string; readonly member: string; readonly level: number}
 

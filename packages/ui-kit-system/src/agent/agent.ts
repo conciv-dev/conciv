@@ -1,27 +1,27 @@
-import {agentErrors} from '@conciv/errors'
 import {EvlogError} from 'evlog'
+import {observable} from 'solid-js'
+import {withSource} from './modality.js'
+import {agentErrors} from '@conciv/errors'
+import type {GuardedAct} from './guard.js'
+import {readPrimitiveOptions} from './primitives.js'
+import {isDocument, isShadowRoot} from '../realm.js'
 import {agentTools, malformed} from '@conciv/protocol/ui-agent'
 import {isListCollection, TreeCollection} from '@zag-js/collection'
-import {observable} from 'solid-js'
+import {confirmOf, isOffLimits, isSecret, nameOf, textOf} from './marks.js'
+import type {AgentInstance, Bound, Entry, ObservedChange, Registry} from './registry.js'
+import {createFolder, documentOrder, inDocumentOrder, isDisabledElement, userLocale} from './support.js'
 import {
-  createAgentState,
-  transitionAgent,
   type AgentAction,
   type AgentComponent,
   type AgentEffect,
   type AgentEvent,
   type Allow,
+  createAgentState,
   type Found,
   type Item,
   type Place,
+  transitionAgent,
 } from './agent-machine.js'
-import type {GuardedAct} from './guard.js'
-import {readPrimitiveOptions} from './primitives.js'
-import {withSource} from './modality.js'
-import {isDocument, isShadowRoot} from '../realm.js'
-import {confirmOf, isOffLimits, isSecret, nameOf, textOf} from './marks.js'
-import type {AgentInstance, Bound, Entry, ObservedChange, Registry} from './registry.js'
-import {createFolder, documentOrder, inDocumentOrder, isDisabledElement, userLocale} from './support.js'
 
 type AgentChange = {
   component: string

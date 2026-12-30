@@ -1,6 +1,6 @@
-import type {Delta, Scored} from '../model/check.js'
 import type {RunScored} from '../model/run.js'
-import {PAIRED_STATES, readUnpaired, type Mapping} from '../model/mapping.js'
+import type {Delta, Scored} from '../model/check.js'
+import {type Mapping, PAIRED_STATES, readUnpaired} from '../model/mapping.js'
 
 export const PAIRED: readonly string[] = PAIRED_STATES
 

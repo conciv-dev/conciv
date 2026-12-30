@@ -1,79 +1,79 @@
-import type {EvlogError} from 'evlog'
 import {z} from 'zod'
-import {
-  isProviderExecutedToolCall,
-  convertMessagesToModelMessages,
-  defineChatMiddleware,
-  EventType,
-  isToolResultOutcome,
-  requestRunCancel,
-  RUN_CANCEL_REASON,
-  sandboxStatusActivity,
-  StreamProcessor,
-  type SystemPrompt,
-  uiMessageToModelMessages,
-  untilFinishReason,
-  withTanstackMetadata,
-  type ChatMiddleware,
-  type ChatMiddlewareContext,
-  type DebugConfig,
-  type MetadataStore,
-  type RunRecord,
-  type RunStore,
-  type TokenUsage,
-  type ToolCall,
-  type ToolResultOutcome,
-} from '@tanstack/ai'
-import {AIError, chat} from '@tanstack/ai-effect'
+import type {EvlogError} from 'evlog'
+import {guardedAdapter} from './run-guard.js'
 import {aborted} from '../engine/lib/aborted.js'
-import {defineLock, InMemoryLockStore, withLocks} from '@tanstack/ai/locks'
-import {otelMiddleware, type OtelSpanInfo} from '@tanstack/ai/middlewares/otel'
+import {AIError, chat} from '@tanstack/ai-effect'
+import type {CodeDriver} from './quickjs-thread.js'
+import type {ChatTool} from '@conciv/types/chat-tool-types'
+import type {EngineRuntime} from '../engine/lib/logging.js'
 import {getPendingTurn} from '@tanstack/ai/adapter-internals'
+import type {Maker} from '@conciv/protocol/schema/identifier'
+import type {CodeModeJob, CodeModeWait} from '../code-mode-job.js'
+import * as SessionMessage from '@conciv/protocol/schema/session-message'
+import {cloneDeepWith, isPlainObject, keyBy, takeWhile} from 'es-toolkit'
+import {makeTextAdapter, type TextAdapter} from '@conciv/harness/adapters'
+import {defineLock, InMemoryLockStore, withLocks} from '@tanstack/ai/locks'
+import {aiErrors, catalogError, causeFrom, engineErrors} from '@conciv/errors'
+import {otelMiddleware, type OtelSpanInfo} from '@tanstack/ai/middlewares/otel'
+import {askingToolProvisioner, type AskPermission} from './tool-bridge-server.js'
+import {inSpan, type SpanAttributes, streamInSpan, type Tracer} from './spans.js'
+import {executeOutcomes, withoutUnansweredOutsideCalls} from './execute-outcomes.js'
+import {type ChatDelivery, createDelivery, endsTheRun, type Turn} from './delivery.js'
+import {Cause, Deferred, Effect, Exit, RcMap, Ref, Result, Scope, Semaphore, Stream} from 'effect'
+import {GROUP_EXIT_TIMEOUT_MS, localSandbox, NATIVE_FILE_WATCH} from '@conciv/harness/local-sandbox'
+import {answeredAdapter, answeredMetadata, hookedRequest, type RequestHook} from './model-request.js'
+import {codeModeTools, readSecretRefusal, stoppableTool, stoppedWith, tracedDriver} from './code-mode.js'
+import {type ChatMessage, CompactionMetadataSchema, type ModelMessage} from '@conciv/types/chat-message-types'
 import {
+  type ActivityStore,
   defineAIPersistence,
+  type MessageStore,
   reconstructChat,
   withPersistence,
-  type ActivityStore,
-  type MessageStore,
 } from '@tanstack/ai-persistence'
+import {
+  type ChatEvent,
+  ChatEventType,
+  isRunPhaseTerminal,
+  type RunLifecycle,
+  runLifecycleEvent,
+  type RunPhase,
+} from '@conciv/types/chat-event-types'
 import {
   defineSandbox,
   defineSandboxPolicy,
+  isSandboxToolCall,
   provideToolBridgeProvisioner,
   ToolBridgeProvisionerCapability,
   withSandbox,
-  isSandboxToolCall,
 } from '@tanstack/ai-sandbox'
-import * as SessionMessage from '@conciv/protocol/schema/session-message'
-import type {Maker} from '@conciv/protocol/schema/identifier'
-import {makeTextAdapter, type TextAdapter} from '@conciv/harness/adapters'
 import {
-  isRunPhaseTerminal,
-  runLifecycleEvent,
-  type ChatEvent,
-  type RunLifecycle,
-  type RunPhase,
-  ChatEventType,
-} from '@conciv/types/chat-event-types'
-import {type ChatMessage, type ModelMessage, CompactionMetadataSchema} from '@conciv/types/chat-message-types'
-import type {ChatTool} from '@conciv/types/chat-tool-types'
-import {askingToolProvisioner, type AskPermission} from './tool-bridge-server.js'
-import {executeOutcomes, withoutUnansweredOutsideCalls} from './execute-outcomes.js'
-import {codeModeTools, readSecretRefusal, stoppableTool, stoppedWith, tracedDriver} from './code-mode.js'
-import {catalogError, causeFrom, engineErrors, aiErrors} from '@conciv/errors'
-import type {CodeDriver} from './quickjs-thread.js'
-import {createDelivery, endsTheRun, type ChatDelivery, type Turn} from './delivery.js'
-import {guardedAdapter} from './run-guard.js'
-import {GROUP_EXIT_TIMEOUT_MS, localSandbox, NATIVE_FILE_WATCH} from '@conciv/harness/local-sandbox'
-import {answeredAdapter, answeredMetadata, hookedRequest, type RequestHook} from './model-request.js'
-import {Cause, Deferred, Effect, Exit, Ref, Result, Scope, RcMap, Semaphore, Stream} from 'effect'
-import type {EngineRuntime} from '../engine/lib/logging.js'
-import {cloneDeepWith, isPlainObject, keyBy, takeWhile} from 'es-toolkit'
-import {inSpan, streamInSpan, type SpanAttributes, type Tracer} from './spans.js'
-import type {CodeModeJob, CodeModeWait} from '../code-mode-job.js'
+  type ChatMiddleware,
+  type ChatMiddlewareContext,
+  convertMessagesToModelMessages,
+  type DebugConfig,
+  defineChatMiddleware,
+  EventType,
+  isProviderExecutedToolCall,
+  isToolResultOutcome,
+  type MetadataStore,
+  requestRunCancel,
+  RUN_CANCEL_REASON,
+  type RunRecord,
+  type RunStore,
+  sandboxStatusActivity,
+  StreamProcessor,
+  type SystemPrompt,
+  type TokenUsage,
+  type ToolCall,
+  type ToolResultOutcome,
+  uiMessageToModelMessages,
+  untilFinishReason,
+  withTanstackMetadata,
+} from '@tanstack/ai'
 
-import {SessionId} from '@conciv/types/chat-types'
 import {Log} from '@internal/log'
+import {SessionId} from '@conciv/types/chat-types'
 
 const COMPACTION: z.infer<typeof CompactionMetadataSchema> = {conciv: {compaction: true}}
 

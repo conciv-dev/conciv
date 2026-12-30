@@ -1,8 +1,8 @@
 import {
-  ENTRIES_OF_A_PAGE,
-  MOST_ENTRIES,
   type CheckOutput,
+  ENTRIES_OF_A_PAGE,
   type IntervalFindings,
+  MOST_ENTRIES,
   type ReachedBy,
   type ReadingGroup,
   type Unsent,

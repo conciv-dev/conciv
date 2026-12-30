@@ -1,7 +1,7 @@
-import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
-import type * as Credential from '@conciv/protocol/schema/credential'
 import {Context, Effect, type Redacted} from 'effect'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import type * as Credential from '@conciv/protocol/schema/credential'
+import type {Context as PluginContext} from '@conciv/backend-plugin-api/effect/plugin'
 
 const FIGMA_INTEGRATION = 'figma'
 

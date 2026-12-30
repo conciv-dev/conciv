@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest'
-import {comparedAt, designAtIntervals, unionOfIntervals} from '../../src/check/at-intervals.js'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Box} from '../../src/model/geometry.js'
-import type {AutoLayout, CssomNode, DomNode, FomNode, FomReflow, FomSizing, Measured} from '../../src/model/nodes.js'
-import {readFingerprint, type Tree} from '../../src/model/tree.js'
 import type {WidthRun} from '../../src/page/intervals.js'
+import {readFingerprint, type Tree} from '../../src/model/tree.js'
+import {comparedAt, designAtIntervals, unionOfIntervals} from '../../src/check/at-intervals.js'
+import type {AutoLayout, CssomNode, DomNode, FomNode, FomReflow, FomSizing, Measured} from '../../src/model/nodes.js'
 
 describe('the design is read at every interval the page established', () => {
   const FIXED: FomSizing = {h: 'fixed', v: 'fixed'}

@@ -1,14 +1,15 @@
+import {element} from '../utils/nodes.js'
 import {describe, expect, it} from 'vitest'
-import {freshlyRead, PAGE_REPLY_LIMIT} from '../../src/model/tree.js'
-import {unestablishedAt} from '../../src/page/intervals.js'
-import {MeasurementSchema, type WholeReading} from '../../src/page/measurement.js'
 import {statedIntervals} from '../../src/page/reply.js'
-import {PAST_THE_DEADLINE} from '../../src/pairing/governs.js'
-import {MEASURE_REPLY_CEILING} from '../../src/pairing/tolerances.js'
-import {QueryOutputSchema} from '../../src/tools/design-query.js'
-import {readTokenRows, TokenRowSchema} from '../../src/tools/tokens.js'
+import {unestablishedAt} from '../../src/page/intervals.js'
 import {narrowedToAPage} from '../../src/tools/narrowed.js'
+import {PAST_THE_DEADLINE} from '../../src/pairing/governs.js'
+import {QueryOutputSchema} from '../../src/tools/design-query.js'
 import {narrowedReadToAPage} from '../../src/tools/narrowed-read.js'
+import {freshlyRead, PAGE_REPLY_LIMIT} from '../../src/model/tree.js'
+import {MEASURE_REPLY_CEILING} from '../../src/pairing/tolerances.js'
+import {readTokenRows, TokenRowSchema} from '../../src/tools/tokens.js'
+import {MeasurementSchema, type WholeReading} from '../../src/page/measurement.js'
 import {
   CheckInputSchema,
   CheckOutputSchema,
@@ -17,7 +18,6 @@ import {
   readWidths,
   RegionSchema,
 } from '../../src/tools/schemas.js'
-import {element} from '../utils/nodes.js'
 
 describe('the page measurement reply', () => {
   it('fits the longest prefix that leaves room for every omitted width', () => {

@@ -1,4 +1,4 @@
-import {projectDir, type IosConfig} from './config.js'
+import {type IosConfig, projectDir} from './config.js'
 
 type PromptContext = {readonly cwd: string}
 

@@ -1,5 +1,5 @@
-import {Effect, Exit, Layer, Scope} from 'effect'
 import {TestClock} from 'effect/testing'
+import {Effect, Exit, Layer, Scope} from 'effect'
 import {advanceUntil, drainWith, refuseRealClock, settle} from './clock-steps.js'
 
 export type HarnessEngineClock = {

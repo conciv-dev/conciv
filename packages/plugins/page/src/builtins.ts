@@ -1,5 +1,5 @@
-import type {Plugin} from '@conciv/frontend-plugin-api'
 import pageRenderer from './renderer.js'
+import type {Plugin} from '@conciv/frontend-plugin-api'
 import {createPageSessionGrouper, pageSessionEntry} from './client.js'
 
 type PageBuiltin = {

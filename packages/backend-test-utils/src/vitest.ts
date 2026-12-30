@@ -1,4 +1,4 @@
-import {createEngine, engineCommands as engineCommandsOn, type EngineCommandHandlers} from '@internal/engine-kit'
+import {createEngine, type EngineCommandHandlers, engineCommands as engineCommandsOn} from '@internal/engine-kit'
 
 export type {EngineCommandHandlers}
 

@@ -1,6 +1,6 @@
 export * as ClientRingsModel from './rings.js'
-import {Clock, Context, Effect, Layer, Ref, SubscriptionRef} from 'effect'
 import {jsonByteLength, type RrwebEvent} from './rpc.js'
+import {Clock, Context, Effect, Layer, Ref, SubscriptionRef} from 'effect'
 
 type Stored = {readonly event: RrwebEvent; readonly bytes: number; readonly seq: number}
 

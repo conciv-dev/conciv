@@ -1,10 +1,10 @@
 export * as WalkMachine from './walk-machine.js'
 import {createHash} from 'node:crypto'
-import {basename, dirname, extname, isAbsolute, join, relative, sep} from 'node:path'
 import {minBy, uniq, uniqBy} from 'es-toolkit'
 import type {NapiResolveOptions} from 'oxc-resolver'
-import {SEE_FILE, type Component, type PropSketch, type Scan} from '../model/catalog.js'
 import {ParseModuleMachine} from './parse-module-machine.js'
+import {basename, dirname, extname, isAbsolute, join, relative, sep} from 'node:path'
+import {type Component, type PropSketch, type Scan, SEE_FILE} from '../model/catalog.js'
 
 export type WalkRoot = {readonly root: string; readonly entries: readonly string[]}
 

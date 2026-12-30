@@ -1,25 +1,25 @@
 import {z} from 'zod'
-import {AnswersSchema, FigmaNodesDocumentSchema, TaggedSchema} from '../figma/figma-schema.js'
-import {UnevaluableSchema} from '../figma/fom-at-width.js'
-import {FomRefusalSchema} from '../identity/fom-sites.js'
-import {HintKindSchema, HintSchema, type Hint} from '../hints/hint.js'
 import {StandsSchema} from '../model/check.js'
-import {ComponentRankSchema} from '../model/component.js'
-import {CoverSchema, EdgeRelationSchema} from '../model/edge.js'
 import {PropShapeSchema} from '../model/nodes.js'
-import {DesignRefSchema, RefSchema, type DesignRef, type Ref} from '../model/ref.js'
+import {UnexpressibleSchema} from './unexpressible.js'
+import {FomRefusalSchema} from '../identity/fom-sites.js'
+import {ComponentRankSchema} from '../model/component.js'
+import {UnevaluableSchema} from '../figma/fom-at-width.js'
+import {CoverSchema, EdgeRelationSchema} from '../model/edge.js'
+import {WidthBandSchema, WidthRunSchema} from '../page/intervals.js'
+import {type Hint, HintKindSchema, HintSchema} from '../hints/hint.js'
+import {NOTHING_IN_THE_BAND, PAST_THE_DEADLINE} from '../pairing/governs.js'
+import {type DesignRef, DesignRefSchema, type Ref, RefSchema} from '../model/ref.js'
+import {AnswersSchema, FigmaNodesDocumentSchema, TaggedSchema} from '../figma/figma-schema.js'
 import {
   cutByTransport,
   PAGE_REPLY_LIMIT,
   ServedFrameSchema,
   UnreachedSchema,
   UnreadSchema,
-  UnservedSchema,
   type Unserved,
+  UnservedSchema,
 } from '../model/tree.js'
-import {WidthBandSchema, WidthRunSchema} from '../page/intervals.js'
-import {NOTHING_IN_THE_BAND, PAST_THE_DEADLINE} from '../pairing/governs.js'
-import {UnexpressibleSchema} from './unexpressible.js'
 
 export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
 

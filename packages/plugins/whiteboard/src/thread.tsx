@@ -1,12 +1,12 @@
-import {For, Show, createMemo, type JSX} from 'solid-js'
-import {createStore} from 'solid-js/store'
-import {Effect} from 'effect'
 import {z} from 'zod'
-import {Log, usePlugin} from '@conciv/frontend-plugin-api'
-import {OpaqueUi, type MentionFieldApi, type MentionItem} from '@internal/frontend-app-api'
+import {Effect} from 'effect'
 import type {CommentRow} from './rows.js'
 import {useComments} from './comments.js'
+import {createStore} from 'solid-js/store'
 import {useWhiteboardRuntime} from './solid-runtime.js'
+import {createMemo, For, type JSX, Show} from 'solid-js'
+import {Log, usePlugin} from '@conciv/frontend-plugin-api'
+import {type MentionFieldApi, type MentionItem, OpaqueUi} from '@internal/frontend-app-api'
 
 const TextPart = z.object({type: z.literal('text'), text: z.string()})
 const MentionPart = z.object({type: z.literal('mention'), id: z.string(), label: z.string()})

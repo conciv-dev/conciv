@@ -1,10 +1,10 @@
+import type {Transform} from './registration.js'
 import type {RpcCallOptions} from '@conciv/client'
+import type * as Form from '@conciv/protocol/schema/form'
+import type {PublicRef} from '@conciv/protocol/schema/location'
 import type * as Connection from '@conciv/protocol/schema/connection'
 import type * as Credential from '@conciv/protocol/schema/credential'
-import type * as Form from '@conciv/protocol/schema/form'
 import type * as Integration from '@conciv/protocol/schema/integration'
-import type {PublicRef} from '@conciv/protocol/schema/location'
-import type {Transform} from './registration.js'
 
 export interface IntegrationOAuthMethod {
   readonly id: string

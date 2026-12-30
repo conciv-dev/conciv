@@ -1,7 +1,7 @@
-import type {CatalogSeeds} from '../model/component.js'
 import {identityName} from '../model/component.js'
-import type {DeclaredRoute, RouteReading, RouteSeed, SeededRoutes} from '../model/route.js'
 import type {ModuleComponents} from './read-module.js'
+import type {CatalogSeeds} from '../model/component.js'
+import type {DeclaredRoute, RouteReading, RouteSeed, SeededRoutes} from '../model/route.js'
 
 const PATH_MARK = '/'
 
