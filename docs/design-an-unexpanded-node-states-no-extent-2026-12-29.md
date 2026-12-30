@@ -328,6 +328,55 @@ not to who states one, and it is not attempted here. It is the next thing to mea
 The CTA record also names a second, independent defect — a refusal that leaves the `<a>` claimed by
 no design node at all — which is about the refusal bookkeeping and not about `extent`. Untouched.
 
+## The skill said `terms.extent` is always there, and it no longer is
+
+Making a term nullable made a documented field untrue of itself, which is the defect family this whole
+effort exists to close. `references/rows.md` is the only document that mentions the term, in three
+sentences, and they did not all change in the same way.
+
+**One changed meaning** — `rows.md:58`, "`terms.extent` compares descendant counts. The smaller count
+divided by the larger gives the agreement, with full agreement for two leaves." A reader following
+that sentence looks for a number and, on an unexpanded node's ballot, finds nothing. It now says the
+term is absent there, that an absent reading takes no part in the total or in the agreement and
+chance the weight is fitted from, and — the part a reader most needs — that **a missing `extent` is
+the term declining to compare and is not a zero**, because a zero is a real reading that the two sides
+spend very different numbers of nodes. It also states that every other term of a `fom-dom` ballot is
+always there, so the absence is one field's and not a general caveat.
+
+**Two only needed the absent case added**, and measurement says their rules are unchanged —
+`rows.md:60` ("each ballot agrees with its alternative on every term except `extent`") and
+`rows.md:62` ("When each agrees on every term except `extent`, the two parents and the two children
+each get one structural vote"). Both compare two ballots **cast by one design node**, and absence is
+a property of the design node rather than of the candidate: `readRaw` reads the term unstated when
+either side is, and a page node is never unstated, because `wasLeftUnexpanded` answers only for a
+node with no `tag`. So the term either sits on both compared ballots or on neither, and the
+"every term except" exclusion does the same work it always did.
+
+Measured rather than argued, on a frame holding an unexpanded instance and an expanded one side by
+side, over every ballot every node of it cast:
+
+```
+banner      7 ballots   extent on 7, absent on 0   UNIFORM
+call        7 ballots   extent on 7, absent on 0   UNIFORM
+expanded    7 ballots   extent on 7, absent on 0   UNIFORM
+leaf        7 ballots   extent on 7, absent on 0   UNIFORM
+unexpanded  7 ballots   extent on 0, absent on 7   UNIFORM
+nodes with a mixed ballot set: 0
+```
+
+and again with four unexpanded instances in one frame, still **0 mixed**. That second run also shows
+the only other absence the code admits does not arise in practice: `readWeights` returns the term
+unstated if no sampled pair stated it, but a region's own root is a frame rather than an instance, so
+some sampled pair always states it. The absence a reader meets is therefore exactly one thing — the
+design node was left unexpanded.
+
+**What `skill-values` could not catch, and is not fixed here.** That test asserts field _paths_ in
+both directions — every name the prose writes is a real field, every `got.`/`checked.` path exists —
+and says nothing about whether a field can be **absent**. An assertion that a documented field which
+can be missing says so would have caught this, and would be worth having, but it is a change to the
+shape of that test and to what every reference document must state. Not built here, per the
+maintainer's instruction; named as its own lane.
+
 ## What this does not close
 
 - **Two leaves of any kind still read as perfect agreement.** `readExtentAgreement`'s
