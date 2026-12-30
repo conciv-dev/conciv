@@ -11,20 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutUsRouteImport } from './routes/about-us'
-import { Route as BentoRouteImport } from './routes/bento'
-import { Route as ContactRouteImport } from './routes/contact'
-import { Route as FaqRouteImport } from './routes/faq'
-import { Route as FeaturesRouteImport } from './routes/features'
-import { Route as FooterRouteImport } from './routes/footer'
-import { Route as HeroRouteImport } from './routes/hero'
-import { Route as LandingRouteImport } from './routes/landing'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as NavbarRouteImport } from './routes/navbar'
-import { Route as Pricing01RouteImport } from './routes/pricing-01'
-import { Route as Pricing02RouteImport } from './routes/pricing-02'
-import { Route as ServicesRouteImport } from './routes/services'
 import { Route as TeamRouteImport } from './routes/team'
-import { Route as TestimonialsRouteImport } from './routes/testimonials'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -36,206 +23,40 @@ const AboutUsRoute = AboutUsRouteImport.update({
   path: '/about-us',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BentoRoute = BentoRouteImport.update({
-  id: '/bento',
-  path: '/bento',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ContactRoute = ContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FaqRoute = FaqRouteImport.update({
-  id: '/faq',
-  path: '/faq',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FeaturesRoute = FeaturesRouteImport.update({
-  id: '/features',
-  path: '/features',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FooterRoute = FooterRouteImport.update({
-  id: '/footer',
-  path: '/footer',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const HeroRoute = HeroRouteImport.update({
-  id: '/hero',
-  path: '/hero',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LandingRoute = LandingRouteImport.update({
-  id: '/landing',
-  path: '/landing',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const NavbarRoute = NavbarRouteImport.update({
-  id: '/navbar',
-  path: '/navbar',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const Pricing01Route = Pricing01RouteImport.update({
-  id: '/pricing-01',
-  path: '/pricing-01',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const Pricing02Route = Pricing02RouteImport.update({
-  id: '/pricing-02',
-  path: '/pricing-02',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ServicesRoute = ServicesRouteImport.update({
-  id: '/services',
-  path: '/services',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TeamRoute = TeamRouteImport.update({
   id: '/team',
   path: '/team',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TestimonialsRoute = TestimonialsRouteImport.update({
-  id: '/testimonials',
-  path: '/testimonials',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about-us': typeof AboutUsRoute
-  '/bento': typeof BentoRoute
-  '/contact': typeof ContactRoute
-  '/faq': typeof FaqRoute
-  '/features': typeof FeaturesRoute
-  '/footer': typeof FooterRoute
-  '/hero': typeof HeroRoute
-  '/landing': typeof LandingRoute
-  '/login': typeof LoginRoute
-  '/navbar': typeof NavbarRoute
-  '/pricing-01': typeof Pricing01Route
-  '/pricing-02': typeof Pricing02Route
-  '/services': typeof ServicesRoute
   '/team': typeof TeamRoute
-  '/testimonials': typeof TestimonialsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about-us': typeof AboutUsRoute
-  '/bento': typeof BentoRoute
-  '/contact': typeof ContactRoute
-  '/faq': typeof FaqRoute
-  '/features': typeof FeaturesRoute
-  '/footer': typeof FooterRoute
-  '/hero': typeof HeroRoute
-  '/landing': typeof LandingRoute
-  '/login': typeof LoginRoute
-  '/navbar': typeof NavbarRoute
-  '/pricing-01': typeof Pricing01Route
-  '/pricing-02': typeof Pricing02Route
-  '/services': typeof ServicesRoute
   '/team': typeof TeamRoute
-  '/testimonials': typeof TestimonialsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about-us': typeof AboutUsRoute
-  '/bento': typeof BentoRoute
-  '/contact': typeof ContactRoute
-  '/faq': typeof FaqRoute
-  '/features': typeof FeaturesRoute
-  '/footer': typeof FooterRoute
-  '/hero': typeof HeroRoute
-  '/landing': typeof LandingRoute
-  '/login': typeof LoginRoute
-  '/navbar': typeof NavbarRoute
-  '/pricing-01': typeof Pricing01Route
-  '/pricing-02': typeof Pricing02Route
-  '/services': typeof ServicesRoute
   '/team': typeof TeamRoute
-  '/testimonials': typeof TestimonialsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/about-us'
-    | '/bento'
-    | '/contact'
-    | '/faq'
-    | '/features'
-    | '/footer'
-    | '/hero'
-    | '/landing'
-    | '/login'
-    | '/navbar'
-    | '/pricing-01'
-    | '/pricing-02'
-    | '/services'
-    | '/team'
-    | '/testimonials'
+  fullPaths: '/' | '/about-us' | '/team'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/about-us'
-    | '/bento'
-    | '/contact'
-    | '/faq'
-    | '/features'
-    | '/footer'
-    | '/hero'
-    | '/landing'
-    | '/login'
-    | '/navbar'
-    | '/pricing-01'
-    | '/pricing-02'
-    | '/services'
-    | '/team'
-    | '/testimonials'
-  id:
-    | '__root__'
-    | '/'
-    | '/about-us'
-    | '/bento'
-    | '/contact'
-    | '/faq'
-    | '/features'
-    | '/footer'
-    | '/hero'
-    | '/landing'
-    | '/login'
-    | '/navbar'
-    | '/pricing-01'
-    | '/pricing-02'
-    | '/services'
-    | '/team'
-    | '/testimonials'
+  to: '/' | '/about-us' | '/team'
+  id: '__root__' | '/' | '/about-us' | '/team'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutUsRoute: typeof AboutUsRoute
-  BentoRoute: typeof BentoRoute
-  ContactRoute: typeof ContactRoute
-  FaqRoute: typeof FaqRoute
-  FeaturesRoute: typeof FeaturesRoute
-  FooterRoute: typeof FooterRoute
-  HeroRoute: typeof HeroRoute
-  LandingRoute: typeof LandingRoute
-  LoginRoute: typeof LoginRoute
-  NavbarRoute: typeof NavbarRoute
-  Pricing01Route: typeof Pricing01Route
-  Pricing02Route: typeof Pricing02Route
-  ServicesRoute: typeof ServicesRoute
   TeamRoute: typeof TeamRoute
-  TestimonialsRoute: typeof TestimonialsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -254,102 +75,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AboutUsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/bento': {
-      id: '/bento'
-      path: '/bento'
-      fullPath: '/bento'
-      preLoaderRoute: typeof BentoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/contact': {
-      id: '/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof ContactRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/faq': {
-      id: '/faq'
-      path: '/faq'
-      fullPath: '/faq'
-      preLoaderRoute: typeof FaqRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/features': {
-      id: '/features'
-      path: '/features'
-      fullPath: '/features'
-      preLoaderRoute: typeof FeaturesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/footer': {
-      id: '/footer'
-      path: '/footer'
-      fullPath: '/footer'
-      preLoaderRoute: typeof FooterRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/hero': {
-      id: '/hero'
-      path: '/hero'
-      fullPath: '/hero'
-      preLoaderRoute: typeof HeroRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/landing': {
-      id: '/landing'
-      path: '/landing'
-      fullPath: '/landing'
-      preLoaderRoute: typeof LandingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/navbar': {
-      id: '/navbar'
-      path: '/navbar'
-      fullPath: '/navbar'
-      preLoaderRoute: typeof NavbarRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pricing-01': {
-      id: '/pricing-01'
-      path: '/pricing-01'
-      fullPath: '/pricing-01'
-      preLoaderRoute: typeof Pricing01RouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pricing-02': {
-      id: '/pricing-02'
-      path: '/pricing-02'
-      fullPath: '/pricing-02'
-      preLoaderRoute: typeof Pricing02RouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/services': {
-      id: '/services'
-      path: '/services'
-      fullPath: '/services'
-      preLoaderRoute: typeof ServicesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/team': {
       id: '/team'
       path: '/team'
       fullPath: '/team'
       preLoaderRoute: typeof TeamRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/testimonials': {
-      id: '/testimonials'
-      path: '/testimonials'
-      fullPath: '/testimonials'
-      preLoaderRoute: typeof TestimonialsRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -358,20 +88,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutUsRoute: AboutUsRoute,
-  BentoRoute: BentoRoute,
-  ContactRoute: ContactRoute,
-  FaqRoute: FaqRoute,
-  FeaturesRoute: FeaturesRoute,
-  FooterRoute: FooterRoute,
-  HeroRoute: HeroRoute,
-  LandingRoute: LandingRoute,
-  LoginRoute: LoginRoute,
-  NavbarRoute: NavbarRoute,
-  Pricing01Route: Pricing01Route,
-  Pricing02Route: Pricing02Route,
-  ServicesRoute: ServicesRoute,
   TeamRoute: TeamRoute,
-  TestimonialsRoute: TestimonialsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
