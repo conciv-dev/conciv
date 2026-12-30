@@ -1,10 +1,13 @@
 import {DatabaseSync} from 'node:sqlite'
+import type {EdgeKind} from '../src/model/edge.js'
 import {readFileSync, writeFileSync} from 'node:fs'
 
 const USAGE =
   'node scripts/build-seat-ballots.ts <mapping.db> <seat-ballots.json>\n' +
   'Reads a design store read-only and writes the ballots behind every labelled seat, plus the ballots behind\n' +
-  'the seats two acceptance runs recorded as wrong, which test/unit/outscored-seats.unit.test.ts scores over.\n' +
+  'the seats two acceptance runs recorded as wrong, which test/unit/outscored-seats.unit.test.ts scores over,\n' +
+  'and the three routes that close a cycle from a design node back to the element it was seated on, so a seat\n' +
+  'can be scored against its own consistency without the store.\n' +
   'Every query is pinned to the revision a labelled frame was answered at, so a larger copy of the same store\n' +
   'writes the same fixture. The store lives under the plugin storage directory, which on macOS is\n' +
   '"~/Library/Application Support/conciv/state/plugin-storage/<utf16-hex of the plugin id>/store/mapping.db".\n' +
@@ -89,6 +92,57 @@ const readElement = (revision: number, key: string | null) => {
   return row === undefined ? null : {name: String(row.name), width: Number(row.w), height: Number(row.h)}
 }
 
+const rightKeys = (revision: number, kind: EdgeKind, leftKey: string): readonly string[] =>
+  db
+    .prepare(
+      `select ro.key as rightKey from edges e
+       join objects lo on lo.object_id = e.left_object
+       left join objects ro on ro.object_id = e.right_object
+       where e.revision = ? and e.kind = ? and lo.key = ? and ro.key is not null order by e.seq`,
+    )
+    .all(revision, kind, leftKey)
+    .map((row) => String(row.rightKey))
+
+const readCanonical = (revision: number) => {
+  const pairs = db
+    .prepare(
+      `select lo.key as member, ro.key as unit from edges e
+       join objects lo on lo.object_id = e.left_object
+       left join objects ro on ro.object_id = e.right_object
+       where e.revision = ? and e.kind = 'fom-fom' and ro.key is not null order by e.seq`,
+    )
+    .all(revision)
+    .map((row) => ({
+      member: String(row.member),
+      unit: String(row.unit),
+      memberSeat: readSeat(revision, String(row.member)).page,
+      unitSeat: readSeat(revision, String(row.unit)).page,
+    }))
+  const count = (kind: EdgeKind) =>
+    Number(db.prepare('select count(*) as n from edges where revision = ? and kind = ?').get(revision, kind)?.n ?? 0)
+  return {design: count('fom-fom'), page: count('dom-dom'), pairs}
+}
+
+const readStampedComponent = (revision: number, page: string | null): string | null => {
+  if (page === null) return null
+  const row = db
+    .prepare(
+      `select lo.key as leftKey from edges e
+       join objects lo on lo.object_id = e.left_object
+       left join objects ro on ro.object_id = e.right_object
+       where e.revision = ? and e.kind = 'com-dom' and ro.key = ? limit 1`,
+    )
+    .get(revision, page)
+  return text(row?.leftKey)
+}
+
+const readTriangle = (revision: number, leftKey: string, page: string | null) => ({
+  component: rightKeys(revision, 'fom-com', leftKey)[0] ?? null,
+  stampedComponent: readStampedComponent(revision, page),
+  named: rightKeys(revision, 'fom-src', leftKey),
+  stamped: page === null ? [] : rightKeys(revision, 'com-src', page),
+})
+
 const read = (name: string): {head: string; rightPage: {revision: string}; labels?: unknown} =>
   JSON.parse(readFileSync(new URL(`../test/fixtures/labelled-seats/${name}`, import.meta.url), 'utf8'))
 
@@ -107,6 +161,13 @@ const frames = Object.fromEntries(
           labels.map((label: {design: string}) => [
             label.design,
             {...readSeat(revision, label.design), ballots: readBallots(revision, label.design)},
+          ]),
+        ),
+        canonical: readCanonical(revision),
+        triangles: Object.fromEntries(
+          labels.map((label: {design: string}) => [
+            label.design,
+            readTriangle(revision, label.design, readSeat(revision, label.design).page),
           ]),
         ),
       },
@@ -137,7 +198,10 @@ writeFileSync(
       note:
         'the ballots behind every seat of the labelled corpus, at the revision each frame was answered at, and ' +
         'behind the seats two acceptance runs recorded as wrong; recorded so a seat can be scored on a commit ' +
-        'without a live page, and read off the store rather than off the labels beside them',
+        'without a live page, and read off the store rather than off the labels beside them, together with the ' +
+        'three routes that close a cycle from a design node back to the element it was seated on: the component ' +
+        'it is named through, the component the element is stamped from, the source locations each side names, ' +
+        'and the canonical membership of both trees',
       frames,
       recorded,
     },
