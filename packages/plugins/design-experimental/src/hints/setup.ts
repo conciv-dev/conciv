@@ -14,7 +14,7 @@ const ASK_FOR_A_REGION_THE_DESIGN_HOLDS =
   'ask again for a region the design that was read holds, or for the design this region belongs to; asking for this region again reads the same answer back'
 
 const BUILD_THE_REGION_INTO_THE_PAGE =
-  'no call changes this one: the page renders no counterpart of the region, so build one, or ask again for the route that already renders it, before any pairing can exist'
+  'no call changes this one: the page renders no counterpart of the region, so build one, or ask again for the route that already renders it, before any pairing can exist. accounted is the inventory to build against, one unmatched row per unit the page owes; design_query with from stated, and the same document, answers what each of those nodes is drawn with'
 
 const NOTHING = 0
 
