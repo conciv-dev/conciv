@@ -141,9 +141,10 @@ const crowdedPairs = (input: {
       : [{edge, margin: edge.margin}],
   )
 
-const seatOfEachDesignNode = (edges: readonly Edge[]): Map<string, Ref> => {
+export const seatOfEachDesignNode = (edges: readonly Edge[]): Map<string, Ref> => {
   const seats = new Map<string, Ref>()
-  for (const edge of edges) if (anchorsItsPair(edge) || !seats.has(edge.left.key)) seats.set(edge.left.key, edge.right)
+  for (const edge of edges) if (anchorsItsPair(edge) && !seats.has(edge.left.key)) seats.set(edge.left.key, edge.right)
+  for (const edge of edges) if (!seats.has(edge.left.key)) seats.set(edge.left.key, edge.right)
   return seats
 }
 
