@@ -15,15 +15,17 @@ headless page and a second authorised page at 375×900.
 
 | #   | What                                                           | Reading                                                                                            |
 | --- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| 1   | Negative control — Team design `2683:1097` against `/about-us` | **0 of 45** on-page (45 `unmatched`), `unpaired: 49`                                               |
+| 1   | Negative control — Team design `2683:1097` against `/about-us` | **0 of 45** on-page (45 `unmatched`), `unpaired: 49` — not 0 of 54, see below                      |
 | 2   | Positive control — the same design against `/team`             | **45 of 45** on-page, `unpaired: 0`, 49 of 49 seats, score 0.9867, `fit` 0.9867, `decided` 0.7754  |
 | 3   | `design_check` reports a GOSPA score                           | **Every run.** 7 checks, 7 `quality.score` values, each reported here with its `fit` and `decided` |
 | 4   | Instrument or page?                                            | **5 instrument, 5 page.** Three of the five instrument findings blocked the run outright           |
 
-The controls are 45/45 rather than the 54/54 of the three previous runs because this run's Team
-document carried `get_metadata` and `get_design_context` and **not** `get_variable_defs` or the
-instance expansions — fewer accounting units, same document in both arms, so the two arms compare
-with each other and not with the earlier runs.
+**45 is not a regression against the 54 of the three previous runs.** The denominator is the
+document, and this run's Team document carried `get_metadata` and `get_design_context` and **not**
+`get_variable_defs` or the instance expansions, so the design states 45 accounting units here where
+it stated 54 there. Both arms were given the same document, so the arms compare with each other —
+0 of 45 against 45 of 45 — and neither compares with an earlier run's count, exactly as
+`quality.comparison` says of counts read from different design sources.
 
 The goal — zero instrument findings — is **not reached**, and this run is the worst of the five on
 that count: the CTA run read 9/2, the Blog run 6/5, the two Pricing runs 4/5 and 4/5, this one
@@ -210,6 +212,21 @@ row that breaks the contract back as no standing; the duplicate standing is asse
 `wrappers.unit.test.ts`, where a mapping that already stands where a wrapper stands keeps one
 standing there.
 
+## After the gate
+
+The maintainer's gate failed one test — the assertion this run added for the duplicate-standing
+fix — and it was right to. `carried.edges` held 8 where `paired.length + wrappers.length` is 7, and
+the eighth edge is `dom-dom | dom:w1 | dom:c0`, the wrapper edge a second time: `keepExplained`
+appends its wrappers to a mapping whose `edges` already hold them (`pairing/wrappers.ts:145`), and
+the de-duplication of `76c5429086` had landed on `standings` alone.
+
+The write path was never at risk — `rowsOfMapping` reads its rows off `standings`, which is why the
+standings assertion above the failing one passed and why `UNIQUE … 'edges_pair'` cannot come back
+through this shape — but every later pass over `mapping.edges` saw one pair twice. Fixed in
+`6d95bf712f`: a revived mapping keeps one edge per place as it already keeps one standing. Measured
+against the test's own fixture: `carried.edges` 8 to 7, the duplicate place `dom-dom|dom:w1|dom:c0`
+gone, one `dom-dom` standing, `runs` 2.
+
 ## Commits
 
 | Commit       | What                                                                |
@@ -218,3 +235,4 @@ standing there.
 | `66701862a3` | `fix(design-experimental)`: a seat inside a cover says how it joins |
 | `76c5429086` | `fix(design-experimental)`: a mapping stands once in a place        |
 | `1f1e3b1824` | `fix(design-experimental)`: a store failure says what refused it    |
+| `6d95bf712f` | `fix(design-experimental)`: a mapping holds one edge per place      |
