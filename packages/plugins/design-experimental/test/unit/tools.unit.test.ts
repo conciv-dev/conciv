@@ -240,6 +240,8 @@ describe('the tool schemas', () => {
       kind: 'gap',
       target: {model: 'dom', key: '4'},
       design: {model: 'fom', key: '100-1114'},
+      refused: null,
+      statedPx: null,
       reason:
         'the vocabulary cannot express what this gap hint names: amount an authored form carries no absolute length',
     }

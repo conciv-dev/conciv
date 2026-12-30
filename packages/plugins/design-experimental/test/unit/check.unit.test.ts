@@ -370,7 +370,7 @@ describe('the check reads a built region against the design it came from', () =>
     expect(
       ladderResolver.resolve({value: {property: 'width', px: 70}, dialect, unit: null, element: null}),
     ).toMatchObject({
-      why: 'the project names size with --spacing, the nearest of them further from the 70px the design states than one step of the scale it belongs to, so no token of the project names it',
+      refused: {reads: 'length', px: 70, roles: ['size'], named: ['--spacing']},
     })
   })
 
@@ -953,7 +953,7 @@ describe('the check reads a built region against the design it came from', () =>
       built: {authored: 'nothing-nameable'},
       read: null,
       departure: null,
-      why: 'no token the project names carries what the design states here',
+      refused: {reads: 'unanswered'},
     },
   ]
 

@@ -6,7 +6,7 @@ Branch `feat/an-answer-is-values-not-prose`, from `origin/main` at `9e8a0814c4`.
 
 The claim under test was that `design_check` spends an agent's context restating, in a sentence per
 departure, fields that sit in the row beside it. The maintainer's position: return values, let the
-skill teach the reading. The worry: the sentence is where *what to change* lives.
+skill teach the reading. The worry: the sentence is where _what to change_ lives.
 
 **The two-arm build comparison was not run.** Two reasons, both outside this branch:
 
@@ -42,20 +42,20 @@ A check answer carries each hint three times over: once in `departures[]`, once 
 so the bytes below are what those positions cost. They are a **floor**: `intervals[].hints` repeats
 every hint per width interval and the store does not keep it.
 
-| | bytes | share |
-| --- | --- | --- |
-| hint bodies in the answer | 8,251,118 | |
-| of which prose (`why`) | 2,562,857 | **31.1%** |
+|                           | bytes     | share     |
+| ------------------------- | --------- | --------- |
+| hint bodies in the answer | 8,251,118 |           |
+| of which prose (`why`)    | 2,562,857 | **31.1%** |
 
 Per kind, over the same positions:
 
-| kind | prose bytes | share of all prose | bytes per sentence |
-| --- | --- | --- | --- |
-| `escape` | 1,700,397 | 66.3% | 291 |
-| `growth` | 632,162 | 24.7% | 386 |
-| `reach` | 214,096 | 8.4% | 375 |
-| `bleed` | 16,202 | 0.6% | 99 |
-| `square`, `reflow`, `setup` | 0 | — | never filed |
+| kind                        | prose bytes | share of all prose | bytes per sentence |
+| --------------------------- | ----------- | ------------------ | ------------------ |
+| `escape`                    | 1,700,397   | 66.3%              | 291                |
+| `growth`                    | 632,162     | 24.7%              | 386                |
+| `reach`                     | 214,096     | 8.4%               | 375                |
+| `bleed`                     | 16,202      | 0.6%               | 99                 |
+| `square`, `reflow`, `setup` | 0           | —                  | never filed        |
 
 The brief's "~400 characters for one `growth` sentence" is right: 386.
 
@@ -81,10 +81,10 @@ next check of their regions.
 
 ## What the change actually moves
 
-| | hint bytes | prose | this change cuts | |
-| --- | --- | --- | --- | --- |
-| all 280 answers | 8,251,118 | 2,562,857 (31.1%) | 862,460 | **10.5%** of the payload, 33.7% of the prose |
-| heaviest answer (rev 510, region `3678:5042`, 72 departures, 180 places) | 146,942 | 65,139 (44.3%) | 7,347 | **5.0%** of the payload, 11.3% of the prose |
+|                                                                          | hint bytes | prose             | this change cuts |                                              |
+| ------------------------------------------------------------------------ | ---------- | ----------------- | ---------------- | -------------------------------------------- |
+| all 280 answers                                                          | 8,251,118  | 2,562,857 (31.1%) | 862,460          | **10.5%** of the payload, 33.7% of the prose |
+| heaviest answer (rev 510, region `3678:5042`, 72 departures, 180 places) | 146,942    | 65,139 (44.3%)    | 7,347            | **5.0%** of the payload, 11.3% of the prose  |
 
 On the answer the complaint is loudest about, values-only — as far as it can go without `escape` —
 moves five percent.
@@ -95,7 +95,7 @@ moves five percent.
 sentence is **not** a restatement of the row. These facts appear in the sentence and in no field of
 the hint:
 
-- **the colour each side states.** `states` and `built` name the *variable* each side authored, never
+- **the colour each side states.** `states` and `built` name the _variable_ each side authored, never
   the value. `#f3f4f6` and `oklch(0.97 0 0)` exist only in the sentence; `departure.renders` holds
   the page value, and only when a departure was established.
 - **the tolerance the two were compared at.** 3.5 delta E where the design binds a variable, 1
@@ -132,7 +132,7 @@ Four cases. Three are negligible; one is a real loss.
 4. **`growth` and `reach`: nothing.** Both sentences were functions of `axis`, `states`, `builds`,
    `discriminates`, `pads` and `step` alone. This is the case for the maintainer's position, and the
    repo's own history is the evidence: [#1798](https://github.com/conciv-dev/conciv/pull/1798) and
-   [#1814](https://github.com/conciv-dev/conciv/pull/1814) each *added the `discriminates` field* and
+   [#1814](https://github.com/conciv-dev/conciv/pull/1814) each _added the `discriminates` field_ and
    then had to write the sentence to match, and
    [#1910](https://github.com/conciv-dev/conciv/pull/1910) was the sentence alone being untrue — it
    promised "the reading beside this one says which of those terms differs" when no such reading was

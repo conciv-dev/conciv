@@ -15,6 +15,7 @@ import type {Paint, Type, Typeface} from './type.js'
 import type {Arrangement, Reflow} from './reflow.js'
 import type {CornerRadius, Radius} from './radius.js'
 import type {Resolver} from '../services/resolver.js'
+import type {GrowthWord, Refused} from './refused.js'
 import {scorePaint} from '../pairing/paint-agreement.js'
 import {anchorsItsPair, type Edge} from '../model/edge.js'
 import {PROPOSED_UNIT} from '../resolve/ladder-resolver.js'
@@ -24,10 +25,10 @@ import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
 import type {Expressible, Unexpressible} from '../tools/expressible.js'
 import {type PaintedBy, readOwnPaint, readPainter} from './painted-by.js'
 import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
+import {type Growth, readStatedGrowth, statesAGrowthWord} from './growth.js'
 import {type Control, readBehaviours, readDesignRole, readPageRole} from './control.js'
 import {readDesignFill, readPageFill, readSolidBinding, readSolidComponents} from '../model/fill.js'
 import {FONT_FAMILY, readDrawn, readFace, readRenderedFamily, readStatedTypeface} from './typeface.js'
-import {type Growth, type GrowthWord, readStatedGrowth, saysGrowth, statesAGrowthWord} from './growth.js'
 import {type Components, type FomPaint, paintProperty, readComponents, readLab, type Surface} from '../model/paint.js'
 import {
   type Authored,
@@ -119,8 +120,6 @@ import {
   reachesTheSameWay,
   readPaddingProperties,
   readPaddingThatReaches,
-  sayNoNameForIt,
-  sayOneAxisOnly,
   type SizeAxis,
   type Square,
   statesASquare,
@@ -240,7 +239,7 @@ const escapes = (input: {
   readonly built?: Authored
   readonly read?: TokenRead | null
   readonly departure?: EscapeDeparture | null
-  readonly why: string
+  readonly refused: Refused
 }) =>
   ({
     kind: 'escape',
@@ -263,12 +262,6 @@ const authoredFit = (resolved: Extract<Resolved, {tier: 'fitted'}>): string => {
 
 const written = (form: string): boolean => form.trim() !== ''
 
-const saidInstead = (amount: Spaced): string => {
-  if (typeof amount === 'string') return `${amount}, a relation`
-  if (namesAToken(amount)) return authoredAs(amount)
-  return `${amount.fitted}, a count off the base the design's own spacings fit`
-}
-
 const refusingALength = (input: {
   readonly named: Token | null
   readonly value: DesignValue
@@ -283,7 +276,7 @@ const refusingALength = (input: {
       target: input.target,
       design: input.design,
       property: input.value.property,
-      why: `this project names ${authoredAs(named)} for ${input.value.property}, which spells a length rather than naming one, so it hands over the number the design states instead of a name the project has for it`,
+      refused: {reads: 'spelled', names: authoredAs(named)},
     }),
   }
 }
@@ -326,7 +319,7 @@ const readAmounted = (input: {
         built: resolved.built,
         read: resolved.read,
         departure: resolved.departure,
-        why: resolved.why,
+        refused: resolved.refused,
       }),
     }
   }
@@ -372,15 +365,18 @@ const declareUnit = (input: {
   readonly counted: boolean
 }): Escape => {
   const {unit} = input
-  const left = unit.residuals.length === NOTHING ? '' : `, and ${String(unit.residuals.length)} of them are not`
-  const turns = input.counted
-    ? `so every pad and gap below states its count of it as a multiple of ${PROPOSED_UNIT}, which nothing declares yet, and declaring ${PROPOSED_UNIT} once at the root, at the base the design's own spacings fit, is what turns those multiples into a name the project has`
-    : `so a spacing of this region is a count of that base and nothing in the project names it, and declaring ${PROPOSED_UNIT} once at the root, at the base the design's own spacings fit, is what gives every count of it a name, whether or not this width read a pad or a gap to state one at`
   return escapes({
     target: input.target,
     design: input.design,
     property: PROPOSED_UNIT,
-    why: `the design states ${unit.stated} spacings and ${unit.explained} of them are whole multiples of one base its own spacings fit${left}; that base is fitted from the design's own numbers and is no token either side names, ${turns}`,
+    refused: {
+      reads: 'unit',
+      base: unit.base,
+      stated: unit.stated,
+      explained: unit.explained,
+      residuals: unit.residuals.length,
+      counted: input.counted,
+    },
   })
 }
 
@@ -444,7 +440,7 @@ const readGap = (input: {
   const {reading, target, design, node, dom, layout, style} = input
   if (node.children.length < EDGES) return []
   const refuse = (reason: string): readonly Hint[] => {
-    input.unexpressible.push({kind: 'gap', design, target, reason})
+    input.unexpressible.push({kind: 'gap', design, target, refused: null, statedPx: null, reason})
     return []
   }
   if (layout.gap === null) return refuse('the design states no gap')
@@ -600,7 +596,7 @@ const readPad = (input: {
           target: input.target,
           design: input.design,
           property,
-          why: `the design states ${property} at this node and the project answered it with no name at all, so the side is reported unnamed and nothing here names what the design states on it`,
+          refused: {reads: 'unanswered'},
         }),
       }
     return 'escape' in amounted ? {says: SIDE_UNNAMED, escape: amounted.escape} : {says: amounted.amount, escape: null}
@@ -778,7 +774,7 @@ const readTypeAmount = (input: {
       target: input.target,
       design: input.design,
       property,
-      why: `the project answers ${property} with ${saidInstead(amount)}, and a type step is a token`,
+      refused: {reads: 'otherwise', answers: amount},
     }),
   }
 }
@@ -883,7 +879,7 @@ const readRounded = (input: {
         target: input.target,
         design: input.design,
         property,
-        why: `the project answers ${property} with ${saidInstead(amounted.amount)}, and a corner radius is a token`,
+        refused: {reads: 'otherwise', answers: amounted.amount},
       })
     return amounted.amount
   }
@@ -917,7 +913,7 @@ const HEIGHT: SizeAxis = 'height'
 type Named =
   | {readonly names: 'amount'; readonly amount: Token}
   | {readonly names: 'escape'; readonly escape: Escape}
-  | {readonly names: 'nothing'; readonly said: string}
+  | {readonly names: 'nothing'; readonly answers: Spaced | null}
 
 const readProjectName = (input: {
   readonly reading: HintReading
@@ -935,12 +931,10 @@ const readProjectName = (input: {
     style: input.style,
     value,
   })
-  if (amounted === null)
-    return {names: 'nothing', said: `this project states no ${input.property} it could be named by at all`}
+  if (amounted === null) return {names: 'nothing', answers: null}
   if ('escape' in amounted) return {names: 'escape', escape: amounted.escape}
   const {amount} = amounted
-  if (!namesAToken(amount))
-    return {names: 'nothing', said: `this project answers ${input.property} with ${saidInstead(amount)}`}
+  if (!namesAToken(amount)) return {names: 'nothing', answers: amount}
   return {names: 'amount', amount}
 }
 
@@ -962,21 +956,19 @@ const readSquare = (input: {
     })
   const across = ask(WIDTH)
   const alongIt = ask(HEIGHT)
-  const unnamed = (why: string): readonly Hint[] => [
-    escapes({target: input.target, design: input.design, property: WIDTH, why}),
+  const unnamed = (refused: Refused): readonly Hint[] => [
+    escapes({target: input.target, design: input.design, property: WIDTH, refused}),
   ]
   if (across.names === 'escape') return [across.escape]
   if (alongIt.names === 'escape') return [alongIt.escape]
   const named = [across, alongIt].flatMap((side) => (side.names === 'amount' ? [side.amount] : []))
   const [sizesAcross, sizesAlong] = named
   if (sizesAcross === undefined || sizesAlong === undefined) {
-    const [unnameable] = [across, alongIt].flatMap((side) => (side.names === 'nothing' ? [side.said] : []))
-    return unnamed(
-      `the design draws a square that holds no text, which is the one shape nothing inside it sizes, and ${unnameable ?? 'this project states no name for it'}`,
-    )
+    const [unnameable] = [across, alongIt].flatMap((side) => (side.names === 'nothing' ? [side.answers] : []))
+    return unnamed({reads: 'unsized', answers: unnameable ?? null})
   }
   if (authoredAs(sizesAcross) !== authoredAs(sizesAlong))
-    return unnamed(sayOneAxisOnly({across: authoredAs(sizesAcross), along: authoredAs(sizesAlong)}))
+    return unnamed({reads: 'two-axes', across: authoredAs(sizesAcross), along: authoredAs(sizesAlong)})
   const square: Square = {
     kind: 'square',
     target: input.target,
@@ -1043,7 +1035,7 @@ const readFixed = (input: {
           target: input.target,
           design: input.design,
           property: first.property,
-          why: sayNoNameForIt({axis, said: first.named.names === 'nothing' ? first.named.said : ''}),
+          refused: {reads: 'padding', axis, answers: first.named.names === 'nothing' ? first.named.answers : null},
         }),
       ]
     }
@@ -1097,7 +1089,7 @@ const readGrowth = (input: {
           design: input.design,
           property: one.axis,
           built: built.authored,
-          why: `the design states a ${one.axis} that ${saysGrowth[states]} and the rule the cascade leaves standing answers ${one.axis} with "${built.unrecognised}", which this reader cannot read as a fill, a hug or a length, so it says nothing about how the page arrives at that ${one.axis} rather than reading a rule that lost`,
+          refused: {reads: 'unreadable', states, built: built.unrecognised},
         }),
       ]
     if (built.growth === states) return []
@@ -1204,7 +1196,7 @@ const resolvePaint = (input: PaintTarget, value: Extract<DesignValue, {color: Co
       built: resolved.built,
       read: resolved.read,
       departure: resolved.departure,
-      why: resolved.why,
+      refused: resolved.refused,
     })
   const color = namedToken(resolved)
   return color !== null && statesNoRawLength(color) ? color : null
@@ -1297,7 +1289,7 @@ const strokeUnread = (input: {
     design: input.design,
     property: input.edge.width,
     states: namedVariable(readSolidBinding(input.stroke.paints)),
-    why: `the design states a stroke and the page was not read for ${input.edge.width} or ${input.edge.colour}, so neither a departure nor an agreement is established here`,
+    refused: {reads: 'unread', properties: [input.edge.width, input.edge.colour]},
   })
 
 const paintedEdges = (page: PageStroke): readonly string[] =>
@@ -1320,7 +1312,7 @@ const strokeDepartsInKind = (input: {
     property: input.edge.colour,
     states: namedVariable(readSolidBinding(input.stroke.paints)),
     departure: {renders: input.painted, suspect: 'undecided'},
-    why: `the design paints this stroke as a ${input.layer} and the page paints ${input.painted}, one flat colour on the edge, so the two depart in kind and no colour comparison stands in for that`,
+    refused: {reads: 'other-layer', layer: input.layer, painted: input.painted},
   })
 
 const unreadLayer = (paints: readonly FomPaint[]): FomPaint['layer'] | null => paints[NOTHING]?.layer ?? null
@@ -1453,15 +1445,11 @@ const readShadows = (effects: readonly FomEffect[]): readonly FomShadow[] =>
 
 const INNER_SHADOW: FomShadow['layer'] = 'inner-shadow'
 
-const readPageShadow = (input: {readonly style: CssomNode | null; readonly layer: string}): PageShadow | string => {
+const readPageShadow = (input: {readonly style: CssomNode | null; readonly layer: string}): PageShadow | Refused => {
   const stated = input.style?.properties[BOX_SHADOW]
-  if (stated === undefined)
-    return `the design states a ${input.layer} and the page was not read for ${BOX_SHADOW}, so neither a departure nor an agreement is established here`
+  if (stated === undefined) return {reads: 'unread', properties: [BOX_SHADOW]}
   if (stated.trim() === NO_SHADOW) return NOTHING_CAST
-  return (
-    castShadow(stated) ??
-    `the design states a ${input.layer} and the page answers ${BOX_SHADOW} with "${stated.trim()}", which no measured offset could be read from`
-  )
+  return castShadow(stated) ?? {reads: 'unmeasured', answers: stated.trim()}
 }
 
 const shadowDeparts = (input: {readonly shadow: FomShadow; readonly page: PageShadow}): boolean => {
@@ -1513,11 +1501,11 @@ const readShadowAmounts = (input: {
   return {x, y, blur, spread, color}
 }
 
-const whyNoShadowAmount = (input: {
+const refusedShadowAmount = (input: {
   readonly reading: HintReading
   readonly shadow: FomShadow
   readonly style: CssomNode | null
-}): string => {
+}): Refused => {
   const {dialect, unit, resolver} = input.reading
   const refused = resolver.resolve({
     value: {property: BOX_SHADOW, px: input.shadow.blur},
@@ -1525,8 +1513,7 @@ const whyNoShadowAmount = (input: {
     unit,
     element: input.style,
   })
-  if (refused.tier === 'escape') return refused.why
-  return `the project writes no token or utility a ${input.shadow.layer} can state its blur and its colour with`
+  return refused.tier === 'escape' ? refused.refused : {reads: 'unstatable', layer: input.shadow.layer}
 }
 
 const readEffect = (input: {
@@ -1545,7 +1532,7 @@ const readEffect = (input: {
     states: namedVariable(shadow.color.token),
   }
   const page = readPageShadow({style: input.style, layer: shadow.layer})
-  if (typeof page === 'string') return [escapes({...unsaid, why: page})]
+  if (!('lengths' in page)) return [escapes({...unsaid, refused: page})]
   if (!shadowDeparts({shadow, page})) return []
   const ask: Ask = {
     reading: input.reading,
@@ -1556,7 +1543,7 @@ const readEffect = (input: {
   }
   const named = readShadowAmounts({ask, shadow, page})
   if (named === null)
-    return [escapes({...unsaid, why: whyNoShadowAmount({reading: input.reading, shadow, style: input.style})})]
+    return [escapes({...unsaid, refused: refusedShadowAmount({reading: input.reading, shadow, style: input.style})})]
   const hint: Effect = {
     kind: 'effect',
     target: input.target,

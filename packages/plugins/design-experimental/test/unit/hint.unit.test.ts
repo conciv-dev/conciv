@@ -14,7 +14,7 @@ describe('the escape valve', () => {
       built: {authored: 'nothing-nameable'},
       read: null,
       departure: null,
-      why: 'rotated art positioned off a curve',
+      refused: {reads: 'word', said: 'rotated art positioned off a curve'},
     }
     expect(EscapeSchema.safeParse(hint).success).toBe(true)
     expect(EscapeSchema.safeParse({...hint, departure: {renders: 'oklch(0.145 0 0)', suspect: 'design'}}).success).toBe(
@@ -67,7 +67,7 @@ describe('the escape valve', () => {
       built: {authored: 'nothing-nameable'},
       read: null,
       departure: null,
-      why: 'the project names no size token, so width has none to use',
+      refused: {reads: 'length', px: 368, roles: ['size'], named: [], nearest: null, step: null, base: null},
     }
     expect(EscapeSchema.safeParse(hint).success).toBe(true)
     expect(EscapeSchema.safeParse({...hint, px: 368}).success).toBe(false)
@@ -85,26 +85,29 @@ describe('the escape valve', () => {
         states: {authored: 'nothing-nameable'},
         built: {authored: 'nothing-nameable'},
         departure: null,
-        why: 'the project names no size token, so width has none to use',
+        refused: {reads: 'unanswered'},
       }
       expect(EscapeSchema.safeParse({...hint, [field]: 368}).success).toBe(false)
     },
   )
 
-  it.each(['', '   ', '\n'])('refuses a reason of %j', (why) => {
-    const hint = {
-      kind: 'escape',
-      target: {model: 'dom', key: 'n1'},
-      design: {model: 'fom', key: 'n1'},
-      property: 'rotate',
-      states: {authored: 'nothing-nameable'},
-      built: {authored: 'nothing-nameable'},
-      read: null,
-      departure: null,
-      why,
-    }
-    expect(EscapeSchema.safeParse(hint).success).toBe(false)
-  })
+  it.each([{}, {reads: 'nothing-the-reader-reads'}, {reads: 'word'}, {reads: 'word', said: '  '}])(
+    'refuses a refusal of %j, because the reader says in the vocabulary why it named nothing or says nothing at all',
+    (refused) => {
+      const hint = {
+        kind: 'escape',
+        target: {model: 'dom', key: 'n1'},
+        design: {model: 'fom', key: 'n1'},
+        property: 'rotate',
+        states: {authored: 'nothing-nameable'},
+        built: {authored: 'nothing-nameable'},
+        read: null,
+        departure: null,
+        refused,
+      }
+      expect(EscapeSchema.safeParse(hint).success).toBe(false)
+    },
+  )
 })
 
 describe('the hint union', () => {

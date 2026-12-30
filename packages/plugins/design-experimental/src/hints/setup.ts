@@ -16,10 +16,7 @@ const BUILD_THE_REGION_INTO_THE_PAGE =
 
 const NOTHING = 0
 
-export const readSetup = (input: {
-  readonly held: number
-  readonly paired: number
-}): readonly Setup[] => {
+export const readSetup = (input: {readonly held: number; readonly paired: number}): readonly Setup[] => {
   if (input.paired > NOTHING) return []
   if (input.held === NOTHING)
     return [

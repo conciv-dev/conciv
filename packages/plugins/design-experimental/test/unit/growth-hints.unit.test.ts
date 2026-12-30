@@ -198,7 +198,9 @@ describe('a column whose width the page fixes where the design fills, and the si
       'the reading is reported and never dropped, and says in discriminates that it tells the two sides apart nowhere',
     ).toMatchObject([{axis: 'width', states: 'fixed', builds: 'fill', discriminates: false}])
     expect(
-      snug.hints.flatMap((hint) => Object.entries(hint).filter(([, said]) => typeof said === 'string' && said.includes(' '))),
+      snug.hints.flatMap((hint) =>
+        Object.entries(hint).filter(([, said]) => typeof said === 'string' && said.includes(' ')),
+      ),
       'the reading is the values it carries and no sentence of its own, so what discriminates false means is read once in the skill rather than at every departure',
     ).toEqual([])
     expect(
@@ -224,7 +226,9 @@ describe('a column whose width the page fixes where the design fills, and the si
       'the page draws the length the design fixes, so no term of that sum is read as differing and no reading sits beside this one',
     ).toEqual([])
     expect(
-      shared.hints.flatMap((hint) => Object.entries(hint).filter(([, said]) => typeof said === 'string' && said.includes(' '))),
+      shared.hints.flatMap((hint) =>
+        Object.entries(hint).filter(([, said]) => typeof said === 'string' && said.includes(' ')),
+      ),
       'and it names no term beside it in prose either, so a reader goes to the readings for the terms and never to a sentence that promised one',
     ).toEqual([])
   })

@@ -3,13 +3,8 @@ import type {SizeAxis} from './reach.js'
 import {RefSchema} from '../model/ref.js'
 import type {CssomNode} from '../model/nodes.js'
 import type {Declaration} from '../model/declaration.js'
+import {type GrowthWord, GrowthWordSchema} from './refused.js'
 import {type Authored, AuthoredSchema, NOTHING_NAMEABLE} from './escape.js'
-
-const GROWTHS = ['fill', 'hug', 'fixed'] as const
-
-const GrowthWordSchema = z.enum(GROWTHS)
-
-export type GrowthWord = z.infer<typeof GrowthWordSchema>
 
 const growthFields = z.strictObject({
   kind: z.literal('growth'),
@@ -31,8 +26,6 @@ export const GrowthSchema = growthFields.refine(
 )
 
 export type Growth = z.infer<typeof GrowthSchema>
-
-export const GROWTH_WORDS: readonly GrowthWord[] = GROWTHS
 
 export const saysGrowth: Readonly<Record<GrowthWord, string>> = {
   fill: 'fills what its parent leaves it',

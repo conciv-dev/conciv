@@ -144,13 +144,5 @@ export const reachesTheSameWay = (input: {
   return design.names === HOLDS_MORE_THAN_IT_FIXES && page.names === HOLDS_MORE_THAN_IT_FIXES
 }
 
-const DOES_NOT_FILL = 'that what it holds does not fill'
-
-export const sayNoNameForIt = (input: {readonly axis: SizeAxis; readonly said: string}): string =>
-  `the design fixes a ${input.axis} ${DOES_NOT_FILL}, and this project states no name for the padding at each end that would come to it: ${input.said}, so a reader cannot state that padding in the project's own vocabulary and nothing but the length itself is left to hand over`
-
 export const statesASquare = (node: FomNode): boolean =>
   !holdsText(node) && Math.abs(node.box.w - node.box.h) <= lengthPx
-
-export const sayOneAxisOnly = (input: {readonly across: string; readonly along: string}): string =>
-  `the design draws a square that holds no text, and this project states ${input.across} across it and ${input.along} along it, so it names the two axes of that square separately and a reader given one of them would size a single axis`

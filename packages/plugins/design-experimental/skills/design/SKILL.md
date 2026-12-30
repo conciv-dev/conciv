@@ -255,7 +255,7 @@ Read `external_design_check`'s `verdict` over the whole region, even when `unsen
   Inspect the page first. A violated `escape` with `departure: null` counts as `undecided`.
   The check measured a difference and could not attribute it to either side. Check the
   observation in `readings` even when `read: null` indicates no token reference was recorded.
-  If both `states` and `built` say `nothing-nameable`, read the departure’s `why`. The check
+  If both `states` and `built` say `nothing-nameable`, read the departure’s `refused`. The check
   also lists this difference in `unexpressible` because neither side supplied an authored name.
 - `disputed` means there is at least one departure and all have `suspect: "design"`.
   Take those disagreements to the design.

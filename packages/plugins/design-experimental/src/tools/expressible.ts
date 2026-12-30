@@ -33,6 +33,8 @@ const sayUnexpressed = (hint: Hint, error: z.ZodError): Unexpressible => ({
   kind: hint.kind,
   target: 'target' in hint ? hint.target : null,
   design: 'design' in hint ? hint.design : null,
+  refused: null,
+  statedPx: null,
   reason: `the vocabulary cannot express what this ${hint.kind} hint names: ${whyRefused(error)}`,
 })
 

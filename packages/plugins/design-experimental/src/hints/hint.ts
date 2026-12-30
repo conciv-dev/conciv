@@ -65,6 +65,7 @@ export const FIELDS_A_STORED_HINT_MAY_STILL_CARRY = [
   carriedWithout('reflow', 'why'),
   carriedWithout('bleed', 'why'),
   carriedWithout('bleed', 'edge'),
+  carriedWithout('escape', 'why'),
 ]
 
 const filledWhereTheStoredHintPredatesTheField = (kind: string) =>

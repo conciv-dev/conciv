@@ -110,6 +110,20 @@ describe('a finding written before the vocabulary that reads it', () => {
         why: 'the design fixes a height its padding reaches',
       },
     },
+    {
+      kind: 'escape',
+      hint: {
+        kind: 'escape',
+        target,
+        design,
+        property: 'background-color',
+        states: {authored: 'nothing-nameable'},
+        built: {authored: 'nothing-nameable'},
+        read: null,
+        departure: null,
+        why: 'the design states #111111 and the page renders white',
+      },
+    },
     {kind: 'size', hint: {kind: 'size', target, design, fixed: [{axis: 'height', size: {utility: 'h-12'}}]}},
   ]
 
@@ -168,7 +182,7 @@ describe('a finding written before the vocabulary that reads it', () => {
 
     expect(
       read.results.map((row) => row.kind),
-      'the kind the vocabulary no longer has is dropped, and the three it grew a field for are kept',
+      'the kind the vocabulary no longer has is dropped, the escape whose sentence became a refusal it cannot carry is dropped with it, and the three it grew a field for are kept',
     ).toEqual(['type', 'growth', 'reach'])
     expect(
       read.results.map((row) => HintSchema.safeParse(row.hint).success),

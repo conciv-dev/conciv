@@ -182,12 +182,58 @@ An escape's `read` records a token reference from the winning declaration. Both 
 `departure` can be null when the check measures a difference. For example, a design radius
 of 12px and a resolved page radius of 14px still differ. Likewise, the check can compare
 box widths even when it cannot interpret the sizing rule. See `readings[].seen[].says.observed`
-for the observation and `readings[].seen[].hint.why` for what the reader could interpret.
+for the observation and `readings[].seen[].hint.refused` for what the reader could not name.
 
 When a violated escape says `nothing-nameable` in both `states.authored` and `built.authored`,
-the check found a difference but could name neither value. For a length compared in pixels,
-`why` gives the two values it compared. For example, a design stroke of 2px aligned outside against a
-page border of 0px still departs even if a box shadow paints an outer ring.
+the check found a difference but could name neither value. For example, a design stroke of 2px
+aligned outside against a page border of 0px still departs even if a box shadow paints an outer ring.
+
+`refused` is the reading itself and carries no sentence, so it is read here once rather than at every
+escape. `reads` says which refusal it is.
+
+`colour` is a paint the ladder named nothing for. `states` is the colour the design states and
+`renders` the colour the page renders, `null` where the page was never read for it. `agreement` says
+what weighing them found — `agrees` within `tolerance`, `differs` past it, or `unstated` where a side
+could not be read as a colour at all, which `unread` then names as `design`, `page` or `both`.
+`tolerance` is the delta E the two were compared at, which is the flat or text floor where the design
+binds nothing and the wider notation floor where it binds a variable of its own, so a reader can tell
+a binding was read without being told. `bound` is the token the project names for that same variable,
+with how far apart the two state it, and is how a design and a theme that name one token and state two
+colours is told from a design that names nothing. `rendered` is the token the project names for what
+the page renders, which is the remedy to leave in place, and `nearest` the token it names closest to
+what the design states — each with its `deltaE`, and `null` past the distance beyond which two colours
+are not one colour to a reader. `tokens` counts the colour tokens the project names at all, so a theme
+with no palette is told from one whose palette is far off. A `nearest` within one notation is a second
+way to close it, the design taking that token and renaming the value rather than the theme repainting
+it; further off, or absent, and the step that closes it is a token of `states` the theme does not name
+yet. `alpha` is the transparency each side states where the two differ, which the weighing does not
+read, so nothing there rules a difference in transparency in or out.
+
+`length` is a number no token of the project names. `px` is the length the design states, `roles` the
+token roles that property takes, and `named` every token the project has in those roles. `nearest` is
+the nearest of them that states a length, with its own `px` and how far `off` it is, and `step` is one
+step of the scale that token belongs to: an `off` at or under `step` is the design stating a length
+beside a token the project has, and above it the project names nothing near this number at all.
+`base` is the base the design's own spacings fit, where this property counts spacings, and a length
+that is no whole multiple of it is named by no count of that base. An empty `named` with a `nearest`
+of `null` is a project that names no token of that role to use.
+
+The rest name what the reader met instead: `word` with the `said` the design gave, which is neither a
+relation nor a length; `spelled` with the name the project writes, which spells a length rather than
+naming one; `unit` with the `base` the design's own spacings fit, how many spacings it `stated`,
+how many it `explained`, how many `residuals` it did not, and whether a pad or a gap of this width
+`counted` from it; `unanswered` where the project answered with no name at all; `otherwise` with the
+`answers` it gave instead of a token; `unsized` for the square nothing inside it sizes, with the
+`answers` the project gave for its one axis or `null` where it gave none; `two-axes` with the names
+the project states `across` and `along` that square, which size one axis each and neither the square;
+`padding` with the `axis` whose fixed length a padding reaches and the `answers` the project has for
+that padding; `unreadable` with the growth the design `states` and the `built` value the cascade left
+standing, which reads as no fill, hug or length; `unread` with the `properties` the page was never
+read for, so neither a departure nor an agreement is established; `unmeasured` with what the page
+`answers` instead, from which no measured offset could be read; `unstatable` with the `layer` the
+project writes no token or utility for; and `other-layer` with the `layer` the design paints and the
+flat colour the page `painted` on the edge, which depart in kind and which no colour comparison
+stands in for.
 
 For an inside-aligned stroke on a non-vector element with all four border widths at zero,
 the check also reads the first visible inset `box-shadow` layer with zero offsets, zero blur
@@ -203,7 +249,7 @@ An escape with colour evidence also carries the original `departure.renders` and
 For an unnamed solid stroke, look for a `border-color` escape in `readings[].seen[].hint`.
 The check compares the colours of sides with positive stroke widths. If one differs, the
 reading shows that side’s colour. An agreement has `departure: null` and stays out of
-`departures`. The `why` explains the comparison and the available token choices.
+`departures`. The `refused` carries the comparison and the token choices.
 A `design_query` row from `stated` describes the design alone and has no page reading.
 
 Pixel evidence alone never changes a verdict. In `readings[].seen[].pixels`, `undistinguished`
@@ -258,8 +304,10 @@ region again; the readings at that seat say nothing until you do.
 ## `unexpressible`
 
 Each entry names a hint kind, design node, page target and reason. A violated `escape` with no
-authored name on either side appears here with its `why` as the reason. It still counts once in
-`departures`. An unread property or an agreement alone produces no such entry.
+authored name on either side appears here with its `refused` and the length the design states in
+`statedPx`, and `reason` says that both sides authored nothing the project names. It still counts
+once in `departures`. An unread property or an agreement alone produces no such entry. A `gap` the
+vocabulary declined carries `refused: null` and `statedPx: null`, because nothing was read for it.
 
 For a paired auto-layout node with at least two design children, a `gap` entry says whether the design omitted the gap,
 fewer than two children paired, the page gap could not be compared, or the project had no name for a
@@ -423,7 +471,7 @@ For the inventory and declarations see the [get field index](absences.md#field-i
 - **Frame** — `file`, `node`
 - **Band** — `from`, `to`
 - **Run** — `from`, `to`, `fromEdge` [range | declared | declared-unproved | bisected | unestablished], `toEdge` [range | declared | declared-unproved | bisected | unestablished]
-- **Declined** — `kind`, `target` (Ref), `design` (Ref), `reason`
+- **Declined** — `kind`, `target` (Ref), `design` (Ref), `refused` (Refused), `statedPx`, `reason`
 - **Skipped** — `key`, `reason`
 - **Gap** — `width`, `instead`, `reason`
 - **Failure** — `designSource`, `reason`
@@ -502,7 +550,7 @@ when the value is an object, even if another case accepts a string.
 - **Hint** (`control`) — `role`, `behaviours`
 - **Hint** (`painted-by`) — `parent` (Ref), `layer`
 - **Hint** (`setup`) — `kind`, `need`, `run`
-- **Hint** (`escape`) — `property`, `states` (Name), `built` (Name), `read` (Declaration), `departure` (Attribution), `why`
+- **Hint** (`escape`) — `property`, `states` (Name), `built` (Name), `read` (Declaration), `departure` (Attribution), `refused` (Refused)
 
 ### Values inside hints
 
@@ -523,3 +571,10 @@ when the value is an object, even if another case accepts a string.
 - **Effect** — `layer` [inner-shadow | drop-shadow | layer-blur | background-blur], `x` (Token), `y` (Token), `blur` (Token), `spread` (Token), `color` (Token), `radius` (Token)
 - **Declaration** — `token`, `property`, `declared`
 - **Attribution** — `renders`, `suspect` [design | undecided]
+- **Refused** — `reads` [colour | length | word | spelled | unit | unanswered | otherwise | unsized | two-axes | padding | unreadable | unread | unmeasured | unstatable | other-layer]
+- **Refused** — `agreement` [agrees | differs | unstated], `states`, `renders`, `tolerance`, `bound` (Nearness), `rendered` (Nearness), `nearest` (Nearness), `tokens`, `alpha` (Alpha), `unread` [design | page | both]
+- **Refused** — `px`, `roles` [spacing | color | font-size | line-height | letter-spacing | radius | size | border | shadow], `named`, `step`, `base`
+- **Refused** — `said`, `names`, `answers` (Spacing), `across`, `along`, `axis` [width | height], `built`, `properties`, `layer`, `painted`
+- **Refused** — `stated`, `explained`, `residuals`, `counted`
+- **Nearness** — `token`, `deltaE`, `px`, `off`
+- **Alpha** — `design`, `page`

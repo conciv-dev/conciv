@@ -101,6 +101,3 @@ export const countRungs = (node: FomNode): RungCount => {
     }
   }, own)
 }
-
-export const sayRung = (naming: DesignNaming): string =>
-  naming.rung === 'variable' ? `the design binds this to ${naming.name}` : `the design styles this with ${naming.name}`
