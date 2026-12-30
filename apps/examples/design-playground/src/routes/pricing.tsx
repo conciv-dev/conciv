@@ -10,7 +10,7 @@ const PLANS = [
   {
     tint: 'bg-blue-500/10',
     plan: 'Starter',
-    blurb: 'For companies who need design support. One request at a time',
+    blurb: 'For companies who need design\nsupport. One request at a time',
     price: '$2500',
     features: [
       'Design Updates',
@@ -24,7 +24,7 @@ const PLANS = [
   {
     tint: 'bg-teal-400/20',
     plan: 'Pro',
-    blurb: 'For companies who need design support. One request at a time',
+    blurb: 'For companies who need design\nsupport. One request at a time',
     price: '$3800',
     features: [
       'Everything on Starter',
@@ -41,10 +41,10 @@ function Plan({tint, plan, blurb, price, features}: (typeof PLANS)[number]) {
   return (
     <div className={`flex w-full flex-col items-start gap-8 rounded-[12px] p-8 xl:flex-1 xl:gap-0 xl:p-10 ${tint}`}>
       <div className="flex w-full flex-col items-start gap-6 xl:flex-row xl:gap-10">
-        <div className="flex w-full flex-col items-start gap-6 xl:flex-1 xl:justify-between xl:gap-0 xl:self-stretch">
+        <div className="flex w-full flex-col items-start gap-6 xl:flex-1 xl:justify-between xl:gap-12 xl:self-stretch">
           <div className="flex w-full flex-col items-start gap-3">
-            <Badge className="px-3 py-1 text-sm font-normal">{plan}</Badge>
-            <p className="w-full text-sm text-muted-foreground">{blurb}</p>
+            <Badge className="rounded-xl border-0 px-3 py-1 text-sm font-normal">{plan}</Badge>
+            <p className="w-full text-sm whitespace-pre-line text-muted-foreground">{blurb}</p>
           </div>
           <div className="flex w-full flex-col items-start gap-4">
             <div className="flex w-full items-end gap-1">
@@ -91,7 +91,8 @@ function Pricing() {
           </div>
           <div className="flex w-full flex-col items-center">
             <p className="text-center text-3xl font-medium tracking-[-1px] text-foreground xl:text-5xl">
-              Pick the plan that fits your start-up
+              Pick the plan that <br />
+              fits your start-up
             </p>
           </div>
         </div>
