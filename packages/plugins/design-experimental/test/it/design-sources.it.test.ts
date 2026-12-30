@@ -233,7 +233,7 @@ describe('the agent reads a design and the answer names the design source that s
       expect(
         readOffered(key),
         'and the call that could not spell it names every tool that takes the answers, so a caller reading what a design states is told to hand them to this call and not only to the one that pairs a design',
-      ).toEqual(['design_get', 'design_check', "design_query from: 'stated'"])
+      ).toEqual(['design_get', 'design_check', "design_query from: 'stated'", "design_query from: 'drawn'"])
 
       const pasted = (await engine.session
         .tool('design_get')
@@ -242,7 +242,7 @@ describe('the agent reads a design and the answer names the design source that s
       expect(
         readOffered(pasted),
         'a design source that cannot name the variables offers the route whichever source it is: a nodes document pasted in holds no variables table either, and the fact and the reason are the same as the refused key, so the answer it gets is too',
-      ).toEqual(['design_get', 'design_check', "design_query from: 'stated'"])
+      ).toEqual(['design_get', 'design_check', "design_query from: 'stated'", "design_query from: 'drawn'"])
 
       const paired = await engine.session.tool('design_get').call({design, page: PAGE, region: null, document: answers})
 
@@ -271,6 +271,20 @@ describe('the agent reads a design and the answer names the design source that s
         readFloor(states),
         'and the binding reaches the resolver, which weighs a colour the design binds at the floor a binding is read at rather than at the flat one a fill is otherwise weighed at; whether a project token answers is the project vocabulary own business and this engine declares none',
       ).toBeGreaterThan(THE_FLAT_FLOOR)
+
+      const drawn = (document: unknown) =>
+        engine.session.tool('design_query').call({from: 'drawn', design, limit: 10, document}) as Promise<
+          Pick<Stated, 'served'>
+        >
+
+      expect(
+        await drawn(answers),
+        'drawn takes the answers the caller already holds and reads the design through that door, instead of answering about whatever the store last kept for this frame',
+      ).toMatchObject({served: [{designSource: AGENT_DESIGN_SOURCE, read: 'fresh'}]})
+      expect(
+        await drawn(null),
+        'and with no answers handed in it reads the design source exactly as it did before, so the door is the caller’s choice and not a change of default',
+      ).toMatchObject({served: [{designSource: 'the Figma REST API', read: 'stored'}]})
 
       const stored = await stated(null)
 

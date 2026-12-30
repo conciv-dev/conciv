@@ -130,15 +130,19 @@ One entry of `unread` names the facts it covers and how the design source came t
 - `refused` when the design source said no.
 - `unreadable` when it answered with no content at all.
 - `unshaped` when it answered in a shape this design source does not read that fact from, naming that shape
-  in `shape`.
+  in `shape`, and naming in `nodes` the nodes it answered that way where the shape is a property of some nodes
+  and not of the whole answer — which is how a node whose paint `get_design_context` states as an exported
+  asset, or in a form this reader does not read as a paint, is told apart from a node the design states no
+  fill for at all.
 - `unparsed` when it answered code the parser refused, naming the first thing it refused in `detail`.
 - `unasked` when this design source did not make the call because the design names a node that call cannot
   be asked about, which is the document root a Figma link that names no node resolves to.
 - `unspoken` when the call answered and carried that fact for some nodes of the design and not for others,
   naming those others in `nodes`.
 - `uncarried` when the call answered in full and its answer does not carry that fact at all, which is how
-  the Figma desktop server reports the clip, stroke, effect, opacity, reflow, growth and constraint facts
-  the REST API reads.
+  the Figma desktop server reports the reflow rule and the constraint anchor the REST API reads. An opacity
+  it writes a utility for only where Figma states one below full, so that absence is `unspoken` and names its
+  nodes.
 
 ## What `declared` says
 
@@ -375,8 +379,11 @@ const got = await external_design_get({
   so `1:8` is an ordinary id in any of them. Pass the frames of one document per call where the ids could
   collide, and read `accounted` against the keys you expect.
 - The answers carry no picture. `external_design_check` reads the design from `document` and requests
-  the picture separately. Only `from: 'stated'` accepts a document on a query. Other sources, including
-  `from: 'drawn'`, refuse it.
+  the picture separately. `from: 'stated'` and `from: 'drawn'` are the queries that read a design, so they
+  are the two that accept a document and a `recall`; every other source reads a stored table or the open page
+  and refuses both. A drawn row reads its design through the door the caller names and obtains its asset
+  through the design source its own obtains column names, which for a Figma design is the REST image export
+  whichever door the design came through.
 
 ## The run holds the document it was given
 
@@ -391,7 +398,8 @@ it was given:
   `document: null` says too — and
   reads what the run holds for that frame, verbatim — the same design, the same rows, the same
   `served[].designSource`, as if the answers had been typed into that program again. `external_design_get`,
-  `external_design_check` and `external_design_query` with `from: 'stated'` all take it.
+  `external_design_check` and `external_design_query` with `from: 'stated'` or `from: 'drawn'` all take it,
+  which is every call that reads a design: one rule says which door answers, whichever of them asks.
 - `recall` is held by the engine that serves the run, in memory, for as long as it runs. It is not written to
   the store, because a handed-in payload states no file version, so a stored one could answer for a design
   that has moved with nothing to say it had. A restarted engine holds nothing and the answers are passed

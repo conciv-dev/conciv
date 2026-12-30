@@ -16,10 +16,25 @@ export type McpAbsence = {
 
 export type McpDesign = {readonly tree: Tree<FomNode>; readonly absence: McpAbsence}
 
-const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['opacity', 'reflow', 'constraints', 'ink']
+const UNEXPRESSED_FACTS: readonly UnreadFact[] = ['reflow', 'constraints', 'ink']
 
 const UNEXPRESSED =
-  'get_design_context states the design as class names on a React tree, and it writes no utility anywhere in that tree for an opacity, a reflow rule or a constraint anchor, so this design source reads none of the three, and it states no render box either, so a node of this design says which box it is laid out in and never which box its ink covers, which is the box Figma would export it at; the REST API and the Figma MCP read the opacity, the constraint anchor and the render box, and no Figma design source states a reflow rule at all — that statement is conciv’s own and only a design document the project names carries it'
+  'get_design_context states the design as class names on a React tree, and it writes no utility anywhere in that tree for a reflow rule or a constraint anchor, so this design source reads neither, and it states no render box either, so a node of this design says which box it is laid out in and never which box its ink covers, which is the box Figma would export it at; the REST API and the Figma MCP read the constraint anchor and the render box, and no Figma design source states a reflow rule at all — that statement is conciv’s own and only a design document the project names carries it'
+
+const OPACITY_FACTS: readonly UnreadFact[] = ['opacity']
+
+const unspokenOpacity = (input: {
+  readonly nodes: readonly string[]
+  readonly of: number
+  readonly designSource: string
+}): Unread => ({
+  facts: [...OPACITY_FACTS],
+  how: 'unspoken',
+  designSource: input.designSource,
+  call: CONTEXT_CALL,
+  nodes: [...input.nodes],
+  reason: `get_design_context writes an opacity utility on the nodes Figma states one below full for and none at all on the rest, so a node with no such utility states no opacity here rather than stating a full one; it wrote one for ${String(input.of - input.nodes.length)} of the ${String(input.of)} nodes of this design and none for the other ${String(input.nodes.length)}, and the REST API states an opacity for every node`,
+})
 
 const UNNAMED_FACTS: readonly UnreadFact[] = ['tokens']
 
@@ -49,6 +64,55 @@ const unspokenGrowth = (input: {
   reason: `${UNSIZED}; it wrote one for ${String(input.of - input.nodes.length)} of the ${String(input.of)} nodes of this design and none for the other ${String(input.nodes.length)}`,
 })
 
+const PAINTS: UnreadFact = 'fills'
+
+const PAINT_FACTS: readonly UnreadFact[] = [PAINTS]
+
+const A_PAINT_IN_A_SHAPE_THIS_READER_DOES_NOT_READ = 'a paint the code states in a form this reader does not read'
+
+const UNEXPRESSED_PAINT =
+  'get_design_context states a paint at these nodes — in a bg utility, in the gradient utilities, or in a backgroundImage of its own — in a form this reader does not read as a paint: it reads a solid stated as a hex, as an rgb or rgba function or as a colour keyword, the linear gradient the from, via and to utilities state, and the radial gradient a backgroundImage data URI states, and it names every other form here rather than answering a node with no fill at all; the REST API and the Figma MCP read the paints themselves, off the node'
+
+const unexpressedPaint = (input: {readonly nodes: readonly string[]; readonly designSource: string}): Unread => ({
+  facts: [...PAINT_FACTS],
+  how: 'unshaped',
+  shape: A_PAINT_IN_A_SHAPE_THIS_READER_DOES_NOT_READ,
+  designSource: input.designSource,
+  call: CONTEXT_CALL,
+  nodes: [...input.nodes],
+  reason: UNEXPRESSED_PAINT,
+})
+
+const AN_ASSET_DRAWN_IN_AN_IMAGE_ELEMENT = 'an img or svg element holding an exported asset'
+
+const PAINTED_BY_AN_ASSET =
+  'get_design_context draws these nodes with an exported asset of their own rather than stating what they are painted with, so a node this design source draws as artwork states none of its own paint here; design_query with from: "drawn" obtains that asset, and the REST API and the Figma MCP state the paints Figma rendered it from'
+
+const paintedByAnAsset = (input: {readonly nodes: readonly string[]; readonly designSource: string}): Unread => ({
+  facts: [...PAINT_FACTS],
+  how: 'unshaped',
+  shape: AN_ASSET_DRAWN_IN_AN_IMAGE_ELEMENT,
+  designSource: input.designSource,
+  call: CONTEXT_CALL,
+  nodes: [...input.nodes],
+  reason: PAINTED_BY_AN_ASSET,
+})
+
+const UNCODED_FACTS: readonly UnreadFact[] = ['fills', 'stroke', 'effects', 'clips', 'autoLayout', 'sizing', 'text']
+
+const uncoded = (input: {
+  readonly nodes: readonly string[]
+  readonly of: number
+  readonly designSource: string
+}): Unread => ({
+  facts: [...UNCODED_FACTS],
+  how: 'unspoken',
+  designSource: input.designSource,
+  call: CONTEXT_CALL,
+  nodes: [...input.nodes],
+  reason: `get_design_context wrote code for ${String(input.of - input.nodes.length)} of the ${String(input.of)} nodes of this design and none at all for the other ${String(input.nodes.length)}, which are the nodes it draws inside an element of their parent rather than as elements of their own, so each of those states its name, its kind and its box and nothing it is drawn with; the REST API and the Figma MCP state every node of the design in its own right`,
+})
+
 const UNSPOKEN_FACTS: readonly UnreadFact[] = ['text']
 
 const unspokenByACodeDesignSource = (input: {
@@ -68,7 +132,7 @@ const NONE = 0
 
 const VARIANT = /^(?<name>[^=]+)=(?<value>.*)$/u
 
-const EMPTY: McpStyles = {classes: [], text: null}
+const EMPTY: McpStyles = {classes: [], text: null, backgroundImage: null, draws: false}
 
 const A_NODE_THIS_DESIGN_SOURCE_WROTE_NO_CODE_FOR = undefined
 
@@ -85,10 +149,13 @@ const placed = (box: Box, parent: Box): Box => ({x: parent.x + box.x, y: parent.
 
 type Tally = {
   nodes: number
-  withoutStyles: number
+  withoutStyles: string[]
   textNodes: number
   textWithoutContent: string[]
   withoutSizing: string[]
+  withoutOpacity: string[]
+  unexpressedPaint: string[]
+  paintedByAnAsset: string[]
 }
 
 const A_DESIGN_SOURCE_THAT_WRITES_CODE_STATES_NO_RENDER_BOX = null
@@ -109,11 +176,15 @@ const grown = (shape: McpShape, within: Within): FomNode => {
   const held = growth.styles[shape.id]
   const facts = readMcpFacts({styles: held ?? EMPTY, names: growth.names, within: within.axis})
   growth.tally.nodes += 1
-  if (held === undefined) growth.tally.withoutStyles += 1
+  if (held === undefined) growth.tally.withoutStyles.push(shape.id)
   if (shape.kind === 'text') growth.tally.textNodes += 1
   if (shape.kind === 'text' && (facts.text === null || facts.text.content === null))
     growth.tally.textWithoutContent.push(shape.id)
   if (facts.sizing === null) growth.tally.withoutSizing.push(shape.id)
+  if (facts.opacity === null) growth.tally.withoutOpacity.push(shape.id)
+  if (facts.unexpressed.includes(PAINTS)) growth.tally.unexpressedPaint.push(shape.id)
+  if (facts.fills.length === NONE && facts.unexpressed.length === NONE && (held?.draws ?? false))
+    growth.tally.paintedByAnAsset.push(shape.id)
   const stated: StatedFacts = {
     name: shape.name,
     kind: shape.kind,
@@ -123,7 +194,7 @@ const grown = (shape: McpShape, within: Within): FomNode => {
     fills: facts.fills,
     stroke: facts.stroke,
     effects: facts.effects,
-    opacity: null,
+    opacity: facts.opacity,
     autoLayout: facts.autoLayout,
     reflow: null,
     sizing: facts.sizing,
@@ -173,10 +244,13 @@ export const readMcpDesign = (
   const byKey: Record<string, FomNode> = {}
   const tally: Tally = {
     nodes: NONE,
-    withoutStyles: NONE,
+    withoutStyles: [],
     textNodes: NONE,
     textWithoutContent: [],
     withoutSizing: [],
+    withoutOpacity: [],
+    unexpressedPaint: [],
+    paintedByAnAsset: [],
   }
   const root = grown(shape, {
     box: {x: NONE, y: NONE, w: NONE, h: NONE},
@@ -192,13 +266,34 @@ export const readMcpDesign = (
     answered && tally.withoutSizing.length > NONE
       ? [unspokenGrowth({nodes: tally.withoutSizing, of: tally.nodes, designSource})]
       : []
+  const unclear =
+    answered && tally.withoutOpacity.length > NONE
+      ? [unspokenOpacity({nodes: tally.withoutOpacity, of: tally.nodes, designSource})]
+      : []
+  const uncarriedByTheCode =
+    answered && tally.withoutStyles.length > NONE
+      ? [uncoded({nodes: tally.withoutStyles, of: tally.nodes, designSource})]
+      : []
+  const unpainted = [
+    ...(tally.unexpressedPaint.length > NONE ? [unexpressedPaint({nodes: tally.unexpressedPaint, designSource})] : []),
+    ...(tally.paintedByAnAsset.length > NONE ? [paintedByAnAsset({nodes: tally.paintedByAnAsset, designSource})] : []),
+  ]
   return {
     tree: keepUnreached(
-      keepUnread({root, byKey}, [...uncarriedByACodeDesignSource(designSource), ...unspoken, ...unsized]),
+      keepUnread({root, byKey}, [
+        ...uncarriedByACodeDesignSource(designSource),
+        ...unspoken,
+        ...unsized,
+        ...unclear,
+        ...uncarriedByTheCode,
+        ...unpainted,
+      ]),
       statesNothingInsideIt({root, nodes: tally.nodes, designSource}),
     ),
     absence: {
-      ...tally,
+      nodes: tally.nodes,
+      textNodes: tally.textNodes,
+      withoutStyles: tally.withoutStyles.length,
       textWithoutContent: tally.textWithoutContent.length,
       withoutSizing: tally.withoutSizing.length,
     },

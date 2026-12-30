@@ -43,7 +43,12 @@ export const PASTED_FIELD = 'document'
 
 export const THE_THREE_CALLS: readonly string[] = [METADATA_CALL, CONTEXT_CALL, DEFS_CALL]
 
-export const THE_TOOLS_THAT_TAKE_IT: readonly string[] = ['design_get', 'design_check', "design_query from: 'stated'"]
+export const THE_TOOLS_THAT_TAKE_IT: readonly string[] = [
+  'design_get',
+  'design_check',
+  "design_query from: 'stated'",
+  "design_query from: 'drawn'",
+]
 
 const NOTHING_HANDED_IN = 0
 
