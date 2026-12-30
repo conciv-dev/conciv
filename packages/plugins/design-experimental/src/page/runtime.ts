@@ -1,22 +1,22 @@
-import type {Unserved} from '../model/tree.js'
-import {MEASURE_REPLY_CEILING} from '../pairing/tolerances.js'
-import {readCssom} from './cssom-reader.js'
 import {readDom} from './dom-reader.js'
+import {printStructure} from './print.js'
+import {statedIntervals} from './reply.js'
+import {readCssom} from './cssom-reader.js'
+import {readStamps} from './stamp-reader.js'
+import type {Unserved} from '../model/tree.js'
+import type {Stamping, StampsInput} from './stamps.js'
+import {type MirrorSlot, openMirror} from './mirror.js'
+import {MEASURE_REPLY_CEILING} from '../pairing/tolerances.js'
+import type {MeasureInput, Measurement, Taken, WholeReading} from './measurement.js'
 import {
   establishIntervals,
+  PROBE_BUDGET,
   readingPlan,
   unestablishedAt,
-  widthRange,
-  PROBE_BUDGET,
   WIDTH_RANGE,
+  widthRange,
   type WidthRun,
 } from './intervals.js'
-import type {MeasureInput, Measurement, Taken, WholeReading} from './measurement.js'
-import {statedIntervals} from './reply.js'
-import {openMirror, type MirrorSlot} from './mirror.js'
-import {printStructure} from './print.js'
-import {readStamps} from './stamp-reader.js'
-import type {Stamping, StampsInput} from './stamps.js'
 
 export type PageTools = {
   readonly mirror: MirrorSlot

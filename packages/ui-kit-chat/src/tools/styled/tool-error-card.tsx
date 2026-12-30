@@ -1,5 +1,8 @@
-import {createMemo, Show, type JSX} from 'solid-js'
+import {createMemo, type JSX, Show} from 'solid-js'
 import OctagonAlert from 'lucide-solid/icons/octagon-alert'
+import {OUTCOME_TONE} from '../primitives/tool-presentation.js'
+import {TraceBodyFrame} from '../../styled/trace/output-block.js'
+import {toolErrorTitle} from '../primitives/tool-error-subtitle.js'
 import {ClipboardCopyButton, Collapsible, TruncatedText} from '@conciv/ui-kit-system'
 import {
   BLOCK,
@@ -9,9 +12,6 @@ import {
   TRACE_HOVER_INDENT,
   TRACE_LINE,
 } from '../../styled/trace/trace-row.js'
-import {TraceBodyFrame} from '../../styled/trace/output-block.js'
-import {OUTCOME_TONE} from '../primitives/tool-presentation.js'
-import {toolErrorTitle} from '../primitives/tool-error-subtitle.js'
 
 export interface ToolErrorCardProps {
   tool: string

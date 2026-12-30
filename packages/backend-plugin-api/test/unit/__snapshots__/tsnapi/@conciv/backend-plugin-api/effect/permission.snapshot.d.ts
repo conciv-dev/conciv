@@ -21,19 +21,19 @@ export interface PermissionHooks {
 export type PermissionDomain = {
   readonly list: (_: {
     readonly sessionId: Session.Id;
-  }) => Effect$1.Effect<ReadonlyArray<Permission.Request>, unknown>;
+  }) => Effect.Effect<ReadonlyArray<Permission.Request>, unknown>;
   readonly get: (_: {
     readonly sessionId: Session.Id;
     readonly requestId: Permission.Id;
-  }) => Effect$1.Effect<Permission.Request, unknown>;
+  }) => Effect.Effect<Permission.Request, unknown>;
   readonly reply: (_: {
     readonly sessionId: Session.Id;
     readonly requestId: Permission.Id;
     readonly decision: Permission.Reply;
     readonly message?: string | undefined;
-  }) => Effect$1.Effect<void, unknown>;
+  }) => Effect.Effect<void, unknown>;
 } & {
   readonly hook: Hooks<PermissionHooks>;
-  readonly assert: (_: AssertInput) => Effect$1.Effect<void, Tool.Error>;
+  readonly assert: (_: AssertInput) => Effect.Effect<void, Tool.Error>;
 };
 // #endregion

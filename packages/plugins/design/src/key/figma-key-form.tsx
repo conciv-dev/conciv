@@ -1,7 +1,7 @@
-import {For, Show, type JSX} from 'solid-js'
 import Lock from 'lucide-solid/icons/lock'
-import {usePlugin} from '@conciv/frontend-plugin-api'
+import {For, type JSX, Show} from 'solid-js'
 import {createFigmaKey} from './figma-key-model.js'
+import {usePlugin} from '@conciv/frontend-plugin-api'
 import {FIGMA_KEY_PRIVATE, FIGMA_KEY_PRIVATE_DESCRIPTION} from './figma-key-text.js'
 
 export function FigmaKeyForm(props: {afterSave?: string; children?: JSX.Element}): JSX.Element {

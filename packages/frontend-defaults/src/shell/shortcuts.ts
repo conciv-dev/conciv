@@ -1,12 +1,12 @@
+import {usePanel} from '../lib/panel.js'
+import {usePlacement} from './placement.js'
+import {toRawHotkey} from '../lib/hotkey.js'
 import {useRouter} from '@tanstack/solid-router'
+import {useWidgetAddress} from '../lib/navigate.js'
 import {createHotkeys} from '@tanstack/solid-hotkeys'
 import {revealDock, usePlatform} from '../app/platform.js'
-import {usePanel} from '../lib/panel.js'
-import {usePreferences, useSettings} from '../app/preferences-provider.js'
-import {toRawHotkey} from '../lib/hotkey.js'
 import {latestQuickExitOptions} from '../lib/quick-search.js'
-import {usePlacement} from './placement.js'
-import {useWidgetAddress} from '../lib/navigate.js'
+import {usePreferences, useSettings} from '../app/preferences-provider.js'
 
 export function createShellShortcuts(): void {
   const panel = usePanel()

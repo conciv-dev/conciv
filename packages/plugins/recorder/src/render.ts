@@ -1,11 +1,11 @@
-import {createRequire} from 'node:module'
-import {Effect, FileSystem, Path, Stream} from 'effect'
-import type {EvlogError} from 'evlog'
 import {z} from 'zod'
-import type {Browser, BrowserContext, Page} from 'playwright-core'
-import type {Keyframe} from './format.js'
+import type {EvlogError} from 'evlog'
 import type {RrwebEvent} from './rpc.js'
+import {createRequire} from 'node:module'
+import type {Keyframe} from './format.js'
+import {Effect, FileSystem, Path, Stream} from 'effect'
 import {causeFrom, recorderErrors} from './errors/errors.js'
+import type {Browser, BrowserContext, Page} from 'playwright-core'
 
 export type KeyframeRenderer = {
   readonly render: (events: RrwebEvent[], timestamps: number[]) => Effect.Effect<Keyframe[], EvlogError>

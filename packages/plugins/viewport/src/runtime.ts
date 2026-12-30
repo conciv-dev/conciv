@@ -1,8 +1,8 @@
-import {viewportErrors} from './errors/errors.js'
-import {openFrame, type FrameHandle, type Size} from './frame.js'
 import {openLedger} from './ledger.js'
 import {applySheets} from './sheets.js'
+import {viewportErrors} from './errors/errors.js'
 import {patchMedia, patchSurfaces} from './surfaces.js'
+import {type FrameHandle, openFrame, type Size} from './frame.js'
 
 type Real = {innerWidth: () => number; innerHeight: () => number; matchMedia: (query: string) => MediaQueryList}
 

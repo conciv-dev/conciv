@@ -1,25 +1,25 @@
 import {z} from 'zod'
-import {AnswersSchema, FigmaNodesDocumentSchema, TaggedSchema} from '../figma/figma-schema.js'
-import {UnevaluableSchema} from '../figma/fom-at-width.js'
-import {FomRefusalSchema} from '../identity/fom-sites.js'
-import {HintKindSchema, HintSchema, type Hint} from '../hints/hint.js'
 import {StandsSchema} from '../model/check.js'
-import {ComponentRankSchema} from '../model/component.js'
-import {CoverSchema, EdgeRelationSchema} from '../model/edge.js'
 import {PropShapeSchema} from '../model/nodes.js'
-import {DesignRefSchema, RefSchema, type DesignRef} from '../model/ref.js'
+import {UnexpressibleSchema} from './unexpressible.js'
+import {FomRefusalSchema} from '../identity/fom-sites.js'
+import {ComponentRankSchema} from '../model/component.js'
+import {UnevaluableSchema} from '../figma/fom-at-width.js'
+import {CoverSchema, EdgeRelationSchema} from '../model/edge.js'
+import {WidthBandSchema, WidthRunSchema} from '../page/intervals.js'
+import {type Hint, HintKindSchema, HintSchema} from '../hints/hint.js'
+import {NOTHING_IN_THE_BAND, PAST_THE_DEADLINE} from '../pairing/governs.js'
+import {type DesignRef, DesignRefSchema, type Ref, RefSchema} from '../model/ref.js'
+import {AnswersSchema, FigmaNodesDocumentSchema, TaggedSchema} from '../figma/figma-schema.js'
 import {
   cutByTransport,
   PAGE_REPLY_LIMIT,
   ServedFrameSchema,
   UnreachedSchema,
   UnreadSchema,
-  UnservedSchema,
   type Unserved,
+  UnservedSchema,
 } from '../model/tree.js'
-import {WidthBandSchema, WidthRunSchema} from '../page/intervals.js'
-import {NOTHING_IN_THE_BAND, PAST_THE_DEADLINE} from '../pairing/governs.js'
-import {UnexpressibleSchema} from './unexpressible.js'
 
 export const RegionSchema = RefSchema.extend({model: z.literal('fom')})
 
@@ -262,22 +262,37 @@ export const readWidths = (
   unserved: unserved.filter((one) => !cutByTransport(one)),
 })
 
+const THE_PIXEL_PASS = 'pixels'
+
+export const pixelPassPending = (region: Region): Ref => ({model: 'fom', key: `${THE_PIXEL_PASS}:${region.key}`})
+
+const namesThePixelPass = (ref: {readonly key: string}): boolean => ref.key.startsWith(`${THE_PIXEL_PASS}:`)
+
 const nothingPendingWhenNothingIsOutstanding = (answer: {
   measured: readonly number[]
   unserved: readonly unknown[]
   transportCut: readonly unknown[]
   unanswered?: readonly unknown[]
   unreached: readonly unknown[]
-  pending: readonly unknown[]
+  pending: readonly {readonly key: string}[]
 }) =>
-  answer.pending.length === NOTHING ||
+  answer.pending.every(namesThePixelPass) ||
   answer.measured.length === NOTHING ||
   answer.unserved.length > NOTHING ||
   answer.transportCut.length > NOTHING ||
   (answer.unanswered !== undefined && (answer.unanswered.length > NOTHING || answer.unreached.length > NOTHING))
 
 const NOTHING_OUTSTANDING_MEANS_NOTHING_PENDING =
-  'an answer with readings and no outstanding widths or pairings lists nothing pending'
+  'an answer with readings and no outstanding widths or pairings lists nothing pending but the pixel pass, which is work of its own and outstanding whatever the widths did'
+
+const theUncomparedPixelPassIsPending = (answer: {
+  region: Region
+  pixels: {compared: unknown}
+  pending: readonly {readonly key: string}[]
+}) => answer.pixels.compared !== null || answer.pending.some((ref) => ref.key === pixelPassPending(answer.region).key)
+
+const A_PASS_THAT_COMPARED_NOTHING_IS_PENDING =
+  'a check whose pixel pass compared nothing names that pass in pending, because pairs and unexplained are then empty for want of the measurement and a reader of two zeroes would take them for a region nothing differed in'
 
 export const GET_TOOL = 'design_get'
 
@@ -341,7 +356,8 @@ export const GetInputSchema = z.object({
   design: z.union([z.string().trim().min(1), z.array(z.string().trim().min(1)).min(1)]),
   page: PageRefSchema.nullable(),
   region: RegionSchema.nullable(),
-  document: PastedSchema.nullable(),
+  document: PastedSchema.nullish(),
+  recall: z.boolean().nullable().default(null),
   reread: z.boolean().nullable().default(null),
   repair: z.boolean().nullable().default(null),
   limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),
@@ -642,6 +658,7 @@ export type Looked = z.infer<typeof LookedSchema>
 
 export const CheckInputSchema = z.object({
   document: PastedSchema.nullish(),
+  recall: z.boolean().nullish(),
   region: RegionSchema,
   page: PageRefSchema.nullable(),
   limit: z.number().int().positive().max(MOST_ENTRIES).nullish(),
@@ -655,6 +672,15 @@ const AddressSchema = z.discriminatedUnion('names', [
 ])
 
 const AddressedSchema = z.strictObject({design: RefSchema, address: AddressSchema})
+
+const OutscoredSchema = z.strictObject({
+  design: RefSchema,
+  page: RefSchema,
+  candidate: RefSchema,
+  seated: z.number(),
+  fits: z.number(),
+  why: z.string().min(1),
+})
 
 export type Addressed = z.infer<typeof AddressedSchema>
 
@@ -933,6 +959,7 @@ const QualitySchema = z.strictObject({
 
 const UnsentFieldSchema = z.enum([
   'departures',
+  'outscored',
   'tentative',
   'lost',
   'addressed',
@@ -987,6 +1014,7 @@ export const CheckOutputSchema = z
     behind: BehindSchema.nullable(),
     unsent: z.array(UnsentSchema),
     departures: z.array(DepartureSchema),
+    outscored: z.array(OutscoredSchema),
     tentative: z.array(PairSchema),
     lost: z.array(PairSchema),
     addressed: z.array(AddressedSchema),
@@ -1006,6 +1034,7 @@ export const CheckOutputSchema = z
     served: z.array(ServedFrameSchema).readonly(),
   })
   .refine(nothingPendingWhenNothingIsOutstanding, NOTHING_OUTSTANDING_MEANS_NOTHING_PENDING)
+  .refine(theUncomparedPixelPassIsPending, A_PASS_THAT_COMPARED_NOTHING_IS_PENDING)
   .refine(checkHintsNameNoCallOfTheirOwn, A_HINT_NAMES_WHAT_TO_DO_NEXT)
 
 export type CheckOutput = z.infer<typeof CheckOutputSchema>

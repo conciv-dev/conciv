@@ -1,21 +1,22 @@
+import {memoize} from 'es-toolkit'
+import CodeXml from 'lucide-solid/icons/code-xml'
+import {createElementSize} from '@solid-primitives/resize-observer'
+import {detectType, type DiagramType, load, render} from 'pele/lazy'
+import {MARKDOWN_COMPACT_CLASS, MARKDOWN_PROSE_CLASS} from './turn-classes.js'
+import {MarkdownHighlightContext, type MarkdownProps, useMarkdown} from './markdown-context.js'
+import {type FencedView, type FenceView, type HighlightCode, Streamdown} from '@conciv/solid-streamdown'
 import {
   createContext,
   createMemo,
   createResource,
   createSignal,
   createUniqueId,
+  type JSX,
   onCleanup,
   onMount,
   Show,
   useContext,
-  type JSX,
 } from 'solid-js'
-import {memoize} from 'es-toolkit'
-import {createElementSize} from '@solid-primitives/resize-observer'
-import {detectType, load, render, type DiagramType} from 'pele/lazy'
-import CodeXml from 'lucide-solid/icons/code-xml'
-import {Streamdown, type FenceView, type FencedView, type HighlightCode} from '@conciv/solid-streamdown'
-import {MarkdownHighlightContext, useMarkdown, type MarkdownProps} from './markdown-context.js'
 import {
   CodeBlock,
   CodeBlockActions,
@@ -116,8 +117,6 @@ function MermaidDiagram(props: {code: string}): JSX.Element {
 
 const NO_LINK_PREFIXES: string[] = []
 
-const PROSE = 'prose-chat [&>[data-code-surface]]:[margin-block:calc(var(--spacing)*2)]'
-
 function RenderedFenceContent(props: {language: string; code: string; fallback: () => void}): JSX.Element {
   const markdown = useMarkdown()
   const block = createMemo(() => ({code: fenceCode(props.code), language: props.language}))
@@ -193,7 +192,7 @@ export function MarkdownRenderer(props: MarkdownProps): JSX.Element {
       fallback={<FullMarkdown content={props.content} streaming={props.streaming} highlight={highlight()} />}
     >
       <Streamdown
-        class="chat-markdown-compact"
+        class={MARKDOWN_COMPACT_CLASS}
         allowedLinkPrefixes={NO_LINK_PREFIXES}
         linkBlockPolicy="text-only"
         highlightCode={compactHighlightCode}
@@ -221,7 +220,7 @@ function FullMarkdown(props: Omit<MarkdownProps, 'compact'>): JSX.Element {
   return (
     <MarkdownStreamingContext.Provider value={streaming}>
       <Streamdown
-        class={props.streaming ? `${PROSE} chat-caret-live` : PROSE}
+        class={props.streaming ? `${MARKDOWN_PROSE_CLASS} chat-caret-live` : MARKDOWN_PROSE_CLASS}
         isAnimating={props.streaming === true}
         caret={props.streaming ? 'block' : false}
         highlightCode={highlightCode}

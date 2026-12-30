@@ -1,6 +1,6 @@
-import type {ImagePreview, DomPreview} from '@conciv/grab'
-import {capturePlugins, paintedBackground} from './screenshot.js'
 import {pageErrors} from './errors/errors.js'
+import type {DomPreview, ImagePreview} from '@conciv/grab'
+import {capturePlugins, paintedBackground} from './screenshot.js'
 
 const FIT_MIME = 'image/webp'
 

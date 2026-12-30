@@ -1,10 +1,21 @@
-import {Effect, Option, Result, Sink, Stream} from 'effect'
 import type {EvlogError} from 'evlog'
+import * as LogRows from './log-rows.js'
+import {engineErrors} from '@conciv/errors'
 import {EvlogLogger, Log} from '@internal/log'
+import {clientEventRow} from './client-event.js'
 import {isUndefined, omitBy, uniq} from 'es-toolkit'
+import {Effect, Option, Result, Sink, Stream} from 'effect'
 import {
-  isRowField,
+  acceptsRow,
+  type CompiledWhere,
+  compileWhere,
+  logsWhereError,
+  makeWhereEnvironment,
+  type RowOutcome,
+} from './where.js'
+import {
   type ClientLogEvent,
+  isRowField,
   type LogEvent,
   type LogsAttributes,
   type LogsAttributesOutput,
@@ -13,15 +24,6 @@ import {
   type LogsTailInput,
   type RowField,
 } from '@conciv/protocol'
-import {engineErrors} from '@conciv/errors'
-import {
-  acceptsRow,
-  compileWhere,
-  logsWhereError,
-  makeWhereEnvironment,
-  type CompiledWhere,
-  type RowOutcome,
-} from './where.js'
 import {
   attributeFields,
   attributeKeys,
@@ -29,20 +31,18 @@ import {
   finishGroups,
   groupFields,
   groupKeys,
+  type KeyCount,
   rankCounts,
+  type ReadKeys,
   refuseKeys,
   SCAN_CAP,
   sortValue,
+  type StoredLogEvent,
   toGroupCounts,
   toLogEvent,
   toRecord,
   toValueCounts,
-  type KeyCount,
-  type ReadKeys,
-  type StoredLogEvent,
 } from './rows.js'
-import {clientEventRow} from './client-event.js'
-import * as LogRows from './log-rows.js'
 
 export type LogsQueryResult = Omit<LogsQueryOutput, 'level'>
 

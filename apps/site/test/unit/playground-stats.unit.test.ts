@@ -1,12 +1,12 @@
 import {describe, expect, test} from 'vitest'
+import {readPlaygroundStats} from '../../src/playground/stats'
 import {playgroundScripts} from '../../src/playground/playground-scripts'
 import {
-  playgroundSteps,
-  startProgress,
   type PlaygroundProgress,
   type PlaygroundScript,
+  playgroundSteps,
+  startProgress,
 } from '../../src/playground/script'
-import {readPlaygroundStats} from '../../src/playground/stats'
 
 describe('the stats a demo shows while it plays', () => {
   type StatNumbers = {readonly label: string; readonly value: number | undefined; readonly total: number | undefined}

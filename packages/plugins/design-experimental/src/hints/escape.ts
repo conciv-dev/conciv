@@ -1,6 +1,7 @@
 import {z} from 'zod'
-import type {DesignNaming} from '../model/rung.js'
 import {RefSchema} from '../model/ref.js'
+import {RefusedSchema} from './refused.js'
+import type {DesignNaming} from '../model/rung.js'
 
 const EscapeDepartureSchema = z.strictObject({
   renders: z.string().trim().min(1),
@@ -48,7 +49,7 @@ export const EscapeSchema = z.strictObject({
   built: AuthoredSchema,
   read: TokenReadSchema.nullable(),
   departure: EscapeDepartureSchema.nullable(),
-  why: z.string().trim().min(1),
+  refused: RefusedSchema,
 })
 
 export type Escape = z.infer<typeof EscapeSchema>

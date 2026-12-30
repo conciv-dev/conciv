@@ -1,11 +1,11 @@
-import {For, Match, Show, Switch, type JSX} from 'solid-js'
 import {z} from 'zod'
-import {Panel, Plugin, Style, ToolRegistry, type PanelTab, type ToolComponent} from '@conciv/frontend-plugin-api'
-import {NoteCard, OpaqueNoteCard, OpaqueUi, type InternalUi} from '@internal/frontend-app-api'
+import pluginCss from './.generated/css.js'
 import {bootCapture} from './page-capture.js'
 import {RecorderPanel} from './panel-view.js'
 import {RecordingCard} from './recording-card.js'
-import pluginCss from './.generated/css.js'
+import {For, type JSX, Match, Show, Switch} from 'solid-js'
+import {type InternalUi, NoteCard, OpaqueNoteCard, OpaqueUi} from '@internal/frontend-app-api'
+import {Panel, type PanelTab, Plugin, Style, type ToolComponent, ToolRegistry} from '@conciv/frontend-plugin-api'
 
 const RECORDING_TOOLS = ['recording_start', 'recording_stop', 'recording_pull'] as const
 

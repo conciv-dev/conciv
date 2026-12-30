@@ -1,6 +1,6 @@
-import {readFile} from 'node:fs/promises'
-import {join} from 'node:path'
 import {z} from 'zod'
+import {join} from 'node:path'
+import {readFile} from 'node:fs/promises'
 
 const manifestSchema = z.object({
   dependencies: z.record(z.string(), z.string()).optional(),

@@ -1,8 +1,8 @@
-import {cp, rm, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
-import {Cause, Effect, Exit, Fiber} from 'effect'
 import {describe, expect, it} from 'vitest'
 import {pluginHostErrors} from '@conciv/errors'
+import {Cause, Effect, Exit, Fiber} from 'effect'
+import {cp, rm, writeFile} from 'node:fs/promises'
 import * as PluginModule from '../../src/core/plugin/module.js'
 import {pausedClock, run, temporaryPlugins} from '../utils/plugin-module.js'
 

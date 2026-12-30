@@ -1,13 +1,15 @@
-import {Show, createEffect, createMemo, createUniqueId, on, onCleanup, onMount, type JSX} from 'solid-js'
-import {
-  Listbox,
-  useListboxContext,
-  type CollectionItem,
-  type ListboxSelectionDetails,
-  type ListCollection,
-} from '@ark-ui/solid/listbox'
+import {Popover} from './popover.js'
 import * as zagListbox from '@zag-js/listbox'
 import {useMachine} from './agent/use-machine.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {createEffect, createMemo, createUniqueId, type JSX, on, onCleanup, onMount, Show} from 'solid-js'
+import {
+  type CollectionItem,
+  Listbox,
+  type ListboxSelectionDetails,
+  type ListCollection,
+  useListboxContext,
+} from '@ark-ui/solid/listbox'
 import {
   LIST_PANEL_GROUP_LABEL,
   LIST_PANEL_ITEM,
@@ -15,7 +17,8 @@ import {
   LIST_PANEL_ITEM_LABEL,
   LIST_PANEL_MESSAGE,
 } from './list-panel.js'
-import {Popover} from './popover.js'
+
+const zagListboxMachine = {...zagListbox, described: describeAnatomy(zagListbox.anatomy.build())}
 
 declare module 'solid-js' {
   namespace JSX {
@@ -53,7 +56,7 @@ function Root(props: {
   const listboxId = createUniqueId()
   const labelId = `${listboxId}-label`
   const service = useMachine({
-    machine: zagListbox,
+    machine: zagListboxMachine,
     props: {
       get collection() {
         return props.collection

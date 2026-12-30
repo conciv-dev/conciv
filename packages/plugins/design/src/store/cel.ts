@@ -1,7 +1,7 @@
-import {Environment, type ParseResult} from '@marcbachmann/cel-js'
-import {Context, Effect, Layer} from 'effect'
 import type {EvlogError} from 'evlog'
+import {Context, Effect, Layer} from 'effect'
 import {causeFrom, designErrors} from '../errors/errors.js'
+import {Environment, type ParseResult} from '@marcbachmann/cel-js'
 
 export type CelPart = 'where' | 'select'
 

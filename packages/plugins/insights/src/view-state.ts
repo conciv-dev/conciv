@@ -1,9 +1,9 @@
-import {useTransition, type Accessor} from 'solid-js'
-import {createStore, produce, type SetStoreFunction} from 'solid-js/store'
 import {isEqual} from 'es-toolkit'
-import type {EventLevel} from '@conciv/protocol'
 import type {LogRow} from './insights-data.js'
+import type {EventLevel} from '@conciv/protocol'
 import type {Range, Run, RunStatus} from './rpc.js'
+import {type Accessor, useTransition} from 'solid-js'
+import {createStore, produce, type SetStoreFunction} from 'solid-js/store'
 
 export type Section = 'Overview' | 'Logs' | 'Runs' | 'Sessions'
 

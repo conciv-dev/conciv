@@ -2,8 +2,8 @@ import {describe, expect, it} from 'vitest'
 import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {childCallsFor, coalesceTurns, diffTurns} from '../../src/store/grouping.js'
 
-describe('an activity row no renderer draws', () => {
-  it('makes no turn live, and the turns keep their keys when the reload leaves it out', () => {
+describe('a reload that changes the messages a turn was built from', () => {
+  it('keeps every turn key, whether the reload leaves a message out or replaces the one that opened a turn', () => {
     const prompt: ChatMessage = {id: 'run-1-user', role: 'user', parts: [{type: 'text', content: 'Fix the header'}]}
     const approvalRow: ChatMessage = {
       id: 'approval-run-1',
@@ -21,6 +21,10 @@ describe('an activity row no renderer draws', () => {
     const reloaded = diffTurns(live, [prompt, approvalRow, reply], [prompt, reply])
     expect(reloaded).toEqual(live)
     expect(reloaded[1]).toBe(live[1])
+
+    const renamed: ChatMessage = {id: 'run-1-final', role: 'assistant', parts: [{type: 'text', content: 'Done'}]}
+    const refreshed = diffTurns(live, [prompt, approvalRow, reply], [prompt, renamed])
+    expect(refreshed.map((turn) => turn.key)).toEqual(['run-1-user', 'run-1-text'])
   })
 })
 

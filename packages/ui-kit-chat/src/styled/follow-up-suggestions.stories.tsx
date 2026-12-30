@@ -1,12 +1,12 @@
-import {onMount, type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
+import {type JSX, onMount} from 'solid-js'
 import {createChat} from '@conciv/client/chat'
-import type {ChatMessage} from '@conciv/types/chat-message-types'
 import {ChatProvider} from '../store/chat-context.js'
-import {storyConnection, createTextChunks} from '@internal/test-utils'
-import type {SuggestionData} from '../primitives/suggestion/suggestion.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {FollowUpSuggestions} from './follow-up-suggestions.js'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import type {ChatMessage} from '@conciv/types/chat-message-types'
+import {createTextChunks, storyConnection} from '@internal/test-utils'
+import type {SuggestionData} from '../primitives/suggestion/suggestion.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/FollowUpSuggestions'}
 export default meta

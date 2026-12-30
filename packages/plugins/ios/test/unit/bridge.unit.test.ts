@@ -1,6 +1,6 @@
 import {it} from '@effect/vitest'
-import {describe, expect} from 'vitest'
 import {Effect, Fiber} from 'effect'
+import {describe, expect} from 'vitest'
 import type {ImagePreview} from '@conciv/grab'
 import {connectPeer} from '../utils/ios-test.js'
 import {IosBridgeMachine} from '../../src/bridge-machine.js'

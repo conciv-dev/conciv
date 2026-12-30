@@ -1,10 +1,10 @@
-import {createHash} from 'node:crypto'
-import {mkdirSync, symlinkSync} from 'node:fs'
 import {join} from 'node:path'
-import {tempDir} from '@internal/vitest-config/temp-dir'
-import {makeRpcClient} from '@conciv/client'
+import {createHash} from 'node:crypto'
 import {describe, expect} from 'vitest'
+import {makeRpcClient} from '@conciv/client'
 import {test} from '../utils/engine-test.js'
+import {mkdirSync, symlinkSync} from 'node:fs'
+import {tempDir} from '@internal/vitest-config/temp-dir'
 
 describe('a user connects a plugin integration', () => {
   const plugins = ['./test/fixtures/plugins/figma-account']

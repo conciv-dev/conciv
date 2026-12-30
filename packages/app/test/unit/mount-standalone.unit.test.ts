@@ -1,7 +1,7 @@
-import {readFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {describe, expect, test} from 'vitest'
+import {readdirSync, readFileSync} from 'node:fs'
 
 describe('the standalone mount chunk carries its own Solid, Ark and ui kits, so a host on another Solid major still mounts the widget', () => {
   test('the standalone chunks import none of them, carry a copy of each, and hold one Solid for the widget, the kits and the plugins the widget hands its own modules to', () => {

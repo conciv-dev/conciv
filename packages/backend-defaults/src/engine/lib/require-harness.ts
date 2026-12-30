@@ -1,6 +1,6 @@
 import {Effect} from 'effect'
-import type {HarnessRegistry} from '@conciv/harness'
 import {engineRuntimeErrors} from '@conciv/errors'
+import type {HarnessRegistry} from '@conciv/harness'
 
 export function requireHarness(registry: HarnessRegistry, id: string) {
   const found = registry.get(id)

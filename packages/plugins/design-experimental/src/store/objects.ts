@@ -1,6 +1,6 @@
-import {digest} from '../identity/stamp-machine.js'
 import type {Model} from '../model/ref.js'
 import type {MappingTarget} from '../model/row.js'
+import {digest} from '../identity/stamp-machine.js'
 
 export type ObjectTarget = {readonly project: string} & MappingTarget
 

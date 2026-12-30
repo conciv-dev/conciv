@@ -1,8 +1,11 @@
-import {createMemo, Index, onCleanup, onMount, type JSX} from 'solid-js'
-import {PinInput as Ark} from '@ark-ui/solid/pin-input'
 import * as pinInput from '@zag-js/pin-input'
 import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {PinInput as Ark} from '@ark-ui/solid/pin-input'
+import {createMemo, Index, type JSX, onCleanup, onMount} from 'solid-js'
+
+const pinInputMachine = {...pinInput, described: describeAnatomy(pinInput.anatomy.build())}
 
 const ROOT = 'group flex flex-col gap-1'
 const LABEL = 'text-sm color-muted font-sans'
@@ -50,7 +53,7 @@ export function PinInput(props: PinInputProps): JSX.Element {
     onValueComplete: (details: pinInput.ValueChangeDetails) => props.onValueComplete(details.valueAsString, controls),
   }
   const service = useMachine({
-    machine: pinInput,
+    machine: pinInputMachine,
     props: machineProps,
     agent: {actions: ['setValue', 'clearValue'], secret: true},
   })

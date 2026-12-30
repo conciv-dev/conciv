@@ -1,7 +1,7 @@
 import gsap from 'gsap'
 import type {EmitterPoint} from '../core/path.js'
-import {createParticleNozzleEmitter, WILL_CHANGE_STYLE} from '../core/effects/effect-support.js'
 import type {EffectMount} from '../core/effects/effect.js'
+import {createParticleNozzleEmitter, WILL_CHANGE_STYLE} from '../core/effects/effect-support.js'
 
 export const MATRIX_GLYPHS = ['0', '1', '7', '4', '9', '2']
 

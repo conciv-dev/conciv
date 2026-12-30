@@ -1,9 +1,9 @@
-import {createElement, Fragment, type ComponentChild, type JSX} from 'preact'
+import {PORTAL_EVENT} from './portals.js'
 import {createPortal} from 'preact/compat'
 import {useEffect, useRef, useState} from 'preact/hooks'
-import {mountConciv, type ConcivInit} from '@conciv/app'
+import {type ConcivInit, mountConciv} from '@conciv/app'
 import {listenForPortals} from '@conciv/frontend-plugin-api'
-import {PORTAL_EVENT} from './portals.js'
+import {type ComponentChild, createElement, Fragment, type JSX} from 'preact'
 
 export type {ConcivInit, ConcivSettingsInit} from '@conciv/app'
 

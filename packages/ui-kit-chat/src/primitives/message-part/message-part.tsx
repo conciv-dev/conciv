@@ -1,8 +1,8 @@
-import {Show, splitProps, type Accessor, type JSX, type ValidComponent} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
-import type {ChatPart as Part} from '@conciv/types/chat-message-types'
-import {Primitive, type Slottable} from '../util/primitive.js'
 import {usePart} from '../message/message-context.js'
+import {Primitive, type Slottable} from '../util/primitive.js'
+import type {ChatPart as Part} from '@conciv/types/chat-message-types'
+import {type Accessor, type JSX, Show, splitProps, type ValidComponent} from 'solid-js'
 
 type TextPart = Extract<Part, {type: 'text'}>
 type ThinkingPart = Extract<Part, {type: 'thinking'}>

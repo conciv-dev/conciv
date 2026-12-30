@@ -1,7 +1,7 @@
-import {Array, Context, Effect, Layer, Types} from 'effect'
-import * as Agent from '@conciv/protocol/schema/agent'
 import * as Bus from './bus.js'
 import * as State from './state.js'
+import * as Agent from '@conciv/protocol/schema/agent'
+import {Array, Context, Effect, Layer, Types} from 'effect'
 
 export const Id = Agent.Id
 export type Id = typeof Id.Type

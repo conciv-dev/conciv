@@ -1,71 +1,74 @@
-import * as Tool from '@conciv/protocol/schema/tool'
-import {Clock, Context, Effect, Result} from 'effect'
-import {comparedAt, comparedWidths, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
-import {nothingLooked, readPixels} from '../check/pixels.js'
-import {picturedAtTheWidthTheDesignStates, type Picture, type Picturing} from '../check/picture-width.js'
-import {readSuspect} from '../check/check-scorer.js'
-import {readQuality} from '../check/pairing-quality.js'
-import {readUnexplained} from '../check/unexplained.js'
-import {readDeltas} from '../check/read-deltas.js'
-import {designErrors, type DesignError} from '../errors/errors.js'
-import {readHints, readRegionKeys} from '../hints/hint-reader.js'
-import type {Hint} from '../hints/hint.js'
-import type {Delta, Scored} from '../model/check.js'
-import {SOLVED_KIND, type Edge} from '../model/edge.js'
-import {mappingOfKind, pairingMoved, type Mapping, type Moved, type Revision, type Seen} from '../model/mapping.js'
-import type {CssomNode, DomNode, FomNode, Measured, TakenFrom} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
+import type {Targets} from './targets.js'
+import type {Hint} from '../hints/hint.js'
+import {readPlaces} from './source-place.js'
+import {narrowedToAPage} from './narrowed.js'
 import type {PageStamp} from '../page/stamps.js'
-import {JUST_READ, NOTHING_UNREAD, servedToFrame, type Tree} from '../model/tree.js'
-import {EVERY_WIDTH, framesToMeasure, governFrames} from '../pairing/governs.js'
-import {CHECK_DEADLINE, MEASURED_TOLERANCES, PIXELS_DEADLINE} from '../pairing/tolerances.js'
-import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
-import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {ImageStore} from '../services/images.js'
-import {PageShots} from '../services/page-shots.js'
-import {PageWidths} from '../services/page-widths.js'
-import {CheckScorer} from '../services/check-scorer.js'
-import type {Concluded, MappingTarget} from '../model/row.js'
-import {MappingStore} from '../services/mapping-store.js'
 import {Measurer} from '../services/measurer.js'
 import {Resolver} from '../services/resolver.js'
-import type {CallerSession} from '../services/session.js'
+import {readDeltas} from '../check/read-deltas.js'
+import {PageShots} from '../services/page-shots.js'
+import * as Tool from '@conciv/protocol/schema/tool'
+import {readSuspect} from '../check/check-scorer.js'
+import type {Delta, Scored} from '../model/check.js'
 import {Vocabulary} from '../services/vocabulary.js'
-import {settleTarget, type SettleInput, type SettleServices} from '../pairing/settle.js'
+import {type OpenTabs, readPageRef} from './page.js'
+import {Clock, Context, Effect, Result} from 'effect'
+import {PageWidths} from '../services/page-widths.js'
+import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
+import {readQuality} from '../check/pairing-quality.js'
+import {readUnexplained} from '../check/unexplained.js'
+import {type Edge, SOLVED_KIND} from '../model/edge.js'
+import {CheckScorer} from '../services/check-scorer.js'
+import {readRunScored, readScored} from './standings.js'
+import {MappingStore} from '../services/mapping-store.js'
+import type {CallerSession} from '../services/session.js'
+import {parsedAnswer, toolFailure} from './tool-error.js'
+import {nothingLooked, readPixels} from '../check/pixels.js'
+import type {Concluded, MappingTarget} from '../model/row.js'
+import {readHints, readRegionKeys} from '../hints/hint-reader.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
+import {type Outscored, readOutscored} from '../check/outscored.js'
+import {DesignSource, readDesignTree} from '../services/design-source.js'
+import {EVERY_WIDTH, framesToMeasure, governFrames} from '../pairing/governs.js'
+import {JUST_READ, NOTHING_UNREAD, servedToFrame, type Tree} from '../model/tree.js'
+import {documentsOfTheCall, framedAs, type HeldDocuments} from './held-documents.js'
+import type {CssomNode, DomNode, FomNode, Measured, TakenFrom} from '../model/nodes.js'
+import {type SettleInput, type SettleServices, settleTarget} from '../pairing/settle.js'
+import {CHECK_DEADLINE, MEASURED_TOLERANCES, PIXELS_DEADLINE} from '../pairing/tolerances.js'
+import {type Picture, picturedAtTheWidthTheDesignStates, type Picturing} from '../check/picture-width.js'
+import {type Expressible, readExpressible, sayUnexpressible, unionOfUnexpressible} from './expressible.js'
+import {type Mapping, mappingOfKind, type Moved, pairingMoved, type Revision, type Seen} from '../model/mapping.js'
 import {behindTheReadings, groupedByCause, placedAtTheNode, readEveryReading, readViolations} from './departures.js'
-import {readExpressible, sayUnexpressible, unionOfUnexpressible, type Expressible} from './expressible.js'
-import {readPageRef, type OpenTabs} from './page.js'
-import {narrowedToAPage} from './narrowed.js'
+import {comparedAt, comparedWidths, designAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {
+  type Addressed,
   CHECK_TOOL,
   CheckInputSchema,
-  CheckOutputSchema,
-  ENTRIES_OF_A_PAGE,
-  MOST_ENTRIES,
-  readWidths,
-  type Addressed,
   type CheckOutput,
-  type Looked,
+  CheckOutputSchema,
   type DesignRef,
-  type PageRef,
-  type Pasted,
-  type ReadingAt,
-  type PairingRead,
+  ENTRIES_OF_A_PAGE,
   type IntervalFindings,
+  type Looked,
+  MOST_ENTRIES,
+  type PageRef,
+  type PairingRead,
+  type Pasted,
   type Pictured,
+  pixelPassPending,
+  type ReadingAt,
+  readWidths,
   type Region,
   type SourcedTarget,
   type Unexplained,
 } from './schemas.js'
-import {readPlaces} from './source-place.js'
-import {readRunScored, readScored} from './standings.js'
-import {parsedAnswer, toolFailure} from './tool-error.js'
-import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
-import type {Targets} from './targets.js'
 
 const DESCRIPTION = `Check one region of the page against the design it was built from.
 
-Pass the same document you gave design_get on every check, including a pinned check. It takes one verbatim Figma MCP answer, an array of answers or a Figma nodes document. The pairing stores no document. With document omitted or null the configured design source answers. served is one entry per design ref read, in the shape design_get uses; a check takes one region and so answers one entry, naming the selected frame in frame and its source in designSource, including when the check repairs the pairing.
+Pass the same document you gave design_get on every check, including a pinned check. It takes one verbatim Figma MCP answer, an array of answers or a Figma nodes document. The pairing stores no document, and the run holds one per design frame: pass recall: true instead of the document itself and the document this run was given for the frames of this route answers, unchanged, which is how a check after a get states the same design without re-sending it. With document and recall both omitted or null the configured design source answers, and recall over frames the run holds no document for is refused rather than answered from another source. served is one entry per design ref read, in the shape design_get uses; a check takes one region and so answers one entry, naming the selected frame in frame and its source in designSource, including when the check repairs the pairing.
 
 The check reads the stored pairing, measures the page again and reports a verdict for this region. Only verdict = "done" means the check found no departures and every pairing standing was matched after comparing the region.
 
@@ -89,7 +92,7 @@ The readings entries are ordered as a queue of what to edit next and not in the 
 
 The order is the whole of what this answer says about one cause explaining another: no entry claims that fixing it resolves a second, because nothing the check reads establishes that. unexplained is ordered the same way, by the differing pixels of each region and then by the pixels it weighed there.
 
-measured lists the sampled widths returned to this call. sampling explains when get and check select the same widths. transportCut lists readings omitted by the page reply size limit. Raising limit cannot recover them. unserved names widths the page could not serve, including measured widths no frame governs. The check compares only readings in the selected frame’s band. Read unread separately for facts missing from the design source.
+measured lists the sampled widths returned to this call. sampling explains when get and check select the same widths. transportCut lists readings omitted by the page reply size limit. Raising limit cannot recover them. unserved names widths the page could not serve, including measured widths no frame governs. The check compares only readings in the selected frame’s band. Read unread separately for facts missing from the design source. pending names what this answer still owes, the pixel pass among it: where pixels.compared is null the pass compared nothing, so pixels.pairs and unexplained are empty for want of the measurement rather than because nothing differed, and pending carries pixels: before the region key to say so.
 
 Call design_get first; a region outside a pairing it made comes back unpaired, because this call makes no first pairing of a route and a design the store holds none for.
 
@@ -290,6 +293,8 @@ const NO_EDGES: readonly Edge[] = []
 
 const NO_READINGS: readonly ReadingAt[] = []
 
+const NO_PIXELS_OWED: readonly Ref[] = []
+
 const regionTarget = (mapping: Mapping, region: Region): Ref | null =>
   mapping.edges.find((edge) => edge.kind === 'fom-dom' && edge.left.key === region.key)?.right ?? null
 
@@ -356,6 +361,13 @@ const scoreRun = (input: {
   )
 }
 
+const outscoredSeats = (pairs: readonly Edge[]): readonly Outscored[] =>
+  pairs.flatMap((edge) => {
+    if (edge.kind !== SOLVED_KIND) return []
+    const outscored = readOutscored(edge)
+    return outscored === null ? [] : [outscored]
+  })
+
 const addressedBy = (deltas: readonly Delta[]): readonly Addressed[] =>
   deltas.flatMap((delta): readonly Addressed[] => {
     const {address} = delta
@@ -374,7 +386,7 @@ type RegionInput = {
   readonly session: CallerSession
   readonly page: PageRef
   readonly designs: readonly DesignRef[]
-  readonly document: Pasted | null
+  readonly documents: ReadonlyMap<string, Pasted>
   readonly region: Region
 }
 
@@ -382,7 +394,8 @@ const frameOfRegion = (input: RegionInput) =>
   Effect.gen(function* readFrame() {
     const source = yield* DesignSource
     const read = yield* Effect.forEach(input.designs, (design) => {
-      const asked = input.document === null ? {ref: design} : {ref: design, pasted: input.document}
+      const handed = input.documents.get(framedAs(design))
+      const asked = handed === undefined ? {ref: design} : {ref: design, pasted: handed}
       return Effect.map(readDesignTree(source.read(asked)), (answered) => ({design, ...answered}))
     })
     const candidates = read.filter((one) => one.tree !== null && input.region.key in one.tree.byKey)
@@ -534,6 +547,9 @@ const pixelsOfTheRegion = (input: {
       ),
   })
 
+const whatThePixelPassStillOwes = (input: {readonly pixels: Looked; readonly region: Region}): readonly Ref[] =>
+  input.pixels.compared === null ? [pixelPassPending(input.region)] : NO_PIXELS_OWED
+
 const readAtThePicturedWidth = (input: {readonly width: number; readonly at: number | null}): boolean =>
   input.at !== null && input.width === input.at
 
@@ -548,6 +564,7 @@ export const designCheckTool = (input: {
   >
   readonly tabs: OpenTabs
   readonly targets: Targets
+  readonly documents: HeldDocuments
 }): Tool.Info<typeof CheckInputSchema, typeof CheckOutputSchema> => ({
   name: 'check',
   description: DESCRIPTION,
@@ -557,11 +574,19 @@ export const designCheckTool = (input: {
   execute: (args, context) =>
     Effect.gen(function* () {
       const page = yield* readPageRef({page: args.page, tabId: context.browserTabId, tabs: input.tabs})
+      const designs = yield* input.targets.recall(page.route)
+      const documents = yield* documentsOfTheCall({
+        documents: input.documents,
+        session: context.sessionId,
+        designs,
+        document: args.document ?? null,
+        recall: args.recall === true,
+      })
       const read = yield* measureRegion({
         session: context.sessionId,
         page,
-        designs: yield* input.targets.recall(page.route),
-        document: args.document ?? null,
+        designs,
+        documents,
         region: args.region,
       })
       const {design, tree, measured, frame, built, regionKeys} = read
@@ -655,8 +680,10 @@ export const designCheckTool = (input: {
       const elsewhere = nothingLooked({at: args.region, reason: sayItWasPicturedElsewhere(pictured.at)})
       const pictures = yield* (yield* ImageStore).where
       const violated = unionOfIntervals(intervals)
+      const outscored = outscoredSeats(held?.mapping.edges ?? NO_EDGES)
       const places = yield* readPlaces({
         hints: violated,
+        also: outscored.flatMap((seat) => [seat.page, seat.candidate]),
         stamps: read.stamps,
         route: page.route,
         correspondence,
@@ -714,6 +741,7 @@ export const designCheckTool = (input: {
         behind: behindTheReadings({held, route: page.route, region: args.region.key}),
         unsent: [],
         departures: violated.map((hint) => ({...hint, suspect: readSuspect(hint)})),
+        outscored: [...outscored],
         addressed: [...addressedBy(deltas)],
         readings: [...grouped],
         unexplained: [...regions],
@@ -727,7 +755,7 @@ export const designCheckTool = (input: {
         tentative: [...coverage.tentative],
         lost: [...coverage.lost],
         ...read.widths,
-        pending: [...measured.pending],
+        pending: [...measured.pending, ...whatThePixelPassStillOwes({pixels, region: args.region})],
         unreached: [...read.unreached],
         unread: [...read.unread],
         served: servedToFrame({frame: read.design, served: read.served ?? undefined}),

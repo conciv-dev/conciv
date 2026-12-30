@@ -1,11 +1,11 @@
-import {Effect, FileSystem} from 'effect'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {causeFrom, harnessErrors} from '@conciv/errors'
 import type {EvlogError} from 'evlog'
-import {whenMissing} from '../_shared/when-missing.js'
+import {Effect, FileSystem} from 'effect'
 import {delimiter, join} from 'node:path'
-import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
 import {initContributions} from './registry.js'
+import {whenMissing} from '../_shared/when-missing.js'
+import {causeFrom, harnessErrors} from '@conciv/errors'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {INIT_HARNESS_IDS, type InitHarnessId} from '@conciv/types/harness-types'
 
 export type FoundHarness = {id: InitHarnessId; via: 'path' | 'config'}
 

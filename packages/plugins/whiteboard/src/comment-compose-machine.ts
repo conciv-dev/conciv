@@ -1,6 +1,6 @@
 import type {Deferred} from 'effect'
-import type {ElementRect} from '@conciv/frontend-plugin-api/grab'
 import type {ComposeTarget} from './comments-model.js'
+import type {ElementRect} from '@conciv/frontend-plugin-api/grab'
 
 export * as WhiteboardComposeMachine from './comment-compose-machine.js'
 

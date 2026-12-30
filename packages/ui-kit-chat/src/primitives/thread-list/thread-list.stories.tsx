@@ -1,9 +1,9 @@
 import {createSignal, type JSX} from 'solid-js'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import type {ChatSessionMeta} from '@conciv/types/chat-types'
 import {ThreadList, ThreadListItem} from './thread-list.js'
 import {ThreadListProvider} from './thread-list-context.js'
+import type {ChatSessionMeta} from '@conciv/types/chat-types'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/ThreadList'}
 export default meta

@@ -1,9 +1,9 @@
-import {execFileSync} from 'node:child_process'
-import {existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join, relative} from 'node:path'
 import {gzipSync} from 'node:zlib'
+import {join, relative} from 'node:path'
+import {execFileSync} from 'node:child_process'
 import {bundleSizeErrors} from './errors/errors.ts'
+import {existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync} from 'node:fs'
 
 type PackageSize = {name: string; raw: number; gzip: number; files: number}
 

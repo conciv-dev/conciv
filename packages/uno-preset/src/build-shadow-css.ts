@@ -1,9 +1,9 @@
-import {globSync} from 'node:fs'
-import {mkdir, readFile, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import {globSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {createGenerator} from 'unocss'
 import {pluginSheetConfig} from './uno-preset.js'
+import {mkdir, readFile, writeFile} from 'node:fs/promises'
 
 const IGNORE = ['**/*.test.*', '**/*.spec.*', '**/*.stories.*', '.generated/**']
 

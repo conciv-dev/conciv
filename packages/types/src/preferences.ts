@@ -1,11 +1,11 @@
 import {z} from 'zod'
-import {AGENT_PREFERENCES} from './preferences/agent.js'
-import {APPEARANCE_PREFERENCES} from './preferences/appearance.js'
-import {CHAT_PREFERENCES} from './preferences/chat.js'
-import {LAUNCHER_PREFERENCES} from './preferences/launcher.js'
 import {LOG_PREFERENCES} from './preferences/logs.js'
+import {CHAT_PREFERENCES} from './preferences/chat.js'
+import {AGENT_PREFERENCES} from './preferences/agent.js'
 import {PANEL_PREFERENCES} from './preferences/panel.js'
+import {LAUNCHER_PREFERENCES} from './preferences/launcher.js'
 import {SHORTCUT_PREFERENCES} from './preferences/shortcuts.js'
+import {APPEARANCE_PREFERENCES} from './preferences/appearance.js'
 
 export type {LauncherChoice} from './preferences/launcher.js'
 

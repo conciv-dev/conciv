@@ -1,11 +1,19 @@
 import type {Preview} from 'storybook-solidjs-vite'
-import {withThemeByClassName, withThemeByDataAttribute} from '@storybook/addon-themes'
+import {configure, prettyDOM} from 'storybook/test'
 import {trackFocusVisible} from '@zag-js/focus-visible'
+import {withThemeByClassName, withThemeByDataAttribute} from '@storybook/addon-themes'
 import './storybook.css'
 import 'virtual:uno.css'
 import {EnvironmentProvider} from '@conciv/ui-kit-system'
 
 trackFocusVisible()
+
+const WHOLE_PANEL_CHARS = 100_000
+
+configure({
+  getElementError: (message, container) =>
+    new Error(`${message ?? 'the query matched nothing'}\n\n${prettyDOM(container, WHOLE_PANEL_CHARS) ?? ''}`),
+})
 
 const preview: Preview = {
   parameters: {

@@ -1,6 +1,6 @@
-import {createContext, Show, useContext, type JSX, type ParentProps} from 'solid-js'
 import {Highlight} from '@conciv/ui-kit-system'
 import type {LocalFileExists, OpenLocalFile} from '@conciv/solid-streamdown'
+import {createContext, type JSX, type ParentProps, Show, useContext} from 'solid-js'
 
 export type MarkdownProps = {
   content: string

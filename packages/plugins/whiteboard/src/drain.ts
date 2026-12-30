@@ -1,10 +1,10 @@
 export * as WhiteboardDrain from './drain.js'
-import {Effect, FiberMap, Queue, Schedule} from 'effect'
 import type {EvlogError} from 'evlog'
 import type {PendingRow} from './rows.js'
-import {WhiteboardDrainMachine} from './drain-machine.js'
-import {makeMachineDriver} from './machine-driver.js'
 import {Log} from '@conciv/frontend-plugin-api'
+import {makeMachineDriver} from './machine-driver.js'
+import {Effect, FiberMap, Queue, Schedule} from 'effect'
+import {WhiteboardDrainMachine} from './drain-machine.js'
 
 type PendingWork = {
   readonly claim: (row: PendingRow) => Effect.Effect<boolean, unknown>

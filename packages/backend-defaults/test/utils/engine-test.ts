@@ -1,27 +1,27 @@
-import {writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {test as base, vi, type TestAPI} from 'vitest'
-import {tempDir} from '@internal/vitest-config/temp-dir'
+import {writeFileSync} from 'node:fs'
+import type {DrainContext} from 'evlog'
 import type {EngineClient} from '@conciv/client'
+import {createBackend} from '../../src/backend.js'
+import {test as base, type TestAPI, vi} from 'vitest'
+import {tempDir} from '@internal/vitest-config/temp-dir'
+import type {ConcivConfig} from '@conciv/types/config-types'
+import {Client} from '@modelcontextprotocol/sdk/client/index.js'
 import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
+import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
+import type {LoginAnnouncement} from '../../src/engine/engine-login.js'
+import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import {BrowserTabId, CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
 import {
   browserClient,
-  createEngine,
-  engineFixture,
   type BrowserClient,
+  createEngine,
   type Engine,
+  engineFixture,
   type EngineFixtures,
   type EngineStart,
   type StartedEngine,
 } from '@internal/engine-kit'
-import {createBackend} from '../../src/backend.js'
-import type {LoginAnnouncement} from '../../src/engine/engine-login.js'
-import type {ConcivConfig} from '@conciv/types/config-types'
-import type {DrainContext} from 'evlog'
-import {BrowserTabId, CONCIV_CLIENT_HEADER, CONCIV_ORIGIN_HEADER} from '@conciv/types/chat-types'
-import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
-import {Client} from '@modelcontextprotocol/sdk/client/index.js'
-import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
 export const BROWSER_TAB = BrowserTabId.parse('tab_00000000-0000-4000-8000-000000000001')
 

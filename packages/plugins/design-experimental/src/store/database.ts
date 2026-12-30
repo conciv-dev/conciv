@@ -1,11 +1,11 @@
 import {join} from 'node:path'
-import {SqliteClient} from '@effect/sql-sqlite-node'
-import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
-import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
-import {Context, Effect, FileSystem, Layer} from 'effect'
-import {designErrors} from '../errors/errors.js'
-import {carryStoredHintsForward} from './hint-shapes.js'
 import {migrations} from './migrations.gen.js'
+import {designErrors} from '../errors/errors.js'
+import {SqliteClient} from '@effect/sql-sqlite-node'
+import {carryStoredHintsForward} from './hint-shapes.js'
+import {Context, Effect, FileSystem, Layer} from 'effect'
+import {migrate} from 'drizzle-orm/sqlite-core/effect/session'
+import {makeWithDefaults} from 'drizzle-orm/effect-sqlite-node'
 
 const makeStoreDb = makeWithDefaults()
 

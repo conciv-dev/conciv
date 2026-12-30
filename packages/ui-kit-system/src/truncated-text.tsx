@@ -1,10 +1,10 @@
-import {createEventListenerMap} from '@solid-primitives/event-listener'
-import {createMutationObserver} from '@solid-primitives/mutation-observer'
+import {cn} from './utils/cn.js'
 import type {JSX} from 'solid-js'
+import {Tooltip} from './tooltip.js'
 import {createStore} from 'solid-js/store'
 import type {PlacementSide} from './motion.js'
-import {Tooltip} from './tooltip.js'
-import {cn} from './utils/cn.js'
+import {createEventListenerMap} from '@solid-primitives/event-listener'
+import {createMutationObserver} from '@solid-primitives/mutation-observer'
 
 export type TruncatedTextProps = {
   text: string

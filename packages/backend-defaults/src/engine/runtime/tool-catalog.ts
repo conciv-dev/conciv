@@ -1,9 +1,9 @@
 import {Effect} from 'effect'
 import {aiErrors} from '@conciv/errors'
-import {assistCapabilities, toolCatalog, toolDomainCapabilities, type ToolCatalog} from '../../index.js'
-import {concivSandboxTools, type ConcivToolContext} from '../../tools.js'
 import type {PluginHost} from '../api/rpc/mount.js'
 import {defaultToolDomain} from './permission-cards.js'
+import {concivSandboxTools, type ConcivToolContext} from '../../tools.js'
+import {assistCapabilities, toolCatalog, type ToolCatalog, toolDomainCapabilities} from '../../index.js'
 
 export type CatalogDeps = {
   pluginHost: PluginHost

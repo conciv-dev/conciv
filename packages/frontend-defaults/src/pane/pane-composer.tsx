@@ -1,31 +1,31 @@
-import {Show, createMemo, type Component, type JSX} from 'solid-js'
-import {formatForDisplay} from '@tanstack/solid-hotkeys'
-import Ellipsis from 'lucide-solid/icons/ellipsis'
 import Plus from 'lucide-solid/icons/plus'
-import {
-  ComposerActions,
-  ComposerActionsHost,
-  ComposerPrimitive,
-  ComposerAttachment,
-  useChatContext,
-  useComposer,
-  useComposerContext,
-  type AttachmentAdapter,
-  type ComposerDraftWriter,
-} from '@conciv/ui-kit-chat'
 import {Tooltip} from '@conciv/ui-kit-system'
+import {SENDS_AS_YOU} from '../agent/ui-agent.js'
+import Ellipsis from 'lucide-solid/icons/ellipsis'
+import {formatForDisplay} from '@tanstack/solid-hotkeys'
 import type {WebStorage} from '@internal/storage-history'
-import {useEngineReachability} from '../app/engine-provider.js'
+import {useReportFailure} from '../shell/notice-context.js'
 import {usePreferences} from '../app/preferences-provider.js'
+import {lockedMessage} from '../shell/engine-lock-messages.js'
+import {useEngineReachability} from '../app/engine-provider.js'
+import {type Component, createMemo, type JSX, Show} from 'solid-js'
 import {
   ComposerInputAdapter,
   type ComposerInputHandle,
   type ComposerTriggerSources,
   type SelectionOffsets,
 } from './composer-input-adapter.js'
-import {lockedMessage} from '../shell/engine-lock-messages.js'
-import {useReportFailure} from '../shell/notice-context.js'
-import {SENDS_AS_YOU} from '../agent/ui-agent.js'
+import {
+  type AttachmentAdapter,
+  ComposerActions,
+  ComposerActionsHost,
+  ComposerAttachment,
+  type ComposerDraftWriter,
+  ComposerPrimitive,
+  useChatContext,
+  useComposer,
+  useComposerContext,
+} from '@conciv/ui-kit-chat'
 
 type PaneComposerProps = {
   draftStorage: WebStorage

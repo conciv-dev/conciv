@@ -1,5 +1,5 @@
-import {description, name, option, schema} from '@bomb.sh/router'
 import {BrowserTabId, SessionId} from '@conciv/types/chat-types'
+import {description, name, option, schema} from '@bomb.sh/router'
 
 export const tabFlag = option(
   name('tab'),

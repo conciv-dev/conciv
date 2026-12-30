@@ -1,19 +1,19 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {checkScorerLayer, readSuspect} from '../../src/check/check-scorer.js'
-import {readDeltas} from '../../src/check/read-deltas.js'
-import {readHints} from '../../src/hints/hint-reader.js'
-import type {Dialect} from '../../src/model/dialect.js'
-import {COVER_ANCHOR, COVER_JOINED, type Edge} from '../../src/model/edge.js'
-import type {Box} from '../../src/model/geometry.js'
-import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
-import type {PageStamp} from '../../src/page/stamps.js'
-import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import {CheckScorer} from '../../src/services/check-scorer.js'
-import type {Region} from '../../src/tools/schemas.js'
-import {readScored} from '../../src/tools/standings.js'
+import type {Box} from '../../src/model/geometry.js'
 import {mappedTo, pairedTo} from '../utils/paired.js'
+import type {Region} from '../../src/tools/schemas.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import type {PageStamp} from '../../src/page/stamps.js'
+import {readScored} from '../../src/tools/standings.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
+import {CheckScorer} from '../../src/services/check-scorer.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {checkScorerLayer, readSuspect} from '../../src/check/check-scorer.js'
+import {COVER_ANCHOR, COVER_JOINED, type Edge} from '../../src/model/edge.js'
+import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
 
 describe('a design edge that runs past its frame is read against the page that was built from it', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -152,9 +152,8 @@ describe('a design edge that runs past its frame is read against the page that w
         target: {model: 'dom', key: '1'},
         design: {model: 'fom', key: '0:2'},
         frame: {model: 'dom', key: '0'},
-        edge: 'inline',
+        sides: ['right', 'left'],
         to: 'viewport',
-        why: 'the design runs past the right and the left of the root frame it sits in, by a measure this finding does not repeat',
       },
     ])
     expect(built.deltas).toMatchObject([
@@ -172,9 +171,8 @@ describe('a design edge that runs past its frame is read against the page that w
       {
         honoured: 'violated',
         hint: {
-          edge: 'block',
+          sides: ['bottom'],
           to: 'container',
-          why: 'the design runs past the bottom of the frame it sits in, by a measure this finding does not repeat',
         },
       },
     ])
@@ -233,7 +231,7 @@ describe('a design edge that runs past its frame is read against the page that w
     })
 
     expect(hints.filter((hint) => hint.kind === 'bleed')).toMatchObject([
-      {kind: 'bleed', target: {model: 'dom', key: '1'}, design: {model: 'fom', key: '0:2'}, edge: 'inline'},
+      {kind: 'bleed', target: {model: 'dom', key: '1'}, design: {model: 'fom', key: '0:2'}, sides: ['right', 'left']},
     ])
   })
 })

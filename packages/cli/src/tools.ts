@@ -1,14 +1,14 @@
-import {command, description, dynamic, extend, name, route, type AnyRoute} from '@bomb.sh/router'
-import {groupBy, partition} from 'es-toolkit'
 import {z} from 'zod'
-import {ToolCommandSignatureSchema, type ToolCommandSignature} from '@conciv/protocol'
 import {concivHome} from '@conciv/home'
-import {envelopeFlag, type CliOutcome} from './envelope.js'
 import {listTabs} from './engine-read.js'
 import {handler} from './router/handler.js'
-import {declaredSessionId, runRpc, type CliTarget} from './request.js'
-import {sessionFlag, tabFlag} from './tab-flag.js'
+import {groupBy, partition} from 'es-toolkit'
 import {wireToolCommand} from './tool-command.js'
+import {sessionFlag, tabFlag} from './tab-flag.js'
+import {type CliOutcome, envelopeFlag} from './envelope.js'
+import {type CliTarget, declaredSessionId, runRpc} from './request.js'
+import {type ToolCommandSignature, ToolCommandSignatureSchema} from '@conciv/protocol'
+import {type AnyRoute, command, description, dynamic, extend, name, route} from '@bomb.sh/router'
 
 type ToolGroup = {
   name: string

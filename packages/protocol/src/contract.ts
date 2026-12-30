@@ -1,41 +1,16 @@
-import {asyncIteratorObject, oc, type Schema} from '@orpc/contract'
-import {COMMON_ERROR_STATUS_MAP, type AsyncIteratorClass} from '@orpc/client'
 import {z} from 'zod'
-import {type ChatEvent, RunLifecycleSchema} from '@conciv/types/chat-event-types'
-import {
-  ChatCommandsSchema,
-  ChatContentPartSchema,
-  ChatHarnessesSchema,
-  ChatHistorySchema,
-  BrowserTabId,
-  ChatModelsSchema,
-  HubAgentsSchema,
-  ChatToolsSchema,
-  HarnessListCursorSchema,
-  HarnessSessionId,
-  NativeSessionRefSchema,
-  PermissionDecisionSchema,
-  PermissionRuleSchema,
-  ReasoningEffortSchema,
-  SessionId,
-} from '@conciv/types/chat-types'
 import {UiAnswerValueSchema} from '@conciv/types/ui-types'
-import {TtyServerControlSchema} from '@conciv/types/terminal-types'
 import {INIT_HARNESS_IDS} from '@conciv/types/harness-types'
-import {declareErrors, engineContractErrors, errorStatuses} from './errors.js'
-import {DraftRowSchema, MarkerRowSchema, SessionHitSchema, SessionMetaSchema} from './rows.js'
-import {
-  BrowserTab,
-  BrowserTabActing,
-  BrowserTabList,
-  BrowserTabsChange,
-  WidgetHistoryAppend,
-  WidgetHistoryAppendOutcome,
-  WidgetHistoryLog,
-  WidgetHistoryRead,
-} from './schema/browser-tab.js'
 import {BrowserGrantSchema} from './schema/browser-grant.js'
+import {RunsListInput, RunsListOutput} from './schema/runs.js'
+import {clientErrors, engineErrorEntries} from '@conciv/errors'
+import {asyncIteratorObject, oc, type Schema} from '@orpc/contract'
+import {TtyServerControlSchema} from '@conciv/types/terminal-types'
+import {type AsyncIteratorClass, COMMON_ERROR_STATUS_MAP} from '@orpc/client'
+import {declareErrors, engineContractErrors, errorStatuses} from './errors.js'
+import {type ChatEvent, RunLifecycleSchema} from '@conciv/types/chat-event-types'
 import {credentialContract, integrationContract} from './integration-contract.js'
+import {DraftRowSchema, MarkerRowSchema, SessionHitSchema, SessionMetaSchema} from './rows.js'
 import {
   LogEvent,
   LogLevels,
@@ -47,8 +22,33 @@ import {
   LogsTailInput,
   LogsWriteInput,
 } from './schema/logs.js'
-import {RunsListInput, RunsListOutput} from './schema/runs.js'
-import {clientErrors, engineErrorEntries} from '@conciv/errors'
+import {
+  BrowserTab,
+  BrowserTabActing,
+  BrowserTabList,
+  BrowserTabsChange,
+  WidgetHistoryAppend,
+  WidgetHistoryAppendOutcome,
+  WidgetHistoryLog,
+  WidgetHistoryRead,
+} from './schema/browser-tab.js'
+import {
+  BrowserTabId,
+  ChatCommandsSchema,
+  ChatContentPartSchema,
+  ChatHarnessesSchema,
+  ChatHistorySchema,
+  ChatModelsSchema,
+  ChatToolsSchema,
+  HarnessListCursorSchema,
+  HarnessSessionId,
+  HubAgentsSchema,
+  NativeSessionRefSchema,
+  PermissionDecisionSchema,
+  PermissionRuleSchema,
+  ReasoningEffortSchema,
+  SessionId,
+} from '@conciv/types/chat-types'
 
 export {
   EventLevel,

@@ -1,4 +1,4 @@
-import {pluginEnabled, type EnableState, type Installed} from './installed'
+import {type EnableState, type Installed, pluginEnabled} from './installed'
 
 export type ListRequest = {readonly status: 'loading'} | {readonly status: 'failed'; readonly error: string}
 

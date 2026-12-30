@@ -1,6 +1,6 @@
-import {mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs'
-import {join, relative} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {join, relative} from 'node:path'
+import {mkdirSync, readdirSync, readFileSync, writeFileSync} from 'node:fs'
 
 const TEXT_EXTENSIONS = ['.ts', '.tsx', '.css', '.md', '.mdx', '.json', '.txt', '.svg']
 const SECRET_PATTERN = /(^|[./])(env|secret|secrets|credential|credentials|key|keys|token|password)($|[./])/i

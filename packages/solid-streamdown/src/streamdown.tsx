@@ -1,8 +1,27 @@
+import remarkGfm from 'remark-gfm'
+import rehypeRaw from 'rehype-raw'
+import {Dynamic} from 'solid-js/web'
+import {harden} from 'rehype-harden'
+import remarkParse from 'remark-parse'
+import remarkRehype from 'remark-rehype'
+import {type Pluggable, unified} from 'unified'
+import remend, {type RemendOptions} from 'remend'
+import {highlightWord} from '@zag-js/highlight-word'
+import {createStore, reconcile} from 'solid-js/store'
+import {parseMarkdownIntoBlocks} from './parse-blocks.js'
+import rehypeSanitize, {defaultSchema} from 'rehype-sanitize'
 import {
+  isInlineCodePath,
+  type LocalFileExists,
+  localLinkPath,
+  localLinkTarget,
+  type OpenLocalFile,
+} from './local-file-links.js'
+import {
+  type Accessor,
   createComputed,
   createMemo,
   createRenderEffect,
-  type Accessor,
   ErrorBoundary,
   For,
   from,
@@ -16,25 +35,6 @@ import {
   Switch,
   untrack,
 } from 'solid-js'
-import {createStore, reconcile} from 'solid-js/store'
-import {Dynamic} from 'solid-js/web'
-import {unified, type Pluggable} from 'unified'
-import remarkParse from 'remark-parse'
-import remarkRehype from 'remark-rehype'
-import remarkGfm from 'remark-gfm'
-import remend, {type RemendOptions} from 'remend'
-import {harden} from 'rehype-harden'
-import rehypeRaw from 'rehype-raw'
-import rehypeSanitize, {defaultSchema} from 'rehype-sanitize'
-import {parseMarkdownIntoBlocks} from './parse-blocks.js'
-import {highlightWord} from '@zag-js/highlight-word'
-import {
-  isInlineCodePath,
-  localLinkPath,
-  localLinkTarget,
-  type LocalFileExists,
-  type OpenLocalFile,
-} from './local-file-links.js'
 
 export type FenceView = (props: {code: string; fallback: () => void}) => JSX.Element
 

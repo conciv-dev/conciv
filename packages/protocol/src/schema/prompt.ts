@@ -1,7 +1,7 @@
 import {Schema} from 'effect'
-import {optional} from '../schema.js'
-import {statics} from '../schema.js'
 import * as Skill from './skill.js'
+import {statics} from '../schema.js'
+import {optional} from '../schema.js'
 
 export interface PromptMention extends Schema.Schema.Type<typeof PromptMention> {}
 export const PromptMention = Schema.Struct({

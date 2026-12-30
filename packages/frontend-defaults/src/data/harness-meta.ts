@@ -1,7 +1,7 @@
-import {createMemo, type Accessor} from 'solid-js'
 import {useQuery} from '@conciv/client'
-import type {ChatModels} from '@conciv/types/chat-types'
 import {useRpc} from '../app/engine-provider.js'
+import {type Accessor, createMemo} from 'solid-js'
+import type {ChatModels} from '@conciv/types/chat-types'
 
 type HarnessMeta = ChatModels['harness']
 

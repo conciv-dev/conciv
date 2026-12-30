@@ -1,5 +1,5 @@
-import type {BundlerCode, BundlerConfig, BundlerResolved, BundlerUrls} from '../effect/bundler.js'
 import type {Transform} from './registration.js'
+import type {BundlerCode, BundlerConfig, BundlerResolved, BundlerUrls} from '../effect/bundler.js'
 
 export type {BundlerCode, SourceMap} from '../effect/bundler.js'
 

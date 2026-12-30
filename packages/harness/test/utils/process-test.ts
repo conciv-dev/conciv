@@ -1,6 +1,6 @@
-import {spawn, spawnSync, type ChildProcessByStdio} from 'node:child_process'
-import type {Readable} from 'node:stream'
 import {test as base} from 'vitest'
+import type {Readable} from 'node:stream'
+import {type ChildProcessByStdio, spawn, spawnSync} from 'node:child_process'
 
 type NodeProgram = ChildProcessByStdio<null, Readable, null>
 

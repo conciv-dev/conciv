@@ -1,10 +1,10 @@
-import {anchorsItsPair, SOLVED_KIND, type Edge} from '../model/edge.js'
-import type {FomRefusal, FomRefused} from '../identity/fom-sites.js'
-import type {Mapping} from '../model/mapping.js'
-import type {FomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
-import type {PageClaim, PageStamp} from '../page/stamps.js'
+import type {FomNode} from '../model/nodes.js'
+import type {Mapping} from '../model/mapping.js'
 import type {Declared, DesignRef} from './schemas.js'
+import type {PageClaim, PageStamp} from '../page/stamps.js'
+import type {FomRefusal, FomRefused} from '../identity/fom-sites.js'
+import {anchorsItsPair, type Edge, SOLVED_KIND} from '../model/edge.js'
 
 const NAMES_NOTHING =
   'the page declares this design node and no design this call read holds a node under that key, so the declaration names nothing to compare against'
@@ -31,7 +31,7 @@ const PLACE_SHARED =
   'the source place that renders this element renders more than one element on this page, the way a list or a map does, so one opening would have to carry one id for every row of it, and what would close it is an id carried per row rather than per opening, which this plugin cannot do yet'
 
 const NODE_SHARED =
-  'the source place that renders this element is named by more than one design node, so an id written there would name one of them and silence the rest, and what would close it is a pairing that settles one design node on that place'
+  'the source place that renders this element is named by more than one design node, so an id written there would name one of them and silence the rest, and what would close it is a pairing that settles one design node on that place; the contest is over the one place the stamp pass writes, so the node naming it beside this one can belong to a design this call did not name, remembered against this route or another the project has measured'
 
 const WHY_IT_WAS_NOT_MADE: Readonly<Record<FomRefusal, string>> = {
   'not-equivalent': NOT_EQUIVALENT,

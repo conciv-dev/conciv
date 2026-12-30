@@ -1,6 +1,6 @@
 import {X} from 'lucide-react'
-import {Button} from '@/components/ui/button'
 import type {Pickable} from './demo-data'
+import {Button} from '@/components/ui/button'
 
 export function GrabReference({pickable, onUngrab}: {pickable: Pickable; onUngrab: () => void}) {
   const Tag = pickable.element.tag

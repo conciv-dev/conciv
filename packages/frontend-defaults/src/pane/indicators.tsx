@@ -1,10 +1,10 @@
 import {type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
+import Info from 'lucide-solid/icons/info'
+import Square from 'lucide-solid/icons/square'
+import {Progress} from '@conciv/ui-kit-system'
 import SquarePen from 'lucide-solid/icons/square-pen'
 import FoldVertical from 'lucide-solid/icons/fold-vertical'
-import Square from 'lucide-solid/icons/square'
-import Info from 'lucide-solid/icons/info'
-import {Progress} from '@conciv/ui-kit-system'
 import {SKELETON_PULSE} from '../shell/skeleton-classes.js'
 
 const DIVIDER =

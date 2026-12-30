@@ -1,33 +1,36 @@
+import {cn} from './utils/cn.js'
+import * as zagSwitch from '@zag-js/switch'
+import {callHandler} from './call-handler.js'
+import {nativeFocusPart} from './native-focus.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {makeEventListener} from '@solid-primitives/event-listener'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {
-  createMemo,
+  Switch as Ark,
+  type SwitchCheckedChangeDetails,
+  type SwitchRootProps,
+  useSwitchContext,
+} from '@ark-ui/solid/switch'
+import {
+  type ComponentProps,
   createContext,
+  createMemo,
   createSignal,
   mergeProps,
   splitProps,
   useContext,
-  type ComponentProps,
 } from 'solid-js'
-import {
-  Switch as Ark,
-  useSwitchContext,
-  type SwitchCheckedChangeDetails,
-  type SwitchRootProps,
-} from '@ark-ui/solid/switch'
-import {makeEventListener} from '@solid-primitives/event-listener'
-import * as zagSwitch from '@zag-js/switch'
-import {callHandler} from './call-handler.js'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
 import {
   clamp,
   createFrameLoop,
+  type FrameTick,
   isSpringSettled,
   prefersReducedMotion,
-  springStep,
-  type FrameTick,
   type Spring,
+  springStep,
 } from './motion.js'
-import {cn} from './utils/cn.js'
+
+const zagSwitchMachine = {...zagSwitch, described: describeAnatomy(zagSwitch.anatomy.build())}
 
 const ROOT =
   'inline-flex items-center gap-2 cursor-pointer select-none data-disabled:opacity-50 data-disabled:cursor-not-allowed'
@@ -201,7 +204,7 @@ function Root(props: RootProps & {readonly getRootNode?: never}) {
     },
   }
   const machineProps = mergeProps(machine, kick)
-  const service = useMachine({machine: zagSwitch, props: machineProps, agent: {actions: ['setChecked']}})
+  const service = useMachine({machine: zagSwitchMachine, props: machineProps, agent: {actions: ['setChecked']}})
   const api = createMemo(() => zagSwitch.connect(service, service.normalize))
   return (
     <SwitchMotionContext.Provider value={motion}>

@@ -1,9 +1,9 @@
-import {parseSync} from 'oxc-parser'
 import {z} from 'zod'
-import type {Unread, UnreadFact} from '../model/tree.js'
-import {readMcpStyles, type McpStyles} from './mcp-context.js'
+import {parseSync} from 'oxc-parser'
 import {variableKey} from './mcp-facts.js'
 import type {McpTool} from './mcp-server.js'
+import type {Unread, UnreadFact} from '../model/tree.js'
+import {type McpStyles, readMcpStyles} from './mcp-context.js'
 
 const CODE_TOOL_FACTS: readonly UnreadFact[] = ['text', 'fills', 'autoLayout']
 
@@ -27,6 +27,23 @@ export const unreadBy = (designSource: string, call: McpTool) => ({
   facts: [...CODE_TOOL_FACTS],
   designSource,
   call,
+})
+
+const UNEXPANDED_FACTS: readonly UnreadFact[] = ['children']
+
+export const THE_PARTS_ARE_A_CALL_AWAY = `${METADATA_CALL} states a component instance as a self-closing node and names none of its parts, and the same call asked with that node's own id answers them, so a node named here states where it is laid out and nothing about what is drawn inside it`
+
+export const unexpandedNodes = (input: {
+  readonly designSource: string
+  readonly nodes: readonly string[]
+  readonly reason: string
+}): Unread => ({
+  facts: [...UNEXPANDED_FACTS],
+  how: 'unspoken',
+  designSource: input.designSource,
+  call: METADATA_CALL,
+  nodes: [...input.nodes],
+  reason: input.reason,
 })
 
 const DefsSchema = z.record(z.string(), z.string())
@@ -77,7 +94,7 @@ const NodesDocumentSchema = z.object({nodes: z.record(z.string(), z.unknown())})
 
 export const statesANodesDocument = (raw: string): boolean => NodesDocumentSchema.safeParse(parsedJson(raw)).success
 
-const SPELLED_AFTER_THE_CODE = /(?<name>[A-Za-z0-9][^\s:]*(?:[ /][^\s:]+)*):\s*Font\(/gu
+const SPELLED_AFTER_THE_CODE = /(?:^|[\s,:])(?<name>[A-Za-z0-9][^\s:,]*(?: [^\s:,]+)*):\s*Font\(/gu
 
 export const namesInTheProse = (code: string): Readonly<Record<string, string>> =>
   Object.fromEntries(

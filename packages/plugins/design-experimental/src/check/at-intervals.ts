@@ -1,17 +1,17 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
-import {evaluateFomAtWidth, type Unevaluable} from '../figma/fom-at-width.js'
-import {readHints} from '../hints/hint-reader.js'
 import type {Hint} from '../hints/hint.js'
+import type {Tree} from '../model/tree.js'
 import type {Dialect} from '../model/dialect.js'
 import type {Mapping} from '../model/mapping.js'
+import {readHints} from '../hints/hint-reader.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import type {Resolver} from '../services/resolver.js'
 import type {FomNode, Measured} from '../model/nodes.js'
-import type {Tree} from '../model/tree.js'
 import type {WidthBand, WidthRun} from '../page/intervals.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
-import type {Resolver} from '../services/resolver.js'
-import {readExpressible, type Expressible} from '../tools/expressible.js'
+import {type Expressible, readExpressible} from '../tools/expressible.js'
 import type {DesignRef, IntervalFindings, Region} from '../tools/schemas.js'
+import {evaluateFomAtWidth, type Unevaluable} from '../figma/fom-at-width.js'
 
 export type DesignAtInterval = {
   readonly interval: WidthRun

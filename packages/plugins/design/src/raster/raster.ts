@@ -1,10 +1,10 @@
-import {diff} from '@blazediff/core'
-import {Context, Effect, Layer} from 'effect'
-import type {EvlogError} from 'evlog'
-import pixelmatch from 'pixelmatch'
 import {PNG} from 'pngjs'
+import pixelmatch from 'pixelmatch'
+import {diff} from '@blazediff/core'
+import type {EvlogError} from 'evlog'
+import {Context, Effect, Layer} from 'effect'
 import {causeFrom, designErrors} from '../errors/errors.js'
-import {RasterMachine, type Bitmap, type Compared} from './raster-machine.js'
+import {type Bitmap, type Compared, RasterMachine} from './raster-machine.js'
 
 export interface PngShape {
   readonly decode: (bytes: Uint8Array) => Effect.Effect<Bitmap, EvlogError>

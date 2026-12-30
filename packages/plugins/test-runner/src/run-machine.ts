@@ -1,8 +1,8 @@
 export * as TestRunnerRunMachine from './run-machine.js'
-import {isEqual, keyBy, omit, sumBy} from 'es-toolkit'
-import type {ChildMessage} from './child-protocol.js'
-import {countStates, type Summary, type TestEvent, type TestRow, type TestRunResult} from './events.js'
 import type {ListFile} from './runner.js'
+import type {ChildMessage} from './child-protocol.js'
+import {isEqual, keyBy, omit, sumBy} from 'es-toolkit'
+import {countStates, type Summary, type TestEvent, type TestRow, type TestRunResult} from './events.js'
 
 type ChildExit =
   | {readonly type: 'exited'; readonly code: number | null; readonly signal: string | null}

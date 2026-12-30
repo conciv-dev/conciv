@@ -1,7 +1,7 @@
-import type {Effect, Scope, Types} from 'effect'
-import type * as IntegrationSchema from '@conciv/protocol/schema/integration'
-import type * as Credential from '../credential.js'
 import * as Form from '../form.js'
+import type {Effect, Scope, Types} from 'effect'
+import type * as Credential from '../credential.js'
+import type * as IntegrationSchema from '@conciv/protocol/schema/integration'
 
 type Id = IntegrationSchema.Id
 

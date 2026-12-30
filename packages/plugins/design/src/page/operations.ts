@@ -1,22 +1,22 @@
-import {Clock, Effect, Layer, Schema} from 'effect'
+import {PageMachine} from './page-machine.js'
+import {Mirror, mirrorLayer} from './mirror.js'
 import {designErrors} from '../errors/errors.js'
+import type {Tolerances} from '../tolerances.js'
+import {Capture, captureLayer} from './capture.js'
+import {Clock, Effect, Layer, Schema} from 'effect'
+import {PageReader, pageReaderLayer} from './page-reader.js'
+import type {PageCapture} from '@conciv/frontend-plugin-api/page'
 import {
-  MIRROR_ATTRIBUTE,
-  MeasureInput,
   Measured,
+  MeasureInput,
+  MIRROR_ATTRIBUTE,
+  type NodeShot,
   PicturesInput,
   PicturesOutput,
   RouteOutput,
   ShotsInput,
   ShotsOutput,
-  type NodeShot,
 } from '../model/live.js'
-import type {Tolerances} from '../tolerances.js'
-import type {PageCapture} from '@conciv/frontend-plugin-api/page'
-import {Capture, captureLayer} from './capture.js'
-import {Mirror, mirrorLayer} from './mirror.js'
-import {PageMachine} from './page-machine.js'
-import {PageReader, pageReaderLayer} from './page-reader.js'
 
 const SNAPSHOT_EXCLUDE = ['style', 'link']
 

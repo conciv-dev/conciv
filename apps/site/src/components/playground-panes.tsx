@@ -2,9 +2,9 @@ import type {ReactNode} from 'react'
 import {PenLine} from 'lucide-react'
 import {
   playgroundHosts,
-  playgroundScripts,
   type PlaygroundPage,
   type PlaygroundScriptId,
+  playgroundScripts,
 } from '@/playground/playground-scripts'
 
 const LABEL_ROW =

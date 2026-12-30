@@ -1,25 +1,25 @@
-import {access, readFile} from 'node:fs/promises'
-import {execFile} from 'node:child_process'
-import {randomUUID} from 'node:crypto'
-import {createRequire} from 'node:module'
+import {z} from 'zod'
 import {dirname} from 'node:path'
 import {promisify} from 'node:util'
-import {and, eq, inArray, lt} from 'drizzle-orm'
+import {randomUUID} from 'node:crypto'
+import {createRequire} from 'node:module'
+import {execFile} from 'node:child_process'
+import {checkouts} from './store-schema.js'
 import {Clock, Effect, Result} from 'effect'
-import {z} from 'zod'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import type {SettledBy} from '../model/code.js'
+import {and, eq, inArray, lt} from 'drizzle-orm'
+import type {StoreDatabase} from './database.js'
+import {access, readFile} from 'node:fs/promises'
+import type {ChosenStrategies} from '../model/run.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
 import {
-  DORMANT,
-  LIVE,
   type CheckoutPlace,
   type CheckoutState,
   type CheckoutTree,
+  DORMANT,
+  LIVE,
   type MeasuredAgainst,
 } from '../model/checkout.js'
-import type {SettledBy} from '../model/code.js'
-import type {ChosenStrategies} from '../model/run.js'
-import type {StoreDatabase} from './database.js'
-import {checkouts} from './store-schema.js'
 
 const run = promisify(execFile)
 

@@ -1,5 +1,5 @@
-import {makeEventListener} from '@solid-primitives/event-listener'
 import {usePageHost} from '../app/page-host-provider.js'
+import {makeEventListener} from '@solid-primitives/event-listener'
 
 function insideWidget(root: Node, node: Node): boolean {
   let reached: Node | null = node

@@ -1,8 +1,8 @@
-import {createEffect, createSignal, onCleanup, type Accessor} from 'solid-js'
 import {Debouncer} from '@tanstack/pacer'
 import {onlineManager} from '@tanstack/query-core'
+import {type Accessor, createEffect, createSignal, onCleanup} from 'solid-js'
 import {defaultEngineConnectionTimings} from './engine-connection-machine.js'
-import {isEngineUnreachable, type EngineConnection} from './engine-connection.js'
+import {type EngineConnection, isEngineUnreachable} from './engine-connection.js'
 
 export function isReachabilityError(error: unknown): boolean {
   return isEngineUnreachable(error)

@@ -1,16 +1,16 @@
 import {homedir} from 'node:os'
 import type {ConfigProvider} from 'effect'
-import {readOptionalConfig} from './_shared/optional-config.js'
 import {claudeInit} from './init/claude.js'
-import {claudeConfigDir} from './init/claude/state.js'
-import {defineHarness, modelQueries, commandList, loginProbe} from './_shared/contract.js'
-import {claudeSessionArgs, claudeConnectCommand} from './claude/args.js'
+import {definedEntries} from './_shared/env.js'
 import {claudeChatConfig} from './claude/chat.js'
 import {claudeHistory} from './claude/history.js'
-import {claudeQueries, type ClaudeProbeEnv} from './claude/sdk.js'
-import {definedEntries} from './_shared/env.js'
-import type {HarnessConnectContext} from '@conciv/types/harness-types'
+import {claudeConfigDir} from './init/claude/state.js'
 import type {TtyCommand} from '@conciv/types/terminal-types'
+import {readOptionalConfig} from './_shared/optional-config.js'
+import {type ClaudeProbeEnv, claudeQueries} from './claude/sdk.js'
+import type {HarnessConnectContext} from '@conciv/types/harness-types'
+import {claudeConnectCommand, claudeSessionArgs} from './claude/args.js'
+import {commandList, defineHarness, loginProbe, modelQueries} from './_shared/contract.js'
 
 const NESTED_SESSION_MARKERS = ['CLAUDECODE', 'CLAUDE_CODE_', 'CLAUDE_EFFORT', 'AI_AGENT']
 

@@ -1,13 +1,13 @@
-import {globSync, readFileSync} from 'node:fs'
-import {describe, expect, it} from 'vitest'
 import {z} from 'zod'
+import {describe, expect, it} from 'vitest'
+import {globSync, readFileSync} from 'node:fs'
 import {HintSchema} from '../../src/hints/hint.js'
-import {ComponentCatalogSchema} from '../../src/model/component.js'
-import {RefusedWhySchema, StandingSchema} from '../../src/model/mapping.js'
 import {StoredRowSchemas} from '../../src/model/row.js'
 import {DOCUMENT_SOURCES} from '../../src/model/tree.js'
-import {CheckInputSchema, CheckOutputSchema, GetInputSchema, GetOutputSchema} from '../../src/tools/schemas.js'
 import {StatedRowSchema} from '../../src/tools/stated.js'
+import {ComponentCatalogSchema} from '../../src/model/component.js'
+import {RefusedWhySchema, StandingSchema} from '../../src/model/mapping.js'
+import {CheckInputSchema, CheckOutputSchema, GetInputSchema, GetOutputSchema} from '../../src/tools/schemas.js'
 
 describe('the design skill', () => {
   it('documents the fields and values the instrument can answer', () => {

@@ -1,9 +1,9 @@
-import {Match, Show, Switch, type JSX} from 'solid-js'
+import type {TriggerEdge} from './geometry.js'
+import {type JSX, Match, Show, Switch} from 'solid-js'
 import ChevronRight from 'lucide-solid/icons/chevron-right'
 import LoaderCircle from 'lucide-solid/icons/loader-circle'
 import TriangleAlert from 'lucide-solid/icons/triangle-alert'
 import {COUNT_BADGE, COUNT_BADGE_DIGITS} from '../../lib/badge.js'
-import type {TriggerEdge} from './geometry.js'
 
 export const LOCKED_LABEL = 'Unauthorized. Authorize conciv'
 const IDLE_LABEL = 'Show conciv launcher'

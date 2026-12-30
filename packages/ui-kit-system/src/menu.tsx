@@ -1,12 +1,15 @@
-import {createMemo, mergeProps, splitProps, type ComponentProps} from 'solid-js'
-import {Menu as Ark, type MenuOpenChangeDetails} from '@ark-ui/solid/menu'
-import * as menu from '@zag-js/menu'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
-import {CAP_TEXT, CapText} from './cap-text.js'
-import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
-import {POPUP_IN} from './popup-classes.js'
 import {cn} from './utils/cn.js'
+import * as menu from '@zag-js/menu'
+import {POPUP_IN} from './popup-classes.js'
+import {CAP_TEXT, CapText} from './cap-text.js'
+import {nativeFocusPart} from './native-focus.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {Menu as Ark, type MenuOpenChangeDetails} from '@ark-ui/solid/menu'
+import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
+import {LIST_PANEL, LIST_PANEL_GROUP_LABEL, LIST_PANEL_ITEM} from './list-panel.js'
+
+const menuMachine = {...menu, described: describeAnatomy(menu.anatomy.build())}
 
 const POSITIONER = 'flex flex-col'
 const CONTENT = `not-data-open:hidden data-open:flex flex-col min-h-0 max-h-[min(var(--available-height,100vh),calc(50dvh-2rem))] overflow-y-auto ${POPUP_IN} ${LIST_PANEL}`
@@ -28,7 +31,7 @@ function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: n
       return {strategy: 'fixed', placement: 'bottom-start', gutter: 4, ...machine.positioning}
     },
   })
-  const service = useMachine({machine: menu, props: machineProps, agent: {actions: ['setOpen']}})
+  const service = useMachine({machine: menuMachine, props: machineProps, agent: {actions: ['setOpen']}})
   const api = createMemo(() => menu.connect(service, service.normalize))
   return <Ark.RootProvider value={{api: api, service: service}} {...rest} />
 }

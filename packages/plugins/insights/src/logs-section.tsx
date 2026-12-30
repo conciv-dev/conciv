@@ -1,27 +1,27 @@
-import {createMemo, onCleanup, Show, Suspense, untrack, type JSX} from 'solid-js'
-import {isEqual} from 'es-toolkit'
 import {IR} from '@tanstack/db'
-import {eq, ilike, inArray, useLiveQuery} from '@tanstack/solid-db'
-import {useMutation, useQuery, useQueryClient, type QueryUtils} from '@conciv/client'
+import {Table} from './table.js'
+import {isEqual} from 'es-toolkit'
+import type {Range} from './rpc.js'
+import {logsWhere} from './logs-where.js'
+import {logTargets} from './log-details.js'
+import type {InsightsData} from './insights-data.js'
+import type {InternalUi} from '@internal/frontend-app-api'
+import {countLabel, rangeLabel, RANGES} from './format.js'
+import {DetailsDrawer, openDetails} from './details-drawer.js'
 import type {UiMenuCheckbox} from '@conciv/frontend-plugin-api'
 import type {EventLevel, LogsTailInput} from '@conciv/protocol'
-import type {InternalUi} from '@internal/frontend-app-api'
-import {DetailsDrawer, openDetails} from './details-drawer.js'
-import {countLabel, RANGES, rangeLabel} from './format.js'
-import type {Range} from './rpc.js'
-import type {InsightsData} from './insights-data.js'
+import {eq, ilike, inArray, useLiveQuery} from '@tanstack/solid-db'
 import {FILTERS, Loaded, NoRows, SECTION, type SectionProps} from './loaded.js'
-import {logTargets} from './log-details.js'
+import {createMemo, type JSX, onCleanup, Show, Suspense, untrack} from 'solid-js'
 import {collapseRepeats, levelLabel, logColumns, sourceLabel} from './log-rows.js'
-import {logsWhere} from './logs-where.js'
-import {Table} from './table.js'
+import {type QueryUtils, useMutation, useQuery, useQueryClient} from '@conciv/client'
 import {
   DEFAULT_FILTERS,
   EVENT_LEVELS,
-  toggled,
-  useRefilter,
   type LogFilters,
   type LogSourceChoice,
+  toggled,
+  useRefilter,
   type View,
 } from './view-state.js'
 

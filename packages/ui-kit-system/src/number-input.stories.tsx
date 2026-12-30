@@ -1,8 +1,8 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
 import {createStore} from 'solid-js/store'
 import {FieldShell} from './field-shell.js'
 import {NumberInput} from './number-input.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-system/NumberInput'}
 export default meta

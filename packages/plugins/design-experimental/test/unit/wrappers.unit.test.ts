@@ -1,10 +1,10 @@
 import {describe, expect, it} from 'vitest'
-import {reviveMapping} from '../../src/model/mapping.js'
-import type {DomNode} from '../../src/model/nodes.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {Tree} from '../../src/model/tree.js'
-import {readLineage} from '../../src/pairing/settled.js'
+import type {DomNode} from '../../src/model/nodes.js'
 import {readPlaced} from '../../src/pairing/sides.js'
+import {reviveMapping} from '../../src/model/mapping.js'
+import {readLineage} from '../../src/pairing/settled.js'
 import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
 import {
   explainedAt,

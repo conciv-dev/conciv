@@ -1,5 +1,5 @@
-import type {ChangeSource} from './modality.js'
 import {sameValue} from './support.js'
+import type {ChangeSource} from './modality.js'
 
 type HeldDetails = {readonly reason: string; readonly source: ChangeSource; readonly callId?: string}
 

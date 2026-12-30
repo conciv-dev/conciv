@@ -1,56 +1,56 @@
-import {Effect, Exit, Schedule, Scope, ScopedRef, Option} from 'effect'
 import {z} from 'zod'
 import {EvlogError} from 'evlog'
-import {ok, PAGE_QUEUE_STOPPED, PAGE_QUEUE_STOPPED_MESSAGE, type PageResult} from './page-types.js'
-import {
-  PageRaisedErrorSchema,
-  type CssBundle,
-  type ElementCapture,
-  type ElementCaptureKind,
-  type PageCaptureBundle,
-  type ToolCaptureMode,
-  Operations,
-  SHORT_MAX,
-  type Action,
-  type File,
-  type Outcome,
-  type Operation,
-} from '@conciv/protocol/page'
+import type {Tracker} from './react.js'
+import {screenshot} from './screenshot.js'
 import {type PageCommand} from './page-helpers.js'
+import type {Beat, Simulator} from './simulator.js'
+import {dehydrate, navigatePath} from './dehydrate.js'
 import {causeFrom, pageErrors} from './errors/errors.js'
+import {isElement, isField, isHtml} from './elements.js'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
+import {redactedResourceUrl, redactedUrl} from './redacted-url.js'
+import {createEventListener} from '@solid-primitives/event-listener'
+import {Effect, Exit, Option, Schedule, Scope, ScopedRef} from 'effect'
+import {insidePage, type Page, resolvePage, rootFrameLoad} from './page-root.js'
+import {oneReading, type PageFramework, type PageIntrospector, REACT_PAGE} from './framework.js'
+import {ok, PAGE_QUEUE_STOPPED, PAGE_QUEUE_STOPPED_MESSAGE, type PageResult} from './page-types.js'
+import {actionable, fill, focusedElement, hover, isDisabled, press, select, setChecked} from './act.js'
+import {
+  cacheImport,
+  makeSnapshotLoader,
+  type PendingCssText,
+  type SnapshotLibrary,
+  takeElementCapture,
+  toCssBundle,
+} from './capture.js'
 import {
   addRef,
   buildSnapshot,
   describeElement,
   DOM_CAP,
+  type Hidden,
   insideConciv,
   isSensitiveField,
   MASKED_VALUE,
   nothingHidden,
   readHidden,
-  selectDeep,
-  type Hidden,
   type Refs,
+  selectDeep,
 } from './snapshot.js'
-import {dehydrate, navigatePath} from './dehydrate.js'
 import {
-  cacheImport,
-  makeSnapshotLoader,
-  takeElementCapture,
-  toCssBundle,
-  type PendingCssText,
-  type SnapshotLibrary,
-} from './capture.js'
-import type {Tracker} from './react.js'
-import {oneReading, REACT_PAGE, type PageFramework, type PageIntrospector} from './framework.js'
-import {actionable, fill, focusedElement, hover, isDisabled, press, select, setChecked} from './act.js'
-import {screenshot} from './screenshot.js'
-import {redactedResourceUrl, redactedUrl} from './redacted-url.js'
-import type {Beat, Simulator} from './simulator.js'
-import {isElement, isField, isHtml} from './elements.js'
-import {insidePage, resolvePage, rootFrameLoad, type Page} from './page-root.js'
-import {createEventListener} from '@solid-primitives/event-listener'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
+  type Action,
+  type CssBundle,
+  type ElementCapture,
+  type ElementCaptureKind,
+  type File,
+  type Operation,
+  Operations,
+  type Outcome,
+  type PageCaptureBundle,
+  PageRaisedErrorSchema,
+  SHORT_MAX,
+  type ToolCaptureMode,
+} from '@conciv/protocol/page'
 
 type Locator = Omit<Extract<Action, {type: 'dom'}>, 'type'>
 

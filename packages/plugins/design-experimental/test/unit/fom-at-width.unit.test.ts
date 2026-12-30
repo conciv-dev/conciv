@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {evaluateFomAtWidth} from '../../src/figma/fom-at-width.js'
-import type {AutoLayout, FomNode, FomReflow, FomSizing} from '../../src/model/nodes.js'
 import {readFingerprint, type Tree} from '../../src/model/tree.js'
+import type {AutoLayout, FomNode, FomReflow, FomSizing} from '../../src/model/nodes.js'
 
 describe('a design is laid out at a width it was not drawn at', () => {
   const FIXED: FomSizing = {h: 'fixed', v: 'fixed'}

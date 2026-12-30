@@ -1,7 +1,7 @@
 import {Effect} from 'effect'
-import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import {Log} from '@internal/log'
 import {drizzle} from 'drizzle-orm/node-sqlite'
+import {catalogError, causeFrom, engineErrors} from '@conciv/errors'
 import {openDatabase, takeMigrationLock} from '../migration-lock.js'
 
 const failed = (cause: unknown) => catalogError(cause) ?? engineErrors.HOME_REGISTRY_FAILED(causeFrom(cause))

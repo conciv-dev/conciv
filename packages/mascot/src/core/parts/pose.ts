@@ -1,6 +1,6 @@
 import gsap from 'gsap'
-import {type MascotState, REST_EYE_SCALE_Y, REST_HEAD_Y_PERCENT} from '../config.js'
 import type {MascotSkin} from '../skin.js'
+import {type MascotState, REST_EYE_SCALE_Y, REST_HEAD_Y_PERCENT} from '../config.js'
 
 export type PoseParts = {head: HTMLElement; eyes: HTMLElement; antenna: HTMLElement}
 

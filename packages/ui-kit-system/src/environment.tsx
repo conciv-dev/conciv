@@ -1,6 +1,6 @@
-import {EnvironmentProvider as ArkEnvironmentProvider, type EnvironmentProviderProps} from '@ark-ui/solid/environment'
-import {splitProps, type JSX} from 'solid-js'
+import {type JSX, splitProps} from 'solid-js'
 import {TooltipProvider} from './tooltip-provider.js'
+import {EnvironmentProvider as ArkEnvironmentProvider, type EnvironmentProviderProps} from '@ark-ui/solid/environment'
 
 export function EnvironmentProvider(props: EnvironmentProviderProps): JSX.Element {
   const [local, environment] = splitProps(props, ['children'])

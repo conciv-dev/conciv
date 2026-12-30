@@ -1,6 +1,6 @@
-import {SqliteClient} from '@effect/sql-sqlite-node'
 import {Layer} from 'effect'
 import type {SqlClient} from 'effect/sql'
+import {SqliteClient} from '@effect/sql-sqlite-node'
 
 export const supportsTuningPragmas = true
 

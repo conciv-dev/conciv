@@ -1,5 +1,5 @@
-import {splitProps, onCleanup, onMount, type JSX} from 'solid-js'
 import {animate, type AnimationPlaybackControls} from 'motion'
+import {type JSX, onCleanup, onMount, splitProps} from 'solid-js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 
 const HEAD =

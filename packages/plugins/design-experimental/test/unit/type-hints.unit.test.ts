@@ -1,13 +1,13 @@
 import {describe, expect, it} from 'vitest'
-import {readDeltas} from '../../src/check/read-deltas.js'
-import {readHints} from '../../src/hints/hint-reader.js'
+import {mappedTo, pairedTo} from '../utils/paired.js'
+import type {Region} from '../../src/tools/schemas.js'
 import type {Dialect} from '../../src/model/dialect.js'
+import type {PageStamp} from '../../src/page/stamps.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {defersToTheSystem, type Drawn} from '../../src/hints/typeface.js'
 import type {CssomNode, DomNode, FomNode, Measured} from '../../src/model/nodes.js'
-import type {PageStamp} from '../../src/page/stamps.js'
-import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import type {Region} from '../../src/tools/schemas.js'
-import {mappedTo, pairedTo} from '../utils/paired.js'
 
 describe('a typography the design states is read against the type the page renders', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}

@@ -1,8 +1,8 @@
 export * as WrapsMachine from './wraps-machine.js'
-import type {Box} from '../model/design.js'
 import type {Live} from '../model/live.js'
-import {BoxMachine} from '../geometry/box-machine.js'
+import type {Box} from '../model/design.js'
 import type {Look} from './look-machine.js'
+import {BoxMachine} from '../geometry/box-machine.js'
 
 export type Wrap = {
   readonly node: string

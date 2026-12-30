@@ -1,3 +1,4 @@
+import {isHTMLElement} from '@zag-js/dom-query'
 import {SCROLL_END_THRESHOLD_PX} from './scroll-end.js'
 
 const SCROLLABLE_OVERFLOW = ['auto', 'scroll']
@@ -6,10 +7,12 @@ export function wheelReachesEnd(event: WheelEvent, scroller: HTMLElement): boole
   const distance = wheelPixels(event, scroller)
   if (distance <= 0 || distance < remainingBelow(scroller)) return false
   const path = event.composedPath()
-  return !path.slice(0, path.indexOf(scroller)).some(takesDownwardWheel)
+  const reached = path.indexOf(scroller)
+  if (reached < 0) return true
+  return !path.slice(0, reached).some(takesDownwardWheel)
 }
 
-function wheelPixels(event: WheelEvent, scroller: HTMLElement): number {
+export function wheelPixels(event: WheelEvent, scroller: HTMLElement): number {
   if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return event.deltaY * scroller.clientHeight
   if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return event.deltaY * measureLineHeight(scroller)
   return event.deltaY
@@ -25,7 +28,7 @@ function remainingBelow(element: Element): number {
 }
 
 function takesDownwardWheel(target: EventTarget): boolean {
-  if (!(target instanceof Element) || target.scrollHeight <= target.clientHeight) return false
+  if (!isHTMLElement(target) || target.scrollHeight <= target.clientHeight) return false
   const style = getComputedStyle(target)
   if (!SCROLLABLE_OVERFLOW.includes(style.overflowY)) return false
   return remainingBelow(target) > SCROLL_END_THRESHOLD_PX || style.overscrollBehaviorY !== 'auto'

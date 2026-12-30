@@ -1,21 +1,21 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {checkScorerLayer, readSuspect} from '../../src/check/check-scorer.js'
-import {readDeltas} from '../../src/check/read-deltas.js'
-import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
-import {pickFrame, readFilledTree, readFomTree} from '../../src/figma/fom-reader.js'
-import {EffectSchema} from '../../src/hints/effect.js'
-import {readHints} from '../../src/hints/hint-reader.js'
-import {StrokeSchema} from '../../src/hints/stroke.js'
-import type {Dialect} from '../../src/model/dialect.js'
-import type {CssomNode, DomNode, FomEffect, FomNode, FomShadow, FomStroke, Measured} from '../../src/model/nodes.js'
 import type {Color} from '../../src/model/paint.js'
-import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
-import {CheckScorer} from '../../src/services/check-scorer.js'
-import {readViolations} from '../../src/tools/departures.js'
-import type {Region} from '../../src/tools/schemas.js'
-import {readScored} from '../../src/tools/standings.js'
 import {mappedTo, pairedTo} from '../utils/paired.js'
+import {EffectSchema} from '../../src/hints/effect.js'
+import {StrokeSchema} from '../../src/hints/stroke.js'
+import type {Region} from '../../src/tools/schemas.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import {readScored} from '../../src/tools/standings.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
+import {readViolations} from '../../src/tools/departures.js'
+import {CheckScorer} from '../../src/services/check-scorer.js'
+import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
+import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
+import {checkScorerLayer, readSuspect} from '../../src/check/check-scorer.js'
+import {pickFrame, readFilledTree, readFomTree} from '../../src/figma/fom-reader.js'
+import type {CssomNode, DomNode, FomEffect, FomNode, FomShadow, FomStroke, Measured} from '../../src/model/nodes.js'
 
 describe('the stroke hint', () => {
   it('takes its weight as a token, with a weight per drawing side', () => {
@@ -330,8 +330,7 @@ describe('a border and a shadow the design states are read against the page', ()
         'border-left-color': 'rgb(51, 102, 204)',
       },
     })
-    const steps =
-      'the project names no color token within 1 delta E of #e5e7eb, the nearest it names being --border at 2.1 delta E, so there are two steps that close it: a color token of #e5e7eb the theme does not name yet, or the design taking --border, which sits within one notation of #e5e7eb and renames the value rather than repainting it'
+    const steps = {reads: 'colour', states: '#e5e7eb', nearest: {token: '--border', deltaE: expect.any(Number)}}
     expect(rule.deltas).toMatchObject([
       {
         honoured: 'honoured',
@@ -340,7 +339,7 @@ describe('a border and a shadow the design states are read against the page', ()
           kind: 'escape',
           property: 'border-color',
           departure: null,
-          why: `the design states #e5e7eb for border-color and the page renders ${renders}, which is the same colour within the 2.3 delta E the two were compared at; ${steps}, so the two agree and nothing departs here`,
+          refused: {...steps, agreement: 'agrees', renders, tolerance: 2.3},
         },
       },
     ])
@@ -371,7 +370,7 @@ describe('a border and a shadow the design states are read against the page', ()
           kind: 'escape',
           property: 'border-color',
           departure: {renders: other, suspect: 'design'},
-          why: expect.stringContaining(steps),
+          refused: {...steps, agreement: 'differs', renders: other},
         },
       },
     ])
@@ -387,7 +386,7 @@ describe('a border and a shadow the design states are read against the page', ()
         kind: 'escape',
         property: 'border-width',
         states: {authored: 'nothing-nameable'},
-        why: 'the design states a stroke and the page was not read for border-width or border-color, so neither a departure nor an agreement is established here',
+        refused: {reads: 'unread', properties: ['border-width', 'border-color']},
       },
     ])
 
@@ -401,8 +400,7 @@ describe('a border and a shadow the design states are read against the page', ()
     expect(ringed.deltas).toEqual(read({stroke, declarations, properties}).deltas)
     expect(ringed.deltas).toMatchObject([{honoured: 'violated', observed: '0px'}])
     const answer = readViolations(ringed.deltas)
-    const why =
-      'The design states border-width: 2px and the page computes 0px. The reader found no authored name on either side (the project names no border token, so border-width has none to use).'
+    const refused = {reads: 'length', px: 2, roles: ['border'], named: [], nearest: null, step: null, base: null}
     const at = {design: REGION, target: {model: 'dom', key: '0'}}
     expect(answer.hints).toEqual([
       {
@@ -413,11 +411,14 @@ describe('a border and a shadow the design states are read against the page', ()
         built: {authored: 'nothing-nameable'},
         read: null,
         departure: null,
-        why,
+        refused,
       },
     ])
     expect(answer.hints.map(readSuspect)).toEqual(['undecided'])
-    expect(answer.unexpressible).toEqual([{...at, kind: 'escape', reason: why}])
+    expect(
+      answer.unexpressible,
+      'and the row that reports it carries the refusal and the length the design states, so what the sentence used to repeat is read off the values',
+    ).toEqual([{...at, kind: 'escape', refused, statedPx: 2, reason: expect.any(String)}])
     const scorer = Effect.runSync(Effect.provide(CheckScorer, checkScorerLayer))
     expect(scorer.verdict(readScored({...ringed, complete: true, readings: 1}))).toBe('broken')
 
@@ -515,7 +516,7 @@ describe('a border and a shadow the design states are read against the page', ()
       {
         kind: 'escape',
         property: 'box-shadow',
-        why: 'the design states a drop-shadow and the page was not read for box-shadow, so neither a departure nor an agreement is established here',
+        refused: {reads: 'unread', properties: ['box-shadow']},
       },
     ])
   })

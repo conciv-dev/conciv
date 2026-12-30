@@ -1,8 +1,8 @@
-import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
-import {defineConfig, type Plugin} from 'vite'
-import solid from 'vite-plugin-solid'
 import UnoCSS from 'unocss/vite'
+import solid from 'vite-plugin-solid'
+import {fileURLToPath} from 'node:url'
+import {defineConfig, type Plugin} from 'vite'
 import {presetConciv} from '@internal/uno-preset'
 
 const siteDir = fileURLToPath(new URL('.', import.meta.url))

@@ -1,5 +1,5 @@
-import {description, name, option, schema, toggle} from '@bomb.sh/router'
 import {LogLevelSchema} from '@conciv/types/config-types'
+import {description, name, option, schema, toggle} from '@bomb.sh/router'
 
 export const verboseFlag = toggle(
   name('verbose'),

@@ -1,11 +1,11 @@
+import {usePlacement} from './placement.js'
+import {usePanelOpen} from '../lib/panel.js'
 import {createEffect, onCleanup} from 'solid-js'
+import {useConnected} from '../app/engine-provider.js'
+import {hostEvents, usePlatform} from '../app/platform.js'
+import {usePreferences} from '../app/preferences-provider.js'
 import {makeEventListener} from '@solid-primitives/event-listener'
 import {PANEL_TOGGLED_EVENT, type WidgetPanelToggledDetail} from '@conciv/types/event-bus'
-import {hostEvents, usePlatform} from '../app/platform.js'
-import {useConnected} from '../app/engine-provider.js'
-import {usePreferences} from '../app/preferences-provider.js'
-import {usePanelOpen} from '../lib/panel.js'
-import {usePlacement} from './placement.js'
 
 export function createHostReport(): void {
   const platform = usePlatform()

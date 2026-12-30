@@ -1,12 +1,12 @@
-import {createDefu} from 'defu'
-import {Effect} from 'effect'
-import {Log} from '@internal/log'
 import {z} from 'zod'
+import {Effect} from 'effect'
+import {createDefu} from 'defu'
+import {Log} from '@internal/log'
+import {clientErrors} from '@conciv/errors'
+import {PREFERENCES} from '@conciv/types/preferences'
 import type {EngineClient} from '../connection/rpc-client.js'
 import type {SettingsScope, SettingsSnapshot} from '@conciv/protocol'
-import {PREFERENCES} from '@conciv/types/preferences'
-import type {PreferenceKey, PreferenceValue, Preferences} from '@conciv/types/preferences'
-import {clientErrors} from '@conciv/errors'
+import type {PreferenceKey, Preferences, PreferenceValue} from '@conciv/types/preferences'
 
 export type SettingsStore<T extends object = Record<string, unknown>> = {
   get: <K extends keyof T>(key: K) => Promise<T[K] | undefined>

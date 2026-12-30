@@ -1,7 +1,7 @@
-import {For, Show, type JSX} from 'solid-js'
+import {For, type JSX, Show} from 'solid-js'
+import {CHAT_INSET_END} from './inset-classes.js'
 import type {QueuedMessage} from '@conciv/ui-kit-chat'
 import {QueueItem, QueueItemProvider} from '@conciv/ui-kit-chat'
-import {CHAT_INSET_END} from './inset-classes.js'
 
 type QueueStripProps = {queue: readonly QueuedMessage[]}
 

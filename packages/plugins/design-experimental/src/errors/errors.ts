@@ -14,6 +14,13 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'A design states where every node is laid out, and only get_metadata carries that, so answers handed in without it state names and classes with no node to put them on.',
     fix: 'Call get_metadata on the same file and node, and pass its answer in document beside the ones already there; unread names every call still missing in instead.',
   },
+  DOCUMENT_UNHELD: {
+    status: 400,
+    message: ({frames}: {frames: string}) =>
+      `the call asked for the design document this run holds for ${frames} and it holds none`,
+    why: 'A run holds the document a call hands it in document, one per design frame, for as long as the engine serving it runs. Nothing was handed in for these frames in this session, or the engine was restarted since it was.',
+    fix: 'Pass the answers again in document on this call; every later call of this run on the same frame can then pass recall: true instead of re-sending them.',
+  },
   LINK_UNREAD: {
     status: 400,
     message: ({design}: {design: string}) => `the design ${design} is a link no Figma node can be read from`,
@@ -88,6 +95,12 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     message: ({page}: {page: string}) => `the page ${page} is no longer open`,
     why: 'The tab closed, reloaded or navigated away while it was being measured.',
     fix: 'Ask the user to open the page again and wait for it to connect, then call design_check again.',
+  },
+  PAGE_UNANSWERED: {
+    status: 504,
+    message: ({page}: {page: string}) => `the page ${page} did not answer in time, so what it did is unknown`,
+    why: 'The page was asked to measure or paint and no reply arrived inside the window the host allows a page call. The page may have done the whole of that work, part of it, or none, and nothing here establishes which: a tab that is still open and answering every other call reaches this the moment one reply is too slow, so it is not a statement that the tab closed.',
+    fix: 'Inspect the page before repeating anything that changes it, and expect the tab to still be open. A large page is the ordinary cause: the reply window is the page plugin\u2019s pageReplyTimeoutMs option in the host config, and naming a region asks the page for less.',
   },
   CEL_PARSE: {
     status: 400,

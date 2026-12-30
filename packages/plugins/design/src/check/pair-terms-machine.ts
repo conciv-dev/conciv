@@ -1,10 +1,10 @@
 export * as PairTermsMachine from './pair-terms-machine.js'
 import {groupBy, keyBy} from 'es-toolkit'
-import type {Box, DesignNode} from '../model/design.js'
-import {BoxMachine} from '../geometry/box-machine.js'
-import {TextMachine} from '../geometry/text-machine.js'
 import type {Tolerances} from '../tolerances.js'
-import {walkIds, type Cssom, type IdNode} from './id-tree-machine.js'
+import {BoxMachine} from '../geometry/box-machine.js'
+import type {Box, DesignNode} from '../model/design.js'
+import {TextMachine} from '../geometry/text-machine.js'
+import {type Cssom, type IdNode, walkIds} from './id-tree-machine.js'
 
 export type Element = {
   readonly id: string

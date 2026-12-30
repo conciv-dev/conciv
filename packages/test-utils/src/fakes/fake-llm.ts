@@ -1,5 +1,5 @@
-import type {UsageSnapshot} from '@conciv/types/usage-types'
 import type {FakeReply} from './fake-types.js'
+import type {UsageSnapshot} from '@conciv/types/usage-types'
 
 export const FakeLLM = {
   text: (text: string): FakeReply => ({kind: 'text', text, ends: true}),

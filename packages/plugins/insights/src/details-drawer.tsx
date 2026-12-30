@@ -1,13 +1,13 @@
-import {createMemo, Match, Show, Switch, type JSX} from 'solid-js'
 import {useQuery} from '@conciv/client'
-import type {UiMenuEntry} from '@conciv/frontend-plugin-api'
-import {sessionOptions, type DetailsDeps, type Navigation} from './details-deps.js'
-import {LogDetails} from './log-details.js'
-import {levelLabel, readMessage} from './log-rows.js'
-import {RunDetails} from './run-details.js'
 import {STATUS_LABEL} from './run-rows.js'
+import {LogDetails} from './log-details.js'
+import {RunDetails} from './run-details.js'
 import {SessionDetails} from './session-details.js'
-import {readTargetKey, showLogsMatching, type DetailsSection, type Step, type Target, type View} from './view-state.js'
+import {levelLabel, readMessage} from './log-rows.js'
+import type {UiMenuEntry} from '@conciv/frontend-plugin-api'
+import {createMemo, type JSX, Match, Show, Switch} from 'solid-js'
+import {type DetailsDeps, type Navigation, sessionOptions} from './details-deps.js'
+import {type DetailsSection, readTargetKey, showLogsMatching, type Step, type Target, type View} from './view-state.js'
 
 export function openDetails(view: View, section: DetailsSection, target: Target, list: readonly Target[]): void {
   view.set('details', section, [{target, list: [...list], focus: 'open'}])

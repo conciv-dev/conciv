@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {maskedBy} from '../../src/check/pixels.js'
 import {MEASURED_TOLERANCES} from '../../src/pairing/tolerances.js'
-import {FILL, INK, WHITE, flat, painted} from '../utils/raster-fixture.js'
+import {FILL, flat, INK, painted, WHITE} from '../utils/raster-fixture.js'
 
 describe('the mask the pixel pass hands the levels', () => {
   const SIDE = 8

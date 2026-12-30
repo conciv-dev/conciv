@@ -1,11 +1,11 @@
 import {onCleanup} from 'solid-js'
-import {createEventListener} from '@solid-primitives/event-listener'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
-import type {RecorderConfig} from './rpc.js'
-import {RecorderCaptureSessionMachine} from './capture-session-machine.js'
 import type {Flusher} from './flusher.js'
+import type {RecorderConfig} from './rpc.js'
 import {makeMachineDriver} from './browser-driver.js'
 import {runVisibilityPause} from './visibility-pause.js'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
+import {createEventListener} from '@solid-primitives/event-listener'
+import {RecorderCaptureSessionMachine} from './capture-session-machine.js'
 
 const WINDOW_FLUSH_CUES: (keyof WindowEventMap)[] = ['error', 'unhandledrejection', 'beforeunload']
 

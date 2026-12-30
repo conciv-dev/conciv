@@ -1,12 +1,12 @@
-import {mkdirSync} from 'node:fs'
+import {Effect} from 'effect'
 import {join} from 'node:path'
+import {mkdirSync} from 'node:fs'
+import {it} from '@effect/vitest'
+import {describe, expect} from 'vitest'
 import {DatabaseSync} from 'node:sqlite'
+import {openDb} from '../../src/db/connection.js'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import {it} from '@effect/vitest'
-import {Effect} from 'effect'
-import {describe, expect} from 'vitest'
-import {openDb} from '../../src/db/connection.js'
 import {migrations} from '../../src/db/migrations.gen.js'
 
 describe('openDb', () => {

@@ -1,3 +1,4 @@
+import {driveErrors} from '@conciv/errors'
 import {computeAccessibleName, getRole} from 'dom-accessibility-api'
 import type {
   ClickParams,
@@ -9,7 +10,6 @@ import type {
   UiElement,
   UiState,
 } from '@conciv/protocol/simulation'
-import {driveErrors} from '@conciv/errors'
 
 type DriveRoot = ParentNode & DocumentOrShadowRoot
 

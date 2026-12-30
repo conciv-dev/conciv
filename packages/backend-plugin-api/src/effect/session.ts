@@ -1,11 +1,13 @@
-import type {EvlogError} from 'evlog'
-import type * as Session from '@conciv/protocol/schema/session'
 import type {Effect} from 'effect'
-import type {ModelMessage} from '@conciv/types/chat-message-types'
+import type {EvlogError} from 'evlog'
+import type {ModelHooks} from './registration.js'
 import type * as Model from '@conciv/protocol/schema/model'
-import type {PromptInput, SessionCompactionResult, SessionRequestOptions, SystemPart} from '../promise/session.js'
 import type * as Agent from '@conciv/protocol/schema/agent'
+import type * as Session from '@conciv/protocol/schema/session'
+import type {ModelMessage} from '@conciv/types/chat-message-types'
+import type {RunsListInput, RunsListOutput} from '@conciv/protocol'
 import type * as SessionInbox from '@conciv/protocol/schema/session-inbox'
+import type {PromptInput, SessionCompactionResult, SessionRequestOptions, SystemPart} from '../promise/session.js'
 import type {
   InstructionEntryInfo,
   SessionCreateInput,
@@ -16,8 +18,6 @@ import type {
   SessionSyntheticInput,
   SessionUpdateInput,
 } from '../promise/session-info.js'
-import type {ModelHooks} from './registration.js'
-import type {RunsListInput, RunsListOutput} from '@conciv/protocol'
 
 type SessionId = SessionInfo['id']
 type SessionInput = {readonly sessionId: SessionId}

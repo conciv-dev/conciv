@@ -1,6 +1,6 @@
-import {createContext, useContext, type Accessor} from 'solid-js'
-import type {QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 import type {ComposerDraft} from './composer-context.js'
+import {type Accessor, createContext, useContext} from 'solid-js'
+import type {QueuedMessage, SendContent} from '@conciv/types/chat-message-types'
 
 export type ComposerHandlers = {
   onSend?: (content: string | SendContent, draft: ComposerDraft) => void | Promise<unknown>

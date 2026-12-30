@@ -1,11 +1,11 @@
 import {untrack} from 'solid-js'
-import {createStore} from 'solid-js/store'
-import {Terminal as Xterm, type ITheme} from '@xterm/xterm'
 import {FitAddon} from '@xterm/addon-fit'
+import {createStore} from 'solid-js/store'
+import {terminalKitErrors} from '@conciv/errors'
 import {AsyncRetryer} from '@tanstack/pacer/async-retryer'
+import {type ITheme, Terminal as Xterm} from '@xterm/xterm'
 import type {TtyServerControl} from '@conciv/types/terminal-types'
 import type {TerminalLink, TerminalListener, TerminalTransport} from './transport.js'
-import {terminalKitErrors} from '@conciv/errors'
 
 const RETRY_BASE_MS = 500
 const RETRY_MAX_MS = 8000

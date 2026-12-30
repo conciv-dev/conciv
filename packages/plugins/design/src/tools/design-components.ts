@@ -1,12 +1,12 @@
 import {Effect, Schema} from 'effect'
-import type * as Tool from '@conciv/protocol/schema/tool'
-import {CatalogMachine} from '../catalog/catalog-machine.js'
-import type {CatalogShape} from '../catalog/catalog.js'
-import {Component, NodeRef, Ranked} from '../model/catalog.js'
 import type {Options} from '../options.js'
-import type {CheckStoreShape} from '../store/check-store.js'
 import {toToolError} from './tool-error.js'
 import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
+import type {CatalogShape} from '../catalog/catalog.js'
+import type * as Tool from '@conciv/protocol/schema/tool'
+import {CatalogMachine} from '../catalog/catalog-machine.js'
+import type {CheckStoreShape} from '../store/check-store.js'
+import {Component, NodeRef, Ranked} from '../model/catalog.js'
 
 const Named = Schema.optional(Schema.String.check(Schema.isMinLength(1)))
 

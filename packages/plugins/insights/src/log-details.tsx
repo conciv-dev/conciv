@@ -1,25 +1,25 @@
-import {createMemo, Show, Suspense, type JSX} from 'solid-js'
 import {omit} from 'es-toolkit'
-import {useQuery} from '@conciv/client'
-import {minDelay} from '@conciv/frontend-plugin-api'
-import {sessionOptions, type DetailsDeps, type KindProps, type Navigation} from './details-deps.js'
-import {DataList} from './data-list.js'
-import {Details, DetailsSection, Fact, IdFact, LinkFact, type StatusPart, type Tone} from './details.js'
+import {Table} from './table.js'
 import {shortId} from './format.js'
 import {Duration} from './numbers.js'
+import {useQuery} from '@conciv/client'
+import {DataList} from './data-list.js'
+import type {Target} from './view-state.js'
 import type {LogRow} from './insights-data.js'
+import {minDelay} from '@conciv/frontend-plugin-api'
+import {createMemo, type JSX, Show, Suspense} from 'solid-js'
+import {type DetailsDeps, type KindProps, type Navigation, sessionOptions} from './details-deps.js'
+import {Details, DetailsSection, Fact, IdFact, LinkFact, type StatusPart, type Tone} from './details.js'
 import {
   collapseRepeats,
   LEVEL_TONE,
   levelLabel,
   logColumns,
+  type LogEntry,
   readMessage,
   readMessageObject,
   sourceLabel,
-  type LogEntry,
 } from './log-rows.js'
-import {Table} from './table.js'
-import type {Target} from './view-state.js'
 
 const AROUND_MS = 5_000
 

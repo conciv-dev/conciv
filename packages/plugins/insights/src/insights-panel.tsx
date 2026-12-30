@@ -1,10 +1,10 @@
-import {untrack, type JSX} from 'solid-js'
+import {type JSX, untrack} from 'solid-js'
 import {useQueryClient} from '@conciv/client'
+import {LogsSection} from './logs-section.js'
+import {RunsSection} from './runs-section.js'
 import type {DetailsDeps} from './details-deps.js'
 import {createInsightsData} from './insights-data.js'
-import {LogsSection} from './logs-section.js'
 import {OverviewSection} from './overview-section.js'
-import {RunsSection} from './runs-section.js'
 import {SessionsSection} from './sessions-section.js'
 
 export function InsightsPanel(props: DetailsDeps): JSX.Element {

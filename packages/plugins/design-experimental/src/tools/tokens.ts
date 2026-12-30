@@ -1,9 +1,9 @@
 import {z} from 'zod'
-import type {TokenRead} from '../hints/escape.js'
-import type {Declaration} from '../model/declaration.js'
-import type {CssomNode} from '../model/nodes.js'
 import type {Tree} from '../model/tree.js'
 import type {Unread} from '../model/tree.js'
+import type {CssomNode} from '../model/nodes.js'
+import type {TokenRead} from '../hints/escape.js'
+import type {Declaration} from '../model/declaration.js'
 
 const TOKEN_FACTS = ['tokens'] as const
 

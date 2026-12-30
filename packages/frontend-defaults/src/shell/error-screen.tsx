@@ -1,6 +1,6 @@
-import {Show, type JSX} from 'solid-js'
-import AlertTriangle from 'lucide-solid/icons/triangle-alert'
+import {type JSX, Show} from 'solid-js'
 import {Button} from '@conciv/ui-kit-system'
+import AlertTriangle from 'lucide-solid/icons/triangle-alert'
 
 type ErrorScreenProps = {
   message: string

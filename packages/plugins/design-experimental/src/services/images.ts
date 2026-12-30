@@ -1,11 +1,11 @@
 import {Context, type Effect} from 'effect'
-import type {DesignError} from '../errors/errors.js'
-import type {AssetName, BytesRead, ImageFormat, KeptImage} from '../model/image.js'
-import type {Revision} from '../model/mapping.js'
-import type {AssetRole} from '../model/row.js'
-import type {AssetProducer} from '../model/shot.js'
 import type {Swept} from '../model/sweep.js'
+import type {AssetRole} from '../model/row.js'
+import type {Revision} from '../model/mapping.js'
+import type {AssetProducer} from '../model/shot.js'
+import type {DesignError} from '../errors/errors.js'
 import type {AssetOpens, DesignRef, PicturesHeld} from '../tools/schemas.js'
+import type {AssetName, BytesRead, ImageFormat, KeptImage} from '../model/image.js'
 
 export type ImageStore = {
   readonly keep: (input: {

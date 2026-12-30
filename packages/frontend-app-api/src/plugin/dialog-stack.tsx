@@ -1,37 +1,37 @@
+import {uuid} from './uuid'
 import type {Log} from 'evlog'
+import {Portal} from 'solid-js/web'
+import {widgetPluginErrors} from '@conciv/errors'
 import {useLog} from '@conciv/frontend-plugin-api/host'
+import {activeElementIn, Dialog, isShadowRoot} from '@conciv/ui-kit-system'
+import {
+  createDialogStackState,
+  type DialogStackEffect,
+  type DialogStackEvent,
+  selectLayerClosing,
+  selectLayerIndex,
+  selectLayerModal,
+  selectTopDialog,
+  transitionDialogStack,
+} from './dialog-stack-machine'
 import {
   type Accessor,
   createContext,
   createMemo,
   createRoot,
   createSignal,
+  For,
   getOwner,
+  type JSX,
   onCleanup,
   type Owner,
   type ParentProps,
   runWithOwner,
+  Show,
+  startTransition,
   untrack,
   useContext,
-  type JSX,
-  startTransition,
-  For,
-  Show,
 } from 'solid-js'
-import {Portal} from 'solid-js/web'
-import {Dialog, activeElementIn, isShadowRoot} from '@conciv/ui-kit-system'
-import {uuid} from './uuid'
-import {
-  createDialogStackState,
-  selectLayerClosing,
-  selectLayerIndex,
-  selectLayerModal,
-  selectTopDialog,
-  transitionDialogStack,
-  type DialogStackEffect,
-  type DialogStackEvent,
-} from './dialog-stack-machine'
-import {widgetPluginErrors} from '@conciv/errors'
 
 const TEXT_FIELD = [
   'input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="range"], [type="file"], [type="color"], [type="image"]):not(:disabled, [readonly])',

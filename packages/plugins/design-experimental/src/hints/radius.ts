@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import {CORNERS} from '../model/geometry.js'
 import {RefSchema} from '../model/ref.js'
+import {CORNERS} from '../model/geometry.js'
 import {AmountSchema, authoredAs} from './amount.js'
 
 const CornerRadiusSchema = z.strictObject({corner: z.enum(CORNERS), radius: AmountSchema})

@@ -1,5 +1,5 @@
-import type {AnyRoute} from '@bomb.sh/router'
 import {main} from './main.js'
+import type {AnyRoute} from '@bomb.sh/router'
 
 export interface CommandParam {
   readonly name: string

@@ -1,23 +1,23 @@
-import {onMount, type JSX, type ParentProps} from 'solid-js'
 import {Portal} from 'solid-js/web'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, fn, userEvent, waitFor, within} from 'storybook/test'
-import type {TitlebarItem} from '@conciv/frontend-plugin-api'
-import {createChat} from '@conciv/client/chat'
-import type {ChatMessage} from '@conciv/types/chat-message-types'
-import {storyErrors} from '@conciv/errors'
-import {ChatProvider, Thread, useThreadViewport, VIRTUALIZE_THRESHOLD} from '@conciv/ui-kit-chat'
-import {storyConnection} from '@internal/test-utils'
-import {Button, Popover, StatusDot, Tooltip} from '@conciv/ui-kit-system'
-import ArrowLeft from 'lucide-solid/icons/arrow-left'
-import MessagesSquare from 'lucide-solid/icons/messages-square'
-import Plus from 'lucide-solid/icons/plus'
-import RotateCw from 'lucide-solid/icons/rotate-cw'
-import {createChatScrollSlot, threadScroll} from '../../app/pane-context.js'
-import {TitleBar, useTitleBar} from './title-bar.js'
 import {SiteCard} from './site-card.js'
+import {storyErrors} from '@conciv/errors'
+import Plus from 'lucide-solid/icons/plus'
+import {createChat} from '@conciv/client/chat'
+import RotateCw from 'lucide-solid/icons/rotate-cw'
 import type {TitleBarScroll} from './fold.types.js'
+import {storyConnection} from '@internal/test-utils'
+import {TitleBar, useTitleBar} from './title-bar.js'
+import ArrowLeft from 'lucide-solid/icons/arrow-left'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {type JSX, onMount, type ParentProps} from 'solid-js'
+import type {TitlebarItem} from '@conciv/frontend-plugin-api'
+import MessagesSquare from 'lucide-solid/icons/messages-square'
+import type {ChatMessage} from '@conciv/types/chat-message-types'
+import {Button, Popover, StatusDot, Tooltip} from '@conciv/ui-kit-system'
+import {createChatScrollSlot, threadScroll} from '../../app/pane-context.js'
 import {TITLEBAR_BAR_ICON, TITLEBAR_BUTTON, TITLEBAR_DOT} from './title-bar-classes.js'
+import {expect, fn, getDefaultNormalizer, userEvent, waitFor, within} from 'storybook/test'
+import {ChatProvider, Thread, useThreadViewport, VIRTUALIZE_THRESHOLD} from '@conciv/ui-kit-chat'
 
 const meta: Meta = {title: 'conciv/shell/TitleBar', parameters: {layout: 'fullscreen'}}
 export default meta
@@ -328,6 +328,9 @@ const HOME: ScrollKey = {
   scroll: (log) => log.scrollTo({top: 0, behavior: 'instant'}),
   lands: atTheTop,
 }
+const COLLAPSED_SPACE = '  '
+const normalizeText = getDefaultNormalizer()
+const asQueriesRead = (row: Element): string => normalizeText(row.textContent ?? '')
 const GREW = 'The reply is longer now.'
 const MESSAGE = /^(Question|Reply) \d+/
 const FIRST_REPLY = /^Reply 1\./
@@ -336,8 +339,12 @@ const OLDER_REPLY = /^Reply 0\./
 
 function seededPair(turn: number): ChatMessage[] {
   return [
-    {id: `question-${turn}`, role: 'user', parts: [{type: 'text', content: `Question ${turn}`}]},
-    {id: `reply-${turn}`, role: 'assistant', parts: [{type: 'text', content: `Reply ${turn}. ${REPLY}`}]},
+    {id: `question-${turn}`, role: 'user', parts: [{type: 'text', content: `Question${COLLAPSED_SPACE}${turn}`}]},
+    {
+      id: `reply-${turn}`,
+      role: 'assistant',
+      parts: [{type: 'text', content: `Reply${COLLAPSED_SPACE}${turn}. ${REPLY}`}],
+    },
   ]
 }
 
@@ -357,7 +364,7 @@ function FoldingThread(): JSX.Element {
         .messages()
         .map((message): ChatMessage =>
           message.id === 'reply-1'
-            ? {...message, parts: [{type: 'text', content: `Reply 1. ${REPLY.repeat(3)}${GREW}`}]}
+            ? {...message, parts: [{type: 'text', content: `Reply${COLLAPSED_SPACE}1. ${REPLY.repeat(3)}${GREW}`}]}
             : message,
         ),
     )
@@ -444,11 +451,11 @@ async function seesText(canvasElement: HTMLElement, text: RegExp | string): Prom
 
 async function readerAnchor(canvasElement: HTMLElement, resized: RegExp): Promise<string> {
   const c = within(canvasElement)
-  const rows = c.getAllByText(MESSAGE).filter((row) => !resized.test(row.textContent ?? ''))
+  const rows = c.getAllByText(MESSAGE).filter((row) => !resized.test(asQueriesRead(row)))
   const shown = await Promise.all(rows.map((row) => readable(canvasElement, row)))
   const anchor = rows.find((_row, index) => shown[index] === true)
   if (!anchor) throw storyErrors.ELEMENT_MISSING({element: 'visible message'})
-  return anchor.textContent ?? ''
+  return asQueriesRead(anchor)
 }
 
 async function expectSeen(canvasElement: HTMLElement, text: RegExp | string): Promise<void> {

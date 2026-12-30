@@ -1,4 +1,4 @@
-import {createMemo, type Accessor} from 'solid-js'
+import {type Accessor, createMemo} from 'solid-js'
 import {engineOnline, sustainedEngineOffline} from '@conciv/client'
 import type {EngineConnectionTimings, TrustStatus} from '@conciv/client'
 

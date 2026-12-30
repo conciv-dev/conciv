@@ -1,6 +1,6 @@
-import {useSyncExternalStore} from 'react'
 import {setPath} from 'button-sounds'
-import {useImperativeButtonSounds, type SoundName} from 'button-sounds/react'
+import {useSyncExternalStore} from 'react'
+import {type SoundName, useImperativeButtonSounds} from 'button-sounds/react'
 
 const MUTED_KEY = 'conciv-sounds-muted'
 const MUTED_EVENT = 'conciv-sounds-muted-change'

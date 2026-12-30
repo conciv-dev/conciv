@@ -1,10 +1,10 @@
-import * as Tool from '@conciv/protocol/schema/tool'
-import {Context, Effect} from 'effect'
 import {z} from 'zod'
+import {Context, Effect} from 'effect'
+import * as Tool from '@conciv/protocol/schema/tool'
+import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
+import {parsedAnswer, toolFailure} from './tool-error.js'
 import {ProjectComponents} from '../services/components.js'
 import {ComponentCatalogSchema} from '../model/component.js'
-import {parsedAnswer, toolFailure} from './tool-error.js'
-import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 
 const MAX_COMPONENTS = 200
 

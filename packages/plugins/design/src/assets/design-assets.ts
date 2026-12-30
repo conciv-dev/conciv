@@ -1,16 +1,16 @@
 import {uniq} from 'es-toolkit'
-import {Context, Effect, FileSystem, Layer, Option, Path} from 'effect'
 import type {EvlogError} from 'evlog'
-import {designErrors} from '../errors/errors.js'
-import {FigmaApi} from '../figma/figma-api.js'
-import type {FigmaLink} from '../figma/link-machine.js'
-import type {Design} from '../model/design.js'
-import {Images} from '../raster/photon.js'
 import {Png} from '../raster/raster.js'
-import {RasterMachine} from '../raster/raster-machine.js'
+import {Images} from '../raster/photon.js'
+import {FigmaApi} from '../figma/figma-api.js'
+import type {Design} from '../model/design.js'
+import {designErrors} from '../errors/errors.js'
 import type {Tolerances} from '../tolerances.js'
 import {AssetsMachine} from './assets-machine.js'
+import type {FigmaLink} from '../figma/link-machine.js'
 import {FillStackMachine} from './fill-stack-machine.js'
+import {RasterMachine} from '../raster/raster-machine.js'
+import {Context, Effect, FileSystem, Layer, Option, Path} from 'effect'
 
 type Fetched = {readonly files: readonly AssetsMachine.AssetFile[]; readonly notes: readonly string[]}
 

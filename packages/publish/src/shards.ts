@@ -1,6 +1,6 @@
+import {join, relative} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {existsSync, readdirSync, readFileSync, realpathSync} from 'node:fs'
-import {join, relative} from 'node:path'
 
 export type PlannedPackage = {
   name: string

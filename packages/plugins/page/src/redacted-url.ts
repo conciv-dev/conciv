@@ -1,10 +1,10 @@
-import {Predicate} from 'effect'
 import {z} from 'zod'
+import {Predicate} from 'effect'
 import {isEqual} from 'es-toolkit'
+import {rootFibers} from './react.js'
+import {dehydrate} from './dehydrate.js'
 import {MAGIC_LINK_PARAM} from '@conciv/protocol/magic-link'
 import type {ReactFiber} from '@conciv/frontend-plugin-api/page'
-import {dehydrate} from './dehydrate.js'
-import {rootFibers} from './react.js'
 
 const RedactedPair = z.record(z.string(), z.string())
 

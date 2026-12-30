@@ -1,31 +1,31 @@
+import type {Model, Ref} from '../model/ref.js'
+import type {BallotRow, EdgeRow} from '../model/row.js'
+import {objectId, type ObjectTarget} from './objects.js'
 import {
-  edgeModels,
-  EdgeSchema,
-  SOLVED_KIND,
   type Ballot,
   type Edge,
   type EdgeKind,
+  edgeModels,
   type EdgeReason,
+  EdgeSchema,
+  SOLVED_KIND,
 } from '../model/edge.js'
 import {
   ContestedBySchema,
-  RefusalPricesSchema,
-  RevisionSchema,
   countPrints,
-  seenAt,
-  standsAt,
-  type Mapping,
-  type Revision,
-  type Standing,
   type Fingerprints,
+  type Mapping,
+  RefusalPricesSchema,
+  type Revision,
+  RevisionSchema,
+  seenAt,
+  type Standing,
   type StandingAt,
   type StandingEntry,
+  standsAt,
   type StoredMapping,
   type Unseparated,
 } from '../model/mapping.js'
-import type {BallotRow, EdgeRow} from '../model/row.js'
-import type {Model, Ref} from '../model/ref.js'
-import {objectId, type ObjectTarget} from './objects.js'
 
 const standsOn = (standing: Standing): Edge | null => {
   if (standing.state === 'matched' || standing.state === 'tentative') return standing.edge

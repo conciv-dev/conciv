@@ -1,9 +1,9 @@
-import {Deferred, Duration, Effect, FiberHandle, Stream, SubscriptionRef} from 'effect'
-import type {ElementRect, Grab} from '@conciv/frontend-plugin-api/grab'
+import {Log} from '@conciv/frontend-plugin-api'
+import {canvasErrors} from './errors/canvas-errors.js'
 import type {ChatCover, ComposeTarget} from './comments-model.js'
 import {WhiteboardComposeMachine} from './comment-compose-machine.js'
-import {canvasErrors} from './errors/canvas-errors.js'
-import {Log} from '@conciv/frontend-plugin-api'
+import type {ElementRect, Grab} from '@conciv/frontend-plugin-api/grab'
+import {Deferred, Duration, Effect, FiberHandle, Stream, SubscriptionRef} from 'effect'
 
 type ComposeSteps = {
   readonly pick: () => Promise<Grab | null>

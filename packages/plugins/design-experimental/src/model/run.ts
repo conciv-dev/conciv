@@ -1,6 +1,6 @@
-import type {Slot} from '../pairing/strategies.js'
 import type {Band} from './mapping.js'
 import type {Tolerances} from './nodes.js'
+import type {Slot} from '../pairing/strategies.js'
 
 export type ChosenStrategies = Readonly<Record<Slot, string>>
 

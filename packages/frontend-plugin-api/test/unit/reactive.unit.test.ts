@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import {createRoot, createSignal, onCleanup} from 'solid-js'
 import {describe, expect, it} from 'vitest'
 import {createKeyed} from '../../src/reactive.js'
+import {createRoot, createSignal, onCleanup} from 'solid-js'
 
 describe('reactive helpers and scope', () => {
   it('createKeyed runs once per value, ends each run before the next, and runs otherwise while there is no value', () => {

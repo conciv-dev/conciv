@@ -1,5 +1,5 @@
-import type {Scope} from '@zag-js/core'
 import type {Box} from '../layout.js'
+import type {Scope} from '@zag-js/core'
 
 export const THROW_ANIMATION = 'launcher-throw'
 

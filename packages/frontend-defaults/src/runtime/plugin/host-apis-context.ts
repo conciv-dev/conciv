@@ -1,6 +1,6 @@
-import {createContext, useContext} from 'solid-js'
 import type {HostApis} from './host-apis'
 import {widgetPluginErrors} from '@conciv/errors'
+import {createContext, useContext} from 'solid-js'
 
 const HostApisContext = createContext<HostApis>()
 

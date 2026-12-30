@@ -1,20 +1,20 @@
-import {readFile} from 'node:fs/promises'
-import {Effect, Result} from 'effect'
-import {parseSync} from 'oxc-parser'
-import {describe, expect, it} from 'vitest'
 import {z} from 'zod'
-import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
-import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
-import {readMcpStyles} from '../../src/figma/mcp-context.js'
-import {pickShape, readMcpDesign} from '../../src/figma/mcp-fom.js'
-import {namesInTheProse} from '../../src/figma/mcp-code.js'
-import {readMcpShapes} from '../../src/figma/mcp-metadata.js'
-import {figmaMcpPayloadSource, readHandedInAnswers} from '../../src/figma/mcp-payload.js'
-import {FIGMA_DESKTOP_DESIGN_SOURCE} from '../../src/figma/mcp-server.js'
-import {INSET_SIDES} from '../../src/model/geometry.js'
-import {accountedNodes} from '../../src/model/inventory.js'
-import type {FomNode} from '../../src/model/nodes.js'
+import {parseSync} from 'oxc-parser'
+import {Effect, Result} from 'effect'
+import {readFile} from 'node:fs/promises'
+import {describe, expect, it} from 'vitest'
 import type {Tree} from '../../src/model/tree.js'
+import type {FomNode} from '../../src/model/nodes.js'
+import {INSET_SIDES} from '../../src/model/geometry.js'
+import {namesInTheProse} from '../../src/figma/mcp-code.js'
+import {accountedNodes} from '../../src/model/inventory.js'
+import {readMcpStyles} from '../../src/figma/mcp-context.js'
+import {readMcpShapes} from '../../src/figma/mcp-metadata.js'
+import {pickShape, readMcpDesign} from '../../src/figma/mcp-fom.js'
+import {pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
+import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
+import {FIGMA_DESKTOP_DESIGN_SOURCE} from '../../src/figma/mcp-server.js'
+import {figmaMcpPayloadSource, readHandedInAnswers} from '../../src/figma/mcp-payload.js'
 
 describe('a fact means one thing whichever design source read it', () => {
   const AnswerSchema = z.array(z.string())
@@ -296,6 +296,17 @@ describe('a fact means one thing whichever design source read it', () => {
       namesInTheProse(captured.context),
       'the server writes the text style the design names into the prose it appends after the code, so the reader takes the name from there rather than truncating the answer at the first line that is not code',
     ).toHaveProperty(['extra/4xl'], 'Extra/4xl')
+
+    const asTheServerSpellsThem = `These styles are contained in the design: Extra/4xl: Font(family: "font/font Name/font name", style: font/weight/regular, size: font/size/sm, letterSpacing: font/letter spacing/small), Heading Large/bold: Font(family: "font/font Name/font name", style: font/weight/Bold, size: font/size/4xl, letterSpacing: font/letter spacing/regular), shadow/xs: Effect(type: DROP_SHADOW, offset: (0, 1), radius: 2, spread: 0), small/medium: Font(family: "font/font Name/font name", style: font/weight/Medium, size: font/size/sm, letterSpacing: font/letter spacing/small).`
+
+    expect(
+      namesInTheProse(asTheServerSpellsThem),
+      'a style the file names with a space reads as one name and so does one the file names with a slash, and the sentence states them in a list, so each name starts where the list says it does rather than carrying the tail of the style spelled before it, and the effect spelled between two fonts is no font and names nothing',
+    ).toEqual({
+      'extra/4xl': 'Extra/4xl',
+      'heading-large/bold': 'Heading Large/bold',
+      'small/medium': 'small/medium',
+    })
 
     const renumbered = (text: string) =>
       text.replaceAll(

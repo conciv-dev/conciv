@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import {describe, expect, it} from 'vitest'
-import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
-import {pickFrame, pickStyleNames, readFomTree} from '../../src/figma/fom-reader.js'
-import {readMcpDesign} from '../../src/figma/mcp-fom.js'
-import {FIGMA_DESKTOP_DESIGN_SOURCE} from '../../src/figma/mcp-server.js'
-import type {McpShape} from '../../src/figma/mcp-metadata.js'
-import type {Box} from '../../src/model/geometry.js'
-import {countRungs, namedByTheDesign, sayRung} from '../../src/model/naming.js'
-import type {DomNode, FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
+import type {Box} from '../../src/model/geometry.js'
 import {readDom} from '../../src/page/dom-reader.js'
+import {readMcpDesign} from '../../src/figma/mcp-fom.js'
+import type {McpShape} from '../../src/figma/mcp-metadata.js'
+import type {DomNode, FomNode} from '../../src/model/nodes.js'
+import {countRungs, namedByTheDesign} from '../../src/model/naming.js'
+import {FigmaNodesDocumentSchema} from '../../src/figma/figma-schema.js'
+import {FIGMA_DESKTOP_DESIGN_SOURCE} from '../../src/figma/mcp-server.js'
+import {pickFrame, pickStyleNames, readFomTree} from '../../src/figma/fom-reader.js'
 
 describe('a node prints what it is, not where it sits or which design source read it', () => {
   type Scroll = {readonly x: number; readonly y: number}
@@ -153,7 +153,6 @@ describe('a node prints what it is, not where it sits or which design source rea
     if (named === null) throw new Error('the styled fixture names nothing on the style rung')
 
     expect(named).toEqual({rung: 'style', name: BODY})
-    expect(sayRung(named)).toBe(`the design styles this with ${BODY}`)
     expect(countRungs(styled).styled).toBe(1)
     expect(namedByTheDesign(readDesignTree({}, PLACED).root, 'font-size')).toBeNull()
   })

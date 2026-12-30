@@ -1,7 +1,7 @@
 import {z} from 'zod'
-import {anchorsItsPair, SOLVED_KIND, type Edge} from '../model/edge.js'
-import {edgeStanding, type Mapping} from '../model/mapping.js'
 import {MEASURED_BAND} from '../pairing/tolerances.js'
+import {edgeStanding, type Mapping} from '../model/mapping.js'
+import {anchorsItsPair, type Edge, SOLVED_KIND} from '../model/edge.js'
 
 const SITE_KIND: Edge['kind'] = 'com-src'
 
@@ -109,6 +109,18 @@ export const planFoms = (mappings: readonly (Mapping | null)[]): FomPlan => {
   for (const mapping of mappings) if (mapping !== null) foldInto(held, mapping)
   const planned = alone(held)
   return {planned, refused: mappings.flatMap((mapping) => (mapping === null ? [] : readRefusals(mapping, planned)))}
+}
+
+export const planAgainst = (input: {
+  readonly mapping: Mapping | null
+  readonly planned: ReadonlyMap<string, string>
+}): FomPlan => {
+  const edges = input.mapping?.edges ?? []
+  const stated = new Set(edges.flatMap((edge) => (edge.kind === SOLVED_KIND ? [edge.left.key] : [])))
+  return {
+    planned: new Map([...input.planned].filter(([, node]) => stated.has(node))),
+    refused: input.mapping === null ? [] : readRefusals(input.mapping, input.planned),
+  }
 }
 
 export const fomsBySite = (mappings: readonly (Mapping | null)[]): ReadonlyMap<string, string> =>

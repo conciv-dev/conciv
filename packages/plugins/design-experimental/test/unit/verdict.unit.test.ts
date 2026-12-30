@@ -1,13 +1,13 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {checkScorerLayer, readSuspect} from '../../src/check/check-scorer.js'
 import type {Hint} from '../../src/hints/hint.js'
-import type {Delta} from '../../src/model/check.js'
 import type {Edge} from '../../src/model/edge.js'
-import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
+import type {Delta} from '../../src/model/check.js'
 import {CheckScorer} from '../../src/services/check-scorer.js'
-import {CheckOutputSchema, GetOutputSchema, type Verdict} from '../../src/tools/schemas.js'
 import {readScored, readUnpaired} from '../../src/tools/standings.js'
+import {checkScorerLayer, readSuspect} from '../../src/check/check-scorer.js'
+import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
+import {CheckOutputSchema, GetOutputSchema, type Verdict} from '../../src/tools/schemas.js'
 
 describe('every verdict the tools declare is one a run can reach', () => {
   const pair: Edge = {
@@ -57,7 +57,19 @@ describe('every verdict the tools declare is one a run can reach', () => {
     built: {authored: 'token', token: '--primary'},
     read: {token: '--primary', property: 'background-color', declared: 'var(--primary)'},
     departure: {renders: 'oklch(0.21 0.006 285.885)', suspect},
-    why: 'the design states #3b82f61a for background-color and the page renders oklch(0.21 0.006 285.885)',
+    refused: {
+      reads: 'colour',
+      agreement: 'differs',
+      states: '#3b82f61a',
+      renders: 'oklch(0.21 0.006 285.885)',
+      tolerance: 1,
+      bound: null,
+      rendered: null,
+      nearest: null,
+      tokens: 0,
+      alpha: null,
+      unread: null,
+    },
   })
 
   const departed = (hint: Hint): Delta => ({...violated, hint, observed: 'oklch(0.21 0.006 285.885)'})
@@ -119,6 +131,34 @@ describe('every verdict the tools declare is one a run can reach', () => {
     expect(measured.unrendered).toEqual([])
     expect(measured.coverage.missing).toEqual([orphaned.at.left])
     expect(scorer.verdict(measured)).toBe('unsettled')
+
+    const seated: Edge = {
+      ...pair,
+      reason: {
+        by: 'vote',
+        ballots: [
+          {
+            candidate: pair.right,
+            score: {total: 1.526, terms: {structure: 0.5, geometry: 0.278, family: 0.748}},
+            chosen: true,
+          },
+          {candidate: {model: 'dom', key: '19'}, score: {total: 0.696, terms: {geometry: 0.696}}, chosen: false},
+        ],
+      },
+    }
+    const outscored = readScored({
+      ...runs.done,
+      mapping: reviveMapping({
+        edges: [seated],
+        standings: [{at: edgeStanding(seated), standing: {state: 'matched', edge: seated, runs: 1}}],
+        revision: '9',
+        fingerprints: null,
+      }),
+    })
+    expect(
+      scorer.verdict(outscored),
+      'a region whose every standing matched and whose readings all agree is still not done while one design node sits on an element another candidate fits its stated box better than twice as well, because the agreement was read against an element the design may not state at all',
+    ).toBe('unsettled')
 
     const previous: Edge = {...pair, right: {model: 'dom', key: 'old'}}
     const lost: StandingEntry = {at: edgeStanding(previous), standing: {state: 'lost', was: previous, missing: 1}}

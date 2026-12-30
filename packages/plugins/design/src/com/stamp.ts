@@ -1,9 +1,9 @@
-import {Effect, FileSystem, Path, Ref, Schema} from 'effect'
-import type {EvlogError} from 'evlog'
 import {parseSync} from 'oxc-parser'
-import type {BundlerHooks} from '@conciv/backend-plugin-api/effect/plugin'
-import {designErrors} from '../errors/errors.js'
+import type {EvlogError} from 'evlog'
 import {StampMachine} from './stamp-machine.js'
+import {designErrors} from '../errors/errors.js'
+import {Effect, FileSystem, Path, Ref, Schema} from 'effect'
+import type {BundlerHooks} from '@conciv/backend-plugin-api/effect/plugin'
 
 function parseModule(file: string, code: string): Effect.Effect<StampMachine.Parsed, EvlogError> {
   return Effect.try({

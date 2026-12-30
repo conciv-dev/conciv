@@ -1,8 +1,8 @@
 export * as PaintSampleMachine from './paint-sample-machine.js'
-import {ColorMachine} from '../geometry/color-machine.js'
 import {BoxMachine} from '../geometry/box-machine.js'
+import {ColorMachine} from '../geometry/color-machine.js'
 import type {Axis, Box, DesignNode} from '../model/design.js'
-import {RasterMachine, type Bitmap} from '../raster/raster-machine.js'
+import {type Bitmap, RasterMachine} from '../raster/raster-machine.js'
 
 export type SampleRules = {
   readonly edgeThreshold: number

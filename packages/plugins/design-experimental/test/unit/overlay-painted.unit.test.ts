@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest'
+import type {PaintedBy} from '../../src/overlay/browser/live-page.js'
 import type {EdgeFacts, ObservationFacts} from '../../src/model/row.js'
 import {overlayNodes} from '../../src/overlay/overlay-nodes-machine.js'
 import {paintedNodes} from '../../src/overlay/overlay-painted-machine.js'
-import {readPairedNode, type PairedNodeView} from '../../src/overlay/overlay-rpc.js'
-import type {PaintedBy} from '../../src/overlay/browser/live-page.js'
+import {type PairedNodeView, readPairedNode} from '../../src/overlay/overlay-rpc.js'
 
 describe('what paints an element, read from the page beside what the pairing attributed', () => {
   const WIDTH = 1440

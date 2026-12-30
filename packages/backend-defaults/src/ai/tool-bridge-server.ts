@@ -1,26 +1,26 @@
+import {z} from 'zod'
+import {Log} from '@internal/log'
 import {randomBytes} from 'node:crypto'
-import {Effect, Exit, Scope} from 'effect'
 import {serveHono} from '@conciv/serve'
+import type {AnyTool} from '@tanstack/ai'
+import {Effect, Exit, Scope} from 'effect'
+import type {EngineRuntime} from '../engine/lib/logging.js'
+import {inSpan, type SpanAttributes, type Tracer} from './spans.js'
+import {imageBlocks, imagesIn, withoutImages} from '@conciv/types/chat-message-types'
+import {aiErrors, catalogError, causeFrom, engineRuntimeErrors} from '@conciv/errors'
+import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
 import {
+  type BridgePermission,
   createToolBridgeCore,
   handleBridgeJsonRpc,
   hostForSandbox,
-  timingSafeBearerEqual,
-  type BridgePermission,
   type PermissionToolResult,
   type ProvisionedBridge,
+  timingSafeBearerEqual,
   type ToolBridgeCore,
   type ToolBridgeCoreOptions,
   type ToolBridgeProvisioner,
 } from '@tanstack/ai-sandbox'
-import type {AnyTool} from '@tanstack/ai'
-import {z} from 'zod'
-import {imageBlocks, imagesIn, withoutImages} from '@conciv/types/chat-message-types'
-import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
-import {inSpan, type SpanAttributes, type Tracer} from './spans.js'
-import type {EngineRuntime} from '../engine/lib/logging.js'
-import {aiErrors, engineRuntimeErrors, catalogError, causeFrom} from '@conciv/errors'
-import {Log} from '@internal/log'
 
 export type AskPermission = (threadId: string, ask: HarnessPermissionAsk) => Effect.Effect<HarnessPermissionVerdict>
 

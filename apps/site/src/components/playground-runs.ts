@@ -1,6 +1,6 @@
-import {startProgress, type PlaygroundProgress, type PlaygroundScript} from '@/playground/script'
-import {isTextField, type PlaygroundSpeed} from '@/playground/shell-api'
 import {followPlayground, tellPlayground} from './follow-playground'
+import {isTextField, type PlaygroundSpeed} from '@/playground/shell-api'
+import {type PlaygroundProgress, type PlaygroundScript, startProgress} from '@/playground/script'
 
 const CLOCK_TICK = 250
 

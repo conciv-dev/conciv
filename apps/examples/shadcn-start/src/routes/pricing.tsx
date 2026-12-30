@@ -1,9 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router'
 import {Check} from 'lucide-react'
 import {Badge} from '@/components/ui/badge'
 import {Button} from '@/components/ui/button'
-import {Card, CardContent, CardFooter, CardHeader, CardDescription, CardTitle} from '@/components/ui/card'
 import {Separator} from '@/components/ui/separator'
+import {createFileRoute} from '@tanstack/react-router'
+import {Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle} from '@/components/ui/card'
 
 export const Route = createFileRoute('/pricing')({component: PricingPage})
 

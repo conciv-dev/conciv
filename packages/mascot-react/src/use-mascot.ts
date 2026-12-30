@@ -1,10 +1,10 @@
-import {useMemo, useRef, useState, useSyncExternalStore} from 'react'
-import {activityChannels, followChannels, PART_COMPONENTS} from '@conciv/mascot/adapter'
 import {mascotErrors} from '@conciv/errors'
-import {createMascot, type FollowChannels, type MascotConnect, type MascotPartProps, robotSkin} from '@conciv/mascot'
-import type {ClaimToken, MascotClaims, MascotContextValue, MascotPartName, PartClaim} from './mascot-context.js'
 import type {MascotProps} from './mascot-props.js'
 import {useIsomorphicLayoutEffect} from './use-layout-effect.js'
+import {useMemo, useRef, useState, useSyncExternalStore} from 'react'
+import {activityChannels, followChannels, PART_COMPONENTS} from '@conciv/mascot/adapter'
+import type {ClaimToken, MascotClaims, MascotContextValue, MascotPartName, PartClaim} from './mascot-context.js'
+import {createMascot, type FollowChannels, type MascotConnect, type MascotPartProps, robotSkin} from '@conciv/mascot'
 
 export type MascotHost = {context: MascotContextValue; claims: MascotClaims; rootProps: MascotPartProps}
 

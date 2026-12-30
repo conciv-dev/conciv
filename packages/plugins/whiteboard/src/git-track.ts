@@ -1,8 +1,8 @@
-import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {Effect, Option} from 'effect'
-import {sourceErrors} from './errors/source-errors.js'
+import {execFile} from 'node:child_process'
 import {causeFrom} from './errors/cause.js'
+import {sourceErrors} from './errors/source-errors.js'
 
 const run = promisify(execFile)
 

@@ -1,10 +1,10 @@
+import {cn} from 'cn'
 import {useTheme} from 'next-themes'
+import {useSound} from '@/lib/sounds'
 import {Button} from '@/components/ui/button'
 import SunIcon from '@/components/ui/sun-icon'
 import MoonIcon from '@/components/ui/moon-icon'
 import {useAnimatedIcon} from '@/components/ui/use-animated-icon'
-import {cn} from 'cn'
-import {useSound} from '@/lib/sounds'
 
 export function ThemeToggle({className}: {className?: string}) {
   const {resolvedTheme, setTheme} = useTheme()

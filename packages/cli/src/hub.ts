@@ -1,21 +1,22 @@
 import {z} from 'zod'
-import {log, type EvlogError} from 'evlog'
+import {cliErrors} from '@conciv/errors'
+import {type EvlogError, log} from 'evlog'
+import type {CliOutcome} from './envelope.js'
 import type {MCPClient} from '@tanstack/ai-mcp'
-import {McpServer, type ServerContext, type Tool, type Transport} from '@modelcontextprotocol/server'
+import cliManifest from '../package.json' with {type: 'json'}
+import type {InitHarnessId} from '@conciv/types/harness-types'
+import {initContributions} from '@conciv/harness/init/registry'
 import {serveStdio, StdioServerTransport} from '@modelcontextprotocol/server/stdio'
-import {checkEngines, concivHome, HUB_PROTOCOL, type EngineRow} from '@conciv/home'
+import {checkEngines, concivHome, type EngineRow, HUB_PROTOCOL} from '@conciv/home'
+import {McpServer, type ServerContext, type Tool, type Transport} from '@modelcontextprotocol/server'
 import {
   BrowserTabId,
-  CONCIV_HARNESS_SESSION_HEADER,
   CONCIV_CLIENT_HEADER,
+  CONCIV_HARNESS_SESSION_HEADER,
   CONCIV_ORIGIN_HEADER,
   HarnessSessionId,
   SessionId,
 } from '@conciv/types/chat-types'
-import {initContributions} from '@conciv/harness/init/registry'
-import type {InitHarnessId} from '@conciv/types/harness-types'
-import cliManifest from '../package.json' with {type: 'json'}
-import type {CliOutcome} from './envelope.js'
 import {
   ENGINE_READ_MS,
   errorText,
@@ -24,11 +25,10 @@ import {
   loopbackMcpUrl,
   readTabsAnswer,
   serverRow,
-  withEngineMcp,
   type TabRow,
   type TabsListing,
+  withEngineMcp,
 } from './engine-read.js'
-import {cliErrors} from '@conciv/errors'
 
 const NO_TIMEOUT_MS = 2 ** 31 - 1
 

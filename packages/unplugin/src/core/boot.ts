@@ -1,9 +1,9 @@
 import type {Engine} from '@conciv/backend'
-import type {ConcivConfig} from '@conciv/types/config-types'
-import {concivStateDir} from '@conciv/home/state-dir'
-import {installConcivBinShim} from './bin-shim.js'
 import {makeOpenInEditor} from './open-editor.js'
+import {installConcivBinShim} from './bin-shim.js'
 import {drainHostLogToEngine} from './host-log.js'
+import {concivStateDir} from '@conciv/home/state-dir'
+import type {ConcivConfig} from '@conciv/types/config-types'
 
 export type Builtins = {
   embedEntry?: string

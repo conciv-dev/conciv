@@ -1,14 +1,14 @@
-import {render} from '@solidjs/testing-library'
 import {onTestFinished} from 'vitest'
-import {createPanelProxy, type PanelProxy} from '@conciv/protocol/widget'
+import {render} from '@solidjs/testing-library'
 import type {BrowserTabId} from '@conciv/types/chat-types'
-import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
-import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
-import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {EngineConnectionTimings} from '@conciv/client'
-import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
 import type {Entry} from '@conciv/frontend-plugin-api/host'
-import {ConcivApp, createDraftStore, WIDGET_LAYER, type DraftStore, type Platform} from '../../src/frontend-defaults.js'
+import type {ConcivSettingsInit} from '@conciv/types/config-types'
+import {createFakeEngine, type FakeEngine} from '@internal/test-utils'
+import type {Plugin, PluginOptions} from '@conciv/frontend-plugin-api'
+import {createPanelProxy, type PanelProxy} from '@conciv/protocol/widget'
+import {createMemoryHistory, type RouterHistory} from '@tanstack/solid-router'
+import {ConcivApp, createDraftStore, type DraftStore, type Platform, WIDGET_LAYER} from '../../src/frontend-defaults.js'
 
 const TIMINGS: NonNullable<Platform['timings']> = {
   engine: {offlineGraceMs: 10},

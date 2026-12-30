@@ -1,7 +1,9 @@
+import {Insights} from './rpc.js'
+import {makeViews} from './views.js'
 import {Effect, Queue, Stream} from 'effect'
-import {Log, Plugin, type Rpc} from '@conciv/backend-plugin-api/effect'
 import {isSessionId} from '@conciv/types/chat-types'
 import type {Context} from '@conciv/backend-plugin-api/effect/plugin'
+import {Log, Plugin, type Rpc} from '@conciv/backend-plugin-api/effect'
 import {
   currentScope,
   readOverview,
@@ -13,8 +15,6 @@ import {
   readSessions,
   type SessionId,
 } from './procedures.js'
-import {Insights} from './rpc.js'
-import {makeViews} from './views.js'
 
 type Change = Rpc.EventInput<typeof Insights>
 

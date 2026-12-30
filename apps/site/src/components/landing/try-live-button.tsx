@@ -1,9 +1,9 @@
-import {useCallback, useSyncExternalStore} from 'react'
-import {type QueryClient, useQueryClient} from '@tanstack/react-query'
 import {Link} from '@tanstack/react-router'
 import {Button} from '@/components/ui/button'
-import {CONNECTION_CHANGED_EVENT, type WidgetConnectionChangedDetail} from '@conciv/types/event-bus'
 import {tryButtonLabel} from '@/lib/try-state'
+import {useCallback, useSyncExternalStore} from 'react'
+import {type QueryClient, useQueryClient} from '@tanstack/react-query'
+import {CONNECTION_CHANGED_EVENT, type WidgetConnectionChangedDetail} from '@conciv/types/event-bus'
 
 declare global {
   interface WindowEventMap {

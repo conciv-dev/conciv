@@ -1,12 +1,12 @@
 export * as ExtrasMachine from './extras-machine.js'
-import {groupBy, keyBy, maxBy} from 'es-toolkit'
-import type {DesignNode, Effect} from '../model/design.js'
 import type {Row} from '../model/check.js'
-import type {Live, Shadow} from '../model/live.js'
-import {walkTree} from '../model/tree-machine.js'
-import {ColorMachine} from '../geometry/color-machine.js'
+import {groupBy, keyBy, maxBy} from 'es-toolkit'
 import type {Tolerances} from '../tolerances.js'
-import {walkLive, type IdReads} from './id-tree-machine.js'
+import {walkTree} from '../model/tree-machine.js'
+import type {Live, Shadow} from '../model/live.js'
+import {ColorMachine} from '../geometry/color-machine.js'
+import type {DesignNode, Effect} from '../model/design.js'
+import {type IdReads, walkLive} from './id-tree-machine.js'
 
 function head(node: DesignNode, reads: IdReads) {
   const named = reads.named(node.id)

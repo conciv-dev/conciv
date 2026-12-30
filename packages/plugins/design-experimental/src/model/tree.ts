@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {DesignRefSchema, type DesignRef, type Ref} from './ref.js'
+import {type DesignRef, DesignRefSchema, type Ref} from './ref.js'
 
 const UnreadFactSchema = z.enum([
   'text',
@@ -14,6 +14,7 @@ const UnreadFactSchema = z.enum([
   'constraints',
   'tokens',
   'ink',
+  'children',
 ])
 
 export type UnreadFact = z.infer<typeof UnreadFactSchema>

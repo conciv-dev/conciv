@@ -1,9 +1,9 @@
-import {children, createMemo, onCleanup, Show, untrack, type JSX} from 'solid-js'
 import {unwrap} from 'solid-js/store'
-import {File, type FileContents, type FileOptions} from '@pierre/diffs'
 import {syncRender} from './render-sync.js'
 import {withHighlights} from './highlighter.js'
 import {withScrollableCode} from './scrollable-code.js'
+import {File, type FileContents, type FileOptions} from '@pierre/diffs'
+import {children, createMemo, type JSX, onCleanup, Show, untrack} from 'solid-js'
 
 export type SolidCodeBlockProps = {
   file: FileContents

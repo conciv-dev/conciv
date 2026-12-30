@@ -1,13 +1,13 @@
 import {describe, expect, it} from 'vitest'
+import type {Ref} from '../../src/model/ref.js'
+import type {Edge} from '../../src/model/edge.js'
 import {
-  StandingSchema,
-  StoredMappingSchema,
   edgeStanding,
   persistMapping,
   reviveMapping,
+  StandingSchema,
+  StoredMappingSchema,
 } from '../../src/model/mapping.js'
-import type {Edge} from '../../src/model/edge.js'
-import type {Ref} from '../../src/model/ref.js'
 
 describe('a persisted mapping', () => {
   const node: Ref = {model: 'fom', key: 'n1'}

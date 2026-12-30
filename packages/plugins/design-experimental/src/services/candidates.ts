@@ -1,10 +1,10 @@
-import {Context, type Effect} from 'effect'
-import type {DesignError} from '../errors/errors.js'
-import type {Culled} from '../model/mapping.js'
-import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
 import type {Seed} from '../model/seed.js'
 import type {Tree} from '../model/tree.js'
+import {Context, type Effect} from 'effect'
+import type {AnyNode} from '../model/nodes.js'
+import type {Culled} from '../model/mapping.js'
+import type {DesignError} from '../errors/errors.js'
 
 export type Candidacy = {
   readonly of: (node: Ref) => readonly Ref[]

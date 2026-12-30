@@ -1,12 +1,18 @@
-import {describe, expect, onTestFinished, test, vi} from 'vitest'
-import {page, userEvent as browserInput} from 'vitest/browser'
-import {cleanup, render, screen, within} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
-import {resolveModifier} from '@tanstack/hotkeys'
 import {ORPCError} from '@orpc/client'
-import {createMemoryHistory} from '@tanstack/solid-router'
-import {createFakeEngine, FakeLLM, type FakeSession} from '@internal/test-utils'
+import {resolveModifier} from '@tanstack/hotkeys'
+import userEvent from '@testing-library/user-event'
+import {returningUser} from '../utils/returning-user.js'
 import {pastSessions} from '../fixtures/past-sessions.js'
+import {createMemoryHistory} from '@tanstack/solid-router'
+import {startNewSessionInPopOut} from '../utils/pop-out.js'
+import {userEvent as browserInput, page} from 'vitest/browser'
+import {describe, expect, onTestFinished, test, vi} from 'vitest'
+import {harness, MODEL, textMessage} from '../utils/sample-data.js'
+import {cleanup, render, screen, within} from '@solidjs/testing-library'
+import {createFakeEngine, FakeLLM, type FakeSession} from '@internal/test-utils'
+import {deployWatchPlugin, sessionBadgePlugin} from '../utils/sample-plugins.js'
+import {forgetQuickHeight, mountShell, shellEngine} from '../utils/mount-shell.js'
+import {centreOn, expectWaitingLabel, launcherGroup, letGo, pointAway, pressAndMove} from '../utils/launcher-place.js'
 import {
   addSession,
   browserPagesVersion,
@@ -15,12 +21,6 @@ import {
   startSessionElsewhere,
   titleSentSession,
 } from '../utils/engine-client.js'
-import {forgetQuickHeight, mountShell, shellEngine} from '../utils/mount-shell.js'
-import {centreOn, expectWaitingLabel, launcherGroup, letGo, pointAway, pressAndMove} from '../utils/launcher-place.js'
-import {returningUser} from '../utils/returning-user.js'
-import {harness, MODEL, textMessage} from '../utils/sample-data.js'
-import {startNewSessionInPopOut} from '../utils/pop-out.js'
-import {deployWatchPlugin, sessionBadgePlugin} from '../utils/sample-plugins.js'
 
 describe('find and switch sessions', () => {
   test('the user searches the sessions, switches to one and starts a new one, the open widget stays one browser page across the switch, and a header a plugin draws without a framework follows the session', async () => {

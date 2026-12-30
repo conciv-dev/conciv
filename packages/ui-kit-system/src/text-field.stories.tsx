@@ -1,12 +1,12 @@
-import {createSignal, Show} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {createStore} from 'solid-js/store'
-import X from 'lucide-solid/icons/x'
 import {Button} from './button.js'
-import {ClipboardCopyButton} from './clipboard-copy-button.js'
+import X from 'lucide-solid/icons/x'
+import {createStore} from 'solid-js/store'
+import {createSignal, Show} from 'solid-js'
 import {FieldShell} from './field-shell.js'
 import {TextArea, TextField} from './text-field.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {ClipboardCopyButton} from './clipboard-copy-button.js'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-system/TextField'}
 export default meta

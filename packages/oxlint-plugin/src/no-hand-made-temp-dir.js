@@ -1,5 +1,5 @@
-import {isIdentifier, walk} from './ast-walk.js'
 import {repoPath} from './file-place.js'
+import {isIdentifier, walk} from './ast-walk.js'
 
 const SOURCE_EXTENSION = /\.[jt]sx?$/
 const TEST_SUFFIX = /\.(?:test|spec)\.[jt]sx?$/

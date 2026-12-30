@@ -1,7 +1,7 @@
 import {clamp} from 'es-toolkit'
-import {prefersReducedMotion, springEasing, type Point} from '@conciv/ui-kit-system'
-import type {PartBox} from '../shell/launcher/boxes.js'
 import type {Box} from '../shell/launcher/layout.js'
+import type {PartBox} from '../shell/launcher/boxes.js'
+import {type Point, prefersReducedMotion, springEasing} from '@conciv/ui-kit-system'
 
 type MorphOrigin = '0 0' | 'center'
 type MorphMotion = 'glide' | 'spring'

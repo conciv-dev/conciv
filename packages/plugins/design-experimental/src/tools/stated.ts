@@ -1,16 +1,17 @@
 import {z} from 'zod'
-import {readStatedTypeface} from '../hints/typeface.js'
-import type {Corner, Corners, Insets, Padding} from '../model/geometry.js'
-import type {Dialect, Resolved} from '../model/dialect.js'
-import type {AutoLayout, FomEffect, FomNode, FomStroke} from '../model/nodes.js'
-import {readComponents, writtenColor, type Color, type Components, type FomPaint} from '../model/paint.js'
-import type {TextRun} from '../model/typography.js'
 import type {Tree} from '../model/tree.js'
-import {namedByTheDesign} from '../model/naming.js'
 import type {DesignRung} from '../model/rung.js'
-import {nearestColourToken} from '../resolve/ladder-resolver.js'
-import {fitUnit, readStatedSpacings, type Unit} from '../resolve/unit-fit.js'
+import {RefusedSchema} from '../hints/refused.js'
+import type {TextRun} from '../model/typography.js'
+import {namedByTheDesign} from '../model/naming.js'
 import type {Resolver} from '../services/resolver.js'
+import {readStatedTypeface} from '../hints/typeface.js'
+import type {Dialect, Resolved} from '../model/dialect.js'
+import {nearestColourToken} from '../resolve/ladder-resolver.js'
+import type {Corner, Corners, Insets, Padding} from '../model/geometry.js'
+import {fitUnit, readStatedSpacings, type Unit} from '../resolve/unit-fit.js'
+import type {AutoLayout, FomEffect, FomNode, FomStroke} from '../model/nodes.js'
+import {type Color, type Components, type FomPaint, readComponents, writtenColor} from '../model/paint.js'
 
 const NamedSchema = z.discriminatedUnion('names', [
   z.strictObject({
@@ -27,7 +28,7 @@ const NamedSchema = z.discriminatedUnion('names', [
   z.strictObject({names: z.literal('unit'), multiple: z.number(), declaration: z.string().min(1)}),
   z.strictObject({names: z.literal('fitted'), base: z.number(), counts: z.number()}),
   z.strictObject({names: z.literal('intrinsic'), value: z.string().min(1)}),
-  z.strictObject({names: z.literal('unnamed'), why: z.string().min(1)}),
+  z.strictObject({names: z.literal('unnamed'), refused: RefusedSchema}),
 ])
 
 type Named = z.infer<typeof NamedSchema>
@@ -230,7 +231,7 @@ const namedBy = (resolved: Resolved): Named => {
       authored: resolved.authored,
       binds: resolved.binds?.rung === BOUND_BY_A_VARIABLE ? resolved.binds.name : NOTHING_BOUND,
     }
-  if (resolved.tier === 'bound') return {names: 'unnamed', why: resolved.why}
+  if (resolved.tier === 'bound') return {names: 'unnamed', refused: resolved.refused}
   if (resolved.tier === 'utility') return namedUtility(resolved)
   if (resolved.tier === 'unit')
     return {
@@ -240,7 +241,7 @@ const namedBy = (resolved: Resolved): Named => {
     }
   if (resolved.tier === 'fitted') return {names: 'fitted', base: resolved.fittedBase, counts: resolved.counts}
   if (resolved.tier === 'intrinsic') return {names: 'intrinsic', value: sayIntrinsic(resolved.value)}
-  return {names: 'unnamed', why: resolved.why}
+  return {names: 'unnamed', refused: resolved.refused}
 }
 
 const namesLength = (input: {

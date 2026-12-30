@@ -1,8 +1,8 @@
-import {statSync} from 'node:fs'
-import {registerHooks, type ResolveFnOutput, type ResolveHookContext} from 'node:module'
 import path from 'node:path'
+import {statSync} from 'node:fs'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {missingPackageTarget} from './source.package.js'
+import {registerHooks, type ResolveFnOutput, type ResolveHookContext} from 'node:module'
 
 export function prepareSource(entrypoint: string, track: (file: string, directory?: boolean) => void) {
   const version = crypto.randomUUID()

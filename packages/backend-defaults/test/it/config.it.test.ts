@@ -1,8 +1,8 @@
 import {ConfigProvider} from 'effect'
 import {describe, expect} from 'vitest'
 import {test} from '../utils/engine-test.js'
+import {type ConcivConfig, resolveConfig} from '../../src/backend.js'
 import {effectiveLogs, type LogLevel} from '@conciv/types/config-types'
-import {resolveConfig, type ConcivConfig} from '../../src/backend.js'
 
 describe('config', () => {
   test('an engine started for one session has that session from the start', async ({createEngine, connect}) => {

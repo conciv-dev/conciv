@@ -1,7 +1,7 @@
-import {governingWidth} from '../pairing/governs.js'
 import type {StoredFrame} from '../model/row.js'
-import type {WidthInterval} from '../page/intervals.js'
 import type {DesignRef} from '../tools/schemas.js'
+import {governingWidth} from '../pairing/governs.js'
+import type {WidthInterval} from '../page/intervals.js'
 
 export type FrameChosen = {
   readonly design: DesignRef | null

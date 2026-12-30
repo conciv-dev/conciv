@@ -1,8 +1,8 @@
-import {foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 import {isNull} from 'drizzle-orm'
-import type {BrowserTabId, DraftItem, HarnessSessionId, SessionId} from '@conciv/types/chat-types'
-import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
 import {sessions} from '@conciv/backend-app-api/core/session/sql'
+import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
+import type {BrowserTabId, DraftItem, HarnessSessionId, SessionId} from '@conciv/types/chat-types'
+import {foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex} from 'drizzle-orm/sqlite-core'
 
 export const sessionHarnesses = sqliteTable(
   'session_harnesses',

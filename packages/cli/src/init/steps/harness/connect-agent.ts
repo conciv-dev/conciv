@@ -1,8 +1,8 @@
-import {createHubConnections} from '@conciv/harness/init/hub'
-import {initContributions} from '@conciv/harness/init/registry'
-import {CONCIV_BIN} from '@conciv/harness/init/agent-guide'
-import type {InitHarnessId} from '@conciv/types/harness-types'
 import type {StepOutcome} from '../../ledger.js'
+import {CONCIV_BIN} from '@conciv/harness/init/agent-guide'
+import {createHubConnections} from '@conciv/harness/init/hub'
+import type {InitHarnessId} from '@conciv/types/harness-types'
+import {initContributions} from '@conciv/harness/init/registry'
 import type {InitContext, InitStep, SpawnBin} from '../../pipeline.js'
 
 type ConnectAgentIo = {concivHome: string; spawn: SpawnBin}

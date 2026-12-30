@@ -1,17 +1,17 @@
+import {usePlatform} from './platform.js'
 import {onCleanup, untrack} from 'solid-js'
+import {useEngine} from './engine-provider.js'
+import {useLog} from '@conciv/frontend-plugin-api/host'
+import {createSimpleContext} from '@conciv/frontend-plugin-api'
+import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
 import {createBrowserHistory, type RouterHistory} from '@tanstack/solid-router'
+import {type EngineConnection, makeEngineRpcClient, type TrustStatus} from '@conciv/client'
 import {
   createStoredHistory,
   engineHistoryAdapter,
-  memoryHistoryAdapter,
   type HistoryTrust,
+  memoryHistoryAdapter,
 } from '@internal/storage-history'
-import {makeEngineRpcClient, type EngineConnection, type TrustStatus} from '@conciv/client'
-import {useLog} from '@conciv/frontend-plugin-api/host'
-import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
-import {useEngine} from './engine-provider.js'
-import {usePlatform} from './platform.js'
-import {createSimpleContext} from '@conciv/frontend-plugin-api'
 
 type Navigation = {
   readonly history: RouterHistory

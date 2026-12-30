@@ -1,5 +1,5 @@
-import {Effect} from 'effect'
 import {z} from 'zod'
+import {Effect} from 'effect'
 import type {EvlogError} from 'evlog'
 import type {AnchorResolver} from './anchor-resolver.js'
 

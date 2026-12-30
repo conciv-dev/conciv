@@ -1,7 +1,7 @@
 import {readFileSync, watch} from 'node:fs'
-import {expect, test, type ConsoleMessage, type Page} from '@playwright/test'
-import {magicLink, recordedEngineBase, testProjectDir} from './login.js'
 import {e2eConfigDir, e2eServerLog} from './config.js'
+import {magicLink, recordedEngineBase, testProjectDir} from './login.js'
+import {type ConsoleMessage, expect, type Page, test} from '@playwright/test'
 
 export type PageFailures = {
   pageErrors: string[]

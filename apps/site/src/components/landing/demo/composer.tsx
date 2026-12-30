@@ -1,10 +1,10 @@
-import {type RefObject} from 'react'
-import {ArrowUp, Crosshair} from 'lucide-react'
-import {Button} from '@/components/ui/button'
-import {Input} from '@/components/ui/input'
 import {cn} from 'cn'
-import {GrabReference} from './grab-reference'
+import {type RefObject} from 'react'
 import type {Pickable} from './demo-data'
+import {Input} from '@/components/ui/input'
+import {Button} from '@/components/ui/button'
+import {GrabReference} from './grab-reference'
+import {ArrowUp, Crosshair} from 'lucide-react'
 
 const pillClass = (picking: boolean, grabbed: boolean) =>
   cn(

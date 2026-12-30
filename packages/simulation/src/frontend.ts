@@ -1,15 +1,15 @@
+import {WebSocket} from 'ws'
 import {createORPCClient} from '@orpc/client'
 import {RPCLink} from '@orpc/client/websocket'
+import {simulationErrors} from '@conciv/errors'
 import type {RouterContractClient} from '@orpc/contract'
-import {WebSocket} from 'ws'
 import {
   PROTOCOL_VERSION,
-  uiContract,
   type SemanticNode,
   type SemanticSnapshot,
+  uiContract,
   type UiState,
 } from '@conciv/protocol/simulation'
-import {simulationErrors} from '@conciv/errors'
 
 export type UiClient = RouterContractClient<typeof uiContract>
 

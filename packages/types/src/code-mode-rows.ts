@@ -1,11 +1,11 @@
-import {EventType, StreamProcessor, type StreamChunk} from '@tanstack/ai'
 import {z} from 'zod'
-import {codeModeActivity, CodeModeProgramSchema, type CodeModeCall, type CodeModeProgram} from './chat-event-types.js'
+import {EventType, type StreamChunk, StreamProcessor} from '@tanstack/ai'
+import {codeModeActivity, type CodeModeCall, type CodeModeProgram, CodeModeProgramSchema} from './chat-event-types.js'
 import {
-  isMetadataRecord,
-  isOutsideCallMetadata,
   type ChatMessage,
   type ChatPart,
+  isMetadataRecord,
+  isOutsideCallMetadata,
   type ToolCallPart,
 } from './chat-message-types.js'
 

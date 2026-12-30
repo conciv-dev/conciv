@@ -1,9 +1,9 @@
+import {z} from 'zod'
+import {load} from 'js-yaml'
+import {chunk} from 'es-toolkit'
+import {minimatch} from 'minimatch'
 import {readdirSync, readFileSync} from 'node:fs'
 import {dirname, join, relative} from 'node:path'
-import {chunk} from 'es-toolkit'
-import {load} from 'js-yaml'
-import {minimatch} from 'minimatch'
-import {z} from 'zod'
 import {causeFrom, publishErrors} from './errors/errors.ts'
 
 const manifestSchema = z.object({

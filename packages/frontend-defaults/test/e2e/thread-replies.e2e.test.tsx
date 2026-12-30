@@ -1,13 +1,13 @@
 import {describe, expect, test} from 'vitest'
-import {page, userEvent as browserInput} from 'vitest/browser'
-import {screen, within} from '@solidjs/testing-library'
 import userEvent from '@testing-library/user-event'
-import {createFakeEngine, FakeLLM} from '@internal/test-utils'
-import {sendFromElsewhere} from '../utils/engine-client.js'
-import {SESSION_ADDRESS} from '../utils/sample-data.js'
 import {paneEngine} from '../utils/sample-engines.js'
-import {mountShell, shellEngine} from '../utils/mount-shell.js'
+import {screen, within} from '@solidjs/testing-library'
+import {SESSION_ADDRESS} from '../utils/sample-data.js'
+import {sendFromElsewhere} from '../utils/engine-client.js'
 import {reviewNotesPlugin} from '../utils/sample-plugins.js'
+import {userEvent as browserInput, page} from 'vitest/browser'
+import {createFakeEngine, FakeLLM} from '@internal/test-utils'
+import {mountShell, shellEngine} from '../utils/mount-shell.js'
 
 describe('a saved session that failed', () => {
   test('the run failure shows again when the user comes back to the session, with its Retry', async () => {
@@ -84,6 +84,7 @@ describe('a long saved session', () => {
       )
       await sendFromElsewhere(engine, `Question ${index}`)
     }
+    engine.reply(FakeLLM.text('A reply that lands below the reader.'))
     const slowPass = Promise.withResolvers<string>()
     engine.reply(
       ...Array.from({length: 10}, (_, step) =>
@@ -117,6 +118,13 @@ describe('a long saved session', () => {
     expect(rows[1]).toHaveAccessibleName('Reply to: Question 1')
     expect(rows[2]).toHaveAccessibleName('You: Question 2')
     expect(rows[3]).toHaveAccessibleName('Reply to: Question 2')
+
+    const thread = screen.getByRole('log')
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- a reader who does not move is the subject
+    const restingAt = thread.scrollTop
+    await sendFromElsewhere(engine, 'A question from elsewhere')
+    // oxlint-disable-next-line conciv/no-geometry-in-tests -- the arriving row is below the window
+    expect(thread.scrollTop, 'a reply below the reader leaves them where they were').toBe(restingAt)
 
     await latest.click()
     expect(await screen.findByText('Answer 26')).toBeVisible()

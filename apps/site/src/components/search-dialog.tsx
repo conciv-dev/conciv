@@ -1,3 +1,4 @@
+import {useStaticSearch} from 'fumadocs-core/search/client'
 import {
   SearchDialog,
   SearchDialogClose,
@@ -9,7 +10,6 @@ import {
   SearchDialogOverlay,
   type SharedProps,
 } from 'fumadocs-ui/components/dialog/search'
-import {useStaticSearch} from 'fumadocs-core/search/client'
 
 export function StaticSearchDialog(props: SharedProps) {
   const search = useStaticSearch()

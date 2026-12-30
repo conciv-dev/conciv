@@ -1,7 +1,7 @@
 import {z} from 'zod'
-import {TypeTable, type TypeNode} from 'fumadocs-ui/components/type-table'
 import {ConcivConfigSchema} from '@conciv/types/config-types'
 import {TestRunnerConfigSchema} from '@conciv/plugin-test-runner/config'
+import {type TypeNode, TypeTable} from 'fumadocs-ui/components/type-table'
 
 type Schema = z.core.JSONSchema._JSONSchema
 

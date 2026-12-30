@@ -1,15 +1,15 @@
 import type {EvlogError} from 'evlog'
+import type {WebStorage} from '@internal/storage-history'
 import {persistenceErrors, tabErrors} from '@conciv/errors'
 import type {WidgetId} from '@conciv/protocol/schema/browser-tab'
 import {BrowserTabId, createBrowserTabId} from '@conciv/types/chat-types'
-import type {WebStorage} from '@internal/storage-history'
 import {
-  startTabClaim,
-  transitionTabClaim,
   type ClaimedTab,
+  startTabClaim,
   type TabClaimEffect,
   type TabClaimEvent,
   type TabClaimTransition,
+  transitionTabClaim,
 } from './tab-claim-machine.js'
 
 type ClaimBrowserTabInput = {

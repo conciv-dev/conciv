@@ -1,5 +1,5 @@
-import type {DrainContext, LogLevel} from 'evlog'
 import {startLogger} from '../start-logger.js'
+import type {DrainContext, LogLevel} from 'evlog'
 
 export function writeEventToStderr({event}: DrainContext): void {
   process.stderr.write(`${JSON.stringify(event)}\n`)

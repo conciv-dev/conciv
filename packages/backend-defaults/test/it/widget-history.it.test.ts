@@ -1,6 +1,6 @@
 import {describe} from 'vitest'
-import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
 import {test} from '../utils/engine-test.js'
+import type {HistoryCommand} from '@conciv/protocol/schema/browser-tab'
 
 describe('a widget keeps the navigation of each browser tab in the engine', () => {
   function newTab(parent?: string): string {

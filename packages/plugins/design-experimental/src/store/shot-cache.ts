@@ -1,10 +1,10 @@
-import {and, eq, isNull} from 'drizzle-orm'
-import {Effect, FileSystem} from 'effect'
-import type {DesignError} from '../errors/errors.js'
-import {ShotProducerSchema, type Shot} from '../model/shot.js'
-import {keepImage, readImage} from './images.js'
-import {storeFailed, type StoreDatabase} from './database.js'
 import {assets} from './store-schema.js'
+import {Effect, FileSystem} from 'effect'
+import {and, eq, isNull} from 'drizzle-orm'
+import {keepImage, readImage} from './images.js'
+import type {DesignError} from '../errors/errors.js'
+import {type StoreDatabase, storeFailed} from './database.js'
+import {type Shot, ShotProducerSchema} from '../model/shot.js'
 
 export type ShotRead =
   | {readonly state: 'held'; readonly shot: Shot; readonly digest: string}

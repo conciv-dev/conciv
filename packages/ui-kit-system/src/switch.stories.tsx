@@ -1,10 +1,10 @@
-import {createSignal} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {createStore} from 'solid-js/store'
-import {FieldShell} from './field-shell.js'
 import {Switch} from './switch.js'
+import {createSignal} from 'solid-js'
+import {createStore} from 'solid-js/store'
 import {storyErrors} from '@conciv/errors'
+import {FieldShell} from './field-shell.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-system/Switch'}
 export default meta

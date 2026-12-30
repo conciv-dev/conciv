@@ -1,8 +1,8 @@
+import {Effect} from 'effect'
 import {writeSync} from 'node:fs'
+import type {ChildMessage} from './child-protocol.js'
 import * as NodeRuntime from '@effect/platform-node/NodeRuntime'
 import * as NodeServices from '@effect/platform-node/NodeServices'
-import {Effect} from 'effect'
-import type {ChildMessage} from './child-protocol.js'
 
 export type ChildArgs = {
   readonly mode: string

@@ -1,6 +1,6 @@
-import {Link} from '@tanstack/react-router'
 import Magnet from '@/components/Magnet'
 import {CopyButton} from './copy-button'
+import {Link} from '@tanstack/react-router'
 import {INIT_COMMAND as COMMAND} from './install-steps'
 
 export function InstallChip() {

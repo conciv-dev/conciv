@@ -1,28 +1,28 @@
-import {createEffect, on, onCleanup, untrack, type Accessor} from 'solid-js'
+import {type Accessor, createEffect, on, onCleanup, untrack} from 'solid-js'
 
+import {causeFrom, tabErrors, widgetErrors} from '@conciv/errors'
+import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
 import {
   Conciv,
-  makeEngineRpcClient,
-  makeQueryUtils,
-  trustedAgain,
   type ConcivClient,
   type EngineClient,
   type EngineConnection,
+  makeEngineRpcClient,
+  makeQueryUtils,
   type PageSource,
   type QueryUtils,
+  trustedAgain,
 } from '@conciv/client'
-import type {BrowserTab} from '@conciv/protocol/schema/browser-tab'
-import {causeFrom, tabErrors, widgetErrors} from '@conciv/errors'
 
-import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
-import {createBrowserPage, keptByTheEngine} from '../runtime/browser-tab/page.js'
 import {documentPage} from './document-page.js'
-import {useUrlRedactors} from './url-redactors-provider.js'
-import {createBrowserEngine} from './browser-engine.js'
-import {createConnectionStatus} from './connection-status.js'
-import {usePlatform, type ConnectedEngine, type Platform} from './platform.js'
 import {useSetupErrors} from './setup-errors.js'
+import {createBrowserEngine} from './browser-engine.js'
+import {useUrlRedactors} from './url-redactors-provider.js'
+import {createConnectionStatus} from './connection-status.js'
 import {createSimpleContext} from '@conciv/frontend-plugin-api'
+import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
+import {type ConnectedEngine, type Platform, usePlatform} from './platform.js'
+import {createBrowserPage, keptByTheEngine} from '../runtime/browser-tab/page.js'
 
 type EngineContext = {
   readonly engine: Accessor<ConnectedEngine | undefined>

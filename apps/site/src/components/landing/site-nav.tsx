@@ -1,9 +1,9 @@
-import {Link} from '@tanstack/react-router'
-import {ConcivLockup} from '@internal/brand-react'
 import {ThemeToggle} from './theme-toggle'
 import {SoundToggle} from './sound-toggle'
+import {Link} from '@tanstack/react-router'
 import {useSmoothAnchor} from './smooth-scroll'
 import {GitHubStarLink} from './github-star-link'
+import {ConcivLockup} from '@internal/brand-react'
 import {QuickstartDialog} from '../quickstart-dialog'
 
 export function SiteNav() {

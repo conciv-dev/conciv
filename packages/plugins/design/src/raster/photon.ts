@@ -1,7 +1,7 @@
-import {Context, Effect, Layer} from 'effect'
 import type {EvlogError} from 'evlog'
-import {causeFrom, designErrors} from '../errors/errors.js'
+import {Context, Effect, Layer} from 'effect'
 import type {Bitmap} from './raster-machine.js'
+import {causeFrom, designErrors} from '../errors/errors.js'
 
 export interface ImagesShape {
   readonly decode: (bytes: Uint8Array) => Effect.Effect<Bitmap, EvlogError>

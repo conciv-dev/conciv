@@ -1,11 +1,11 @@
-import {onMount, type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {createChat, type Chat} from '@conciv/client/chat'
-import {ChatProvider} from '../../store/chat-context.js'
-import {storyConnection} from '@internal/test-utils'
 import {Error} from './error.js'
+import {type JSX, onMount} from 'solid-js'
 import {storyErrors} from '@conciv/errors'
+import {storyConnection} from '@internal/test-utils'
+import {ChatProvider} from '../../store/chat-context.js'
+import {type Chat, createChat} from '@conciv/client/chat'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-chat/primitives/Error'}
 export default meta

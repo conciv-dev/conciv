@@ -1,15 +1,25 @@
+import {cn} from './utils/cn.js'
+import {Button} from './button.js'
+import X from 'lucide-solid/icons/x'
+import * as zagDrawer from '@zag-js/drawer'
+import {LayerPortal} from './layer-portal.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {getActiveElement, whenNode} from '@zag-js/dom-query'
+import {useEnvironmentContext} from '@ark-ui/solid/environment'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {mergeProps as mergePartProps, normalizeProps} from '@zag-js/solid'
 import {
+  type ComponentProps,
   createContext,
   createMemo,
   createSignal,
   from,
+  type JSX,
   mergeProps,
   on,
   Show,
   splitProps,
   useContext,
-  type ComponentProps,
-  type JSX,
 } from 'solid-js'
 import {
   Drawer as Ark,
@@ -19,15 +29,6 @@ import {
   type UseDrawerProps,
   type UseDrawerReturn,
 } from '@ark-ui/solid/drawer'
-import * as zagDrawer from '@zag-js/drawer'
-import {getActiveElement, whenNode} from '@zag-js/dom-query'
-import {useEnvironmentContext} from '@ark-ui/solid/environment'
-import {mergeProps as mergePartProps, normalizeProps} from '@zag-js/solid'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import X from 'lucide-solid/icons/x'
-import {Button} from './button.js'
-import {LayerPortal} from './layer-portal.js'
-import {cn} from './utils/cn.js'
 
 const DRAWER_EASE = 'ease-[cubic-bezier(0.32,0.72,0,1)]'
 const PLACE = {page: 'fixed', contained: 'absolute'}
@@ -105,7 +106,11 @@ function measuredInOwnRootNode(machine: DrawerMachine): DrawerMachine {
   }
 }
 
-const drawer = {...zagDrawer, machine: measuredInOwnRootNode(zagDrawer.machine)}
+const drawer = {
+  ...zagDrawer,
+  machine: measuredInOwnRootNode(zagDrawer.machine),
+  described: describeAnatomy(zagDrawer.anatomy.build()),
+}
 
 function useStacked<Props extends object>(props: Props) {
   const stack = useContext(StackContext)

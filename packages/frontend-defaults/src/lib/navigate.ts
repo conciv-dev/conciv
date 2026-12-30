@@ -1,6 +1,6 @@
-import {useRouter, type AnyRouter, type NavigateOptions} from '@tanstack/solid-router'
 import type {Log} from 'evlog'
 import {useLog} from '@conciv/frontend-plugin-api/host'
+import {type AnyRouter, type NavigateOptions, useRouter} from '@tanstack/solid-router'
 
 export type Navigate = (options: NavigateOptions, plugin?: string) => Promise<boolean>
 

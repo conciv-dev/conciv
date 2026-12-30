@@ -1,8 +1,8 @@
-import {describe, expect, test} from 'vitest'
-import {page} from 'vitest/browser'
-import {render, screen} from '@solidjs/testing-library'
 import {For} from 'solid-js'
+import {page} from 'vitest/browser'
+import {describe, expect, test} from 'vitest'
 import type {SessionStatus} from '@conciv/ui-kit-chat'
+import {render, screen} from '@solidjs/testing-library'
 import {viewTabPanelAttributes} from '@internal/frontend-app-api/lib/view-tab-ids'
 import {StatusBar, StatusBarTab, type StatusBarView} from '../../src/pane/status-bar.js'
 

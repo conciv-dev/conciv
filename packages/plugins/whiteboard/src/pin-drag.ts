@@ -1,7 +1,7 @@
-import {createStore, reconcile} from 'solid-js/store'
-import {screenToScene, type Viewport} from './coords.js'
 import type {CommentRow, PinRow} from './rows.js'
 import type {PinPatch} from './comment-writes.js'
+import {createStore, reconcile} from 'solid-js/store'
+import {screenToScene, type Viewport} from './coords.js'
 import {WhiteboardPinDragMachine} from './pin-drag-machine.js'
 
 type PinDragModel = {

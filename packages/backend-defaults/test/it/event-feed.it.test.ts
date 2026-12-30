@@ -1,11 +1,11 @@
-import {engineRuntimeErrors} from '@conciv/errors'
 import {it} from '@effect/vitest'
 import {Effect, Stream} from 'effect'
 import {describe, expect} from 'vitest'
 import type {Bus} from '@conciv/backend-app-api'
+import {engineRuntimeErrors} from '@conciv/errors'
+import {make} from '../../src/engine/event-feed.js'
 import * as Event from '@conciv/protocol/schema/event'
 import {makeMaker} from '@conciv/protocol/schema/identifier'
-import {make} from '../../src/engine/event-feed.js'
 
 describe('event feed', () => {
   it.effect('a subscriber that falls a full queue behind is ended with an overflow', () =>

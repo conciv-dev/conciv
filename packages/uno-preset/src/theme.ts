@@ -1,9 +1,9 @@
+import {container} from './panel.js'
+import {animation} from './motion.js'
+import type {StaticShortcutMap} from 'unocss'
 import type {Theme} from '@unocss/preset-wind4'
 import {leading} from '@unocss/preset-wind4/theme'
-import type {StaticShortcutMap} from 'unocss'
-import {animation} from './motion.js'
-import {dataStates, ariaStates} from './variants.js'
-import {container} from './panel.js'
+import {ariaStates, dataStates} from './variants.js'
 
 export {shadows} from './shortcuts.js'
 

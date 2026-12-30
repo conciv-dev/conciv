@@ -1,15 +1,15 @@
 import {describe, expect, it} from 'vitest'
+import {push} from '../utils/stack-events.js'
 import {persistenceErrors} from '@conciv/errors'
+import {emptyStack, step} from '../../src/stack.js'
 import {
-  REBUILD_AFTER_APPENDS,
-  startHistoryPersist,
-  transitionHistoryPersist,
   type HistoryPersistEffect,
   type HistoryPersistEvent,
   type HistoryPersistTransition,
+  REBUILD_AFTER_APPENDS,
+  startHistoryPersist,
+  transitionHistoryPersist,
 } from '../../src/history-persist-machine.js'
-import {emptyStack, step} from '../../src/stack.js'
-import {push} from '../utils/stack-events.js'
 
 describe('the widget history reaches the engine once it is trusted, one write at a time', () => {
   const at = (href: string) => step(emptyStack(), push(href))

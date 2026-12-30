@@ -1,6 +1,6 @@
-import {createContext, onCleanup, untrack, useContext, type Accessor, type JSX} from 'solid-js'
-import {createCommentsModel, type ChatCover, type CommentsModel} from './comments-model.js'
 import {canvasErrors} from './errors/canvas-errors.js'
+import {type ChatCover, type CommentsModel, createCommentsModel} from './comments-model.js'
+import {type Accessor, createContext, type JSX, onCleanup, untrack, useContext} from 'solid-js'
 
 const CommentsContext = createContext<CommentsModel>()
 

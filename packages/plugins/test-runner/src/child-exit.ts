@@ -1,5 +1,5 @@
-import {constants} from 'node:os'
 import {Effect} from 'effect'
+import {constants} from 'node:os'
 import type {PlatformError} from 'effect/PlatformError'
 import type {ChildProcessSpawner} from 'effect/process'
 

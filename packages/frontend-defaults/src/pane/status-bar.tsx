@@ -1,9 +1,9 @@
-import {Show, createEffect, createMemo, mergeProps, untrack, type ComponentProps, type JSX} from 'solid-js'
-import {ScrollArea, TabsPrimitive as Tabs, Tooltip, TruncatedText} from '@conciv/ui-kit-system'
+import {opensElsewhere} from '../lib/modified-click.js'
 import type {IconName} from '@conciv/frontend-plugin-api'
 import {Icon, type SessionStatus, type SessionStatusKind} from '@conciv/ui-kit-chat'
 import {viewTabId, viewTabPanelId} from '@internal/frontend-app-api/lib/view-tab-ids'
-import {opensElsewhere} from '../lib/modified-click.js'
+import {ScrollArea, TabsPrimitive as Tabs, Tooltip, TruncatedText} from '@conciv/ui-kit-system'
+import {type ComponentProps, createEffect, createMemo, type JSX, mergeProps, Show, untrack} from 'solid-js'
 
 export type StatusBarView = {
   id: string

@@ -1,6 +1,6 @@
-import type {Cleanup} from './core.js'
 import type {Log} from 'evlog'
 import {useLog} from './internal.js'
+import type {Cleanup} from './core.js'
 
 /**
  * A lifetime, named after Effect's `Scope` without its runtime. Closing it aborts `signal`, then runs its finalizers

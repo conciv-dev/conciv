@@ -1,5 +1,5 @@
-import presetTypography from '@unocss/preset-typography'
 import {variablePrefix} from './theme.js'
+import presetTypography from '@unocss/preset-typography'
 
 const proseColors = {
   body: 'inherit',

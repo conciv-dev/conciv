@@ -1,10 +1,10 @@
-import {onMount, type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, userEvent, waitFor, within} from 'storybook/test'
+import {Composer} from './composer.js'
+import {type JSX, onMount} from 'solid-js'
 import {createChat} from '@conciv/client/chat'
 import {ChatProvider} from '../store/chat-context.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 import {createTextChunks, storyConnection} from '@internal/test-utils'
-import {Composer} from './composer.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/Composer'}
 export default meta

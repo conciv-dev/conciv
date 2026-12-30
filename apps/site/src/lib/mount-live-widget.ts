@@ -1,10 +1,10 @@
-import type {ParsedLocation, RegisteredRouter} from '@tanstack/react-router'
-import type {MountedConciv, PluginEntry} from '@conciv/app'
-import {PANEL_EVENT, PANEL_TOGGLED_EVENT, type WidgetPanelToggledDetail} from '@conciv/types/event-bus'
-import {rootSearchSchema} from './search-schemas'
-import {dismissTry, getTrySession} from './try-session.functions'
-import {readPanelToggle, shouldAutoOpen} from './try-state'
 import {siteErrors} from '@conciv/errors'
+import {rootSearchSchema} from './search-schemas'
+import type {MountedConciv, PluginEntry} from '@conciv/app'
+import {readPanelToggle, shouldAutoOpen} from './try-state'
+import {dismissTry, getTrySession} from './try-session.functions'
+import type {ParsedLocation, RegisteredRouter} from '@tanstack/react-router'
+import {PANEL_EVENT, PANEL_TOGGLED_EVENT, type WidgetPanelToggledDetail} from '@conciv/types/event-bus'
 
 declare global {
   interface WindowEventMap {

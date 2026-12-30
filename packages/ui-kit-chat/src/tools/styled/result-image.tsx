@@ -1,4 +1,4 @@
-import {splitProps, type JSX} from 'solid-js'
+import {type JSX, splitProps} from 'solid-js'
 import {ZoomableImage} from '@conciv/ui-kit-system'
 
 export function ResultImage(props: {src: string; alt: string}): JSX.Element {

@@ -1,23 +1,23 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {COVER_JOINED, EdgeKindSchema, ScoreSchema, type Edge, type Score} from '../../src/model/edge.js'
-import {BandSchema, edgeStanding, reviveMapping} from '../../src/model/mapping.js'
 import type {Ref} from '../../src/model/ref.js'
-import {SeedSchema} from '../../src/model/seed.js'
-import type {CssomNode, DomNode, FomNode, SrcNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
-import {nearestCandidates} from '../../src/pairing/candidates.js'
-import {CANDIDATES_KEPT, CARRIED_SEEDS, IDENTICAL_KEYS, SCORED_LABEL, runPairing} from '../../src/pairing/pair.js'
-import {designStrategies, GUMTREE} from '../../src/pairing/registry.js'
-import {assignmentSolver, readMargin, readVoted} from '../../src/pairing/solver.js'
-import {NOTHING_INVERTS} from '../../src/pairing/settled.js'
-import {bandStabiliser} from '../../src/pairing/stabiliser.js'
-import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
-import {rowsOfMapping} from '../../src/store/rows.js'
-import {FLAT_ASSIGNMENT, testMatchers} from '../utils/matchers.js'
 import {element, framed} from '../utils/nodes.js'
 import {everyNodeApart} from '../utils/paired.js'
+import {SeedSchema} from '../../src/model/seed.js'
 import {composedPairing} from '../utils/pairing.js'
+import {rowsOfMapping} from '../../src/store/rows.js'
+import {NOTHING_INVERTS} from '../../src/pairing/settled.js'
+import {bandStabiliser} from '../../src/pairing/stabiliser.js'
+import {nearestCandidates} from '../../src/pairing/candidates.js'
+import {FLAT_ASSIGNMENT, testMatchers} from '../utils/matchers.js'
+import {designStrategies, GUMTREE} from '../../src/pairing/registry.js'
+import {BandSchema, edgeStanding, reviveMapping} from '../../src/model/mapping.js'
+import type {CssomNode, DomNode, FomNode, SrcNode} from '../../src/model/nodes.js'
+import {assignmentSolver, readMargin, readVoted} from '../../src/pairing/solver.js'
+import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
+import {COVER_JOINED, type Edge, EdgeKindSchema, type Score, ScoreSchema} from '../../src/model/edge.js'
+import {CANDIDATES_KEPT, CARRIED_SEEDS, IDENTICAL_KEYS, runPairing, SCORED_LABEL} from '../../src/pairing/pair.js'
 
 describe('the pairing inputs', () => {
   it('reads a margin that says which side the runner-up is on, and nothing where there is no best to measure against', () => {
@@ -117,6 +117,19 @@ describe('the pairing inputs', () => {
     expect(
       unscored.value.refused,
       'a node the solve scored nothing against is refused for a different reason than one whose candidates it scored and did not take, and the two are told apart by the ballots each row carries',
+    ).toEqual([{node: LEFT, tried: [], unseparated: null, why: 'unscored'}])
+
+    const nothingToPairWith = await Effect.runPromise(
+      assignmentSolver({
+        costs: {left: [LEFT], right: [], of: () => [], at: () => null, differs: everyNodeApart},
+        refuse: () => REFUSED_PRICE,
+        deadline: {ms: 30_000},
+      }),
+    )
+
+    expect(
+      nothingToPairWith.value.refused,
+      'a side with nothing to pair against refuses every node it was asked about, because the matcher looked and found no counterpart, and answering with no refusal at all would leave the caller a silence that reads as a page nobody measured',
     ).toEqual([{node: LEFT, tried: [], unseparated: null, why: 'unscored'}])
 
     const mapping = await Effect.runPromise(

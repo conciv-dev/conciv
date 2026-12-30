@@ -1,11 +1,11 @@
+import {aborted, type Hold} from './pace'
 import {
+  type SemanticNode,
   SemanticSnapshotSchema,
   WidgetDrive,
-  type SemanticNode,
   type WidgetOutcome,
   type WidgetRequest,
 } from '@conciv/protocol/simulation'
-import {aborted, type Hold} from './pace'
 
 export const COMPOSER = 'Message the conciv agent'
 

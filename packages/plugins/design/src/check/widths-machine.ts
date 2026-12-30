@@ -1,7 +1,7 @@
 export * as WidthsMachine from './widths-machine.js'
 import {groupBy} from 'es-toolkit'
-import type {Design} from '../model/design.js'
 import type {Width} from '../model/check.js'
+import type {Design} from '../model/design.js'
 import {walkTree} from '../model/tree-machine.js'
 
 type Candidate = {readonly width: number; readonly from: string}

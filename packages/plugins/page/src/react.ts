@@ -1,29 +1,29 @@
 export * as reactBridge from './react.js'
+import {from} from 'solid-js'
+import {isElement} from './elements.js'
+import type {RefAdder} from './snapshot.js'
+import {causeFrom, pageErrors} from './errors/errors.js'
+import type {BaseContext} from '@conciv/frontend-plugin-api'
+import type {Owner, RawFrame, SourceLoc} from '@conciv/frontend-plugin-api/page'
+import {formatOwnerStack, getParentStack, hasDebugStack, parseStack} from 'bippy/source'
+import type {HookNode, InspectResult, TreeNode, TreeResult} from './page-introspect-types.js'
+import type {SolidComponentInfo, SolidIntrospector, SolidLocateResult} from './solid/types.js'
 import {
-  getFiberFromHostInstance,
-  getFiberStack,
-  getDisplayName,
-  isCompositeFiber,
-  getNearestHostFiber,
-  getLatestFiber,
-  getRDTHook,
-  traverseFiber,
   _fiberRoots,
-  instrument,
-  traverseRenderedFibers,
+  getDisplayName,
+  getFiberFromHostInstance,
   getFiberId,
+  getFiberStack,
+  getLatestFiber,
+  getNearestHostFiber,
+  getRDTHook,
   getTimings,
   HostRootTag,
+  instrument,
+  isCompositeFiber,
+  traverseFiber,
+  traverseRenderedFibers,
 } from 'bippy'
-import {parseStack, hasDebugStack, getParentStack, formatOwnerStack} from 'bippy/source'
-import {from} from 'solid-js'
-import type {RefAdder} from './snapshot.js'
-import type {RawFrame, Owner, SourceLoc} from '@conciv/frontend-plugin-api/page'
-import type {TreeNode, HookNode, InspectResult, TreeResult} from './page-introspect-types.js'
-import type {SolidComponentInfo, SolidIntrospector, SolidLocateResult} from './solid/types.js'
-import type {BaseContext} from '@conciv/frontend-plugin-api'
-import {causeFrom, pageErrors} from './errors/errors.js'
-import {isElement} from './elements.js'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- bippy fibers are untyped internals
 type Fiber = any

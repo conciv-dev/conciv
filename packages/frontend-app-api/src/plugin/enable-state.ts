@@ -1,7 +1,7 @@
-import type {Log} from 'evlog'
 import {z} from 'zod'
-import type {SettingsSnapshot} from '@conciv/protocol'
+import type {Log} from 'evlog'
 import type {EnableState} from './installed'
+import type {SettingsSnapshot} from '@conciv/protocol'
 
 const EnableRowSchema = z.object({id: z.string().min(1), enabled: z.boolean()})
 

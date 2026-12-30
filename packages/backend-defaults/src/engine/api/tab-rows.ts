@@ -1,13 +1,13 @@
 import {Effect} from 'effect'
-import * as Tab from '@conciv/backend-app-api/core/tab'
-import type {Project} from '@conciv/protocol'
-import type {BrowserTabList, ListedServer} from '@conciv/protocol/schema/browser-tab'
-import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {aiErrors} from '@conciv/errors'
-import {readProject, type ProjectDeps} from '../lib/project.js'
+import type {Project} from '@conciv/protocol'
 import type {ChatContext} from './rpc/mount.js'
 import {rpcSessionMeta} from './rpc/sessions.js'
+import * as Tab from '@conciv/backend-app-api/core/tab'
 import type {UnauthorizedPage} from '../engine-login.js'
+import {type ProjectDeps, readProject} from '../lib/project.js'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
+import type {BrowserTabList, ListedServer} from '@conciv/protocol/schema/browser-tab'
 
 export type TabRowDeps = {
   chat: ChatContext

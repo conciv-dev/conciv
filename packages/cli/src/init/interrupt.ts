@@ -1,6 +1,6 @@
+import {constants} from 'node:os'
 import {rmSync, writeFileSync} from 'node:fs'
 import {access, readFile} from 'node:fs/promises'
-import {constants} from 'node:os'
 
 export type FileBackup = {path: string; content: string | null}
 

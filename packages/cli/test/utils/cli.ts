@@ -1,15 +1,15 @@
-import {spawn} from 'node:child_process'
+import {join} from 'node:path'
 import {once} from 'node:events'
 import {mkdirSync} from 'node:fs'
-import {rm} from 'node:fs/promises'
-import {createRequire} from 'node:module'
-import {createServer} from 'node:net'
 import {constants} from 'node:os'
-import {join} from 'node:path'
+import {rm} from 'node:fs/promises'
+import {createServer} from 'node:net'
+import {spawn} from 'node:child_process'
+import {createRequire} from 'node:module'
 import {stripVTControlCharacters} from 'node:util'
 import {spawn as spawnTerminal} from '@lydell/node-pty'
-import {isolatedEnv} from '@internal/vitest-config/isolated-env'
 import {tempDir} from '@internal/vitest-config/temp-dir'
+import {isolatedEnv} from '@internal/vitest-config/isolated-env'
 
 const CLI_DEADLINE_MS = 60_000
 

@@ -1,5 +1,5 @@
-import {linkOptions, type RegisteredRouter} from '@tanstack/solid-router'
 import {quickSearchSchema} from './quick-search-schemas.js'
+import {linkOptions, type RegisteredRouter} from '@tanstack/solid-router'
 
 export function quickSearchFor(paneIds: string[], focus: number): {panes: string[]; focus: number; open: false} {
   return {panes: paneIds, focus, open: false}

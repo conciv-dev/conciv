@@ -1,151 +1,151 @@
-import {randomUUID} from 'node:crypto'
-import {openHomeDatabase, type HomeDatabase} from '../core/database/home.js'
-import {join} from 'node:path'
-import {Hono, type MiddlewareHandler} from 'hono'
 import {z} from 'zod'
-import {LogsQueryInput} from '@conciv/protocol'
-import {parseInput} from '../util/parse-input.js'
-import {upgradeWebSocket, type ServeFetch} from '@conciv/serve'
-import {HTTPException} from 'hono/http-exception'
-import {type HarnessAdapter, resolveHarnessModelsEffect} from '@conciv/harness'
-import {concivStateDir} from '@conciv/home/state-dir'
-import {idleFailedEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
-import {RPC_WS_PATH} from '@conciv/types/rpc-types'
-import type * as Bundler from '@conciv/protocol/schema/bundler'
-import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
-import {assertToolName} from '@conciv/types/tool-call-types'
-import type {ResolvedConcivConfig} from './config.js'
-import type {EffectiveLogs} from '@conciv/types/config-types'
-import {harnessRegistry, type HarnessRegistry, onPath, transcriptPathWithin} from '@conciv/harness'
+import {join} from 'node:path'
+import {randomUUID} from 'node:crypto'
+import {SessionInbox} from '../index.js'
+import {openDb} from '../db/connection.js'
 import {EngineId} from './lib/engine-id.js'
-import type {Maker} from '@conciv/protocol/schema/identifier'
-import {requireHarness} from './lib/require-harness.js'
-import {defaultConfigProvider} from './lib/default-config-provider.js'
-import {Search, sessionSearchLayer} from './sessions/session-search.js'
-import {corsMiddleware, type CorsVars} from './lib/cors.js'
-import {concivSandboxTools, concivSandboxToolNames, type ConcivToolContext} from '../tools.js'
+import {readModel} from '../db/read-model.js'
+import {rpcSocketGate} from './socket-gate.js'
+import {LogsQueryInput} from '@conciv/protocol'
+import {differenceBy, memoize} from 'es-toolkit'
+import {Hono, type MiddlewareHandler} from 'hono'
+import {parseInput} from '../util/parse-input.js'
+import {HTTPException} from 'hono/http-exception'
+import {makeHubInstaller} from './api/rpc/hub.js'
+import {makeRpcRouter} from './api/rpc/router.js'
+import {RPC_WS_PATH} from '@conciv/types/rpc-types'
+import {savedLogs} from '@conciv/home/log-settings'
+import {concivStateDir} from '@conciv/home/state-dir'
+import type {ResolvedConcivConfig} from './config.js'
 import {exposesPageData} from '../tools/log-level.js'
+import {requireHarness} from './lib/require-harness.js'
+import * as Tab from '@conciv/backend-app-api/core/tab'
+import {engineCatalog} from './runtime/tool-catalog.js'
+import {makeCoreRuntime} from './runtime/core-runtime.js'
+import * as Settings from './settings/settings-storage.js'
+import * as NodePath from '@effect/platform-node/NodePath'
+import {harnessMcpServers} from './runtime/mcp-servers.js'
+import {devServerAddress} from '../core/tab/dev-server.js'
+import {corsMiddleware, type CorsVars} from './lib/cors.js'
+import {makePluginRoutes} from './api/rpc/plugin-routes.js'
+import {makeOutsideCalls} from './runtime/outside-calls.js'
+import {assertToolName} from '@conciv/types/tool-call-types'
+import type {EffectiveLogs} from '@conciv/types/config-types'
+import type {Maker} from '@conciv/protocol/schema/identifier'
+import {makeSessionPrimitives} from './runtime/primitives.js'
+import {createPersistentPtys} from './pty/persistent-ptys.js'
+import {readTabRows, type TabRowDeps} from './api/tab-rows.js'
+import {type ServeFetch, upgradeWebSocket} from '@conciv/serve'
+import type * as Bundler from '@conciv/protocol/schema/bundler'
+import {followPermissionRows} from './runtime/permission-rows.js'
+import {inSpan, scopedIsolateDriver, type Tracer} from '../ai.js'
+import {type ShowPage, showPageOn} from '../core/tab/show-page.js'
+import {GROUP_EXIT_TIMEOUT_MS} from '@conciv/harness/local-sandbox'
+import {defaultConfigProvider} from './lib/default-config-provider.js'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {Search, sessionSearchLayer} from './sessions/session-search.js'
+import type {CoreRuntime, SessionScope} from './runtime/scope-types.js'
+import {makeWidgetPageApp, WIDGET_PAGE_PATH} from './api/widget-page.js'
+import mcpApp, {mcpCalled, type McpVars, readMcpBody} from './api/mcp.js'
+import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
+import {type HomeDatabase, openHomeDatabase} from '../core/database/home.js'
+import {type HarnessAdapter, resolveHarnessModelsEffect} from '@conciv/harness'
+import {idleFailedEvent, type RunLifecycle} from '@conciv/types/chat-event-types'
+import {makePluginRuntime, type PluginRuntime} from './runtime/plugin-runtime.js'
+import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
+import {RPC_PREFIX, rpcFetchMiddleware, rpcWebsocketRoute} from '@conciv/serve/rpc'
+import {carryEngineRouter, type EngineRouterBrand} from './api/rpc/engine-router.js'
+import {type EngineObservability, openObservability} from './runtime/observability.js'
+import {concivSandboxToolNames, concivSandboxTools, type ConcivToolContext} from '../tools.js'
+import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
+import type {HarnessPermissionAsk, HarnessPermissionVerdict} from '@conciv/types/harness-types'
+import {harnessRegistry, type HarnessRegistry, onPath, transcriptPathWithin} from '@conciv/harness'
+import {type ChatContext, makeCallContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
+import {Bus, Database, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
+import {askForHarness, assertOutsideAgent, currentToolDomain, pluginInstructions} from './runtime/permission-cards.js'
 import {
   type BrowserTabId,
   type ChatTool,
+  HarnessModelSchema,
   type HarnessSessionId,
   type SessionId,
   type SessionRecord,
-  HarnessModelSchema,
 } from '@conciv/types/chat-types'
 import {
+  assistCapabilities,
+  type ChatPlane,
+  type CodeCapability,
+  createChatPlane,
+  type SessionPort,
+  toolDomainCapabilities,
+  type UnavailableTool,
+} from '../index.js'
+import {
   anonymousExternalRow,
-  rowById,
   ensureAgentRow,
   ensureRow,
   nativeIdFor,
   recordActivity,
   recordNativeId,
   recordSessionUsage,
+  rowById,
   type RowScope,
 } from './sessions/session-rows.js'
 import {
-  assistCapabilities,
-  createChatPlane,
-  toolDomainCapabilities,
-  type ChatPlane,
-  type CodeCapability,
-  type SessionPort,
-  type UnavailableTool,
-} from '../index.js'
-import {differenceBy, memoize} from 'es-toolkit'
-import {
   Cache,
-  Duration,
-  FileSystem,
   Cause,
   Config,
   ConfigProvider,
   Context,
+  Duration,
   Effect,
+  type Tracer as EffectTracer,
   Exit,
   Fiber,
   FiberHandle,
-  FiberSet,
   FiberMap,
+  FiberSet,
+  FileSystem,
   Layer,
   Result,
   Scope,
   Semaphore,
-  type Tracer as EffectTracer,
   Stream,
 } from 'effect'
-import {Bus, Database, Permission, PluginHooks, SessionEvent, SessionSchema} from '@conciv/backend-app-api'
-import * as Tab from '@conciv/backend-app-api/core/tab'
-import {SessionInbox} from '../index.js'
-import type {Plugin as EffectPlugin, Services} from '@conciv/backend-plugin-api/effect/plugin'
-import {makePluginRoutes} from './api/rpc/plugin-routes.js'
-import {makeCallContext, type ChatContext, type PluginHost, type RpcDeps} from './api/rpc/mount.js'
-import {showPageOn, type ShowPage} from '../core/tab/show-page.js'
-import {rpcSocketGate} from './socket-gate.js'
-import {readModel} from '../db/read-model.js'
-import {openDb} from '../db/connection.js'
-import * as Settings from './settings/settings-storage.js'
-import * as Watcher from '@conciv/backend-app-api/core/filesystem/watcher'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import * as NodePath from '@effect/platform-node/NodePath'
-import {savedLogs} from '@conciv/home/log-settings'
-import mcpApp, {readMcpBody, type McpVars} from './api/mcp.js'
-import {makeOutsideCalls} from './runtime/outside-calls.js'
-import {readTabRows, type TabRowDeps} from './api/tab-rows.js'
-import {engineCatalog} from './runtime/tool-catalog.js'
-import {makeHubInstaller} from './api/rpc/hub.js'
-import {readConcivHome, readProcessEnv, runWithProvider} from './lib/engine-env.js'
-import {WIDGET_PAGE_PATH, makeWidgetPageApp} from './api/widget-page.js'
-import {makeSessionPrimitives} from './runtime/primitives.js'
-import {makeCoreRuntime} from './runtime/core-runtime.js'
-import {createPersistentPtys} from './pty/persistent-ptys.js'
-import {askForHarness, assertOutsideAgent, pluginInstructions, currentToolDomain} from './runtime/permission-cards.js'
-import {harnessMcpServers} from './runtime/mcp-servers.js'
-import {followPermissionRows} from './runtime/permission-rows.js'
-import {makePluginRuntime, type PluginRuntime} from './runtime/plugin-runtime.js'
-import {devServerAddress} from '../core/tab/dev-server.js'
-import {openObservability, type EngineObservability} from './runtime/observability.js'
-import type {CoreRuntime, SessionScope} from './runtime/scope-types.js'
-import {makeRpcRouter} from './api/rpc/router.js'
-import {carryEngineRouter, type EngineRouterBrand} from './api/rpc/engine-router.js'
-import {RPC_PREFIX, rpcFetchMiddleware, rpcWebsocketRoute} from '@conciv/serve/rpc'
-import {GROUP_EXIT_TIMEOUT_MS} from '@conciv/harness/local-sandbox'
-import {inSpan, scopedIsolateDriver, type Tracer} from '../ai.js'
 
+import {Log} from '@internal/log'
+import type {OpenInEditor} from './editor/open.js'
+import type {EngineRuntime} from './lib/logging.js'
+import {EvlogError, type RequestLogger} from 'evlog'
+import {writePrivateFile} from './lib/dev-endpoint.js'
+import {ORPCInstrumentation} from '@orpc/opentelemetry'
+import type {SimulationParts} from './lib/simulation.js'
+import * as LogStore from '../util/observability/log-store.js'
+import {contextUnitRuntime, LogSettings, requestUnits, unit, unitLog} from '@internal/log/server'
 import {catalogError, causeFrom, engineErrors, engineRuntimeErrors, harnessErrors} from '@conciv/errors'
 import {
+  cancelCodeModeJobs,
+  type CodeModeJob,
+  type CodeModeWait,
+  liveProgramJobs,
+  makeCodeModePrograms,
+  runCodeModeJob,
+  WAIT_JOBS_MS,
+  waitSessionJobs,
+} from '../code-mode-job.js'
+import {
+  type ConnectionTrust,
   connectToken,
   engineMcpUrl,
+  type GatedFetch,
+  type LoginAnnouncement,
   makeAuthRouter,
   makeCodeStore,
   makeConnectionTrust,
   makeEngineGate,
-  watchTrustedBrowsers,
-  type ConnectionTrust,
-  type GatedFetch,
-  type LoginAnnouncement,
   type TrustedBrowsers,
+  watchTrustedBrowsers,
 } from './engine-login.js'
-import type {OpenInEditor} from './editor/open.js'
-import {writePrivateFile} from './lib/dev-endpoint.js'
-import type {EngineRuntime} from './lib/logging.js'
-import {ORPCInstrumentation} from '@orpc/opentelemetry'
-import {EvlogError, type RequestLogger} from 'evlog'
-import {contextUnitRuntime, LogSettings, requestUnits, unit, unitLog} from '@internal/log/server'
-import * as LogStore from '../util/observability/log-store.js'
-import type {SimulationParts} from './lib/simulation.js'
-import {
-  cancelCodeModeJobs,
-  runCodeModeJob,
-  waitSessionJobs,
-  makeCodeModePrograms,
-  liveProgramJobs,
-  WAIT_JOBS_MS,
-  type CodeModeJob,
-  type CodeModeWait,
-} from '../code-mode-job.js'
-import {Log} from '@internal/log'
 
 type ServeBindings = Parameters<ServeFetch>[1]
 
@@ -511,16 +511,12 @@ function mcpSpan(tracer: Tracer, runtime: EngineRuntime): MiddlewareHandler {
   }
 }
 
-const McpMessageSchema = z
-  .object({
-    method: z.string().catch('unknown'),
-    params: z.object({name: z.string()}).optional().catch(undefined),
-  })
-  .catch({method: 'unknown'})
-
 function mcpAttributes(body: unknown): Record<string, string> {
-  const {method, params} = McpMessageSchema.parse(body)
-  return params === undefined ? {'rpc.method': method} : {'rpc.method': method, 'conciv.tool.name': params.name}
+  const [call, ...rest] = mcpCalled(body)
+  if (call === undefined) return {'rpc.method': 'unknown'}
+  if (rest.length > 0) return {'rpc.method': 'batch'}
+  if (call.tool === undefined) return {'rpc.method': call.method}
+  return {'rpc.method': call.method, 'conciv.tool.name': call.tool}
 }
 
 export type AppType = ReturnType<typeof composeRoutes>

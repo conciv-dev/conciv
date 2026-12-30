@@ -1,19 +1,19 @@
-import {createCollection} from '@tanstack/solid-db'
-import {Log, usePlugin, type Context} from '@conciv/frontend-plugin-api'
 import {Whiteboard} from './rpc.js'
+import {whiteboardStores} from './stores.js'
+import {createCollection} from '@tanstack/solid-db'
+import {makeChangeFeed, rpcChangeSource} from './change-feed.js'
+import {type Context, Log, usePlugin} from '@conciv/frontend-plugin-api'
+import {runInOwnerScope, type WhiteboardRuntime} from './solid-runtime.js'
+import {whiteboardCollectionOptions, whiteboardElementOptions} from './whiteboard-collection.js'
 import {
-  elementRowToInsert,
   type CommentRow,
   type ElementRow,
+  elementRowToInsert,
   type PendingRow,
   type PinRow,
   type ReadRow,
   type ReplyRow,
 } from './rows.js'
-import {makeChangeFeed, rpcChangeSource} from './change-feed.js'
-import {whiteboardStores} from './stores.js'
-import {whiteboardCollectionOptions, whiteboardElementOptions} from './whiteboard-collection.js'
-import {runInOwnerScope, type WhiteboardRuntime} from './solid-runtime.js'
 
 const withoutRoom = <Row extends {room: string}>({room: _room, ...row}: Row): Omit<Row, 'room'> => row
 const withoutSession = <Row extends {sessionId: string}>({sessionId: _session, ...row}: Row): Omit<Row, 'sessionId'> =>

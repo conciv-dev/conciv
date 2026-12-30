@@ -1,18 +1,18 @@
 import {describe, expect, it} from 'vitest'
-import {readDeltas} from '../../src/check/read-deltas.js'
-import {GrowthSchema} from '../../src/hints/growth.js'
-import {readHints} from '../../src/hints/hint-reader.js'
 import type {Hint} from '../../src/hints/hint.js'
-import type {Declaration} from '../../src/model/declaration.js'
-import type {Dialect} from '../../src/model/dialect.js'
-import type {Box} from '../../src/model/geometry.js'
-import type {CssomNode, DomNode, FomNode, FomSizing, Measured} from '../../src/model/nodes.js'
-import type {PageStamp} from '../../src/page/stamps.js'
 import type {Tree} from '../../src/model/tree.js'
+import type {Box} from '../../src/model/geometry.js'
+import {mappedTo, pairedTo} from '../utils/paired.js'
+import {GrowthSchema} from '../../src/hints/growth.js'
+import type {Region} from '../../src/tools/schemas.js'
+import type {Dialect} from '../../src/model/dialect.js'
+import type {PageStamp} from '../../src/page/stamps.js'
+import {readHints} from '../../src/hints/hint-reader.js'
+import {readDeltas} from '../../src/check/read-deltas.js'
+import type {Declaration} from '../../src/model/declaration.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {harvestCss, readDialect} from '../../src/vocabulary/css-harvest.js'
-import type {Region} from '../../src/tools/schemas.js'
-import {mappedTo, pairedTo} from '../utils/paired.js'
+import type {CssomNode, DomNode, FomNode, FomSizing, Measured} from '../../src/model/nodes.js'
 
 describe('a column whose width the page fixes where the design fills, and the silence where either side states nothing', () => {
   const REGION: Region = {model: 'fom', key: '0:1'}
@@ -128,7 +128,7 @@ describe('a column whose width the page fixes where the design fills, and the si
       region: REGION,
     })
     const deltas = readDeltas({design, hints, mapping, page: measured, region: REGION})
-    return {hints: grownIn(hints), deltas: deltas.filter((delta) => delta.hint.kind === 'growth')}
+    return {hints: grownIn(hints), all: hints, deltas: deltas.filter((delta) => delta.hint.kind === 'growth')}
   }
 
   const FILLS: FomSizing = {h: 'fill', v: null}
@@ -151,7 +151,6 @@ describe('a column whose width the page fixes where the design fills, and the si
         builds: 'fixed',
         discriminates: true,
         authored: {authored: 'utility', utility: 'lg:w-[368px]'},
-        why: 'the design states a width that fills what its parent leaves it and the page states a width that is a length fixed at the node itself, so the two arrive at that width differently and a length compared at one width would not say so',
       },
     ])
     expect(
@@ -199,11 +198,11 @@ describe('a column whose width the page fixes where the design fills, and the si
       'the reading is reported and never dropped, and says in discriminates that it tells the two sides apart nowhere',
     ).toMatchObject([{axis: 'width', states: 'fixed', builds: 'fill', discriminates: false}])
     expect(
-      snug.hints.flatMap((hint) => (hint.kind === 'growth' ? [hint.why] : [])),
-      'the reading says why it discriminates nothing, so a reader is never sent to write the length onto a child of a parent already that long',
-    ).toEqual([
-      "the design states a width that is a length fixed at the node itself and the page states a width that fills what its parent leaves it, so the two arrive at that width differently and a length compared at one width would not say so; the length the design fixes is the length its parent's layout leaves a width that fills what its parent leaves it, so at the width this design was drawn at the two state the same pixels and this reading tells them apart nowhere: it is reported and is no departure, and nothing here asks a page to transcribe that length onto a child of a parent already that long",
-    ])
+      snug.hints.flatMap((hint) =>
+        Object.entries(hint).filter(([, said]) => typeof said === 'string' && said.includes(' ')),
+      ),
+      'the reading is the values it carries and no sentence of its own, so what discriminates false means is read once in the skill rather than at every departure',
+    ).toEqual([])
     expect(
       snug.deltas,
       'a reading that discriminates nothing is advisory, so it is no departure and no region stays unfinished on it',
@@ -222,6 +221,16 @@ describe('a column whose width the page fixes where the design fills, and the si
       'a fixed length that is not what the parent leaves a filling width states other pixels than the rule does, so it discriminates',
     ).toMatchObject([{states: 'fixed', builds: 'fill', discriminates: true}])
     expect(shared.deltas).toMatchObject([{honoured: 'violated'}])
+    expect(
+      shared.all.filter((hint) => hint.kind === 'reach' || hint.kind === 'pad' || hint.kind === 'gap'),
+      'the page draws the length the design fixes, so no term of that sum is read as differing and no reading sits beside this one',
+    ).toEqual([])
+    expect(
+      shared.hints.flatMap((hint) =>
+        Object.entries(hint).filter(([, said]) => typeof said === 'string' && said.includes(' ')),
+      ),
+      'and it names no term beside it in prose either, so a reader goes to the readings for the terms and never to a sentence that promised one',
+    ).toEqual([])
   })
 
   it('says nothing where either side states nothing, because an unread growth and an unauthored width establish neither a departure nor an agreement', () => {
@@ -431,7 +440,6 @@ describe('a width the project states as a count of its own spacing token', () =>
         builds: 'fixed',
         discriminates: true,
         authored: {authored: 'utility', utility: 'size-4'},
-        why: 'the design states a width that is as big as what it holds and the page states a width that is a length fixed at the node itself, so the two arrive at that width differently and a length compared at one width would not say so',
       },
     ])
     expect(

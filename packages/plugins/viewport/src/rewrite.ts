@@ -1,12 +1,12 @@
+import valueParser, {type Node as ValueNode} from 'postcss-value-parser'
 import {
   isGeneralEnclosed,
   isMediaFeature,
   isMediaInParens,
-  parse,
   type MediaInParensWalkerEntry,
   type MediaQuery,
+  parse,
 } from '@csstools/media-query-list-parser'
-import valueParser, {type Node as ValueNode} from 'postcss-value-parser'
 
 const SIZE_FEATURE = /\b(?:width|height|aspect-ratio|orientation)\b/
 

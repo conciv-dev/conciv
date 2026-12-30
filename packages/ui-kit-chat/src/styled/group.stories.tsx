@@ -1,8 +1,8 @@
-import {type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import Wrench from 'lucide-solid/icons/wrench'
 import {Group} from './group.js'
+import {type JSX} from 'solid-js'
+import Wrench from 'lucide-solid/icons/wrench'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/Group'}
 export default meta

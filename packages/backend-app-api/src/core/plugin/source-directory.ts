@@ -1,7 +1,7 @@
-import {FSUtil} from '../../util/fs-util.js'
-import {Effect, Option} from 'effect'
-import {Log} from '@internal/log'
 import path from 'path'
+import {Log} from '@internal/log'
+import {Effect, Option} from 'effect'
+import {FSUtil} from '../../util/fs-util.js'
 
 export const names = ['plugin', 'plugins'] as const
 

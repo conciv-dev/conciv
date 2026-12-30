@@ -1,7 +1,7 @@
-import {createElement, type ComponentType} from 'preact'
-import {useSyncExternalStore} from 'preact/compat'
-import {mountRender, requestPortal, type MountProps} from '@conciv/frontend-plugin-api'
 import type {JSX} from 'solid-js'
+import {useSyncExternalStore} from 'preact/compat'
+import {type ComponentType, createElement} from 'preact'
+import {type MountProps, mountRender, requestPortal} from '@conciv/frontend-plugin-api'
 
 export const PORTAL_EVENT = 'conciv:preact-portal'
 

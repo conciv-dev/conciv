@@ -1,8 +1,8 @@
-import {For, Show, type JSX} from 'solid-js'
-import {Button, Progress, Tooltip} from '@conciv/ui-kit-system'
+import {For, type JSX, Show} from 'solid-js'
 import {HoverCard} from '@conciv/ui-kit-chat'
 import {AgentIcon} from '../lib/agent-icon.js'
 import {useHubConnections} from './hub-connections.js'
+import {Button, Progress, Tooltip} from '@conciv/ui-kit-system'
 
 const ROW = 'contents'
 const CHIP = 'inline-flex items-center pad-optical-1.5 select-none rounded-pill bg-hover color-muted'

@@ -1,5 +1,5 @@
-import {describe, expect, test} from 'vitest'
 import {evlogLog} from '@internal/log'
+import {describe, expect, test} from 'vitest'
 import {ownedInvalidate} from '../../src/lib/navigate.js'
 
 describe('a move that fails', () => {

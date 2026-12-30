@@ -1,12 +1,16 @@
-import {Log} from '@internal/log'
-import {Effect} from 'effect'
-import {defineHistory} from '../_shared/history.js'
-import {homedir} from 'node:os'
-import {join} from 'node:path'
-import type {SqliteClient} from '@effect/sql-sqlite-node'
 import {z} from 'zod'
+import {Effect} from 'effect'
+import {join} from 'node:path'
+import {homedir} from 'node:os'
+import {Log} from '@internal/log'
+import {pageAfter} from '../page.js'
+import {parseJsonOrNull} from '../init/json.js'
+import {realpathOrSelf, sameCwd} from '../cwd.js'
+import {defineHistory} from '../_shared/history.js'
+import {withDatabase} from '../_shared/read-database.js'
+import type {SqliteClient} from '@effect/sql-sqlite-node'
 import {HarnessSessionId} from '@conciv/types/chat-types'
-import type {ChatPart, ChatMessage} from '@conciv/types/chat-message-types'
+import type {ChatMessage, ChatPart} from '@conciv/types/chat-message-types'
 import type {
   HarnessHistory,
   HarnessListPage,
@@ -16,10 +20,6 @@ import type {
   TranscriptPage,
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
-import {realpathOrSelf, sameCwd} from '../cwd.js'
-import {parseJsonOrNull} from '../init/json.js'
-import {pageAfter} from '../page.js'
-import {withDatabase} from '../_shared/read-database.js'
 
 const MAX_TITLE = 80
 

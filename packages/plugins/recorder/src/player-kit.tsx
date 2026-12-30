@@ -1,8 +1,8 @@
-import {Match, Suspense, Switch, type JSX} from 'solid-js'
-import {useQuery, type UseQueryResult} from '@conciv/client'
 import {RecorderErrorNotice} from './notices.js'
-import {Style, minDelay, usePlugin} from '@conciv/frontend-plugin-api'
 import {loadPlayerKit, type PlayerKit} from './player.js'
+import {type JSX, Match, Suspense, Switch} from 'solid-js'
+import {useQuery, type UseQueryResult} from '@conciv/client'
+import {minDelay, Style, usePlugin} from '@conciv/frontend-plugin-api'
 
 export function usePlayerKit(): UseQueryResult<PlayerKit> {
   const ctx = usePlugin()

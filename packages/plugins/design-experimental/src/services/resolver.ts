@@ -1,9 +1,9 @@
 import {Context} from 'effect'
-import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
 import type {Size} from '../model/geometry.js'
 import type {CssomNode} from '../model/nodes.js'
-import type {DesignNaming} from '../model/rung.js'
 import type {Unit} from '../resolve/unit-fit.js'
+import type {DesignNaming} from '../model/rung.js'
+import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
 
 export type Resolver = {
   readonly resolve: (input: {

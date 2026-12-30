@@ -1,14 +1,14 @@
-import {createRequire} from 'node:module'
-import {Effect, Stream} from 'effect'
-import {FileSystem} from 'effect/FileSystem'
-import {Path} from 'effect/Path'
-import {ChildProcess} from 'effect/process'
 import {uniq} from 'es-toolkit'
-import type {Summary, TestError, TestRow} from './events.js'
-import {readChildExit, type ChildExitStatus} from './child-exit.js'
-import {sendChildMessage, type ChildArgs} from './child-main.js'
-import {parsePlaywrightReport} from './playwright-report.js'
+import {Path} from 'effect/Path'
+import {Effect, Stream} from 'effect'
+import {createRequire} from 'node:module'
+import {ChildProcess} from 'effect/process'
+import {FileSystem} from 'effect/FileSystem'
 import {testRunnerErrors} from './errors/errors.js'
+import type {Summary, TestError, TestRow} from './events.js'
+import {parsePlaywrightReport} from './playwright-report.js'
+import {type ChildArgs, sendChildMessage} from './child-main.js'
+import {type ChildExitStatus, readChildExit} from './child-exit.js'
 
 const CLI_IDS = ['playwright/cli', '@playwright/test/cli']
 const OUTPUT_TAIL_LENGTH = 500

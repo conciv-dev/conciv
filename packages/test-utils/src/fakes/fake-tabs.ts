@@ -1,9 +1,9 @@
 import {ORPCError} from '@orpc/server'
-import {aiErrors, declaredText, tabErrors} from '@conciv/errors'
-import type {BrowserTab, BrowserTabActing, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
-import {SessionId, type BrowserTabHolder} from '@conciv/types/chat-types'
 import {channel} from './fake-channel.js'
+import {aiErrors, declaredText, tabErrors} from '@conciv/errors'
+import {type BrowserTabHolder, SessionId} from '@conciv/types/chat-types'
 import type {FakeEngineHandlers, FakePages, FakePlacedCall, FakePlacement} from './fake-types.js'
+import type {BrowserTab, BrowserTabActing, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 
 type OpenTab = {
   readonly owner: BrowserTabHolder

@@ -1,12 +1,12 @@
-import {createMemo, For, splitProps, type JSX} from 'solid-js'
-import {createStore} from 'solid-js/store'
 import {differenceBy} from 'es-toolkit'
+import {createStore} from 'solid-js/store'
+import {CHAT_INSET_END} from './inset-classes.js'
+import {Presence, ScrollArea} from '@conciv/ui-kit-system'
+import {createMemo, For, type JSX, splitProps} from 'solid-js'
 import type {ApprovalAsk} from '@conciv/types/permission-rows'
-import type {ToolCallPart} from '@conciv/types/chat-message-types'
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
 import {TracePermissionBlock} from '@conciv/ui-kit-chat/tools'
-import {Presence, ScrollArea} from '@conciv/ui-kit-system'
-import {CHAT_INSET_END} from './inset-classes.js'
+import type {ToolCallPart} from '@conciv/types/chat-message-types'
 
 const HEIGHT_MOTION =
   'grid grid-rows-1 motion-safe:data-open:anim-collapse-open motion-safe:data-closed:anim-collapse-closed'

@@ -1,10 +1,10 @@
 import {Fragment} from 'react'
-import {TypeTable, type TypeNode} from 'fumadocs-ui/components/type-table'
+import {No, Yes} from './comparison-status'
 import defaultMdxComponents from 'fumadocs-ui/mdx'
+import {ComparisonTable} from './comparison-table'
 import commands from '@internal/reference/data/commands.json'
 import harnessList from '@internal/reference/data/harnesses.json'
-import {No, Yes} from './comparison-status'
-import {ComparisonTable} from './comparison-table'
+import {type TypeNode, TypeTable} from 'fumadocs-ui/components/type-table'
 
 const Table = defaultMdxComponents.table
 

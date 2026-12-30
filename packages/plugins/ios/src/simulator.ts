@@ -1,8 +1,8 @@
-import {Effect, FileSystem, Option, Path, Schema} from 'effect'
-import {resolveXcodebuildAppPath} from './build.js'
-import {developerEnv, moduleName, projectDir, type IosConfig, type IosRuntime} from './config.js'
 import {iosErrors} from './errors/errors.js'
-import {Simctl, boundedCommandError, commandError, stdoutText} from './simctl.js'
+import {resolveXcodebuildAppPath} from './build.js'
+import {Effect, FileSystem, Option, Path, Schema} from 'effect'
+import {boundedCommandError, commandError, Simctl, stdoutText} from './simctl.js'
+import {developerEnv, type IosConfig, type IosRuntime, moduleName, projectDir} from './config.js'
 
 const DEFAULT_LOG_LINES = 500
 

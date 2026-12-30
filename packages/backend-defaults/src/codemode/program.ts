@@ -1,15 +1,15 @@
-import {Match} from 'effect'
 import {z} from 'zod'
+import {Match} from 'effect'
 import {cappedValue} from '@conciv/protocol'
 import type {ChatMessage, ChatPart} from '@conciv/types/chat-message-types'
 import {
   codeModeActivity,
-  CodeModeProgramSchema,
+  type CodeModeCall,
   codeModeCallEvent,
   codeModeErrorEvent,
-  codeModeResultEvent,
-  type CodeModeCall,
   type CodeModeProgram,
+  CodeModeProgramSchema,
+  codeModeResultEvent,
 } from '@conciv/types/chat-event-types'
 
 export type ProgramEnd = 'succeeded' | 'failed' | 'cancelled'

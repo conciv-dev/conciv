@@ -1,5 +1,5 @@
-import {createRequire} from 'node:module'
 import {dirname} from 'node:path'
+import {createRequire} from 'node:module'
 
 const LUCIDE_MODULE = 'lucide-solid'
 

@@ -1,9 +1,9 @@
+import type {Ref} from '../model/ref.js'
 import {Context, type Effect} from 'effect'
 import type {DesignError} from '../errors/errors.js'
+import type {Answer, Deadline} from '../model/tree.js'
 import type {Ballot, Edge, Score} from '../model/edge.js'
 import type {ContestedBy, RefusalPrices, RefusedWhy, Unseparated} from '../model/mapping.js'
-import type {Ref} from '../model/ref.js'
-import type {Answer, Deadline} from '../model/tree.js'
 
 export type Differs = (one: Ref, other: Ref) => boolean
 

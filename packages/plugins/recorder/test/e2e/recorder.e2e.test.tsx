@@ -1,15 +1,15 @@
-import {describe, expect} from 'vitest'
-import {userEvent as realInput} from 'vitest/browser'
-import {render, screen, within} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
 import {z} from 'zod'
+import {describe, expect} from 'vitest'
+import {distill} from '../../src/distill.js'
+import {RrwebEventSchema} from '../../src/rpc.js'
+import {recordingParts} from '../../src/format.js'
+import userEvent from '@testing-library/user-event'
+import {userEvent as realInput} from 'vitest/browser'
 import {test, TestLLM} from '@conciv/backend-test-utils'
-import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
+import {render, screen, within} from '@solidjs/testing-library'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '@internal/plugin-page/test-utils'
-import {distill} from '../../src/distill.js'
-import {recordingParts} from '../../src/format.js'
-import {RrwebEventSchema} from '../../src/rpc.js'
+import {BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 
 describe('the user records the page and sends it to the agent', () => {
   test('the Recorder tab replays the page live, and Send to agent attaches a screen recording note the agent is told about, saved with the widget left out and typing masked', async ({

@@ -1,9 +1,9 @@
-import {describe, expect} from 'vitest'
 import {z} from 'zod'
+import {describe, expect} from 'vitest'
+import {test} from '../utils/engine-test.js'
 import {concivStateDir} from '@conciv/home/state-dir'
 import {readTrustedBrowsers} from '@conciv/home/engine-trust'
 import {GRANT_TTL_DEFAULT_MS} from '@conciv/protocol/schema/browser-grant'
-import {test} from '../utils/engine-test.js'
 
 describe('a browser token granted to a local process', () => {
   test('the engine token grants a row carrying the label, the id it answered, the origin of the page URL alone and an expiry no further off than the default lifetime, a browser that was never logged in is trusted by that token alone, reaches a gated call and is still refused a login code, and a granted token is no token factory: it cannot grant another, neither in the connect URL nor admitted after the socket opened, while a caller with no token at all never reaches the handler, a label or an origin that is not a page URL is refused, and no refusal leaves a row behind', async ({

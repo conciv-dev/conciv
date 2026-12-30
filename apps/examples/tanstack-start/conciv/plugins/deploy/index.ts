@@ -1,6 +1,6 @@
-import {Plugin, Skill} from '@conciv/backend-plugin-api'
-import {AbsolutePath} from '@conciv/protocol/schema'
 import {Deploy} from './rpc.js'
+import {AbsolutePath} from '@conciv/protocol/schema'
+import {Plugin, Skill} from '@conciv/backend-plugin-api'
 
 const description = 'Deploy the current branch'
 

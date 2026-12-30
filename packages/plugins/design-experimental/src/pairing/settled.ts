@@ -1,11 +1,11 @@
-import type {Ballot, Edge} from '../model/edge.js'
-import type {AnyNode} from '../model/nodes.js'
+import {bestBallot} from './solver.js'
 import type {Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
+import {readChildren} from './placement.js'
+import type {AnyNode} from '../model/nodes.js'
+import type {Ballot, Edge} from '../model/edge.js'
 import type {Settled} from '../services/scorer.js'
 import type {Differs, Inverts, Pairings} from '../services/solver.js'
-import {readChildren} from './placement.js'
-import {bestBallot} from './solver.js'
 
 export type Lineage = {
   readonly parents: ReadonlyMap<string, string>

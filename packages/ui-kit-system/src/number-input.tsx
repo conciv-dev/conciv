@@ -1,14 +1,17 @@
-import {createMemo, Show, splitProps, type JSX} from 'solid-js'
-import {useFieldContext} from '@ark-ui/solid/field'
-import {useLocaleContext} from '@ark-ui/solid/locale'
-import {NumberInput as Ark} from '@ark-ui/solid/number-input'
-import * as numberInput from '@zag-js/number-input'
-import ChevronDown from 'lucide-solid/icons/chevron-down'
-import ChevronUp from 'lucide-solid/icons/chevron-up'
-import {useMachine, type CommitDetails} from './agent/use-machine.js'
+import {cn} from './utils/cn.js'
 import {INPUT_FRAME} from './input-frame.js'
 import {nativeFocusPart} from './native-focus.js'
-import {cn} from './utils/cn.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {useFieldContext} from '@ark-ui/solid/field'
+import * as numberInput from '@zag-js/number-input'
+import {useLocaleContext} from '@ark-ui/solid/locale'
+import ChevronUp from 'lucide-solid/icons/chevron-up'
+import ChevronDown from 'lucide-solid/icons/chevron-down'
+import {NumberInput as Ark} from '@ark-ui/solid/number-input'
+import {createMemo, type JSX, Show, splitProps} from 'solid-js'
+import {type CommitDetails, useMachine} from './agent/use-machine.js'
+
+const numberInputMachine = {...numberInput, described: describeAnatomy(numberInput.anatomy.build())}
 
 const ROOT = 'inline-flex min-w-0'
 const CONTROL = `${INPUT_FRAME} w-full data-invalid:border-error`
@@ -65,7 +68,7 @@ export function NumberInput(props: NumberInputProps): JSX.Element {
   const steppable = () => !disabled() && !readOnly()
   const largeStep = () => (local.step ?? 1) * 10
   const service = useMachine({
-    machine: numberInput,
+    machine: numberInputMachine,
     props: {
       get value() {
         return local.value === undefined ? '' : String(local.value)

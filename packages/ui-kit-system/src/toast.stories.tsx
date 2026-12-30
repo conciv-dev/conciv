@@ -1,7 +1,7 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import {Toast, createToaster} from './toast.js'
 import {Button} from './button.js'
+import {createToaster, Toast} from './toast.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-system/Toast'}
 export default meta

@@ -1,18 +1,18 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {Effect, FileSystem, Layer, Path, Ref} from 'effect'
 import type {Dialect} from '../model/dialect.js'
 import type {CssomNode} from '../model/nodes.js'
+import {readReading} from './reading-harvest.js'
 import {NO_DIALECT} from '../pairing/tolerances.js'
 import {Vocabulary} from '../services/vocabulary.js'
-import {readDeclaredBreakpoints, type DeclaredBreakpoints} from './declared-breakpoints.js'
-import {readReading} from './reading-harvest.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {Effect, FileSystem, Layer, Path, Ref} from 'effect'
+import {type DeclaredBreakpoints, readDeclaredBreakpoints} from './declared-breakpoints.js'
 import {
-  readDialect,
+  type BundlerHarvest,
+  type CssHarvest,
   harvestCss,
   isEmptyHarvest,
   joinHarvests,
-  type BundlerHarvest,
-  type CssHarvest,
+  readDialect,
 } from './css-harvest.js'
 
 const STYLESHEETS = '**/*.css'

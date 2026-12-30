@@ -1,7 +1,7 @@
-import type {RawFrame, SourceLoc} from '@conciv/protocol'
-import type {SnapdomPlugin} from '@zumer/snapdom'
-import {Contract, Registry, type Json} from './core.js'
 import type {Grab, GrabFrame} from './grab.js'
+import type {SnapdomPlugin} from '@zumer/snapdom'
+import {Contract, type Json, Registry} from './core.js'
+import type {RawFrame, SourceLoc} from '@conciv/protocol'
 
 export type {RawFrame, SourceLoc}
 

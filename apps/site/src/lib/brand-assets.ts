@@ -1,5 +1,5 @@
-import logos from '@internal/brand/logos.json'
 import {siteErrors} from '@conciv/errors'
+import logos from '@internal/brand/logos.json'
 
 export type BrandFile = (typeof logos.files)[number]
 

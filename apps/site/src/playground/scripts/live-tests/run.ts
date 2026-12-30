@@ -1,6 +1,6 @@
 import type {z} from 'zod'
-import type {TestRunner} from '@conciv/plugin-test-runner/rpc'
 import type {PlaygroundScript} from '../../script'
+import type {TestRunner} from '@conciv/plugin-test-runner/rpc'
 
 type RunResult = z.input<(typeof TestRunner)['methods']['run']['output']>
 

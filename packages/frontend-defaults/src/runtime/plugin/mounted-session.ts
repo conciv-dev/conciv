@@ -1,5 +1,23 @@
+import {useQuery} from '@conciv/client'
+import {usePluginAttachment} from './attachment'
+import type {ComposerBinding} from './host-apis'
+import {widgetPluginErrors} from '@conciv/errors'
+import {AbsolutePath} from '@conciv/protocol/schema'
 import {useLog} from '@conciv/frontend-plugin-api/host'
+import type {DraftItem} from '@conciv/types/chat-types'
+import {useConnected, useRpc} from '../../app/engine-provider.js'
+import {createSessionRun, useLiveSessions} from '../../app/live-sessions.js'
+import {editDraft, type SavedDraft, usePaneDrafts} from '../../pane/draft-storage'
+import type {Composer, MountedSession, SessionScreen} from '@conciv/frontend-plugin-api'
+import {decodeNotes, NoteContextItem, noteItem, noteValue} from '../../composer/note-schema'
 import {
+  type ComposerWriteEffect,
+  type ComposerWriteEvent,
+  createComposerWriteState,
+  transitionComposerWrite,
+} from './composer-write-machine'
+import {
+  type Accessor,
   batch,
   createEffect,
   createMemo,
@@ -10,25 +28,7 @@ import {
   on,
   onCleanup,
   untrack,
-  type Accessor,
 } from 'solid-js'
-import type {Composer, MountedSession, SessionScreen} from '@conciv/frontend-plugin-api'
-import type {DraftItem} from '@conciv/types/chat-types'
-import {AbsolutePath} from '@conciv/protocol/schema'
-import {useQuery} from '@conciv/client'
-import {useConnected, useRpc} from '../../app/engine-provider.js'
-import {createSessionRun, useLiveSessions} from '../../app/live-sessions.js'
-import {usePluginAttachment} from './attachment'
-import {decodeNotes, NoteContextItem, noteItem, noteValue} from '../../composer/note-schema'
-import type {ComposerBinding} from './host-apis'
-import {editDraft, usePaneDrafts, type SavedDraft} from '../../pane/draft-storage'
-import {
-  createComposerWriteState,
-  transitionComposerWrite,
-  type ComposerWriteEffect,
-  type ComposerWriteEvent,
-} from './composer-write-machine'
-import {widgetPluginErrors} from '@conciv/errors'
 
 type ObjectRoot = {dispose?: () => void}
 

@@ -1,5 +1,5 @@
-import {describe, expect, it} from 'vitest'
 import {cli} from '../utils/cli.js'
+import {describe, expect, it} from 'vitest'
 import cliManifest from '../../package.json' with {type: 'json'}
 
 describe('help', () => {

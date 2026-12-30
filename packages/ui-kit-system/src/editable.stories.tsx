@@ -1,7 +1,7 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within, userEvent, waitFor} from 'storybook/test'
-import Pencil from 'lucide-solid/icons/pencil'
 import {Editable} from './editable.js'
+import Pencil from 'lucide-solid/icons/pencil'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-system/Editable'}
 export default meta

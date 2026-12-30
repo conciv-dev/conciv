@@ -1,14 +1,14 @@
-import {readFile} from 'node:fs/promises'
-import * as NodeServices from '@effect/platform-node/NodeServices'
 import {Effect, Layer} from 'effect'
+import {readFile} from 'node:fs/promises'
 import {describe, expect, it} from 'vitest'
-import {READER_FORMAT} from '../../src/model/tree.js'
 import {writePng} from '../../src/raster/raster.js'
-import {ImageStore} from '../../src/services/images.js'
-import {StoreDb, storeDbLayer} from '../../src/store/database.js'
-import {imageStoreLayer} from '../../src/store/images.js'
+import {READER_FORMAT} from '../../src/model/tree.js'
 import {readShot} from '../../src/store/shot-cache.js'
+import {ImageStore} from '../../src/services/images.js'
 import {designs} from '../../src/store/store-schema.js'
+import {imageStoreLayer} from '../../src/store/images.js'
+import {StoreDb, storeDbLayer} from '../../src/store/database.js'
+import * as NodeServices from '@effect/platform-node/NodeServices'
 
 describe('an asset the design draws', () => {
   const DESIGN = {file: 'team', node: '2652:2497'}

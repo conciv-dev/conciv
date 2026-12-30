@@ -1,8 +1,8 @@
-import {simulationErrors} from '@conciv/errors'
 import {it} from '@effect/vitest'
-import {ConfigProvider, Effect, FileSystem, Layer} from 'effect'
 import {describe, expect} from 'vitest'
+import {simulationErrors} from '@conciv/errors'
 import * as DriveManifest from '../../src/manifest.js'
+import {ConfigProvider, Effect, FileSystem, Layer} from 'effect'
 
 describe('drive manifest', () => {
   function driveFiles(contents: unknown, drive = 'test-instance') {

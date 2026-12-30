@@ -1,10 +1,10 @@
-import {Pause, Play, RotateCcw, type LucideIcon} from 'lucide-react'
-import {Fragment, type ReactNode} from 'react'
-import {Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator} from '@/components/ui/breadcrumb'
-import {Button} from '@/components/ui/button'
-import {Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle} from '@/components/ui/card'
 import {cn} from 'cn'
+import {Button} from '@/components/ui/button'
+import {Fragment, type ReactNode} from 'react'
 import type {SequenceControls} from '@/lib/use-timed-sequence'
+import {type LucideIcon, Pause, Play, RotateCcw} from 'lucide-react'
+import {Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle} from '@/components/ui/card'
+import {Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator} from '@/components/ui/breadcrumb'
 
 const LABEL = 'font-mono text-[11px] tracking-[0.06em] uppercase'
 

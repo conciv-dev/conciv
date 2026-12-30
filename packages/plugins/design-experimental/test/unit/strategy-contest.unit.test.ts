@@ -1,21 +1,21 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import type {Score} from '../../src/model/edge.js'
-import type {DomNode, FomNode} from '../../src/model/nodes.js'
 import type {Ref} from '../../src/model/ref.js'
 import type {Tree} from '../../src/model/tree.js'
-import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
-import {greedySolver} from '../../src/pairing/greedy.js'
-import {assignmentSolver} from '../../src/pairing/solver.js'
-import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
-import type {CostMatrix} from '../../src/services/solver.js'
-import type {CssomNode} from '../../src/model/nodes.js'
-import type {TextRun} from '../../src/model/typography.js'
-import type {ConfiguredPairing} from '../../src/pairing/composition.js'
-import {corpusBench} from '../utils/bench/bench.js'
-import type {Corpus, LabelledPage} from '../utils/bench/service.js'
 import {everyNodeApart} from '../utils/paired.js'
+import type {Score} from '../../src/model/edge.js'
+import {corpusBench} from '../utils/bench/bench.js'
 import {composedPairing} from '../utils/pairing.js'
+import type {CssomNode} from '../../src/model/nodes.js'
+import {greedySolver} from '../../src/pairing/greedy.js'
+import type {TextRun} from '../../src/model/typography.js'
+import {assignmentSolver} from '../../src/pairing/solver.js'
+import type {CostMatrix} from '../../src/services/solver.js'
+import type {DomNode, FomNode} from '../../src/model/nodes.js'
+import type {Corpus, LabelledPage} from '../utils/bench/service.js'
+import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
+import type {ConfiguredPairing} from '../../src/pairing/composition.js'
+import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 
 describe('asking one design and one page through two strategies', () => {
   const APART = 40
@@ -172,11 +172,22 @@ describe('asking one design and one page through two strategies', () => {
     expect(scored(optimal.value.edges)).toBeGreaterThan(scored(baseline.value.edges))
 
     const contested = {...asked, costs: {...costs, right: right.slice(0, 1)}}
+    const nothingBuilt = {...asked, costs: {...costs, right: [], of: () => []}}
     for (const solve of [assignmentSolver, greedySolver]) {
       const {value} = await Effect.runPromise(solve(contested))
       expect(value.edges).toMatchObject([{left: {key: 'L1'}, right: {key: 'R1'}}])
       expect(value.refused).toMatchObject([
         {node: {key: 'L2'}, why: 'contested', tried: [{candidate: {key: 'R1'}, chosen: false}]},
+      ])
+
+      const against = await Effect.runPromise(solve(nothingBuilt))
+      expect(against.value.edges).toEqual([])
+      expect(
+        against.value.refused,
+        'a page side holding nothing refuses every design node rather than answering no refusal at all, in the baseline as in the optimal solver, so the inventory above reads unmatched and not unchecked',
+      ).toMatchObject([
+        {node: {key: 'L1'}, why: 'unscored'},
+        {node: {key: 'L2'}, why: 'unscored'},
       ])
     }
   })

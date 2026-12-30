@@ -1,17 +1,17 @@
+import {z} from 'zod'
 import {describe, expect} from 'vitest'
 import {commands} from 'vitest/browser'
-import {z} from 'zod'
 import {BrowserTabId} from '@conciv/types/chat-types'
-import {test, type EngineFixtures} from '@conciv/backend-test-utils'
+import {buildTypePricing} from './scenarios/pricing-type.js'
 import {renderTestApp} from '@internal/frontend-test-utils/app'
 import {pageTestPlugin} from '@internal/plugin-page/test-utils'
 import {buildColourPricing} from './scenarios/pricing-colour.js'
-import {buildCompletePricing} from './scenarios/pricing-complete.js'
 import {buildCornerPricing} from './scenarios/pricing-corner.js'
-import {buildIncompletePricing} from './scenarios/pricing-incomplete.js'
 import {buildRadiusPricing} from './scenarios/pricing-radius.js'
-import {buildTypePricing} from './scenarios/pricing-type.js'
 import pricingDocument from '../fixtures/figma/pricing.json?raw'
+import {type EngineFixtures, test} from '@conciv/backend-test-utils'
+import {buildCompletePricing} from './scenarios/pricing-complete.js'
+import {buildIncompletePricing} from './scenarios/pricing-incomplete.js'
 
 describe('the design tools are asked about a pricing page a browser renders', () => {
   const DESIGN_SOURCE = 'design/pricing.json'
@@ -49,7 +49,13 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     z.looseObject({pictured: z.literal('unread'), reason: z.string().min(1)}),
   ])
 
-  const HintSchema = z.looseObject({kind: z.string().min(1), why: z.string().optional()})
+  const RefusedSchema = z.looseObject({
+    reads: z.string().min(1),
+    states: z.string().optional(),
+    renders: z.string().nullable().optional(),
+  })
+
+  const HintSchema = z.looseObject({kind: z.string().min(1), refused: RefusedSchema.optional()})
 
   const WeighedSchema = z.looseObject({pixels: z.number().int().nonnegative()})
 
@@ -68,7 +74,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     typeHints: z.array(
       z.looseObject({design: z.string().min(1), states: z.string().nullable(), asks: z.string().nullable()}),
     ),
-    painted: z.array(z.looseObject({design: z.string().min(1), target: z.string().min(1), why: z.string().min(1)})),
+    painted: z.array(z.looseObject({design: z.string().min(1), target: z.string().min(1), refused: RefusedSchema})),
     places: z.array(z.looseObject({source: z.unknown(), unread: z.string().nullable()})),
   })
 
@@ -207,7 +213,7 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       '  })),',
       '  painted: read',
       "    .filter((hint) => hint.property === 'background-color')",
-      '    .map((hint) => ({design: hint.design.key, target: hint.target.key, why: hint.why})),',
+      '    .map((hint) => ({design: hint.design.key, target: hint.target.key, refused: hint.refused})),',
       '  places: got.places.map((place) => ({source: place.source, unread: place.unread})),',
       '}',
     ].join('\n')
@@ -616,16 +622,16 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(got.places.filter((place) => place.unread === null)).toEqual([])
       expect(got.painted).toHaveLength(1)
       expect(got.painted[0]?.design).toBe(BADGE)
-      expect(got.painted[0]?.why ?? '').toContain(DESIGN_FILL)
-      expect(got.painted[0]?.why ?? '').toContain(PAGE_FILL)
+      expect(got.painted[0]?.refused.states).toBe(DESIGN_FILL)
+      expect(got.painted[0]?.refused.renders).toBe(PAGE_FILL)
 
       const checked = await readCheck(journey)
       const atTheBadge = checked.departures.filter((group) => group.keys.includes(BADGE))
       expect(atTheBadge).toHaveLength(1)
       expect(atTheBadge[0]?.keys).toEqual([BADGE])
       expect(atTheBadge[0]?.hint).toMatchObject({kind: 'escape', property: 'background-color'})
-      expect(atTheBadge[0]?.hint.why ?? '').toContain(DESIGN_FILL)
-      expect(atTheBadge[0]?.hint.why ?? '').toContain(PAGE_FILL)
+      expect(atTheBadge[0]?.hint.refused?.states).toBe(DESIGN_FILL)
+      expect(atTheBadge[0]?.hint.refused?.renders).toBe(PAGE_FILL)
       expect(atTheBadge[0]?.saw).toBe('differences')
       expect(atTheBadge[0]?.pictures).toMatchObject({pictured: 'crops', alike: false})
       expect(await differingPixels({held: checked.pictures, digest: readDifference(atTheBadge[0])})).toBeGreaterThan(

@@ -1,10 +1,10 @@
-import type {PageCapture} from '@conciv/frontend-plugin-api/page'
-import {Context, Effect, Layer, Schema} from 'effect'
 import type {EvlogError} from 'evlog'
-import {causeFrom, designErrors} from '../errors/errors.js'
+import {PageMachine} from './page-machine.js'
 import type {ShotsInput} from '../model/live.js'
 import type {LiveMachine} from './live-machine.js'
-import {PageMachine} from './page-machine.js'
+import {Context, Effect, Layer, Schema} from 'effect'
+import {causeFrom, designErrors} from '../errors/errors.js'
+import type {PageCapture} from '@conciv/frontend-plugin-api/page'
 
 type ShotNode = ShotsInput['nodes'][number]
 

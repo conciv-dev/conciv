@@ -1,15 +1,18 @@
-import {createMemo, mergeProps, splitProps, type ComponentProps} from 'solid-js'
+import {cn} from './utils/cn.js'
+import * as popover from '@zag-js/popover'
+import {LIST_PANEL} from './list-panel.js'
+import {POPUP_IN} from './popup-classes.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
 import {
   Popover as Ark,
   type PopoverOpenChangeDetails,
   type UsePopoverProps,
   type UsePopoverReturn,
 } from '@ark-ui/solid/popover'
-import * as popover from '@zag-js/popover'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {LIST_PANEL} from './list-panel.js'
-import {POPUP_IN} from './popup-classes.js'
-import {cn} from './utils/cn.js'
+
+const popoverMachine = {...popover, described: describeAnatomy(popover.anatomy.build())}
 
 const CONTENT = `not-data-open:hidden data-open:flex flex-col min-h-0 ${POPUP_IN} z-dropdown rounded-xl bg-base color-base border border-base shadow-lg focus-visible:outline-none`
 const LIST_CONTENT = `not-data-open:hidden data-open:flex flex-col min-h-0 ${POPUP_IN} ${LIST_PANEL}`
@@ -30,7 +33,7 @@ type RootProps = Omit<ComponentProps<typeof Ark.Root>, 'onOpenChange'> & {
 
 function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: never}) {
   const [machine, rest] = splitProps(props, popover.props)
-  const service = useMachine({machine: popover, props: withPositioning(machine), agent: {actions: ['setOpen']}})
+  const service = useMachine({machine: popoverMachine, props: withPositioning(machine), agent: {actions: ['setOpen']}})
   const api = createMemo(() => popover.connect(service, service.normalize))
   return <Ark.RootProvider value={api} {...rest} />
 }
@@ -38,7 +41,7 @@ function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: n
 export type PopoverMachine = UsePopoverReturn
 
 export function usePopover(props: UsePopoverProps = {}): PopoverMachine {
-  const service = useMachine({machine: popover, props: withPositioning(props), agent: {actions: ['setOpen']}})
+  const service = useMachine({machine: popoverMachine, props: withPositioning(props), agent: {actions: ['setOpen']}})
   return createMemo(() => popover.connect(service, service.normalize))
 }
 

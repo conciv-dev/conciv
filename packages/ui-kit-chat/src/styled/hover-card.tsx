@@ -1,5 +1,5 @@
-import {splitProps, type ComponentProps, type JSX} from 'solid-js'
 import {HoverCard as Kit} from '@conciv/ui-kit-system'
+import {type ComponentProps, type JSX, splitProps} from 'solid-js'
 
 export type HoverCardProps = Omit<ComponentProps<typeof Kit.Root>, 'children'> & {
   trigger: JSX.Element

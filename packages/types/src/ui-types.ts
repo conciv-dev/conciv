@@ -1,6 +1,6 @@
 import {z} from 'zod'
-import {ChatEventType, type ChatEvent} from './chat-event-types.js'
 import type {ChatHistory} from './chat-types.js'
+import {type ChatEvent, ChatEventType} from './chat-event-types.js'
 
 export const PLUGIN_OVERLAY_ATTR = 'data-conciv-overlay'
 

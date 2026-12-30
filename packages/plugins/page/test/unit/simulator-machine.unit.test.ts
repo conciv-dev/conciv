@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest'
 import {
   initialSimulatorState,
-  transitionSimulator,
   type SimulatorEvent,
   type SimulatorState,
+  transitionSimulator,
 } from '../../src/simulator-machine.js'
 
 describe("the agent's page effect lives as long as the held run of its session", () => {

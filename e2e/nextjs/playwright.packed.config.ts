@@ -1,6 +1,6 @@
 import {defineConfig} from '@playwright/test'
-import {e2ePort, packedE2eConfig} from '@internal/e2e-utils/config'
 import {e2eDevEndpointDir} from '@internal/e2e-utils/dev-endpoint'
+import {e2ePort, packedE2eConfig} from '@internal/e2e-utils/config'
 import {PACKED_ROOT, packedAppDir} from './packed/packed-app-dir.ts'
 
 const DEV_ENDPOINT_DIR = e2eDevEndpointDir(import.meta.dirname)

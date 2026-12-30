@@ -1,9 +1,9 @@
 export * as LiveMachine from './live-machine.js'
 import type {Box} from '../model/design.js'
 import type {Glyph, Live} from '../model/live.js'
+import {StylesMachine} from './styles-machine.js'
 import {CascadeMachine} from './cascade-machine.js'
 import type {Clip, RawElement, RawField, RawGlyphs} from './raw.js'
-import {StylesMachine} from './styles-machine.js'
 
 export type Size = {readonly width: number; readonly height: number}
 

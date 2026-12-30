@@ -1,6 +1,6 @@
 import {createMemo} from 'solid-js'
-import {SettingsPage} from '@conciv/frontend-plugin-api'
 import {usePluginHost} from './host'
+import {SettingsPage} from '@conciv/frontend-plugin-api'
 
 export function createSettingsPages() {
   const host = usePluginHost()

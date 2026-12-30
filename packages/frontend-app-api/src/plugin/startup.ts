@@ -4,10 +4,10 @@ import type {PluginOptions} from '@conciv/frontend-plugin-api'
 import type {EnableState, Installed, PluginChunk} from './installed'
 import {
   createStartupGateState,
-  transitionStartupGate,
   type StartupGateEffect,
   type StartupGateEvent,
   type StartupGateTimer,
+  transitionStartupGate,
 } from './machine'
 
 export type BridgePluginExperimental = {

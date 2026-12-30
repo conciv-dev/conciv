@@ -1,8 +1,8 @@
 import {Effect, Option} from 'effect'
 import type {EvlogError} from 'evlog'
 import {isSecretPath, readSource} from './anchor-confine.js'
-import {captureSource, hashAt, scanElements, type ElementFingerprint, type SourceAnchor} from './oxc-capture.js'
 import {headCommit, isCommittedClean, mapLineAcrossCommits} from './git-track.js'
+import {captureSource, type ElementFingerprint, hashAt, scanElements, type SourceAnchor} from './oxc-capture.js'
 
 type Rect = {x: number; y: number; width: number; height: number}
 type Anchor = {source: SourceAnchor; instance?: {selector?: string; rect?: Rect; instanceKey?: string}}

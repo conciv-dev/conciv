@@ -1,12 +1,12 @@
-import {For, Show, createMemo, createSignal, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
-import {AnchoredListbox, Button, createListCollection, type AnchoredListboxHandle} from '@conciv/ui-kit-system'
+import {createMemo, createSignal, For, type JSX, Show} from 'solid-js'
+import {AnchoredListbox, type AnchoredListboxHandle, Button, createListCollection} from '@conciv/ui-kit-system'
 import {
-  triggerStatusMessage,
   type RichTextFieldTriggerItem,
   type TriggerDispatchState,
   type TriggerMenuAccess,
   type TriggerMenuState,
+  triggerStatusMessage,
 } from './trigger-suggestions.js'
 
 type MenuAction = {kind: 'item'; item: RichTextFieldTriggerItem} | {kind: 'category'; categoryId: string}

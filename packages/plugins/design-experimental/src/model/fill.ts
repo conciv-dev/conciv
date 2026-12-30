@@ -1,5 +1,5 @@
 import type {AnyNode, CssomNode} from './nodes.js'
-import {paintProperty, readComponents, type Color, type Components, type FomPaint, type Surface} from './paint.js'
+import {type Color, type Components, type FomPaint, paintProperty, readComponents, type Surface} from './paint.js'
 
 const readSolid = (paints: readonly FomPaint[]): Color | null => {
   for (const paint of paints) if (paint.layer === 'solid') return paint.color

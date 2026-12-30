@@ -1,15 +1,15 @@
-import {createContext, onMount, Show, splitProps, useContext, type JSX} from 'solid-js'
 import {chatKitErrors} from '@conciv/errors'
-import {ClipboardCopyButton, cn, Collapsible, prefersReducedMotion} from '@conciv/ui-kit-system'
 import {FOCUS_INSET} from '../../styled/classes.js'
 import {FoldIndicator} from '../../styled/trace/trace-row.js'
 import {followNewestLine} from '../../behaviors/follow-newest-line.js'
+import {createContext, type JSX, onMount, Show, splitProps, useContext} from 'solid-js'
+import {ClipboardCopyButton, cn, Collapsible, prefersReducedMotion} from '@conciv/ui-kit-system'
 import {
+  TITLE_TRIGGER as BLOCK_TITLE_TRIGGER,
   HEADER_ROW,
   HEADER_TEXT_BOX,
   SUNKEN_SURFACE,
   TITLE_ROW,
-  TITLE_TRIGGER as BLOCK_TITLE_TRIGGER,
 } from './code-block.js'
 
 export type TranscriptTone = 'normal' | 'quiet' | 'warning' | 'error'

@@ -1,8 +1,8 @@
-import {Show, type JSX} from 'solid-js'
+import {type JSX, Show} from 'solid-js'
 import Terminal from 'lucide-solid/icons/terminal'
-import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import type {ToolCardEntry} from '@conciv/ui-kit-chat/tools'
 import {Bash, useBash} from '../../primitives/tools/bash.js'
+import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import {
   cardPhase,
   CodeBlock,

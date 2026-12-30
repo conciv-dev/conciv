@@ -1,73 +1,74 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {Clock, Effect, Option} from 'effect'
-import {heldCorrespondence, type Correspondence} from '../components/fom-com.js'
-import {designErrors, type DesignError} from '../errors/errors.js'
-import type {RankedCatalog} from '../model/component.js'
-import {edgeModels, SOLVED_KIND, type Edge, type EdgeKind} from '../model/edge.js'
-import {readAppearance} from '../model/appearance.js'
-import {readPageHash, readTreeHash} from '../identity/hashes.js'
-import {heldStampings, placeInstances, readSrcTree, stampEdges} from '../identity/trees.js'
-import {readSitePosition} from '../page/stamps.js'
-import {
-  mappingOfKind,
-  mappingOfKinds,
-  pairingMoved,
-  pageOutgrew,
-  UNSEEN,
-  persistMapping,
-  readPairedFingerprints,
-  reviveMapping,
-  seenAt,
-  type Mapping,
-  type Moved,
-  type Seen,
-  type Unseen,
-  type Revision,
-  type StandingEntry,
-} from '../model/mapping.js'
-import type {AnyNode, CssomNode, DomNode, FomNode, Measured, SeenNode, SrcNode} from '../model/nodes.js'
+import {readSide} from './sides.js'
 import type {Ref} from '../model/ref.js'
-import type {ChosenStrategies as Chosen, RunFacts} from '../model/run.js'
+import {Clock, Effect, Option} from 'effect'
+import {readSitePosition} from '../page/stamps.js'
 import type {WidthBand} from '../page/intervals.js'
+import {ScorerFactory} from '../services/scorer.js'
+import {Candidates} from '../services/candidates.js'
+import {KindMatchers} from '../services/matchers.js'
+import {Covers, Solver} from '../services/solver.js'
+import {Stabiliser} from '../services/stabiliser.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {readAppearance} from '../model/appearance.js'
+import {CANDIDATES_KEPT, runPairing} from './pair.js'
+import {ChosenStrategies} from '../services/chosen.js'
+import {declaredSeeds, readClaims} from './declared.js'
+import type {RankedCatalog} from '../model/component.js'
+import {sameModelKind, wrapperKind} from './wrappers.js'
+import {MappingStore} from '../services/mapping-store.js'
+import type {CallerSession} from '../services/session.js'
 import type {PageClaim, PageStamp} from '../page/stamps.js'
+import {ProjectComponents} from '../services/components.js'
+import {Measurer, type Reading} from '../services/measurer.js'
+import {readPageHash, readTreeHash} from '../identity/hashes.js'
+import {framedAs, noDocuments} from '../tools/held-documents.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import type {ChosenStrategies as Chosen, RunFacts} from '../model/run.js'
+import {DesignSource, readDesignTree} from '../services/design-source.js'
+import type {KindMatchers as Matchers, Pairing} from '../model/pairing.js'
+import {absorbedUnits, designUnits, pageUnits, unitKeys} from './canonical.js'
+import {type Correspondence, heldCorrespondence} from '../components/fom-com.js'
+import {type Edge, type EdgeKind, edgeModels, SOLVED_KIND} from '../model/edge.js'
+import type {DesignRef, PageRef, Pasted, Region, Unanswered} from '../tools/schemas.js'
+import {heldStampings, placeInstances, readSrcTree, stampEdges} from '../identity/trees.js'
+import {MEASURE_RESERVE, MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from './tolerances.js'
+import type {AnyNode, CssomNode, DomNode, FomNode, Measured, SeenNode, SrcNode} from '../model/nodes.js'
+import {observationOfWidth, seenComponents, seenDesign, seenPage, seenSource, seenStyles} from '../store/seen.js'
 import {
-  cutByTransport,
-  NOTHING_UNREACHED,
   type Answer,
+  cutByTransport,
   type Deadline,
+  NOTHING_UNREACHED,
   type Tree,
   type Unreached,
   type Unserved,
 } from '../model/tree.js'
-import {absorbedUnits, designUnits, pageUnits, unitKeys} from './canonical.js'
-import {readClaims, declaredSeeds} from './declared.js'
 import {
+  type DesignFrame,
   framesToMeasure,
   governFrames,
   NOTHING_IN_THE_BAND,
   PAST_THE_DEADLINE,
   widthlessFrames,
   withinBand,
-  type DesignFrame,
 } from './governs.js'
-import {CANDIDATES_KEPT, runPairing} from './pair.js'
-import {readSide} from './sides.js'
-import {sameModelKind, wrapperKind} from './wrappers.js'
-import {MEASURED_BAND, MEASURED_TOLERANCES, MEASURE_RESERVE, NO_DIALECT} from './tolerances.js'
-import {Candidates} from '../services/candidates.js'
-import {KindMatchers} from '../services/matchers.js'
-import {ChosenStrategies} from '../services/chosen.js'
-import {ProjectComponents} from '../services/components.js'
-import {DesignSource, readDesignTree} from '../services/design-source.js'
-import {MappingStore} from '../services/mapping-store.js'
-import {Measurer, type Reading} from '../services/measurer.js'
-import {ScorerFactory} from '../services/scorer.js'
-import type {KindMatchers as Matchers, Pairing} from '../model/pairing.js'
-import type {CallerSession} from '../services/session.js'
-import {Covers, Solver} from '../services/solver.js'
-import {Stabiliser} from '../services/stabiliser.js'
-import {observationOfWidth, seenComponents, seenDesign, seenPage, seenSource, seenStyles} from '../store/seen.js'
-import type {DesignRef, PageRef, Pasted, Region, Unanswered} from '../tools/schemas.js'
+import {
+  type Mapping,
+  mappingOfKind,
+  mappingOfKinds,
+  type Moved,
+  pageOutgrew,
+  pairingMoved,
+  persistMapping,
+  readPairedFingerprints,
+  type Revision,
+  reviveMapping,
+  type Seen,
+  seenAt,
+  type StandingEntry,
+  UNSEEN,
+  type Unseen,
+} from '../model/mapping.js'
 
 export type SettleInput = {
   readonly session: CallerSession
@@ -79,7 +80,11 @@ export type SettleInput = {
   readonly repair?: boolean
 } & (
   | {readonly designFrames: readonly ReadFrame[]}
-  | {readonly siblings: readonly DesignRef[]; readonly document: Pasted | null; readonly reread?: boolean}
+  | {
+      readonly siblings: readonly DesignRef[]
+      readonly documents: ReadonlyMap<string, Pasted>
+      readonly reread?: boolean
+    }
 )
 
 export type SettledFrame = Answer<Mapping> & {
@@ -774,7 +779,7 @@ type ReadFrame = {
 
 const readFrames = (input: {
   readonly designs: readonly DesignRef[]
-  readonly document: Pasted | null
+  readonly documents: ReadonlyMap<string, Pasted>
   readonly reread: boolean
   readonly source: DesignSource
   readonly deadline: Deadline
@@ -784,7 +789,8 @@ const readFrames = (input: {
     Effect.gen(function* readFrame() {
       const spent = yield* Clock.currentTimeMillis
       const designMs = Math.max(NOTHING_LEFT, input.deadline.ms - MEASURE_RESERVE.ms - (spent - input.startedAt))
-      const asked = input.document === null ? {ref, reread: input.reread} : {pasted: input.document, ref}
+      const handed = input.documents.get(framedAs(ref))
+      const asked = handed === undefined ? {ref, reread: input.reread} : {pasted: handed, ref}
       const answered = yield* readDesignTree(
         input.source.read(asked).pipe(
           Effect.timeoutOrElse({
@@ -855,10 +861,10 @@ const readTarget = (input: SettleInput, startedAt: number) =>
     const read = yield* readFrames({
       ...scope,
       designs: input.designs,
-      document: input.document,
+      documents: input.documents,
       reread: input.reread === true,
     })
-    const siblings = yield* readFrames({...scope, designs: input.siblings, document: null, reread: false})
+    const siblings = yield* readFrames({...scope, designs: input.siblings, documents: noDocuments(), reread: false})
     return [...read, ...siblings]
   })
 

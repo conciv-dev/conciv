@@ -1,8 +1,8 @@
-import {interleaveActivityRecords, modelMessagesToUIMessages, type ActivityRecord} from '@tanstack/ai'
 import {z} from 'zod'
 import {codeModeActivity} from '@conciv/types/chat-event-types'
 import {permissionActivity} from '@conciv/types/permission-rows'
 import type {ChatMessage, ModelMessage} from '@conciv/types/chat-message-types'
+import {type ActivityRecord, interleaveActivityRecords, modelMessagesToUIMessages} from '@tanstack/ai'
 
 const RunMetadataSchema = z.object({tanstack: z.object({run: z.object({id: z.string()})})})
 

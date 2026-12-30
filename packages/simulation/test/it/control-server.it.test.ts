@@ -1,22 +1,22 @@
-import {Effect, Fiber, Stream} from 'effect'
 import {describe, expect, it} from 'vitest'
+import {Effect, Fiber, Stream} from 'effect'
+import {contractCode} from '@conciv/protocol'
+import {implement, ORPCError} from '@orpc/server'
+import {request} from '../utils/model-request.js'
+import {connectDriver, text} from '../../src/driver.js'
+import * as SimulationControlServer from '../../src/control-server.js'
+import {availableEndpoint, connect, driven} from '../utils/websocket.js'
+import {byRole, clickByRole, connectUi, typeInto} from '../../src/frontend.js'
 import {
   BACKEND_CAPABILITIES,
   dispatchHandshake,
-  UI_CAPABILITIES,
-  uiContract,
   type HandshakeAction,
   type HandshakeParams,
   type SemanticNode,
+  UI_CAPABILITIES,
+  uiContract,
   type UiState,
 } from '@conciv/protocol/simulation'
-import {implement, ORPCError} from '@orpc/server'
-import {contractCode} from '@conciv/protocol'
-import {byRole, clickByRole, connectUi, typeInto} from '../../src/frontend.js'
-import * as SimulationControlServer from '../../src/control-server.js'
-import {connectDriver, text} from '../../src/driver.js'
-import {request} from '../utils/model-request.js'
-import {availableEndpoint, connect, driven} from '../utils/websocket.js'
 
 describe('simulation control server', () => {
   it('lets go of attached drivers and frees its port before the server scope closes', async () => {

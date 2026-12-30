@@ -1,6 +1,6 @@
 import {Schema} from 'effect'
-import {isBrowserTabId} from '@conciv/types/chat-types'
 import * as EventDefinition from './event.js'
+import {isBrowserTabId} from '@conciv/types/chat-types'
 
 const TabId = Schema.String.pipe(Schema.refine(isBrowserTabId))
 

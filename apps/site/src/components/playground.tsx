@@ -1,23 +1,23 @@
-import {useState, useSyncExternalStore} from 'react'
-import {SquareTerminal} from 'lucide-react'
-import {ClientOnly} from '@tanstack/react-router'
 import {cn} from 'cn'
+import {DemoStats} from './demo-stats'
+import {DemoFrame} from './demo-frame'
+import {SquareTerminal} from 'lucide-react'
+import {INITIAL_PAGE} from '@/playground/script'
+import {ClientOnly} from '@tanstack/react-router'
+import {PlaygroundPanes} from './playground-panes'
+import {PlaygroundStage} from './playground-stage'
+import {useState, useSyncExternalStore} from 'react'
+import {readPlaygroundStats} from '@/playground/stats'
+import {PlaygroundSpeedButton} from './playground-speed'
+import {App} from '@/playground/pages/vite-react/vite-react-page'
+import {createPlaygroundRuns, type RunsState} from './playground-runs'
 import {
   isPlaygroundPage,
   isPlaygroundScriptId,
-  playgroundScripts,
   type PlaygroundPage,
   type PlaygroundScriptId,
+  playgroundScripts,
 } from '@/playground/playground-scripts'
-import {readPlaygroundStats} from '@/playground/stats'
-import {DemoStats} from './demo-stats'
-import {INITIAL_PAGE} from '@/playground/script'
-import {App} from '@/playground/pages/vite-react/vite-react-page'
-import {PlaygroundPanes} from './playground-panes'
-import {DemoFrame} from './demo-frame'
-import {PlaygroundSpeedButton} from './playground-speed'
-import {createPlaygroundRuns, type RunsState} from './playground-runs'
-import {PlaygroundStage} from './playground-stage'
 
 function readPlayground(page: string, script: string): {page: PlaygroundPage; script: PlaygroundScriptId} {
   if (!isPlaygroundPage(page)) throw new Error(`no playground page ${page}`)

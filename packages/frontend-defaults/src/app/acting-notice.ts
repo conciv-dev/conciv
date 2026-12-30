@@ -1,15 +1,15 @@
-import {createMemo, mapArray, onCleanup, type Accessor} from 'solid-js'
+import type {Attention} from './attention.js'
+import {AgentIcon} from '../lib/agent-icon.js'
+import type {NoticeStore} from '../shell/notices.js'
+import {useEngine, useRpc} from './engine-provider.js'
 import {createKeyed} from '@conciv/frontend-plugin-api'
 import {useQuery, useQueryClient} from '@conciv/client'
-import type {BrowserTabActing} from '@conciv/protocol/schema/browser-tab'
 import type {BrowserTabId} from '@conciv/types/chat-types'
 import {useHubConnections} from '../composer/hub-connections.js'
-import {AgentIcon} from '../lib/agent-icon.js'
+import {type Accessor, createMemo, mapArray, onCleanup} from 'solid-js'
+import type {BrowserTabActing} from '@conciv/protocol/schema/browser-tab'
 import {useBrowserTab} from '../runtime/browser-tab/browser-tab-provider.js'
 import {useAttention, useNotices, useReportFailure} from '../shell/notice-context.js'
-import type {NoticeStore} from '../shell/notices.js'
-import type {Attention} from './attention.js'
-import {useEngine, useRpc} from './engine-provider.js'
 
 type ActingInput = {
   readonly active: Accessor<string | undefined>

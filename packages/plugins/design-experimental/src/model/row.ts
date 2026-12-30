@@ -1,27 +1,27 @@
 import {z} from 'zod'
-import {HintKindSchema, HintSchema} from '../hints/hint.js'
+import {StandsSchema} from './check.js'
+import {AssetProducerSchema} from './shot.js'
+import {type Model, RefSchema} from './ref.js'
 import {IntervalEdgeSchema} from '../page/intervals.js'
+import {HintKindSchema, HintSchema} from '../hints/hint.js'
+import {BandTestSchema, RefusedWhySchema, RevisionSchema} from './mapping.js'
+import {EdgeKindSchema, EdgeReasonSchema, type EdgeRelation, EdgeRelationSchema, ReasonTagSchema} from './edge.js'
 import {
   AnsweredSchema,
   BecauseSchema,
+  type DesignRef,
   DisplacedSchema,
   HonouredSchema,
   PairingBehindSchema,
   PicturedKindSchema,
   PlacedComponentSchema,
   PlacedKindSchema,
+  type ReadingGroup,
   RegisteredSchema,
   SawSchema,
-  UnexplainedSaysSchema,
-  type DesignRef,
-  type ReadingGroup,
   type Unexplained,
+  UnexplainedSaysSchema,
 } from '../tools/schemas.js'
-import {EdgeKindSchema, EdgeRelationSchema, EdgeReasonSchema, ReasonTagSchema, type EdgeRelation} from './edge.js'
-import {BandTestSchema, RefusedWhySchema, RevisionSchema} from './mapping.js'
-import {AssetProducerSchema} from './shot.js'
-import {StandsSchema} from './check.js'
-import {RefSchema, type Model} from './ref.js'
 
 const StandingStateSchema = z.enum(['matched', 'tentative', 'lost', 'orphan'])
 

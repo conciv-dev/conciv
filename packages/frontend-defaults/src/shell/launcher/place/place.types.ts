@@ -1,9 +1,9 @@
-import type {Service} from '@zag-js/core'
-import type {PropTypes} from '@zag-js/solid'
-import type {Point, TriggerCorner, TriggerEdge} from '../geometry.js'
 import type {Size} from '../layout.js'
 import type {Place} from '../place.js'
+import type {Service} from '@zag-js/core'
 import type {Drag} from './place.drag.js'
+import type {PropTypes} from '@zag-js/solid'
+import type {Point, TriggerCorner, TriggerEdge} from '../geometry.js'
 
 interface PlaceProps {
   id?: string

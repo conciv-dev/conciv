@@ -1,15 +1,15 @@
-import {Log} from '@conciv/backend-plugin-api/effect'
 import {Effect} from 'effect'
-import {digest} from '../identity/stamp-machine.js'
-import {edgeModels, type Ballot, type Edge} from '../model/edge.js'
-import type {AnyNode} from '../model/nodes.js'
-import type {Matcher} from '../model/pairing.js'
-import type {Model, Ref} from '../model/ref.js'
 import type {Tree} from '../model/tree.js'
+import type {AnyNode} from '../model/nodes.js'
+import type {Model, Ref} from '../model/ref.js'
+import type {Matcher} from '../model/pairing.js'
+import {digest} from '../identity/stamp-machine.js'
+import {readContests, readVoted} from './solver.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
 import type {Differs, Refusal} from '../services/solver.js'
+import {type Ballot, type Edge, edgeModels} from '../model/edge.js'
 import {readChildren, readLabel, readPlacement} from './placement.js'
 import {NOTHING_INVERTS, readDiffers, readLineage} from './settled.js'
-import {readContests, readVoted} from './solver.js'
 
 const MIN_HEIGHT = 2
 

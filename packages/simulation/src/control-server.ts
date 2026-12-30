@@ -1,12 +1,12 @@
-import {AsyncIteratorClass, ORPCError, type Router} from '@orpc/server'
-import type {EffectWrapOptions, WithEffectContext} from '@orpc/effect'
-import {RPCHandler} from '@orpc/server/websocket'
 import {Effect, Queue, type Scope} from 'effect'
-import {Log, evlogLoggerLayer} from '@internal/log'
-import {WebSocketServer, type WebSocket} from 'ws'
+import {RPCHandler} from '@orpc/server/websocket'
+import {type WebSocket, WebSocketServer} from 'ws'
+import {evlogLoggerLayer, Log} from '@internal/log'
+import {causeFrom, simulationErrors} from '@conciv/errors'
 import {answerCatalogErrors, contractError} from '@conciv/protocol'
 import {SIMULATION_ERROR_STATUS} from '@conciv/protocol/simulation'
-import {causeFrom, simulationErrors} from '@conciv/errors'
+import type {EffectWrapOptions, WithEffectContext} from '@orpc/effect'
+import {AsyncIteratorClass, ORPCError, type Router} from '@orpc/server'
 
 const MAX_OUTBOUND_BYTES = 64 * 1024 * 1024
 

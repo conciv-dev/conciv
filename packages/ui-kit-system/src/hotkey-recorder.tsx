@@ -1,8 +1,14 @@
-import {createMemo, createUniqueId, For, Show, splitProps, type JSX} from 'solid-js'
+import X from 'lucide-solid/icons/x'
+import {Tooltip} from './tooltip.js'
+import {CAP_TEXT} from './cap-text.js'
 import {createStore} from 'solid-js/store'
-import {useFieldContext} from '@ark-ui/solid/field'
 import {Toggle} from '@ark-ui/solid/toggle'
+import {Button, ButtonLabel} from './button.js'
+import {useFieldContext} from '@ark-ui/solid/field'
+import TriangleAlert from 'lucide-solid/icons/triangle-alert'
+import {createMemo, createUniqueId, For, type JSX, Show, splitProps} from 'solid-js'
 import {
+  type CanonicalModifier,
   createHotkeyRecorder,
   detectPlatform,
   formatForDisplay,
@@ -12,13 +18,7 @@ import {
   normalizeHotkey,
   parseHotkey,
   WINDOWS_MODIFIER_LABELS,
-  type CanonicalModifier,
 } from '@tanstack/solid-hotkeys'
-import TriangleAlert from 'lucide-solid/icons/triangle-alert'
-import X from 'lucide-solid/icons/x'
-import {Button, ButtonLabel} from './button.js'
-import {Tooltip} from './tooltip.js'
-import {CAP_TEXT} from './cap-text.js'
 
 const ROW = 'flex items-center gap-2'
 const KEYS = 'flex items-center gap-1'

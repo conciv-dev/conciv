@@ -1,9 +1,9 @@
-import {intro, log, note, outro, spinner} from '@clack/prompts'
-import {defineCommand, runCommand, runMain} from 'citty'
-import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
-import {runConnect, type ConnectEvent} from './index.js'
-import {formatCliError} from '@conciv/errors'
 import {startTryLog} from './log.js'
+import {formatCliError} from '@conciv/errors'
+import {defineCommand, runCommand, runMain} from 'citty'
+import {type ConnectEvent, runConnect} from './index.js'
+import {intro, log, note, outro, spinner} from '@clack/prompts'
+import {CONCIV_AUTH_TOKEN_QUERY_PARAM} from '@conciv/types/rpc-types'
 
 export function attachCommand(port: number, token: string): string {
   const url = new URL(`http://127.0.0.1:${port}/api/mcp`)

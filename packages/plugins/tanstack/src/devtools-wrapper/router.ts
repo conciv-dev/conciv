@@ -1,7 +1,7 @@
-import {createElement, type ComponentProps} from 'react'
 import {createRoot} from 'react-dom/client'
-import {TanStackRouterDevtools as Devtools, TanStackRouterDevtoolsPanel} from '@tanstack/react-router-devtools'
 import {announcePanel, wrapDevtools} from './wrap.js'
+import {type ComponentProps, createElement} from 'react'
+import {TanStackRouterDevtools as Devtools, TanStackRouterDevtoolsPanel} from '@tanstack/react-router-devtools'
 
 export * from '@tanstack/react-router-devtools'
 

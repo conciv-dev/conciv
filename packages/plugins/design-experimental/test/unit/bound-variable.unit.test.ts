@@ -44,10 +44,15 @@ describe('a bound design variable names which token to compare against, and the 
 
     const apart = named({variable: 'muted-foreground', color: KIT_INK})
     expect(apart.tier).toBe('escape')
-    expect(apart.tier === 'escape' && apart.why).toContain(
-      'the design binds muted-foreground and the project names --muted-foreground, so both sides name one token and state',
-    )
-    expect(apart.tier === 'escape' && apart.why).toContain('delta E apart for it')
+    const refused = apart.tier === 'escape' && apart.refused.reads === 'colour' ? apart.refused : null
+    expect(
+      refused?.bound?.token,
+      'both sides name one token, so the answer names the token the project has for the variable the design bound',
+    ).toBe('--muted-foreground')
+    expect(
+      refused?.bound?.deltaE ?? 0,
+      'and says how far apart the two state it, which is what a binding must not swallow',
+    ).toBeGreaterThan(0)
 
     expect(named({variable: 'Muted Foreground', color: SAME_INK}).tier).toBe('escape')
     expect(named({variable: 'Outline/Content', color: SAME_INK}).tier).toBe('escape')

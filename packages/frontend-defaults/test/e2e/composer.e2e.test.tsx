@@ -1,18 +1,18 @@
-import {describe, expect, it, test} from 'vitest'
-import {page, userEvent as browserInput} from 'vitest/browser'
-import {cleanup, fireEvent, screen, within} from '@solidjs/testing-library'
-import userEvent from '@testing-library/user-event'
-import {makeRpcClient, type EngineClient} from '@conciv/client'
-import {createORPCClient} from '@orpc/client'
-import {FakeLLM, type FakeEngine} from '@internal/test-utils'
-import {test as engineTest} from '@conciv/backend-test-utils'
 import drive from '../../src/drive/drive.js'
-import {readSession, sentJson, sentTexts} from '../utils/engine-client.js'
-import {forgetPlace, mountShell} from '../utils/mount-shell.js'
-import {composerEngine} from '../utils/sample-engines.js'
-import {elsewhereSession, ENGINE_HARNESS, harness, mentionAgent} from '../utils/sample-data.js'
-import {reviewNotesPlugin} from '../utils/sample-plugins.js'
+import {createORPCClient} from '@orpc/client'
+import {describe, expect, it, test} from 'vitest'
+import userEvent from '@testing-library/user-event'
 import {PLACED_SIZE} from '../utils/returning-user.js'
+import {composerEngine} from '../utils/sample-engines.js'
+import {reviewNotesPlugin} from '../utils/sample-plugins.js'
+import {type FakeEngine, FakeLLM} from '@internal/test-utils'
+import {test as engineTest} from '@conciv/backend-test-utils'
+import {userEvent as browserInput, page} from 'vitest/browser'
+import {type EngineClient, makeRpcClient} from '@conciv/client'
+import {forgetPlace, mountShell} from '../utils/mount-shell.js'
+import {readSession, sentJson, sentTexts} from '../utils/engine-client.js'
+import {cleanup, fireEvent, screen, within} from '@solidjs/testing-library'
+import {elsewhereSession, ENGINE_HARNESS, harness, mentionAgent} from '../utils/sample-data.js'
 
 describe('the composer menus', () => {
   test('a pick from the slash list or the model menu, Escape and an outside click each close the menu and give the composer its focus back at once', async () => {
@@ -797,9 +797,7 @@ describe('notes from a plugin', () => {
     await expect.element(input).toHaveFocus()
 
     await user.click(screen.getByRole('button', {name: 'Review'}))
-    expect(
-      await within(await screen.findByRole('list', {name: 'Notes'})).findByText('Make the header sticky'),
-    ).toBeVisible()
+    await expect.element(page.getByRole('list', {name: 'Notes'}).getByText('Make the header sticky')).toBeVisible()
     await user.type(input, 'Polish the page')
     expect(input).toHaveFocus()
     await user.keyboard('{Enter}')

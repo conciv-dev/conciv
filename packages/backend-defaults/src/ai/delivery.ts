@@ -1,24 +1,24 @@
 import {
   chatParamsFromRequestBody,
+  type DebugConfig,
   EventType,
   memoryStream,
-  toServerSentEventsResponse,
-  type DebugConfig,
   type RunFinishedEvent,
+  toServerSentEventsResponse,
 } from '@tanstack/ai'
 
-import {withEventMeta} from '@orpc/server'
-import {isRunPhaseTerminal, runLifecycleEvent, type ChatEvent} from '@conciv/types/chat-event-types'
-import type {ChatMessage, ModelMessage} from '@conciv/types/chat-message-types'
-import type {BrowserTabId} from '@conciv/types/chat-types'
 import {z} from 'zod'
-import type {EngineRuntime} from '../engine/lib/logging.js'
 import {Log} from '@internal/log'
-import {EvlogLogger, inUnit, LogSettings, unit} from '@internal/log/server'
-import {Effect, Exit, Scope, RcMap, Semaphore} from 'effect'
-import {catalogError, causeFrom, clientErrors, engineErrors, engineRuntimeErrors} from '@conciv/errors'
-import {contract, contractError} from '@conciv/protocol'
 import type {EvlogError} from 'evlog'
+import {withEventMeta} from '@orpc/server'
+import {contract, contractError} from '@conciv/protocol'
+import type {BrowserTabId} from '@conciv/types/chat-types'
+import type {EngineRuntime} from '../engine/lib/logging.js'
+import {Effect, Exit, RcMap, Scope, Semaphore} from 'effect'
+import {EvlogLogger, inUnit, LogSettings, unit} from '@internal/log/server'
+import type {ChatMessage, ModelMessage} from '@conciv/types/chat-message-types'
+import {type ChatEvent, isRunPhaseTerminal, runLifecycleEvent} from '@conciv/types/chat-event-types'
+import {catalogError, causeFrom, clientErrors, engineErrors, engineRuntimeErrors} from '@conciv/errors'
 
 export type Turn =
   | {threadId: string; runId: string; kind: 'chat'; delivered: readonly string[]; browserTabId: BrowserTabId | null}

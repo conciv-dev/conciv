@@ -1,8 +1,8 @@
+import {join} from 'node:path'
 import {spawnSync} from 'node:child_process'
 import {cpSync, mkdirSync, rmSync, writeFileSync} from 'node:fs'
-import {join} from 'node:path'
-import {buildAndPack, installPacked, readManifest} from '@internal/e2e-utils/pack'
 import {BUNDLERS, PACKED_ROOT, packedAppDir} from './packed-app-dir.ts'
+import {buildAndPack, installPacked, readManifest} from '@internal/e2e-utils/pack'
 
 const CONFIG_DIR = join(import.meta.dirname, '..')
 const FIXTURE_APP = join(import.meta.dirname, 'app')

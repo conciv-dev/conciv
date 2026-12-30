@@ -1,4 +1,30 @@
 import gsap from 'gsap'
+import {antennaTipAnchor} from '../core/tip-anchor.js'
+import type {EffectContext, EffectHandle, EffectMount} from '../core/effects/effect.js'
+import {
+  antennaScaleFactor,
+  createTipEmitter,
+  createTipShell,
+  noEmitterWork,
+  TIP_ORIGIN,
+  WILL_CHANGE_STYLE,
+} from '../core/effects/effect-support.js'
+import {
+  type CurveStyle,
+  detourAround,
+  type EmitterAnchor,
+  type EmitterBounds,
+  emitterCurvePoints,
+  type EmitterFootprint,
+  type EmitterPoint,
+  type EmitterRect,
+  measureEmitterRoom,
+  resolveCurveStyle,
+  stageLocalBounds,
+  stageLocalRect,
+  travelSeconds,
+  viewportBounds,
+} from '../core/path.js'
 import {
   BINARY_EMITTER_CLEARANCE_PX,
   BINARY_EMITTER_COLOR,
@@ -15,32 +41,6 @@ import {
   BINARY_EMITTER_STAGGER_S,
   BINARY_EMITTER_TANGENT_OFFSET_DEG,
 } from '../core/config.js'
-import {
-  type CurveStyle,
-  detourAround,
-  emitterCurvePoints,
-  type EmitterAnchor,
-  type EmitterBounds,
-  type EmitterFootprint,
-  type EmitterPoint,
-  type EmitterRect,
-  measureEmitterRoom,
-  resolveCurveStyle,
-  stageLocalBounds,
-  stageLocalRect,
-  travelSeconds,
-  viewportBounds,
-} from '../core/path.js'
-import {antennaTipAnchor} from '../core/tip-anchor.js'
-import {
-  antennaScaleFactor,
-  createTipEmitter,
-  createTipShell,
-  noEmitterWork,
-  TIP_ORIGIN,
-  WILL_CHANGE_STYLE,
-} from '../core/effects/effect-support.js'
-import type {EffectContext, EffectHandle, EffectMount} from '../core/effects/effect.js'
 
 export type BinaryEffectConfig = {curve?: CurveStyle; avoid?: () => EmitterRect | undefined}
 

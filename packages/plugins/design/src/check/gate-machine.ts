@@ -1,15 +1,15 @@
 export * as GateMachine from './gate-machine.js'
-import {groupBy, keyBy, partition} from 'es-toolkit'
-import type {Box, Design, DesignNode, GateFacts} from '../model/design.js'
-import type {Counts, Coverage, Magnitude, Row} from '../model/check.js'
 import type {Live} from '../model/live.js'
-import {walkTree} from '../model/tree-machine.js'
-import {BoxMachine} from '../geometry/box-machine.js'
-import {MEDIA_PROPERTIES, type Tolerances} from '../tolerances.js'
-import type {IdReads, Named} from './id-tree-machine.js'
 import type {Look} from './look-machine.js'
 import {paintRows} from './paint-machine.js'
-import {readWraps, wrapText, type Inked} from './wraps-machine.js'
+import {walkTree} from '../model/tree-machine.js'
+import {groupBy, keyBy, partition} from 'es-toolkit'
+import {BoxMachine} from '../geometry/box-machine.js'
+import type {IdReads, Named} from './id-tree-machine.js'
+import {MEDIA_PROPERTIES, type Tolerances} from '../tolerances.js'
+import {type Inked, readWraps, wrapText} from './wraps-machine.js'
+import type {Counts, Coverage, Magnitude, Row} from '../model/check.js'
+import type {Box, Design, DesignNode, GateFacts} from '../model/design.js'
 
 export type Gate = {
   readonly rows: readonly Row[]

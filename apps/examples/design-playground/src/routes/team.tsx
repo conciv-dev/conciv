@@ -1,6 +1,6 @@
-import {createFileRoute} from '@tanstack/react-router'
 import {Globe} from 'lucide-react'
 import {Badge} from '@/components/ui/badge'
+import {createFileRoute} from '@tanstack/react-router'
 
 export const Route = createFileRoute('/team')({component: Team})
 

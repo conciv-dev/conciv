@@ -1,6 +1,6 @@
 import {describe} from 'vitest'
-import {test} from '../utils/engine-test.js'
 import {TestLLM} from '../utils/engine.js'
+import {test} from '../utils/engine-test.js'
 
 describe.concurrent('stopping', () => {
   test('the user stops a held reply and the turn ends', async ({createEngine, expect}) => {

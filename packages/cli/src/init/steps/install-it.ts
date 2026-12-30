@@ -1,11 +1,11 @@
 import {join} from 'node:path'
-import {addDependencyCommand, addDevDependency} from 'nypm'
-import {detectPackageManagerName} from '../detect.js'
+import {cliErrors} from '@conciv/errors'
 import {captureFile} from '../interrupt.js'
 import type {ManualCard} from '../ledger.js'
+import {detectPackageManagerName} from '../detect.js'
 import type {InitStep, SpawnBin} from '../pipeline.js'
-import {hasDependency, readManifest, type PackageJson} from './manifest.js'
-import {cliErrors} from '@conciv/errors'
+import {addDependencyCommand, addDevDependency} from 'nypm'
+import {hasDependency, type PackageJson, readManifest} from './manifest.js'
 
 const itName = '@conciv/it'
 

@@ -1,13 +1,13 @@
 import type {z} from 'zod'
-import type {PlaygroundScriptId} from './playground-scripts'
 import type {PageEdit, PlaygroundProgress} from './script'
+import type {PlaygroundScriptId} from './playground-scripts'
 import {
+  type MountedPlayground,
   mountPlayground,
+  type Playback,
   PlaygroundCommand,
   playgroundReport,
   withFocus,
-  type MountedPlayground,
-  type Playback,
 } from './shell-api'
 
 type Widget = {

@@ -1,9 +1,9 @@
-import {createContext, createSignal, useContext, type Accessor, type JSX} from 'solid-js'
 import {z} from 'zod'
-import type {ToolCallPart} from '@conciv/types/chat-message-types'
+import {chatKitErrors} from '@conciv/errors'
 import type {PermissionReply} from '@conciv/types/chat-types'
 import type {ToolViewCtx} from '@conciv/types/tool-view-types'
-import {chatKitErrors} from '@conciv/errors'
+import type {ToolCallPart} from '@conciv/types/chat-message-types'
+import {type Accessor, createContext, createSignal, type JSX, useContext} from 'solid-js'
 
 const PermissionMetadataSchema = z.object({permission: z.object({always: z.boolean()})})
 

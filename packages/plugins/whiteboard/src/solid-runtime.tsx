@@ -1,6 +1,6 @@
-import {createContext, from, onCleanup, untrack, useContext, type Accessor, type JSX} from 'solid-js'
-import {Effect, Exit, Fiber, Scope, Stream, SubscriptionRef, type ManagedRuntime} from 'effect'
 import {canvasErrors} from './errors/canvas-errors.js'
+import {Effect, Exit, Fiber, type ManagedRuntime, Scope, Stream, SubscriptionRef} from 'effect'
+import {type Accessor, createContext, from, type JSX, onCleanup, untrack, useContext} from 'solid-js'
 
 export type WhiteboardRuntime = ManagedRuntime.ManagedRuntime<never, never>
 

@@ -1,7 +1,7 @@
-import {For, Show, type Component, type JSX} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
-import type {ChatSessionMeta} from '@conciv/types/chat-types'
 import {Primitive} from '../util/primitive.js'
+import {type Component, For, type JSX, Show} from 'solid-js'
+import type {ChatSessionMeta} from '@conciv/types/chat-types'
 import {createActionButton} from '../util/create-action-button.js'
 import {ThreadListItemProvider, useThreadList, useThreadListItem} from './thread-list-context.js'
 

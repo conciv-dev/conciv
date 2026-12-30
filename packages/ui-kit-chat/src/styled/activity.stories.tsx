@@ -1,8 +1,8 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, waitFor, within, userEvent} from 'storybook/test'
 import type {JSX} from 'solid-js'
-import type {ChatPart, ToolCallPart, ChatMessage} from '@conciv/types/chat-message-types'
 import {Activity} from './activity.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, userEvent, waitFor, within} from 'storybook/test'
+import type {ChatMessage, ChatPart, ToolCallPart} from '@conciv/types/chat-message-types'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/Activity'}
 export default meta

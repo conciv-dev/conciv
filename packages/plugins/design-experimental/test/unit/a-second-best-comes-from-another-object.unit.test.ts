@@ -1,13 +1,13 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import type {DomNode, FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
-import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
-import {readDiffers, readLineage} from '../../src/pairing/settled.js'
-import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 import {testMatchers} from '../utils/matchers.js'
 import {element, framed} from '../utils/nodes.js'
 import {composedPairing} from '../utils/pairing.js'
+import type {DomNode, FomNode} from '../../src/model/nodes.js'
+import {CANDIDATES_KEPT, runPairing} from '../../src/pairing/pair.js'
+import {readDiffers, readLineage} from '../../src/pairing/settled.js'
+import {MEASURED_BAND, MEASURED_TOLERANCES, NO_DIALECT} from '../../src/pairing/tolerances.js'
 
 describe('a second best that comes from another object', () => {
   it('keeps a pair whose runner-up is the element it already chose, and refuses one two sibling elements both answer', async () => {

@@ -1,21 +1,21 @@
-import {readFile} from 'node:fs/promises'
-import {dirname, join} from 'node:path'
 import {z} from 'zod'
+import {dirname, join} from 'node:path'
+import {cliErrors} from '@conciv/errors'
+import {readFile} from 'node:fs/promises'
 import {differenceBy, partition} from 'es-toolkit'
 import {checkEngines, concivHome} from '@conciv/home'
-import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {concivStateDir} from '@conciv/home/state-dir'
+import type {BrowserTabId, SessionId} from '@conciv/types/chat-types'
 import {
   askAgain,
   askTabs,
   ENGINE_READ_MS,
+  type Named,
   PROBE_MS,
   silence,
-  type Named,
   type Silent,
   type TabAsk,
 } from './engine-read.js'
-import {cliErrors} from '@conciv/errors'
 
 const DEFAULT_ENGINE_PORT = '5173'
 

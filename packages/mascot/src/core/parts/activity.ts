@@ -1,4 +1,8 @@
 import gsap from 'gsap'
+import type {MascotSkin} from '../skin.js'
+import type {EmitterAnchor} from '../path.js'
+import type {EffectHandle, EffectMount} from '../effects/effect.js'
+import {type AntennaLayout, computeAntennaTip, hostOriginInRoot, measureAntennaLayout} from '../tip-anchor.js'
 import {
   type ActivityChannels,
   BLINK_BEATS,
@@ -23,10 +27,6 @@ import {
   THROB_SCALE_Y,
   WORK_CYCLE_S,
 } from '../config.js'
-import type {EffectHandle, EffectMount} from '../effects/effect.js'
-import type {EmitterAnchor} from '../path.js'
-import type {MascotSkin} from '../skin.js'
-import {type AntennaLayout, computeAntennaTip, hostOriginInRoot, measureAntennaLayout} from '../tip-anchor.js'
 
 export type ActivityParts = {stage: HTMLElement; head: HTMLElement; antenna: HTMLElement; eyes: HTMLElement}
 

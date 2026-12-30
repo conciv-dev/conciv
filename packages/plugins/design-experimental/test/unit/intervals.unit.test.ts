@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {establishIntervals, readingPlan, PROBE_BUDGET, type WidthPrint} from '../../src/page/intervals.js'
+import {establishIntervals, PROBE_BUDGET, readingPlan, type WidthPrint} from '../../src/page/intervals.js'
 
 describe('the widths a page is measured at are the intervals it actually has', () => {
   const RANGE = {from: 360, to: 1920}

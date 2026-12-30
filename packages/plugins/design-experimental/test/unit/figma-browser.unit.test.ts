@@ -1,8 +1,8 @@
 import {Effect, Result} from 'effect'
 import {describe, expect, it} from 'vitest'
 import type {BrowserContext} from 'playwright'
-import {figmaBrowserLayer} from '../../src/figma/browser-figma.js'
 import {FigmaBrowser} from '../../src/services/figma-browser.js'
+import {figmaBrowserLayer} from '../../src/figma/browser-figma.js'
 
 describe('the browser design source', () => {
   const PROFILE = '/tmp/a-profile'

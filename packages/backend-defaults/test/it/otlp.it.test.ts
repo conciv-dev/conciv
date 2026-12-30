@@ -1,10 +1,10 @@
-import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {text} from 'node:stream/consumers'
 import {fileURLToPath} from 'node:url'
+import {spawn} from 'node:child_process'
+import {Otlp} from '@internal/log/server'
+import {text} from 'node:stream/consumers'
 import {describe, expect, test} from 'vitest'
 import {tempDir} from '@internal/vitest-config/temp-dir'
-import {Otlp} from '@internal/log/server'
 
 describe('resource', () => {
   const withResourceAttributes = test.extend<{setResourceAttributes: (value: string) => void}>({

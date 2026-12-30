@@ -1,11 +1,17 @@
-import {Effect} from 'effect'
-import {defineHistory} from '../_shared/history.js'
-import {FileSystem, Option, Stream} from 'effect'
-import {homedir} from 'node:os'
-import {join, resolve} from 'node:path'
 import {z} from 'zod'
+import {Effect} from 'effect'
+import {homedir} from 'node:os'
+import {pageAfter} from '../page.js'
+import {join, resolve} from 'node:path'
+import {parseJsonOrNull} from '../init/json.js'
+import {FileSystem, Option, Stream} from 'effect'
+import {tailLines} from '../_shared/tail-lines.js'
+import {defineHistory} from '../_shared/history.js'
+import {whenMissing} from '../_shared/when-missing.js'
 import {HarnessSessionId} from '@conciv/types/chat-types'
-import type {ChatPart, ChatMessage} from '@conciv/types/chat-message-types'
+import {containedPath} from '../_shared/contained-path.js'
+import {foldJsonlFileEffect} from '../_shared/fold-jsonl-file.js'
+import type {ChatMessage, ChatPart} from '@conciv/types/chat-message-types'
 import type {
   HarnessHistory,
   HarnessListPage,
@@ -13,12 +19,6 @@ import type {
   TranscriptPage,
   TranscriptTailOptions,
 } from '@conciv/types/harness-types'
-import {parseJsonOrNull} from '../init/json.js'
-import {containedPath} from '../_shared/contained-path.js'
-import {whenMissing} from '../_shared/when-missing.js'
-import {foldJsonlFileEffect} from '../_shared/fold-jsonl-file.js'
-import {tailLines} from '../_shared/tail-lines.js'
-import {pageAfter} from '../page.js'
 
 type TranscriptStamp = {updatedAt: number; sizeBytes: number}
 

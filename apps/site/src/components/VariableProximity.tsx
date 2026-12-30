@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useRef, type CSSProperties, type HTMLAttributes, type RefObject} from 'react'
+import {type CSSProperties, type HTMLAttributes, type RefObject, useEffect, useMemo, useRef} from 'react'
 
 type Falloff = 'linear' | 'exponential' | 'gaussian'
 

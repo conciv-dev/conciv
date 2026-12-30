@@ -1,6 +1,6 @@
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, screen, within, userEvent, waitFor} from 'storybook/test'
 import {ZoomableImage} from './zoomable-image.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import {expect, screen, userEvent, waitFor, within} from 'storybook/test'
 
 const meta: Meta = {title: 'ui-kit-system/ZoomableImage'}
 export default meta

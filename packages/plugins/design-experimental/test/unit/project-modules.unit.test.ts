@@ -1,14 +1,14 @@
-import {tempDir} from '@internal/vitest-config/temp-dir'
-import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
-import {Effect, FileSystem} from 'effect'
-import {mkdir, writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
+import {Effect, FileSystem} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {projectModules} from '../../src/components/project-modules.js'
+import {mkdir, writeFile} from 'node:fs/promises'
+import {tempDir} from '@internal/vitest-config/temp-dir'
 import {listedCatalog} from '../../src/components/rank.js'
-import {readRanking} from '../../src/components/ranking.js'
-import {NO_ROUTE_KNOWLEDGE} from '../../src/components/route-seeds.js'
 import type {RouteReading} from '../../src/model/route.js'
+import {readRanking} from '../../src/components/ranking.js'
+import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem'
+import {projectModules} from '../../src/components/project-modules.js'
+import {NO_ROUTE_KNOWLEDGE} from '../../src/components/route-seeds.js'
 
 describe('the catalog reads the components the project writes', () => {
   const LISTED = 20

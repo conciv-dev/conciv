@@ -1,9 +1,10 @@
-import type {AnyNode} from '../model/nodes.js'
 import type {Ref} from '../model/ref.js'
-import type {Tree} from '../model/tree.js'
-import {hasArea, readLabel, readModel, readPlacement, type Placement} from './placement.js'
 import {readLineage} from './settled.js'
+import type {Tree} from '../model/tree.js'
+import type {AnyNode} from '../model/nodes.js'
 import {normaliseText, readBigrams} from './text.js'
+import {drawsWhatThisDesignSourceDidNotExpand} from '../model/inventory.js'
+import {hasArea, type Placement, readLabel, readModel, readPlacement} from './placement.js'
 
 export type Sided = {
   readonly ref: Ref
@@ -12,10 +13,15 @@ export type Sided = {
   readonly text: string
   readonly words: ReadonlySet<string>
   readonly named: ReadonlySet<string>
-  readonly extent: number
+  readonly extent: number | null
 }
 
 export type AnySided = Omit<Sided, 'placement'> & {readonly placement: Placement | null}
+
+const STATES_NO_EXTENT = null
+
+const wasLeftUnexpanded = (node: AnyNode): boolean =>
+  !('tag' in node) && 'kind' in node && drawsWhatThisDesignSourceDidNotExpand(node)
 
 export const readSide = (tree: Tree<AnyNode>): readonly AnySided[] => {
   const {descendants} = readLineage(tree)
@@ -32,7 +38,7 @@ export const readSide = (tree: Tree<AnyNode>): readonly AnySided[] => {
         text,
         words: readBigrams(text),
         named: readBigrams(normaliseText(readLabel(node))),
-        extent: descendants.get(key) ?? 0,
+        extent: wasLeftUnexpanded(node) ? STATES_NO_EXTENT : (descendants.get(key) ?? 0),
       },
     ]
   })

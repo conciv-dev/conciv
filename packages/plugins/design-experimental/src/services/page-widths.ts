@@ -1,7 +1,7 @@
 import {Context, type Effect} from 'effect'
-import type {DesignError} from '../errors/errors.js'
-import type {PageRef} from '../tools/schemas.js'
 import type {CallerSession} from './session.js'
+import type {PageRef} from '../tools/schemas.js'
+import type {DesignError} from '../errors/errors.js'
 
 export type PageWidth = {readonly width: number; readonly height: number} | null
 

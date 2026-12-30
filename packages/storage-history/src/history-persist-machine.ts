@@ -1,6 +1,6 @@
 import type {EvlogError} from 'evlog'
-import type {WidgetHistoryAppendOutcome} from '@conciv/protocol/schema/browser-tab'
 import type {Stack} from './stack.js'
+import type {WidgetHistoryAppendOutcome} from '@conciv/protocol/schema/browser-tab'
 
 type Unread = {
   readonly trusted: boolean

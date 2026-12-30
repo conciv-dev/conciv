@@ -1,14 +1,17 @@
-import {createMemo, For, Show, splitProps, type JSX} from 'solid-js'
-import {useFieldContext} from '@ark-ui/solid/field'
-import {TagsInput as Ark, type TagsInputValueChangeDetails} from '@ark-ui/solid/tags-input'
-import * as tagsInput from '@zag-js/tags-input'
-import {useMachine, type ChangeDetails} from './agent/use-machine.js'
-import {nativeFocusPart} from './native-focus.js'
-import X from 'lucide-solid/icons/x'
-import {INPUT_FRAME} from './input-frame.js'
-import {Button} from './button.js'
-import {Tooltip} from './tooltip.js'
 import {cn} from './utils/cn.js'
+import {Button} from './button.js'
+import X from 'lucide-solid/icons/x'
+import {Tooltip} from './tooltip.js'
+import {INPUT_FRAME} from './input-frame.js'
+import * as tagsInput from '@zag-js/tags-input'
+import {nativeFocusPart} from './native-focus.js'
+import {describeAnatomy} from './agent/anatomy.js'
+import {useFieldContext} from '@ark-ui/solid/field'
+import {createMemo, For, type JSX, Show, splitProps} from 'solid-js'
+import {type ChangeDetails, useMachine} from './agent/use-machine.js'
+import {TagsInput as Ark, type TagsInputValueChangeDetails} from '@ark-ui/solid/tags-input'
+
+const tagsInputMachine = {...tagsInput, described: describeAnatomy(tagsInput.anatomy.build())}
 
 const Input = nativeFocusPart(Ark.Input, 'input')
 const ItemInput = nativeFocusPart(Ark.ItemInput, 'input')
@@ -47,7 +50,7 @@ export function TagsInput(props: TagsInputProps): JSX.Element {
   const disabled = () => local.disabled ?? field?.().disabled
   const readOnly = () => local.readOnly ?? field?.().readOnly
   const service = useMachine({
-    machine: tagsInput,
+    machine: tagsInputMachine,
     props: {
       onValueChange: (details: TagsInputValueChangeDetails, change: ChangeDetails) =>
         local.onValueChange?.(details.value, change),

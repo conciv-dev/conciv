@@ -34,9 +34,24 @@ instruction.
 
 When you have Figma MCP, call `get_metadata`, `get_design_context` and `get_variable_defs` for each
 frame **before the first design read**. The plugin cannot call your MCP for you.
-Pass all three answers verbatim, including prose, as `document` on every `external_design_get`,
-`external_design_check` and `external_design_query` with `from: 'stated'`. The pairing does not store
-the answers. Use `document: null` when you have no answers to supply.
+Pass all three answers verbatim, including prose, as `document` on the first `external_design_get`,
+`external_design_check` or `external_design_query` with `from: 'stated'` of each frame. The pairing does
+not store the answers and **the run holds them**: every later call of the run over that frame passes
+`recall: true` in place of the document and reads the same answers back, unchanged, so a build of several
+rounds sends them once per frame rather than once per call. A call that asks for the held one hands in no
+`document` at all; `document: null`, or leaving it out on a call that does not ask for the held one, is how
+you say you have no answers to supply, and reads the configured source. Read `references/absences.md` for
+what `recall` holds and when it is refused.
+
+**Then expand every instance.** `get_metadata` renders a component instance as a self-closing leaf
+(`<instance id="2682:18474" name="Buttons" … />`) and names none of its parts, and the same call asked
+with that instance's own id answers them. Call `get_metadata` again for every self-closing `<instance>`
+and `<symbol>` in the answer, and again for every self-closing one in those answers, until none is left:
+the parts are themselves instances. Hand every answer back in `document` beside the frame's own — the
+reader grafts each one under the node it states, so order does not matter and nothing is handed in
+twice. A frame read without this states a button, an icon or a repeated card as one childless node, and
+the page element that draws it then competes against a `<path>` inside it. `unread` names what is still
+self-closing: an entry with `children` in `facts` lists those ids in `nodes`.
 
 Every design tool is a Code Mode capability, so you call it as an `external_design_*` function inside a
 Code Mode program and never as a tool of its own. There is no `design_get` to call.
@@ -110,7 +125,14 @@ return {served: got.served, accounted: got.accounted.length, unpaired: got.unpai
   naming what to do about that instead, and nothing else. Only
   `external_design_check` weighs a hint: its `departures` are the hints its deltas answered
   `violated`, and a hint whose pair is not confidently matched, or whose reading distinguishes
-  nothing, comes back `advisory` and is no departure. A `growth` says in
+  nothing, comes back `advisory` and is no departure. A seat the answer does not stand behind is one
+  of those pairs, and it is named: `outscored` lists every design node seated on an element that
+  another candidate agrees with the design's box better than twice as well, where the seated element
+  led on neither the words it draws nor the name it carries, so the seat was won against the box. Read
+  that list before any departure. A reading at such a seat says `stands: "outscored"`, is held to
+  `advisory`, and describes the element the pairing chose and not the one the design states — so never
+  change a node on the strength of it. Fix the seat first, which is usually a design instance you have
+  not expanded or a level the page does not have, and read the region again. A `growth` says in
   `discriminates` whether it tells the two sides apart at all: a design that fixes a length its
   parent's layout would leave a child that fills states the same pixels as the page's rule does at
   the width that design was drawn at, so it reads `discriminates: false`, is answered `advisory`,
@@ -156,6 +178,15 @@ without a second `external_design_get` between them. What that costs and what it
   `external_design_get({repair: true})` pairs the region again whatever the stored pairing says; call it
   after an edit that moved where things sit rather than what they are, then check the revision it wrote.
 
+**Never delete rows from the store to force a fresh pairing.** `repair: true` is the one way to make a
+pairing again, and `reread: true` is the one way to drop the design the store held. One store file under
+`plugin-storage` serves every checkout on the machine, so a wipe by hand scoped to your own project still
+removes rows every other lane is reading, and the sqlite3 CLI enforces none of the references the schema
+states: it will drop a run that findings, assets and readings still name and leave them naming nothing.
+That is how the 266 orphaned rows at revisions 180-194 and 205-213 were made
+(`docs/design-a-run-row-is-not-removed-after-commit-2026-12-30.md`). The connection the plugin opens does
+enforce them and refuses the same delete.
+
 `region` is required on `external_design_check` — it never defaults to the node the design names, the
 way `external_design_get` does. `page` defaults to the calling tab as the others do, so pass it only
 when you mean a page other than the one you are in:
@@ -164,14 +195,16 @@ when you mean a page other than the one you are in:
 const checked = await external_design_check({
   page: null,
   region: {model: 'fom', key: '<the design node>'},
-  document: [metadata, context, variables],
+  recall: true,
   limit: null,
 })
 return {served: checked.served, verdict: checked.verdict, departures: checked.departures.length, unsent: checked.unsent}
 ```
 
-Verify `checked.served.designSource` is `the Figma MCP the agent holds` when you pass MCP answers.
-Omitting `document` or passing `null` reads the configured source again, even after a get with a document.
+Verify `checked.served.designSource` is `the Figma MCP the agent holds` when you pass MCP answers, which
+is what `recall: true` answers too, because it reads the answers the run holds and not another source.
+Omitting both `document` and `recall`, or passing `null`, reads the configured source again, even after a
+get with a document.
 
 The answer is a page of itself: every list of it carries at most `limit` entries, `readings` carrying whole
 causes in the queue order, and `unsent` names each list that was cut with the route that reaches the rest.
@@ -197,7 +230,11 @@ the answer does not already carry.
 2. Build the `unmatched` rows: of the four states (`on-page`, `covered`, `unmatched`, `unchecked`) that
    is the only one that is work. Measured, a row reads
    `{key: '2594:13070', name: 'Line 15', role: 'graphic', units: 1, state: 'unmatched'}` — a hairline
-   rule, which is why nothing on the page matched it.
+   rule, which is why nothing on the page matched it. On a page with nothing built every row reads
+   `unmatched` and `unpaired` names the same keys, so the inventory is the whole work list there. It
+   says what the page owes and not what each node is drawn with: `external_design_query` with
+   `from: 'stated'`, and the same `document`, answers the lengths, colours, faces and layout rules to
+   build each of those keys from, as `references/querying.md` sets out.
 3. `external_design_components({limit: 30})` before writing any component, `external_design_components({show: '<Name>'})`
    for one in full. `obtain` says where a genuinely missing component belongs. The `kit` tier lists
    before the `app` tier, so a small `limit` hides the project's own components.
@@ -218,17 +255,19 @@ Read `external_design_check`'s `verdict` over the whole region, even when `unsen
   Inspect the page first. A violated `escape` with `departure: null` counts as `undecided`.
   The check measured a difference and could not attribute it to either side. Check the
   observation in `readings` even when `read: null` indicates no token reference was recorded.
-  If both `states` and `built` say `nothing-nameable`, read the departure’s `why`. The check
+  If both `states` and `built` say `nothing-nameable`, read the departure’s `refused`. The check
   also lists this difference in `unexpressible` because neither side supplied an authored name.
 - `disputed` means there is at least one departure and all have `suspect: "design"`.
   Take those disagreements to the design.
 - `unsettled` means there are no departures and the pairing still has open questions. Look in
-  `unpaired` for design nodes without a current match, `tentative` for provisional pairs and `lost`
-  for previous pairs the stabiliser still tracks, even if a replacement exists.
+  `outscored` for seats the answer does not stand behind, `unpaired` for design nodes without a
+  current match, `tentative` for provisional pairs and `lost` for previous pairs the stabiliser still
+  tracks, even if a replacement exists.
 - `done` means the check compared the region, found no departures and every standing was matched.
 
-A `bleed` departure has `suspect: "design"`. Its `why` names where the design extends past its
-clipping frame. Check whether that overflow is intentional before changing the page.
+A `bleed` departure has `suspect: "design"`. Its `sides` names each side of its clipping frame the
+design extends past, and `to` whether that frame is the root one. Check whether that overflow is
+intentional before changing the page.
 
 A `growth` or `reach` with `hint.discriminates: false` cannot be a departure. Pixel evidence alone
 never changes the score. Read the observation and pixel evidence together in `readings`.
@@ -285,7 +324,7 @@ every node unpaired. Look in `pending` and `unreached` for partial work.
   `external_design_get` does.
 - Closing a `growth` or a `reach` departure by pinning the page. A length the design fixes at the node,
   against a page that fills or hugs, or that reaches that length from what it holds and its padding, is often
-  the page being right: the reading says in so many words that it hands over no instruction to fix the length,
+  the page being right: the reading hands over no length to write, which is why it carries no number at all,
   and where it tells the two sides apart nowhere it says that in `discriminates` and is no departure at all.
   Change the padding, the gap or the children that length is a sum of,
   or take it to the design; writing the number onto the page is the hand-sizing the root `AGENTS.md`

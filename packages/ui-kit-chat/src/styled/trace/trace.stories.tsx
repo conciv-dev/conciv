@@ -1,11 +1,11 @@
 import {type JSX} from 'solid-js'
-import type {Meta, StoryObj} from 'storybook-solidjs-vite'
-import {expect, within} from 'storybook/test'
-import type {ToolRowProjection} from '../../tools/primitives/tool-row.js'
-import {Trace, type TraceItem} from './trace.js'
 import {TraceToolRow} from './trace-row.js'
+import {expect, within} from 'storybook/test'
 import {TraceActionRow} from './action-row.js'
+import {Trace, type TraceItem} from './trace.js'
 import {TraceOutputBlock} from './output-block.js'
+import type {Meta, StoryObj} from 'storybook-solidjs-vite'
+import type {ToolRowProjection} from '../../tools/primitives/tool-row.js'
 
 const meta: Meta = {title: 'ui-kit-chat/styled/trace/Trace'}
 export default meta

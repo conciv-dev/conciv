@@ -1,5 +1,5 @@
-import type {Retention} from '../pairing/retention.js'
 import type {Machine} from './machine.js'
+import type {Retention} from '../pairing/retention.js'
 
 export type SweptAsset = {
   readonly digest: string

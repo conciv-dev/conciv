@@ -1,13 +1,13 @@
 import {Effect} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {designErrors} from '../../src/errors/errors.js'
-import type {FigmaApi} from '../../src/figma/figma-api.js'
-import type {Component, RankedCatalog} from '../../src/model/component.js'
-import type {ImageFormat} from '../../src/model/image.js'
-import type {FomNode} from '../../src/model/nodes.js'
 import type {Tree} from '../../src/model/tree.js'
-import type {ImageStore} from '../../src/services/images.js'
+import type {FomNode} from '../../src/model/nodes.js'
 import {readDrawnRows} from '../../src/tools/drawn.js'
+import {designErrors} from '../../src/errors/errors.js'
+import type {ImageFormat} from '../../src/model/image.js'
+import type {FigmaApi} from '../../src/figma/figma-api.js'
+import type {ImageStore} from '../../src/services/images.js'
+import type {Component, RankedCatalog} from '../../src/model/component.js'
 
 describe('the assets a design draws', () => {
   const DESIGN = {file: 'OeGlUQ32uOTCQS1uxqMzTL', node: '2652:2628'}

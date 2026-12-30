@@ -1,5 +1,5 @@
-import {type JSX, onCleanup, onMount, splitProps} from 'solid-js'
 import {Dynamic} from 'solid-js/web'
+import {type JSX, onCleanup, onMount, splitProps} from 'solid-js'
 import {type MascotPartName, useMascotContext} from './mascot-context.js'
 import {composeRefs, type MascotLayerProps, mergeStyle} from './mascot-props.js'
 

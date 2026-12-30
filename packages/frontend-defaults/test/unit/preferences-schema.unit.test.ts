@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import {describe, expect, it} from 'vitest'
 import {latest} from '@conciv/client'
+import {describe, expect, it} from 'vitest'
 import {decodePreferences} from '@conciv/types/preferences'
 import {DEFAULT_SKIN_NAME, SKIN_NAMES} from '@conciv/ui-kit-system'
 

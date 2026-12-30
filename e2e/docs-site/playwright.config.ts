@@ -1,5 +1,5 @@
-import {defineConfig, devices} from '@playwright/test'
 import {e2ePort} from '@internal/e2e-utils/config'
+import {defineConfig, devices} from '@playwright/test'
 
 const port = await e2ePort('docs-site')
 

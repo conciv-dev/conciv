@@ -1,20 +1,20 @@
-import {createMemo, createSignal, For, Index, Match, Show, Switch, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import Check from 'lucide-solid/icons/check'
 import ChevronDown from 'lucide-solid/icons/chevron-down'
 import LayoutTemplate from 'lucide-solid/icons/layout-template'
+import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import MessageCircleOff from 'lucide-solid/icons/message-circle-off'
-import {Button, createListCollection, Select, TextField, TruncatedText} from '@conciv/ui-kit-system'
 import type {ToolCallPart, ToolResultPart} from '@conciv/types/chat-message-types'
+import {createMemo, createSignal, For, Index, type JSX, Match, Show, Switch} from 'solid-js'
+import {Button, createListCollection, Select, TextField, TruncatedText} from '@conciv/ui-kit-system'
 import {
-  UiAnswerSchema,
-  UiInputSchema,
   type UiAnswer,
+  UiAnswerSchema,
   type UiAnswerValue,
   type UiFormField,
   type UiInput,
+  UiInputSchema,
 } from '@conciv/types/ui-types'
-import type {ToolCardProps} from '@conciv/types/tool-view-types'
 import {
   ActionRow,
   Chip,

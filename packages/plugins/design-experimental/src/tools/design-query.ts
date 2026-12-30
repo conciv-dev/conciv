@@ -1,21 +1,40 @@
-import {join} from 'node:path'
-import * as Tool from '@conciv/protocol/schema/tool'
-import {Log} from '@conciv/backend-plugin-api/effect'
-import {Context, Effect} from 'effect'
 import {z} from 'zod'
-import {designErrors, type DesignError} from '../errors/errors.js'
+import {join} from 'node:path'
+import {Context, Effect} from 'effect'
+import type {Targets} from './targets.js'
+import {PageRefSchema} from './schemas.js'
+import type {Swept} from '../model/sweep.js'
+import {FigmaApi} from '../figma/figma-api.js'
+import {readDesignRefs} from './design-link.js'
+import {Cel, greps, sift} from '../store/cel.js'
+import {ImageStore} from '../services/images.js'
+import {Resolver} from '../services/resolver.js'
+import {Measurer} from '../services/measurer.js'
+import * as Tool from '@conciv/protocol/schema/tool'
+import {Vocabulary} from '../services/vocabulary.js'
+import {Log} from '@conciv/backend-plugin-api/effect'
+import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
+import {CheckScorer} from '../services/check-scorer.js'
+import type {SettleServices} from '../pairing/settle.js'
+import {MappingStore} from '../services/mapping-store.js'
+import type {CallerSession} from '../services/session.js'
+import {parsedAnswer, toolFailure} from './tool-error.js'
+import {DesignSource} from '../services/design-source.js'
+import {ProjectComponents} from '../services/components.js'
+import {type DesignError, designErrors} from '../errors/errors.js'
+import {type OpenTabId, type OpenTabs, readPageRef} from './page.js'
+import {type DrawnRow, DrawnRowSchema, readDrawnRows} from './drawn.js'
+import {readStatedRows, type StatedRow, StatedRowSchema} from './stated.js'
+import {documentsOfTheCall, framedAs, type HeldDocuments} from './held-documents.js'
+import {type ReadTokens, readTokensOfReading, type TokenRow, TokenRowSchema} from './tokens.js'
 import {
-  ordered,
-  paged,
-  AssetFactsSchema,
-  OrderSchema,
-  StoredRowSchemas,
-  UnevaluableSchema,
-  type AssetFacts,
-  type MappingTarget,
-  type Page,
-  type Query,
-} from '../model/row.js'
+  type AssetOpens,
+  AssetOpensSchema,
+  type DesignRef,
+  DesignRefSchema,
+  PastedSchema,
+  type PicturesHeld,
+} from './schemas.js'
 import {
   NOTHING_UNREACHED,
   NOTHING_UNREAD,
@@ -24,36 +43,18 @@ import {
   UnreachedSchema,
   UnreadSchema,
 } from '../model/tree.js'
-import {Cel, greps, sift} from '../store/cel.js'
-import {CheckScorer} from '../services/check-scorer.js'
-import type {Swept} from '../model/sweep.js'
-import {ImageStore} from '../services/images.js'
-import {MappingStore} from '../services/mapping-store.js'
-import type {SettleServices} from '../pairing/settle.js'
-import type {CallerSession} from '../services/session.js'
-import {parsedAnswer, toolFailure} from './tool-error.js'
-import {DESIGN_TOOL_OPTIONS} from './tool-options.js'
 import {
-  AssetOpensSchema,
-  DesignRefSchema,
-  PastedSchema,
-  type AssetOpens,
-  type DesignRef,
-  type PicturesHeld,
-} from './schemas.js'
-import {readDesignRefs} from './design-link.js'
-import {DesignSource} from '../services/design-source.js'
-import {Resolver} from '../services/resolver.js'
-import {Vocabulary} from '../services/vocabulary.js'
-import {readStatedRows, StatedRowSchema, type StatedRow} from './stated.js'
-import {DrawnRowSchema, readDrawnRows, type DrawnRow} from './drawn.js'
-import {FigmaApi} from '../figma/figma-api.js'
-import {ProjectComponents} from '../services/components.js'
-import {Measurer} from '../services/measurer.js'
-import {readPageRef, type OpenTabId, type OpenTabs} from './page.js'
-import {PageRefSchema} from './schemas.js'
-import {TokenRowSchema, readTokensOfReading, type ReadTokens, type TokenRow} from './tokens.js'
-import type {Targets} from './targets.js'
+  type AssetFacts,
+  AssetFactsSchema,
+  type MappingTarget,
+  ordered,
+  OrderSchema,
+  type Page,
+  paged,
+  type Query,
+  StoredRowSchemas,
+  UnevaluableSchema,
+} from '../model/row.js'
 
 const MAX_EXPRESSION = 2000
 
@@ -74,7 +75,7 @@ const TOKENS_DEADLINE = {ms: 20_000}
 const STATES_A_DESIGN = 'stated'
 
 const A_DOCUMENT_IS_READ_BY_ONE_OF_THESE =
-  'document hands the design itself in, and stated is the only row this reads a design for, so a document beside another from is refused rather than accepted and ignored'
+  'document hands the design itself in and recall reads the one this run already holds, and stated is the only row this reads a design for, so either of them beside another from is refused rather than accepted and ignored'
 
 const LiveRowSchemas = {tokens: TokenRowSchema, stated: StatedRowSchema, drawn: DrawnRowSchema}
 
@@ -94,9 +95,13 @@ const QueryInputSchema = z
     width: z.number().int().positive().max(MAX_WIDTH).nullish(),
     sweep: z.enum(['plan', 'take']).nullish(),
     document: PastedSchema.nullish(),
+    recall: z.boolean().nullish(),
   })
   .refine(
-    (args) => args.document === null || args.document === undefined || args.from === STATES_A_DESIGN,
+    (args) =>
+      (args.document === null || args.document === undefined) && args.recall !== true
+        ? true
+        : args.from === STATES_A_DESIGN,
     A_DOCUMENT_IS_READ_BY_ONE_OF_THESE,
   )
 
@@ -157,7 +162,7 @@ from names which rows one answer holds, one row per:
 - unexplained: a region the comparison weighed and found differing beyond what chance explains.
 - observations: a node sighting.
 - tokens: a custom property the open page declares or uses, measured at the moment of the call and kept nowhere.
-- stated: a node of a design frame, read from the design source at the moment of the call and kept nowhere. It also takes document, the way design_get does, so the answers an unread entry's instead names are handed to this call too and the design states what they carry; a document is preferred over the design the store holds for that frame and the served entry for that frame says which of the two answered. Pass none and the call reads the design source exactly as it always did, which answers what that source can read and no more.
+- stated: a node of a design frame, read from the design source at the moment of the call and kept nowhere. It also takes document, the way design_get does, so the answers an unread entry's instead names are handed to this call too and the design states what they carry; a document is preferred over the design the store holds for that frame and the served entry for that frame says which of the two answered. It takes recall the way design_get does too: pass recall: true in place of the document and the one this run was given for that frame answers, unchanged. Pass none and the call reads the design source exactly as it always did, which answers what that source can read and no more.
 - drawn: an asset the design draws under a region, with the svg, the file it was written to or the url to obtain it.
 
 The columns of each from, by name and by what each one states, are in references/rows.md of this plugin's design skill, one section per from. Read the section of the from you are asking for; this description states what is true of every from and nothing of any one of them.
@@ -387,13 +392,22 @@ const whatTheDesignDraws = (input: {
 const whatTheDesignStates = (input: {
   readonly args: QueryInput
   readonly targets: Targets
+  readonly documents: HeldDocuments
+  readonly session: CallerSession
 }): Effect.Effect<Answered, DesignError, DesignSource | Vocabulary | Resolver | Cel> =>
   Effect.gen(function* () {
     const {args} = input
     const asked = yield* designOfTheCall({targets: input.targets, route: args.route, design: args.design})
-    const handed = args.document ?? null
+    const documents = yield* documentsOfTheCall({
+      documents: input.documents,
+      session: input.session,
+      designs: [asked],
+      document: args.document ?? null,
+      recall: args.recall === true,
+    })
+    const handed = documents.get(framedAs(asked))
     const tree = yield* (yield* DesignSource).read(
-      handed === null ? {ref: asked, reread: args.reread === true} : {pasted: handed, ref: asked},
+      handed === undefined ? {ref: asked, reread: args.reread === true} : {pasted: handed, ref: asked},
     )
     const spoken = {dialect: yield* (yield* Vocabulary).spoken(), resolver: yield* Resolver}
     const rows = yield* selectedRows<StatedRow>({
@@ -425,6 +439,7 @@ export const designQueryTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | ImageStore | Cel | Resolver | Vocabulary | FigmaApi>
   readonly tabs: OpenTabs
   readonly targets: Targets
+  readonly documents: HeldDocuments
 }): Tool.Info<typeof QueryInputSchema, typeof QueryOutputSchema> => ({
   name: 'query',
   description: DESCRIPTION,
@@ -434,7 +449,13 @@ export const designQueryTool = (input: {
   execute: (args, context) =>
     Effect.gen(function* () {
       if (args.from === 'tokens') return yield* tokensOfThePage({args, context, tabs: input.tabs})
-      if (args.from === STATES_A_DESIGN) return yield* whatTheDesignStates({args, targets: input.targets})
+      if (args.from === STATES_A_DESIGN)
+        return yield* whatTheDesignStates({
+          args,
+          targets: input.targets,
+          documents: input.documents,
+          session: context.sessionId,
+        })
       if (args.from === 'drawn') return yield* whatTheDesignDraws({args, targets: input.targets})
       const route = args.route ?? null
       if (route === null) return yield* Effect.fail(designErrors.ROUTE_UNNAMED({from: args.from}))

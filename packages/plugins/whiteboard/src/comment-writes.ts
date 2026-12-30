@@ -1,6 +1,6 @@
-import type {MentionSegment} from '@internal/frontend-app-api'
-import type {CommentRow, PinRow, ReadRow} from './rows.js'
 import type {WhiteboardDb} from './whiteboard-db.js'
+import type {CommentRow, PinRow, ReadRow} from './rows.js'
+import type {MentionSegment} from '@internal/frontend-app-api'
 
 export type PinPatch = Partial<Pick<PinRow, 'x' | 'y' | 'pinState' | 'anchorX' | 'anchorY'>>
 

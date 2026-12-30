@@ -1,11 +1,11 @@
-import {mkdir, writeFile} from 'node:fs/promises'
 import {dirname, relative} from 'node:path'
-import {concivStateDir} from '@conciv/home/state-dir'
-import type {HarnessInit, HarnessInitCommand, HarnessInitPlan} from '@conciv/types/harness-types'
-import type {HarnessId} from '../../harness-detect.js'
 import {captureFile} from '../../interrupt.js'
 import type {StepOutcome} from '../../ledger.js'
+import {mkdir, writeFile} from 'node:fs/promises'
+import {concivStateDir} from '@conciv/home/state-dir'
+import type {HarnessId} from '../../harness-detect.js'
 import type {InitContext, InitStep} from '../../pipeline.js'
+import type {HarnessInit, HarnessInitCommand, HarnessInitPlan} from '@conciv/types/harness-types'
 
 export type HarnessInitIo = {
   home: string

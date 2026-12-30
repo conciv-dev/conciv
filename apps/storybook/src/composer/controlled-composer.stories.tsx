@@ -1,18 +1,18 @@
+import {Button} from '@conciv/ui-kit-system'
 import {createSignal, type JSX} from 'solid-js'
+import {RichTextField} from '@conciv/ui-kit-tap'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import {expect, userEvent, waitFor, within} from 'storybook/test'
 import {
+  type Chat,
   ChatProvider,
+  type ComposerDraft,
   ComposerPrimitive,
   Suggestion,
   SuggestionProvider,
   useComposer,
   useComposerContext,
-  type Chat,
-  type ComposerDraft,
 } from '@conciv/ui-kit-chat'
-import {Button} from '@conciv/ui-kit-system'
-import {RichTextField} from '@conciv/ui-kit-tap'
 
 const meta: Meta = {title: 'ui-kit-chat/Composer/Controlled'}
 export default meta

@@ -1,6 +1,7 @@
-import {createMemo, For, Show} from 'solid-js'
-import {createStore} from 'solid-js/store'
+import {ui} from './ui'
 import fuzzysort from 'fuzzysort'
+import {createStore} from 'solid-js/store'
+import {createMemo, For, Show} from 'solid-js'
 import type {AlertOptions, ConfirmOptions, PromptOptions, SelectOptions} from '@conciv/frontend-plugin-api'
 import {
   createListCollection,
@@ -11,7 +12,6 @@ import {
   Listbox,
   TextField,
 } from '@conciv/ui-kit-system'
-import {ui} from './ui'
 
 const FOOTER = 'flex justify-end gap-2'
 
