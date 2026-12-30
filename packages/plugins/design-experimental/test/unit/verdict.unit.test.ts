@@ -3,13 +3,29 @@ import {describe, expect, it} from 'vitest'
 import type {Hint} from '../../src/hints/hint.js'
 import type {Edge} from '../../src/model/edge.js'
 import type {Delta} from '../../src/model/check.js'
+import type {FomNode} from '../../src/model/nodes.js'
+import type {Typography} from '../../src/model/typography.js'
 import {CheckScorer} from '../../src/services/check-scorer.js'
+import {wordsOtherFramesState} from '../../src/check/also-stated.js'
 import {readScored, readUnpaired} from '../../src/tools/standings.js'
 import {checkScorerLayer, readSuspect} from '../../src/check/check-scorer.js'
 import {edgeStanding, reviveMapping, type StandingEntry} from '../../src/model/mapping.js'
 import {CheckOutputSchema, GetOutputSchema, type Verdict} from '../../src/tools/schemas.js'
 
 describe('every verdict the tools declare is one a run can reach', () => {
+  const UNTYPED: Typography = {
+    family: null,
+    weight: null,
+    size: null,
+    lineHeight: null,
+    letterSpacing: null,
+    italic: null,
+    style: null,
+    postScript: null,
+    capHeight: null,
+    baseline: null,
+  }
+
   const pair: Edge = {
     kind: 'fom-dom',
     left: {model: 'fom', key: '408:1243'},
@@ -35,6 +51,37 @@ describe('every verdict the tools declare is one a run can reach', () => {
     says: 'Save',
     renders: 'Submit',
     difference: 'different-words',
+    otherwise: [],
+  }
+
+  const framedWords = (key: string, said: string) => {
+    const node: FomNode = {
+      key,
+      fingerprint: null,
+      name: said,
+      kind: 'text',
+      box: {x: 0, y: 0, w: 100, h: 20},
+      text: {content: said, typography: UNTYPED, case: 'original', align: null},
+      fills: [],
+      stroke: null,
+      effects: [],
+      opacity: null,
+      autoLayout: null,
+      reflow: null,
+      sizing: null,
+      constraints: null,
+      variables: {},
+      ink: null,
+      variants: {},
+      clips: null,
+      radius: null,
+      children: [],
+    }
+    const seat: Edge = {...pair, left: {model: 'fom', key}}
+    return {
+      tree: {root: node, byKey: {[key]: node}},
+      mapping: reviveMapping({edges: [seat], standings: [], revision: '8', fingerprints: null}),
+    }
   }
 
   const violated: Delta = {
@@ -109,6 +156,24 @@ describe('every verdict the tools declare is one a run can reach', () => {
       scored([{...departed(escaped('design')), honoured: 'advisory'}]),
       'a departure answered advisory is no departure at all, so a region holding only one is done rather than disputed',
     ).toBe('done')
+
+    const otherFrame = framedWords('408:9001', 'Submit')
+    const alsoStated = wordsOtherFramesState([otherFrame])
+    const disagrees: Hint = {...says, otherwise: alsoStated.get(pair.right.key) ?? []}
+
+    expect(
+      [...alsoStated],
+      'the words another frame of this design states are read off the pairing that frame has at this route, at the element both frames seat a node on',
+    ).toEqual([[pair.right.key, ['Submit']]])
+    expect(
+      readSuspect(disagrees),
+      'two frames of one responsive pair stating different words for one element is the design disagreeing with itself, and no page rule satisfies both',
+    ).toBe('design')
+    expect(scored([{...violated, hint: disagrees}])).toBe('disputed')
+    expect(
+      readSuspect({...says, otherwise: ['Keep']}),
+      'while words no frame states against what the page renders leave the page the side to change',
+    ).toBe('page')
   })
 
   it('reaches each of the five the check and get outputs declare, and declares no sixth', () => {

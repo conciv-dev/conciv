@@ -31,6 +31,7 @@ import {readHints, readRegionKeys} from '../hints/hint-reader.js'
 import {type DesignError, designErrors} from '../errors/errors.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {type Outscored, readOutscored} from '../check/outscored.js'
+import {alsoSaying, wordsOtherFramesState} from '../check/also-stated.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {EVERY_WIDTH, framesToMeasure, governFrames} from '../pairing/governs.js'
 import {JUST_READ, NOTHING_UNREAD, servedToFrame, type Tree} from '../model/tree.js'
@@ -606,6 +607,14 @@ export const designCheckTool = (input: {
         settle: {...read.at, designs: [design], designFrames: read.designFrames},
       })
       const {related, stored, moved, mapping, held} = side
+      const alsoStated = yield* Effect.forEach(
+        read.designFrames.filter((one) => framedAs(one.design) !== framedAs(design)),
+        (one) =>
+          Effect.map(store.read({route: page.route, design: one.design}), (sibling) => ({
+            tree: one.tree,
+            mapping: mappingOfKind(sibling, SOLVED_KIND),
+          })),
+      ).pipe(Effect.map(wordsOtherFramesState))
       const correspondence = related?.edges ?? NO_EDGES
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
@@ -620,16 +629,19 @@ export const designCheckTool = (input: {
                 at.design === null
                   ? NO_HINTS
                   : comparedAt({
-                      ...readHints({
-                        design: at.design,
-                        page: at.measured.dom,
-                        cssom: at.measured.cssom,
-                        mapping: held.mapping,
-                        dialect,
-                        resolver,
-                        unit,
-                        region: args.region,
-                      }),
+                      ...alsoSaying(
+                        readHints({
+                          design: at.design,
+                          page: at.measured.dom,
+                          cssom: at.measured.cssom,
+                          mapping: held.mapping,
+                          dialect,
+                          resolver,
+                          unit,
+                          region: args.region,
+                        }),
+                        alsoStated,
+                      ),
                       unevaluable: at.unevaluable,
                     }),
             })),

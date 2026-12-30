@@ -11,9 +11,13 @@ const NOTHING = 0
 
 const VIOLATED: Delta['honoured'] = 'violated'
 
+const theDesignDisagreesWithItself = (hint: Extract<Hint, {kind: 'text'}>): boolean =>
+  hint.renders !== null && hint.otherwise.includes(hint.renders)
+
 export const readSuspect = (hint: Hint): Departure['suspect'] => {
   if (hint.kind === 'bleed') return BLEED_SIDE
   if (hint.kind === 'escape') return hint.departure?.suspect ?? 'undecided'
+  if (hint.kind === 'text' && theDesignDisagreesWithItself(hint)) return 'design'
   return 'page'
 }
 

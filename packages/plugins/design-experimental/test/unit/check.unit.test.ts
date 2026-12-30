@@ -608,6 +608,7 @@ describe('the check reads a built region against the design it came from', () =>
     says: 'Pick the plan that fits',
     renders: 'PICK THE PLAN THAT FITS',
     difference: 'different-words',
+    otherwise: [],
   })
 
   const tentatively = (edge: Edge): StandingEntry => ({

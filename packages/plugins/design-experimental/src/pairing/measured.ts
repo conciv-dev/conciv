@@ -1,6 +1,7 @@
 import {Effect} from 'effect'
 import type {Ref} from '../model/ref.js'
 import type {Seed} from '../model/seed.js'
+import type {Tree} from '../model/tree.js'
 import {beyondChance} from './tolerances.js'
 import type {Matcher} from '../model/pairing.js'
 import {pageUnits, unitKeys} from './canonical.js'
@@ -9,8 +10,8 @@ import {Log} from '@conciv/backend-plugin-api/effect'
 import type {Candidacy} from '../services/candidates.js'
 import type {AnyNode, Tolerances} from '../model/nodes.js'
 import type {Scorer, Settled} from '../services/scorer.js'
-import {address, readPlaced, type Sided} from './sides.js'
 import {standsForANodeOfItsOwn} from '../model/inventory.js'
+import {address, readPlaced, readSide, type Sided} from './sides.js'
 import {type Ballot, COVER_JOINED, type Edge} from '../model/edge.js'
 import type {Band, Mapping, RefusedWhy, Standing} from '../model/mapping.js'
 import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
@@ -56,6 +57,16 @@ const NO_BALLOTS = 0
 const NOTHING_UNJOINED = 0
 
 const UNJOINED_SHOWN = 5
+
+const refusedForStatingNoArea = (input: {
+  readonly left: Tree<AnyNode>
+  readonly placed: readonly Sided[]
+}): readonly Refusal[] => {
+  const contested = new Set(input.placed.map((one) => address(one.ref)))
+  return readSide(input.left).flatMap((one): readonly Refusal[] =>
+    contested.has(address(one.ref)) ? [] : [{node: one.ref, tried: [], unseparated: null, why: 'zero-area'}],
+  )
+}
 
 const countStanding = (mapping: Mapping, state: Standing['state']) =>
   mapping.standings.filter((entry) => entry.standing.state === state).length
@@ -468,6 +479,7 @@ export const measuredPairing: Matcher = (input) =>
         ...assigned.refused
           .filter(standsOut)
           .map((refusal): Refusal => (unbuiltAt.has(address(refusal.node)) ? {...refusal, why: 'unbuilt'} : refusal)),
+        ...refusedForStatingNoArea({left: input.left, placed: left}),
       ],
     }
     if (covered.edges.length !== assigned.edges.length)

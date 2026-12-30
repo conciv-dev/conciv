@@ -182,13 +182,24 @@ addressed names every finding whose page address is not the node the pairing hap
 
 Each entry is a violated hint with a `suspect` field. Read `departures[].suspect` for every hint kind.
 
-- `page` applies to violations of hint kinds other than `escape` and `bleed`.
+- `page` applies to violations of hint kinds other than `escape` and `bleed`, and to a `text` whose
+  `otherwise` is empty or holds nothing the page renders.
 - `design` on a `bleed` identifies the side that extends past its own clipping frame. The check
   compares box geometry. It cannot tell whether the overflow is intentional or how the page clips it.
   On an `escape`, `design` means the project names the page colour and the design states its colour
-  without a variable of its own.
+  without a variable of its own. On a `text`, it means another design frame this call read
+  seats a node on the same page element whose words are the ones the page renders: `otherwise` holds
+  them, two frames of a responsive pair govern no width in common, and no one string satisfies both,
+  so the design disagrees with itself and the page is not the side to change.
 - `undecided` means the escape could not establish which side was wrong. This includes
   `departure: null`. The design remains the reference for the verdict.
+
+A `text` reading's `otherwise` holds the words every other design frame of this call states at the node
+it seats on this same page element, and nothing else: it is empty on a call over one frame, and empty
+where those frames state the same words this one does. It is read from the pairings the store holds for
+them at this route, so a frame no pairing was ever made for says nothing here. The frames of a
+responsive pair are the ordinary case; where two different designs claim one element, `overclaimed` in
+`external_design_get` names the double claim itself.
 
 An escape's `read` records a token reference from the winning declaration. Both `read` and
 `departure` can be null when the check measures a difference. For example, a design radius
@@ -291,7 +302,10 @@ from what it holds and that padding instead of being pinned at the node; `holds-
 what it holds already fills or overruns that length, so no padding comes to it and the length to change is
 the length of what it holds, at the child that differs; or `unread` where the design source carried nothing
 inside the node with an area, so neither what it holds along that axis nor the padding that would come to it
-was read. `square` is that reading where the design draws a square holding no text, which is the one shape
+was read. A text node whose design fixes an axis reads `unread` for that reason too — it holds words and no
+element with an area — and what the design fixed there is the measure those words are set in, so what closes
+it is the measure and never a padding this reading could name. Every kind the design states a fixed axis on
+is read this way: the axis is the design's statement and the layer kind it is written on is not. `square` is that reading where the design draws a square holding no text, which is the one shape
 nothing inside it sizes, and `step` is the single name this project states for both of its axes. `reflow`
 says in `holds` what the width this run read establishes: `under-it` where a child would go under the
 smallest width the design states for one, so `becomes` is the arrangement the design states and `arranges`
@@ -560,7 +574,7 @@ when the value is an object, even if another case accepts a string.
 - **Hint** (`reflow`) — `on`, `holds`, `becomes`, `arranges`, `order` (Ref)
 - **Hint** (`media`) — `as`, `ratio`, `size`, `fit`, `decorative`
 - **Hint** (`type`) — `token` (Token), `leading` (Token), `tracking` (Token), `typeface` (Typeface), `slant`, `weight`, `measure`, `lines` (Lines), `trim`
-- **Hint** (`text`) — `says`, `renders`, `difference`
+- **Hint** (`text`) — `says`, `renders`, `difference`, `otherwise`
 - **Hint** (`paint`) — `stack` (Paint)
 - **Hint** (`stroke`) — `align`, `weight` (Token), `color` (Token), `sides` (Stroke)
 - **Hint** (`radius`) — `corners` (Corner)

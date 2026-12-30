@@ -49,6 +49,7 @@ export const RefusedWhySchema = z.enum([
   'crowded',
   'unseparated',
   'unbuilt',
+  'zero-area',
 ])
 
 export type RefusedWhy = z.infer<typeof RefusedWhySchema>

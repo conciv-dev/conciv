@@ -55,7 +55,7 @@ export const FIXED_AXES: readonly FixedAxis[] = [
   {axis: 'height', growth: 'v', dim: 'h'},
 ]
 
-const STATES_A_SIZE: readonly FomKind[] = ['frame', 'instance', 'component']
+const STATES_A_SIZE: readonly FomKind[] = ['frame', 'instance', 'component', 'text']
 
 export const fixesTheAxis = (input: {
   readonly node: FomNode
