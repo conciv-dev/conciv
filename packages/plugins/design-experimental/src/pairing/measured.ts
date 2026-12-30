@@ -10,6 +10,7 @@ import type {Candidacy} from '../services/candidates.js'
 import type {AnyNode, Tolerances} from '../model/nodes.js'
 import type {Scorer, Settled} from '../services/scorer.js'
 import {address, readPlaced, type Sided} from './sides.js'
+import {standsForANodeOfItsOwn} from '../model/inventory.js'
 import {type Ballot, COVER_JOINED, type Edge} from '../model/edge.js'
 import type {Band, Mapping, RefusedWhy, Standing} from '../model/mapping.js'
 import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
@@ -27,6 +28,8 @@ import {
 } from './settled.js'
 
 const NO_EVIDENCE = 0
+
+const ONE_PART = 1
 
 const PAIR_ENDS = 2
 
@@ -418,9 +421,19 @@ export const measuredPairing: Matcher = (input) =>
       edges: assigned.edges,
     })
     const units = unitKeys(pageUnits(input.right))
+    const expandsIntoOne = (node: Ref): boolean => {
+      const held = nodes.get(address(node))
+      return (
+        held !== undefined &&
+        'kind' in held &&
+        standsForANodeOfItsOwn(held) &&
+        lineage.left.descendants.get(node.key) === ONE_PART
+      )
+    }
     const stage = (solved: Pairings): CoverInput => ({
       solved,
       units,
+      expandsIntoOne,
       costs: carried,
       refuse,
       carriable: carriableWith,

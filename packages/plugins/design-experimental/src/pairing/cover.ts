@@ -23,9 +23,12 @@ export type Carriable = (carry: Carry) => Carries
 
 export type CarriableWith = (also: readonly Edge[]) => Carriable
 
+export type ExpandsIntoOne = (node: Ref) => boolean
+
 export type CoverInput = {
   readonly solved: Pairings
   readonly units?: ReadonlyMap<string, string>
+  readonly expandsIntoOne?: ExpandsIntoOne
   readonly costs: CostMatrix
   readonly refuse: RefusalPrice
   readonly carriable?: CarriableWith
@@ -362,10 +365,42 @@ const seatWithParentSupport = (input: {
   return {edges, refused: remaining}
 }
 
+const ONE_PART = 1
+
+const heldByItsOwnPart = (input: CoverInput): Pairings => {
+  const {expandsIntoOne, encloses} = input
+  if (expandsIntoOne === undefined || encloses === undefined) return input.solved
+  const anchors: Edge[] = []
+  const parts = new Map<string, Edge>()
+  const refused = input.solved.refused.filter((refusal) => {
+    if (!expandsIntoOne(refusal.node)) return true
+    const inside = input.solved.edges.filter((edge) => encloses(refusal.node, edge.left))
+    const [part] = inside
+    if (part === undefined || inside.length !== ONE_PART) return true
+    if (part.cover !== undefined || input.units?.get(part.right.key) !== undefined) return true
+    const id = seenAt(part.right)
+    anchors.push({
+      kind: part.kind,
+      left: refusal.node,
+      right: part.right,
+      relation: 'equivalent',
+      reason: {by: 'carried', from: part.left},
+      confidence: part.confidence,
+      margin: part.margin,
+      moved: null,
+      cover: {id, level: COVER_ANCHOR},
+    })
+    parts.set(sits(part), {...part, relation: 'part-of', cover: {id, level: COVER_JOINED}})
+    return false
+  })
+  return {edges: [...anchors, ...input.solved.edges.map((edge) => parts.get(sits(edge)) ?? edge)], refused}
+}
+
 export const coverResidue = (input: CoverInput): Pairings => {
-  const {solved, costs, refuse} = input
+  const solved = heldByItsOwnPart(input)
+  const {costs, refuse} = input
   const {byLeft, byRight} = readSeats(solved.edges)
-  const {paired, pending} = mutualResidue({...input, byRight})
+  const {paired, pending} = mutualResidue({...input, solved, byRight})
   const carriable = input.carriable === undefined ? null : input.carriable(paired)
   for (const edge of paired) {
     byLeft.set(seenAt(edge.left), edge)
@@ -505,7 +540,7 @@ export const carriableCosts = (input: {readonly costs: CostMatrix; readonly carr
 
 export const edgeCoverStage = {
   name: 'minimum-weight-edge-cover',
-  does: 'completes the assignment with mutual best matches that beat both refusal prices and separate from other page objects on the original ballots. It takes them in rounds, each round deciding against the page objects still free and the design nodes still unseated, so a node whose best candidate another node mutually won is asked again about what is left rather than carried onto that winner, and a design node whose own ancestor wants the same page object steps into it when that ancestor has a free page object above it to take instead, which keeps a design frame and the frame inside it on the two elements that draw them. Leftovers can join an existing pair by containment. An inverted design node with no such join can share its parent’s partner at zero margin. A unique mutual winner still free on both sides can count a newly paired parent toward the design refusal price.',
+  does: 'a design node that stands for a node of its own, and whose expansion is one part, holds the element that part took, with the part joined under it, so a node and its own expansion never bid against each other for one element. It then completes the assignment with mutual best matches that beat both refusal prices and separate from other page objects on the original ballots. It takes them in rounds, each round deciding against the page objects still free and the design nodes still unseated, so a node whose best candidate another node mutually won is asked again about what is left rather than carried onto that winner, and a design node whose own ancestor wants the same page object steps into it when that ancestor has a free page object above it to take instead, which keeps a design frame and the frame inside it on the two elements that draw them. Leftovers can join an existing pair by containment. An inverted design node with no such join can share its parent’s partner at zero margin. A unique mutual winner still free on both sides can count a newly paired parent toward the design refusal price.',
   cites:
     'Padó and Lapata, Optimal Constituent Alignment with Edge Covers for Semantic Projection, ACL 2006:1161-1168; DeNero and Klein, The Complexity of Phrase Alignment Problems, ACL 2008:25-28; Molnar, A Heuristic Process for GUI Widget Matching, arXiv:1702.06968 (2017), the singleton heuristic counting matched widgets when it establishes uniqueness',
   use: coverResidue,
