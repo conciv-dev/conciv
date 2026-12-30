@@ -77,9 +77,9 @@ cannot be carried — an axis does not name its sides — so the sweep refiles t
 dropped kind. That costs 6 rows in the test corpus and 80 in the live store, all re-derived on the
 next check of their regions.
 
-`escape` keeps its `why`. See below.
+`escape` keeps its `why` in that first commit; the second one converts it.
 
-## What the change actually moves
+## What the size readings alone moved
 
 |                                                                          | hint bytes | prose             | this change cuts |                                              |
 | ------------------------------------------------------------------------ | ---------- | ----------------- | ---------------- | -------------------------------------------- |
@@ -89,86 +89,131 @@ next check of their regions.
 On the answer the complaint is loudest about, values-only — as far as it can go without `escape` —
 moves five percent.
 
-## Where the prose is: `escape`
+## Where the prose was: `escape`, now converted
 
-`escape` is 66.3% of the prose over the whole corpus and 89% of it on the heaviest answer, and its
-sentence is **not** a restatement of the row. These facts appear in the sentence and in no field of
-the hint:
+`escape` was 66.3% of the prose over the whole corpus and 89% of it on the heaviest answer, and its
+sentence was **not** a restatement of the row. These nine facts appeared in the sentence and in no
+field, and each is now a value on `refused`:
 
-- **the colour each side states.** `states` and `built` name the _variable_ each side authored, never
-  the value. `#f3f4f6` and `oklch(0.97 0 0)` exist only in the sentence; `departure.renders` holds
-  the page value, and only when a departure was established.
-- **the tolerance the two were compared at.** 3.5 delta E where the design binds a variable, 1
-  otherwise. Derivable from a `bound` field that does not exist.
-- **the nearest token the project names and how far off it is.** `--secondary at 1.1 delta E` is the
-  instruction — the thing to write — and it is prose only.
-- **whether the two agreed, departed, or were never weighed.** `agrees` and `unstated` both come back
-  as `departure: null`, so the row cannot tell "the same colour within tolerance" from "the page was
-  not read".
-- **which of the two sides could not be read as a colour at all**, and **the alpha neither side was
-  weighed on**.
-- **why no length was named**: off the fitted base, off the nearest token, nearest token further than
-  one step of its scale, tokens that state no length, or no token of that role at all. Five different
-  answers, all `nothing-nameable`.
+| the sentence said | the value |
+| --- | --- |
+| the colour each side states | `states`, `renders` |
+| the delta E the two were compared at | `tolerance` |
+| the nearest token and how far off it is | `nearest {token, deltaE}` |
+| the token the project names for what the page renders | `rendered {token, deltaE}` |
+| whether they agreed, departed, or were never weighed | `agreement` |
+| which side could not be read as a colour | `unread` |
+| whether the theme has a palette at all | `tokens` |
+| the alpha the weighing did not read | `alpha` |
+| the token both sides name and how far apart they state it | `bound {token, deltaE}` |
+| why no length was named — five answers, all `nothing-nameable` | `px`, `roles`, `named`, `nearest`, `step`, `base` |
 
-Converting `escape` means adding roughly nine values first — `agreement`, the two stated values,
-`tolerance`, `bound`, `nearest {token, deltaE}`, `alpha`, and a reason code for the length ladder —
-across `hint-reader.ts` and `ladder-resolver.ts`. It is a separate change, and it is the one that
-would actually move the number.
+Twelve shorter readings carry what the reader met instead of a name: `word`, `spelled`, `unit`,
+`unanswered`, `otherwise`, `unsized`, `two-axes`, `padding`, `unreadable`, `unread`, `unmeasured`,
+`unstatable` and `other-layer`. The skill teaches all of it once in `references/check-answer.md`.
 
-## What the sentence said that the values now do not carry
+## What the whole change moves
 
-Four cases. Three are negligible; one is a real loss.
+The size readings carry no replacement; `bleed` gains `sides` and the escape gains `refused`. The
+refusal bytes below are **modelled**: each is the JSON of the refusal rebuilt from the very values
+the sentence it replaces was generated from, parsed back out of that sentence, with `tokens` and the
+nearest distances filled at their typical width. Everything else is measured.
 
-1. **`reflow`: the child count.** "every one of the 7 children still keeps the smallest width the
-   design states for one" — `holds: keeps-it` says the same thing without the 7. The count is not
-   actionable; nothing was added for it.
-2. **`setup`: the region key and how many design nodes it holds.** The answer already carries
-   `region`, and `need` discriminates the two cases. The count of nodes under the region is lost
-   here; `design_get`'s `accounted` has it.
+| | hint bytes | prose | values that replace it | net removed |
+| --- | --- | --- | --- | --- |
+| all 280 answers | 8,251,118 | 2,562,857 (31.1%) | ~784,000 | **~1,778,800 — 21.6%** of the payload, 69.4% of the prose |
+| heaviest answer (rev 510, region `3678:5042`, 72 departures, 180 places) | 146,942 | 65,139 (44.3%) | 25,050 | **40,089 — 27.3%** of the payload, 61.5% of the prose |
+
+7,504 sentences go: 5,087 `escape`, 1,663 `growth`, 591 `reach`, 163 `bleed`. The escape answer alone
+loses 54% of its weight, 1,700,397 prose bytes against 779,186 of values.
+
+Against the 5.0% the size readings moved on that answer by themselves, converting `escape` is where
+the change earns its keep — which is what the first measurement predicted and why it recommended
+against stopping there.
+
+## What the sentence said that the values still do not carry
+
+Four from the size readings, four from the escape.
+
+1. **`reflow`: the child count.** `holds: keeps-it` says the same thing without the number, which is
+   not actionable. Nothing was added for it.
+2. **`setup`: how many design nodes the region holds.** `need` discriminates the two cases and the
+   answer carries `region`; the count lives in `design_get`'s `accounted`.
 3. **`bleed`: how far past each side.** The sentence said "by a measure this finding does not repeat",
-   so it never carried it either. The delta's `observed` carries it on an honoured reading and not on
-   a violated one — unchanged by this.
-4. **`growth` and `reach`: nothing.** Both sentences were functions of `axis`, `states`, `builds`,
-   `discriminates`, `pads` and `step` alone. This is the case for the maintainer's position, and the
-   repo's own history is the evidence: [#1798](https://github.com/conciv-dev/conciv/pull/1798) and
-   [#1814](https://github.com/conciv-dev/conciv/pull/1814) each _added the `discriminates` field_ and
-   then had to write the sentence to match, and
-   [#1910](https://github.com/conciv-dev/conciv/pull/1910) was the sentence alone being untrue — it
-   promised "the reading beside this one says which of those terms differs" when no such reading was
-   ever minted. The field was the fix. The sentence was the thing that then needed fixing again, and
-   the skill had already said it correctly.
+   so it never carried it either.
+4. **`growth` and `reach`: nothing.** Both sentences were functions of their own fields.
+5. **The escape now carries numbers.** The length refusal carries `px` and the colour refusal
+   `states`; the escape hint previously held no number at any depth, which
+   `test/unit/hint.unit.test.ts` asserts at the top level. The sentence stated the same numbers, so
+   no fact is new, but a value is easier to paste than a clause. **This is the one judgement in the
+   change that wants confirming.**
+6. **The measured difference moved.** The answer used to prepend "The design states border-width: 2px
+   and the page computes 0px" to an unnameable escape's sentence. `says.observed` already carried the
+   page side; the design side is now `statedPx` on the `unexpressible` row.
+7. **`rendered` is a nearness, not a name.** The sentence said "a colour the project names X for",
+   which meant within one delta E. The value names the nearest token within ten and carries its
+   `deltaE`, so the reader applies `tolerance` rather than being told. Strictly more information,
+   differently framed.
+8. **The rung suffix is gone.** `refusesTheLength` appended "and the design binds this to X". Where a
+   binding exists `resolveLength` answers the `bound` tier, which carries it as a value, and
+   `resolveWord` already carried it in `states` — so on the escape tier that clause was reachable
+   only in a degenerate form, with a blank name.
+
+What stays prose, deliberately: the message a zod issue raises when the vocabulary cannot express a
+hint at all, which is a validation failure and not a reading; the four fixed reasons a `gap` is
+declined, which could be an enum and are not worth one at four; `setup.run`, which is an instruction
+rather than a reading; and the two sentences a typeface answers when the probe could not read which
+face drew.
+
+## The original finding, kept for the record
+
+Before the escape conversion, this record argued against values-only-everywhere on the ground that
+the escape sentence carried facts no field held, and measured the size readings alone at 5.0% of the
+heaviest answer. That argument was accepted and the conversion asked for; the facts it named are the
+table above, and each is now a value. The refutation stands as a refutation of converting prose
+before the values exist, not of the conversion.
 
 ## Recommendation
 
-**Ship it for the size readings. Do not stop here, and do not ship values-only for `escape` without
-the values first.**
+**Ship both.** The size readings lose a sentence that restated their own row, which is pure
+maintenance cost — the three findings this week were all in that family, and the skill had already
+said it correctly. The escape conversion is where the bytes are: it takes the answer's prose from
+31.1% of the hint payload to under 10, and 21.6% of the whole payload goes with it.
 
-The three findings this week were all in the kinds where the sentence restated the row, which is
-exactly where the sentence cannot be true independently of the fields and is therefore pure
-maintenance cost. Removing it there is strictly right and costs nothing an agent could use.
-
-But it buys 5% of the heaviest answer. The 16 KB the brief set out to move is two-thirds `escape`,
-and `escape`'s sentence is the only place the tool says which token to write and how far off it is.
-Dropping that prose before those values exist would make the tool materially harder to build with —
-that is the refutation, and it is a refutation of values-only-everywhere, not of values-not-prose.
+One thing wants a decision rather than a review: the escape refusal now carries the design's stated
+colour and length as values. The sentence stated the same numbers, so nothing new is disclosed, but
+the repo has been deliberate about escapes handing over no number to paste. If that line matters more
+than the fact, drop `px` from the `length` refusal and `states` from the `colour` one and say so in
+the skill — a reader can still reach both through `design_query` from `stated`.
 
 ## Gates to run
 
-Nothing was run on this branch — no test, typecheck, build, lint or quality.
+Nothing was run on this branch but `oxlint` and `fallow audit`. No test, typecheck or build.
 
 - `turbo run typecheck --filter=@conciv/plugin-design-experimental`
 - `turbo run test --filter=@conciv/plugin-design-experimental`
-- `pnpm lint` and `pnpm format`
+
+`pnpm exec oxlint .` exits 0 and `pnpm exec oxfmt .` is clean, after the rebase onto
+[#1906](https://github.com/conciv-dev/conciv/pull/1906) (`d03fd98725`) and a full `oxlint --fix`,
+which regenerated the import order for every file this branch touches and for the two it adds.
+`fallow audit` passes with no dead code introduced.
 
 Expected to move: `test/unit/skill-values.unit.test.ts` (field paths in both directions — 2,032
-documented paths before, 2,028 after; 218 choices before, 222 after, both still over their floors,
-checked by replaying the markdown side of its index), the hint-kind tests for `growth`, `reach`,
-`reflow`, `bleed` and `layout`, `test/unit/tools.unit.test.ts`, `test/it/stored-hint-shapes.it.test.ts`
-and `test/unit/stored-answers.unit.test.ts`, whose statement invariant now reads 244 of its 250 rows:
-the 6 it cannot read are the corpus's `bleed` findings, filed under the `edge` this change replaced.
+documented paths before this branch, 2,452 after; 218 choices before, 270 after, both over their
+floors, checked by replaying the markdown side of its index); the hint-kind tests for `growth`,
+`reach`, `reflow`, `bleed` and `layout`; `paint-hints`, `stroke-hints`, `ladder-resolver`,
+`role-of-a-property`, `bound-variable`, `pad-hints`, `hint`, `check`, `verdict` and `tools`, each
+converted from asserting a sentence to asserting the values it was generated from;
+`test/it/design-sources.it.test.ts`, `test/it/stored-hint-shapes.it.test.ts` (which now files an
+escape with a sentence and proves the sweep refiles it away) and `test/unit/stored-answers.unit.test.ts`,
+whose statement invariant reads 244 of its 250 corpus rows, the 6 it cannot read being the `bleed`
+findings filed under the `edge` this branch replaced; and `test/e2e/pricing-journeys.e2e.test.ts`.
+
+The numeric assertions in `ladder-resolver.unit.test.ts` were derived by reading
+`nearestToken` and `stepOfTheScale` rather than by running them — `off`, `step` and `px` are the
+values most likely to need a correction on the first green run.
 
 No changeset: the package is private.
 
-**Do not start a dev server on this branch while another design run is live.** Its startup sweep
-rewrites the shared store.
+**Do not start a dev server on this branch.** Its startup sweep rewrites the store every lane shares,
+and this branch refiles every stored `escape` and `bleed` finding away.
