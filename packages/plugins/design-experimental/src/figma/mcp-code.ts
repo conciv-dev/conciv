@@ -94,7 +94,7 @@ const NodesDocumentSchema = z.object({nodes: z.record(z.string(), z.unknown())})
 
 export const statesANodesDocument = (raw: string): boolean => NodesDocumentSchema.safeParse(parsedJson(raw)).success
 
-const SPELLED_AFTER_THE_CODE = /(?<name>[A-Za-z0-9][^\s:]*(?:[ /][^\s:]+)*):\s*Font\(/gu
+const SPELLED_AFTER_THE_CODE = /(?:^|[\s,:])(?<name>[A-Za-z0-9][^\s:,]*(?: [^\s:,]+)*):\s*Font\(/gu
 
 export const namesInTheProse = (code: string): Readonly<Record<string, string>> =>
   Object.fromEntries(
