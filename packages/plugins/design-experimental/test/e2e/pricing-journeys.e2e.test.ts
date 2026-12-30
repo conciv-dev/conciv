@@ -249,8 +249,8 @@ describe('the design tools are asked about a pricing page a browser renders', ()
     return CheckedSchema.parse(await runProgram({journey, program}))
   }
 
-  async function readEdges(journey: Journey) {
-    const asked = {from: 'edges', route: journey.page.route, limit: EVERY_ROW}
+  async function readEdges(journey: Journey, names: Record<string, unknown> = {route: journey.page.route}) {
+    const asked = {from: 'edges', ...names, limit: EVERY_ROW}
     const program = [
       `const edges = await external_design_query(${JSON.stringify(asked)})`,
       'return {',
@@ -461,6 +461,16 @@ describe('the design tools are asked about a pricing page a browser renders', ()
       expect(edges.total).toBeGreaterThan(NOTHING)
       expect(edges.unpairedLeft).toEqual([])
       for (const key of [FRAME, BADGE, BADGE_TEXT, HEADLINE, ...CARDS]) expect(edges.leftKeys).toContain(key)
+
+      expect(
+        await readEdges(journey, {page: journey.page}),
+        'the edges of a route are read by the page reference the calls that pair it take, so an agent holding a tab and a route asks the question that says why a seat went the way it did without rewriting its arguments',
+      ).toEqual(edges)
+
+      expect(
+        await readEdges(journey, {}),
+        'and a call from inside that page names neither and reads the route that page is on',
+      ).toEqual(edges)
 
       const catalog = await readComponents(journey)
       expect(catalog.components).toBe(NOTHING)

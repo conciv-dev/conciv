@@ -173,7 +173,7 @@ from names which rows one answer holds, one row per:
 
 The columns of each from, by name and by what each one states, are in references/rows.md of this plugin's design skill, one section per from. Read the section of the from you are asking for; this description states what is true of every from and nothing of any one of them.
 
-edges, ballots, culled, runs, assets, findings, unexplained and observations read the stored tables of one route and take it in route. tokens measures the page that is open. stated and drawn read no table, so they name no route and take the frame in design, a Figma URL whose node-id names it or a file key, exactly as design_get takes it; with no design given they read the one this route last paired, and with neither the call fails rather than guessing at a frame. reread drops the design the store held and reads the design source again, which is what to do when served reports an age the design may have moved on in, and served names the design source that answered, whether the design came fresh or from the store and how old that one is, as one entry per design ref read naming its frame, in the shape design_get uses, so a design read back from the store is never shaped like one just read; design names the frame the rows are of. page names the tab to read, which a call from inside a page may leave out.
+edges, ballots, culled, runs, assets, findings, unexplained and observations read the stored tables of one route and name that route either in route or in page, the same {tab, route} design_get and design_check take, and a call from inside a page may name neither and reads the route that page is on. tokens measures the page that is open. stated and drawn read no table, so they name no route and take the frame in design, a Figma URL whose node-id names it or a file key, exactly as design_get takes it; with no design given they read the one this route last paired, and with neither the call fails rather than guessing at a frame. reread drops the design the store held and reads the design source again, which is what to do when served reports an age the design may have moved on in, and served names the design source that answered, whether the design came fresh or from the store and how old that one is, as one entry per design ref read naming its frame, in the shape design_get uses, so a design read back from the store is never shaped like one just read; design names the frame the rows are of. page names the page to read, the tab for tokens and the route for every stored table, and a call from inside a page may leave it out.
 
 The stored tables are kept per frame and not per route, so one route drawn at two device widths holds the rows of each frame apart, and one answer holds the rows of one of them. design names which, and every answer says in design which frame its rows are of and in unasked every other frame this route holds, whose rows this answer holds none of and which a second call with that design reads. With no design given, the rows are the frame this route last paired, which is one frame of several wherever design_get was passed several; with a revision given, the frame is the one that revision was written under, whichever frame the call named, because a revision names one write and the rows of that write are under the frame it was written for. A repair design_check made is a write like any other and answers in runs under the frame it repaired, so a revision a pairing names is read back by naming it, or by naming its frame, and never by the route alone.
 
@@ -320,6 +320,19 @@ const selectedRows = <Row extends Readonly<Record<string, unknown>>>(input: {
   })
 
 type Answered = {readonly output: z.infer<typeof QueryOutputSchema>}
+
+const routeOfTheRows = (input: {
+  readonly args: QueryInput
+  readonly context: {readonly browserTabId: OpenTabId | null}
+  readonly tabs: OpenTabs
+}): Effect.Effect<string, DesignError> => {
+  const {args, context} = input
+  const named = args.route ?? null
+  if (named !== null) return Effect.succeed(named)
+  const page = args.page ?? null
+  if (page === null && context.browserTabId === null) return Effect.fail(designErrors.ROUTE_UNNAMED({from: args.from}))
+  return Effect.map(readPageRef({page, tabId: context.browserTabId, tabs: input.tabs}), (ref) => ref.route)
+}
 
 const tokensOfThePage = (input: {
   readonly args: QueryInput
@@ -484,8 +497,7 @@ export const designQueryTool = (input: {
       const reading = {args, targets: input.targets, documents: input.documents, session: context.sessionId}
       if (args.from === STATES_A_DESIGN) return yield* whatTheDesignStates(reading)
       if (args.from === DRAWS_A_DESIGN) return yield* whatTheDesignDraws(reading)
-      const route = args.route ?? null
-      if (route === null) return yield* Effect.fail(designErrors.ROUTE_UNNAMED({from: args.from}))
+      const route = yield* routeOfTheRows({args, context, tabs: input.tabs})
       const store = yield* MappingStore
       const recalled = yield* input.targets.recall(route)
       const design = yield* designAsked({store, route, revision: args.revision, design: args.design, recalled})
