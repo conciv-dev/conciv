@@ -89,7 +89,7 @@ export {connect}
 
 function readFoldTransition(motion: number): string | undefined {
   if (motion <= 0 || prefersReducedMotion()) return undefined
-  return `--fold ${motion}ms var(--ease-expo)`
+  return `--fold ${motion}ms var(${dom.FOLD_EASE})`
 }
 
 function readRoom(room: {roomy: boolean; statusShown: boolean}): 'roomy' | 'snug' | 'tight' {

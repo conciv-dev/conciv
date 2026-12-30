@@ -12,11 +12,30 @@ const INTENT_MS = MIN_DELAY.ms
 const PAUSE_MS = 160
 const GRACE_MS = 100
 const CLICK_SLOP = 3
+const EASE_STEPS = 24
 const ROOMY_WIDTH = 440
 const STATUS_WIDTH = 400
 const IDLE_READER: ReaderScroll = {travel: 0, direction: null, scrolling: false}
 
 type FoldParams = Params<FoldSchema>
+
+function alongCurve(from: number, to: number, at: number): number {
+  const rest = 1 - at
+  return 3 * rest * rest * at * from + 3 * rest * at * at * to + at * at * at
+}
+
+function timeToCover(ease: dom.FoldEase, distance: number): number {
+  if (distance <= 0) return 0
+  const [x1, y1, x2, y2] = ease
+  let before = 0
+  let after = 1
+  for (let step = 0; step < EASE_STEPS; step += 1) {
+    const middle = (before + after) / 2
+    if (alongCurve(y1, y2, middle) < distance) before = middle
+    else after = middle
+  }
+  return alongCurve(x1, x2, (before + after) / 2)
+}
 
 function readTravel({event}: FoldParams): number {
   return event.type === 'TRAVEL' ? event.delta : 0
@@ -82,6 +101,7 @@ const machine = createMachine<FoldSchema>({
     scroll: prop('scroll'),
     travel: readReader({prop}).travel,
     reach: 0,
+    ease: dom.LINEAR_EASE,
     pressedAt: null,
   }),
   effects: ['trackRoomy'],
@@ -224,6 +244,7 @@ const machine = createMachine<FoldSchema>({
     actions: {
       measureReach({refs, scope}) {
         refs.set('reach', dom.readReach(scope))
+        refs.set('ease', dom.readFoldEase(scope))
       },
       applyTravel(params) {
         const {context, refs} = params
@@ -231,8 +252,9 @@ const machine = createMachine<FoldSchema>({
         if (reach <= 0) return
         const fold = context.get('fold')
         const next = clamp(fold + readTravel(params) / reach, 0, 1)
-        const span = Math.abs(next - fold) * SETTLE_MS
-        context.set('motion', span < FRAME_MS ? 0 : Math.round(span))
+        const distance = Math.abs(next - fold)
+        const settleTakes = timeToCover(refs.get('ease'), distance) * SETTLE_MS
+        context.set('motion', settleTakes < FRAME_MS ? 0 : Math.round(distance * SETTLE_MS))
         context.set('fold', next)
       },
       clearFold({context}) {

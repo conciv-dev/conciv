@@ -3,6 +3,7 @@ import type {Service} from '@zag-js/core'
 import type {PropTypes} from '@zag-js/solid'
 import type {ReaderScroll} from '@conciv/ui-kit-chat'
 import type {Point} from '@conciv/ui-kit-system'
+import type {FoldEase} from './fold.dom.js'
 
 interface TitleBarScroll {
   reader: Accessor<ReaderScroll>
@@ -31,7 +32,7 @@ interface FoldSchema {
     statusShown: boolean
   }
   state: FoldState
-  refs: {scroll: TitleBarScroll | undefined; travel: number; reach: number; pressedAt: Point | null}
+  refs: {scroll: TitleBarScroll | undefined; travel: number; reach: number; ease: FoldEase; pressedAt: Point | null}
   guard: 'canFold' | 'isBackward' | 'isClick' | 'foldsForward' | 'letsGo' | 'restsFolded' | 'restsOpen'
   effect: 'trackRoomy' | 'waitForGrace' | 'waitForIntent' | 'waitForPause'
   action:
