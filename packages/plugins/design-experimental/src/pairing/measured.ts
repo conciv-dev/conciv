@@ -1,10 +1,10 @@
 import {Effect} from 'effect'
 import type {Ref} from '../model/ref.js'
-import {readContests} from './solver.js'
 import type {Seed} from '../model/seed.js'
 import {beyondChance} from './tolerances.js'
 import type {Matcher} from '../model/pairing.js'
 import {pageUnits, unitKeys} from './canonical.js'
+import {bestBallot, readContests} from './solver.js'
 import {Log} from '@conciv/backend-plugin-api/effect'
 import type {Candidacy} from '../services/candidates.js'
 import type {AnyNode, Tolerances} from '../model/nodes.js'
@@ -67,7 +67,7 @@ const scoreCandidates = (input: {
   readonly nodes: ReadonlyMap<string, AnyNode>
   readonly settled: Settled
   readonly seeds: readonly Seed[]
-  readonly above: ReadonlyMap<string, Edge>
+  readonly above: ReadonlyMap<string, Ref>
   readonly claimed: ReadonlySet<string>
 }): CostMatrix['at'] => {
   const scored = new Map<string, ReturnType<Scorer>>()
@@ -177,15 +177,24 @@ const logUnjoined = (input: {
   })
 }
 
+const readLeads = (solved: Pairings): ReadonlyMap<string, Ref> => {
+  const leads = new Map<string, Ref>(solved.edges.map((edge) => [edge.left.key, edge.right]))
+  for (const refusal of solved.refused) {
+    const best = bestBallot(refusal.tried)
+    if (best !== undefined && !leads.has(refusal.node.key)) leads.set(refusal.node.key, best.candidate)
+  }
+  return leads
+}
+
 const readAbove = (input: {
   readonly parents: ReadonlyMap<string, string>
-  readonly edges: readonly Edge[]
-}): ReadonlyMap<string, Edge> => {
-  const byLeft = new Map(input.edges.map((edge) => [edge.left.key, edge]))
-  const above = new Map<string, Edge>()
+  readonly solved: Pairings
+}): ReadonlyMap<string, Ref> => {
+  const leads = readLeads(input.solved)
+  const above = new Map<string, Ref>()
   for (const [key, parent] of input.parents) {
-    const edge = byLeft.get(parent)
-    if (edge !== undefined) above.set(key, edge)
+    const lead = leads.get(parent)
+    if (lead !== undefined) above.set(key, lead)
   }
   return above
 }
@@ -286,14 +295,14 @@ export const measuredPairing: Matcher = (input) =>
     const lineage = {left: readLineage(input.left), right: readLineage(input.right)}
     const differs = readDiffers(lineage.right)
     const depthOfDesign = readDepth(lineage.left)
-    const matrix = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>): CostMatrix => ({
+    const matrix = (settled: Settled, above: ReadonlyMap<string, Ref>, claimed: ReadonlySet<string>): CostMatrix => ({
       left: leftRefs,
       right: rightRefs,
       of: (node) => candidacy.of(node),
       at: scoreCandidates({leftRefs, candidacy, scorer, nodes, settled, seeds: input.seeds, above, claimed}),
       differs,
     })
-    const solve = (settled: Settled, above: ReadonlyMap<string, Edge>, claimed: ReadonlySet<string>) =>
+    const solve = (settled: Settled, above: ReadonlyMap<string, Ref>, claimed: ReadonlySet<string>) =>
       input.pairing.solver({costs: matrix(settled, above, claimed), refuse, deadline: input.deadline})
     const blind = yield* solve(NOTHING_SETTLED, new Map(), new Set())
     const settled = readSettled({...lineage, ...blind.value})
@@ -302,7 +311,7 @@ export const measuredPairing: Matcher = (input) =>
       blindRefused: blind.value.refused.length,
       blindComplete: blind.complete,
     })
-    const above = readAbove({parents: lineage.left.parents, edges: blind.value.edges})
+    const above = readAbove({parents: lineage.left.parents, solved: blind.value})
     const claimed = new Set(blind.value.edges.map((edge) => edge.right.key))
     const grounded = yield* solve(settled, above, claimed)
     yield* Log.debug('design pairing solved against what settled', {
@@ -419,11 +428,11 @@ export const measuredPairing: Matcher = (input) =>
       encloses: (over, node) => sitsUnder({lineage: lineage.left, key: node.key, over: over.key}),
       above: (over, node) => sitsUnder({lineage: lineage.right, key: node.key, over: over.key}),
       parentSupport: (edges) => {
-        const parents = readAbove({parents: lineage.left.parents, edges})
+        const parents = readAbove({parents: lineage.left.parents, solved: {edges, refused: []}})
         const previous = readExplained(input.explained?.edges ?? [])
         const held = new Set(edges.map((edge) => edge.right.key))
         return (node, candidate) => {
-          const upTo = parents.get(node.key)?.right.key
+          const upTo = parents.get(node.key)?.key
           if (upTo === undefined || above.has(node.key)) return NO_EVIDENCE
           return parentCredit({
             nesting,

@@ -85,7 +85,7 @@ export const chosenScorer =
             : parentCredit({
                 nesting,
                 from: scoredRight.ref.key,
-                upTo: above.right.key,
+                upTo: above.key,
                 claimed: context.claimed,
                 explained,
                 rules: input.rules,
