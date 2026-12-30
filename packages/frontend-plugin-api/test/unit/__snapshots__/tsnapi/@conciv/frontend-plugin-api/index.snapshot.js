@@ -5,7 +5,6 @@
 export function bindPlugin(_) {}
 export function createKeyed(_, _, _) {}
 export function createScopedRuntime(_) {}
-export function createSimpleContext(_) {}
 export function createVisitState(_) {}
 export function listenForPortals(_, _, _) {}
 export function mountRender(_) {}
@@ -35,6 +34,7 @@ export var ToolRegistry /* const */
 // #endregion
 
 // #region Other
+export { createSimpleContext }
 export { Log }
 export { MIN_DELAY }
 export { minDelay }
