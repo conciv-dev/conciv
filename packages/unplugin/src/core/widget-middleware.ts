@@ -6,22 +6,26 @@ import type {IncomingMessage, OutgoingHttpHeader, ServerResponse} from 'node:htt
 export type Installs = ReadonlyArray<{readonly plugin: string; readonly source: string}>
 
 const INSTALL_PREFIX = '/@conciv/plugin-install/'
+const REPORTER_ROUTE = `${INSTALL_PREFIX}reporter.js`
 
-function installId(plugin: string): string {
-  return `${INSTALL_PREFIX}${encodeURIComponent(plugin)}.js`
+function installRoute(index: number, plugin: string): string {
+  return `${INSTALL_PREFIX}${index}-${encodeURIComponent(plugin)}.js`
 }
 
-function guarded(plugin: string, source: string): string {
-  return `const conciv = (globalThis.__concivInstalls ??= [])
-try {
-${source}
-  conciv.push({plugin: ${JSON.stringify(plugin)}, ok: true})
-} catch (cause) {
-  conciv.push({plugin: ${JSON.stringify(plugin)}, ok: false, message: String(cause && cause.message ? cause.message : cause)})
-  console.error(${JSON.stringify(`conciv: the install of plugin ${plugin} failed`)}, cause)
+function installIndex(route: string): number | null {
+  const [digits = ''] = route.slice(INSTALL_PREFIX.length).split('-')
+  const index = Number(digits)
+  return digits !== '' && Number.isInteger(index) && index >= 0 ? index : null
 }
+
+const REPORTER = `const records = (globalThis.__concivInstalls ??= [])
+addEventListener('error', (event) => {
+  const from = typeof event.filename === 'string' ? event.filename : ''
+  if (!from.includes(${JSON.stringify(INSTALL_PREFIX)})) return
+  records.push({install: from, ok: false, message: String(event.message ?? '')})
+  console.error('conciv: an install a plugin put in the page failed', from, event.error)
+})
 `
-}
 
 export type Middleware = (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void) => void
 
@@ -36,9 +40,12 @@ export function htmlTags(
   opts: {widget?: ConcivSettingsInit | false; entry: string; installs?: Installs},
 ): HtmlTag[] {
   const base: HtmlTag[] = [
-    ...(opts.installs ?? []).map(({plugin}): HtmlTag => ({
+    ...((opts.installs ?? []).length === 0
+      ? []
+      : [{tag: 'script', attrs: {type: 'module', src: REPORTER_ROUTE}, injectTo: 'head'} as HtmlTag]),
+    ...(opts.installs ?? []).map(({plugin}, index): HtmlTag => ({
       tag: 'script',
-      attrs: {type: 'module', src: installId(plugin)},
+      attrs: {type: 'module', src: installRoute(index, plugin)},
       injectTo: 'head',
     })),
     {tag: 'meta', attrs: {name: 'conciv-api-base', content: `http://127.0.0.1:${corePort}`}, injectTo: 'head'},
@@ -59,10 +66,20 @@ function metaPresent(name: string): (html: string) => boolean {
 }
 
 function widgetTags(apiBase: string, installs: Installs, widgetConfig?: ConcivSettingsInit | false): WidgetTag[] {
-  const tags: WidgetTag[] = installs.map(({plugin}) => ({
-    present: (html: string) => html.includes(installId(plugin)),
-    html: `<script type="module" src="${escapeAttr(installId(plugin))}"></script>`,
-  }))
+  const tags: WidgetTag[] = installs.flatMap(({plugin}, index) => [
+    ...(index === 0
+      ? [
+          {
+            present: (html: string) => html.includes(REPORTER_ROUTE),
+            html: `<script type="module" src="${escapeAttr(REPORTER_ROUTE)}"></script>`,
+          },
+        ]
+      : []),
+    {
+      present: (html: string) => html.includes(installRoute(index, plugin)),
+      html: `<script type="module" src="${escapeAttr(installRoute(index, plugin))}"></script>`,
+    },
+  ])
   const base = {
     present: metaPresent('conciv-api-base'),
     html: `<meta name="conciv-api-base" content="${escapeAttr(apiBase)}">`,
@@ -147,20 +164,20 @@ export function makeWidgetInject(
   return (req, res, next) => {
     const route = req.url?.split('?')[0] ?? ''
     if (route.startsWith(INSTALL_PREFIX)) {
-      const plugin = decodeURIComponent(route.slice(INSTALL_PREFIX.length).replace(/\.js$/u, ''))
-      const found = installs.find((install) => install.plugin === plugin)
+      res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
+      if (route === REPORTER_ROUTE) {
+        res.end(REPORTER)
+        return
+      }
+      const index = installIndex(route)
+      const found = index === null ? undefined : installs[index]
       if (found === undefined) {
-        log.warn({
-          message: 'the page asked for an install no plugin answered',
-          action: 'unplugin',
-          plugin,
-        })
+        log.warn({message: 'the page asked for an install no plugin answered', action: 'unplugin', route})
         res.statusCode = 404
         res.end('')
         return
       }
-      res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
-      res.end(guarded(plugin, found.source))
+      res.end(found.source)
       return
     }
     const fetchDest = req.headers['sec-fetch-dest']

@@ -226,11 +226,11 @@ function mountWidget(
   widgetConfig: ConcivSettingsInit | false | undefined,
 ): void {
   const inject: Middleware = (req, res, next) => {
-    engine().then(
-      async (running) =>
+    engine()
+      .then(async (running) =>
         makeWidgetInject(engineApiBase(running), widgetConfig, await pluginInstalls(running))(req, res, next),
-      next,
-    )
+      )
+      .catch(next)
   }
   server.middlewares.stack.unshift({route: '', handle: inject})
 }
