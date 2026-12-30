@@ -4,20 +4,21 @@ import {makeRpcClient} from '@conciv/client'
 import {test} from '../utils/engine-test.js'
 
 describe('a chat turn says what it did', () => {
-  test('a turn that called tools stores one row carrying its call count, model, provider, token counts, finish reason and every tool call with its outcome, and a turn the user stopped stores that the cancel was asked for and how long it ran', async ({
+  test('a turn that called tools stores one row carrying its call count, model, provider, token counts, finish reason and every tool call in order with its outcome, a tool that threw among them, and a turn the user stopped stores that the cancel was asked for and how long it ran', async ({
     createEngine,
     expect,
   }) => {
     const engine = await createEngine({
       logLevel: 'info',
-      plugins: ['./test/fixtures/plugins/weather'],
+      plugins: ['./test/fixtures/plugins/weather', './test/fixtures/plugins/toolbox'],
       permission: {weather_alerts: 'allow'},
     })
     const rpc = makeRpcClient(engine.address.apiBase, {token: engine.address.token})
     await engine.reply(
       TestLLM.toolCalls(
         {id: 'c1', name: 'weather_alerts', input: {city: 'Lisbon'}},
-        {id: 'c2', name: 'weather_alerts', input: {city: 42}},
+        {id: 'c2', name: 'weather_alerts', input: {city: 'Porto'}},
+        {id: 'c3', name: 'explode', input: {}},
       ),
       TestLLM.text('No alerts today'),
     )
@@ -40,21 +41,22 @@ describe('a chat turn says what it did', () => {
           calls: 2,
           steps: 2,
           finishReason: 'stop',
-          model: expect.any(String),
-          provider: expect.any(String),
+          model: 'engine',
+          provider: 'engine',
           inputTokens: expect.any(Number),
           outputTokens: expect.any(Number),
           totalTokens: expect.any(Number),
           totalDurationMs: expect.any(Number),
-          toolCalls: ['weather_alerts', 'weather_alerts'],
-          tools: expect.arrayContaining([
+          toolCalls: ['weather_alerts', 'weather_alerts', 'explode'],
+          tools: [
+            expect.objectContaining({name: 'weather_alerts', success: true, durationMs: expect.any(Number)}),
             expect.objectContaining({name: 'weather_alerts', success: true, durationMs: expect.any(Number)}),
             expect.objectContaining({
-              name: 'weather_alerts',
+              name: 'explode',
               success: false,
-              error: expect.stringContaining('Received arguments'),
+              error: expect.stringContaining('The ruler snapped'),
             }),
-          ]),
+          ],
           stepsUsage: expect.arrayContaining([
             expect.objectContaining({
               model: expect.any(String),
@@ -65,7 +67,7 @@ describe('a chat turn says what it did', () => {
         }),
         expect.objectContaining({
           cancelRequested: true,
-          abortReason: expect.any(String),
+          abortReason: 'tanstack-ai:cancel-requested',
           totalDurationMs: expect.any(Number),
         }),
       ]),
