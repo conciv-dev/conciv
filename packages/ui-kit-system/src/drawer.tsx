@@ -163,6 +163,7 @@ function Backdrop(props: ComponentProps<typeof Ark.Backdrop> & {contained?: bool
 function Positioner(props: ComponentProps<typeof Ark.Positioner> & {contained?: boolean}): JSX.Element {
   const [local, rest] = splitProps(props, ['class', 'contained'])
   return (
+    // oxlint-disable-next-line conciv/no-raw-positioner -- a drawer is placed by Place, which portals the page drawer and deliberately skips the portal when the drawer is contained, so the decision cannot be made here
     <Ark.Positioner
       data-layer="drawer"
       {...rest}

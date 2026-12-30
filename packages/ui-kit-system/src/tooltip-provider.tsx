@@ -180,6 +180,7 @@ function OneTooltip(props: {stage: Stage}): JSX.Element {
   return (
     <>
       <Ark.RootProvider value={boxApi} lazyMount unmountOnExit>
+        {/* oxlint-disable-next-line conciv/no-raw-positioner -- the provider portals one OneTooltip root for every tooltip on the page, so this positioner is already in the layer and a second portal per tooltip would re-enter it */}
         <Ark.Positioner
           data-layer="tooltip"
           class={cn(POSITIONER, machine.glide.current() && GLIDE)}

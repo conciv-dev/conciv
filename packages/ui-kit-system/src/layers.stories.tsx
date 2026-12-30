@@ -10,6 +10,7 @@ import {HoverCard} from './hover-card.js'
 import {createStore} from 'solid-js/store'
 import {ColorPicker} from './color-picker.js'
 import {useFilter} from '@ark-ui/solid/locale'
+import {FloatingPanel} from './floating-panel.js'
 import {createListCollection, Select} from './select.js'
 import {useListCollection} from '@ark-ui/solid/combobox'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
@@ -203,6 +204,22 @@ function Surfaces(): JSX.Element {
         </HoverCard.Content>
       </HoverCard.Root>
       <ColorPicker value={accent.value} onValueChange={(value) => setAccent('value', value)} />
+      <FloatingPanel.Root>
+        <FloatingPanel.Trigger class={LINK}>Logs</FloatingPanel.Trigger>
+        <FloatingPanel.Positioner>
+          <FloatingPanel.Content>
+            <FloatingPanel.DragTrigger>
+              <FloatingPanel.Header>
+                <FloatingPanel.Title>Logs</FloatingPanel.Title>
+                <FloatingPanel.Control>
+                  <FloatingPanel.CloseTrigger aria-label="Close logs">&times;</FloatingPanel.CloseTrigger>
+                </FloatingPanel.Control>
+              </FloatingPanel.Header>
+            </FloatingPanel.DragTrigger>
+            <FloatingPanel.Body>Every line this turn wrote.</FloatingPanel.Body>
+          </FloatingPanel.Content>
+        </FloatingPanel.Positioner>
+      </FloatingPanel.Root>
     </>
   )
 }
@@ -257,5 +274,8 @@ export const SurfacesLeaveATransformedTurn: Story = {
 
     await userEvent.hover(canvas.getByRole('button', {name: 'Usage'}))
     await leftTheTurn(await page.findByRole('group', {name: 'Usage'}))
+
+    await userEvent.click(canvas.getByRole('button', {name: 'Logs'}))
+    await leftTheTurn(await page.findByRole('dialog', {name: 'Logs'}))
   },
 }

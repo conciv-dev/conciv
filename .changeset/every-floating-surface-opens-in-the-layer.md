@@ -13,6 +13,12 @@ its placement; only its paint order changes.
 
 One wrapper does the portalling, so the next surface added to the kit cannot forget it: a namespace's
 `Positioner` part is that wrapper applied to its Ark component, and no file repeats the portal by hand.
+`FloatingPanel` was the last namespace without the part, so a panel opened inside whatever box held it
+and a story had to portal it by hand; it has the part now, and the hand-rolled portal is gone. Lint
+holds the line: rendering Ark's own positioner is an error, and the three surfaces that place
+themselves — a dialog, which portals backdrop and positioner as one subtree, a drawer, which skips the
+portal when it is contained, and the tooltip provider, which portals one root for the page — say so at
+the line that does it.
 
 The layer is now a place the widget owns rather than the page's body. Mounted in a shadow root it
 already was; mounted into a page it is the widget's own root, so a surface sits above whatever the

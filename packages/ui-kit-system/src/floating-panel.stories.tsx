@@ -2,7 +2,6 @@ import X from 'lucide-solid/icons/x'
 import {For, type JSX} from 'solid-js'
 import {createStore} from 'solid-js/store'
 import Minus from 'lucide-solid/icons/minus'
-import {LayerPortal} from './layer-portal.js'
 import Maximize2 from 'lucide-solid/icons/maximize-2'
 import type {Meta, StoryObj} from 'storybook-solidjs-vite'
 import GripVertical from 'lucide-solid/icons/grip-vertical'
@@ -18,39 +17,49 @@ const AXES = ['n', 'e', 'w', 's', 'ne', 'se', 'sw', 'nw'] as const
 const FREE_AXES = ['w', 'n', 'nw'] as const
 const PREVIEW_MIN = {width: 240, height: 160}
 const PREVIEW_MAX = {width: 560, height: 420}
+const EDGE: Record<(typeof AXES)[number], string> = {
+  n: 'top',
+  s: 'bottom',
+  e: 'right',
+  w: 'left',
+  ne: 'top right',
+  nw: 'top left',
+  se: 'bottom right',
+  sw: 'bottom left',
+}
 
 function Panel(props: {children?: JSX.Element}) {
   return (
-    <LayerPortal>
-      <FloatingPanel.Positioner>
-        <FloatingPanel.Content>
-          <FloatingPanel.DragTrigger>
-            <FloatingPanel.Header>
-              <FloatingPanel.Title>
-                <GripVertical class="icon-lg" aria-hidden="true" />
-                Floating Panel
-              </FloatingPanel.Title>
-              <FloatingPanel.Control>
-                <FloatingPanel.StageTrigger stage="minimized">
-                  <Minus aria-hidden="true" />
-                </FloatingPanel.StageTrigger>
-                <FloatingPanel.StageTrigger stage="maximized">
-                  <Maximize2 aria-hidden="true" />
-                </FloatingPanel.StageTrigger>
-                <FloatingPanel.StageTrigger stage="default">
-                  <ArrowDownLeft aria-hidden="true" />
-                </FloatingPanel.StageTrigger>
-                <FloatingPanel.CloseTrigger>
-                  <X aria-hidden="true" />
-                </FloatingPanel.CloseTrigger>
-              </FloatingPanel.Control>
-            </FloatingPanel.Header>
-          </FloatingPanel.DragTrigger>
-          <FloatingPanel.Body>{props.children ?? <p>Some content</p>}</FloatingPanel.Body>
-          <For each={AXES}>{(axis) => <FloatingPanel.ResizeTrigger axis={axis} />}</For>
-        </FloatingPanel.Content>
-      </FloatingPanel.Positioner>
-    </LayerPortal>
+    <FloatingPanel.Positioner>
+      <FloatingPanel.Content>
+        <FloatingPanel.DragTrigger>
+          <FloatingPanel.Header>
+            <FloatingPanel.Title>
+              <GripVertical class="icon-lg" aria-hidden="true" />
+              Floating Panel
+            </FloatingPanel.Title>
+            <FloatingPanel.Control>
+              <FloatingPanel.StageTrigger stage="minimized">
+                <Minus aria-hidden="true" />
+              </FloatingPanel.StageTrigger>
+              <FloatingPanel.StageTrigger stage="maximized">
+                <Maximize2 aria-hidden="true" />
+              </FloatingPanel.StageTrigger>
+              <FloatingPanel.StageTrigger stage="default">
+                <ArrowDownLeft aria-hidden="true" />
+              </FloatingPanel.StageTrigger>
+              <FloatingPanel.CloseTrigger>
+                <X aria-hidden="true" />
+              </FloatingPanel.CloseTrigger>
+            </FloatingPanel.Control>
+          </FloatingPanel.Header>
+        </FloatingPanel.DragTrigger>
+        <FloatingPanel.Body>{props.children ?? <p>Some content</p>}</FloatingPanel.Body>
+        <For each={AXES}>
+          {(axis) => <FloatingPanel.ResizeTrigger axis={axis} role="separator" aria-label={`Resize ${EDGE[axis]}`} />}
+        </For>
+      </FloatingPanel.Content>
+    </FloatingPanel.Positioner>
   )
 }
 
@@ -217,7 +226,25 @@ export const ControlledOpen: Story = {
   },
 }
 
-export const ControlledPosition: Story = {render: () => <ControlledPositionExample />}
+export const ControlledPosition: Story = {
+  render: () => <ControlledPositionExample />,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
+
+    await userEvent.click(canvas.getByRole('button', {name: 'Toggle Panel'}))
+    const panel = await page.findByRole('dialog', {name: 'Floating Panel'})
+    await expect(within(panel).getByText('At 200, 200')).toBeVisible()
+    const grip = within(panel).getByText('Floating Panel')
+    await userEvent.pointer([
+      {keys: '[MouseLeft>]', target: grip, coords: {clientX: 300, clientY: 260}},
+      {target: grip, coords: {clientX: 330, clientY: 280}},
+      {target: grip, coords: {clientX: 360, clientY: 300}},
+      {keys: '[/MouseLeft]', target: grip},
+    ])
+    await expect(await within(panel).findByText('At 260, 240')).toBeVisible()
+  },
+}
 
 export const ControlledSize: Story = {
   render: () => <ControlledSizeExample />,
@@ -232,6 +259,14 @@ export const ControlledSize: Story = {
     await waitFor(() => expect(within(panel).queryByText('400 by 300')).toBeNull())
     await userEvent.click(within(panel).getByRole('button', {name: 'Restore window'}))
     await expect(await within(panel).findByText('400 by 300')).toBeVisible()
+    const handle = within(panel).getByRole('separator', {name: 'Resize bottom right'})
+    await userEvent.pointer([
+      {keys: '[MouseLeft>]', target: handle, coords: {clientX: 500, clientY: 400}},
+      {target: handle, coords: {clientX: 530, clientY: 420}},
+      {target: handle, coords: {clientX: 560, clientY: 440}},
+      {keys: '[/MouseLeft]', target: handle},
+    ])
+    await expect(await within(panel).findByText('460 by 340')).toBeVisible()
   },
 }
 
