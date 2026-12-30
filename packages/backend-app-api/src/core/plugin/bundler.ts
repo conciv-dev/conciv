@@ -1,3 +1,4 @@
+import {Log} from '@internal/log'
 import * as State from '../state.js'
 import type {EvlogError} from 'evlog'
 import {Cause, Effect, type Latch, PubSub, Stream} from 'effect'
@@ -67,6 +68,12 @@ export const makeBundler = Effect.fnUntraced(function* (ready: Latch.Latch) {
           const code = readCode(answer)
           return code === undefined ? null : {plugin: registration.plugin, source: code.code}
         }),
+        Effect.catchCause((cause) =>
+          Log.warn('a plugin could not give the module it puts in the page', {
+            plugin: registration.plugin,
+            cause,
+          }).pipe(Effect.as(null)),
+        ),
       )
     })
     return answered.filter((entry) => entry !== null)

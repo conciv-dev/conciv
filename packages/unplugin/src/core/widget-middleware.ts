@@ -1,3 +1,4 @@
+import {log} from 'evlog'
 import {WIDGET_DOCK_ROUTE, WIDGET_ROUTE} from './widget-module.js'
 import type {ConcivSettingsInit} from '@conciv/types/config-types'
 import type {IncomingMessage, OutgoingHttpHeader, ServerResponse} from 'node:http'
@@ -148,8 +149,18 @@ export function makeWidgetInject(
     if (route.startsWith(INSTALL_PREFIX)) {
       const plugin = decodeURIComponent(route.slice(INSTALL_PREFIX.length).replace(/\.js$/u, ''))
       const found = installs.find((install) => install.plugin === plugin)
+      if (found === undefined) {
+        log.warn({
+          message: 'the page asked for an install no plugin answered',
+          action: 'unplugin',
+          plugin,
+        })
+        res.statusCode = 404
+        res.end('')
+        return
+      }
       res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
-      res.end(found === undefined ? '' : guarded(plugin, found.source))
+      res.end(guarded(plugin, found.source))
       return
     }
     const fetchDest = req.headers['sec-fetch-dest']

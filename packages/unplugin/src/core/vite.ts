@@ -208,7 +208,16 @@ async function addScanEntries(
 }
 
 async function pluginInstalls(engine: Engine): Promise<ReadonlyArray<{plugin: string; source: string}>> {
-  return await engine.installs().catch(() => [])
+  try {
+    return await engine.installs()
+  } catch (cause) {
+    log.warn({
+      message: 'the engine could not say which plugins put a module in the page, so the page loads without them',
+      action: 'unplugin',
+      cause: causeFrom(cause),
+    })
+    return []
+  }
 }
 
 function mountWidget(
