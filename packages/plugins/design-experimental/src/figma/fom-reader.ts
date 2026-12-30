@@ -484,10 +484,24 @@ const bounded = (node: FigmaNode): FigmaNode | null => {
 
 const NAMES_NO_NODE = ''
 
-export const pickFrame = (document: FigmaNodesDocument, node: string): FigmaNode | null => {
+type Entry = NonNullable<FigmaNodesDocument['nodes'][string]>
+
+const pickEntry = (document: FigmaNodesDocument, node: string): Entry | null => {
   const entries = Object.entries(document.nodes).flatMap(([id, entry]) => (entry === null ? [] : [{id, entry}]))
   const chosen = node === NAMES_NO_NODE ? entries[0] : entries.find((entry) => entry.id === node)
-  return chosen === undefined ? null : bounded(chosen.entry.document)
+  return chosen === undefined ? null : chosen.entry
+}
+
+const A_PAGE_IS_NOT_A_FRAME: readonly string[] = ['CANVAS', 'DOCUMENT']
+
+export const pickPage = (document: FigmaNodesDocument, node: string): FigmaNode | null => {
+  const named = pickEntry(document, node)?.document ?? null
+  return named === null || !A_PAGE_IS_NOT_A_FRAME.includes(named.type) ? null : named
+}
+
+export const pickFrame = (document: FigmaNodesDocument, node: string): FigmaNode | null => {
+  const chosen = pickEntry(document, node)
+  return chosen === null ? null : bounded(chosen.document)
 }
 
 export type StyleNames = Readonly<Record<string, string>>
@@ -495,10 +509,9 @@ export type StyleNames = Readonly<Record<string, string>>
 const NAMES_NO_STYLE: StyleNames = {}
 
 export const pickStyleNames = (document: FigmaNodesDocument, node: string): StyleNames => {
-  const entries = Object.entries(document.nodes).flatMap(([id, entry]) => (entry === null ? [] : [{id, entry}]))
-  const chosen = node === NAMES_NO_NODE ? entries[0] : entries.find((entry) => entry.id === node)
-  if (chosen === undefined) return NAMES_NO_STYLE
-  return Object.fromEntries(Object.entries(chosen.entry.styles ?? {}).map(([id, held]) => [id, held.name] as const))
+  const chosen = pickEntry(document, node)
+  if (chosen === null) return NAMES_NO_STYLE
+  return Object.fromEntries(Object.entries(chosen.styles ?? {}).map(([id, held]) => [id, held.name] as const))
 }
 
 export type BoundNames = {
