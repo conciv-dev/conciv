@@ -58,3 +58,12 @@ beside a monospace panel. The widget now gives the layer the resolved theme the 
 gives it to the shadow host, so a surface opens in the skin the panel is wearing and follows a skin
 the user changes while it is open. `data-chat-width` stays off it: it sizes thread turns, and no
 thread turn opens in the layer.
+
+A themed layer is a place to stand, not a face of one's own. `Popover` was the one kit surface whose
+content set no font: a select, a hover card, a dialog, a drawer and the list panel behind the menu and
+the combobox each named the skin's body face, and a popover took whatever the box it landed in happened
+to set. Inside the panel that was right by accident, and in a plain story it was not — a popover opened
+on the page's own face while a select beside it opened on the skin's, which in the terminal skin is the
+difference between a proportional face and JetBrains Mono. The popover's content now names the same
+face its siblings name, so it stands on its own wherever it opens and the layer's font is a floor rather
+than the only thing holding it up.

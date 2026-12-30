@@ -15,7 +15,7 @@ import {
 
 const popoverMachine = {...popover, described: describeAnatomy(popover.anatomy.build())}
 
-const CONTENT = `not-data-open:hidden data-open:flex flex-col min-h-0 ${POPUP_IN} z-dropdown rounded-xl bg-base color-base border border-base shadow-lg focus-visible:outline-none`
+const CONTENT = `not-data-open:hidden data-open:flex flex-col min-h-0 ${POPUP_IN} z-dropdown rounded-xl bg-base color-base font-sans border border-base shadow-lg focus-visible:outline-none`
 const LIST_CONTENT = `not-data-open:hidden data-open:flex flex-col min-h-0 ${POPUP_IN} ${LIST_PANEL}`
 const POSITIONER = 'flex flex-col'
 const POSITIONING = {strategy: 'fixed', placement: 'top-end', gutter: 8, fitViewport: true} as const
