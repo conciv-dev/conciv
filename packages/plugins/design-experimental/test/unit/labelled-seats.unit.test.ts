@@ -149,6 +149,15 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
     return edge !== null && readOutscored(edge) !== null
   }
 
+  const fitsTheBox = (ballot: z.infer<typeof BallotSchema>): number => ballot.terms.geometry ?? 0
+
+  const outscoredBy = (seat: z.infer<typeof SeatedSchema>): number | null => {
+    const chosen = seat.ballots.find((ballot) => ballot.chosen)
+    const rivals = seat.ballots.filter((ballot) => !ballot.chosen).map(fitsTheBox)
+    if (seat.page === null || chosen === undefined || rivals.length === 0) return null
+    return Math.max(...rivals) / fitsTheBox(chosen)
+  }
+
   const decidedOn = (input: {readonly design: string; readonly seat: z.infer<typeof SeatedSchema>}): number | null => {
     const edge = asEdge(input)
     if (edge === null) return null
@@ -248,7 +257,10 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
     return table
   }
 
-  const decidedBySeat = (held: z.infer<typeof BallotsSchema>['frames']) => {
+  const measureBySeat = (
+    held: z.infer<typeof BallotsSchema>['frames'],
+    measure: (input: {readonly design: string; readonly seat: z.infer<typeof SeatedSchema>}) => number | null,
+  ) => {
     const byAnswer = {right: [] as number[], wrong: [] as number[], refused: [] as number[]}
     for (const frame of frames) {
       const labelled = LabelledSetSchema.parse(read(`${frame.name}.json`))
@@ -258,8 +270,8 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
       for (const row of scoreSeats({labels: labelled.labels, seats: answered.rightPage.seats}).rows) {
         const seat = seats[row.design]
         if (seat === undefined || row.answer === 'absent') continue
-        const decided = decidedOn({design: row.design, seat})
-        if (decided !== null) byAnswer[row.answer].push(decided)
+        const measured = measure({design: row.design, seat})
+        if (measured !== null) byAnswer[row.answer].push(measured)
       }
     }
     return byAnswer
@@ -335,7 +347,7 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
 
     expect(
       ballots.recorded.map((seat) => [seat.revision, seat.design, doubted({design: seat.design, seat})]),
-      'the seats two acceptance runs recorded as wrong are every one of them named: the newsletter run seated a 129x40 Buttons node on a 4.7x9.3 path inside its own arrow icon, five times over, and the CTA run seated the 40x40 circle of a button on the page section at both widths',
+      'the seats three acceptance runs recorded as wrong are every one of them named: the newsletter run seated a 129x40 Buttons node on a 4.7x9.3 path inside its own arrow icon, five times over, the CTA run seated the 40x40 circle of a button on the page section at both widths, and the pricing run seated a 40x40 frame on the 16x16 svg the 40x40 span it states holds',
     ).toEqual([
       [1024, '2683:2861', true],
       [1025, '2682:18474', true],
@@ -344,9 +356,28 @@ describe('a labelled frame is scored against the answer the instrument gave', ()
       [1028, '2683:2861', true],
       [1036, 'I2662:2013;2400:28990', true],
       [1037, 'I2683:1154;2400:28990', true],
+      [1064, 'I2540:7864;2523:7364', true],
     ])
 
-    const decidedByAnswer = decidedBySeat(ballots.frames)
+    const outscoredByAnswer = measureBySeat(ballots.frames, (input) => outscoredBy(input.seat))
+    const recordedBy = ballots.recorded.flatMap((seat) => {
+      const by = outscoredBy(seat)
+      return by === null ? [] : [by]
+    })
+
+    expect(
+      {
+        right: outscoredByAnswer.right.length,
+        wrong: outscoredByAnswer.wrong.length,
+        refused: outscoredByAnswer.refused.length,
+        recorded: recordedBy.length,
+        overRightAndWrong: Number(Math.max(...outscoredByAnswer.right, ...outscoredByAnswer.wrong).toFixed(4)),
+        underRecorded: Number(Math.min(...recordedBy).toFixed(4)),
+      },
+      'the figure the doubt is read off is the ratio between the geometry term of the best candidate the pairing passed over and of the one it seated, and it separates this corpus outright: over every seat a probe followed and every seat it found on the wrong element it reads at most 1, the seated element being the one that fits the stated box best or tying for it, while every seat an acceptance run recorded as wrong reads at least 1.3281 — the pricing CTA, a 40x40 frame seated on the 16x16 svg inside its own 40x40 span, which is the narrowest of them because the geometry term is the mean of a nearness and an overlap and a concentric child is as near as its parent. A threshold anywhere inside that gap fires on all eight recorded seats and on none of the 33 labelled ones; the two seats this reading cannot answer at all carry no ballots, and no refused seat carries an edge to read a ratio off, which is why 31 of the 39 labelled seats answer it. It is a ratio and not the geometry lead of the figure table above, which is a difference and reads 0.569 there: a difference cannot say that a rival fits a small box better than the seated element fits it',
+    ).toEqual({right: 27, wrong: 4, refused: 0, recorded: 8, overRightAndWrong: 1, underRecorded: 1.3281})
+
+    const decidedByAnswer = measureBySeat(ballots.frames, decidedOn)
 
     expect(
       {

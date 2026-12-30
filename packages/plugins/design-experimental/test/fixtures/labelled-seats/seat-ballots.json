@@ -1,5 +1,5 @@
 {
-  "note": "the ballots behind every seat of the labelled corpus, at the revision each frame was answered at, and behind the seats two acceptance runs recorded as wrong; recorded so a seat can be scored on a commit without a live page, and read off the store rather than off the labels beside them, together with the three routes that close a cycle from a design node back to the element it was seated on: the component it is named through, the component the element is stamped from, the source locations each side names, and the canonical membership of both trees",
+  "note": "the ballots behind every seat of the labelled corpus, at the revision each frame was answered at, and behind the seats three acceptance runs recorded as wrong; recorded so a seat can be scored on a commit without a live page, and read off the store rather than off the labels beside them, together with the three routes that close a cycle from a design node back to the element it was seated on: the component it is named through, the component the element is stamped from, the source locations each side names, and the canonical membership of both trees",
   "frames": {
     "features-2570-1747": {
       "revision": 488,
@@ -6435,6 +6435,154 @@
             "family": 0.7481314888927049,
             "mark": 0,
             "extent": 0.1666292641731612,
+            "color": 0
+          },
+          "chosen": false
+        }
+      ]
+    },
+    {
+      "run": "the pricing section built with the tools, finding I1",
+      "revision": 1064,
+      "design": "I2540:7864;2523:7364",
+      "head": "90084f985cea0f3d98379541da660fe28f802bd3",
+      "observation": "w1440",
+      "route": "/pricing",
+      "page": "/S0QHjA/10DYYg/oi0VjA/nyb1PA/nIU6LA/s-djLQ/WL_8ug/YAVd3Q/t63G8w/U9Vf8Q/RwlfxQ/7Aqhfw",
+      "relation": "contains",
+      "reason": "residue",
+      "confidence": 0.9533296206080072,
+      "margin": 0.46311354802364846,
+      "element": {
+        "name": "svg",
+        "width": 16,
+        "height": 16
+      },
+      "ballots": [
+        {
+          "candidate": "/S0QHjA/10DYYg/oi0VjA/nyb1PA/nIU6LA/s-djLQ/WL_8ug/YAVd3Q/t63G8w/U9Vf8Q/RwlfxQ/7Aqhfw",
+          "score": 3.0646455898056972,
+          "terms": {
+            "structure": 0.3333333333333333,
+            "seed": 0,
+            "geometry": 0.9810590212460087,
+            "text": 0,
+            "label": 0,
+            "family": 0.5463175545053094,
+            "mark": 0,
+            "extent": 1.2039356807210457,
+            "color": 0
+          },
+          "chosen": true
+        },
+        {
+          "candidate": "/S0QHjA/10DYYg/oi0VjA/nyb1PA/nIU6LA/s-djLQ/WL_8ug/YAVd3Q/t63G8w/U9Vf8Q/RwlfxQ",
+          "score": 2.9852476060202564,
+          "terms": {
+            "structure": 0.3333333333333333,
+            "seed": 0,
+            "geometry": 1.30297293103425,
+            "text": 0,
+            "label": 0,
+            "family": 0.5463175545053094,
+            "mark": 0,
+            "extent": 0.8026237871473638,
+            "color": 0
+          },
+          "chosen": false
+        },
+        {
+          "candidate": "/S0QHjA/10DYYg/oi0VjA/nyb1PA/nIU6LA/s-djLQ/WL_8ug/YAVd3Q/t63G8w/VcFi_g",
+          "score": 1.645366697275754,
+          "terms": {
+            "structure": 0,
+            "seed": 0,
+            "geometry": 0.29642535562308076,
+            "text": 0,
+            "label": 0,
+            "family": 0.5463175545053094,
+            "mark": 0,
+            "extent": 0.8026237871473638,
+            "color": 0
+          },
+          "chosen": false
+        },
+        {
+          "candidate": "/S0QHjA/10DYYg/oi0VjA/nyb1PA/nIU6LA/s-djLQ/WL_8ug/YAVd3Q/t63G8w/U9Vf8Q/RwlfxQ/7Aqhfw/0",
+          "score": 1.4369324270434618,
+          "terms": {
+            "structure": 0,
+            "seed": 0,
+            "geometry": 0.8906148725381524,
+            "text": 0,
+            "label": 0,
+            "family": 0.5463175545053094,
+            "mark": 0,
+            "extent": 0,
+            "color": 0
+          },
+          "chosen": false
+        },
+        {
+          "candidate": "/S0QHjA/10DYYg/oi0VjA/nyb1PA/nIU6LA/s-djLQ/WL_8ug/YAVd3Q/t63G8w/U9Vf8Q/RwlfxQ/7Aqhfw/1",
+          "score": 1.4369324270434618,
+          "terms": {
+            "structure": 0,
+            "seed": 0,
+            "geometry": 0.8906148725381524,
+            "text": 0,
+            "label": 0,
+            "family": 0.5463175545053094,
+            "mark": 0,
+            "extent": 0,
+            "color": 0
+          },
+          "chosen": false
+        },
+        {
+          "candidate": "/S0QHjA/10DYYg/oi0VjA/nyb1PA/nIU6LA/s-djLQ/WL_8ug/oQ0AbQ/6x5fMA/zYOVig@License free Assets/0BgBLA",
+          "score": 1.2931941251620878,
+          "terms": {
+            "structure": 0,
+            "seed": 0,
+            "geometry": 0.14490873029625556,
+            "text": 0,
+            "label": 0,
+            "family": 0.5463175545053094,
+            "mark": 0,
+            "extent": 0.6019678403605229,
+            "color": 0
+          },
+          "chosen": false
+        },
+        {
+          "candidate": "/S0QHjA/10DYYg/oi0VjA/nyb1PA/nIU6LA/s-djLQ/WL_8ug/YAVd3Q/t63G8w",
+          "score": 1.251767523755166,
+          "terms": {
+            "structure": 0,
+            "seed": 0,
+            "geometry": 0.4379087068674022,
+            "text": 0,
+            "label": 0,
+            "family": 0.5463175545053094,
+            "mark": 0,
+            "extent": 0.26754126238245457,
+            "color": 0
+          },
+          "chosen": false
+        },
+        {
+          "candidate": "/S0QHjA/10DYYg/oi0VjA/nyb1PA/nIU6LA/s-djLQ/WL_8ug/oQ0AbQ/6x5fMA/zYOVig@License free Assets/0BgBLA/0",
+          "score": 0.6899104938916221,
+          "terms": {
+            "structure": 0,
+            "seed": 0,
+            "geometry": 0.14359293938631265,
+            "text": 0,
+            "label": 0,
+            "family": 0.5463175545053094,
+            "mark": 0,
+            "extent": 0,
             "color": 0
           },
           "chosen": false

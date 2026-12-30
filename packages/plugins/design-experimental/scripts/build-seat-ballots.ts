@@ -5,7 +5,7 @@ import {readFileSync, writeFileSync} from 'node:fs'
 const USAGE =
   'node scripts/build-seat-ballots.ts <mapping.db> <seat-ballots.json>\n' +
   'Reads a design store read-only and writes the ballots behind every labelled seat, plus the ballots behind\n' +
-  'the seats two acceptance runs recorded as wrong, which test/unit/outscored-seats.unit.test.ts scores over,\n' +
+  'the seats three acceptance runs recorded as wrong, which test/unit/labelled-seats.unit.test.ts scores over,\n' +
   'and the three routes that close a cycle from a design node back to the element it was seated on, so a seat\n' +
   'can be scored against its own consistency without the store.\n' +
   'Every query is pinned to the revision a labelled frame was answered at, so a larger copy of the same store\n' +
@@ -40,6 +40,7 @@ const RECORDED = [
   {run: 'the newsletter built with the tools, finding 3', revision: 1028, design: '2683:2861'},
   {run: 'the CTA built with the tools, finding 2', revision: 1036, design: 'I2662:2013;2400:28990'},
   {run: 'the CTA built with the tools, finding 2', revision: 1037, design: 'I2683:1154;2400:28990'},
+  {run: 'the pricing section built with the tools, finding I1', revision: 1064, design: 'I2540:7864;2523:7364'},
 ]
 
 const json = (value: unknown) => (typeof value === 'string' ? JSON.parse(value) : null)
@@ -197,7 +198,7 @@ writeFileSync(
     {
       note:
         'the ballots behind every seat of the labelled corpus, at the revision each frame was answered at, and ' +
-        'behind the seats two acceptance runs recorded as wrong; recorded so a seat can be scored on a commit ' +
+        'behind the seats three acceptance runs recorded as wrong; recorded so a seat can be scored on a commit ' +
         'without a live page, and read off the store rather than off the labels beside them, together with the ' +
         'three routes that close a cycle from a design node back to the element it was seated on: the component ' +
         'it is named through, the component the element is stamped from, the source locations each side names, ' +
