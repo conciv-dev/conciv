@@ -208,13 +208,15 @@ a binding was read without being told. `bound` is the token the project names fo
 with how far apart the two state it, and is how a design and a theme that name one token and state two
 colours is told from a design that names nothing. `rendered` is the token the project names for what
 the page renders, which is the remedy to leave in place, and `nearest` the token it names closest to
-what the design states — each with its `deltaE`, and `null` past the distance beyond which two colours
-are not one colour to a reader. `tokens` counts the colour tokens the project names at all, so a theme
-with no palette is told from one whose palette is far off. A `nearest` within one notation is a second
-way to close it, the design taking that token and renaming the value rather than the theme repainting
-it; further off, or absent, and the step that closes it is a token of `states` the theme does not name
-yet. `alpha` is the transparency each side states where the two differ, which the weighing does not
-read, so nothing there rules a difference in transparency in or out.
+what the design states — each with its `deltaE`, with `authored` naming how that token is written in
+this project, which is the text to put in the code rather than another name to look up, and `null`
+past the distance beyond which two colours are not one colour to a reader. `tokens` counts the colour
+tokens the project names at all, so a theme with no palette is told from one whose palette is far
+off. A `nearest` within one notation is a second way to close it, the design taking that token and
+renaming the value rather than the theme repainting it; further off, or absent, and the step that
+closes it is a token of `states` the theme does not name yet. `alpha` is the transparency each side
+states where the two differ, which the weighing does not read, so nothing there rules a difference in
+transparency in or out.
 
 `length` is a number no token of the project names. `px` is the length the design states, `roles` the
 token roles that property takes, and `named` every token the project has in those roles. `nearest` is
@@ -583,6 +585,6 @@ when the value is an object, even if another case accepts a string.
 - **Refused** — `px`, `roles` [spacing | color | font-size | line-height | letter-spacing | radius | size | border | shadow], `named`, `nearest` (Span), `step`, `base`
 - **Refused** — `said`, `names`, `answers` (Spacing), `across`, `along`, `axis` [width | height], `built`, `properties`, `layer`, `painted`
 - **Refused** — `stated`, `explained`, `residuals`, `counted`
-- **Nearness** — `token`, `deltaE`
+- **Nearness** — `token`, `authored`, `deltaE`
 - **Span** — `token`, `px`, `off`
 - **Alpha** — `design`, `page`
