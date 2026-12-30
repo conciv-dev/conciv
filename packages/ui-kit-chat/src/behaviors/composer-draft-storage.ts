@@ -155,6 +155,10 @@ export async function encodeAttachments(
 
 type EncodedMessage = {message: PersistedMessage; dropped: readonly string[]}
 
+function withoutPersisted(message: ComposerDraft, persisted: ReadonlySet<string>): ComposerDraft {
+  return {...message, attachments: message.attachments.filter((entry) => !persisted.has(entry.id))}
+}
+
 async function encodeMessage(draft: ComposerDraft, allowance: number): Promise<EncodedMessage> {
   const {kept, dropped} = await encodeWithin(draft.attachments, allowance)
   return {
@@ -171,8 +175,9 @@ export async function writeComposerDraft(
 ): Promise<readonly string[] | null> {
   const draft = await encodeMessage(record.draft, MAX_PERSISTED_ATTACHMENT_CHARACTERS)
   const spent = sumBy(draft.message.attachments, (entry) => entry.data.length)
+  const persisted = new Set(draft.message.attachments.map((entry) => entry.id))
   const inFlight = record.inFlight
-    ? await encodeMessage(record.inFlight, MAX_PERSISTED_ATTACHMENT_CHARACTERS - spent)
+    ? await encodeMessage(withoutPersisted(record.inFlight, persisted), MAX_PERSISTED_ATTACHMENT_CHARACTERS - spent)
     : null
   const payload: PersistedComposerDraft = {...draft.message, inFlight: inFlight?.message ?? null}
   if (!isLatest()) return null

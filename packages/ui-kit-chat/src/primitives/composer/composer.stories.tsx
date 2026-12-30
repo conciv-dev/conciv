@@ -3,7 +3,6 @@ import {createStore} from 'solid-js/store'
 import {Thread} from '../thread/thread.js'
 import {storyErrors} from '@conciv/errors'
 import {Message} from '../message/message.js'
-import {createChat} from '@conciv/client/chat'
 import {QueueItem} from '../queue-item/queue-item.js'
 import {Attachment} from '../attachment/attachment.js'
 import {ChatProvider} from '../../store/chat-context.js'
@@ -14,6 +13,7 @@ import type {SendContent} from '@conciv/types/chat-message-types'
 import {expect, fn, userEvent, waitFor, within} from 'storybook/test'
 import {createTextChunks, storyConnection} from '@internal/test-utils'
 import {createMemo, For, type JSX, onMount, Show, untrack} from 'solid-js'
+import {type ChatSessionConnection, createChat, createChatSession} from '@conciv/client/chat'
 import {type DraftStorage, readComposerDraft} from '../../behaviors/composer-draft-storage.js'
 import {
   type AttachmentAdapter,
@@ -663,6 +663,29 @@ export const AnImageWithinTheBudgetComesBackWithTheDraft: Story = {
   },
 }
 
+export const AnImageOnItsWayIsNotChargedToTheDraftTwice: Story = {
+  render: () => <KilledPageComposerApp />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
+    await userEvent.upload(fileInput, new File([new Uint8Array(400_000)], 'small.png', {type: 'image/png'}))
+    await waitFor(() => expect(c.getByText('small.png')).toBeVisible())
+    await userEvent.type(c.getByLabelText('Attachment message'), 'keep this one')
+    await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
+
+    await userEvent.click(c.getByRole('button', {name: 'Close the page'}))
+    await waitFor(() => expect(c.getByRole('status', {name: 'Saved draft'})).toHaveTextContent('keep this one'), {
+      timeout: 4000,
+    })
+
+    await userEvent.click(c.getByRole('button', {name: 'Open the page again'}))
+    await expect(c.getByLabelText('Attachment message')).toHaveValue('keep this one')
+    await expect(c.getByText('small.png')).toBeVisible()
+    await expect(c.getByRole('status', {name: 'Attachment notice'})).toBeEmptyDOMElement()
+  },
+}
+
 export const ARemovedAttachmentIsNotRestoredWithTheUnsentMessage: Story = {
   render: () => <KilledPageComposerApp />,
   play: async ({canvasElement}) => {
@@ -706,13 +729,33 @@ export const RemovingAnAttachmentWhileItUploadsKeepsItOutOfTheMessage: Story = {
   },
 }
 
-type HandedOffProps = {onSend?: (content: string | SendContent, draft: ComposerDraft) => Promise<unknown>}
+function heldChunks(): AsyncIterable<never> {
+  return {[Symbol.asyncIterator]: () => ({next: () => new Promise<IteratorResult<never>>(() => undefined)})}
+}
 
-function RunningSendComposerApp(props: HandedOffProps): JSX.Element {
+function heldDelivery(): {connect: () => ChatSessionConnection; fail: () => void} {
+  const delivery = Promise.withResolvers<void>()
+  return {
+    connect: () => ({
+      subscribe: heldChunks,
+      send: () => delivery.promise,
+      refresh: async () => ({messages: [], messageHarness: {}, lastRun: null}),
+      close: () => undefined,
+    }),
+    fail: () => delivery.reject(storyErrors.SAMPLE_FAILURE({detail: 'delivery lost'})),
+  }
+}
+
+function RunningSendComposerApp(): JSX.Element {
   const upload = Promise.withResolvers<void>()
   const adapter = heldImageAdapter(upload)
-  const chat = createChat({threadId: 'composer', connection: storyConnection({runsUntilStopped: true})})
-  const handlers = untrack(() => ({onSend: props.onSend}))
+  const delivery = heldDelivery()
+  const chat = createChatSession({
+    sessionId: 'composer',
+    connect: delivery.connect,
+    stop: async () => undefined,
+    decide: async () => undefined,
+  })
   const [page, setPage] = createStore<{open: boolean}>({open: true})
   const [saved, setSaved] = createStore<Record<string, string>>({})
   const storage: DraftStorage = {
@@ -722,50 +765,39 @@ function RunningSendComposerApp(props: HandedOffProps): JSX.Element {
   const recoverable = createMemo(() => readComposerDraft(storage, STORY_DRAFT_KEY)?.draft ?? '')
   return (
     <ChatProvider chat={chat}>
-      <ComposerHandlersProvider value={handlers}>
-        <Thread.Root class="flex flex-col gap-2">
-          <Thread.Viewport class="flex flex-col gap-2 min-h-20">
-            <Thread.Messages components={{UserMessage, AssistantMessage}} />
-          </Thread.Viewport>
-        </Thread.Root>
-        <Show when={page.open}>
-          <Composer.Root
-            attachmentAdapter={adapter}
-            draftStorage={storage}
-            draftKey={STORY_DRAFT_KEY}
-            class="flex flex-col gap-2"
-          >
-            <Composer.Attachments component={AttachmentChip} />
-            <Composer.Input aria-label="Attachment message" />
-            <Composer.AddAttachment>Add image</Composer.AddAttachment>
-            <Composer.Send>Send attachment</Composer.Send>
-            <Composer.Cancel>Stop</Composer.Cancel>
-          </Composer.Root>
-        </Show>
-        <button type="button" onClick={() => upload.resolve()}>
-          Finish the upload
-        </button>
-        <button type="button" onClick={() => setPage('open', false)}>
-          Close the page
-        </button>
-        <button type="button" onClick={() => setPage('open', true)}>
-          Open the page again
-        </button>
-        <output aria-label="Saved draft">{recoverable()}</output>
-      </ComposerHandlersProvider>
-    </ChatProvider>
-  )
-}
-
-function LostDeliveryComposerApp(): JSX.Element {
-  const delivery = Promise.withResolvers<void>()
-  return (
-    <>
-      <RunningSendComposerApp onSend={() => delivery.promise} />
-      <button type="button" onClick={() => delivery.reject(storyErrors.SAMPLE_FAILURE({detail: 'delivery lost'}))}>
+      <Thread.Root class="flex flex-col gap-2">
+        <Thread.Viewport class="flex flex-col gap-2 min-h-20">
+          <Thread.Messages components={{UserMessage, AssistantMessage}} />
+        </Thread.Viewport>
+      </Thread.Root>
+      <Show when={page.open}>
+        <Composer.Root
+          attachmentAdapter={adapter}
+          draftStorage={storage}
+          draftKey={STORY_DRAFT_KEY}
+          class="flex flex-col gap-2"
+        >
+          <Composer.Attachments component={AttachmentChip} />
+          <Composer.Input aria-label="Attachment message" />
+          <Composer.AddAttachment>Add image</Composer.AddAttachment>
+          <Composer.Send>Send attachment</Composer.Send>
+          <Composer.Cancel>Stop</Composer.Cancel>
+        </Composer.Root>
+      </Show>
+      <button type="button" onClick={() => upload.resolve()}>
+        Finish the upload
+      </button>
+      <button type="button" onClick={delivery.fail}>
         Fail the send
       </button>
-    </>
+      <button type="button" onClick={() => setPage('open', false)}>
+        Close the page
+      </button>
+      <button type="button" onClick={() => setPage('open', true)}>
+        Open the page again
+      </button>
+      <output aria-label="Saved draft">{recoverable()}</output>
+    </ChatProvider>
   )
 }
 
@@ -793,7 +825,7 @@ export const AMessageTheRunAlreadyHasIsNotRestored: Story = {
 }
 
 export const ASendLostAfterTheHandoffComesBackOnce: Story = {
-  render: () => <LostDeliveryComposerApp />,
+  render: () => <RunningSendComposerApp />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
@@ -812,11 +844,12 @@ export const ASendLostAfterTheHandoffComesBackOnce: Story = {
     await userEvent.click(c.getByRole('button', {name: 'Open the page again'}))
     await expect(c.getByLabelText('Attachment message')).toHaveValue('keep this one')
     await expect(c.getByText('screen.png')).toBeVisible()
+    await expect(c.getAllByText('keep this one')).toHaveLength(1)
   },
 }
 
 export const ARemovedAttachmentStaysOutWhenTheSendIsLost: Story = {
-  render: () => <LostDeliveryComposerApp />,
+  render: () => <RunningSendComposerApp />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
     const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')

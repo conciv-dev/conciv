@@ -36,3 +36,8 @@ about 5 MB, so it belongs there and nowhere else: conciv's own pane keeps your i
 and no longer drops a 5 MB screenshot from the copy it sends on, which until now left that screenshot off your
 other devices without a word. Where the budget does apply, the image that does not fit is named once, not again at
 every keystroke, and an image that fits still comes back with the draft after a reload.
+
+An attachment waiting on its upload is charged to that budget once, not twice. The box and the message in flight
+hold the same image while it uploads, and the saved copy used to encode it for each of them, so a picture well
+inside the budget could be reported as one the draft could not keep even though it was saved and came back. Each
+image is now stored once and named only when it is really dropped.
