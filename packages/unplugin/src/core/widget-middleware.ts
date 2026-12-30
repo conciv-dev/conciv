@@ -4,13 +4,13 @@ import type {IncomingMessage, OutgoingHttpHeader, ServerResponse} from 'node:htt
 
 export type Installs = ReadonlyArray<{readonly plugin: string; readonly source: string}>
 
-export const INSTALL_PREFIX = '/@conciv/plugin-install/'
+const INSTALL_PREFIX = '/@conciv/plugin-install/'
 
-export function installId(plugin: string): string {
+function installId(plugin: string): string {
   return `${INSTALL_PREFIX}${encodeURIComponent(plugin)}.js`
 }
 
-export function guarded(plugin: string, source: string): string {
+function guarded(plugin: string, source: string): string {
   return `const conciv = (globalThis.__concivInstalls ??= [])
 try {
 ${source}
