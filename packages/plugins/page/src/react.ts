@@ -36,7 +36,8 @@ type Renderer = {
 function getRenderer(): Renderer | null {
   const renderers = (getRDTHook() as {renderers?: Map<number, Renderer>} | undefined)?.renderers
   if (!renderers || renderers.size === 0) return null
-  return [...renderers.values()][0] ?? null
+  const found = [...renderers.values()]
+  return found.find((renderer) => typeof renderer.overrideProps === 'function') ?? found.at(-1) ?? null
 }
 
 function readHooks(fiber: Fiber): HookNode[] {
