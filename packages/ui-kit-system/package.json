@@ -121,6 +121,6 @@
     "solid-js": "^1.9.13"
   },
   "conciv": {
-    "testBudget": 18
+    "testBudget": 19
   }
 }

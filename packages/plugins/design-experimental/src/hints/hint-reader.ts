@@ -8,7 +8,6 @@ import {hasArea} from '../pairing/placement.js'
 import type {Region} from '../tools/schemas.js'
 import {readLengthPx} from '../model/length.js'
 import type {Unit} from '../resolve/unit-fit.js'
-import {readDifference, type Text} from './text.js'
 import {readWords} from '../model/rendered-text.js'
 import {namedByTheDesign} from '../model/naming.js'
 import type {Paint, Type, Typeface} from './type.js'
@@ -23,6 +22,7 @@ import {edgeStanding, type Mapping} from '../model/mapping.js'
 import {type Effect, type Unstated, UNSTATED_SPREAD} from './effect.js'
 import type {DesignValue, Dialect, Resolved} from '../model/dialect.js'
 import type {Expressible, Unexpressible} from '../tools/expressible.js'
+import {NOTHING_ELSE_STATED, readDifference, type Text} from './text.js'
 import {type PaintedBy, readOwnPaint, readPainter} from './painted-by.js'
 import {lengthFloor, MEASURED_TOLERANCES} from '../pairing/tolerances.js'
 import {type Growth, readStatedGrowth, statesAGrowthWord} from './growth.js'
@@ -112,7 +112,6 @@ import {
   UNSTATED,
 } from '../model/nodes.js'
 import {
-  fillsTheSameLength,
   FIXED_AXES,
   type FixedAxis,
   fixesTheAxis,
@@ -124,6 +123,7 @@ import {
   type Square,
   statesASquare,
   statesTheAmount,
+  statesTheSameLength,
 } from './reach.js'
 import {
   along,
@@ -1059,7 +1059,7 @@ const THE_RULE_A_RESPONSIVE_PAGE_STATES_INSTEAD: GrowthWord = 'fill'
 
 const discriminatesTheGrowth = (input: {
   readonly node: FomNode
-  readonly parent: FomNode | null
+  readonly dom: DomNode
   readonly axis: FixedAxis
   readonly states: GrowthWord
   readonly builds: GrowthWord
@@ -1067,7 +1067,7 @@ const discriminatesTheGrowth = (input: {
   !(
     input.states === A_LENGTH_THE_DESIGNER_MAY_NEVER_HAVE_CHOSEN &&
     input.builds === THE_RULE_A_RESPONSIVE_PAGE_STATES_INSTEAD &&
-    fillsTheSameLength({node: input.node, parent: input.parent, axis: input.axis})
+    statesTheSameLength({node: input.node, dom: input.dom, axis: input.axis})
   )
 
 const readGrowth = (input: {
@@ -1075,6 +1075,7 @@ const readGrowth = (input: {
   readonly design: Ref
   readonly node: FomNode
   readonly parent: FomNode | null
+  readonly dom: DomNode
   readonly style: CssomNode | null
 }): readonly Hint[] =>
   FIXED_AXES.flatMap((one): readonly Hint[] => {
@@ -1095,7 +1096,7 @@ const readGrowth = (input: {
     if (built.growth === states) return []
     const discriminates = discriminatesTheGrowth({
       node: input.node,
-      parent: input.parent,
+      dom: input.dom,
       axis: one,
       states,
       builds: built.growth,
@@ -1131,6 +1132,7 @@ const readSays = (input: {
     says: words.design,
     renders: words.page,
     difference,
+    otherwise: NOTHING_ELSE_STATED,
   }
   return [text]
 }
@@ -1660,7 +1662,7 @@ export const readHints = (reading: HintReading): Expressible => {
       ...readStroke({reading, target, design, node, dom, style, edgeStyle}),
       ...readRounded({reading, target, design, node, style}),
       ...readFixed({reading, target, design, node, parent: parents.get(key) ?? null, dom, style}),
-      ...readGrowth({target, design, node, parent: parents.get(key) ?? null, style}),
+      ...readGrowth({target, design, node, parent: parents.get(key) ?? null, dom, style}),
       ...readEffect({reading, target, design, node, style: edgeStyle}),
       ...readSays({target, design, node, dom, parents: pageParents}),
       ...readControl({target, design, node, dom}),

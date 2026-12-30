@@ -13,7 +13,7 @@ export type Settled = {
 }
 
 export type ScoreContext = {
-  readonly parent: Edge | null
+  readonly parent: Ref | null
   readonly settled: Settled
   readonly seeds: readonly Seed[]
   readonly claimed: ReadonlySet<string>

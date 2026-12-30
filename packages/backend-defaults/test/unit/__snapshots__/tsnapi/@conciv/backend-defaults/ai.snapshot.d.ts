@@ -24,6 +24,7 @@ export { inSpan }
 export { killLeftovers }
 export { loadIsolateDriver }
 export { makeTextAdapter }
+export { Meter }
 export { nestedInput }
 export { opencode }
 export { quickJSThreadDriver }

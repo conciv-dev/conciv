@@ -142,6 +142,16 @@ export declare const agentErrors: import("evlog").ErrorCatalog<"agent", {
     readonly why: "The agent call that asked for this step was cancelled while the page was asking about it.";
     readonly fix: "Ask the person whether to run the step again.";
   };
+  readonly CALL_ENDED: {
+    readonly status: 409;
+    readonly message: ({ action, ref, ended }: {
+      action: string;
+      ref: string;
+      ended: 'gone' | 'stopped' | 'interrupted';
+    }) => string;
+    readonly why: "A step the page asks a person about runs only while the agent call that asked for it is open, and that call ended first.";
+    readonly fix: "Tell the person what the step does and ask them to make the change themselves.";
+  };
   readonly UNANSWERED: {
     readonly status: 408;
     readonly message: ({ action, ref, wait }: {

@@ -10,8 +10,9 @@ export type GrowthWord = z.infer<typeof GrowthWordSchema>
 
 export const GROWTH_WORDS: readonly GrowthWord[] = GROWTHS
 
-const NearColourSchema = z.strictObject({
+export const NearColourSchema = z.strictObject({
   token: z.string().trim().min(1),
+  authored: z.string().trim().min(1),
   deltaE: z.number().nonnegative(),
 })
 

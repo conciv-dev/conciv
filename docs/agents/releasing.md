@@ -2,7 +2,8 @@
 
 - Publishing is CI-only, via OIDC trusted publishing (`.github/workflows/release.yml` runs
   `changesets/action` with `id-token: write`, `NPM_TOKEN` empty). There is NO npm token for humans;
-  running `pnpm release` locally 404s (`E404` on the registry PUT). Never publish from a laptop.
+  running `pnpm release` locally 404s (`E404` on the registry PUT). Never publish from a laptop — the one
+  exception is a brand-new package's first publish, which CI cannot do (see "Adding a new PUBLISHED package").
 - The flow, end to end:
   1. Land a PR that adds a changeset (`pnpm changeset`, or hand-write `.changeset/<name>.md`). Do NOT
      run `release:version` or `release` yourself; those are the CI steps.
@@ -26,6 +27,14 @@
 - Adding a new PUBLISHED package (`private` unset/false)? Name it `@conciv/<kebab-name>` (`assertPublicSet`
   refuses any other name on a package that is not private, and any `@internal/*` one); give it
   `homepage: https://conciv.dev` + a `repository` block with its `directory` (matches every public manifest).
+  Its first publish is a human's, ONCE: after the `chore: version packages` PR that first bumps it has merged,
+  from `main`, `npm login` then `pnpm conciv-publish sync` — that first-publishes the name and wires its trusted
+  publishing. Not before it is versioned: `sync` refuses a package still at `0.0.0` (`PACKAGE_UNVERSIONED`). CI
+  cannot do it at all, since trusted publishing only configures a name the registry already has. Until the sync,
+  nothing says so loudly: beside another package that needs publishing the run fails with
+  `E404: 404 Not Found - PUT https://registry.npmjs.org/@conciv%2f<name>` (npm's answer for a name that never
+  existed, not a credential problem); alone, `unpublished` does not see it at all, so the `publish` job skips and
+  the package simply never ships. After the sync CI publishes it with the rest.
 - Before opening a release PR: `pnpm typecheck && pnpm build && pnpm test`, run
   `pnpm exec fallow audit --changed-since main --format json` and fix anything INTRODUCED (see the fallow
   section). `pnpm release:check` (build + publint + attw) mirrors the CI validate step locally. CI's `repo-checks`

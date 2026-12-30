@@ -148,6 +148,15 @@ export function UiAgentHost(props: ParentProps) {
       }
       if (answer.answer === 'no' && answer.by === 'person') return false
       if (answer.answer === 'no') throw new Error(`The app refused ${action.action} on ${action.ref}.`)
+      if (answer.answer === 'ended') {
+        log.warn({
+          message: 'the call that asked about an agent step ended before the person answered',
+          action: 'agent',
+          ref: action.ref,
+          ended: answer.ended,
+        })
+        throw agentErrors.CALL_ENDED({action: action.action, ref: action.ref, ended: answer.ended})
+      }
       throw new Error(answer.message)
     },
   })

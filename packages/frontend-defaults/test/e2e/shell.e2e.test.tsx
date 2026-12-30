@@ -768,7 +768,7 @@ describe('logging in', () => {
     expect(screen.queryByText('Ship it')).not.toBeInTheDocument()
 
     await user.hover(lockedItem)
-    await expect.element(page.getByRole('group', {name: 'Status'}).getByRole('group')).toHaveTextContent('Log in')
+    await expect.element(page.getByRole('group', {name: 'Status detail'})).toHaveTextContent('Log in')
     await user.click(lockedItem)
     const again = await screen.findByRole('dialog', {name: 'Authorize conciv'})
     expect(history.location.pathname).toBe(`${session}/login`)

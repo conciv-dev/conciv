@@ -104,12 +104,10 @@ const COLOUR_DELTA_E = MEASURED_TOLERANCES.color.flatAreaDeltaE2000
 
 const PLAINLY_ANOTHER_COLOUR = 10
 
-export type NearestColour = {readonly token: string; readonly authored: AuthoredForm; readonly deltaE: number}
-
 export const nearestColourToken = (input: {
   readonly value: ColorValue
   readonly dialect: Dialect
-}): NearestColour | null => {
+}): NearColour | null => {
   const lab = readLab(input.value)
   if (lab === null) return null
   const nearest = nearestColour({lab, dialect: input.dialect})
@@ -159,7 +157,7 @@ const statesWhatItNames = (input: {readonly value: ColorValue; readonly bound: B
 
 const sharesAName = (input: {readonly value: ColorValue; readonly bound: Bound}): NearColour | null => {
   const off = apartBy({value: input.value, entry: input.bound.entry})
-  return off === null ? null : {token: input.bound.entry.name, deltaE: off}
+  return off === null ? null : {token: input.bound.entry.name, authored: input.bound.authored, deltaE: off}
 }
 
 const declaredAt = (input: {readonly element: CssomNode | null; readonly property: string}): TokenRead | null =>

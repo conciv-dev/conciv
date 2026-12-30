@@ -130,15 +130,19 @@ One entry of `unread` names the facts it covers and how the design source came t
 - `refused` when the design source said no.
 - `unreadable` when it answered with no content at all.
 - `unshaped` when it answered in a shape this design source does not read that fact from, naming that shape
-  in `shape`.
+  in `shape`, and naming in `nodes` the nodes it answered that way where the shape is a property of some nodes
+  and not of the whole answer — which is how a node whose paint `get_design_context` states as an exported
+  asset, or in a form this reader does not read as a paint, is told apart from a node the design states no
+  fill for at all.
 - `unparsed` when it answered code the parser refused, naming the first thing it refused in `detail`.
 - `unasked` when this design source did not make the call because the design names a node that call cannot
   be asked about, which is the document root a Figma link that names no node resolves to.
 - `unspoken` when the call answered and carried that fact for some nodes of the design and not for others,
   naming those others in `nodes`.
 - `uncarried` when the call answered in full and its answer does not carry that fact at all, which is how
-  the Figma desktop server reports the clip, stroke, effect, opacity, reflow, growth and constraint facts
-  the REST API reads.
+  the Figma desktop server reports the reflow rule and the constraint anchor the REST API reads. An opacity
+  it writes a utility for only where Figma states one below full, so that absence is `unspoken` and names its
+  nodes.
 
 ## What `declared` says
 
@@ -210,11 +214,12 @@ frame was drawn at belongs to the frame.
 That is why a `growth` or a `reach` departure is often the page being right. The design states `fixed` — a
 length pinned at the node — where the page fills what its parent leaves it, or reaches that length from what
 it holds and the padding at each end, and the reading hands over no instruction to fix the length: it carries
-the two ways the sides arrive and never a number to write. Both say in `discriminates` whether they tell the two sides apart at all, and one that tells them
-apart nowhere — a fixed length that is the length a filling child is left, a page that pads what it holds by
-the step the design's own length comes to — is answered `advisory` and is no departure. What closes it is the padding, the gap or the children that length is a sum
-of, each of which is read at the node it is written on, as a departure of its own where it differs and as nothing
-at all where it differs nowhere, or the design's own side of the disagreement.
+the two ways the sides arrive and never a number to write. Both say in `discriminates` whether they tell the
+two sides apart at all, and one that tells them apart nowhere — a fixed length the page's own rule measures
+the same pixel at, a page that pads what it holds by the step the design's own length comes to — is answered
+`advisory` and is no departure. What closes it is the padding, the gap or the children that length is a sum
+of, each of which is read at the node it is written on, as a departure of its own where it differs and as
+nothing at all where it differs nowhere, or the design's own side of the disagreement.
 Never the number: a page told to carry its design's length is hand-sizing one part to fit another, which the
 root `AGENTS.md` forbids, and the number itself is one the spacing and size lists of
 `packages/uno-preset/README.md` need not hold. A departure that can be closed no other way is one to
@@ -374,8 +379,11 @@ const got = await external_design_get({
   so `1:8` is an ordinary id in any of them. Pass the frames of one document per call where the ids could
   collide, and read `accounted` against the keys you expect.
 - The answers carry no picture. `external_design_check` reads the design from `document` and requests
-  the picture separately. Only `from: 'stated'` accepts a document on a query. Other sources, including
-  `from: 'drawn'`, refuse it.
+  the picture separately. `from: 'stated'` and `from: 'drawn'` are the queries that read a design, so they
+  are the two that accept a document and a `recall`; every other source reads a stored table or the open page
+  and refuses both. A drawn row reads its design through the door the caller names and obtains its asset
+  through the design source its own obtains column names, which for a Figma design is the REST image export
+  whichever door the design came through.
 
 ## The run holds the document it was given
 
@@ -390,7 +398,8 @@ it was given:
   `document: null` says too — and
   reads what the run holds for that frame, verbatim — the same design, the same rows, the same
   `served[].designSource`, as if the answers had been typed into that program again. `external_design_get`,
-  `external_design_check` and `external_design_query` with `from: 'stated'` all take it.
+  `external_design_check` and `external_design_query` with `from: 'stated'` or `from: 'drawn'` all take it,
+  which is every call that reads a design: one rule says which door answers, whichever of them asks.
 - `recall` is held by the engine that serves the run, in memory, for as long as it runs. It is not written to
   the store, because a handed-in payload states no file version, so a stored one could answer for a design
   that has moved with nothing to say it had. A restarted engine holds nothing and the answers are passed
@@ -491,24 +500,35 @@ appear under several designs. That is why `accounted`, `unpaired`, `unread` and 
 `frame` and cover every design the call read, rather than nesting under one of them or reporting the first.
 
 `overclaimed` is the one list about the designs rather than about the page. One row per page element or
-source opening that more than one design of this call seats a node on, naming the element in `at` and every
-claimant in `by`: its `frame`, the design node it seated there, and the `confidence` that pair was made at.
-Measured on `/features` with the Features and Team designs passed in one call, two source openings are
-claimed by both designs — `src/routes/features.tsx:36:7` and `src/components/ui/badge.tsx:35:5` — and
-before this field existed nothing in either answer could tell a reader it had happened.
+source opening that more than one design of this call seats a node on **at a width both of them govern**,
+naming the element in `at` and every claimant in `by`: its `frame`, the design node it seated there, and the
+`confidence` that pair was made at.
+Measured on `/features` with the Features and Team designs passed in one call, both drawn at 1440 and so both
+governing that width, two source openings are claimed by both designs — `src/routes/features.tsx:36:7` and
+`src/components/ui/badge.tsx:35:5` — and before this field existed nothing in either answer could tell a
+reader it had happened.
+
+The width is what tells a contest from a responsive pair. `SKILL.md` asks a caller to pass every frame of a
+section in one array, and those frames are one design drawn once per device: each governs the band from its
+own width up to the next frame's, so two of them govern no width in common, both seat on the same page, and
+neither claims anything the other does. That is one design read at two widths and not two designs claiming
+one element, so it is not in this list. Measured on `/blog` with the Blog section's `Device=Desktop` (1440)
+and `Device=Mobile` (375) frames passed in one call, as the skill asks: 38 elements are seated by both, and
+this list is empty, because at no width do both of them govern the page. Two designs drawn at one width, or
+at widths whose bands meet, are in it.
 
 It is not the `refusedWhy` value `contested`, which is one design node losing a candidate to another node
 of the same design inside one solve. This is several designs, each with a pairing of its own, landing on
-one element of one page.
+one element of one page at one width.
 
 The row names the double claim and resolves nothing. Two designs claiming one element is not in itself a fault:
 it is what a composed page looks like from the side of the documents. What would be a fault is an answer
 that picked one of them silently, which is what every field other than this one would have done. A check of
 one region still answers about one frame, so nothing here changes a verdict.
 
-An empty list says no element the designs of this call were paired against is claimed twice. It is not a
-statement about designs the call did not name: `overclaimed` reads the stored pairing of each design the call
-read, so a sibling design of the same route that this call did not pass is not in it.
+An empty list says no element the designs of this call were paired against is claimed twice at one width. It
+is not a statement about designs the call did not name: `overclaimed` reads the stored pairing of each design
+the call read, so a sibling design of the same route that this call did not pass is not in it.
 
 ## Field index for external_design_get
 

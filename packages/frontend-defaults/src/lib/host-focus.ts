@@ -1,7 +1,8 @@
-export function hostFocusTarget(widgetContainer: HTMLElement): HTMLElement | null {
+export function hostFocusTarget(widgetContainer: HTMLElement, layer?: ParentNode): HTMLElement | null {
+  const ours = (node: Element): boolean => widgetContainer.contains(node) || layer?.contains(node) === true
   let active: Element | null = document.activeElement
   while (active) {
-    if (widgetContainer.contains(active)) return null
+    if (ours(active)) return null
     const inner = active.shadowRoot?.activeElement
     if (!inner) break
     active = inner

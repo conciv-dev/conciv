@@ -220,7 +220,7 @@ const anOverclaimedSeatNamesMoreThanOneFrame = (row: {by: readonly {frame: Desig
   new Set(row.by.map((one) => `${one.frame.file}|${one.frame.node}`)).size > ONE_FRAME
 
 const AN_OVERCLAIMED_SEAT_NAMES_THE_FRAMES_THAT_CLAIM_IT =
-  'an overclaimed seat names at least two frames, because one frame claiming an element twice is a node-shared refusal of that frame and not a contest between designs'
+  'an overclaimed seat names at least two frames, because one frame claiming an element twice is a node-shared refusal of that frame and not a contest between designs, and two frames of one design drawn at two widths govern no width in common and contest nothing'
 
 const OverclaimedSchema = z
   .strictObject({
@@ -916,7 +916,7 @@ const ReadingGroupSchema = z.strictObject({
 
 export type ReadingGroup = z.infer<typeof ReadingGroupSchema>
 
-const MovedSchema = z.enum(['keys', 'page', 'design', 'content'])
+const MovedSchema = z.enum(['keys', 'page', 'design', 'content', 'unseen'])
 
 const PairingReadSchema = z.discriminatedUnion('read', [
   z.strictObject({
@@ -945,6 +945,7 @@ export type PairingRead = z.infer<typeof PairingReadSchema>
 
 const QualitySchema = z.strictObject({
   comparison: z.string().min(1),
+  measures: z.string().min(1),
   score: z.number().min(0).max(1),
   distance: z.number().nonnegative(),
   nodes: z.number().int().nonnegative(),

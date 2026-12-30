@@ -2,6 +2,7 @@ import {cn} from './utils/cn.js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import * as floatingPanel from '@zag-js/floating-panel'
+import {layeredPositioner} from './layered-positioner.js'
 import {type ComponentProps, createMemo, type JSX, splitProps} from 'solid-js'
 import {type ChangeDetails, type CommitDetails, useMachine} from './agent/use-machine.js'
 import {
@@ -64,6 +65,8 @@ function Trigger(props: ComponentProps<typeof Ark.Trigger>): JSX.Element {
   return <Ark.Trigger {...rest} class={cn(TRIGGER, local.class)} />
 }
 
+const Positioner = layeredPositioner(Ark.Positioner)
+
 function Content(props: ComponentProps<typeof Ark.Content>): JSX.Element {
   const [local, rest] = splitProps(props, ['class'])
   return <FocusContent {...rest} class={cn(CONTENT, local.class)} />
@@ -108,6 +111,7 @@ export const FloatingPanel = {
   ...Ark,
   Root,
   Trigger,
+  Positioner,
   Content,
   Header,
   Title,

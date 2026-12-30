@@ -248,7 +248,7 @@ describe('letting the agent inspect conciv', () => {
     expect(within(status).getAllByRole('button')).toEqual([eyeButton])
     await user.hover(eyeButton)
     await expect
-      .element(page.getByRole('group', {name: 'Status'}).getByRole('group'))
+      .element(page.getByRole('group', {name: 'Status detail'}))
       .toHaveTextContent('The agent can inspect conciv')
     expect(screen.getAllByText('The agent can inspect conciv')).toHaveLength(1)
 

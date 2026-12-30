@@ -184,7 +184,7 @@ const OverlayStandingSchema = z.discriminatedUnion('stands', [
     stands: z.literal('moved'),
     revision: RevisionSchema,
     at: z.number().int().positive(),
-    what: z.enum(['keys', 'page', 'design', 'content']),
+    what: z.enum(['keys', 'page', 'design', 'content', 'unseen']),
     reason: z.string().min(1),
   }),
   z.object({stands: z.literal('superseded'), revision: RevisionSchema, held: RevisionSchema, reason: z.string()}),

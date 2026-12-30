@@ -100,6 +100,13 @@ export const agentErrors = /* @__PURE__ */ defineErrorCatalog('agent', {
     why: 'The agent call that asked for this step was cancelled while the page was asking about it.',
     fix: 'Ask the person whether to run the step again.',
   },
+  CALL_ENDED: {
+    status: 409,
+    message: ({action, ref, ended}: {action: string; ref: string; ended: 'gone' | 'stopped' | 'interrupted'}) =>
+      `${action} on ${ref} didn't run: the call that asked for it ${ended === 'stopped' ? 'was stopped' : ended === 'gone' ? 'was already over' : 'ended'} while the page was asking the person about it, so nobody answered it. Sending the same steps again ends the same way until a person answers: tell them what the step does and ask them to make the change themselves.`,
+    why: 'A step the page asks a person about runs only while the agent call that asked for it is open, and that call ended first.',
+    fix: 'Tell the person what the step does and ask them to make the change themselves.',
+  },
   UNANSWERED: {
     status: 408,
     message: ({action, ref, wait}: {action: string; ref: string; wait: number}) =>

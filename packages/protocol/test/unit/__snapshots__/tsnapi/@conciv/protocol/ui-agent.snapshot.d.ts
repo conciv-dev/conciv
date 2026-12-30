@@ -43,6 +43,13 @@ export declare const AgentAllowAnswerSchema: z.ZodDiscriminatedUnion<[z.ZodObjec
 }, z.core.$strip>, z.ZodObject<{
   answer: z.ZodLiteral<"failed">;
   message: z.ZodString;
+}, z.core.$strip>, z.ZodObject<{
+  answer: z.ZodLiteral<"ended">;
+  ended: z.ZodEnum<{
+    gone: "gone";
+    interrupted: "interrupted";
+    stopped: "stopped";
+  }>;
 }, z.core.$strip>], "answer">;
 export declare const AgentOutcomeSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   type: z.ZodLiteral<"success">;
@@ -248,6 +255,13 @@ export declare const UiAgent: {
       }, z.core.$strip>, z.ZodObject<{
         answer: z.ZodLiteral<"failed">;
         message: z.ZodString;
+      }, z.core.$strip>, z.ZodObject<{
+        answer: z.ZodLiteral<"ended">;
+        ended: z.ZodEnum<{
+          gone: "gone";
+          interrupted: "interrupted";
+          stopped: "stopped";
+        }>;
       }, z.core.$strip>], "answer">;
       errors: {};
     };

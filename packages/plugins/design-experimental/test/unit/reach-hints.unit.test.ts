@@ -167,13 +167,14 @@ describe('a length the design fixes is answered with the padding step that comes
     readonly type?: Typography | null
     readonly dialect?: Dialect
     readonly holds?: readonly Box[]
+    readonly childless?: boolean
   }) => {
     const edges = [pairedTo('0:1', '0')]
     const mapping = mappedTo(edges)
     const type = input.type === undefined ? TYPE : input.type
     const column: FomNode = {
       ...drawn(input.states, input.sizing, input.kind ?? 'frame'),
-      children: [saying(type)],
+      children: input.childless === true ? [] : [saying(type)],
     }
     const holder = input.within === undefined ? null : holding(input.within, column)
     const design: Tree<FomNode> =
@@ -395,11 +396,11 @@ describe('a length the design fixes is answered with the padding step that comes
     expect(otherStep.deltas).toMatchObject([{honoured: 'violated'}])
   })
 
-  it('says nothing about a group, a vector or a text run, whose box is what is inside it rather than a length an author fixed', () => {
+  it('says nothing about a group, a vector or an image, whose box is what is inside it rather than a length an author fixed, and reads the measure a design fixes on a text run', () => {
     const sizedIn = (hints: readonly Hint[]): readonly Hint[] =>
       hints.filter((hint) => hint.kind === 'reach' || hint.kind === 'square')
 
-    for (const kind of ['group', 'vector', 'text', 'image'] as const) {
+    for (const kind of ['group', 'vector', 'image'] as const) {
       const built = read({states: PADDED_TO_116_BY_36, lays: LAYS_140_BY_48, sizing: FIXED_BOTH, kind})
       expect(
         sizedIn(built.hints),
@@ -407,6 +408,33 @@ describe('a length the design fixes is answered with the padding step that comes
       ).toEqual([])
       expect(built.deltas.filter((delta) => sizedIn([delta.hint]).length > 0)).toEqual([])
     }
+
+    const kept = read({
+      states: {x: 0, y: 0, w: 368, h: 96},
+      lays: {x: 0, y: 0, w: 368, h: 48},
+      sizing: {h: 'fixed', v: null},
+      kind: 'text',
+      childless: true,
+    })
+
+    expect(
+      kept.hints,
+      'a page that lays the measure out at the width the design fixes states nothing about that width, however tall the words come out',
+    ).toEqual([])
+
+    const broken = read({
+      states: {x: 0, y: 0, w: 368, h: 96},
+      lays: {x: 0, y: 0, w: 737, h: 48},
+      sizing: {h: 'fixed', v: null},
+      kind: 'text',
+      childless: true,
+    })
+
+    expect(
+      broken.hints,
+      'while a page twice that wide is read: a design source states a width on a text box only where an author fixed one, and a box as wide as its words states none',
+    ).toMatchObject([{kind: 'reach', axis: 'width', pads: {names: 'unread'}, discriminates: true}])
+    expect(broken.deltas).toMatchObject([{honoured: 'violated'}])
   })
 
   it('says nothing about a box the design does not hold itself, because a design that overruns its own parent asks the page for a length no page can lay out', () => {

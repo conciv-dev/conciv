@@ -4,6 +4,7 @@ import type {Tree} from '../../src/model/tree.js'
 import type {Box} from '../../src/model/geometry.js'
 import {readDom} from '../../src/page/dom-reader.js'
 import {readMcpDesign} from '../../src/figma/mcp-fom.js'
+import type {McpStyles} from '../../src/figma/mcp-context.js'
 import type {McpShape} from '../../src/figma/mcp-metadata.js'
 import type {DomNode, FomNode} from '../../src/model/nodes.js'
 import {countRungs, namedByTheDesign} from '../../src/model/naming.js'
@@ -95,10 +96,12 @@ describe('a node prints what it is, not where it sits or which design source rea
     return read
   }
 
+  const STATES_NO_PAINT: Pick<McpStyles, 'backgroundImage' | 'draws'> = {backgroundImage: null, draws: false}
+
   const readDesignSourceNode = (shape: Partial<McpShape>, box: Box, classes: readonly string[]): FomNode =>
     readMcpDesign(
       {id: '1:2', kind: 'frame', name: 'Card', box, children: [], ...shape},
-      {'1:2': {classes, text: null}},
+      {'1:2': {classes, text: null, ...STATES_NO_PAINT}},
       {},
       FIGMA_DESKTOP_DESIGN_SOURCE,
     ).tree.root

@@ -156,7 +156,7 @@ const seconds = (duration: Duration.Duration) => Math.round(Duration.toMillis(du
 const needsPerson = (action: AgentAction & {confirm: string}) =>
   `Needs a person: "${action.confirm}". Ask them to ${action.action === 'press' && typeof action.args[0] === 'string' ? `press "${action.args[0]}"` : 'make this change'} themselves.`
 
-const cancelled = (action: AgentAction) => `${action.action} on ${action.ref} was cancelled.`
+const callEnded = (ended: 'gone' | 'stopped' | 'interrupted'): AgentAllowAnswer => ({answer: 'ended', ended})
 
 const unanswered = (action: AgentAction) =>
   `No answer to ${action.action} on ${action.ref} in ${seconds(ASK_TIMEOUT)} seconds, so it didn't run. The page asks before an agent's step and nobody answered: tell the person what you could and couldn't do before trying again.`
@@ -262,22 +262,22 @@ export const Plugin = {
           findCall(requestId).pipe(
             Effect.flatMap((call) =>
               call === undefined
-                ? Effect.succeed<AgentAllowAnswer>({answer: 'failed', message: cancelled(action)})
+                ? Effect.succeed(callEnded('gone'))
                 : Deferred.isDone(call.stopped).pipe(
                     Effect.flatMap((stopped) =>
                       stopped
-                        ? Effect.succeed<AgentAllowAnswer>({answer: 'failed', message: cancelled(action)})
+                        ? Effect.succeed(callEnded('stopped'))
                         : FiberSet.run(call.asks, allowed({call, action})).pipe(Effect.flatMap(Fiber.join)),
                     ),
                   ),
             ),
             Effect.catchCause((cause) =>
-              Effect.succeed<AgentAllowAnswer>({
-                answer: 'failed',
-                message: Cause.hasInterruptsOnly(cause)
-                  ? cancelled(action)
-                  : `Asking about ${action.action} on ${action.ref} failed.`,
-              }),
+              Cause.hasInterruptsOnly(cause)
+                ? Effect.succeed(callEnded('interrupted'))
+                : Effect.succeed<AgentAllowAnswer>({
+                    answer: 'failed',
+                    message: `Asking about ${action.action} on ${action.ref} failed.`,
+                  }),
             ),
           ),
         changed: ({tabId, change, callId}) =>

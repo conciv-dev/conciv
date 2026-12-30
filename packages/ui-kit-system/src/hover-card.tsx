@@ -7,6 +7,7 @@ import {useMachine} from './agent/use-machine.js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import {mergeProps as chainProps} from '@zag-js/solid'
+import {layeredPositioner} from './layered-positioner.js'
 import {popIn, popOut, prefersReducedMotion, sideFromPlacement} from './motion.js'
 import {HoverCard as Ark, useHoverCardContext, type UseHoverCardProps} from '@ark-ui/solid/hover-card'
 import {
@@ -33,6 +34,7 @@ const FADE_EASING = 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'
 const FADE_FROM = 0.2
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
+const Positioner = layeredPositioner(Ark.Positioner)
 
 const {closed, open} = hoverCard.machine.states
 
@@ -234,7 +236,7 @@ function Content(props: JSX.HTMLAttributes<HTMLDivElement> & {children: JSX.Elem
     'pointer-events': exit.closing ? 'none' : undefined,
   })
   return (
-    <Ark.Positioner
+    <Positioner
       style={{transition: card.motion.gliding ? glideTransition(['transform']) : undefined}}
       onTransitionEnd={(event) => {
         if (event.target === event.currentTarget && event.propertyName === 'transform') card.settle()
@@ -251,7 +253,7 @@ function Content(props: JSX.HTMLAttributes<HTMLDivElement> & {children: JSX.Elem
       <Show when={glideFrom()} keyed>
         {(from) => <Swapped onSwap={() => glide(from)} />}
       </Show>
-    </Ark.Positioner>
+    </Positioner>
   )
 }
 

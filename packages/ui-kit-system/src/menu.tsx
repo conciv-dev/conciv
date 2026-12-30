@@ -4,6 +4,7 @@ import {POPUP_IN} from './popup-classes.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
+import {layeredPositioner} from './layered-positioner.js'
 import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {Menu as Ark, type MenuOpenChangeDetails} from '@ark-ui/solid/menu'
 import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
@@ -36,10 +37,7 @@ function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: n
   return <Ark.RootProvider value={{api: api, service: service}} {...rest} />
 }
 
-function Positioner(props: ComponentProps<typeof Ark.Positioner>) {
-  const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Positioner {...rest} class={cn(POSITIONER, local.class)} />
-}
+const Positioner = layeredPositioner(Ark.Positioner, POSITIONER)
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])

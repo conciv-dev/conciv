@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {readMcpFacts} from '../../src/figma/mcp-facts.js'
 import {NO_DIALECT} from '../../src/pairing/tolerances.js'
+import type {McpStyles} from '../../src/figma/mcp-context.js'
 import {ladderResolver} from '../../src/resolve/ladder-resolver.js'
 import {readStatedRows, StatedRowSchema} from '../../src/tools/stated.js'
 import {type BoundNames, pickFrame, readFomTree} from '../../src/figma/fom-reader.js'
@@ -149,14 +150,33 @@ describe('a reading the Figma answer carries states what it read and no more', (
 
   const SIZE = 'text-[length:14px]'
 
+  const STATES_NO_PAINT: Pick<McpStyles, 'backgroundImage' | 'draws'> = {backgroundImage: null, draws: false}
+
   it('states the typeface the desktop design source names and says nothing where that design source names none, so an unnamed family is never an empty one', () => {
-    const named = readMcpFacts({styles: {classes: [FAMILY, SIZE], text: 'Buy now'}, names: {}, within: null})
-    const bound = readMcpFacts({
-      styles: {classes: [BOUND_TO_NOTHING, SIZE], text: 'Buy now'},
+    const named = readMcpFacts({
+      styles: {classes: [FAMILY, SIZE], text: 'Buy now', ...STATES_NO_PAINT},
       names: {},
       within: null,
     })
-    const silent = readMcpFacts({styles: {classes: [SIZE], text: 'Buy now'}, names: {}, within: null})
+    const bound = readMcpFacts({
+      styles: {classes: [BOUND_TO_NOTHING, SIZE], text: 'Buy now', ...STATES_NO_PAINT},
+      names: {},
+      within: null,
+    })
+    const silent = readMcpFacts({
+      styles: {classes: [SIZE], text: 'Buy now', ...STATES_NO_PAINT},
+      names: {},
+      within: null,
+    })
+
+    expect(
+      [named, bound, silent].map((typeface) => [typeface.fills, typeface.unexpressed]),
+      'these three state a typeface and no paint at all: a node the answer writes no paint for states no fill, which is not the same answer as a node whose paint this reader could not read',
+    ).toStrictEqual([
+      [[], []],
+      [[], []],
+      [[], []],
+    ])
 
     expect(
       named.text?.typography.family,

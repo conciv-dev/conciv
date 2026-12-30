@@ -35,13 +35,15 @@ instruction.
 When you have Figma MCP, call `get_metadata`, `get_design_context` and `get_variable_defs` for each
 frame **before the first design read**. The plugin cannot call your MCP for you.
 Pass all three answers verbatim, including prose, as `document` on the first `external_design_get`,
-`external_design_check` or `external_design_query` with `from: 'stated'` of each frame. The pairing does
-not store the answers and **the run holds them**: every later call of the run over that frame passes
-`recall: true` in place of the document and reads the same answers back, unchanged, so a build of several
-rounds sends them once per frame rather than once per call. A call that asks for the held one hands in no
-`document` at all; `document: null`, or leaving it out on a call that does not ask for the held one, is how
-you say you have no answers to supply, and reads the configured source. Read `references/absences.md` for
-what `recall` holds and when it is refused.
+`external_design_check` or `external_design_query` with `from: 'stated'` or `from: 'drawn'` of each frame.
+The pairing does not store the answers and **the run holds them**: every later call of the run over that
+frame passes `recall: true` in place of the document and reads the same answers back, unchanged, so a build
+of several rounds sends them once per frame rather than once per call. A call that asks for the held one
+hands in no `document` at all; `document: null`, or leaving it out on a call that does not ask for the held
+one, is how you say you have no answers to supply, and reads the configured source. Read
+`references/absences.md` for what `recall` holds and when it is refused. A drawn row reads its design
+through that same door and still obtains its asset through the design source its own obtains column names,
+whichever door the design itself came through.
 
 **Then expand every instance.** `get_metadata` renders a component instance as a self-closing leaf
 (`<instance id="2682:18474" name="Buttons" … />`) and names none of its parts, and the same call asked
@@ -90,10 +92,12 @@ return {served: got.served, accounted: got.accounted.length, unpaired: got.unpai
   it belongs to: `accounted[].frame`, `unpaired[].frame`, `unread[].frame` and `declared[].frame` each
   name the file and node of the design that owes the row, so an element two designs both state appears
   once under each of them rather than once with no column to tell them apart. `overclaimed` names those
-  double claims directly, one row per page element or source opening several designs seat a node on,
-  and it resolves none of them — a page composed of a navbar document and a landing-page document is
-  described twice over on purpose. `served` is a list on the same terms, one entry per ref whatever the
-  number of refs, so a second design answered through a different door says so in its own entry.
+  double claims directly, one row per page element or source opening several designs seat a node on at a
+  width all of them govern, and it resolves none of them — a page composed of a navbar document and a
+  landing-page document is described twice over on purpose. The responsive frames of one section govern
+  no width in common, so a call that passes them in one array as the next point asks reads it empty.
+  `served` is a list on the same terms, one entry per ref whatever the number of refs, so a second design
+  answered through a different door says so in its own entry.
 - Pass every responsive frame in one array. A section is drawn once per device, the frames side by side
   on the same Figma page: a URL names one of them and `get_metadata` on their parent lists the rest by
   name. A frame is evidence only at the width it was drawn at, so one frame short is a band of widths
@@ -133,12 +137,13 @@ return {served: got.served, accounted: got.accounted.length, unpaired: got.unpai
   `advisory`, and describes the element the pairing chose and not the one the design states — so never
   change a node on the strength of it. Fix the seat first, which is usually a design instance you have
   not expanded or a level the page does not have, and read the region again. A `growth` says in
-  `discriminates` whether it tells the two sides apart at all: a design that fixes a length its
-  parent's layout would leave a child that fills states the same pixels as the page's rule does at
-  the width that design was drawn at, so it reads `discriminates: false`, is answered `advisory`,
-  and is no departure — the page keeps its rule and is never asked to write that length onto a child
-  of a parent already that long. A design that states a rule where the page writes a number — a
-  `hug` the page answers with a fixed size — discriminates and stays a departure. A `reach` says it in the
+  `discriminates` whether it tells the two sides apart at all: a design that fixes a length the
+  page's own rule arrives at — the two lengths measured against each other at the width that design
+  was drawn at — states the same pixels, so it reads `discriminates: false`, is answered `advisory`,
+  and is no departure, whatever either side wrote to get there: the page keeps its rule and is never
+  asked to transcribe a length its rule already answers. A design that states a rule where the page
+  writes a number — a `hug` the page answers with a fixed size — discriminates and stays a
+  departure. A `reach` says it in the
   same field and reads it in its own terms: where the padding the page leaves around what it holds is the
   padding the design's own length comes to, both sides arrive at that length from what they hold and the same
   padding, so it reads `discriminates: false`, is answered `advisory`, and is no departure — what differs
@@ -177,6 +182,12 @@ without a second `external_design_get` between them. What that costs and what it
   stored pairing standing, and a check answers through it at the revision from before your edit.
   `external_design_get({repair: true})` pairs the region again whatever the stored pairing says; call it
   after an edit that moved where things sit rather than what they are, then check the revision it wrote.
+- Those are its own paired nodes, so a pairing that paired **nothing** has none of them, and the page it
+  was settled against is the only thing left to compare: a pairing made before you built the region is
+  stale as soon as the page renders nodes that run never saw, and the first check after you build it
+  answers `repaired` with `moved: 'unseen'`. A pairing that did pair something and a page that merely grew
+  a node beside it is not stale — a page can gain a footer without making the pairing of its header
+  wrong — so that case is the `repair: true` call above and not a check.
 
 **Never delete rows from the store to force a fresh pairing.** `repair: true` is the one way to make a
 pairing again, and `reread: true` is the one way to drop the design the store held. One store file under
@@ -220,7 +231,9 @@ route it is on from `external_browser_tabs_list({})` and name that.
 ## A region that pairs to nothing
 
 The normal state of a page you have not built yet. Do not read this plugin's source: it adds no fact
-the answer does not already carry.
+the answer does not already carry. Build it and check: the pairing made here seated nothing, so the
+first `external_design_check` after you build the region answers `pairing.read: 'repaired'` with
+`moved: 'unseen'` and the pairing it made, rather than reading the empty one back.
 
 1. `accounted` is the inventory of what the page owes. It is read off the design alone, so it answers
    on an empty page. One row per design node that is an accounting unit or holds one, naming the
@@ -320,6 +333,15 @@ every node unpaired. Look in `pending` and `unreached` for partial work.
   here: not whether a seat is right, and not whether a page edit changed anything. The labelled sets, the
   probe behind each one and the score per frame are in
   `docs/design-the-remaining-families-are-labelled-2026-12-29.md`.
+- Reaching past `quality.score` for `quality.decided`, which reads as the figure that would catch what
+  the score cannot. It does not: over the same 39 labelled seats it stands at its maximum of 1.000 on
+  three of the five wrong seats, and over every pair of one right and one wrong seat it reads lower on
+  the wrong one 0.468 of the time, which is chance. The margin it is the mean of compares the winner
+  against the best rival outside the seated element's own ancestor and descendant chain, and a wrong
+  seat is most often the ancestor, the descendant or the sibling of the right element, so it has no such
+  rival and the comparison uses zero. What a low `decided` does say is that the assignment was close,
+  which is about how likely the pairing is to move between two runs. The measurement is in
+  `docs/design-the-score-says-what-it-measured-2026-12-30.md`.
 - `external_design_check` without a `region`. It does not default to the node the design names the way
   `external_design_get` does.
 - Closing a `growth` or a `reach` departure by pinning the page. A length the design fixes at the node,

@@ -31,7 +31,7 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     status: 400,
     message: ({from}: {from: string}) => `a query of ${from} reads the rows of one route and the call named none`,
     why: 'Every table this tool answers from is filed under the route the pairing was made on, so a query of one names it. Only a query of what a design states reads no table and needs no route.',
-    fix: 'Pass the route the page is served at, e.g. route: "/about-us", then call design_query again.',
+    fix: 'Pass the route the page is served at, e.g. route: "/about-us", or the page it was paired on, e.g. page: {tab: "<tab id>", route: "/about-us"}, then call design_query again.',
   },
   NAMED_NO_FRAME: {
     status: 400,

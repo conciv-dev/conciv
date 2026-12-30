@@ -31,6 +31,7 @@ import {readHints, readRegionKeys} from '../hints/hint-reader.js'
 import {type DesignError, designErrors} from '../errors/errors.js'
 import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {type Outscored, readOutscored} from '../check/outscored.js'
+import {alsoSaying, wordsOtherFramesState} from '../check/also-stated.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {EVERY_WIDTH, framesToMeasure, governFrames} from '../pairing/governs.js'
 import {JUST_READ, NOTHING_UNREAD, servedToFrame, type Tree} from '../model/tree.js'
@@ -74,7 +75,7 @@ The check reads the stored pairing, measures the page again and reports a verdic
 
 Every field of that answer is stated field by field in references/check-answer.md of this plugin's design skill, one section per field. Read the section of the field you are holding; this description states what is true of the answer as a whole and nothing of any one field. The fields it states there:
 - pairing: which stored pairing this call read back, and on what terms it was served, repair among them.
-- quality: one number for how good this pairing is, GOSPA over the seats it took and the ones it refused, which a count of seats cannot answer.
+- quality: how much of the design this pairing seated and how sure it was of each seat, GOSPA over the seats it took and the ones it refused, which a count of seats cannot answer. It measures coverage and confidence and never correctness, which measures states in the answer itself: no field of it says whether a seat is on the element the design states.
 - departures lists violations and names the suspect side of each in suspect.
 - unpaired names the design nodes without a current match. tentative names each provisional pair. lost names each previous pair the stabiliser still tracks.
 - unexpressible explains declined hints and violated escapes where the reader could name neither value.
@@ -201,11 +202,15 @@ const DESIGN_MOVED =
 const CONTENT_MOVED =
   'content the pairing was settled against is no longer rendered anywhere in this reading, so it was not read back'
 
+const SEATED_NOTHING =
+  'the pairing the store holds seats no node of this design anywhere on this page, so there is no pair of it the page could have moved under, and the page now renders nodes the run that settled it never saw: it was settled against a page that did not hold them, which is what a pairing made before the region was built looks like'
+
 const MOVED_REASONS: Readonly<Record<Moved, string>> = {
   keys: KEYS_MOVED,
   page: PAGE_MOVED,
   design: DESIGN_MOVED,
   content: CONTENT_MOVED,
+  unseen: SEATED_NOTHING,
 }
 
 const PAIR_THE_PAGE = 'call design_get to pair the page as it stands now'
@@ -217,6 +222,7 @@ const MOVED_CALLS: Readonly<Record<Moved, string>> = {
   page: PAIR_THE_PAGE,
   design: PAIR_THE_DESIGN,
   content: PAIR_THE_PAGE,
+  unseen: PAIR_THE_PAGE,
 }
 
 const sayItWasNotReadBack = (moved: Moved): string => `${MOVED_REASONS[moved]}; ${MOVED_CALLS[moved]}`
@@ -601,6 +607,14 @@ export const designCheckTool = (input: {
         settle: {...read.at, designs: [design], designFrames: read.designFrames},
       })
       const {related, stored, moved, mapping, held} = side
+      const alsoStated = yield* Effect.forEach(
+        read.designFrames.filter((one) => framedAs(one.design) !== framedAs(design)),
+        (one) =>
+          Effect.map(store.read({route: page.route, design: one.design}), (sibling) => ({
+            tree: one.tree,
+            mapping: mappingOfKind(sibling, SOLVED_KIND),
+          })),
+      ).pipe(Effect.map(wordsOtherFramesState))
       const correspondence = related?.edges ?? NO_EDGES
       const scorer = yield* CheckScorer
       const resolver = yield* Resolver
@@ -615,16 +629,19 @@ export const designCheckTool = (input: {
                 at.design === null
                   ? NO_HINTS
                   : comparedAt({
-                      ...readHints({
-                        design: at.design,
-                        page: at.measured.dom,
-                        cssom: at.measured.cssom,
-                        mapping: held.mapping,
-                        dialect,
-                        resolver,
-                        unit,
-                        region: args.region,
-                      }),
+                      ...alsoSaying(
+                        readHints({
+                          design: at.design,
+                          page: at.measured.dom,
+                          cssom: at.measured.cssom,
+                          mapping: held.mapping,
+                          dialect,
+                          resolver,
+                          unit,
+                          region: args.region,
+                        }),
+                        alsoStated,
+                      ),
                       unevaluable: at.unevaluable,
                     }),
             })),

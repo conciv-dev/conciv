@@ -2,6 +2,7 @@ import * as combobox from '@zag-js/combobox'
 import {createMemo, splitProps} from 'solid-js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
+import {layeredPositioner} from './layered-positioner.js'
 import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {
   Combobox as Ark,
@@ -35,9 +36,12 @@ function Root<Item extends CollectionItem>(props: RootProps<Item> & {readonly ge
   return <Ark.RootProvider value={api} {...rest} />
 }
 
+const Positioner = layeredPositioner(Ark.Positioner)
+
 export const Combobox = {
   ...Ark,
   Root,
+  Positioner,
   Input: nativeFocusPart(Ark.Input, 'input'),
   Trigger: nativeFocusPart(Ark.Trigger, 'button'),
 }

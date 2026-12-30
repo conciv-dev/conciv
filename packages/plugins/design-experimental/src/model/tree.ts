@@ -36,6 +36,7 @@ const UNREAD_BY_A_DESIGN_SOURCE = {
   reason: z.string().min(1),
   designSource: z.string().min(1),
   call: z.string().min(1),
+  nodes: z.array(z.string().min(1)).min(1).optional(),
   instead: InsteadSchema.optional(),
 }
 

@@ -48,6 +48,21 @@ describe('a pairing says how good it is, not just how many it seated', () => {
     expect(agent).toEqual({...right, comparison: agent.comparison})
     expect(right).toMatchObject({score: 1, distance: 0, nodes: 4, kept: 4, missed: 0, invented: 0})
 
+    expect(
+      right.measures,
+      'the answer states beside the number what the number measures, because a caller who reads a score of 1 off coverage and confidence must not be able to read it as four right seats',
+    ).toContain('it does not say whether a seat is on the element the design states')
+    expect(right.measures).toContain('decided')
+    expect(
+      readQuality(
+        paired(
+          nodes.map((node) => took({...seat(node, certain), right: {model: 'dom', key: `elsewhere-${String(node)}`}})),
+        ),
+        rest,
+      ),
+      'the same four seats taken on four other elements answer the same quality, field for field, which is what measures says: every term is read off the ballots that chose the seats and none of them reads the element a seat was taken on',
+    ).toEqual(right)
+
     const refusing = readQuality(paired(nodes.map((node) => refused(node))), rest)
     expect(refusing).toMatchObject({score: 0.5, nodes: 4, seated: 0, kept: 0, missed: 4, invented: 0})
 

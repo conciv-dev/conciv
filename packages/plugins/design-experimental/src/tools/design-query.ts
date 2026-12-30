@@ -4,6 +4,7 @@ import {Context, Effect} from 'effect'
 import type {Targets} from './targets.js'
 import {PageRefSchema} from './schemas.js'
 import type {Swept} from '../model/sweep.js'
+import type {FomNode} from '../model/nodes.js'
 import {FigmaApi} from '../figma/figma-api.js'
 import {readDesignRefs} from './design-link.js'
 import {Cel, greps, sift} from '../store/cel.js'
@@ -40,6 +41,7 @@ import {
   NOTHING_UNREAD,
   ServedFrameSchema,
   servedToFrame,
+  type Tree,
   UnreachedSchema,
   UnreadSchema,
 } from '../model/tree.js'
@@ -74,8 +76,12 @@ const TOKENS_DEADLINE = {ms: 20_000}
 
 const STATES_A_DESIGN = 'stated'
 
+const DRAWS_A_DESIGN = 'drawn'
+
+const READS_A_DESIGN: readonly string[] = [STATES_A_DESIGN, DRAWS_A_DESIGN]
+
 const A_DOCUMENT_IS_READ_BY_ONE_OF_THESE =
-  'document hands the design itself in and recall reads the one this run already holds, and stated is the only row this reads a design for, so either of them beside another from is refused rather than accepted and ignored'
+  'document hands the design itself in and recall reads the one this run already holds, and stated and drawn are the only rows this reads a design for, so either of them beside another from is refused rather than accepted and ignored'
 
 const LiveRowSchemas = {tokens: TokenRowSchema, stated: StatedRowSchema, drawn: DrawnRowSchema}
 
@@ -101,7 +107,7 @@ const QueryInputSchema = z
     (args) =>
       (args.document === null || args.document === undefined) && args.recall !== true
         ? true
-        : args.from === STATES_A_DESIGN,
+        : READS_A_DESIGN.includes(args.from),
     A_DOCUMENT_IS_READ_BY_ONE_OF_THESE,
   )
 
@@ -163,11 +169,11 @@ from names which rows one answer holds, one row per:
 - observations: a node sighting.
 - tokens: a custom property the open page declares or uses, measured at the moment of the call and kept nowhere.
 - stated: a node of a design frame, read from the design source at the moment of the call and kept nowhere. It also takes document, the way design_get does, so the answers an unread entry's instead names are handed to this call too and the design states what they carry; a document is preferred over the design the store holds for that frame and the served entry for that frame says which of the two answered. It takes recall the way design_get does too: pass recall: true in place of the document and the one this run was given for that frame answers, unchanged. Pass none and the call reads the design source exactly as it always did, which answers what that source can read and no more.
-- drawn: an asset the design draws under a region, with the svg, the file it was written to or the url to obtain it.
+- drawn: an asset the design draws under a region, with the svg, the file it was written to or the url to obtain it. It takes document and recall on exactly the terms stated does, because both of them read a design and one rule governs which door answers: the design the rows are of is read through the door the caller already holds rather than through whatever the store last kept, and the served entry says which one answered. The asset itself is a second door and never this one: obtains names the design source every asset was obtained through, and for a Figma design that is the REST image export whichever door the design came through.
 
 The columns of each from, by name and by what each one states, are in references/rows.md of this plugin's design skill, one section per from. Read the section of the from you are asking for; this description states what is true of every from and nothing of any one of them.
 
-edges, ballots, culled, runs, assets, findings, unexplained and observations read the stored tables of one route and take it in route. tokens measures the page that is open. stated and drawn read no table, so they name no route and take the frame in design, a Figma URL whose node-id names it or a file key, exactly as design_get takes it; with no design given they read the one this route last paired, and with neither the call fails rather than guessing at a frame. reread drops the design the store held and reads the design source again, which is what to do when served reports an age the design may have moved on in, and served names the design source that answered, whether the design came fresh or from the store and how old that one is, as one entry per design ref read naming its frame, in the shape design_get uses, so a design read back from the store is never shaped like one just read; design names the frame the rows are of. page names the tab to read, which a call from inside a page may leave out.
+edges, ballots, culled, runs, assets, findings, unexplained and observations read the stored tables of one route and name that route either in route or in page, the same {tab, route} design_get and design_check take, and a call from inside a page may name neither and reads the route that page is on. tokens measures the page that is open. stated and drawn read no table, so they name no route and take the frame in design, a Figma URL whose node-id names it or a file key, exactly as design_get takes it; with no design given they read the one this route last paired, and with neither the call fails rather than guessing at a frame. reread drops the design the store held and reads the design source again, which is what to do when served reports an age the design may have moved on in, and served names the design source that answered, whether the design came fresh or from the store and how old that one is, as one entry per design ref read naming its frame, in the shape design_get uses, so a design read back from the store is never shaped like one just read; design names the frame the rows are of. page names the page to read, the tab for tokens and the route for every stored table, and a call from inside a page may leave it out.
 
 The stored tables are kept per frame and not per route, so one route drawn at two device widths holds the rows of each frame apart, and one answer holds the rows of one of them. design names which, and every answer says in design which frame its rows are of and in unasked every other frame this route holds, whose rows this answer holds none of and which a second call with that design reads. With no design given, the rows are the frame this route last paired, which is one frame of several wherever design_get was passed several; with a revision given, the frame is the one that revision was written under, whichever frame the call named, because a revision names one write and the rows of that write are under the frame it was written for. A repair design_check made is a write like any other and answers in runs under the frame it repaired, so a revision a pairing names is read back by naming it, or by naming its frame, and never by the route alone.
 
@@ -315,6 +321,19 @@ const selectedRows = <Row extends Readonly<Record<string, unknown>>>(input: {
 
 type Answered = {readonly output: z.infer<typeof QueryOutputSchema>}
 
+const routeOfTheRows = (input: {
+  readonly args: QueryInput
+  readonly context: {readonly browserTabId: OpenTabId | null}
+  readonly tabs: OpenTabs
+}): Effect.Effect<string, DesignError> => {
+  const {args, context} = input
+  const named = args.route ?? null
+  if (named !== null) return Effect.succeed(named)
+  const page = args.page ?? null
+  if (page === null && context.browserTabId === null) return Effect.fail(designErrors.ROUTE_UNNAMED({from: args.from}))
+  return Effect.map(readPageRef({page, tabId: context.browserTabId, tabs: input.tabs}), (ref) => ref.route)
+}
+
 const tokensOfThePage = (input: {
   readonly args: QueryInput
   readonly context: {readonly browserTabId: OpenTabId | null; readonly sessionId: CallerSession}
@@ -351,14 +370,44 @@ const tokensOfThePage = (input: {
 
 const EVERY_COMPONENT_THE_PROJECT_HAS = 100_000
 
+const readTheDesign = (input: {
+  readonly args: QueryInput
+  readonly asked: DesignRef
+  readonly documents: HeldDocuments
+  readonly session: CallerSession
+  readonly source: DesignSource
+}): Effect.Effect<Tree<FomNode>, DesignError> =>
+  Effect.gen(function* () {
+    const {args, asked} = input
+    const documents = yield* documentsOfTheCall({
+      documents: input.documents,
+      session: input.session,
+      designs: [asked],
+      document: args.document ?? null,
+      recall: args.recall === true,
+    })
+    const handed = documents.get(framedAs(asked))
+    return yield* input.source.read(
+      handed === undefined ? {ref: asked, reread: args.reread === true} : {pasted: handed, ref: asked},
+    )
+  })
+
 const whatTheDesignDraws = (input: {
   readonly args: QueryInput
   readonly targets: Targets
+  readonly documents: HeldDocuments
+  readonly session: CallerSession
 }): Effect.Effect<Answered, DesignError, DesignSource | ProjectComponents | FigmaApi | ImageStore | Cel> =>
   Effect.gen(function* () {
     const {args} = input
     const asked = yield* designOfTheCall({targets: input.targets, route: args.route, design: args.design})
-    const tree = yield* (yield* DesignSource).read({ref: asked, reread: args.reread === true})
+    const tree = yield* readTheDesign({
+      args,
+      asked,
+      documents: input.documents,
+      session: input.session,
+      source: yield* DesignSource,
+    })
     const components = yield* ProjectComponents
     const catalog = yield* components.listed({limit: EVERY_COMPONENT_THE_PROJECT_HAS})
     const drawn = yield* readDrawnRows({
@@ -398,17 +447,13 @@ const whatTheDesignStates = (input: {
   Effect.gen(function* () {
     const {args} = input
     const asked = yield* designOfTheCall({targets: input.targets, route: args.route, design: args.design})
-    const documents = yield* documentsOfTheCall({
+    const tree = yield* readTheDesign({
+      args,
+      asked,
       documents: input.documents,
       session: input.session,
-      designs: [asked],
-      document: args.document ?? null,
-      recall: args.recall === true,
+      source: yield* DesignSource,
     })
-    const handed = documents.get(framedAs(asked))
-    const tree = yield* (yield* DesignSource).read(
-      handed === undefined ? {ref: asked, reread: args.reread === true} : {pasted: handed, ref: asked},
-    )
     const spoken = {dialect: yield* (yield* Vocabulary).spoken(), resolver: yield* Resolver}
     const rows = yield* selectedRows<StatedRow>({
       from: 'stated',
@@ -449,16 +494,10 @@ export const designQueryTool = (input: {
   execute: (args, context) =>
     Effect.gen(function* () {
       if (args.from === 'tokens') return yield* tokensOfThePage({args, context, tabs: input.tabs})
-      if (args.from === STATES_A_DESIGN)
-        return yield* whatTheDesignStates({
-          args,
-          targets: input.targets,
-          documents: input.documents,
-          session: context.sessionId,
-        })
-      if (args.from === 'drawn') return yield* whatTheDesignDraws({args, targets: input.targets})
-      const route = args.route ?? null
-      if (route === null) return yield* Effect.fail(designErrors.ROUTE_UNNAMED({from: args.from}))
+      const reading = {args, targets: input.targets, documents: input.documents, session: context.sessionId}
+      if (args.from === STATES_A_DESIGN) return yield* whatTheDesignStates(reading)
+      if (args.from === DRAWS_A_DESIGN) return yield* whatTheDesignDraws(reading)
+      const route = yield* routeOfTheRows({args, context, tabs: input.tabs})
       const store = yield* MappingStore
       const recalled = yield* input.targets.recall(route)
       const design = yield* designAsked({store, route, revision: args.revision, design: args.design, recalled})

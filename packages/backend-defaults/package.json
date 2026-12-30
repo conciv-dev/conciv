@@ -128,9 +128,14 @@
     "node": ">=22.19.0"
   },
   "conciv": {
-    "testBudget": 153
+    "testBudget": 155
   },
   "inlinedDependencies": {
-    "@hono/node-server": "2.1.5"
+    "@hono/node-server": "2.1.5",
+    "@opentelemetry/core": "2.8.0",
+    "@opentelemetry/exporter-metrics-otlp-http": "0.219.0",
+    "@opentelemetry/otlp-exporter-base": "0.219.0",
+    "@opentelemetry/otlp-transformer": "0.219.0",
+    "@opentelemetry/semantic-conventions": "1.43.0"
   }
 }

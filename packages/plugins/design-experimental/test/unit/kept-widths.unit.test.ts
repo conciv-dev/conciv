@@ -53,6 +53,7 @@ describe('a width a check read is a width the store keeps', () => {
     says: 'Save',
     renders: 'Submit',
     difference: 'different-words',
+    otherwise: [],
   }
 
   const departs: Delta = {
