@@ -21,7 +21,10 @@ type FrameWidgetsOptions = {
   readonly container: HTMLElement
   readonly editPage: (edit: PageEdit) => void
   readonly resetPage: () => void
-  readonly onFailure: (error: unknown) => void
+}
+
+function failureText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }
 
 function report(update: Parameters<typeof playgroundReport>[0]): void {
@@ -110,10 +113,7 @@ export function createFrameWidgets(options: FrameWidgetsOptions): () => void {
           report({progress})
         },
         onReady: () => ready.resolve(),
-        onFailure: (error) => {
-          report({failed: true})
-          options.onFailure(error)
-        },
+        onFailure: (error) => report({failed: true, error: failureText(error)}),
         withFocus,
         hostInert: true,
       }),

@@ -211,7 +211,9 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const reported = {turn: 0, step: start.step, ended: start.ended, pageChanges: 0, count: start.count, queued: 0}
   const report = (turn: number, step: number, ended = false): void => {
     Object.assign(reported, {turn, step, ended})
+    if (ended) tempo.presenting = false
     caughtUp(step)
+    if (tempo.presenting) return
     options.onProgress({
       ...start,
       turn: turn + 1,
@@ -399,13 +401,13 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
     if (turn.after !== undefined) await waitFor(finished[index]?.promise)
     await performSteps(index, 'after')
   }
-  const tempo = {requested: pace.speed(), catchingUp: false, upTo: 0}
+  const tempo = {requested: pace.speed(), catchingUp: false, presenting: false, upTo: 0}
   const setSpeed = (speed: number): void => {
     tempo.requested = speed
     if (!tempo.catchingUp) pace.setSpeed(speed)
   }
   const caughtUp = (at: number): void => {
-    if (!tempo.catchingUp || at < tempo.upTo) return
+    if (tempo.presenting || !tempo.catchingUp || at < tempo.upTo) return
     tempo.catchingUp = false
     pace.setSpeed(tempo.requested)
   }
@@ -418,6 +420,7 @@ export function createPlaygroundEngine(options: PlaygroundEngineOptions): Playgr
   const play = (from: number): Promise<void> => {
     tempo.upTo = Math.min(Math.max(from, 0), scriptSteps.length - 1)
     tempo.catchingUp = tempo.upTo > 0
+    tempo.presenting = tempo.catchingUp && tempo.upTo === scriptSteps.length - 1
     if (tempo.catchingUp) pace.setSpeed(CATCH_UP_SPEED)
     return playTurns().catch((error: unknown) => {
       if (!signal.aborted) throw error
