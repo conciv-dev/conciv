@@ -312,12 +312,34 @@ describe('the chat agent hears what changed and what it ran', () => {
     expect(await screen.findByText('Told')).toBeVisible()
     const told = (await engine.requests())[sent]?.system.join('\n')
     expect(told).toContain('A widget call was stopped before it finished.')
-    expect(told).toMatch(/agent_act: .*press on \w+ was cancelled\./)
+    expect(told).toMatch(/agent_act: .*press on \w+ didn't run: the call that asked for it/)
     expect(told).not.toContain('said no')
     const stoppedTrace = (await screen.findAllByRole('button', {name: /1 exec · 1 act/})).at(-1)
     if (stoppedTrace?.getAttribute('aria-expanded') === 'false') await userEvent.click(stoppedTrace)
     expect(await screen.findAllByRole('img', {name: 'cancelled'})).toHaveLength(2)
     expect(screen.queryByText(/All fibers interrupted|Ai\.TOOL_STOPPED/)).not.toBeInTheDocument()
+
+    await engine.reply(
+      TestLLM.toolCall('c4', 'execute_typescript', {
+        typescriptCode:
+          "return await external_agent_act({steps: [{ref: 'Message the conciv agent', action: 'setValue', args: ['Ship the crates']}, {ref: 'Send message', action: 'press'}]})",
+      }),
+    )
+    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'Type it for me')
+    await userEvent.keyboard('{Enter}')
+    const typing = await screen.findByRole('group', {name: 'Permission request'})
+    expect(typing).toMatchTextContent('Sends this message as you')
+    await userEvent.click(screen.getByRole('button', {name: 'Stop generating'}))
+    await expect.element(page.getByRole('group', {name: 'Permission request'})).not.toBeInTheDocument()
+    const askedTwice = (await engine.requests()).length
+    await engine.reply(TestLLM.text('Nothing typed'))
+    await userEvent.type(page.getByRole('textbox', {name: 'Message the conciv agent'}).last(), 'And now?')
+    await userEvent.keyboard('{Enter}')
+    expect(await screen.findByText('Nothing typed')).toBeVisible()
+    const aboutTyping = (await engine.requests())[askedTwice]?.system.join('\n')
+    expect(aboutTyping).toMatch(/agent_act: .*setValue on \w+ didn't run: the call that asked for it/)
+    expect(aboutTyping).toContain('ask them to make the change themselves')
+    expect(aboutTyping).not.toContain('Send it again')
   })
 })
 
