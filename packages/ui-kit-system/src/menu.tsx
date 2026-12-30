@@ -1,6 +1,7 @@
 import {cn} from './utils/cn.js'
 import * as menu from '@zag-js/menu'
 import {POPUP_IN} from './popup-classes.js'
+import {LayerPortal} from './layer-portal.js'
 import {CAP_TEXT, CapText} from './cap-text.js'
 import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
@@ -38,7 +39,11 @@ function Root(props: RootProps & {readonly dir?: never; readonly getRootNode?: n
 
 function Positioner(props: ComponentProps<typeof Ark.Positioner>) {
   const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Positioner {...rest} class={cn(POSITIONER, local.class)} />
+  return (
+    <LayerPortal>
+      <Ark.Positioner {...rest} class={cn(POSITIONER, local.class)} />
+    </LayerPortal>
+  )
 }
 
 function Content(props: ComponentProps<typeof Ark.Content>) {

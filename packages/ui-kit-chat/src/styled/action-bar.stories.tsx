@@ -48,6 +48,7 @@ export const CopyAndExport: Story = {
   render: () => <Frame />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
 
     await waitFor(() => expect(c.getByText('Add the missing await on line 12.')).toBeVisible())
     await userEvent.hover(c.getByText('Add the missing await on line 12.'))
@@ -62,12 +63,10 @@ export const CopyAndExport: Story = {
     await userEvent.unhover(c.getByRole('button', {name: 'Copy failed'}))
     const more = c.getByRole('button', {name: 'More message actions'})
     await userEvent.hover(more)
-    await waitFor(() =>
-      expect(within(canvasElement.ownerDocument.body).getByRole('tooltip')).toHaveTextContent('More message actions'),
-    )
+    await waitFor(() => expect(page.getByRole('tooltip')).toHaveTextContent('More message actions'))
 
     await userEvent.click(more)
-    await waitFor(() => expect(c.getByText('Export as Markdown')).toBeVisible())
+    await waitFor(() => expect(page.getByRole('menuitem', {name: 'Export as Markdown'})).toBeVisible())
 
     await expect(c.getByRole('button', {name: 'Refresh'})).toBeInTheDocument()
   },
