@@ -133,12 +133,13 @@ return {served: got.served, accounted: got.accounted.length, unpaired: got.unpai
   `advisory`, and describes the element the pairing chose and not the one the design states — so never
   change a node on the strength of it. Fix the seat first, which is usually a design instance you have
   not expanded or a level the page does not have, and read the region again. A `growth` says in
-  `discriminates` whether it tells the two sides apart at all: a design that fixes a length its
-  parent's layout would leave a child that fills states the same pixels as the page's rule does at
-  the width that design was drawn at, so it reads `discriminates: false`, is answered `advisory`,
-  and is no departure — the page keeps its rule and is never asked to write that length onto a child
-  of a parent already that long. A design that states a rule where the page writes a number — a
-  `hug` the page answers with a fixed size — discriminates and stays a departure. A `reach` says it in the
+  `discriminates` whether it tells the two sides apart at all: a design that fixes a length the
+  page's own rule arrives at — the two lengths measured against each other at the width that design
+  was drawn at — states the same pixels, so it reads `discriminates: false`, is answered `advisory`,
+  and is no departure, whatever either side wrote to get there: the page keeps its rule and is never
+  asked to transcribe a length its rule already answers. A design that states a rule where the page
+  writes a number — a `hug` the page answers with a fixed size — discriminates and stays a
+  departure. A `reach` says it in the
   same field and reads it in its own terms: where the padding the page leaves around what it holds is the
   padding the design's own length comes to, both sides arrive at that length from what they hold and the same
   padding, so it reads `discriminates: false`, is answered `advisory`, and is no departure — what differs
