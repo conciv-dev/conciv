@@ -298,6 +298,11 @@ function HeldUploadComposerApp(): JSX.Element {
   const chat = createChat({threadId: 'composer', connection: storyConnection({chunks: createTextChunks('unused')})})
   return (
     <ChatProvider chat={chat}>
+      <Thread.Root class="flex flex-col gap-2">
+        <Thread.Viewport class="flex flex-col gap-2 min-h-20">
+          <Thread.Messages components={{UserMessage, AssistantMessage}} />
+        </Thread.Viewport>
+      </Thread.Root>
       <Composer.Root attachmentAdapter={adapter} class="flex flex-col gap-2">
         <Composer.Attachments component={AttachmentChip} />
         <Composer.Input aria-label="Attachment message" />
@@ -391,5 +396,24 @@ export const RemovingAnAttachmentWhileItUploadsKeepsItOut: Story = {
 
     await waitFor(() => expect(input).toHaveValue('with the screenshot'))
     await expect(c.queryByText('screen.png')).toBeNull()
+  },
+}
+
+export const RemovingAnAttachmentWhileItUploadsKeepsItOutOfTheMessage: Story = {
+  render: () => <HeldUploadComposerApp />,
+  play: async ({canvasElement}) => {
+    const c = within(canvasElement)
+    const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (!fileInput) throw storyErrors.ELEMENT_MISSING({element: 'file input'})
+    await userEvent.upload(fileInput, new File(['image bytes'], 'screen.png', {type: 'image/png'}))
+    await userEvent.type(c.getByLabelText('Attachment message'), 'with the screenshot')
+    await userEvent.click(c.getByRole('button', {name: 'Send attachment'}))
+
+    await userEvent.click(c.getByRole('button', {name: 'Remove screen.png'}))
+    await waitFor(() => expect(c.queryByText('screen.png')).toBeNull())
+    await userEvent.click(c.getByRole('button', {name: 'Finish the upload'}))
+
+    await waitFor(() => expect(c.getByText('with the screenshot')).toBeVisible())
+    await expect(c.queryByRole('img')).toBeNull()
   },
 }

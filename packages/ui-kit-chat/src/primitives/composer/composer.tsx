@@ -378,7 +378,7 @@ function Root(props: FormProps): JSX.Element {
     setState('sendingAttachments', true)
     updateDraft((current) => ({...current, draft: '', quote: null}))
     try {
-      const uploaded = await completeSentAttachments(sent)
+      const uploaded = (await completeSentAttachments(sent)).filter((entry) => !removedIds.has(entry.id))
       removeSentStaged({...sent, items: deliversItems() ? sent.items : []})
       const failure = await deliverContent(buildContent(sent.draft.trim(), uploaded), sent)
       if (failure !== undefined) handlers.onSendError?.(failure)
