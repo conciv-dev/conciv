@@ -12,8 +12,8 @@ import type {AnyNode, Tolerances} from '../model/nodes.js'
 import type {Scorer, Settled} from '../services/scorer.js'
 import {standsForANodeOfItsOwn} from '../model/inventory.js'
 import {address, readPlaced, readSide, type Sided} from './sides.js'
-import {type Ballot, COVER_JOINED, type Edge} from '../model/edge.js'
 import type {Band, Mapping, RefusedWhy, Standing} from '../model/mapping.js'
+import {anchorsItsPair, type Ballot, COVER_JOINED, type Edge} from '../model/edge.js'
 import type {Absorbs, CostMatrix, Pairings, Refusal, RefusalPrice} from '../services/solver.js'
 import {explainedWrappers, keepExplained, parentCredit, readExplained, readNesting} from './wrappers.js'
 import {carriableCosts, countUncarried, type CoverInput, readCarriable, unbuiltLeftovers} from './cover.js'
@@ -141,12 +141,18 @@ const crowdedPairs = (input: {
       : [{edge, margin: edge.margin}],
   )
 
+const seatOfEachDesignNode = (edges: readonly Edge[]): Map<string, Ref> => {
+  const seats = new Map<string, Ref>()
+  for (const edge of edges) if (anchorsItsPair(edge) || !seats.has(edge.left.key)) seats.set(edge.left.key, edge.right)
+  return seats
+}
+
 const readAbsorbs = (input: {
   readonly dropped: ReadonlySet<string>
   readonly parents: ReadonlyMap<string, string>
   readonly edges: readonly Edge[]
 }): Absorbs => {
-  const partnered = new Map(input.edges.map((edge) => [edge.left.key, edge.right]))
+  const partnered = seatOfEachDesignNode(input.edges)
   return (node) => {
     if (!input.dropped.has(node.key)) return null
     const parent = input.parents.get(node.key)
@@ -192,7 +198,7 @@ const logUnjoined = (input: {
 }
 
 const readLeads = (solved: Pairings): ReadonlyMap<string, Ref> => {
-  const leads = new Map<string, Ref>(solved.edges.map((edge) => [edge.left.key, edge.right]))
+  const leads = seatOfEachDesignNode(solved.edges)
   for (const refusal of solved.refused) {
     const best = bestBallot(refusal.tried)
     if (best !== undefined && !leads.has(refusal.node.key)) leads.set(refusal.node.key, best.candidate)
