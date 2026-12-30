@@ -19,11 +19,12 @@ pipeline reports. A healthy turn leaves no trace at all.
    no-ops (`packages/backend-defaults/src/ai/chat-server.ts:602-640`). Raising the engine's level to `debug` or
    `trace` changes nothing for the AI pipeline: no provider frames, no chunks, no tool steps, no agent-loop
    phases, no outgoing request lines.
-3. `otelMiddleware` is never installed. Only its type is imported, for `Tracer`
-   (`packages/backend-defaults/src/ai/spans.ts:2`). With a tracer configured we still get no `gen_ai.*` spans: no
-   chat root span, no per-iteration span, no per-tool span, no `gen_ai.request.model`,
-   `gen_ai.response.finish_reasons` or `gen_ai.usage.*`. Our own spans cover `CodeMode.createContext`,
-   `Mcp.request` and the tool bridge only.
+3. ~~`otelMiddleware` is never installed.~~ **Wrong — it already is.** `chat-server.ts:1001` on `main` reads
+   `tracer === undefined ? [] : [otelMiddleware({tracer, attributeEnricher: chatAttributes})]`, imported at line
+   30, with `chatAttributes` (line 415) adding `conciv.session.id`, `conciv.run.id` and `conciv.harness.id` to
+   every span. So the chat root span, the per-iteration span, the per-tool span and the whole `gen_ai.*`
+   attribute set are already there whenever a tracer is configured. This item came from a `grep` cut short by
+   `head -40`; the only true part of it is item 4 below.
 4. There is no `Meter`. `packages/log/src/server/otlp.ts:83` builds a tracing layer and nothing else, so
    `gen_ai.client.operation.duration` and `gen_ai.client.token.usage` cannot be recorded even with the middleware
    in place.
