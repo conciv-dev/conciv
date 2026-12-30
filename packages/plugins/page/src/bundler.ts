@@ -8,7 +8,7 @@ const RESOLVED_BIPPY = `\0${BIPPY}`
 const INSTALL = `import "${BIPPY}";`
 
 const HASHBANG = /^#![^\n]*/u
-const DIRECTIVES = /^(?:\s*(?:'[^'\n]*'|"[^"\n]*")\s*;?)+/u
+const DIRECTIVES = /^(?:\s*(?:'[^'\n]*'|"[^"\n]*")(?:\s*;)?)+/u
 
 function prologue(code: string) {
   const hashbang = HASHBANG.exec(code)?.[0].length ?? 0
