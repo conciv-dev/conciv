@@ -24,6 +24,9 @@ describe('the stats a demo shows while it plays', () => {
     return [start, ...steps, ended(script)]
   }
 
+  const readText = (script: PlaygroundScript, progress: PlaygroundProgress, label: string): string | undefined =>
+    readPlaygroundStats({script, progress, seconds: 0}).find((stat) => stat.label === label)?.value.text
+
   const readNumbers = (
     script: PlaygroundScript,
     progress: PlaygroundProgress,
@@ -58,4 +61,13 @@ describe('the stats a demo shows while it plays', () => {
       })
     },
   )
+
+  test('Pointed at names the element the crosshair landed on, from that step to the end', () => {
+    const script = playgroundScripts['page-control/point-and-change']
+    const start = startProgress(script)
+    const pointing = playgroundSteps(script).findIndex((step) => step.label === 'Points at the heading')
+    expect(readText(script, {...start, step: pointing - 1}, 'Pointed at')).toBe('—')
+    expect(readText(script, {...start, step: pointing}, 'Pointed at')).toBe('Get started')
+    expect(readText(script, ended(script), 'Pointed at')).toBe('Get started')
+  })
 })
