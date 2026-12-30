@@ -28,6 +28,7 @@ export { GenerateTextInput }
 export { GenerateUsage }
 export { Hooks }
 export { Info }
+export { INSTALL }
 export { InstructionEntryInfo }
 export { Integration }
 export { IntegrationApi }

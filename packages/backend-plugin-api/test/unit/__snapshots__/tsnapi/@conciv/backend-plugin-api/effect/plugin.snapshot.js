@@ -4,3 +4,7 @@
 // #region Functions
 export function define(_) {}
 // #endregion
+
+// #region Variables
+export var INSTALL /* const */
+// #endregion

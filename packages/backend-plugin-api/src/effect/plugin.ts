@@ -24,6 +24,7 @@ import type * as PluginSchema from '@conciv/protocol/schema/plugin'
 import type {CredentialDomain, IntegrationDomain} from './integration.js'
 import type {BrowserTab, BrowserTabList} from '@conciv/protocol/schema/browser-tab'
 
+export {INSTALL} from './bundler.js'
 export type {BundlerCode, BundlerDomain, BundlerEditor, BundlerHookOptions, BundlerHooks, SourceMap} from './bundler.js'
 export type {IntegrationMethodRegistration} from './integration.js'
 export type {LogsDomain} from './logs.js'

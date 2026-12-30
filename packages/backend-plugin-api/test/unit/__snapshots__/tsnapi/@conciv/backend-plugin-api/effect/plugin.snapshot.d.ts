@@ -61,6 +61,7 @@ export { BundlerDomain }
 export { BundlerEditor }
 export { BundlerHookOptions }
 export { BundlerHooks }
+export { INSTALL }
 export { IntegrationMethodRegistration }
 export { LogsDomain }
 export { Registration }
