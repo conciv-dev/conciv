@@ -396,7 +396,7 @@ it was given:
   that has moved with nothing to say it had. A restarted engine holds nothing and the answers are passed
   again.
 - A call that passes neither reads the configured design source exactly as it did before any of this existed,
-  so `document: null` still means *that* source and never *the one I gave you before*. `document` says what
+  so `document: null` still means _that_ source and never _the one I gave you before_. `document` says what
   this caller supplies and `recall` says which door answers when it supplies nothing: that is why asking for
   the held document needs no value of `document` at all, and why `document: null` beside `recall: true` is
   read as the held one rather than as a contradiction.
@@ -421,6 +421,7 @@ const checked = await external_design_check({
 })
 return {get: got.served, check: checked.served}
 ```
+
 - Reading what the design states, with the answers handed to that call:
 
 ```ts

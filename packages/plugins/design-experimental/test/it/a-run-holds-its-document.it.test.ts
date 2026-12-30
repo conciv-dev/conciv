@@ -78,10 +78,9 @@ describe('a run holds the design document it was given', () => {
 
     const sentToGet = await get({document: answers})
 
-    expect(
-      sentToGet,
-      'the answers handed in are read as the design source of this call',
-    ).toMatchObject({served: [{designSource: AGENT_DESIGN_SOURCE, read: 'fresh'}]})
+    expect(sentToGet, 'the answers handed in are read as the design source of this call').toMatchObject({
+      served: [{designSource: AGENT_DESIGN_SOURCE, read: 'fresh'}],
+    })
 
     expect(
       await get({recall: true}),

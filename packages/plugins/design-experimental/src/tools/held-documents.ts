@@ -11,6 +11,10 @@ export const noDocuments = (): ReadonlyMap<string, Pasted> => new Map()
 
 const NOTHING_HELD = 0
 
+const NOTHING_NAMED = 0
+
+const NO_FRAME_NAMED = 'no design frame this call names'
+
 type Framed = {readonly session: CallerSession; readonly designs: readonly DesignRef[]}
 
 export type HeldDocuments = {
@@ -55,6 +59,10 @@ export const documentsOfTheCall = (input: {
     if (!input.recall) return noDocuments()
     const held = yield* input.documents.held({session, designs})
     if (held.size === NOTHING_HELD)
-      return yield* Effect.fail(designErrors.DOCUMENT_UNHELD({frames: designs.map(framedAs).join(', ')}))
+      return yield* Effect.fail(
+        designErrors.DOCUMENT_UNHELD({
+          frames: designs.length === NOTHING_NAMED ? NO_FRAME_NAMED : designs.map(framedAs).join(', '),
+        }),
+      )
     return held
   })
