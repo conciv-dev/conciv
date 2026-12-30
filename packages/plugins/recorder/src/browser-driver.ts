@@ -1,4 +1,4 @@
-import {createSignal, getOwner, runWithOwner, untrack, type Accessor} from 'solid-js'
+import {batch, createSignal, getOwner, runWithOwner, untrack, type Accessor} from 'solid-js'
 
 type MachineTransition<State, Command> = {readonly state: State; readonly effects: readonly Command[]}
 
@@ -21,8 +21,10 @@ export function makeMachineDriver<State, Event, Command>(options: {
       const previous = untrack(state)
       const next = options.transition(previous, event)
 
-      if (next.state !== previous) setState(() => next.state)
-      for (const command of next.effects) runWithOwner(owner, () => options.run(command))
+      batch(() => {
+        if (next.state !== previous) setState(() => next.state)
+        for (const command of next.effects) runWithOwner(owner, () => options.run(command))
+      })
     },
   }
 }
