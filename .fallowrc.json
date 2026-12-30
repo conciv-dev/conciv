@@ -22,7 +22,8 @@
     "**/vitest.config.ts",
     "**/*.stories.tsx",
     "**/*.fixtures.ts",
-    "**/*.fixtures.tsx"
+    "**/*.fixtures.tsx",
+    "packages/plugins/page/scripts/bippy-entry.ts"
   ],
   "boundaries": {
     "zones": [
