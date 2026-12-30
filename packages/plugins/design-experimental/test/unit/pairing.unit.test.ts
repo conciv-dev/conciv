@@ -119,6 +119,19 @@ describe('the pairing inputs', () => {
       'a node the solve scored nothing against is refused for a different reason than one whose candidates it scored and did not take, and the two are told apart by the ballots each row carries',
     ).toEqual([{node: LEFT, tried: [], unseparated: null, why: 'unscored'}])
 
+    const nothingToPairWith = await Effect.runPromise(
+      assignmentSolver({
+        costs: {left: [LEFT], right: [], of: () => [], at: () => null, differs: everyNodeApart},
+        refuse: () => REFUSED_PRICE,
+        deadline: {ms: 30_000},
+      }),
+    )
+
+    expect(
+      nothingToPairWith.value.refused,
+      'a side with nothing to pair against refuses every node it was asked about, because the matcher looked and found no counterpart, and answering with no refusal at all would leave the caller a silence that reads as a page nobody measured',
+    ).toEqual([{node: LEFT, tried: [], unseparated: null, why: 'unscored'}])
+
     const mapping = await Effect.runPromise(
       bandStabiliser({
         kind: 'fom-dom',

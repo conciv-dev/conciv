@@ -172,11 +172,22 @@ describe('asking one design and one page through two strategies', () => {
     expect(scored(optimal.value.edges)).toBeGreaterThan(scored(baseline.value.edges))
 
     const contested = {...asked, costs: {...costs, right: right.slice(0, 1)}}
+    const nothingBuilt = {...asked, costs: {...costs, right: [], of: () => []}}
     for (const solve of [assignmentSolver, greedySolver]) {
       const {value} = await Effect.runPromise(solve(contested))
       expect(value.edges).toMatchObject([{left: {key: 'L1'}, right: {key: 'R1'}}])
       expect(value.refused).toMatchObject([
         {node: {key: 'L2'}, why: 'contested', tried: [{candidate: {key: 'R1'}, chosen: false}]},
+      ])
+
+      const against = await Effect.runPromise(solve(nothingBuilt))
+      expect(against.value.edges).toEqual([])
+      expect(
+        against.value.refused,
+        'a page side holding nothing refuses every design node rather than answering no refusal at all, in the baseline as in the optimal solver, so the inventory above reads unmatched and not unchecked',
+      ).toMatchObject([
+        {node: {key: 'L1'}, why: 'unscored'},
+        {node: {key: 'L2'}, why: 'unscored'},
       ])
     }
   })

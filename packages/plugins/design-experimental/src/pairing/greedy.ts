@@ -2,7 +2,7 @@ import {Effect} from 'effect'
 import type {Ref} from '../model/ref.js'
 import type {Answer} from '../model/tree.js'
 import type {Ballot, Edge, EdgeKind} from '../model/edge.js'
-import {readEdgeKind, readUnassigned, readVoted} from './solver.js'
+import {readEdgeKind, readUnassigned, readVoted, refusedEveryLeft} from './solver.js'
 import type {CostMatrix, Differs, Pairings, Refusal, RefusalPrice, Solver} from '../services/solver.js'
 
 const address = (node: Ref) => `${node.model}:${node.key}`
@@ -90,7 +90,10 @@ export const greedySolver: Solver = (input) =>
     const {costs} = input
     const [anyLeft] = costs.left
     const [anyRight] = costs.right
-    const kind = anyLeft === undefined || anyRight === undefined ? null : readEdgeKind(anyLeft.model, anyRight.model)
-    if (kind === null) return {value: {edges: [], refused: []}, complete: true, pending: []}
+    const nothing: Pairings = {edges: [], refused: []}
+    if (anyLeft === undefined) return {value: nothing, complete: true, pending: []}
+    if (anyRight === undefined) return {value: refusedEveryLeft(costs), complete: true, pending: []}
+    const kind = readEdgeKind(anyLeft.model, anyRight.model)
+    if (kind === null) return {value: nothing, complete: true, pending: []}
     return {value: readPairings({costs, kind, refuse: input.refuse}), complete: true, pending: []}
   })

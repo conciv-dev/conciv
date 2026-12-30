@@ -11,6 +11,8 @@ const CERTAINTY = 1
 
 const NOTHING = 0
 
+const NOTHING_TRIED: readonly Ballot[] = []
+
 export const readConfidence = (total: number): number => CERTAINTY - Math.exp(-Math.max(0, total))
 
 export const readMargin = (input: {readonly best: number; readonly second: number}): number =>
@@ -225,6 +227,15 @@ export const readUnassigned = (input: {
   })
 }
 
+export const refusedEveryLeft = (costs: CostMatrix): Pairings => ({
+  edges: [],
+  refused: readUnassigned({
+    edges: [],
+    unassigned: costs.left.map((node) => ({node, tried: NOTHING_TRIED})),
+    differs: costs.differs,
+  }),
+})
+
 export const readVoted = (input: Contest & {readonly kind: EdgeKind; readonly left: Ref}): Edge => ({
   kind: input.kind,
   left: input.left,
@@ -340,8 +351,9 @@ export const assignmentSolver: Solver = (input) =>
     const [anyLeft] = costs.left
     const [anyRight] = costs.right
     const nothing: Pairings = {edges: [], refused: []}
-    if (anyLeft === undefined || anyRight === undefined)
-      return {value: nothing, complete: true, pending: []} satisfies Answer<Pairings>
+    if (anyLeft === undefined) return {value: nothing, complete: true, pending: []} satisfies Answer<Pairings>
+    if (anyRight === undefined)
+      return {value: refusedEveryLeft(costs), complete: true, pending: []} satisfies Answer<Pairings>
     const kind = readEdgeKind(anyLeft.model, anyRight.model)
     if (kind === null) return {value: nothing, complete: true, pending: []} satisfies Answer<Pairings>
     const seats = readSeats(costs)

@@ -223,7 +223,11 @@ the answer does not already carry.
 2. Build the `unmatched` rows: of the four states (`on-page`, `covered`, `unmatched`, `unchecked`) that
    is the only one that is work. Measured, a row reads
    `{key: '2594:13070', name: 'Line 15', role: 'graphic', units: 1, state: 'unmatched'}` — a hairline
-   rule, which is why nothing on the page matched it.
+   rule, which is why nothing on the page matched it. On a page with nothing built every row reads
+   `unmatched` and `unpaired` names the same keys, so the inventory is the whole work list there. It
+   says what the page owes and not what each node is drawn with: `external_design_query` with
+   `from: 'stated'`, and the same `document`, answers the lengths, colours, faces and layout rules to
+   build each of those keys from, as `references/querying.md` sets out.
 3. `external_design_components({limit: 30})` before writing any component, `external_design_components({show: '<Name>'})`
    for one in full. `obtain` says where a genuinely missing component belongs. The `kit` tier lists
    before the `app` tier, so a small `limit` hides the project's own components.
