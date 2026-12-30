@@ -34,9 +34,14 @@ instruction.
 
 When you have Figma MCP, call `get_metadata`, `get_design_context` and `get_variable_defs` for each
 frame **before the first design read**. The plugin cannot call your MCP for you.
-Pass all three answers verbatim, including prose, as `document` on every `external_design_get`,
-`external_design_check` and `external_design_query` with `from: 'stated'`. The pairing does not store
-the answers. Use `document: null` when you have no answers to supply.
+Pass all three answers verbatim, including prose, as `document` on the first `external_design_get`,
+`external_design_check` or `external_design_query` with `from: 'stated'` of each frame. The pairing does
+not store the answers and **the run holds them**: every later call of the run over that frame passes
+`recall: true` in place of the document and reads the same answers back, unchanged, so a build of several
+rounds sends them once per frame rather than once per call. A call that asks for the held one hands in no
+`document` at all; `document: null`, or leaving it out on a call that does not ask for the held one, is how
+you say you have no answers to supply, and reads the configured source. Read `references/absences.md` for
+what `recall` holds and when it is refused.
 
 **Then expand every instance.** `get_metadata` renders a component instance as a self-closing leaf
 (`<instance id="2682:18474" name="Buttons" … />`) and names none of its parts, and the same call asked
@@ -183,14 +188,16 @@ when you mean a page other than the one you are in:
 const checked = await external_design_check({
   page: null,
   region: {model: 'fom', key: '<the design node>'},
-  document: [metadata, context, variables],
+  recall: true,
   limit: null,
 })
 return {served: checked.served, verdict: checked.verdict, departures: checked.departures.length, unsent: checked.unsent}
 ```
 
-Verify `checked.served.designSource` is `the Figma MCP the agent holds` when you pass MCP answers.
-Omitting `document` or passing `null` reads the configured source again, even after a get with a document.
+Verify `checked.served.designSource` is `the Figma MCP the agent holds` when you pass MCP answers, which
+is what `recall: true` answers too, because it reads the answers the run holds and not another source.
+Omitting both `document` and `recall`, or passing `null`, reads the configured source again, even after a
+get with a document.
 
 The answer is a page of itself: every list of it carries at most `limit` entries, `readings` carrying whole
 causes in the queue order, and `unsent` names each list that was cut with the route that reaches the rest.
@@ -216,7 +223,11 @@ the answer does not already carry.
 2. Build the `unmatched` rows: of the four states (`on-page`, `covered`, `unmatched`, `unchecked`) that
    is the only one that is work. Measured, a row reads
    `{key: '2594:13070', name: 'Line 15', role: 'graphic', units: 1, state: 'unmatched'}` — a hairline
-   rule, which is why nothing on the page matched it.
+   rule, which is why nothing on the page matched it. On a page with nothing built every row reads
+   `unmatched` and `unpaired` names the same keys, so the inventory is the whole work list there. It
+   says what the page owes and not what each node is drawn with: `external_design_query` with
+   `from: 'stated'`, and the same `document`, answers the lengths, colours, faces and layout rules to
+   build each of those keys from, as `references/querying.md` sets out.
 3. `external_design_components({limit: 30})` before writing any component, `external_design_components({show: '<Name>'})`
    for one in full. `obtain` says where a genuinely missing component belongs. The `kit` tier lists
    before the `app` tier, so a small `limit` hides the project's own components.

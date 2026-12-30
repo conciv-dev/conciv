@@ -33,6 +33,7 @@ import {fitUnit, readStatedSpacings} from '../resolve/unit-fit.js'
 import {DesignSource, readDesignTree} from '../services/design-source.js'
 import {EVERY_WIDTH, framesToMeasure, governFrames} from '../pairing/governs.js'
 import {JUST_READ, NOTHING_UNREAD, servedToFrame, type Tree} from '../model/tree.js'
+import {documentsOfTheCall, framedAs, type HeldDocuments} from './held-documents.js'
 import type {CssomNode, DomNode, FomNode, Measured, TakenFrom} from '../model/nodes.js'
 import {type SettleInput, type SettleServices, settleTarget} from '../pairing/settle.js'
 import {CHECK_DEADLINE, MEASURED_TOLERANCES, PIXELS_DEADLINE} from '../pairing/tolerances.js'
@@ -66,7 +67,7 @@ import {
 
 const DESCRIPTION = `Check one region of the page against the design it was built from.
 
-Pass the same document you gave design_get on every check, including a pinned check. It takes one verbatim Figma MCP answer, an array of answers or a Figma nodes document. The pairing stores no document. With document omitted or null the configured design source answers. served is one entry per design ref read, in the shape design_get uses; a check takes one region and so answers one entry, naming the selected frame in frame and its source in designSource, including when the check repairs the pairing.
+Pass the same document you gave design_get on every check, including a pinned check. It takes one verbatim Figma MCP answer, an array of answers or a Figma nodes document. The pairing stores no document, and the run holds one per design frame: pass recall: true instead of the document itself and the document this run was given for the frames of this route answers, unchanged, which is how a check after a get states the same design without re-sending it. With document and recall both omitted or null the configured design source answers, and recall over frames the run holds no document for is refused rather than answered from another source. served is one entry per design ref read, in the shape design_get uses; a check takes one region and so answers one entry, naming the selected frame in frame and its source in designSource, including when the check repairs the pairing.
 
 The check reads the stored pairing, measures the page again and reports a verdict for this region. Only verdict = "done" means the check found no departures and every pairing standing was matched after comparing the region.
 
@@ -377,7 +378,7 @@ type RegionInput = {
   readonly session: CallerSession
   readonly page: PageRef
   readonly designs: readonly DesignRef[]
-  readonly document: Pasted | null
+  readonly documents: ReadonlyMap<string, Pasted>
   readonly region: Region
 }
 
@@ -385,7 +386,8 @@ const frameOfRegion = (input: RegionInput) =>
   Effect.gen(function* readFrame() {
     const source = yield* DesignSource
     const read = yield* Effect.forEach(input.designs, (design) => {
-      const asked = input.document === null ? {ref: design} : {ref: design, pasted: input.document}
+      const handed = input.documents.get(framedAs(design))
+      const asked = handed === undefined ? {ref: design} : {ref: design, pasted: handed}
       return Effect.map(readDesignTree(source.read(asked)), (answered) => ({design, ...answered}))
     })
     const candidates = read.filter((one) => one.tree !== null && input.region.key in one.tree.byKey)
@@ -554,6 +556,7 @@ export const designCheckTool = (input: {
   >
   readonly tabs: OpenTabs
   readonly targets: Targets
+  readonly documents: HeldDocuments
 }): Tool.Info<typeof CheckInputSchema, typeof CheckOutputSchema> => ({
   name: 'check',
   description: DESCRIPTION,
@@ -563,11 +566,19 @@ export const designCheckTool = (input: {
   execute: (args, context) =>
     Effect.gen(function* () {
       const page = yield* readPageRef({page: args.page, tabId: context.browserTabId, tabs: input.tabs})
+      const designs = yield* input.targets.recall(page.route)
+      const documents = yield* documentsOfTheCall({
+        documents: input.documents,
+        session: context.sessionId,
+        designs,
+        document: args.document ?? null,
+        recall: args.recall === true,
+      })
       const read = yield* measureRegion({
         session: context.sessionId,
         page,
-        designs: yield* input.targets.recall(page.route),
-        document: args.document ?? null,
+        designs,
+        documents,
         region: args.region,
       })
       const {design, tree, measured, frame, built, regionKeys} = read

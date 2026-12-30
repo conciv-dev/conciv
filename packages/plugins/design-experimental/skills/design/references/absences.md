@@ -22,12 +22,12 @@ subtracting `accounted` from `stated`. Measured on the four frames the playgroun
 hold: 77, 76, 91 and 91 rows, of which 17, 17, 20 and 20 are instances with nothing stated beneath them.
 Use `stated` for the full design tree and `edges` for the pairing of a particular key.
 
-| state       | what it says                                                                                                                                                                                                                                                                                                        |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `on-page`   | a stored pairing names the node.                                                                                                                                                                                                                                                                                    |
-| `covered`   | an ancestor's page crop and design crop are the same bytes, which discharges every unit beneath it that is not itself `on-page`. Those appear as a count in `covers` on the ancestor's row rather than as rows of their own. A covered unit still counts in `units`, so deleting work never improves a number here. |
-| `unmatched` | the matcher found no counterpart. That is what it says — not that the thing is missing from the page. This is the only state that is work.                                                                                                                                                                          |
-| `unchecked` | nothing was established at all. It claims nothing whatever: an inventory full of `unchecked` is a statement about this tool and never evidence that a page is empty. Its `at` is empty, because a width beside it would read as a claim it does not make.                                                           |
+| state       | what it says                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `on-page`   | a stored pairing names the node.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `covered`   | an ancestor's page crop and design crop are the same bytes, which discharges every unit beneath it that is not itself `on-page`. Those appear as a count in `covers` on the ancestor's row rather than as rows of their own. A covered unit still counts in `units`, so deleting work never improves a number here.                                                                                                                                                                                                                            |
+| `unmatched` | the matcher found no counterpart. That is what it says — not that the thing is missing from the page. This is the only state that is work.                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `unchecked` | nothing was established at all. It claims nothing whatever: an inventory full of `unchecked` is a statement about this tool and never evidence that a page is empty. Its `at` is empty, because a width beside it would read as a claim it does not make. A page with nothing built on it does not read this way: the matcher looks over it, finds a counterpart for nothing, and every row reads `unmatched`. So a whole inventory of `unchecked` means no pairing ran over the region — read `served`, `unreached` and `unanswered` for why. |
 
 `at` names the widths the state was established at, and `covers` the units a picture discharged with the
 width run that discharge governs and the width the picture was taken at — so a card that matches at one
@@ -376,6 +376,52 @@ const got = await external_design_get({
 - The answers carry no picture. `external_design_check` reads the design from `document` and requests
   the picture separately. Only `from: 'stated'` accepts a document on a query. Other sources, including
   `from: 'drawn'`, refuse it.
+
+## The run holds the document it was given
+
+A document is 10 000 to 20 000 characters of answers, and every call that reads a design needs all of them
+inside its own Code Mode program, because the sandbox keeps nothing between programs. So the run holds what
+it was given:
+
+- A call that passes `document` is answered from it, and the run then holds it for **every design frame that
+  call named**, one document per frame, replacing what it held for those frames before.
+- A later call of the same run over one of those frames passes `recall: true` and **no** `document` — the
+  field is optional on all three calls, and leaving it out says this caller hands in nothing, which is what
+  `document: null` says too — and
+  reads what the run holds for that frame, verbatim — the same design, the same rows, the same
+  `served[].designSource`, as if the answers had been typed into that program again. `external_design_get`,
+  `external_design_check` and `external_design_query` with `from: 'stated'` all take it.
+- `recall` is held by the engine that serves the run, in memory, for as long as it runs. It is not written to
+  the store, because a handed-in payload states no file version, so a stored one could answer for a design
+  that has moved with nothing to say it had. A restarted engine holds nothing and the answers are passed
+  again.
+- A call that passes neither reads the configured design source exactly as it did before any of this existed,
+  so `document: null` still means _that_ source and never _the one I gave you before_. `document` says what
+  this caller supplies and `recall` says which door answers when it supplies nothing: that is why asking for
+  the held document needs no value of `document` at all, and why `document: null` beside `recall: true` is
+  read as the held one rather than as a contradiction.
+- `recall: true` on a call no frame of which the run holds a document for is **refused**, naming the frames
+  and the call to make, rather than answered from another source. Where a call reads several frames and the
+  run holds a document for some of them, each frame is read from the document held for it and the rest from
+  the configured source; `served` names, per frame, which source answered it.
+- `document` and `recall` together is the document: it is read, and it becomes what the run holds.
+
+```ts
+const got = await external_design_get({
+  design: '<the figma url>',
+  page: null,
+  region: null,
+  document: [metadata, context, variables],
+})
+const checked = await external_design_check({
+  page: null,
+  region: {model: 'fom', key: '<the design node>'},
+  recall: true,
+  limit: null,
+})
+return {get: got.served, check: checked.served}
+```
+
 - Reading what the design states, with the answers handed to that call:
 
 ```ts

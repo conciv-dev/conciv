@@ -14,6 +14,13 @@ export const designErrors = /* @__PURE__ */ defineErrorCatalog('design-experimen
     why: 'A design states where every node is laid out, and only get_metadata carries that, so answers handed in without it state names and classes with no node to put them on.',
     fix: 'Call get_metadata on the same file and node, and pass its answer in document beside the ones already there; unread names every call still missing in instead.',
   },
+  DOCUMENT_UNHELD: {
+    status: 400,
+    message: ({frames}: {frames: string}) =>
+      `the call asked for the design document this run holds for ${frames} and it holds none`,
+    why: 'A run holds the document a call hands it in document, one per design frame, for as long as the engine serving it runs. Nothing was handed in for these frames in this session, or the engine was restarted since it was.',
+    fix: 'Pass the answers again in document on this call; every later call of this run on the same frame can then pass recall: true instead of re-sending them.',
+  },
   LINK_UNREAD: {
     status: 400,
     message: ({design}: {design: string}) => `the design ${design} is a link no Figma node can be read from`,

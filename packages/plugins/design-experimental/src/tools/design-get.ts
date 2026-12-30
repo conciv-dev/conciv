@@ -24,6 +24,7 @@ import {planAgainst, planFoms} from '../identity/fom-sites.js'
 import {type DeclaredFrame, readDeclared} from './declared.js'
 import {sayUnexpressible, unionOfUnexpressible} from './expressible.js'
 import {NOTHING_UNREAD, servedToFrame, type Tree} from '../model/tree.js'
+import {documentsOfTheCall, framedAs, type HeldDocuments} from './held-documents.js'
 import {type SettledFrame, type SettleServices, settleTarget} from '../pairing/settle.js'
 import {findingsAtIntervals, sayUnevaluable, unionOfIntervals} from '../check/at-intervals.js'
 import {
@@ -44,8 +45,6 @@ const NOTHING_COMPARED = 0
 const ONE_FRAME = 1
 
 const NO_FRAME_SETTLED = 0
-
-const framedAs = (ref: DesignRef): string => `${ref.file}|${ref.node}`
 
 type Answering = {
   readonly design: DesignRef
@@ -88,7 +87,7 @@ served is one entry per design ref the call read, each naming its frame, so a ca
 
 The stored pairing is read back on a page whose tree and whose paint are the ones it was settled against; neither of those is the geometry the page lays out, so a style-only edit that moves a node by any distance without changing the tree or the paint of a paired node leaves the stored pairing standing and this call answers through it. Pass repair to pair the region again whatever the stored pairing says, which is what to do after an edit that moved where things sit rather than what they are; pin on design_check is the opposite of it and refuses to re-pair at all.
 
-unread says what the design source that answered could not read, one entry per reason and each naming the facts it covers, so a reader can tell a design that states nothing from a design source that states nothing about it. An entry carrying instead names calls the caller can make that read what this design source could not, with the MCP server, every tool to call, the file and node, and the field to hand the answers back in, which is document: it takes one answer or an array of them, each verbatim, and sorts them by shape. Pass the same document to every design_check and to design_query with from stated. The pairing does not store it. A document is preferred over the design the store holds for that frame, and the served entry for that frame names which of the two answered. accounted is what the page owes, read off the design alone and informative before a page exists, one row per design node that is an accounting unit or holds one, with the key to pass back as region and what is owed there in state.
+unread says what the design source that answered could not read, one entry per reason and each naming the facts it covers, so a reader can tell a design that states nothing from a design source that states nothing about it. An entry carrying instead names calls the caller can make that read what this design source could not, with the MCP server, every tool to call, the file and node, and the field to hand the answers back in, which is document: it takes one answer or an array of them, each verbatim, and sorts them by shape. Pass the same document to every design_check and to design_query with from stated. The pairing does not store it, and the run does: a later call of this run over the same frame passes recall: true and no document at all, and reads the document this run was given for that frame, unchanged, so the answers are sent once rather than once per call. document says what this caller hands in and recall says which door answers when it hands in nothing: omitted and null both mean the caller supplies no answers, which reads the configured design source on a call that does not ask for the held one and the held one on a call that does. A document passed beside recall is read and becomes the one the run holds for the frames of the call. The run holds one document per design frame and nothing beyond the engine it is served by, so recall on a call no frame of which the run holds a document for is refused and names what to pass, rather than answered from another design source; a frame the run holds nothing for beside frames it does hold one for reads the configured design source, and served names which source answered each frame. A document is preferred over the design the store holds for that frame, and the served entry for that frame names which of the two answered. accounted is what the page owes, read off the design alone and informative before a page exists, one row per design node that is an accounting unit or holds one, with the key to pass back as region and what is owed there in state.
 
 What each entry of unread says in how, and what each column of an accounted row states, are in references/absences.md of this plugin's design skill, with the four states a reader acts on and the ones that are facts about this tool rather than about the page.
 
@@ -106,6 +105,7 @@ export const designGetTool = (input: {
   readonly services: Context.Context<SettleServices | CheckScorer | Resolver | Vocabulary>
   readonly tabs: OpenTabs
   readonly targets: Targets
+  readonly documents: HeldDocuments
 }): Tool.Info<typeof GetInputSchema, typeof GetOutputSchema> => ({
   name: 'get',
   description: DESCRIPTION,
@@ -125,11 +125,18 @@ export const designGetTool = (input: {
       const known = designs.length === ONE_FRAME ? yield* input.targets.recall(page.route) : []
       const named = (ref: DesignRef) => ref.file === primary.file && ref.node === primary.node
       const siblings = known.some(named) ? known.filter((ref) => !named(ref)) : []
+      const documents = yield* documentsOfTheCall({
+        documents: input.documents,
+        session: context.sessionId,
+        designs,
+        document: args.document,
+        recall: args.recall === true,
+      })
       const settled = yield* settleTarget({
         session: context.sessionId,
         designs,
         siblings,
-        document: args.document,
+        documents,
         page,
         region: args.region,
         boundaries: declared.viewport.map((boundary) => boundary.px),
