@@ -74,7 +74,7 @@ describe('find and switch sessions', () => {
     await user.click(screen.getByRole('button', {name: 'Session options', description: 'Alpha'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Alpha'}))
     await user.click(
-      await within(await screen.findByRole('dialog', {name: 'Session options'})).findByRole('button', {
+      await within(await screen.findByRole('search')).findByRole('button', {
         name: 'New session',
       }),
     )
@@ -114,7 +114,7 @@ describe('a run in the list', () => {
     await user.click(await screen.findByRole('button', {name: 'Session: New session'}))
     expect(await screen.findByRole('option', {name: /, Edited .* · alpha, running$/})).toBeVisible()
     await user.click(
-      await within(await screen.findByRole('dialog', {name: 'Session options'})).findByRole('button', {
+      await within(await screen.findByRole('search')).findByRole('button', {
         name: 'New session',
       }),
     )
@@ -222,7 +222,7 @@ describe('preview a session', () => {
     await user.click(await screen.findByRole('button', {name: 'Session options', description: 'Show me the plan'}))
     await user.click(await screen.findByRole('button', {name: 'Session: Show me the plan'}))
     await user.click(
-      await within(await screen.findByRole('dialog', {name: 'Session options'})).findByRole('button', {
+      await within(await screen.findByRole('search')).findByRole('button', {
         name: 'New session',
       }),
     )
@@ -808,7 +808,7 @@ describe('quick pane context usage', () => {
 
     const usage = await within(terminal).findByRole('button', {name: 'Model context usage'})
     await user.hover(usage)
-    const card = await within(terminal).findByRole('group', {name: 'Model context usage'})
+    const card = await screen.findByRole('group', {name: 'Model context usage'})
     expect(within(card).getByText('Input')).toBeVisible()
     expect(within(card).getByText('Output')).toBeVisible()
     expect(within(usage).getByText(/^\d+(\.\d)?K$/)).toBeVisible()

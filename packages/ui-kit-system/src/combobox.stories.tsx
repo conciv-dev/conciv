@@ -50,9 +50,10 @@ export const Default: Story = {
   render: () => <Demo />,
   play: async ({canvasElement}) => {
     const c = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     const input = c.getByPlaceholderText('Pick a model')
     await expect(input).toBeVisible()
     await userEvent.click(input)
-    await waitFor(() => expect(c.getByText('Claude Sonnet')).toBeVisible())
+    await waitFor(() => expect(page.getByRole('option', {name: 'Claude Sonnet'})).toBeVisible())
   },
 }

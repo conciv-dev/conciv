@@ -6,6 +6,7 @@ import {nativeFocusPart} from './native-focus.js'
 import {describeAnatomy} from './agent/anatomy.js'
 import {useFieldContext} from '@ark-ui/solid/field'
 import * as colorPicker from '@zag-js/color-picker'
+import {layeredPositioner} from './layered-positioner.js'
 import {createMemo, For, type JSX, Show, splitProps} from 'solid-js'
 import {ColorPicker as Ark, parseColor} from '@ark-ui/solid/color-picker'
 import {type ChangeDetails, type CommitDetails, useMachine} from './agent/use-machine.js'
@@ -13,6 +14,7 @@ import {type ChangeDetails, type CommitDetails, useMachine} from './agent/use-ma
 const colorPickerMachine = {...colorPicker, described: describeAnatomy(colorPicker.anatomy.build())}
 
 const Trigger = nativeFocusPart(Ark.Trigger, 'button')
+const Positioner = layeredPositioner(Ark.Positioner)
 const AreaThumb = nativeFocusPart(Ark.AreaThumb, 'div')
 const ChannelSliderThumb = nativeFocusPart(Ark.ChannelSliderThumb, 'div')
 const ChannelInput = nativeFocusPart(Ark.ChannelInput, 'input')
@@ -131,7 +133,7 @@ export function ColorPicker(props: ColorPickerProps): JSX.Element {
           </For>
         </Ark.SwatchGroup>
       </Show>
-      <Ark.Positioner>
+      <Positioner>
         <Ark.Content class={CONTENT}>
           <Ark.Area class={AREA}>
             <Ark.AreaBackground class="size-full" />
@@ -142,7 +144,7 @@ export function ColorPicker(props: ColorPickerProps): JSX.Element {
             <ChannelSliderThumb class={SLIDER_THUMB} />
           </Ark.ChannelSlider>
         </Ark.Content>
-      </Ark.Positioner>
+      </Positioner>
       <Ark.HiddenInput aria-hidden="true" />
     </Ark.RootProvider>
   )

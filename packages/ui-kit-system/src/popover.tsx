@@ -3,6 +3,7 @@ import * as popover from '@zag-js/popover'
 import {LIST_PANEL} from './list-panel.js'
 import {POPUP_IN} from './popup-classes.js'
 import {describeAnatomy} from './agent/anatomy.js'
+import {layeredPositioner} from './layered-positioner.js'
 import {type ChangeDetails, useMachine} from './agent/use-machine.js'
 import {type ComponentProps, createMemo, mergeProps, splitProps} from 'solid-js'
 import {
@@ -14,7 +15,7 @@ import {
 
 const popoverMachine = {...popover, described: describeAnatomy(popover.anatomy.build())}
 
-const CONTENT = `not-data-open:hidden data-open:flex flex-col min-h-0 ${POPUP_IN} z-dropdown rounded-xl bg-base color-base border border-base shadow-lg focus-visible:outline-none`
+const CONTENT = `not-data-open:hidden data-open:flex flex-col min-h-0 ${POPUP_IN} z-dropdown rounded-xl bg-base color-base font-sans border border-base shadow-lg focus-visible:outline-none`
 const LIST_CONTENT = `not-data-open:hidden data-open:flex flex-col min-h-0 ${POPUP_IN} ${LIST_PANEL}`
 const POSITIONER = 'flex flex-col'
 const POSITIONING = {strategy: 'fixed', placement: 'top-end', gutter: 8, fitViewport: true} as const
@@ -45,10 +46,7 @@ export function usePopover(props: UsePopoverProps = {}): PopoverMachine {
   return createMemo(() => popover.connect(service, service.normalize))
 }
 
-function Positioner(props: ComponentProps<typeof Ark.Positioner>) {
-  const [local, rest] = splitProps(props, ['class'])
-  return <Ark.Positioner {...rest} class={cn(POSITIONER, local.class)} />
-}
+const Positioner = layeredPositioner(Ark.Positioner, POSITIONER)
 
 function Content(props: ComponentProps<typeof Ark.Content>) {
   const [local, rest] = splitProps(props, ['class'])

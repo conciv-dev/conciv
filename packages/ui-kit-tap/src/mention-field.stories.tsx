@@ -40,12 +40,13 @@ export const Empty: Story = {
 export const MentionOptionsCarryAvatars: Story = {
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     const editor = await waitFor(() => canvas.getByRole('textbox', {name: 'Comment'}))
     await userEvent.click(editor)
     await userEvent.type(editor, '@')
     await waitFor(() => {
-      expect(within(canvas.getByRole('option', {name: 'Opus'})).getByText('O')).toBeVisible()
-      expect(within(canvas.getByRole('option', {name: 'You'})).getByText('Y')).toBeVisible()
+      expect(within(page.getByRole('option', {name: 'Opus'})).getByText('O')).toBeVisible()
+      expect(within(page.getByRole('option', {name: 'You'})).getByText('Y')).toBeVisible()
     })
   },
 }
@@ -53,23 +54,24 @@ export const MentionOptionsCarryAvatars: Story = {
 export const MentionScreenReaderSurface: Story = {
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     const editor = await waitFor(() => canvas.getByRole('textbox', {name: 'Comment'}))
     await userEvent.click(editor)
     await expect(editor).not.toHaveAttribute('aria-controls')
     await userEvent.type(editor, '@')
-    const listbox = await waitFor(() => canvas.getByRole('listbox', {name: 'Mention a participant'}))
+    const listbox = await waitFor(() => page.getByRole('listbox', {name: 'Mention a participant'}))
     await expect(editor).toHaveAttribute('aria-haspopup', 'listbox')
     await expect(editor).toHaveAttribute('aria-autocomplete', 'list')
     await expect(editor.getAttribute('aria-controls')).toBe(listbox.id)
     await waitFor(() =>
-      expect(editor.getAttribute('aria-activedescendant')).toBe(canvas.getByRole('option', {name: 'You'}).id),
+      expect(editor.getAttribute('aria-activedescendant')).toBe(page.getByRole('option', {name: 'You'}).id),
     )
     await userEvent.keyboard('{ArrowDown}')
     await waitFor(() =>
-      expect(editor.getAttribute('aria-activedescendant')).toBe(canvas.getByRole('option', {name: 'Opus'}).id),
+      expect(editor.getAttribute('aria-activedescendant')).toBe(page.getByRole('option', {name: 'Opus'}).id),
     )
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(canvas.queryByRole('listbox')).not.toBeInTheDocument())
+    await waitFor(() => expect(page.queryByRole('listbox')).not.toBeInTheDocument())
     await expect(editor).not.toHaveAttribute('aria-controls')
     await expect(editor).not.toHaveAttribute('aria-activedescendant')
   },
@@ -78,12 +80,13 @@ export const MentionScreenReaderSurface: Story = {
 export const MentionTabCommitsTheHighlightedOption: Story = {
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     const editor = await waitFor(() => canvas.getByRole('textbox', {name: 'Comment'}))
     await userEvent.click(editor)
     await userEvent.type(editor, 'hi @Op')
-    await waitFor(() => expect(canvas.getByRole('option', {name: 'Opus'})).toBeVisible())
+    await waitFor(() => expect(page.getByRole('option', {name: 'Opus'})).toBeVisible())
     await userEvent.keyboard('{Tab}')
-    await waitFor(() => expect(canvas.queryByRole('listbox')).not.toBeInTheDocument())
+    await waitFor(() => expect(page.queryByRole('listbox')).not.toBeInTheDocument())
     await waitFor(() => expect(within(editor).getByText('@Opus')).toBeVisible())
     await userEvent.keyboard('{Enter}')
     await waitFor(() => {
@@ -100,10 +103,11 @@ export const MentionTabCommitsTheHighlightedOption: Story = {
 export const MentionCancelledClickKeepsEditorFocused: Story = {
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     const editor = await waitFor(() => canvas.getByRole('textbox', {name: 'Comment'}))
     await userEvent.click(editor)
     await userEvent.type(editor, '@')
-    const option = await waitFor(() => canvas.getByRole('option', {name: 'You'}))
+    const option = await waitFor(() => page.getByRole('option', {name: 'You'}))
     await userEvent.pointer([{keys: '[MouseLeft>]', target: option}, {target: editor}, {keys: '[/MouseLeft]'}])
     await waitFor(() => expect(editor).toHaveFocus())
     await userEvent.type(editor, 'hello')
@@ -114,10 +118,11 @@ export const MentionCancelledClickKeepsEditorFocused: Story = {
 export const MentionEnterSubmitsWhenNothingMatches: Story = {
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     const editor = await waitFor(() => canvas.getByRole('textbox', {name: 'Comment'}))
     await userEvent.click(editor)
     await userEvent.type(editor, 'hey @zzz')
-    await waitFor(() => expect(canvas.getByText('No matches')).toBeVisible())
+    await waitFor(() => expect(page.getByText('No matches')).toBeVisible())
     await userEvent.keyboard('{Enter}')
     await waitFor(() => {
       const sent = JSON.parse(canvas.getByRole('status', {name: 'Sent'}).textContent ?? 'null')
@@ -130,11 +135,12 @@ export const MentionFlow: Story = {
   args: {placeholder: 'Reply, @mention someone…'},
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
     const editor = await waitFor(() => canvas.getByRole('textbox', {name: 'Comment'}))
     await userEvent.click(editor)
     await userEvent.type(editor, 'hi @Op')
 
-    const option = await waitFor(() => canvas.getByRole('option', {name: /Opus/}))
+    const option = await waitFor(() => page.getByRole('option', {name: /Opus/}))
     await waitFor(() => expect(option).toBeVisible())
     await userEvent.click(option)
 

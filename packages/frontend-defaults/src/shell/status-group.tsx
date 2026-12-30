@@ -271,7 +271,7 @@ function Group(props: {items: readonly TitlebarItem[]}): JSX.Element {
             <span class={COUNT_BADGE_DIGITS}>{count()}</span>
           </span>
         </Show>
-        <HoverCard.Content role="group">
+        <HoverCard.Content role="group" aria-label="Status detail">
           <Show when={shown()}>
             {(item) => (
               <div class={CARD}>

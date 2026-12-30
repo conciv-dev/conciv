@@ -15,6 +15,7 @@ import noColorLiteral from './no-color-literal.js'
 import maxTestTimeout from './max-test-timeout.js'
 import testFileBudget from './test-file-budget.js'
 import importsByLength from './imports-by-length.js'
+import noRawPositioner from './no-raw-positioner.js'
 import noTeardownHooks from './no-teardown-hooks.js'
 import noPredicateWaits from './no-predicate-waits.js'
 import testFileTopLevel from './test-file-top-level.js'
@@ -278,6 +279,7 @@ export default {
     'no-of-suffix': noOfSuffix,
     'no-predicate-waits': noPredicateWaits,
     'no-query-existence-assert': noQueryExistenceAssert,
+    'no-raw-positioner': noRawPositioner,
     'no-signal-ref': noSignalRef,
     'no-suppress-hydration-warning': noSuppressHydrationWarning,
     'no-teardown-hooks': noTeardownHooks,
