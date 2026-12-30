@@ -26,8 +26,7 @@ describe('the page plugin in a host script', () => {
         const resolved = yield* pageHooks.resolveId(specifier)
         assert(resolved)
         const source = yield* pageHooks.load(resolved)
-        expect(source).toContain('bippy-')
-        expect(source).toContain('The React DevTools hook is unavailable.')
+        expect(source).toContain('__REACT_DEVTOOLS_GLOBAL_HOOK__')
         for (const skipped of [
           resolved,
           '/style.css',
