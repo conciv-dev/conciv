@@ -2,7 +2,9 @@ import {z} from 'zod'
 import {Effect, Result} from 'effect'
 import type {Tree} from '../model/tree.js'
 import {StatedRowSchema} from './stated.js'
+import type {Box} from '../model/geometry.js'
 import type {FomNode} from '../model/nodes.js'
+import {readViewBox} from '../figma/mcp-paint.js'
 import type {DesignError} from '../errors/errors.js'
 import {accountedNodes} from '../model/inventory.js'
 import type {ImageStore} from '../services/images.js'
@@ -32,11 +34,14 @@ const LocalEquivalentSchema = z.strictObject({
   renders: z.number().int().nonnegative().nullable(),
 })
 
+const DrawsInSchema = z.strictObject({x: z.number(), y: z.number(), w: z.number(), h: z.number()}).nullable()
+
 const ObtainsSchema = z.discriminatedUnion('obtains', [
   z.strictObject({
     obtains: z.literal('svg'),
     svg: z.string().min(1).max(AN_INLINE_SVG_CEILING),
     bytes: z.number().int().positive().max(AN_INLINE_SVG_CEILING),
+    drawsIn: DrawsInSchema,
     designSource: z.string().min(1),
     call: z.string().min(1),
   }),
@@ -44,6 +49,7 @@ const ObtainsSchema = z.discriminatedUnion('obtains', [
     obtains: z.literal('file'),
     opens: AssetOpensSchema,
     bytes: z.number().int().positive(),
+    drawsIn: DrawsInSchema,
     reason: z.string().min(1),
     designSource: z.string().min(1),
     call: z.string().min(1),
@@ -75,6 +81,10 @@ export const DrawnRowSchema = z.strictObject({
   boxY: z.number(),
   boxW: z.number(),
   boxH: z.number(),
+  inkX: z.number().nullable(),
+  inkY: z.number().nullable(),
+  inkW: z.number().nullable(),
+  inkH: z.number().nullable(),
   obtains: ObtainsSchema,
   local: LocalEquivalentSchema.nullable(),
   refusedLocal: LocalEquivalentSchema.pick({names: true, name: true, pkg: true})
@@ -107,6 +117,21 @@ const AN_EMPTY_EXPORT = 'Figma answered an export with no bytes in it'
 const AN_EXPORT_PAST_THE_CEILING = `this export is longer than the ${String(AN_INLINE_SVG_CEILING)} bytes a row inlines, which an export carrying a photograph is, so the bytes are kept in the store the check keeps its pictures in and the row names the file they are in rather than a string every boundary between here and the caller is free to cut`
 
 const A_DRAWING_IS_SVG = 'svg' as const
+
+const NO_INK_BOX = null
+
+const A_SIZED_ROOT = /<svg\s[^>]*?\bwidth=['"](?<w>[\d.]+)(?:px)?['"][^>]*?\bheight=['"](?<h>[\d.]+)(?:px)?['"]/u
+
+const AT_ITS_OWN_ORIGIN = 0
+
+const readAssetBox = (markup: string): Box | null => {
+  const viewBox = readViewBox(markup)
+  if (viewBox !== null) return viewBox
+  const sized = A_SIZED_ROOT.exec(markup)?.groups
+  if (sized === undefined) return null
+  const box = {x: AT_ITS_OWN_ORIGIN, y: AT_ITS_OWN_ORIGIN, w: Number(sized.w), h: Number(sized.h)}
+  return Number.isFinite(box.w + box.h) ? box : null
+}
 
 const DRAWN_BY_FIGMA = {kind: 'rendered', designSource: FIGMA_REST_DESIGN_SOURCE} as const
 
@@ -197,7 +222,8 @@ const exported = (input: {
     const drawing = new TextEncoder().encode(read.success)
     const bytes = drawing.length
     if (bytes === NOTHING) return {obtains: 'unobtained', reason: AN_EMPTY_EXPORT, ...spoken}
-    if (bytes <= AN_INLINE_SVG_CEILING) return {obtains: 'svg', svg: read.success, bytes, ...spoken}
+    const drawsIn = readAssetBox(read.success)
+    if (bytes <= AN_INLINE_SVG_CEILING) return {obtains: 'svg', svg: read.success, bytes, drawsIn, ...spoken}
     const kept = yield* Effect.result(
       input.pictures.keepDrawing({
         design: {file: input.design.file, node: input.node.key},
@@ -209,7 +235,7 @@ const exported = (input: {
       }),
     )
     const opens: AssetOpens = Result.isFailure(kept) ? {opens: 'unread', reason: kept.failure.message} : kept.success
-    return {obtains: 'file', opens, bytes, reason: AN_EXPORT_PAST_THE_CEILING, ...spoken}
+    return {obtains: 'file', opens, bytes, drawsIn, reason: AN_EXPORT_PAST_THE_CEILING, ...spoken}
   })
 }
 
@@ -249,6 +275,10 @@ export const readDrawnRows = (input: {
             boxY: one.node.box.y,
             boxW: one.node.box.w,
             boxH: one.node.box.h,
+            inkX: one.node.ink?.x ?? NO_INK_BOX,
+            inkY: one.node.ink?.y ?? NO_INK_BOX,
+            inkW: one.node.ink?.w ?? NO_INK_BOX,
+            inkH: one.node.ink?.h ?? NO_INK_BOX,
             obtains,
             ...localEquivalent(named.get(canonical) ?? available.get(canonical), {
               canonical,

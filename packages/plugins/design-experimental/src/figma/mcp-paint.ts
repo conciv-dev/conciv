@@ -1,3 +1,4 @@
+import type {Box} from '../model/geometry.js'
 import {CHANNEL_MAX, type Color, type FomPaint, type FomPaintStop} from '../model/paint.js'
 
 const HEX = 16
@@ -150,6 +151,13 @@ const A_DATA_URI = /^url\(\s*(?<quote>["']?)data:image\/svg\+xml[^,]*,(?<svg>[\s
 
 const A_VIEW_BOX = /viewBox=['"]\s*(?<x>[-\d.e]+)\s+(?<y>[-\d.e]+)\s+(?<w>[-\d.e]+)\s+(?<h>[-\d.e]+)\s*['"]/u
 
+export const readViewBox = (markup: string): Box | null => {
+  const found = A_VIEW_BOX.exec(markup)?.groups
+  if (found === undefined) return null
+  const box = {x: Number(found.x), y: Number(found.y), w: Number(found.w), h: Number(found.h)}
+  return Number.isFinite(box.x + box.y + box.w + box.h) ? box : null
+}
+
 const A_RADIAL_GRADIENT = /<radialGradient\s(?<attributes>[^>]*)>(?<stops>[\s\S]*?)<\/radialGradient>/u
 
 const A_STOP = /<stop\s(?<attributes>[^>]*?)\/?>/gu
@@ -211,10 +219,10 @@ export const readStyledGradient = (backgroundImage: string, names: Spelling): Se
   const svg = A_DATA_URI.exec(backgroundImage.trim())?.groups?.svg
   if (svg === undefined) return backgroundImage.trim() === '' ? SAW_NOTHING : COULD_NOT_READ_WHAT_IT_SAW
   const found = A_RADIAL_GRADIENT.exec(svg)?.groups
-  const box = A_VIEW_BOX.exec(svg)?.groups
-  if (found === undefined || box === undefined) return COULD_NOT_READ_WHAT_IT_SAW
-  const width = Number(box.w)
-  const height = Number(box.h)
+  const box = readViewBox(svg)
+  if (found === undefined || box === null) return COULD_NOT_READ_WHAT_IT_SAW
+  const width = box.w
+  const height = box.h
   const attributes = found.attributes ?? ''
   const matrix = readMatrix(attributes)
   const radius = readNumber(attributes, 'r')
