@@ -19,7 +19,7 @@ The engine part, the plugin `conciv.page` (`.`), registers the RPC `experimental
 commands it sends a tab, page operations, live changes, captures, action queues and `symbolicate`.
 The engine reaches the plugin only through the plugin API: `@conciv/backend` passes the plugin's engine built-ins list (`./engine-builtins`) and `@conciv/backend-defaults` imports no plugin, so without it the engine answers no tabs and no page tools. A queue starts a core job (`ctx.job.start`, type `page-queue`, recovery `{kind: 'page-queue', sessionID, queueId, caller}` with the calling tool's `{origin, client, clientSession, browserTabId}`, metadata `toolCallId` and `origin`) whose output is the queue's notice. Once it is backgrounded the plugin hands it to `ctx.job.deliver`, which decides delivery from the job's owner: a queue the chat or the session's own agent started is posted into its session as a `session.synthetic` once the job ends and the session is idle (description `Queued page actions <status>`), which wakes the chat agent; a queue an outside agent started through the hub is kept for that agent's `wait_jobs` and never posted in the chat.
 
-The widget's entry (`src/client.ts`), inlined into the widget by `@conciv/app` through `./builtins`: the React bridge install, the element
+The widget's entry (`src/client.ts`), inlined into the widget by `@conciv/app` through `./builtins`: the element
 picker, the grab preview fit, a toast, the session cards and the page tool names. They hold no
 connection to the engine themselves.
 
@@ -145,7 +145,10 @@ the descriptor), so a click that renames its button still reads `Clicked  button
   `new-password` is read as `MASKED_VALUE` (`snapshot.ts:isSensitiveField`, `capture.ts` for captured attributes).
 - Selectors match in the document first, then in the page's open shadow roots, never in the widget's own
   (`snapshot.ts:selectDeep`).
-- The React bridge is installed once, before the renderer registers (`react.ts:installReactBridge`); the react-grab adapter is created once and
+- On Vite the engine part registers `pre` hooks in `src/page.ts`. They insert an import after the host script's
+  directives and serve the same virtual module for every import. The module installs bippy once before the app runs.
+  `scripts/build-css.ts` bundles it alongside the stylesheet so the host needs no bippy dependency.
+- The react-grab adapter is created once and
   reused (`grab.ts:getReactGrabAdapter`).
 - The package never imports `@conciv/backend-defaults`: the engine reaches the plugin only through the plugin API.
 - A grab snapshot is drawn in an iframe with an empty `sandbox` and the CSP `default-src 'none'; img-src data:;
