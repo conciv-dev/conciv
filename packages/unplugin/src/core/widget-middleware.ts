@@ -151,17 +151,22 @@ function trailingCallback(args: ReadonlyArray<unknown>): (() => void) | undefine
 
 const NESTED_FETCH_DESTS = ['iframe', 'frame', 'embed', 'object']
 
+function underBase(asked: string, base: string): string {
+  const root = base.endsWith('/') ? base.slice(0, -1) : base
+  return root !== '' && asked.startsWith(root) ? asked.slice(root.length) : asked
+}
+
 export function makeWidgetInject(
   apiBase: string,
   widgetConfig: ConcivSettingsInit | false | undefined,
   installs: Installs,
+  base = '/',
 ): Middleware {
   const tags = widgetTags(apiBase, installs, widgetConfig)
   return (req, res, next) => {
-    const asked = req.url?.split('?')[0] ?? ''
-    const at = asked.indexOf(INSTALL_PREFIX)
-    const route = at === -1 ? asked : asked.slice(at)
-    if (at !== -1) {
+    const asked = req.url?.split(/[?#]/u)[0] ?? ''
+    const route = underBase(asked, base)
+    if (route.startsWith(INSTALL_PREFIX)) {
       res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
       if (route === REPORTER_ROUTE) {
         res.end(REPORTER)

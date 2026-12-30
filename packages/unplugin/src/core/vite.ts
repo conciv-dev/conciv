@@ -228,7 +228,12 @@ function mountWidget(
   const inject: Middleware = (req, res, next) => {
     engine()
       .then(async (running) =>
-        makeWidgetInject(engineApiBase(running), widgetConfig, await pluginInstalls(running))(req, res, next),
+        makeWidgetInject(
+          engineApiBase(running),
+          widgetConfig,
+          await pluginInstalls(running),
+          server.config.base,
+        )(req, res, next),
       )
       .catch(next)
   }
