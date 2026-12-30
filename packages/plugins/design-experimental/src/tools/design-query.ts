@@ -200,7 +200,8 @@ const frameNamed = (design: QueryInput['design']): Effect.Effect<DesignRef | nul
   if (design === undefined || design === null) return Effect.succeed(null)
   const links = readDesignRefs(design)
   const [unlinked] = links.unlinked
-  if (unlinked !== undefined) return Effect.fail(designErrors.LINK_UNREAD({design: unlinked}))
+  if (unlinked !== undefined)
+    return Effect.fail(designErrors.LINK_UNREAD({design: unlinked.given, named: unlinked.named}))
   const [named] = links.refs
   return Effect.succeed(named ?? null)
 }
