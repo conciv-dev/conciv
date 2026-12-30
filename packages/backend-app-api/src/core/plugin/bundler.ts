@@ -8,6 +8,43 @@ import type {BundlerHook, BundlerRegistration, BundlerRegistry, TransformedCode}
 
 export const INSTALL = 'conciv:install'
 
+const hookField = <Hook>() =>
+  Schema.optional(Schema.declare<Hook>((input): input is Hook => typeof input === 'function'))
+const BundlerPart = Schema.Struct({
+  transform: hookField<NonNullable<BundlerHooks['transform']>>(),
+  resolveId: hookField<NonNullable<BundlerHooks['resolveId']>>(),
+  load: hookField<NonNullable<BundlerHooks['load']>>(),
+})
+
+function decodeBundlerPart(part: unknown, plugin: string): typeof BundlerPart.Type {
+  return Option.getOrThrowWith(Schema.decodeUnknownOption(BundlerPart)(part), () =>
+    pluginHostErrors.BUNDLER_HOOKS_INVALID({plugin}),
+  )
+}
+
+const decodeBundlerOptions = Schema.decodeUnknownSync(
+  Schema.Struct({enforce: Schema.optional(Schema.Literals(['pre', 'post']))}),
+)
+
+export function bundlerTransform(
+  register: State.Transform<BundlerRegistry>,
+  plugin: string,
+): Plugin.Context['bundler']['transform'] {
+  return (callback) =>
+    register((editor) =>
+      callback({
+        add: (part, options = {}) => {
+          const {enforce} = decodeBundlerOptions(options)
+          editor.add({
+            plugin,
+            hooks: decodeBundlerPart(part, plugin),
+            order: enforce === 'pre' ? -1 : enforce === 'post' ? 1 : 0,
+          })
+        },
+      }),
+    )
+}
+
 export const makeBundler = Effect.fnUntraced(function* (ready: Latch.Latch) {
   const bundlerChanges = yield* Effect.acquireRelease(PubSub.unbounded<void>(), (pubsub) => PubSub.shutdown(pubsub))
   const bundler = State.create<BundlerRegistration[], BundlerRegistry>({

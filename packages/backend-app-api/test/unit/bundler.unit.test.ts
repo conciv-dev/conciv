@@ -1,7 +1,7 @@
 import {Effect, Latch} from 'effect'
 import {describe, expect, it} from 'vitest'
-import {makeBundler} from '../../src/core/plugin/bundler.js'
-import {bundlerTransform} from '../../src/core/plugin/host.js'
+import {bundlerTransform, makeBundler} from '../../src/core/plugin/bundler.js'
+
 import type {BundlerHooks} from '@conciv/backend-plugin-api/effect/plugin'
 
 describe('plugin bundler hooks', () => {

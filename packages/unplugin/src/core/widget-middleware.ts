@@ -162,8 +162,10 @@ export function makeWidgetInject(
 ): Middleware {
   const tags = widgetTags(apiBase, installs, widgetConfig)
   return (req, res, next) => {
-    const route = req.url?.split('?')[0] ?? ''
-    if (route.startsWith(INSTALL_PREFIX)) {
+    const asked = req.url?.split('?')[0] ?? ''
+    const at = asked.indexOf(INSTALL_PREFIX)
+    const route = at === -1 ? asked : asked.slice(at)
+    if (at !== -1) {
       res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
       if (route === REPORTER_ROUTE) {
         res.end(REPORTER)
