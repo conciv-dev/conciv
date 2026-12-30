@@ -39,28 +39,14 @@ export function startDrain(): DrainTransition {
   return {state: {status: 'active', nextAttempt: 0, rows: {}}, effects: []}
 }
 
-function restarts(state: ActiveDrain, row: PendingRow): DrainEffect['type'] | undefined {
-  const current = state.rows[row.id]
-  if (current === undefined) return 'claim'
-  return current.phase === 'unremoved' ? 'remove' : undefined
-}
-
-function started(state: ActiveDrain, effect: DrainEffect): DrainPhase {
-  const current = state.rows[effect.row.id]
-  if (effect.type === 'claim') return {phase: 'claiming', attempt: effect.attempt, row: effect.row}
-  const tries = current?.phase === 'unremoved' ? current.tries : 0
-  return {phase: 'removing', attempt: effect.attempt, row: effect.row, tries: tries + 1}
-}
-
 function see(state: ActiveDrain, rows: readonly PendingRow[]): DrainTransition {
-  const effects = rows.flatMap((row, index): DrainEffect[] => {
-    const type = restarts(state, row)
-    return type === undefined ? [] : [{type, attempt: state.nextAttempt + index, row}]
-  })
+  const effects = rows.flatMap((row, index): DrainEffect[] =>
+    state.rows[row.id] === undefined ? [{type: 'claim', attempt: state.nextAttempt + index, row}] : [],
+  )
   if (!effects.length) return {state, effects: []}
   const starting = mapValues(
     keyBy(effects, (effect) => effect.row.id),
-    (effect): DrainPhase => started(state, effect),
+    ({attempt, row}): DrainPhase => ({phase: 'claiming', attempt, row}),
   )
   return {
     state: {status: 'active', nextAttempt: state.nextAttempt + rows.length, rows: {...state.rows, ...starting}},
@@ -87,10 +73,10 @@ function removal(state: ActiveDrain, id: string, current: Removing, removed: boo
 function removeAgain(state: ActiveDrain, id: string, attempt: number): DrainTransition {
   const current = state.rows[id]
   if (current?.phase !== 'unremoved' || current.attempt !== attempt) return {state, effects: []}
-  const effect: DrainEffect = {type: 'remove', attempt: state.nextAttempt, row: current.row}
+  const next: Removing = {...current, phase: 'removing', attempt: state.nextAttempt, tries: current.tries + 1}
   return {
-    state: {...withRow(state, id, started(state, effect)), nextAttempt: state.nextAttempt + 1},
-    effects: [effect],
+    state: {...withRow(state, id, next), nextAttempt: state.nextAttempt + 1},
+    effects: [{type: 'remove', attempt: next.attempt, row: next.row}],
   }
 }
 

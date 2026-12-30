@@ -1,4 +1,4 @@
-import {createSignal, onCleanup, untrack, type Accessor} from 'solid-js'
+import {batch, createMemo, createSignal, onCleanup, untrack, type Accessor} from 'solid-js'
 import {EvlogError} from 'evlog'
 import {createSimpleContext, type BaseContext} from '@conciv/frontend-plugin-api'
 import type {ElementRect, Grab} from '@conciv/frontend-plugin-api/grab'
@@ -14,8 +14,12 @@ type ComposeSteps = {
 }
 
 export type CommentCompose = {
-  readonly phase: Accessor<WhiteboardComposeMachine.ComposePhase>
-  readonly cover: Accessor<ChatCover | undefined>
+  readonly view: Accessor<{
+    idle: boolean
+    anchor: ElementRect | undefined
+    canComment: boolean
+    hidesChat: boolean
+  }>
   readonly bind: (cover: ChatCover | undefined) => void
   readonly start: (steps: ComposeSteps) => void
   readonly answer: (text: string) => void
@@ -52,6 +56,17 @@ export function createCommentCompose(input: {
   let binding: ((bound: ChatCover) => void) | undefined
   const closing = new AbortController()
 
+  const view = createMemo(() => {
+    const current = phase()
+    const comments = cover()
+    return {
+      idle: current.status === 'idle',
+      anchor: WhiteboardComposeMachine.selectComposing(current)?.anchor,
+      canComment: comments !== undefined,
+      hidesChat: Boolean(comments?.threadOpen() || comments?.inboxOpen() || comments?.prompting()),
+    }
+  })
+
   const composeRoom = (): string | undefined => WhiteboardComposeMachine.selectComposing(untrack(phase))?.room
 
   const dispatch = (event: Parameters<typeof WhiteboardComposeMachine.transitionCompose>[1]): void => {
@@ -62,23 +77,24 @@ export function createCommentCompose(input: {
     if (next !== previous) setPhase(next)
   }
 
-  const bind = (next: ChatCover | undefined): void => {
-    setCover(() => next)
-    const room = composeRoom()
-    const waiting = answering
+  const bind = (next: ChatCover | undefined): void =>
+    batch(() => {
+      setCover(() => next)
+      const room = composeRoom()
+      const waiting = answering
 
-    if (waiting && leftRoom(next, room)) {
-      answering = undefined
-      waiting('')
-    }
+      if (waiting && leftRoom(next, room)) {
+        answering = undefined
+        waiting('')
+      }
 
-    const binder = binding
+      const binder = binding
 
-    if (binder && coversRoom(next, room)) {
-      binding = undefined
-      binder(next)
-    }
-  }
+      if (binder && coversRoom(next, room)) {
+        binding = undefined
+        binder(next)
+      }
+    })
 
   const answerOrLeave = (room: string | undefined): Promise<string> => {
     if (leftRoom(untrack(cover), room)) return Promise.resolve('')
@@ -108,8 +124,10 @@ export function createCommentCompose(input: {
 
   const compose = async (steps: ComposeSteps): Promise<void> => {
     const room = untrack(cover)?.room
-    dispatch({type: 'started'})
-    const grab = await steps.pick().catch((error: unknown) => {
+    const grab = await batch(() => {
+      dispatch({type: 'started'})
+      return steps.pick()
+    }).catch((error: unknown) => {
       input.log.warn({message: 'the element pick failed', action: 'whiteboard', error})
       return null
     })
@@ -117,8 +135,11 @@ export function createCommentCompose(input: {
     if (!grab || closing.signal.aborted) return
     const anchor = grab.rect ?? FALLBACK_ANCHOR
     const target = readComposeTarget(anchor, grab)
-    dispatch({type: 'picked', target, anchor, room})
-    const text = (await answerOrLeave(room)).trim()
+    const answer = await batch(() => {
+      dispatch({type: 'picked', target, anchor, room})
+      return answerOrLeave(room)
+    })
+    const text = answer.trim()
 
     if (!text || closing.signal.aborted) return
     const bound = await boundCover(room)
@@ -166,7 +187,7 @@ export function createCommentCompose(input: {
     answering = undefined
   })
 
-  return {phase, cover, bind, start, answer}
+  return {view, bind, start, answer}
 }
 
 export const {use: useCommentCompose, provider: CommentComposeProvider} = createSimpleContext({

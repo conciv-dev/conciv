@@ -1,5 +1,5 @@
-import {createSignal, onCleanup, untrack} from 'solid-js'
-import {delay, noop} from 'es-toolkit'
+import {batch, createSignal, onCleanup, untrack} from 'solid-js'
+import {delay, isEqual, noop} from 'es-toolkit'
 import {isCancelledError, queryOptions, useQueryClient} from '@conciv/client'
 import type {BaseContext, Context} from '@conciv/frontend-plugin-api'
 import {z} from 'zod'
@@ -86,7 +86,7 @@ const jittered = (delayMs: number): number => delayMs * (1 - RETRY_JITTER + Math
 
 const feedQuery = <Value>(
   room: string,
-  question: readonly unknown[],
+  question: readonly ['position'] | readonly ['since', number],
   ask: (signal: AbortSignal) => Promise<Value>,
   retryMs: number,
 ) =>
@@ -133,7 +133,7 @@ export function createChangeFeed(
   }
 
   const read = <Value>(query: ReturnType<typeof feedQuery<Value>>, answer: (value: Value) => void): void => {
-    stopReading()
+    if (!isEqual(readingKey, query.queryKey)) stopReading()
     readingKey = query.queryKey
     void queryClient
       .fetchQuery({...query})
@@ -182,14 +182,14 @@ export function createChangeFeed(
 
   const run = (effect: WhiteboardChangeFeedMachine.ChangeFeedEffect): void => {
     if (effect.type === 'readPosition')
-      return read(feedQuery(source.room, ['position', effect.attempt], source.position, input.retryMs), ({cursor}) =>
+      return read(feedQuery(source.room, ['position'], source.position, input.retryMs), ({cursor}) =>
         dispatch({type: 'positionRead', attempt: effect.attempt, cursor}),
       )
     if (effect.type === 'readSince')
       return read(
         feedQuery(
           source.room,
-          ['since', effect.cursor, effect.attempt],
+          ['since', effect.cursor],
           (signal) => source.since(effect.cursor, signal),
           input.retryMs,
         ),
@@ -208,8 +208,10 @@ export function createChangeFeed(
     const previous = untrack(state)
     const next = WhiteboardChangeFeedMachine.transitionChangeFeed(previous, event)
 
-    if (next.state !== previous) setState(next.state)
-    for (const effect of next.effects) run(effect)
+    batch(() => {
+      if (next.state !== previous) setState(next.state)
+      for (const effect of next.effects) run(effect)
+    })
   }
 
   onCleanup(() => {

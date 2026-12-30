@@ -8,7 +8,6 @@ import {Page} from '@conciv/frontend-plugin-api/page'
 import {OpaqueUi} from '@internal/frontend-app-api'
 import {whiteboardToolCards} from './cards.js'
 import {createCommentCompose, CommentComposeProvider} from './comment-compose.js'
-import {WhiteboardComposeMachine} from './comment-compose-machine.js'
 import {WhiteboardCanvasMachine} from './canvas-machine.js'
 import {ComposePopover} from './compose-popover.js'
 import {WhiteboardCanvas, WhiteboardNotices} from './overlay.js'
@@ -58,11 +57,7 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
       bindDeadlineMs: ComposeOptions.parse(ctx.options).commentBindDeadlineMs,
       log: ctx.log,
     })
-    const phase = compose.phase
-    const comments = compose.cover
-    const composing = (): WhiteboardComposeMachine.Composing | undefined =>
-      WhiteboardComposeMachine.selectComposing(phase())
-    const visible = (): boolean => canvas.open && phase().status === 'idle'
+    const visible = (): boolean => canvas.open && compose.view().idle
     const page = ctx.use(Page)
     const surface = useQuery(() => ({
       queryKey: ['plugin', 'whiteboard', 'canvas-surface'],
@@ -81,7 +76,7 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
     const overlay: Slot = {
       at: 'page.overlay',
       get hides() {
-        return visible() && Boolean(comments()?.threadOpen() || comments()?.inboxOpen() || comments()?.prompting())
+        return visible() && compose.view().hidesChat
       },
       render: () => (
         <Show when={visible()}>
@@ -104,7 +99,7 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
       order: 19,
       show: () => {
         const live = page()
-        if (live.status !== 'active' || comments() === undefined) return undefined
+        if (live.status !== 'active' || !compose.view().canComment) return undefined
         return {
           label: 'Comment',
           icon: 'message-square-plus',
@@ -156,13 +151,13 @@ const whiteboard: Plugin.Definition<typeof whiteboardStores> = Plugin.define({
     ctx.add(Slot, {
       at: 'page.overlay',
       get hides() {
-        return composing() !== undefined
+        return compose.view().anchor !== undefined
       },
       render: () => (
-        <Show when={composing()} keyed>
-          {(current) => (
+        <Show when={compose.view().anchor} keyed>
+          {(anchor) => (
             <CommentComposeProvider compose={compose}>
-              <ComposePopover anchor={current.anchor} />
+              <ComposePopover anchor={anchor} />
             </CommentComposeProvider>
           )}
         </Show>

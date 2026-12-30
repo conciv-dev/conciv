@@ -5,7 +5,7 @@ import type {
   SyncConfig,
   UpdateMutationFnParams,
 } from '@tanstack/solid-db'
-import {Mutex} from 'es-toolkit'
+import {delay, Mutex} from 'es-toolkit'
 import {EvlogError} from 'evlog'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 import {z} from 'zod'
@@ -16,6 +16,7 @@ import {causeFrom} from './errors/cause.js'
 
 const ELEMENT_WRITE_THROTTLE_MS = 50
 const OPEN_TRIES = 3
+const OPEN_AGAIN_MS = 1_000
 
 const NotFound = z.object({type: z.literal('NOT_FOUND')})
 const Conflict = z.object({type: z.literal('CONFLICT'), data: z.object({current: elementRow})})
@@ -39,10 +40,8 @@ function confirmRows<Row extends object>(
   sync.commit()
 }
 
-const codedAs = (error: unknown, code: string): boolean => EvlogError.isEvlogError(error) && error.code === code
-
-const missingRow = (error: unknown): boolean => codedAs(error, canvasErrors.ROW_MISSING.code)
-const cancelledRead = (error: unknown): boolean => codedAs(error, canvasErrors.ROWS_CANCELLED.code)
+const missingRow = (error: unknown): boolean =>
+  EvlogError.isEvlogError(error) && error.code === canvasErrors.ROW_MISSING.code
 
 async function readRows<Row>(signal: AbortSignal, read: () => Promise<Row>): Promise<Row> {
   try {
@@ -73,19 +72,22 @@ const buildSync = <Row extends object>(deps: {
       const closing = new AbortController()
       const stopped = AbortSignal.any([deps.signal, closing.signal])
       const order = new Mutex()
-      let failed = false
-      const restart = (): void => {
+      const restart = async (error: unknown): Promise<void> => {
         if (failedOpens >= OPEN_TRIES)
           return log.error({
             message: 'the whiteboard rows would not load, so this table stops reloading',
             action: 'whiteboard',
             table,
             tries: failedOpens,
+            error,
           })
-        void params.collection.reload().catch((error: unknown) => {
+        try {
+          await delay(OPEN_AGAIN_MS, {signal: stopped})
+          if (!stopped.aborted) await params.collection.reload()
+        } catch (cause) {
           if (stopped.aborted) return
-          log.warn({message: 'the whiteboard table could not be reloaded', action: 'whiteboard', table, error})
-        })
+          log.warn({message: 'the whiteboard table could not be reloaded', action: 'whiteboard', table, error: cause})
+        }
       }
       const write = (key: string, row: Row | undefined): void => {
         params.begin()
@@ -102,10 +104,7 @@ const buildSync = <Row extends object>(deps: {
         params.commit()
       }
       const apply = async (message: ChangeMessage): Promise<void> => {
-        if (message.type === 'reload') {
-          if (failed) return void restart()
-          return load(true)
-        }
+        if (message.type === 'reload') return load(true)
         if (message.type === 'delete') return void write(message.key, undefined)
         const row = await readRows(stopped, () => readRow(message.key, stopped)).catch((error: unknown) => {
           if (missingRow(error)) return undefined
@@ -116,11 +115,20 @@ const buildSync = <Row extends object>(deps: {
       const inOrder = async (step: () => Promise<void>): Promise<void> => {
         await order.acquire()
         try {
-          if (!stopped.aborted) await step()
+          if (!stopped.aborted && failedOpens === 0) await step()
         } finally {
           order.release()
         }
       }
+      const opened = Promise.withResolvers<void>()
+      const unfollow = feed.follow(table, (message) => {
+        void opened.promise
+          .then(() => inOrder(() => apply(message)))
+          .catch((error: unknown) => {
+            if (stopped.aborted) return
+            log.error({message: 'a whiteboard change could not be applied', action: 'whiteboard', table, error})
+          })
+      })
       const open = async (): Promise<void> => {
         await feed.opened
         try {
@@ -130,25 +138,18 @@ const buildSync = <Row extends object>(deps: {
           params.markReady()
           failedOpens = 0
         } catch (error) {
-          if (!cancelledRead(error)) {
-            log.error({message: 'the whiteboard rows could not be loaded', action: 'whiteboard', table, error})
-            failed = true
-            failedOpens += 1
-          }
+          unfollow()
           params.fail(error)
+          if (stopped.aborted) return
+          failedOpens += 1
+          void restart(error)
         }
       }
-      const opened = open().catch((error: unknown) => {
-        log.error({message: 'the whiteboard table could not be opened', action: 'whiteboard', table, error})
-      })
-      const unfollow = feed.follow(table, (message) => {
-        void opened
-          .then(() => inOrder(() => apply(message)))
-          .catch((error: unknown) => {
-            if (stopped.aborted) return
-            log.error({message: 'a whiteboard change could not be applied', action: 'whiteboard', table, error})
-          })
-      })
+      opened.resolve(
+        open().catch((error: unknown) => {
+          log.error({message: 'the whiteboard table could not be opened', action: 'whiteboard', table, error})
+        }),
+      )
       return () => {
         closing.abort()
         unfollow()

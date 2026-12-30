@@ -1,5 +1,5 @@
 export * as WhiteboardDrain from './drain.js'
-import {createSignal, onCleanup, untrack} from 'solid-js'
+import {batch, createSignal, onCleanup, untrack} from 'solid-js'
 import {delay, noop} from 'es-toolkit'
 import type {BaseContext} from '@conciv/frontend-plugin-api'
 import type {PendingRow} from './rows.js'
@@ -77,8 +77,10 @@ export function createPendingDrain(work: PendingWork, input: {readonly log: Base
     const previous = untrack(state)
     const next = WhiteboardDrainMachine.transitionDrain(previous, event)
 
-    if (next.state !== previous) setState(next.state)
-    for (const effect of next.effects) run(effect)
+    batch(() => {
+      if (next.state !== previous) setState(next.state)
+      for (const effect of next.effects) run(effect)
+    })
   }
 
   onCleanup(() => {
