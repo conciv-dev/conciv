@@ -50,11 +50,18 @@ const spelled = (value: string): string => value.replaceAll(/&[a-z]+;/gu, (entit
 const attributes = (text: string): Readonly<Record<string, string>> =>
   Object.fromEntries([...text.matchAll(ATTRIBUTE)].map((found) => [found[1] ?? '', spelled(found[2] ?? '')]))
 
+const NO_EXTENT = 0
+
+const statedExtent = (stated: number): number => {
+  const px = Math.round(stated)
+  return px === NO_EXTENT && stated !== NO_EXTENT ? stated : px
+}
+
 const placed = (held: Readonly<Record<string, string>>): Box => ({
   x: Math.round(Number(held.x ?? '0')),
   y: Math.round(Number(held.y ?? '0')),
-  w: Math.round(Number(held.width ?? '0')),
-  h: Math.round(Number(held.height ?? '0')),
+  w: statedExtent(Number(held.width ?? '0')),
+  h: statedExtent(Number(held.height ?? '0')),
 })
 
 const measured = (box: Box): boolean =>
