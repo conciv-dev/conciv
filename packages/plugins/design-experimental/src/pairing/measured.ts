@@ -110,7 +110,7 @@ type Inverted = {readonly edge: Edge; readonly says: string}
 type Crowded = {readonly edge: Edge; readonly margin: number}
 
 const sayCrowded = (one: Crowded): string =>
-  `${one.edge.left.key} would pair to ${one.edge.right.key} at a margin of ${one.margin} over its nearest candidate from a different page object`
+  `${one.edge.left.key} pairs to ${one.edge.right.key} at a margin of ${one.margin} over its nearest candidate from a different page object, so the seat stands but nothing separates it from that candidate`
 
 const castBallots = (reason: Edge['reason']): readonly Ballot[] =>
   reason.by === 'vote' || reason.by === 'residue' ? reason.ballots : []
@@ -121,11 +121,6 @@ const refusedPair = (edge: Edge, why: RefusedWhy): Refusal => ({
   tried: castBallots(edge.reason).map((ballot) => ({...ballot, chosen: false})),
   unseparated: null,
   why,
-})
-
-const refusedCrowded = (one: Crowded): Refusal => ({
-  ...refusedPair(one.edge, 'crowded'),
-  unseparated: {failed: ['margin'], confidence: one.edge.confidence, margin: one.edge.margin},
 })
 
 const crowdedPairs = (input: {
@@ -348,10 +343,7 @@ export const measuredPairing: Matcher = (input) =>
     })
     const invertedAt = new Set(inverted.map((one) => address(one.edge.left)))
     const crowded = crowdedPairs({edges: grounded.value.edges, apart: invertedAt, band: input.band})
-    const crowdedAt = new Set(crowded.map((one) => address(one.edge.left)))
-    const separated = grounded.value.edges.filter(
-      (edge) => !invertedAt.has(address(edge.left)) && !crowdedAt.has(address(edge.left)),
-    )
+    const separated = grounded.value.edges.filter((edge) => !invertedAt.has(address(edge.left)))
     const astray = readAstray({...lineage, edges: separated})
     const astrayAt = new Set(astray.map((one) => address(one.edge.left)))
     const assigned: Pairings = {
@@ -359,7 +351,6 @@ export const measuredPairing: Matcher = (input) =>
       refused: [
         ...grounded.value.refused,
         ...inverted.map((one) => refusedPair(one.edge, 'inverted')),
-        ...crowded.map(refusedCrowded),
         ...astray.map((one) => refusedPair(one.edge, 'astray')),
       ],
     }
@@ -375,7 +366,7 @@ export const measuredPairing: Matcher = (input) =>
       )
     if (crowded.length > NOTHING_CROWDED)
       yield* Log.info(
-        'design refused a pair because its nearest candidate from a different page object did not separate from the one it chose',
+        'design kept a pair its nearest candidate from a different page object did not separate from, as a seat it doubts rather than a refusal, so a reader can see it and decline to act on it',
         {
           kind: input.kind,
           crowded: crowded.length,
@@ -398,9 +389,7 @@ export const measuredPairing: Matcher = (input) =>
     const unbuilt = unbuiltLeftovers({refused: assigned.refused, left: input.left, right: input.right})
     const unbuiltAt = new Set(unbuilt.map((one) => address(one.node)))
     const standsOut = (refusal: {readonly node: Ref}) =>
-      unbuiltAt.has(address(refusal.node)) ||
-      crowdedAt.has(address(refusal.node)) ||
-      astrayAt.has(address(refusal.node))
+      unbuiltAt.has(address(refusal.node)) || astrayAt.has(address(refusal.node))
     if (unbuilt.length > NOTHING_UNBUILT)
       yield* Log.info('design left a node out of the edge cover because none of its text appears on the page', {
         kind: input.kind,
