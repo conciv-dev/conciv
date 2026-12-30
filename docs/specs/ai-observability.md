@@ -115,7 +115,7 @@ function aiEvent(runtime: EngineRuntime) {
 | `ai.captureEmbed`, `ai.getEstimatedCost`, `ai.onUpdate` | skipped. No embedding calls in the engine; harnesses report real cost, so a pricing map adds nothing; live usage already reaches the widget through `hooks.usage`                         |
 
 The accumulator writes once, at `onFinish` / `onAbort` / `onError`, through one `Log.info`. That line does three
-things: it carries the fields, it gives the unit something to say so a successful turn stops being discarded, and
+things: it carries the fields, it keeps the row at `info` and below, and
 it needs no new evlog plumbing — unit fields merge, so this stays one row per turn.
 
 ### 2. `otelMiddleware`
